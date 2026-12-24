@@ -106,6 +106,9 @@ deploys ci-rerun <project> [--yes]   # die fehlgeschlagenen Jobs des neuesten ge
 deploys render-scale <service> <instances> [--yes]   # wie viele Instanzen ein Render-Dienst laufen lässt (je Instanz berechnet; ohne Wirkung, solange Autoscaling an ist); fragt vorher
 deploys render-job <service> "<command>" [--yes]   # einen einmaligen Job auf einem Render-Dienst starten (Render berechnet ihn); fragt vorher
 deploys crons [<project>...] [--json]   # Vercel-Cron-Jobs (Pfad, Zeitplan, abgeschaltet oder nicht; abgeschaltet werden sie bei Vercel) und Render-Cron-Jobs mit ihrem letzten Lauf der letzten 30 Tage (Exit 1, wenn er fehlschlug); nur lesend
+deploys render-expiry [--days <n>] [--json]   # deine kostenlosen Render-Postgres-Datenbanken mit der Restzeit bis zum Ablauf (14 Tage danach gelöscht); ohne Datum „unbekannt“; Exit 1 ab 7 Tagen vorher
+deploys render-failures [<service>...] [--days <n>] [--json]   # was bei Render in den letzten 7 Tagen abgestürzt ist (Zeit und Grund), gesperrte Dienste und verbrauchte Build-Minuten; eine Ursache, die Render nicht nennt, ist „nicht bekannt“
+deploys render-maintenance [--json]   # Wartungen, die Render für deine Dienste und Datenbanken plant oder gerade durchführt
 deploys comments <project> [--branch <name>]   # die offenen Vercel-Vorschaukommentare eines Projekts (vercel comments), zum Lesen vor dem Ausliefern; nur lesend
 deploys retention [<project>...] [--json]   # wie lange Vercel die Deployments jedes Projekts aufhebt, je Art (Retention-Einstellungen); nur lesend, geändert wird bei Vercel
 deploys purge <project> [--type cdn|data] [--yes]   # CDN- und Data-Cache eines Vercel-Projekts ohne Deploy leeren (vercel cache purge); fragt vorher
@@ -596,7 +599,7 @@ deploys ledger --card saved.svg         # die Summen als Karte zum Teilen (SVG, 
 deploys price set vercel 0.008          # dein Preis für eine Build-Minute, wo keine Abrechnung ihn nennt (prices.json)
 deploys budget set 50 [--strict]        # deploy-changed --yes stoppt, bevor es 50 $ im Monat überschreitet
 deploys team-budget set team_abc123 20 --name "Shop team"   # eine Monatsgrenze je Vercel-Team neben dem gemeinsamen Budget; `deploys team-budget` zeigt Ausgaben und Prognose je Team, warnt nahe (--warn 80) und darüber, Exit 1 darüber (nur eine Warnung: hält nichts an)
-deploys project-budget set shop 10       # eine monatliche Warnlinie je Projekt, aus der Prognose von `deploys forecast`; `deploys project-budget [--warn 80] [--json]` zeigt jede, Exit 1 darüber (nur eine Warnung: hält nichts an)
+deploys project-budget set shop 10       # eine monatliche Warnlinie je Projekt, aus der Prognose von `deploys forecast`; `deploys project-budget [--warn 80] [--json]` zeigt jede, Exit 1 darüber (nur eine Warnung: hält nichts an); `set group:acme 15` ist eine Linie für alle Mitglieder dieser `deploys group` (ein Kunde)
 deploys share [--project shop] [--demo]  # was rot ist und was wartet als ein maskierter Markdown-Block für Chat oder Ticket; --demo ersetzt die Projektnamen, --offline liest nur das Journal
 deploys quiet-hours [--days 60]          # die Stunden der Woche ohne Deploy, als `deploys freeze add`-Zeilen zum Kopieren (nur gezeigt, nichts wird geschrieben)
 deploys deploy-diff shop 2 1             # zwei Deploys eines Projekts aus dem Journal (1 = der neueste, oder ein Commit-Anfang): Abstand, Commits und Dateien, Migrationen und Lockfiles genannt; --markdown für ein Ticket oder einen Pull Request

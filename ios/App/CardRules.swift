@@ -162,6 +162,8 @@ enum HealthCardRules {
     }
     /// The word for a score: good, fair, poor.
     static func word(_ score: Int) -> String { score >= 80 ? L("good", "gut") : score >= 50 ? L("fair", "mittel") : L("poor", "schlecht") }
+    /// The heart next to the word, on the same steps.
+    static func icon(_ score: Int) -> String { score >= 80 ? "heart.fill" : score >= 50 ? "heart" : "heart.slash" }
 }
 
 extension KeyHealth {

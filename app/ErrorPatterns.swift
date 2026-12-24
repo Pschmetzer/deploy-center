@@ -357,10 +357,13 @@ struct ErrorHintCard: View {
     @State private var command = ""
     /// When this error was first seen on this Mac, if that was a day ago or more.
     @State private var firstSeen: Date?
+    /// The log's first error line, secrets masked: it goes to `deploys recurring` on a command line.
+    @State private var errorLine = ""
 
     private func lookUp() {
         let lines = log.components(separatedBy: "\n").map { LogTools.clean($0) }
-        guard let i = LogTools.firstErrorLine(lines) else { firstSeen = nil; return }
+        guard let i = LogTools.firstErrorLine(lines) else { firstSeen = nil; errorLine = ""; return }
+        errorLine = LogTools.maskSecrets(lines[i])
         let signature = LogGroups.signature(lines[i])
         let at = LogFirstSeen.record([signature])[signature]
         firstSeen = at.flatMap { Date().timeIntervalSince($0) >= 86400 ? $0 : nil }
@@ -382,6 +385,7 @@ struct ErrorHintCard: View {
                                : L("Same error as \(days) days ago (\(uiDate(at)))", "Gleicher Fehler wie vor \(days) Tagen (\(uiDate(at)))"))
                     .font(.caption).foregroundStyle(Color.warningText).padding(.horizontal, 12).padding(.top, 4)
             }
+            EarlierFixLine(project: project, line: errorLine)
             card
         }
         .task(id: project + "|" + String(log.hashValue)) { lookUp() }

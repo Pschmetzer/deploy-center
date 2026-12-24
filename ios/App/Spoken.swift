@@ -19,9 +19,11 @@ enum Spoken {
         // The same rule and count as the app and the widgets (PhoneStore.waitingPRs).
         let waiting = projects.waitingOnly, failed = projects.filter(\.failed)
         let prs = projects.waitingPRCount
-        var out = waiting.isEmpty ? L("Nothing waits.", "Nichts wartet.")
+        let note = projects.unreadNote()
+        var out = waiting.isEmpty ? note ?? L("Nothing waits.", "Nichts wartet.")
             : L("\(plural(prs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten"))).",
                 "\(plural(prs, ("PR", "PR"), ("PRs", "PRs"))) \(prs == 1 ? "wartet" : "warten") in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten"))).")
+        if !waiting.isEmpty, let note { out += " " + note }
         if !failed.isEmpty { out += " " + failures(failed, hideNames: hideNames) }
         return out + age(at, now: now)
     }
@@ -44,6 +46,7 @@ enum Spoken {
             let reason = f.freeze?.reason.flatMap { $0.isEmpty ? nil : $0 }
             out += " " + (reason.map { L("Deploys are closed: \($0).", "Deploys sind gesperrt: \($0).") } ?? L("Deploys are closed.", "Deploys sind gesperrt."))
         }
+        if f.readonly?.on == true { out += " " + L("The Mac is in observer mode.", "Der Mac ist im Beobachter-Modus.") }
         if !hideNames, let n = f.oncall?.name, !n.isEmpty { out += " " + L("On call: \(n).", "Bereitschaft: \(n).") }
         return out
     }

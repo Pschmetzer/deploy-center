@@ -33,7 +33,7 @@ struct GroupSidebar: View {
                 if !projects.isEmpty {
                     row(.waiting, L("Waiting", "Wartend"), "clock")
                     row(.building, L("Building", "Baut"), "hammer")
-                    row(.failed, L("Failed", "Fehler"), "xmark.octagon")
+                    row(.failed, L("Failed", "Fehlgeschlagen"), "xmark.octagon")
                     row(.pinned, L("Pinned", "Angeheftet"), "pin")
                 }
             } footer: {

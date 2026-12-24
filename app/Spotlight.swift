@@ -1,5 +1,5 @@
 // Deploy Center — Project names in Spotlight (FEA-125), opt-in in Settings → General. Only the
-// name and the platform, never in demo mode; a hit opens the window with that project found.
+// name, platform, state and as search words repo, domain and branch, never in demo mode; a hit opens the window with that project found.
 
 import Foundation
 import CoreSpotlight
@@ -13,11 +13,12 @@ enum Spotlight {
     /// What was handed to Spotlight last, so an unchanged list is not indexed again.
     private static var last: [String]?
 
-    /// The entries Spotlight gets: key, name, platform; sorted, so the comparison is stable.
-    nonisolated static func entries(_ items: [(key: String, name: String, platform: String)]) -> [String] {
+    /// The entries Spotlight gets: key, name, platform and further search words (repo, domain, branch) by key;
+    /// sorted, so the comparison is stable.
+    nonisolated static func entries(_ items: [(key: String, name: String, platform: String)], words: [String: [String]] = [:]) -> [String] {
         // A tab inside a name would shift the fields when `update` splits the line again.
         func flat(_ s: String) -> String { s.replacingOccurrences(of: "\t", with: " ") }
-        return items.map { "\(flat($0.key))\t\(flat($0.name))\t\(flat($0.platform))" }.sorted()
+        return items.map { i in ([i.key, i.name, i.platform] + (words[i.key] ?? [])).map(flat).joined(separator: "\t") }.sorted()
     }
 
     /// The hit's subtitle: what waits and the last deploy's day (a day, so the index is not rewritten all the time).
@@ -39,7 +40,8 @@ enum Spotlight {
             last = []
             return
         }
-        let list = entries(items.map { (Store.key($0), $0.name, $0.platform.rawValue + " · " + state($0)) })
+        let words = Dictionary(items.map { (Store.key($0), [$0.repo, $0.domain, $0.ref].compactMap { $0 }) }, uniquingKeysWith: { a, _ in a })
+        let list = entries(items.map { (Store.key($0), $0.name, $0.platform.rawValue + " · " + state($0)) }, words: words)
         guard list != last else { return }
         // Only what changed: throwing the whole index away left Spotlight empty for a moment on every count.
         let ids = { (l: [String]) in Set(l.map { String($0.prefix { $0 != "\t" }) }) }
@@ -50,7 +52,7 @@ enum Spotlight {
             let p = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = p[1]; a.contentDescription = p[2] + " · Deploy Center"
-            a.keywords = [String(p[2].split(separator: " ").first ?? ""), "deploy", "Deploy Center"]
+            a.keywords = [String(p[2].split(separator: " ").first ?? ""), "deploy", "Deploy Center"] + p.dropFirst(3)
             let item = CSSearchableItem(uniqueIdentifier: p[0], domainIdentifier: domain, attributeSet: a)
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
             return item

@@ -20,7 +20,7 @@ enum Tips {
         Entry(text: L("The simulator shows what auto-deploy would cost.", "Der Simulator zeigt, was Auto-Deploy kosten würde.")),
         Entry(text: L("⌘Y opens the deploy history; Figures shows when deploys fail.", "⌘Y öffnet den Deploy-Verlauf; Zahlen zeigt, wann Deploys fehlschlagen."), action: .journal),
         Entry(text: L("A preview deploy builds without touching production.", "Ein Vorschau-Deploy baut, ohne Live anzufassen.")),
-        Entry(text: L("Settings → Deploy: wait a few seconds before a build starts, to cancel in time.", "Einstellungen → Deploy: ein paar Sekunden warten, bevor ein Build startet, um rechtzeitig abzubrechen.")),
+        Entry(text: L("\(SettingsTab.deploy.path): wait a few seconds before a build starts, to cancel in time.", "\(SettingsTab.deploy.path): ein paar Sekunden warten, bevor ein Build startet, um rechtzeitig abzubrechen.")),
         Entry(text: L("Demo mode hides project names for screenshots.", "Der Demo-Modus verbirgt Projektnamen für Screenshots.")),
         Entry(text: L("⇧⌘U reads the summary aloud.", "⇧⌘U liest die Zusammenfassung vor.")),
         Entry(text: L("A project can roll back by itself when its site fails the check (its details).", "Ein Projekt kann selbst zurückrollen, wenn seine Seite den Check nicht besteht (seine Details).")),
@@ -32,13 +32,30 @@ enum Tips {
     ] }
 
     /// A tip that fits what is going on comes before the day's one: a failed deploy, or a backlog with the speed mode off.
-    static func entry(failed: Int, backlog: Int, speedOn: Bool, on day: Date = Date()) -> Entry {
+    static func entry(failed: Int, backlog: Int, speedOn: Bool, firstWeek: Entry? = nil, on day: Date = Date()) -> Entry {
         if failed > 0 { return Entry(text: L("A deploy failed: is:failed shows only those.", "Ein Deploy ist fehlgeschlagen: is:failed zeigt nur diese."), action: .search("is:failed")) }
         if backlog >= 10 && !speedOn {
             return Entry(text: L("\(backlog) pull requests wait: the speed mode (the bolt) merges them in parallel.",
                                  "\(backlog) Pull Requests warten: der Speed-Modus (Blitz) mergt sie parallel."))
         }
-        return entry(on: day)
+        return firstWeek ?? entry(on: day)
+    }
+
+    /// When the first start was finished; unset on a Mac that was set up before this was noted.
+    static let firstDayKey = "firstDayAt"
+
+    /// The first seven days: each day one of the steps this Mac has not taken yet; nil afterwards or when all are done.
+    static func firstWeek(start: Date?, hasCheckPath: Bool, hasBudget: Bool, autoOn: Int, on day: Date = Date(), calendar: Calendar = .current) -> Entry? {
+        guard let start, let n = calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: day)).day,
+              (0..<7).contains(n) else { return nil }
+        var open: [String] = []
+        if !hasCheckPath { open.append(L("Set a check path for one project: after each deploy its page is asked whether it answers.",
+                                        "Setze für ein Projekt einen Prüfpfad: Nach jedem Deploy wird die Seite gefragt, ob sie antwortet.")) }
+        if !hasBudget { open.append(L("Set a monthly budget in Settings: you hear before the builds cost more.",
+                                      "Setze in den Einstellungen ein Monatsbudget: Du erfährst es, bevor die Builds mehr kosten.")) }
+        if autoOn > 0 { open.append(L("\(autoOn) project(s) still build on every push: turn auto-deploy off where a push need not go live at once.",
+                                      "\(autoOn) Projekt(e) bauen noch bei jedem Push: Schalte Auto-Deploy aus, wo ein Push nicht sofort live sein muss.")) }
+        return open.isEmpty ? nil : Entry(text: open[n % open.count])
     }
 
     static var all: [String] { entries.map(\.text) }

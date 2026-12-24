@@ -107,6 +107,9 @@ deploys ci-rerun <project> [--yes]   # start the failed jobs of the newest faile
 deploys render-scale <service> <instances> [--yes]   # set how many instances a Render service runs (billed per instance; ignored while autoscaling is on); asks first
 deploys render-job <service> "<command>" [--yes]   # start a one-off job on a Render service (billed by Render); asks first
 deploys crons [<project>...] [--json]   # Vercel cron jobs (path, schedule, switched off or not; switch them off at Vercel) and Render cron jobs with their last run of the past 30 days (exit 1 when it failed); reads only
+deploys render-expiry [--days <n>] [--json]   # your free Render Postgres databases with the time left until they expire (deleted 14 days later); no date is "unknown"; exit 1 within 7 days
+deploys render-failures [<service>...] [--days <n>] [--json]   # what crashed at Render in the last 7 days (time and reason), suspended services and used-up build minutes; a cause Render does not give is "not known"
+deploys render-maintenance [--json]   # maintenance Render has planned or running for your services and databases
 deploys comments <project> [--branch <name>]   # the unresolved Vercel preview comments of a project (vercel comments), to read before shipping; reads only
 deploys retention [<project>...] [--json]   # how long Vercel keeps each project's deployments, by kind (retention settings); reads only, change them at Vercel
 deploys purge <project> [--type cdn|data] [--yes]   # empty a Vercel project's CDN and Data cache without a deploy (vercel cache purge); asks first
@@ -616,7 +619,7 @@ deploys ledger --card saved.svg         # the totals as a card to share (SVG, 12
 deploys price set vercel 0.008          # your price of one build minute, where no billing says it (prices.json)
 deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month
 deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit per Vercel team next to the shared budget; `deploys team-budget` shows each team's spend and forecast, warns near (--warn 80) and over it, exit 1 when over (a warning: it stops nothing)
-deploys project-budget set shop 10       # a monthly warning line per project, from the forecast of `deploys forecast`; `deploys project-budget [--warn 80] [--json]` shows each one, exit 1 when one is over (a warning: it stops nothing)
+deploys project-budget set shop 10       # a monthly warning line per project, from the forecast of `deploys forecast`; `deploys project-budget [--warn 80] [--json]` shows each one, exit 1 when one is over (a warning: it stops nothing); `set group:acme 15` is one line for all members of that `deploys group` (a client)
 deploys share [--project shop] [--demo]  # what is red and what waits as one masked Markdown block for a chat or a ticket; --demo puts made-up names in place of the projects, --offline reads only the journal
 deploys quiet-hours [--days 60]          # the hours of the week nobody deployed in, as `deploys freeze add` lines to copy (only shown, nothing is written)
 deploys deploy-diff shop 2 1             # two deploys of one project from the journal (1 = newest, or a commit prefix): time between, commits and files, migrations and lockfiles named; --markdown for a ticket or pull request

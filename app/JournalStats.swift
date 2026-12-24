@@ -6,9 +6,10 @@
 import SwiftUI
 
 enum JournalStats {
-    /// Deploys that went somewhere: a live deploy, a forced one, a failure, a rollback.
+    /// Deploys that went somewhere: a live deploy, a forced one, a failure, a rollback. A failed pull
+    /// request merge and a refused double start are none: no build ran, so no figure counts them.
     nonisolated static func outcomes(_ list: [JournalEntry]) -> [JournalEntry] {
-        list.filter { !$0.isHousekeeping && [.live, .forced, .failed, .rollback].contains($0.kind) }
+        list.filter { !$0.isHousekeeping && !isPRMerge($0) && !isLockRefusal($0) && [.live, .forced, .failed, .rollback].contains($0.kind) }
     }
 
     /// Counts by weekday (1 = Sunday, Calendar's numbering) and hour: [weekday][hour] = (all, failed).
@@ -50,7 +51,7 @@ enum JournalStats {
         // Builds: one per project and commit, so the same broken commit tried five times is one failure.
         // Without a known commit, the project's failures count once.
         var tried = Set<String>(), failed: [String: String] = [:], good = Set<String>()
-        for e in o where !isPRMerge(e) && !isLockRefusal(e) {
+        for e in o {
             let project = e.platform.lowercased() + "|" + e.name
             let key = project + "|" + (e.sha ?? "")
             tried.insert(key)
@@ -100,6 +101,9 @@ enum JournalStats {
         let start = max(oldest, end.addingTimeInterval(-Double(days) * 86400))
         return max(1, min(days, Int((end.timeIntervalSince(start) / 86400).rounded(.up))))
     }
+    /// Whether the history reaches back before `end`: a span that ends before its first entry has no
+    /// figures, not zero deploys.
+    nonisolated static func covers(oldest: Date?, end: Date) -> Bool { oldest.map { $0 < end } ?? false }
     nonisolated static func dora(_ list: [JournalEntry], days: Int) -> Dora {
         let o = outcomes(list).sorted { $0.at < $1.at }
         let good = o.filter { $0.kind == .live || $0.kind == .forced }.count
@@ -146,7 +150,7 @@ enum JournalStats {
     /// price per build is unknown are left out.
     nonisolated static func costlyFailures(_ list: [JournalEntry], perBuild: (String) -> Double?) -> [(name: String, failed: Int, usd: Double)] {
         var n: [String: Int] = [:]
-        for e in list where e.kind == .failed && e.isVercel { n[e.name, default: 0] += 1 }
+        for e in outcomes(list) where e.kind == .failed && e.isVercel { n[e.name, default: 0] += 1 }
         return n.compactMap { name, c in perBuild(name).map { (name, c, Double(c) * $0) } }.sorted { $0.usd > $1.usd }
     }
 
@@ -154,7 +158,7 @@ enum JournalStats {
     /// and ids as "#", most often first. Shown with the projects they hit.
     nonisolated static func failureCauses(_ list: [JournalEntry]) -> [(cause: String, count: Int, projects: [String])] {
         var n: [String: (count: Int, projects: [String])] = [:]
-        for e in list where e.kind == .failed {
+        for e in outcomes(list) where e.kind == .failed {
             guard let c = cause(e.detail) else { continue }
             var v = n[c] ?? (0, [])
             v.count += 1; if !v.projects.contains(e.name) { v.projects.append(e.name) }
@@ -275,7 +279,7 @@ struct JournalStatsView: View {
             GridRow {
                 Text(""); Text(L("Now", "Jetzt")).bold(); Text(L("The \(days) days before", "Die \(days) Tage davor")).foregroundStyle(.secondary)
             }
-            GridRow { Text(L("Deploys a week", "Deploys pro Woche")); Text(fmt(d.perWeek)); Text(fmt(db.perWeek)).foregroundStyle(.secondary) }
+            GridRow { Text(L("Deploys a week", "Deploys pro Woche")); Text(fmt(d.perWeek)); Text(JournalStats.covers(oldest: oldest, end: now.addingTimeInterval(-Double(days) * 86400)) ? fmt(db.perWeek) : "–").foregroundStyle(.secondary) }
             GridRow { Text(L("Clean deploys", "Saubere Deploys")); Text(pct(JournalStats.cleanShare(p.recent))); Text(pct(JournalStats.cleanShare(p.before))).foregroundStyle(.secondary) }
             GridRow { Text(L("Failed or rolled back", "Fehlgeschlagen oder zurückgerollt")); Text(pct(d.failRate)); Text(pct(db.failRate)).foregroundStyle(.secondary) }
             GridRow { Text(L("Back to good (median)", "Wieder gut (Median)")); Text(dur(d.restoreMedian)); Text(dur(db.restoreMedian)).foregroundStyle(.secondary) }

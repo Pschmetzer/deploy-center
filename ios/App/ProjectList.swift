@@ -32,7 +32,7 @@ struct ProjectList: View {
             case .all: return L("All", "Alle")
             case .waiting: return L("Waiting", "Wartend")
             case .building: return L("Building", "Baut")
-            case .failed: return L("Failed", "Fehler")
+            case .failed: return L("Failed", "Fehlgeschlagen")
             case .vercel: return "Vercel"
             case .render: return "Render"
             }
@@ -185,7 +185,7 @@ struct ProjectList: View {
             Text(L("All", "Alle")).tag(Scope.all)
             Text(L("Waiting", "Wartet")).tag(Scope.waiting)
             Text(L("Building", "Baut")).tag(Scope.building)
-            Text(L("Failed", "Fehler")).tag(Scope.failed)
+            Text(L("Failed", "Fehlgeschlagen")).tag(Scope.failed)
         }
         .searchFocused($searchFocus)
         .searchSuggestions {
@@ -336,7 +336,7 @@ struct ProjectList: View {
         if !(vSize == .compact && AdaptiveLayout.summary(AdaptiveLayout.TextScale(typeSize)) == .row) {
             // The first heading of the screen looks like one (ui 134).
             let feed = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed)
-            Text(ListHeadline.line(store.projects, today: ListHeadline.today(feed))).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(ListHeadline.line(store.projects, today: ListHeadline.today(feed), stale: store.stale)).font(.headline).accessibilityAddTraits(.isHeader)
         }
         // Hidden projects are not counted; the PR number has a filter of its own (IDEEN-74 ui 170, 171, 187).
         Summary(store: store, active: scope, hidden: Set(store.projects.filter(away).map(\.key)), prsActive: query == "is:pr",
@@ -577,7 +577,7 @@ struct ProjectList: View {
                 Label(onlyChanged && scope == .all ? L("Nothing has changed", "Nichts hat sich geändert") : L("No match", "Kein Treffer"),
                       systemImage: onlyChanged && scope == .all ? "checkmark.circle" : "line.3.horizontal.decrease.circle")
             } description: {
-                Text(onlyChanged && scope == .all ? L("Everything is up to date.", "Alles ist aktuell.")
+                Text(onlyChanged && scope == .all ? store.projects.unreadNote(store.stale) ?? L("Everything is up to date.", "Alles ist aktuell.")
                                                   : L("No project matches this filter right now.", "Zu diesem Filter passt gerade kein Projekt."))
             } actions: {
                 Button { scope = .all; onlyChanged = false } label: { Label(L("Reset filter", "Filter zurücksetzen"), systemImage: "line.3.horizontal.decrease.circle") }
@@ -747,7 +747,7 @@ struct ProjectList: View {
                 Button(pinTitle(p)) { togglePin(p) }
                 if asks.canDeploy(p, store) { Button(L("Deploy …", "Deployen …")) { asks.deploy = p } }
                 if asks.canRollBack(p, store) { Button(L("Roll back …", "Zurückrollen …")) { asks.askRollback(p, store) } }
-                if let d = p.shownDomain, let url = URL(string: "https://" + d) {
+                if let d = p.shownDomain, let url = DetailStatus.domainURL(d) {
                     Button(L("Open domain", "Domain öffnen")) { openURL(url) }
                 }
                 if hideable(p) { Button(L("Hide until tomorrow morning", "Bis morgen früh ausblenden")) { hide(p) } }
@@ -801,7 +801,7 @@ struct ProjectList: View {
             }
             if !asks.canRollBack(p, store) { Text(store.offline ? L("Offline: rolling back is off.", "Offline: Zurückrollen ist aus.") : L("No earlier deploy known.", "Kein früherer Deploy bekannt.")) }
         }
-        if let d = p.shownDomain, let url = URL(string: "https://" + d) {
+        if let d = p.shownDomain, let url = DetailStatus.domainURL(d) {
             Button { menuUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
             Button { menuUsed(); Clip.copy(d) } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
         }
@@ -856,7 +856,7 @@ struct ProjectList: View {
 private struct DomainDrag: ViewModifier {
     let domain: String?
     func body(content: Content) -> some View {
-        if let d = domain, let url = URL(string: "https://" + d) { content.draggable(url) } else { content }
+        if let d = domain, let url = DetailStatus.domainURL(d) { content.draggable(url) } else { content }
     }
 }
 

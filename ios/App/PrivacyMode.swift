@@ -29,8 +29,11 @@ struct PrivacyMode: Equatable {
     static let hideAuthorsKey = "hideAuthors"
     /// The author as the screen shows it now, by the setting.
     static func shownAuthor(_ name: String, defaults: UserDefaults = .standard) -> String {
-        PrivacyMode(hideAuthors: defaults.bool(forKey: hideAuthorsKey)).author(name)
+        // "Hide names" hides people too.
+        PrivacyMode(hideAuthors: defaults.bool(forKey: hideAuthorsKey) || NameMask.on).author(name)
     }
+    /// A commit title as shown: nil while "Hide names" is on, as titles often name customers and projects.
+    static func shownTitle(_ title: String?, masked: Bool = NameMask.on) -> String? { masked ? nil : title }
     /// The commit text as shown: nil when commit texts are hidden.
     func commitText(_ text: String?) -> String? { hideCommitTexts ? nil : text }
 

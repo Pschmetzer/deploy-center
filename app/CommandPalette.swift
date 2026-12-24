@@ -92,6 +92,18 @@ enum PaletteAction: String, CaseIterable {
     case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, previewsList, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent, askState
     case repeatRun, pauseHour, pauseTomorrow, resumeUpdates, saveSelectionSet
 }
+extension PaletteAction {
+    /// Only shortcuts the menus and the window really have.
+    var shortcut: String? {
+        switch self {
+        case .reload: return "⌘R"
+        case .settings: return "⌘,"
+        case .failedOnly: return "⌥⌘F"
+        case .demoMode: return "⇧⌘D"
+        default: return nil
+        }
+    }
+}
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show, stop
     case fix, checkSite, summary, repo, compare, window
@@ -122,13 +134,15 @@ enum PaletteVerb: String, CaseIterable {
 }
 
 struct PaletteCommand: Identifiable {
-    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String), video(String), selectionSet(String) }
+    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String), video(String), selectionSet(String), settingsTab(SettingsTab), platformTab(String), deployRepo(String) }
     let id: String
     let title: String
     let detail: String?
     let symbol: String
     let texts: [String]
     let kind: Kind
+    /// The menu shortcut that does the same, shown beside the line so it is learnt on the way.
+    var shortcut: String? = nil
 }
 
 @MainActor
@@ -148,7 +162,7 @@ enum PaletteCommands {
     static func all(_ store: Store) -> [PaletteCommand] {
         var out: [PaletteCommand] = []
         func add(_ a: PaletteAction, _ en: String, _ de: String, _ symbol: String, detail: String? = nil) {
-            out.append(PaletteCommand(id: "action." + a.rawValue, title: L(en, de), detail: detail, symbol: symbol, texts: [en, de], kind: .action(a)))
+            out.append(PaletteCommand(id: "action." + a.rawValue, title: L(en, de), detail: detail, symbol: symbol, texts: [en, de], kind: .action(a), shortcut: a.shortcut))
         }
         let w = store.waiting
         // Observer mode (Settings → Team): like the window, nothing that deploys or rolls back.
@@ -191,6 +205,8 @@ enum PaletteCommands {
             out.append(PaletteCommand(id: "search." + q, title: L("Search: ", "Suche: ") + q, detail: nil, symbol: "bookmark", texts: [q, "search", "suche"], kind: .search(q)))
         }
         out += VideoProject.paletteCommands()
+        out += navigation(store)
+        if !looksOnly { out += repoTargets(store) }
         add(.previewLinks, "Copy preview links (Markdown)", "Vorschau-Links kopieren (Markdown)", "link")
         add(.previewsList, "Show all previews …", "Alle Vorschauen anzeigen …", "list.bullet.rectangle")
         add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
@@ -277,6 +293,41 @@ enum PaletteCommands {
                                       texts: ["\(w.en) \(name)", "\(w.de) \(name)"], kind: .project(.show, i)))
         }
         return out
+    }
+
+    /// "Settings: Claude" opens that tab; "Tab: Render" shows that platform in the window.
+    static func navigation(_ store: Store) -> [PaletteCommand] {
+        var out = SettingsTab.allCases.map { tab in
+            PaletteCommand(id: "settings." + tab.rawValue, title: L("Settings: ", "Einstellungen: ") + tab.title, detail: nil, symbol: "gearshape",
+                           texts: ["Settings: " + tab.title, "Einstellungen: " + tab.title, "settings \(tab.rawValue)"], kind: .settingsTab(tab))
+        }
+        let platforms = store.enabledProviders.filter { $0.platform != nil }
+        if platforms.count > 1 {
+            out += platforms.map { p in
+                PaletteCommand(id: "tab." + p.id, title: L("Tab: ", "Tab: ") + p.label, detail: nil, symbol: "rectangle.topthird.inset.filled",
+                               texts: ["Tab " + p.label, "show tab \(p.label)", "Tab \(p.label) zeigen"], kind: .platformTab(p.id))
+            }
+        }
+        return out
+    }
+
+    /// "Deploy repo acme/shop …": a repo with two projects or more that have something waiting.
+    static func repoTargets(_ store: Store) -> [PaletteCommand] {
+        let byRepo = Dictionary(grouping: store.enabledProviders.compactMap(\.platform).flatMap { store.items[$0] ?? [] }
+            .filter { $0.hasNewCommits && $0.deployable && !$0.state.isActive && !store.isHidden($0) }, by: { $0.repo ?? "" })
+        return byRepo.filter { !$0.key.isEmpty && $0.value.count > 1 }.sorted { $0.key < $1.key }.map { repo, items in
+            let name = Demo.mask(repo)
+            return PaletteCommand(id: "repo." + repo, title: L("Deploy repo \(name) …", "Repo \(name) deployen …"),
+                                  detail: L("\(items.count) projects wait", "\(items.count) Projekte warten"), symbol: "paperplane",
+                                  texts: ["deploy repo " + name, "Repo \(name) deployen"], kind: .deployRepo(repo))
+        }
+    }
+
+    /// ⇧↩ on a "deploy" line runs its "preview deploy" line instead: nil where no preview is offered. Pure.
+    static func previewTwin(of cmd: PaletteCommand, in all: [PaletteCommand]) -> PaletteCommand? {
+        guard case .project(.deploy, let item) = cmd.kind else { return nil }
+        let id = PaletteVerb.preview.rawValue + "|" + Store.key(item)
+        return all.first { $0.id == id }
     }
 
     /// Hidden projects that would match: the palette says they exist instead of "nothing found".
@@ -413,7 +464,7 @@ struct CommandPalette: View {
             }
             .frame(height: 340)
             Divider()
-            Text(L("↑ ↓ choose · ↩ run · esc close", "↑ ↓ wählen · ↩ ausführen · esc schließen"))
+            Text(L("↑ ↓ choose · ↩ run · ⇧↩ preview deploy · esc close", "↑ ↓ wählen · ↩ ausführen · ⇧↩ Vorschau-Deploy · esc schließen"))
                 .font(.caption).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 6)
                 .accessibilityHidden(true)
@@ -433,7 +484,8 @@ struct CommandPalette: View {
                 // An input method (Japanese, Chinese ...) is composing: Return and the arrows are its.
                 if let tv = w.firstResponder as? NSTextView, tv.hasMarkedText() { return e }
                 let code = Int(e.keyCode), chars = e.charactersIgnoringModifiers, control = e.modifierFlags.contains(.control)
-                let handled = MainActor.assumeIsolated { key(code, chars: chars, control: control) }
+                let shift = e.modifierFlags.contains(.shift)
+                let handled = MainActor.assumeIsolated { key(code, chars: chars, control: control, shift: shift) }
                 return handled ? nil : e
             }
         }
@@ -468,6 +520,7 @@ struct CommandPalette: View {
                 }
                 Spacer()
                 if let d = cmd.detail { Text(d).font(.caption).foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary).lineLimit(1) }
+                if let k = cmd.shortcut { Text(k).font(.caption.monospaced()).foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary) }
             }
             .foregroundStyle(selected ? Color.white : Color.primary)
             .padding(.horizontal, 10).padding(.vertical, 6)
@@ -491,12 +544,20 @@ struct CommandPalette: View {
     private static func isAsking(_ cmd: PaletteCommand) -> Bool {
         if case .project(let v, _) = cmd.kind { return v.asks }
         if case .action(.deployChanged) = cmd.kind { return true }
+        if case .deployRepo = cmd.kind { return true }
         return false
     }
 
     /// ↑ ↓ move the selection, Esc closes; everything else goes to the search field.
-    private func key(_ code: Int, chars: String?, control: Bool) -> Bool {
+    private func key(_ code: Int, chars: String?, control: Bool, shift: Bool) -> Bool {
         if code == kVK_Escape { dismiss(); return true }
+        if shift && (code == kVK_Return || code == kVK_ANSI_KeypadEnter) {
+            guard let current = results.first(where: { $0.id == selection }) ?? results.first,
+                  case .project(.deploy, _) = current.kind else { return false }
+            // Without a preview on offer the key does nothing: it must never fall through to the live deploy.
+            if let preview = PaletteCommands.previewTwin(of: current, in: commands) { run(preview) }
+            return true
+        }
         guard let step = paletteStep(code: code, chars: chars, control: control) else { return false }
         move(step)
         return true
@@ -790,6 +851,22 @@ struct CommandPaletteHost: ViewModifier {
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")
             }
         case .video(let path): openWindow(id: "video", value: path)
+        case .settingsTab(let tab):
+            SettingsNav.prepare(tab)
+            NSApp.activate(ignoringOtherApps: true); openSettings()
+        case .deployRepo(let repo):
+            guard !store.observer else { refuse(nil); return }
+            // Only these get ticked, then the footer's own question, as for any tick. Platforms with a tab only,
+            // like "deploy all": a ticked project on a switched-off one would deploy unseen.
+            let keys = store.enabledProviders.compactMap(\.platform).flatMap { store.items[$0] ?? [] }
+                .filter { $0.repo == repo && $0.hasNewCommits && $0.deployable && !$0.state.isActive && !store.isHidden($0) }.map(Store.key)
+            guard !keys.isEmpty else { return }
+            Platform.allCases.forEach { store.clearSelection($0) }
+            store.applySelectionSet(SelectionSets.Set(name: repo, keys: keys))
+            PaletteCenter.shared.ask("confirmSelected")
+        case .platformTab(let id):
+            UserDefaults.standard.set(false, forKey: "showAll")
+            UserDefaults.standard.set(id, forKey: "lastPlatform")
         case .selectionSet(let name):
             guard !store.observer, let set = SelectionSets.load().first(where: { $0.name == name }) else { return }
             let r = store.applySelectionSet(set)

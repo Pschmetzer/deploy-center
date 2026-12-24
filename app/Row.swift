@@ -9,6 +9,7 @@ struct Row: View {
     var showPlatform = false
     /// An earlier row of the repo header shows the same commits and PRs: say so, do not repeat the numbers.
     var sharedChanges = false
+    var deployedBy: String? = nil   // only where more than one person deploys: `teamDeployer`
     var cost: Double? = nil
     var perBuild: Double? = nil
     var pinned = false
@@ -67,7 +68,7 @@ struct Row: View {
     var slower: Int? = nil
     var slowerTimes: (last: Int, usual: Int)? = nil
     let toggle: () -> Void
-    /// Settings → General: less space between rows (FEA-130).
+    /// Settings → General: one line per project (FEA-130).
     @AppStorage("compactRows") private var compact = false
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColour
 
@@ -98,6 +99,11 @@ struct Row: View {
 
     var body: some View { forVoiceOver(layout) }
 
+    /// The row's texts: under each other, or in the compact view side by side, one line per project.
+    private var lines: AnyLayout {
+        compact ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+    }
+
     private var layout: some View {
         HStack(spacing: 12) {
             Button(action: toggle) {
@@ -110,7 +116,8 @@ struct Row: View {
             .disabled(!item.deployable || item.state.isActive || readOnly)
             .opacity(readOnly ? 0 : 1)
             .accessibilityHidden(readOnly)
-            .help(!item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
+            .help(item.kind == "cron_job" ? L("Render has no deploy for cron jobs.", "Render hat für Cron-Jobs keinen Deploy.")
+                  : !item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
                                        "Deploy Center kann dieses Projekt nicht deployen (keine Git-Quelle, aus der es bauen kann)")
                   : item.state.isActive ? L("A deploy is running", "Ein Deploy läuft gerade") : "")
             .accessibilityLabel(Demo.mask(item.name))
@@ -119,11 +126,11 @@ struct Row: View {
             if let symbol {
                 Text(symbol).font(.system(size: 24)).frame(width: 34, height: 34).accessibilityHidden(true)
             } else {
-                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name))
+                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name), repo: Demo.on ? nil : item.repo)
             }
 
             // "3 minutes ago" is kept fresh by one timer around the whole list, not one per row.
-            VStack(alignment: .leading, spacing: 3) {
+            lines {
                 HStack(spacing: 6) {
                     if pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true) }  // "pinned" is in `spoken`
                     if let c = colorTag { Circle().fill(Self.tagColor(c)).frame(width: 8, height: 8).accessibilityHidden(true) }
@@ -160,7 +167,7 @@ struct Row: View {
                    Self.matches(item.detail, search) {
                     Text(highlighted(item.detail)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
-                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary).lineLimit(2).help(note) }
+                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary).lineLimit(compact ? 1 : 2).help(note) }
                 // One figure per row; the rest is in the tooltip and for VoiceOver.
                 HStack(spacing: 6) {
                     keyFigure
@@ -233,6 +240,7 @@ struct Row: View {
                 }
                 reasonLine
             }
+            .lineLimit(compact ? 1 : nil)
 
             Spacer()
 
@@ -322,7 +330,7 @@ struct Row: View {
     @ViewBuilder private var reasonLine: some View {
         switch item.state {
         case .failed(let m) where !m.isEmpty:
-            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(compact ? 1 : 2)
                 .help(LogTools.maskSecrets(Demo.scrub(m, items: [item])))
         case .skipped(let m) where !m.isEmpty:
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -330,16 +338,18 @@ struct Row: View {
         default:
             if let e = earlierError {
                 let shown = LogTools.maskSecrets(Demo.scrub(e, items: [item]))
-                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(compact ? 1 : 2)
                     .help(L("From an earlier run:\n", "Aus einem früheren Lauf:\n") + shown)
             }
             if !item.deployable {
                 HStack(spacing: 6) {
-                    Text(L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
+                    Text(item.kind == "cron_job" ? L("Cron job: each run takes the newest commit by itself", "Cron-Job: jeder Lauf nimmt selbst den neuesten Commit")
+                         : L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         // On a small window the line wraps instead of being cut off; the tooltip says why.
-                        .help(L("Deploy Center builds from a Git source (GitHub or GitLab). This project has none it can use.",
-                                "Deploy Center baut aus einer Git-Quelle (GitHub oder GitLab). Dieses Projekt hat keine, die es nutzen kann."))
+                        .help(item.kind == "cron_job" ? L("Render has no deploy for cron jobs.", "Render hat für Cron-Jobs keinen Deploy.")
+                              : L("Deploy Center builds from a Git source (GitHub or GitLab). This project has none it can use.",
+                                  "Deploy Center baut aus einer Git-Quelle (GitHub oder GitLab). Dieses Projekt hat keine, die es nutzen kann."))
                     if let onLinkRepo, item.repo == nil {
                         Button(L("Link repo …", "Repo verknüpfen …"), action: onLinkRepo).buttonStyle(.link).font(.caption)
                             .help(L("Tell Deploy Center which repo this project is, to see its commits. Stays on this Mac; it does not make the project deployable.",
@@ -348,6 +358,13 @@ struct Row: View {
                 }
             }
         }
+    }
+
+    /// Who made the last deploy, when the platform's list shows deploys by more than one person;
+    /// alone at it, a name on every row says nothing.
+    static func teamDeployer(_ by: String?, among all: [String?]) -> String? {
+        guard let by, !by.isEmpty, Set(all.compactMap { $0 }.filter { !$0.isEmpty }).count > 1 else { return nil }
+        return by
     }
 
     /// The error to show under a row whose newest deploy failed before this run (after a restart,
@@ -456,8 +473,9 @@ struct Row: View {
                 .help(Self.waitingText(item))
         case .waiting:
             HStack(spacing: 4) {
+                // One loud value: the age once it is a week, else the count.
                 opensDetails(Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
-                    .font(.caption.weight(.semibold)))
+                    .font(.caption.weight(Self.waitingDays(item) == nil ? .semibold : .regular)))
                 // A backlog of a week or more should not look like this morning's merge.
                 if let days = Self.waitingDays(item) {
                     Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
@@ -608,6 +626,8 @@ struct Row: View {
             return L("\(c) \(c == 1 ? "commit" : "commits"), at least \(prs) \(prs == 1 ? "PR" : "PRs") waiting",
                      "\(c) \(c == 1 ? "Commit" : "Commits"), mindestens \(prs) \(prs == 1 ? "PR wartet" : "PRs warten")")
         }
+        // As many pull requests as commits (squash merges): one number says both.
+        if prs == c { return L("\(prs) \(prs == 1 ? "PR" : "PRs") waiting", "\(prs) \(prs == 1 ? "PR wartet" : "PRs warten")") }
         let commits = L("\(c) \(c == 1 ? "commit" : "commits")", "\(c) \(c == 1 ? "Commit" : "Commits")")
         return prs > 0 ? commits + " · " + L("\(prs) \(prs == 1 ? "PR" : "PRs") waiting", "\(prs) \(prs == 1 ? "PR wartet" : "PRs warten")")
                        : commits + L(" waiting", c == 1 ? " wartet" : " warten")
@@ -704,7 +724,7 @@ struct Row: View {
                 } else {
                     Circle().fill(ok ? Color.good : failed ? Color.red : look == .cancelled ? Color.secondary : Color.orange).frame(width: 7, height: 7)
                 }
-                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (ok || (saidRight && failed) ? "" : " · " + (item.failReason ?? Self.stateText(s))))
+                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (Demo.person(deployedBy).map { L(" by ", " von ") + $0 } ?? "") + (ok || (saidRight && failed) ? "" : " · " + (item.failReason ?? Self.stateText(s))))
                     .font(.caption).foregroundStyle(.secondary)
                 if failed, !saidRight, let showLog {
                     Button(action: showLog) { Image(systemName: "text.alignleft").font(.caption2) }
@@ -712,7 +732,7 @@ struct Row: View {
                         .accessibilityLabel(L("Build log", "Build-Log"))
                 }
             }
-            .help(lastDeployHelp(at))
+            .help((failed ? L("The last build failed", "Der letzte Build ist fehlgeschlagen") + "\n" : "") + lastDeployHelp(at))
         } else if item.anyFailure {
             HStack(spacing: 4) {
                 Label(L("First deploy failed", "Erster Deploy fehlgeschlagen"), systemImage: "xmark.circle.fill")
@@ -975,9 +995,9 @@ struct AgentChips: View {
     private func label(_ a: RowAutofix) -> String {
         if let fire {
             switch a {
-            case .fixing: return fire.progressText()
+            case .fixing: return fire.progressText(autoMerge: AutofixMenuSection.autoMergeOn)
             // With the age; "see the session" only when there is one to see.
-            case .noPR(let u): return u == nil && !fire.isLocal ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText()
+            case .noPR(let u): return u == nil && !fire.isLocal ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText(autoMerge: AutofixMenuSection.autoMergeOn)
             default: break
             }
         }
@@ -985,7 +1005,7 @@ struct AgentChips: View {
     }
     /// Steps, error and commit; else the short reason. In demo mode not the hand-over's error: it names the project.
     private func tip(_ a: RowAutofix, link: URL? = nil) -> String {
-        var lines: [String] = Demo.on ? [] : fire?.detailLines() ?? []
+        var lines: [String] = Demo.on ? [] : fire?.detailLines(autoMerge: AutofixMenuSection.autoMergeOn) ?? []
         if lines.isEmpty, let h = Self.help(a) { lines.append(h) }
         if let link { lines.append(L("Click: ", "Klick: ") + link.absoluteString) }
         return LogTools.maskSecrets(lines.joined(separator: "\n"))

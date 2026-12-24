@@ -107,7 +107,7 @@ extension AutofixReport.Fire {
     }
 
     /// The four steps, ticked as far as they got, then the error and the commit: the tooltip and the detail view.
-    func detailLines(now: Date = Date(), failedNow: Bool? = nil) -> [String] {
+    func detailLines(now: Date = Date(), failedNow: Bool? = nil, autoMerge: Bool = false) -> [String] {
         let o = outcome(now: now, failedNow: failedNow)
         let hasPR: Bool, merged: Bool, live: Bool
         switch o {
@@ -123,7 +123,7 @@ extension AutofixReport.Fire {
             "\(mark(hasPR)) " + (prNumber.map { L("2. Fix PR #\($0)", "2. Fix-PR #\($0)") } ?? L("2. Fix PR (none yet)", "2. Fix-PR (noch keiner)")),
             "\(mark(merged)) " + L("3. Merged", "3. Gemergt"),
             "\(mark(live || o == .greenAgain)) " + L("4. Live / green again", "4. Live / wieder grün"),
-            "→ " + progressText(now: now, failedNow: failedNow),
+            "→ " + progressText(now: now, failedNow: failedNow, autoMerge: autoMerge),
         ]
         if let e = error, !e.isEmpty { lines.append(L("Build log: ", "Build-Log: ") + Self.clipped(e, 600)) }
         if let s = sha, !s.isEmpty { lines.append(L("Commit: ", "Commit: ") + String(s.prefix(7))) }
@@ -165,9 +165,9 @@ struct AutofixMenuSection: View {
                 Menu("Autofix: " + Self.headline(recent) { Self.failedNow($0, store) }) {   // "Autofix" in both languages; headline is L()
                     ForEach(recent) { f in
                         let red = Self.failedNow(f, store)
-                        let line = Demo.mask(f.project) + " — " + f.progressText(failedNow: red, autoMerge: PRsWatch.shared.report?.settings?.autoMerge == true)
+                        let line = Demo.mask(f.project) + " — " + f.progressText(failedNow: red, autoMerge: Self.autoMergeOn)
                         if let u = f.link {
-                            Button(line) { SafeLink.open(u) }.help(f.detailLines(failedNow: red).joined(separator: "\n"))
+                            Button(line) { SafeLink.open(u) }.help(f.detailLines(failedNow: red, autoMerge: Self.autoMergeOn).joined(separator: "\n"))
                         } else {
                             Text(line)
                         }
@@ -181,6 +181,9 @@ struct AutofixMenuSection: View {
             }
         }
     }
+
+    /// The setting that decides what "PR open" means next: merged by itself, or waiting for you.
+    static var autoMergeOn: Bool { PRsWatch.shared.report?.settings?.autoMerge == true }
 
     /// Is the fire's project red right now? nil when the row is not known.
     static func failedNow(_ f: AutofixReport.Fire, _ store: Store) -> Bool? {

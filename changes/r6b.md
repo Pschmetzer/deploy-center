@@ -1,0 +1,6 @@
+- iPhone: a Control Center control shows whether the speed mode is on. Widgets name who looks after a failed project.
+- Mac: a weekly minimum of deploys as a goal; projects show the repo folder they build from and link the others of the same repo.
+- Spotlight finds projects by repo, domain and branch too. Rows without an icon show up to two initials.
+- Before finished sessions are archived, unpushed work in their folders is named. The waiting reminder says for how many days.
+- The menu says when lists reload less often and why; the guard shows what a project's builds cost, and a cost jump what the history knows.
+- The settings file now takes notes, pins and project colors to another Mac.

@@ -19,8 +19,8 @@ enum StatusAlerts {
             if repo.newLeaks > 0, !seen.contains("nightly-leak:" + stamp) {
                 out.append(("nightly-leak:" + stamp,
                             L("New secret leak in \(repo.repo)", "Neues Secret-Leak in \(repo.repo)"),
-                            L("\(repo.newLeaks) new leak(s) in the nightly check. Open Settings → Claude → Nightly check.",
-                              "\(repo.newLeaks) neue(s) Leak(s) in der nächtlichen Prüfung. Einstellungen → Claude → Nächtliche Prüfung öffnen.")))
+                            L("\(repo.newLeaks) new leak(s) in the nightly check. Open \(SettingsTab.claude.path) → Nightly check.",
+                              "\(repo.newLeaks) neue(s) Leak(s) in der nächtlichen Prüfung. \(SettingsTab.claude.path) → Nächtliche Prüfung öffnen.")))
             }
             if repo.newFindings > 0, !seen.contains("nightly-find:" + stamp) {
                 out.append(("nightly-find:" + stamp,

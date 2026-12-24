@@ -11,6 +11,8 @@ enum PageWeight {
             let total: Int
             let js: Int
             let sincePrevious: Int?
+            /// Why the site could not be measured properly ("answers 500"): its bytes are no figure then.
+            var problem: String? = nil
         }
         let sites: [Site]
     }
@@ -31,11 +33,39 @@ enum PageWeight {
     /// True while a run is going: a second one would only repeat the wait. Main actor only.
     @MainActor private static var running = false
 
-    /// Only a run that measured a page counts as done. Pure.
-    static func measured(_ r: Report?) -> Bool { r?.sites.contains { $0.total > 0 } ?? false }
+    /// Only a run that measured a page properly counts as done. Pure.
+    static func measured(_ r: Report?) -> Bool { r?.sites.contains { $0.total > 0 && $0.problem == nil } ?? false }
+
+    /// The script's reason in the app's language; one it does not know as it is. Pure.
+    static func reason(_ problem: String) -> String {
+        if problem == "no answer" { return L("no answer", "keine Antwort") }
+        if problem.hasPrefix("answers ") { return L(problem, "antwortet " + String(problem.dropFirst(8))) }
+        if let n = problem.split(separator: " ").first.flatMap({ Int($0) }), problem.hasSuffix("did not load") {
+            return L(problem, n == 1 ? "1 Datei lud nicht" : "\(n) Dateien luden nicht")
+        }
+        return problem
+    }
+
+    /// " Not measured properly: shop (answers 500)."; empty when every site was. Pure.
+    static func problems(_ r: Report) -> String {
+        let bad = r.sites.filter { $0.problem != nil }
+        guard !bad.isEmpty else { return "" }
+        let list = bad.prefix(3).map { "\(Demo.mask($0.project)) (\(reason($0.problem ?? "")))" }.joined(separator: ", ")
+            + (bad.count > 3 ? " …" : "")
+        return L("Not measured properly: \(list)", "Nicht richtig gemessen: \(list)")
+    }
 
     /// The toast after measuring: the biggest growth since the last run, else the heaviest page. Pure.
     static func line(_ r: Report?) -> String {
+        guard let r else { return figures(nil) }
+        let bad = problems(r)
+        if bad.isEmpty { return figures(r) }
+        return measured(r) ? figures(r) + ". " + bad : bad
+    }
+
+    /// The sentence about the sites that were measured properly. Pure.
+    private static func figures(_ report: Report?) -> String {
+        let r = report.map { Report(sites: $0.sites.filter { $0.problem == nil }) }
         guard let r, let heaviest = r.sites.first(where: { $0.total > 0 }) else {
             return L("Could not measure the pages. In the terminal: deploys page-weight", "Die Seiten ließen sich nicht messen. Im Terminal: deploys page-weight")
         }

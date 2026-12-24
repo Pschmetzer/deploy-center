@@ -43,6 +43,7 @@ changed
 changelog
 changes
 checklist
+checkpoint
 ci
 ci-health
 ci-minutes
@@ -82,6 +83,7 @@ deps-drift
 deputies
 desktop-sessions
 details
+dev
 diff
 diff-check
 digest
@@ -235,6 +237,9 @@ release-name
 release-page
 release-train
 remote
+render-expiry
+render-failures
+render-maintenance
 repeat-failures
 repo-access
 repo-check
@@ -248,7 +253,6 @@ review-queue
 revive
 risk
 rollback-drill
-rollback-prs
 route-check
 rules
 runtimes
