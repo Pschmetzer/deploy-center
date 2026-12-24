@@ -44,13 +44,13 @@ git -C "$tmp/code/mac" push -q origin main
 git -C "$tmp/code/mac" fetch -q origin
 printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
 
-# GitHub: one open pull request in acme/shop works on the CSV export; one from a stranger's fork names the sitemap
+# GitHub: one open pull request in acme/shop (renamed to acme/store) works on the CSV export; one from a stranger's fork names the sitemap
 cat > "$tmp/bin/gh" <<SH
 #!/bin/bash
 echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
-  *"repos/acme/shop/pulls"*) printf '%s' '[{"title":"Orders export","head":{"ref":"claude/csv","repo":{"full_name":"Acme/Shop"}},"body":"Export orders as CSV for the accountant, with dates"},
-    {"title":"Add a sitemap for the product pages","head":{"ref":"patch-1","repo":{"full_name":"mallory/shop"}},"body":null}]' ;;
+  *"repos/acme/shop/pulls"*) printf '%s' '[{"title":"Orders export","head":{"ref":"claude/csv","repo":{"full_name":"acme/store"}},"base":{"repo":{"full_name":"acme/store"}},"body":"Export orders as CSV for the accountant, with dates"},
+    {"title":"Add a sitemap for the product pages","head":{"ref":"patch-1","repo":{"full_name":"mallory/shop"}},"base":{"repo":{"full_name":"acme/store"}},"body":null}]' ;;
   *) exit 0 ;;
 esac
 SH
@@ -201,7 +201,7 @@ expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dis
 cp "$tmp/bin/gh" "$tmp/gh.small"
 cat > "$tmp/bin/gh" <<'SH'
 #!/bin/bash
-case "$*" in *pulls*) printf '[{"head":{"ref":"b","repo":{"full_name":"acme/shop"}},"title":"t","body":"'; head -c 3000000 /dev/zero | tr '\0' 'x'; printf ' export orders as csv for the accountant"}]' ;; esac
+case "$*" in *pulls*) printf '[{"head":{"ref":"b","repo":{"full_name":"acme/shop"}},"base":{"repo":{"full_name":"acme/shop"}},"title":"t","body":"'; head -c 3000000 /dev/zero | tr '\0' 'x'; printf ' export orders as csv for the accountant"}]' ;; esac
 SH
 big="$("$D" dispatch list --json 2>"$tmp/big.err")"
 expect "queue: very long pull request texts" "$(jq '[.[] | select(.status == "pr")] | length' <<<"$big"):$(grep -c . "$tmp/big.err")" "1:0"

@@ -148,10 +148,11 @@ dispatch_places() {
 
 # dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies). Only
 # those whose branch is in the repo itself: a stranger's fork must not claim a task and so keep it from being started.
+# Compared with the base repo GitHub names, not with <slug>: a renamed repo still answers under its old one.
 dispatch_prs() {
   [ -n "$1" ] || return 0
   gh api "repos/$1/pulls?state=open&per_page=100" </dev/null 2>/dev/null \
-    | jq -r --arg r "$1" '.[] | select((.head.repo.full_name // "" | ascii_downcase) == ($r | ascii_downcase)) | "\(.title)\n\(.head.ref)\n\(.body // "")"' 2>/dev/null \
+    | jq -r '.[] | select(.head.repo.full_name != null and .head.repo.full_name == .base.repo.full_name) | "\(.title)\n\(.head.ref)\n\(.body // "")"' 2>/dev/null \
     | tr '[:upper:]' '[:lower:]'
 }
 
