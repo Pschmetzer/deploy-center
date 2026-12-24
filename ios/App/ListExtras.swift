@@ -65,6 +65,8 @@ struct NoteSection: View {
                 guard !Task.isCancelled else { return }
                 save()
             }
+            // The end is seen while typing, not cut off silently at saving.
+            .onChange(of: text) { _, t in if t.count > ProjectNotes.limit { text = String(t.prefix(ProjectNotes.limit)) } }
             .onChange(of: focused) { _, now in if !now { save() } }
             .onDisappear { save() }
             // A settings file read while the project is open brings its own notes: shown, not overwritten.
