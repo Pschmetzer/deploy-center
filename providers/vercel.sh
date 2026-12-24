@@ -678,20 +678,6 @@ vercel_rollback() {
   else jq -nc --arg i "$prev" '{id:$i, state:"ROLLING_BACK", phase:"building"}'; fi
 }
 
-# vercel_logs <project> <lines> [deployId]: the end of a build log (newest production by default).
-vercel_logs() {
-  local p="$1" n="${2:-80}" d="${3:-}"
-  # jq's .[-0:] is the whole array: 0 lines must not print the whole log.
-  case "$n" in ''|*[!0-9]*|0) die "lines must be a number, 1 or more";; esac
-  [ -n "$d" ] || d="$(vercel_call "/v6/deployments?app=$(vuri "$p")&limit=1&target=production" \
-    | jq -r 'if (.deployments | type) == "array" then .deployments[0].uid // empty else error("no list") end')" \
-    || die "Vercel: could not read the deployments of $p"
-  [ -n "$d" ] || die "No deployment of $p"
-  case "$d" in *[!A-Za-z0-9_-]*) die "Vercel: \"$d\" is not a deployment id" ;; esac
-  vercel_call "/v3/deployments/$d/events?builds=1&direction=backward&limit=2000" \
-    | jq -r --argjson n "$n" 'sort_by(.created) | map(.payload.text // .text // "" | select(test("\\S"))) | .[-$n:][]'
-}
-
 # The team's slug, or a personal account's user name: the path of the dashboard pages. Kept with the
 # team it belongs to in vercel-slug, so a list asks once and a team change asks again. Empty when unknown.
 vercel_slug() {
