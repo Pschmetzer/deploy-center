@@ -697,6 +697,8 @@ struct JournalView: View {
                     Pasteboard.copy(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub))
                 }.disabled(shown.isEmpty)
                 Button(L("Save as CSV …", "Als CSV sichern …")) { save() }.disabled(shown.isEmpty)
+                // Not in demo mode: the CLI would show this Mac's real log.
+                if !Demo.on { AuditImportsButton() }
                 Menu(L("Markdown", "Markdown")) {
                     Button(L("Copy the list as a table", "Liste als Tabelle kopieren")) { copy(JournalStats.markdown(shown, mask: Demo.mask, scrub: scrub)) }
                     Button(L("Copy this month's report", "Bericht dieses Monats kopieren")) { copy(JournalStats.monthReport(entries, mask: Demo.mask)) }
