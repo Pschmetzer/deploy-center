@@ -219,6 +219,13 @@ struct DeployHistoryView: View {
                     Button(L("Live again …", "Wieder live …"), systemImage: "arrow.uturn.backward") { again = r }.disabled(!canGo)
                     if let blocked { Text(blocked) }
                 }
+                if let s = r.sha { Button(L("Copy commit", "Commit kopieren"), systemImage: "doc.on.doc") { Clip.copy(s) } }
+                if let u = DetailCommits.commitURL(repo: project.foreignRepo ? nil : project.repo, sha: r.sha) {
+                    Link(destination: u) { Label(L("Open commit on GitHub", "Commit auf GitHub öffnen"), systemImage: "arrow.up.right.square") }
+                }
+                if !store.demo, let u = project.dashboardURL { Link(destination: u) { Label(L("Open dashboard", "Dashboard öffnen"), systemImage: "safari") } }
+            } preview: {
+                LogPreview(projectKey: project.key, deploy: r.id) { row(r, typical: typical) }
             }
             .accessibilityActions {
                 if canGo { Button(L("Make live again", "Wieder live schalten")) { again = r } }
@@ -395,6 +402,24 @@ struct DeployHistoryView: View {
         if let a = r.at { parts.append(relative(a)) }
         if let s = r.sha { parts.append(L("commit ", "Commit ") + LogLines.spelled(String(s.prefix(7)))) }
         return parts.joined(separator: ", ") + (r.title.map { ": " + $0 } ?? "")
+    }
+}
+
+/// The long press: the row with the end of its saved log, if one is on the phone. Nothing is read from a host.
+private struct LogPreview<Row: View>: View {
+    let projectKey: String
+    let deploy: String
+    @ViewBuilder let row: () -> Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            row()
+            if let log = LogCache.load(projectKey, deploy: deploy) {
+                Text(verbatim: log.lines.suffix(8).joined(separator: "\n")).font(.caption2.monospaced()).lineLimit(8)
+            }
+        }
+        .padding()
+        .frame(idealWidth: 340, alignment: .leading)
     }
 }
 
