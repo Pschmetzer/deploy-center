@@ -3,7 +3,7 @@
 Words used in the app, the CLI and these docs.
 
 ## Speed mode
-`deploys speed`: runs the pull request rounds without the five-minute pause, in parallel. After a round that merged something it deploys the changed projects and lets Autofix work on failed builds, unless you switch those off. Off by default.
+`deploys speed`: runs the pull request rounds without the five-minute pause, in parallel. After a round that merged something it lets Autofix work on failed builds, unless you switch that off, and deploys the changed projects only with `deploys speed set deploy on`. Off by default.
 
 ## Performance guard
 `deploys perf`: watches memory, swap and CPU, and holds back heavy work (builds, scans, rounds) while the Mac is short of them. The app calls this the load brake.

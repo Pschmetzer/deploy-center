@@ -171,11 +171,11 @@ There are two ways a failed build gets fixed, and they do not compete:
 | Starts | when you run `/deploy-center:deploys-fix <project>` or ask Claude | by itself, `deploys autofix` every 10 minutes on your Mac |
 | Runs | in the Claude Code session you are in, in your checkout | in a Claude Code routine in the cloud |
 | Result | a fix in your working tree; you commit and push | a pull request on `claude/autofix-<project>-<sha>` |
-| Deploys | never; you ship with `/deploy-center:deploys-ship` | never; after you merge, you get a notification and deploy |
+| Deploys | never; you ship with `/deploy-center:deploys-ship` | its merged fix, while the build is still red; otherwise you get a notification and deploy |
 
 If Autofix already opened a PR for the failure, the skill tells Claude to look for the open
-`autofix(<project>)` PR instead of fixing the same thing twice. Either way, the last step is the
-same: you say yes, then it goes live.
+`autofix(<project>)` PR instead of fixing the same thing twice. In your session, nothing goes live
+until you say yes.
 
 ## How the sessions' pull requests fare: `deploys claude-quality`
 

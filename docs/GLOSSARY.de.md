@@ -3,7 +3,7 @@
 Die deutsche Fassung von [GLOSSARY.md](GLOSSARY.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
 ## Speed-Modus
-`deploys speed`: führt die PR-Runden ohne die fünfminütige Pause parallel aus. Nach einer Runde, die etwas gemergt hat, deployt er die geänderten Projekte und lässt Autofix fehlgeschlagene Builds bearbeiten, außer du schaltest das aus. Standardmäßig aus.
+`deploys speed`: führt die PR-Runden ohne die fünfminütige Pause parallel aus. Nach einer Runde, die etwas gemergt hat, lässt er Autofix fehlgeschlagene Builds bearbeiten, außer du schaltest das aus, und deployt die geänderten Projekte nur mit `deploys speed set deploy on`. Standardmäßig aus.
 
 ## Lastbremse
 `deploys perf`: beobachtet Speicher, Swap und CPU und hält schwere Arbeit (Builds, Scans, Runden) zurück, solange dem Mac das davon knapp ist.
