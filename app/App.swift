@@ -823,7 +823,7 @@ struct DeployCenterApp: App {
                             if let days { let r = DeepLink.reportSettings(days: days); UserDefaults.standard.set(r.choice, forKey: "reportDays"); UserDefaults.standard.set(r.custom, forKey: "reportCustomDays") }
                             openWindow(id: "report")
                         case .costs: store.openSettings(.costs); return
-                        case .control: openWindow(id: "control")
+                        case .control: SessionControlStore.shared.marked = DeepLink.session(url); openWindow(id: "control")
                         case .hub: openWindow(id: "hub")
                         case .prs: store.openSettings(.deploy, anchor: "prs"); return
                         case .journal(let project):

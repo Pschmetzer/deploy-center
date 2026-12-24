@@ -773,6 +773,7 @@ final class Store: ObservableObject {
             UserDefaults.standard.set(true, forKey: "migratedCacheV2")
         }
         Journal.migrate()
+        Notify.record = { [weak self] m in if let list = Message.noting(m, in: self?.messages ?? []) { self?.messages = list } }
         // The Cancel of the rollback countdown (see countDownToRollback).
         NotifyRouter.shared.install()
         AwayWatch.shared.start(self)
@@ -1266,8 +1267,8 @@ final class Store: ObservableObject {
         let title = L("Auto-deploy is on again for \(name)", "Auto-Deploy ist wieder an bei \(name)")
         let body = L("Every push builds again (costs build minutes).", "Jeder Push baut wieder (kostet Build-Minuten).")
         log(Message(date: Date(), text: title, ok: false))
-        guard !observer else { Notify.post(title, body, project: item.name); show(Toast(text: title, ok: false)); return }
-        Notify.post(title, body, project: item.name, key: key, autoOn: true)
+        guard !observer else { Notify.post(title, body, project: item.name, listed: false); show(Toast(text: title, ok: false)); return }
+        Notify.post(title, body, project: item.name, key: key, autoOn: true, listed: false)
         show(Toast(text: title, ok: false, undoLabel: L("Turn off", "Ausschalten"), undo: { [weak self] in self?.turnOffAutoDeploy(key: key) }))
     }
     /// "Turn off" from the toast or the notification, by `Store.key`.
@@ -1705,7 +1706,7 @@ final class Store: ObservableObject {
         let title = LogTools.maskSecrets(Demo.scrub(title, items: all)), body = LogTools.maskSecrets(Demo.scrub(body, items: all))
         // The project ran again: a second reminder of its last failure is no longer true.
         if let key { Notify.dropEscalations(key) }
-        Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent, unknown: unknown)
+        Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent, unknown: unknown, listed: false)
         // `unknown`: the end of the run could not be read; no task and no "Retry" for something that may be live.
         if !ok, !unknown, let key { TaskTriggers.failed(repo: item(key: key)?.repo) }
         show(Toast(text: title, ok: ok, undoLabel: undoLabel, undo: undo, project: row ?? key), logged: true)
