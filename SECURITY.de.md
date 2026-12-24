@@ -72,6 +72,7 @@ Alles davon ist aus, bis du es einschaltest:
 | Ablaufdaten der Domains (`deploys domains-expiry`, „Prüfen“ in der App, einmal am Tag fürs iPhone, wenn die Verbindung an ist): die registrierten Domainnamen | `rdap.org`, das an die Registry weiterleitet | `curl` über HTTPS |
 | `deploys new-deps`: die Namen der Pakete, die der wartende Code neu einbindet | `registry.npmjs.org` | `curl` über HTTPS; nur wenn du es ausführst |
 | `deploys backup-check`: die Projekt-Kennung bei Supabase oder die Datenbank-ID bei Render | `api.supabase.com` oder `api.render.com` | ein GET mit `curl` über HTTPS, `SUPABASE_ACCESS_TOKEN` oder `RENDER_API_KEY` über stdin; nur wenn du es ausführst |
+| Fertige Cloud-Sitzungen archivieren (standardmäßig an, sobald du dich dort angemeldet hast): die Klicks in deiner Sitzungsliste | `claude.ai` | der eingebaute Claude-Browser der App mit deiner Anmeldung, einmal pro Stunde, und `deploys claude` |
 | Eine tägliche Zusammenfassung mit Projektnamen und Anzahlen | der Webhook, den du in `DEPLOYS_NOTIFY_URL` setzt | `integrations/notify/notify.sh`, nur wenn du es ausführst |
 | Der Agenten-Digest: Projektnamen, Commit-Titel und -Autoren, PR-Titel, Risikohinweise | der Webhook, den du setzt, und ein Issue in einem deiner GitHub-Repos | `integrations/digest/`, nur wenn du es ausführst (meist aus deinem eigenen GitHub-Workflow) |
 
@@ -155,6 +156,10 @@ Nimm ein Vercel-Token nur fürs Telefon und einen Render-Key, den du widerrufen 
 | `clean` (`com.`) | löscht um 04:30 Build-Ordner in alten Worktrees, wenn die Platte knapp ist | `deploys clean schedule off` |
 
 Alle auf einmal entfernen: wie in [UNINSTALL.de.md](docs/UNINSTALL.de.md) beschrieben.
+
+Die Mac-App selbst **archiviert außerdem einmal pro Stunde fertige Cloud-Sitzungen** bei claude.ai, für jedes im
+Claude-Browser angemeldete Konto. Standardmäßig an, löscht nie; Regeln, Schalter und Rückgängig:
+[LOCAL-SESSIONS.de.md](docs/LOCAL-SESSIONS.de.md#der-claude-browser-cloud-sitzungen-archivieren).
 
 - Die GitHub Action deployt nur mit `deploy: true`. Ihre Eingaben erreichen die Skripte über `env:`, nie als `${{ … }}` in einem `run:`-Skript (ein Test prüft das). Sie hat keinen `pull_request_target`-Auslöser. Die Beispiele setzen `permissions: contents: read` (oder keine) und übergeben Schlüssel als Secrets. Pinne die Action auf einen Release-Tag oder eine Commit-SHA, nicht `@main`. Die eigenen Workflows dieses Repos folgen denselben Regeln, geprüft von `scripts/check-workflows.py` in CI: Actions auf eine Commit-SHA gepinnt, kein `pull_request_target`, kein `${{ … }}` in einem `run:`-Skript.
 - Der MCP-Server ist nur lesend, außer du startest ihn mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Build-Logs, die er zurückgibt, werden vorher maskiert (derselbe Maskierer wie bei Autofix; eine Hilfe, keine Garantie), und sie sind Text von woanders: Ein Agent mit Deploy-Rechten könnte durch eine Log-Zeile zu einem Deploy überredet werden. Lass Deploy-Rechte aus, außer du beobachtest den Agenten.

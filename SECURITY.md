@@ -107,6 +107,7 @@ Each of these is off until you turn it on:
 | Domain registration dates (`deploys domains-expiry`, “Check” in the app, once a day for the iPhone when the link is on): the registered domain names | `rdap.org`, which forwards to the registry | `curl` over HTTPS |
 | `deploys new-deps`: the names of the packages the waiting code adds | `registry.npmjs.org` | `curl` over HTTPS; only when you run it |
 | `deploys backup-check`: the Supabase project ref or Render database id | `api.supabase.com` or `api.render.com` | one GET with `curl` over HTTPS, `SUPABASE_ACCESS_TOKEN` or `RENDER_API_KEY` on stdin; only when you run it |
+| Archiving finished cloud sessions (on by default once you signed in there): the clicks in your session list | `claude.ai` | the app's built-in Claude browser with your own sign-in, once an hour, and `deploys claude` |
 | A daily summary of project names and counts | the webhook you set in `DEPLOYS_NOTIFY_URL` | `integrations/notify/notify.sh`, only when you run it |
 | The agent digest: project names, commit titles and authors, PR titles, risk hints | the webhook you set, and an issue in a GitHub repo of yours | `integrations/digest/`, only when you run it (usually from your own GitHub workflow) |
 
@@ -248,6 +249,9 @@ does not make a copied key useless.
 | `clean` (`com.`) | deletes build folders in old worktrees at 04:30 when the disk is low | `deploys clean schedule off` |
 
 Remove all of them at once as described in [UNINSTALL.md](docs/UNINSTALL.md).
+
+The Mac app itself also **archives finished cloud sessions** at claude.ai once an hour, for every Claude account signed in
+to its Claude browser. On by default, never deletes; rules, switch and undo: [LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md#the-claude-browser-archiving-cloud-sessions).
 - The GitHub Action deploys only with `deploy: true`. Its inputs reach the scripts through `env:`,
   never as `${{ … }}` inside a `run:` script (a test checks this). It has no
   `pull_request_target` trigger. The examples set `permissions: contents: read` (or none) and

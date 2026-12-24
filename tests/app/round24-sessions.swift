@@ -74,6 +74,18 @@ import AppKit
     expect("24-7 after nine hours", SessionControlText.longHint(s, now: Date(timeIntervalSince1970: 1000 + 9 * 3600)) ?? "nil",
            L("Running for 9 h – maybe time to start afresh", "Läuft seit 9 h – vielleicht neu beginnen"))
     expect("24-7 no start", SessionControlText.longHint(controlSession20("b"), now: Date()) ?? "nil", "nil")
+    // The context of the last answer counts, not the hours, once it is known.
+    let tail = Data(#"""
+    cut off"}
+    {"type":"assistant","message":{"model":"claude-x","usage":{"input_tokens":10,"cache_read_input_tokens":200000,"cache_creation_input_tokens":500}}}
+    {"type":"assistant","isSidechain":true,"message":{"model":"claude-x","usage":{"input_tokens":1}}}
+    {"type":"assistant","message":{"model":"<synthetic>","usage":{"input_tokens":2}}}
+    {"type":"user","message":{"content":"next"}}
+    """#.utf8)
+    expect("context: the last answer's input and cache", SessionContext.tokens(tail: tail) ?? -1, 200510)
+    let full = s.with(SessionContext(tokens: 200510, max: 200000, size: 1)), fresh = s.with(SessionContext(tokens: 100, max: 200000, size: 1))
+    expect("context: over the limit is long at once", SessionControlText.longHint(full, now: Date(timeIntervalSince1970: 1001)) != nil, true)
+    expect("context: a small one is not long after nine hours", SessionControlText.longHint(fresh, now: Date(timeIntervalSince1970: 1000 + 9 * 3600)) ?? "nil", "nil")
 }
 
 @MainActor func suite_round24_path() {

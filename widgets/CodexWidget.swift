@@ -6,7 +6,7 @@ import SwiftUI
 import WidgetKit
 
 struct CodexWidget: Widget {
-    static let kind = "DeployCenterCodex"
+    static let kind = DeploySnapshot.codexKind
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { CodexWidgetView(entry: $0) }
             .configurationDisplayName(galleryWords("Codex findings", "Codex-Funde"))
