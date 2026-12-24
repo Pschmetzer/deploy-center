@@ -175,6 +175,8 @@ struct Row: View {
     var opens = true
     /// Pinned to the top: a pin beside the name, also in search results (IDEEN-74 ui 231).
     var pinned = false
+    /// "1/2": approvals given of those needed, while they hold the deploy back (known after the rules were checked).
+    var approvals: String?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
@@ -223,6 +225,10 @@ struct Row: View {
                     if stale {
                         Image(systemName: "clock.badge.exclamationmark").font(.caption).foregroundStyle(Color.warningText)
                             .accessibilityLabel(L("last known state", "letzter bekannter Stand"))
+                    }
+                    if let approvals {
+                        Label(approvals, systemImage: "lock.fill").font(.caption2).foregroundStyle(.secondary)
+                            .accessibilityLabel(L("Approvals \(approvals)", "Freigaben \(approvals)"))
                     }
                     if let h = hiddenUntil {
                         Image(systemName: "moon.zzz").font(.caption).foregroundStyle(.secondary)
