@@ -101,6 +101,17 @@ extension VideoProject {
         var seen = Set(recent + hidden)
         return recent + found.filter { seen.insert($0).inserted }
     }
+    /// Cuts from several folders together, the last changed first.
+    nonisolated static func newestFirst(_ paths: [String]) -> [String] {
+        paths.map { (path: $0, at: (try? FileManager.default.attributesOfItem(atPath: $0))?[.modificationDate] as? Date ?? .distantPast) }
+            .sorted { $0.at > $1.at }.map(\.path)
+    }
+    /// The start page's list: what matches the search, pinned ones first, else in the given order.
+    nonisolated static func matching(_ paths: [String], search: String, pinned: [String]) -> [String] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        let hits = paths.filter { q.isEmpty || $0.split(separator: "/").suffix(2).joined(separator: "/").localizedCaseInsensitiveContains(q) }
+        return hits.filter(pinned.contains) + hits.filter { !pinned.contains($0) }
+    }
 
     // MARK: Every file a cut names
 

@@ -219,7 +219,7 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     static func remember(_ path: String) {
         let old = UserDefaults.standard.stringArray(forKey: recentKey) ?? []
         unhide(path)
-        UserDefaults.standard.set(Array(([path] + old.filter { $0 != path }).prefix(12)), forKey: recentKey)
+        UserDefaults.standard.set(Array(([path] + old.filter { $0 != path }).prefix(100)), forKey: recentKey)
         indexRecent()
     }
     static func recent() -> [String] {
