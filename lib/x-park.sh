@@ -4,7 +4,7 @@
 #   deploys park [<project> <commit> ["reason"] | remove <project> <commit> | check [<project>]] [--json]
 #
 # Kept in $CONFIG_DIR/parked.json on this Mac. It blocks nothing. `check` compares on GitHub what is live with the
-# branch (reads only) and exits 1 when a parked commit is in the waiting code. `deploy`, `plan`, `changed --why` and
+# branch (reads only) and exits 1 when a parked commit is in the waiting code. `deploy`, `deploy-changed`, `plan`, `changed --why` and
 # the question of the Claude Code plugin name such a commit too; without an entry nothing is asked online for that.
 # Sourced by deploys; uses twin_side (lib/x-twin-check.sh), safe_name, json_keep, atomic_write, CONFIG_DIR, die, die_usage, json.
 # x-command: park | mark a waiting commit "not yet" and check whether the next deploy takes it | deploys park [<project> <commit> ["reason"]|remove <project> <commit>|check [<project>]] [--json]

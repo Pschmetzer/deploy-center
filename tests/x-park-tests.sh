@@ -57,6 +57,9 @@ lib x_park_main web ddddddd4 "wait for the launch" >/dev/null
 says "changed --why names it" "Parked: web ddddddd wait for the launch" "$(run changed --why)" 1
 says "plan names it" "Parked: web ddddddd wait for the launch" "$(run plan)" 1
 says "deploy names it" "Parked: web ddddddd wait for the launch" "$(run deploy web --dry-run)" 1
+says "deploy-changed names it in its list" "Parked: web ddddddd wait for the launch" "$(run deploy-changed)" 1
+one="$( export PATH="$tmp/bin:$PATH" DEPLOYS_HOOK_STORE=file DEPLOYS_LIB=1; . ./deploys; hook_deploy_json() { echo '{"id":"x"}'; }; deploy_one hook web 2>&1 )"
+says "and each of its starts does" "Parked: web ddddddd wait for the launch" "$one" 1
 says "park check takes platform:name" '"state":"waiting"' "$(run park check hook:web --json)" 1
 lib x_park_main remove web ddddddd4 >/dev/null
 rm -f "$tmp/calls"; rm -rf "$DEPLOYS_CONFIG/etag"; o="$(run deploy web --dry-run)"
