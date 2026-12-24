@@ -88,4 +88,67 @@ expect "stale: merged and closed from the one list" "$(jq -c 'map([.pr, .why])' 
 expect "stale: one list call, one single call for the PR the list lacks" "$(grep -c 'pulls?state=all' "$GH_LOG") $(grep -c 'pulls/7' "$GH_LOG") $(grep -c 'pulls/41\|pulls/40' "$GH_LOG")" "1 1 0"
 out="$(PATH="$tmp/sp:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=1; x_preview_links_main --all' _ "$tmp/sp/self" 2>/dev/null)"
 expect "preview-links still lists every preview" "$(jq length <<<"$out")" 3
+
+# --- 8/9/10 settings: team repos and observer travel; a damaged file is carried over; an import keeps every original
+st="$tmp/st"; mkdir -p "$st"
+cfg() { DEPLOYS_CONFIG="$st/$1"; export DEPLOYS_CONFIG; mkdir -p "$DEPLOYS_CONFIG"; }
+cfg a; echo '{"budget":25}' > "$DEPLOYS_CONFIG/budget.json"; echo '{"x":1}' > "$DEPLOYS_CONFIG/rules.json"
+printf 'acme/shop\nacme/docs\nnot a repo\n../x\n' > "$DEPLOYS_CONFIG/team-repos"; : > "$DEPLOYS_CONFIG/readonly"
+doc="$st/doc.json"; run settings_export_doc > "$doc" 2>/dev/null
+expect "export carries the valid team repos only" "$(jq -j '.text["team-repos"]' "$doc" | tr '\n' ' ')" "acme/shop acme/docs "
+expect "export carries observer mode" "$(jq .observer "$doc")" true
+cfg b; echo '{"budget":5}' > "$DEPLOYS_CONFIG/budget.json"; echo 'acme/shop' > "$DEPLOYS_CONFIG/team-repos"
+out="$(run settings_import "$doc" 0)"
+has "dry run names the repos that come" "$out" "adds: acme/docs"
+has "dry run names observer mode" "$out" "observer mode would be switched on"
+expect "diff names the new repo" "$(run settings_diff "$doc" | jq -sc 'map(select(.file=="team-repos") | .there)')" '["acme/docs"]'
+run settings_import "$doc" 1 >/dev/null
+expect "import adds the repo, keeps the own" "$(sort "$DEPLOYS_CONFIG/team-repos" | tr '\n' ' ')" "acme/docs acme/shop "
+expect "import switches observer mode on" "$([ -e "$DEPLOYS_CONFIG/readonly" ] && echo on)" on
+expect "first original kept as .bak" "$(cat "$DEPLOYS_CONFIG/budget.json.bak")" '{"budget":5}'
+# a second import must not destroy the original
+echo '{"budget":99}' > "$DEPLOYS_CONFIG/budget.json"
+run settings_import "$doc" 1 >/dev/null
+expect ".bak still the first original" "$(cat "$DEPLOYS_CONFIG/budget.json.bak")" '{"budget":5}'
+expect "the second replaced file has its own dated copy" "$(cat "$DEPLOYS_CONFIG"/budget.json.bak.* | jq -r .budget | sort -n | tr '\n' ' ')" "5 99 "
+# an import never switches observer mode off
+jq 'del(.observer)' "$doc" > "$st/doc2.json"; run settings_import "$st/doc2.json" 1 >/dev/null
+expect "observer mode stays on" "$([ -e "$DEPLOYS_CONFIG/readonly" ] && echo on)" on
+# bad team repo line: refused, nothing written
+jq '.text["team-repos"] = "acme/ok\n../etc/passwd\n"' "$doc" > "$st/bad.json"; echo '{"budget":1}' > "$DEPLOYS_CONFIG/budget.json"
+run settings_import "$st/bad.json" 1 >/dev/null 2>&1; expect "a bad repo line is refused" "$?" 1
+expect "nothing written by the refused import" "$(cat "$DEPLOYS_CONFIG/budget.json")" '{"budget":1}'
+jq '.text.other = "x"' "$doc" > "$st/bad2.json"; run settings_import "$st/bad2.json" 1 >/dev/null 2>&1; expect "an unknown text name is refused" "$?" 1
+# a stop in the middle: the second target cannot be written (a directory is in its way) -> nothing was replaced
+cfg c; echo '{"budget":7}' > "$DEPLOYS_CONFIG/budget.json"; mkdir -p "$DEPLOYS_CONFIG/groups.json.tmp.$$"
+printf '{"deployCenterSettings":1,"files":{"budget.json":{"budget":8},"groups.json":{"g":1}}}' > "$st/two.json"
+run settings_import "$st/two.json" 1 >/dev/null 2>&1; rc=$?
+expect "all or nothing: fails" "$([ "$rc" != 0 ] && echo failed)" failed
+expect "all or nothing: first file untouched" "$(cat "$DEPLOYS_CONFIG/budget.json")" '{"budget":7}'
+rmdir "$DEPLOYS_CONFIG/groups.json.tmp.$$"
+# backup: a damaged file is carried over from the last backup, said, and the exit code is 1
+cfg d; echo '{"rules":[1]}' > "$DEPLOYS_CONFIG/rules.json"; echo '{"budget":3}' > "$DEPLOYS_CONFIG/budget.json"
+bd="$st/d/bk"; run settings_backup "$bd" 14 >/dev/null 2>&1; expect "a clean backup ends 0" "$?" 0
+expect "no problem note after a clean backup" "$(ls "$DEPLOYS_CONFIG/settings-backup-problem.json" 2>/dev/null | wc -l | tr -d ' ')" 0
+echo 'damaged {' > "$DEPLOYS_CONFIG/rules.json"; echo '{"budget":4}' > "$DEPLOYS_CONFIG/budget.json"; sleep 1
+out="$(DEPLOYS_NOTIFY=0 run settings_backup "$bd" 14 2>&1)"; rc=$?
+expect "a damaged file: exit 1" "$rc" 1
+has "says what was taken over" "$out" "rules.json"
+newest="$(ls "$bd" | sort | tail -n 1)"
+expect "the newest backup still holds rules.json from the last one" "$(jq -c '.files["rules.json"]' "$bd/$newest")" '{"rules":[1]}'
+expect "and the new budget" "$(jq -c '.files["budget.json"]' "$bd/$newest")" '{"budget":4}'
+has "doctor says it" "$(run settings_backup_doctor)" "incomplete"
+echo '{"rules":[2]}' > "$DEPLOYS_CONFIG/rules.json"; sleep 1; run settings_backup "$bd" 14 >/dev/null 2>&1
+expect "a complete backup clears the note" "$(run settings_backup_doctor)" ""
+
+# --- 7 session-actions: reads and stash are no damage, a real deploy and push are
+sa="$tmp/sa"; mkdir -p "$sa/p"; export DEPLOYS_CLAUDE_PROJECTS="$sa"
+nowt="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+sline() { jq -nc --arg t "$nowt" "$@"; }
+sbash() { sline --arg i "$1" --arg c "$2" '{type:"assistant", timestamp:$t, cwd:"/made/up/shop", message:{id:$i, content:[{type:"tool_use", id:$i, name:"Bash", input:{command:$c}}]}}'; }
+sres() { sline --arg i "$1" '{type:"user", timestamp:$t, message:{role:"user", content:[{type:"tool_result", tool_use_id:$i, content:"ok", is_error:false}]}}'; }
+n=0; { for c in "deploys deploy-diff shop" "deploys rollback-prs" "deploys deploy-changed" "git stash push -m x" "git -C /x stash push" "deploys deploy shop --yes" "deploys vercel rollback shop" "deploys deploy-changed --yes" "git push origin main" "deploys deploy"; do
+  n=$((n+1)); sbash "i$n" "$c"; sres "i$n"; done; } > "$sa/p/s1.jsonl"
+out="$(run x_session_actions_main --json 2>/dev/null)"
+expect "only the real ones count" "$(jq -c '.actions | map(.command) | sort' <<<"$out")" '["deploys deploy","deploys deploy shop --yes","deploys deploy-changed --yes","deploys vercel rollback shop","git push origin main"]'
 exit "$fails"
