@@ -85,6 +85,23 @@ expect "autoship: a failed head is already-tried" "$(autoship_decide "{\"changed
 shafail_learn "[{\"platform\":\"vercel\",\"name\":\"shop\",\"latestState\":\"READY\",\"latestSha\":\"$broke\",\"lastSha\":\"$broke\",\"headSha\":\"$broke\"}]"
 expect "shafail: a commit that went live is forgotten" "$(shafail_hit vercel shop "$broke" >/dev/null && echo hit || echo free)" "free"
 
+# --- a commit a rollback took off production is not built again by itself (rolled-back.json) ---
+rm -f "$DEPLOYS_CONFIG/failed-shas.json" "$DEPLOYS_CONFIG/rolled-back.json"
+printf '#!/bin/bash\necho "$*" >> "%s"\necho "[{\\"name\\":\\"shop\\",\\"id\\":\\"shop\\",\\"lastSha\\":\\"%s\\"}]"\n' "$tmp/fake/calls" "$broke" > "$tmp/fake/deploys"
+SELF="$tmp/fake/deploys"; : > "$tmp/fake/calls"
+rolledback_remember vercel shop shop
+SELF="$SELF_WAS"
+expect "rollback: the commit that was live is noted" "$(jq -c '.["vercel/shop"] | keys' "$DEPLOYS_CONFIG/rolled-back.json" 2>/dev/null)" "[\"$broke\"]"
+rows="[{\"platform\":\"vercel\",\"name\":\"shop\",\"latestState\":\"READY\",\"latestSha\":\"$broke\",\"lastSha\":\"0000000\",\"headSha\":\"$broke\"}]"
+list="$rows"; failskip="[]"; skip_failed
+expect "rollback: deploy-changed leaves that commit out and says why" "$(echo "$list" | jq length):$(echo "$failskip" | jq -r '.[0].reason')" \
+  "0:1111111 was rolled back; a new commit, or deploying it on its own, starts it"
+shafail_learn "$rows"; list="$rows"; failskip="[]"; skip_failed all
+expect "rollback: a later green build does not forget it" "$(echo "$failskip" | jq -c '[.[].name]')" '["shop"]'
+expect "rollback: deploying it on its own is not held" "$(forced=0 shafail_gate vercel shop "$broke" 2>/dev/null && echo go)" "go"
+list="${rows//\"headSha\":\"$broke\"/\"headSha\":\"$fix\"}"; failskip="[]"; skip_failed
+expect "rollback: a newer commit goes" "$(echo "$list" | jq -c '[.[].name]')" '["shop"]'
+
 # --- deploy-changed: --between outside starts nothing (checked before any platform is asked) ---
 if [ "$(date +%H%M)" != 0000 ]; then
   out="$(env -u DEPLOYS_LIB bash ./deploys deploy-changed --yes --between 00:00-00:01 2>&1)"; rc=$?

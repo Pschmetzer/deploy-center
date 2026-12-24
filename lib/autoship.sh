@@ -156,8 +156,9 @@ autoship_one() {
     d='{"deploy":false,"code":"error","detail":"","reason":"the project could not be read"}'
   else
     today="$(jq -r --arg k "$key" '.counts[$k] // 0' <<<"$st")"; tried="$(jq -r --arg k "$key" '.tried[$k] // ""' <<<"$st")"
-    # A head that failed to build before, started by anyone (lib/shafail.sh), counts as tried too.
-    ! declare -F shafail_hit >/dev/null || ! shafail_hit "$plat" "$name" "$(jq -r '.headSha // ""' <<<"$facts")" >/dev/null || tried="$(jq -r '.headSha // ""' <<<"$facts")"
+    # A head that failed to build before, started by anyone, or that a rollback took off (lib/shafail.sh), counts as tried too.
+    local head; head="$(jq -r '.headSha // ""' <<<"$facts")"
+    ! declare -F shafail_hit >/dev/null || { ! shafail_hit "$plat" "$name" "$head" >/dev/null && ! SHAFAIL_FILE="$(rolledback_file)" shafail_hit "$plat" "$name" "$head" >/dev/null; } || tried="$head"
     d="$(autoship_decide "$facts" "$cfg" "$today" "$tried" "$(date +%s)")" || d='{"deploy":false,"code":"error","detail":"","reason":"the check failed"}'
   fi
   code="$(jq -r .code <<<"$d")"; detail="$(jq -r .detail <<<"$d")"; reason="$(jq -r .reason <<<"$d")"

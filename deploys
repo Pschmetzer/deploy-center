@@ -3340,6 +3340,8 @@ provider_cmd() {
   case "$verb" in
     rollback|cancel)
       local prc=0 jr=rollback jd="Rolled back"; [ "$verb" = cancel ] && { jr=cancelled; jd="Cancelled"; }
+      # Noted before the call: one without an answer may have gone through, and a note about a commit still live holds nothing.
+      [ "$verb" != rollback ] || ! declare -F rolledback_remember >/dev/null || rolledback_remember "$p" "$name" "${DEPLOYS_JOURNAL_NAME:-$name}"
       "$fn" "$@" || prc=$?
       if [ "$prc" = 0 ]; then journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "$jr" "$jd from the terminal${2:+ ($2)}"
       else journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" failed "$verb failed from the terminal"; fi

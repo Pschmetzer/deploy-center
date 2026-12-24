@@ -574,7 +574,8 @@ expect "deploy --timeout -n is refused in observer mode, nothing starts" "$(DEPL
 expect "deploy --timeout -n: a time cannot start with -" "$(run "$O" "$E" deploy web --wait --timeout -n; grep -c 'takes a time like 30m, not' "$E"; started)" $'2\n1\n0'
 expect "deploy --sha -n is refused in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --sha -n; started)" $'1\n0'
 fresh
-expect "rollback <project>: the provider rolls it back" "$(run "$O" "$E" rollback web; rolled)" $'0\n1'
+expect "rollback <project>: the provider rolls it back" "$(LIVE=abcdef1234 run "$O" "$E" rollback web; rolled)" $'0\n1'
+expect "rollback: the commit taken off is noted for deploy-changed" "$(jq -c '.["vercel/web"] | length' "$e2e/config/rolled-back.json" 2>&1)" "1"
 expect "rollback with no project is a usage line (exit 2: a wrong call)" "$(run "$O" "$E" rollback; grep -c 'Usage: deploys rollback' "$E")" $'2\n1'
 expect "rollback is refused in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" rollback web; rolled)" $'1\n1'
 fresh
