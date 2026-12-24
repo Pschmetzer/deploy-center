@@ -959,6 +959,13 @@ check(SummaryCounts([up]).allGood != nil && SummaryCounts([unread]).allGood == n
 check(ListHeadline.line([unread]) == [unread].unreadNote() && ListHeadline.line([up], stale: [.render]) == [up].unreadNote([.render])
       && ListHeadline.line([up]) == L("Your project is up to date.", "Dein Projekt ist aktuell."), "unread: the headline says what is unknown")
 check(Spoken.waiting([unread], at: nil) == [unread].unreadNote() && Spoken.waiting([behind, unread], at: nil).contains([unread].unreadNote()!), "unread: Siri does not say nothing waits")
+var domains = DeploySnapshot.sample
+domains.projects[1].hasDomain = true
+check(domains.onlyWithDomain().projects.count == 1 && domains.onlyWithDomain().failed == 1 && domains.onlyWithDomain().waitingProjects == 0, "widgets: only projects with a domain, counted from those rows")
+let cert = DeploySnapshot.TLSNote(days: 6, host: nil, at: t0)
+check(cert.left(at: t0.addingTimeInterval(3600)) == 6 && cert.left(at: t0.addingTimeInterval(2 * 86400)) == 4, "widgets: days left count on")
+check(!WidgetRefresh.isOld(.list, readAt: t0, now: t0.addingTimeInterval(29 * 60)) && WidgetRefresh.isOld(.list, readAt: t0, now: t0.addingTimeInterval(30 * 60))
+      && !WidgetRefresh.isOld(.feed, readAt: t0, now: t0.addingTimeInterval(23 * 3600)), "widgets: when a number is old, by its source")
 var lost = DeploySnapshot.sample
 lost.failed = 0; lost.unread = ["Render"]; lost.projects.removeAll { $0.platform == "Render" }   // an unread host has no rows
 check(lost.failures(stale: false) == .unknown && lost.filtered(platform: "Vercel", onlyFailed: true).failures(stale: false) == .none

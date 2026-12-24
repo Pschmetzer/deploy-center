@@ -41,6 +41,7 @@
         }
       }
     },
+    "Only projects with a domain" : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Nur Projekte mit Domain"}}}},
     "Only waiting projects" : {
       "localizations" : {
         "de" : {

@@ -20,7 +20,7 @@ extension PhoneStore {
             // Building or failed: since the attempt started, not since what is live. No commit text: no widget shows it.
             return .init(name: details ? p.shownName : NameMask.alias(p.key), platform: p.provider.rawValue, status: s, commits: p.pendingCommits ?? 0,
                          prs: p.pendingPRs ?? 0, since: s == .waiting ? p.oldestPendingAt : (p.latestAt ?? p.liveAt),
-                         message: nil, key: p.key, incidentSince: incidents[p.key])
+                         message: nil, key: p.key, incidentSince: incidents[p.key], hasDomain: p.domain != nil ? true : nil)
         }
         let order: [DeploySnapshot.Project.Status: Int] = [.building: 0, .failed: 1, .waiting: 2]
         let sorted = rows.sorted { (order[$0.status] ?? order.count, -$0.prs, $0.name) < (order[$1.status] ?? order.count, -$1.prs, $1.name) }
@@ -53,8 +53,39 @@ extension PhoneStore {
         snap.unread = unread.isEmpty ? nil : unread
         snap.unknownOn = projects.filter(\.unknown).map(\.provider.rawValue) + unread
         snap.autopilot = demo || ignoreLink ? nil : autopilot?.autopilot    // the "Speed mode" control
+        addFeed(to: &snap, named: details && !Self.hideNames)
         // Every row, so the filtered widget finds any project; only a very long list is cut.
         return snap.capped() ?? snap
+    }
+
+    /// What the widgets show from the Mac's feed (they cannot read it): freeze, today, on call, certificate, the week.
+    /// <named>: false leaves names out (on call, certificate host).
+    private func addFeed(to snap: inout DeploySnapshot, named: Bool) {
+        let now = Date()
+        var mac: Date?
+        if !demo, !ignoreLink, let f = feed, f.fresh(now: now), let readAt = f.atDate {
+            snap.frozen = f.closed(at: now)
+            if snap.frozen == true { mac = f.freeze?.changesAt.flatMap { ISO8601DateFormatter().date(from: $0) } }
+            if let t = f.today(at: now) {
+                let sessions: DeploySnapshot.Today.Sessions? = f.claude.map { .init(running: $0.running, waiting: $0.waiting, done: $0.done, stopped: $0.stopped) }
+                let deploys: DeploySnapshot.Today.Deploys? = f.deploys?.live.map { .init(live: $0, failed: t.failed) }
+                snap.today = .init(day: Calendar.current.startOfDay(for: now), sessions: sessions, deploys: deploys)
+            }
+            if named, let name = f.oncall?.name, !name.isEmpty {
+                let until = f.oncall?.until.flatMap { try? Date($0, strategy: Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }
+                snap.team = .init(at: readAt, onCall: name, onCallUntil: until)
+            }
+            let certificates = (f.domains?.list ?? []).filter { $0.kind == "tls" && $0.daysLeft != nil }
+            if let next = certificates.min(by: { ($0.daysLeft ?? 0) < ($1.daysLeft ?? 0) }), let days = next.daysLeft {
+                snap.tls = .init(days: days, host: named ? next.host : nil, at: readAt)
+            }
+            snap.week = f.deploys?.perDay.map { Array($0.suffix(7)) }
+        }
+        // The organization's own freeze holds also without the Mac.
+        if let s = Freeze.active(Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: [], macUntil: mac, now: now).spans, now: now) {
+            snap.frozen = true
+            snap.freezeUntil = s.end
+        }
     }
 
     /// How busy the paired Mac is, from the state it sent over the iPhone link; nil without the link or from an older Mac app.

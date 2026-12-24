@@ -253,7 +253,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
         if a != autopilot { autopilot = a; writeMacState() }
         let f = l == nil ? nil : await Task.detached { PhoneLink.readFeed() }.value
-        if f != feed { feed = f }
+        // The widgets take freeze, today and on call from the feed: written again when it changed.
+        if f != feed { feed = f; if loadedAt != nil { writeSnapshot() } }
         booted = true
     }
     /// "Check again" in the connect sheet: the person wants the Mac link back.
