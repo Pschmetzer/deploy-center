@@ -27,5 +27,11 @@ cli claim --done blog >/dev/null 2>&1; expect "done twice: exit 1" "$?" "1"
 cli claim blog >/dev/null 2>&1; expect "no note: exit 2" "$?" "2"
 cli claim blog x --for 2d >/dev/null 2>&1; expect "over 24 h: exit 2" "$?" "2"
 cli claim "../x" note >/dev/null 2>&1; expect "a path is no project: exit 2" "$?" "2"
+# platform:name, as the outage list shows it: accepted like in ci-rerun, a wrong one still refused
+crun() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+  all_json() { echo "[{\"platform\":\"Vercel\",\"name\":\"twin\"},{\"platform\":\"Render\",\"name\":\"twin\"}]"; }
+  x_claim_main "$@"' _ "$@" 2>&1; }
+has "platform:name is a project" "$(crun vercel:twin "on it")" "vercel:twin is claimed"
+has "a name no host has is refused" "$(crun netlify:twin "on it")" "No such project"
 has "listed in more" "$(cli more)" "claim"
 exit "$fails"

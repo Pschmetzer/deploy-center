@@ -75,7 +75,7 @@ x_claim_main() {
   fi
   # A typo would claim nothing anyone sees. A list that cannot be read does not block the claim.
   if all="$(all_json 2>/dev/null)" && jq -e 'type == "array" and length > 0' <<<"$all" >/dev/null 2>&1; then
-    jq -e --arg p "$p" 'any(.[]; .name == $p)' <<<"$all" >/dev/null || die "No such project: $p. The projects: deploys list"
+    jq -e --arg p "$p" 'any(.[]; .name == $p or "\(.platform | ascii_downcase):\(.name)" == $p)' <<<"$all" >/dev/null || die "No such project: $p. The projects: deploys list"
   fi
   [ -n "$note" ] || die_usage "Say what you do: deploys claim $p \"looking at the build\""
   [ "${#note}" -le 200 ] && [[ "$note" =~ ^[^[:cntrl:]]+$ ]] || die_usage "The note is one line, 200 characters at most"

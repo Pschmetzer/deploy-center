@@ -157,6 +157,16 @@ codex_scan_scopes() {
     END { if (n <= max || k < 2) print ""; else for (i = 1; i <= k; i++) print order[i] }'
 }
 
+# The finished parts of a big first scan, kept per repo, commit and folder: a limit or a timeout on part 5 must not
+# throw away parts 1 to 4, or the next night starts over at part 1 and the repo may never get done.
+codex_scan_part_dir() { echo "$CONFIG_DIR/codex-parts"; }
+codex_scan_part_file() {  # codex_scan_part_file <repo path> <from> <to> <folder>
+  printf '%s/%s.json' "$(codex_scan_part_dir)" "$(printf '%s|%s|%s|%s' "$1" "$2" "$3" "$4" | cksum | cut -d' ' -f1)-$(printf '%s' "$1" | cksum | cut -d' ' -f1)"
+}
+codex_scan_part_any() { compgen -G "$(codex_scan_part_dir)/*-$(printf '%s' "$1" | cksum | cut -d' ' -f1).json" >/dev/null 2>&1; }
+# codex_scan_part_forget <repo path>: the saved parts of one repo (its scan is whole, or its commit moved on).
+codex_scan_part_forget() { rm -f -- "$(codex_scan_part_dir)"/*-"$(printf '%s' "$1" | cksum | cut -d' ' -f1)".json 2>/dev/null; return 0; }
+
 # codex_scan_clean <repo path> <commit> <answer file>: the findings whose file is really there and in no left-out folder,
 # and how many were dropped: a place that does not exist cannot be checked or fixed.
 codex_scan_clean() {
@@ -170,7 +180,7 @@ codex_scan_clean() {
 
 # codex_scan_one <repo path> <full 0|1> <dry 0|1> <state JSON>: one JSON line {repo, status, from, to, findings, error}.
 codex_scan_one() {
-  local repo="$1" full="$2" dry="$3" st="$4" name def to from wt out sc rc err scope i=0 by="" clean used
+  local repo="$1" full="$2" dry="$3" st="$4" name def to from wt out sc rc err scope i=0 by="" clean used pf
   name="${repo##*/}"
   if ! repos_git -C "$repo" remote get-url origin >/dev/null 2>&1; then
     jq -nc --arg r "$name" --arg p "$repo" '{repo:$r, path:$p, status:"no origin", findings:[]}'; return 0
@@ -202,10 +212,14 @@ codex_scan_one() {
   rc=0
   while IFS= read -r scope <&3; do
     i=$((i + 1)); rc=0
+    pf="$(codex_scan_part_file "$repo" "$from" "$to" "$scope")"
+    if [ -s "$pf" ] && jq -e '.findings | type == "array"' "$pf" >/dev/null 2>&1; then cp "$pf" "$out.$i"; : > "$out.$i.err"; continue; fi
     codex_scan_codex_run "$wt/tree" "$(codex_scan_prompt "$from" "$to" "$repo" "$scope")" "$out.$i" "$sc" "$repo" || rc=$?
     err="$(codex_scan_why "$out.$i.err")"
     if [ "$rc" != 0 ] && codex_scan_is_limit "$err" && codex_stand_in "$wt/tree" "$(codex_scan_prompt "$from" "$to" "$repo" "$scope")" "$out.$i"; then rc=0; by=claude; fi
     [ "$rc" = 0 ] && jq -e '.findings | type == "array"' "$out.$i" >/dev/null 2>&1 || break
+    # A part is only kept when the scan has more than one (a whole-tree scan is one call and nothing to save).
+    if [ -n "$scope" ]; then mkdir -p "$(codex_scan_part_dir)" 2>/dev/null && cp "$out.$i" "$pf" 2>/dev/null || true; fi
   done 3< <(if [ -n "$from" ]; then echo; else codex_scan_scopes "$repo" "$to"; fi)
   clean=""
   # One answer per part; a part without a readable one means the scan of this repo failed.
@@ -213,6 +227,7 @@ codex_scan_one() {
   if [ "$rc" = 0 ] && jq -s -e --argjson n "$i" 'length == $n and all(.[]; .findings | type == "array")' "${parts[@]}" >/dev/null 2>&1; then
     jq -s -c '{findings: [.[].findings[]], resolved: [.[].resolved[]?]}' "${parts[@]}" > "$out"
     clean="$(codex_scan_clean "$repo" "$to" "$out")" || clean=""
+    [ -z "$clean" ] || codex_scan_part_forget "$repo"
     if [ -n "$clean" ] && [ "$(codex_setting secondOpinion)" = true ]; then
       clean="$(jq -c --argjson f "$(codex_second_opinion "$wt/tree" "$(jq -c .findings <<<"$clean")")" '.findings = $f' <<<"$clean")"
     fi
@@ -226,7 +241,7 @@ codex_scan_one() {
       '{repo:$r, path:$p, status:"scanned", from:(if $f == "" then null else $f end), to:$t, findings, resolved, dropped}
         + (if $by == "" then {} else {by: $by} end) + (if $used > 0 then {tokens: $used} else {} end)' <<<"$clean"
   else
-    jq -nc --arg r "$name" --arg p "$repo" --arg e "codex exited $rc: $err" --argjson l "$(codex_scan_is_limit "$err" && echo true || echo false)" \
+    jq -nc --arg r "$name" --arg p "$repo" --arg e "codex exited $rc: $err$(codex_scan_part_any "$repo" && echo " (finished parts are kept; the next scan reads only the missing ones)")" --argjson l "$(codex_scan_is_limit "$err" && echo true || echo false)" \
       '{repo:$r, path:$p, status:"error", error:$e} + (if $l then {limit: true} else {} end)'
   fi
   rm -rf "$wt"
