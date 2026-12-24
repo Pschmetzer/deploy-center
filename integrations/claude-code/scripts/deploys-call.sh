@@ -171,12 +171,16 @@ deploys_write_cmd() {
       esac ;;
     dispatch)
       case "$w2" in
+        start) [ "$yes" = 0 ] || text="dispatch start" ;;   # starts Claude sessions
         tick) [ "$yes" = 0 ] || [ "$dry" = 1 ] || text="dispatch tick" ;;
         schedule) [ "$w3" != on ] || text="dispatch schedule on" ;;
       esac ;;
     incident) case "$w2" in start|end) [ "$yes" = 0 ] || text="incident $w2" ;; esac ;;
     keys) [ "$w2" != confirm ] || [ "$yes" = 0 ] || text="keys confirm" ;;
     leaks) [ "$w2" != mark ] || text="leaks mark" ;;
+    rollback-prs) case "$all" in *" --revert "*|*" --revert="*) [ "$yes" = 0 ] || text="rollback-prs --revert" ;; esac ;;
+    sentry) [ "$w2" != report ] || [ "$yes" = 0 ] || text="sentry report" ;;
+    ticket-status) case "$w2" in set|off|list|set-token|forget-token) ;; *) [ "$yes" = 0 ] || text="ticket-status" ;; esac ;;
     logins)
       case "$w2" in
         request|click|type|handover) text="logins $w2" ;;
