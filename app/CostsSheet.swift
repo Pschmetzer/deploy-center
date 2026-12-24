@@ -183,6 +183,9 @@ struct CostsSheet: View {
                 Text(L("Far above usual on \(s.day): \(what) \(money(s.cost)), usually \(money(s.usual))",
                        "Deutlich über dem Üblichen am \(s.day): \(what) \(money(s.cost)), sonst \(money(s.usual))"))
                     .font(.caption.weight(.medium)).foregroundStyle(Color.warningText)
+                if !Demo.on, let why = CostInsights.spikeWhy(Journal.load(limit: Journal.maxEntries), project: s.project, day: s.day) {
+                    Text(why).font(.caption).foregroundStyle(.secondary)
+                }
             }
             if let f = CostInsights.failedBuildCost(Journal.load(limit: Journal.maxEntries), since: Date().addingTimeInterval(-7 * 86_400), perBuild: costs.perBuild) {
                 Text(L("of which \(money(f.usd)) for \(plural(f.count, "build", "builds")) that failed (estimate)",

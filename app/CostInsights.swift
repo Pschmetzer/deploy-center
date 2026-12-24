@@ -29,6 +29,18 @@ enum CostInsights {
         }
     }
 
+    /// What this Mac's history knows about a project on the day its cost jumped (`day` in UTC, "2026-11-01").
+    static func spikeWhy(_ list: [JournalEntry], project: String?, day: String) -> String? {
+        guard let project else { return nil }
+        let iso = ISO8601DateFormatter(); iso.formatOptions = [.withFullDate]
+        let outcomes = JournalStats.outcomes(list).filter { $0.platform.lowercased() == "vercel" && $0.name == project && iso.string(from: $0.at) == day }
+        if outcomes.isEmpty { return L("No deploy of it from this Mac that day: look for pushes or starts in the dashboard.",
+                                       "An dem Tag kein Deploy davon von diesem Mac: nach Pushes oder Starts im Dashboard sehen.") }
+        let failed = outcomes.filter { $0.result == "failed" }.count
+        return L("This Mac's history that day: \(plural(outcomes.count, "deploy", "deploys")) of it, \(failed) failed.",
+                 "Im Verlauf dieses Macs an dem Tag: \(plural(outcomes.count, "Deploy", "Deploys")) davon, \(failed) fehlgeschlagen.")
+    }
+
     /// What the failed Vercel builds since `since` cost (failed × an average build), for the costs sheet.
     /// Only projects whose price per build is known are counted; nil when nothing failed or nothing is priced.
     static func failedBuildCost(_ list: [JournalEntry], since: Date, perBuild: (String) -> Double?) -> (count: Int, usd: Double)? {
