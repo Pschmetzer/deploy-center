@@ -274,6 +274,19 @@ struct RulesSettings: View {
         guard let c = current, !base.contains(c) else { return base }
         return (base + [c]).sorted()
     }
+    /// A function of its own: the rule's form is long enough for the type checker.
+    @ViewBuilder private func projectMenu(_ list: Binding<[String]>) -> some View {
+        if !items.isEmpty {
+            Menu(L("Add a project", "Projekt hinzufügen")) {
+                ForEach(items.filter(\.deployable)) { i in
+                    Button("\(i.platform.cli)/\(Demo.mask(i.name))") {
+                        let key = "\(i.platform.cli)/\(i.name)"
+                        if !list.wrappedValue.contains(key) { list.wrappedValue.append(key) }
+                    }
+                }
+            }.fixedSize()
+        }
+    }
     @ViewBuilder private var content: some View {
         Section {
             if config.rules.isEmpty {
@@ -285,14 +298,7 @@ struct RulesSettings: View {
                 DisclosureGroup {
                     TextField(L("Name", "Name"), text: $r.name)
                     RuleListField(title: L("Projects (vercel/name, comma-separated; empty = all)", "Projekte (vercel/name, mit Komma; leer = alle)"), list: $r.projects)
-                    if !items.isEmpty {
-                        Menu(L("Add a project", "Projekt hinzufügen")) {
-                            ForEach(items.filter(\.deployable)) { i in
-                                let key = "\(i.platform.cli)/\(i.name)"
-                                Button("\(i.platform.cli)/\(Demo.mask(i.name))") { if !r.projects.contains(key) { r.projects.append(key) } }
-                            }
-                        }.fixedSize()
-                    }
+                    projectMenu($r.projects)
                     Toggle(L("CI is green", "CI ist grün"), isOn: $r.ciGreen)
                     RuleListField(title: L("Changed files (globs, e.g. docs/**, *.md)", "Geänderte Dateien (Muster, z. B. docs/**, *.md)"), list: $r.paths)
                     Toggle(L("Only these files changed", "Nur diese Dateien geändert"), isOn: $r.onlyPaths).disabled(r.paths.isEmpty)

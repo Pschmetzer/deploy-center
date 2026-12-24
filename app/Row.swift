@@ -138,7 +138,7 @@ struct Row: View {
                 HStack(spacing: 6) {
                     if pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true) }  // "pinned" is in `spoken`
                     // The ring keeps yellow visible on white; the tooltip names the colour.
-                    if let c = colorTag { Circle().fill(Self.tagColor(c)).overlay(Circle().strokeBorder(.primary.opacity(0.4), lineWidth: 0.5)).frame(width: 8, height: 8).help(Self.tagName(c)).accessibilityHidden(true) }
+                    if let c = colorTag { Circle().fill(Self.tagColor(c)).overlay(Circle().strokeBorder(Color.primary.opacity(0.4), lineWidth: 0.5)).frame(width: 8, height: 8).help(Self.tagName(c)).accessibilityHidden(true) }
                     Text(Demo.on ? AttributedString(Demo.mask(item.name)) : highlighted(item.name)).font(.body.weight(.medium))
                         .lineLimit(1).truncationMode(.middle).help(Demo.mask(item.name))
                     if unread {

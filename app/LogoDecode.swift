@@ -9,13 +9,14 @@ enum LogoDecode {
     static let maxPixels = 256
 
     static func image(_ data: Data) -> NSImage? {
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: maxPixels]
         // One large picture only: an .ico holds several sizes (AppKit picks one), an SVG none.
         guard let src = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(src) == 1,
               let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int,
               max(w, h) > maxPixels,
-              let small = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                                                                      kCGImageSourceThumbnailMaxPixelSize: maxPixels] as CFDictionary)
+              let small = CGImageSourceCreateThumbnailAtIndex(src, 0, options as CFDictionary)
         else { return NSImage(data: data) }
         return NSImage(cgImage: small, size: NSSize(width: small.width, height: small.height))
     }

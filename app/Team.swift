@@ -121,17 +121,7 @@ struct TeamSettings: View {
                 if let g = c.groups, !g.isEmpty {
                     LabeledContent(L("Groups", "Gruppen")) { Text(g.keys.sorted().map { Demo.mask($0) }.joined(separator: ", ")).foregroundStyle(.secondary) }
                 }
-                if let o = c.observers, !o.value.isEmpty {
-                    LabeledContent(L("Observers", "Beobachter")) {
-                        Text(o.value.map { Demo.person($0) ?? $0 }.joined(separator: ", ")).foregroundStyle(.secondary)
-                    }
-                }
-                // Not in demo mode: it names repos and projects.
-                if !demoMode, !c.origins.isEmpty {
-                    DisclosureGroup(L("Where these settings come from", "Woher diese Einstellungen kommen")) {
-                        Text(c.origins.joined(separator: "\n")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                    }
-                }
+                whoAndWhere(c)
                 if let me = c.me {
                     LabeledContent(L("You on GitHub", "Du auf GitHub")) { Text(Demo.person(me) ?? me).foregroundStyle(.secondary) }
                 }
@@ -170,6 +160,20 @@ struct TeamSettings: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { _ in
             Text(L("Only the entry in the list goes; the repo itself is not changed.", "Nur der Eintrag in der Liste verschwindet; das Repo selbst bleibt unverändert."))
+        }
+    }
+
+    @ViewBuilder private func whoAndWhere(_ c: TeamConfig) -> some View {
+        if let o = c.observers, !o.value.isEmpty {
+            LabeledContent(L("Observers", "Beobachter")) {
+                Text(o.value.map { Demo.person($0) ?? $0 }.joined(separator: ", ")).foregroundStyle(.secondary)
+            }
+        }
+        // Not in demo mode: it names repos and projects.
+        if !demoMode, !c.origins.isEmpty {
+            DisclosureGroup(L("Where these settings come from", "Woher diese Einstellungen kommen")) {
+                Text(c.origins.joined(separator: "\n")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            }
         }
     }
 
