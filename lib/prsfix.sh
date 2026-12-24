@@ -21,6 +21,7 @@ declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 PRS_CACHE="${CONFIG_DIR:-$HOME/.config/deploys}/prs-cache"
 # Without lib/prscloud.sh (sourced after this file) nothing goes to the cloud.
 declare -F prs_cloud_handover >/dev/null || prs_cloud_handover() { return 1; }
+declare -F prs_cloud_where >/dev/null || prs_cloud_where() { echo "with the Claude routine"; }
 # Without lib/prstypecheck.sh nothing is held for a preview build.
 declare -F prs_tc_gate >/dev/null || { prs_tc_gate() { return 0; }; prs_tc_mark() { :; }; prs_tc_await() { :; }; }
 PRS_TIMEOUT="${DEPLOYS_PRS_TIMEOUT:-1800}"
@@ -654,7 +655,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     if printf '%s\n' "$busy" | grep -qxF "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
     # cloudResolve without autoResolve: conflicts go straight to the Claude routine (lib/prscloud.sh), nothing runs here.
     if [ -z "$dry" ] && ! jq -e '.autoResolve' <<<"$conf" >/dev/null; then
-      if [ "$kind" = resolve ] && prs_cloud_handover "$row" "resolving on the Mac is off (autoResolve)"; then prs_skip "$row" "with the Claude routine"; continue; fi
+      if [ "$kind" = resolve ] && prs_cloud_handover "$row" "resolving on the Mac is off (autoResolve)"; then prs_skip "$row" "$(prs_cloud_where "$row")"; continue; fi
       prs_skip "$row" "autoResolve is off"; continue
     fi
     # An update costs nothing and fails for passing reasons: tried again after 6 hours.
@@ -665,7 +666,7 @@ prs_run() {  # prs_run <dry: 1 or "">
       # the head has not moved); the ~hundred that failed before it was on are handed over the same way.
       if [ "$kind" = resolve ] && [ "$(jq -r --arg a "resolve:$key" '(.attempts // {})[$a].result // ""' <<<"$PRS_RUN_STATE")" = failed ] \
          && prs_cloud_handover "$row" "$(jq -r --arg k "$key" '[.events[]? | select(.kind == "resolve" and .key == $k)][-1].detail // "resolving on the Mac failed"' <<<"$PRS_RUN_STATE")" "$dry"; then
-        prs_skip "$row" "with the Claude routine"; continue
+        prs_skip "$row" "$(prs_cloud_where "$row")"; continue
       fi
       prs_skip "$row" "tried once at this commit"; continue
     fi
@@ -681,7 +682,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     # Overloaded: a conflict goes to the Claude routine when one is set up; without one it is resolved here anyway (the
     # round already runs with fewer workers, and tight memory stops it above), so the backlog never stalls.
     if [ -n "$offload" ] && [ "$kind" = resolve ] && prs_cloud_handover "$row" "the Mac is overloaded (load guard)"; then
-      prs_skip "$row" "with the Claude routine (the Mac is overloaded)"; n=$((n - 1)); continue
+      prs_skip "$row" "$(prs_cloud_where "$row") (the Mac is overloaded)"; n=$((n - 1)); continue
     fi
     if [ "$kind" = update ] && [ "$trainall" != 1 ]; then
       if gh api -X PUT "repos/$repo/pulls/$pr/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$row")" </dev/null >/dev/null 2>&1; then
@@ -693,7 +694,7 @@ prs_run() {  # prs_run <dry: 1 or "">
       prs_put '.running = null'
       # Claude was needed and does not answer (signed out, at its limit): the routine in the cloud, else it waits.
       if [ "$PRS_R" = claudedown ]; then
-        if prs_cloud_handover "$row" "$PRS_D"; then prs_skip "$row" "with the Claude routine"; else prs_skip "$row" "$PRS_D"; fi
+        if prs_cloud_handover "$row" "$PRS_D"; then prs_skip "$row" "$(prs_cloud_where "$row")"; else prs_skip "$row" "$PRS_D"; fi
         n=$((n - 1)); continue
       fi
       # A branch that moved is not an attempt: the next pass reads the new head.

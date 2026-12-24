@@ -131,6 +131,16 @@ expect "key is repo#pr:headOid" "$(jq -r '.prs[] | select(.pr == 1) | .key' <<<"
 expect "summary" "$(jq -c '.summary | {open, conflicts, unknown, ready, red, draft}' <<<"$j")" '{"open":13,"conflicts":5,"unknown":1,"ready":2,"red":1,"draft":1}'
 expect "one search for every repo" "$(grep -c 'author:@me' "$tmp/gh.log")" 1
 expect "automatic parts are off by default" "$(jq -c '.settings | [.autoResolve, .autoMerge]' <<<"$j")" '[false,false]'
+# ignoreChecks: a branch behind its base is brought up to date whatever its checks say (red, or never run)
+{ node 31 feat/b-red MERGEABLE BEHIND FAILURE; node 32 feat/b-pend MERGEABLE BEHIND PENDING; node 33 feat/b-none MERGEABLE BEHIND null; } \
+  | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+jb() { jq -r --argjson n "$1" '.prs[] | select(.pr == $n) | .state' <<<"$jb_out"; }
+jb_out="$(cli prs --json)"
+expect "BEHIND with red or pending checks stay red/pending without ignoreChecks" "$(jb 31),$(jb 32)" "red,pending"
+cli prs set ignoreChecks on >/dev/null
+jb_out="$(cli prs --json)"
+expect "ignoreChecks: behind whatever the checks say" "$(jb 31),$(jb 32),$(jb 33)" "behind,behind,behind"
+cli prs set ignoreChecks off >/dev/null; answer
 txt="$(cli prs)"
 expect "text: a row" "$(grep -c 'conflict  acme/web#1  ' <<<"$txt")" 1
 cli prs deny acme/web >/dev/null
@@ -289,6 +299,12 @@ expect "cloud: the payload names the PR, its head and why it failed here" \
   "$(grep -c "^pull request: 11$" "$tmp/curl.log"):$(grep -c "^head commit: $(oid feat/fail)$" "$tmp/curl.log"):$(grep -c '^why it failed on the Mac: conflict markers left in a.txt$' "$tmp/curl.log")" "1:1:1"
 expect "cloud: in the journal" "$(jq -r 'select(.name == "acme/web#11") | .result' "$DEPLOYS_JOURNAL" | tail -1)" handed
 cli prs run --yes >/dev/null
+# A start that failed: nobody works on it, and the skip says so (not "with the Claude routine").
+jq '.cloud[$k] |= (.status = "failed" | .error = "HTTP 500: boom")' --arg k "$ckey" "$DEPLOYS_CONFIG/prs-state.json" > "$tmp/s.json" && mv "$tmp/s.json" "$DEPLOYS_CONFIG/prs-state.json"
+cli prs run --yes >/dev/null
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "cloud: a failed start is named in the skip" "$(skip 11 | sed 's/ at [0-9:]*$/ at HH:MM/')" "the Claude routine did not start (HTTP 500), next try at HH:MM"
+jq '.cloud[$k] |= (.status = "fired" | del(.error))' --arg k "$ckey" "$DEPLOYS_CONFIG/prs-state.json" > "$tmp/s.json" && mv "$tmp/s.json" "$DEPLOYS_CONFIG/prs-state.json"
 expect "cloud: not again while the session works (under 90 minutes)" "$(cfired)" 1
 DEPLOYS_NOW=$(( $(date +%s) + 5500 )) cli prs run --yes >/dev/null
 expect "cloud: the head did not move in 90 minutes: handed over again" "$(cfired):$(jq -r --arg k "$ckey" '.cloud[$k].tries' "$DEPLOYS_CONFIG/prs-state.json")" "2:2"

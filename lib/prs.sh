@@ -162,6 +162,8 @@ prs_rows_jq() {
       elif .reviewDecision == "REVIEW_REQUIRED" and .mergeStateStatus == "BLOCKED" then ["blocked", "a review is required"]
       # the setting by name in any letter case, as allow and deny: "acme/webapp" is GitHub's "Acme/WebApp"
       elif ([($c.localCheck // {}) | to_entries[] | select(.key | ascii_downcase == $low)] | length) > 0 then ["queued", "waits for the local check on this Mac"]
+      # with ignoreChecks a branch behind its base is brought up to date whatever the checks say (red or never run)
+      elif $c.ignoreChecks and .mergeStateStatus == "BEHIND" then ["behind", "\(.baseRefName) moved on; the branch needs it"]
       elif $c.ignoreChecks and (.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE" or .mergeStateStatus == "HAS_HOOKS" or .mergeStateStatus == "BLOCKED") then ["ready", "ready to merge (checks ignored)"]
       elif $ci == "FAILURE" or $ci == "ERROR" then ["red", "checks failed"]
       elif $ci == "PENDING" or $ci == "EXPECTED" then ["pending", "checks are running"]
