@@ -414,6 +414,7 @@ struct ClaudeMenu: View {
                 }
             }
         }
+        .alwaysThere()
         .task(id: enabled) { if enabled { hasKey = await ClaudeAI.hasKey() } }
         // A key saved in Settings, or set in Terminal while the app was in the background.
         .onReceive(NotificationCenter.default.publisher(for: ClaudeAI.keyChanged)) { _ in

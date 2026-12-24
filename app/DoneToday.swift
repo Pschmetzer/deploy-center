@@ -74,7 +74,7 @@ struct DoneTodayBar: View {
     private let short = 6
 
     var body: some View {
-        Group { bar }.task { mon.start() }
+        Group { bar }.alwaysThere().task { mon.start() }
     }
 
     @ViewBuilder private var bar: some View {

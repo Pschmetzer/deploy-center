@@ -57,7 +57,7 @@ struct PerfMCPSection: View {
     @ObservedObject var m = MCPMonitor.shared
 
     var body: some View {
-        Group {
+        VStack(alignment: .leading, spacing: 10) {
             if let r = m.report, !r.servers.isEmpty {
                 Divider()
                 Text(L("MCP servers (tool calls in \(r.days) days)", "MCP-Server (Tool-Aufrufe in \(r.days) Tagen)")).font(.subheadline.weight(.semibold))
@@ -75,6 +75,7 @@ struct PerfMCPSection: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
         }
+        .alwaysThere()
         .task { await m.refresh() }
     }
 }

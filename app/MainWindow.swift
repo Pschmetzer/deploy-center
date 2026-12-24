@@ -446,7 +446,7 @@ struct ContentView: View {
             operatorSuggestions
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
-            ControlRoom(store: store, changedProjects: allItems.filter { $0.changed == true }.count)   // ControlRoom.swift
+            ControlRoom(store: store, changedProjects: store.waiting.projects)   // ControlRoom.swift
             noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
@@ -1358,11 +1358,11 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                     .help(line + "\n" + summaryHelp(w))
-                    .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen"))
+                    .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen")).layoutPriority(1)
                     WaitingTrend(history: store.history)
                     NextUpButton(items: store.allItems.filter { !store.isHidden($0) })
                 } else {
-                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)   // before the pills: what waits is the line's message
                         .help([line, summaryHelp(w)].filter { !$0.isEmpty }.joined(separator: "\n"))
                 }
                 FailureAlarm(sortOrder: $sortOrder)
@@ -2255,9 +2255,9 @@ struct ContentView: View {
     /// the error is on screen and the copy is all there is.
     private var waitsForFreshList: Bool { scopes.contains { store.fromCache.contains($0) && store.loadError[$0] == nil } }
 
-    /// ⌘A: in the search field it selects the text, as everywhere; otherwise it ticks what changed.
+    /// ⌘A: where somebody types (search, docked browser) it selects the text, as everywhere; otherwise it ticks what changed.
     private func selectAllCommand() {
-        if searchFocused { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil); return }
+        if searchFocused || SelectAllTarget.isText(NSApp.keyWindow?.firstResponder) { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil); return }
         guard !waitsForFreshList else { return }
         // Only what the list shows: not hidden, not filtered away by the search (one rule, Store.isWaiting).
         let keys = Set(shownRows.map(Store.key))

@@ -209,5 +209,19 @@ names="$(cn "${keys[@]}")"
 expect "cache_name: no two keys share a file" "$(sort -u <<<"$names" | grep -c .)" "${#keys[@]}"
 expect "cache_name: no name holds a slash or is a folder" "$(grep -cE '/|^\.\.?$' <<<"$names")" 0
 
+# --- main-check: --force needs no reason (it starts nothing), and one broken repo does not end the run ---
+mck() { DEPLOYS_CONFIG="$tmp/mck" DEPLOYS_NOTIFY=0 env -u DEPLOYS_LIB bash ./deploys main-check "$@" 2>/dev/null; }
+mkdir -p "$tmp/mck"
+has "main-check --force: nothing configured is said" "$(mck --force)" "main-check: nothing configured"
+has "deploy --force still needs a reason" "$(cli deploy acme --force)" "--force needs a reason"
+git init -q --bare "$tmp/mck/origin.git"; git clone -q "$tmp/mck/origin.git" "$tmp/mck/clone" 2>/dev/null
+git -C "$tmp/mck/clone" -c user.email=a@b.invalid -c user.name=t commit -q --allow-empty -m one
+git -C "$tmp/mck/clone" push -q origin HEAD:main; git -C "$tmp/mck/clone" remote set-head origin main
+jq -n --arg d "$tmp/mck" '{repos: {"acme/gone": {dir: ($d + "/none")}, "acme/ok": {dir: ($d + "/clone"), cmd: "true"}}}' > "$tmp/mck/main-check-config.json"
+o="$(mck --force)"; rc=$?
+has "main-check: the good repo is checked after a broken one" "$o" "acme/ok: main is green"
+expect "main-check: and the run still ends with 1" "$rc" 1
+has "main-check: the broken one says why" "$(DEPLOYS_CONFIG="$tmp/mck" DEPLOYS_NOTIFY=0 env -u DEPLOYS_LIB bash ./deploys main-check --force 2>&1 >/dev/null)" "acme/gone: $tmp/mck/none is not a git clone"
+
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All misc CLI tests passed."

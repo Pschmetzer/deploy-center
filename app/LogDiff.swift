@@ -61,6 +61,7 @@ struct LogDiffButton: View {
                     }
             }
         }
+        .alwaysThere()
         .task(id: item.latestId) {
             // The archives are read off the main thread: a long history would stall the window while the log opens.
             let entries = await Task.detached(priority: .userInitiated) { Journal.load(limit: 3000) }.value
