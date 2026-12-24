@@ -19,7 +19,7 @@ wrapped_from() {
     [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null)
       | . + {day: (.t | strflocaltime("%Y-%m-%d")), month: (.t | strflocaltime("%Y-%m")), wd: (.t | strflocaltime("%A")),
              year: (.t | strflocaltime("%Y") | tonumber)}
-      | select(.year == $y and (.platform != "cli" or .result != "live"))] | sort_by(.t) as $all
+      | select(.year == $y and (.platform | IN("cli", "claude", "disk") | not))] | sort_by(.t) as $all
     | [$all[] | select(.result == "live" or .result == "forced")] as $live
     | ($all | open_starts) as $started
     | ($live + $started | sort_by(.t)) as $out

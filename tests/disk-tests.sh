@@ -263,12 +263,13 @@ expect "clear docker: all unused images" "$(grep -c '^docker image prune -a -f$'
 expect "clear docker: no volume prune" "$(grep -c 'volume' "$calls")" 0
 cli disk clear pip --yes >/dev/null 2>&1
 expect "clear pip" "$(grep -c '^pip3 cache purge$' "$calls")" 1
-mkdir -p "$HOME/.Trash/old" "$HOME/Library/Caches/some.app" "$HOME/Library/Caches/com.apple.x"
+mkdir -p "$HOME/.Trash/old" "$HOME/Library/Caches/some.app" "$HOME/Library/Caches/com.apple.x" "$HOME/Library/Caches/JetBrains/Idea/LocalHistory" "$HOME/Library/Caches/Google/AndroidStudio1/LocalHistory"
 cli disk clear trash --yes >/dev/null 2>&1
 expect "clear trash empties it" "$(find "$HOME/.Trash" -mindepth 1 | wc -l | tr -d ' ')" 0
 cli disk clear caches --yes >/dev/null 2>&1
 expect "clear caches: app cache gone" "$([ -e "$HOME/Library/Caches/some.app" ] && echo kept || echo gone)" gone
 expect "clear caches: Apple's stays" "$([ -e "$HOME/Library/Caches/com.apple.x" ] && echo kept)" kept
+expect "clear caches: the IDEs' local history stays" "$([ -d "$HOME/Library/Caches/JetBrains/Idea/LocalHistory" ] && [ -d "$HOME/Library/Caches/Google/AndroidStudio1/LocalHistory" ] && echo kept)" kept
 expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
 
 # Finished Claude worktrees: only merged (same commit), clean ones go; branches stay.
@@ -432,17 +433,21 @@ D="$HOME/dupes"; mkdir -p "$D/a" "$D/b" "$HOME/Library/dup" "$D/proj/node_module
 dd if=/dev/urandom of="$D/a/video.mov" bs=1024 count=2100 2>/dev/null
 cp "$D/a/video.mov" "$D/b/video copy.mov"; ln "$D/a/video.mov" "$D/a/hardlink.mov"
 cp "$D/a/video.mov" "$HOME/Library/dup/v.mov"; cp "$D/a/video.mov" "$D/proj/node_modules/v.mov"
+for p in P.photoslibrary F.fcpbundle T.app V.utm; do mkdir -p "$D/$p"; cp "$D/a/video.mov" "$D/$p/inside.mov"; done
 # Same size, same first and last MB, another middle: only the full hash tells them apart.
 cp "$D/a/video.mov" "$D/b/other.mov"; printf 'X' | dd of="$D/b/other.mov" bs=1 seek=1075000 conv=notrunc 2>/dev/null
 dd if=/dev/zero of="$D/small1" bs=1024 count=100 2>/dev/null; cp "$D/small1" "$D/small2"
 out="$(json=1 cli disk dupes --min-mb 2 --json)"
 expect "dupes: one group" "$(echo "$out" | jq '.groups | length')" 1
 expect "dupes: the two copies, hard link once, not Library or node_modules" "$(echo "$out" | jq -r '.groups[0].paths | map(sub(".*/dupes/"; "")) | join(",")' | tr ',' '\n' | grep -c 'video')" 2
+expect "dupes: nothing inside a library, an app or a virtual machine" "$(echo "$out" | jq '[.groups[].paths[] | select(test("inside"))] | length')" 0
 expect "dupes: other content left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("other"))] | length')" 0
 expect "dupes: wasted is one copy" "$(echo "$out" | jq '.wastedKB == .groups[0].kb and .wastedKB >= 2100')" true
 expect "dupes: small files left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("small"))] | length')" 0
 expect "dupes: text names APFS clones" "$(cli disk dupes --min-mb 2 | grep -c 'APFS clones')" 1
 expect "dupes: second run from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" true
+c="$DEPLOYS_CONFIG/disk/dupes.json"; jq -c 'del(.v)' "$c" > "$c.old" && mv "$c.old" "$c"
+expect "dupes: a cache of the older search is not used" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" false
 # --clone: on another system it says so; on a Mac without --yes it only lists, and nothing changes.
 expect "dupes --clone: needs APFS clones off the Mac" "$(DEPLOYS_DISK_DEDUPE_OS=Linux cli disk dupes --min-mb 2 --clone --yes)" "Sharing identical files needs APFS clones (macOS)."
 out="$(DEPLOYS_DISK_DEDUPE_OS=Darwin cli disk dupes --min-mb 2 --clone)"

@@ -23,7 +23,7 @@ project_hygiene_from() {
     ($eff.projects // {}) as $team
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
         | select(.t != null and .t <= $now and .t >= ($now - 365 * 86400))
-        | select(((.name // "") | tostring | length) > 0) ] as $j
+        | select((.platform | IN("cli", "claude", "disk") | not) and ((.name // "") | tostring | length) > 0) ] as $j
     | [ $j | group_by((.platform // "" | tostring | ascii_downcase) + ":" + (.name | tostring))[]
         | (map(select(deploy)) | sort_by(.t)) as $d
         | (.[0] | {platform: (.platform // ""), name: .name}) as $p

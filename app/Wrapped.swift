@@ -45,9 +45,7 @@ enum Wrapped {
             formatters[f] = df
             return df.string(from: d)
         }
-        // "cli … live" is Deploy Center's own upkeep (disk, repos), never a deploy.
-        let all = entries.filter { calendar.component(.year, from: $0.at) == year && !($0.platform == "cli" && $0.result == "live") }
-            .sorted { $0.at < $1.at }
+        let all = entries.filter { !$0.isHousekeeping && calendar.component(.year, from: $0.at) == year }.sorted { $0.at < $1.at }
         let live = all.filter { $0.result == "live" || $0.result == "forced" }
         let started = all.filter { isOpenStart($0, in: all) }
         let shipped = (live + started).sorted { $0.at < $1.at }

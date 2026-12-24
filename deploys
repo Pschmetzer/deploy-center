@@ -1412,9 +1412,10 @@ WINDOW_LINT='def time_ok: type == "string" and (test("^([01][0-9]|2[0-3]):[0-5][
       | "rule \($i + 1): \"\(.)\" is no day"),
      ((.dates // [])[] | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not) | "rule \($i + 1): \"\(.)\" is no date (YYYY-MM-DD)"))'
 
-window_json() {  # window_json [<project>]: with a project, the rules that name it count too
+window_json() {  # window_json [<project>]: with a project (or platform:project), the rules that name it count too
   [ -f "$WINDOW" ] || { echo '{"denied":false,"configured":false}'; return 0; }
-  local n tz; tz="$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null || true)"
+  local n tz proj="${1:-}"; case "$proj" in *:*) ! is_provider "${proj%%:*}" || proj="${proj#*:}" ;; esac
+  tz="$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null || true)"
   [[ -z "$tz" || "$tz" =~ ^[A-Za-z0-9_+/-]+$ ]] || die "$WINDOW: \"tz\" must be a time zone like Europe/Berlin"
   # No ".." and no leading "/": TZ would point at any file. An unknown name falls back to UTC silently in date: say so.
   case "$tz" in /*|*..*) die "$WINDOW: \"tz\" must be a time zone like Europe/Berlin (no .. and no leading /)" ;; esac
@@ -1423,7 +1424,7 @@ window_json() {  # window_json [<project>]: with a project, the rules that name 
     die "$WINDOW: the time zone \"$tz\" is not known on this machine (like Europe/Berlin); fix \"tz\" or the window would be read in UTC"
   fi
   n="$(now_parts "$tz")"
-  jq -c --arg proj "${1:-}" --arg day "${n%% *}" --arg time "$(echo "$n" | cut -d' ' -f2)" --arg date "${n##* }" "$WINDOW_RULE" "$WINDOW" 2>/dev/null \
+  jq -c --arg proj "$proj" --arg day "${n%% *}" --arg time "$(echo "$n" | cut -d' ' -f2)" --arg date "${n##* }" "$WINDOW_RULE" "$WINDOW" 2>/dev/null \
     || die "$WINDOW could not be read (see docs/SAFE-DEPLOY.md for the format)"
 }
 
@@ -1844,7 +1845,7 @@ af_payload() {  # af_payload <candidate row json>
   did="$(echo "$c" | jq -r .latestId)"; sha="$(echo "$c" | jq -r '.latestSha // ""')"
   # Masked first: the error line is taken from what leaves this Mac, never from the raw log.
   # Without npm warnings and repeated lines: every turn of the session carries the log along.
-  log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | grep -Eiv 'npm warn ' | awk '!seen[$0]++' | tail -c 30000)" || return 1
+  log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | { grep -Eiv 'npm warn ' || true; } | awk '!seen[$0]++' | tail -c 30000)" || return 1
   err="$(printf '%s\n' "$log" | af_errline)"
   state="$(echo "$c" | jq -r '.lastState // ""')"; case "$state" in pre_deploy_failed) head="Pre-deploy log" ;; update_failed) head="Deploy log" ;; *) state="" ;; esac
   local fid="${sha:0:7}"; [ -n "$fid" ] || fid="${did:0:7}"   # no commit known: the deploy id keeps the branch name apart
@@ -4504,8 +4505,19 @@ case "${1:-} ${2:-}" in
       [ "$json" = 1 ] && echo '[]' || echo "It is $(date +%H:%M), outside $betw: nothing was started."
       exit 0
     fi
-    # A closed deploy window refuses a start before any platform is asked (--wait-for-window waits for it below instead).
-    [ -z "$yes" ] || [ -n "$wfw" ] || freeze_check
+    # --wait-for-window: a closed window is waited for (a minute at a time, up to that long) instead of ending the run;
+    # still closed at the end, the refusal below is the same as without it. For cron and launchd. Waited before the list
+    # is read: hours later it would start what was deployed by hand, locked or ignored meanwhile.
+    if [ -n "$yes" ] && [ -n "$wfw" ] && [ "$forced" != 1 ]; then
+      ww=0
+      while w="$(window_json)"; [ "$(jq -r .denied <<<"$w")" = true ] && [ "$ww" -lt "$wfw" ]; do
+        step=$((wfw - ww)); [ "$step" -lt 60 ] || step=60   # the last wait is only as long as what is left
+        [ "$json" = 1 ] || echo "The deploy window is closed ($(jq -r .reason <<<"$w")): looking again in ${step}s, $(( (wfw - ww) / 60 )) min left." >&2
+        sleep "$step"; ww=$((ww + step))
+      done
+    fi
+    # A closed deploy window refuses a start before any platform is asked.
+    [ -z "$yes" ] || freeze_check
     rc=0; list="$(changed_json)" || rc=$?
     window_checked=""   # reading the platforms takes time: the check before the first start looks at the window again
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
@@ -4544,16 +4556,6 @@ case "${1:-} ${2:-}" in
       else echo "Would deploy $([ "$n" = 1 ] && echo this one || echo "these $n"). Run again with --yes to start them."; fi
       park_notes "$list"; exit "$rc"
     fi
-    # --wait-for-window: a closed window is waited for (a minute at a time, up to that long) instead of ending the run;
-    # still closed at the end, the refusal below is the same as without it. For cron and launchd.
-    if [ -n "$wfw" ] && [ "$forced" != 1 ]; then
-      ww=0
-      while w="$(window_json)"; [ "$(jq -r .denied <<<"$w")" = true ] && [ "$ww" -lt "$wfw" ]; do
-        step=$((wfw - ww)); [ "$step" -lt 60 ] || step=60   # the last wait is only as long as what is left
-        [ "$json" = 1 ] || echo "The deploy window is closed ($(jq -r .reason <<<"$w")): looking again in ${step}s, $(( (wfw - ww) / 60 )) min left." >&2
-        sleep "$step"; ww=$((ww + step))
-      done
-    fi
     freeze_check
     # The budget brake (budget.json): over it, this run needs --force "why" as a closed window does.
     if [ -f "$CONFIG_DIR/budget.json" ]; then load_savings; budget_check "$(echo "$list" | jq -c 'map(. + {action:"would-deploy"})')"; fi
@@ -4574,9 +4576,12 @@ case "${1:-} ${2:-}" in
       esac
     }
     start() {  # start <platform> <name> <sha or empty> <reason> [<id>]
-      local st sha="$3" why="$4" note shut
+      local st sha="$3" why="$4" note shut w="" frozen="$frozen"   # what is closed for this project is not the next one's
       # The shared deploy window of this project (deploy-center.json): closed means skipped, unless --force.
-      shut="$(team_window_denied "$2")"; [ -n "$shut" ] || shut="$(lock_denied "$2")"
+      shut="$(team_window_denied "$2")"
+      # A window.json rule that names this project (with frozen set, the window as a whole is closed and forced).
+      [ -n "$shut" ] || [ -n "$frozen" ] || { w="$(window_json "$2")" || exit 1; [ "$(jq -r .denied <<<"$w")" != true ] || shut="the deploy window says \"$(jq -r .reason <<<"$w")\" for it"; }
+      [ -n "$shut" ] || shut="$(lock_denied "$2")"
       if [ -n "$shut" ]; then
         if [ "$forced" != 1 ]; then skip=$((skip+1)); say "$1" "$2" skipped "$shut (--force \"why\" to deploy anyway)"; return 0; fi
         frozen="${frozen:+$frozen; }$2: $shut"

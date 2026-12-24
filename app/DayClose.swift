@@ -9,7 +9,7 @@ enum DayClose {
 
     /// Project names (each once, in order of first appearance) that went live or failed on the day of `now`. Pure.
     static func day(_ list: [JournalEntry], now: Date = Date(), calendar: Calendar = .current) -> Day {
-        let today = list.filter { calendar.isDate($0.at, inSameDayAs: now) }.sorted { $0.at < $1.at }
+        let today = list.filter { !$0.isHousekeeping && calendar.isDate($0.at, inSameDayAs: now) }.sorted { $0.at < $1.at }
         func names(_ kinds: [JournalEntry.Kind]) -> [String] {
             var seen = Set<String>(), out: [String] = []
             for e in today where kinds.contains(e.kind) && seen.insert(e.name).inserted { out.append(e.name) }

@@ -287,7 +287,7 @@ esac
 CURL
 printf '#!/bin/bash\nexit 44\n' > "$e2e/bin/security"
 # sleep returns at once and counts; CANCEL stands in for Ctrl-C during verify's countdown.
-printf '#!/bin/bash\necho "sleep $1" >> "$E2E/sleeps.log"\n[ "$1" = 1 ] && [ -n "${CANCEL:-}" ] && kill -INT "$PPID"\nexit 0\n' > "$e2e/bin/sleep"
+printf '#!/bin/bash\necho "sleep $1" >> "$E2E/sleeps.log"\n[ -z "${OPENWIN:-}" ] || { rm -f "$E2E/config/window.json"; echo "[\\"web\\"]" > "$E2E/config/ignored.json"; }\n[ "$1" = 1 ] && [ -n "${CANCEL:-}" ] && kill -INT "$PPID"\nexit 0\n' > "$e2e/bin/sleep"
 printf '#!/bin/bash\nexit 0\n' > "$e2e/bin/clear"
 chmod +x "$e2e/bin"/*
 run() {  # run <stdout file> <stderr file> deploys args... ; prints the exit code
@@ -528,6 +528,16 @@ export DEPLOYS_NOW="fri 16:00 2026-11-13"; fresh
 expect "window: a rule naming a project closes only that project" \
   "$(run "$O" "$E" deploy web; started; run "$O" "$E" deploy api; started)" $'1\n0\n0\n1'
 expect "window: such a rule is not the global window" "$(win 'fri 16:00 2026-11-13')" '[false,null]'
+fresh
+expect "window: the rule holds for platform:project too" "$(run "$O" "$E" deploy vercel:web; started)" $'1\n0'
+fresh
+expect "window: deploy-changed skips the project its rule names and starts the rest" \
+  "$(run "$O" "$E" deploy-changed --yes; started; grep -c 'web skipped: the deploy window says "web is quiet on Fridays" for it' "$O")" $'0\n1\n1'
+fresh; : > "$DEPLOYS_JOURNAL"
+expect "window: deploy-changed --force starts it too, forced only for it" \
+  "$(run "$O" "$E" deploy-changed --yes --force "hotfix"; started; jq -sc 'map(select(.result == "forced") | .name)' "$DEPLOYS_JOURNAL")" $'0\n2\n["web"]'
+fresh
+expect "window: preview says the rule blocks it" "$(run "$O" "$E" preview web --json; jq -c '[.verdict, .freeze.reason]' "$O")" $'0\n["blocked","web is quiet on Fridays"]'
 rm -f "$e2e/config/window.json"; unset DEPLOYS_NOW
 fresh
 expect "window: none set, deploys go" "$(run "$O" "$E" deploy web; started)" $'0\n1'
@@ -620,6 +630,10 @@ fresh
 echo '{"deny":[{"days":["fri"],"from":"15:00"}]}' > "$e2e/config/window.json"; fresh
 expect "deploy-changed --wait-for-window: closed all along, it looks again, then refuses as before" \
   "$(DEPLOYS_NOW='fri 16:00 2026-11-13' run "$O" "$E" deploy-changed --yes --wait-for-window 3m; started; grep -c 'looking again' "$E"; grep -c 'deploy window says' "$E")" $'1\n0\n3\n1'
+fresh
+expect "deploy-changed --wait-for-window: the list is read after the wait, not before it" \
+  "$(OPENWIN=1 DEPLOYS_NOW='fri 16:00 2026-11-13' run "$O" "$E" deploy-changed --yes --wait-for-window 3m; started; grep -c 'web started' "$O")" $'0\n1\n0'
+rm -f "$e2e/config/ignored.json"; echo '{"deny":[{"days":["fri"],"from":"15:00"}]}' > "$e2e/config/window.json"
 fresh
 expect "deploy-changed --wait-for-window: an open window does not wait" \
   "$(DEPLOYS_NOW='thu 10:00 2026-11-12' run "$O" "$E" deploy-changed --yes --wait-for-window 3m; grep -c 'looking again' "$E")" $'0\n0'
@@ -740,6 +754,13 @@ expect "autofix: the fire notes the kind of failure (FEA-017)" "$(jq -r '.fires[
 expect "autofix: the same failed deploy does not fire twice; the next project does" "$(fired):$(jq -c '[.fires[].deployId]' "$AUTOFIX_STATE")" '1:["d1","r1"]'
 : > "$CALLS"; afrun >/dev/null
 expect "autofix: nothing new, nothing fired" "$(fired)" "0"
+af_reset
+out="$( af_logs() { [ "${1:-}" != web ] || return 1; echo 'npm ERR! build failed'; }; afrun )"
+expect "autofix: an unreadable log is said and the next project is handed over" \
+  "$(fired) $(jq -r '[.fires[].project] | join(",")' "$AUTOFIX_STATE") $(grep -c 'log of web could not be read' <<<"$out")" "1 api 1"
+af_reset
+( af_logs() { echo 'npm warn deprecated left-pad'; }; afrun >/dev/null )
+expect "autofix: a log of npm warnings only is still handed over" "$(fired)" "1"
 # A database-state failure (Prisma P3009) needs a person: no Claude run, no retry of that commit.
 af_reset; rm -f "$DEPLOYS_CONFIG/failed-shas.json"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"ERROR","latestId":"db1","latestSha":"dbdbdb1"}]'
@@ -1017,6 +1038,12 @@ expect "autofix --only: hands over exactly the named one" "$(afonly render api):
 : > "$CALLS"
 expect "autofix --only: the same failure again is 3 (already fixing)" "$(afonly render api):$(fired)" "3:0"
 expect "autofix --only: a project that did not fail is 2" "$(afonly vercel ok)" "2"
+for left in '{status:"unsupported", paused:true, needsHuman:true}' '{status:"failed", error:"HTTP 401"}'; do
+  af_reset; jq -n --argjson t "$((now - 600))" "{fires:[{deployId:\"r1\",project:\"api\",platform:\"render\",repo:\"me/api\",sha:\"bbbb222\",at:\$t} + $left]}" > "$AUTOFIX_STATE"
+  expect "autofix --only: hands over what was left: $left" "$(afonly render api):$(fired):$(jq -c '[.fires[].status]' "$AUTOFIX_STATE")" '0:1:["fired"]'
+done
+af_reset; jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"r1",project:"api",platform:"render",at:$t,status:"unsupported",reason:"autofix works with GitHub repos only"}]}' > "$AUTOFIX_STATE"
+expect "autofix --only: a repo autofix cannot work on stays refused" "$(afonly render api):$(fired)" "3:0"
 expect "autofix --only: an unknown project is 2" "$(afonly vercel nope)" "2"
 af_reset; OPENPRS='[{"number":7,"ref":"claude/autofix-web-aaaa111"}]'
 expect "autofix --only: an open autofix PR is 3" "$(afonly vercel web):$(fired)" "3:0"

@@ -18,7 +18,7 @@ since_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; th
 since_from() {
   jq -cRs --argjson from "$1" --argjson now "$2" "$INSIGHTS_JQ"'
     [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t > $from and .t <= $now)
-      | select(.platform != "cli" or .result != "live") ] as $l
+      | select((.result == "live" and (.platform | IN("cli", "claude", "disk"))) | not) ] as $l   # a cleanup is no deploy
     | def n($r): [$l[] | select(.result == $r)] | length;
       def names($r): [$l[] | select(.result == $r) | (.name // "" | clean)] | unique;
     {from:$from, now:$now, hours:((($now - $from) / 360 | floor) / 10), lines:($l | length),

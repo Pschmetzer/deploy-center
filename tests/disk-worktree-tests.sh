@@ -48,6 +48,19 @@ expect "retire: ignored file copied" "$(cat "$DISK_DIR/backup/app-goes/secret.en
 expect "retire: changes in the backup ref" "$(git -C "$repo" show refs/deploy-center/backup/app-goes:a) $(git -C "$repo" show 'refs/deploy-center/backup/app-goes^3:u')" "three new"
 expect "retire: only the user's stash is left" "$(git -C "$repo" stash list | wc -l | tr -d ' ') $(git -C "$repo" stash list | grep -c "the user's own")" "1 1"
 
+# A local change git status does not show (skip-worktree, assume-unchanged): no backup would hold it, so it stays.
+w="$(wt marked)"; git -C "$w" update-index --skip-worktree a; echo local-key > "$w/a"
+disk_retire_worktree "$w" "$repo" >/dev/null 2>&1; rc=$?
+expect "skip-worktree change: kept" "$rc $(cat "$w/a" 2>/dev/null)" "1 local-key"
+git -C "$w" update-index --no-skip-worktree a; git -C "$w" update-index --assume-unchanged a
+expect "assume-unchanged change: seen" "$(git -C "$w" status --porcelain | wc -l | tr -d ' ') $(git_hidden_changes "$w" && echo hidden)" "0 hidden"
+git -C "$w" update-index --no-assume-unchanged a; git -C "$w" checkout -q -- a; git -C "$w" update-index --skip-worktree a
+expect "marked but unchanged: nothing hidden" "$(git_hidden_changes "$w" && echo hidden)" ""
+rm "$w/a"
+expect "marked and not there (sparse checkout): nothing hidden" "$(git_hidden_changes "$w" && echo hidden)" ""
+disk_retire_worktree "$w" "$repo" >/dev/null 2>&1; rc=$?
+expect "nothing hidden: it goes" "$rc $([ -e "$w" ] && echo there || echo gone)" "0 gone"
+
 # Sessions: a broken file hides nothing, and a session in a subfolder protects the worktree.
 old() { find "$@" -exec touch -h -t 202001010000 {} + 2>/dev/null; }
 w="$(wt held)"; mkdir -p "$w/sub" "$tmp/sessions/a"

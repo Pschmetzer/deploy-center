@@ -19,7 +19,7 @@ morning_from() {
   jq -cRs --argjson now "$1" --argjson h "$2" --slurpfile prs <(printf '%s' "$3") --argjson af "$4" --argjson w "$5" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-    def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+    def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     ($now - $h * 3600) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now) ] as $l
     | {hours:$h, since:($since | todate), until:($now | todate),

@@ -15,7 +15,7 @@ failcost_from() {
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def r2: . * 100 | round / 100;
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-    def ended: .result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled";
+    def ended: (.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled");
     ($now - $days * 86400) as $since
     | [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
         | select(.t != null and .t >= $since and .t <= $now and ended)

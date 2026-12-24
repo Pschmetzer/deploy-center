@@ -64,6 +64,12 @@ expect "weeks: the change is current minus previous" "$(jq -c '.change.deploys' 
 expect "weeks: --project" "$(weeks_from "$now" 7 api <<<"$journal" | jq -c '.current | {deploys, failures}')" '{"deploys":0,"failures":1}'
 expect "weeks: an empty journal" "$(weeks_from "$now" 7 "" </dev/null | jq -c '.current | {deploys, failureRate}')" '{"deploys":0,"failureRate":null}'
 expect "weeks: text says nothing when there is nothing" "$(weeks_from "$now" 7 "" </dev/null | weeks_print | tail -n 1)" "  Nothing in the journal for this time."
+# Lines of the script's own work (a disk cleared, repos tidied) are "live" but no deploys, also in old journals.
+tidy="$(printf '{"at":"%s","platform":"cli","name":"disk","result":"live","detail":"Freed 3 GB"}\n' "$(h 3)")"
+expect "weeks: a cleanup is no deploy" "$(weeks_from "$now" 7 "" <<<"$journal"$'\n'"$tidy" | jq -c '.current | {deploys, failures}')" '{"deploys":2,"failures":2}'
+. lib/x-dora.sh
+expect "digest, dora: a cleanup is no deploy" \
+  "$(digest_from "$now" 7 <<<"$tidy" | jq .deploys) $(dora_from "$now" 7 "" '[]' <<<"$tidy" | jq .deploys)" "0 0"
 bp="$(weeks_by_project "$now" 7 <<<"$journal")"
 expect "weeks --by-project: one row per project, most failures first" "$(jq -c '[.projects[] | [.project, .current.failures]]' <<<"$bp")" '[["api",1],["web",1]]'
 expect "weeks --by-project: the period before is counted" "$(jq -c '.projects[] | select(.project == "web") | .previous.deploys' <<<"$bp")" "2"

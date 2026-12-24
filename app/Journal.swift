@@ -32,6 +32,8 @@ struct JournalEntry: Codable, Identifiable {
     var fromClaude: Bool { source == "mcp" }
     /// Vercel, however the platform was written (older entries kept "Vercel", the script writes "vercel").
     var isVercel: Bool { platform.lowercased() == "vercel" }
+    /// Written by the script for its own work (a disk cleared, a session archived): "live" there is no deploy.
+    var isHousekeeping: Bool { ["cli", "claude", "disk"].contains(platform) }
     init(at: Date = Date(), platform: String, name: String, result: String, seconds: Double?, detail: String?,
          sha: String? = nil, deployId: String? = nil) {
         self.at = at; self.platform = platform; self.name = name; self.result = result; self.seconds = seconds; self.detail = detail

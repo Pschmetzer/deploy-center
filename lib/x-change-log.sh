@@ -27,7 +27,7 @@ x_change_log_main() {
         --argjson since "$((now - days * 86400))" --argjson days "$days" '
       def t: (.at // "") | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null;
       [ .[] | select(type == "object" and (.name | type) == "string")
-        | select(.result == "live" or .result == "failed" or .result == "rollback" or .result == "forced")
+        | select((.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "failed" or .result == "rollback" or .result == "forced"))
         | select($p == "" or .name == $p) | t as $t | select($t != null and $t >= $since)
         | {at, t:$t, project:.name, platform:(.platform // null), kind:({live:"deploy", failed:"deploy", rollback:"rollback", forced:"forced"}[.result]),
            failed:(.result == "failed"), detail:((.detail // "") | tostring | .[0:200]), by:(.by // null), changeClass:(.changeClass // null)} ]

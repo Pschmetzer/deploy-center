@@ -55,7 +55,7 @@ AUDIT_NORM_JQ='
                         "chain.restarted":"chain","app.updated":"update","team.loaded":"settings","observer.changed":"settings",
                         "approval.seen":"approval","mac.paired":"settings","diagnostics.exported":"export"}[$e] // "note")
       else ({"live":"deploy","preview":"deploy","forced":"deploy","failed":"deploy","rollback":"rollback","cancelled":"cancel","skipped":"refused",
-             "shed":"refused","locked":"lock","unlocked":"lock","ack":"note","note":"note"}[.result // ""]
+             "shed":"refused","locked":"lock","unlocked":"lock","ack":"note","note":"note"}[if (.platform | IN("cli", "claude", "disk")) and .result == "live" then "" else .result // "" end]
             // (if (.result // "") == "other" and ((.detail // "") | tostring | test("^Started")) then "deploy" else "other" end)) end;
   def entry($origin):
     if $origin == "team" or (has("kind") and (.at | type) == "number") then

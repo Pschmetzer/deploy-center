@@ -14,6 +14,7 @@
 # The part every view shares: parse the lines, keep those in the window, name the kind, and pair failures with the
 # deploy that ended them (outage_spans, on one project's lines in time order). Only a deploy ends an outage (a live
 # result or a journaled start); a rollback, a skipped project or a note leaves it open.
+# Lines of the platforms cli, claude and disk are housekeeping (a disk cleared, a session archived): "live" there is no deploy.
 # ignored_list: the projects `deploys ignore` leaves out (the team's list with team mode), as a JSON list.
 ignored_list() {
   local l=""
@@ -25,7 +26,7 @@ ignored_list() {
 INSIGHTS_JQ='
   def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
   def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-  def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+  def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
   def kind: if started then "deploy" else (.result // "other" | clean) end;
   # The starts from a terminal (result other) that no later line of that project on that host says the end of. Platform
   # "cli" is the upkeep of Deploy Center itself (disk, repos), never a deploy.

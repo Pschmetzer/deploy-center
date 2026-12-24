@@ -23,7 +23,7 @@ evening_from() {
   jq -cRs --argjson now "$1" --argjson since "$2" --slurpfile prs <(printf '%s' "$3") --argjson af "$4" --argjson gh "$5" --argjson open "$6" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-    def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+    def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now) ] as $l
     | [($prs[0].events // [])[] | select(type == "object" and .kind == "merge" and .result == "merged" and (.at // 0) >= $since and (.at // 0) <= $now)
         | {repo: (.repo // "" | clean), pr: (.pr // null)}] | unique_by(.repo + "#" + (.pr | tostring)) as $dc

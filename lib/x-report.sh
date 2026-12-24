@@ -16,7 +16,7 @@ report_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-    def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+    def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     def secs: if (.seconds | type) == "number" and .seconds > 0 then .seconds else 0 end;
     def rate($d; $f): if $d + $f == 0 then null else ($f * 1000 / ($d + $f) | round / 10) end;
     def mins: map(secs) | add // 0 | . / 6 | round / 10;

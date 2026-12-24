@@ -25,7 +25,7 @@ OWNERS_JQ='def owner($o): . as $p | ((($p.platform // "") | tostring | ascii_dow
 owners_digest_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" --argjson o "$3" "$OWNERS_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
-    def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+    def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     ($now - $days * 86400) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now)
         | select(started or .result == "failed") | . + {owner: owner($o)} ]
