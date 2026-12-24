@@ -2854,8 +2854,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - („verwaltet“ ist nur auf dem Gerät lesbar: Xcode) „Sicher ab Werk“-Ziel: strenger Schutz für neue Installationen auf verwalteten Geräten automatisch. (`ManagedConfig.swift`)
 - (SecurityCheck-Anzeige: Xcode) Sicherheits-Selbsttest bei jedem App-Update einmal (Hinweis bei Verschlechterung). (`SecurityCheck.swift`) Status: PR [dc-task:1399603878]
 - (MDM-Feedback: nur auf dem Gerät) Sicherheits-Selbsttest-Ergebnis im MDM-Feedback. (`ManagedConfig.swift`) Status: PR
-- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurze „Für Admins“-Karte beim ersten Start auf verwalteten Geräten. (`GuideCards.swift`)
-- (hängt an der Karte (1502)) Text dieser Karte en/de. (`GuideCards.swift`)
+- [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurze „Für Admins“-Karte beim ersten Start auf verwalteten Geräten. (`GuideCards.swift`)
+- [x] (hängt an der Karte (1502)) Text dieser Karte en/de. (`GuideCards.swift`)
 - [x] (Diagnostics.swift nur mit Xcode testbar) Audit, Policy und MDM im Diagnose-Paket als je eine Zeile Zusammenfassung.
 - [x] (Diagnostics.swift nur mit Xcode testbar) Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt.
 - [x] „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. (`RecentDeploysView.swift`)
