@@ -18,7 +18,7 @@
 #      {"to": "DEPLOYS_NOTIFY_URL"}],
 #    "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}
 # Every route that matches gets the message. projects: names, `*` matches any text (default: all). events: live,
-# failed, rolledback, failed-twice, slower, waiting, approval, escalated (default: all). A route may have its own "quiet" (null: never quiet).
+# failed, rolledback, failed-twice, slower, waiting, approval, escalated, forced (default: all). A route may have its own "quiet" (null: never quiet).
 # Quiet hours: what is not in "except" waits and comes as one message after the quiet hours. The clock is
 # DEPLOYS_NOTIFY_TZ, else DEPLOYS_TZ, else UTC.
 # A burst: DEPLOYS_NOTIFY_BURST (default 3) or more messages for one target in one run become one list.
@@ -68,7 +68,7 @@ lang="${DEPLOYS_LANG:-en}"; case "$lang" in en|de) ;; *) echo "DEPLOYS_LANG must
 if [ -n "$routes_file" ]; then
   [ -f "$routes_file" ] || { echo "Routes file not found: $routes_file" >&2; exit 1; }
   routes="$(jq -c '
-    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower" or . == "waiting" or . == "approval" or . == "escalated";
+    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower" or . == "waiting" or . == "approval" or . == "escalated" or . == "forced";
     def hhmm: type == "string" and test("^([01][0-9]|2[0-3]):[0-5][0-9]$");
     def quietok: . == null or (type == "object" and (.from | hhmm) and (.to | hhmm)
       and ((.except // []) | type == "array" and all(.[]; kind)));
@@ -79,7 +79,7 @@ if [ -n "$routes_file" ]; then
     | .routes | to_entries | map(.key as $i | .value
       | if type != "object" or ((.to // "") | test("^[A-Z][A-Z0-9_]{0,63}$") | not) then error("route \($i + 1): \"to\" must name an environment variable, like OPS_CHAT_URL")
         elif ((.projects // []) | type != "array" or any(.[]; type != "string" or (test("^[A-Za-z0-9._:*-]{1,100}$") | not))) then error("route \($i + 1): \"projects\" must be a list of names (* for any text)")
-        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting, approval, escalated")
+        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting, approval, escalated, forced")
         elif (.format != null and ((.format | type) != "string" or (.format | test("^[a-z]{1,20}$") | not))) then error("route \($i + 1): \"format\" must be a format name like slack")
         elif (has("quiet") and (.quiet | quietok | not)) then error("route \($i + 1): \"quiet\" needs \"from\" and \"to\" as HH:MM")
         else {id:({to, format:(.format // ""), projects:(.projects // []), events:(.events // [])} | tojson), n:($i + 1), to, format:(.format // ""), projects:(.projects // []), events:(.events // []),
@@ -124,14 +124,21 @@ take=3000; lines='[]'
 # From where the last run ended: when the 3000 newest lines start after it (a busy journal), read further back.
 last="$(jq -r '.lastAt // 0' <<<"$old")"; case "$last" in ''|*[!0-9]*) last=0 ;; esac
 while [ -s "$journal" ] && [ "$take" -lt 96000 ] && [ "$(wc -l < "$journal" | tr -d ' ')" -gt "$take" ] && [ "$last" -gt 0 ]; do
-  first="$(tail -n "$take" "$journal" | head -n 1 | jq -r '.at // empty | try fromdateiso8601 catch 0' 2>/dev/null)"
+  # sed reads to the end: head would close the pipe early, and tail's SIGPIPE ends the whole run (pipefail).
+  first="$(tail -n "$take" "$journal" | sed -n 1p | jq -r '.at // empty | try fromdateiso8601 catch 0' 2>/dev/null)"
   case "$first" in ''|*[!0-9]*) break ;; esac
   [ "$first" -gt $((last - 600)) ] || break
   take=$((take * 2))
 done
 [ ! -s "$journal" ] || lines="$(tail -n "$take" "$journal" | jq -cRs '[split("\n")[] | select(length > 0) | . as $raw
   | (try fromjson catch null) | select(type == "object" and (.at | type) == "string")
-  | {raw:$raw, at, t:(.at | try fromdateiso8601 catch null)} + . | select(.t != null)] | to_entries | map(.value + {i:.key})')"
+  | {raw:$raw, at, t:(.at | try fromdateiso8601 catch null)} + . | select(.t != null)
+  # A deploy forced past a gate (--force "why"). The app writes "forced" instead of "live" once it is live, and says so
+  # inside the detail of a failed one (app/Store.swift); a "forced" line of the CLI only says it was started.
+  | (.detail // "" | tostring) as $d
+  | if .result == "forced" and ($d | test("^(Deployed inside the deploy window|Im Deploy-Fenster deployt): ")) then . + {result:"live", forced:true}
+    elif .result == "failed" and ($d | test("(Forced inside the deploy window|Im Deploy-Fenster erzwungen) \\(")) then . + {forced:true}
+    else .forced = (.result == "forced") end] | to_entries | map(.value + {i:.key})')"
 
 if [ "$(jq -r 'has("lastAt")' <<<"$old")" != true ]; then
   [ "$dry" = 1 ] || { jq -c '{lastAt:(map(.t) | max // 0), seen:((map(.t) | max // 0) as $m | map(select(.t > $m - 600) | .raw)), held:[]}' <<<"$lines" > "$state.$$" \
@@ -152,30 +159,38 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
   | ([$last] + ($new | map(.t)) | max) as $mark
   | {lastAt:$mark,
      # What is older than a day (the Mac slept) is not posted any more; it is counted and said.
-     expired:([$new[] | select(.t < $now - 86400 and (.result == "live" or .result == "failed" or .result == "rollback" or .result == "rolledback") and .platform != "cli")] | length),
+     expired:([$new[] | select(.t < $now - 86400 and (.result == "live" or .result == "failed" or .result == "rollback" or .result == "rolledback" or .result == "forced") and .platform != "cli")] | length),
      seen:([$all[] | select(.t > $mark - 600) | .raw] | unique),
      events:[$new[] | select(.t >= $now - 86400)
       # A production deploy refused for missing approvals (lib/team.sh writes it as skipped, with what it needs):
       # event approval, with the pull request to approve as its link (", from g of N groups" with approvalsFromGroups).
       | (if .result == "skipped" then ((.detail // "") | tostring
           | capture("^Waiting for approval: (?<h>[0-9]+) of (?<n>[0-9]+)(, from [0-9]+ of [0-9]+ groups)? for (?<c>[0-9a-f]{7,40})( \\((?<u>[^ ()]*)\\))?$")?) else null end) as $ap
-      | (if $ap then "approval" else {live:"live", failed:"failed", rollback:"rolledback", rolledback:"rolledback"}[.result // ""] end) as $s
+      | (if $ap then "approval" else {live:"live", failed:"failed", rollback:"rolledback", rolledback:"rolledback", forced:"forced"}[.result // ""] end) as $s
       # "cli" lines are chores of the CLI (disk, clean), not deploys.
       | select($s != null and (.name | type) == "string" and .platform != "cli")
       | select(.name | test("^[A-Za-z0-9._:-]{1,100}$"))
       | . as $line
-      | {project:.name, status:$s, t:.t, alerts:[]}
+      | {project:.name, status:$s, t:.t, alerts:(if .forced then ["forced"] else [] end)}
+        # Why it was forced, with the gate it passed, as the journal has it: keys and logins in a URL are masked again.
+        + (if .forced then {forcedReason:(.detail // "" | tostring | gsub("[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+"; " ")
+             | gsub("://[^/@ ]*@"; "://[masked]@") | gsub("[A-Za-z0-9_-]{24,}"; "[masked]") | .[0:240])} else {} end)
         + (if (.platform | type) == "string" then {platform:(.platform | plat)} else {} end)
         + (if (.seconds | type) == "number" and .seconds > 0 then {duration:(.seconds | floor)} else {} end)
         + (if (.sha | type) == "string" and (.sha | test("^[0-9a-fA-F]{4,40}$")) then {commit:.sha} else {} end)
         + (if (.by | type) == "string" then {by:.by} else {} end)
+        # The pull requests it took live (lib/x-shipped.sh), cut here: an event travels as a jq argument.
+        + (if $s == "live" and (.prs | type) == "array" and (.prs | length) > 0
+           then {prs:[.prs[0:10][] | objects | {n, title:(.title | if type == "string" then .[0:80] else "" end)}]}
+             + (if (.prs | length) > 10 then {prsMore:((.prs | length) - 10)} else {} end)
+             + (if .prsPartial == true then {prsPartial:true} else {} end) else {} end)
         + (if $ap then {approvalsHave:($ap.h | tonumber), approvalsNeeded:($ap.n | tonumber), commit:$ap.c} + (if ($ap.u // "") | test("^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$") then {url:$ap.u} else {} end) else {} end)
       | if $s != "failed" then . else
           # The results of this project up to this line, newest last; the failures at the end are the streak.
           ([$all[] | select(.name == $line.name and ((.platform // "") | tostring | plat) == (($line.platform // "") | tostring | plat)
               and .i <= $line.i and (.result == "live" or .result == "failed"))] | map(.result) | reverse
            | (map(. == "failed") | index(false) // length)) as $n
-          | if $n >= 2 then . + {failedInARow:$n, alerts:["failed-twice"]} else . end end]}' <<<"$lines")"
+          | if $n >= 2 then .failedInARow = $n | .alerts += ["failed-twice"] else . end end]}' <<<"$lines")"
 
 expired="$(jq -r '.expired // 0' <<<"$found")"
 [ "$expired" = 0 ] || echo "$expired event(s) older than 24 h were not posted." >&2
@@ -201,9 +216,10 @@ if [ -f "$slowlib" ] && [ "$slow_pct" != 0 ]; then
   i=0
   while IFS='|' read -r name t plat; do
     [ "$name" != - ] || { i=$((i + 1)); continue; }
-    # Only this platform's builds: a project of the same name elsewhere has its own usual time.
+    # Only this platform's builds: a project of the same name elsewhere has its own usual time. The lines as read
+    # above, not their raw text: a forced deploy that went live counts as a build.
     r="$(jq -r --arg n "$name" --argjson t "$t" --arg p "$plat" '.[] | select(.name == $n and .t <= $t
-        and ((.platform // "") | tostring | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:30]) == $p) | .raw' <<<"$lines" \
+        and ((.platform // "") | tostring | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:30]) == $p) | del(.raw) | tojson' <<<"$lines" \
       | slowbuilds_from "$t" 30 1 "$slow_pct" "$name" 2>/dev/null \
       | jq -c '[.projects[] | select(.slower)][0] // empty' 2>/dev/null)" || r=""
     if [ -n "$r" ]; then
@@ -315,15 +331,16 @@ title() {  # title <event json>: the one line of a list
   jq -r --arg lang "$lang" '
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
-    (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt", waiting:"wartet seit", approval:"wartet auf Freigabe"}
-     else {live:"is live", failed:"failed", rolledback:"rolled back", waiting:"has waited for", approval:"waits for approval"} end) as $w
+    (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt", waiting:"wartet seit", approval:"wartet auf Freigabe", forced:"wurde erzwungen"}
+     else {live:"is live", failed:"failed", rolledback:"rolled back", waiting:"has waited for", approval:"waits for approval", forced:"was forced"} end) as $w
     | "\(.project) \($w[.status])" + (if .status == "waiting" then " \(.waitingHours) h" + (if .pendingCommits then
         (if $lang == "de" then " (\(.pendingCommits) Commits)" else " (\(.pendingCommits) commits)" end) else "" end) else "" end) + (if .duration then " (\(.duration | dur))" else "" end)
       + (if .approvalsNeeded then " (\(.approvalsHave) / \(.approvalsNeeded))" else "" end)
       + (if .commit then ", \(.commit[0:7])" else "" end) + (if .by then ", \(.by)" else "" end) + (if .owner then " (\(.owner))" else "" end)
       + (if .failedInARow then (if $lang == "de" then " – \(.failedInARow) Mal in Folge" else " – \(.failedInARow) times in a row" end) else "" end)
       + (if .failingMinutes then (if $lang == "de" then " – seit \(.failingMinutes) min nicht behoben" else " – still failing after \(.failingMinutes) min" end) else "" end)
-      + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)' <<<"$1"
+      + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)
+      + (if .forcedReason then (if $lang == "de" then " – erzwungen: " else " – forced: " end) + .forcedReason else "" end)' <<<"$1"
 }
 
 post_one() {  # posts $WEBHOOK_BODY to $url as $format (or prints it in a dry run)
@@ -352,11 +369,18 @@ while IFS='|' read -r rid rto rformat; do
   while IFS= read -r url; do
     [ -n "$url" ] || continue
     if [ -n "$rformat" ]; then format="$rformat"; else format="$(webhook_format "$url")"; fi
-    if [ "$n" -ge "$burst" ]; then
-      # A burst: one list instead of n messages.
+    if [ "$n" -ge "$burst" ] && [ "$format" != pagerduty ]; then
+      # A burst: one list instead of n messages. Not for PagerDuty: a list is an info event there, so a
+      # failure in it would open no incident and a live deploy would close none.
       if [ "$lang" = de ]; then text="Deploy Center: $n Deploys"; else text="Deploy Center: $n deploys"; fi
       while IFS= read -r ev; do text="$text
 - $(title "$ev")"; done < <(jq -c '.[]' <<<"$batch")
+      # The pull requests come after every line: a list too long for the target is cut there, never a failure.
+      shipped="$(jq -r --arg lang "$lang" "$WEBHOOK_SHIPPED_DEF"'
+        .[] | shipped($lang) as $s | select($s != [])
+        | (if $lang == "de" then "Jetzt live, " else "Now live, " end) + .project + ":", ($s[] | "    " + .)' <<<"$batch")"
+      [ -z "$shipped" ] || text="$text
+$shipped"
       if webhook_body "$format" "$text" "${DEPLOYS_NOTIFY_LINK:-}" "Open" && post_one; then ok="${ok//0/1}"; else rc=1; fi
     else
       k=0

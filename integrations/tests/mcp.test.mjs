@@ -1047,6 +1047,15 @@ s.stop();
   const three = await Promise.all([1, 2, 3].map(() => s.call("deploys_doctor")));
   check("three reads run together by default", three.every((x) => !x.error) && Date.now() - t2 < 1150, `${Date.now() - t2} ms`);
   s.stop();
+  // A wait for a deploy takes no place: a read answers while deploys_wait and deploys_follow still sit.
+  s = start({ DEPLOYS_MCP_MAX_PARALLEL: "1", FAKE_SLEEP_WAIT: "3" });
+  await s.init();
+  const waits = [s.call("deploys_wait", { project: "app-web" }), s.call("deploys_follow")];
+  const t3 = Date.now();
+  const read = await s.call("deploys_doctor");
+  const readTook = Date.now() - t3;
+  check("a read does not wait behind deploys_wait and deploys_follow", !read.error && readTook < 2500 && (await Promise.all(waits)).every((x) => !x.error), `${readTook} ms ${read.text}`);
+  s.stop();
 }
 
 // Completion: a name on two platforms is offered as platform:name.
@@ -1226,6 +1235,29 @@ writeFileSync(calls, "");
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("a platform without caps.sha: no --sha, and the question says the newest commit is built",
   !r.error && JSON.parse(r.text).sha === null && !callLog().includes("--sha") && /cannot deploy a given commit/.test(s.asked.at(-1)?.message ?? ""),
+  r.text + " | " + JSON.stringify(s.asked.at(-1)));
+s.stop();
+
+// An ignored or snoozed project is not in `changed`, yet its new commits would go live: said, and pinned, no force.
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_HIDDEN: "app-web" }, { elicit: yes });
+await s.init();
+writeFileSync(calls, "");
+r = await s.call("deploys_deploy", { project: "app-web" });
+check("a hidden project with new commits: the question says so, with the count and the commit",
+  !r.error && /4 commits waiting \(hidden from the waiting list: ignored or snoozed\), commit cccc333/.test(s.asked.at(-1)?.message ?? "") &&
+  callLog().includes("vercel json --one app-web") && callLog().includes("vercel deploy-json app-web --sha cccc333333333333333333333333333333333333"),
+  r.text + " | " + JSON.stringify(s.asked.at(-1)) + " | " + callLog());
+s.stop();
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_NOTHING: "1", FAKE_ONE: '[{"name":"app-web","deployable":true,"changed":false,"fetchError":"timeout"}]' }, { elicit: yes });
+await s.init();
+r = await s.call("deploys_deploy", { project: "app-web" });
+check("a hidden project that cannot be read is not called up to date", !r.error && /could not check what is waiting/.test(s.asked.at(-1)?.message ?? ""),
+  r.text + " | " + JSON.stringify(s.asked.at(-1)));
+s.stop();
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_NOTHING: "1", FAKE_ONE: "Error: rate limited" }, { elicit: yes });
+await s.init();
+r = await s.call("deploys_deploy", { project: "app-web" });
+check("nor one whose own read failed", !r.error && /could not check what is waiting/.test(s.asked.at(-1)?.message ?? ""),
   r.text + " | " + JSON.stringify(s.asked.at(-1)));
 s.stop();
 

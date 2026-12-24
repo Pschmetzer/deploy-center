@@ -76,7 +76,7 @@ x_waiting_sessions_main() {
     sid="$(jq -r .control <<<"$row")"; id="$(jq -r .id <<<"$row")"
     [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || continue
     if [ "$(jq -r --arg k "$id" '.[$k] // 0' "$state" 2>/dev/null)" -gt $((now - 21600)) ] 2>/dev/null; then continue; fi
-    control_send "$sid" note "$(wsess_text)"
+    control_send "$sid" note "$(wsess_text)" auto
     new="$(jq -c --arg k "$id" --argjson t "$now" '(if type == "object" then . else {} end) | with_entries(select(.value >= $t - 86400)) | .[$k] = $t' "$state" 2>/dev/null)" || new=""
     [ -n "$new" ] || new="$(jq -cn --arg k "$id" --argjson t "$now" '{($k): $t}')"
     printf '%s\n' "$new" > "$state"

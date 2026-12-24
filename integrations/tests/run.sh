@@ -49,9 +49,14 @@ cat > "$tmp/bin/deploys" <<SH
 #!/bin/bash
 [ -n "\${FAKE_SLEEP:-}" ] && [ "\$1" = vercel ] && sleep "\$FAKE_SLEEP"
 [ -n "\${FAKE_SLEEP_ALL:-}" ] && sleep "\$FAKE_SLEEP_ALL"
+case "\$1" in watch|follow) [ -n "\${FAKE_SLEEP_WAIT:-}" ] && sleep "\$FAKE_SLEEP_WAIT" ;; esac
 [ -n "\${FAKE_MCP_CALLS:-}" ] && echo "\$*" >> "\$FAKE_MCP_CALLS"
 case "\$*" in
   "vercel list --json"|"vercel json") cat "$tmp/vercel.json" ;;
+  # One project by itself, ignored or not; FAKE_HIDDEN: it is left out of changed below. FAKE_ONE: the answer as given.
+  "vercel json --one "*) [ -n "\${FAKE_ONE:-}" ] && { echo "\$FAKE_ONE"; exit 0; }
+    if [ -n "\${FAKE_HIDDEN:-}" ]; then jq --arg n "\$4" 'map(select(.name == \$n) | . + {headSha:"cccc333333333333333333333333333333333333"})' "$tmp/vercel.json"; else echo '[]'; fi ;;
+  "render json --one "*) echo '[]' ;;
   "render list --json"|"render json") cat "$tmp/render.json" ;;
   # As the real one: every provider that is on and set up. Render only with a key.
   "list --json") [ -n "\${FAKE_SLEEP:-}" ] && sleep "\$FAKE_SLEEP"
@@ -162,7 +167,7 @@ case "\$*" in
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
   "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
-    jq -s --arg lv "\${FAKE_LEVEL:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"})) | map(select(.changed))
+    jq -s --arg lv "\${FAKE_LEVEL:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"})) | map(select(.changed and .name != env.FAKE_HIDDEN))
       | if env.FAKE_GITLAB == "1" then map(if .repo == "me/app" then .repo = "gitlab.com/grp/sub/app" else . end) else . end
       | if \$lv != "" then map(if .name == "app-web" then . + {risk:{level:\$lv, reasons:[{level:\$lv, text:(env.FAKE_RISKTEXT // "touches a migration")}]}} else . + {risk:{level:"green", reasons:[]}} end) else . end
       | if env.FAKE_HEAD == "1" then map(if .name == "app-web" then . + {headSha:"cccc333333333333333333333333333333333333", headMsg:"Add the billing page\\nwith a body"} else . end) else . end' "$tmp/vercel.json" "$tmp/render.json"; exit "\${FAKE_RC:-0}" ;;
