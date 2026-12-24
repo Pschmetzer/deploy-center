@@ -61,11 +61,11 @@ case "\$*" in
     # FAKE_DUP=1: app-web on Render too. FAKE_MORE=1: a Netlify project too, and a name on two platforms.
     jq -s --arg dup "\${FAKE_DUP:-}" --arg more "\${FAKE_MORE:-}" '(.[0] | map(. + {platform:"vercel"})) + ((.[1] // []) | map(. + {platform:"render"}))
       + (if \$dup != "" then [{name:"app-web", platform:"render"}] else [] end)
-      + (if \$more == "1" then [{name:"shop",platform:"netlify"},{name:"twin",platform:"vercel"},{name:"twin",platform:"netlify"}] else [] end)' "$tmp/vercel.json" \$r ;;
+      + (if \$more == "1" then [{name:"shop",platform:"netlify"},{name:"twin",platform:"vercel"},{name:"twin",platform:"netlify"}] else [] end) | map({headSha:"c0ffee1"} + .)' "$tmp/vercel.json" \$r ;;
   # A CLI with notes --json and history --json (FAKE_NEW_CLI); without it, they are unknown.
   "notes app-web --json"|"notes vercel:app-web --json") [ -n "\${FAKE_NEW_CLI:-}" ] || exit 1
     echo '{"project":"app-web","commits":[{"sha":"c1","message":"Pay – now faster","pr":12,"author":"Ana","bot":false},{"sha":"c2","message":"Bump jq","pr":null,"author":"dependabot[bot]","bot":true}]}' ;;
-  "history vercel:app-web 10 --json") [ -n "\${FAKE_NEW_CLI:-}" ] || exit 1
+  "history vercel:app-web 50 --json") [ -n "\${FAKE_NEW_CLI:-}" ] || exit 1
     echo "[{\"when\":\"x\",\"state\":\"READY\",\"at\":$((now - 7200))},{\"when\":\"y\",\"state\":\"ERROR\",\"at\":$((now - 3600))},{\"when\":\"z\",\"state\":\"BUILDING\",\"at\":$((now - 60))}]" ;;
   "notes app-web"|"notes vercel:app-web") printf '## app-web\\n- New billing page (#12) – Ana\\n- Faster search – Ben\\n\\nDependency updates:\\n- Bump jq – dependabot\\n' ;;
   "sessions --json"|"sessions --hours 3 --repo acme/web --json") echo '{"summary":{"mergedLastHour":2,"waiting":1,"stuck":0,"open":0},"sessions":[]}' ;;
