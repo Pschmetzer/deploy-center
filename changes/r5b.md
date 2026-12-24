@@ -2,3 +2,4 @@
 - In the command palette, ⇧↩ on "deploy <project>" starts a preview deploy instead (it asks first, as before).
 - Paste a GitHub pull request or commit link into the command palette to ask whether it is live.
 - "Deploy repo acme/shop" in the command palette ticks the waiting projects of one repo and asks, as for any tick.
+- File paths in a build log ("src/app/page.tsx:42") are links to that line at the built commit.

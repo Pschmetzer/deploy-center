@@ -233,7 +233,8 @@ struct BuildLog: View {
                             errorPosition = text
                             NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.low.rawValue])
                         },
-                        label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"), follow: follow)
+                        label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"), follow: follow,
+                        linkBase: demoMode ? nil : LogLinks.base(repo: live.repo, sha: live.latestSha ?? live.headSha))
                 // The error buttons sit in a bar under the log, so they never cover its last lines.
                 if firstError != nil {
                     Divider()
@@ -356,6 +357,8 @@ struct LogText: NSViewRepresentable {
     var label = ""
     /// Keep the newest line in view.
     var follow = true
+    /// The repo at the deployed commit (LogLinks.base): file paths in the log open there.
+    var linkBase: URL? = nil
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColour
 
     /// An error line as the log shows it: with "Differentiate without colour" a mark in front, not red alone.
@@ -445,7 +448,9 @@ struct LogText: NSViewRepresentable {
                                                             .foregroundColor: bad ? NSColor.dangerText : NSColor.textColor]
                 if n == firstError { attrs[.backgroundColor] = NSColor.systemRed.withAlphaComponent(0.12) }
                 let start = base + out.length
-                out.append(NSAttributedString(string: line + "\n", attributes: attrs))
+                let text = NSMutableAttributedString(string: line + "\n", attributes: attrs)
+                if let linkBase { LogLinks.mark(text, base: linkBase) }
+                out.append(text)
                 if bad { c.errorRanges.append(NSRange(location: start, length: (line as NSString).length)) }
                 if n == firstError { c.errorRange = NSRange(location: start, length: (line as NSString).length) }
             }
