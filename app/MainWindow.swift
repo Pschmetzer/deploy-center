@@ -1719,7 +1719,7 @@ struct ContentView: View {
                 guard press.modifiers.isEmpty, let i = ListKeys.item(cursor, in: visible) else { return .ignored }
                 peekItem = i; return .handled
             }
-            .sheet(item: $peekItem) { PeekSheet(item: $0) }
+            .sheet(item: $peekItem) { PeekSheet(item: $0, uncounted: store.uncounted($0)) }
             // J / K move the highlight like ↓ / ↑; G goes live with the highlighted row, after the usual question.
             .onKeyPress(characters: CharacterSet(charactersIn: "jkg/")) { press in
                 guard press.modifiers.isEmpty else { return .ignored }

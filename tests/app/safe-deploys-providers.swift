@@ -104,7 +104,10 @@ import AppKit
     let caveat = MainTexts.liveCaveat(providers: ProviderInfo.builtIn + [netlify, off]) ?? ""
     expect("live: a host the app cannot list is named", caveat,
            L("Vercel and Render are live; Netlify is not shown here", "Vercel und Render sind live; Netlify wird hier nicht gezeigt"))
-    expect("live: only such hosts, nothing claimed", MainTexts.liveCaveat(providers: [netlify, fly]) ?? "",
+    expect("live: a platform that is not connected is not called live",
+           MainTexts.liveCaveat(providers: ProviderInfo.builtIn + [netlify], connected: [.vercel]) ?? "",
+           L("Vercel is live; Netlify is not shown here", "Vercel ist live; Netlify wird hier nicht gezeigt"))
+    expect("live: only such hosts, nothing claimed",MainTexts.liveCaveat(providers: [netlify, fly]) ?? "",
            L("Netlify and Fly.io are not shown here", "Netlify und Fly.io werden hier nicht gezeigt"))
     expect("live: the summary says the caveat", waitingSummary(Store.Waiting(), caveat: caveat), caveat)
     expect("live: Shortcuts says it too", IntentText.waiting([], caveat: caveat), caveat + ".")
