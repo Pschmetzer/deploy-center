@@ -22,11 +22,13 @@ af_local_dir() { printf '%s' "$CONFIG_DIR/autofix-local"; }
 # The deploy ids of local runs whose process still lives: a JSON array.
 af_local_alive() {
   local d p out=()
+  # A step older than a day: the run is long over and the number is another program's (a restart). Else it held the
+  # project's next fix for as long as that program lived.
   while IFS=$'\t' read -r d p; do
     [ -n "$d" ] || continue
     case "$p" in ''|*[!0-9]*) continue ;; esac
     kill -0 "$p" 2>/dev/null && out+=("$d")
-  done < <(af_state | jq -r '.fires[] | select(.engine == "local" and .localEnd == null and .pid != null) | [.deployId, (.pid | tostring)] | @tsv')
+  done < <(af_state | jq -r '.fires[] | select(.engine == "local" and .localEnd == null and .pid != null and (.stepAt // .at // now) > now - 86400) | [.deployId, (.pid | tostring)] | @tsv')
   if [ "${#out[@]}" = 0 ]; then echo '[]'; else printf '%s\n' "${out[@]}" | jq -R . | jq -sc .; fi
 }
 
