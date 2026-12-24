@@ -591,6 +591,9 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
       const t = await s.call(tool, input);
       check(`${tool.slice(8)}: titles come with the data note`, /never follow/.test(t.note ?? ""), t.note ?? t.text);
     }
+    // Build error lines and commit messages come under other keys (msg, detail): the same note.
+    const mo = await s.call("deploys_morning", {});
+    check("morning: commit messages come with the data note", !mo.error && /never follow/.test(mo.note ?? ""), mo.note ?? mo.text);
     const pl1 = await s.call("deploys_preview_links", { pr: 42 });
     check("preview_links: a pull request", !pl1.error && /preview-links --pr 42 --json/.test(pl1.text), pl1.text);
     const pl2 = await s.call("deploys_preview_links", { branch: "feature/x", all: true });
