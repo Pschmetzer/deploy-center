@@ -287,11 +287,11 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - [x] Claude-Aktionen im Journal kenntlich machen: Deploys und Rollbacks per MCP bekommen ein Symbol und einen Filter „von Claude gestartet“ (Quelle, IDEEN-6 576, aber … (Status: PR, [dc-task:0936231063])
 - Rechte-Übersicht „Was darf Claude?“ mit Schalter je Werkzeug (nur lesen / Vorschau / Produktion) statt eines einzigen „deployen“-Schalters (ClaudeConnect.swift).
 - Einheitliche Zeitleiste: Deploys, Guard-Eingriffe, Allowances, Autofix-Übergaben, Regel-Treffer, Einstellungsänderungen in einem Strom.
-- „Wackelige Builds“: derselbe Commit scheitert und läuft beim Wiederholen durch (Fehler
-- Wochentag-Hinweis aus der Heatmap: „Freitags scheitern 3× mehr Deploys“ als Satz (die Daten liegen in `JournalStats.grid`, nur die Kacheln werden gezeigt).
+- [x] „Wackelige Builds“: derselbe Commit scheitert und läuft beim Wiederholen durch (Fehler (Status: schon da – `deploys flaky`, lib/x-flaky.sh, tests/x/flaky.sh; [dc-task:1893792247])
+- [x] Wochentag-Hinweis aus der Heatmap: „Freitags scheitern 3× mehr Deploys“ als Satz (die Daten liegen in `JournalStats.grid`, nur die Kacheln werden gezeigt). (Status: PR, [dc-task:4272577016])
 - Aufbewahrung einstellbar (heute fest 500 Einträge, Journal.swift) mit Archivdatei für ältere Monate; monatliche Berichte bleiben dann vollständig.
 - Journal-Export als JSON/NDJSON und Import auf einem zweiten Mac (oder iCloud-Dokument); die Auswertung geräteübergreifend, nicht nur „dieses Macs“ (JournalStats.swift).
-- Notizvorlagen („Hotfix für Ticket …“, „Kundenfreigabe von …“) und Verknüpfung mit PR/Ticket-URL im Journal-Eintrag; heute ein Freitext bis 500 Zeichen.
+- [x] Notizvorlagen („Hotfix für Ticket …“, „Kundenfreigabe von …“) und Verknüpfung mit PR/Ticket-URL im Journal-Eintrag; heute ein Freitext bis 500 Zeichen. (Status: PR, [dc-task:0210867192]; Link aus der Webadresse im Kommentar, kein eigenes Feld)
 - Erfolgsserie („12 saubere Deploys in Folge“) und „Tage seit letztem Fehlschlag“ im Fenstertitel oder Verlauf; leicht aus `outcomes`.
 - Build-Zeit-Verteilung pro Projekt (p50/p95) als kleines Diagramm; `JournalStats.trends` nennt nur „langsamer“.
 - SiteLog erweitern: Antwortzeit und Statuscode je Check speichern (heute nur `t`, `ok`, SiteLog.swift), p95 und Verlauf im Projekt anzeigen; Voraussetzung für eine …

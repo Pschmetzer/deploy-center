@@ -322,6 +322,9 @@ struct JournalStatsView: View {
         let cells = order.map { w in (0..<4).map { b in (b * 6..<b * 6 + 6).reduce((0, 0)) { a, h in let v = g[w]?[h] ?? (0, 0); return (a.0 + v.all, a.1 + v.failed) } } }
         let top = max(1, cells.flatMap { $0.map(\.0) }.max() ?? 1)
         Text(L("When deploys happen", "Wann deployt wird")).font(.headline)
+        if let hint = DeployAdvice.weekdayLine(list, locale: uiLocale) {
+            Text(hint).font(.caption).foregroundStyle(.secondary)
+        }
         Grid(horizontalSpacing: 4, verticalSpacing: 4) {
             GridRow {
                 Text("")
