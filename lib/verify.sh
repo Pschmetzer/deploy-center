@@ -134,7 +134,7 @@ watch_main() {
         wstaged=$((wstaged + 1))
         if [ "$wstaged" -le 5 ]; then sleep 6; waited=$((waited + 6)); continue; fi
         echo "${ERED}Error:${EPLAIN} $p is built, not live: production still serves an older deploy. Put it live: deploys vercel promote $PID $id" >&2
-        watch_json ready "$p" "$id" "$st"; exit 1
+        watch_json failed "$p" "$id" "$st"; exit 1   # "ready" would count as live in `follow` and for any reader of --json
       fi
       if [ "$first" = 1 ] && [ -z "$did" ] && watch_final "$ph"; then
         [ -n "$wquiet" ] || echo "Nothing is building for $p. The newest deploy ($id) is $st."

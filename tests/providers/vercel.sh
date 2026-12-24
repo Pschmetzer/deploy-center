@@ -166,7 +166,8 @@ watch() { fresh; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_CO
 ready production STAGED; fresh
 expect "STAGED: phase stays ready, the raw state says it" "$(lib 'vercel_status alpha dpl_alpha2')" "$(printf 'dpl_alpha2\tready\tSTAGED')"
 expect "STAGED: the app gets it too" "$(lib 'vercel_cli_status dpl_alpha2' | jq -r .state)" "STAGED"
-rc="$(watch dpl_alpha2)"
+rc="$(watch dpl_alpha2 --json)"
+expect "STAGED: --json says failed, so follow never counts it as live" "$(jq -r '.phase + ":" + .state' "$tmp/out")" "failed:STAGED"
 expect "STAGED: watch asks for a while, then built, not live, with promote" \
   "$rc:$(calls 'v13/deployments/dpl_alpha2'):$(grep -c 'built, not live.*deploys vercel promote alpha dpl_alpha2' "$tmp/err"):$(grep -c 'Live:' "$tmp/out")" "1:6:1:0"
 ready preview STAGED; fresh
