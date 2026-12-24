@@ -137,7 +137,7 @@ struct GuideCards: View {
             Text(L("Demo tour", "Demo-Rundgang")).font(.headline).accessibilityAddTraits(.isHeader)
             if let failed {
                 step(1, done: tourOpened, L("Open \(failed.shownName): its last build failed.", "Öffne \(failed.shownName): der letzte Build ist fehlgeschlagen."))
-                step(2, done: tourLog, L("Tap “Why it failed (log)”: the error is marked and keys are masked.", "Tippe auf „Warum es fehlschlug (Log)“: der Fehler ist markiert, Schlüssel sind maskiert."))
+                step(2, done: tourLog, L("Tap “Open the log”: the error is marked and keys are masked.", "Tippe auf „Log öffnen“: der Fehler ist markiert, Schlüssel sind maskiert."))
                 step(3, done: false, L("Go back and deploy a waiting project: swipe left on it. The demo starts nothing real.", "Geh zurück und deploye ein wartendes Projekt: nach links wischen. Die Demo startet nichts Echtes."))
                 // Large text or a long name: the two buttons go below each other instead of off the edge.
                 ViewThatFits(in: .horizontal) {
