@@ -15,6 +15,8 @@ struct ProjectDetail: View {
     @State private var width: CGFloat = 0
     /// Counts pulls to refresh, for the haptic at their end.
     @State private var refreshes = 0
+    /// A project with a note shows it under the status; an empty field stays further down.
+    @State private var noteOnTop = false
 
     var body: some View {
         let p = project
@@ -60,7 +62,9 @@ struct ProjectDetail: View {
         }
         // The same grouped look in the iPad's detail column as on the iPhone.
         .listStyle(.insetGrouped)
-        // VoiceOver's rotor jumps straight to the actions at the bottom.
+        // Decided when the project is shown, not while typing: a note moving under the cursor would lose the keyboard.
+        .onChange(of: p.key, initial: true) { noteOnTop = !ProjectNotes.get(p.key).isEmpty }
+        // VoiceOver's rotor jumps straight to the actions.
         .accessibilityRotor(L("Actions", "Aktionen")) {
             AccessibilityRotorEntry(L("Deploy", "Deployen"), id: DetailActionSection.deployRow) { proxy.scrollTo(DetailActionSection.deployRow) }
             AccessibilityRotorEntry(L("Roll back", "Zurückrollen"), id: DetailActionSection.rollbackRow) { proxy.scrollTo(DetailActionSection.rollbackRow) }
@@ -107,12 +111,5 @@ struct ProjectDetail: View {
         a.isEligibleForHandoff = true; a.isEligibleForSearch = false
         // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
         a.webpageURL = hidden ? nil : p.dashboardURL
-    }
-
-    private func links(_ p: PhoneProject) -> [(String, URL)]? {
-        var out: [(String, URL)] = []
-        if let d = p.shownDomain, let u = DetailStatus.domainURL(d) { out.append((d, u)) }
-        if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Vercel dashboard", "Vercel-Dashboard") : L("Render dashboard", "Render-Dashboard"), u)) }
-        return out + DetailCommits.gitHubLinks(p, name: p.shownName)
     }
 }
