@@ -42,7 +42,7 @@ pw_size() {
   echo "${n%.*} ${code:-000} ${eff:-$1}"
 }
 
-# pw_from <rows: [{platform, name, url, html, js, css, files, commit}]> <history JSON> <now>: report + new history. Pure.
+# pw_from <rows: [{platform, name, url, html, js, css, files, commit, problem}]> <history JSON> <now>: report + new history. Pure.
 pw_from() {
   jq -c --argjson hist "$2" --argjson now "$3" '
     [ .[] | . as $r | ("\(.platform):\(.name)") as $k | ($hist[$k] // []) as $h
