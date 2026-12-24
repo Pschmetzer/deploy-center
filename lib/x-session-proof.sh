@@ -16,7 +16,7 @@ session_proof_file() {
     # The result says nothing about a check that runs in the background, or whose output goes into a pipe without
     # pipefail (the exit is then the one of tail or grep). Quoted text, || and 2>&1 are no pipe.
     def unsure: .run_in_background == true or (.command // "" | (contains("pipefail") | not)
-      and (gsub("\"[^\"]*\"|\u0027[^\u0027]*\u0027|\\|\\||[0-9]*>&[0-9-]?|&>"; " ") | test(checkre + "[^;&\\n]*\\|")));
+      and (gsub("&>|\"[^\"]*\"|\u0027[^\u0027]*\u0027|\\|\\||[0-9]*>&[0-9-]?"; " ") | test(checkre + "[^;&\\n]*\\|")));
     [inputs | fromjson? | objects | select(.isSidechain | not)] as $l
     | ([$l[] | said] | first) as $task | select($task != null)
     | [$l[] | .message.content? | arrays | .[]] as $c
