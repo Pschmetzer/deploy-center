@@ -17,6 +17,14 @@ struct DetailActionSection: View {
     static let deployRow = "action.deploy", cancelRow = "action.cancel", rollbackRow = "action.rollback"
 
     /// A build of this project runs and can be stopped from here.
+    /// The organization's freeze or the Mac's closed time that holds now, in one sentence; nil when open or unknown.
+    static func freezeNote(_ feed: PhoneFeed?, now: Date = Date()) -> String? {
+        var mac: Date?
+        if let f = feed, f.closed(at: now) == true { mac = f.freeze?.changesAt.flatMap { ISO8601DateFormatter().date(from: $0) } ?? .distantFuture }
+        return Freeze.active(Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: [], macUntil: mac, now: now).spans, now: now)
+            .map { Freeze.banner($0, now: now) }
+    }
+
     static func canCancel(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
         Roles.current().may(.cancel) && DetailStatus.canCancel(buildId: store.buildId(p), building: p.building, running: store.running[p.key])
     }
@@ -37,6 +45,10 @@ struct DetailActionSection: View {
             }
         } else {
         Section {
+            // A closed time is said above the button, not only in the question.
+            if let freeze = store.ignoreLink ? nil : Self.freezeNote(store.feed) {
+                Label(freeze, systemImage: "snowflake").font(.footnote).foregroundStyle(Color.errorText)
+            }
             // Deploy and roll back keep their place, whatever else the project offers.
             Button {
                 asks.deploy = p
@@ -141,18 +153,26 @@ struct DetailTitle: View {
 
     var body: some View {
         let p = project
+        // From the histories this iPhone has read; no history, no grade.
+        let score = HistoryCache.load(p.key).flatMap { PhoneHealth.score($0).score }
+        let grade = score.map { HealthGrade.letter($0) }
         Menu {
+            if let score, let grade {
+                Section(L("Health grade \(grade) (\(score)/100)", "Gesundheitsnote \(grade) (\(score)/100)")) {
+                    Text(L("From failed deploys, build times and how long a failure stays open. ", "Aus fehlgeschlagenen Deploys, Build-Dauer und wie lange ein Fehler offen bleibt. ") + HealthGrade.scale)
+                }
+            }
             Button { Clip.copy(p.shownName) } label: { Label(L("Copy name", "Namen kopieren"), systemImage: "doc.on.doc") }
             if !demo, let u = p.dashboardURL { Link(destination: u) { Label(L("Open dashboard", "Dashboard öffnen"), systemImage: "arrow.up.right.square") } }
             ShareLink(item: p.shownName + ": " + p.stateText) { Label(L("Share status", "Status teilen"), systemImage: "square.and.arrow.up") }.managedShare()
         } label: {
             VStack(spacing: 0) {
                 Text(p.shownName).font(.headline).lineLimit(1).truncationMode(.middle)
-                Text(p.provider.rawValue + " · " + p.stateText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(p.provider.rawValue + " · " + p.stateText + (grade.map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .foregroundStyle(Color.primary)
         }
-        .accessibilityLabel(p.shownName + ", " + p.provider.rawValue + ", " + p.stateText)
+        .accessibilityLabel(p.shownName + ", " + p.provider.rawValue + ", " + p.stateText + (grade.map { ", " + L("health grade ", "Gesundheitsnote ") + $0 } ?? ""))
         .accessibilityAddTraits(.isHeader)
     }
 }
@@ -192,7 +212,8 @@ struct DetailDialogs: ViewModifier {
                 Button(L("Cancel the build", "Build abbrechen"), role: .destructive) { Task { await store.cancelBuild(p) } }
                 Button(L("Keep building", "Weiterbauen"), role: .cancel) {}
             } message: {
-                Text(L("What is live stays live. Build minutes used so far still count.", "Was live ist, bleibt live. Bisher verbrauchte Build-Minuten zählen trotzdem."))
+                let ran = p.building ? p.latestAt.map { HistoryRows.runningFor(since: $0) + " · " } ?? "" : ""
+                Text(ran + L("What is live stays live. Build minutes used so far still count.", "Was live ist, bleibt live. Bisher verbrauchte Build-Minuten zählen trotzdem."))
             }
     }
 }

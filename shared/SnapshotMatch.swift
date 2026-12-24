@@ -13,6 +13,24 @@ extension DeploySnapshot {
         return s
     }
 
+    /// Only projects with a production domain, and the numbers of those rows.
+    func onlyWithDomain() -> DeploySnapshot {
+        var s = self
+        s.projects = projects.filter { $0.hasDomain == true }
+        s.count()
+        return s
+    }
+
+    private mutating func count() {
+        let waiting = projects.filter { $0.status == .waiting }
+        waitingProjects = waiting.count
+        waitingPRs = waiting.map(\.prs).reduce(0, +)
+        waitingCommits = waiting.map(\.commits).reduce(0, +)
+        building = projects.filter { $0.status == .building }.count
+        failed = projects.filter { $0.status == .failed }.count
+        total = nil   // counted from these rows: none twice
+    }
+
     /// Rows whose name contains `text` (case and accents ignored), and the numbers of those rows.
     /// Empty or nil text keeps everything.
     func matching(_ text: String?) -> DeploySnapshot {
@@ -20,13 +38,7 @@ extension DeploySnapshot {
         guard !t.isEmpty else { return self }
         var s = self
         s.projects = projects.filter { $0.name.range(of: t, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
-        let waiting = s.projects.filter { $0.status == .waiting }
-        s.waitingProjects = waiting.count
-        s.waitingPRs = waiting.map(\.prs).reduce(0, +)
-        s.waitingCommits = waiting.map(\.commits).reduce(0, +)
-        s.building = s.projects.filter { $0.status == .building }.count
-        s.failed = s.projects.filter { $0.status == .failed }.count
-        s.total = nil   // counted from these rows: none twice
+        s.count()
         return s
     }
 }

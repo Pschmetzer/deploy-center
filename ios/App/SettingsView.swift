@@ -33,6 +33,7 @@ struct SettingsView: View {
     @AppStorage(SessionGuard.idleKey) var idleLock = SessionGuard.idleStandard
     @AppStorage(UndoWindow.key) var undoSeconds = 0
     @AppStorage(Haptics.offKey) var hapticsOff = false
+    @AppStorage("swipeOff") var swipeOff = false
     @AppStorage("biometricsOnly") var biometricsOnly = false
     @AppStorage("noSpotlight") var noSpotlight = false
     @AppStorage(LogMask.ipsKey) var maskIPs = false
@@ -61,6 +62,9 @@ struct SettingsView: View {
     @State var liveErrorDismissed = false
     @State var connect = false
     @State var notesDenied = false
+    /// iOS holds notes back for its scheduled summary; what the last test note found.
+    @State var notesSummarized = false
+    @State var noteCheck: [String] = []
     @State var asking = false
     @AppStorage(NoteChoice.failuresOnlyKey) var failuresOnly = false
     @AppStorage("badgeFailed") var badgeFailed = false
@@ -290,7 +294,19 @@ struct SettingsView: View {
     }
 
     func checkNotes() async {
-        notesDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+        let s = await UNUserNotificationCenter.current().notificationSettings()
+        notesDenied = s.authorizationStatus == .denied
+        notesSummarized = s.scheduledDeliverySetting == .enabled
+    }
+
+    func testNote() async {
+        await Notes.askOnce()
+        let words = L("Test notification from Deploy Center.", "Test-Mitteilung von Deploy Center.")
+        await Notes.post(words, project: nil, id: "test", inbox: false, hiddenBody: words)
+        let s = await UNUserNotificationCenter.current().notificationSettings()
+        noteCheck = NoteDiagnosis.lines(allowed: s.authorizationStatus == .authorized || s.authorizationStatus == .provisional,
+                                        banners: s.alertSetting == .enabled, sound: s.soundSetting == .enabled, lockScreen: s.lockScreenSetting == .enabled,
+                                        summarized: s.scheduledDeliverySetting == .enabled, timeSensitive: s.timeSensitiveSetting == .enabled)
     }
 
     func openSettings() {

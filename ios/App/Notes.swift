@@ -76,7 +76,7 @@ enum Notes {
 
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
                      detail: String? = nil, category: String? = nil,
-                     sha: String? = nil, refusal: String? = nil, inbox: Bool = true) async {
+                     sha: String? = nil, refusal: String? = nil, inbox: Bool = true, hiddenBody: String? = nil) async {
         let onCallFailure = (id ?? "").hasPrefix("failed:") && OnCallMode.active()
         if news && muted && !onCallFailure { return }
         // With "Unlock on open" or the MDM's requireAppLock the lock screen must not name projects either (IDEEN-12 C23).
@@ -86,7 +86,7 @@ enum Notes {
         let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide || masked != nil, refused: refusal != nil)
         let c = UNMutableNotificationContent()
         c.title = masked?.title ?? "Deploy Center"; c.sound = .default
-        c.body = masked?.body ?? (hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : [body, detail, refusal].compactMap { $0 }.joined(separator: "\n"))
+        c.body = masked?.body ?? (hide ? hiddenBody ?? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : [body, detail, refusal].compactMap { $0 }.joined(separator: "\n"))
         // One thread per project groups its history; failures rise in the notification summary, news falls.
         c.threadIdentifier = plan.thread
         c.relevanceScore = plan.relevance

@@ -33,6 +33,9 @@ struct Provider: TimelineProvider {
         if let s = snap, let d = WidgetRefresh.staleEntryDate(snapshotAt: s.at, building: s.building, now: now) { entries.append(Entry(date: d, snap: s)) }
         if let s = snap {
             entries += WidgetRefresh.turningPoints(nextRun: s.nextScheduled?.at, validUntil: s.validUntil, now: now).map { Entry(date: $0, snap: s) }
+            // The picture greys after half an hour, and a freeze ends by itself.
+            let changes = [s.at.addingTimeInterval(WidgetRefresh.staleAfter(.list)), s.freezeUntil].compactMap { $0 }.filter { $0 > now }
+            entries += changes.map { Entry(date: $0, snap: s) }
             entries.sort { $0.date < $1.date }
         }
         completion(Timeline(entries: entries, policy: .after(WidgetRefresh.nextReload(snapshotAt: snap?.at, building: snap?.building ?? 0, now: now))))
@@ -45,7 +48,8 @@ struct DeployWidgetView: View {
     var body: some View {
         Group {
             #if os(iOS)
-            if [.accessoryCircular, .accessoryRectangular, .accessoryInline].contains(family) {
+            // Without a snapshot the empty view names why, also on the lock screen.
+            if entry.snap != nil && [.accessoryCircular, .accessoryRectangular, .accessoryInline].contains(family) {
                 AccessoryView(snap: entry.snap, date: entry.date)
             } else { system }
             #else
@@ -120,6 +124,8 @@ struct DeployWidgets: WidgetBundle {
         MacStateWidget()      // the paired Mac's load (MacStateWidget.swift)
         ApprovalsWidget()     // pull requests waiting for my review (ApprovalsWidget.swift)
         SavingsWidget()       // what was saved, also on the lock screen (SavingsWidget.swift)
+        FreezeControl()       // MoreControls.swift
+        PhoneWidgets().body   // from the Mac's feed (PhoneWidgets.swift)
         #endif
     }
 }

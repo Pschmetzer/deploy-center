@@ -168,6 +168,10 @@ struct DetailStatusSection: View {
             } else {
                 LabeledContent(L("Notifications", "Mitteilungen"), value: L("off (see Settings)", "aus (siehe Einstellungen)"))
             }
+            // Who started the deploy that is live, when the host says so (from the history read here).
+            if !NameMask.on, let by = HistoryCache.load(p.key)?.first(where: { $0.current })?.creator {
+                LabeledContent(L("Last deployed by", "Zuletzt deployt von"), value: PrivacyMode.shownAuthor(by))
+            }
             // Hide and mute for a while, as in the list (B484): it leaves the waiting list, widgets and notes until then.
             Menu {
                 ForEach(SnoozeLength.available(), id: \.self) { l in

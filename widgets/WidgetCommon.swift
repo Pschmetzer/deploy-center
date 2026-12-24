@@ -154,9 +154,14 @@ struct Header: View {
             #else
             let when = Calendar.current.isDate(snap.at, inSameDayAs: date) ? snap.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(w.locale))
                                                                            : snap.at.formatted(Date.FormatStyle().day().month().hour().minute().locale(w.locale))
-            Text(snap.isStale(at: date) ? w("old: ", "alt: ") + when : when)
-                .warnText(snap.isStale(at: date))
-                .lineLimit(1)
+            // From half an hour on the age is said, greyed; "old" in orange stays for the really old.
+            if !snap.isStale(at: date) && WidgetRefresh.isOld(.list, readAt: snap.at, now: date) {
+                (Text(w("Age: ", "Stand vor ")) + Text(snap.at, style: .relative)).foregroundStyle(.tertiary).lineLimit(1)
+            } else {
+                Text(snap.isStale(at: date) ? w("old: ", "alt: ") + when : when)
+                    .warnText(snap.isStale(at: date))
+                    .lineLimit(1)
+            }
             #endif
         }
         .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
@@ -219,10 +224,10 @@ struct NoSnapshotView: View {
         #if os(iOS)
         // The round and inline lock screen widgets hold no sentence: the symbol, with the sentence for VoiceOver.
         if family == .accessoryCircular {
-            ZStack { AccessoryWidgetBackground(); Image(systemName: "paperplane") }
+            ZStack { AccessoryWidgetBackground(); VStack(spacing: 0) { Image(systemName: "paperplane"); if let p = problem { Text(p.word(w)).font(.caption2).minimumScaleFactor(0.5) } } }
                 .accessibilityElement(children: .ignore).accessibilityLabel(text)
         } else if family == .accessoryInline {
-            Label(w.appName, systemImage: "paperplane").accessibilityLabel(text)
+            Label(problem.map { w.appName + ": " + $0.word(w) } ?? w.appName, systemImage: "paperplane").accessibilityLabel(text)
         } else {
             full
         }

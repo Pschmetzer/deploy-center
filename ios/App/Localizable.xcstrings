@@ -9,6 +9,8 @@
     "Lock the Mac": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Mac sperren"}}}},
     "Locks your Mac (the class Lock, sleep, restart must be on at the Mac). Face ID first.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Sperrt deinen Mac (die Klasse Sperren, Ruhe, Neustart muss am Mac an sein). Zuerst Face ID."}}}},
     "Cancel the build": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Build abbrechen"}}}},
+    "Open the build log": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Build-Log öffnen"}}}},
+    "Opens the log of a failed build. Changes nothing.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Öffnet das Log eines fehlgeschlagenen Builds. Ändert nichts."}}}},
     "Cancels a running build after Face ID. Starts nothing.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Bricht nach Face ID einen laufenden Build ab. Startet nichts."}}}},
     "Check now": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Jetzt prüfen"}}}},
     "Reads your projects again without opening the app. Starts nothing.": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Liest deine Projekte neu, ohne die App zu öffnen. Startet nichts."}}}},
@@ -358,6 +360,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only failures"
+          }
+        }
+      }
+    },
+    "Mute all": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles stumm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute all"
           }
         }
       }

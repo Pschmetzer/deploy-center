@@ -32,6 +32,7 @@ struct DeploySnapshot: Codable, Equatable {
         var incidentSince: Date? = nil
         /// Who looks after the project (the Mac's owners.json, ideas 74 B107). Last and optional.
         var owner: String? = nil
+        var hasDomain: Bool? = nil    // iPhone: production has a domain (the widget's filter); only the fact, never the name
         var id: String { key ?? (platform + "/" + name) }
     }
 
@@ -134,6 +135,10 @@ struct DeploySnapshot: Codable, Equatable {
     var rowTotal: Int { total ?? waitingProjects + building + failed }
     /// Set by `filtered` for the widget that shows only failed deploys: its waiting numbers are not zero, they are left out.
     var onlyFailed: Bool? = nil
+    /// iPhone, from the Mac's feed (PhoneWidgets.swift): the next certificate to run out, deploys a day of the last week,
+    var tls: TLSNote? = nil
+    var week: [Int]? = nil
+    var frozen: Bool? = nil    // closed or open just now; nil: unknown
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String

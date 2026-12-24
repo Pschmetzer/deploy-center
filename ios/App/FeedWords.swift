@@ -129,6 +129,13 @@ enum FeedNotes {
     static func items(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), calendar: Calendar = .current, showCosts: Bool = true, admin: Bool = false) -> [Item] {
         guard f.fresh(now: now) else { return [] }
         var out: [Item] = []
+        // A session that has waited half an hour for an answer: told once a day.
+        if let n = f.claude?.waiting30, n > 0 {
+            let day = calendar.dateComponents([.year, .month, .day], from: now)
+            out.append(Item(id: "claudewait:\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)",
+                            text: n == 1 ? L("A Claude session has waited 30 minutes for you", "Eine Claude-Sitzung wartet seit 30 Minuten auf dich")
+                                         : L("\(n) Claude sessions have waited 30 minutes for you", "\(n) Claude-Sitzungen warten seit 30 Minuten auf dich")))
+        }
         for d in f.domains?.list ?? [] {
             guard let host = d.host, let left = d.daysLeft, let t = thresholds.filter({ left <= $0 }).min() else { continue }
             let what = d.kind == "tls" ? L("Certificate", "Zertifikat") : L("Domain", "Domain")
