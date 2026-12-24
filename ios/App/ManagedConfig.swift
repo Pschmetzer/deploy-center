@@ -494,6 +494,19 @@ struct ManagedConfig: Equatable {
         return nil
     }
 
+    /// Why the keys of the Mac link are not used on this phone (allowMacLink or allowLinkedKeys is off), or nil.
+    var macKeysRefusal: String? { refusal(.linkMac) ?? refusal(.linkedKeys) }
+
+    /// allowKeyEdit = false: a key that is set here is not replaced. A missing one can still be entered (set-up), and
+    /// removing stays possible.
+    func keyEditRefusal(_ changes: [(old: String?, new: String)]) -> String? {
+        let replaces = changes.contains { change in
+            let new = change.new.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !(change.old ?? "").isEmpty && !new.isEmpty && new != change.old
+        }
+        return replaces ? refusal(.saveKey) : nil
+    }
+
     // MARK: Feedback to the MDM
 
     /// What the app reports back (com.apple.feedback.managed): state, never names, logins or keys.

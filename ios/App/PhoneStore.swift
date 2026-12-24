@@ -189,7 +189,7 @@ final class PhoneStore: ObservableObject {
     /// The keychain may have changed while the app was away (or was locked): read it again.
     func forgetKeptTokens() { ownCache = [:]; failedReadAt = [:] }
     func linkedToken(_ k: TokenKey) -> String? {
-        guard let l = linked, !ignoreLink else { return nil }
+        guard let l = linked, !ignoreLink, ManagedConfig.current.macKeysRefusal == nil else { return nil }
         let v: String
         switch k { case .vercel: v = l.vercel; case .vercelTeam: v = l.vercelTeam; case .render: v = l.render; case .github: v = l.github }
         return v.isEmpty ? nil : v
@@ -197,8 +197,11 @@ final class PhoneStore: ObservableObject {
     /// iCloud Keychain can take a minute after the Mac wrote: read again when the app comes back.
     /// Synced items can be slow to read, so never on the main thread.
     func refreshLink() async {
-        let l = await Task.detached { PhoneLink.read() }.value
-        if l != linked { linked = l }
+        // The MDM's allowMacLink = false reads nothing from the Mac; allowLinkedKeys = false takes no keys from it.
+        let managed = ManagedConfig.current
+        let l = managed.refusal(.linkMac) == nil ? await Task.detached { PhoneLink.read() }.value : nil
+        let keys = managed.refusal(.linkedKeys) == nil ? l : nil
+        if keys != linked { linked = keys }
         let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
         if a != autopilot { autopilot = a; writeMacState() }
         let f = l == nil ? nil : await Task.detached { PhoneLink.readFeed() }.value
@@ -215,9 +218,14 @@ final class PhoneStore: ObservableObject {
     @discardableResult
     func adopt(_ k: LinkedKeys) -> Bool {
         func given(_ v: String) -> Bool { !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        // The MDM's hosts and teams, before anything is written: a code with one refused key is not taken at all.
-        let refused = SetupPolicy.refusals(saving: [("vercel", k.vercel), ("render", k.render), ("github", k.github)],
-                                           vercelTeam: k.vercelTeam, managed: ManagedConfig.current)
+        // The MDM's rules (QR codes, key changes, hosts and teams), before anything is written: a code with one refused
+        // key is not taken at all.
+        let managed = ManagedConfig.current
+        var refused = [managed.refusal(.linkQR)].compactMap { $0 }
+        if let why = managed.keyEditRefusal([(ownToken(.vercel), k.vercel), (ownToken(.vercelTeam), given(k.vercel) ? k.vercelTeam : ""),
+                                              (ownToken(.render), k.render), (ownToken(.github), k.github)]) { refused.append(why) }
+        refused += SetupPolicy.refusals(saving: [("vercel", k.vercel), ("render", k.render), ("github", k.github)],
+                                        vercelTeam: k.vercelTeam, managed: managed)
         if !refused.isEmpty { say(refused.joined(separator: "\n"), error: true); return false }
         var ok = true
         if given(k.vercel) {

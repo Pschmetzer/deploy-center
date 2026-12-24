@@ -214,8 +214,11 @@ struct ConnectMacView: View {
     }
 
     private var icloud: some View {
-        Section {
-            if store.linkAvailable {
+        let refused = ManagedConfig.current.macKeysRefusal
+        return Section {
+            if let refused {
+                Text(refused).foregroundStyle(.secondary)
+            } else if store.linkAvailable {
                 // Three steps VoiceOver can go through one by one.
                 step(1, L("On the Mac, open Deploy Center → Settings → iPhone.", "Auf dem Mac Deploy Center → Einstellungen → iPhone öffnen."))
                 step(2, L("Turn on “Connect the iPhone app (iCloud Keychain)”.", "„Mit der iPhone-App verbinden (iCloud-Schlüsselbund)“ einschalten."))
@@ -250,7 +253,7 @@ struct ConnectMacView: View {
                     .foregroundStyle(.secondary)
             }
         } header: { Text(L("Via iCloud Keychain", "Über den iCloud-Schlüsselbund")) } footer: {
-            if store.linkAvailable {
+            if store.linkAvailable && refused == nil {
                 Text(L("iCloud Keychain can take a minute to bring the keys over. End-to-end encrypted, no server of ours.",
                        "Der iCloud-Schlüsselbund braucht manchmal eine Minute, bis die Schlüssel da sind. Ende-zu-Ende-verschlüsselt, ohne Server von uns."))
             }
@@ -389,7 +392,7 @@ struct ConnectMacView: View {
     }
 
     private func poll() async {
-        guard store.linkAvailable else { return }
+        guard store.linkAvailable, ManagedConfig.current.macKeysRefusal == nil else { return }
         pollStopped = false
         while !Task.isCancelled && store.linked == nil {
             try? await Task.sleep(for: .seconds(LinkPolling.every))

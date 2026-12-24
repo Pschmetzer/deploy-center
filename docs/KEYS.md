@@ -9,7 +9,7 @@ old key once the new one works**.
 On the iPhone the screens are under *Settings → Limits and keys → Key care*: the keys with where they came from and a
 fingerprint, *Copy inventory*, *Share end dates*, the access review, a name for a new key, the guided rotation,
 *This key might be known* and the checklist to hand a device in. The sign-in with a code, the warnings at each end-date
-step, the SSO link, the audit-log entries for keys and the MDM keys below are in the app's logic and its tests
+step, the SSO link, the audit-log entries for keys and the MDM keys below (except `allowLinkedKeys` and `allowKeyEdit`) are in the app's logic and its tests
 (`KeyPolicy.swift`, `DeviceFlow.swift`, `GitHubSSO.swift`, `AuditLog.swift`, `ManagedConfig.swift`) and come to the
 screens in a later version.
 
@@ -151,8 +151,8 @@ its own, so it adds no new identity: the hosts' own users, roles and SSO decide 
 
 ## For the IT (MDM keys)
 
-The app reads and checks these keys; the screens do not enforce them yet (see the top of this page). Until then,
-control keys with the hosts' own settings (token expiry, team roles, SSO).
+The screens enforce `allowLinkedKeys` and `allowKeyEdit`. The other keys are read and checked, but not every screen
+enforces them yet (see the top of this page): also use the hosts' own settings (token expiry, team roles, SSO).
 
 | Key | Effect |
 | --- | --- |
@@ -161,7 +161,7 @@ control keys with the hosts' own settings (token expiry, team roles, SSO).
 | `githubFineGrainedOnly` | Refuse classic GitHub tokens |
 | `allowLinkedKeys` | `false`: no keys borrowed from the Mac link |
 | `githubOAuthClientId` | Your GitHub App's client ID for the sign-in with a code |
-| `allowKeyEdit` | `false`: keys cannot be replaced after set-up; deleting stays possible |
+| `allowKeyEdit` | `false`: a set key cannot be replaced; deleting and entering a missing one stay possible |
 
 The app reports back (managed app feedback) which hosts have a key, the oldest key's age and the soonest end in days,
 never a key, a login or a name. A key itself is never set by MDM: every MDM admin could read it.

@@ -176,6 +176,12 @@ func runKeyPolicyTests() {
     check(m.problems.isEmpty && m.githubFineGrainedOnly == true && m.githubOAuthClientId == "Iv1.abc123", "managed keys: read")
     check(m.refusal(.saveKey) != nil && m.refusal(.deleteKey) == nil, "managed keys: no saving, deleting stays (an emergency)")
     check(m.refusal(.linkedKeys) != nil && ManagedConfig.read(nil).refusal(.linkedKeys) == nil, "managed keys: borrowed keys off")
+    check(m.macKeysRefusal != nil && ManagedConfig.read(["allowMacLink": false]).macKeysRefusal != nil
+          && ManagedConfig.read(nil).macKeysRefusal == nil, "managed keys: no keys from the Mac with either rule")
+    check(m.keyEditRefusal([("ghp_old", "ghp_new")]) != nil
+          && m.keyEditRefusal([(nil, "ghp_new"), ("ghp_old", ""), ("ghp_old", "ghp_old")]) == nil
+          && ManagedConfig.read(nil).keyEditRefusal([("ghp_old", "ghp_new")]) == nil,
+          "managed keys: a set key is not replaced; set-up and deleting stay")
     check(ManagedConfig.read(["githubOAuthClientId": "bad id!"]).problems == ["githubOAuthClientId: letters, digits and dots only"], "managed keys: a bad client id is named")
     let fb = ManagedConfig.feedback(config: m, appVersion: "1.0", keysSet: [], oldestKeyDays: nil, now: now, soonestKeyEnd: now.addingTimeInterval(5 * day + 10))
     check(fb["keyEndsInDays"] as? Int == 5, "managed keys: the soonest end goes to the MDM in days")
