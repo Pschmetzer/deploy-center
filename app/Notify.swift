@@ -145,7 +145,8 @@ enum Notify {
             batch = adding(title, to: batch)
             if batch.count > 1 {
                 let n = batchNote(batch.map(\.title))
-                add(n.title, n.body, id: batchId, silent: silent)
+                // From the third on the note only changes: a long run does not ping once per project.
+                add(n.title, n.body, id: batchId, silent: silent || batch.count > 2)
                 return
             }
             add(title, body, id: batchId, category: category, project: project, key: key, silent: silent)

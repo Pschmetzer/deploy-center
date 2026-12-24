@@ -125,7 +125,7 @@ enum SessionsNews {
                 let w = SessionsWatch.shared
                 let low = Store.current?.githubBudget.map { $0.limit > 0 && Double($0.remaining) < Double($0.limit) * 0.1 } ?? false
                 let every = low ? Double(Store.current?.effectiveRefreshMinutes ?? 15) * 60 : 60
-                guard !PollPace.screensAsleep, PollPace.due(last: w.lastPoll, every: every, factor: PollPace.now) else { return }
+                guard !PollPace.screensAsleep, !RefreshPause.active, PollPace.due(last: w.lastPoll, every: every, factor: PollPace.now) else { return }
                 await w.refresh()
             }
         }

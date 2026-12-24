@@ -405,6 +405,7 @@ struct PerfMenuSection: View {
             Menu(L("Processes (\(flagged.count) hung or unused)", "Prozesse (\(flagged.count) hängen oder ungenutzt)")) {
                 ForEach(shown) { r in
                     Button((r.flagged ? "⚠︎ " : "") + L("Stop ", "Beenden: ") + r.line + " …") { Task { await perf.confirmStopRun(r) } }
+                        .accessibilityLabel((r.flagged ? L("Warning: ", "Warnung: ") : "") + L("Stop ", "Beenden: ") + r.line)
                         .disabled(perf.busy.contains("run:\(r.pid)"))
                 }
                 Divider()
@@ -568,6 +569,7 @@ struct PerfPanel: View {
             ForEach(flagged + perf.runs.filter { !$0.flagged }.prefix(max(0, 8 - flagged.count))) { r in
                 HStack {
                     Text((r.flagged ? "⚠︎ " : "") + r.line).font(.callout).lineLimit(1).truncationMode(.middle)
+                        .accessibilityLabel((r.flagged ? L("Warning: ", "Warnung: ") : "") + r.line)
                     Spacer()
                     if perf.busy.contains("run:\(r.pid)") { ProgressView().controlSize(.small) }
                     Button(L("Stop", "Beenden")) { Task { await perf.stopRun(r) } }.controlSize(.small)

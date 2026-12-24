@@ -44,7 +44,7 @@ struct Doctor: Decodable {
         let nested = ((try? c.decodeIfPresent([String: Flags].self, forKey: .providers)) ?? nil) ?? [:]
         func flag(_ k: CodingKeys, of provider: String? = nil) -> Bool {
             if let provider, let v = nested[provider]?.values[k.stringValue] { return v }
-            return ((try? c.decodeIfPresent(Bool.self, forKey: k)) ?? nil) ?? nested.values.lazy.compactMap { $0.values[k.stringValue] }.first ?? false
+            return ((try? c.decodeIfPresent(Bool.self, forKey: k)) ?? nil) ?? nested.sorted { $0.key < $1.key }.lazy.compactMap { $0.value.values[k.stringValue] }.first ?? false
         }
         jobsMissing = ((try? c.decodeIfPresent([String].self, forKey: .jobsMissing)) ?? nil) ?? []
         jq = flag(.jq)
@@ -299,7 +299,8 @@ struct Costs: Decodable {
 }
 struct Trigger: Decodable, Identifiable {
     let kind: String; let `where`: String; let detail: String
-    var id: String { kind + `where` + detail }
+    /// Ignored ids are kept one per line, so a line break in the detail must not split one.
+    var id: String { (kind + `where` + detail).components(separatedBy: .newlines).joined(separator: " ") }
 }
 /// One repo in detail, read when the details are opened (`deploys details`).
 struct Details: Decodable {

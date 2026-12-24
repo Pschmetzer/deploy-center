@@ -237,7 +237,7 @@ private struct GuardLastRun: View {
                         Text(Demo.mask(a.project ?? "–"))
                         Spacer()
                         let bad = a.action == "failed" || a.action == "error"
-                        if bad { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
+                        if bad { Image(systemName: "xmark.octagon.fill").foregroundStyle(Color.dangerText).accessibilityHidden(true) }
                         Text(label(a)).foregroundStyle(bad ? Color.dangerText : Color.secondary)
                     }
                     .font(.caption)
@@ -314,7 +314,7 @@ private struct GuardAllowances: View {
 
     private func line(_ a: GuardStatus.Allowance, now: Date) -> some View {
         HStack {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityLabel(L("Warning", "Warnung"))
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText).accessibilityLabel(L("Warning", "Warnung"))
             Text(scope(a))
             Spacer()
             Text(left(a, now: now)).foregroundStyle(.secondary).monospacedDigit()

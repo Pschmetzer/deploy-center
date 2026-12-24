@@ -164,7 +164,7 @@ struct SiteShotSheet: View {
     private func stamp(_ before: Bool) -> String {
         let name = before ? L("Before", "Vorher") : L("After", "Nachher")
         guard let d = SiteShot.date(project, before: before) else { return name }
-        return name + " · " + d.formatted(date: .abbreviated, time: .shortened)
+        return name + " · " + uiDate(d, time: .shortened)
     }
     private func picture(_ before: Bool) -> some View {
         VStack {

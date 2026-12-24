@@ -90,7 +90,7 @@ enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
     case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, previewsList, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent, askState
-    case repeatRun, pauseHour, pauseTomorrow, resumeUpdates, saveSelectionSet
+    case repeatRun, pauseHour, pauseTomorrow, resumeUpdates, saveSelectionSet, handover
 }
 extension PaletteAction {
     /// Only shortcuts the menus and the window really have.
@@ -179,6 +179,7 @@ enum PaletteCommands {
             }
         }
         if !looksOnly && !RunMemory.last.isEmpty { add(.repeatRun, "Repeat the last deploy run …", "Letzten Deploy-Lauf wiederholen …", "repeat") }
+        add(.handover, "Handover …", "Übergabe …", "person.line.dotted.person")
         if RefreshPause.active { add(.resumeUpdates, "Resume updating", "Aktualisierung fortsetzen", "play.circle") }
         else {
             add(.pauseHour, "Pause updating for an hour", "Aktualisierung eine Stunde pausieren", "pause.circle")
@@ -812,6 +813,7 @@ struct CommandPaletteHost: ViewModifier {
                 else { store.show(Store.Toast(text: store.liveDoubt() ?? L("Everything merged is live", "Alles Gemergte ist live"), ok: store.liveDoubt() == nil)) }
             case .reload: Task { await store.autoRefresh() }
             case .repeatRun: store.repeatLastRun()
+            case .handover: Task { await HandoverWindow.show(store) }
             case .saveSelectionSet: setName = ""; savingSet = true
             case .pauseHour: store.pauseUpdating(untilTomorrow: false)
             case .pauseTomorrow: store.pauseUpdating(untilTomorrow: true)
@@ -954,7 +956,7 @@ private struct PaletteQuestions: ViewModifier {
             .sheet(item: $deployItem, onDismiss: {
                 if let i = confirmed { confirmed = nil; store.pendingDeploy = i }
                 else if let g = lastGreen { lastGreen = nil; store.deployOne(g.item, preview: false, sha: g.sha) }
-            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks, onDeploy: { confirmed = i }, atHead: true, onLater: { store.deployLater($0) },
+            }) { i in DeployConfirmSheet(items: [i], platforms: false, costNote: store.costNote(for:), marks: store.confirmMarks, onDeploy: { confirmed = i }, atHead: true, onLater: { store.deployLater($0) },
                                          onLastGreen: { lastGreen = Store.Job(item: $0, sha: $1) }, critical: { store.isCritical($0) }) }
             .alert(L("Nothing new to deploy", "Nichts Neues zu deployen"), isPresented: binding($unchangedItem)) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { unchangedItem = nil }

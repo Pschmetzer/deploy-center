@@ -334,7 +334,8 @@ struct Row: View {
     @ViewBuilder private var reasonLine: some View {
         switch item.state {
         case .failed(let m) where !m.isEmpty:
-            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(compact ? 1 : 2)
+            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption)
+                .foregroundStyle(Store.isUnknownEnd(m) ? Color.warningText : Color.dangerText).lineLimit(compact ? 1 : 2)
                 .help(LogTools.maskSecrets(Demo.scrub(m, items: [item])))
         case .skipped(let m) where !m.isEmpty:
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -678,7 +679,8 @@ struct Row: View {
         return parts.isEmpty ? base : base + " (" + parts.joined(separator: ", ") + ")"
     }
 
-    /// Built once: a formatter per row and render was the most expensive part of a list update.
+    /// Built once: a formatter per row and render was the most expensive part of a list update. Its language is
+    /// the one at start, like `L()`: a change in Settings applies after a restart.
     private static let relative: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
         f.locale = Locale(identifier: isGerman ? "de_DE" : "en_US")
@@ -793,7 +795,7 @@ struct Row: View {
                         }
                         Text("\(s) · \(Self.clock(secs))"
                              + (usualMinutes.map { L(" (usually ~\($0) min)", " (meist ~\($0) Min)") } ?? ""))
-                            .font(.caption.monospacedDigit())
+                            .font(.caption.monospacedDigit()).lineLimit(2).help(s)
                             // Twice as long as usual: something may be stuck.
                             .foregroundStyle(usualMinutes.map { secs > 120 * $0 } == true ? Color.warningText : Color.primary)
                             // VoiceOver reads minutes, not a clock that changes every second.
@@ -828,8 +830,9 @@ struct Row: View {
                 .help(Demo.scrub(msg, items: [item]))
         case .failed(let msg):
             HStack(spacing: 4) {
-                Label(L("Failed", "Fehlgeschlagen"), systemImage: "xmark.octagon.fill")
-                    .foregroundStyle(Color.dangerText).font(.caption.weight(.semibold))
+                Label(Store.isUnknownEnd(msg) ? L("Status unknown", "Status unbekannt") : L("Failed", "Fehlgeschlagen"),
+                      systemImage: Store.isUnknownEnd(msg) ? "questionmark.diamond.fill" : "xmark.octagon.fill")
+                    .foregroundStyle(Store.isUnknownEnd(msg) ? Color.warningText : Color.dangerText).font(.caption.weight(.semibold))
                     .help(Demo.scrub(msg, items: [item]))
                 CopyButton(title: L("Copy the error", "Fehler kopieren"), systemImage: "doc.on.doc") { Self.errorCopy(item, msg) }
                     .buttonStyle(.borderless)

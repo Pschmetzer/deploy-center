@@ -689,7 +689,7 @@ struct ContentView: View {
         .sheet(item: $askDeployItem, onDismiss: {
             let job = retryJob; retryJob = nil
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
-        }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
+        }) { i in DeployConfirmSheet(items: [i], platforms: false, costNote: store.costNote(for:), marks: store.confirmMarks,
                                      note: MainTexts.confirmNote(sha: retryJob?.sha, clearCache: retryJob?.clearCache ?? false),
                                      onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction,
                                      onLastGreen: { item, sha in retryJob = Store.Job(item: item, sha: sha); confirmedItem = item }, critical: { store.isCritical($0) }) }
@@ -699,8 +699,7 @@ struct ContentView: View {
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
         }) {
             DeployConfirmSheet(items: selectedAll, platforms: showsAll,
-                               costNote: { kept in Store.costNote(perBuild: kept.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil },
-                                                                  month: store.monthPace, budget: UserDefaults.standard.double(forKey: "monthlyBudget")) },
+                               costNote: store.costNote(for:),
                                marks: store.confirmMarks,
                                onDeploy: { confirmedKeys = Set(selectedAll.map { Store.key($0) }); confirmedAll = true },
                                onPreview: previewScopes.isEmpty ? nil : { previewAfterConfirm = true },
@@ -741,7 +740,7 @@ struct ContentView: View {
             TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
             Button(L("Save", "Speichern")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
-            Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText); Task { await store.checkPathsNow(i) } }; pathItem = nil }
+            Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.saveHealthPaths(i, pathText); store.setSiteText(i, siteText); Task { await store.checkPathsNow(i) } }; pathItem = nil }
         } message: {
             Text(L("These paths (comma-separated, up to five) are asked once \(shown(pathItem?.name)) is live, instead of the front page. Empty = front page. The text is looked for on the front page; missing, it only warns.",
                    "Diese Pfade (mit Komma getrennt, bis zu fünf) werden abgefragt, sobald \(shown(pathItem?.name)) live ist, statt der Startseite. Leer = Startseite. Der Text wird auf der Startseite gesucht; fehlt er, gibt es nur eine Warnung."))
@@ -1209,7 +1208,7 @@ struct ContentView: View {
                 }
                 Button { closedIssuesRaw = Self.issuesKey(store.providerIssues) } label: { Image(systemName: "xmark") }
                     .buttonStyle(.borderless).help(L("Close until it changes", "Schließen, bis sich etwas ändert"))
-                    .accessibilityLabel(L("Close", "Schließen"))
+                    .accessibilityLabel(L("Close until it changes", "Schließen, bis sich etwas ändert"))
             }
             .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
         }

@@ -5,6 +5,22 @@ import AppKit
 
 /// The messages as plain text for an incident report: oldest first, one line each with date, time and OK/FAILED.
 enum MessagesExport {
+    /// "Undo" of "Clear": the cleared lines come back beside what arrived since, newest first.
+    static func restored(_ cleared: [Store.Message], into now: [Store.Message]) -> [Store.Message] {
+        let here = Set(now.map(\.id))
+        return (now + cleared.filter { !here.contains($0.id) }).sorted { $0.date > $1.date }
+    }
+
+    /// The list cut into its days, in the order given (newest first).
+    static func days(_ messages: [Store.Message], calendar: Calendar = .current) -> [(day: Date, lines: [Store.Message])] {
+        var out: [(day: Date, lines: [Store.Message])] = []
+        for m in messages {
+            let day = calendar.startOfDay(for: m.date)
+            if out.last?.day == day { out[out.count - 1].lines.append(m) } else { out.append((day, [m])) }
+        }
+        return out
+    }
+
     static func text(_ messages: [Store.Message], scrub: (String) -> String = { $0 }, timeZone: TimeZone = .current) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = timeZone; f.dateFormat = "yyyy-MM-dd HH:mm:ss"
@@ -36,8 +52,13 @@ struct MessagesPopover: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     if shown.isEmpty { Text(store.messages.isEmpty ? L("No messages yet", "Noch keine Meldungen") : L("No failures among the messages", "Keine Fehlschläge unter den Meldungen")).font(.caption).foregroundStyle(.secondary) }
-                    ForEach(shown) { m in
-                        row(m).focusable().focused($focusedRow, equals: m.id)
+                    ForEach(MessagesExport.days(shown), id: \.day) { group in
+                        Text(Calendar.current.isDateInToday(group.day) ? L("Today", "Heute") : uiDate(group.day))
+                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(group.lines) { m in
+                            row(m).focusable().focused($focusedRow, equals: m.id)
+                        }
                     }
                 }
             }
@@ -48,7 +69,7 @@ struct MessagesPopover: View {
                 let old = store.messages, n = old.count
                 store.messages.removeAll(); close()
                 store.show(Store.Toast(text: L(plural(n, "message", "messages") + " cleared", plural(n, "Meldung", "Meldungen") + " geleert"), ok: true,
-                                 undoLabel: L("Undo", "Rückgängig"), undo: { [weak store] in store?.messages = old }))
+                                 undoLabel: L("Undo", "Rückgängig"), undo: { [weak store] in if let store { store.messages = MessagesExport.restored(old, into: store.messages) } }))
             }
             .buttonStyle(.link).font(.caption)
             .disabled(store.messages.isEmpty)

@@ -126,6 +126,7 @@ import AppKit
     expect("journal: an older line has no sha", (try? oldDec.decode(JournalEntry.self, from: oldLine))?.sha == nil, true)
     // One table for the words of a deploy state, and one list for the row colours.
     expect("state table: running label", DeployState.running("update_in_progress"), L("going live", "geht live"))
+    expect("state table: a pre-deploy step is not going live yet", DeployState.running("pre_deploy_in_progress"), L("pre-deploy step", "Pre-Deploy-Schritt"))
     expect("project colour: unknown reads as gray", ProjectColor(name: "chartreuse"), ProjectColor.gray)
     expect("project colour: names match the store", Store.projectColorNames, ProjectColor.allCases.map(\.rawValue))
 

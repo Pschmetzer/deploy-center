@@ -1144,6 +1144,7 @@ final class Store: ObservableObject {
             let dropped = DecodeStats.take("\(p.cli) json")
             // A row that could not be read is not a removed project: its build times stay.
             if dropped == 0 { pruneDurations(p, keeping: fresh) }
+            seedDurations(fresh)
             if dropped > 0, dropped != droppedRows[p] {
                 show(Toast(text: L("\(p.rawValue): \(dropped) rows could not be read and are hidden – details in the log.", "\(p.rawValue): \(dropped) Zeilen waren nicht lesbar und fehlen – Details im Log."), ok: false))
             }
@@ -2176,7 +2177,7 @@ final class Store: ObservableObject {
 
     /// Read once; every row asks for it on each redraw.
     private lazy var durationsCache: [String: [Double]] = (UserDefaults.standard.dictionary(forKey: "durations") as? [String: [Double]]) ?? [:]
-    private var durations: [String: [Double]] {
+    var durations: [String: [Double]] {   // seeded from the history in StoreHistory.swift
         get { durationsCache }
         set { durationsCache = newValue; queueTextCache = [:]; UserDefaults.standard.set(newValue, forKey: "durations") }
     }
@@ -2198,6 +2199,7 @@ final class Store: ObservableObject {
     }
     private func recordDuration(_ i: Item) {
         guard let start = itemNow(i)?.startedAt else { return }
+        if case .deploy(let j)? = lastAttempts[Self.key(i)], j.clearCache { return }   // a build without cache is not the usual time
         var all = durations; var d = all[Self.key(i)] ?? []
         d.append(Date().timeIntervalSince(start)); all[Self.key(i)] = Array(d.suffix(5)); durations = all
     }
@@ -2255,6 +2257,7 @@ final class Store: ObservableObject {
                 let r = try await Tool.json([p.cli, "rollback", item.id], as: Started.self, timeout: 300)
                 unsureStarts[Self.key(item)] = nil
                 if p == .vercel {
+                    rollbackReasons[Self.key(item)] = Self.rollbackNote(rollbackReasons[Self.key(item)], to: r.id)   // the journal names the target
                     set(p, item.id, .done(item.link), countsAsLive: false); markBehind(p, item.id)
                     // The rolled-back production is checked like a Render rollback is (never rolled back again).
                     if let l = item.link { Task { await checkSite(item, Self.checkLinks(l, healthPaths(item)), mayRollBack: false) } }
@@ -2374,7 +2377,7 @@ final class Store: ObservableObject {
                 if let f = firstMiss, f.duration(to: clock.now) >= .seconds(20 * 60) {
                     unsureStarts[Self.key(item)] = Date()
                     unknownRuns.insert(Self.key(item))
-                    set(p, item.id, .failed(L("Status not available – check the dashboard", "Status nicht abrufbar – im Dashboard nachsehen")))
+                    set(p, item.id, .failed(Self.unknownEndNotAvailable))
                     return
                 }
                 continue
@@ -2387,7 +2390,7 @@ final class Store: ObservableObject {
         // Still no end after 12 hours: the button frees, but a start right away is held (see enqueue).
         unsureStarts[Self.key(item)] = Date()
         unknownRuns.insert(Self.key(item))
-        set(p, item.id, .failed(L("No result after 12 hours – check the dashboard", "Kein Ergebnis nach 12 Stunden – im Dashboard nachsehen")))
+        set(p, item.id, .failed(Self.unknownEndTooLong))
     }
 
     /// The answer, or why there was none (an expired login is told apart from a network that is down).

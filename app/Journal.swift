@@ -570,11 +570,13 @@ struct JournalRowActions {
     var rollback: ((JournalEntry) -> Void)?
     var url: ((JournalEntry) -> URL?)?
     var diff: ((JournalEntry) -> URL?)?
+    /// A `deploycenter://` link that shows the project in the main window or opens its build log.
+    var inApp: ((JournalEntry, DeepLink.Kind) -> URL?)?
 
     /// Set once by the app at start; the history picks it up without its callers passing a store.
     @MainActor static var shared = JournalRowActions()
 
-    enum Kind: String, Equatable { case redeploy, rollback, openURL, diff }
+    enum Kind: String, Equatable { case redeploy, rollback, openURL, diff, show, log }
     struct Entry: Equatable { let kind: Kind; let title: String }
 
     /// The entry each project serves now, by entry id: the newest of live, forced and rollback per project,
@@ -598,6 +600,8 @@ struct JournalRowActions {
         if rollback != nil, serving.contains(e.id) { out.append(Entry(kind: .rollback, title: L("Roll back to before …", "Auf den Stand davor zurückrollen …"))) }
         if url?(e) != nil { out.append(Entry(kind: .openURL, title: L("Open the site", "Seite öffnen"))) }
         if diff?(e) != nil { out.append(Entry(kind: .diff, title: L("Show the changes on GitHub", "Änderungen auf GitHub zeigen"))) }
+        if inApp?(e, .select) != nil { out.append(Entry(kind: .show, title: L("Show in the main window", "Im Hauptfenster zeigen"))) }
+        if ran, inApp?(e, .log) != nil { out.append(Entry(kind: .log, title: L("Open the project's build log", "Build-Log des Projekts öffnen"))) }
         return out
     }
 
@@ -607,6 +611,8 @@ struct JournalRowActions {
         case .rollback: rollback?(e)
         case .openURL: if let u = url?(e) { SafeLink.open(u) }
         case .diff: if let u = diff?(e) { SafeLink.open(u) }
+        case .show: if let u = inApp?(e, .select) { Notify.follow(u) }
+        case .log: if let u = inApp?(e, .log) { Notify.follow(u) }
         }
     }
 
@@ -626,6 +632,13 @@ struct JournalRowActions {
             guard let sha = e.sha, !sha.isEmpty, sha.allSatisfy(\.isHexDigit), let r = item(e)?.repo, r.split(separator: "/").count >= 2,
                   r.allSatisfy({ $0.isLetter || $0.isNumber || "-_./".contains($0) }) else { return nil }
             return URL(string: GitHost.web(r) + (GitHost(repo: r) == .github ? "/commit/" : "/-/commit/") + sha)
+        }
+        a.inApp = { e, kind in
+            guard let i = item(e) else { return nil }
+            var c = URLComponents()
+            c.scheme = "deploycenter"; c.host = kind == .log ? "log" : "select"
+            c.queryItems = [URLQueryItem(name: "project", value: "\(i.platform.cli):\(i.name)")]
+            return c.url
         }
         return a
     }
@@ -686,7 +699,9 @@ struct JournalView: View {
     private func scrub(_ s: String) -> String { Demo.on ? Demo.scrub(s, items: names) : s }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // `shown` filters every entry ever: once per redraw, not at each of the places that ask.
+        let list = shown
+        return VStack(alignment: .leading, spacing: 0) {
             if let e = saveError {
                 Text(L("Not saved: ", "Nicht gespeichert: ") + e).font(.caption).foregroundStyle(Color.warningText).padding(.horizontal, 12)
             }
@@ -695,8 +710,8 @@ struct JournalView: View {
                 Spacer()
                 Button(L("Copy as CSV", "Als CSV kopieren")) {
                     Pasteboard.copy(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub))
-                }.disabled(shown.isEmpty)
-                Button(L("Save as CSV …", "Als CSV sichern …")) { save() }.disabled(shown.isEmpty)
+                }.disabled(list.isEmpty)
+                Button(L("Save as CSV …", "Als CSV sichern …")) { save() }.disabled(list.isEmpty)
                 Menu(L("Markdown", "Markdown")) {
                     Button(L("Copy the list as a table", "Liste als Tabelle kopieren")) { copy(JournalStats.markdown(shown, mask: Demo.mask, scrub: scrub)) }
                     Button(L("Copy this month's report", "Bericht dieses Monats kopieren")) { copy(JournalStats.monthReport(entries, mask: Demo.mask)) }
@@ -763,17 +778,17 @@ struct JournalView: View {
             } else if entries.isEmpty {
                 Text(L("Nothing yet. Deploys that end are listed here.", "Noch nichts. Beendete Deploys stehen hier."))
                     .foregroundStyle(.secondary).padding(16)
-            } else if shown.isEmpty {
+            } else if list.isEmpty {
                 Text(L("Nothing matches.", "Nichts gefunden.")).foregroundStyle(.secondary).padding(16)
             } else {
                 List {
-                    ForEach(Journal.byDay(Array(shown.suffix(limit))), id: \.day) { group in
+                    ForEach(Journal.byDay(Array(list.suffix(limit))), id: \.day) { group in
                         Section(SavingsFormat.day(group.day)) {
                             DayTimeline(entries: group.entries)
                             ForEach(group.entries) { e in row(e) }
                         }
                     }
-                    if shown.count > limit {
+                    if list.count > limit {
                         Button(L("Show older entries", "Ältere Einträge zeigen")) { limit += 500 }.buttonStyle(.link)
                     }
                 }
@@ -872,9 +887,9 @@ struct JournalView: View {
         .accessibilityElement(children: (e.prs ?? []).isEmpty ? .combine : .contain)
         .accessibilityActions {
             Button(e.note == nil ? L("Add a comment", "Kommentar hinzufügen") : L("Edit the comment", "Kommentar ändern")) { noteText = e.note ?? ""; noteFor = e }
-            Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+            Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
             if k == .failed || k == .rollback {
-                Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
+                Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
             }
         }
         .contextMenu { rowMenu(e) }
@@ -886,12 +901,12 @@ struct JournalView: View {
         if let sha = e.sha, !sha.isEmpty { Button(L("Copy the commit", "Commit kopieren")) { copy(sha) } }
         if let id = e.deployId, !id.isEmpty { Button(L("Copy the deploy id", "Deploy-ID kopieren")) { copy(id) } }
         if k == .failed || k == .rollback {
-            Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
+            Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
         }
         Button(e.note == nil ? L("Add a comment …", "Kommentar hinzufügen …") : L("Edit the comment …", "Kommentar ändern …")) {
             noteText = e.note ?? ""; noteFor = e
         }
-        Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+        Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
         let more = JournalRowActions.shared.entries(for: e, serving: serving)
         if !more.isEmpty {
             Divider()
@@ -901,7 +916,8 @@ struct JournalView: View {
 
     /// The question comes from the window behind and cannot show over the open history: it closes first.
     private func run(_ k: JournalRowActions.Kind, _ e: JournalEntry) {
-        guard k == .redeploy || k == .rollback else { JournalRowActions.shared.run(k, e); return }
+        // These four act in the main window: the history closes first.
+        guard [.redeploy, .rollback, .show, .log].contains(k) else { JournalRowActions.shared.run(k, e); return }
         dismiss()
         Task { try? await Task.sleep(nanoseconds: 350_000_000); JournalRowActions.shared.run(k, e) }
     }
