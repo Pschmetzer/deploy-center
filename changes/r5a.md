@@ -3,3 +3,4 @@
 - The tooltip of a failed last deploy says that the last build failed.
 - The compact list shows one line per project.
 - Copy > project table: a Markdown table with platform, repo, check path and owner of each row shown.
+- Small badges, counted on this Mac: first dollar saved, 100 builds saved, a month without a failed deploy. Settings turns them off.

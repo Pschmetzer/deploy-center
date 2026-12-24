@@ -269,7 +269,7 @@ final class SavingsModel: ObservableObject {
             let data = try await Tool.run(["ledger", "--json"], timeout: 300)
             ledger = try Self.decode(LedgerReport.self, data, what: "ledger")
             ledgerError = nil; ledgerAt = Date()
-            if let l = ledger { noteMilestone(l) }
+            if let l = ledger { noteMilestone(l); Achievements.note(l, defaults: defaults) }
             Self.save(data, to: Self.ledgerURL); defaults.set(Date().timeIntervalSince1970, forKey: "savingsLedgerAt")
         } catch is CancellationError {
         } catch { ledgerError = error.localizedDescription }
