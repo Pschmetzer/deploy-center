@@ -283,7 +283,7 @@ struct ConnectMacView: View {
             Label(L("On the Mac: Settings → iPhone → Show a QR code for the iPhone.", "Auf dem Mac: Einstellungen → iPhone → QR-Code fürs iPhone zeigen."), systemImage: "laptopcomputer")
             if hasCamera && !cameraDenied {
                 Button { startScan() } label: { Label(L("Scan the code …", "Code scannen …"), systemImage: "qrcode.viewfinder") }
-                    .buttonStyle(.borderedProminent)
+                    .prominentRow()
             }
             // Without a camera (or with VoiceOver): the code's text, copied on the Mac.
             Text(L("Copied the code on the Mac? Paste it here:", "Code auf dem Mac kopiert? Hier einfügen:")).font(.subheadline).foregroundStyle(.secondary)
