@@ -70,6 +70,8 @@ func runUI74SettingsC1Checks() {
     check(SettingsLogic.badge(failed: true, off: false, approvals: true) == .approvals && SettingsLogic.badge(failed: false, off: true, approvals: true) == .none,
           "ui74 c1: the approvals count instead of the others")
     check(KeyHealth.writeScopes(["repo", "read:org", "workflow"]) == ["repo", "workflow"] && KeyHealth.writeScopes([]).isEmpty, "ui74 c1: write scopes in one place")
+    check(KeyHealth.writeScopes(["admin:repo_hook", "delete:packages", "gist", "read:packages", "user:email", "write:discussion", "read:project"])
+          == ["admin:repo_hook", "delete:packages", "gist", "write:discussion"], "ui74 c1: every scope that can change something")
 
     // 1092: teams by name.
     let teams = Vercel.teamList(["teams": [["id": "team_b", "name": "beta"], ["id": "team_a", "slug": "Alpha"], ["name": "no id"]]])
