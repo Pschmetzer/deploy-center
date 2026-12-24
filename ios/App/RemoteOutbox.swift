@@ -5,7 +5,6 @@ import Foundation
 import CryptoKit
 import LocalAuthentication
 import Security
-import Network
 
 /// The device's signing key: made in the Secure Enclave when there is one (a simulator has none: a software key, for tests).
 enum RemoteIdentity {
@@ -131,11 +130,10 @@ final class RemoteOutbox: ObservableObject {
     @discardableResult
     func wake() -> Bool {
         guard let t = wakeTarget else { problem = L("The Mac has not told its address yet; it does once Deploy Center ran there.", "Der Mac hat seine Adresse noch nicht gemeldet; das tut er, sobald Deploy Center dort lief."); return false }
-        let data = RemoteWake.packet(t.mac)
-        for port: UInt16 in [9, 7] {
-            let c = NWConnection(host: NWEndpoint.Host(t.broadcast), port: NWEndpoint.Port(rawValue: port)!, using: .udp)
-            c.start(queue: .main)
-            c.send(content: data, completion: .contentProcessed { _ in c.cancel() })
+        if let why = RemoteWake.send(RemoteWake.packet(t.mac), to: t.broadcast) {
+            problem = L("The wake packet could not be sent: \(why). iOS allows a broadcast only with Apple's multicast permission, which this build does not have.",
+                        "Das Weck-Paket ließ sich nicht senden: \(why). iOS erlaubt einen Broadcast nur mit Apples Multicast-Recht, das dieser Build nicht hat.")
+            return false
         }
         problem = nil
         return true

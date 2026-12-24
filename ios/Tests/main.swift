@@ -1625,6 +1625,18 @@ do {
     let wt = RemoteWake.target(Data(#"{"wol":{"mac":"aa:bb:cc:dd:ee:0f","bcast":"192.168.1.255"}}"#.utf8))
     check(wt?.mac == [0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x0f] && wt?.broadcast == "192.168.1.255" && RemoteWake.packet(wt!.mac).count == 102
           && RemoteWake.packet(wt!.mac).prefix(6).allSatisfy { $0 == 0xFF } && RemoteWake.target(Data(#"{"wol":{"mac":"zz","bcast":"1.2.3.4"}}"#.utf8)) == nil, "remote wake: magic packet")
+    // The send itself, to a listener on this machine; an address the system refuses is told.
+    do {
+        let listener = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP); defer { close(listener) }
+        var a = sockaddr_in(); a.sin_len = UInt8(MemoryLayout<sockaddr_in>.size); a.sin_family = sa_family_t(AF_INET); inet_pton(AF_INET, "127.0.0.1", &a.sin_addr)
+        var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &a) { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, size) == 0 && getsockname(listener, $0, &size) == 0 } }
+        var wait = timeval(tv_sec: 2, tv_usec: 0); setsockopt(listener, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
+        let why = RemoteWake.send(Data("wake".utf8), to: "127.0.0.1", ports: [UInt16(bigEndian: a.sin_port)])
+        var buffer = [UInt8](repeating: 0, count: 16)
+        let n = recv(listener, &buffer, buffer.count, 0)
+        check(why == nil && n == 4 && RemoteWake.send(Data("wake".utf8), to: "not an address") != nil, "remote wake: sent, and a failure is told")
+    }
     let seen = RemoteLog.macSeen(Data(#"{"v":1,"at":1797606000,"classes":{"read":true,"live":false}}"#.utf8))
     check(seen?.at == t0 && seen?.classes["live"] == false && RemoteLog.macSeen(nil) == nil, "remote log: Mac last seen and its classes")
     let rows = RemoteRows.parse(#"{"sessions":[{"id":"s1","folder":"atlas","state":"working"},{"id":"s2","title":"api-demo"},{"x":1}]}"#)

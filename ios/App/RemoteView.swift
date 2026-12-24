@@ -5,6 +5,7 @@ import UIKit
 struct RemoteView: View {
     @ObservedObject private var box = RemoteOutbox.shared
     @State private var answer: String?
+    @State private var woke = false
     private let reads: [(String, String, String)] = [
         ("status", "Status", "Status"), ("changed", "Waiting to go live", "Wartet auf Live"), ("prs", "Pull requests", "Pull Requests"),
         ("jobs", "Background jobs", "Hintergrund-Jobs"), ("freeze.status", "Deploy window", "Deploy-Fenster"), ("speed.status", "Speed mode", "Speed-Modus"),
@@ -16,7 +17,8 @@ struct RemoteView: View {
                 if let t = box.macSeen {
                     LabeledContent(L("Mac last seen", "Mac zuletzt gesehen")) { Text(t, style: .relative) }
                     if box.wakeTarget != nil {
-                        Button(L("Wake the Mac (same network)", "Mac aufwecken (gleiches Netz)")) { box.wake() }
+                        Button(L("Wake the Mac (same network)", "Mac aufwecken (gleiches Netz)")) { woke = box.wake() }
+                        if woke { Text(L("Sent", "Gesendet")).font(.caption).foregroundStyle(.secondary) }
                     }
                     ForEach(["read", "session", "ops", "live", "shell"], id: \.self) { c in
                         LabeledContent(c) { Text((box.macClasses[c] ?? false) ? L("on", "an") : L("off", "aus")).foregroundStyle(.secondary) }

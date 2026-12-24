@@ -89,6 +89,30 @@ enum RemoteWake {
         return Target(mac: parts, broadcast: b)
     }
     static func packet(_ mac: [UInt8]) -> Data { Data(Array(repeating: 0xFF, count: 6) + Array((0..<16).map { _ in mac }.joined())) }
+    /// Sends over a BSD socket with SO_BROADCAST (Network.framework has no UDP broadcast). nil: it went out to at least
+    /// one port; else what the system said.
+    static func send(_ data: Data, to host: String, ports: [UInt16] = [9, 7]) -> String? {
+        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard fd >= 0 else { return String(cString: strerror(errno)) }
+        defer { close(fd) }
+        var on: Int32 = 1
+        guard setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size)) == 0 else { return String(cString: strerror(errno)) }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        guard inet_pton(AF_INET, host, &address.sin_addr) == 1 else { return "bad address \(host)" }
+        var sent = false, why = ""
+        for port in ports {
+            address.sin_port = port.bigEndian
+            let n = data.withUnsafeBytes { bytes in
+                withUnsafePointer(to: &address) { p in
+                    p.withMemoryRebound(to: sockaddr.self, capacity: 1) { sendto(fd, bytes.baseAddress, bytes.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+                }
+            }
+            if n == data.count { sent = true } else { why = String(cString: strerror(errno)) }
+        }
+        return sent ? nil : why
+    }
 }
 
 /// The rows of a JSON answer (a list of sessions, projects ...): an array, or an object holding one; each element with an id.
