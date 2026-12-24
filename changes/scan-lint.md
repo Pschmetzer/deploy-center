@@ -1,0 +1,1 @@
+- The security check and the nightly check also run oxlint (JavaScript, TypeScript) and ruff (Python) when they are installed: a missing `await`, a key twice in an object, undefined names. Only rules that name a bug; tests are left out, and the first night is the baseline.
