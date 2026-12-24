@@ -141,6 +141,7 @@ journal-check
 journal-tail
 launch-check
 leak-check
+leaks
 ledger
 legal-check
 line-cost

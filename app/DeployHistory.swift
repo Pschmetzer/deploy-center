@@ -62,6 +62,7 @@ struct DeployHistorySection: View {
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
         }
+        .alwaysThere()
         .task(id: item.id) { await load() }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in Task { await load() } }
     }
