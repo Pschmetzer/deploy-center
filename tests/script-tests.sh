@@ -35,6 +35,9 @@ case "$args" in
   *"compare/dead...main"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *"compare/rate...main"*) echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1 ;;
   *"pulls?state=open"*) echo '[{"draft":true,"user":{"type":"User"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"User"}}]' ;;
+  # No shared deploy-center.json: a 404 for the file, and a listing that proves the repo can be read.
+  *"repos/me/"*"/contents/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  *"repos/me/"*"/contents"*) echo '[]' ;;
   *) exit 1 ;;
 esac
 GH
