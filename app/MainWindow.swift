@@ -755,9 +755,9 @@ struct ContentView: View {
         .onReceive(PaletteCenter.shared.$searchRequest.dropFirst()) { search = $0.text }
         .onReceive(PaletteCenter.shared.$windowRequest.dropFirst()) { req in
             switch req.kind {
-            case "connect":
-                // The first platform that is not connected: its setup screen; else Settings → Platforms.
-                if let p = providers.compactMap(\.platform).first(where: { !Connection.isConnected($0, store.doctor) }) {
+            case "connect", "connect-vercel", "connect-render":
+                // The asked platform, else the first one not connected: its setup screen; else Settings → Platforms.
+                if let p = Connection.setupTarget(req.kind, providers.compactMap(\.platform), store.doctor) {
                     select(.provider(p.cli)); forceSetup = p
                 } else { store.openSettings(.platforms) }
             case "shortcuts": showShortcuts = true
