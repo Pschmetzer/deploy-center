@@ -161,6 +161,13 @@ func runAccountsTests() {
     let oldLink = try? JSONDecoder().decode(LinkedKeys.self, from: JSONEncoder().encode(LinkedKeys()))
     check(oldLink?.vercelTeams == nil && oldLink?.allVercelTeams == [], "link: an old link has no list of teams")
 
+    // Art. 17: the report after "Hand the device back" says what went and what stayed
+    let wiped = Wipe.plan(accounts: [], present: ["a", "b", "com.apple.configuration.managed"])
+    let report = Wipe.report(wiped, auditKept: true, keysFailed: 1)
+    check(report.contains("\(wiped.keychain.count - 1) keychain entries, 2 settings") && report.contains("1 keychain entries could not be deleted")
+          && report.contains("audit log stays"), "wipe: the report counts what went and names what stayed")
+    check(Wipe.report(wiped, auditKept: false, keysFailed: 0).contains("audit log is deleted"), "wipe: the audit log goes without a lock")
+
     // A1, A33, A40, A9, A10, A36: what the clients read
     let teams = Vercel.teamInfos(["teams": [["id": "team_n", "name": "North", "membership": ["role": "VIEWER"], "billing": ["plan": "pro"]],
                                             ["id": "team_s", "slug": "south", "membership": ["role": "OWNER"], "billing": ["plan": "hobby"]], ["name": "no id"]]])

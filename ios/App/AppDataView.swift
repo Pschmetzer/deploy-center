@@ -49,6 +49,7 @@ struct AppDataView: View {
     @State private var inbox = 0
     @State private var confirm = false
     @State private var confirmReset = false
+    @State private var confirmHandBack = false
     @State private var export: SettingsDocument?
     @State private var exporting = false
     @State private var importing = false
@@ -84,6 +85,12 @@ struct AppDataView: View {
                 // The consequences, before the tap (IDEEN-74 ui 1300).
                 Text(L("Clearing keeps pins, notes and keys. Resetting puts sorting, quiet hours, summaries and tips back to the defaults; keys and protection stay.",
                        "Leeren behält Angeheftete, Notizen und Schlüssel. Zurücksetzen stellt Sortierung, Ruhezeiten, Berichte und Tipps auf Standard; Schlüssel und Schutz bleiben."))
+            }
+            Section {
+                Button(L("Hand the device back …", "Gerät zurückgeben …"), role: .destructive) { confirmHandBack = true }
+            } footer: {
+                Text(L("Deletes everything this app keeps here, keys and audit log included. Export the audit log first if it is needed.",
+                       "Löscht alles, was diese App hier speichert, samt Schlüsseln und Audit-Log. Vorher das Audit-Log exportieren, falls es gebraucht wird."))
             }
         }
         .labeledContentStyle(StackedAtLargeSizes(stacked: typeSize.isAccessibilitySize))    // IDEEN-74 ui 1309
@@ -143,6 +150,19 @@ struct AppDataView: View {
         } message: {
             // IDEEN-74 ui 1298.
             Text(L("The list reloads next time. Pins, notes and keys stay.", "Die Liste lädt beim nächsten Öffnen neu. Angeheftete, Notizen und Schlüssel bleiben."))
+        }
+        .confirmationDialog(L("Delete everything from this device?", "Alles von diesem Gerät löschen?"), isPresented: $confirmHandBack, titleVisibility: .visible) {
+            Button(L("Delete everything", "Alles löschen"), role: .destructive) {
+                Task {
+                    guard let report = await PhoneStore.shared.handBack() else { return }
+                    read()
+                    show(DataOutcome(ok: true, text: report))
+                }
+            }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: {
+            Text(L("Keys, settings, the saved list, histories, logs, notes and the audit log. This cannot be undone. Keys on the providers stay valid.",
+                   "Schlüssel, Einstellungen, die gespeicherte Liste, Verläufe, Logs, Notizen und das Audit-Log. Das lässt sich nicht rückgängig machen. Schlüssel bei den Anbietern bleiben gültig."))
         }
         .confirmationDialog(L("Reset settings?", "Einstellungen zurücksetzen?"), isPresented: $confirmReset, titleVisibility: .visible) {
             Button(L("Reset", "Zurücksetzen"), role: .destructive) { resetSettings() }

@@ -25,6 +25,11 @@ enum RemoteIdentity {
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
+    /// Deletes the signing key, the device id and the counter ("Hand the device back"): the Mac has to pair again.
+    static func forget() {
+        SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
+    }
+
     /// The id the Mac knows this phone by: letters, digits and dashes.
     static var deviceID: String {
         if let d = load("device"), let s = String(data: d, encoding: .utf8) { return s }
