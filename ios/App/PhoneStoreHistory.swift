@@ -179,7 +179,7 @@ extension PhoneStore {
                                 "\(p.shownName): nach \(Int(limit / 60)) Minuten kein Endstand. Prüfe es bei \(p.provider.rawValue).")
             + (lastError.map { " (\($0))" } ?? "")
         say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers, project: p.key, success: ok)
-        lastOwn[p.key] = (text.replacingOccurrences(of: "\(p.shownName): ", with: ""), ok, Date())
+        lastOwn[p.key] = (text.replacingOccurrences(of: "\(p.shownName): ", with: ""), ok, Date(), id)
         keep.finish(success: ok || canceledByUser || canceledByOthers)
         let away = UIApplication.shared.applicationState != .active
         // A failed build lights up the lock screen.

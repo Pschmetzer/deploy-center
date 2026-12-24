@@ -18,7 +18,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     @Published var stale: Set<ProviderKind> = []
     @Published var running: [String: String] = [:]      // project key → state of the deploy being followed
     /// The end of the last deploy started here, per project key: stays in the detail after the message has gone.
-    @Published var lastOwn: [String: (text: String, ok: Bool, at: Date)] = [:]
+    @Published var lastOwn: [String: (text: String, ok: Bool, at: Date, id: String)] = [:]
     @Published var message: String? {
         // A note that came while an error stood is shown once the error is closed (IDEEN-74 ui 1610).
         didSet {
