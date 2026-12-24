@@ -14,6 +14,8 @@ case "$path" in
   repos/acme/shop/commits/ccc333/pulls) a='[{"number":7}]' ;;
   repos/acme/shop/pulls/7/commits) who dev-pr ;;
   repos/acme/shop/compare/bbb222...ccc333) who dev-old; a="{\"commits\":$a}" ;;
+  repos/acme/shop/commits/ddd444) a='{"author":null,"committer":null}' ;;
+  repos/acme/shop/commits/ddd444/pulls) a='[{"number":7}]' ;;
   repos/*/pulls) a='[]' ;;
   repos/*/compare/*) a='{"commits":[]}' ;;
   repos/acme/shop/commits/aaa111) a='{"sha":"aaa111","author":{"login":"dev-one"},"committer":{"login":"web-flow"},"commit":{"message":"Fix the cart total","committer":{"date":"'"$GH_DATE"'"}}}' ;;
@@ -68,6 +70,7 @@ expect "sod pure: approved by someone else is not alone" "$(lib 'change_sod_from
 
 # A merge commit: the pull request's authors and those of every commit since the project's deploy before count.
 expect "sod: the commit, its pull request and all since the deploy before" "$(lib 'change_sod_authors acme/shop ccc333 bbb222')" '["dev-old","dev-pr","dev-two"]'
+expect "sod: a commit without a linked account still reads its pull request" "$(lib 'change_sod_authors acme/shop ddd444')" '["dev-pr"]'
 expect "sod ranges: the sha the project deployed before" \
   "$(lib 'change_sod_ranges_from "$1" 5' '[{"at":1,"kind":"approved","project":"shop","sha":"bbb222"},{"at":2,"kind":"approved","project":"blog","sha":"zzz999","repo":"acme/blog"},{"at":9,"kind":"forced","project":"shop","sha":"ccc333","repo":"acme/shop"}]')" \
   "$(printf 'acme/shop\tccc333\tbbb222')"

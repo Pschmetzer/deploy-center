@@ -171,7 +171,8 @@ change_sod_ranges_from() {
 # the logins as JSON, nothing when the commit cannot be read; status 1 when a part is missing.
 change_sod_authors() {
   local repo="$1" sha="$2" prev="${3:-}" q='(.author.login // empty), (.committer.login // empty)' all more nums n rc=0
-  all="$(gh api "repos/$repo/commits/$sha" --jq "$q" 2>/dev/null)" && [ -n "$all" ] || return 1
+  # A commit whose e-mail is linked to no account names nobody: still read, its pull request is asked too.
+  all="$(gh api "repos/$repo/commits/$sha" --jq "$q" 2>/dev/null)" || return 1
   if nums="$(gh api "repos/$repo/commits/$sha/pulls" --jq '.[].number' 2>/dev/null)"; then
     for n in $nums; do
       if more="$(gh api "repos/$repo/pulls/$n/commits?per_page=100" --paginate --jq ".[] | $q" 2>/dev/null)"; then all="$all"$'\n'"$more"; else rc=1; fi
