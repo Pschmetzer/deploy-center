@@ -26,6 +26,10 @@ struct JournalEntry: Codable, Identifiable {
     var prs: [ShippedPR]? = nil
     var repo: String? = nil
     var fromSha: String? = nil
+    /// Where the start came from (`DEPLOYS_SOURCE`: mcp, vscode, raycast, action …); older entries have none.
+    var source: String? = nil
+    /// Started by Claude through the MCP server (source "mcp").
+    var fromClaude: Bool { source == "mcp" }
     /// Vercel, however the platform was written (older entries kept "Vercel", the script writes "vercel").
     var isVercel: Bool { platform.lowercased() == "vercel" }
     init(at: Date = Date(), platform: String, name: String, result: String, seconds: Double?, detail: String?,
@@ -502,7 +506,7 @@ enum Journal {
 
     /// Entries that match a search (project, platform or detail) and a kind; nil kind is all.
     static func filter(_ list: [JournalEntry], text: String, kind: JournalEntry.Kind?,
-                       since: Date? = nil, platform: String? = nil, until: Date? = nil, by: String? = nil) -> [JournalEntry] {
+                       since: Date? = nil, platform: String? = nil, until: Date? = nil, by: String? = nil, fromClaude: Bool = false) -> [JournalEntry] {
         let t = text.trimmingCharacters(in: .whitespaces)
         return list.filter { e in
             (kind == nil || e.kind == kind)
@@ -510,6 +514,7 @@ enum Journal {
                 && (platform == nil || e.platform == platform)
                 && (until == nil || e.at < until!)
                 && (by == nil || e.by == by)
+                && (!fromClaude || e.fromClaude)
                 && (t.isEmpty || e.name.localizedCaseInsensitiveContains(t) || e.platform.localizedCaseInsensitiveContains(t)
                     || (e.detail?.localizedCaseInsensitiveContains(t) ?? false) || (e.note?.localizedCaseInsensitiveContains(t) ?? false)
                     || (e.sha?.localizedCaseInsensitiveContains(t) ?? false) || (e.deployId?.localizedCaseInsensitiveContains(t) ?? false))
@@ -643,6 +648,8 @@ struct JournalView: View {
     @State private var platform: String?
     /// Who deployed (the entry's "by"); nil is everyone.
     @State private var author: String?
+    /// Only what Claude started through the MCP server.
+    @State private var onlyClaude = false
     /// The own period (days == -1).
     @State private var from = Date().addingTimeInterval(-7 * 86400)
     @State private var to = Date()
@@ -658,7 +665,7 @@ struct JournalView: View {
             since = cal.startOfDay(for: from)
             until = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: to))
         }
-        return Journal.filter(entries, text: search, kind: kind, since: since, platform: platform, until: until, by: author)
+        return Journal.filter(entries, text: search, kind: kind, since: since, platform: platform, until: until, by: author, fromClaude: onlyClaude)
     }
     /// Names in the details are scrubbed in demo mode, like everywhere on screen.
     /// Built once per reload, not on every row's redraw (500 rows would build 250 000 items a pass).
@@ -716,7 +723,7 @@ struct JournalView: View {
             }.padding(.horizontal, 12).padding(.bottom, 8)
             // Figures and week count everything: the filters are for the list.
             .disabled((week || stats) && !entries.isEmpty)
-            if days < 0 || entries.contains(where: { !($0.by ?? "").isEmpty }) {
+            if days < 0 || onlyClaude || entries.contains(where: { $0.fromClaude || !($0.by ?? "").isEmpty }) {
                 HStack {
                     if days < 0 {
                         DatePicker(L("From", "Von"), selection: $from, displayedComponents: .date).fixedSize()
@@ -729,6 +736,10 @@ struct JournalView: View {
                                 Text(Demo.mask(a)).tag(String?.some(a))
                             }
                         }.fixedSize()
+                    }
+                    if onlyClaude || entries.contains(where: \.fromClaude) {
+                        Toggle(L("Started by Claude", "Von Claude gestartet"), isOn: $onlyClaude).toggleStyle(.checkbox)
+                            .help(L("Only deploys and rollbacks Claude started through the MCP server.", "Nur Deploys und Rollbacks, die Claude über den MCP-Server gestartet hat."))
                     }
                     Spacer()
                 }.padding(.horizontal, 12).padding(.bottom, 8)
@@ -801,6 +812,11 @@ struct JournalView: View {
                 Text(Demo.mask(e.name)).font(.body.weight(.medium))
                 Text(k.title).font(.caption).foregroundStyle(k.color == .secondary ? Color.secondary : k.color)
                 Text(e.platform).font(.caption).foregroundStyle(.secondary)
+                if e.fromClaude {
+                    Image(systemName: "sparkles").font(.caption).foregroundStyle(.secondary)
+                        .help(L("Started by Claude through the MCP server", "Von Claude über den MCP-Server gestartet"))
+                        .accessibilityLabel(L("Started by Claude", "Von Claude gestartet"))
+                }
                 if let by = e.by, !by.isEmpty, by != NSUserName() {
                     Text(L("by ", "von ") + Demo.mask(by)).font(.caption).foregroundStyle(.secondary)
                 }

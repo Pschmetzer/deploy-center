@@ -13,9 +13,9 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - [x] Zeile: Tooltip am „fehlgeschlagen“-Text mit dem Fehler in einem Satz. (Status: PR, [dc-task:1132021066])
 - [x] „Alle Gruppen“-Zustand pro Anbieter-Tab getrennt merken. (Status: PR, [dc-task:2194978044])
 - Store.swift – Der Projektbudget-Alarm hat einen Schlüssel pro Tag für "nahe" und "über": wer morgens "nahe" bekam, hört "über Budget" erst morgen (das Monatsbudget hat …
-- Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als …
-- Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen.
-- Store.swift – `noteResponseTime` vergleicht nur mit dem einen Vorgängerwert: ein Kaltstart direkt nach dem Deploy löst "antwortet langsamer" aus.
+- [x] Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als … (Wartung wird schon übergangen; kleine Störungen nur an fremden Komponenten jetzt auch. Status: PR, [dc-task:1206305107])
+- [x] Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen. (Schon erledigt: `show()` schreibt jeden Toast vor dem Einreihen in die Meldungen. [dc-task:4073941563])
+- [x] Store.swift – `noteResponseTime` vergleicht nur mit dem einen Vorgängerwert: ein Kaltstart direkt nach dem Deploy löst "antwortet langsamer" aus. (Median gab es schon; eine langsame erste Antwort wird jetzt nachgemessen. Status: PR, [dc-task:4147651008])
 - Store.swift – 401/403/429 zählen immer als "fine".
 - Store.swift / 2098 – `probe` nutzt GET: der Watch-Modus (jede Minute, bis 30 Min) und die Prüfung zählen als Seitenaufrufe in Analytics und Zählern.
 - MainWindow.swift vs. 1015-1036 – `DeployConfirmSheet` zeigt die Live-Auswahl (`selectedAll`), `startDeploy` friert sie aber erst nach dem Schließen des Sheets ein.
@@ -282,9 +282,9 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Pre-Deploy-Urteil im Bestätigungsdialog (`DeployConfirmSheet`): bei kritischen Projekten optional automatisch „Kann das live gehen?“ mit Ampel, ohne den Dialog zu …
 - Release-Notes mit Ton und Länge (Kunde/intern/kurz), Speichern als GitHub-Release oder CHANGELOG-Eintrag; heute nur EN/DE (ClaudeAI.swift).
 - Tageslimit zusätzlich zum Monatslimit und „teuerste Anfrage“ in der Statistik (ClaudeAI.swift); Antworten verlauflich als Verlauf („Was habe ich gefragt?“) mit Token je …
-- MCP-Selbsttest: Ein Knopf „Verbindung prüfen“ startet `server.mjs` kurz, listet die Werkzeuge und meldet, ob Node, Pfade und `DEPLOYS_BIN` stimmen (heute nur …
+- [x] MCP-Selbsttest: Ein Knopf „Verbindung prüfen“ startet `server.mjs` kurz, listet die Werkzeuge und meldet, ob Node, Pfade und `DEPLOYS_BIN` stimmen (heute nur … (Status: PR, [dc-task:0657924653])
 - Backup-Verwaltung: „Letzte Sicherung der Claude-Konfiguration wiederherstellen“ (die drei `.bak-*`-Dateien existieren, ClaudeConnect.swift, sind aber nirgends …
-- Claude-Aktionen im Journal kenntlich machen: Deploys und Rollbacks per MCP bekommen ein Symbol und einen Filter „von Claude gestartet“ (Quelle, IDEEN-6 576, aber …
+- [x] Claude-Aktionen im Journal kenntlich machen: Deploys und Rollbacks per MCP bekommen ein Symbol und einen Filter „von Claude gestartet“ (Quelle, IDEEN-6 576, aber … (Status: PR, [dc-task:0936231063])
 - Rechte-Übersicht „Was darf Claude?“ mit Schalter je Werkzeug (nur lesen / Vorschau / Produktion) statt eines einzigen „deployen“-Schalters (ClaudeConnect.swift).
 - Einheitliche Zeitleiste: Deploys, Guard-Eingriffe, Allowances, Autofix-Übergaben, Regel-Treffer, Einstellungsänderungen in einem Strom.
 - „Wackelige Builds“: derselbe Commit scheitert und läuft beim Wiederholen durch (Fehler
@@ -292,12 +292,12 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Aufbewahrung einstellbar (heute fest 500 Einträge, Journal.swift) mit Archivdatei für ältere Monate; monatliche Berichte bleiben dann vollständig.
 - Journal-Export als JSON/NDJSON und Import auf einem zweiten Mac (oder iCloud-Dokument); die Auswertung geräteübergreifend, nicht nur „dieses Macs“ (JournalStats.swift).
 - Notizvorlagen („Hotfix für Ticket …“, „Kundenfreigabe von …“) und Verknüpfung mit PR/Ticket-URL im Journal-Eintrag; heute ein Freitext bis 500 Zeichen.
-- Erfolgsserie („12 saubere Deploys in Folge“) und „Tage seit letztem Fehlschlag“ im Fenstertitel oder Verlauf; leicht aus `outcomes`.
-- Build-Zeit-Verteilung pro Projekt (p50/p95) als kleines Diagramm; `JournalStats.trends` nennt nur „langsamer“.
+- [x] Erfolgsserie („12 saubere Deploys in Folge“) und „Tage seit letztem Fehlschlag“ im Fenstertitel oder Verlauf; leicht aus `outcomes`. (Status: PR, [dc-task:0330962250])
+- [x] Build-Zeit-Verteilung pro Projekt (p50/p95) als kleines Diagramm; `JournalStats.trends` nennt nur „langsamer“. (Status: PR, [dc-task:2014932557])
 - SiteLog erweitern: Antwortzeit und Statuscode je Check speichern (heute nur `t`, `ok`, SiteLog.swift), p95 und Verlauf im Projekt anzeigen; Voraussetzung für eine …
 - Zertifikatsansicht: Aussteller, Ablaufdatum aller Domains eines Projekts als Liste im Detail; heute nur eine Mitteilung ≤ 14 Tage vorher (Store.swift).
 - Release-Notes (LogTools.swift): Abschnitt „Breaking Changes“ für `feat!:`/`BREAKING CHANGE`, Gruppen für `perf`, `docs`, `chore`, Link auf den PR und „Danke an“-Liste …
-- Einrichtungs-Assistent für `deploy-center.json`: aus lokalen Regeln, Fenstern und Gruppen eine Datei erzeugen, validieren (Zeilenfehler) und als PR vorschlagen; die …
+- [x] Einrichtungs-Assistent für `deploy-center.json`: aus lokalen Regeln, Fenstern und Gruppen eine Datei erzeugen, validieren (Zeilenfehler) und als PR vorschlagen; die … (Status: PR, [dc-task:2875439306])
 - Freigabe-Warteschlange: Projekte mit Vier-Augen-Regel zeigen „wartet auf Freigabe von …“ mit Link zu PR/Review, ohne die Einstellungen zu öffnen (Team.swift zeigt nur …
 - Team-Hinweis in der Zeile: „Deploy von X vor 12 Minuten“, wenn die Plattform es hergibt; die lokale Historie (Journal) kennt nur eigene Deploys.
 - Prüfbericht für die gemeinsame Konfiguration: welche Repos wurden gelesen, wann zuletzt, Abweichungen zwischen Mac und Team („dein Mac überschreibt: window.json“).

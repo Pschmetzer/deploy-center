@@ -3766,21 +3766,10 @@ case "${1:-} ${2:-}" in
         # health, window, approvals, ignored, groups), printed only: you commit it yourself.
         case "${3:-}" in --strict) policy_template regulated; exit $? ;; --template) policy_template "${4:-}"; exit $? ;; esac; r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team init <owner/repo> | --strict | --template small|regulated|agency  (prints a deploy-center.json; writes nothing)"
         case "$r" in */*/*|*[!A-Za-z0-9._/-]*) die "Give the repo as owner/name";; */*) ;; *) die "Give the repo as owner/name";; esac
-        DEPLOYS_NO_GITHUB=1 team_effective | jq --arg r "$r" '
-          [.projects | to_entries[] | select(.value.repo.value == $r)] as $mine
-          | ($mine | map(.key)) as $names
-          | {"$schema":"https://raw.githubusercontent.com/Pschmetzer/deploy-center/main/docs/deploy-center.schema.json", version:1,
-             projects:($mine | map(select(.value.ignored.value != true) | {key, value:(.value
-               | {platform:(.platform.value // (if .repo.from == "vercel-repos.json" then "vercel" else null end)),
-                  branch:(.branch.value // null), health:(.health.value // null), window:(.window.value // null | if type == "object" and has("deny") then null else . end),
-                  approvals:(if (.approvals.value // 0) > 0 then .approvals.value else null end)}
-               | with_entries(select(.value != null)))}) | from_entries),
-             ignored:($mine | map(select(.value.ignored.value == true) | .key)),
-             groups:(.groups | with_entries(.value.value as $g | ($g | if type == "array" then . else (.order // .projects // []) end) as $m
-               | select(($m | length) > 0 and ($m | all(. as $x | $names | index($x))))) | map_values(.value))}
-          | if (.ignored | length) == 0 then del(.ignored) else . end
-          | if (.groups | length) == 0 then del(.groups) else . end' ;;
-      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor | whoami | ack <at|last> \"note\"" ;;
+        team_init_json "$r" ;;
+      propose) [ -n "${3:-}" ] || die "Usage: deploys team propose <owner/repo> [--yes]  (checks the file "team init" prints; --yes opens a draft pull request that adds it)"
+               case "${4:-}" in ""|--yes) team_propose "$3" "$([ "${4:-}" = --yes ] && echo 1)" ;; *) die_usage "Unknown option $4. Usage: deploys team propose <owner/repo> [--yes]" ;; esac ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor | whoami | ack <at|last> \"note\"" ;;
     esac ;;
 
   "hooks "*)
