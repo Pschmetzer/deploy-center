@@ -530,6 +530,10 @@ struct ProjectDetail: View {
     @State private var reloadFailed: Date?
     /// Set while an older cached answer is on screen and the fresh one is not there yet.
     @State private var staleSince: Date?
+    /// Which repo, live commit and branch the list on screen answers.
+    @State private var askedKey: String?
+    /// The list on screen answers an older question (a deploy ended, a commit came in): no deploy from it.
+    static func showsOlder(shown: String?, asked: String) -> Bool { shown.map { $0 != asked } ?? false }
     @State private var showAllCommits = false
     /// Waiting commits listed at first; the rest behind "Show … more".
     static let commitsShown = 30
@@ -683,8 +687,10 @@ struct ProjectDetail: View {
                 // compare the wrong branch in a repo on "master" or "develop".
                 let ck = "\(repo)|\(item.lastSha ?? "")|\(item.ref ?? item.headSha ?? "main")"
                 // Opened again within a minute (a sheet closed and reopened): the same answer, no new GitHub requests.
-                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
+                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; askedKey = ck; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
                 if details == nil, let old = DetailsCache.stale(ck) { details = old; loadedAt = DetailsCache.when(ck); staleSince = loadedAt }
+                else if Self.showsOlder(shown: askedKey, asked: ck) { staleSince = loadedAt }
+                askedKey = ck
                 details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self, timeout: 60)
                 if let d = details { DetailsCache.put(ck, d) }
                 error = nil; loadedAt = Date(); reloadFailed = nil; staleSince = nil

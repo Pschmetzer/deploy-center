@@ -1,0 +1,2 @@
+- Mac app: a late failed read no longer greys out the fresh Claude Code session list; "Status?" waits while it sends.
+- Mac app: the project details mark an older commit list and offer no deploy from it until the new one is there; "Free up space" waits while a folder is deleted.
