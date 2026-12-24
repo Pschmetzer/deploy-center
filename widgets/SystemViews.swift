@@ -24,12 +24,28 @@ struct SmallView: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
                 if snap.notListed {
                     Text(w.notListed).font(.caption2).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.7)
+                } else if let end = snap.freezeUntil, end > date {
+                    FreezeLine(end: end)
                 } else { StatusLine(snap: snap) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(snap.spoken(w, at: date))
+    }
+}
+
+/// How long `deploys freeze` still closes production deploys; the time counts down by itself.
+struct FreezeLine: View {
+    let end: Date
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "snowflake").accessibilityHidden(true)
+            Text(verbatim: "Freeze")
+            Text(end, style: .relative)
+        }
+        .font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -54,6 +70,7 @@ struct ListView: View {
                     Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
+                if let end = snap.freezeUntil, end > date { FreezeLine(end: end) }
                 if let s = snap.saving, s.after < s.before {
                     Text(w("≈ \(money(s.month, w))/mo saved", "≈ \(money(s.month, w))/Monat gespart"))
                         .font(.caption2.weight(.semibold)).goodText()
