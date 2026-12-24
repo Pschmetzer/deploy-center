@@ -21,6 +21,7 @@ import {
 import {
   compareURL,
   followStep,
+  isFailed,
   localDayTime,
   planDrift,
   certDaysText,
@@ -373,6 +374,17 @@ test("snoozeUntil: the time from the CLI's sentence, nothing when it says none",
     "until 2026-12-13 09:00",
   );
   assert.equal(snoozeUntil("snoozed"), undefined);
+});
+
+test("a failed build is decided by the phase, else by the platform's word", () => {
+  for (const state of ["CRASHED", "UNHEALTHY", "DEGRADED", "ABANDONED"]) {
+    assert.equal(isFailed({ state, phase: "failed" }), true);
+    assert.equal(isFailed({ state }), true);
+    assert.equal(followStep({ building: false, state, phase: "failed" }, true, 2), "failed");
+  }
+  assert.equal(isFailed({ state: "error-handling-ready", phase: "ready" }), false);
+  assert.equal(followStep({ building: false, state: "SUCCESS", phase: "ready" }, true, 2), "live");
+  assert.equal(followStep({ building: false, state: "SKIPPED", phase: "canceled" }, true, 2), "canceled");
 });
 
 test("followStep, planDrift and compareURL", () => {

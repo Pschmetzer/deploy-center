@@ -36,7 +36,13 @@ export function classify(stderr: string): DeploysErrorKind {
 }
 
 export function isFailedState(state: string | null | undefined): boolean {
-  return /error|fail/i.test(state ?? "");
+  return /fail|error|crash|unhealthy|degraded|abandon|reject/i.test(state ?? "");
+}
+
+// The shared phase the CLI gives decides (queued, building, ready, failed, canceled); the platform's own word only
+// where a CLI gives none.
+export function isFailed(p: { state: string | null; phase?: string | null }): boolean {
+  return typeof p.phase === "string" ? p.phase === "failed" : isFailedState(p.state);
 }
 
 const LABELS: Record<string, string> = {
@@ -426,14 +432,14 @@ export function localDayTime(at: string): [string, string] {
 // One look at a started build: keep waiting, or how it ended. Eight looks (two minutes) for the build to show up,
 // so the deploy before is not reported as this one.
 export function followStep(
-  p: { building: boolean; state: string | null } | undefined,
+  p: { building: boolean; state: string | null; phase?: string | null } | undefined,
   seenBuilding: boolean,
   looks: number,
 ): "wait" | "live" | "failed" | "canceled" | "gone" {
   if (!p) return "gone";
   if (p.building || (!seenBuilding && looks < 8)) return "wait";
-  if (/cancel/i.test(p.state ?? "")) return "canceled";
-  return /error|fail/i.test(p.state ?? "") ? "failed" : "live";
+  if (typeof p.phase === "string" ? p.phase === "canceled" : /cancel/i.test(p.state ?? "")) return "canceled";
+  return isFailed(p) ? "failed" : "live";
 }
 
 // What a run of deploy-changed did beyond the shown list: started without being shown, and shown but not started.

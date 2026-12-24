@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Image, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
-import { ChangedProject, StatusProject, isFailedState, overview, plural, providerCaps } from "./lib/deploys";
+import { ChangedProject, StatusProject, isFailed, overview, plural, providerCaps } from "./lib/deploys";
 import { ChangesView } from "./lib/changes-view";
 import { WhyView } from "./lib/why-view";
 import { LogView } from "./lib/log-view";
@@ -22,7 +22,7 @@ type Row = StatusProject & { waiting: ChangedProject | null; waitingKnown: boole
 
 function stateOf(r: Row): { text: string; icon: Image.ImageLike; rank: number } {
   if (r.building) return { text: "Building", icon: { source: Icon.CircleProgress50, tintColor: Color.Blue }, rank: 1 };
-  if (isFailedState(r.state))
+  if (isFailed(r))
     return { text: "Newest deploy failed", icon: { source: Icon.XMarkCircle, tintColor: Color.Red }, rank: 0 };
   if (r.waiting)
     return { text: waitingSentence(r.waiting), icon: { source: Icon.Clock, tintColor: Color.Yellow }, rank: 2 };
@@ -84,7 +84,7 @@ export default function Projects() {
             {rows.map((r) => {
               const st = stateOf(r);
               const c = caps?.get(r.platform);
-              const failed = !r.building && isFailedState(r.state);
+              const failed = !r.building && isFailed(r);
               const prs = r.waiting ? prsText(r.waiting) : undefined;
               return (
                 <List.Item

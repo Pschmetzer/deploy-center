@@ -44,7 +44,7 @@ import {
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
-export { isFailedState, platformLabel, plural } from "./text";
+export { isFailed, platformLabel, plural } from "./text";
 export type { DeploysErrorKind } from "./text";
 
 // A provider id as the CLI spells it: vercel, render, netlify, cloudflare, amplify, hook, …
@@ -78,6 +78,8 @@ export interface StatusProject {
   repo?: string | null;
   building: boolean;
   state: string | null;
+  // queued, building, ready, failed, canceled. Missing from older CLIs.
+  phase?: string | null;
   changed: boolean;
 }
 
