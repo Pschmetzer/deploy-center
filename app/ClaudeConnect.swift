@@ -628,6 +628,7 @@ struct ClaudeSettings: View {
                 }
             }
 
+            ClaudeBackupButton { await link.refresh() }
             if let m = link.message {
                 if link.failed { ErrorText(m) }
                 else { Text(m).font(.caption).textSelection(.enabled).foregroundStyle(.secondary) }

@@ -8,6 +8,13 @@ import Security
     r9aErrorHelp()
     r9aKeychainAge()
     r9aWriteLevel()
+    r9aBackup()
+}
+
+private func r9aBackup() {
+    let names = ["c.json", "c.json.bak-20260102-090000", "c.json.bak-20260105-090000", "other.json.bak-20260109-090000"]
+    expect("claude backup: the newest of this file", ClaudeConfig.newestBackup(of: "c.json", in: names) ?? "-", "c.json.bak-20260105-090000")
+    expect("claude backup: none", ClaudeConfig.newestBackup(of: "x.json", in: names) ?? "-", "-")
 }
 
 private func r9aWriteLevel() {
