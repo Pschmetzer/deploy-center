@@ -177,6 +177,8 @@ struct TeamSettings: View {
         guard let r = Self.ownerRepo(repo) else { return }
         Task {
             await run(["team", "add", r], show: true)
+            // The script adds it and says so when GitHub cannot read the repo: shown as an error, the typo stays editable.
+            if message?.contains("(HTTP 404)") == true { failed = true }
             if !failed { repo = "" }
         }
     }
