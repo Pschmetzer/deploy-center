@@ -3,8 +3,8 @@
 # per GitHub owner and per repo, and how many of them went out in a deploy (the journal's PR lists, lib/x-shipped.sh).
 #
 # Counted with GitHub's search: `is:pr is:merged user:<owner> merged:<YYYY-MM-DD>` and its total_count (exact, though
-# the search lists 1000 items at most; only the count is read). `user:` matches organisations too. Days are UTC, as
-# GitHub's `merged:` reads a bare date. The owners and repos are not written here: they come from
+# the search lists 1000 items at most; only the count is read). `user:` matches organisations too. Days are local (the
+# search range carries the offset of that day). The owners and repos are not written here: they come from
 #   vercel-repos.json (the Vercel projects, or the shared file), merges-repos.txt (each repo a deploy came from,
 #   written by lib/x-shipped.sh), the local checkouts `deploys repos` reads (their origin on GitHub),
 #   merges.json {"owners":["…"], "repos":["owner/repo"]} and --owner.
@@ -55,16 +55,24 @@ merges_counts() {
   return 1
 }
 
-# The local day: MERGES_OFF is the offset from UTC in seconds, MERGES_Z the same as +hh:mm.
+# The local day: MERGES_OFF is the offset from UTC in seconds at its start, MERGES_Z the same as +hh:mm and MERGES_ZE the
+# one at its end (they differ on the day the clock changes).
 # merges_range <date>: the search range of that local day (the plain date in UTC).
 merges_range() {
-  if [ "${MERGES_OFF:-0}" = 0 ]; then printf '%s' "$1"; else printf '%sT00:00:00%s..%sT23:59:59%s' "$1" "$MERGES_Z" "$1" "$MERGES_Z"; fi
+  if [ "${MERGES_OFF:-0}" = 0 ] && [ "${MERGES_ZE:-+00:00}" = +00:00 ]; then printf '%s' "$1"; else printf '%sT00:00:00%s..%sT23:59:59%s' "$1" "$MERGES_Z" "$1" "${MERGES_ZE:-$MERGES_Z}"; fi
 }
 merges_zone() {  # merges_zone <epoch>: sets MERGES_OFF and MERGES_Z for the local zone at that time
   local z; z="$(date -r "$1" +%z 2>/dev/null || date -d "@$1" +%z 2>/dev/null)" || z=""
   case "$z" in [+-][0-9][0-9][0-9][0-9]) ;; *) z="+0000" ;; esac
   MERGES_Z="${z:0:3}:${z:3:2}"
   MERGES_OFF=$(( (10#${z:1:2} * 3600 + 10#${z:3:2} * 60) * ${z:0:1}1 ))
+}
+
+# merges_local_day <date YYYY-MM-DD>: sets MERGES_OFF, MERGES_Z, MERGES_ZE for that day and MERGES_START, its local midnight.
+merges_local_day() {
+  local utc; utc="$(jq -nr --arg d "$1" '"\($d)T00:00:00Z" | fromdateiso8601')"
+  merges_zone "$utc"; merges_zone $((utc - MERGES_OFF + 86399)); MERGES_ZE="$MERGES_Z"
+  merges_zone $((utc - MERGES_OFF)); MERGES_START=$((utc - MERGES_OFF))
 }
 
 # merges_day <date YYYY-MM-DD> <day start epoch> <now> <keys>: the day's counts in the cache, asked where missing or stale.
@@ -114,14 +122,16 @@ merges_day() {
 # merges_report <now> <days> <repos> <owners>: the JSON answer from the cache and the journal.
 merges_report() {
   local jf; jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
-  jq -cRs --argjson off "${MERGES_OFF:-0}" --argjson now "$1" --argjson days "$2" --arg repos "$3" --arg owners "$4" --slurpfile c "$MERGES_CACHE" '
+  jq -cRs --argjson now "$1" --argjson days "$2" --arg repos "$3" --arg owners "$4" --slurpfile c "$MERGES_CACHE" '
     ($c[0] // {}) as $c | ($repos | split("\n") | map(select(length > 0))) as $R | ($owners | split("\n") | map(select(length > 0))) as $O
     # The PRs a deploy took out, per local day and repo, each PR once (a start that was tried twice counts once).
     | [split("\n")[] | select(length > 0) | (try fromjson catch null) | select(type == "object" and (.prs | type) == "array" and (.repo | type) == "string")
         | select(.result != "failed" and .result != "cancelled" and .result != "skipped" and .result != "rollback")
         | (try (.at | fromdateiso8601) catch null) as $t | select($t != null)
-        | {d: ($t + $off | todate[0:10]), r: .repo, n: .prs[].n}] | unique as $live
-    | [range(0; $days) as $i | ((($now + $off) / 86400 | floor) - $i) * 86400 | todate[0:10] as $d
+        | {d: ($t | strflocaltime("%Y-%m-%d")), r: .repo, n: .prs[].n}] | unique as $live
+    # Noon of the local date of now, so going back whole days never lands on another date.
+    | (($now | strflocaltime("%Y-%m-%d")) + "T12:00:00Z" | fromdateiso8601) as $today
+    | [range(0; $days) as $i | ($today - $i * 86400 | todate[0:10]) as $d
        | ($c[$d].n // {}) as $n
        | {date: $d,
           total: (if ($O | all(. as $o | $n | has("o:" + $o))) then ([$O[] | $n["o:" + .]] | add // 0) else null end),
@@ -154,12 +164,13 @@ x_merges_main() {
   repos="$(merges_repos)"; owners="$(merges_owners "$repos" "$extra")"
   [ -n "$owners" ] || die "No GitHub owner to count: none in vercel-repos.json, merges-repos.txt or the local checkouts. Name one: --owner <o>, or merges.json {\"owners\":[\"…\"]}."
   keys="$(printf '%s\n' "$owners" | sed 's/^/o:/'; [ -z "$repos" ] || printf '%s\n' "$repos" | sed 's/^/r:/')"
-  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"; merges_zone "$now"; today=$(( (now + MERGES_OFF) / 86400 * 86400 - MERGES_OFF ))
+  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"; merges_zone "$now"; today=$(( (now + MERGES_OFF) / 86400 * 86400 ))   # the local date of now, as UTC midnight
   # Newest day first: on a rate limit, today is what is known.
   i=0
   while [ "$i" -lt "$days" ] && [ "$merges_limited" = 0 ]; do
-    start=$(( today - i * 86400 )); d="$(jq -nr --argjson s "$((start + MERGES_OFF))" '$s | todate[0:10]')"
-    merges_day "$d" "$start" "$now" "$keys"
+    d="$(jq -nr --argjson s "$((today - i * 86400))" '$s | todate[0:10]')"
+    merges_local_day "$d"
+    merges_day "$d" "$MERGES_START" "$now" "$keys"
     i=$((i + 1))
   done
   local rep; rep="$(merges_report "$now" "$days" "$repos" "$owners")" || die "Could not read $MERGES_CACHE."
@@ -169,7 +180,7 @@ x_merges_main() {
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$rep" | jq .; return 0; fi
   printf '%s\n' "$rep" | jq -r '
     def num: if . == null then "?" else tostring end;
-    "Pull requests merged a day (UTC, newest first); live: in a deploy that started",
+    "Pull requests merged a day (local days, newest first); live: in a deploy that started",
     (.rows[] | "  \(.date)  \(.total | num | (" " * (5 - length)) + .) merged  \((.live | tostring | (" " * (4 - length)) + .)) live   \([.owners[] | "\(.owner) \(.merged | num)"] | join(" · "))"),
     (if (.today.repos | length) > 0 then "Today per repo (merged / live):", (.today.repos[0:15][] | "  \(.repo)  \(.merged | num) / \(.live)") else empty end)'
 }

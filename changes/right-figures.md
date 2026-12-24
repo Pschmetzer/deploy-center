@@ -1,0 +1,2 @@
+- `deploys deploy-changed --max` picks the same projects as `plan --max`. `status` leaves ignored and snoozed projects out of "with changes" and names those of unknown state. Forecasts (also team and project budgets) divide by the complete days, and say unknown on the 1st.
+- `costs` counts builds over the same days as the dollars and says when that count is incomplete. `triggers` reads all pages, the dead-check report too, and `merges` keeps local days across a clock change.
