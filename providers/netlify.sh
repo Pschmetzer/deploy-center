@@ -628,11 +628,12 @@ netlify_cli_latest() { netlify_latest_json "$@"; }
 
 # netlify_cli_previews <site>: the deploy previews of pull requests, newest per pull request:
 # [{id, pr, branch, url, state, phase, at, title}]. Netlify does not say whether the PR is still
-# open; the list is what the newest 50 deploys hold.
+# open; the list is what the newest 50 preview deploys hold (`deploy-previews`, the API's documented filter;
+# https://open-api.netlify.com/#tag/deploy/operation/listSiteDeploys).
 netlify_cli_previews() {
   local id out
   id="$(netlify_id_of "${1:?site}")" || die "Netlify site $1 not found"
-  out="$(netlify_call GET "/sites/$id/deploys?per_page=50&context=deploy-preview")" || die "Netlify: could not read the deploys of $1"
+  out="$(netlify_call GET "/sites/$id/deploys?per_page=50&deploy-previews=true")" || die "Netlify: could not read the deploys of $1"
   # A skipped preview (the ignore rule) does not hide the working one of the same PR.
   echo "$out" | jq "$NETLIFY_JQ"'[.[] | select(.context == "deploy-preview" and (skipped | not)) | {id, pr:(.review_id // null), branch:(.branch // null),
       url:(.deploy_ssl_url // .deploy_url // null), state, phase:(.state | phase), at:(.created_at | t), title:(.title // null)}]

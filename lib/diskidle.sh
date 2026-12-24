@@ -21,7 +21,8 @@
 # knows; media in out/, docs, small scripts and unique weights stay in every plan.
 # `apply` measures the folder again, refuses red, wants --include-yellow for yellow, and with --yes moves exactly the
 # planned subpaths to the Trash (never rm); without --yes it shows the plan. It refuses when the plan differs from the
-# one in the cached list (the folder changed since): search again first. Never automatic: the perf agent only
+# one in the cached list (the folder changed since): search again first, and while a process works in the folder.
+# Never automatic: the perf agent only
 # refreshes the cached list once a day at the lowest priority (idle.json).
 # Sourced by deploys; uses die, journal_add, clean_cfg, trap_fn, DISK_DIR, disk_now, disk_cfg, disk_gb, disk_free_kb.
 
@@ -425,6 +426,15 @@ disk_idle_apply() {  # disk_idle_apply <folder> <yes> <yellow> <days>
   cachedgoes="$(jq -c --arg p "$u" '.folders[]? | select(.path == $p) | [.goes[].path] | sort' "$DISK_DIR/idle.json" 2>/dev/null)"
   if [ -n "$cachedgoes" ] && [ "$cachedgoes" != "$goes" ]; then
     die "$u changed since the list was made; its plan is different now. Run deploys disk idle --refresh and look again."
+  fi
+  # A dev server or a long run may work in a folder nobody has changed for weeks: nothing moves from under it.
+  if [ "$yes" = 1 ]; then
+    local real cwds procs
+    real="$(cd "$u" && pwd -P)" || die "Could not open $u."
+    cwds="$(disk_wt_cwds)" || die "The running processes could not be listed (lsof); nothing was moved."
+    procs="$(ps -axwwo args= 2>/dev/null)" || true
+    procs="$(grep -vF 'disk idle apply' <<<"$procs")" || true   # this run names the folder itself
+    if disk_wt_used "$cwds" "$real" || grep -qF -e "$u/" -e "$real/" <<<"$procs"; then die "A process works in $u: nothing was moved."; fi
   fi
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then printf '%s' "$rated" | jq -c '. + {moved:false}'
