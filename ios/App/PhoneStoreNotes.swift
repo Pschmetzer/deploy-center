@@ -46,6 +46,7 @@ extension PhoneStore {
         snap.role = Roles.current().role.rawValue    // the widget shows a lock where this role does not deploy
         snap.readsInBackground = !demo && Keychain.mayRead(inBackground: true)
         snap.unknownOn = projects.filter(\.unknown).map(\.provider.rawValue)
+        snap.autopilot = demo || ignoreLink ? nil : autopilot?.autopilot    // the "Speed mode" control
         // Every row, so the filtered widget finds any project; only a very long list is cut.
         return snap.capped() ?? snap
     }
@@ -58,12 +59,16 @@ extension PhoneStore {
     }
 
     /// Only the Mac's state is new and the list stays as it is: that part of the written snapshot changes, and only the
-    /// "Mac" widget loads again.
+    /// "Mac" widget and the "Speed mode" control load again.
     func writeMacState() {
-        guard !demo, let url = DeploySnapshot.groupURL, var snap = DeploySnapshot.read(url), !snap.demo, snap.macState != macState else { return }
+        let pilot = ignoreLink ? nil : autopilot?.autopilot
+        guard !demo, let url = DeploySnapshot.groupURL, var snap = DeploySnapshot.read(url), !snap.demo,
+              snap.macState != macState || snap.autopilot != pilot else { return }
         snap.macState = macState
+        snap.autopilot = pilot
         Self.writeSnapshotFile(snap, to: url)
         WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macStateKind)
+        if #available(iOS 18, *) { ControlCenter.shared.reloadControls(ofKind: DeploySnapshot.speedStateControlKind) }
     }
 
     private static func writeSnapshotFile(_ snap: DeploySnapshot, to url: URL) {

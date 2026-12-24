@@ -122,9 +122,12 @@ struct VercelProject: Decodable {
     let paused: Bool?
     /// Why the branch state is not known (`Lax.unknownWhy`).
     let unknownWhy: String?
+    /// The folder of the repo the project builds from ("apps/web"); nil for the whole repo.
+    let rootDir: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
+        rootDir = l.str("rootDir")
         guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "VercelProject without name")) }
         staged = l.str("staged")
         stagedChecks = l.str("stagedChecks")
@@ -183,9 +186,12 @@ struct RenderService: Decodable {
     /// Why a deploy that built failed at start ("oom (exit 134)", "crash (exit 1)", "health-check …"); Render only.
     let failReason: String?
     let unknownWhy: String?
+    /// The folder of the repo the service builds from; nil for the whole repo.
+    let rootDir: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
+        rootDir = l.str("rootDir")
         guard let id = l.str("id"), !id.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without id")) }
         self.id = id
         guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without name")) }

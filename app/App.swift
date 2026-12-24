@@ -276,7 +276,7 @@ struct SettingsView: View {
                 .help(L("Also in the View menu: ⇧⌘D", "Auch im Menü Darstellung: ⇧⌘D"))
                 .onChange(of: demoMode) { _, _ in Spotlight.update(store.allItems.filter { !store.isHidden($0) }) }
             Toggle(L("Find projects in Spotlight", "Projekte in Spotlight finden"), isOn: $spotlight)
-                .help(L("Only names and platforms, kept on this Mac; never in demo mode.", "Nur Namen und Plattformen, auf diesem Mac; nie im Demo-Modus."))
+                .help(L("Names, platforms, state, repo, domain and branch, kept on this Mac; never in demo mode.", "Namen, Plattformen, Stand, Repo, Domain und Branch, auf diesem Mac; nie im Demo-Modus."))
                 .onChange(of: spotlight) { _, _ in Spotlight.update(store.allItems.filter { !store.isHidden($0) }) }
             Toggle(L("Tip of the day in the menu bar", "Tipp des Tages in der Menüleiste"), isOn: $tipOn)
             Toggle(L("Compact list and header (one line per project, tabs in the toolbar)", "Kompakte Liste und Kopfzeile (eine Zeile pro Projekt, Tabs in der Symbolleiste)"), isOn: $compactRows)
@@ -1219,6 +1219,7 @@ struct MenuBarContent: View {
             Text(L("As of ", "Stand ") + uiTime(at)
                  + (store.fromCache.isEmpty ? "" : L(" (saved copy)", " (gespeicherte Kopie)")))
         }
+        if let n = store.saverNote { Text(n) }
         Button(L("Settings …", "Einstellungen …")) {
             // Menu bar only: without activating, the window opens behind the other apps.
             NSApp.activate(ignoringOtherApps: true); openSettings()

@@ -408,6 +408,7 @@ suite_ideen33_autopilot()
     suite_paused_alert()
     suite_outage_note()
     suite_site_rounds()
+    suite_r6b_items()
 }
 
 clearTestSuites()

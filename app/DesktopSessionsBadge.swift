@@ -84,8 +84,12 @@ enum DesktopSessionsBadgeText {
                               "Deploy Center schreibt nur eine Warteschlange und öffnet eine neue Claude-Sitzung mit einem Prompt. Du sendest ihn dort ab; Claude zeigt dir die ganze Liste und fragt einmal, bevor es alle archiviert. \(later > 0 ? "\(count) lassen sich jetzt archivieren (angemeldetes Konto); \(later) anderer Konten bleiben vorgemerkt, bis dieses Konto angemeldet ist. " : "")Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
         // Which ones it is about, before the yes.
         let done = (DesktopSessionsMonitor.shared.snapshot?.accounts ?? []).flatMap(\.sessions).filter { $0.state == "done" }
-        let names = done.filter { ids?.contains($0.id) ?? true }.map { DesktopSessionsText.name($0) }
+        let picked = done.filter { ids?.contains($0.id) ?? true }
+        let names = picked.map { DesktopSessionsText.name($0) }
         if let preview = DesktopSessionsBadgeText.preview(names) { a.informativeText = preview + "\n\n" + a.informativeText }
+        // A reminder before the folders can be tidied away: work nobody pushed.
+        let left = StrandedText.left(StrandedMonitor.shared.report?.items ?? [], titles: Set(picked.map(\.title)))
+        if let warning = StrandedText.beforeArchive(left) { a.informativeText = warning + "\n\n" + a.informativeText }
         a.addButton(withTitle: L("Not now", "Jetzt nicht"))
         a.addButton(withTitle: L("Queue and open Claude", "Vormerken und Claude öffnen"))
         NSApp.activate(ignoringOtherApps: true)

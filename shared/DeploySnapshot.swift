@@ -286,6 +286,7 @@ struct DeploySnapshot: Codable, Equatable {
     /// The "Backlog" widget's kind and the "Speed mode" control's (Mac).
     static let backlogKind = "DeployCenterBacklog"
     static let speedControlKind = "app.deploycenter.control.speed"
+    static let speedStateControlKind = "app.deploycenter.ios.control.speed"
     /// The "Claude" and "Codex" widgets read the day's numbers too: reloaded with "Today".
     static let claudeKind = "DeployCenterClaude"
     static let codexKind = "DeployCenterCodex"
