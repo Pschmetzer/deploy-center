@@ -2096,6 +2096,7 @@ final class Store: ObservableObject {
                 Task {
                     for p in Platform.allCases where ran.contains(p) && canLoad(p) { await load(p, fresh: true) }
                     await loadAgentStatus()
+                    sayIfAllLive(jobs)
                 }
             }
         }

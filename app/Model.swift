@@ -336,7 +336,10 @@ struct Details: Decodable {
 
 /// What waits to go live, scored by the script (`deploys risk`): green, yellow or red, and why.
 struct Risk: Decodable, Equatable {
-    struct Reason: Decodable, Equatable { let kind: String; let level: String; let files: [String]?; let text: String }
+    struct Reason: Decodable, Equatable {
+        let kind: String; let level: String; let files: [String]?; let text: String
+        var tables: [String]? = nil   // the tables a migration's added SQL touches
+    }
     let level: String; let reasons: [Reason]; let files: Int?; let lines: Int?
     var isRed: Bool { level == "red" }
 
@@ -344,7 +347,9 @@ struct Risk: Decodable, Equatable {
     func text(_ r: Reason) -> String {
         let f = (r.files ?? []).prefix(3).joined(separator: ", ") + ((r.files?.count ?? 0) > 3 ? " …" : "")
         switch r.kind {
-        case "migrations": return L("Database migrations: ", "Datenbank-Migrationen: ") + f
+        case "migrations":
+            let t = (r.tables ?? []).joined(separator: ", ")
+            return L("Database migrations: ", "Datenbank-Migrationen: ") + f + (t.isEmpty ? "" : L(" (tables: \(t))", " (Tabellen: \(t))"))
         case "lockfile": return L("Dependencies changed: ", "Abhängigkeiten geändert: ") + f
         case "runtime": return L("Runtime version changed: ", "Laufzeitversion geändert: ") + f
         case "env": return L("Environment files: ", "Umgebungsdateien: ") + f

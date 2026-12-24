@@ -58,7 +58,7 @@ enum MenuBarSummary {
     static func freeText(_ bytes: Int64) -> String {
         let gb = Double(max(0, bytes)) / 1e9
         if gb >= 10 { return "\(Int(gb)) GB" }
-        return String(format: "%.1f GB", locale: Locale(identifier: "en_US_POSIX"), gb)
+        return DiskText.number(gb) + " GB"
     }
 
     /// nil: nothing next to the icon.

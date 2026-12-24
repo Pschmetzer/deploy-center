@@ -1,0 +1,6 @@
+- The menu bar writes free disk space with your language's decimal mark.
+- The daily reminder waits until someone is at the Mac, and comes on return the same day.
+- After a deploy run that leaves nothing waiting, the app says that everything merged is live.
+- The tooltip of the Claude account line lists every limit window, not only the fullest.
+- The migration risk in the app names the tables the migration touches.
+- Settings say when the app's language differs from the Mac's.

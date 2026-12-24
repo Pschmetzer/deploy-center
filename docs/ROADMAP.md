@@ -1245,46 +1245,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] app/SearchFilter.swift — Suche findet keine Datei (war schon gelöst: `file:`, über die Dateien, die die Risikoprüfung nennt)
 - [x] app/Providers.swift — „46 PRs waiting“ klingt wie offene PRs
 - [x] app/MainWindow.swift — „56 · 17 wartend“ liest sich wie zwei Projektzahlen ohne Einheit (war schon gelöst: der Tab zeigt nur die wartende Zahl)
-- app/DetailViews.swift — Commits lassen sich nicht bis zu einem Stand ausliefern
-- app/DetailViews.swift — Risikogrund Migration zeigt nur Dateinamen
-- app/DetailViews.swift — Migrationen werden nicht erklärt
-- app/Row.swift — „seit 91 Tagen“ ohne Bezug
-- app/ListMarkdown.swift — Liste kopieren kennt keine PR-Links
-- app/SelectionMemory.swift — Angehakte Sätze lassen sich nicht benennen
-- app/HiddenTicks.swift — Angehaktes ist nur als Zahl sichtbar
-- app/TickedBuild.swift — Geschätzte Bauzeit nur vor dem Klick
+- [x] app/DetailViews.swift — Commits lassen sich nicht bis zu einem Stand ausliefern — already there: a waiting commit can be deployed up to
+- [x] app/DetailViews.swift — Risikogrund Migration zeigt nur Dateinamen
+- [x] app/DetailViews.swift — Migrationen werden nicht erklärt — already there: "What does this migration do?"
+- [x] app/Row.swift — „seit 91 Tagen“ ohne Bezug — already there: the tooltip names the oldest waiting commit and the last deploy
+- [x] app/ListMarkdown.swift — Liste kopieren kennt keine PR-Links — already there: copy with pull requests
+- [x] app/SelectionMemory.swift — Angehakte Sätze lassen sich nicht benennen — already there: named selections
+- [x] app/HiddenTicks.swift — Angehaktes ist nur als Zahl sichtbar — already there: a click on the count lists the ticked projects
+- [x] app/TickedBuild.swift — Geschätzte Bauzeit nur vor dem Klick — already there: queue time left and the usual time on each running row
 - app/MainWindow.swift — Fußzeile mischt Auswahl und Kontoinfo
-- app/ListKeys.swift — Kein Blick per Tastatur
-- app/CommandPalette.swift — Palette kann nur anhaken
-- app/CommandPalette.swift — Palette zeigt keine Zahlen
+- [x] app/ListKeys.swift — Kein Blick per Tastatur — already there: "i" opens a short look
+- [x] app/CommandPalette.swift — Palette kann nur anhaken — already there: deploy, log, open, roll back and more per project
+- [x] app/CommandPalette.swift — Palette zeigt keine Zahlen — already there: waiting and running counts in its lines
 - app/DiskSpace.swift — Rote Pille ohne Ursache
 - app/DiskSpace.swift — Prognose sagt nicht, was wächst
 - app/DiskSpace.swift — GB-Zahlen mit Punkt neben Euro-Komma
-- app/Tool.swift — Sprache weicht von der Mac-Sprache ab, ohne dass man es merkt
-- app/PullRequests.swift — E-Mail steht dauerhaft in der Fußzeile
-- app/DemoText.swift — Demo-Modus muss man selbst einschalten
-- app/PullRequests.swift — „Week 0 %“ ohne Richtung
-- app/Speed.swift — „0/h · 21“ ist unlesbar
-- app/Speed.swift — 0 Merges je Stunde sieht wie Betrieb aus
-- app/SpeedLive.swift — Live-Fenster ohne Verlauf
-- app/SpeedLive.swift — Keine Restschätzung
-- app/SpeedLive.swift — PRs, die nie durchgehen, verschwinden im Protokoll
-- app/PullRequests.swift — Kontowechsel bei Limit ist Handarbeit
-- app/PullRequests.swift — Nur das vollste Fenster sichtbar
+- [x] app/Tool.swift — Sprache weicht von der Mac-Sprache ab, ohne dass man es merkt
+- [x] app/PullRequests.swift — E-Mail steht dauerhaft in der Fußzeile — already there: the address is only in the popover
+- [x] app/DemoText.swift — Demo-Modus muss man selbst einschalten — already there: a Focus filter hides project names by itself
+- [x] app/PullRequests.swift — „Week 0 %“ ohne Richtung — already there: "0 % used"
+- [x] app/Speed.swift — „0/h · 21“ ist unlesbar — already there: "21 open · 0 merged/h"
+- [x] app/Speed.swift — 0 Merges je Stunde sieht wie Betrieb aus — already there: the badge turns yellow and names the cause
+- [x] app/SpeedLive.swift — Live-Fenster ohne Verlauf — already there: merges per hour and earlier days
+- [x] app/SpeedLive.swift — Keine Restschätzung — already there: time left for the backlog
+- [x] app/SpeedLive.swift — PRs, die nie durchgehen, verschwinden im Protokoll — already there: the list of stuck pull requests
+- [x] app/PullRequests.swift — Kontowechsel bei Limit ist Handarbeit — already there: "Switch by itself"
+- [x] app/PullRequests.swift — Nur das vollste Fenster sichtbar
 - app/MenuBarSummary.swift — Menüleiste kann nicht deployen ohne Fenster
 - app/MenuBarSummary.swift — Speed-Zustand fehlt im Mini-Menü
 - app/MenuBarSummary.swift — Nur ein Zähler wählbar
 - app/MenuBarSummary.swift — Letzter Live-Gang unsichtbar
-- app/Tips.swift — Tipps unabhängig vom Zustand
-- app/Notify.swift — Kein „alles live“-Abschluss
-- app/Notify.swift — Mitteilung ohne Seitenlink
-- app/StoreReminders.swift — Erinnerung kommt zur festen Zeit, auch wenn man weg ist
+- [x] app/Tips.swift — Tipps unabhängig vom Zustand — already there: a failure or backlog picks the tip
+- [x] app/Notify.swift — Kein „alles live“-Abschluss
+- [x] app/Notify.swift — Mitteilung ohne Seitenlink — already there: "Open site" on the notification
+- [x] app/StoreReminders.swift — Erinnerung kommt zur festen Zeit, auch wenn man weg ist
 - app/FocusFilter.swift — Fokus filtert nur Mitteilungen
-- app/StatusAlerts.swift — Ablaufende Logins fallen spät auf
-- app/ClaudeAI.swift — Frage an die Daten nicht möglich
-- app/LogTools.swift — Fehler-Prompt ohne Änderungen
-- app/ErrorPatterns.swift — Unbekannte Fehler bleiben unbekannt
-- app/AutofixProgress.swift — Fix-PR-Verlauf nur als Chip
+- [x] app/StatusAlerts.swift — Ablaufende Logins fallen spät auf — already there: checked hourly, the sign-in overview opens three days before the end
+- [x] app/ClaudeAI.swift — Frage an die Daten nicht möglich — already there: "Ask Claude about the state"
+- [x] app/LogTools.swift — Fehler-Prompt ohne Änderungen — already there: the prompt lists the files changed since the last green build
+- [x] app/ErrorPatterns.swift — Unbekannte Fehler bleiben unbekannt — already there: a cause can be saved as a pattern
+- [x] app/AutofixProgress.swift — Fix-PR-Verlauf nur als Chip — already there: the steps in the details, the menu and the tooltip
 - [x] app/AutofixProgress.swift — Wenn Auto-Merge an ist: „wird beim nächsten Lauf gemergt“
 - [x] app/SessionControl.swift — Sitzung und Projekt sind nicht verknüpft
 - [x] app/SessionControl.swift — Fertige Sitzung sagt nicht, ob ihr Ergebnis live ist

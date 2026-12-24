@@ -442,6 +442,12 @@ enum ClaudeLimitText {
         }
         return parts.joined(separator: " · ")
     }
+    /// Every limit window, one line each, for the footer's tooltip: the line itself names only the fullest.
+    static func windows(_ c: PRsReport.Claude) -> String {
+        (c.limit?.unifiedWindows ?? [:]).sorted { $0.key < $1.key }
+            .map { "\(window($0.key)): " + L("\(percent($0.value.utilization)) used", "\(percent($0.value.utilization)) verbraucht") }
+            .joined(separator: "\n")
+    }
 }
 
 /// The account on its own, apart from the slow pull request report: `deploys prs claude --cached --json` every 2 min
@@ -567,7 +573,8 @@ struct ClaudeAccountChip: View {
             }
             .buttonStyle(.plain)
             .help(L("The Claude account that resolves conflicts and fixes pull requests. Click for its limits and to switch accounts.",
-                    "Das Claude-Konto, das Konflikte löst und Pull Requests repariert. Klick: Limits und Konto wechseln."))
+                    "Das Claude-Konto, das Konflikte löst und Pull Requests repariert. Klick: Limits und Konto wechseln.")
+                  + (c.signedIn == true && !ClaudeLimitText.windows(c).isEmpty ? "\n" + ClaudeLimitText.windows(c) : ""))
             .popover(isPresented: $open, arrowEdge: .top) { details(c) }
         }
     }
