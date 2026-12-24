@@ -12,6 +12,7 @@
 #   ps                                   is the pid alive, is it claude, did it start before the session (pid reuse),
 #                                        CPU and RAM of it and everything under it.
 #   ~/.claude/projects/*/<sessionId>.jsonl   the transcript: its modification time is the last activity.
+# Codex and Gemini CLI sessions are listed under "others" (lsess_others): process list and working folder only.
 # Cloud sessions are not counted: nothing on this Mac says which of them are running (docs/LOCAL-SESSIONS.md).
 #
 # Tests: DEPLOYS_LOCAL_SESSIONS_FIXTURE=<dir> reads <dir>/ps instead of ps; DEPLOYS_LOCAL_SESSIONS_DIR and DEPLOYS_CLAUDE_PROJECTS
@@ -154,6 +155,37 @@ lsess_judge() {  # lsess_judge <files> <procs> <activity> <conf> <now>
        hint: (if $n >= $conf.maxLocal or ($bursts | length) > 0 or ($dups | length) > 0 then "bundle tasks" else null end)}'
 }
 
+# Codex and Gemini CLI sessions, read-only: only the process list and each process's working folder. Their files (and so
+# conversation content and sign-ins) are never opened, and the command line, which may hold a prompt, is never printed.
+# Servers of those tools (app-server of the Codex app, mcp-server) are not sessions.
+lsess_cwd() {  # lsess_cwd <pid>
+  if [ -n "${DEPLOYS_LOCAL_SESSIONS_FIXTURE:-}" ]; then awk -F'\t' -v p="$1" '$1 == p { print $2 }' "$DEPLOYS_LOCAL_SESSIONS_FIXTURE/cwd" 2>/dev/null
+  else lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1; fi
+}
+lsess_others() {
+  local tool pid etime cwd branch rows=""
+  while read -r tool pid etime; do
+    cwd="$(lsess_cwd "$pid")"; branch=""
+    [ -z "$cwd" ] || branch="$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)" || branch=""
+    rows="$rows$(jq -nc --arg t "$tool" --argjson p "$pid" --arg e "$etime" --arg c "$cwd" --arg b "$branch" '
+      def secs: split("-") as $d | ($d[-1] | split(":") | reduce .[] as $x (0; . * 60 + ($x | tonumber)))
+        + (if ($d | length) > 1 then ($d[0] | tonumber) * 86400 else 0 end);
+      {tool: $t, pid: $p, cwd: $c, folder: ($c | split("/") | map(select(. != "")) | last // ""), branch: $b,
+       ageMin: (($e | secs) / 60 | floor)}')"$'\n'
+  done < <(lsess_ps | awk '
+    function base(s) { sub(/^.*\//, "", s); return s }
+    { t = ""; i = 6; b = base($i)
+      if (b == "node" || b == "bun") { for (i = 7; i <= NF && $i ~ /^-/; i++) ; b = base($i); sub(/\.js$/, "", b) }
+      if (b == "codex" || b == "gemini") t = b
+      if (t == "") next
+      if (t == "codex") { if ($(i + 1) ~ /^(mcp|login|logout|completion|debug|app)$/) next
+        for (k = i + 1; k <= i + 6 && k <= NF; k++) if ($k ~ /^(app-server|mcp-server|exec-server)$/) next }
+      n++; tool[n] = t; pid[n] = $1; par[n] = $2; age[n] = $5; is[$1] = t }
+    # the node launcher and the program it starts are one session
+    END { for (k = 1; k <= n; k++) if (is[par[k]] != tool[k]) print tool[k], pid[k], age[k] }')
+  printf '%s' "$rows" | jq -sc '.'
+}
+
 lsess_snapshot() {
   local now files pids procs act
   now="$(lsess_now)"
@@ -161,7 +193,7 @@ lsess_snapshot() {
   pids="$(jq -r '[.[].pid] | join(" ")' <<<"$files")"
   procs="$(lsess_procs "$pids" "$now")"; [ -n "$procs" ] || procs='{}'
   act="$(jq -r '.[] | [.sessionId, .cwd] | @tsv' <<<"$files" | lsess_activity)"
-  lsess_judge "$files" "$procs" "$act" "$(lsess_conf)" "$now"
+  lsess_judge "$files" "$procs" "$act" "$(lsess_conf)" "$now" | jq -c --argjson o "$(lsess_others)" '. + {others: $o}'
 }
 
 # lsess_changed <dir>: the files this work tree changed, one per line (names relative to the repo's top).
@@ -212,6 +244,8 @@ lsess_print() {
     (if (.idle | length) > 0 then "Idle for over \(.idleMin) min: \(.idle | map(tostring) | join(", "))" else empty end),
     (if .hint then "Hint: bundle tasks: tasks started together go to one to \(.bundleTo) sessions that work them one after another; close the extras and duplicates." else empty end),
     (if .hint then "Closing is yours: deploys local-sessions stop <pid> --yes" else empty end),
+    (if ((.others // []) | length) > 0 then "Other coding tools (read-only):",
+      (.others[] | "  \(.pid | pad(7))\(.ageMin | age | pad(8))\({codex: "Codex CLI", gemini: "Gemini CLI"}[.tool] | pad(12))\(if .folder == "" then "(folder unknown)" else .folder end)\(if .branch == "" then "" else " @ \(.branch)" end)") else empty end),
     "Cloud: running count unknown; for a GitHub view of cloud sessions see deploys sessions."'
 }
 
