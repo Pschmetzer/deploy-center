@@ -17,6 +17,8 @@ import {
   sinceDate,
 } from "./insights";
 import {
+  Hidden,
+  parseHidden,
   Caps,
   DeploysErrorKind,
   HistoryEntry,
@@ -571,6 +573,21 @@ export function snooze(ref: string, duration: string): Promise<string> {
 // Counts a snoozed project as waiting again (`deploys snooze <ref> --undo`).
 export function unsnooze(ref: string): Promise<string> {
   return runText(["snooze", ref, "--undo"], TIMEOUT.quick);
+}
+
+export function unignore(ref: string): Promise<string> {
+  return runText(["ignore", ref, "--undo"], TIMEOUT.quick);
+}
+
+// What `changed` leaves out on purpose. Empty when it cannot be read (an older CLI has no snooze).
+export async function hiddenProjects(): Promise<Hidden[]> {
+  const read = (cmd: string) =>
+    runJson<unknown>([cmd, "--list", "--json"], TIMEOUT.quick).then(
+      (r) => r.data,
+      () => [],
+    );
+  const [ignored, snoozed] = await Promise.all([read("ignore"), read("snooze")]);
+  return parseHidden(ignored, snoozed);
 }
 
 // Whether this CLI's help names `rollback --dry-run` (helpHasRollbackDry), read once per command run.

@@ -421,6 +421,34 @@ export function certDaysText(d: DomainCert): string {
   return `${plural(d.daysLeft, "day")} left`;
 }
 
+// A project `changed` leaves out on purpose. `key` is what was snoozed or ignored (a name, or platform:name) and
+// takes it back; `until` (Unix seconds) is set for a snooze only.
+export interface Hidden {
+  key: string;
+  until?: number;
+}
+
+// The answers of `deploys ignore --list --json` and `snooze --list --json`, ignored first: it is for good.
+export function parseHidden(ignored: unknown, snoozed: unknown): Hidden[] {
+  const list = <T>(v: unknown) => (Array.isArray(v) ? (v as T[]) : []);
+  return [
+    ...list<unknown>(ignored).flatMap((key) => (typeof key === "string" ? [{ key }] : [])),
+    ...list<{ name?: unknown; until?: unknown }>(snoozed).flatMap((s) =>
+      typeof s?.name === "string" && typeof s.until === "number" ? [{ key: s.name, until: s.until }] : [],
+    ),
+  ];
+}
+
+export function hiddenBy(p: { platform: string; name: string }, hidden: Hidden[]): Hidden | undefined {
+  return hidden.find((h) => h.key === p.name || h.key === `${p.platform}:${p.name}`);
+}
+
+export function hiddenText(h: Hidden): string {
+  return h.until === undefined
+    ? "Ignored"
+    : `Snoozed until ${localDayTime(new Date(h.until * 1000).toISOString()).join(" ")}`;
+}
+
 // "app-web is left out of changed and deploy-changed until 2026-12-13 09:00; back sooner: …" → "until 2026-12-13 09:00".
 export function snoozeUntil(said: string): string | undefined {
   const m = /until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(said);

@@ -21,8 +21,11 @@ import {
 import {
   compareURL,
   followStep,
+  hiddenBy,
+  hiddenText,
   isFailed,
   localDayTime,
+  parseHidden,
   planDrift,
   certDaysText,
   classify,
@@ -405,6 +408,15 @@ test("a failed build is decided by the phase, else by the platform's word", () =
   assert.equal(isFailed({ state: "error-handling-ready", phase: "ready" }), false);
   assert.equal(followStep({ building: false, state: "SUCCESS", phase: "ready" }, true, 2), "live");
   assert.equal(followStep({ building: false, state: "SKIPPED", phase: "canceled" }, true, 2), "canceled");
+});
+
+test("snoozed and ignored projects are named, by name or platform:name", () => {
+  const hidden = parseHidden(["vercel:web"], [{ name: "api", until: 1765600000 }, { name: "bad" }]);
+  assert.deepEqual(hidden.map((h) => h.key), ["vercel:web", "api"]);
+  assert.equal(hiddenText(hiddenBy({ platform: "vercel", name: "web" }, hidden)!), "Ignored");
+  assert.equal(hiddenBy({ platform: "render", name: "web" }, hidden), undefined);
+  assert.match(hiddenText(hiddenBy({ platform: "render", name: "api" }, hidden)!), /^Snoozed until \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  assert.deepEqual(parseHidden({ error: 1 }, null), []);
 });
 
 test("followStep, planDrift and compareURL", () => {

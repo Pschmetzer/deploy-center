@@ -1,15 +1,16 @@
 import { Action, ActionPanel, Color, Icon, Image, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
-import { ChangedProject, StatusProject, isFailed, overview, plural, providerCaps } from "./lib/deploys";
+import { ChangedProject, StatusProject, isFailed, overview, plural, providerCaps, hiddenProjects } from "./lib/deploys";
 import { ChangesView } from "./lib/changes-view";
 import { WhyView } from "./lib/why-view";
 import { LogView } from "./lib/log-view";
 import { Preview } from "./lib/rollback-view";
-import { commitsText, prsText, waitingSentence } from "./lib/text";
+import { Hidden, commitsText, hiddenBy, hiddenText, prsText, waitingSentence } from "./lib/text";
 import {
   ErrorView,
   ProjectActions,
   SnoozeAction,
+  UnhideAction,
   WarningItem,
   confirmAndCancel,
   confirmAndDeploy,
@@ -18,7 +19,7 @@ import {
   platformTag,
 } from "./lib/ui";
 
-type Row = StatusProject & { waiting: ChangedProject | null; waitingKnown: boolean };
+type Row = StatusProject & { waiting: ChangedProject | null; waitingKnown: boolean; hidden?: Hidden };
 
 function stateOf(r: Row): { text: string; icon: Image.ImageLike; rank: number } {
   if (r.building) return { text: "Building", icon: { source: Icon.CircleProgress50, tintColor: Color.Blue }, rank: 1 };
@@ -26,6 +27,9 @@ function stateOf(r: Row): { text: string; icon: Image.ImageLike; rank: number } 
     return { text: "Newest deploy failed", icon: { source: Icon.XMarkCircle, tintColor: Color.Red }, rank: 0 };
   if (r.waiting)
     return { text: waitingSentence(r.waiting), icon: { source: Icon.Clock, tintColor: Color.Yellow }, rank: 2 };
+  // `changed` leaves these out: new commits may well be there.
+  if (r.hidden)
+    return { text: hiddenText(r.hidden), icon: { source: Icon.EyeDisabled, tintColor: Color.SecondaryText }, rank: 3 };
   // Missing from a list that was not read in full: that says nothing about the project.
   if (!r.waitingKnown)
     return { text: "Waiting state unknown", icon: { source: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText }, rank: 3 };
@@ -35,13 +39,17 @@ function stateOf(r: Row): { text: string; icon: Image.ImageLike; rank: number } 
 function deployAction(r: Row, w: ChangedProject | null, onDone: () => void) {
   return (
     <Action
-      title={w ? "Deploy…" : "Deploy Again…"}
+      title={w || r.hidden ? "Deploy…" : "Deploy Again…"}
       icon={Icon.Upload}
       shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
       onAction={() =>
         confirmAndDeploy(
           w ?? r,
-          w ? waitingSentence(w) : "Nothing is known to be waiting; this deploys the newest commit again.",
+          w
+            ? waitingSentence(w)
+            : r.hidden
+              ? "Snoozed and ignored projects are not checked for new commits; this deploys the newest one."
+              : "Nothing is known to be waiting; this deploys the newest commit again.",
           onDone,
         )
       }
@@ -59,12 +67,18 @@ export default function Projects() {
     onError: () => undefined,
   });
   const { data: caps } = usePromise(providerCaps, []);
+  const { data: hidden, revalidate: rereadHidden } = usePromise(hiddenProjects, []);
+  const refresh = () => {
+    revalidate();
+    rereadHidden();
+  };
   const waiting = new Map((data?.data.waiting ?? []).map((w) => [`${w.platform}/${w.name}`, w]));
   const rows: Row[] = (data?.data.all ?? [])
     .map((p) => ({
       ...p,
       waiting: waiting.get(`${p.platform}/${p.name}`) ?? null,
       waitingKnown: data?.data.waitingKnown !== false,
+      hidden: hiddenBy(p, hidden ?? []),
     }))
     .sort((a, b) => stateOf(a).rank - stateOf(b).rank || a.name.localeCompare(b.name));
 
@@ -102,6 +116,8 @@ export default function Projects() {
                   actions={
                     <ActionPanel title={r.name}>
                       <ActionPanel.Section>
+                        {r.hidden ? <UnhideAction name={r.name} hidden={r.hidden} onDone={refresh} /> : null}
+                        {r.hidden && !r.waiting ? deployAction(r, null, refresh) : null}
                         {failed ? (
                           <Action
                             title="Copy Build Error"
@@ -129,7 +145,7 @@ export default function Projects() {
                           />
                         ) : null}
                         {r.waiting ? (
-                          <SnoozeAction name={r.name} projectRef={r.projectRef} onDone={revalidate} />
+                          <SnoozeAction name={r.name} projectRef={r.projectRef} onDone={refresh} />
                         ) : null}
                         {r.waiting || failed ? (
                           <Action.Push
@@ -154,9 +170,9 @@ export default function Projects() {
                           />
                         ) : null}
                       </ActionPanel.Section>
-                      <ProjectActions name={r.name} projectRef={r.projectRef} onRefresh={revalidate} />
+                      <ProjectActions name={r.name} projectRef={r.projectRef} onRefresh={refresh} />
                       {/* Nothing waits: a deploy only builds the same commit again (a paid build), so it comes last. */}
-                      {r.waiting ? null : (
+                      {r.waiting || r.hidden ? null : (
                         <ActionPanel.Section>{deployAction(r, null, revalidate)}</ActionPanel.Section>
                       )}
                     </ActionPanel>
