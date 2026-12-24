@@ -61,12 +61,18 @@ as they are, even when Claude touched them.
 | OSV-Scanner | packages with known vulnerabilities (lockfiles, requirements) | free, open source; asks `api.osv.dev` for the package names and versions |
 | gitleaks | keys and passwords in the code and the git history | free, offline |
 | Semgrep CE | bug and security patterns in the code (`p/default`, metrics off) | free CLI; downloads the `p/default` rules from the Semgrep registry |
+| oxlint (optional) | JavaScript and TypeScript: a missing `await`, a key twice in an object, comparisons that are always wrong | free, open source, offline |
+| ruff (optional) | Python: undefined names, a loop variable caught by a function, a key twice in a dict | free, open source, offline |
 
 ```bash
 brew install osv-scanner gitleaks semgrep
+npm install -g oxlint oxlint-tsgolint        # optional; oxlint-tsgolint finds the missing await
+brew install ruff                            # optional
 ```
 
-Only gitleaks works fully offline. OSV-Scanner sends the names and versions of your dependencies to `api.osv.dev`, and Semgrep fetches its rules from `semgrep.dev`; no source code and no secret leaves the Mac ([SECURITY.md](../SECURITY.md#what-is-sent-where)). A missing tool is shown as missing; the others still run. The check runs **no code of the repo**, so it is safe on any repo.
+oxlint and ruff run with Deploy Center's own short list of rules that name a bug, no style, and read no config of the repo. Their findings are in the list of code findings next to Semgrep's (`oxlint/…`, `ruff/…`); tests, build output and vendored files are left out. The first nightly check with a new linter is its baseline: only what appears later counts as new. A missing `await` is a warning, which the nightly check does not hand to Claude.
+
+gitleaks, oxlint and ruff work fully offline. OSV-Scanner sends the names and versions of your dependencies to `api.osv.dev`, and Semgrep fetches its rules from `semgrep.dev`; no source code and no secret leaves the Mac ([SECURITY.md](../SECURITY.md#what-is-sent-where)). A missing tool is shown as missing; the others still run. The check runs **no code of the repo**, so it is safe on any repo.
 
 **"Fix with Claude"** next to the result starts a bug scan (above) with the OSV and Semgrep findings: rule, file, line and message, at most 30, no code snippets. For a vulnerable package the scan may raise that package to a fixed version, the one exception to "no new dependencies".
 
