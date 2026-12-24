@@ -173,6 +173,12 @@ func suite_today() {
      {"id":"b","time":2,"title":"B","folder":"app","summary":"","archived":false,"openUrl":"","prs":[{"state":"MERGED","number":7,"repo":"me/app"},{"state":"MERGED","number":7,"repo":"me/web"},{"state":"OPEN","number":8,"repo":"me/app"}]}]}
     """.utf8))
     expect("done today: a pull request counts once", sameTwice.merged, 2)
+    expect("done today: a list from another day is not shown", DoneTodayText.isToday(sameTwice, now: noon, calendar: cal), false)
+    var cloudOnly = none
+    cloudOnly.sessions = .init()
+    cloudOnly.sessions?.cloudOpen = 2
+    expect("control room: cloud only, running is not known", ControlRoomText.see(cloudOnly).value, "–")
+    expect("control room: a conflict opens Speed Mode, a waiting session none", [ControlRoomText.window(.conflict), ControlRoomText.window(.waiting)], ["speed", nil])
     var busy = none
     busy.mac = .init(level: "yellow", freeGB: 44)
     expect("control room: a busy Mac names the cause", ControlRoomText.steer(busy, cause: "Chrome").detail, "Chrome")

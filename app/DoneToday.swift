@@ -61,6 +61,10 @@ enum DoneTodayText {
     static func header(_ n: Int) -> String {
         L("Done today: \(n) Claude \(n == 1 ? "session" : "sessions")", "Heute erledigt: \(n) Claude-\(n == 1 ? "Sitzung" : "Sitzungen")")
     }
+    /// After midnight the list of yesterday is not "today", also when reading a new one fails.
+    static func isToday(_ s: DoneTodaySnapshot, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        calendar.isDate(Date(timeIntervalSince1970: TimeInterval(s.since)), inSameDayAs: now)
+    }
     static func merged(_ n: Int) -> String { L("\(n) \(n == 1 ? "PR" : "PRs") merged", "\(n) \(n == 1 ? "PR" : "PRs") gemergt") }
     static func time(_ t: Int) -> String { uiTime(Date(timeIntervalSince1970: TimeInterval(t))) }
     static func prs(_ p: [DoneTodaySnapshot.PR]) -> String { p.compactMap { $0.number.map { "#\($0)" } }.joined(separator: " ") }
@@ -80,11 +84,11 @@ struct DoneTodayBar: View {
     }
 
     @ViewBuilder private var bar: some View {
-        if on, let s = mon.snapshot, s.count > 0 {
+        if on, let s = mon.snapshot, s.count > 0, DoneTodayText.isToday(s) {
             VStack(alignment: .leading, spacing: 4) {
                 Button { withCalmAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).accessibilityHidden(true)
+                        Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.good).accessibilityHidden(true)
                         Text(DoneTodayText.header(s.count)).font(.callout.weight(.semibold))
                         if s.merged > 0 { Text("· " + DoneTodayText.merged(s.merged)).font(.callout).foregroundStyle(.secondary) }
                         Spacer()
@@ -94,6 +98,7 @@ struct DoneTodayBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(L("Shows or hides the list", "Zeigt oder verbirgt die Liste"))
+                .accessibilityValue(open ? L("shown", "eingeblendet") : L("hidden", "ausgeblendet"))
                 if open {
                     if all {
                         ScrollView { rows(s.sessions) }.frame(maxHeight: 260)
@@ -107,7 +112,7 @@ struct DoneTodayBar: View {
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(Color.green.opacity(0.08))
+            .background(Color.good.opacity(0.08))
         }
     }
 
@@ -143,7 +148,7 @@ struct DoneTodayBar: View {
             if let u = URL(string: x.openUrl), u.scheme == "claude" || SafeLink.ok(u) {
                 Button { Task { await openInClaude(x, u) } } label: { Image(systemName: "arrow.up.forward.app") }
                     .buttonStyle(.borderless).help(L("Open in Claude", "In Claude öffnen"))
-                    .accessibilityLabel(L("Open in Claude", "In Claude öffnen"))
+                    .accessibilityLabel(L("Open in Claude", "In Claude öffnen") + ": " + Demo.mask(x.title.isEmpty ? x.folder : x.title))
             }
         }
     }
