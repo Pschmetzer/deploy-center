@@ -25,6 +25,8 @@ import Foundation
     expect("long gone is dropped", LogFirstSeen.update(later, signatures: [], now: 5000 + 31 * 86400).isEmpty, true)
 
     expect("probe answer", ClaudeProbe.answered("noise\n{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n"), true)
+    expect("setup flags a missing deploys", ClaudeProbe.setup(node: "/n/node", server: "/s/server.mjs", deploys: "/x/deploys", isExecutable: { _ in false }).ok, false)
+    expect("setup accepts a runnable deploys", ClaudeProbe.setup(node: "/n/node", server: "/s/server.mjs", deploys: "/x/deploys", isExecutable: { _ in true }).ok, true)
     expect("no answer", ClaudeProbe.answered("{\"jsonrpc\":\"2.0\",\"method\":\"x\"}"), false)
     expect("repo short name", SessionLinks.short("acme/Atlas-Web") ?? "", "atlas-web")
     expect("unknown repo says nothing", SessionLinks.isLive(pr: 1, repo: "a/b", items: []) == nil, true)

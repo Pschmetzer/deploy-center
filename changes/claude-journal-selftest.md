@@ -1,0 +1,1 @@
+- Journal: Deploys und Rollbacks, die Claude über den MCP-Server gestartet hat, tragen ein Funkensymbol, und der Filter „Von Claude gestartet“ zeigt nur sie. Einstellungen → Claude: „Verbindung prüfen“ (vorher „Testfrage“) nennt zusätzlich Node, die Serverdatei und `DEPLOYS_BIN` und warnt, wenn `deploys` nicht ausführbar ist.
