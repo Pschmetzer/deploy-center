@@ -108,11 +108,11 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     # Recorded before the call: the API has no idempotency, a crash must not fire twice.
     # tries: how often this build went out (persist and --again count up); firstAt: the first hand-over.
     st="$(echo "$st" | jq --arg d "$did" --arg f "$fdid" --argjson t "$now" '([.fires[] | select(.deployId == $d or .deployId == $f)][0]) as $o
-        | .fires |= map(select(.deployId != $d and .deployId != $f)) | .prev = {tries: (if $o.status == "fired" then ($o.tries // 1) + 1 else ($o.tries // 1) end), firstAt: ($o.firstAt // $o.at // $t)}' \
+        | .fires |= map(select(.deployId != $d and .deployId != $f)) | .prev = {tries: (if $o.status == "fired" then ($o.tries // 1) + 1 else ($o.tries // 1) end), firstAt: ($o.firstAt // $o.at // $t), kept: (($o // {}) | {noFix, told} | with_entries(select(.value != null)))}' \
       | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg s "$sha" --argjson t "$now" \
         --arg k "${cls%%$'\t'*}" --arg why "${cls#*$'\t'}" \
         --arg br "$(echo "$c" | jq -r '.ref // "main"')" --arg eng "$eng" \
-        --arg ek "${akind:-}" '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt} + (if $ek == "" then {} else {errorKind:$ek} end)]' | af_mark "$did" "$att" "$c")"
+        --arg ek "${akind:-}" '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt} + $v.kept + (if $ek == "" then {} else {errorKind:$ek} end)]' | af_mark "$did" "$att" "$c")"
     echo "$st" | af_save
     # Local: every failed project in this run, not one per run (the memory brake above is checked before each).
     if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; day_count=$((day_count + 1)); continue; fi

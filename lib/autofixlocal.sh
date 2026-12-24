@@ -104,9 +104,22 @@ af_local_end() {  # af_local_end <deploy id> <error or ""> [extra json]: the run
   af_local_update "$1" "$(jq -nc --arg e "$2" --argjson t "$(date +%s)" --argjson x "$x" '{localEnd:$t, step:"done", error:(if $e == "" then null else $e end)} + $x')"
 }
 
+# af_local_gave_up <deploy id> <kind> <error> [message]: the run ended without a fix. noFix makes the next run of this
+# commit wait longer (af_due, lib/autofixcfg.sh); the message goes out once per commit and kind.
+af_local_gave_up() {
+  local x told
+  x="$(af_state | jq -c --arg d "$1" '[.fires[] | select(.deployId == $d)][0] | {noFix:((.noFix // 0) + 1), told:(.told // [])}')" || x='{"noFix":1,"told":[]}'
+  told="$(jq -r --arg k "$2" '.told | index($k) != null' <<<"$x")"
+  if [ -n "${4:-}" ] && [ "$told" != true ]; then
+    af_notify "$(printf '%s' "$4" | af_mask 2>/dev/null || printf '%s' "Autofix needs you; see deploys autofix status.")"
+    x="$(jq -c --arg k "$2" '.told += [$k]' <<<"$x")"
+  fi
+  af_local_end "$1" "$3" "$x"
+}
+
 # The run itself (`deploys autofix local-run <deploy id>`, started by af_local_start).
 af_local_run() {
-  local did="$1" f p repo br sha tries fb work dir log report cause body url n
+  local did="$1" f p repo br sha tries fb work dir log report cause body url n why base patch
   dir="$(af_local_dir)"; log="$dir/$did.md"
   f="$(af_state | jq -c --arg d "$did" '[.fires[] | select(.deployId == $d)][0] // empty')"
   [ -n "$f" ] || { echo "autofix: no hand-over $did" >&2; return 1; }
@@ -123,7 +136,8 @@ af_local_run() {
   trap 'af_local_stopped' EXIT
   af_local_update "$did" "$(jq -nc --argjson p "$$" --arg b "$fb" '{pid:$p, step:"clone", fixBranch:$b}')"
   if ! sc_checkout "$repo" "$br" "$work" "$fb" >/dev/null 2>"$dir/$did.err"; then
-    trap - EXIT; af_local_end "$did" "checkout: $(tail -1 "$dir/$did.err")"
+    why="checkout: $(tail -1 "$dir/$did.err")"
+    trap - EXIT; af_local_gave_up "$did" error "$why" "Autofix: $p needs you, no fix was made ($why)."
     sc_checkin "$repo" "$work" 2>/dev/null; rm -f "$AFL_PAY"; return 1
   fi
   af_local_update "$did" '{"step":"claude"}'
@@ -139,10 +153,10 @@ af_local_run() {
   printf '%s\n' "$report" | af_mask > "$log" 2>/dev/null || printf '%s\n' "(report withheld: it could not be masked)" > "$log"
   cause="$(sed -n 's/^Cause:[[:space:]]*//p' "$log" | head -1 | cut -c1-90)"
   if [ -z "$report" ]; then
-    af_local_end "$did" "Claude gave no answer (logged in? run: claude login). $(tail -c 200 "$dir/$did.err" 2>/dev/null | tr '\n' ' ')"
+    why="Claude gave no answer (logged in? run: claude login). $(tail -c 200 "$dir/$did.err" 2>/dev/null | tr '\n' ' ')"
+    af_local_gave_up "$did" error "$why" "Autofix: $p needs you, no fix was made. $why"
   elif [ -z "$(git -C "$work" status --porcelain)" ]; then
-    af_local_end "$did" "No code change: ${cause:-see the report}"
-    af_notify "Autofix: $p needs you, Claude changed nothing. ${cause}"
+    af_local_gave_up "$did" nochange "No code change: ${cause:-see the report}" "Autofix: $p needs you, Claude changed nothing. ${cause}"
   else
     af_local_update "$did" '{"step":"pr"}'
     git -C "$work" add -A
@@ -160,9 +174,8 @@ af_local_run() {
       || bad="$(stranded_check "$work" "$(git -C "$work" -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT)" | grep -E '^(secret-like file|looks like a key|nested repository|file name with a line break)' | head -n 1)" || bad=""
     if [ -n "$bad" ]; then
       rm -f "$body"
-      af_local_end "$did" "Not pushed: $bad"
-      af_notify "Autofix: $p needs you, the fix was not pushed ($bad)."
-    elif ! git -C "$work" diff --cached --quiet \
+      af_local_gave_up "$did" secret "Not pushed: $bad" "Autofix: $p needs you, the fix was not pushed ($bad)."
+    elif base="$(git -C "$work" rev-parse HEAD)" && ! git -C "$work" diff --cached --quiet \
        && git -C "$work" -c core.hooksPath=/dev/null -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" commit -q --no-verify -m "$n" \
        && git_net -C "$work" -c core.hooksPath=/dev/null push -q --no-verify origin "$fb" \
        && url="$(sc_pr "$repo" "$fb" "$br" "$n" "$body")"; then
@@ -170,7 +183,10 @@ af_local_run() {
       af_local_end "$did" "" "$(jq -nc --arg u "$url" '{prUrl:$u, prState:"open", prNumber:(try ($u | capture("/pull/(?<n>[0-9]+)").n | tonumber) catch null)}')"
       af_notify "Autofix: fix PR for $p is open. $url"
     else
-      af_local_end "$did" "commit, push or PR failed (see the log)"
+      patch="$dir/$did.patch"
+      ( umask 077; git -C "$work" diff --cached --binary "${base:-HEAD}" > "$patch" ) 2>/dev/null || true
+      why="commit, push or PR failed"; [ ! -s "$patch" ] || why="$why; the fix is saved as $patch"
+      af_local_gave_up "$did" error "$why" "Autofix: $p needs you, $why."
     fi
     rm -f "$body"
   fi
@@ -181,7 +197,7 @@ af_local_run() {
 # af_local_stopped: the EXIT trap of a local run. "stopped early" only while the run has no end yet.
 af_local_stopped() {
   if af_state | jq -e --arg d "${AFL_DID:-}" 'any(.fires[]?; .deployId == $d and .localEnd == null)' >/dev/null 2>&1; then
-    af_local_end "$AFL_DID" "stopped early" 2>/dev/null
+    af_local_gave_up "$AFL_DID" error "stopped early" 2>/dev/null
   fi
   sc_checkin "$AFL_REPO" "$AFL_WORK" 2>/dev/null; rm -f "$AFL_PAY" ${AFL_BODY:+"$AFL_BODY"}
 }

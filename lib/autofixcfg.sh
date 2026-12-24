@@ -213,12 +213,13 @@ af_attempt() {  # <platform> <project>
 
 # Is a hand-over without a working fix old enough to go out again (state on stdin)? A local run is over
 # when its process is (checked by the caller), a cloud session gets its window, a merged fix its deploy.
+# A local run that ended without a fix (noFix, lib/autofixlocal.sh) waits 10 min, 30 min, 1 h, then 4 h each time.
 af_due() {  # <deploy id> <now>
   jq -e --arg d "$1" --argjson t "$2" '[.fires[] | select(.deployId == $d)][0]
     | if .prState == "merged" then (.mergedSeenAt // .at) + 5400 <= $t
       elif .prState == "open" then false
       elif .prState == "closed" then .at + 5400 <= $t
-      elif .engine == "local" then true
+      elif .engine == "local" then (.noFix // 0) as $n | $n == 0 or (.localEnd // .at) + ([600, 1800, 3600][$n - 1] // 14400) <= $t
       else .at + (if .bisect then 21600 else 5400 end) <= $t end' >/dev/null
 }
 
