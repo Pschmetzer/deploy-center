@@ -8,3 +8,4 @@
 - While several deploys run, the footer shows "3 of 7 live · 1 failed" with a small bar.
 - A note can have a last day ("valid until"); after it the note is gone by itself.
 - The "check after deploy" dialog has "Save and check now": status and time of every address.
+- "Everything is live" also says when the last deploy went out and how many did today.

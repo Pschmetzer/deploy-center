@@ -1653,6 +1653,7 @@ struct ContentView: View {
                 if appliedSearch.isEmpty, !incomplete, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
                     Text(L("As of ", "Stand ") + uiTime(at)).font(.caption).foregroundStyle(.secondary)
                 }
+                if appliedSearch.isEmpty, !incomplete, elsewhere.isEmpty, doubt == nil { LiveBalanceNote() }
                 ForEach(elsewhere, id: \.self) { p in
                     let n = store.changedCount(p)
                     Button(L("\(plural(n, "project waits", "projects wait")) on \(p.rawValue)", "\(plural(n, "Projekt wartet", "Projekte warten")) bei \(p.rawValue)")) {
