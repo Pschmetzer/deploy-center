@@ -21,9 +21,9 @@ expect "a state nobody knows is not a go" "$(lib sibling_verdict CRASHED)" unkno
 # whole command: the phase of the host decides, whatever its raw state is called
 for st in pre_deploy_failed:failed deploy:failure:failed CRASHED:failed READY:ready; do
   out="$( (DEPLOYS_LIB=1 . ./deploys; . lib/x-sibling-hold.sh
-    safe_name() { :; }; resolve() { PNAME="$1"; PID=p1; PLAT=fake; }
+    safe_name() { :; }; resolve() { export PNAME="$1" PID=p1 PLAT=fake; }
     printf '#!/bin/bash\necho \047[{"id":"p1","name":"api","latestState":"%s","phase":"%s"}]\047\n' "${st%:*}" "${st##*:}" > "$tmp/self"
-    chmod +x "$tmp/self"; SELF="$tmp/self"; x_sibling_hold_main api web --json) )"
+    chmod +x "$tmp/self"; export SELF="$tmp/self"; x_sibling_hold_main api web --json) )"
   want=hold; [ "${st##*:}" != ready ] || want=go
   expect "${st%:*}: $want" "$(jq -r .verdict <<<"$out")" "$want"
 done

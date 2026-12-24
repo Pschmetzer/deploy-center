@@ -149,6 +149,7 @@ mkdir -p "$tmp/ghbin"
 printf '#!/bin/bash\necho "gh $*" >> "%s/gh.log"\ncase "$*" in *commits/*) echo 0123456789abcdef0123456789abcdef01234567 ;; esac\n' "$tmp" > "$tmp/ghbin/gh"; chmod +x "$tmp/ghbin/gh"
 echo '{"at":"2026-12-12T12:30:00Z","platform":"vercel","name":"web","result":"live","sha":"0123456","repo":"example/web","prs":[{"n":12,"title":"Add login"},{"n":14,"title":"Fix"}]}' > "$tmp/tl.jsonl"
 # The host's answer is faked: ai_row prints the commit it serves ($1 of g_at).
+# shellcheck source=/dev/null
 g_at() { local hostsha="$1"; shift; ( export DEPLOYS_JOURNAL="$tmp/tl.jsonl" PATH="$tmp/ghbin:$PATH" DEPLOYS_LIB=1; . ./deploys
   ai_row() { printf '{"lastSha":"%s"}\n' "$hostsha"; }
   c="$1"; shift; . "lib/x-$c.sh"; [ "$c" = tag-live ] || . lib/x-tag-live.sh; "x_${c//-/_}_main" "$@" ) 2>&1; }
