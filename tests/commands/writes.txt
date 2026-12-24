@@ -37,8 +37,10 @@ render-job
 render-scale
 rollback
 scan
+sentry
 speed
 tag-live
+ticket-status
 unlock
 vercel
 vercel-budget

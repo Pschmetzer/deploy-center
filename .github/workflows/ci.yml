@@ -351,6 +351,14 @@ jobs:
         run: /bin/bash tests/dispatch-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: /bin/bash tests/stranded-tests.sh
+      - name: Left-over CLI fixes of the backlog
+        run: /bin/bash tests/cli-backlog-tests.sh
+      - name: Deploy windows, cancel and --timeout
+        run: /bin/bash tests/cli-deploy-safety-tests.sh
+      - name: Forecast, status, costs and triggers count right
+        run: /bin/bash tests/cli-right-figures-tests.sh
+      - name: Journal archive tests
+        run: /bin/bash tests/journal-archive-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
         run: /bin/bash tests/prs-tests.sh
       - name: Local check of pull requests without CI (deploys prs check)
@@ -728,6 +736,14 @@ jobs:
         run: bash tests/dispatch-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: bash tests/stranded-tests.sh
+      - name: Left-over CLI fixes of the backlog
+        run: bash tests/cli-backlog-tests.sh
+      - name: Deploy windows, cancel and --timeout
+        run: bash tests/cli-deploy-safety-tests.sh
+      - name: Forecast, status, costs and triggers count right
+        run: bash tests/cli-right-figures-tests.sh
+      - name: Journal archive tests
+        run: bash tests/journal-archive-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
         run: bash tests/prs-tests.sh
       - name: Local check of pull requests without CI (deploys prs check)

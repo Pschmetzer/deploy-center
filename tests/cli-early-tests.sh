@@ -153,7 +153,7 @@ printf '#!/bin/bash\necho "gh $*" >> "%s/gh.log"\ncase "$*" in *commits/*) echo 
 echo '{"at":"2026-12-12T12:30:00Z","platform":"Vercel","name":"web","result":"live","sha":"0123456","repo":"example/web","prs":[{"n":12,"title":"Add login"},{"n":14,"title":"Fix"}]}' > "$tmp/tl.jsonl"
 # The journal writes the provider's label ("Vercel"). The host's answer is faked: only `deploys vercel json` answers,
 # with the commit $1 of g_at.
-printf '#!/bin/bash\n[ "$1 $2" = "vercel json" ] || exit 1\nprintf \047[{"id":"p1","name":"web","lastSha":"%%s"}]\\n\047 "$HOSTSHA"\n' > "$tmp/fakeself"; chmod +x "$tmp/fakeself"
+printf '#!/bin/bash\n[ "$1 $2" = "vercel json" ] || exit 1\nprintf \047[{"id":"p1","name":"web","lastSha":"%%s","url":"https://web.example.com"}]\\n\047 "$HOSTSHA"\n' > "$tmp/fakeself"; chmod +x "$tmp/fakeself"
 # shellcheck source=/dev/null
 g_at() { local hostsha="$1"; shift; ( export DEPLOYS_JOURNAL="$tmp/tl.jsonl" PATH="$tmp/ghbin:$PATH" DEPLOYS_LIB=1; . ./deploys
   export SELF="$tmp/fakeself" HOSTSHA="$hostsha"
@@ -165,11 +165,13 @@ has "comment-live: the host serves another commit" "$(g_at fedcba9876543210 comm
 has "tag-live: the host names no commit" "$(g_at '' tag-live web --yes)" "does not say which commit"
 has "tag-live: only says what it would do" "$(g tag-live web)" "Would tag example/web at 0123456"
 has "comment-live: lists the pull requests" "$(g comment-live web)" "#12 Add login"
+has "comment-live: the dry run shows the whole text with the site link" "$(g comment-live web)" "Site: https://web.example.com"
 expect "tag-live, comment-live: no GitHub call without --yes" "$(wc -l < "$tmp/gh.log" | tr -d ' ')" "0"
 has "tag-live --yes" "$(g tag-live web --yes)" "as deploy-web-20261212-1230"
 has "tag-live: the full commit" "$(cat "$tmp/gh.log")" "git/refs -f ref=refs/tags/deploy-web-20261212-1230 -f sha=0123456789abcdef0123456789abcdef01234567"
 g comment-live web --yes >/dev/null
 has "comment-live --yes: a second run adds none" "$(g comment-live web --yes)" "every pull request of this deploy has its comment"
+has "comment-live: the comment links the site" "$(cat "$tmp/gh.log")" "Site: https://web.example.com"
 expect "comment-live: two comments in all" "$(grep -c 'issues/1[24]/comments' "$tmp/gh.log")" "2"
 expect "tag-live: a bad name" "$(g tag-live web --name '../x' --yes >/dev/null; echo $?)" "2"
 # commit-status: nothing without --yes, the full commit with it
@@ -226,6 +228,12 @@ printf '%s\n' '{"at":"2026-12-10T10:00:00Z","platform":"vercel","name":"web","re
 rb="$(lib rollback_prs_from web "$(jq -nr '"2026-12-14T00:00:00Z" | fromdateiso8601')" aaaa < "$tmp/rb.jsonl")"
 expect "rollback-prs --to aaaa: two deploys, one PR, one unknown" "$(jq -c '[.deploys, [.prs[].n], .unknown]' <<<"$rb")" '[2,[12],1]'
 expect "rollback-prs: deploy 1 takes nothing out" "$(DEPLOYS_JOURNAL="$tmp/rb.jsonl" d rollback-prs web --to 1 >/dev/null 2>&1; echo $?)" "1"
+printf '%s\n' '{"at":"2026-12-10T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"aaaaaaa1","repo":"example/web"}' \
+  '{"at":"2026-12-11T10:00:00Z","platform":"vercel","name":"web","result":"live","sha":"bbbbbbb2","repo":"example/web","prs":[{"n":12,"title":"Add login"}]}' > "$tmp/rb2.jsonl"
+: > "$tmp/gh.log"
+has "rollback-prs --revert: says the revert PR is yours and autoMerge merges it" "$(DEPLOYS_JOURNAL="$tmp/rb2.jsonl" PATH="$tmp/ghbin:$PATH" d rollback-prs web --revert 12 2>&1)" "next pass merges it by itself"
+has "rollback-prs --revert: a PR the rollback does not take out" "$(DEPLOYS_JOURNAL="$tmp/rb2.jsonl" d rollback-prs web --revert 99 2>&1)" "not one of the pull requests"
+expect "rollback-prs --revert: no GitHub call without --yes" "$(wc -l < "$tmp/gh.log" | tr -d ' ')" "0"
 
 # start_lock: ten starts at the same moment, one gets the lock (IDEEN-4 #148)
 for i in 1 2 3 4 5 6 7 8 9 10; do ( lib start_lock race-web >/dev/null 2>&1 && echo got ) & done > "$tmp/race" ; wait

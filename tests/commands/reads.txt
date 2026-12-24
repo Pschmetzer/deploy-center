@@ -316,6 +316,7 @@ updates
 uptime-badge
 user-view
 video
+vitals
 vulns
 waiting
 waiting-sessions

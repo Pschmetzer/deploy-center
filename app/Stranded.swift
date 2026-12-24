@@ -18,7 +18,14 @@ struct StrandedReport: Decodable, Equatable {
         let session: String
         let title: String
         let `class`: String
+        /// Set when the folder was rescued before (`deploys repos rescue --yes`): branch, pull request, and whether it changed since.
+        var rescued: Rescued? = nil
         var id: String { path }
+    }
+    struct Rescued: Decodable, Equatable {
+        let branch: String
+        let pr: String?
+        let newSince: Bool?
     }
     struct Summary: Decodable, Equatable { let folders: Int; let archived: Int; let noSession: Int; let files: Int; let unpushed: Int }
     let items: [Item]
@@ -68,7 +75,22 @@ enum StrandedText {
 
     static func line(_ i: StrandedReport.Item) -> String {
         let tag = i.class == "archived" ? L("archived", "archiviert") : (i.class == "no-session" ? L("no session", "keine Sitzung") : L("idle", "untätig"))
-        return "\(Demo.mask(i.name)) (\(Demo.mask(i.repoName))) – \(what(i)) – \(tag), \(LocalSessionsText.age(i.idleHours * 60))"
+        return "\(Demo.mask(i.name)) (\(Demo.mask(i.repoName))) – \(what(i)) – \(tag), \(LocalSessionsText.age(i.idleHours * 60))\(rescuedNote(i))"
+    }
+
+    /// " – rescued, open the pull request" for a folder that was rescued before; the folder itself is not changed by a rescue,
+    /// so this is what tells the list it is already safe. New changes since then are said, because they are not in the branch.
+    static func rescuedNote(_ i: StrandedReport.Item) -> String {
+        guard let r = i.rescued else { return "" }
+        let base = r.pr == nil ? L("rescued, open a pull request", "gerettet, PR öffnen") : L("rescued, pull request open", "gerettet, PR offen")
+        let more = r.newSince == true ? L(", new changes since", ", seitdem Neues") : ""
+        return " – \(base)\(more)"
+    }
+
+    /// The pull request of a rescue, only when it is an https address.
+    static func prURL(_ i: StrandedReport.Item) -> URL? {
+        guard let s = i.rescued?.pr, let u = URL(string: s), u.scheme == "https" else { return nil }
+        return u
     }
 }
 
@@ -198,7 +220,10 @@ struct StrandedMenuSection: View {
                 Divider()
                 ForEach(r.items.prefix(20)) { i in
                     Menu(StrandedText.line(i)) {
-                        Button(mon.rescuing.contains(i.path) ? L("Rescuing …", "Rette …") : L("Rescue as a draft pull request …", "Als Entwurfs-PR retten …")) { Task { await mon.rescue(i) } }
+                        if let u = StrandedText.prURL(i) {
+                            Button(L("Open the pull request", "Pull Request öffnen")) { NSWorkspace.shared.open(u) }
+                        }
+                        Button(mon.rescuing.contains(i.path) ? L("Rescuing …", "Rette …") : i.rescued == nil ? L("Rescue as a draft pull request …", "Als Entwurfs-PR retten …") : (i.rescued?.newSince == true ? L("Rescue the new changes …", "Neues retten …") : L("Rescue again …", "Erneut retten …"))) { Task { await mon.rescue(i) } }
                             .disabled(mon.rescuing.contains(i.path))
                         Button(L("Let Claude finish it", "Von Claude fertigstellen lassen")) { ClaudeOpen.open(prompt: ClaudeOpen.finishPrompt(i)) }
                         Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeOpen.openInTerminal(i.path) }

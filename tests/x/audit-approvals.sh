@@ -42,4 +42,14 @@ expect "csv: the one without a wait" "$(grep -c '"7c4e2a1","dev-one","1","dev-th
 expect "--days 200 counts the old one too" "$(cli audit approvals --days 200 --json | jq .approvals)" "5"
 cli audit approvals --days 0 >/dev/null 2>&1; expect "--days 0: exit 2" "$?" "2"
 cli audit approvals --nope >/dev/null 2>&1; expect "an unknown option: exit 2" "$?" "2"
+# A big journal: the texts and the team journal go to jq by file, not as one argument ("Argument list too long", backlog 0232712010).
+big="$tmp/big"; mkdir -p "$big"
+export DEPLOYS_JOURNAL="$big/journal.jsonl" DEPLOYS_CONFIG="$big/cfg"; mkdir -p "$DEPLOYS_CONFIG"
+jq -nc --argjson now "$now" '[range(0; 20000) | {at:($now - 100 - .), platform:"Vercel", name:"shop", result:"ok", seconds:null,
+  detail:("a detail text that is long enough to make the whole journal several megabytes " + (. | tostring) + " " + ("x" * 100))}] | .[] ' > "$DEPLOYS_JOURNAL"
+jq -nc --argjson now "$now" '[range(0; 20000) | {at:($now - 100 - .), kind:"forced", project:"shop", sha:"5555555", by:"dev-one", need:1, approvals:[], reason:("y" * 100)}] | .[]' > "$DEPLOYS_CONFIG/team-journal.jsonl"
+big_list="$(cli audit list --days 3 2>&1)"; big_rc=$?
+expect "20000 lines: list works" "$big_rc" "0"
+expect "20000 lines: no masking error" "$(grep -c 'could not be masked\|Argument list too long' <<<"$big_list")" "0"
+expect "20000 lines: approvals work" "$(cli audit approvals --json 2>&1 | jq .approvals)" "0"
 exit "$fails"

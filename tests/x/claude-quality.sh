@@ -34,7 +34,8 @@ cat > "$tmp/bin/gh" <<G
 #!/bin/bash
 q="."; a=("\$@"); for ((i = 0; i < \${#a[@]}; i++)); do [ "\${a[i]}" = --jq ] && q="\${a[i+1]}"; done
 echo "\$*" >> "$tmp/gh/calls"
-case "\$2" in
+pth="\$2"; [ "\$pth" != --paginate ] || pth="\$3"
+case "\$pth" in
   repos/acme/web/pulls\?*page=1) f=pulls ;;
   repos/acme/web/pulls\?*) echo '[]'; exit 0 ;;
   repos/acme/web/pulls/[0-9]*/commits*) n="\${2#repos/acme/web/pulls/}"; f="c\${n%%/*}" ;;
@@ -69,6 +70,7 @@ expect "the cache keeps closed ones" "$(jq -c 'keys' "$DEPLOYS_CONFIG/claude-qua
 j2="$(run --json 2>/dev/null)"
 expect "a second run: the same answer" "$(jq -c '.models' <<<"$j2")" "$(jq -c '.models' <<<"$j")"
 expect "a second run reads commits only of the open one" "$(grep -c '/commits?per_page' "$tmp/gh/calls")" "1"
+has "the revert search reads every page of commits" "$(grep 'web/commits?since' "$tmp/gh/calls" | head -n 1)" "--paginate"
 o="$(run --prs 2>/dev/null)"
 has "text: heading" "$o" "Claude pull requests, last 30 days (acme/web): 5, 3 merged, 1 closed, 1 open"
 has "text: model line" "$o" "Sonnet 5.5"

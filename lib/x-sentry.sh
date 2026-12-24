@@ -122,6 +122,7 @@ x_sentry_main() {
       echo "$p does not report to Sentry." ;;
     report)
       [ -n "$p" ] || die_usage "$SENTRY_USAGE"
+      [ "$yes" != 1 ] || require_write "sentry report"
       resolve "$p"
       all="$(sentry_config)" || exit 1
       c="$(jq -c --arg p "$PNAME" '.[$p] // empty' <<<"$all")"
@@ -133,7 +134,6 @@ x_sentry_main() {
         echo "Do it: deploys sentry report $PNAME --yes"
         return 0
       fi
-      require_write "sentry report"
       sentry_send "$c" "$sha" || die "The report to Sentry failed"
       sentry_remember "$(sentry_key "$c" "$sha")" || true
       echo "Reported ${sha:0:7} of $PNAME to Sentry." ;;

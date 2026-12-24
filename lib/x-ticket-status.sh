@@ -196,11 +196,11 @@ x_ticket_status_main() {
       echo "$p sets no ticket statuses." ;;
     run)
       [ -n "$p" ] || die_usage "$TS_USAGE"
+      [ "$yes" != 1 ] || require_write "ticket-status"
       p="${p#*:}"
       all="$(ts_config)" || exit 1
       c="$(jq -c --arg p "$p" '.[$p] // empty' <<<"$all")"
       [ -n "$c" ] || die "$p is not set up: deploys ticket-status set $p --linear|--jira <url> --status <name>"
-      [ "$yes" != 1 ] || require_write "ticket-status"
       l="$(live_last_or_die "$p")" || exit 1
       rows="$(ts_run "$p" "$c" "$l" "$yes")" || die "Could not read the tickets"
       if [ "${json:-0}" = 1 ]; then jq -nc --arg p "$p" --argjson r "$rows" --argjson d "$([ "$yes" = 1 ] && echo false || echo true)" '{project: $p, dryRun: $d, tickets: $r}'
