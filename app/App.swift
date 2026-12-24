@@ -774,7 +774,9 @@ struct SettingsView: View {
         badge = s.objectWillChange.receive(on: RunLoop.main).throttle(for: .milliseconds(250), scheduler: RunLoop.main, latest: true).sink { [weak s] _ in
             guard let s else { return }
             let n = s.menuWaitingProjects
-            let label = n > 0 ? "\(n)" : nil
+            // "!" for a failed deploy, so the badge does not look calm while something is broken.
+            let broken = s.hasFailedDeploy && !MenuBarSummary.failed(s.allItems, hidden: { s.menuHidden($0) }).isEmpty
+            let label = broken ? (n > 0 ? "\(n)!" : "!") : (n > 0 ? "\(n)" : nil)
             if NSApp.dockTile.badgeLabel != label { NSApp.dockTile.badgeLabel = label }
         }
     }

@@ -144,6 +144,8 @@ struct SearchQuery {
                 let d = UserDefaults.standard.integer(forKey: "staleDays")
                 if d > 0 { staleDays = d }
             }
+            // `age:>7d`: like is:stale, with the days typed.
+            else if l.hasPrefix("age:>"), let n = Int(l.dropFirst(5).replacingOccurrences(of: "d", with: "")), n > 0 { stale = true; staleDays = n }
             else if l == "is:unread" { unread = true }
             else if l == "is:migration" { migration = true }
             else if l == "is:risky" { risky = true }

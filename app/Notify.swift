@@ -485,6 +485,11 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let f = info["finding"] as? String, let u = URL(string: "deploycenter://info?finding=\(f)") {
             Task { @MainActor in NSWorkspace.shared.open(u) }
         }
+        // A click on "… failed" opens the build log, like its "Show log" button.
+        else if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+                response.notification.request.content.categoryIdentifier == Self.failedCategory, let key = info["key"] as? String {
+            Task { @MainActor in self.route(.action(Self.logAction, key)) }
+        }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let u = NotifyTarget.url(id: id, info: info) {
             Task { @MainActor in Notify.follow(u) }
         }
