@@ -124,7 +124,8 @@ struct StoreLoginButton: View {
     /// False until a list was read, and for an empty one: `allSatisfy` is true for no rows.
     var allConnected: Bool { !rows.isEmpty && rows.allSatisfy { $0.state == "connected" } }
     var expiringSoon: Int { rows.filter { $0.state == "expiring" }.count }
-    @Published private(set) var loaded = false, loadFailed = false
+    @Published private(set) var loaded = false
+    @Published private(set) var loadFailed = false
     var needSignIn: Int { rows.filter { $0.state == "missing" || $0.state == "expired" }.count }
 
     func setUnneeded(_ ids: Set<String>) {
