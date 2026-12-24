@@ -180,7 +180,8 @@ dispatch_queue() {
         | . + (if ($tries[$i.id] // 0) > 0 then {tries: $tries[$i.id]} else {} end) + (
           if ($log | contains("dc-task:\($i.id)")) then {status: "main", why: "a commit on the default branch carries its marker"}
           elif ($prs | contains("dc-task:\($i.id)")) or (($head | length) >= 24 and ($prs | contains($head))) then {status: "pr", why: "an open pull request has it"}
-          elif $t != null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
+          elif $t.failed != null and ($now - $t.failed) < 3600 then {status: "failed", why: "its session ended without a result; it goes out again an hour later (deploys dispatch status)"}
+          elif $t != null and $t.failed == null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
           else {status: "queued", why: ""} end))' <<<"$items")" || { echo "dispatch: the backlog of ${slug:-${d##*/}} could not be read; skipped." >&2; continue; }
     out="$next"
   done < <(dispatch_repos)
@@ -315,6 +316,29 @@ dispatch_local() {
   printf '%s\n' "$st"
 }
 
+# dispatch_reap <state> <now>: the state with each ended local session judged once. One whose log ends in an error, or that
+# committed nothing (a CLI that is not signed in or at its limit), is "failed": its items wait an hour and go out again.
+dispatch_reap() {
+  local st="$1" now="$2" bid wt pid at repo log
+  while IFS=$'\t' read -r bid wt pid at repo; do
+    [ -d "$wt" ] && ! dispatch_alive "$pid" "$at" || continue
+    log="$CONFIG_DIR/dispatch/logs/$bid.log"
+    if ! jq -Re 'fromjson? | .. | objects | select(.type == "result" and (.is_error == true or (.subtype // "success") != "success"))' "$log" >/dev/null 2>&1 \
+      && { [ "$(git -C "$wt" log -g --format=%gs HEAD 2>/dev/null | grep -c '^commit')" != 0 ] || [ -n "$(git -C "$wt" log --oneline -1 HEAD --not --remotes -- 2>/dev/null)" ]; }; then
+      st="$(jq -c --arg b "$bid" '.bundles |= map(if .id == $b then .judged = true else . end)' <<<"$st")"
+      continue
+    fi
+    st="$(jq -c --arg b "$bid" --arg l "$log" --argjson now "$now" '.bundles |= map(if .id == $b then .status = "failed" | .log = $l else . end)
+      | reduce (.bundles[] | select(.id == $b) | .tasks[]) as $id (.; if .tasks[$id].bundle == $b then .tasks[$id].failed = $now else . end)' <<<"$st")"
+    journal_add claude "$repo" other "A dispatched session on this Mac (dc/$bid) ended without a result: $log" 2>/dev/null || true
+    if [ "$(jq -r '.failedTold // 0' <<<"$st")" != "$((now / 86400))" ]; then
+      ! declare -F af_notify >/dev/null || af_notify "Dispatch: the session for $repo on this Mac ended without a result; its items go out again in an hour. Log: $log" >/dev/null || true
+      st="$(jq -c --argjson d "$((now / 86400))" '.failedTold = $d' <<<"$st")"
+    fi
+  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and .judged != true and (.pid // 0) > 1) | [.id, .worktree, .pid, (.at // 0), .repo] | @tsv' <<<"$st")
+  printf '%s\n' "$st"
+}
+
 # dispatch_clean <state>: drops the worktrees of local bundles whose session has ended, only when nothing in them would be
 # lost: no uncommitted or untracked file and every commit on a remote. The branch stays.
 dispatch_clean() {
@@ -325,7 +349,7 @@ dispatch_clean() {
     [ -z "$(git -c core.fsmonitor=false -C "$wt" status --porcelain 2>/dev/null || echo unreadable)" ] || continue
     [ -z "$(git -C "$wt" log --oneline -1 HEAD --not --remotes -- 2>/dev/null || echo unreadable)" ] || continue
     git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$d" worktree remove "$wt" </dev/null >/dev/null 2>&1 || true
-  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | [.dir, .worktree, .pid, (.at // 0)] | @tsv' <<<"$1")
+  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and (.status == "started" or .status == "failed") and (.pid // 0) > 1) | [.dir, .worktree, .pid, (.at // 0)] | @tsv' <<<"$1")
 }
 
 # dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.
@@ -335,7 +359,8 @@ dispatch_tick() {
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/dispatch"
   if [ -z "$dry" ]; then job_lock "$lock" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock"; fi
   st="$(dispatch_state)"
-  [ -n "$dry" ] || dispatch_clean "$st"
+  # Judged before the queue is read (it takes the released items from the file) and before a worktree is removed.
+  [ -n "$dry" ] || { st="$(dispatch_reap "$st" "$now")"; printf '%s\n' "$st" | dispatch_state_save; dispatch_clean "$st"; }
   q="$(dispatch_queue)"
   st="$(dispatch_settle "$st" "$q")"; [ -n "$dry" ] || printf '%s\n' "$st" | dispatch_state_save
   run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
@@ -423,7 +448,7 @@ x_dispatch_main() {
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
       jq -r '"Running: \(.running.local) of \(.settings.localMax) on this Mac, \(.running.cloud) of \(.settings.cloudMax) in the cloud; bundles of up to \(.settings.perSession) (\(.settings.model))",
         (if (.cooldown | length) > 0 then "Accounts at their limit: \(.cooldown | length)" else empty end),
-        (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)")' <<<"$q"
+        (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .status == "failed" then "  failed, log: \(.log)" elif .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)")' <<<"$q"
       ;;
     set) dispatch_set "$@" ;;
     plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;
