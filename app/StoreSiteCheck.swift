@@ -108,9 +108,11 @@ extension Store {
         guard let b = before, b < 400 else { return false }
         return now == 401 || now == 403
     }
+    /// What the next answer is compared with. A 429 says nothing about access, so the answer before it stays.
+    nonisolated static func accessBaseline(before: Int?, now: Int) -> Int? { now == 429 ? before : now }
     private func noteAccessChange(_ item: Item, _ code: Int, url: URL) {
         let k = Self.key(item), seen = k + "|" + url.absoluteString   // per address: a new check path is no change
-        defer { lastCodes[seen] = code }
+        defer { lastCodes[seen] = Self.accessBaseline(before: lastCodes[seen], now: code) }
         guard Self.accessLost(before: lastCodes[seen], now: code) else { return }
         say(L("\(item.name) now answers \(code)", "\(item.name) antwortet jetzt mit \(code)"),
             L("It answered fine before. Check the environment variables and any firewall or protection rule.",

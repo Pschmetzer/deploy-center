@@ -1,0 +1,1 @@
+- Mac app: the warning that a site which answered fine now says 401 or 403 is no longer lost when the app restarts or a 429 comes in between.

@@ -16,7 +16,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - [x] Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als … (Wartung wird schon übergangen; kleine Störungen nur an fremden Komponenten jetzt auch. Status: PR, [dc-task:1206305107])
 - [x] Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen. (Schon erledigt: `show()` schreibt jeden Toast vor dem Einreihen in die Meldungen. [dc-task:4073941563])
 - [x] Store.swift – `noteResponseTime` vergleicht nur mit dem einen Vorgängerwert: ein Kaltstart direkt nach dem Deploy löst "antwortet langsamer" aus. (Median gab es schon; eine langsame erste Antwort wird jetzt nachgemessen. Status: PR, [dc-task:4147651008])
-- Store.swift – 401/403/429 zählen immer als "fine".
+- [x] Store.swift – 401/403/429 zählen immer als "fine". (Bleibt so, damit eine geschützte Seite nie zurückgerollt wird; der Wechsel auf 401/403 wurde schon gemeldet, ging aber beim Neustart oder nach einem 429 verloren, beides behoben. Status: PR, [dc-task:0754241159])
 - Store.swift / 2098 – `probe` nutzt GET: der Watch-Modus (jede Minute, bis 30 Min) und die Prüfung zählen als Seitenaufrufe in Analytics und Zählern.
 - MainWindow.swift vs. 1015-1036 – `DeployConfirmSheet` zeigt die Live-Auswahl (`selectedAll`), `startDeploy` friert sie aber erst nach dem Schließen des Sheets ein.
 - Model.swift vs. Row.swift (prüfen) – `Item.failed` (Widget, Snapshot.swift) nutzt `latestState`, `Row.keyFigure` und damit Gruppenkopf, Untertitel und "Fehler zuerst" …

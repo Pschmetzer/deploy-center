@@ -39,6 +39,8 @@ import AppKit
     expect("site: first answer 403 is no change", Store.accessLost(before: nil, now: 401), false)
     expect("site: 200 then 500 is not an access change", Store.accessLost(before: 200, now: 500), false)
     expect("site: 429 is bot protection, fine", Store.siteVerdict(code: 429, networkUp: true), Store.SiteVerdict.fine)
+    expect("site: a 429 keeps the answer before it", Store.accessBaseline(before: 200, now: 429), 200)
+    expect("site: any other answer is the new one", Store.accessBaseline(before: 200, now: 403), 403)
     expect("site: 503 broken", Store.siteVerdict(code: 503, networkUp: true), Store.SiteVerdict.broken)
     expect("site: 404 odd, no rollback", Store.siteVerdict(code: 404, networkUp: true), Store.SiteVerdict.odd)
     expect("site: no answer, network up: broken", Store.siteVerdict(code: nil, networkUp: true), Store.SiteVerdict.broken)
