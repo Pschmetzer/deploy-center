@@ -293,6 +293,10 @@ struct SettingsView: View {
                 ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
             }
             .onChange(of: language) { _, l in l.save() }
+            if language.resolved != AppLanguage.system.resolved {
+                Text(L("Your Mac uses another language; this app has its own choice.", "Dein Mac nutzt eine andere Sprache; diese App hat ihre eigene Wahl."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if language.resolved != AppLanguage.running {
                 HStack {
                     Text(L("Takes effect after a restart.", "Gilt nach einem Neustart."))
