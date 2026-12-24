@@ -50,7 +50,7 @@ struct ReportView: View {
                         Text(L("Management", "Überblick")).tag(WeeklyReport.Template.management)
                         Text(L("Technical", "Technisch")).tag(WeeklyReport.Template.technical)
                     }
-                    Picker(L("Format", "Format"), selection: $format) { ForEach(ChatFormat.allCases) { Text($0.title).tag($0) } }
+                    Picker(L("Format", "Format"), selection: $format) { ForEach(ChatFormat.allCases, id: \.self) { Text($0.title).tag($0) } }
                     if !NameMask.on { Toggle(L("Hide project names", "Projektnamen verbergen"), isOn: $hideNames) }
                 }
                 Section {

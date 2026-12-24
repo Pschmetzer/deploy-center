@@ -305,7 +305,7 @@ enum Background {
     static func writeLast(_ projects: [PhoneProject]) {
         // Application Support does not exist in a fresh sandbox.
         try? FileManager.default.createDirectory(at: lastURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let kept = HistoryCache.keepsTitles ? projects : projects.map { p in
+        let kept: [PhoneProject] = HistoryCache.keepsTitles ? projects : projects.map { (p: PhoneProject) -> PhoneProject in
             var x = p
             x.liveMsg = nil; x.headMsg = nil; x.pendingTitles = nil; x.pendingInfo = nil
             return x
