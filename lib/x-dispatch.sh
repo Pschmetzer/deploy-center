@@ -379,8 +379,12 @@ dispatch_tick() {
   green=1; gwhy="$(dispatch_green)" || green=0
   [ "$green" = 1 ] || lfree=0
   # Bundles: per repo and place, up to perSession items, in the order of the files (never handed out before goes first); repos
-  # take turns. Every other bundle first: neighbours in a list edit neighbouring lines of it and would collide in the merge.
-  bundles="$(jq -c --argjson per "$per" '[.[] | select(.status == "queued")] | sort_by(.tries // 0) | group_by([.dir, .place])
+  # take turns, the one served longest ago first. Every other bundle first: neighbours in a list edit neighbouring lines of
+  # it and would collide in the merge.
+  bundles="$(jq -c --argjson per "$per" --slurpfile st <(printf '%s' "$st") '
+    (reduce ($st[0].bundles // [])[] as $b ({}; "\($b.place) \($b.repo)" as $k | .[$k] = ([.[$k] // 0, $b.at // 0] | max))) as $last
+    | [.[] | select(.status == "queued")] | sort_by(.tries // 0) | group_by([.dir, .place])
+    | sort_by($last[.[0] | "\(.place) \(if .repo == "" then (.dir | split("/") | last) else .repo end)"] // 0)
     | map(. as $g | [range(0; length; $per) as $i | $g[$i:$i + $per]] | [.[range(0; length; 2)], .[range(1; length; 2)]]) | [range(0; (map(length) | max) // 0) as $k | .[] | .[$k] // empty]' <<<"$q")"
   while IFS= read -r b; do
     [ -n "$b" ] || continue

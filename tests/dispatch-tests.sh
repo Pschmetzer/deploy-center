@@ -207,6 +207,19 @@ printf '{"repos":["%s","%s"]}' "$tmp/code/notes" "$tmp/code/notes-2" > "$DEPLOYS
 expect "two checkouts of one repo: its list once" "$(DEPLOYS_DISPATCH_NOFETCH=1 "$D" dispatch list --json | jq length)" 6
 printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"
 
+# --- the repos take turns across ticks, not only within one ---
+"$D" dispatch set localMax 0 >/dev/null; "$D" dispatch set cloudMax 1 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+cp "$DEPLOYS_CONFIG/dispatch.json" "$tmp/dispatch.keep"
+jq -c --arg a "$tmp/code/notes" --arg b "$tmp/code/shop" '.repos = [$a, $b]' "$tmp/dispatch.keep" > "$DEPLOYS_CONFIG/dispatch.json"
+turn() {  # one bundle goes out; then its hand-out is made older than ttlHours, so the place and the items are free again
+  "$D" dispatch tick --yes --json | jq -r '.started[0].repo'
+  jq -c '.bundles |= map(if .at > (now - 3600) then .at -= 90000 else . end) | .tasks |= map_values(.at -= 90000)' \
+    "$DEPLOYS_CONFIG/dispatch-state.json" > "$tmp/state.turn"; mv "$tmp/state.turn" "$DEPLOYS_CONFIG/dispatch-state.json"; sleep 1
+}
+expect "one place: the repos take turns" "$(turn) $(turn) $(turn)" "acme/notes acme/shop acme/notes"
+mv "$tmp/dispatch.keep" "$DEPLOYS_CONFIG/dispatch.json"
+"$D" dispatch set cloudMax 25 >/dev/null; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+
 # --- the bundle size ---
 "$D" dispatch set perSession 4 >/dev/null 2>&1; expect "perSession above 3 is refused" "$?" 2
 expect "journal: one line per bundle" "$(jq -r 'select(.detail | startswith("Dispatched")) | .result' "$DEPLOYS_JOURNAL" | sort -u)" other
