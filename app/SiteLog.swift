@@ -20,19 +20,20 @@ enum SiteLog {
     /// offline) and "odd" (a 4xx, maybe a wrong path) are not the site's uptime and are not kept.
     static func note(_ project: String, up: Bool, at: Date = Date(), code: Int? = nil, ms: Int? = nil) {
         lock.lock(); defer { lock.unlock() }
-        var all = load()
-        var list = all[project] ?? []
+        var list = load(project)
         let t = at.timeIntervalSince1970
         if let last = list.last, last.ok == up, t - last.t < merge, t >= last.t { list[list.count - 1] = Check(t: t, ok: up, code: code, ms: ms) }
         else { list.append(Check(t: t, ok: up, code: code, ms: ms)) }
-        all[project] = trim(list, now: at)
-        if let d = try? JSONEncoder().encode(all) { UserDefaults.standard.set(d, forKey: key) }
+        if let d = try? JSONEncoder().encode(trim(list, now: at)) { UserDefaults.standard.set(d, forKey: key + "." + project) }
     }
-    static func load() -> [String: [Check]] {
-        guard let d = UserDefaults.standard.data(forKey: key) else { return [:] }
-        return (try? JSONDecoder().decode([String: [Check]].self, from: d)) ?? [:]
+    /// One value per project, so a check writes that project's list and not every list.
+    /// Without one yet: its part of the single value older versions kept.
+    static func load(_ project: String, _ d: UserDefaults = .standard) -> [Check] {
+        if let own = d.data(forKey: key + "." + project) { return (try? JSONDecoder().decode([Check].self, from: own)) ?? [] }
+        guard let all = d.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([String: [Check]].self, from: all))?[project] ?? []
     }
-    static func checks(_ project: String, now: Date = Date()) -> [Check] { trim(load()[project] ?? [], now: now) }
+    static func checks(_ project: String, now: Date = Date()) -> [Check] { trim(load(project), now: now) }
 
     static func trim(_ list: [Check], now: Date = Date()) -> [Check] {
         let from = now.timeIntervalSince1970 - days * 86_400
