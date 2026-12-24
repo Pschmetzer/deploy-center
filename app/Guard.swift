@@ -173,7 +173,7 @@ struct GuardSettings: View {
             status = s
             readError = nil
             AllowanceReason.sync(s.allowances)
-        } catch { readError = error.localizedDescription }
+        } catch { readError = LogTools.maskSecrets(error.localizedDescription) }
     }
 
     /// A script call; with `show` its output is shown under the buttons. Auto-deploy may have
@@ -343,7 +343,7 @@ private struct GuardAllowances: View {
     }
 }
 
-/// The emergency switch: auto-deploy on for one project or all, for 1, 4 or 24 hours.
+/// The emergency switch: auto-deploy on for one project or all, for 1 to 24 hours.
 private struct GuardAllowForm: View {
     @ObservedObject var store: Store
     let busy: Bool
@@ -369,9 +369,7 @@ private struct GuardAllowForm: View {
             if target != "all" && !keys.contains(target) { target = "all" }
         }
         Picker(L("For", "Für"), selection: $hours) {
-            Text("1 h").tag(1)
-            Text("4 h").tag(4)
-            Text("24 h").tag(24)
+            ForEach([1, 2, 4, 8, 24], id: \.self) { Text("\($0) h").tag($0) }
         }
         .pickerStyle(.segmented)
         TextField(L("Why (optional, shown with the allowance)", "Warum (optional, steht bei der Erlaubnis)"), text: $reason)

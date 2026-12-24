@@ -223,7 +223,7 @@ struct AutofixSettings: View {
         do {
             status = try await Tool.json(["autofix", "status"], as: AutofixReport.self, timeout: 20)
             readError = nil
-        } catch { readError = error.localizedDescription }
+        } catch { readError = LogTools.maskSecrets(error.localizedDescription) }
         if routineId.isEmpty, let r = status?.routine { routineId = r }
     }
 
@@ -251,7 +251,7 @@ struct AutofixSettings: View {
         do {
             _ = try await Tool.run(["autofix", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
             token = ""; message = L("Token saved in the keychain.", "Token im Schlüsselbund gespeichert."); failed = false
-        } catch { message = error.localizedDescription; failed = true }
+        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
     }
 
