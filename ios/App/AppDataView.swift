@@ -277,6 +277,10 @@ struct AppDataView: View {
                       preview: SharePreview(L("Deploy Center diagnostics", "Deploy-Center-Diagnose"))) {
                 Label(L("Share diagnostics", "Diagnose teilen"), systemImage: "stethoscope")
             }.managedShare(.shareDiagnostics)
+            // For support (IDEEN-74 J): states and counts with "Project 1" for every name, no domain, no commit text.
+            ShareLink(item: DiagnosticsText { anonymousStatus }) {
+                Label(L("Share the status without names", "Status ohne Namen teilen"), systemImage: "person.fill.questionmark")
+            }.managedShare(.shareDiagnostics)
             // For pasting into a form (IDEEN-74 ui 1296).
             Button {
                 Clip.copy(diagnostics, log: true)
@@ -398,6 +402,16 @@ struct AppDataView: View {
             network: NetLog.report(NetLog.shared.calls),
             privacy: PrivacyMode(maskNames: d.bool(forKey: "maskNames"), maskIPs: LogMask.maskIPs, noSpotlight: d.bool(forKey: "noSpotlight")).diagnosisLine,
             proxy: NetGuard.proxyOn(CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any]), audit: auditLines))
+    }
+
+    /// The status JSON (docs/status-export.schema.json) with stand-in names, so it can go to support.
+    private var anonymousStatus: String {
+        let store = PhoneStore.shared
+        let rows = store.projects.map { p in
+            StatusExport.Row(name: p.name, platform: p.provider.rawValue, state: p.latestState ?? p.liveState ?? "", failed: p.failed,
+                             waitingCommits: p.pendingCommits ?? 0, waitingPRs: p.pendingPRs ?? 0, liveAt: p.liveAt, incidentSince: nil)
+        }
+        return StatusExport.json(StatusExport.make(rows, readAt: store.loadedAt ?? Date(), demo: store.demo, hideNames: true))
     }
 
     private var inventory: String {
