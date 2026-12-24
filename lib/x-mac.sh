@@ -35,7 +35,7 @@ mac_pid() { echo "$CONFIG_DIR/mac-awake.pid"; }
 
 mac_folders() { [ -f "$CONFIG_DIR/remote/folders" ] && cat "$CONFIG_DIR/remote/folders" || true; }
 mac_shortcuts() { [ -f "$CONFIG_DIR/remote/shortcuts" ] && cat "$CONFIG_DIR/remote/shortcuts" || true; }
-# mac_path <label/relative> [new]: the real path inside a shared folder, or fail (no .. and no way out through a link)
+# mac_path <label/relative>: the real path inside a shared folder, or fail (no .. and no way out through a link)
 mac_path() {
   local label="${1%%/*}" rel base full real
   [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}(/[A-Za-z0-9][A-Za-z0-9\ ._-]{0,59}){0,8}$ ]] || return 1
@@ -43,7 +43,8 @@ mac_path() {
   base="$(mac_folders | awk -F= -v l="$label" '$1 == l { sub(/^[^=]*=/, ""); print; exit }')"
   [ -n "$base" ] && [ -d "$base" ] || return 1
   full="$base/$rel"
-  if [ "${2:-}" = new ]; then real="$(cd "$(dirname "$full")" 2>/dev/null && pwd -P)/$(basename "$full")" || return 1; else real="$(cd "$(dirname "$full")" 2>/dev/null && pwd -P)/$(basename "$full")" || return 1; [ ! -L "$full" ] || return 1; fi
+  real="$(cd "$(dirname "$full")" 2>/dev/null && pwd -P)/$(basename "$full")" || return 1
+  [ ! -L "$full" ] || return 1   # a new file too: a link to nowhere would be written through
   case "$real" in "$base"/*) echo "$real" ;; *) return 1 ;; esac
 }
 mac_stopall() {  # asks every Claude session to stop (a message at its next step); prints how many were asked
@@ -120,7 +121,7 @@ x_mac_main() {
       [ "$(wc -c < "$f" | tr -d ' ')" -le 12288 ] || die "The file is over 12 KB: larger files do not fit through the channel."
       base64 < "$f" | tr -d '\n'; echo ;;
     fileput)
-      f="$(mac_path "$arg" new)" || die "That path is not in a shared folder."
+      f="$(mac_path "$arg")" || die "That path is not in a shared folder."
       [ ! -e "$f" ] || die "That file exists already; nothing is overwritten."
       data="$(head -c 8200 | tr -d '\n ')"; [[ "$data" =~ ^[A-Za-z0-9+/=]+$ ]] && [ "${#data}" -le 8000 ] || die "The data is not base64 up to 8000 characters (6 KB)."
       if mac_dry; then echo "would write $f"; else printf '%s' "$data" | base64 -D > "$f" && echo "Wrote $((${#data} * 3 / 4)) bytes."; fi ;;

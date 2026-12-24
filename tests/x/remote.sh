@@ -168,6 +168,9 @@ has "fileget refuses a path outside" "$(cli mac fileget docs/../x 2>&1)" "not in
 has "fileget refuses an unknown folder" "$(cli mac fileget other/a.txt 2>&1)" "not in a shared folder"
 printf 'aGk=' | cli mac fileput docs/new.txt >/dev/null; expect "fileput writes a new file" "$(cat "$sh/new.txt")" "hi"
 has "fileput never overwrites" "$(printf 'aGk=' | cli mac fileput docs/a.txt 2>&1)" "exists already"
+ln -s "$tmp/outside.txt" "$sh/dead.txt"
+has "fileput refuses a link that points nowhere" "$(printf 'aGk=' | cli mac fileput docs/dead.txt 2>&1)" "not in a shared folder"
+expect "and writes nothing outside the folder" "$([ -e "$tmp/outside.txt" ] && echo written)" ""
 expect "file.get through the channel" "$(mk id-000921 $((now+40)) file.get '{"path":"docs/a.txt"}' | run --dry-run | jq -c .argv)" '["mac","fileget","docs/a.txt"]'
 expect "file.put refuses a path with .." "$(mk id-000922 $((now+41)) file.put '{"path":"docs/../x","data":"aGk="}' | run | st)" "rejected:argument path has no valid value"
 expect "video.export through the channel" "$(mk id-000931 $((now+42)) video.export '{"cut":"0123456789abcdef"}' | run --dry-run | jq -c .argv)" '["remote","video","0123456789abcdef"]'
