@@ -1325,46 +1325,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - app/WhatsNew.swift — Neuigkeiten nur als Changelog-Text
 - widgets/TodayWidget.swift — Kein Widget für den Autopiloten
 - widgets/MacLoadWidget.swift — Disk-Prognose fehlt im Widget
-- widgets/WidgetControls.swift — Steuerzentrale ohne Speed
-- widgets/DeployWidget.swift — Widget zeigt nur an
-- widgets/ProblemWidgets.swift — Problem ohne Verantwortliche-Info
-- app/HealthScore.swift — Score ohne Weg nach oben
-- app/WeekGoals.swift — Ziele nur „höchstens“
-- app/RepoLink.swift — Projekt und Repo-Teilordner nicht zugeordnet
-- app/Accounts.swift — Projekte mehrerer Konten nicht unterscheidbar
-- app/DeepLink.swift — Links nur für Projekt und Log
-- app/AppIntents.swift — Kurzbefehle ohne Speed
-- app/Spotlight.swift — Spotlight findet nur Namen
-- app/SampleTour.swift — Demo zeigt keinen Autopiloten
-- app/Logos.swift — Zeilen ohne Seite sehen gleich aus
-- app/Store.swift — Kein Verlauf des Rückstands
-- app/LogSearch.swift — Log-Gruppen ohne Zeitbezug
-- app/DesktopSessionsBadge.swift — Fertige Sitzungen nur zählbar
-- app/LocalSessions.swift — Sitzungszähler ohne Modell-/Verbrauchssicht
+- [x] widgets/WidgetControls.swift — Steuerzentrale ohne Speed
+- [x] widgets/DeployWidget.swift — Widget zeigt nur an (schon gelöst: Zeilen, „Jetzt prüfen“ und Deploy-Links sind antippbar)
+- [x] widgets/ProblemWidgets.swift — Problem ohne Verantwortliche-Info
+- [x] app/HealthScore.swift — Score ohne Weg nach oben (schon gelöst: Tipps „bis zu +n“)
+- [x] app/WeekGoals.swift — Ziele nur „höchstens“
+- [x] app/RepoLink.swift — Projekt und Repo-Teilordner nicht zugeordnet
+- [x] app/Accounts.swift — Projekte mehrerer Konten nicht unterscheidbar (schon gelöst: Konto steht im Kopf)
+- [x] app/DeepLink.swift — Links nur für Projekt und Log (schon gelöst: Links auf Ansichten)
+- [x] app/AppIntents.swift — Kurzbefehle ohne Speed (schon gelöst: Stand und Schalten)
+- [x] app/Spotlight.swift — Spotlight findet nur Namen
+- [x] app/SampleTour.swift — Demo zeigt keinen Autopiloten (schon gelöst: Schritt 5 spielt ihn vor)
+- [x] app/Logos.swift — Zeilen ohne Seite sehen gleich aus
+- [x] app/Store.swift — Kein Verlauf des Rückstands (schon gelöst: Verlauf der Wartenden und PR-Trend)
+- [x] app/LogSearch.swift — Log-Gruppen ohne Zeitbezug (schon gelöst: „Zuerst gesehen“ und Zeitfenster)
+- [x] app/DesktopSessionsBadge.swift — Fertige Sitzungen nur zählbar (schon gelöst: Liste mit Öffnen und Archivieren)
+- [x] app/LocalSessions.swift — Sitzungszähler ohne Modell-/Verbrauchssicht (schon gelöst: Modelle je Sitzung)
 - app/Thermal.swift — Build-Dauer und Temperatur unverbunden
-- app/Stranded.swift — Keine Erinnerung vor dem Wegräumen
-- app/Nightly.swift — Nachtbericht nur als Mitteilung
-- app/EveningReport.swift — Abendbericht bleibt auf dem Mac
-- app/CertificateProbe.swift — Zertifikatsablauf nur je Projekt
-- app/TokenAge.swift — Hinweis „Login alt“ ohne Weg
-- app/SoftwareUpdate.swift — Update kann mitten in Speed-Runde neu starten
-- app/QuietDigest.swift — Sammelhinweis nach Ruhezeit nur Zahl
-- app/Store.swift — „Liegt seit Tagen“ nennt nur Namen
-- app/PollPace.swift — Sparmodus unsichtbar
-- app/Guard.swift — Wächter meldet, zeigt aber nicht den Preis
-- app/Row.swift — Keine Markierung „seit dem letzten Öffnen neu“
-- app/Notify.swift — Fehler-Mitteilung kann nur Log und Zurückrollen
-- app/Store.swift — Wartende Aufträge lassen sich nicht vorziehen
-- app/SavedSearches.swift — Suche kennt nur is: und Plattform
-- app/StoreSiteCheck.swift — Prüfung nach Deploy ohne JSON-Feld
-- app/SiteLog.swift — Site-Checks speichern keine Antwortzeit
-- app/Store.swift — Notizen, Pins und Farben bleiben auf einem Mac
-- app/DetailViews.swift — Staging und Produktion desselben Repos stehen unverbunden
-- app/Store.swift — Mitteilung „liegt schon lange“ führt nirgends hin
-- app/Journal.swift — Von Claude ausgelöste Deploys sind im Verlauf nicht erkennbar
-- app/CostsSheet.swift — Kosten-Sprung bleibt unerklärt
-- app/CostsSheet.swift — Diagramm zeigt Budgetlinie ohne Prognose
-- widgets/LiveActivityWidget.swift — Live Activity nur zum Ansehen
+- [x] app/Stranded.swift — Keine Erinnerung vor dem Wegräumen
+- [x] app/Nightly.swift — Nachtbericht nur als Mitteilung (schon gelöst: Liste in den Einstellungen)
+- [x] app/EveningReport.swift — Abendbericht bleibt auf dem Mac (schon gelöst: die Zeile geht an den Push-Webhook)
+- [x] app/CertificateProbe.swift — Zertifikatsablauf nur je Projekt (schon gelöst: Liste aller Projekte)
+- [x] app/TokenAge.swift — Hinweis „Login alt“ ohne Weg (schon gelöst: „Jetzt erneuern“)
+- [x] app/SoftwareUpdate.swift — Update kann mitten in Speed-Runde neu starten (schon gelöst: wartet auf die Runde)
+- [x] app/QuietDigest.swift — Sammelhinweis nach Ruhezeit nur Zahl (schon gelöst: nennt die Meldungen)
+- [x] app/Store.swift — „Liegt seit Tagen“ nennt nur Namen
+- [x] app/PollPace.swift — Sparmodus unsichtbar
+- [x] app/Guard.swift — Wächter meldet, zeigt aber nicht den Preis
+- [x] app/Row.swift — Keine Markierung „seit dem letzten Öffnen neu“ (schon gelöst: blauer Punkt bei neuen Commits)
+- [x] app/Notify.swift — Fehler-Mitteilung kann nur Log und Zurückrollen (schon gelöst: auch Nochmal, Mit Claude beheben, Später)
+- [x] app/Store.swift — Wartende Aufträge lassen sich nicht vorziehen (schon gelöst: „Diesen zuerst deployen“)
+- [x] app/SavedSearches.swift — Suche kennt nur is: und Plattform (schon gelöst: repo:, domain:, branch:, pr: u. a.)
+- [x] app/StoreSiteCheck.swift — Prüfung nach Deploy ohne JSON-Feld (schon gelöst: „status == ok“)
+- [x] app/SiteLog.swift — Site-Checks speichern keine Antwortzeit (schon gelöst: ms je Prüfung)
+- [x] app/Store.swift — Notizen, Pins und Farben bleiben auf einem Mac
+- [x] app/DetailViews.swift — Staging und Produktion desselben Repos stehen unverbunden
+- [x] app/Store.swift — Mitteilung „liegt schon lange“ führt nirgends hin (schon gelöst: Klick zeigt die Liste)
+- [x] app/Journal.swift — Von Claude ausgelöste Deploys sind im Verlauf nicht erkennbar (schon gelöst: Markierung und Filter)
+- [x] app/CostsSheet.swift — Kosten-Sprung bleibt unerklärt
+- [x] app/CostsSheet.swift — Diagramm zeigt Budgetlinie ohne Prognose (schon gelöst: gestrichelte Prognose)
+- [x] widgets/LiveActivityWidget.swift — Live Activity nur zum Ansehen (schon gelöst: Schließen und Build abbrechen)
 - widgets/WidgetControls.swift — Kein Steuerelement für Fehlgeschlagene
 - widgets/WidgetControls.swift — Controls nicht konfigurierbar
 - app/CommandPalette.swift — „Zuletzt benutzt“ der Palette nicht löschbar
