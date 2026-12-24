@@ -2216,6 +2216,12 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
       continue
     fi
     msha="$(echo "$m" | jq -r .merge_commit_sha)"
+    # The project's host could not be read: whether it is still failed is unknown, so the fire stays open and the
+    # next run decides (else the merged fix was marked handled and never went live).
+    if [ "$isdone" != true ] && [ -z "$cur" ]; then
+      st="$(echo "$st" | jq --arg d "$did" --argjson m "$m" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$m.number, prState:"merged", prUrl:($m.url // null)}')"
+      rc=1; continue
+    fi
     # The build is green already: the PR state is kept current, nothing is announced.
     if [ "$isdone" = true ]; then
       st="$(echo "$st" | jq --arg d "$did" --argjson m "$m" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$m.number, prState:"merged", prUrl:($m.url // null)}')"

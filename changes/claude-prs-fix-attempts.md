@@ -1,0 +1,1 @@
+- A fix that never ran because Claude gave no answer no longer counts as tried (a red base branch blocked every pull request behind it). Autofix keeps a merged fix pending while its host cannot be read, and no longer waits for a run whose process number another program has.

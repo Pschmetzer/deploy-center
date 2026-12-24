@@ -567,6 +567,10 @@ prscheck_keep() {  # <clone> <worktree> : prints where it is now
   echo "$to"
 }
 
+# No report, and Claude does not answer a probe either (signed out, or at its limit since this pass asked): the fix
+# was never tried, so it does not count. A run that only timed out still answers the probe and counts.
+prscheck_no_answer() { [ -z "$1" ] || return 1; PRS_CLAUDE=""; prs_claude_down; }
+
 # A pull request the check failed: Claude on this Mac fixes it on its own branch with a new commit, so the next pass
 # checks it again. Nothing is ever closed, deleted or force-pushed: the code stays. A fix that did not work is tried
 # again when the base has moved (main changed, so the same error may now be fixable) and at most PRSCHECK_FIXES times
@@ -600,7 +604,10 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   prscheck_deps "$dir" "$wt"
   local before why; before="$(git -C "$wt" rev-parse HEAD)"
   report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
-  if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
+  if prscheck_no_answer "$report"; then
+    prs_put --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" '.prfix[$k] |= map(select(.head != $o or .base != $b))'
+    prs_skip "$row" "$PRS_CLAUDE"
+  elif printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     if ! { prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: what the local check of Deploy Center found ($(prscheck_why "$dir" | cut -c1-60))"; } </dev/null >/dev/null 2>&1; then
       prs_event fix "$row" failed "the fix could not be committed; the fix is kept in $(prscheck_keep "$dir" "$wt")"; return 0
@@ -631,7 +638,10 @@ prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log
   prscheck_deps "$dir" "$wt"
   local why
   report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
-  if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
+  if prscheck_no_answer "$report"; then
+    prs_put --arg r "$repo" --arg s "$sha" '.basefix[$r] |= map(select(.sha != $s))'
+    echo "  check $repo: $base is red; $PRS_CLAUDE"
+  elif printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     if ! { prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))"; } </dev/null >/dev/null 2>&1; then
       echo "  check $repo: the fix for $base could not be committed; the fix is kept in $(prscheck_keep "$dir" "$wt")"; return 0
