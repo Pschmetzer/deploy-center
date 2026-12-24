@@ -1,0 +1,1 @@
+- Vercel offline or timed out now says "Is the Mac online?" / "did not answer in time" for the Node error words too; the new cloud session shows a spinner while loading and "Try again" when accounts or projects fail to load, instead of "no account"; the quiet-hours digest no longer comes a second time after the Mac wakes.
