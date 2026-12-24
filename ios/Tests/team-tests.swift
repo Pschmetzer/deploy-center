@@ -108,7 +108,8 @@ func runTeamRuleTests(fixtures: String) {
 
     // The decision
     let monday = at("2027-01-04T10:00:00Z")
-    var d = TeamRules.decide(.deploy(production: true), project: "shop-web", rules: web, login: "dev-one", approvals: .found(kept), now: monday)
+    let timed = kept.map { TeamRules.Approval(user: $0.user, via: $0.via, url: $0.url, at: $0.at ?? "2027-01-04T09:00:00Z") }
+    var d = TeamRules.decide(.deploy(production: true), project: "shop-web", rules: web, login: "dev-one", approvals: .found(timed), now: monday)
     check(d.allowed && d.need == 1 && d.have.count == 2, "decide: approved")
     d = TeamRules.decide(.deploy(production: true), project: "shop-api", rules: api, login: "dev-one", approvals: .found([kept[0]]), now: monday)
     check(!d.allowed && d.codes == ["approvals.missing"], "decide: two needed, one found")
@@ -132,8 +133,10 @@ func runTeamRuleTests(fixtures: String) {
     check(!d.allowed && d.codes == ["freeze"] && d.reasons[0].contains("Holidays"), "decide: frozen, with the reason")
     d = TeamRules.decide(.deploy(production: true), project: "shop-api", rules: api, login: "dev-one", approvals: .found(kept), now: at("2027-01-08T10:00:00Z"))
     check(!d.allowed && d.codes == ["window"], "decide: outside the window")
-    d = TeamRules.decide(.deploy(production: true), project: "shop-api", rules: api, login: "dev-one", approvals: .found(kept), now: monday)
+    d = TeamRules.decide(.deploy(production: true), project: "shop-api", rules: api, login: "dev-one", approvals: .found(timed), now: monday)
     check(d.allowed, "decide: inside the window with two approvals")
+    d = TeamRules.decide(.deploy(production: true), project: "shop-api", rules: api, login: "dev-one", approvals: .found(kept), now: monday)
+    check(!d.allowed && d.expired == ["dev-nine (\(kept[0].via), \(TeamRules.ageText(nil)))"], "decide: of two approvals one has no time and does not count")
     var broken = web; broken.problems = ["approvals: must be a whole number from 0 to 10"]
     d = TeamRules.decide(.deploy(production: true), project: "shop-web", rules: broken, login: "dev-one", approvals: .found(kept), now: monday)
     check(!d.allowed && d.codes == ["file"], "decide: a file with errors refuses (fail closed)")
