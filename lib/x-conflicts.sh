@@ -64,4 +64,6 @@ x_conflicts_main() {
   out="$(conflicts_from "$nodes")" || die "Could not compare the pull requests."
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
   conflicts_print "$out"
+  jq -e '.pageError' >/dev/null 2>&1 <<<"$raw" && echo "Only part of your pull requests was read, so overlaps may be missing: $(jq -r .pageError <<<"$raw" | head -n 1 | cut -c1-160)" >&2
+  return 0
 }

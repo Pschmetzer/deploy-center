@@ -90,6 +90,8 @@ sbr_print() {
 
 sbr_markdown() {
   jq -r '"## Branches to clean up", "",
+    (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))", "" else empty end),
+    (if (.partial | length) > 0 then "Only some of the branches were read: \(.partial | join(", "))", "" else empty end),
     if (.repos | length) == 0 then "No merged or stale branch." else
     "| Repo | Branch | State | Last commit |", "| --- | --- | --- | --- |",
     (.repos[] | .repo as $r | .branches[] | "| \($r) | `\(.name)` | \(if .state == "merged" then "merged" else "\(.ahead) ahead" end) | \(if .ageDays != null then "\(.ageDays) day\(if .ageDays == 1 then "" else "s" end) ago" else "–" end) |") end' <<<"$1"
