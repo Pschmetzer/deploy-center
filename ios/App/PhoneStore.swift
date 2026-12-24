@@ -472,8 +472,6 @@ final class PhoneStore: ObservableObject, DeployStage {
         var notes: [String] = []
         var teamNote: String? = nil
         var error: Error? = nil
-        /// Why the MDM's allowedEmailDomains keeps this account out; nothing of it was read.
-        var refusal: String? = nil
         var reached: [String] = []
     }
 
@@ -481,12 +479,6 @@ final class PhoneStore: ObservableObject, DeployStage {
         guard let v else { return nil }
         var out = ProviderLoad(provider: .vercel)
         do {
-            let allowed = ManagedConfig.current.allowedEmailDomains
-            if allowed?.isEmpty == false {
-                let email = try await Vercel(token: v, team: nil).email()
-                out.refusal = AccountIdentity.refusal(host: "Vercel", email: email, allowed: allowed)
-                if out.refusal != nil { return out }
-            }
             teamCache = nil   // a new load may follow a new team; the polls in between reuse it
             let team = try await vercelTeam(v)
             let m = ManagedConfig.current
@@ -511,12 +503,6 @@ final class PhoneStore: ObservableObject, DeployStage {
         guard let r else { return nil }
         var out = ProviderLoad(provider: .render)
         do {
-            let allowed = ManagedConfig.current.allowedEmailDomains
-            if allowed?.isEmpty == false {
-                let email = try await Render(key: r).email()
-                out.refusal = AccountIdentity.refusal(host: "Render", email: email, allowed: allowed)
-                if out.refusal != nil { return out }
-            }
             let x = try await Render(key: r).projects()
             let m = ManagedConfig.current
             out.reached = Set(x.list.compactMap(\.owner)).sorted()
@@ -544,8 +530,6 @@ final class PhoneStore: ObservableObject, DeployStage {
         async let vercelLoad = loadVercel(token(.vercel))
         async let renderLoad = loadRender(token(.render))
         for l in [await vercelLoad, await renderLoad].compactMap({ $0 }) {
-            // Not "failed": the last rows of a refused account go too.
-            if let why = l.refusal { errs.append(why); continue }
             configured.insert(l.provider.rawValue)
             if let t = l.teamNote { errs.append(t) }
             if let e = l.error { note(l.provider, e); continue }

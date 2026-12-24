@@ -207,8 +207,6 @@ ein; die Schlüssel und was sie bewirken stehen in [KEYS.de.md](KEYS.de.md) und 
 - Auf einem privaten iPhone mischt eine Verbindung zu einem privaten Mac private und Firmen-Schlüssel. Für verwaltete
   Geräte ausschalten: `allowMacLink = false` (und `allowLinkedKeys = false`, damit ein Schlüssel aus einer früheren
   Verbindung nicht benutzt wird).
-- `allowedEmailDomains` lässt nur Konten mit Firmenadresse zu; ein privates Vercel- oder Render-Konto wird über der
-  Liste genannt und nichts davon geladen.
 - `showCosts = false` blendet Build-Kosten, Budgets und Ersparnis am Gerät aus, für Personen, die nicht sehen sollen, was
   die Hosts berechnen.
 - `reportRecipients` (bis zu 20 E-Mail-Adressen) trägt ein, an wen ein geteilter Deploy-Bericht geht.

@@ -79,9 +79,6 @@ struct Vercel: Sendable {
             ?? L("Signed in as \(who)", "Angemeldet als \(who)")
     }
 
-    /// The account's address, for the MDM's allowedEmailDomains only: never shown or kept.
-    func email() async throws -> String? { (try await http.get("/v2/user") as? JSON)?.str("user.email") }
-
     /// The projects, and notes on what could not be read completely.
     func projects() async throws -> (list: [PhoneProject], notes: [String]) {
         var all: [JSON] = [], until: Int? = nil, notes: [String] = []
