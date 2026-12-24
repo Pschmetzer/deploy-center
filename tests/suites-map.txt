@@ -545,8 +545,7 @@ tests/x-claude-md-tests.sh lib/x-claude-md.sh
 tests/x-ports-tests.sh lib/x-ports.sh
 tests/x-mail-check-tests.sh lib/x-mail-check.sh
 tests/x-memo-tests.sh lib/x-memo.sh
-tests/x-incident-timeline-tests.sh lib/x-incident.sh
-tests/x-incident-timeline-tests.sh lib/x-memo.sh
+tests/x-incident-timeline-tests.sh lib/x-incident.sh lib/x-memo.sh
 tests/x-new-deps-tests.sh lib/x-new-deps.sh
 tests/x-new-errors-tests.sh lib/x-new-errors.sh
 tests/x-on-this-day-tests.sh lib/x-on-this-day.sh
