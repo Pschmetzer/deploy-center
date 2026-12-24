@@ -76,7 +76,7 @@ struct MessagesPopover: View {
             Button(L("Copy as text", "Als Text kopieren")) {
                 let pb = NSPasteboard.general
                 pb.clearContents()
-                pb.setString(MessagesExport.text(store.messages, scrub: { Demo.scrub($0, items: store.allItems) }), forType: .string)
+                pb.setString(MessagesExport.text(shown, scrub: { Demo.scrub($0, items: store.allItems) }), forType: .string)
             }
             .buttonStyle(.link).font(.caption)
             .disabled(store.messages.isEmpty)
