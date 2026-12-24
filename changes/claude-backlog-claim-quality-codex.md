@@ -1,0 +1,1 @@
+- `deploys claim` accepts `<platform>:<name>` (as the outage list shows it); `claude-quality` reads all commits of the 30 days when it looks for reverts; a big first `deploys codex` scan keeps its finished parts when a later part fails (limit, timeout) and the next run reads only the missing ones.

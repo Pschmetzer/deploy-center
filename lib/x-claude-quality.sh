@@ -105,7 +105,7 @@ cq_repo() {
     page=$((page + 1))
   done
   main="$(gh api "repos/$r" --jq '.default_branch' 2>/dev/null)" || main=""
-  reverts="$( { gh api "repos/$r/commits?since=$(jq -rn --argjson s "$since" '$s | todate')&per_page=100${main:+&sha=$main}" --jq '.[].commit.message' 2>/dev/null || true; } \
+  reverts="$( { gh api --paginate "repos/$r/commits?since=$(jq -rn --argjson s "$since" '$s | todate')&per_page=100${main:+&sha=$main}" --jq '.[].commit.message' 2>/dev/null || true; } \
     | grep -Eo 'This reverts commit [0-9a-f]{7,40}' | awk '{print $4}' | jq -Rsc 'split("\n") | map(select(length > 0))')"
   while IFS=$'\t' read -r n sha; do
     [ -n "$n" ] || continue

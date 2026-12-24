@@ -93,5 +93,28 @@ has "deploys jobs lists it" "$(cli jobs 2>/dev/null)" "codex"
 expect "--full: whole tree again" "$(cli codex --full --json | jq -c '.repos[0].from')" "null"
 cli codex --only nothere >/dev/null 2>&1; expect "--only an unknown repo: an error" "$?" "1"
 expect "schedule status" "$(cli codex schedule status --json | jq -c .codex)" "true"
+# A big first scan in parts: a part that fails keeps the finished ones; the next scan reads only the missing parts.
+rm -rf "$tmp/roots/zoo" "$DEPLOYS_CONFIG/locks/codex-scan"; rm -f "$DEPLOYS_CONFIG/codex-state.json" "$DEPLOYS_CONFIG/codex-parts"/* 2>/dev/null
+g clone -q "$tmp/origin.git" "$tmp/roots/big" 2>/dev/null
+mkdir -p "$tmp/roots/big/aa" "$tmp/roots/big/bb"; echo 1 > "$tmp/roots/big/aa/f.py"; echo 1 > "$tmp/roots/big/bb/f.py"
+g -C "$tmp/roots/big" add aa bb; g -C "$tmp/roots/big" commit -qm parts; g -C "$tmp/roots/big" push -q origin HEAD:main 2>/dev/null
+for r in app; do mv "$tmp/roots/$r" "$tmp/hold-$r"; done
+cat > "$tmp/parts" <<'SH'
+#!/bin/bash
+out=""; while [ $# -gt 0 ]; do case "$1" in --output-last-message) out="$2"; shift ;; esac; shift; done
+p="$(cat)"; echo x >> "$FAKE_DIR/partcalls"
+case "$p" in *"only at bb/"*) [ ! -f "$FAKE_DIR/bbfails" ] || { echo "ERROR: You've hit your usage limit." >&2; exit 1; } ;; esac
+echo '{"findings":[]}' > "$out"
+SH
+chmod +x "$tmp/parts"; : > "$tmp/bbfails"; rm -f "$tmp/partcalls"
+o="$(DEPLOYS_CODEX_FILES=1 DEPLOYS_CODEX="$tmp/parts" cli codex --json)"
+has "part 2 fails: the error names the kept parts" "$(jq -r '.repos[0].error' <<<"$o")" "finished parts are kept"
+n1="$(wc -l < "$tmp/partcalls" | tr -d ' ')"
+rm -f "$tmp/bbfails"
+o="$(DEPLOYS_CODEX_FILES=1 DEPLOYS_CODEX="$tmp/parts" cli codex --json)"
+expect "next scan: only the missing parts are read (part aa/ is kept)" "$(( $(wc -l < "$tmp/partcalls" | tr -d ' ') - n1 ))" "2"
+expect "next scan: the repo is scanned" "$(jq -r '.repos[0].status' <<<"$o")" "scanned"
+expect "done: the saved parts are gone" "$(ls "$DEPLOYS_CONFIG/codex-parts" 2>/dev/null | wc -l | tr -d ' ')" "0"
+rm -rf "$tmp/roots/big"; mv "$tmp/hold-app" "$tmp/roots/app"
 has "more lists it" "$(cli more)" "codex"
 exit "$fails"
