@@ -104,6 +104,9 @@ func runUI74ListChecks() {
     var named = proj("shop"); named.domain = "shop.example"
     check(ListSearch("is:domain").matches(named, pinned: false) && !ListSearch("is:domain").matches(wasOk, pinned: false), "ui74 list: is:domain")
 
+    check(SummaryCounts.sinceFailure([0, 2, 0, 0]) == L("Last failure 2 days ago", "Letzter Fehler vor 2 Tagen") && SummaryCounts.sinceFailure(nil) == nil
+          && SummaryCounts.sinceFailure([0, 0]) == L("No failed deploy in 2 days", "Seit 2 Tagen kein fehlgeschlagener Deploy"), "ui74 list: since the last failure")
+
     // MARK: Notes
     ProjectNotes.set("\n  not on Fridays \n\n", for: "k", now: t0, ud)
     check(ProjectNotes.get("k", ud) == "not on Fridays", "ui74 list: note saved trimmed")

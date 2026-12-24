@@ -25,7 +25,13 @@ struct Summary: View {
         Group {
             if let good = c.allGood {
                 // Four zeros say nothing: one good line instead (ui 188).
-                Label(good, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.successText)
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(good, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.successText)
+                    let feed = store.demo || store.ignoreLink ? nil : store.feed
+                    if let since = SummaryCounts.sinceFailure(feed?.fresh() == true ? feed?.deploys?.failedPerDay : nil) {
+                        Text(since).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
             } else {
                 numbers(c)
             }
