@@ -116,7 +116,9 @@ struct WhyNotLiveSection: View {
                 switch step {
                 case .log:
                     NavigationLink { BuildLogView(store: store, project: p, record: nil) } label: {
-                        Label(L("Open the log", "Log öffnen"), systemImage: "doc.text.magnifyingglass")
+                        // With the likely cause in front, where one was read from a log before.
+                        let cause = StatusCardText.cause(CauseMemo.get(p.key), failed: p.failed, hideNames: NameMask.on)
+                        Label(cause.map { L("\($0) – open log", "\($0) – Log öffnen") } ?? L("Open the log", "Log öffnen"), systemImage: "doc.text.magnifyingglass")
                     }
                 case .deploy:
                     if p.deployable {
