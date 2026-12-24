@@ -146,10 +146,13 @@ dispatch_places() {
       else {place: "cloud", placeWhy: "needs nothing of this Mac"} end))'
 }
 
-# dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies).
+# dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies). Only
+# those whose branch is in the repo itself: a stranger's fork must not claim a task and so keep it from being started.
 dispatch_prs() {
   [ -n "$1" ] || return 0
-  gh api "repos/$1/pulls?state=open&per_page=100" --jq '.[] | "\(.title)\n\(.head.ref)\n\(.body // "")"' </dev/null 2>/dev/null | tr '[:upper:]' '[:lower:]'
+  gh api "repos/$1/pulls?state=open&per_page=100" </dev/null 2>/dev/null \
+    | jq -r --arg r "$1" '.[] | select((.head.repo.full_name // "" | ascii_downcase) == ($r | ascii_downcase)) | "\(.title)\n\(.head.ref)\n\(.body // "")"' 2>/dev/null \
+    | tr '[:upper:]' '[:lower:]'
 }
 
 # dispatch_queue: JSON {items: [...], repos: n}. Each item: id, repo, dir, file, text, place, placeWhy, status (queued,
