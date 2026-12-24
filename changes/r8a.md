@@ -5,3 +5,4 @@
 - "Pause updating" now also stops the site watch and the sessions reading.
 - The day summary names up to three projects that failed, and Markdown or a postmortem of one history entry carries commit, deploy id and duration.
 - From the third "is live" note in a row on, the note no longer makes a sound.
+- A history entry can show its project in the main window or open its build log.
