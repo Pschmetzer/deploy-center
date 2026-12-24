@@ -319,9 +319,9 @@ expect "priority: logged" "$(grep -c 'moved to background priority' "$DEPLOYS_CO
 printf '#!/bin/bash\nexit 1\n' > "$tmp/tp"
 echo '{"stagger":0,"lowPriority":"always"}' > "$DEPLOYS_CONFIG/perf.json"
 DEPLOYS_PERF_NOTIFY_CMD=true perf tick
-expect "priority: no taskpolicy for a running process: renice +10" "$(ps -o ni= -p "$c2" | tr -d ' ') $(cut -f3 "$DEPLOYS_CONFIG/perf/lowered.tsv" | sort -u)" "10 nice"
+expect "priority: no taskpolicy for a running process: renice +10" "$(ps -o ni= -p "$c2" | tr -d ' ') $(cut -f3 "$DEPLOYS_CONFIG/perf/lowered.tsv" | sort -u)" "$(( $(nice) + 10 )) nice"  # on top of the niceness this test runs with
 DEPLOYS_PERF_NOTIFY_CMD=true perf tick
-expect "priority: renice only once" "$(ps -o ni= -p "$c2" | tr -d ' ')" "10"
+expect "priority: renice only once" "$(ps -o ni= -p "$c2" | tr -d ' ')" "$(( $(nice) + 10 ))"
 kill "$c1" "$c2" "$d1" 2>/dev/null; rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/lowered.tsv"; unset DEPLOYS_PERF_TASKPOLICY
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"
 

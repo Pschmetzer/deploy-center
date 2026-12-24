@@ -2,8 +2,7 @@
 # deploys now, changed --why, --only-green-risk and the waiting list (lib/x-now.sh), named daily deploys
 # (lib/schedule.sh) and notes --format (lib/notes.sh).
 . "$(dirname "$0")/lib.sh"
-mkdir -p "$tmp/lc" "$tmp/agents"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
-export PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents"
+fake_launchctl
 lib() { DEPLOYS_LIB=1 bash -c 'SELF="$PWD/deploys"; . ./deploys; '"$1"; }
 
 rows='[{"name":"shop","pendingCommits":2,"risk":{"level":"green"},"headSha":"aaa","latestSha":null},

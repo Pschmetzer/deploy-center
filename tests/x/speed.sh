@@ -2,8 +2,7 @@
 # deploys speed (lib/x-speed.sh): the settings and the job. The rounds themselves run against a stand-in GitHub in
 # tests/prs-tests.sh ("speed mode"). A stand-in launchctl, no real job.
 . "$(dirname "$0")/lib.sh"
-mkdir -p "$tmp/lc" "$tmp/agents"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
-export PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" DEPLOYS_SPEED_CPUS=6 DEPLOYS_SPEED_LOAD=1
+fake_launchctl; export DEPLOYS_SPEED_CPUS=6 DEPLOYS_SPEED_LOAD=1
 c() { bash ./deploys "$@" 2>&1; }
 p="$tmp/agents/app.deploycenter.speed.plist"
 expect "off by default" "$(c speed status --json | jq -c '[.on, .auto.enabled, .auto.threshold, .deploy, .autofix, .workers, .scheduled]')" '[false,false,50,false,true,6,false]'
