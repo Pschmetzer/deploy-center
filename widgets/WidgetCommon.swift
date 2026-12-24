@@ -125,6 +125,9 @@ struct Header: View {
             Image(systemName: "paperplane.fill").accessibilityLabel(w.appName)
             if !compact { Text(w.appName).lineLimit(1) }
             if snap.demo { Text(w.demoMark).padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
+            if snap.widgetPolicy?.managed == true {
+                Image(systemName: "building.2").foregroundStyle(.tertiary).accessibilityLabel(w("Managed by your company", "Vom Unternehmen verwaltet"))
+            }
             Spacer(minLength: 2)
             // The time of the data, only on iOS (see isStale): with the day when it is not today.
             #if os(iOS)

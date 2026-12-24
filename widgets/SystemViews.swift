@@ -212,7 +212,10 @@ struct AccessoryView: View {
                          + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : ""))
                         .font(.caption)
                     // With a failure: the one that has been red longest, and since when. The name stays private on a locked device.
-                    if !stale, let f = s.projects.filter({ $0.status == .failed }).min(by: { ($0.since ?? .distantFuture) < ($1.since ?? .distantFuture) }) {
+                    // A policy that hides details leaves only the numbers above.
+                    if s.widgetPolicy?.redacted == true {
+                        EmptyView()
+                    } else if !stale, let f = s.projects.filter({ $0.status == .failed }).min(by: { ($0.since ?? .distantFuture) < ($1.since ?? .distantFuture) }) {
                         Group {
                             if let since = f.since { Text("\(f.name) · \(w("since", "seit")) ") + Text(since, style: .relative) } else { Text(f.name) }
                         }
