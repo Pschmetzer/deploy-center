@@ -379,6 +379,11 @@ expect "pause: a run continued after maxMin is not paused again" "$(st "$r2")$(s
 rm -f "$DEPLOYS_CONFIG/perf/checks-nopause.tsv"
 DEPLOYS_PERF_NOW=$((t0 + 960)) tk
 expect "pause: resume --yes continues them" "$(./deploys perf resume --yes | head -n 1) $(st "$r2")$(st "$r3")" "perf resume: 3 check processes continued. SS"
+# perf uninstall must not leave paused runs frozen: it continues them before the agent goes.
+DEPLOYS_PERF_NOW=$((t0 + 1000)) setsys 1 61 60.00 1024.00M
+DEPLOYS_PERF_NOW=$((t0 + 1000)) tk
+expect "pause: paused again before uninstall" "$(st "$r2")$(st "$r3")" "TT"
+expect "uninstall: continues paused runs and says how many" "$(./deploys perf uninstall 2>&1 | grep -c 'Continued [0-9]* paused check process')$(st "$r2")$(st "$r3")" "1SS"
 kill -CONT "$r2" "$w2" "$r3" 2>/dev/null; kill "$r1" "$r2" "$w2" "$r3" 2>/dev/null
 rm -f "$fx/psl" "$DEPLOYS_CONFIG/perf/checks-paused.tsv"; unset DEPLOYS_JOURNAL
 echo '{"stagger":0,"pollEvery":1}' > "$DEPLOYS_CONFIG/perf.json"; setsys 1 61 3.10 1024.00M
