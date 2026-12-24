@@ -40,6 +40,9 @@ func runEnterpriseTests(fixtures: String) {
     check(capped != nil && size <= DeploySnapshot.writeMaxBytes && capped!.team == snap.team && capped!.projects.count < 400 && capped!.projects.first?.name == "project-0",
           "snapshot cap: under 64 KB, rows cut from the end, the team block kept (\(capped?.projects.count ?? -1) rows)")
     check(snap.capped() == snap, "snapshot cap: a small snapshot stays as it is")
+    var picker = big
+    picker.catalog = [.init(key: "v/a", name: "a", platform: "Vercel")]
+    check(picker.capped()?.catalog == picker.catalog, "snapshot cap: rows go before the picker's list")
 
     // What widgets may show (1241–1243)
     let hidden = snap.forWidgets(.init(hideNames: true))

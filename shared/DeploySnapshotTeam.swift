@@ -112,14 +112,15 @@ extension DeploySnapshot {
     /// The largest snapshot written to the App Group (widgets read it often; iOS keeps an extension's memory small).
     static let writeMaxBytes = 64 * 1024
 
-    /// The snapshot cut to <maxBytes> (writeMaxBytes; DeploySnapshot.maxBytes is the larger limit a widget still reads): project rows go from the end (the least urgent), then the catalog; the team block
-    /// and the counts stay. Nil when even that does not fit.
+    /// The snapshot cut to <maxBytes> (writeMaxBytes; DeploySnapshot.maxBytes is the larger limit a widget still reads): project rows go from the end (the least urgent) down to ten, then the
+    /// catalog (the "Project state" picker), then more rows; the team block and the counts stay. Nil when even that does not fit.
     func capped(maxBytes: Int = DeploySnapshot.writeMaxBytes) -> DeploySnapshot? {
         func size(_ s: DeploySnapshot) -> Int { (try? Self.encoder.encode(s).count) ?? Int.max }
         var s = self
-        if size(s) <= maxBytes { return s }
-        s.catalog = nil
-        while size(s) > maxBytes, !s.projects.isEmpty { s.projects.removeLast() }
+        func cutRows(downTo rows: Int) { while size(s) > maxBytes, s.projects.count > rows { s.projects.removeLast() } }
+        cutRows(downTo: 10)
+        if size(s) > maxBytes { s.catalog = nil }
+        cutRows(downTo: 0)
         return size(s) <= maxBytes ? s : nil
     }
 }

@@ -29,13 +29,15 @@ extension PhoneStore {
             guard !demo, !ignoreLink, let m = linked?.savingPerMonth, m > 0 else { return nil }
             return .init(before: m / 30, after: 0)
         }()
-        return DeploySnapshot(at: loadedAt ?? Date(), demo: demo, waitingProjects: waiting.count,
+        let snap = DeploySnapshot(at: loadedAt ?? Date(), demo: demo, waitingProjects: waiting.count,
                               waitingCommits: waiting.reduce(0) { $0 + ($1.pendingCommits ?? 0) }, waitingPRs: waitingPRs,
                               building: rows.filter { $0.status == .building }.count,
-                              failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
+                              failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: sorted,
                               language: appLanguage, connected: demo || hasAccount,
                               catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max(), macState: macState)
+        // Every row, so the filtered widget finds any project; only a very long list is cut.
+        return snap.capped() ?? snap
     }
 
     /// How busy the paired Mac is, from the state it sent over the iPhone link; nil without the link or from an older Mac app.
