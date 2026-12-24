@@ -242,7 +242,8 @@ extension VideoProject {
 
     nonisolated static func isClip(_ u: URL) -> Bool { UTType(filenameExtension: u.pathExtension).map { $0.conforms(to: .movie) || $0.conforms(to: .image) } ?? false }
 
-    /// Videos and pictures in the cut's folder that `cut` does not name, the editor's own export left out.
+    /// Videos and pictures in the cut's folder that `cut` does not name, what the editor wrote left out:
+    /// its exports (the cut's name, then a dash or ".mp4") and the folder `renders`.
     nonisolated static func unused(_ cut: [String: Any], at url: URL, depth: Int = 3) -> [URL] {
         let assets = manifest(beside: url)
         var named: Set<String> = []
@@ -250,12 +251,12 @@ extension VideoProject {
             if let u = file(assets[s] ?? s, beside: url) { named.insert(u.resolvingSymlinksInPath().path) }
             return s
         }
-        let export = url.deletingPathExtension().lastPathComponent + "-edit.mp4"
+        let stem = url.deletingPathExtension().lastPathComponent
         guard let all = FileManager.default.enumerator(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
         var found: [URL] = []
         for case let u as URL in all {
-            if all.level > depth || u.lastPathComponent == "node_modules" { all.skipDescendants(); continue }
-            if isClip(u), isFile(u), u.lastPathComponent != export, !named.contains(u.resolvingSymlinksInPath().path) { found.append(u) }
+            if all.level > depth || ["node_modules", "renders"].contains(u.lastPathComponent) { all.skipDescendants(); continue }
+            if isClip(u), isFile(u), !u.lastPathComponent.hasPrefix(stem + "-"), u.lastPathComponent != stem + ".mp4", !named.contains(u.resolvingSymlinksInPath().path) { found.append(u) }
         }
         return found.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }

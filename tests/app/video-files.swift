@@ -99,7 +99,7 @@ import AVFoundation
     expectSame("video files: a place that is taken is numbered", VideoProject.freePlace("got", in: dir.appendingPathComponent("five")).lastPathComponent, "got 2")
 
     // Unused clips
-    for n in ["six/used.mp4", "six/aside.mp4", "six/new.mp4", "six/sub/pic.png", "six/notes.txt", "six/edit_decisions-edit.mp4"] { put(n) }
+    for n in ["six/used.mp4", "six/aside.mp4", "six/new.mp4", "six/sub/pic.png", "six/notes.txt", "six/edit_decisions-edit.mp4", "six/edit_decisions-9x16.mp4", "six/edit_decisions-picture.png", "six/renders/final.mp4"] { put(n) }
     let six = put("six/edit_decisions.json", #"{"cuts":[{"source":"used.mp4"}],"metadata":{"clips_set_aside":[{"source":"aside.mp4"}]}}"#)
     expectSame("video files: unused clips", VideoProject.unused(VideoProject.read(six)!, at: six).map(\.lastPathComponent), ["new.mp4", "pic.png"])
 
