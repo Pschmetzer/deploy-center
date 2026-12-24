@@ -133,7 +133,7 @@ struct SetupChecklistSection: View {
                     }
                 }
             }
-            Button(report == nil ? L("Check the setup", "Einrichtung prüfen") : L("Check again", "Erneut prüfen")) { Task { Tool.forgetSearchPath(); await load() } }
+            Button(report == nil ? L("Check the setup", "Einrichtung prüfen") : L("Check again", "Erneut prüfen")) { Task { await load() } }
                 .disabled(loading)
         } header: {
             Text(L("Setting up", "Einrichtung"))
