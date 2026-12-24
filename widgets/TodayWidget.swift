@@ -17,6 +17,7 @@ struct TodayWidget: Widget {
 }
 
 /// As Provider, plus an entry at midnight: yesterday's numbers then show as unknown until the app writes new ones.
+/// And one past "valid until": without the app the numbers of then are not the numbers of now.
 struct TodayProvider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry(date: Date(), snap: .sample) }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
@@ -27,7 +28,9 @@ struct TodayProvider: TimelineProvider {
         let r = DeploySnapshot.readOutcome(), now = Date()
         let midnight = WidgetRefresh.nextMidnight(after: now)
         var entries = [Entry(date: now, snap: r.snapshot, problem: r.problem)]
-        if let s = r.snapshot { entries.append(Entry(date: midnight, snap: s)) }
+        if let s = r.snapshot {
+            entries += ([midnight] + WidgetRefresh.turningPoints(nextRun: nil, validUntil: s.validUntil, now: now)).sorted().map { Entry(date: $0, snap: s) }
+        }
         let next = WidgetRefresh.nextReload(snapshotAt: r.snapshot?.at, building: r.snapshot?.building ?? 0, now: now)
         completion(Timeline(entries: entries, policy: .after(min(next, midnight.addingTimeInterval(60)))))
     }
@@ -39,7 +42,8 @@ struct TodayWidgetView: View {
     var body: some View {
         Group {
             if let s = entry.snap, s.connected != false {
-                TodayContent(snap: s, today: s.today?.current(at: entry.date), family: family)
+                let stale = s.isStale(at: entry.date)
+                TodayContent(snap: s, today: stale ? nil : s.today?.current(at: entry.date), stale: stale, family: family)
             } else {
                 NoSnapshotView(notConnected: entry.snap?.connected == false, problem: entry.problem)
             }
@@ -56,13 +60,16 @@ private func num(_ n: Int?) -> String { n.map(String.init) ?? "–" }
 struct TodayContent: View {
     let snap: DeploySnapshot
     let today: DeploySnapshot.Today?
+    /// The app has not run for a while: nothing of the snapshot is shown as current.
+    let stale: Bool
     let family: WidgetFamily
     @Environment(\.words) private var w
     var body: some View {
         VStack(alignment: .leading, spacing: family == .systemSmall ? 5 : 8) {
             HStack(spacing: 4) {
                 Image(systemName: "calendar").accessibilityHidden(true)
-                Text(w("Today", "Heute")).lineLimit(1)
+                Text(stale ? w("Out of date: open the app", "Veraltet: App öffnen") : w("Today", "Heute")).warnText(stale)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 if snap.demo { Text(w.demoMark).padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
                 Spacer(minLength: 2)
             }
@@ -87,10 +94,11 @@ struct TodayContent: View {
     @ViewBuilder private var lines: some View {
         let s = today?.sessions, d = today?.deploys, p = today?.prs
         let waiting = s?.waiting ?? 0
+        let building = stale ? 0 : snap.building
         TodayLine(icon: "terminal.fill", tint: .purple, value: num(s?.running), label: w("running", "laufen"),
                   extra: waiting > 1 ? w("\(waiting) wait", "\(waiting) warten") : waiting == 1 ? w("1 waits", "1 wartet") : nil, warn: true)
         TodayLine(icon: "paperplane.fill", tint: .green, value: num(d?.live), label: w("live", "live"),
-                  extra: (d?.failed ?? 0) > 0 ? w("\(d!.failed) failed", "\(d!.failed) fehlg.") : snap.building > 1 ? w("\(snap.building) building", "\(snap.building) bauen") : snap.building == 1 ? w("1 building", "1 baut") : nil,
+                  extra: (d?.failed ?? 0) > 0 ? w("\(d!.failed) failed", "\(d!.failed) fehlg.") : building > 1 ? w("\(building) building", "\(building) bauen") : building == 1 ? w("1 building", "1 baut") : nil,
                   bad: (d?.failed ?? 0) > 0)
         TodayLine(icon: "arrow.triangle.merge", tint: .blue, value: num(p?.mergedToday) + (p?.partial == true ? "+" : ""), label: w("merged", "gemergt"),
                   extra: (p?.conflicts ?? 0) > 1 ? w("\(p!.conflicts) conflicts", "\(p!.conflicts) Konflikte") : p?.conflicts == 1 ? w("1 conflict", "1 Konflikt") : nil, warn: true)
@@ -124,7 +132,7 @@ struct TodayContent: View {
         let d = today?.deploys
         var parts: [(String, Color?)] = []
         if let d, full || d.failed > 0 { parts.append((w("\(d.failed) failed", "\(d.failed) fehlgeschlagen"), d.failed > 0 ? .red : nil)) }
-        if full || parts.isEmpty { parts.append((snap.building == 1 ? w("1 building now", "1 baut gerade") : w("\(snap.building) building now", "\(snap.building) bauen gerade"), snap.building > 0 ? .blue : nil)) }
+        if !stale, full || parts.isEmpty { parts.append((snap.building == 1 ? w("1 building now", "1 baut gerade") : w("\(snap.building) building now", "\(snap.building) bauen gerade"), snap.building > 0 ? .blue : nil)) }
         return TodayTile(title: w("Deploys", "Deploys"), icon: "paperplane.fill", tint: .green,
                          value: num(d?.live), unit: w("live", "live"), parts: parts)
     }
