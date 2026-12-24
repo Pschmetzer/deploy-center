@@ -118,7 +118,15 @@ struct DetailStatusSection: View {
                         .accessibilityValue(DetailStatus.prCountSpoken(n, capped: p.openPRsCapped))
                 }
             }
-            // One clock for the three times, so they move together.
+            // The number up here, the commits themselves further down.
+            if p.changed, let n = p.pendingCommits, n > 0 {
+                let row = LabeledContent(L("Waiting commits", "Wartende Commits"), value: "\(n)" + (p.pendingCapped ? "+" : ""))
+                if let showPending, p.pendingTitles?.isEmpty == false {
+                    Button(action: showPending) { row.foregroundStyle(Color.primary) }
+                        .accessibilityHint(L("Shows the waiting commits", "Zeigt die wartenden Commits"))
+                } else { row }
+            }
+            // One clock for the times, so they move together.
             let finished = p.building || p.failed ? nil : DetailCommits.lastFinished(records)
             if (p.oldestPendingAt != nil && p.changed) || p.liveAt != nil || ((p.building || p.failed) && p.latestAt != nil) || finished != nil {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
@@ -128,6 +136,10 @@ struct DetailStatusSection: View {
                     }
                     if let d = p.liveAt { timeRow(L("Live for", "Live seit"), d, now: ctx.date) }
                     if p.building || p.failed, let d = p.latestAt { timeRow(L("Last build began", "Letzter Build begann"), d, now: ctx.date) }
+                    // Since the first failure no good deploy followed, from the history read before.
+                    if p.failed, let d = PhoneHealth.outages([p], history: { _ in records }, now: ctx.date).first?.since {
+                        timeRow(L("Failing for", "Fehlerhaft seit"), d, now: ctx.date)
+                    }
                     // After a build that went through: when it ended and how long it took (B480).
                     if let f = finished {
                         let ago = ctx.date.timeIntervalSince(f.at) < 60 ? L("just now", "gerade eben") : L("\(DetailStatus.span(ctx.date.timeIntervalSince(f.at))) ago", "vor \(DetailStatus.span(ctx.date.timeIntervalSince(f.at)))")
