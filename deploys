@@ -731,7 +731,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ "$forced" = 1 ] && [ "${args[0]:-}" != main-check ] && { [ -z "${force_reason// /}" ] || [ "${force_reason:0:1}" = - ]; }; then   # main-check starts nothing
-  die '--force needs a reason. Say why with --force: --force "hotfix for the login page"'
+  die_usage '--force needs a reason. Say why with --force: --force "hotfix for the login page"'
 fi
 if [ "$json" = 1 ]; then
   if is_provider "${args[0]:-}"; then

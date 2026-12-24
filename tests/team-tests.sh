@@ -538,9 +538,9 @@ expect "approved on an issue: started" "$rc" "0"
 
 fresh; : > "$CALLS"
 out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --force 2>&1)"; rc=$?
-expect "--force without a reason is refused" "$rc:$(echo "$out" | grep -c 'needs a reason')" "1:1"
+expect "--force without a reason is refused" "$rc:$(echo "$out" | grep -c 'needs a reason')" "2:1"
 out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --force "  " 2>&1)"; rc=$?
-expect "--force with a blank reason is refused" "$rc" "1"
+expect "--force with a blank reason is refused" "$rc" "2"
 out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --force "hotfix for the outage" 2>&1)"; rc=$?
 expect "--force with a reason: started" "$rc:$(grep -c 'vercel POST sha=bbbb222' "$CALLS")" "0:1"
 expect "--force is journaled with its reason" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.reason) \(.need) \(.approvals | length)"')" "forced hotfix for the outage 1 0"
