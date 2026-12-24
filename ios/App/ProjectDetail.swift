@@ -85,7 +85,8 @@ struct ProjectDetail: View {
         .refreshable { await store.refreshByHand(); refreshes += 1 }
         // The deploy gate is asked as soon as a waiting project is shown, so a lock shows before the tap. Reads only.
         .task(id: p.key + (p.headSha ?? "") + "\(refreshes)") {
-            if p.changed && p.deployable && RateGate.until == nil { await store.precheckDeploy(p) }
+            // Without the audit log's write probe: the question and the tap still make it.
+            if p.changed && p.deployable && RateGate.until == nil { await store.precheckDeploy(p, checkLog: false) }
         }
         // The pull is felt when it ends: an error when this project's provider could not be read.
         .sensoryFeedback(trigger: refreshes) { _, _ -> SensoryFeedback? in
@@ -112,7 +113,9 @@ struct ProjectDetail: View {
         let hidden = PhoneStore.hideNames
         a.title = hidden ? NameMask.alias(p.key) : p.shownName
         // The commit goes along: the other device asks only when that one still waits.
-        a.userInfo = ["project": p.key].merging(p.headSha.map { ["sha": $0] } ?? [:]) { a, _ in a }
+        var info = ["project": p.key]
+        if let sha = p.headSha { info["sha"] = sha }
+        a.userInfo = info
         a.isEligibleForHandoff = true; a.isEligibleForSearch = false
         // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
         a.webpageURL = hidden ? nil : p.dashboardURL
