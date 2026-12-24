@@ -164,6 +164,28 @@ compliance_write() {   # compliance_write <file>: stdin into a 0600 file
 
 compliance_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
+# compliance_github <dir> <since YYYY-MM-DD>: the two files that need GitHub, left out without gh or with
+# DEPLOYS_NO_GITHUB: the branch protection of each repo as it is now, and the commits that changed a team file since
+# then. Prints the names written.
+compliance_github() {
+  local d="$1" since="$2" out r p c rows="[]"
+  [ -z "${DEPLOYS_NO_GITHUB:-}" ] && command -v gh >/dev/null 2>&1 || return 0
+  # Exit 1 only says that a branch is unprotected or unreadable: the report is evidence either way.
+  if out="$("$SELF" branch-protection --exit-zero --json 2>/dev/null)" && jq -e '.repos' >/dev/null 2>&1 <<<"$out"; then
+    jq . <<<"$out" | compliance_write "$d/branch-protection.json" && echo branch-protection.json
+  fi
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    for p in deploy-center.json .deploy-center.json; do
+      c="$(gh api "repos/$r/commits?path=$p&since=${since}T00:00:00Z&per_page=100" \
+        --jq '[.[] | {sha: .sha, at: .commit.committer.date, by: (.author.login // .commit.author.name), title: (.commit.message | split("\n")[0])}]' 2>/dev/null)" || c=null
+      # An unreadable repo is named with commits null: not the same as no change.
+      rows="$(jq -c --arg r "$r" --arg p "$p" --argjson c "${c:-null}" 'if $c == [] then . else . + [{repo: $r, path: $p, commits: $c}] end' <<<"$rows")"
+    done
+  done < <(team_repo_list)
+  jq . <<<"$rows" | { if declare -F af_mask >/dev/null; then af_mask; else cat; fi; } | compliance_write "$d/team-file-changes.json" && echo team-file-changes.json
+}
+
 compliance_evidence() {
   local dir="" days=90 size=10 seed="" since eff tj g f out extra="" tar=""
   while [ "$#" -gt 0 ]; do
@@ -202,6 +224,7 @@ compliance_evidence() {
       split("\n")[] | fromjson? | select(type == "object") | select((ts // 0) >= $since)' < <(audit_all journal) \
     | compliance_sample_from "$seed" "$size" "$tj" "$g" | compliance_write "$dir/sample.csv"
   ! declare -F change_evidence >/dev/null || extra="$(change_evidence "$dir" "$days")"
+  extra="$extra $(compliance_github "$dir" "$since")"
   {
     echo "Deploy Center evidence, written $(date -u +%Y-%m-%dT%H:%M:%SZ) for the $days day(s) since $since."
     echo "A help for an audit, not a certification. Nothing here holds a key; reasons and details are masked."
