@@ -1236,6 +1236,22 @@ during_fetch "cp \"$tmp/lsof.busy\" \"$tmp/bin/lsof\""; expect "repo-copies: a p
 rm -f "$tmp/bin/git"
 calm_ps
 
+# derived-data: DerivedData listed by project; --yes takes the folders of projects that are gone, --only one folder,
+# nothing while Xcode or a build runs.
+printf '#!/bin/bash\n' > "$tmp/bin/ps"
+DD="$HOME/Library/Developer/Xcode/DerivedData"; rm -rf "$DD"; mkdir -p "$tmp/dd src/Live.xcodeproj" "$DD/ModuleCache.noindex"
+dd_make() { fill "$DD/$1" 100; printf '<plist version="1.0"><dict>\n<key>WorkspacePath</key>\n<string>%s</string>\n</dict></plist>\n' "$2" > "$DD/$1/info.plist"; }
+dd_make Live-abc "$tmp/dd src/Live.xcodeproj"; dd_make Gone-def "$tmp/nowhere/Gone.xcworkspace"; dd_make Away-ghi "/Volumes/no-such-drive/Away.xcodeproj"
+dd_left() { ls "$DD" | tr '\n' ' '; }
+expect "derived-data: listed by project, gone ones marked" "$(json=1 cli disk clear derived-data --json | jq -r '[.items[] | "\(.name)=\(.gone)"] | sort | join(",")')" "Away=false,Gone=true,Live=false"
+expect "derived-data: the list deletes nothing" "$(dd_left)" "Away-ghi Gone-def Live-abc ModuleCache.noindex "
+long_ps /usr/bin/xcodebuild
+expect "derived-data: not while xcodebuild runs" "$(cli disk clear derived-data --yes >/dev/null 2>&1 && echo ran || echo refused) $(dd_left)" "refused Away-ghi Gone-def Live-abc ModuleCache.noindex "
+printf '#!/bin/bash\n' > "$tmp/bin/ps"
+expect "derived-data: an empty or unknown folder is refused" "$(cli disk clear derived-data --yes --only '' >/dev/null 2>&1 && echo ran || echo refused) $(cli disk clear derived-data --yes --only ../Live-abc >/dev/null 2>&1 && echo ran || echo refused)" "refused refused"
+expect "derived-data: --yes takes only projects that are gone" "$(json=1 cli disk clear derived-data --yes --json | jq -c '{ok, count}') $(dd_left)" '{"ok":true,"count":1} Away-ghi Live-abc ModuleCache.noindex '
+cli disk clear derived-data --yes --only Live-abc >/dev/null 2>&1
+expect "derived-data: --only takes that one" "$(dd_left)" "Away-ghi ModuleCache.noindex "
 calm_ps
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"

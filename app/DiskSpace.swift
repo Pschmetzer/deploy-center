@@ -195,6 +195,7 @@ enum DiskText {
         case "media-caches": return L("Render files and previews (Final Cut Pro, Lightroom)", "Render-Dateien und Vorschauen (Final Cut Pro, Lightroom)")
         case "dev-caches": return L("Developer caches (Gradle, Cargo, Go, Xcode)", "Entwickler-Caches (Gradle, Cargo, Go, Xcode)")
         case "android-avds": return L("Android virtual devices", "Virtuelle Android-Geräte")
+        case "derived-data": return L("Xcode DerivedData by project", "Xcode DerivedData je Projekt")
         case "dedupe": return L("Identical files in node_modules and worktrees", "Gleiche Dateien in node_modules und Worktrees")
         case "compress": return L("Projects untouched for 30 days (compress)", "Seit 30 Tagen unberührte Projekte (komprimieren)")
         case "archive-projects": return L("Projects untouched for 60 days, all pushed (archive)", "Seit 60 Tagen unberührte, ganz gepushte Projekte (archivieren)")
@@ -220,7 +221,7 @@ enum DiskText {
     /// Categories with their own delete button (`deploys disk clear <id>`).
     static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "installers", "app-leftovers", "mail-downloads", "ios-leftovers", "xcode-archives", "logs", "media-caches", "repo-copies", "app-copies", "dev-caches"]
     /// Ids that are only listed (`deploys disk clear <id> --json`): a "Show …" button opens the list (DiskListSheet).
-    static let listed: Set<String> = ["ios-backups", "ai-models", "android-avds"]
+    static let listed: Set<String> = ["ios-backups", "ai-models", "android-avds", "derived-data"]
     /// Ids that move to the Trash instead of deleting.
     static let toTrash: Set<String> = ["installers", "app-leftovers", "xcode-archives", "ios-backups"]
     /// Clear ids that change no file a program sees (they share or compress blocks): their button does not say "Delete".
@@ -293,6 +294,7 @@ enum DiskText {
         case "media-caches": return L("Of libraries and catalogs untouched for a while (30 days by default); the app makes them again", "Von Mediatheken und Katalogen, eine Weile unberührt (Standard 30 Tage); die App erzeugt sie neu")
         case "dev-caches": return L("Downloaded or made again by the next build", "Kommt mit dem nächsten Build wieder")
         case "android-avds": return L("Only shown; one at a time, after a question", "Nur angezeigt; einzeln, nach einer Rückfrage")
+        case "derived-data": return L("Only shown; you pick what goes, after a question", "Nur angezeigt; du wählst, was geht, nach einer Rückfrage")
         case "dedupe": return L("Same bytes become APFS clones; every file stays usable", "Gleiche Bytes werden APFS-Klone; jede Datei bleibt nutzbar")
         case "compress": return L("Transparent APFS compression; estimated, files stay usable", "Transparente APFS-Kompression; geschätzt, Dateien bleiben nutzbar")
         case "archive-projects": return L("Everything pushed; .env backed up; deploys disk restore brings one back", "Alles gepusht; .env gesichert; deploys disk restore holt eins zurück")
@@ -528,7 +530,7 @@ final class DiskModel: ObservableObject {
         }
     }
 
-    static let slowChecks = ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "installers", "app-leftovers", "mail-downloads", "ios-leftovers", "xcode-archives", "ios-backups", "logs", "ai-models", "media-caches", "repo-copies", "app-copies", "dev-caches", "android-avds"]
+    static let slowChecks = ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "installers", "app-leftovers", "mail-downloads", "ios-leftovers", "xcode-archives", "ios-backups", "logs", "ai-models", "media-caches", "repo-copies", "app-copies", "dev-caches", "android-avds", "derived-data"]
 
     /// One slow category, measured again.
     func check(_ id: String) async {

@@ -8,6 +8,7 @@
 #   deploys disk clear hf-old|media-caches|dev-caches|android-avds   old Hugging Face revisions, media and build tool caches, Android virtual devices: lib/diskapps.sh
 #   deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-archives|ios-backups|logs|ai-models
 #                                              installers, data of removed apps, Mail, iOS, logs, AI models: lib/diskjunk.sh
+#   deploys disk clear derived-data [--yes]    DerivedData by project; --yes takes those of removed projects: lib/diskextra.sh
 #   deploys disk clear compress [--yes]        transparent APFS compression of projects idle for 30 days: lib/diskcompress.sh
 #   deploys disk clear archive-projects [--yes] | disk restore [<name>]   idle, fully pushed checkouts: lib/diskarchive.sh
 #   deploys disk clear repo-copies|app-copies [--yes]   extra clones of a repo, folders of old app copies: lib/diskcopies.sh
@@ -644,7 +645,7 @@ disk_map_bg() { disk_detach "$DISK_DIR/map.log" disk map --refresh; }
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes installers app-leftovers mail-downloads ios-leftovers xcode-archives ios-backups logs ai-models repo-copies app-copies dev-caches android-avds"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes installers app-leftovers mail-downloads ios-leftovers xcode-archives ios-backups logs ai-models repo-copies app-copies dev-caches android-avds derived-data"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
@@ -710,7 +711,7 @@ disk_clear_run() {
 disk_clear_main() {
   local id="" yes=0 a rep kb before after freed
   # lib/diskjunk.sh: installers, app leftovers, Mail, iOS, logs (through disk_clear_more), backups and AI models.
-  case " $* " in *" ios-backups "*) disk_ios_backups_main "$@"; return ;; *" android-avds "*) disk_avds_main "$@"; return ;; *" ai-models "*) disk_ai_models_main "$@"; return ;; esac
+  case " $* " in *" ios-backups "*) disk_ios_backups_main "$@"; return ;; *" android-avds "*) disk_avds_main "$@"; return ;; *" derived-data "*) disk_dd_main "$@"; return ;; *" ai-models "*) disk_ai_models_main "$@"; return ;; esac
   for a in "$@"; do case "$a" in -*) ;; *) if declare -F disk_junk_is >/dev/null && disk_junk_is "$a"; then disk_clear_more "$@"; return; fi ;; esac; done
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]" ;; *) id="$a" ;; esac; done
   case " $DISK_CLEAR_IDS " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]"
