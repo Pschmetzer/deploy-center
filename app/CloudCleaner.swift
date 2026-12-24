@@ -364,14 +364,14 @@ struct CloudCleanerRow: Decodable, Equatable {
         guard !busy else { return "busy" }
         running = id
         defer { running = nil }
-        let res: String? = await withPage(id) { page, scan in
+        let res: (answer: String, title: String)? = await withPage(id) { page, scan in
             let title = scan.rows.first { $0.id == session }?.title ?? ""
-            return await page.archive(session, title: title)
+            return (await page.archive(session, title: title), title)
         }
-        if res == "archived" {
-            append([.init(at: Date().timeIntervalSince1970, account: id, session: session, title: "", action: "archived")])
+        if let res, res.answer == "archived" {
+            append([.init(at: Date().timeIntervalSince1970, account: id, session: session, title: res.title, action: "archived")])
         }
-        return res ?? (state.accounts[id]?.lastError ?? "error")
+        return res?.answer ?? (state.accounts[id]?.lastError ?? "error")
     }
 
     /// What the last scan saw, for checking the page rules from the shell: cloud-cleaner-scan.json.
