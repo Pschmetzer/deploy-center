@@ -204,6 +204,11 @@ extension PhoneStore {
             await Notes.keep(e.text, project: e.key, id: e.id)
         }
         events.removeAll { !wanted($0, quiet: quiet) }
+        // A Focus set to "Mute all": into the history, except a failure while on call.
+        if FocusNotes.muteAll() {
+            for e in events where !(onCall && e.id.hasPrefix("failed:")) { await Notes.keep(e.text, project: e.key == "feed" ? nil : e.key, id: e.id) }
+            events.removeAll { !(onCall && $0.id.hasPrefix("failed:")) }
+        }
         // Once per deploy, marked only when it is really told. Every note of the feed: its id names the day, month or step.
         events.removeAll { e in e.key == "feed" && (Notes.muted || !FeedNotes.take(e.id)) }
         events.removeAll { e in e.id.hasPrefix("reminder:") && (Notes.muted || !FailureReminder.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
@@ -216,7 +221,11 @@ extension PhoneStore {
         d.set(Date(), forKey: RefreshPlan.changedKey)
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
         // Many: one summary that says how many more there are.
-        if events.count <= 3 {
+        // Failures close together, or several with hidden names, are one note too; on call each failure stays its own.
+        let failures = events.filter { $0.id.hasPrefix("failed:") }.count
+        let burst = failures > 0 && !onCall ? FailureBurst.record(failures) : 0
+        let combine = !onCall && (burst >= FailureBurst.threshold || (PhoneStore.hideNames && events.count > 1))
+        if events.count <= 3 && !combine {
             let causeBy = Date().addingTimeInterval(5)    // for all of them together
             for e in events {
                 let p = projects.first { $0.key == e.key }
@@ -230,8 +239,13 @@ extension PhoneStore {
             }
         } else {
             let more = events.count - 3
-            await Notes.post(events.prefix(3).map(\.text).joined(separator: " · ") + " · " + L("+\(more) more", "+\(more) weitere"),
-                             project: nil, id: "summary", news: true, inbox: false)
+            let head = burst >= FailureBurst.threshold ? L("\(burst) failures in 5 minutes: ", "\(burst) Fehler in 5 Minuten: ") : ""
+            let tail = more > 0 ? " · " + L("+\(more) more", "+\(more) weitere") : ""
+            // With hidden names the note says how many, never which.
+            let count = max(burst, failures)
+            let hidden = count > 1 ? L("\(count) projects failed. Open the app.", "\(count) Projekte fehlgeschlagen. App öffnen.") : nil
+            await Notes.post(head + events.prefix(3).map(\.text).joined(separator: " · ") + tail,
+                             project: nil, id: "summary", news: true, inbox: false, hiddenBody: hidden)
             // The history holds each one, also those behind "+N more". Muted ones are kept above.
             if !Notes.muted { for e in events { await Notes.keep(e.text, project: e.key == "feed" ? nil : e.key, id: e.id) } }
         }

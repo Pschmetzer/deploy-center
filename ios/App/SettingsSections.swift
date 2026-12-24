@@ -314,6 +314,15 @@ extension SettingsView {
                 Label(L("Notifications are off for Deploy Center.", "Mitteilungen sind für Deploy Center aus."), systemImage: "bell.slash").foregroundStyle(Color.warningText)
                 Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { openSettings() }
             }
+            // A note that does not arrive: send one and say what iOS would do with it.
+            if notify {
+                Button(L("Send a test notification", "Test-Mitteilung senden")) { Task { await testNote() } }
+                ForEach(noteCheck, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                if notesSummarized && noteCheck.isEmpty {
+                    Label(L("Notes arrive in the scheduled summary, not at once.", "Mitteilungen kommen in der geplanten Zusammenfassung an, nicht sofort."), systemImage: "clock.badge")
+                        .foregroundStyle(Color.warningText)
+                }
+            }
             if notify {
                 adaptive(Picker(L("Notify about", "Mitteilen bei"), selection: $failuresOnly) {
                     Text(L("Waiting and failures", "Wartendem und Fehlern")).tag(false)

@@ -248,6 +248,13 @@ enum CostLogic {
         return L("Builds yesterday: \(m)", "Builds gestern: \(m)")
     }
 
+    /// Today's build cost for the evening note; nil when unknown or the feed is not of the day it is read.
+    static func today(_ f: PhoneFeed, shownAt: Date, timeZone: TimeZone = .current) -> String? {
+        guard f.today(at: shownAt, timeZone: timeZone) != nil, let last = f.costs?.perDayUsd?.last, let v = clean(last) else { return nil }
+        let m = money(v, currency: f.costs?.currency)
+        return L("Builds today: \(m)", "Builds heute: \(m)")
+    }
+
     /// The last day of the month: time for the admin to look at the bill.
     static func monthEnd(_ now: Date, calendar: Calendar = .current) -> Bool {
         guard let next = calendar.date(byAdding: .day, value: 1, to: now) else { return false }

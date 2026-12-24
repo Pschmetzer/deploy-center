@@ -362,6 +362,23 @@
         }
       }
     },
+    "Mute all": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles stumm"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute all"
+          }
+        }
+      }
+    },
     "Follow a build": {
       "extractionState": "manual",
       "localizations": {

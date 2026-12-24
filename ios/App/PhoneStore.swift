@@ -463,6 +463,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         loading = false
         await MorningSummaryNote.schedule(projects, demo: demo)
         await EveningSummaryNote.schedule(projects, demo: demo)
+        await FreezeNote.schedule(feed, demo: demo)
         if !inBackground { followForeignBuilds() }
         return lastLoadComplete
     }
