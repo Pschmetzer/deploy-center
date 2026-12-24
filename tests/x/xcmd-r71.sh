@@ -80,6 +80,15 @@ o="$(DEPLOYS="$tmp/hist" bash integrations/alfred/deploys-rollback.sh "web " | j
 has "alfred rollback: the live one is production" "$o" "aaaaaaa"
 has "alfred rollback: and goes back to the one before" "$o" "Would go back to: bbbbbbb"
 
+# statuspage/push.sh: the phase decides; a queued or building one is left alone.
+printf '#!/bin/bash\necho %s\n' "'"'[{"name":"a","platform":"amplify","phase":"ready","lastState":"SUCCEED"},{"name":"d","platform":"digitalocean","phase":"ready","lastState":"ACTIVE"},{"name":"c","platform":"cloudflare","phase":"ready","lastState":"deploy:success"},{"name":"f","platform":"koyeb","phase":"failed","lastState":"STOPPED"},{"name":"q","platform":"render","phase":"queued","lastState":"created"}]'"'" > "$tmp/pushcli"; chmod +x "$tmp/pushcli"
+printf '%s' '{"provider":"statuspage","page":"pg1","components":{"a":"c1","d":"c2","c":"c3","f":"c4","q":"c5"}}' > "$tmp/push.json"
+o="$(DEPLOYS="$tmp/pushcli" bash integrations/statuspage/push.sh --config "$tmp/push.json" 2>&1)"
+for n in a d c; do has "push: a ready one is operational ($n)" "$o" "would set $n ("; done
+expect "push: all three ready ones go to operational" "$(grep -c 'to operational' <<<"$o")" "3"
+has "push: a failed phase is an outage" "$o" "would set f (c4) to partial_outage"
+expect "push: a queued one is left alone" "$(grep -c 'would set q ' <<<"$o")" "0"
+
 # approve-deploy.yml: both platforms of a name approved is fine; one of two is refused.
 both() { jq -nr --argjson req "$1" --argjson list "$2" "$(sed -n "/both=\"\$(echo \"\$list\" | jq -r --argjson req \"\$req\" '/,/' --argjson list/p" integrations/digest/examples/approve-deploy.yml | sed "1s/.*jq -r --argjson req \"\$req\" '//; \$s/' --argjson list.*//")"; }
 l='[{"name":"web","platform":"vercel"},{"name":"web","platform":"render"}]'
