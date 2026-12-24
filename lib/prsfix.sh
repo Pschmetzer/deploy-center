@@ -224,6 +224,25 @@ prs_claude_probe() {
   if [ "$(jq -r .ok <<<"$rec")" = true ]; then PRS_CLAUDE=ok
   else why="$(jq -r '.why' <<<"$rec")"; PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"; fi
 }
+# prs_claude_down_text <PRS_CLAUDE>: the notification in one language (German when disk_de says so), with the real
+# reason: at its limit, signed out, or no answer.
+prs_claude_down_text() {
+  local why="${1#Claude is not available: }" kind=none
+  case "$why" in *"no answer"*) kind=none ;; *[Ll]imit*) kind=limit ;; *[Ss]igned\ out*|*[Ll]ogin*|*[Ll]ogged\ in*|*[Ll]og\ in*|*[Aa]uth*|*[Ss]ign\ in*) kind=out ;; esac
+  if declare -F disk_de >/dev/null && disk_de; then
+    case "$kind" in
+      limit) echo "Claude im Limit: Konflikte warten. In Deploy Center unten auf das Konto klicken und mit einem anderen anmelden." ;;
+      out) echo "Claude ist abgemeldet: Konflikte warten. In Deploy Center unten auf das Konto klicken und anmelden." ;;
+      *) echo "Claude antwortet nicht: Konflikte warten. In Deploy Center unten auf das Konto klicken." ;;
+    esac
+  else
+    case "$kind" in
+      limit) echo "Claude is at its limit. Conflicts wait. Click your account in Deploy Center to sign in to another one." ;;
+      out) echo "Claude is signed out. Conflicts wait. Click your account in Deploy Center to sign in." ;;
+      *) echo "Claude gave no answer. Conflicts wait. Click your account in Deploy Center to check it." ;;
+    esac
+  fi
+}
 # prs_claude_down: true (and the reason in PRS_CLAUDE) when the CLI does not answer: signed out or at its limit.
 # Asked once per pass and in this shell (not in $(...)), so a pass without Claude skips its resolves and fixes
 # instead of counting them as failed. A notification says so, at most every 6 hours.
@@ -237,7 +256,7 @@ prs_claude_down() {
     local f now; f="$(prs_claude_file)"; now="$(prs_now)"
     if [ "$PRS_CLAUDE" != ok ] && ! jq -e --argjson now "$now" '(.notified // 0) > $now - 21600' "$f" >/dev/null 2>&1; then
       jq -c --argjson now "$now" '.notified = $now' "$f" > "$f.$$" && mv -f "$f.$$" "$f"
-      af_notify "${PRS_CLAUDE}. Conflicts wait. Click your account in Deploy Center to sign in to another one. / Claude im Limit: Konflikte warten. In Deploy Center unten auf das Konto klicken und mit einem anderen anmelden." >/dev/null
+      af_notify "$(prs_claude_down_text "$PRS_CLAUDE")" >/dev/null
     fi
   fi
   [ "$PRS_CLAUDE" != ok ]
@@ -482,14 +501,22 @@ prs_gh_merge() {  # <row json> <repo>
   local m out pr oid; m="$(prs_merge_method "$1")"; pr="$(jq -r .pr <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
   local rc=0; out="$(gh pr merge "$pr" --repo "$2" "--$m" --match-head-commit "$oid" </dev/null 2>&1)" || rc=$?
   [ "$rc" != 0 ] || { echo "$m"; return 0; }
-  # No answer in time: the merge may have gone through, so GitHub is asked before it counts as refused.
-  if [ "$rc" = 124 ] && [ "$(gh api "repos/$2/pulls/$pr" --jq .merged </dev/null 2>/dev/null)" = true ]; then echo "$m"; return 0; fi
+  # No answer in time or a dropped connection: the merge may have gone through, so GitHub is asked before it counts as
+  # refused. If it did not, the answer starts with "network: ": no attempt, the next pass tries again.
+  local net=0
+  if [ "$rc" = 124 ]; then net=1; else case "$out" in *"connection reset"*|*"read tcp"*|*"i/o timeout"*|*"timed out"*|*"context deadline exceeded"*|*"unexpected EOF"*|*"HTTP 502"*|*"HTTP 503"*|*"HTTP 504"*|*"Bad Gateway"*|*"Service Unavailable"*|*"could not resolve"*|*"connection refused"*) net=1 ;; esac; fi
+  if [ "$net" = 1 ]; then
+    if [ "$(gh api "repos/$2/pulls/$pr" --jq .merged </dev/null 2>/dev/null)" = true ]; then echo "$m"; return 0; fi
+    printf 'network: %s' "$out"; return 1
+  fi
   case "$out" in
     *[Ll]"inear history"*|*"erge commits are not allowed"*|*"must not contain merge commits"*)
       if [ "$m" = merge ] && jq -e '.methods | index("squash")' >/dev/null <<<"$1"; then
         if out="$(gh pr merge "$pr" --repo "$2" --squash --match-head-commit "$oid" </dev/null 2>&1)"; then echo squash; return 0; fi
       fi ;;
   esac
+  # Part of a native GitHub stack: only GitHub's own merge takes it. Said so, with no new tries (see prs_stack_refused).
+  case "$out" in *"part of a stack"*|*"in a stack"*|*"stacked pull request"*) printf 'stack: part of a stack, merge it in GitHub: %s' "$out"; return 1 ;; esac
   printf '%s' "$out"; return 1
 }
 
@@ -507,6 +534,7 @@ prs_train_merge() {  # <row json> <repo> <sha>: merges the row at <sha>; 0 when 
     i=$((i + 1)); [ "$i" -lt "$tries" ] || break
     sleep "$wait"
   done
+  if [ "${out#network: }" != "$out" ]; then prs_skip "$1" "GitHub did not answer the merge (network); the next pass tries again"; return 1; fi
   prs_event merge "$1" failed "gh pr merge: $(printf '%s' "$out" | head -1 | cut -c1-160) (merge train)"; return 1
 }
 # prs_train_prepare <row json> <repo>: the base merged into the branch (pushed when it changed); the head to merge is
@@ -641,6 +669,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     fi
     if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
+    elif [ "${why#network: }" != "$why" ]; then prs_skip "$row" "GitHub did not answer the merge (network); the next pass tries again"
     else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
   done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
 
