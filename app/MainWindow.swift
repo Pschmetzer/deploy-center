@@ -27,7 +27,12 @@ extension Color {
     /// "Live", "merged", a clean deploy: green, or blue in Settings → General → "Colour-blind
     /// friendly" (FEA-128), so it never hangs on telling red from green. Red stays red; the
     /// symbols (checkmark, octagon) differ as well.
-    static var good: Color { UserDefaults.standard.bool(forKey: colorBlindKey) ? Color(red: 0.0, green: 0.45, blue: 0.70) : .green }
+    static var good: Color { UserDefaults.standard.bool(forKey: colorBlindKey) ? Color(red: 0.0, green: 0.45, blue: 0.70) : Color(nsColor: goodGreen) }
+    /// Darker than the system green in light mode, which is hard to read there as text (≥ 4.5:1 on white).
+    static let goodGreen = NSColor(name: nil) { a in
+        a.bestMatch(from: [.darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua]) != nil
+            ? .systemGreen : NSColor(srgbRed: 0.10, green: 0.50, blue: 0.20, alpha: 1)
+    }
     static let colorBlindKey = "colorBlind"
 }
 

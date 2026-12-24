@@ -11,3 +11,4 @@
 - `deploys project-budget set group:<name> 15` puts one monthly warning line on all members of a group, for a client.
 - In the first seven days the menu's tip names a step this Mac has not taken yet (check path, budget, auto-deploy).
 - In the usual order, paused projects and those of unknown state are folded away at the bottom of the list.
+- Green status text is darker in light mode, so it can be read.

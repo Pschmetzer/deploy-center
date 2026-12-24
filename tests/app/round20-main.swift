@@ -1,12 +1,20 @@
 // App tests: round 20 (app), the main window (docs/IDEEN-20-app.md). Called from tests/app/main.swift.
 
 import AppKit
+import SwiftUI
 
 @MainActor func suite_round20_main() {
     // 9: the list as Markdown.
     var f = failedItem(); f.lastAt = Date(timeIntervalSince1970: 1_000)
     var w = item(.render, changed: true, commits: 2); w.lastAt = Date(timeIntervalSince1970: 1_000)
     let lines = ListMarkdown.text([f, w]).components(separatedBy: "\n")
+    // Green text is readable in light mode.
+    NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance {
+        guard let c = Color.goodGreen.usingColorSpace(.sRGB) else { return expect("green resolves", false, true) }
+        let lin: (CGFloat) -> Double = { v in v <= 0.04045 ? Double(v) / 12.92 : pow((Double(v) + 0.055) / 1.055, 2.4) }
+        let l = 0.2126 * lin(c.redComponent) + 0.7152 * lin(c.greenComponent) + 0.0722 * lin(c.blueComponent)
+        expect("green on white at least 4.5:1", 1.05 / (l + 0.05) >= 4.5, true)
+    }
     var p = item(.render, changed: false, commits: 0); p.paused = true
     expect("a paused row is folded away", ParkedRows.arranged([p, w], show: false, pinned: { _ in false }).count, 1)
     expect("shown, it sits at the bottom", ParkedRows.arranged([p, w], show: true, pinned: { _ in false }).last?.paused, true)

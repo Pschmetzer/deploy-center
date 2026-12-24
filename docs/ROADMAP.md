@@ -1471,7 +1471,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Projekt-Detailseite: Domains, Repo, Branch, letzte 10 Deploys, Umgebung. (schon da: ProjectDetail)
 - [x] Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …"). (schon da: der Simulator-Schritt im Erststart zeigt die Pushes am Tag)
 - [x] Logos als Fallback über den GitHub-Avatar der Organisation.
-- Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
+- [x] Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
 - Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen.
 - Plattform-übergreifende Projekt-ID in der Mac-App, erst nötig wenn ein dritter Anbieter dazukommt (app/)
 - [x] Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh)
