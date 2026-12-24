@@ -72,6 +72,10 @@ struct Row: View {
     @AppStorage("compactRows") private var compact = false
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColour
 
+    static func progress(seconds: Int, usualMinutes: Int) -> Double {
+        min(max(Double(seconds) / Double(max(1, usualMinutes) * 60), 0), 0.95)
+    }
+
     /// The colours of the row menu's "Colour" (ProjectColor).
     static func tagColor(_ name: String) -> Color { ProjectColor(name: name).color }
     static func tagName(_ name: String) -> String { ProjectColor(name: name).label }
@@ -783,6 +787,10 @@ struct Row: View {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         // A clock that is a little off must not show "-1:-1".
                         let secs = max(0, Int(ctx.date.timeIntervalSince(start)))
+                        if let u = usualMinutes, u > 0 {
+                            // How far along against the usual time; it stops short of full, the build says when it is done.
+                            ProgressView(value: Self.progress(seconds: secs, usualMinutes: u)).frame(width: 60).accessibilityHidden(true)
+                        }
                         Text("\(s) · \(Self.clock(secs))"
                              + (usualMinutes.map { L(" (usually ~\($0) min)", " (meist ~\($0) Min)") } ?? ""))
                             .font(.caption.monospacedDigit())

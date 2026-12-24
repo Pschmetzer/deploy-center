@@ -400,7 +400,7 @@ struct QuickFilterBar: View {
             // The person's own groups (project menu → Group): a click filters, a dropped row joins the group.
             ForEach(ProjectGroups.names(), id: \.self) { g in
                 let on = SearchQuery(search).group == g.lowercased()
-                chip(title: g, symbol: "folder", count: nil, on: on,
+                chip(title: g, symbol: "folder.fill", tint: ProjectColor(name: ProjectGroups.colorName(g)).color, count: nil, on: on,
                      help: L("Shows only this group; drop a row here to add it", "Zeigt nur diese Gruppe; eine hierher gezogene Zeile kommt in die Gruppe")) {
                     search = SearchQuery.toggled(search, "group:" + g.lowercased())
                 }
@@ -420,10 +420,10 @@ struct QuickFilterBar: View {
         SearchQuery(search).platform != nil || !ProjectGroups.names().isEmpty || QuickFilter.allCases.contains { $0.count(in: items) > 0 || $0.active(in: search) }
     }
 
-    private func chip(title: String, symbol: String, count: Int?, on: Bool, help: String, action: @escaping () -> Void) -> some View {
+    private func chip(title: String, symbol: String, tint: Color? = nil, count: Int?, on: Bool, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                Image(systemName: symbol).accessibilityHidden(true)
+                Image(systemName: symbol).foregroundStyle(tint ?? .primary).accessibilityHidden(true)
                 Text(title)
                 if let count, count > 0 { Text("\(count)").monospacedDigit().foregroundStyle(.secondary) }
             }

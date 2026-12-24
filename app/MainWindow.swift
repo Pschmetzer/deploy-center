@@ -295,7 +295,7 @@ struct ContentView: View {
             all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: store.searchMarks($0, journal)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
-        let pins = all.filter { store.isPinned($0) }
+        let pins = PinOrder.sorted(all.filter { store.isPinned($0) }, order: PinOrder.parse(pinOrder), key: Store.key)
         let rest = all.filter { !store.isPinned($0) }
         let byName: (Item, Item) -> Bool = { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         switch sortOrder {
@@ -340,6 +340,7 @@ struct ContentView: View {
 
     /// How the list is sorted, remembered. "waiting" is the usual order.
     @AppStorage("sortOrder") private var sortOrder = "waiting"
+    @AppStorage(PinOrder.key) private var pinOrder = ""
     @AppStorage("showParked") private var showParked = false
 
     @ViewBuilder private var sortChoices: some View {
@@ -625,6 +626,8 @@ struct ContentView: View {
             }
             .padding(20).frame(width: 400)
         }
+        .modifier(RepoDrop(unlinked: { store.observer ? [] : store.allItems.filter { !$0.deployable && $0.repo == nil && !store.isHidden($0) } },
+                           link: { i, repo in linkRepoText = repo; linkRepoError = nil; linkRepoItem = i }))
         .nightlyCard()
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
         .whatsNewSheet()
@@ -1639,7 +1642,7 @@ struct ContentView: View {
             }
             .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if scopes.contains(where: { store.loading.contains($0) }) && scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
-            ProgressView(L("Loading \(scopes.map(\.rawValue).joined(separator: ", ")) …", "Lade \(scopes.map(\.rawValue).joined(separator: ", ")) …")).frame(maxWidth: .infinity, maxHeight: .infinity)
+            SkeletonRows(label: L("Loading \(scopes.map(\.rawValue).joined(separator: ", ")) …", "Lade \(scopes.map(\.rawValue).joined(separator: ", ")) …"))
         } else if visible.isEmpty && (onlyChanged || !appliedSearch.isEmpty) {
             let inScope = scopes.flatMap { store.items[$0] ?? [] }
             // Nothing waits here, but maybe on another tab: say where, instead of "everything is live".
@@ -1729,6 +1732,12 @@ struct ContentView: View {
                 if parked > 0 { ParkedToggle(count: parked, shown: $showParked) }
             }
             .listStyle(.inset)
+            // Right click shows the row's menu, a double click opens its details.
+            .contextMenu(forSelectionType: String.self) { keys in
+                if let i = ListKeys.item(keys.first, in: visible) { rowMenu(i) }
+            } primaryAction: { keys in
+                if let i = ListKeys.item(keys.first, in: visible), ListKeys.canOpen(i) { detailItem = i }
+            }
             .modifier(StateRotors(rows: shownRows))
             .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
@@ -2226,12 +2235,13 @@ struct ContentView: View {
             slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item)) { tick(item) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
-            .contextMenu { rowMenu(item) }
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
             .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
             .tag(Store.key(item))
             // Drag a row onto a group chip above the list to put it in that group (ProjectGroups).
             .draggable(RowDrag.make(item))
+            // Pinned rows are sorted by dragging one onto another.
+            .modifier(PinDrop(key: Store.key(item), pinned: store.isPinned(item)) { shownRows.filter { store.isPinned($0) }.map(Store.key) })
     }
 
     /// The saved copy may be hours old; tick from what is true now. If reading it again failed,

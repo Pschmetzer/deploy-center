@@ -390,9 +390,9 @@ enum Journal {
     }
 
     private static func read(limit: Int) -> [JournalEntry] {
-        guard let text = text(of: url) else { return [] }
+        guard let journal = text(of: url) else { return [] }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
-        let lines = text.split(separator: "\n")
+        let lines = journal.split(separator: "\n")
         var all: [JournalEntry]
         if limit == .max {
             all = lines.compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
