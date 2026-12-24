@@ -81,6 +81,7 @@ integrations/tests/run.sh full tag:integrations
 integrations/alfred/test.sh tag:integrations
 tests/health-tests.sh tag:cli
 tests/examples-tests.sh tag:release
+tests/json-schema-tests.sh tag:cli
 tests/sessions-tests.sh tag:cli
 tests/localsessions-tests.sh tag:cli
 tests/cloudfit-tests.sh tag:cli

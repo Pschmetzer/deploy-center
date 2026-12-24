@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/status.schema.json",
+  "title": "deploys status --json",
+  "description": "One object per project: does it build, did the newest deploy fail, does something wait. Fields may be added; ignore the ones you do not know.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "platform",
+      "name",
+      "repo",
+      "building",
+      "phase",
+      "state",
+      "failed",
+      "changed"
+    ],
+    "properties": {
+      "platform": {
+        "type": "string",
+        "description": "The host's id: vercel, render, netlify …"
+      },
+      "name": {
+        "type": "string",
+        "description": "The project's name at the host."
+      },
+      "repo": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "owner/name."
+      },
+      "building": {
+        "type": "boolean",
+        "description": "A build is running or queued."
+      },
+      "phase": {
+        "enum": [
+          "queued",
+          "building",
+          "ready",
+          "failed",
+          "canceled",
+          null
+        ],
+        "description": "Where the newest deploy stands. null: no deploy yet, or a state the host's file does not know."
+      },
+      "state": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The host's own word."
+      },
+      "failed": {
+        "type": "boolean",
+        "description": "The newest deploy failed."
+      },
+      "changed": {
+        "type": "boolean",
+        "description": "Something waits to go live."
+      }
+    }
+  }
+}

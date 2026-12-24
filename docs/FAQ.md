@@ -154,6 +154,12 @@ Only if you allow it. The MCP server is read-only by default; the deploy and rol
 ## Does turning off auto-deploy also stop preview builds?
 Not always, and it differs per host. On Netlify and Cloudflare Pages the switch stops previews too unless you keep them with a rule; on Render, pull request previews are a separate setting; on Vercel an Ignored Build Step decides per branch. See [the host table](providers/README.md).
 
+## What happens to a Vercel deploy hook when I disconnect Git?
+It goes with the connection: Vercel keeps deploy hooks in a project's Git settings. After you connect the repo again, create the hook again and put its new address where the old one was used (a CMS, a cron job). Hooks of other hosts stay. `deploys triggers` lists what can still start a build. See [Auto-deploy](AUTO-DEPLOY.md).
+
+## Can I turn production off and keep the previews?
+Yes, on hosts that tell the two apart. **Netlify:** the second ignore rule on [its page](providers/netlify.md#trade-offs) skips only production builds from a push. **Cloudflare Pages:** production and previews have a switch each in the dashboard; `deploys cloudflare autodeploy-off` turns both off. **Vercel:** an [Ignored Build Step](GLOSSARY.md#ignored-build-step) that skips the production branch, with the repo left connected. **Render:** pull request previews are a setting of their own, apart from auto-deploy.
+
 ## Does Deploy Center merge pull requests?
 Only if you turn it on. `deploys prs` keeps your open pull requests free of merge conflicts: it merges the base branch into a conflicting branch, with Claude Code when git cannot do it alone, and lets GitHub bring branches that are behind up to date. Merging green pull requests is a separate switch (`deploys prs set autoMerge on`). Both are off until you turn them on. [PRS.md](PRS.md)
 

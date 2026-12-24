@@ -3023,12 +3023,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 
 - Guard.swift: Der Abschnitt hat keinen Knopf „Protokoll öffnen“ (der Guard führt eine Logdatei, laut docs/GUARD.md), und `pathMissing` erklärt nicht, wie man das neue …
 - Prüfintervall des Wächters wählbar (10/15/30/60 Minuten); heute fest 30 Minuten (Guard.swift, docs/GUARD.md).
-- Ein Schema für die JSON-Ausgaben: `changed`, `list`, `history`, `status`, `ci`, `window`, `verify`, `plan`, `metrics` liefern unterschiedlich benannte Felder (camelCase …
+- [x] Ein Schema für die JSON-Ausgaben: `changed`, `list`, `history`, `status`, `ci`, `window`, `verify`, `plan`, `metrics` liefern unterschiedlich benannte Felder (camelCase … [[Schemas für changed, list, status, deploy, deploy-changed, history, ci, window; Felder nicht umbenannt]]
 - Optionales Relay für echte Pushs (selbst gehostet).
 - `Dockerfile:15-20`: Der GitHub-CLI-Schlüssel wird per `curl` geladen und nicht gegen einen Fingerabdruck geprüft (STATUS-round-7 nennt es als offen, weil kein Netz; der …
 - Kein `CHANGELOG`-Eintrag und keine Versionsnummer für das Docker-Image und die Action getrennt von der App; `SECURITY.md` verlangt "das neueste Release".
-- `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen …
-- Teilübersetzungen sind nicht als solche markiert. [Rest offen]
+- `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen … [Offen: Offen: wer als Eigentümer genannt wird, entscheidet der Inhaber]
+- [x] Teilübersetzungen sind nicht als solche markiert. [Rest offen] [[REPOS.de.md ist als gekürzte Fassung markiert, andere Teilübersetzungen gibt es nicht]]
 - „Related“ auf den Guides ist fest verdrahtet. `site/guides/cloudflare-pages-stop-builds/index.html` verlinkt nur Vercel/Render-Guides (gleiches bei Amplify …
 - Der Footer bringt 17 Guide-Links auf jede Seite.
 - CTA-Kasten „Use Vercel or Render too?“ steht in 10 Guides.
@@ -3052,13 +3052,13 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Lighthouse-CI gegen die gebaute Seite. `check-site.py` prüft Titel und Links, nicht Gewicht und Layout-Sprünge.
 - Jeder Codeblock ist ein gleichnamiges Landmark. [Rest offen]
 - [x] Fehlertext-Finder auf der Troubleshooting-Seite.
-- Glossar der Fachwörter EN ↔ DE. `docs/i18n/TERMS.md` („waiting = wartend“, „guard = Wächter“, „ledger = Ersparnis-Konto“ …), damit Beitragende die Begriffe in App …
-- Sparkle/Release-Notes als Seite pro Version. `/changelog/0.11.0/` mit „Was neu ist“ (3 bis 5 Zeilen), „Alle Änderungen“ und Download-Link; Sparkle `fullReleaseNotesLink` … [Rest offen]
-- Upgrade-Hinweise zwischen Minor-Versionen. Was ändert sich beim Update von 0.9 auf 0.11 (Einstellungen, LaunchAgents, Journal-Ort, neue Berechtigungen)?
-- Deinstallation und Rückweg als Seite auf der Startseite. [Rest offen]
-- Mitwirkende sichtbar machen. `all-contributors`-Tabelle in README und auf `/about/`; Danke-Zeile pro Release („Danke an …“) im CHANGELOG-Generator.
-- Beitragsweg „Übersetzung“ und „Guide“ getrennt von „Code“. [Rest offen]
-- GOOD-FIRST-ISSUES wächst nicht. Fünf Aufgaben, zwei davon (2 und 5) sind Screenshots. [Rest offen]
+- [x] Glossar der Fachwörter EN ↔ DE. `docs/i18n/TERMS.md` („waiting = wartend“, „guard = Wächter“, „ledger = Ersparnis-Konto“ …), damit Beitragende die Begriffe in App …
+- [rejected: jede Version hat schon eine Seite bei GitHub Releases und einen Abschnitt im Changelog; eigene Seiten wären doppelter Inhalt] Sparkle/Release-Notes als Seite pro Version. `/changelog/0.11.0/` mit „Was neu ist“ (3 bis 5 Zeilen), „Alle Änderungen“ und Download-Link; Sparkle `fullReleaseNotesLink` … [Rest offen]
+- [x] Upgrade-Hinweise zwischen Minor-Versionen. Was ändert sich beim Update von 0.9 auf 0.11 (Einstellungen, LaunchAgents, Journal-Ort, neue Berechtigungen)? [[docs/UPGRADING.md]]
+- [x] Deinstallation und Rückweg als Seite auf der Startseite. [Rest offen] [[Startseite verlinkt Uninstall und beantwortet den Rückweg]]
+- [rejected: all-contributors-Bot braucht GitHub Actions oder eine App; GitHub zeigt Mitwirkende] Mitwirkende sichtbar machen. `all-contributors`-Tabelle in README und auf `/about/`; Danke-Zeile pro Release („Danke an …“) im CHANGELOG-Generator.
+- [x] Beitragsweg „Übersetzung“ und „Guide“ getrennt von „Code“. [Rest offen] [[Abschnitte Translations, Website und die Anleitungsvorlage]]
+- [x] GOOD-FIRST-ISSUES wächst nicht. Fünf Aufgaben, zwei davon (2 und 5) sind Screenshots. [Rest offen] [[zehn Aufgaben]]
 - Übersetzungsplattform statt Pull-Request-Übersetzung.
 - `/tools/`: ein Werkzeug-Hub. Rechner, `ignoreCommand`-Generator, Abschalt-Skript-Generator, Badge-Generator an einer Stelle; Werkzeuge sind der linkstärkste Inhaltstyp …
 - `ignoreCommand`-Generator. Formular: Monorepo-Ordner, Bot-Branches ausschließen, nur Produktion, „nur wenn Pfad geändert“
@@ -3073,7 +3073,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Vorlagenrepo „deploy-center-starter“. GitHub-Template mit `deploy-center.json`, Workflows (`daily-deploy`, „What this ships“), Renovate-/Dependabot-Gruppierung …
 - Dev-Container-Feature und Codespaces. Ein `devcontainer-feature` installiert `deploys` (install.sh mit Prüfsumme); wer in Codespaces arbeitet, hat das CLI ohne Mac.
 - Hosts-Vergleich ohne Wertung: „Build limits at a glance“. [Rest offen: ohne Wertung: „Build limits at a glance“]
-- Case-Study-Vorlage. `docs/CASE-STUDY.md` mit Pflichtfragen (Anzahl Projekte, Pushes pro Tag, Kosten vorher/nachher, Zeitraum, was nicht geklappt hat) und Einwilligung …
+- [x] Case-Study-Vorlage. `docs/CASE-STUDY.md` mit Pflichtfragen (Anzahl Projekte, Pushes pro Tag, Kosten vorher/nachher, Zeitraum, was nicht geklappt hat) und Einwilligung … [[Formular savings-story fragt alles ab]]
 - Videos mit Kapiteln und Transkript. Fünf Clips von 30 bis 90 Sekunden (Abschalten, Deployen, Autofix, Widgets, CLI) als selbst gehostetes WebM/MP4 mit `<track` …
 - Bezahlter Einrichtungs- und Prüfservice als Dienstleistung statt Produkt.
 - Plugin-/Provider-Wettbewerb („Provider-Wochenende“).
@@ -3084,41 +3084,41 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Homebrew-Core für das CLI. `deploys` liegt im eigenen Tap `pschmetzer/tap`; die Aufnahme in `homebrew-core` (ab einer gewissen Bekanntheit) macht `brew install deploys` …
 - Paketquellen für das CLI. AUR (Arch), Nix-Paket, `.deb` und Docker-Image auf GHCR (657) als Installationsweg neben `curl | sh`; `install.sh` hat `--sha256` und … [Rest offen]
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] Lokale Communities. Zwei-Zeilen-Talkvorlage „How I stopped paying for builds“ (10 Folien, Rechner live) in `marketing/`; Einreichungen bei Vercel-/Next.js-Meetups und …
-- Hinweis „Not affiliated“ einmal in Standardform.
-- Vertrauensleiste unter dem Download-Knopf. „Signed and notarized · MIT · 0 telemetry“ steht schon; dazu „Quellcode ansehen“, „SBOM“, „Prüfsumme“ und (wenn vorhanden) … [Rest offen]
+- [x] Hinweis „Not affiliated“ einmal in Standardform.
+- [x] Vertrauensleiste unter dem Download-Knopf. „Signed and notarized · MIT · 0 telemetry“ steht schon; dazu „Quellcode ansehen“, „SBOM“, „Prüfsumme“ und (wenn vorhanden) … [Rest offen] [[Prüfseite und Quellcode verlinkt; eine SBOM der Mac-App gibt es nicht]]
 - Open-Source-Fördermittel und Programme. Bewerbung für GitHub Secure Open Source Fund, Sovereign Tech Fund-ähnliche Programme, NLnet (für deutsche Einzelentwickler) …
-- `GOVERNANCE.md` und Nachfolgeplan („bus factor“).
+- `GOVERNANCE.md` und Nachfolgeplan („bus factor“). [Offen: Offen: Nachfolge und Zugänge regelt nur der Inhaber]
 - Beispielausgaben in der Doku aus Fixtures erzeugen.
 - [x] Kostenvorschau im Guide. Jeder Host-Guide bekommt eine Ein-Satz-Rechnung („30 Pushes am Tag × 3 Projekte × Ihr Preis pro Build“) mit Link auf den Rechner mit vorbelegten …
 - [x] Lesbarkeit der Guides messen. Ein Flesch-/Wiener-Sachtext-Wert pro Seite, nur als Zahl im CI-Log; Ziel: kurze Sätze, Antwort im ersten Absatz (der `answer`-Block ist …
 - [x] Bildprüfung: Größe und Alt-Text-Länge. `check-site.py` prüft laut Workflow „image size“; ergänzen: Alt-Texte über 125 Zeichen (README.md und `site/index.html` liegen … [Rest offen]
 - Test für `install.sh` aus der Sicht der Seite. [Rest offen]
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] Veröffentlichungs-Gate für Text ohne Beleg. Sätze mit Zahlen („$99“, „230“, „17 Guides“) im Marketingtext brauchen eine Quelle in `FACTS.md` (Bezeichner `fact:`); ein …
-- Die Startseiten-Navigation hat elf Einträge. Features, Claude & Autofix, Safe deploys, Widgets & iPhone, Integrations, FAQ, Docs, Guides, Calculator, GitHub , Download …
-- Alle Tabellenhüllen heißen „Table“. `site/index.html` und jede generierte Docs-Seite (z. B. `docs/autofix` dreimal, `docs/gitlab` zweimal, `docs/vercel`, `docs/savings` … [Rest offen]
+- [x] Die Startseiten-Navigation hat elf Einträge. Features, Claude & Autofix, Safe deploys, Widgets & iPhone, Integrations, FAQ, Docs, Guides, Calculator, GitHub , Download … [[zwei Einträge weniger, im Menü und in der Fußzeile bleiben sie]]
+- [x] Alle Tabellenhüllen heißen „Table“. `site/index.html` und jede generierte Docs-Seite (z. B. `docs/autofix` dreimal, `docs/gitlab` zweimal, `docs/vercel`, `docs/savings` … [Rest offen]
 - [x] Kein Inhaltsverzeichnis in langen Guides. Guides mit 1.200 bis 1.500 Wörtern und bis zu 7 Codeblöcken (`vercel-ignored-build-step`) haben nur eine Übersichtstabelle am …
 - „Last updated … by <author>, author of Deploy Center“ steht auf jedem Guide direkt unter dem Titel.
 - [x] Suchfeld nur auf Guides, Blog und 404. `site/js/site.jsff.` blendet es dort ein (`data-site-search` in `guides/index.html`, `blog/index.html`, `404.html`); auf …
 - [x] Rechner-Presets ohne Rücksetzen. Nach „Coding agents pushing all day“ gibt es keinen Weg zurück zum Standard außer Neuladen; „Zurücksetzen“-Knopf neben „Link kopieren“ …
-- `docs/SAFE-DEPLOY.md` ist ein Maintainer-Abschnitt auf der Nutzerseite.
+- [x] `docs/SAFE-DEPLOY.md` ist ein Maintainer-Abschnitt auf der Nutzerseite. [[steht jetzt in CONTRIBUTING]]
 - Öffentliche TestFlight-Beta statt „soon“. `docs/WIDGETS-IOS.md` sagt „In TestFlight“, die Startseite „soon“ (`site/index.html`).
 - Angeheftetes Tracking-Issue „iPhone app“. Als Statusanzeige (Review, TestFlight, Store) und Abo-Weg („Subscribe“), im `soon`-Etikett und in `docs/FAQ.md` verlinkt; heute …
-- Willkommensnachricht für Erstbeiträge. `actions/first-interaction` (auf SHA gepinnt) antwortet auf das erste Issue/PR mit Link auf `CONTRIBUTING.md` …
-- Issue-Vorlage „Platform request“ mit Prüffragen statt Freitext. [Rest offen]
+- [rejected: GitHub Actions ist aus] Willkommensnachricht für Erstbeiträge. `actions/first-interaction` (auf SHA gepinnt) antwortet auf das erste Issue/PR mit Link auf `CONTRIBUTING.md` …
+- [x] Issue-Vorlage „Platform request“ mit Prüffragen statt Freitext. [Rest offen]
 - Zwei Einstiegsdateien für das CLI. `README-CLI.md` (7 KB) und `docs/CLI.md` (19,5 KB) überschneiden sich in Installation, Variablen und Docker; je nach Link findet ein …
-- Startseite erklärt „What is waiting“ mit einem Satz. `site/index.html` verlinkt nur „How it counts“; Besucher suchen „PRs waiting“ und finden `docs/NUMBERS.md` nicht.
-- FAQ-Fragen aus der Praxis fehlen. „Was passiert mit Vercel-Deploy-Hooks nach dem Trennen?“ (nur im Guide), „Kann ich Production abschalten und Previews lassen?“ (nur im … [Rest offen]
-- README „Alternatives“ ohne Entscheidungshilfe.
-- Stilleitfaden für „Deploy Center“ gegen „deploys“.
+- [x] Startseite erklärt „What is waiting“ mit einem Satz. `site/index.html` verlinkt nur „How it counts“; Besucher suchen „PRs waiting“ und finden `docs/NUMBERS.md` nicht.
+- [x] FAQ-Fragen aus der Praxis fehlen. „Was passiert mit Vercel-Deploy-Hooks nach dem Trennen?“ (nur im Guide), „Kann ich Production abschalten und Previews lassen?“ (nur im … [Rest offen]
+- [x] README „Alternatives“ ohne Entscheidungshilfe.
+- [x] Stilleitfaden für „Deploy Center“ gegen „deploys“. [[docs/i18n/TERMS.md und Presseseite]]
 - [x] Teilen-Aufforderung im Rechner nach dem Ergebnis.
-- Zitierkarte „Cite this“. `CITATION.cff` existiert, ist aber in README, Site und Docs nirgends verlinkt (kein Treffer in `README.md`, `CONTRIBUTING.md`, `site/*.html`) …
-- `docs/images/` hält PNG-Originale neben WebP. `app.png` 316 KB, `log-dark.png` 358 KB, `details-dark.png` 285 KB, `main-dark.png` 271 KB, daneben `.webp`; die README … [Rest offen]
+- [x] Zitierkarte „Cite this“. `CITATION.cff` existiert, ist aber in README, Site und Docs nirgends verlinkt (kein Treffer in `README.md`, `CONTRIBUTING.md`, `site/*.html`) …
+- [x] `docs/images/` hält PNG-Originale neben WebP. `app.png` 316 KB, `log-dark.png` 358 KB, `details-dark.png` 285 KB, `main-dark.png` 271 KB, daneben `.webp`; die README … [Rest offen] [[README zeigte zwei PNG, die es nicht mehr gab]]
 - Alt-Texte der README-Bilder sind 100 bis 190 Zeichen lang. [Rest offen]
-- Alle Befehle mit `--json` als maschinenlesbares Schema veröffentlichen (JSON Schema je Befehl, `docs/schema/*.json`) und `tests/contract-json.sh` dagegen laufen lassen …
+- [x] Alle Befehle mit `--json` als maschinenlesbares Schema veröffentlichen (JSON Schema je Befehl, `docs/schema/*.json`) und `tests/contract-json.sh` dagegen laufen lassen … [[die meistgelesenen Befehle; tests/json-schema-tests.sh prüft echte Antworten]]
 - `docs/CLI.md` hat 37 KB; eine Befehlsübersicht aus dem Kopfblock von `deploys` erzeugen (`scripts/check-cli-docs.py` prüft schon, ob sie übereinstimmt; erzeugen statt …
 - `deploys config --diff` (lokal gegen geteilte Datei, `team_effective`) und `team validate <repo>` (die geteilte `deploy-center.json` gegen …
 - Die Hostliste steht in rund 28 Dateien von Hand (README, FAQ, UNINSTALL, TROUBLESHOOTING, SAVINGS, Skills, Raycast, 404, Rechner, Blog).
-- `CHANGELOG.md` kennt 0.13.0 (2026-11-23), aber `git tag` springt von v0.12.0 auf v0.14.0 und `site/install/` hat keine `0.13.0.sh`; wer die in der Notiz genannte Version …
+- [x] `CHANGELOG.md` kennt 0.13.0 (2026-11-23), aber `git tag` springt von v0.12.0 auf v0.14.0 und `site/install/` hat keine `0.13.0.sh`; wer die in der Notiz genannte Version … [[docs/UPGRADING.md nennt es]]
 - Guide für den nächtlichen Sicherheitscheck (OSV-Scanner, gitleaks, Semgrep, 0.13): "Jede Nacht Abhängigkeiten und Geheimnisse in allen Repos prüfen, ohne Server".
 - Guide "Mehrere Konten pro Host" (0.13: Agentur mit zwei Vercel-Teams); fehlt als Suchthema.
 - Guide "Fehlermuster-Hinweise" (0.13 "error-pattern hints"): welche Meldungen die App erkennt und was sie vorschlägt; gute Long-Tail-Seite pro Meldung.
@@ -3189,7 +3189,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/newsletters.md` "Checked on 2026-11-10": Alle Pitch-Adressen sind über zwei Wochen alt; ein Datumsfeld je Zeile und ein Skript, das Einträge über 30 Tage …
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] Launch-Checkliste je Release ("Release-Tag setzen, Appcast-PR mergen, Brew-Tap-PR, Blogpost, Reddit-Termin") als `marketing/release-checklist.md`; `launch-plan.md` ist …
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] Kooperationen: Gastbeitrag-Anfrage an Anbieter-nahe Blogs (z. B. Turborepo-, Next.js-Newsletter) mit Gegenleistung "Rechner einbetten" (iframe-Snippet existiert auf der …
-- `CONTRIBUTORS`-Wand oder `all-contributors`-Bot, der auch Nicht-Code (Übersetzung, Guide, Foto) würdigt; `docs/GOOD-FIRST-ISSUES.md` führt nur Code-Aufgaben.
+- [rejected: wie oben: Bot und Actions sind aus] `CONTRIBUTORS`-Wand oder `all-contributors`-Bot, der auch Nicht-Code (Übersetzung, Guide, Foto) würdigt; `docs/GOOD-FIRST-ISSUES.md` führt nur Code-Aufgaben.
 - [x] CONTRIBUTING.md — Umzug des Sparkle-Schlüssels per Datei ohne Hinweis zum Löschen
 - [x] CONTRIBUTING.md — "CI … runs these, and they must pass" und AGENTS.md widersprechen AGENTS.md ("CI does not run")
 - [x] CONTRIBUTING.md — Release-Anleitung sagt nicht, was nach Abbruch zwischen Veröffentlichung und Appcast zu tun ist
@@ -3283,7 +3283,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Die Datenschutzerklärung und SECURITY.md sind veraltet. [Rest offen]
 - [x] README und FAQ nennen fertige Funktionen „fehlt noch“ (MCP, Netlify, GitLab, „no undo“), und die Website zeigt Version 0.9.0. (README.md, site/index.html) [Rest offen: fehlt noch“ (MCP, Netlify, GitLab, „no undo“]
 - /trap; Herkunftsprüfung offen, es gibt noch keinen Signaturschlüssel) install.sh prüft nur die Prüfsumme, nicht die Herkunft. [Rest offen: fehlt ein `main(] [Offen: braucht einen Signaturschlüssel oder Attestierung im Release, Entscheidung des Maintainers]
-- JSON-Schemas für `changed`, `status`, `list` und `deploy`. docs/deploy-center.schema.json gibt es nur für die Team-Datei; ein `schemaVersion` im JSON und Schemas in …
+- [x] JSON-Schemas für `changed`, `status`, `list` und `deploy`. docs/deploy-center.schema.json gibt es nur für die Team-Datei; ein `schemaVersion` im JSON und Schemas in … [[docs/schema/, ohne schemaVersion im JSON]]
 - VoiceOver-Durchgang vor der Einreichung. APP-STORE.md sagt „VoiceOver not yet checked“; Accessibility-Inspector-Audit im Simulator und Ergebnis dokumentieren. … [Offen: braucht ein iPhone und eine Person]
 - Verfügbarkeit auf Apple-Silicon-Macs abschalten. [Rest offen] [Offen: Schalter in App Store Connect, steht als Schritt in docs/APP-STORE.md]
 - Deutsche Screenshots. Die deutsche Seite nutzt englische Bilder; mit `-AppleLanguages (de)` und `-demo` erzeugen. (docs/APP-STORE.md) [Rest offen] [Offen: braucht einen Mac und den Simulator]

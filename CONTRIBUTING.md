@@ -118,6 +118,13 @@ runs `tests/providers/*.sh`, the provider contract, against the fixtures in `tes
 `app-tests.sh` compiles the app's sources (without `App.swift`) with the files in `tests/app/` (one per topic, `main.swift` runs them; `tests/cli/` holds the CLI e2e tests the same way).
 The same tests run in Xcode: `open Package.swift`, scheme `AppTests` (or `swift run AppTests`), sandboxed like the shell suite; the contract tests are skipped there.
 
+The rules of [safe deploys](docs/SAFE-DEPLOY.md) (`--when-green`, the window, `verify`, the risk light) run in `script-tests.sh`
+with stand-ins for `gh`, `curl` and `vercel`. `DEPLOYS_NOW="fri 16:00 2026-11-13"` sets the time the window rules read (only with
+`DEPLOYS_TESTING=1`), `DEPLOYS_JOURNAL` where journal lines go.
+
+A field added to or renamed in a `--json` answer goes into its schema in `docs/schema/` too: `bash tests/json-schema-tests.sh`
+compares them with what the commands print.
+
 ## Website
 
 `site/` is the static website (deploycenter.app), published by the Website workflow. The docs
@@ -156,7 +163,8 @@ ItemList entry, sitemap entry or `llms.txt` line. A new docs page is one line in
 
 ## Translations
 
-Deploy Center speaks English and German. Help with either needs no Swift:
+Deploy Center speaks English and German. Help with either needs no Swift. Which German word goes with which English one, and
+when to write "Deploy Center" or `deploys`: [docs/i18n/TERMS.md](docs/i18n/TERMS.md).
 
 - **A German text in the app reads wrong:** search for the English text in `app/`, `shared/`,
   `widgets/` or `ios/App/`; it sits next to the German one in `L("English", "Deutsch")`. Change the
