@@ -1045,86 +1045,86 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Row.swift – `Row.relative` (RelativeDateTimeFormatter) setzt die Sprache einmal beim Start; Hinweis im Code fehlt, dass ein Sprachwechsel erst nach Neustart gilt, und …
 - Handover als Fenster („Übergabe"): derselbe Text wie `deploys handover`, kopierbar.
 - Heatmap im Verlauf-Fenster (der CLI-Befehl liefert `--json`).
-- Checkliste vor dem Bestätigen: Punkte aus `checklists.json` als Häkchen im Bestätigungsblatt, ohne dass ein Haken den Deploy sperrt.
-- Einstellungen sichern und zurückspielen im Einstellungsfenster (ruft `backup`/`restore` auf).
-- Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung.
-- Spalten-Ansicht (Table) mit sortierbaren Spalten: Name, Commits, PRs, letzter Deploy, Kosten.
-- ✗ (die Listen kennen keine Umgebung, nur Production) Farbe nach Umgebung: Production rot umrandet, Staging grün.
+- [x] Checkliste vor dem Bestätigen: Punkte aus `checklists.json` als Häkchen im Bestätigungsblatt, ohne dass ein Haken den Deploy sperrt.
+- [x] Einstellungen sichern und zurückspielen im Einstellungsfenster (ruft `backup`/`restore` auf). (schon da: Export/Import in Einstellungen > Allgemein, app/SettingsTransfer.swift)
+- [x] Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung. (schon da: app/FirstStart.swift)
+- [x] Spalten-Ansicht (Table) mit sortierbaren Spalten: Name, Commits, PRs, letzter Deploy, Kosten.
+- [x] ✗ (die Listen kennen keine Umgebung, nur Production) Farbe nach Umgebung: Production rot umrandet, Staging grün. (verworfen: Voraussetzung fehlt)
 - Dunkel/Hell prüfen, besonders der blaue Balken und die Logos auf Weiß.
-- Gruppen/Etiketten („Kunde A“, „intern“) mit Farbe; Filter und Sammel-Auswahl pro Etikett.
-- Gespeicherte Ansichten („Nur Prod + Änderungen“).
-- Pins per Ziehen sortieren.
-- Spalten-Tabelle (alte #55) mit Sortierung nach Commits, Alter, Kosten, Dauer.
-- Kompakte Zeile (eine Zeile, Details beim Hover) für 50+ Projekte.
-- Tastatur-Navigation komplett: ↑↓, Leertaste anhaken, Return Details, ⌘A, ⌘⏎ deployen (teilweise da).
-- Statusfarben nicht nur durch Farbe (Form/Text zusätzlich; Rot/Grün-Schwäche).
+- [x] Gruppen/Etiketten („Kunde A“, „intern“) mit Farbe; Filter und Sammel-Auswahl pro Etikett. (Gruppen-Filter und Sammel-Haken gab es, die Farbe ist neu)
+- [x] Gespeicherte Ansichten („Nur Prod + Änderungen“). (schon da: gespeicherte Suchen)
+- [x] Pins per Ziehen sortieren.
+- [x] Spalten-Tabelle (alte #55) mit Sortierung nach Commits, Alter, Kosten, Dauer.
+- [x] Kompakte Zeile (eine Zeile, Details beim Hover) für 50+ Projekte. (schon da: „Kompakte Liste“, app/Row.swift)
+- [x] Tastatur-Navigation komplett: ↑↓, Leertaste anhaken, Return Details, ⌘A, ⌘⏎ deployen (teilweise da). (schon da)
+- [x] Statusfarben nicht nur durch Farbe (Form/Text zusätzlich; Rot/Grün-Schwäche). (schon da: eigenes Symbol und Wort je Zustand, Farbenblind-Option)
 - Dunkel/Hell prüfen (alte #66): blaue/orange Balken mit `opacity` sehen auf Dunkel anders aus.
-- Dynamic Type/große Schrift testen; Zeilen haben feste `caption2`-Größen.
-- Mehrzeilige Zeilen kürzen: zu viele Abzeichen (Kosten, Commits, ältester, offen)
-- Ladezustand je Zeile (Skeleton) statt Gesamtspinner.
-- Menüleiste: direkt deployen mit Bestätigung im Menü, ohne Fenster.
-- Rechtsklick-Menü der Menüleisten-Einträge (Seite öffnen, Log).
-- Dock-Menü mit „Alles deployen …“ und Liste der Projekte mit Änderungen.
-- Globaler Tastenkürzel für ein kleines Schnellfenster (Spotlight-artig: Projekt tippen
-- Schnellsuche mit Befehlen („deploy perch…“, „log …“).
+- [x] Dynamic Type/große Schrift testen; Zeilen haben feste `caption2`-Größen. (verworfen: `caption2` ist ein Textstil, keine feste Größe; macOS hat kein Dynamic Type)
+- [x] Mehrzeilige Zeilen kürzen: zu viele Abzeichen (Kosten, Commits, ältester, offen) (schon da: kompakte Ansicht, eine Zeile je Projekt)
+- [x] Ladezustand je Zeile (Skeleton) statt Gesamtspinner.
+- [x] Menüleiste: direkt deployen mit Bestätigung im Menü, ohne Fenster.
+- [x] Rechtsklick-Menü der Menüleisten-Einträge (Seite öffnen, Log). (als Untermenü, Menüeinträge haben keinen Rechtsklick)
+- [x] Dock-Menü mit „Alles deployen …“ und Liste der Projekte mit Änderungen.
+- [x] Globaler Tastenkürzel für ein kleines Schnellfenster (Spotlight-artig: Projekt tippen (schon da: Befehlspalette mit globalem Kürzel)
+- [x] Schnellsuche mit Befehlen („deploy perch…“, „log …“). (schon da: app/CommandPalette.swift)
 - Mehrere Fenster (eins pro Plattform) / Split-View.
-- Fortschrittsbalken mit echter Schätzung aus `usualMinutes` (heute nur Text).
-- Onboarding-Rundgang (Vercel/Render/GitHub verbinden, Ersparnis zeigen).
+- [x] Fortschrittsbalken mit echter Schätzung aus `usualMinutes` (heute nur Text).
+- [x] Onboarding-Rundgang (Vercel/Render/GitHub verbinden, Ersparnis zeigen). (schon da: app/FirstStart.swift)
 - Tooltips auf Deutsch/Englisch prüfen: manche Hilfetexte sind nur ein Satz lang und tragen die ganze Erklärung.
-- Zeilen-Doppelklick öffnet Details.
-- Drag & Drop eines Repo-URL ins Fenster → „Projekt zuordnen“ (Behebt „Repo unbekannt“ ohne Terminal).
-- „Repo unbekannt“ in der App reparieren (Formular statt `deploys vercel map`).
+- [x] Zeilen-Doppelklick öffnet Details.
+- [x] Drag & Drop eines Repo-URL ins Fenster → „Projekt zuordnen“ (Behebt „Repo unbekannt“ ohne Terminal).
+- [x] „Repo unbekannt“ in der App reparieren (Formular statt `deploys vercel map`). (schon da: „Repo verknüpfen“ in der Zeile)
 - `Store.swift` (532 Z.) aufteilen: Queue, Cache, Marks (Pins/Notizen), Updater.
 - `MainWindow.swift` (785 Z.): Banner in eigene Dateien/Views.
-- app/Savings.swift — Bilanz-Leiste kann bis zu 7 Tage alt sein, ohne das zu zeigen
-- app/CostForecast.swift — Prognose je Projekt rechnet Woche/7 × Monatstage, die Kopfzeile darüber „schon ausgegeben + Tempo“ (CostsSheet.swift): zwei verschiedene …
-- app/CostForecast.swift — Nur die 6 teuersten Zeilen: ein kleineres Projekt über seinem Budget fehlt
-- app/CostForecast.swift — USD/EUR-Wahl gilt nur für die Prognosekarte, alles darüber bleibt USD, Kurs (0,92) ist unsichtbar
-- app/CostsSheet.swift — Geldbeträge mal nach Systemsprache, mal nach App-Sprache formatiert (CostForecast.swift)
-- app/CostsSheet.swift — Kostenblatt ohne ScrollView wächst mit Prognose und Rangliste, auf kleinen Bildschirmen abgeschnitten (Verdacht)
-- app/CostsSheet.swift — Projektbudget nur per Rechtsklick erreichbar
-- app/CostsSheet.swift — Budget-Ampel ist nur ein farbiger Punkt mit Tooltip
-- app/Report.swift — „Gespart“ zählt nur die gelisteten übersprungenen Pushes, die Bilanz liefert höchstens 20 je Projekt (lib/savings.sh): Monat/Quartal viel zu niedrig
-- app/Report.swift — Ohne Preis steht unter „Gespart“ eine nackte Anzahl
-- app/Report.swift — PDF wird stumpf in Seitenhöhen geschnitten, Zeilen werden mitten durchtrennt, kein Seitenrand
-- app/WeeklyCompare.swift — „Deploys“ zählt hier nur live/erzwungen, Wochenübersicht und Bericht zählen auch Fehler/Rollbacks: drei Zahlen für dieselbe Woche
-- app/WeeklyCompare.swift — Ohne Deploys in der Woche wird die Fehlerquote „–“ grün als besser gewertet, gleiche Wiederherstellzeit ebenso (40)
-- app/WeeklyCompare.swift — Zeile „Build-Kosten“ zeigt unter „Letzte 7 Tage“ eine Prozentänderung und lässt „davor“ leer
-- app/WeekDigest.swift — Wochentage und Datumsangaben folgen der System- statt der App-Sprache (auch Report.swift)
-- app/WeekGoals.swift — Wochenziele bis 999 nur per Stepper einstellbar
-- app/Shipped.swift — PR-Zeilen („#12 Titel“) sind nicht anklickbar
-- app/EveningReport.swift — Jede Änderung der Uhrzeit ruft sofort „schedule on“ auf und sperrt dabei die Section (73), Tippen wird unterbrochen
-- app/EveningReport.swift — Fehlt die Merge-Zahl, steht „PRs gemergt: 0“ (bei „offen“ korrekt „nicht gelesen“)
-- app/Today.swift — Ein einziger Lesefehler bei einem Owner blendet PR-Zahlen und alle Merge-Konflikte aus der Heute-Ansicht aus
-- app/DesktopSessionsBadge.swift — Schlägt „archive“ fehl (try?), heißt es „Keine gehört zum angemeldeten Konto“
-- app/Sessions.swift — Cloud-Session-Liste ohne Filter oder Sortierung
-- app/BackgroundJobs.swift — Schlägt „schedule status“ fehl, zeigt „Änderungen automatisch deployen“ stumm „Aus“, obwohl es laufen kann
-- app/BackgroundJobs.swift — Fehler beim Lesen der Jobs wird verschluckt, „Jobs werden gelesen …“ bleibt für immer
-- app/BackgroundJobs.swift — Beim Schalten eines Jobs (bis 120 s) wird nur alles ausgegraut
-- app/ScheduledTasks.swift — „Auch nach fehlgeschlagenem Deploy“ speichert sofort, auch bei „Abbrechen“, bei neuen Aufgaben unter leerer ID
-- app/ScheduledTasks.swift — Minuten nur im 5er-Raster: eine per CLI gesetzte Zeit wie 02:07 erscheint als leere Auswahl (auch 649) (Verdacht)
-- app/ScheduledTasks.swift — „Einmalig“ lässt ein Datum in der Vergangenheit zu, die Aufgabe geht dann nie raus
-- app/ScheduledTasks.swift — „Sichern“ ist ausgegraut ohne Hinweis, was fehlt (Repo-Format, Baustein, Tag)
-- app/ScheduledTasks.swift — Abbrechen/Esc im Baustein-Editor verwirft lange Texte ohne Nachfrage
-- app/ScheduledTasks.swift — Warten auf den Token läuft bis 5 Minuten ohne „Abbrechen“ und sperrt die anderen „Schlüssel holen“
-- app/ScheduledTasks.swift — Aufgaben lassen sich exportieren, aber nicht importieren
-- app/Autofix.swift — Überschrift „Letzte Übergaben (37)“ zeigt nur 10, bei „Start fehlgeschlagen“ ohne Grund
-- app/SessionControl.swift — Schlüssel-Warnung erscheint bei „An alle senden“ zweimal (schon 1882)
-- app/SessionControl.swift — Mehrzeiliges Nachrichtenfeld mit Return als Standardaktion, Absätze senden versehentlich (Verdacht)
-- app/SessionControl.swift — Vier reine Symbol-Schalter für Mitteilungen in der Kopfzeile, Zustand schwer erkennbar
-- app/ClaudeConnect.swift — Bis die Prüfung fertig ist, steht „nicht gefunden“ (ebenso Autofix „nicht eingerichtet“ bei Lesefehler, 421)
-- app/Speed.swift — Die Speed-Kapsel ist während eines laufenden Befehls gesperrt, obwohl sie nur das Live-Fenster öffnet
-- app/Speed.swift — Lesefehler von „speed status“ wird verschluckt: Fenster zeigt ewig „Lädt …“ (SpeedLive.swift), Schalter stehen auf „Aus“
-- app/SpeedLive.swift — Nach Mitternacht bleibt das Live-Fenster auf dem gestrigen Tag stehen
-- app/SpeedLive.swift — Zähler „gemergt · fehlgeschlagen“ rechnet nur über die letzten 1500 Einträge
-- app/PerfGuard.swift — Docker-Stack „in Benutzung“ wird ohne Rückfrage gestoppt (Menü 309)
-- app/PerfGuard.swift — Ist status.json alt und der CLI-Aufruf scheitert, bleibt die letzte Ampel ohne Altersangabe stehen
-- app/PerfGuard.swift — Performance-Popover ohne ScrollView wird mit Entlasten, Charts, Prozessen, Docker und MCP sehr hoch (Verdacht)
-- app/ReliefView.swift — Knopf „Verlauf (50)“ zeigt nur 10 Einträge
-- app/AppQuit.swift — „Alle übernehmen“ nimmt alle vorgeschlagenen Apps ins automatische Beenden auf, angezeigt werden nur 6
-- app/AppQuit.swift — Ausgewählte, nicht laufende Apps stehen als rohe Bundle-IDs da und lassen sich nicht abwählen
-- app/Guard.swift — „Letzter Lauf: … · 3“ erklärt die Zahl nicht
-- app/HealthScore.swift — Gesundheitswert lädt nur neu, wenn sich die Zahl roter PRs ändert; neue Deploys bleiben unberücksichtigt
+- [x] app/Savings.swift — Bilanz-Leiste kann bis zu 7 Tage alt sein, ohne das zu zeigen (schon da: „Stand vor … Tagen“)
+- [x] app/CostForecast.swift — Prognose je Projekt rechnet Woche/7 × Monatstage, die Kopfzeile darüber „schon ausgegeben + Tempo“ (CostsSheet.swift): zwei verschiedene … (schon da: beide über `monthEstimate`)
+- [x] app/CostForecast.swift — Nur die 6 teuersten Zeilen: ein kleineres Projekt über seinem Budget fehlt (schon da: Projekte über Budget stehen immer drin)
+- [x] app/CostForecast.swift — USD/EUR-Wahl gilt nur für die Prognosekarte, alles darüber bleibt USD, Kurs (0,92) ist unsichtbar (schon da: gilt fürs ganze Blatt, Kurs steht dabei)
+- [x] app/CostsSheet.swift — Geldbeträge mal nach Systemsprache, mal nach App-Sprache formatiert (CostForecast.swift) (schon da: `uiMoney`)
+- [x] app/CostsSheet.swift — Kostenblatt ohne ScrollView wächst mit Prognose und Rangliste, auf kleinen Bildschirmen abgeschnitten (Verdacht) (schon da: ScrollView)
+- [x] app/CostsSheet.swift — Projektbudget nur per Rechtsklick erreichbar (schon da: Knopf in der Zeile)
+- [x] app/CostsSheet.swift — Budget-Ampel ist nur ein farbiger Punkt mit Tooltip (schon da: `BudgetLightMark`, Symbol je Stufe mit Text für VoiceOver)
+- [x] app/Report.swift — „Gespart“ zählt nur die gelisteten übersprungenen Pushes, die Bilanz liefert höchstens 20 je Projekt (lib/savings.sh): Monat/Quartal viel zu niedrig (schon da: `skippedDays` zählt alle)
+- [x] app/Report.swift — Ohne Preis steht unter „Gespart“ eine nackte Anzahl (schon da: „n Builds“)
+- [x] app/Report.swift — PDF wird stumpf in Seitenhöhen geschnitten, Zeilen werden mitten durchtrennt, kein Seitenrand (schon da: `PDFPaging`, Schnitt an Leerzeilen mit Rand)
+- [x] app/WeeklyCompare.swift — „Deploys“ zählt hier nur live/erzwungen, Wochenübersicht und Bericht zählen auch Fehler/Rollbacks: drei Zahlen für dieselbe Woche (schon da: `outcomes` wie dort)
+- [x] app/WeeklyCompare.swift — Ohne Deploys in der Woche wird die Fehlerquote „–“ grün als besser gewertet, gleiche Wiederherstellzeit ebenso (40) (schon da: `better` ist dann neutral)
+- [x] app/WeeklyCompare.swift — Zeile „Build-Kosten“ zeigt unter „Letzte 7 Tage“ eine Prozentänderung und lässt „davor“ leer (schon da: beide Spalten mit Beträgen)
+- [x] app/WeekDigest.swift — Wochentage und Datumsangaben folgen der System- statt der App-Sprache (auch Report.swift) (schon da: `uiLocale`)
+- [x] app/WeekGoals.swift — Wochenziele bis 999 nur per Stepper einstellbar (schon da: Zahlenfeld)
+- [x] app/Shipped.swift — PR-Zeilen („#12 Titel“) sind nicht anklickbar (schon da: Link)
+- [x] app/EveningReport.swift — Jede Änderung der Uhrzeit ruft sofort „schedule on“ auf und sperrt dabei die Section (73), Tippen wird unterbrochen (schon da: verzögert, ohne Sperre)
+- [x] app/EveningReport.swift — Fehlt die Merge-Zahl, steht „PRs gemergt: 0“ (bei „offen“ korrekt „nicht gelesen“) (schon da)
+- [x] app/Today.swift — Ein einziger Lesefehler bei einem Owner blendet PR-Zahlen und alle Merge-Konflikte aus der Heute-Ansicht aus (schon da: Zahlen bleiben, als unvollständig markiert)
+- [x] app/DesktopSessionsBadge.swift — Schlägt „archive“ fehl (try?), heißt es „Keine gehört zum angemeldeten Konto“ (schon da: eigene Fehlermeldung)
+- [x] app/Sessions.swift — Cloud-Session-Liste ohne Filter oder Sortierung (schon da: Filter-Chips, neueste zuerst aus lib/sessions.sh)
+- [x] app/BackgroundJobs.swift — Schlägt „schedule status“ fehl, zeigt „Änderungen automatisch deployen“ stumm „Aus“, obwohl es laufen kann (schon da: „Status unbekannt“)
+- [x] app/BackgroundJobs.swift — Fehler beim Lesen der Jobs wird verschluckt, „Jobs werden gelesen …“ bleibt für immer (schon da: Fehler mit „Erneut versuchen“)
+- [x] app/BackgroundJobs.swift — Beim Schalten eines Jobs (bis 120 s) wird nur alles ausgegraut (schon da: Fortschrittsanzeige am Job)
+- [x] app/ScheduledTasks.swift — „Auch nach fehlgeschlagenem Deploy“ speichert sofort, auch bei „Abbrechen“, bei neuen Aufgaben unter leerer ID (schon da: erst mit „Sichern“)
+- [x] app/ScheduledTasks.swift — Minuten nur im 5er-Raster: eine per CLI gesetzte Zeit wie 02:07 erscheint als leere Auswahl (auch 649) (Verdacht) (schon da: `TaskRules.minutes(with:)`)
+- [x] app/ScheduledTasks.swift — „Einmalig“ lässt ein Datum in der Vergangenheit zu, die Aufgabe geht dann nie raus (schon da: Warnung)
+- [x] app/ScheduledTasks.swift — „Sichern“ ist ausgegraut ohne Hinweis, was fehlt (Repo-Format, Baustein, Tag) (schon da: „Es fehlt: …“)
+- [x] app/ScheduledTasks.swift — Abbrechen/Esc im Baustein-Editor verwirft lange Texte ohne Nachfrage (schon da: bleibt als Entwurf)
+- [x] app/ScheduledTasks.swift — Warten auf den Token läuft bis 5 Minuten ohne „Abbrechen“ und sperrt die anderen „Schlüssel holen“ (schon da: „Abbrechen“)
+- [x] app/ScheduledTasks.swift — Aufgaben lassen sich exportieren, aber nicht importieren (schon da: „Aufgaben importieren …“)
+- [x] app/Autofix.swift — Überschrift „Letzte Übergaben (37)“ zeigt nur 10, bei „Start fehlgeschlagen“ ohne Grund (schon da: „10 von 37“, alle zeigbar, Grund im Tooltip)
+- [x] app/SessionControl.swift — Schlüssel-Warnung erscheint bei „An alle senden“ zweimal (schon 1882) (schon da: fragt einmal)
+- [x] app/SessionControl.swift — Mehrzeiliges Nachrichtenfeld mit Return als Standardaktion, Absätze senden versehentlich (Verdacht) (schon da: Senden mit ⌘↩)
+- [x] app/SessionControl.swift — Vier reine Symbol-Schalter für Mitteilungen in der Kopfzeile, Zustand schwer erkennbar (schon da: ein Menü „Mitteilungen“)
+- [x] app/ClaudeConnect.swift — Bis die Prüfung fertig ist, steht „nicht gefunden“ (ebenso Autofix „nicht eingerichtet“ bei Lesefehler, 421) (schon da: „wird geprüft“, „nicht lesbar“)
+- [x] app/Speed.swift — Die Speed-Kapsel ist während eines laufenden Befehls gesperrt, obwohl sie nur das Live-Fenster öffnet (schon da: nie gesperrt)
+- [x] app/Speed.swift — Lesefehler von „speed status“ wird verschluckt: Fenster zeigt ewig „Lädt …“ (SpeedLive.swift), Schalter stehen auf „Aus“ (schon da: `readError` wird gezeigt)
+- [x] app/SpeedLive.swift — Nach Mitternacht bleibt das Live-Fenster auf dem gestrigen Tag stehen (schon da: `followsToday`)
+- [x] app/SpeedLive.swift — Zähler „gemergt · fehlgeschlagen“ rechnet nur über die letzten 1500 Einträge (schon da: zählt die ganze Datei)
+- [x] app/PerfGuard.swift — Docker-Stack „in Benutzung“ wird ohne Rückfrage gestoppt (Menü 309)
+- [x] app/PerfGuard.swift — Ist status.json alt und der CLI-Aufruf scheitert, bleibt die letzte Ampel ohne Altersangabe stehen (schon da: „letzte Messung vor …“, keine Ampel)
+- [x] app/PerfGuard.swift — Performance-Popover ohne ScrollView wird mit Entlasten, Charts, Prozessen, Docker und MCP sehr hoch (Verdacht) (schon da: ScrollView)
+- [x] app/ReliefView.swift — Knopf „Verlauf (50)“ zeigt nur 10 Einträge (schon da: „Die neuesten 10 von 50“)
+- [x] app/AppQuit.swift — „Alle übernehmen“ nimmt alle vorgeschlagenen Apps ins automatische Beenden auf, angezeigt werden nur 6 (schon da: nimmt nur die 6 genannten)
+- [x] app/AppQuit.swift — Ausgewählte, nicht laufende Apps stehen als rohe Bundle-IDs da und lassen sich nicht abwählen (schon da: Name und Entfernen-Knopf)
+- [x] app/Guard.swift — „Letzter Lauf: … · 3“ erklärt die Zahl nicht (schon da: „3 Treffer“)
+- [x] app/HealthScore.swift — Gesundheitswert lädt nur neu, wenn sich die Zahl roter PRs ändert; neue Deploys bleiben unberücksichtigt (schon da: lädt auch nach jedem Journal-Eintrag)
 - [x] app/HealthScore.swift — Nur die 5 schwächsten Projekte, ohne Aufschlüsselung der Punkte (schon gelöst: „Alle zeigen“ und Punkte-Popover)
 - [x] app/Journal.swift — load(limit: .max) liest nur journal.jsonl (nach 500 Einträgen gekürzt, 194); die Archive liest niemand: Quartalsbericht, Wochenserie, 90-Tage-Ruhe … (schon gelöst: `read` liest die Monatsarchive)
 - [x] app/Journal.swift — „Zahlen/Woche“ ignorieren Suche und Filter, die darüber weiter bedienbar sind (schon gelöst: Filter dort gesperrt)
