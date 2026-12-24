@@ -48,7 +48,8 @@ struct InsightsView: View {
         // The freezes that hold every project: the Mac's (`deploys freeze`) and the organization's.
         let mdm = Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: [], macUntil: nil, now: Date()).spans
         let frozen = feed?.closed(at: Date()) == true || Freeze.active(mdm, now: Date()) != nil
-        let verdict = DayLight.verdict(failed: failed.count, building: building.count, frozen: frozen, loaded: !store.projects.isEmpty)
+        let bigQueued = store.projects.filter { DeployWarnings.migrationInBigQueue($0) }
+        let verdict = DayLight.verdict(failed: failed.count, building: building.count, bigQueue: bigQueued.count, frozen: frozen, loaded: !store.projects.isEmpty)
         let cal = Calendar.current
         let review = Review.stats(records, year: year)
         let thisYear = year == cal.component(.year, from: Date())
@@ -76,6 +77,7 @@ struct InsightsView: View {
                     switch r {
                     case .failed: projects(reason(r), failed)
                     case .building: projects(reason(r), building)
+                    case .bigQueue: projects(reason(r), bigQueued)
                     default: EmptyView()
                     }
                 }
@@ -223,7 +225,7 @@ struct InsightsView: View {
     /// Failed and running projects are counted reasons: they fold open to the projects instead of a plain line.
     private static func counted(_ r: DayLight.Reason) -> Bool {
         switch r {
-        case .failed, .building: true
+        case .failed, .building, .bigQueue: true
         default: false
         }
     }
@@ -326,6 +328,8 @@ struct InsightsView: View {
         case .notLoaded: return L("No projects loaded.", "Keine Projekte geladen.")
         case .failed(let n): return n == 1 ? L("1 project failed", "1 Projekt fehlgeschlagen") : L("\(n) projects failed", "\(n) Projekte fehlgeschlagen")
         case .building(let n): return n == 1 ? L("1 build running", "1 Build läuft") : L("\(n) builds running", "\(n) Builds laufen")
+        case .bigQueue(let n): return n == 1 ? L("A migration waits in a big queue (1 project)", "Eine Migration wartet in einer großen Warteschlange (1 Projekt)")
+                                          : L("Migrations wait in big queues (\(n) projects)", "Migrationen warten in großen Warteschlangen (\(n) Projekte)")
         case .lateWeek: return L("Friday afternoon: little time to fix things.", "Freitagnachmittag: wenig Zeit zum Beheben.")
         case .weekend: return L("Weekend: help may be slow.", "Wochenende: Hilfe kommt vielleicht spät.")
         case .night: return L("Late hours: fewer people around to fix things.", "Spät am Abend oder nachts: weniger Leute da, die etwas beheben könnten.")

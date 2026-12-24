@@ -1309,6 +1309,7 @@ do {
     let tue = d(2026, 12, 15), fri = d(2026, 12, 18, 16), sat = d(2026, 12, 19)
     check(DayLight.verdict(failed: 0, building: 0, now: tue, calendar: cal).light == .green, "light: green on a quiet Tuesday")
     check(DayLight.verdict(failed: 0, building: 1, now: tue, calendar: cal).light == .yellow, "light: yellow while a build runs")
+    check(DayLight.verdict(failed: 0, building: 0, bigQueue: 2, now: tue, calendar: cal).reasons == [.bigQueue(2)], "light: a migration in a big queue")
     check(DayLight.verdict(failed: 0, building: 0, now: fri, calendar: cal).reasons == [.lateWeek] && DayLight.verdict(failed: 0, building: 0, now: d(2026, 12, 18, 10), calendar: cal).light == .green, "light: Friday afternoon")
     check(DayLight.verdict(failed: 0, building: 0, now: sat, calendar: cal).reasons == [.weekend], "light: weekend")
     check(DayLight.verdict(failed: 2, building: 1, now: tue, calendar: cal).light == .red, "light: red when something failed")
