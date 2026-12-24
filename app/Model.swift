@@ -23,6 +23,8 @@ struct Doctor: Decodable {
     /// whole answer failing and the app showing nothing.
     /// Scheduled jobs whose PATH no longer finds a tool ("autofix:gh"); newer scripts only.
     let jobsMissing: [String]
+    /// GitLab's way in (glab, or a token that works): without gh, GitLab repos are still read.
+    let gitlabCli: Bool; let gitlabLoggedIn: Bool
     /// The flags of a provider, under "providers":{"vercel":{…}} in newer scripts.
     private struct Flags: Decodable {
         let values: [String: Bool]
@@ -45,6 +47,7 @@ struct Doctor: Decodable {
         jobsMissing = ((try? c.decodeIfPresent([String].self, forKey: .jobsMissing)) ?? nil) ?? []
         jq = flag(.jq)
         vercelCli = flag(.vercelCli, of: "vercel"); vercelApi = flag(.vercelApi, of: "vercel"); vercelLoggedIn = flag(.vercelLoggedIn, of: "vercel")
+        gitlabCli = flag(.gitlabCli); gitlabLoggedIn = flag(.gitlabLoggedIn)
         githubCli = flag(.githubCli); renderKey = flag(.renderKey, of: "render"); readonly = flag(.readonly)
         githubLoggedIn = (try? c.decodeIfPresent(Bool.self, forKey: .githubLoggedIn)) ?? nil
         perl = (try? c.decodeIfPresent(Bool.self, forKey: .perl)) ?? nil
@@ -52,7 +55,7 @@ struct Doctor: Decodable {
     }
     /// Tools the script needs that this Mac lacks (only what the script reported as missing).
     var missingTools: [String] { [perl == false ? "perl" : nil, curl == false ? "curl" : nil].compactMap { $0 } }
-    private enum CodingKeys: String, CodingKey { case jq, vercelCli, vercelApi, vercelLoggedIn, githubCli, githubLoggedIn, renderKey, readonly, perl, curl, jobsMissing, providers }
+    private enum CodingKeys: String, CodingKey { case jq, vercelCli, vercelApi, vercelLoggedIn, githubCli, githubLoggedIn, gitlabCli, gitlabLoggedIn, renderKey, readonly, perl, curl, jobsMissing, providers }
 }
 
 /// How many rows of the last answer per label were dropped by `decodeLossy` (read once by the Store, shown as a notice).

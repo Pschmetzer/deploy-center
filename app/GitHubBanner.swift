@@ -10,9 +10,33 @@ struct GitHubBanner: View {
     @Environment(\.colorSchemeContrast) private var contrast
     private var ground: Color { Color.orange.opacity(contrast == .increased ? 0.2 : 0.08) }
 
-    /// Without a GitHub login, or with its hourly budget spent, the counts are missing. Say why.
+    private var close: some View {
+        Button { hintHiddenAt = Date().timeIntervalSince1970 } label: { Image(systemName: "xmark") }
+            .buttonStyle(.borderless).help(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden")).accessibilityLabel(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden"))
+    }
+
+    /// Without gh or a GitHub login, or with its hourly budget spent, the counts are missing. Say why.
     @ViewBuilder var body: some View {
-        if !hintClosed, let d = store.doctor, d.githubCli, d.githubLoggedIn == false {
+        if !hintClosed, store.ghMissing {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).accessibilityHidden(true)
+                Text(TerminalRun.hasBrew
+                     ? L("The GitHub CLI is missing, so the waiting commits and PRs are not counted. In Terminal: brew install gh && gh auth login",
+                         "Die GitHub-CLI fehlt, darum werden wartende Commits und PRs nicht gezählt. Im Terminal: brew install gh && gh auth login")
+                     : L("The GitHub CLI is missing, so the waiting commits and PRs are not counted. Get Homebrew first (brew.sh), then: brew install gh && gh auth login",
+                         "Die GitHub-CLI fehlt, darum werden wartende Commits und PRs nicht gezählt. Hole zuerst Homebrew (brew.sh), dann: brew install gh && gh auth login"))
+                    .font(.caption).textSelection(.enabled)
+                Spacer()
+                CopyButton(title: L("Copy brew install gh && gh auth login", "brew install gh && gh auth login kopieren")) { "brew install gh && gh auth login" }.controlSize(.small)
+                if TerminalRun.hasBrew {
+                    Button(L("Run brew install gh", "brew install gh ausführen")) { TerminalRun.open("brew install gh") }.controlSize(.small)
+                } else {
+                    Button(L("Open brew.sh", "brew.sh öffnen")) { SafeLink.open(TerminalRun.brewSite) }.controlSize(.small)
+                }
+                close
+            }
+            .modifier(BannerStyle(fill: ground, spoken: L("Warning", "Warnung")))
+        } else if !hintClosed, let d = store.doctor, d.githubCli, d.githubLoggedIn == false {
             HStack(spacing: 10) {
                 Image(systemName: "person.crop.circle.badge.exclamationmark").foregroundStyle(.orange).accessibilityHidden(true)
                 Text(L("GitHub CLI is not logged in, so the waiting commits and PRs cannot be counted. In Terminal: gh auth login",
@@ -24,8 +48,7 @@ struct GitHubBanner: View {
                 Button(L("Open Terminal", "Terminal öffnen")) {
                     NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
                 }.controlSize(.small)
-                Button { hintHiddenAt = Date().timeIntervalSince1970 } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless).help(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden")).accessibilityLabel(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden"))
+                close
             }
             .modifier(BannerStyle(fill: ground, spoken: L("Warning", "Warnung")))
         } else if let b = store.githubBudget, b.remaining < 300 {

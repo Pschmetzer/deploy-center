@@ -1038,7 +1038,7 @@ struct ContentView: View {
         if showsAll { for p in scopes where setupNeeded(p) != nil { out.append(.setup(p)) } }
         for p in scopes where !store.autoOn(p).isEmpty { out.append(.auto(p)) }
         if !store.activeAllowances.isEmpty { out.append(.allowance) }
-        if (!githubHintClosed && store.doctor.map({ $0.githubCli && $0.githubLoggedIn == false }) == true) || (store.githubBudget?.remaining ?? .max) < 300 { out.append(.github) }
+        if (!githubHintClosed && (store.ghMissing || store.doctor.map({ $0.githubCli && $0.githubLoggedIn == false }) == true)) || (store.githubBudget?.remaining ?? .max) < 300 { out.append(.github) }
         if !(store.doctor?.missingTools.isEmpty ?? true) { out.append(.tools) }
         if !store.providerIssues.isEmpty && !providerIssuesClosed { out.append(.provider) }
         if ClaudeNudge.visible(wanted: claudeNudge, dismissed: claudeNudgeDismissed) { out.append(.claude) }
@@ -1567,13 +1567,13 @@ struct ContentView: View {
         } else if store.doctor == nil && scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
             CheckingAccessView { Task { await store.start() } }
         } else if let d = store.doctor, !d.jq {
-            let hasBrew = FileManager.default.fileExists(atPath: "/opt/homebrew/bin/brew") || FileManager.default.fileExists(atPath: "/usr/local/bin/brew")
+            let hasBrew = TerminalRun.hasBrew
             Setup(title: L("jq is missing", "jq fehlt"),
                   text: hasBrew
                     ? L("Deploy Center needs the small tool jq. Install it with Homebrew:", "Deploy Center braucht das kleine Werkzeug jq. Installieren mit Homebrew:")
                     : L("Deploy Center needs the small tool jq, and Homebrew is not installed. Get Homebrew first (brew.sh), then install jq:",
                         "Deploy Center braucht das kleine Werkzeug jq, und Homebrew ist nicht installiert. Hole zuerst Homebrew (brew.sh), dann installiere jq:"),
-                  commands: ["brew install jq"], link: hasBrew ? nil : (L("Open brew.sh", "brew.sh öffnen"), URL(string: "https://brew.sh")!)) {
+                  commands: ["brew install jq"], link: hasBrew ? nil : (L("Open brew.sh", "brew.sh öffnen"), TerminalRun.brewSite)) {
                 await store.recheckSetup { $0.jq }
             }
         } else if showsAll && nothingConnected {

@@ -34,6 +34,17 @@ func suite_ui_setup() {
     expect("terminal: free text is refused", TerminalRun.open("rm -rf /"), false)
     expect("terminal: allowed list", TerminalRun.allowed.contains("vercel login"), true)
 
+    // Without gh nothing on GitHub counts as waiting, so "everything is live" must not be said.
+    let noGh = doctor(#"{"jq":true,"githubCli":false,"githubLoggedIn":false,"gitlabCli":false,"gitlabLoggedIn":false}"#)
+    let glabOnly = doctor(#"{"jq":true,"githubCli":false,"gitlabCli":true,"gitlabLoggedIn":true}"#)
+    let withGh = doctor(#"{"jq":true,"githubCli":true,"githubLoggedIn":true}"#)
+    expect("gh missing: said instead of all live", MainTexts.liveCaveat(providers: ProviderInfo.builtIn, doctor: noGh) ?? "",
+           L("Waiting changes are not counted: GitHub CLI is missing", "Wartendes wird nicht gezählt: GitHub CLI fehlt"))
+    expect("gh missing: GitLab repos are read with glab", MainTexts.ghMissing(glabOnly, repos: ["gitlab.com/acme/shop", nil]), false)
+    expect("gh missing: a GitHub repo among them is not", MainTexts.ghMissing(glabOnly, repos: ["gitlab.com/acme/shop", "acme/site"]), true)
+    expect("gh missing: not with gh, nor before the doctor answers", MainTexts.ghMissing(withGh, repos: []) || MainTexts.ghMissing(nil, repos: []), false)
+    expect("terminal: gh can be installed", TerminalRun.allowed.contains("brew install gh"), true)
+
     // First start also without anything to turn off, once nothing is connected.
     expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")
 
