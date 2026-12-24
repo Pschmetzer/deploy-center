@@ -188,7 +188,7 @@ deploys autofix routine trig_XXXXXXXX</code></pre>
 <h2 id="was-es-tut">Was es tut und was nicht</h2>
 <ul>
   <li><b>Löst aus bei</b> Vercel-Produktions-Deploys im Status <code>ERROR</code> und Render-Deploys im Status <code>build_failed</code>. Laufzeit- und Health-Check-Fehler bei Render werden nur gemeldet, weil das Build-Log ihre Ursache nicht zeigt.</li>
-  <li><b>Merged nie und deployt nie.</b> Den Merge machst du (oder das Auto-Merge des Repos auf GitHub), den Deploy startest du.</li>
+  <li><b>Mergt nie.</b> Den Merge machst du (oder das Auto-Merge des Repos auf GitHub). Ist der Build dann noch rot, deployt Deploy Center genau diesen Commit selbst.</li>
   <li><b>Grenzen:</b> standardmäßig 2 Übergaben je Projekt und 6 je Konto in 24 Stunden, änderbar mit <code>deploys autofix limits</code> (<code>0</code> heißt keine Grenze). Keine Doppelten, und keine neue Übergabe, solange ein Fix-PR für dieses Projekt offen ist.</li>
   <li><b>Ein Versuch je Fix.</b> Scheitert auch der Fix, bekommst du eine Mitteilung statt einer weiteren Runde. Wer das anders will, schaltet <code>deploys autofix persist on</code> ein.</li>
   <li><b>Secrets werden maskiert</b>, wenn sie im Log erkannt werden. Das hilft, ist aber keine Garantie: Wenn deine Build-Logs Secrets ausgeben könnten, nutze Autofix nicht.</li>

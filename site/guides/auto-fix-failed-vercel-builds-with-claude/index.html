@@ -188,7 +188,7 @@ deploys autofix routine trig_XXXXXXXX</code></pre>
 <h2>What it does and does not do</h2>
 <ul>
   <li><b>Fires for</b> Vercel production deploys in <code>ERROR</code> and Render deploys in <code>build_failed</code>. Render runtime and health-check failures are only reported, because the build log does not show their cause.</li>
-  <li><b>Never merges, never deploys.</b> A person merges; you start the deploy.</li>
+  <li><b>Never merges.</b> A person merges (or the repo's GitHub auto-merge). If the build is still red then, Deploy Center deploys exactly that commit itself.</li>
   <li><b>Rate limits:</b> 2 hand-overs per project and 6 per account in 24 hours. No duplicates, and no new hand-over while a fix PR for that project is open.</li>
   <li><b>One attempt per fix.</b> If the fix fails too, you get a notification instead of another round.</li>
   <li><b>Secrets are masked</b> in the log when recognized. Masking is a help, not a guarantee: if your build logs may print secrets, do not use Autofix.</li>
