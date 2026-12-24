@@ -95,7 +95,7 @@ struct ProjectDetail: View {
         }
         // With the app lock on, the project's name does not leave for other devices through Handoff.
         .userActivity(Spotlight.activity, isActive: !store.demo && !PhoneStore.hideNames && asks.deploy?.key != p.key) { a in
-            a.title = p.shownName; a.userInfo = ["project": p.key]
+            a.title = p.shownName + " – " + p.stateText; a.userInfo = ["project": p.key]
             a.isEligibleForHandoff = true; a.isEligibleForSearch = false
             // A Mac continues with the project's dashboard in its browser (IDEEN-12 C35); nothing is started by it.
             a.webpageURL = p.dashboardURL
