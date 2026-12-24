@@ -16,3 +16,9 @@ func suite_setup_checklist() {
            ["checkmark.circle.fill", "xmark.circle", "circle.dashed", "questionmark.circle"])
     expect("setup: summary", r.summary, L("1 of 5 done, 2 to do.", "1 von 5 erledigt, 2 offen."))
 }
+
+func suite_setup_checklist_failure() {
+    expect("setup: a missing jq is recognised", SetupReport.jqMissing("env: jq: No such file or directory"), true)
+    expect("setup: another failure is not jq", SetupReport.jqMissing("timed out after 90 s"), false)
+    expect("setup: the failure names the command", SetupReport.failureText("timed out").contains("deploys setup"), true)
+}

@@ -89,6 +89,12 @@ enum Shipped {
 /// In a project's detail: "Goes live with the next deploy" (waiting) and "Live with deploy …" (the last deploys), folded.
 struct ShippedSection: View {
     let item: Item
+    /// Observer mode: the comment button is not offered.
+    var observer = false
+    @State private var commentPreview: String?
+    @State private var commentBusy = false
+    @State private var commentMessage: String?
+    @State private var commentFailed = false
     @AppStorage("shippedOpen") private var open = false
     @State private var entries: [JournalEntry] = []
     /// The load in flight: a newer one cancels it, so an older answer (another project) never lands last.
@@ -115,6 +121,7 @@ struct ShippedSection: View {
                                 .font(.caption.weight(.semibold)).foregroundStyle(live ? Color.primary : Color.secondary)
                             prList(e.prs ?? [], repo: e.repo, more: 0)
                         }
+                        commentControls
                     }
                     .padding(.top, 4)
                 } label: {
@@ -128,6 +135,60 @@ struct ShippedSection: View {
         .task(id: item.id) { load() }
         .onDisappear { loading?.cancel() }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in load() }
+    }
+
+    /// "Live" comments only for a deploy the journal says went live; the newest deploy is the one `comment-live` reads.
+    private var commentable: Bool {
+        guard !observer, !Demo.on, let e = entries.first else { return false }
+        return e.result == "live" || e.result == "forced"
+    }
+
+    @ViewBuilder private var commentControls: some View {
+        if commentable {
+            HStack(spacing: 8) {
+                Button(L("Comment \"live\" on these PRs …", "„Ist live“ an diese PRs schreiben …")) { previewComment() }
+                    .disabled(commentBusy)
+                    .help(L("Shows the list and the text first; nothing is written before you confirm.",
+                            "Zeigt erst Liste und Text; ohne deine Bestätigung wird nichts geschrieben."))
+                if commentBusy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+            }
+            .confirmationDialog(L("Comment on these pull requests?", "An diese Pull Requests kommentieren?"),
+                                isPresented: Binding(get: { commentPreview != nil }, set: { if !$0 { commentPreview = nil } }),
+                                titleVisibility: .visible) {
+                Button(L("Write comments", "Kommentare schreiben")) { writeComments() }
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            } message: { Text(commentPreview ?? "") }
+        }
+        if let m = commentMessage {
+            if commentFailed { ErrorText(m) } else { Text(m).font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    private func previewComment() {
+        commentBusy = true; commentMessage = nil
+        let name = item.name
+        Task {
+            defer { commentBusy = false }
+            do {
+                // Without --yes the script only says what it would do.
+                let out = String(decoding: try await Tool.run(["comment-live", name], timeout: 60), as: UTF8.self)
+                let text = LogTools.maskSecrets(out).trimmingCharacters(in: .whitespacesAndNewlines)
+                if text.hasPrefix("Would comment") { commentPreview = text } else { commentMessage = text; commentFailed = false }
+            } catch { commentMessage = LogTools.maskSecrets(error.localizedDescription); commentFailed = true }
+        }
+    }
+
+    private func writeComments() {
+        commentBusy = true
+        let name = item.name
+        Task {
+            defer { commentBusy = false }
+            guard await OwnerCheck.confirm(L("comment on pull requests", "an Pull Requests kommentieren")) else { return }
+            do {
+                let out = String(decoding: try await Tool.run(["comment-live", name, "--yes"], timeout: 120), as: UTF8.self)
+                commentMessage = LogTools.maskSecrets(out).trimmingCharacters(in: .whitespacesAndNewlines); commentFailed = false
+            } catch { commentMessage = LogTools.maskSecrets(error.localizedDescription); commentFailed = true }
+        }
     }
 
     private func load() {
