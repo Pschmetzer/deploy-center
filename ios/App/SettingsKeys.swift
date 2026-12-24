@@ -152,6 +152,9 @@ extension SettingsView {
         if value.isEmpty, k != .vercelTeam, let u = SettingsLogic.tokenPage(host(k)) {
             external(L("Create a \(host(k)) token …", "\(host(k))-Token erstellen …"), u).font(.footnote)
         }
+        if value.isEmpty, k == .github, let id = ManagedConfig.current.githubOAuthClientId {
+            GitHubSignIn(clientId: id) { fields[.github] = $0 }
+        }
     }
 
     /// One line: where each key comes from right now ("Vercel: from the Mac · Render: typed · GitHub: none").
