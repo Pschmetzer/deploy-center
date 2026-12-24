@@ -1636,8 +1636,8 @@ final class Store: ObservableObject {
             toastQueue.insert(cur, at: 0)
         }
         toast = t
-        // "Undo" gets longer to be reached.
-        let secs: UInt64 = t.undo == nil ? 5 : 10
+        // "Undo" gets longer to be reached; Settings → General → "Messages stay longer" for switch or voice control.
+        let secs: UInt64 = (t.undo == nil ? 5 : 10) * (UserDefaults.standard.bool(forKey: "longToasts") ? 6 : 1)
         Task {
             try? await Task.sleep(nanoseconds: secs * 1_000_000_000)
             // Held (the pointer is on it): it goes 2 seconds after it is let go.

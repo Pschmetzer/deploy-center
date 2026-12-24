@@ -605,7 +605,12 @@ struct Row: View {
         switch item.state {
         case .queued: parts.append(queueText ?? L("queued", "in der Warteschlange"))
         case .starting: parts.append(L("starting", "startet"))
-        case .running(let s): parts.append(s)
+        case .running(let s):
+            parts.append(s)
+            // As of when the row was last drawn; the visible clock ticks on its own.
+            if let start = item.startedAt, case let m = Int(Date().timeIntervalSince(start)) / 60, m > 0 {
+                parts.append(L("running for \(plural(m, "minute", "minutes"))", "läuft seit \(plural(m, "Minute", "Minuten"))"))
+            }
         case .done: parts.append(item.previewId != nil ? L("preview ready", "Vorschau fertig") : item.rolledBack ? L("rolled back", "zurückgerollt") : L("live", "live"))
         case .failed(let m): parts.append(L("failed: ", "fehlgeschlagen: ") + Demo.scrub(m, items: [item]))
         case .skipped: parts.append(L("skipped", "übersprungen"))

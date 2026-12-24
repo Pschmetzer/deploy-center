@@ -554,7 +554,7 @@ struct ContentView: View {
             if !t.ok, t.until == nil { stickyError = t }
             // A failure that stays until it is closed is a stale one after a while: it lets go after two minutes
             // (the messages list still has it).
-            if !t.ok {
+            if !t.ok, !UserDefaults.standard.bool(forKey: "longToasts") {
                 Task { try? await Task.sleep(nanoseconds: 120 * 1_000_000_000); if stickyError == t { stickyError = nil } }
             }
         }
@@ -739,7 +739,7 @@ struct ContentView: View {
             TextField("/health, /api/ping", text: $pathText)
             TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
-            Button(L("Save", "Speichern")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
+            Button(L("Save", "Speichern")) { if let i = pathItem { store.saveHealthPaths(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
             Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.saveHealthPaths(i, pathText); store.setSiteText(i, siteText); Task { await store.checkPathsNow(i) } }; pathItem = nil }
         } message: {
             Text(L("These paths (comma-separated, up to five) are asked once \(shown(pathItem?.name)) is live, instead of the front page. Empty = front page. The text is looked for on the front page; missing, it only warns.",

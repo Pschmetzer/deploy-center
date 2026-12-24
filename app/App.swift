@@ -67,6 +67,7 @@ struct SettingsView: View {
     @AppStorage("demoMode") private var demoMode = false
     @AppStorage(Color.colorBlindKey) private var colorBlind = false
     @AppStorage("compactRows") private var compactRows = false
+    @AppStorage("longToasts") private var longToasts = false
     @AppStorage(Tips.key) private var tipOn = true
     @AppStorage(Spotlight.key) private var spotlight = false
     @AppStorage(Notify.soundsKey) private var resultSounds = false
@@ -162,7 +163,8 @@ struct SettingsView: View {
             page(.team) { _ in TeamSettings(store: store) }
             page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
         }
-        .frame(minWidth: 560, minHeight: SettingsTab.resolve(tabRaw).height)
+        // Never taller than the screen (screen zoom): the form scrolls.
+        .frame(minWidth: 560, minHeight: min(SettingsTab.resolve(tabRaw).height, Double(NSScreen.main?.visibleFrame.height ?? 900) - 80))
         .safeAreaInset(edge: .bottom, spacing: 0) { SettingsSearchBar() }
         // The window keeps its place (it covered the main window's banners when it always opened on top of it).
         .background(WindowAccessor { $0.setFrameAutosaveName("DeployCenterSettings") })
@@ -283,6 +285,7 @@ struct SettingsView: View {
             Toggle(L("Colour-blind friendly (blue instead of green)", "Farbenblind-freundlich (Blau statt Grün)"), isOn: $colorBlind)
                 .help(L("Live and merged show in blue, failures stay red; the symbols differ as well.",
                         "Live und Gemergt erscheinen blau, Fehler bleiben rot; die Symbole unterscheiden sich ebenfalls."))
+            Toggle(L("Messages stay longer (30 s; errors until closed)", "Meldungen länger anzeigen (30 s; Fehler bis zum Schließen)"), isOn: $longToasts)
             Toggle(L("Load logos from the project sites", "Logos von den Projektseiten laden"), isOn: $loadLogos)
                 .help(L("Off: no request goes to your sites; a letter stands in for the logo.",
                         "Aus: keine Anfrage geht an deine Seiten; ein Buchstabe ersetzt das Logo."))
