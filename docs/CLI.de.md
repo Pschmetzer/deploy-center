@@ -358,6 +358,8 @@ deploys watch my-project --notify --then "open https://example.com"   # eine Mit
 deploys watch a --and b --and c   # mehrere zugleich (sechs auf einmal); Strg-C stoppt alle
 deploys sentry set my-project --org my-org --project web   # fertige Deploys an Sentry melden ([EXTRAS.de.md](EXTRAS.de.md#sentry-fertige-deploys)); ab Werk aus
 deploys sentry report my-project [--yes]   # den Live-Stand melden; ohne --yes nur, was gesendet würde
+deploys vitals my-project --save   # vor einem Deploy: die Lighthouse-Werte merken ([EXTRAS.de.md](EXTRAS.de.md#vitals-vor-und-nach-einem-deploy))
+deploys vitals my-project [--json]   # danach: was schlechter wurde; Exit 1, wenn etwas schlechter ist
 deploys logs my-project   # das Ende des neuesten Build-Logs, Schlüssel und Tokens immer maskiert
 deploys logs my-project 200 --id <deploy>   # das Log dieses Deploys statt des neuesten, 200 Zeilen
 deploys logs my-project 500 --grep error   # nur die Zeilen mit diesem Text (Groß/klein egal; nach dem Maskieren gesucht); Exit 1: keine

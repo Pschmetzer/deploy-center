@@ -378,6 +378,8 @@ deploys watch my-project --notify --then "open https://example.com"   # a notifi
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
 deploys sentry set my-project --org my-org --project web   # report its finished deploys to Sentry ([EXTRAS.md](EXTRAS.md#sentry-finished-deploys)); off by default
 deploys sentry report my-project [--yes]         # report what is live now; without --yes only what would be sent
+deploys vitals my-project --save             # before a deploy: keep the Lighthouse figures ([EXTRAS.md](EXTRAS.md#vitals-before-and-after-a-deploy))
+deploys vitals my-project [--json]           # after it: what got worse; exit 1 when something did
 deploys logs my-project                 # the end of the newest build log, keys and tokens always masked
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
 deploys logs my-project 500 --grep error    # only the lines with that text (case does not count; searched after masking); exit 1: none
