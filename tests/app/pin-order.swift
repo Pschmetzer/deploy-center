@@ -9,6 +9,7 @@ import Foundation
            PinOrder.moved("a", onto: "b", shown: ["a", "b"], old: ["x", "a"]) ?? [], ["b", "a", "x"])
     expect("pin order: onto itself or from an unpinned row does nothing",
            PinOrder.moved("a", onto: "a", shown: ["a"], old: []) == nil && PinOrder.moved("z", onto: "a", shown: ["a"], old: []) == nil, true)
+    expect("build progress: half, and never full", [Row.progress(seconds: 60, usualMinutes: 2), Row.progress(seconds: 999, usualMinutes: 2)], [0.5, 0.95])
     expect("group colour: the same for any spelling, always a known one",
            ProjectGroups.colorName("Team-A") == ProjectGroups.colorName("team-a") && ProjectColor(rawValue: ProjectGroups.colorName("x")) != nil, true)
 }
