@@ -356,7 +356,10 @@ extension SettingsView {
             var text = try await GitHub(token: g).whoami()
             text += "\n" + timing(start)
             // The list of organisations carries GitHub's word about single sign-on.
-            _ = try? await GitHub(token: g).orgs()
+            // Which organisations the token sees: a missing one explains missing repositories.
+            if let orgs = try? await GitHub(token: g).orgs(), !orgs.isEmpty {
+                text += "\n" + L("Organisations: ", "Organisationen: ") + orgs.joined(separator: ", ")
+            }
             var authorize: URL?
             switch KeyHealth.sso {
             case .required(let url):
