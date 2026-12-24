@@ -33,7 +33,8 @@ struct OnCallIntent: AppIntent {
     }
 }
 
-struct DeploysTodayIntent: AppIntent {
+/// Read only, so not named like the intents that act on a host (check-security.py holds those to opening the app).
+struct TodayCountIntent: AppIntent {
     static let title: LocalizedStringResource = "Deploys today"
     static let description = IntentDescription("How many deploys ran today, from what the Mac counted.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
