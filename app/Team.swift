@@ -25,6 +25,17 @@ struct TeamConfig: Decodable {
     let sources: [Source]
     let projects: [String: Project]?
     let groups: [String: Value]?
+    /// Who only looks: the logins of every file, and per login where it is listed.
+    struct Observers: Decodable { let value: [String]; var from: [String: String]? = nil }
+    var observers: Observers? = nil
+
+    /// Where the shared settings shown come from, one line each: "shop: deploy-center.json in acme/shop".
+    var origins: [String] {
+        let rules: [String] = guarded.compactMap { g -> String? in (projects?[g.name]?.approvals).map { "\(g.name): \($0.from)" } }
+        let grouped: [String] = (groups ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.from)" }
+        let watching: [String] = (observers?.value ?? []).compactMap { who -> String? in (observers?.from?[who]).map { "\(who): \($0)" } }
+        return rules + grouped + watching
+    }
 
     /// Projects that need someone else's approval before they go live.
     var guarded: [(name: String, approvals: Int)] {
@@ -110,6 +121,17 @@ struct TeamSettings: View {
                 if let g = c.groups, !g.isEmpty {
                     LabeledContent(L("Groups", "Gruppen")) { Text(g.keys.sorted().map { Demo.mask($0) }.joined(separator: ", ")).foregroundStyle(.secondary) }
                 }
+                if let o = c.observers, !o.value.isEmpty {
+                    LabeledContent(L("Observers", "Beobachter")) {
+                        Text(o.value.map { Demo.person($0) ?? $0 }.joined(separator: ", ")).foregroundStyle(.secondary)
+                    }
+                }
+                // Not in demo mode: it names repos and projects.
+                if !demoMode, !c.origins.isEmpty {
+                    DisclosureGroup(L("Where these settings come from", "Woher diese Einstellungen kommen")) {
+                        Text(c.origins.joined(separator: "\n")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                }
                 if let me = c.me {
                     LabeledContent(L("You on GitHub", "Du auf GitHub")) { Text(Demo.person(me) ?? me).foregroundStyle(.secondary) }
                 }
@@ -135,6 +157,10 @@ struct TeamSettings: View {
             Text(L("Team", "Team"))
         }
         .task { await reload() }
+        // A file changed in Terminal or on GitHub shows when the app is looked at again.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !busy { Task { await reload() } }
+        }
         .confirmationDialog(L("Remove this repo from the team list?", "Dieses Repo aus der Team-Liste entfernen?"),
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { r in

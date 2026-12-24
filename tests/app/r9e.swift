@@ -21,6 +21,8 @@ import Foundation
     expect("r9e autofix: ids and tokens in one piece",
            [AutofixSettings.looksLikeRoutine(" trig_made-up_1\n"), AutofixSettings.looksLikeRoutine("trig_"),
             AutofixSettings.looksLikeToken("sk-ant-made up")], [true, false, false])
+    let team = try? JSONDecoder().decode(TeamConfig.self, from: Data(#"{"readonly":{"value":false,"from":""},"sources":[],"projects":{"shop":{"approvals":{"value":1,"from":"file a"}}},"observers":{"value":["sam"],"from":{"sam":"file b"}}}"#.utf8))
+    expect("r9e team: observers and where settings come from", team?.origins ?? [], ["shop: file a", "sam: file b"])
 }
 
 @MainActor private func r9eCSV() {
