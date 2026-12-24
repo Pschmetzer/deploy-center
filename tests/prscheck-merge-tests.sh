@@ -76,9 +76,17 @@ out="$(DEPLOYS_PRSCHECK_STATUS_LOG='' cli prs run --yes)"
 expect "status refused: said" "$(grep -c 'could not set the status deploy-center/verify' <<<"$out")" 1
 expect "status refused: the pass still tries the merge" "$(grep -c 'pr merge 3 ' "$tmp/gh.log")" 1
 
+# A server error is no refusal: tried in every pass, never held.
+answer 3:feat/three
+sed -i.bak 's|GraphQL: At least 1 approving review is required (mergePullRequest)|HTTP 502|' "$tmp/bin/gh"
+: > "$tmp/gh.log"
+cli prs run --yes >/dev/null
+expect "network error: not held, no refusal noted" "$(jq '.refused // {} | to_entries | map(select(.value.why | test("502"))) | length' "$DEPLOYS_CONFIG/prs-state.json")" 0
+sed -i.bak 's|HTTP 502|GraphQL: At least 1 approving review is required (mergePullRequest)|' "$tmp/bin/gh"
+
 # An error that names no rule: one more try, then it waits.
 answer 2:feat/bad
-sed -i.bak 's|GraphQL: At least 1 approving review is required (mergePullRequest)|HTTP 502|' "$tmp/bin/gh"
+sed -i.bak 's|GraphQL: At least 1 approving review is required (mergePullRequest)|GraphQL: Something went wrong|' "$tmp/bin/gh"
 : > "$HOME/builds"
 cli prs run --yes >/dev/null; cli prs run --yes >/dev/null; cli prs run --yes >/dev/null
 expect "unknown error: tried twice, then held" "$(builds):$(grep -c 'pr merge 2 ' "$tmp/gh.log")" 2:2

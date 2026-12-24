@@ -655,7 +655,7 @@ cli prs set train off >/dev/null
 for says in 'GraphQL: API rate limit exceeded for user ID 1.' 'GraphQL: was submitted too quickly (mergePullRequest)' 'GraphQL: Base branch was modified. Review and try the merge again. (mergePullRequest)'; do
   echo "$says" > "$tmp/merge-says"
   one < <(node 51 feat/t5 MERGEABLE CLEAN SUCCESS)
-  expect "merge: '${says:9:24}' is no attempt" "$(act merge 51)$(jq -r '.attempts | keys | length' <<<"$state" 2>/dev/null)" "0"
+  expect "merge: '${says:9:24}' is no attempt" "$(act merge 51)$(jq -r '.attempts // {} | length' <<<"$state" 2>/dev/null)" "0"
 done
 rm -f "$tmp/merge-says"; cli prs set autoMerge off >/dev/null
 

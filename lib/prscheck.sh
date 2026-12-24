@@ -239,8 +239,11 @@ prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest fir
     prscheck_redbase "$dry" "$repo" "$base" "$tip" "$all" "$cfg" ""; return 0
   fi
   # Red at this commit on this base: left until either moves (a new base may make it pass, or fix it by itself).
-  rows="$(jq -c --argjson red "$(jq -c '.redOn // {}' <<<"$PRS_RUN_STATE")" --arg tip "$tip" --argjson n "$batch" \
-    '[.[] | select(($red[.key] // "") != $tip)] | .[0:$n]' <<<"$all")"; n="$(jq length <<<"$rows")"
+  # One whose fix is still owed (Claude did not answer) is checked again once Claude answers, though nothing moved.
+  local owed up=false; owed="$(jq -c '.fixOwed // {}' <<<"$PRS_RUN_STATE")"
+  if jq -e --argjson o "$owed" 'any(.[]; $o[.key])' <<<"$all" >/dev/null && ! prs_claude_down; then up=true; fi
+  rows="$(jq -c --argjson red "$(jq -c '.redOn // {}' <<<"$PRS_RUN_STATE")" --argjson o "$owed" --argjson up "$up" --arg tip "$tip" --argjson n "$batch" \
+    '[.[] | select(($red[.key] // "") != $tip or ($up and ($o[.key] // false)))] | .[0:$n]' <<<"$all")"; n="$(jq length <<<"$rows")"
   [ "$n" -gt 0 ] || return 0
   if [ -n "$dry" ]; then
     echo "  would check $repo: $(jq -r '[.[] | "#\(.pr)"] | join(", ")' <<<"$rows") on $base, then merge what passes"; return 0
@@ -568,6 +571,7 @@ prscheck_keep() {  # <clone> <worktree> : prints where it is now
   echo "$to"
 }
 
+prscheck_owe() { prs_put --arg k "$1" '.fixOwed = ((.fixOwed // {}) + {($k): true}) | .fixOwed |= (to_entries | .[-500:] | from_entries)'; }
 # No report, and Claude does not answer a probe either (signed out, or at its limit since this pass asked): the fix
 # was never tried, so it does not count. A run that only timed out still answers the probe and counts.
 prscheck_no_answer() { [ -z "$1" ] || return 1; PRS_CLAUDE=""; prs_claude_down; }
@@ -580,6 +584,7 @@ PRSCHECK_FIXES="${DEPLOYS_PRSCHECK_FIXES:-3}"
 prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<its index in the checked group>]
   local repo="$1" row="$2" dir="$3" cfg="$4" idx="${5:-0}" pr head oid wt report sha base_sha day
   pr="$(jq -r .pr <<<"$row")"; head="$(jq -r .head <<<"$row")"; oid="$(jq -r .headOid <<<"$row")"
+  local key; key="$(jq -r .key <<<"$row")"; prs_put --arg k "$key" 'if .fixOwed then del(.fixOwed[$k]) else . end'
   base_sha="$(git -C "$dir" rev-parse "refs/remotes/origin/$(jq -r .base <<<"$row")" 2>/dev/null)"
   day="$(jq -r --arg k "$repo#$pr" --argjson now "$(prs_now)" '[((.prfix // {})[$k] // [])[] | select(.at > $now - 86400)] | length' <<<"$PRS_RUN_STATE")"
   if [ "$day" -ge "$PRSCHECK_FIXES" ]; then prs_skip "$row" "fixed $day times today without success; tried again tomorrow"; return 0; fi
@@ -589,7 +594,7 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   # An attempt counts only when Claude can run now.
   if [ "$(jq -r .cross <<<"$row")" = true ]; then prs_skip "$row" "the check failed; the branch is in a fork"; return 0; fi
   if [ -z "$(sc_claude_bin 2>/dev/null)" ]; then prs_skip "$row" "the check failed and the Claude Code CLI is not installed to fix it"; return 0; fi
-  if prs_claude_down; then prs_skip "$row" "$PRS_CLAUDE"; return 0; fi
+  if prs_claude_down; then prscheck_owe "$key"; prs_skip "$row" "$PRS_CLAUDE"; return 0; fi
   prs_put --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" --argjson now "$(prs_now)" \
     '.prfix = ((.prfix // {}) + {($k): ((((.prfix // {})[$k] // []) + [{at: $now, head: $o, base: $b}]) | .[-20:])})'
   wt="$dir.fix"; rm -rf "$wt"
@@ -607,6 +612,7 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log" | prscheck_mask)")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if prscheck_no_answer "$report"; then
     prs_put --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" '.prfix[$k] |= map(select(.head != $o or .base != $b))'
+    prscheck_owe "$key"
     prs_skip "$row" "$PRS_CLAUDE"
   elif printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     if ! { prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \

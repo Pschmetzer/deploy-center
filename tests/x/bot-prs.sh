@@ -23,7 +23,7 @@ J
   repos/acme/shop/commits/bbbbbbb2/*) printf 'success\nfailure\n' ;;
   repos/acme/shop/commits/ccccccc3/*) printf 'in_progress\n' ;;
   repos/acme/api/commits/ddddddd4/check-runs*) : ;;
-  repos/acme/api/commits/ddddddd4/status*) [ -n "$BP_STATUS" ] && echo "$BP_STATUS" ;;
+  repos/acme/api/commits/ddddddd4/status*) [ -z "$BP_STATUS" ] || echo "$BP_STATUS" ;;
   *) echo 'Not Found' >&2; exit 1 ;;
 esac
 G

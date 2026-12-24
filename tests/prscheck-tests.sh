@@ -241,8 +241,10 @@ answer 12:feat/twelve
 cp "$tmp/bin/claude" "$tmp/claude.saved"
 printf '#!/bin/bash\ncase "$1" in agents) echo "[]" ;; -p) : > "%s/limit"; exit 1 ;; *) exit 1 ;; esac\n' "$tmp" > "$tmp/bin/claude"
 printf '#!/bin/bash\nif [ -f "%s/limit" ]; then echo %s; else echo %s; fi\n' "$tmp" "'{\"result\":\"limit reached\",\"is_error\":true}'" "'{\"result\":\"OK\"}'" > "$tmp/probe"; chmod +x "$tmp/probe"
+tries() { jq '.basefix["acme/app"] // [] | length' "$DEPLOYS_CONFIG/prs-state.json"; }
+had="$(tries)"
 PRS_CLAUDE_PROBE="$tmp/probe" cli prs run --yes >/dev/null
-expect "no answer: the base fix is no attempt" "$(jq '.basefix["acme/app"] // [] | length' "$DEPLOYS_CONFIG/prs-state.json")" 0
+expect "no answer: the base fix is no attempt" "$(tries)" "$had"
 rm -f "$tmp/limit"; cp "$tmp/claude.saved" "$tmp/bin/claude"
 out="$(cli prs run --yes)"
 expect "base fix: said" "$(grep -c 'Claude fixes main itself' <<<"$out")" 1
