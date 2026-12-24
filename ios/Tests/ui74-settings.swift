@@ -1,6 +1,7 @@
 // Checks for the logic points of docs/IDEEN-74-ios-ui.md, part settings. Called once from main.swift.
 
 import Foundation
+import Security
 
 func runUI74SettingsChecks() {
     // Lock grace and undo window: longer choices.
@@ -107,6 +108,8 @@ func runUI74SettingsChecks() {
     check(["ghp_a", "github_pat_a", "gho_a", String(repeating: "a1", count: 20)].allSatisfy { TokenShape.problem($0, kind: .github) == nil }
           && TokenShape.problem("abcdef", kind: .github) != nil && TokenShape.problem("rnd_abc", kind: .github)?.contains("Render") == true,
           "ui74 settings: the shape of a GitHub token")
+    check(Keychain.reason(errSecInteractionNotAllowed) == L("The device was locked.", "Das Gerät war gesperrt.") && Keychain.reason(-50).contains("-50"),
+          "ui74 settings: the keychain's cause in words")
     check(TokenShape.problem("Bearer rnd_abcdef", kind: .render) == L("Remove “Bearer ” before the key.", "Entferne „Bearer “ vor dem Schlüssel.")
           && TokenShape.problem("bearer abc", kind: .vercel) != nil, "ui74 settings: Bearer copied along")
     let quoted = L("Remove the quotation marks around the key.", "Entferne die Anführungszeichen um den Schlüssel.")

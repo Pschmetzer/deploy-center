@@ -152,8 +152,8 @@ struct SettingsView: View {
                 Button(L("Try again", "Erneut versuchen")) { if save() { dismiss() } }    // IDEEN-74 ui 1201
                 Button("OK", role: .cancel) {}
             } message: {
-                Text(L("The device's keychain refused it. The keys that were there before are kept.",
-                       "Der Schlüsselbund des Geräts hat abgelehnt. Die vorherigen Schlüssel bleiben erhalten."))
+                Text([Keychain.lastFailure.map(Keychain.reason), L("The device's keychain refused it. The keys that were there before are kept.",
+                       "Der Schlüsselbund des Geräts hat abgelehnt. Die vorherigen Schlüssel bleiben erhalten.")].compactMap { $0 }.joined(separator: " "))
             }
             .confirmationDialog(L("Discard the changed keys?", "Geänderte Schlüssel verwerfen?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button(L("Save", "Sichern")) { if save() { finish() } }
@@ -248,6 +248,7 @@ struct SettingsView: View {
 
     /// The protection of a key is set when it is written: write each one again.
     func rewriteKeys() {
+        Keychain.lastFailure = nil
         let ok = Key.allCases.compactMap { k in store.ownToken(k).map { store.setOwnToken(k, $0) } }.allSatisfy { $0 }
         if !ok { saveFailed = true }
     }
@@ -302,6 +303,7 @@ struct SettingsView: View {
         if !refused.isEmpty { return false }
         // Only what was changed: a key that could not be read (locked keychain) shows as an empty field,
         // and writing that field back would delete it.
+        Keychain.lastFailure = nil
         let ok = changed.map { store.setOwnToken($0, fields[$0] ?? "") }.allSatisfy { $0 }
         Background.schedule()
         Task { await store.reload() }
