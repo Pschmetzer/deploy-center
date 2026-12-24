@@ -36,6 +36,12 @@ enum DeployGate {
         var macKey: String? = nil
         /// The GitHub login of this phone's token; nil: not known.
         var login: String? = nil
+        /// The login's teams as "@org/slug" (the team file's roles); nil: not asked or not readable.
+        var teams: [String]? = nil
+        /// GitHub's word on the commit's signature (requireSignedCommits); nil: not asked or not readable.
+        var verified: Bool? = nil
+        /// The Mac's block cannot stand in for an unreadable team file: it does not say who may change something.
+        var restricted = false
         /// What GitHub said about the approvals; nil: not asked (none needed).
         var approvals: ApprovalFetch.Result? = nil
         /// Pull request titles read for the ticket check alone, when no approvals are needed.
@@ -75,7 +81,7 @@ enum DeployGate {
             // No team file: no team rules, as on the Mac. Empty rules, so the managed configuration's minimum still counts.
             return (TeamRules.Rules(), Policy.Extras(), nil, [])
         case .unreadable:
-            switch TeamSync.pick(phoneAt: nil, mac: i.mac, now: i.now) {
+            switch TeamSync.pick(phoneAt: nil, mac: i.restricted ? nil : i.mac, now: i.now) {
             case .mac(let at):
                 // The Mac's block carries what this project needs, not the whole file: the approvals it named.
                 var r = TeamRules.Rules()
@@ -83,7 +89,7 @@ enum DeployGate {
                 return (r, Policy.Extras(), at, [])
             case .phone, .none:
                 // No rules to decide with: a change refuses (check.failed); cancelling only stops something and goes ahead.
-                return (nil, Policy.Extras(), nil, i.kind == .cancel ? [] : ["projects"])
+                return (nil, Policy.Extras(), nil, i.kind == .cancel && !i.restricted ? [] : ["projects"])
             }
         }
     }
@@ -98,6 +104,7 @@ enum DeployGate {
         c.ticketText = ([i.message] + (i.approvals?.titles ?? i.titles)).joined(separator: "\n")
         c.count = i.count; c.now = i.now; c.local = i.local; c.failed = failed
         c.lastLive = i.lastLive
+        c.teams = i.teams.map(Set.init); c.verified = i.verified
         return c
     }
 
@@ -115,10 +122,15 @@ enum DeployGate {
         }
     }
 
-    /// Whether the person needs to know who the token is before the decision: observers are listed, or approvals are needed.
+    /// Whether the person needs to know who the token is before the decision: observers, roles or phoneUsers are
+    /// listed, or approvals are needed.
     static func needsLogin(_ i: Input) -> Bool {
-        need(i) > 0 || !(rules(i).rules?.observers.isEmpty ?? true)
+        let r = rules(i)
+        return need(i) > 0 || !(r.rules?.observers.isEmpty ?? true) || r.extras.directory.limitsWho
     }
+
+    /// Whether the team file gives roles to teams, so the login's teams are read.
+    static func needsTeams(_ i: Input) -> Bool { rules(i).extras.directory.roles.keys.contains(where: Roles.isTeam) }
 
     /// Whether approvals that are still missing hold the action back (the badge counts these); unreadable ones do not count.
     static func awaitsApproval(_ o: Outcome) -> Bool {
@@ -160,6 +172,9 @@ enum DeployGate {
                 let n = r?.approvalsFromGroups ?? 0
                 lines.append(L("Locked: approvals from \(covered.count) of \(n) groups. Still open: \(open).",
                                "Gesperrt: Freigaben aus \(covered.count) von \(n) Gruppen. Noch offen: \(open)."))
+            case "role.team":
+                lines.append("\(reason.text) \(reason.todo)")
+                if let note = Roles.effective(login: i.login, teams: c.teams, in: c.extras.directory, mdm: nil).note { lines.append(note) }
             case "check.failed":
                 lines.append("\(reason.text) \(reason.todo)")
                 if case .unreadable(let why) = i.team {
@@ -190,6 +205,10 @@ enum DeployGate {
         var i = input
         i.team = team
         if i.login == nil, needsLogin(i), s.hasToken { i.login = await ApprovalFetch.me(s).0 }
+        if i.teams == nil, s.hasToken, needsTeams(i) { i.teams = await ApprovalFetch.teams(s) }
+        if rules(i).extras.directory.requireSignedCommits, i.kind == .deploy || i.kind == .bulk, let repo, let sha = i.sha, !sha.isEmpty {
+            i.verified = await ApprovalFetch.verified(s, repo: repo, sha: sha)
+        }
         if need(i) > 0 {
             if let repo, let r = rules(i).rules {
                 i.approvals = await ApprovalFetch.read(s, repo: repo, sha: i.sha, me: i.login, rules: r)

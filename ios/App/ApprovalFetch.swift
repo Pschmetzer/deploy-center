@@ -27,6 +27,8 @@ protocol ApprovalSource {
     var hasToken: Bool { get }
     /// GET /user: who the token belongs to.
     func login() async -> GitHubAnswer
+    /// GET /user/teams (needs read:org), for the team file's roles.
+    func userTeams() async -> GitHubAnswer
     /// GET /repos/<r>/contents/<name>
     func contents(repo: String, name: String) async -> GitHubAnswer
     /// GET /repos/<r>/commits/<sha>/pulls
@@ -209,6 +211,18 @@ enum ApprovalFetch {
         guard case .ok(let any) = a else { return (nil, problem(a, "user")) }
         guard let l = login(any) else { return (nil, .unreadable("user: no login in the answer")) }
         return (l, nil)
+    }
+
+    /// The token's teams as "@org/slug"; nil: not readable.
+    static func teams(_ s: ApprovalSource) async -> [String]? {
+        guard case .ok(let any) = await s.userTeams(), let list = any as? [[String: Any]] else { return nil }
+        return Roles.teams(fromGitHub: list)
+    }
+
+    /// Whether GitHub shows <sha> as verified; nil: not readable.
+    static func verified(_ s: ApprovalSource, repo: String, sha: String) async -> Bool? {
+        guard case .ok(let any) = await s.commit(repo: repo, sha: sha) else { return nil }
+        return (((any as? [String: Any])?["commit"] as? [String: Any])?["verification"] as? [String: Any])?["verified"] as? Bool
     }
 
     /// Who approved <sha> of <repo>, counted as the CLI counts (only people who may push, one each), and who asks for

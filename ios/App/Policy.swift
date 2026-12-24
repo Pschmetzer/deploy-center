@@ -53,12 +53,16 @@ enum Policy {
              todoEn: "Ask a team admin to take you off the observers.", todoDe: "Einen Team-Admin bitten, dich von den Beobachtern zu nehmen."),
         Code(code: "login.unknown", stage: "role", source: "team", en: "The team lists observers, and this iPhone does not know your GitHub login.", de: "Das Team nennt Beobachter, und dieses iPhone kennt deinen GitHub-Login nicht.",
              todoEn: "Add a GitHub token.", todoDe: "Einen GitHub-Token hinzufügen."),
+        Code(code: "role.team", stage: "role", source: "team", en: "deploy-center.json does not let your GitHub login do this from the iPhone (roles, phoneUsers).", de: "deploy-center.json erlaubt deinem GitHub-Login das nicht vom iPhone (roles, phoneUsers).",
+             todoEn: "Add a GitHub token, or ask a team admin for a role.", todoDe: "Einen GitHub-Token hinzufügen oder einen Team-Admin um eine Rolle bitten."),
         Code(code: "team.file", stage: "projects", source: "team", en: "deploy-center.json has errors.", de: "deploy-center.json hat Fehler.",
              todoEn: "Fix the file (deploys team validate).", todoDe: "Die Datei reparieren (deploys team validate)."),
         Code(code: "team.stale", stage: "projects", source: "team", en: "The team rules from the Mac are older than an hour.", de: "Die Teamregeln vom Mac sind älter als eine Stunde.",
              todoEn: "Pull to refresh, so the phone reads them itself.", todoDe: "Zum Aktualisieren ziehen, damit das iPhone sie selbst liest."),
         Code(code: "phone.off", stage: "projects", source: "team", en: "deploy-center.json does not allow production deploys from the iPhone.", de: "deploy-center.json erlaubt keine Produktions-Deploys vom iPhone.",
              todoEn: "Deploy from a Mac.", todoDe: "Vom Mac deployen."),
+        Code(code: "commit.unsigned", stage: "projects", source: "team", en: "GitHub does not show this commit as verified (requireSignedCommits).", de: "GitHub zeigt diesen Commit nicht als verifiziert (requireSignedCommits).",
+             todoEn: "Sign the commit and push it again.", todoDe: "Den Commit signieren und neu pushen."),
         Code(code: "rollback.plan", stage: "projects", source: "team", en: "No successful production deploy in the history to roll back to (requireRollbackPlan).", de: "Kein erfolgreicher Produktions-Deploy im Verlauf, auf den man zurückrollen kann (requireRollbackPlan).",
              todoEn: "Deploy from a Mac with --force and a reason.", todoDe: "Vom Mac mit --force und Begründung deployen."),
         Code(code: "rollback.off", stage: "projects", source: "team", en: "deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy).", de: "deploy-center.json erlaubt keine Rollbacks vom iPhone (rollbackPolicy).",
@@ -103,6 +107,7 @@ enum Policy {
         var mdmViewer = false, mdmDeployOff = false, mdmRollbackOff = false, mdmBlocked = false
         var mdmBulkMax: Int?
         var observer = false, loginUnknown = false
+        var teamRoleDenied = false, commitUnverified = false
         var fileProblems = false, teamStale = false, phoneOff = false
         var rollbackAllowed = true
         var noRollbackTarget = false
@@ -165,12 +170,14 @@ enum Policy {
             case "role":
                 if f.mdmViewer { add("role.viewer") }
                 if f.observer { add("role.observer") } else if f.loginUnknown { add("login.unknown") }
+                if f.teamRoleDenied { add("role.team") }
             case "projects":
                 if ships || k == .rollback {
                     if f.fileProblems { add("team.file") }
                     if f.teamStale { add("team.stale") }
                 }
                 if ships, f.phoneOff { add("phone.off") }
+                if ships, f.commitUnverified { add("commit.unsigned") }
                 if ships, f.noRollbackTarget { add("rollback.plan") }
                 if k == .rollback, !f.rollbackAllowed { add("rollback.off") }
                 if k == .bulk, let m = f.bulkMax, f.count > m { add("bulk.max") }
@@ -212,6 +219,8 @@ enum Policy {
         var rollbackAllow = true, rollbackApprovals = 0
         var bulkMax: Int?, bulkApprovals = 0
         var requireTicket = false
+        /// "roles", "phoneUsers" and "requireSignedCommits" (Roles.swift).
+        var directory = Roles.Directory()
         var problems: [String] = []
     }
 
@@ -226,6 +235,9 @@ enum Policy {
     static func extras(_ data: Data, project: String? = nil) -> Extras {
         var e = Extras()
         guard let top = (try? JSONSerialization.jsonObject(with: data.starts(with: [0xEF, 0xBB, 0xBF]) ? data.dropFirst(3) : data)) as? [String: Any] else { return e }
+        e.directory = Roles.parse(data)
+        // A wrong value here would let more people through, so it counts like any broken part.
+        e.problems += e.directory.problems.filter { p in ["roles", "phoneUsers", "requireSignedCommits"].contains { p.hasPrefix($0) } }
         let entry = project.flatMap { (top["projects"] as? [String: Any])?[$0] as? [String: Any] }
         func obj(_ k: String) -> [String: Any]? {
             if let v = entry?[k] { if let o = v as? [String: Any] { return o }; e.problems.append("projects.\(project ?? "").\(k): must be an object"); return nil }
@@ -322,6 +334,10 @@ enum Policy {
         var macFreezeUntil: Date?
         /// The newest successful production deploy in the history (requireRollbackPlan); nil: none, or not readable.
         var lastLive: Date?
+        /// The login's teams as "@org/slug"; nil: not readable.
+        var teams: Set<String>?
+        /// GitHub's word on the commit's signature (requireSignedCommits); nil: not readable.
+        var verified: Bool?
     }
 
     static func facts(_ kind: Kind, project: String, _ c: Context) -> Facts {
@@ -367,6 +383,11 @@ enum Policy {
         f.bulkMax = x.bulkMax; f.bulkNeed = x.bulkApprovals
         f.ticketRequired = x.requireTicket; f.ticketPresent = hasTicket(c.ticketText)
         f.excepted = excepted(x.exceptions, project: project, now: c.now)
+        // "phoneUsers" and "roles": without them both say yes. The MDM's role has its own codes.
+        let action: Roles.Action = kind == .bulk ? .bulkDeploy : kind == .preview ? .preview : kind == .rollback ? .rollback : kind == .cancel ? .cancel : .deploy
+        f.teamRoleDenied = !Roles.phoneAllowed(c.login, in: x.directory)
+            || !Roles.effective(login: c.login, teams: c.teams, in: x.directory, mdm: nil).may(action)
+        if kind == .deploy || kind == .bulk { f.commitUnverified = x.directory.requireSignedCommits && c.verified != true }
         return f
     }
 
@@ -384,6 +405,7 @@ enum Policy {
         let flags: [(String, Bool, Bool)] = [
             ("auditUnwritable", f.auditUnwritable, false), ("mdmViewer", f.mdmViewer, false), ("mdmDeployOff", f.mdmDeployOff, false), ("mdmRollbackOff", f.mdmRollbackOff, false),
             ("mdmBlocked", f.mdmBlocked, false), ("observer", f.observer, false), ("loginUnknown", f.loginUnknown, false),
+            ("teamRoleDenied", f.teamRoleDenied, false), ("commitUnverified", f.commitUnverified, false),
             ("fileProblems", f.fileProblems, false), ("teamStale", f.teamStale, false), ("phoneOff", f.phoneOff, false),
             ("rollbackAllowed", f.rollbackAllowed, true), ("noRollbackTarget", f.noRollbackTarget, false), ("freeze", f.freeze, false), ("windowOpen", f.windowOpen, true),
             ("hoursOpen", f.hoursOpen, true), ("previewWindow", f.previewWindow, false), ("approvalsUnreadable", f.approvalsUnreadable, false),
@@ -403,7 +425,7 @@ enum Policy {
     static func facts(json o: [String: Any]) -> Facts? {
         var f = Facts()
         let known: Set<String> = ["kind", "count", "passcode", "auditUnwritable", "mdmViewer", "mdmDeployOff", "mdmRollbackOff", "mdmBlocked", "mdmBulkMax",
-                                  "observer", "loginUnknown", "fileProblems", "teamStale", "phoneOff", "rollbackAllowed", "noRollbackTarget", "bulkMax", "freeze",
+                                  "observer", "loginUnknown", "teamRoleDenied", "commitUnverified", "fileProblems", "teamStale", "phoneOff", "rollbackAllowed", "noRollbackTarget", "bulkMax", "freeze",
                                   "windowOpen", "hoursOpen", "previewWindow", "need", "previewNeed", "rollbackNeed", "bulkNeed", "have", "groupsNeed", "groupsHave",
                                   "approvalsUnreadable", "approvalsBlocked", "ticketRequired", "ticketPresent", "excepted", "failed"]
         guard Set(o.keys).isSubset(of: known), let k = (o["kind"] as? String).flatMap(Kind.init) else { return nil }
@@ -416,6 +438,7 @@ enum Policy {
         f.mdmViewer = b("mdmViewer", false); f.mdmDeployOff = b("mdmDeployOff", false); f.mdmRollbackOff = b("mdmRollbackOff", false)
         f.mdmBlocked = b("mdmBlocked", false); f.mdmBulkMax = o["mdmBulkMax"] as? Int
         f.observer = b("observer", false); f.loginUnknown = b("loginUnknown", false)
+        f.teamRoleDenied = b("teamRoleDenied", false); f.commitUnverified = b("commitUnverified", false)
         f.fileProblems = b("fileProblems", false); f.teamStale = b("teamStale", false); f.phoneOff = b("phoneOff", false)
         f.rollbackAllowed = b("rollbackAllowed", true); f.bulkMax = o["bulkMax"] as? Int
         f.noRollbackTarget = b("noRollbackTarget", false)

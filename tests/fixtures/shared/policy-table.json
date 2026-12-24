@@ -351,6 +351,26 @@
    "want": []
   },
   {
+   "case": "team roles or phoneUsers refuse",
+   "facts": {
+    "kind": "cancel",
+    "teamRoleDenied": true
+   },
+   "want": [
+    "role.team"
+   ]
+  },
+  {
+   "case": "unverified commit",
+   "facts": {
+    "kind": "deploy",
+    "commitUnverified": true
+   },
+   "want": [
+    "commit.unsigned"
+   ]
+  },
+  {
    "case": "team bulk max",
    "facts": {
     "kind": "bulk",

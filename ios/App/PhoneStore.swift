@@ -1032,6 +1032,7 @@ final class PhoneStore: ObservableObject {
         running[p.key] = "service"; defer { running[p.key] = nil }
         if demo { say("\(p.shownName): \(a.done) (demo)."); return }
         guard requireOnline() else { return }
+        guard await passServiceGate(p) else { return }
         guard await authenticate(a.title.replacingOccurrences(of: " …", with: "") + ": " + p.shownName) else { return }
         do {
             try await Render(key: token(.render) ?? "").service(p, a)
@@ -1049,6 +1050,7 @@ final class PhoneStore: ObservableObject {
         let word = on ? L("on", "an") : L("off", "aus")
         if demo { say(L("\(p.shownName): auto-deploy \(word) (demo).", "\(p.shownName): Auto-Deploy \(word) (Demo).")); return }
         guard requireOnline() else { return }
+        guard await passServiceGate(p) else { return }
         guard await authenticate(on ? L("Turn on auto-deploy: \(p.shownName)", "Auto-Deploy einschalten: \(p.shownName)")
                                     : L("Turn off auto-deploy: \(p.shownName)", "Auto-Deploy abschalten: \(p.shownName)")) else { return }
         do {

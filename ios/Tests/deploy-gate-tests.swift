@@ -23,6 +23,7 @@ final class FakeGitHub: ApprovalSource, @unchecked Sendable {
         return answers[key] ?? .status(404)
     }
     func login() async -> GitHubAnswer { reply("user") }
+    func userTeams() async -> GitHubAnswer { reply("teams") }
     func contents(repo: String, name: String) async -> GitHubAnswer { reply("contents \(repo) \(name)") }
     func commitPulls(repo: String, sha: String) async -> GitHubAnswer { reply("pulls \(repo) \(sha)") }
     func reviews(repo: String, number: Int, page: Int) async -> GitHubAnswer { reply("reviews \(repo) \(number) \(page)") }
@@ -323,6 +324,24 @@ private func runDeployGateDecisionTests() {
     check(gate(gh).decision.codes == ["rollback.plan"] && gate(gh, lastLive: now.addingTimeInterval(-40 * 86400)).decision.codes == ["rollback.plan"],
           "gate: no deploy to roll back to (none, unreadable or too old) refuses")
     check(gate(gh, lastLive: now.addingTimeInterval(-86400)).allowed && gate(gh, .rollback).allowed, "gate: with a way back it goes; a rollback needs none")
+
+    // phoneUsers, roles and requireSignedCommits. github() answers "user" with dev-one.
+    func codes(_ file: String, _ kind: Policy.Kind = .deploy, teams: [String]? = [], verified: Bool? = nil) -> [String] {
+        let gh = github([], now: now, file: file)
+        if let teams { gh.answers["teams"] = .ok(teams.map { ["slug": $0, "organization": ["login": "acme"]] as [String: Any] }) }
+        if let verified { gh.answers["commit \(repo) \(sha)"] = .ok(["commit": ["verification": ["verified": verified]]]) }
+        return gate(gh, kind).decision.codes
+    }
+    check(codes(#"{"phoneUsers": ["dev-one"]}"#).isEmpty && codes(#"{"phoneUsers": ["dev-two"]}"#) == ["role.team"]
+          && codes(#"{"phoneUsers": ["dev-two"]}"#, .rollback) == ["role.team"] && codes(#"{"phoneUsers": ["dev-two"]}"#, .cancel) == ["role.team"],
+          "gate: phoneUsers limits who may change anything")
+    check(codes(#"{"roles": {"@acme/release": "deployer"}}"#, teams: ["release"]).isEmpty
+          && codes(#"{"roles": {"@acme/release": "deployer"}}"#, teams: ["all"]) == ["role.team"], "gate: team roles")
+    check(codes(#"{"roles": {"dev-one": "deployer", "@acme/x": "viewer"}}"#, teams: nil).isEmpty
+          && codes(#"{"roles": {"@acme/release": "deployer"}}"#, teams: nil) == ["role.team"], "gate: teams unreadable, only the login's own role counts")
+    check(codes(#"{"roles": {"dev-one": "boss"}}"#).contains("team.file"), "gate: a role nobody knows is a broken file, not no rule")
+    check(codes(#"{"requireSignedCommits": true}"#, verified: true).isEmpty && codes(#"{"requireSignedCommits": true}"#, verified: false) == ["commit.unsigned"]
+          && codes(#"{"requireSignedCommits": true}"#) == ["commit.unsigned"], "gate: requireSignedCommits needs GitHub's yes")
 
     // Observers: the login matters, and without a token it cannot be told.
     gh = github([], now: now, file: #"{"observers": ["dev-one"]}"#)
