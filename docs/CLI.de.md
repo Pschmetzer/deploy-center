@@ -1057,7 +1057,7 @@ stattdessen an. Render hat keine Abrechnungs-API, seine Kosten des laufenden Mon
 Schätzung des Plans zählt Render-Builds mit bekanntem Preis). `deploys costs --json` nennt Tage, die es nicht lesen konnte (`missingDays`), und
 summiert je Monat (`months`).
 
-`DEPLOYS_NOW` (die Zeit, die die Fensterregeln lesen) zählt nur mit `DEPLOYS_TESTING=1`: es ist für Tests. Dasselbe gilt für `DEPLOYS_TEST_TODAY` (der UTC-Tag, ab dem `costs` und das Budget zählen).
+`DEPLOYS_NOW` (die Zeit, die die Fensterregeln lesen) zählt nur mit `DEPLOYS_TESTING=1`: es ist für Tests. Dasselbe gilt für `DEPLOYS_TEST_TODAY` (der UTC-Tag, ab dem `costs` und das Budget zählen). Mit `DEPLOYS_DISK_BG=1` startet ein Test die Speicher-Läufe im Hintergrund, die Tests sonst auslassen.
 
 `deploys hooks install` legt einen kleinen `pre-push` in den Hooks-Ordner des Repos (den von git selbst oder
 `core.hooksPath`). Ein vorhandener `pre-push` bleibt als `pre-push.local` erhalten und läuft zuerst; sein
