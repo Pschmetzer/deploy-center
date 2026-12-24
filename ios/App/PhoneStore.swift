@@ -800,7 +800,8 @@ final class PhoneStore: ObservableObject {
         if let head = projects.first(where: { $0.key == p.key })?.headSha, head != p.headSha {
             say(L("\(p.shownName) has a newer commit now. Nothing was started; check and deploy again.",
                   "\(p.shownName) hat jetzt einen neueren Commit. Es wurde nichts gestartet; prüfe und deploye noch einmal."), error: true, project: p.key)
-            if !authenticated { confirmDeployKey = p.key }
+            // After the old question has closed: a closing sheet would swallow the new one.
+            if !authenticated { Task { try? await Task.sleep(for: .milliseconds(500)); confirmDeployKey = p.key } }
             return
         }
         guard !refusedByRole(.deploy, p) else { return }

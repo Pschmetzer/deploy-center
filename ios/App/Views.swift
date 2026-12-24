@@ -98,6 +98,15 @@ struct RootView: View {
         else { store.say(blockedText(p), error: true, project: p.key) }
         return true
     }
+    /// Selects the project and asks its rollback question, which still asks for Face ID; or says why it cannot.
+    private func openRollback(_ key: String) -> Bool {
+        guard let p = store.projects.first(where: { $0.key == key }) else { return false }
+        store.rollbackKey = nil
+        select(key)
+        if let why = asks.rollbackBlocked(p, store) { store.say("\(p.shownName): \(why)", error: true, project: p.key) }
+        else { asks.askRollback(p, store) }
+        return true
+    }
     private func blockedText(_ p: PhoneProject) -> String {
         "\(p.shownName): " + (p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline)
                               ?? L("It cannot be deployed from here.", "Es lässt sich hier nicht deployen."))
@@ -278,13 +287,8 @@ struct RootView: View {
         .onContinueUserActivity(CSSearchableItemActionType) { a in if let k = Spotlight.key(a) { show(key: k) } }
         .onContinueUserActivity(Spotlight.activity) { a in if let k = Spotlight.key(a) { show(key: k) } }
         .onChange(of: store.openKey, initial: true) { _, _ in takeIncoming() }
-        // "Roll back …" on a failure note: the project and its rollback question, which still asks for Face ID.
-        .onChange(of: store.rollbackKey, initial: true) { _, k in
-            guard let k, !store.locked, let p = store.projects.first(where: { $0.key == k }) else { return }
-            store.rollbackKey = nil
-            select(k)
-            if asks.canRollBack(p, store) { asks.askRollback(p, store) }
-        }
+        // "Roll back …" on a failure note: kept until the app is unlocked and the project listed (takeIncoming).
+        .onChange(of: store.rollbackKey, initial: true) { _, _ in takeIncoming() }
         // The key stays until its project is listed: a link that started the app must not get lost before the first load.
         .onChange(of: store.confirmDeployKey, initial: true) { _, _ in takeIncoming() }
         .onChange(of: keyWindow) { _, _ in takeIncoming() }
@@ -585,10 +589,11 @@ struct RootView: View {
         if let k = store.openKey { store.openKey = nil; show(key: k) }
         if !store.locked, let page = store.openPage { store.openPage = nil; openPage(page) }
         guard !store.locked else { return }
+        openQuestion(\.rollbackKey, open: openRollback)
         openQuestion(\.confirmDeployKey, open: openDeploy)
     }
 
-    /// A deploy question from a link, widget, shortcut or another device. The list can be hours old (a cold start), and a
+    /// A deploy or rollback question from a link, widget, shortcut, note or another device. The list can be hours old (a cold start), and a
     /// deploy pins the commit it shows: a list older than half a minute is read first. The key stays until it is answered.
     private func openQuestion(_ path: ReferenceWritableKeyPath<PhoneStore, String?>, open: @escaping (String) -> Bool) {
         guard let k = store[keyPath: path], lookingFor != k else { return }
