@@ -145,6 +145,7 @@ expect "digest_from: control characters in a detail are replaced" \
 expect "digest_from: a fraction in the time is read" "$(printf '{"at":"%s","name":"w","result":"live"}\n' "${d1%Z}.123Z" | digest_from "$now" 7 | jq .deploys)" "1"
 
 # who started them, and the team journal (approved, forced, asked)
+expect "digest: a failed pull request merge is no failed build" "$(printf '{"at":"%s","platform":"github","name":"acme/web#12","result":"failed"}\n{"at":"%s","platform":"vercel","name":"web","result":"failed"}\n' "$d1" "$d1" | digest_from "$now" 7 | jq -c '[.failures, [.projects[].name]]')" '[1,["web"]]'
 bj="$(printf '{"at":"%s","name":"w","result":"live","by":"dev-one"}\n{"at":"%s","name":"w","result":"live","by":"dev-one"}\n{"at":"%s","name":"a","result":"failed","by":"dev-two"}\n{"at":"%s","name":"a","result":"live"}\n' "$d1" "$d1" "$d2" "$d2")"
 expect "digest_from: people, the most deploys first, lines without by left out" "$(digest_from "$now" 7 <<<"$bj" | jq -c '[.people[] | "\(.by) \(.deploys)/\(.failures)"]')" '["dev-one 2/0","dev-two 0/1"]'
 # the branches (the journal's "ref", IDEEN-44-5-12 #7): counted when there are some, shown when more than one

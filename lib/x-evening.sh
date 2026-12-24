@@ -23,6 +23,7 @@ evening_from() {
   jq -cRs --argjson now "$1" --argjson since "$2" --slurpfile prs <(printf '%s' "$3") --argjson af "$4" --argjson gh "$5" --argjson open "$6" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+    def prmerge: .platform == "github" and ((.name // "") | tostring | contains("#"));
     def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now) ] as $l
     | [($prs[0].events // [])[] | select(type == "object" and .kind == "merge" and .result == "merged" and (.at // 0) >= $since and (.at // 0) <= $now)
@@ -36,7 +37,7 @@ evening_from() {
                 else {total: ($dc | length), source: "deploy-center", day: null, owners: ($dcOwners | sort_by(-.merged)),
                       byDeployCenter: ($dc | length)} end),
        live: ($l | map(select(started)) | map({name: (.name // "" | clean), platform: (.platform // "" | clean)}) | unique),
-       failed: ($l | map(select(.result == "failed")) | sort_by(-.t)
+       failed: ($l | map(select(.result == "failed" and (prmerge | not))) | sort_by(-.t)
          | map({name: (.name // "" | clean), platform: (.platform // "" | clean), detail: ((.detail // "") | clean)}) | unique_by(.name + .platform)),
        autofixed: [($af.fires // [])[] | select(type == "object" and .prState == "merged")
          | select(((.mergedSeenAt // .at // 0) >= $since) and ((.mergedSeenAt // .at // 0) <= $now))
