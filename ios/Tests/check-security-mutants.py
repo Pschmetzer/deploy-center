@@ -29,6 +29,7 @@ MUTANTS = [
      "static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed"),
     ("keychain", "ios/App/Keychain.swift", "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly", "kSecAttrAccessibleAfterFirstUnlock"),
     ("lock", "ios/App/Notes.swift", "c.body = hide ?", "c.body = false ?"),
+    ("mdm", "ios/App/RootParts.swift", "ManagedConfig.current.screenshotGuard(user: false)", "false"),
     ("widgets", "widgets/ProblemWidgets.swift", "Text(p.name).font(.caption).lineLimit(1).privacySensitive()", "Text(p.name).font(.caption).lineLimit(1)"),
     ("logs", "ios/App/StartTimer.swift", "Logger(subsystem:", "print(line); Logger(subsystem:"),
     ("share", "ios/App/PhoneStoreHistory.swift", "LogMask.mask(raw)", "Optional(raw)"),

@@ -26,6 +26,8 @@ A line-by-line reading, not a parser: full-line `//` comments are left out. Each
             559, 561, 562: the App Group holds the snapshot only, see shared/DeploySnapshot.swift).
 12 strict   With strict protection no key is read in the background: the background refresh, the "Check now" shortcut,
             KeepAlive and the deploy follow ask `Keychain.mayRead(` before they read a key or ask for background time.
+13 mdm      A company's off switch is asked where the thing happens: screenshotProtection by the recording cover and
+            its "show for this recording" button.
 
     python3 -I ios/Tests/check-security.py [repo root]
 """
@@ -199,6 +201,14 @@ def check(root):
             if re.search(r"\.(name|shownName|message|domain)\b", line) and "text" in line:
                 bad.append(f"lock: ios/App/MorningSummaryNote.swift:{number}: a summary on the lock screen names a project")
 
+    # 13 mdm
+    for name, needle in (("RootParts.swift", "captureShown"), ("Overlays.swift", "showWhileCaptured = true")):
+        p = root / "ios/App" / name
+        if p.exists():
+            t = p.read_text(encoding="utf-8")
+            if needle in t and "screenshotGuard(user: false)" not in t:
+                bad.append(f"mdm: ios/App/{name}: names during a recording must ask screenshotGuard (MDM screenshotProtection)")
+
     # 9 share
     history = root / "ios/App/PhoneStoreHistory.swift"
     if history.exists() and "LogMask.mask(" not in history.read_text(encoding="utf-8"):
@@ -268,7 +278,7 @@ def main():
     for problem in bad:
         print("FAIL", problem)
     if not bad:
-        print("ok   security rules: writes, Face ID, links, intents, keychain, lock screen, widgets, logs, sharing, plist, keys, strict protection")
+        print("ok   security rules: writes, Face ID, links, intents, keychain, lock screen, widgets, logs, sharing, plist, keys, strict protection, MDM switches")
     return 1 if bad else 0
 
 
