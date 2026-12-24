@@ -747,7 +747,7 @@ struct ProjectList: View {
                 Button(pinTitle(p)) { togglePin(p) }
                 if asks.canDeploy(p, store) { Button(L("Deploy …", "Deployen …")) { asks.deploy = p } }
                 if asks.canRollBack(p, store) { Button(L("Roll back …", "Zurückrollen …")) { asks.askRollback(p, store) } }
-                if let d = p.shownDomain, let url = URL(string: "https://" + d) {
+                if let d = p.shownDomain, let url = DetailStatus.domainURL(d) {
                     Button(L("Open domain", "Domain öffnen")) { openURL(url) }
                 }
                 if hideable(p) { Button(L("Hide until tomorrow morning", "Bis morgen früh ausblenden")) { hide(p) } }
@@ -801,7 +801,7 @@ struct ProjectList: View {
             }
             if !asks.canRollBack(p, store) { Text(store.offline ? L("Offline: rolling back is off.", "Offline: Zurückrollen ist aus.") : L("No earlier deploy known.", "Kein früherer Deploy bekannt.")) }
         }
-        if let d = p.shownDomain, let url = URL(string: "https://" + d) {
+        if let d = p.shownDomain, let url = DetailStatus.domainURL(d) {
             Button { menuUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
             Button { menuUsed(); Clip.copy(d) } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
         }
@@ -856,7 +856,7 @@ struct ProjectList: View {
 private struct DomainDrag: ViewModifier {
     let domain: String?
     func body(content: Content) -> some View {
-        if let d = domain, let url = URL(string: "https://" + d) { content.draggable(url) } else { content }
+        if let d = domain, let url = DetailStatus.domainURL(d) { content.draggable(url) } else { content }
     }
 }
 

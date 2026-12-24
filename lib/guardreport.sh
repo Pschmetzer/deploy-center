@@ -58,3 +58,27 @@ revoke_main() {
   guard_run "" "$plat" "$name" || rc=1
   return "$rc"
 }
+
+# The guard command: one run, its result kept for `guard status`, a notification when it acted.
+guard_main() {
+  local dry="$1" first=false rc=0 names
+  log_rotate DeployCenter-guard
+  if [ -z "$dry" ] && [ "$(guard_state | jq '.firstRunPending == true')" = true ]; then dry=1; first=true; fi
+  guard_run "$dry" || rc=1
+  # What failed last time: the same failures again (Netlify waiting for its netlify.toml line)
+  # are not notified every 30 minutes, only a change is.
+  local before; before="$(guard_state | jq -r '[(.lastActions // [])[] | select(.action == "failed" or .action == "error") | "\(.platform)\(if .project then " " + .project else "" end)"] | sort | join(", ")')"
+  guard_state | jq --argjson t "$(date +%s)" --argjson a "$GUARD_ACTIONS" --argjson d "$([ -n "$dry" ] && echo true || echo false)" \
+    --argjson no "$GUARD_NOT_OFFABLE" '. + {lastRun:$t, lastDry:$d, lastActions:$a, notOffable:$no} | del(.firstRunPending)' | guard_save
+  [ -n "$dry" ] || guard_history_add
+  names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "off" or .action == "wouldOff") | "\(.platform) \(.project)\(if .reason then " (" + .reason + ")" else "" end)"] | join(", ")')"
+  if [ "$first" = true ]; then
+    af_notify "Auto-deploy guard is on. First run, nothing changed. ${names:+From the next run it turns off: $names}"
+  elif [ -n "$dry" ]; then [ -n "$names" ] || echo "guard (dry run): nothing to turn off."
+  elif [ -n "$names" ]; then af_notify "Auto-deploy guard: turned auto-deploy off for $names."
+  fi
+  names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "failed" or .action == "error") | "\(.platform)\(if .project then " " + .project else "" end)"] | sort | join(", ")')"
+  local why; why="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "failed" or .action == "error") | .error // empty][0] // ""' | af_mask 2>/dev/null | cut -c1-80)"
+  [ -z "$names" ] || [ "$names" = "$before" ] || af_notify "Auto-deploy guard: could not check or switch $names${why:+ ($why)}. See: deploys guard status"
+  return "$rc"
+}

@@ -127,7 +127,9 @@ struct Vercel: Sendable {
             // When it went live (ready), not when its build started; older answers carry only createdAt.
             x.liveAt = (prod?.int("readyAt") ?? prod?.int("ready") ?? prod?.int("createdAt")).map { Date(timeIntervalSince1970: Double($0) / 1000) }
             x.liveState = prod?.str("readyState")
-            x.domain = (prod?["alias"] as? [String])?.first { !$0.hasSuffix(".vercel.app") }
+            let domains = (prod?["alias"] as? [String] ?? []).filter { !$0.hasSuffix(".vercel.app") }
+            x.domain = domains.first
+            x.moreDomains = domains.count > 1 ? Array(domains.dropFirst()) : nil
             x.vercelDashboard = PhoneProject.vercelProjectPage(inspector: latest[name]?.str("inspectorUrl"))
             if let l = latest[name] {
                 x.latestState = l.str("state"); x.latestId = l.str("uid")

@@ -52,6 +52,15 @@ enum DetailCommits {
         return L("\(provider) could not be reached just now. Showing the state last read at \(t).", "\(provider) war gerade nicht erreichbar. Gezeigt wird der Stand von \(t).")
     }
 
+    /// The banner of an open detail without a network; with the day when the state is not from today.
+    static func offlineText(readAt: Date?, now: Date = Date(), calendar: Calendar = .current) -> String {
+        guard let d = readAt else { return L("Offline.", "Offline.") }
+        var st = calendar.isDate(d, inSameDayAs: now) ? Date.FormatStyle(date: .omitted, time: .shortened) : Date.FormatStyle(date: .abbreviated, time: .shortened)
+        st = st.locale(appLocale); st.timeZone = calendar.timeZone
+        let t = d.formatted(st)
+        return L("Offline – last state from \(t).", "Offline – Stand von \(t).")
+    }
+
     /// The same commit, also when one side has only the short id (B502).
     static func same(_ a: String?, _ b: String?) -> Bool {
         guard let a, let b, !a.isEmpty, !b.isEmpty else { return false }
@@ -149,6 +158,27 @@ extension RiskHint {
         case .dependencies: return "shippingbox"
         case .breaking: return "exclamationmark.triangle"
         }
+    }
+}
+
+extension DetailCommits {
+    /// The GitHub pages of a project for the "Open" section. They only open a page: nothing is sent from here.
+    static func gitHubLinks(_ p: PhoneProject, name: String) -> [(String, URL)] {
+        guard let r = p.repo, let base = URL(string: "https://github.com/" + r) else { return [] }
+        var out: [(String, URL)] = []
+        func add(_ title: String, _ path: String, _ query: [URLQueryItem] = []) {
+            guard var c = URLComponents(string: base.absoluteString + path) else { return }
+            if !query.isEmpty { c.queryItems = query }
+            if let u = c.url { out.append((title, u)) }
+        }
+        // An idea on the go: GitHub's own form, with the project's name as the start of the title.
+        if !p.foreignRepo { add(L("New GitHub issue", "Neues GitHub-Issue"), "/issues/new", [URLQueryItem(name: "title", value: name + ": ")]) }
+        if let s = p.headSha { add(L("Newest commit on GitHub", "Neuester Commit auf GitHub"), "/commit/" + s) }
+        if let l = p.liveSha, !same(l, p.headSha) { add(L("Live commit on GitHub", "Live-Commit auf GitHub"), "/commit/" + l) }
+        if let l = p.liveSha, let h = p.headSha, !same(l, h) { add(L("Compare live with newest on GitHub", "Live mit neuestem Stand vergleichen (GitHub)"), "/compare/\(l)...\(h)") }
+        if let b = p.branch, !b.isEmpty, !p.foreignRepo { add(L("Actions on GitHub", "Actions auf GitHub"), "/actions", [URLQueryItem(name: "query", value: "branch:" + b)]) }
+        if (p.openPRs ?? 0) > 0 { add(L("Open pull requests on GitHub", "Offene Pull Requests auf GitHub"), "/pulls") }
+        return out
     }
 }
 

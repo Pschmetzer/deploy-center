@@ -7,6 +7,8 @@ struct DetailStatusSection: View {
     let project: PhoneProject
     /// Jumps to the waiting commits; set by the detail (B488).
     var showPending: (() -> Void)? = nil
+    /// Opens the detail's question before auto-deploy changes; the switch itself never flips on its own.
+    var toggleAuto: () -> Void = {}
     @State private var mutedNotes = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
     @State private var typical: TimeInterval?
     @State private var records: [DeployRecord] = []
@@ -15,11 +17,24 @@ struct DetailStatusSection: View {
     @State private var askAdvance: Vercel.RollingRelease?
     @State private var askAbort: Vercel.RollingRelease?
     @AppStorage("notify") private var notify = false
+    /// Briefly true when a build watched on this screen went live.
+    @State private var justLive = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let p = project
         Section {
             LabeledContent(L("Status", "Status")) { statusValue(p) }
+            .listRowBackground(justLive ? Color.successText.opacity(0.18) : nil)
+            .animation(reduceMotion ? nil : .easeInOut, value: justLive)
+            .onChange(of: p.building) { was, now in
+                guard was, !now else { return }
+                // A followed deploy ends with its own spoken note.
+                if store.running[p.key] == nil { AccessibilityNotification.Announcement(p.shownName + ": " + p.stateText).post() }
+                guard !p.failed, !p.canceled else { return }
+                justLive = true
+                Task { try? await Task.sleep(for: .seconds(2)); justLive = false }
+            }
             // The list can mute a project too: the open detail follows.
             .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
                 let now = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
@@ -41,15 +56,19 @@ struct DetailStatusSection: View {
             LabeledContent(L("Platform", "Plattform")) {
                 iconText(DetailStatus.platformText(p.provider, kind: p.kind), DetailStatus.platformSymbol(p.provider))
             }
-            LabeledContent(L("Auto-deploy", "Auto-Deploy")) {
-                let text = p.provider == .vercel
-                    ? (p.autoDeploy ? L("on (Git connected): pushes can build", "an (Git verbunden): Pushes können bauen") : L("off (Git not connected)", "aus (Git nicht verbunden)"))
-                    : (p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus"))
-                // The icon says it without the colour; the warning colour only where minutes are scarce.
-                iconText(text, p.autoDeploy ? "bolt.fill" : "bolt.slash")
-                    // The phone cannot know whether build minutes are scarce, so no alarm colour: the Mac's autopilot card warns about that.
-                    .foregroundStyle(.primary)
+            // No alarm colour: the phone cannot know whether build minutes are scarce, the Mac's autopilot card warns about that.
+            Toggle(isOn: Binding(get: { p.autoDeploy }, set: { _ in toggleAuto() })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Auto-deploy", "Auto-Deploy"))
+                    Text(p.provider == .vercel
+                         ? (p.autoDeploy ? L("on (Git connected): pushes can build", "an (Git verbunden): Pushes können bauen") : L("off (Git not connected)", "aus (Git nicht verbunden)"))
+                         : (p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus")))
+                        .font(.footnote).foregroundStyle(.secondary)
+                    // Vercel is switched by disconnecting Git, which the Mac app does and remembers the repository for.
+                    if p.provider == .vercel { Text(L("Change it in the Mac app only.", "Nur in der Mac-App änderbar.")).font(.footnote).foregroundStyle(.secondary) }
+                }
             }
+            .disabled(p.provider == .vercel || p.paused || store.offline || store.running[p.key] != nil)
             // The repository names the project: not while "Hide names" is on.
             if let r = p.repo {
                 if NameMask.on {
@@ -70,12 +89,22 @@ struct DetailStatusSection: View {
             }
             if let h = p.otherHost { LabeledContent(L("Host", "Host"), value: L("on \(h): commits are not read (GitHub only)", "auf \(h): Commits werden nicht gelesen (nur GitHub)")) }
             if let d = p.shownDomain {
+                let u = DetailStatus.domainURL(d), more = p.shownMoreDomains
                 LabeledContent(L("Domain", "Domain")) {
-                    if let u = URL(string: "https://" + d) { Link(d, destination: u).lineLimit(1).truncationMode(.middle) } else { Text(d).lineLimit(1).truncationMode(.middle) }
+                    HStack(spacing: 6) {
+                        if let u { Link(d, destination: u).lineLimit(1).truncationMode(.middle) } else { Text(d).lineLimit(1).truncationMode(.middle) }
+                        if !more.isEmpty {
+                            Text("+\(more.count)").foregroundStyle(.secondary)
+                                .accessibilityLabel(L("\(more.count) more in the menu of this row", "\(more.count) weitere im Menü dieser Zeile"))
+                        }
+                    }
                 }
                 .contextMenu {
-                    Button { Clip.copy("https://" + d) } label: { Label(L("Copy URL", "URL kopieren"), systemImage: "doc.on.doc") }
+                    if let u { Button { Clip.copy(u.absoluteString) } label: { Label(L("Copy URL", "URL kopieren"), systemImage: "doc.on.doc") } }
                     Button { Clip.copy(d) } label: { Label(L("Copy the name", "Namen kopieren"), systemImage: "textformat") }
+                    ForEach(more, id: \.self) { m in
+                        if let u = DetailStatus.domainURL(m) { Link(destination: u) { Label(m, systemImage: "globe") } }
+                    }
                 }
             }
             if let n = p.openPRs {
@@ -89,7 +118,15 @@ struct DetailStatusSection: View {
                         .accessibilityValue(DetailStatus.prCountSpoken(n, capped: p.openPRsCapped))
                 }
             }
-            // One clock for the three times, so they move together.
+            // The number up here, the commits themselves further down.
+            if p.changed, let n = p.pendingCommits, n > 0 {
+                let row = LabeledContent(L("Waiting commits", "Wartende Commits"), value: "\(n)" + (p.pendingCapped ? "+" : ""))
+                if let showPending, p.pendingTitles?.isEmpty == false {
+                    Button(action: showPending) { row.foregroundStyle(Color.primary) }
+                        .accessibilityHint(L("Shows the waiting commits", "Zeigt die wartenden Commits"))
+                } else { row }
+            }
+            // One clock for the times, so they move together.
             let finished = p.building || p.failed ? nil : DetailCommits.lastFinished(records)
             if (p.oldestPendingAt != nil && p.changed) || p.liveAt != nil || ((p.building || p.failed) && p.latestAt != nil) || finished != nil {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
@@ -99,6 +136,10 @@ struct DetailStatusSection: View {
                     }
                     if let d = p.liveAt { timeRow(L("Live for", "Live seit"), d, now: ctx.date) }
                     if p.building || p.failed, let d = p.latestAt { timeRow(L("Last build began", "Letzter Build begann"), d, now: ctx.date) }
+                    // Since the first failure no good deploy followed, from the history read before.
+                    if p.failed, let d = PhoneHealth.outages([p], history: { _ in records }, now: ctx.date).first?.since {
+                        timeRow(L("Failing for", "Fehlerhaft seit"), d, now: ctx.date)
+                    }
                     // After a build that went through: when it ended and how long it took (B480).
                     if let f = finished {
                         let ago = ctx.date.timeIntervalSince(f.at) < 60 ? L("just now", "gerade eben") : L("\(DetailStatus.span(ctx.date.timeIntervalSince(f.at))) ago", "vor \(DetailStatus.span(ctx.date.timeIntervalSince(f.at)))")
@@ -226,7 +267,7 @@ struct DetailStatusSection: View {
                 let start = DetailStatus.runStart(state: r, building: p.building, latestAt: p.latestAt,
                                                   followed: FollowedRuns.fresh(now: ctx.date).first { $0.key == p.key }?.started)
                 let elapsed = start.map { ctx.date.timeIntervalSince($0) }
-                let left = elapsed.flatMap { HistoryInsight.remaining(elapsed: $0, typical: typical) }
+                let left = start.flatMap { DetailStatus.leftText(started: $0, records: records, typical: typical, now: ctx.date) }
                 VStack(alignment: .trailing, spacing: 4) {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small).accessibilityHidden(true)

@@ -2898,46 +2898,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `ios/App/ProjectDetail.swift` — Kreisel beim Suchen des Rollback-Ziels ohne Label; `accessibilityLabel(L("Finding the deploy to go back to", "Suche den Deploy zum` …
 - `ios/App/ProjectDetail.swift` — Rollback deaktiviert ohne Grund am Knopf (Fußzeile nennt nur Deploy-Gründe); Grund in Fußzeile ergänzen: „Roll back is off: …“ / …
 - `ios/App/ProjectDetail.swift` — Render-Knöpfe (Neu starten, Pausieren) deaktiviert ohne Grund; Fußzeile „Service actions are off while a build runs“ / „Dienst-Aktionen …
-- `ios/App/ProjectDetail.swift` — „Pause the service …“ (destruktiv) und „Restart …“ stehen direkt unter Deploy/Rollback; in eigenen Abschnitt „Service“ / „Dienst“ trennen.
-- `ios/App/ProjectDetail.swift` — Auto-Deploy-Schalter als Knopf mit „…“ zwischen Aktionen; besser als `Toggle` in der Status-Zeile 36 (mit gleichem Bestätigungsdialog).
-- `ios/App/ProjectDetail.swift` — Auto-Deploy-Knopf bei Vercel fehlt ganz (nur Fußzeilen-Hinweis); deaktivierten Knopf mit Hinweis „Mac app only“ / „Nur in der Mac-App“ …
-- `ios/App/ProjectDetail.swift` — `store.unlockName` erzeugt bei jedem Neuzeichnen einen `LAContext`; einmal im Store cachen.
-- `ios/App/ProjectDetail.swift` — „fragt nach dem Gerätecode“: Wenn biometrisch nichts eingerichtet ist, Hinweis „Set up Face ID in Settings for faster confirmation“ / …
-- `ios/App/ProjectDetail.swift` — Lange Projektnamen werden im großen Titel abgeschnitten; `.navigationBarTitleDisplayMode(.inline)` bei Namen über 20 Zeichen oder …
-- `ios/App/ProjectDetail.swift` — Untertitel mit Plattform und Zustand (iOS 17 `.toolbarTitleMenu` oder principal-VStack).
-- `ios/App/ProjectDetail.swift` — `toolbarTitleMenu` mit „Copy name“, „Open dashboard“, „Share status“.
+- [x] `ios/App/ProjectDetail.swift` — „Pause the service …“ (destruktiv) und „Restart …“ stehen direkt unter Deploy/Rollback; in eigenen Abschnitt „Service“ / „Dienst“ trennen.
+- [x] `ios/App/ProjectDetail.swift` — Auto-Deploy-Schalter als Knopf mit „…“ zwischen Aktionen; besser als `Toggle` in der Status-Zeile 36 (mit gleichem Bestätigungsdialog).
+- [x] `ios/App/ProjectDetail.swift` — Auto-Deploy-Knopf bei Vercel fehlt ganz (nur Fußzeilen-Hinweis); deaktivierten Knopf mit Hinweis „Mac app only“ / „Nur in der Mac-App“ …
+- [x] `ios/App/ProjectDetail.swift` — `store.unlockName` erzeugt bei jedem Neuzeichnen einen `LAContext`; einmal im Store cachen.
+- [x] `ios/App/ProjectDetail.swift` — „fragt nach dem Gerätecode“: Wenn biometrisch nichts eingerichtet ist, Hinweis „Set up Face ID in Settings for faster confirmation“ / …
+- [x] `ios/App/ProjectDetail.swift` — Lange Projektnamen werden im großen Titel abgeschnitten; `.navigationBarTitleDisplayMode(.inline)` bei Namen über 20 Zeichen oder …
+- [x] `ios/App/ProjectDetail.swift` — Untertitel mit Plattform und Zustand (iOS 17 `.toolbarTitleMenu` oder principal-VStack).
+- [x] `ios/App/ProjectDetail.swift` — `toolbarTitleMenu` mit „Copy name“, „Open dashboard“, „Share status“.
 - `ios/App/ProjectDetail.swift` — Pull-to-refresh lädt alle Projekte; im Detail nur dieses Projekt neu lesen (schneller, weniger API-Limit).
-- `ios/App/ProjectDetail.swift` — Nach dem Aktualisieren Haptik `.sensoryFeedback(.success)` und bei Fehler `.error`.
+- [x] `ios/App/ProjectDetail.swift` — Nach dem Aktualisieren Haptik `.sensoryFeedback(.success)` und bei Fehler `.error`.
 - `ios/App/ProjectDetail.swift` — iPad mit Tastatur: ⌘R lädt nur das offene Projekt (Asks hat ⌘R für alle).
-- `ios/App/ProjectDetail.swift` — Handoff-Titel `p.shownName` ohne Zustand; `a.title = p.shownName + " – " + p.stateText`.
-- `ios/App/ProjectDetail.swift` — `task(id:)` aktualisiert das Bild nicht bei Änderung von `liveAt`; ID um `p.liveAt` ergänzen.
-- `ios/App/ProjectDetail.swift` — Bestätigung „Restart the service?“ nennt das Projekt nicht; „Restart shop-web?“ / „shop-web neu starten?“.
-- `ios/App/ProjectDetail.swift` — Titel wird per `replacingOccurrences(" …", "?")` gebaut: Sprachabhängige Zeichenkette-Bastelei; eigene `confirmTitle`-Eigenschaft in …
-- `ios/App/ProjectDetail.swift` — Einschalten-Knopf im Auto-Deploy-Dialog nennt die Folge nicht; Knopftext „Turn on (every push builds)“ / „Einschalten (jeder Push baut)“.
-- `ios/App/ProjectDetail.swift` — Nach erfolgreichem Abbruch Ansage „Build canceled“ / „Build abgebrochen“ (Announcement) und Haptik.
-- `ios/App/ProjectDetail.swift` — Domain-Link mit `"https://" + d` ohne Prüfung, ob d schon ein Schema hat; `URL(string:)` mit `URLComponents` bauen.
-- `ios/App/ProjectDetail.swift` — Issue-Link mit vorbefülltem Titel `?title=` (Projektname) und Label `?labels=`; ohne Commit-Text.
-- `ios/App/ProjectDetail.swift` — Link „Live commit on GitHub“ / „Live-Commit auf GitHub“ fehlt (nur Neuester).
-- `ios/App/ProjectDetail.swift` — Link „Actions on GitHub“ / „Actions auf GitHub“ (`/actions?query=branch:…`) ergänzen.
-- `ios/App/ProjectDetail.swift` — Kein leerer/ladender Zustand: Wurde das Projekt gerade entfernt (Liste neu gelesen), zeigt das Detail den alten Stand weiter …
-- `ios/App/ProjectDetail.swift` — `let project` ist eine Momentaufnahme; wie in DeployHistoryView `current` aus `store.projects` lesen, damit Zustand nach Refresh stimmt.
-- `ios/App/ProjectDetail.swift` — Offline: kein Hinweis im Detail selbst; oben Banner „Offline – last state from 14:05“ / „Offline – Stand von 14:05“.
+- [x] `ios/App/ProjectDetail.swift` — Handoff-Titel `p.shownName` ohne Zustand; `a.title = p.shownName + " – " + p.stateText`.
+- [x] (already solved: the picture is made when tapped) `ios/App/ProjectDetail.swift` — `task(id:)` aktualisiert das Bild nicht bei Änderung von `liveAt`; ID um `p.liveAt` ergänzen.
+- [x] `ios/App/ProjectDetail.swift` — Bestätigung „Restart the service?“ nennt das Projekt nicht; „Restart shop-web?“ / „shop-web neu starten?“.
+- [x] `ios/App/ProjectDetail.swift` — Titel wird per `replacingOccurrences(" …", "?")` gebaut: Sprachabhängige Zeichenkette-Bastelei; eigene `confirmTitle`-Eigenschaft in …
+- [x] `ios/App/ProjectDetail.swift` — Einschalten-Knopf im Auto-Deploy-Dialog nennt die Folge nicht; Knopftext „Turn on (every push builds)“ / „Einschalten (jeder Push baut)“.
+- [x] `ios/App/ProjectDetail.swift` — Nach erfolgreichem Abbruch Ansage „Build canceled“ / „Build abgebrochen“ (Announcement) und Haptik.
+- [x] `ios/App/ProjectDetail.swift` — Domain-Link mit `"https://" + d` ohne Prüfung, ob d schon ein Schema hat; `URL(string:)` mit `URLComponents` bauen.
+- [x] (title only: a label would have to exist in the repository) `ios/App/ProjectDetail.swift` — Issue-Link mit vorbefülltem Titel `?title=` (Projektname) und Label `?labels=`; ohne Commit-Text.
+- [x] `ios/App/ProjectDetail.swift` — Link „Live commit on GitHub“ / „Live-Commit auf GitHub“ fehlt (nur Neuester).
+- [x] `ios/App/ProjectDetail.swift` — Link „Actions on GitHub“ / „Actions auf GitHub“ (`/actions?query=branch:…`) ergänzen.
+- [x] (already solved: a removed project shows the placeholder) `ios/App/ProjectDetail.swift` — Kein leerer/ladender Zustand: Wurde das Projekt gerade entfernt (Liste neu gelesen), zeigt das Detail den alten Stand weiter …
+- [x] (already solved: the caller reads it from `store.projects` on each draw) `ios/App/ProjectDetail.swift` — `let project` ist eine Momentaufnahme; wie in DeployHistoryView `current` aus `store.projects` lesen, damit Zustand nach Refresh stimmt.
+- [x] `ios/App/ProjectDetail.swift` — Offline: kein Hinweis im Detail selbst; oben Banner „Offline – last state from 14:05“ / „Offline – Stand von 14:05“.
 - `ios/App/ProjectDetail.swift` — iPad Querformat: Liste nutzt nur eine Spalte; ab `horizontalSizeClass == .regular` Status und Commits nebeneinander (`Grid` in zwei …
-- `ios/App/ProjectDetail.swift` — `.listStyle(.insetGrouped)` explizit setzen, damit iPad-Split-View und iPhone gleich aussehen.
-- `ios/App/ProjectDetail.swift` — Rotor für VoiceOver: Abschnitte haben Header, aber kein `accessibilityRotor("Actions")` für die Knöpfe Deploy/Rollback/Abbrechen.
-- `ios/App/ProjectDetail.swift` — Beim Zustandswechsel (Build fertig/fehlgeschlagen) im offenen Detail Ansage per `AccessibilityNotification.Announcement`.
-- `ios/App/ProjectDetail.swift` — Beim Zustandswechsel zu „live“ kurze Hervorhebung der Statuszeile (ohne Animation bei Reduce Motion).
+- [x] `ios/App/ProjectDetail.swift` — `.listStyle(.insetGrouped)` explizit setzen, damit iPad-Split-View und iPhone gleich aussehen.
+- [x] `ios/App/ProjectDetail.swift` — Rotor für VoiceOver: Abschnitte haben Header, aber kein `accessibilityRotor("Actions")` für die Knöpfe Deploy/Rollback/Abbrechen.
+- [x] `ios/App/ProjectDetail.swift` — Beim Zustandswechsel (Build fertig/fehlgeschlagen) im offenen Detail Ansage per `AccessibilityNotification.Announcement`.
+- [x] `ios/App/ProjectDetail.swift` — Beim Zustandswechsel zu „live“ kurze Hervorhebung der Statuszeile (ohne Animation bei Reduce Motion).
 - `ios/App/ProjectDetail.swift` — Deploy-Knopf auch per Siri/Kurzbefehl-Vorschlag (`.userActivity` „Deploy shop-web“) schlagen, bestätigt weiter in der App mit Face ID.
-- `ios/App/ProjectDetail.swift` — Offene PRs und wartende Commits doppeln sich mit der Liste; Zeile „Waiting commits“ / „Wartende Commits“ mit Zahl im Status-Abschnitt …
-- `ios/App/ProjectDetail.swift` — Bei fehlgeschlagenem Build zusätzlich „Failing for“ / „Fehlerhaft seit“ aus `PhoneHealth.outages` (since).
-- `ios/App/ProjectDetail.swift` — Domain-Zeile bei mehreren Domains nur eine; „+2“ mit Liste im Kontextmenü, wenn Anbieter mehrere nennt.
-- `ios/App/ProjectDetail.swift` — Fehlertext als `.textSelection(.enabled)`, damit er kopiert werden kann.
-- `ios/App/ProjectDetail.swift` — `whyNotLive` und `deployBlocked` (Fußzeile 210) können denselben Grund zweimal sagen (z. B. „Dienst pausiert“); in der Fußzeile nur …
-- `ios/App/ProjectDetail.swift` — Statuszeile nutzt die neue Uhrzeit-Schätzung („fertig gegen 14:12“) statt nur „noch etwa 2 min“, wenn Restzeit > 5 min.
-- `ios/App/ProjectDetail.swift` — Commit-Titel können Kunden- oder Projektnamen enthalten; bei „Namen verbergen“ auch die Titel der Zeilen 94/95 und der wartenden Commits …
-- `ios/App/ProjectDetail.swift` — Autoren-Namen bei „Namen verbergen“ ebenfalls maskieren.
-- `ios/App/ProjectDetail.swift` — `.id(p.key)` an NoteSection: Wechsel des Projekts in Split View verliert ungespeicherte Notiz; vor Wechsel speichern (onDisappear).
-- `ios/App/ProjectDetail.swift` — Ganze Ansicht ist ein langer body (260 Zeilen); in Unteransichten `StatusSection`, `CommitsSection`, `ActionsSection` teilen.
+- [x] `ios/App/ProjectDetail.swift` — Offene PRs und wartende Commits doppeln sich mit der Liste; Zeile „Waiting commits“ / „Wartende Commits“ mit Zahl im Status-Abschnitt …
+- [x] `ios/App/ProjectDetail.swift` — Bei fehlgeschlagenem Build zusätzlich „Failing for“ / „Fehlerhaft seit“ aus `PhoneHealth.outages` (since).
+- [x] `ios/App/ProjectDetail.swift` — Domain-Zeile bei mehreren Domains nur eine; „+2“ mit Liste im Kontextmenü, wenn Anbieter mehrere nennt.
+- [x] (already solved in DetailStatusView) `ios/App/ProjectDetail.swift` — Fehlertext als `.textSelection(.enabled)`, damit er kopiert werden kann.
+- [x] (wrong: “Why not live?” is only set where Deploy is not blocked by the same reason) `ios/App/ProjectDetail.swift` — `whyNotLive` und `deployBlocked` (Fußzeile 210) können denselben Grund zweimal sagen (z. B. „Dienst pausiert“); in der Fußzeile nur …
+- [x] `ios/App/ProjectDetail.swift` — Statuszeile nutzt die neue Uhrzeit-Schätzung („fertig gegen 14:12“) statt nur „noch etwa 2 min“, wenn Restzeit > 5 min.
+- [x] `ios/App/ProjectDetail.swift` — Commit-Titel können Kunden- oder Projektnamen enthalten; bei „Namen verbergen“ auch die Titel der Zeilen 94/95 und der wartenden Commits …
+- [x] `ios/App/ProjectDetail.swift` — Autoren-Namen bei „Namen verbergen“ ebenfalls maskieren.
+- [x] (already solved: NoteSection saves on disappear) `ios/App/ProjectDetail.swift` — `.id(p.key)` an NoteSection: Wechsel des Projekts in Split View verliert ungespeicherte Notiz; vor Wechsel speichern (onDisappear).
+- [x] `ios/App/ProjectDetail.swift` — Ganze Ansicht ist ein langer body (260 Zeilen); in Unteransichten `StatusSection`, `CommitsSection`, `ActionsSection` teilen.
 - [x] `ios/App/ProjectDetail.swift` — Nach Tipp auf „Abbrechen …“ Bestätigungsdialog: Haptik `.warning` beim Öffnen.
 - [x] `ios/App/ProjectDetail.swift` — Nach Umschalten Auto-Deploy Toast/Ansage „Auto-deploy off“ / „Auto-Deploy aus“. (Schon gelöst: die Meldung nach dem Umschalten wird angezeigt und angesagt.)
 - [x] `ios/App/ProjectDetail.swift` — Nach Pausieren „Undo“-Angebot (Fortsetzen mit erneuter Face ID) im Toast.

@@ -53,4 +53,23 @@ func runDetailChecks() {
     check(DetailStatus.repoURL("acme/shop-web")?.absoluteString == "https://github.com/acme/shop-web" && DetailStatus.repoURL("nope") == nil && DetailStatus.repoURL("a/b/c") == nil && DetailStatus.repoURL("a/ b") == nil, "detail: repo link")
     check(DetailStatus.repoAndBranch("a/b", "").branch == nil && DetailStatus.repoAndBranch("a/b", "main").branch == "main", "detail: branch apart")
     check(DetailStatus.prCountSpoken(100, capped: true).contains("100") && DetailStatus.prCountSpoken(3, capped: false) == "3", "detail: capped PR count read aloud")
+    check(RenderAction.allCases.allSatisfy { $0.confirmTitle("shop-web").contains("shop-web") && $0.confirmTitle("shop-web").hasSuffix("?") && !$0.verb.contains("…") },
+          "detail: the service question names the project")
+    check(DetailStatus.domainURL("shop.example")?.absoluteString == "https://shop.example" && DetailStatus.domainURL("http://shop.example")?.absoluteString == "http://shop.example"
+          && DetailStatus.domainURL("javascript://x") == nil && DetailStatus.domainURL("") == nil, "detail: a domain link gets https only without a scheme")
+    var gh = PhoneProject(provider: .render, id: "srv", name: "shop-web")
+    gh.repo = "acme/shop-web"; gh.branch = "main"; gh.liveSha = "aaaaaaa1"; gh.headSha = "bbbbbbb2"
+    let links = DetailCommits.gitHubLinks(gh, name: "shop-web").map(\.1.absoluteString)
+    check(links.contains("https://github.com/acme/shop-web/issues/new?title=shop-web:%20") && links.contains("https://github.com/acme/shop-web/commit/aaaaaaa1")
+          && links.contains("https://github.com/acme/shop-web/actions?query=branch:main"), "detail: issue title, live commit and actions links")
+    gh.liveSha = "bbbbbbb"
+    check(!DetailCommits.gitHubLinks(gh, name: "x").contains { $0.1.path.contains("compare") || $0.1.path.hasSuffix("bbbbbbb") }, "detail: no live link when live is the newest")
+    check(DetailCommits.offlineText(readAt: d0, now: d0, calendar: cal) != DetailCommits.offlineText(readAt: nil), "detail: the offline banner names the time")
+    let long = (1...5).map { r("\($0)", "READY", Double($0) * 1000, 900) }
+    let typical = BuildTime.typical(long)
+    check(DetailStatus.leftText(started: d0, records: long, typical: typical, now: d0.addingTimeInterval(60), calendar: cal) == DeployPlan.eta(records: long, started: d0, now: d0.addingTimeInterval(60), calendar: cal)
+          && DetailStatus.leftText(started: d0, records: long, typical: typical, now: d0.addingTimeInterval(800), calendar: cal) == HistoryInsight.remaining(elapsed: 800, typical: typical),
+          "detail: a long wait is given as a clock time")
+    check(PrivacyMode.shownTitle("Fix acme checkout", masked: true) == nil && PrivacyMode.shownTitle("Fix it", masked: false) == "Fix it",
+          "detail: hidden names hide commit titles")
 }

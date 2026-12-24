@@ -12,12 +12,12 @@ struct ProjectDetail: View {
     @State private var confirmCancel = false
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
-    @State private var showHow = false
     @State private var width: CGFloat = 0
+    /// Counts pulls to refresh, for the haptic at their end.
+    @State private var refreshes = 0
 
     var body: some View {
         let p = project
-        let busy = store.running[p.key] != nil
         // Worked out once per drawing, not in the footer of each pass (B531).
         let titles = p.changed ? (p.pendingTitles ?? []) : []
         let risks = titles.isEmpty ? [] : RiskHint.hints(titles: titles, pending: p.pendingCommits, info: p.pendingInfo)
@@ -25,7 +25,12 @@ struct ProjectDetail: View {
         ScrollViewReader { proxy in
         List {
             // An old state is a banner on top, with the time it was read, not a line in a footer (B496, B497).
-            if store.stale.contains(p.provider) {
+            if store.offline && !store.demo {
+                Section {
+                    Label(DetailCommits.offlineText(readAt: store.loadedAt), systemImage: "wifi.slash")
+                        .font(.callout).foregroundStyle(Color.warningText)
+                }
+            } else if store.stale.contains(p.provider) {
                 Section {
                     Label(DetailCommits.staleText(provider: p.provider.rawValue, readAt: Background.providerTimes[p.provider.rawValue]), systemImage: "wifi.exclamationmark")
                         .font(.callout).foregroundStyle(Color.warningText)
@@ -35,7 +40,7 @@ struct ProjectDetail: View {
             WhyNotLiveSection(store: store, asks: asks, project: p) { renderAction = .resume }
             DetailStatusSection(store: store, project: p, showPending: {
                 withAnimation { proxy.scrollTo(PendingSection.anchor, anchor: .top) }
-            })
+            }, toggleAuto: { confirmAuto = true })
             CommitPairSection(project: p)
             if p.repo != nil && p.headSha != nil && !p.foreignRepo { TagSection(store: store, project: p).id(p.key + (p.headSha ?? "")) }
             SupplySection(store: store, project: p)
@@ -79,100 +84,40 @@ struct ProjectDetail: View {
             if !store.demo, let links = links(p), !links.isEmpty {
                 Section(L("Open", "Öffnen")) { ForEach(links, id: \.1) { Link($0.0, destination: $0.1) } }
             }
-            Section {
-                Button {
-                    asks.deploy = p
-                } label: {
-                    HStack {
-                        if busy { ProgressView() } else { Image(systemName: "paperplane") }
-                        Text(p.failed ? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") : L("Deploy the newest commit …", "Neuesten Commit deployen …"))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!asks.canDeploy(p, store))
-                Button {
-                    asks.askRollback(p, store)
-                } label: {
-                    HStack {
-                        Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward")
-                        if asks.finding == p.key { Spacer(); ProgressView() }
-                    }
-                }
-                .disabled(!asks.canRollBack(p, store))
-                if p.provider == .render {
-                    ForEach(p.paused ? [RenderAction.resume] : [.restart, .suspend], id: \.self) { a in
-                        Button(role: a == .suspend ? .destructive : nil) { renderAction = a } label: { Label(a.title, systemImage: a.icon) }
-                            .disabled(busy || p.building || store.offline)
-                    }
-                    Button { confirmAuto = true } label: {
-                        Label(p.autoDeploy ? L("Turn off auto-deploy …", "Auto-Deploy abschalten …") : L("Turn on auto-deploy …", "Auto-Deploy einschalten …"),
-                              systemImage: p.autoDeploy ? "bolt.slash" : "bolt")
-                    }
-                    .disabled(busy || p.paused || store.offline)
-                }
-                // A build that a push started: watch it here for the end note and the Live Activity.
-                if p.building, store.running[p.key] == nil, p.latestId != nil, !store.offline {
-                    Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
-                }
-                if store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true) {
-                    Button(role: .destructive) { Haptics.warning(); confirmCancel = true } label: {
-                        Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
-                    }
-                }
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let why = p.deployBlocked(running: busy, offline: store.offline) {
-                        Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
-                    }
-                    Button { showHow = true } label: { Label(L("How it is confirmed", "So wird bestätigt"), systemImage: "info.circle") }
-                        .buttonStyle(.borderless)
-                        .popover(isPresented: $showHow) {
-                            Text(L("Each deploy, cancel, rollback and service change asks for \(store.unlockName). It goes straight from this device to \(p.provider.rawValue).",
-                                   "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(store.unlockName). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
-                                .font(.callout).fixedSize(horizontal: false, vertical: true).padding().frame(idealWidth: 300).presentationCompactAdaptation(.popover)
-                        }
-                }
+            DetailActionSection(store: store, asks: asks, project: p, confirmCancel: $confirmCancel, renderAction: $renderAction)
+        }
+        // The same grouped look in the iPad's detail column as on the iPhone.
+        .listStyle(.insetGrouped)
+        // VoiceOver's rotor jumps straight to the actions at the bottom.
+        .accessibilityRotor(L("Actions", "Aktionen")) {
+            AccessibilityRotorEntry(L("Deploy", "Deployen"), id: DetailActionSection.deployRow) { proxy.scrollTo(DetailActionSection.deployRow) }
+            AccessibilityRotorEntry(L("Roll back", "Zurückrollen"), id: DetailActionSection.rollbackRow) { proxy.scrollTo(DetailActionSection.rollbackRow) }
+            if DetailActionSection.canCancel(p, store) {
+                AccessibilityRotorEntry(L("Cancel the build", "Build abbrechen"), id: DetailActionSection.cancelRow) { proxy.scrollTo(DetailActionSection.cancelRow) }
             }
         }
         .contentMargins(.horizontal, AdaptiveLayout.readableMargin(width), for: .scrollContent)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .navigationTitle(p.shownName)
+        .navigationBarTitleDisplayMode(.inline)
         // Sharing lives where iOS keeps it (B505), in the demo too: its data is made up (B506), with the state as text beside the picture (B507).
         .toolbar {
+            ToolbarItem(placement: .principal) { DetailTitle(project: p, demo: store.demo) }
             // The picture is made when the button is tapped, not on every change (IDEEN-74 B 587, 1047).
             ToolbarItem(placement: .primaryAction) { StatusCardShare(project: p) }
         }
-        .refreshable { await store.refreshByHand() }
-        .userActivity(Spotlight.activity, isActive: !store.demo && asks.deploy?.key != p.key) { handoff($0, p) }
+        .refreshable { await store.refreshByHand(); refreshes += 1 }
+        // The pull is felt when it ends: an error when this project's provider could not be read.
+        .sensoryFeedback(trigger: refreshes) { _, _ -> SensoryFeedback? in
+            Haptics.on ? (store.offline || store.stale.contains(p.provider) ? .error : .success) : nil
+        }
+        .userActivity(Spotlight.activity, isActive: !store.demo && asks.deploy?.key != p.key) { a in
+            handoff(a, p)
+            a.title = (a.title ?? "") + " – " + p.stateText
+        }
         // While the deploy question is open, the other device continues with that question; it starts nothing by itself.
         .userActivity(Spotlight.deployActivity, isActive: !store.demo && asks.deploy?.key == p.key) { handoff($0, p) }
-        .confirmationDialog(renderAction.map { $0.title.replacingOccurrences(of: " …", with: "?") } ?? "",
-                            isPresented: Binding(get: { renderAction != nil }, set: { if !$0 { renderAction = nil } }), titleVisibility: .visible) {
-            Button(renderAction?.title.replacingOccurrences(of: " …", with: "") ?? "", role: renderAction == .suspend ? .destructive : nil) {
-                if let a = renderAction { Task { await store.serviceAction(p, a) } }
-            }
-            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
-        } message: {
-            Text(renderAction == .suspend ? L("The service stops answering until it is resumed. Visitors get an error page.", "Der Dienst antwortet nicht mehr, bis er fortgesetzt wird. Besucher sehen eine Fehlerseite.")
-                 : renderAction == .restart ? L("The live deploy starts again; nothing is built. It may be unreachable for a few seconds.", "Der Live-Deploy startet neu; gebaut wird nichts. Er kann ein paar Sekunden nicht erreichbar sein.")
-                 : L("The service starts again with its last deploy.", "Der Dienst startet wieder mit seinem letzten Deploy."))
-        }
-        .confirmationDialog(p.autoDeploy ? L("Turn off auto-deploy of \(p.shownName)?", "Auto-Deploy von \(p.shownName) abschalten?")
-                                         : L("Turn on auto-deploy of \(p.shownName)?", "Auto-Deploy von \(p.shownName) einschalten?"),
-                            isPresented: $confirmAuto, titleVisibility: .visible) {
-            Button(p.autoDeploy ? L("Turn off", "Abschalten") : L("Turn on", "Einschalten")) { Task { await store.setAutoDeploy(p, on: !p.autoDeploy) } }
-            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
-        } message: {
-            Text(p.autoDeploy ? L("Pushes no longer build; you deploy by hand. This is the setting that saves build minutes.", "Pushes bauen nicht mehr; du deployst von Hand. So sparst du Build-Minuten.")
-                 : L("Every push builds and goes live again (Render: On Commit).", "Jeder Push baut wieder und geht live (Render: On Commit)."))
-        }
-        .confirmationDialog(L("Cancel the build of \(p.shownName)?", "Build von \(p.shownName) abbrechen?"), isPresented: $confirmCancel, titleVisibility: .visible) {
-            Button(L("Cancel the build", "Build abbrechen"), role: .destructive) { Task { await store.cancelBuild(p) } }
-            Button(L("Keep building", "Weiterbauen"), role: .cancel) {}
-        } message: {
-            Text(L("What is live stays live. Build minutes used so far still count.", "Was live ist, bleibt live. Bisher verbrauchte Build-Minuten zählen trotzdem."))
-        }
+        .modifier(DetailDialogs(store: store, project: p, confirmCancel: $confirmCancel, renderAction: $renderAction, confirmAuto: $confirmAuto))
         }
     }
 
@@ -194,19 +139,8 @@ struct ProjectDetail: View {
 
     private func links(_ p: PhoneProject) -> [(String, URL)]? {
         var out: [(String, URL)] = []
-        if let d = p.shownDomain, let u = URL(string: "https://" + d) { out.append((d, u)) }
+        if let d = p.shownDomain, let u = DetailStatus.domainURL(d) { out.append((d, u)) }
         if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Vercel dashboard", "Vercel-Dashboard") : L("Render dashboard", "Render-Dashboard"), u)) }
-        if let r = p.repo, let u = URL(string: "https://github.com/" + r) {
-            // An idea on the go: GitHub's own form, nothing is sent from here.
-            if !p.foreignRepo, let n = URL(string: u.absoluteString + "/issues/new") { out.append((L("New GitHub issue", "Neues GitHub-Issue"), n)) }
-            if let s = p.headSha, let c = URL(string: u.absoluteString + "/commit/" + s) { out.append((L("Newest commit on GitHub", "Neuester Commit auf GitHub"), c)) }
-            if let l = p.liveSha, let h = p.headSha, l != h, let c = URL(string: u.absoluteString + "/compare/\(l)...\(h)") {
-                out.append((L("Compare live with newest on GitHub", "Live mit neuestem Stand vergleichen (GitHub)"), c))
-            }
-            if (p.openPRs ?? 0) > 0, let c = URL(string: u.absoluteString + "/pulls") {
-                out.append((L("Open pull requests on GitHub", "Offene Pull Requests auf GitHub"), c))
-            }
-        }
-        return out
+        return out + DetailCommits.gitHubLinks(p, name: p.shownName)
     }
 }

@@ -32,6 +32,7 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var rootDir: String? = nil
     var branch: String? = nil
     var domain: String? = nil
+    var moreDomains: [String]? = nil   // further own domains, when the provider names several; Optional for stored lists
     var autoDeploy = false
     var paused = false
     var deployable = false
@@ -211,6 +212,7 @@ extension PhoneProject {
     var shownName: String { NameMask.on ? NameMask.alias(key) : TextSafety.clean(name) }
     /// The domain names the project too: hidden while "Hide names" is on.
     var shownDomain: String? { NameMask.on ? nil : domain }
+    var shownMoreDomains: [String] { NameMask.on ? [] : moreDomains ?? [] }
 }
 
 func L(_ en: String, _ de: String) -> String { DeploySnapshot.localized(appLanguage, en, de) }

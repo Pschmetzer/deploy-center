@@ -48,6 +48,20 @@ enum DetailStatus {
     }
 
     /// SF Symbol that stands for the platform.
+    /// A provider's domain as a link: https is added only when it names no scheme of its own. Nil for anything but a web address.
+    static func domainURL(_ domain: String) -> URL? {
+        guard let c = URLComponents(string: domain.contains("://") ? domain : "https://" + domain),
+              ["https", "http"].contains(c.scheme?.lowercased() ?? ""), c.host?.isEmpty == false else { return nil }
+        return c.url
+    }
+
+    /// What is left of a running build: the clock time when that is more than five minutes away.
+    static func leftText(started: Date, records: [DeployRecord], typical: TimeInterval?, now: Date, calendar: Calendar = .current) -> String? {
+        let elapsed = now.timeIntervalSince(started)
+        if let typical, typical - elapsed > 300, let eta = DeployPlan.eta(records: records, started: started, now: now, calendar: calendar) { return eta }
+        return HistoryInsight.remaining(elapsed: elapsed, typical: typical)
+    }
+
     static func platformSymbol(_ p: ProviderKind) -> String { p == .vercel ? "triangle.fill" : "r.square.fill" }
 
     /// The platform with Render's service type, in Render's own words: "Render · Static Site".
