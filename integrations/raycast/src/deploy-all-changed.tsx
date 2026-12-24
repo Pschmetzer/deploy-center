@@ -58,6 +58,8 @@ export default function DeployAllChanged() {
   const { data, error, isLoading, revalidate } = useCachedPromise(changed, [], { onError: () => undefined });
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const [running, setRunning] = useState(false);
+  // While the fresh list and the cost are read before the question: a second start would ask twice.
+  const [reading, setReading] = useState(false);
   // After a run the list is read again, and "Deploy All" stays off for this command: what was
   // just started may still look waiting while it builds. Open the command again to deploy more.
   const [ran, setRan] = useState(false);
@@ -68,9 +70,12 @@ export default function DeployAllChanged() {
     // Read the list again: the window may have been open for a while, and some projects may be
     // live or ignored by now. The alert shows, and the loop deploys, the fresh list only.
     let fresh: ChangedProject[];
+    setReading(true);
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Reading what is waiting …" });
     try {
       fresh = sortByAge((await changed()).data ?? []);
     } catch (e) {
+      setReading(false);
       await showToast({
         style: Toast.Style.Failure,
         title: "Could not read what is waiting",
@@ -79,6 +84,7 @@ export default function DeployAllChanged() {
       return;
     }
     if (!fresh.length) {
+      setReading(false);
       await showToast({ style: Toast.Style.Success, title: "Nothing is waiting any more" });
       revalidate();
       return;
@@ -89,6 +95,8 @@ export default function DeployAllChanged() {
     const note = gone.length ? `\n\nNo longer waiting, left out: ${gone.join(", ")}` : "";
     // An estimate for the confirmed run, when the CLI can work it out; never a reason to hold back.
     const cost = costText(await planCost());
+    await toast.hide();
+    setReading(false);
     const costLine = cost ? `\n\nEstimated cost of the next deploy: ${cost}` : "";
     const ok = await confirmAlert({
       title: `Deploy ${plural(fresh.length, "project")}?`,
@@ -108,7 +116,7 @@ export default function DeployAllChanged() {
     }
   }
 
-  const deployAllAction = list.length > 0 && !running && !ran && (
+  const deployAllAction = list.length > 0 && !running && !reading && !ran && (
     <Action
       title={`Deploy All ${list.length}`}
       icon={Icon.Upload}

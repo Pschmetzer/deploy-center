@@ -10,10 +10,15 @@ export default async function DeployProject(props: LaunchProps<{ arguments: { pr
   const [plat, name] = want.includes(":")
     ? [want.slice(0, want.indexOf(":")), want.slice(want.indexOf(":") + 1)]
     : [null, want];
+  // This command has no window: the reads take a while, and silence invites a second Enter.
+  const reading = await showToast({ style: Toast.Style.Animated, title: "Reading what is waiting …" });
   try {
     const { data: waiting } = await changed();
     const hits = (waiting ?? []).filter((p) => p.name === name && (!plat || p.platform === plat));
-    if (hits.length === 1) return confirmAndDeploy(hits[0], waitingSentence(hits[0]));
+    if (hits.length === 1) {
+      await reading.hide();
+      return confirmAndDeploy(hits[0], waitingSentence(hits[0]));
+    }
     if (hits.length > 1)
       return ambiguous(
         name,
@@ -35,6 +40,7 @@ export default async function DeployProject(props: LaunchProps<{ arguments: { pr
       });
       return;
     }
+    await reading.hide();
     return confirmAndDeployUnlisted(
       known[0],
       `Nothing is known to be waiting on ${platformLabel(known[0].platform)}; this deploys the newest commit again.`,

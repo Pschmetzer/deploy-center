@@ -564,6 +564,24 @@ export function isLiveSummary(a: LiveAnswer, asked: string): string {
 export interface SiteCheckRow {
   title: string;
   detail: string;
+  // The page and the project this row is about, where the check says.
+  url?: string;
+  project?: string;
+}
+
+/** The address and project of one problem row, from the site or domain the check listed under its title. */
+export function siteRowTarget(x: Record<string, unknown>, title: string): { url?: string; project?: string } {
+  const all = [x.sites, x.domains].flatMap((v) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []));
+  const s = all.find((e) => e && [e.host, e.name, e.project].includes(title));
+  if (!s) return {};
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const url = /^https?:\/\/\S+$/.test(text(s.url))
+    ? text(s.url)
+    : /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(text(s.host))
+      ? `https://${text(s.host)}`
+      : "";
+  const project = text(s.project) || text(s.name);
+  return { ...(url ? { url } : {}), ...(project ? { project } : {}) };
 }
 export interface SiteCheck {
   id: string;
@@ -602,7 +620,8 @@ export function parseSiteCheck(v: unknown): SiteChecks | null {
       checks.push({ id, title, command, ran: false, summary: `Could not run (deploys ${command})`, rows: [] });
       return;
     }
-    checks.push({ id, title, command, ran: true, ...f(x) });
+    const out = f(x);
+    checks.push({ id, title, command, ran: true, ...out, rows: out.rows.map((r) => ({ ...r, ...siteRowTarget(x, r.title) })) });
   };
   add("dns", "DNS", "dns-check", (x) => {
     const all = scList(x.domains);
