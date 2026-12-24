@@ -260,7 +260,12 @@ extension Store {
                 // Every address keeps its own last status; only the first is timed and watched.
                 if let c = code { noteAccessChange(item, c, url: url) }
                 if timed {
-                    let took = Date().timeIntervalSince(t0)
+                    var took = Date().timeIntervalSince(t0)
+                    // The first request after a deploy often pays a cold start: ask again before calling it slower.
+                    if let before = Self.median(responseTimes[Self.key(item)] ?? []), Self.slower(before: before, after: took) {
+                        let t1 = Date()
+                        if Self.siteVerdict(code: await Self.probe(url, timeout: 20).code, networkUp: true) == .fine { took = min(took, Date().timeIntervalSince(t1)) }
+                    }
                     noteResponseTime(item, took); SiteLog.note(Self.key(item), up: true, code: code, ms: Int(took * 1000))
                 }
                 return true
@@ -293,7 +298,7 @@ extension Store {
 
     private func noteResponseTime(_ item: Item, _ t: TimeInterval) {
         let k = Self.key(item)
-        // The median of the last five: one cold start right after a deploy is not "slower".
+        // Against the median of the last five: one odd measurement before does not decide.
         let before = Self.median(responseTimes[k] ?? [])
         responseTimes[k] = Array(((responseTimes[k] ?? []) + [t]).suffix(5))
         if let b = before, Self.slower(before: b, after: t) {
