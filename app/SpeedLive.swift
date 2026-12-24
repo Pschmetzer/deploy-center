@@ -42,7 +42,7 @@ enum SpeedJournal {
 
     static func icon(_ e: SpeedJournalEntry) -> (String, Color) {
         switch (e.kind ?? "", e.result ?? "") {
-        case ("merge", "merged"): return ("checkmark.circle.fill", .green)
+        case ("merge", "merged"): return ("checkmark.circle.fill", Color.good)
         case (_, "failed"): return ("xmark.octagon.fill", .red)
         case ("resolve", _), ("update", _): return ("arrow.triangle.merge", .blue)
         case ("deploy", _): return ("paperplane.fill", .purple)
@@ -315,7 +315,7 @@ struct SpeedLiveView: View {
                 }
                 if let s, active {
                     let v = SpeedText.verdict(s)
-                    Label(v.1, systemImage: v.0).font(.callout.bold()).foregroundStyle(v.2 ? Color.orange : Color.green)
+                    Label(v.1, systemImage: v.0).font(.callout.bold()).foregroundStyle(v.2 ? Color.orange : Color.good)
                 }
                 if let s {
                     Text(L("\(s.mergedLastHour ?? 0) merged in the last hour · \(s.backlog ?? 0) waiting · \(SpeedText.line(s))",

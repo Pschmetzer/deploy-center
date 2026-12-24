@@ -3,7 +3,7 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, DeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadApprovals, DeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
 import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, plain, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
@@ -458,8 +458,10 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const [pv] = await this.previewsOf(run, [p]);
     const go = t("Deploy");
     const closed = pv ? [] : this.closedLines();
+    const approvals = pv ? await loadApprovals(run, p, Math.min(cfg().timeoutMs, 30_000)).catch(() => null) : null;
+    const signed = approvals ? [t("Approvals: {0} of {1} given.", approvals.have, approvals.need)] : [];
     const ok = await vscode.window.showWarningMessage(t("Deploy {0} to production on {1}?", p.name, platformLabel(p.platform)),
-      { modal: true, detail: [...what, ...closed, ...deployPreviewLines(pv)].join("\n") }, go);
+      { modal: true, detail: [...what, ...closed, ...signed, ...deployPreviewLines(pv)].join("\n") }, go);
     if (ok !== go) return;
     const res = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Starting {0}…", p.name) }, () => this.startOne(run, p));
     this.output.appendLine(res.text);

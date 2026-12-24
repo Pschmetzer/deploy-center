@@ -126,6 +126,6 @@ func runUI74ListPartA4() {
     check(RowWords.cause(p) == nil, "ui74 a4: no saved log, no cause")
     LogCache.save(BuildLog(lines: ["npm ERR! Cannot find module 'left-pad'"], errorAt: 0), project: p.key, deploy: p.latestId ?? "")
     let cause = RowWords.cause(p, german: false)
-    check(cause == nil || (cause!.count <= 48 && !cause!.isEmpty), "ui74 a4: the cause is short")
+    check(cause.map { $0.count <= 48 && !$0.isEmpty } == true, "ui74 a4: the saved log gives a short cause")
     LogCache.clear(); LogCache.url = logURL
 }

@@ -1,0 +1,12 @@
+{
+  "about": "Who may do what. The same table as in docs/TEAM.md and ios/App/Roles.swift (scripts/check-roles.py compares them).",
+  "actions": [
+    { "action": "See projects, builds and logs", "viewer": true, "deployer": true, "admin": true },
+    { "action": "Deploy a preview", "viewer": false, "deployer": true, "admin": true },
+    { "action": "Deploy to production", "viewer": false, "deployer": true, "admin": true },
+    { "action": "Roll back", "viewer": false, "deployer": true, "admin": true },
+    { "action": "Cancel a build", "viewer": false, "deployer": true, "admin": true },
+    { "action": "Deploy in a freeze or without approvals (break glass)", "viewer": false, "deployer": false, "admin": true },
+    { "action": "Change the team file", "viewer": false, "deployer": false, "admin": true }
+  ]
+}

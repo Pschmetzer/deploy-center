@@ -59,7 +59,8 @@ freezes, the journal), (b) incident handling (`deploys incident`, rollback from 
 Art. 9(4)(e) asks for documented ICT change management with recorded approvals. The journal and the team journal record
 who deployed what, when, with which approvals or with which `--force` reason; `deploys compliance evidence` puts the
 period, the rules that applied and a reproducible sample of production deploys with their approvals into one folder with
-SHA-256 checksums. Art. 12 (backup) is helped by `deploys journal backup`.
+SHA-256 checksums. With `gh` it also holds the branch protection of each repo as it is that day
+(`branch-protection.json`) and the commits that changed a team file in the period (`team-file-changes.json`). Art. 12 (backup) is helped by `deploys journal backup`.
 
 ## BSI IT-Grundschutz
 

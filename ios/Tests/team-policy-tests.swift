@@ -158,7 +158,8 @@ func runAdminSummaryTests() {
 func runTeamDailyTests() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)   // Fri 2027-01-15 08:00 UTC
     let utc = TimeZone(identifier: "UTC")!, berlin = TimeZone(identifier: "Europe/Berlin")!
-    check(TeamDaily.when(now.addingTimeInterval(-300), now: now, team: nil, device: utc, german: false) == "07:55 · 5 min ago", "daily: absolute and relative")
+    check(TeamDaily.when(now.addingTimeInterval(-300), now: now, team: nil, device: utc, german: false).hasPrefix("7:55"), "daily: the US clock in English")
+    check(TeamDaily.when(now.addingTimeInterval(-300), now: now, team: nil, device: utc, german: false).hasSuffix("AM · 5 min ago"), "daily: absolute and relative")
     check(TeamDaily.when(now.addingTimeInterval(-300), now: now, team: berlin, device: utc, german: true).hasPrefix("08:55 "), "daily: the team's zone")
     check(TeamDaily.when(now.addingTimeInterval(-300), now: now, team: berlin, device: utc, german: true).hasSuffix("· vor 5 min"), "daily: German")
     let list = [TeamDaily.Asking(id: "a", waitingSince: now.addingTimeInterval(-3600 * 5), risk: 0),

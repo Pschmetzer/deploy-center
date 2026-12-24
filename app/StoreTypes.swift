@@ -76,12 +76,14 @@ extension Store {
     }
 
     /// "/health, api/ping" → ["/health", "/api/ping"]; empty parts and repeats dropped, at most five.
-    nonisolated static func cleanPaths(_ text: String) -> [String] {
+    nonisolated static func cleanPaths(_ text: String) -> [String] { Array(allPaths(text).prefix(5)) }
+    /// Every path typed, also past the five that are checked.
+    nonisolated static func allPaths(_ text: String) -> [String] {
         var seen: Set<String> = []
         // A comma separates two paths only before a space, a slash, another comma or the end (and a line break always):
         // "/search?q=a,b" is one path.
         let marked = text.replacingOccurrences(of: #"\s*,(?=[\s/,]|$)|\n"#, with: "\u{1}", options: .regularExpression)
-        return Array(marked.split(separator: "\u{1}").compactMap { cleanPath(String($0)) }.filter { seen.insert($0).inserted }.prefix(5))
+        return marked.split(separator: "\u{1}").compactMap { cleanPath(String($0)) }.filter { seen.insert($0).inserted }
     }
     /// The addresses to ask: the site itself when no path is set, else each path on it.
     nonisolated static func checkLinks(_ link: String, _ paths: [String]) -> [String] {

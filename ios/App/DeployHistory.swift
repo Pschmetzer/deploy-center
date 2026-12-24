@@ -17,6 +17,7 @@ struct DeployHistoryView: View {
     @State private var selected: String?
     @State private var opened: String?
     @State private var records: [DeployRecord]?
+    @State private var approvals: [AuditLog.Row] = []
     /// When the list was read: coming back from a log within a minute reads nothing again (IDEEN-74 689).
     @State private var loadedAt: Date?
     @State private var again: DeployRecord?
@@ -95,9 +96,25 @@ struct DeployHistoryView: View {
                         ForEach(day.items) { r in rowLink(r, blocked: blocked, typical: typical) }
                     }
                 }
+                if !approvals.isEmpty && query.isEmpty && !NameMask.on {
+                    Section(L("Approvals seen on this iPhone", "Auf diesem iPhone gesehene Freigaben")) {
+                        ForEach(Array(approvals.enumerated()), id: \.offset) { _, a in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.detail).font(.callout)
+                                Text([ISO8601DateFormatter().date(from: a.at).map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)) } ?? a.at,
+                                      String(a.sha.prefix(7)), a.by].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
                 if !records.isEmpty && visible(records).isEmpty {
                     if !query.isEmpty { ContentUnavailableView.search(text: query) }
                     else { ContentUnavailableView(HistoryRows.nothingShown(filter), systemImage: "line.3.horizontal.decrease.circle") }
+                    if filter != .all || spanDays > 0 {
+                        Button(L("Reset filter", "Filter zurücksetzen")) { filterRaw = HistoryFilter.all.rawValue; spanDays = 0 }
+                    }
                 }
                 if records.count >= limit && limit < 60 && !store.offline {
                     Button { limit += 15; Task { await load() } } label: { Label(L("Load more", "Mehr laden"), systemImage: "arrow.down.circle") }
@@ -131,12 +148,27 @@ struct DeployHistoryView: View {
         }
         .toolbar { toolbarContent }
         .task { if records == nil || (loadedAt.map { Date().timeIntervalSince($0) > 60 } ?? true) { await load() } }
+        // The approvals this iPhone saw when a deploy went out, from its audit log.
+        .task {
+            let name = project.shownName
+            approvals = await Task.detached { () -> [AuditLog.Row] in
+                let seen = AuditLog.rows(AuditTrail.read()).filter { (r: AuditLog.Row) -> Bool in
+                    r.event == AuditLog.Event.approvalSeen.rawValue && r.name == name
+                }
+                return Array(seen.suffix(10).reversed())
+            }.value
+        }
         .refreshable {
             await load()
             if !loadFailed { Haptics.success() }
         }
         // A rollback or deploy that ended moved "live now": read the list again and show what went live.
-        .onChange(of: store.running[project.key] == nil) { _, done in if done { Task { await load(); markLive() } } }
+        // A canceled Face ID or a refusal ends `running` too: only a new live deploy is marked and said.
+        .onChange(of: store.running[project.key] == nil) { _, done in
+            guard done else { return }
+            let before = records?.first(where: \.current)?.id
+            Task { await load(); if records?.first(where: \.current)?.id != before { markLive() } }
+        }
         .confirmationDialog(again.map(HistoryRows.rollbackTitle) ?? "",
                             isPresented: Binding(get: { again != nil }, set: { if !$0 { again = nil } }), titleVisibility: .visible,
                             presenting: again) { r in
@@ -408,6 +440,8 @@ struct DeployHistoryView: View {
                 if let s = r.sha { Text(s.prefix(7)).monospaced().font(.caption) }
                 if let t = r.title { Text(t).font(.caption).lineLimit(AdaptiveLayout.titleLines(scale)) }
             }.foregroundStyle(.secondary)
+            // Who started it, as the host says it (Vercel; Render does not).
+            if let c = r.creator, !NameMask.on { Text(L("By \(c)", "Von \(c)")).font(.caption).foregroundStyle(.secondary) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(r, compare: compare))
@@ -419,6 +453,7 @@ struct DeployHistoryView: View {
         if let a = r.at, let b = r.finishedAt, b > a { parts.append(L("built in ", "gebaut in ") + DeployStats.duration(b.timeIntervalSince(a))) }
         if let c = compare, c != .usual { parts.append(c.text) }
         if let a = r.at { parts.append(relative(a)) }
+        if let c = r.creator, !NameMask.on { parts.append(L("by \(c)", "von \(c)")) }
         if let s = r.sha { parts.append(L("commit ", "Commit ") + LogLines.spelled(String(s.prefix(7)))) }
         return parts.joined(separator: ", ") + (r.title.map { ": " + $0 } ?? "")
     }

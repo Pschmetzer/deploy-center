@@ -101,4 +101,12 @@ func suite_ui_setup() {
 
     // The hover read leaves GitHub alone when its budget is low.
     expect("hover: budget floor", WaitingHover.budgetFloor, 500)
+
+    expect("address: a query may hold a key", Store.shownAddress("https://shop.example/health?token=abc"), "https://shop.example/health?…")
+    expect("address: without a query unchanged", Store.shownAddress("https://shop.example/health"), "https://shop.example/health")
+    let errors = [NSRange(location: 5, length: 3), NSRange(location: 20, length: 3)]
+    expect("log rotor: first", LogErrorRotor.next(after: nil, forward: true, in: errors)?.location ?? -1, 5)
+    expect("log rotor: next", LogErrorRotor.next(after: 5, forward: true, in: errors)?.location ?? -1, 20)
+    expect("log rotor: back", LogErrorRotor.next(after: 20, forward: false, in: errors)?.location ?? -1, 5)
+    expect("log rotor: nothing after the last", LogErrorRotor.next(after: 20, forward: true, in: errors) == nil, true)
 }

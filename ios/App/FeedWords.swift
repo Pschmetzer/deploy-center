@@ -56,11 +56,20 @@ enum FeedWords {
         if let d = f.expiring(within: 14).first, let left = d.daysLeft {
             let what = d.kind == "tls" ? L("Certificate", "Zertifikat") : L("Domain", "Domain")
             let who = hideNames ? "" : " " + (d.host ?? "")
-            out.append(.init(tone: left <= 3 ? .alert : .warning, symbol: "exclamationmark.shield",
-                             text: L("\(what)\(who) runs out in \(left) days", "\(what)\(who) läuft in \(left) Tagen ab")))
+            let when = left <= 0 ? L("has run out", "ist abgelaufen") : left == 1 ? L("runs out tomorrow", "läuft morgen ab") : L("runs out in \(left) days", "läuft in \(left) Tagen ab")
+            out.append(.init(tone: left <= 3 ? .alert : .warning, symbol: "exclamationmark.shield", text: "\(what)\(who) \(when)"))
         }
         if let s = f.secrets?.found, s > 0 {
             out.append(.init(tone: .alert, symbol: "key.fill", text: s == 1 ? L("1 possible secret in waiting changes", "1 mögliches Geheimnis in wartenden Änderungen") : L("\(s) possible secrets in waiting changes", "\(s) mögliche Geheimnisse in wartenden Änderungen")))
+        }
+        // GitHub Actions of the Mac's daily audit: workflows that may write everything, and actions not pinned to a commit.
+        if let w = f.actions?.writeAll, w > 0 {
+            out.append(.init(tone: .warning, symbol: "exclamationmark.shield",
+                             text: w == 1 ? L("1 workflow with write-all permissions", "1 Workflow mit write-all-Rechten") : L("\(w) workflows with write-all permissions", "\(w) Workflows mit write-all-Rechten")))
+        }
+        if let u = f.actions?.unpinned, u > 0 {
+            out.append(.init(tone: .info, symbol: "pin.slash",
+                             text: u == 1 ? L("1 action not pinned to a commit", "1 Action nicht an einen Commit gebunden") : L("\(u) actions not pinned to a commit", "\(u) Actions nicht an einen Commit gebunden")))
         }
         if let c = f.claude?.waiting, c > 0 {
             out.append(.init(tone: .info, symbol: "bubble.left", text: c == 1 ? L("1 Claude session waits for you", "1 Claude-Sitzung wartet auf dich") : L("\(c) Claude sessions wait for you", "\(c) Claude-Sitzungen warten auf dich")))
@@ -132,7 +141,8 @@ enum FeedNotes {
         guard showCosts else { return out }
         let c = calendar.dateComponents([.year, .month], from: now)
         if f.budget?.over == true {
-            out.append(Item(id: "budget:\(c.year ?? 0)-\(c.month ?? 0)", text: L("Over the monthly budget", "Über dem Monatsbudget")))
+            // The 100 % step's id: "used up" and "over" are one step, told once a month.
+            out.append(Item(id: String(format: "budget:%04d-%02d:100", c.year ?? 0, c.month ?? 0), text: L("Over the monthly budget", "Über dem Monatsbudget")))
         } else if let id = CostLogic.budgetNoteId(percent: f.budget?.percent, now: now, calendar: calendar), let t = CostLogic.budgetNote(percent: f.budget?.percent) {
             out.append(Item(id: id, text: t))   // 50 and 80 %, each once a month (IDEEN-74 M 950)
         }

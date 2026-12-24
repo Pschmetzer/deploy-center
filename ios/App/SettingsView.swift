@@ -41,9 +41,12 @@ struct SettingsView: View {
     @AppStorage(PrivacyShield.key) var alwaysCover = false
     @AppStorage(DetailOpenSection.inAppKey) var linksInApp = false
     @AppStorage(PrivacyMode.hideAuthorsKey) var hideAuthors = false
+    @AppStorage(HistoryCache.noTitlesKey) var noCommitCache = false
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("typeToConfirm") var typeToConfirm = false
+    @AppStorage("holdToConfirm") var holdToConfirm = false
     @AppStorage("showTips") var showTips = true
+    @AppStorage("costLine") var costLine = false
     @AppStorage(QuietHours.onKey) var quietOn = false
     @AppStorage(QuietHours.fromKey) var quietFrom = QuietHours.defaultFrom
     @AppStorage(QuietHours.toKey) var quietTo = QuietHours.defaultTo
@@ -234,8 +237,16 @@ struct SettingsView: View {
 
     /// Cancel with typed keys: a key pasted into a field must not wait on the clipboard either (IDEEN-74 ui 1193).
     func cancel() {
-        if let c = UIPasteboard.general.string, !c.isEmpty, Key.allCases.contains(where: { fields[$0] == c && saved[$0] != c }) { UIPasteboard.general.items = [] }
+        clearPastedKey(Key.allCases.filter { fields[$0] != saved[$0] })
         dismiss()
+    }
+
+    /// The clipboard is emptied when it holds what one of these fields holds, also with the spaces or newline it was
+    /// copied with (the field has them trimmed).
+    func clearPastedKey(_ keys: [Key]) {
+        guard let c = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !c.isEmpty,
+              keys.contains(where: { fields[$0]?.trimmingCharacters(in: .whitespacesAndNewlines) == c }) else { return }
+        UIPasteboard.general.items = []
     }
 
     /// A switch that protects: turning it ON is free, turning it OFF asks for Face ID, Touch ID or the code first.
@@ -250,7 +261,8 @@ struct SettingsView: View {
     func rewriteKeys() {
         Keychain.lastFailure = nil
         let ok = Key.allCases.compactMap { k in store.ownToken(k).map { store.setOwnToken(k, $0) } }.allSatisfy { $0 }
-        if !ok { saveFailed = true }
+        if !ok { saveFailed = true; return }
+        AuditTrail.record(.init(at: Date(), event: .keysRewritten, platform: "iPhone", name: "", detail: "strict key protection switched"))
     }
 
     func loadFields() {
@@ -304,12 +316,17 @@ struct SettingsView: View {
         // Only what was changed: a key that could not be read (locked keychain) shows as an empty field,
         // and writing that field back would delete it.
         Keychain.lastFailure = nil
+        // Keys that replace one: asked at their host after the save, the old one comes back when the new one is refused.
+        let replaced: [(key: Key, old: String, new: String)] = changed.compactMap { k in
+            guard let old = saved[k], !old.isEmpty, let new = fields[k], !new.isEmpty else { return nil }
+            return (key: k, old: old, new: new)
+        }
         let ok = changed.map { store.setOwnToken($0, fields[$0] ?? "") }.allSatisfy { $0 }
         Background.schedule()
-        Task { await store.reload() }
+        Task { await store.reload(); await store.keepOldIfRefused(replaced) }
         if !ok { saveFailed = true; return false }
         // A token pasted into a field must not wait on the clipboard (Universal Clipboard, clipboard managers) (IDEEN-12 C39).
-        if let c = UIPasteboard.general.string, !c.isEmpty, Key.allCases.contains(where: { fields[$0] == c }) { UIPasteboard.general.items = [] }
+        clearPastedKey(Key.allCases)
         saved = fields
         savedThisVisit = true
         store.message = nil    // an old error must not stay at the top (IDEEN-74 ui 1053)

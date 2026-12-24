@@ -133,6 +133,9 @@ identity_whoami() {
     "From a phone: \(if .phone then "may deploy" else "may look only (not in phoneUsers)" end)",
     "Break glass:  \(if .breakGlass then "may force past a freeze or missing approvals" else "may not force" end)",
     (if (.projects | length) > 0 then "Per project:", (.projects[] | "  \(.name): \(.role)") else empty end)' <<<"$a"
+  # What the role allows, from the table the app and the docs share (a packaged CLI may come without it).
+  local table="${DEPLOYS_DIR:-}/docs/roles.json" role; role="$(jq -r .role <<<"$a")"
+  [ ! -f "$table" ] || jq -r --arg r "$role" '"May:          " + ([.actions[] | select(.[$r] == true) | .action] | join(", "))' "$table"
   echo "Read only. Roles come from your GitHub teams; your directory sync keeps them, Deploy Center only reads."
 }
 

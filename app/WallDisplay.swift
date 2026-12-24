@@ -94,7 +94,7 @@ struct WallDisplayView: View {
                 }
             }
             if let lastLoad {
-                Text(L("As of: ", "Stand: ") + lastLoad.formatted(date: .omitted, time: .shortened)).font(.title3).foregroundStyle(.secondary)
+                Text(L("As of: ", "Stand: ") + uiTime(lastLoad)).font(.title3).foregroundStyle(.secondary)
             }
             if let stale {
                 Label(stale, systemImage: "exclamationmark.triangle.fill").font(.title3).foregroundStyle(Color.warningText)

@@ -67,7 +67,7 @@ extension Store {
                 let today = await Task.detached { Journal.load(limit: 500) }.value.filter { cal.isDate($0.at, inSameDayAs: now) }
                 summaryBlockedUntil = .distantPast
                 if let line = JournalStats.summaryLine(today) {
-                    Notify.remind(L("Today", "Heute"), line, id: "day-summary") { [weak self] sent in
+                    Notify.remind(L("Today", "Heute"), line + JournalFoot.failedNames(today), id: "day-summary") { [weak self] sent in
                         if sent { UserDefaults.standard.set(day, forKey: "lastSummary") } else { self?.summaryBlockedUntil = now.addingTimeInterval(900) }
                     }
                 } else { d.set(day, forKey: "lastSummary") }
@@ -76,6 +76,7 @@ extension Store {
             return
         }
         weeklySummaryIfDue(now: now)
+        goalNoticeIfDue(now: now)
     }
 
     private func weeklySummaryIfDue(now: Date) {

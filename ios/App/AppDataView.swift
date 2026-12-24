@@ -49,6 +49,9 @@ struct AppDataView: View {
     @State private var inbox = 0
     @State private var confirm = false
     @State private var confirmReset = false
+    @State private var confirmHandBack = false
+    @State private var auditExport: [URL] = []
+    @State private var auditBytes = 0
     @State private var export: SettingsDocument?
     @State private var exporting = false
     @State private var importing = false
@@ -84,6 +87,15 @@ struct AppDataView: View {
                 // The consequences, before the tap (IDEEN-74 ui 1300).
                 Text(L("Clearing keeps pins, notes and keys. Resetting puts sorting, quiet hours, summaries and tips back to the defaults; keys and protection stay.",
                        "Leeren behält Angeheftete, Notizen und Schlüssel. Zurücksetzen stellt Sortierung, Ruhezeiten, Berichte und Tipps auf Standard; Schlüssel und Schutz bleiben."))
+            }
+            Section {
+                if !auditExport.isEmpty {
+                    ShareLink(items: auditExport) { Label(L("Share the audit log", "Audit-Log teilen"), systemImage: "paperplane") }.managedShare()
+                }
+                Button(L("Hand the device back …", "Gerät zurückgeben …"), role: .destructive) { confirmHandBack = true }
+            } footer: {
+                Text(L("Deletes everything this app keeps here, keys and audit log included. Export the audit log first if it is needed.",
+                       "Löscht alles, was diese App hier speichert, samt Schlüsseln und Audit-Log. Vorher das Audit-Log exportieren, falls es gebraucht wird."))
             }
         }
         .labeledContentStyle(StackedAtLargeSizes(stacked: typeSize.isAccessibilitySize))    // IDEEN-74 ui 1309
@@ -144,6 +156,28 @@ struct AppDataView: View {
             // IDEEN-74 ui 1298.
             Text(L("The list reloads next time. Pins, notes and keys stay.", "Die Liste lädt beim nächsten Öffnen neu. Angeheftete, Notizen und Schlüssel bleiben."))
         }
+        .confirmationDialog(L("Delete everything from this device?", "Alles von diesem Gerät löschen?"), isPresented: $confirmHandBack, titleVisibility: .visible) {
+            Button(L("Delete everything", "Alles löschen"), role: .destructive) {
+                Task {
+                    guard let report = await PhoneStore.shared.handBack() else { return }
+                    read()
+                    show(DataOutcome(ok: true, text: report))
+                }
+            }
+            // The evidence first: the export lands in the section, then the device is handed back.
+            if !PhoneStore.shared.demo, ManagedConfig.current.refusal(.share) == nil {
+                Button(L("Export the audit log first", "Vorher das Audit-Log exportieren")) {
+                    Task {
+                        guard await PhoneStore.shared.authenticate(L("Export the audit log", "Audit-Log exportieren")) else { return }
+                        auditExport = AuditLogView.export()
+                    }
+                }
+            }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: {
+            Text(L("Keys, settings, the saved list, histories, logs, notes and the audit log. This cannot be undone. Keys on the providers stay valid.",
+                   "Schlüssel, Einstellungen, die gespeicherte Liste, Verläufe, Logs, Notizen und das Audit-Log. Das lässt sich nicht rückgängig machen. Schlüssel bei den Anbietern bleiben gültig."))
+        }
         .confirmationDialog(L("Reset settings?", "Einstellungen zurücksetzen?"), isPresented: $confirmReset, titleVisibility: .visible) {
             Button(L("Reset", "Zurücksetzen"), role: .destructive) { resetSettings() }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -185,6 +219,7 @@ struct AppDataView: View {
                 }
             }
             LabeledContent(L("Saved deploy histories", "Gespeicherte Deploy-Verläufe"), value: plural(histories, ("history", "Verlauf"), ("histories", "Verläufe")))
+            LabeledContent(L("Size of the audit log", "Größe des Audit-Logs"), value: Diagnostics.size(auditBytes))
             // What reads offline (IDEEN-74 ui 1262).
             LabeledContent(L("Saved failure logs", "Gespeicherte Fehler-Logs"), value: plural(logs, ("log", "Log"), ("logs", "Logs")))
             LabeledContent(L("Size of the list, histories and logs", "Größe von Liste, Verläufen und Logs")) {
@@ -256,6 +291,11 @@ struct AppDataView: View {
             ShareLink(item: DiagnosticsText { diagnostics }, subject: Text(L("Deploy Center diagnostics", "Deploy-Center-Diagnose")),
                       preview: SharePreview(L("Deploy Center diagnostics", "Deploy-Center-Diagnose"))) {
                 Label(L("Share diagnostics", "Diagnose teilen"), systemImage: "stethoscope")
+            }.managedShare(.shareDiagnostics)
+            // For support (IDEEN-74 J): states and counts with "Project 1" for every name, no domain, no commit text.
+            ShareLink(item: DiagnosticsText { anonymousStatus },
+                      preview: SharePreview(L("Status without names", "Status ohne Namen"))) {
+                Label(L("Share the status without names", "Status ohne Namen teilen"), systemImage: "person.fill.questionmark")
             }.managedShare(.shareDiagnostics)
             // For pasting into a form (IDEEN-74 ui 1296).
             Button {
@@ -345,7 +385,7 @@ struct AppDataView: View {
 
     private func clear() {
         let had = bytes
-        HistoryCache.clear(); RecentSearches.clear(); LogCache.clear()
+        HistoryCache.clear(); RecentSearches.clear(); LogCache.clear(); RemoteOutbox.shared.clearLog()
         try? FileManager.default.removeItem(at: Background.lastURL)
         read()
         // What it freed, said and felt (IDEEN-74 ui 1299).
@@ -380,6 +420,16 @@ struct AppDataView: View {
             proxy: NetGuard.proxyOn(CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any]), audit: auditLines))
     }
 
+    /// The status JSON (docs/status-export.schema.json) with stand-in names, so it can go to support.
+    private var anonymousStatus: String {
+        let store = PhoneStore.shared
+        let rows = store.projects.map { p in
+            StatusExport.Row(name: p.name, platform: p.provider.rawValue, state: p.latestState ?? p.liveState ?? "", failed: p.failed,
+                             waitingCommits: p.pendingCommits ?? 0, waitingPRs: p.pendingPRs ?? 0, liveAt: p.liveAt, incidentSince: nil)
+        }
+        return StatusExport.json(StatusExport.make(rows, readAt: store.loadedAt ?? Date(), demo: store.demo, hideNames: true))
+    }
+
     private var inventory: String {
         DataInventory.report(counts: ["projects": projects, "history": histories, "logs": logs, "notes": notes + inbox,
                                       "keys": PhoneStore.TokenKey.allCases.filter { PhoneStore.shared.token($0) != nil }.count],
@@ -409,6 +459,7 @@ struct AppDataView: View {
         Task {
             auditLines = await Task.detached(priority: .userInitiated) { Diagnostics.auditLines(AuditLog.rows(AuditTrail.read())) }.value
         }
+        Task { auditBytes = await Task.detached(priority: .userInitiated) { Diagnostics.bytes(of: AuditTrail.files(in: AuditTrail.dir)) }.value }
     }
 }
 

@@ -31,6 +31,18 @@ enum Wipe {
              suites: suites, files: files)
     }
 
+    /// Said afterwards (Art. 17): what went, and what did not.
+    static func report(_ p: Plan, auditKept: Bool, keysFailed: Int) -> String {
+        var out = L("Deleted from this iPhone: \(p.keychain.count - keysFailed) keychain entries, \(p.defaults.count) settings, the saved list, histories, logs and notes.",
+                    "Von diesem iPhone gelöscht: \(p.keychain.count - keysFailed) Schlüsselbund-Einträge, \(p.defaults.count) Einstellungen, die gespeicherte Liste, Verläufe, Logs und Notizen.")
+        if keysFailed > 0 {
+            out += " " + L("\(keysFailed) keychain entries could not be deleted: try again.", "\(keysFailed) Schlüsselbund-Einträge ließen sich nicht löschen: noch einmal versuchen.")
+        }
+        out += " " + (auditKept ? L("The audit log stays: your organization locks it.", "Das Audit-Log bleibt: deine Organisation sperrt es.")
+                                : L("The audit log is deleted too.", "Auch das Audit-Log ist gelöscht."))
+        return out + " " + L("Keys on the providers stay valid: revoke them there.", "Schlüssel bei den Anbietern bleiben gültig: dort widerrufen.")
+    }
+
     /// The text of the confirmation, so the person knows what goes.
     static func summary(_ p: Plan) -> String {
         L("This deletes \(p.keychain.count) keychain entries, \(p.defaults.count) settings and \(p.files.count) files from this iPhone. Keys on the providers stay valid: revoke them there.",

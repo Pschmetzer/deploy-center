@@ -52,13 +52,21 @@ struct ProjectCuts: View {
     @Environment(\.openWindow) private var openWindow
     @State private var cuts: [String] = []
 
+    /// The folder; two cuts in one folder are told apart by their file name too.
+    nonisolated static func name(_ path: String, among all: [String]) -> String {
+        let folder = (path as NSString).deletingLastPathComponent
+        let name = Demo.mask((folder as NSString).lastPathComponent)
+        guard all.filter({ ($0 as NSString).deletingLastPathComponent == folder }).count > 1 else { return name }
+        return name + " · " + Demo.mask(((path as NSString).lastPathComponent as NSString).deletingPathExtension)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(cuts, id: \.self) { path in
                 Button {
                     openWindow(id: "video", value: path)
                 } label: {
-                    Label(L("Video: ", "Video: ") + Demo.mask(((path as NSString).deletingLastPathComponent as NSString).lastPathComponent), systemImage: "film")
+                    Label(L("Video: ", "Video: ") + Self.name(path, among: cuts), systemImage: "film")
                 }.buttonStyle(.link)
             }
         }

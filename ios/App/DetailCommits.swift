@@ -238,6 +238,10 @@ private struct PendingCommitRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 title.font(.callout).lineLimit(open ? nil : 2)
                 Text(PrivacyMode.shownAuthor(commit.author) + (commit.at.map { " · " + relative($0) } ?? "")).font(.caption).foregroundStyle(.secondary)
+                if let v = commit.verified {
+                    Label(v ? L("Signature verified", "Signatur geprüft") : L("Not verified", "Nicht verifiziert"),
+                          systemImage: v ? "checkmark.seal" : "seal").font(.caption).foregroundStyle(v ? Color.successText : Color.secondary)
+                }
                 let refs = CommitTickets.refs(PrivacyMode.shownTitle(commit.title), url)
                 if !refs.isEmpty { Label(refs.map(\.id).joined(separator: " · "), systemImage: "ticket").font(.caption).foregroundStyle(.secondary) }
             }

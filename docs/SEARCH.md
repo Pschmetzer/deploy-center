@@ -14,6 +14,7 @@ Put operators next to ordinary words. Everything that is not an operator is sear
 | `is:waiting` | projects with commits waiting to go live |
 | `is:running` | projects building or deploying right now |
 | `is:stale` | projects whose oldest waiting commit is older than the reminder's days in Settings (7 without one) |
+| `age:>3d` | the same with your own number of days |
 | `is:migration` | waiting projects whose changes touch database migrations |
 | `is:pinned` | pinned projects |
 | `is:auto` | projects the host deploys on every push (auto-deploy on) |

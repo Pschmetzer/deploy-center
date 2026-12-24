@@ -504,6 +504,32 @@ The checkout has uncommitted changes, a merge or rebase that is running, conflic
 
 `deploys settings import` and `settings diff` take only a file that `deploys settings export` or `settings backup` wrote. A file from `deploys config export` goes to `deploys config import`. "… holds a name that is not a setting that travels" means the file was edited by hand; nothing was changed.
 
+## Build errors
+
+### No Output Directory
+
+The build ran, but the folder the host serves was not created. Set the output directory in the project's settings on the host to the one your build writes (`dist`, `build`, `.next`, `out`), and check that the build command really builds.
+
+### Module not found
+
+An import points at a package or file the build cannot find. Add the package to `dependencies` (not only installed on your Mac), commit the lockfile, and check upper and lower case in the path: the build machine tells them apart, your Mac usually does not.
+
+### Out of memory
+
+The build needs more memory than the build machine has. Give Node more (`NODE_OPTIONS=--max-old-space-size=4096` in the project's variables), turn off source maps you do not need, or pick a larger build machine.
+
+### ENOSPC: no space left on device
+
+The disk of the build machine (or of your Mac) is full. Clear the build cache on the host and deploy again; on your Mac, Deploy Center's disk view shows what takes the room.
+
+### Rate limit exceeded
+
+A service answered that it was asked too often. Wait a few minutes and try again. In a build, this is often the package registry or GitHub: a token raises the limit.
+
+### HTTP 401 / 403
+
+The service refused the login: the key is wrong, expired, or may not do this. Sign in again (`vercel login`, `gh auth login`) or create a new key and save it in Settings.
+
 ## Still stuck?
 
 Open an [issue](https://github.com/Pschmetzer/deploy-center/issues) with the output of **Copy diagnostics** and the relevant lines of the error log. Issues are public: remove project names and domains first. Never paste a key.

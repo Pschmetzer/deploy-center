@@ -112,7 +112,7 @@ struct ScheduledExport: Codable, Identifiable, Equatable {
         }
     }
 
-    static func when(_ d: Date) -> String { d.formatted(date: .abbreviated, time: .shortened) }
+    static func when(_ d: Date) -> String { uiDate(d, time: .shortened) }
     /// The next 22:00.
     nonisolated static func tonight(_ now: Date = Date(), _ calendar: Calendar = .current) -> Date {
         calendar.nextDate(after: now, matching: DateComponents(hour: 22, minute: 0), matchingPolicy: .nextTime) ?? now.addingTimeInterval(3600)

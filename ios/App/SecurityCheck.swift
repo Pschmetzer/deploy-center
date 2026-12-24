@@ -31,6 +31,8 @@ enum SecurityCheck {
         var newestMajor: Int
         var jailbreak: DeviceIntegrity.Level = .none
         var biometryChanged = false
+        /// Keys are there through the Mac link, none typed in here: their age is the Mac's business.
+        var keysFromMac = false
     }
 
     /// The place of an iOS major version in the line of releases: 18 is the one before 26.
@@ -56,7 +58,9 @@ enum SecurityCheck {
         add("strict", f.strictKeys ? .green : .yellow, f.strictKeys ? ("Strict key protection on", "Strenger Schlüsselschutz an") : ("Strict key protection off", "Strenger Schlüsselschutz aus"),
             f.strictKeys ? ("Keys are read only with Face ID.", "Schlüssel werden nur mit Face ID gelesen.") : ("Keys are readable after the first unlock (needed for background checks).", "Schlüssel sind nach dem ersten Entsperren lesbar (für Hintergrundprüfungen nötig)."))
         let old = f.keyAgeDays.filter { $0.value > f.keyMaxAgeDays }.keys.sorted()
-        if f.keyAgeDays.isEmpty {
+        if f.keyAgeDays.isEmpty, f.keysFromMac {
+            add("keys", .green, ("Keys come from the Mac", "Schlüssel kommen vom Mac"), ("Their age is looked after on the Mac.", "Um ihr Alter kümmert sich der Mac."))
+        } else if f.keyAgeDays.isEmpty {
             add("keys", .yellow, ("No keys", "Keine Schlüssel"), ("Add a key in Settings.", "Füge in den Einstellungen einen Schlüssel hinzu."))
         } else if old.isEmpty {
             add("keys", .green, ("Keys younger than \(f.keyMaxAgeDays) days", "Schlüssel jünger als \(f.keyMaxAgeDays) Tage"), ("Oldest: \(f.keyAgeDays.values.max() ?? 0) days.", "Ältester: \(f.keyAgeDays.values.max() ?? 0) Tage."))

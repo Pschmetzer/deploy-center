@@ -3389,7 +3389,7 @@ provider_cmd() {
   local name="${1:-}" a=() x; for x in "$@"; do [ "$x" = --yes ] && [[ "$verb" =~ ^(deploy|deploy_json|rollback|cancel)$ ]] || a+=("$x"); done; set -- ${a[@]+"${a[@]}"} # --yes: the go-ahead the docs show; providers never see it (promote asks by itself and reads it). The window, locks and journal go by the name as given
   case "$verb" in deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "$name" ;;
     promote) [[ " $* " == *" --dry-run "* ]] || freeze_check "$name" ;; esac
-  resolve_service "$p" "$verb" "$name"; [ $# = 0 ] || set -- "$SVC_ID" "${@:2}"
+  resolve_service "$p" "$verb" "$name"; [ $# = 0 ] || set -- "$SVC_ID" "${@:2}"; case "$verb" in rollback|cancel) [ $# = 0 ] || { provider_rb_words "$verb" "$p" "$SVC_ID" "$name" "${@:2}"; set -- "$SVC_ID" ${RB_ARGS[@]+"${RB_ARGS[@]}"}; } ;; esac
   case "$verb" in
     deploy|deploy_json|promote)
       if [ -n "${frozen:-}" ]; then
@@ -3885,7 +3885,7 @@ case "${1:-} ${2:-}" in
       dout="$dout"$'\n'"$(dtool openssl "certs"; dtool git "hooks"; dtool column "tables (plain padding is used instead)"
         if [ "$(uname)" = Darwin ]; then dtool security "the keychain (keys fall back to the environment)"; dtool launchctl "schedule, guard, autofix jobs"
         fi
-        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi; if declare -F journal_backup_doctor >/dev/null; then journal_backup_doctor; fi; if declare -F journal_chain_doctor >/dev/null; then journal_chain_doctor; fi; if declare -F plainkeys_doctor >/dev/null; then plainkeys_doctor; fi; if declare -F keyage_doctor >/dev/null; then keyage_doctor; fi; if declare -F control_doctor >/dev/null; then control_doctor; fi; if declare -F settings_backup_doctor >/dev/null; then settings_backup_doctor; fi )"
+        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F disk_doctor_lines >/dev/null; then disk_doctor_lines; fi; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi; if declare -F journal_backup_doctor >/dev/null; then journal_backup_doctor; fi; if declare -F journal_chain_doctor >/dev/null; then journal_chain_doctor; fi; if declare -F plainkeys_doctor >/dev/null; then plainkeys_doctor; fi; if declare -F keyage_doctor >/dev/null; then keyage_doctor; fi; if declare -F control_doctor >/dev/null; then control_doctor; fi; if declare -F settings_backup_doctor >/dev/null; then settings_backup_doctor; fi )"
       printf '%s\n' "$dout"
       # --strict: a FIX line is a failed check (a gate for install tests and CI).
       if [ -n "$dstrict" ] && printf '%s\n' "$dout" | grep -q '^FIX'; then exit 1; fi
@@ -3913,7 +3913,7 @@ case "${1:-} ${2:-}" in
     fi
     # What is building right now, on every platform, and what the newest attempt said.
     rc=0; all="$(DEPLOYS_NO_GITHUB="$nogh" all_json)" || rc=$?
-    ignl="$(left_out_names)" || { rc=1; ignl='[]'; }; all="$(echo "$all" | mark_left_out "$ignl")"   # ignored and snoozed are not "with changes"
+    ignl="$(DEPLOYS_NO_GITHUB="$nogh" left_out_names)" || { rc=1; ignl='[]'; }; all="$(echo "$all" | mark_left_out "$ignl")"   # ignored and snoozed are not "with changes"
     if [ "$json" = 1 ]; then echo "$all" | jq 'map({platform, name, repo:(.repo // null), building, phase:(.phase // null), state:(.latestState // .lastState), failed:((.phase // "") == "failed"), changed})'; exit "$rc"; fi
     echo "$all" | jq -r '.[] | select(.building or .phase == "failed") | [.platform, .name, (.latestState // .lastState)] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tSTATE\n'; cat) | table
@@ -4672,6 +4672,7 @@ case "${1:-} ${2:-}" in
           v="$(ci_of "$repo" "$sha" </dev/null)"; s="$(echo "$v" | jq -r .state)"; why="$(echo "$v" | jq -r .reason)"
           case "$s" in
             green|none)
+              [ "$s" != none ] || echo "$name: no checks found on ${sha:0:7}, starting" >&2
               # A host that cannot deploy a given commit builds the newest one of the branch: read the head
               # again, and if a push came in after the checks, wait for the next run instead of shipping it unchecked.
               if [ -n "$ref" ] && ! meta_flag "$plat" sha; then

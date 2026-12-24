@@ -74,9 +74,16 @@ struct Vercel: Sendable {
         let u = try await http.get("/v2/user") as? JSON
         let n = ((try? await http.get(t("/v10/projects?limit=100")) as? JSON)?["projects"] as? [JSON])?.count
         let who = u?.str("user.username") ?? u?.str("user.name") ?? "?"   // never the e-mail (1489)
-        return n.map { L("Signed in as \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))",
-                         "Angemeldet als \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))") }
+        var text = n.map { L("Signed in as \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))",
+                             "Angemeldet als \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))") }
             ?? L("Signed in as \(who)", "Angemeldet als \(who)")
+        // The role in the chosen team, and what a Hobby account lacks.
+        if let id = team, !id.isEmpty,
+           let info = Self.teamInfos(try? await http.get("/v2/teams?limit=100") as? JSON).first(where: { $0.id == id }) {
+            if let role = info.role { text += "\n" + L("Role in the team \(info.name): \(role)", "Rolle im Team \(info.name): \(role)") }
+            if let note = Self.hobbyNote(info.plan) { text += "\n" + note }
+        }
+        return text
     }
 
     /// The projects, and notes on what could not be read completely.
@@ -149,11 +156,11 @@ struct Vercel: Sendable {
     /// The request body of a production deploy. The commit the person saw (`headSha`) is pinned, so a push that
     /// landed after the confirmation is not deployed unseen. Nil when the repo is not readable here.
     static func deployBody(_ p: PhoneProject) throws -> JSON {
-        guard let repo = p.repo, let branch = p.branch else { throw APIError(status: 0, message: L("No repository is known for \(p.name).", "Für \(p.name) ist kein Repository bekannt.")) }
+        guard let repo = p.repo, let branch = p.branch else { throw APIError(status: 0, message: L("No repository is known for \(p.shownName).", "Für \(p.shownName) ist kein Repository bekannt.")) }
         var git: JSON = ["type": "github", "ref": branch]
         if let id = p.repoId { git["repoId"] = id } else {
             let parts = repo.split(separator: "/")
-            guard parts.count >= 2 else { throw APIError(status: 0, message: L("The repository \"\(repo)\" of \(p.name) is not in the form owner/name.", "Das Repository \"\(repo)\" von \(p.name) hat nicht die Form owner/name.")) }
+            guard parts.count >= 2 else { throw APIError(status: 0, message: L("The repository \"\(repo)\" of \(p.shownName) is not in the form owner/name.", "Das Repository \"\(repo)\" von \(p.shownName) hat nicht die Form owner/name.")) }
             git["org"] = String(parts[0]); git["repo"] = String(parts[1])
         }
         if let sha = p.headSha, !p.foreignRepo, !sha.isEmpty { git["sha"] = sha }
@@ -199,12 +206,12 @@ struct Vercel: Sendable {
     /// Throws when the live deploy is unknown or not among the recent ones: guessing could roll back to the wrong one.
     func rollbackTarget(_ p: PhoneProject) async throws -> RollbackTarget? {
         guard let cur = try await productionId(p) else {
-            throw APIError(status: 0, message: L("Vercel names no live deploy for \(p.name).", "Vercel nennt keinen Live-Deploy für \(p.name)."))
+            throw APIError(status: 0, message: L("Vercel names no live deploy for \(p.shownName).", "Vercel nennt keinen Live-Deploy für \(p.shownName)."))
         }
         let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&target=production&state=READY&limit=100")) as? JSON)?["deployments"] as? [JSON]) ?? []
         guard let i = list.firstIndex(where: { $0.str("uid") == cur }) else {
-            throw APIError(status: 0, message: L("The live deploy of \(p.name) is not among the last \(list.count) ready deploys. Roll back in the Vercel dashboard.",
-                                                 "Der Live-Deploy von \(p.name) ist nicht unter den letzten \(list.count) fertigen Deploys. Bitte im Vercel-Dashboard zurückrollen."))
+            throw APIError(status: 0, message: L("The live deploy of \(p.shownName) is not among the last \(list.count) ready deploys. Roll back in the Vercel dashboard.",
+                                                 "Der Live-Deploy von \(p.shownName) ist nicht unter den letzten \(list.count) fertigen Deploys. Bitte im Vercel-Dashboard zurückrollen."))
         }
         let curSha = list[i].str("meta.githubCommitSha")
         guard let prev = list[(i + 1)...].first(where: { $0.str("meta.githubCommitSha") != curSha && $0["isRollbackCandidate"] as? Bool != false }), let id = prev.str("uid") else { return nil }

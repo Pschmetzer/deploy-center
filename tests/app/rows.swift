@@ -92,7 +92,13 @@ import AppKit
         let fr = [je(0, "z", "live"), je(10, "z", "failed"), je(20, "z", "rollback"), je(30, "z", "live")]
         let df = JournalStats.dora(fr, days: 7)
         expect("stats: failed then rollback is one failure, recovered by the rollback", "\(Int((df.failRate ?? 0) * 100)) \(Int(df.restoreMedian ?? 0))", "25 600")
-        expect("journal: duration", "\(Journal.duration(125)) \(Journal.duration(7500))", "2:05 2 h 05")
+        let open = [je(0, "a", "failed"), je(10, "b", "live")]
+        let none = JournalStats.dora(open, days: 0)
+        expect("stats: dora without days, and a failure still open has no restore time", "\(none.perWeek) \(none.restoreMedian == nil)", "0.0 true")
+        expect("day note: who failed", JournalFoot.failedNames(l), L("; failed: a", "; fehlgeschlagen: a"))
+        expect("day note: nobody failed", JournalFoot.failedNames([je(0, "a", "live")]), "")
+        expect("entry foot: the duration", JournalFoot.ids(je(0, "a", "live", 125)), "\n\n- " + L("Duration", "Dauer") + ": 2:05")
+        expect("journal: duration","\(Journal.duration(125)) \(Journal.duration(7500))", "2:05 2 h 05")
         expect("journal: search by sha", Journal.filter([JournalEntry(platform: "Vercel", name: "x", result: "live", seconds: nil, detail: nil, sha: "a1b2c3d4", deployId: "dpl_9")], text: "a1b2c3", kind: nil).count, 1)
         expect("stats: costly failures", JournalStats.costlyFailures(l, perBuild: { $0 == "a" ? 0.5 : nil }).map { "\($0.name) \($0.failed) \($0.usd)" }, ["a 1 0.5"])
         let tr = (0..<10).map { je(Double($0), "c", "live", $0 < 5 ? 60 : 120) }
@@ -116,7 +122,16 @@ import AppKit
     }
     expect("spoken summary", Speech.summary(waiting: 3, failed: 0, running: 1), L("3 projects wait, 1 running.", "3 Projekte warten, 1 läuft."))
     expect("spoken summary, nothing", Speech.summary(waiting: 0, failed: 0, running: 0), L("Nothing waits, nothing failed.", "Nichts wartet, nichts ist fehlgeschlagen."))
-    expect("state unknown word", Row.stateText("some_new_state"), "some new state")
+    expect("rollback note: reason and target", Store.rollbackNote("Hotfix", to: "dpl_1"), "Hotfix · " + L("back to dpl_1", "zurück auf dpl_1"))
+    expect("rollback note: target alone", Store.rollbackNote(nil, to: "dpl_1"), L("back to dpl_1", "zurück auf dpl_1"))
+    do {
+        let a = Item(id: "prj_a", name: "a", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
+        let b = Item(id: "prj_b", name: "b", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
+        let seeded = Store.seeds([a, b], have: [Store.key(b)], medians: ["vercel/a": 90, "vercel/b": 30])
+        expect("durations from the history: only rows without their own", seeded == [Store.key(a): [90]], true)
+    }
+    expect("trigger id: one line", Trigger(kind: "hook", where: "a", detail: "x\ny").id, "hookax y")
+    expect("state unknown word",Row.stateText("some_new_state"), "some new state")
 
     // Demo mode: names in free text become their stand-ins, in one pass.
     UserDefaults.standard.set(true, forKey: "demoMode")

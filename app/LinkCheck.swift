@@ -25,8 +25,15 @@ enum LinkCheck {
         return L("\(r.broken) broken of \(checked) links – copied", "\(r.broken) von \(checked) Links kaputt – kopiert")
     }
 
+    @MainActor private static var running = false
+
     /// Runs `deploys link-check --json --exit-zero` once, copies the broken links as Markdown, says the count.
     @MainActor static func copy(_ store: Store) async {
+        // It can take ten minutes: say so at once, and no second run meanwhile.
+        store.show(Store.Toast(text: L("Checking the links …", "Links werden geprüft …"), ok: true))
+        guard !running else { return }
+        running = true
+        defer { running = false }
         // One run: asking every link twice would be slow and rude to the sites.
         let a = await Tool.answer(["link-check", "--json", "--exit-zero"], timeout: 600)
         guard let data = a.data, let r = parse(data) else {

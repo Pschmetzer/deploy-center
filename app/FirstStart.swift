@@ -113,7 +113,7 @@ struct FirstStartView: View {
     }
 
     @ViewBuilder private var connect: some View {
-        Text(L("Connect your platforms", "Verbinde deine Plattformen")).font(.headline)
+        Text(L("Connect your platforms", "Verbinde deine Plattformen")).font(.headline).accessibilityAddTraits(.isHeader)
         Text(ConnectNotes.readOnly)
         if nothingConnected {
             ForEach(platformsOn) { p in
@@ -136,7 +136,7 @@ struct FirstStartView: View {
     }
 
     @ViewBuilder private var look: some View {
-        Text(L("1. Only look", "1. Nur ansehen")).font(.headline)
+        Text(L("1. Only look", "1. Nur ansehen")).font(.headline).accessibilityAddTraits(.isHeader)
         Text(L("Opening the app changes nothing on Vercel, Render or GitHub. Nothing changes until you press a button and confirm.",
                "Die App zu öffnen ändert nichts bei Vercel, Render oder GitHub. Es ändert sich erst etwas, wenn du einen Knopf drückst und bestätigst."))
         Text(autoOn.count == 1 ? L("1 project still builds on every push.", "1 Projekt baut noch bei jedem Push.")
@@ -149,16 +149,22 @@ struct FirstStartView: View {
                 Label(c.text + (c.fix.map { " → " + $0 } ?? ""), systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
             }
         }
-        Text(L("Next: a dry run of what turning auto-deploy off would save.", "Als Nächstes: ein Trockenlauf, was das Abschalten von Auto-Deploy sparen würde."))
+        Text(L("Next: a dry run of what turning auto-deploy off would save. It asks GitHub about each project's recent pushes, so it can take a minute and uses part of your hourly GitHub requests.",
+               "Als Nächstes: ein Trockenlauf, was das Abschalten von Auto-Deploy sparen würde. Er fragt GitHub nach den letzten Pushes jedes Projekts, kann also eine Minute dauern und verbraucht einen Teil deiner stündlichen GitHub-Anfragen."))
             .foregroundStyle(.secondary)
     }
 
     @ViewBuilder private var one: some View {
-        Text(L("3. One project first", "3. Erst ein Projekt")).font(.headline)
+        Text(L("3. One project first", "3. Erst ein Projekt")).font(.headline).accessibilityAddTraits(.isHeader)
         Text(L("Tick one or a few that can afford to wait a little. Auto-deploy goes off for them alone; the rest stays as it is.",
                "Hake eins oder ein paar an, die ruhig etwas warten dürfen. Auto-Deploy geht nur dort aus; der Rest bleibt, wie er ist."))
         if let turnedOff {
             Label(turnedOff, systemImage: offFailed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundStyle(offFailed ? Color.warningText : Color.good)
+            // Switched back on somewhere else, it builds again: the guard is what notices (off until set up).
+            Text(L("The auto-deploy guard can keep it off: it looks every 30 minutes and turns it off again. It runs only once you switch it on.",
+                   "Der Auto-Deploy-Wächter kann es aus halten: Er sieht alle 30 Minuten nach und schaltet wieder ab. Er läuft erst, wenn du ihn einschaltest."))
+                .font(.caption).foregroundStyle(.secondary)
+            Button(L("Set up the guard …", "Wächter einrichten …")) { finish(); SettingsNav.prepare(.deploy, anchor: "guard"); openSettings() }.buttonStyle(.link)
         }
         if autoOn.isEmpty {
             Label(L("No project builds on every push any more.", "Kein Projekt baut mehr bei jedem Push."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
@@ -185,7 +191,7 @@ struct FirstStartView: View {
     private var autopilot: some View {
         Form {
             Section {
-                Text(L("Set up the autopilot", "Autopilot einrichten")).font(.headline)
+                Text(L("Set up the autopilot", "Autopilot einrichten")).font(.headline).accessibilityAddTraits(.isHeader)
                 Text(L("Optional. Speed mode, autofix and the morning report: each is off until you switch it on, and can be switched off in Settings.",
                        "Freiwillig. Speed-Modus, Autofix und Morgenbericht: jedes ist aus, bis du es einschaltest, und in den Einstellungen wieder abschaltbar."))
                     .font(.caption).foregroundStyle(.secondary)

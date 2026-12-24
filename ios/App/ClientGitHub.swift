@@ -59,7 +59,12 @@ struct GitHub {
             p.fetchError = L("Repository not found. If it is private, add a GitHub token in Settings.",
                              "Repository nicht gefunden. Ist es privat, ein GitHub-Token in den Einstellungen eintragen.")
             return
-        } catch { RateGate.note(error); p.fetchError = explain(error); return }
+        } catch let e as APIError where e.status == 404 && !e.rateLimited {
+            // The project names this repository, so it exists: a fine-grained token without access answers 404.
+            p.fetchError = L("GitHub does not show this repository to your token. Give the token access to \(repo).",
+                             "GitHub zeigt deinem Token dieses Repository nicht. Gib dem Token Zugriff auf \(repo).")
+            return
+        } catch { RateGate.note(error); Self.failed(&p, error); return }
         if let known { p.openPRs = known.0; p.openPRsCapped = known.1 }
         // Only the ones against this branch: pull requests into other branches do not wait for this deploy.
         else if let open = try? await http.get("/repos/\(repo)/pulls?state=open&per_page=100&base=\(Self.queryValue(branch))") as? [JSON] {
@@ -120,8 +125,14 @@ struct GitHub {
         } catch {
             // A rate limit or an outage: say "state unknown", never "0 commits waiting".
             RateGate.note(error)
-            p.fetchError = explain(error)
+            Self.failed(&p, error)
         }
+    }
+
+    /// The row stands under a Vercel or Render project: the message says that it is GitHub's answer.
+    private static func failed(_ p: inout PhoneProject, _ error: Error) {
+        p.fetchError = "GitHub: " + explain(error)
+        p.githubKeyRejected = (error as? APIError)?.status == 401
     }
 
     /// A file path inside a URL: a folder name with a space, "?" or "#" must not end the path.
@@ -135,10 +146,13 @@ struct GitHub {
 
     /// deploy-center.json (or .deploy-center.json) of a repo's default branch: its bytes, or nil when there is none.
     /// Only read: links and words for SEV1–4 (TeamLinks.swift); the file is never written from here.
-    func teamFile(repo: String, rootDirectory: String? = nil) async -> Data? {
+    /// A failed read (offline, a limit, a refused token) throws: it is not "there is no file".
+    func teamFile(repo: String, rootDirectory: String? = nil) async throws -> Data? {
         for name in TeamFileText.searchPaths(rootDirectory: rootDirectory) {
-            guard let d = try? await http.get("/repos/\(repo)/contents/\(Self.pathValue(name))") as? JSON, d.str("encoding") == "base64",
-                  let b64 = d.str("content") else { continue }
+            let answer: Any?
+            do { answer = try await http.get("/repos/\(repo)/contents/\(Self.pathValue(name))") }
+            catch let e as APIError where e.status == 404 && !e.rateLimited { continue }
+            guard let d = answer as? JSON, d.str("encoding") == "base64", let b64 = d.str("content") else { continue }
             if let data = Data(base64Encoded: b64.replacingOccurrences(of: "\n", with: ""), options: .ignoreUnknownCharacters) { return data }
         }
         return nil
@@ -240,9 +254,17 @@ struct GitHub {
         let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []
         var out: [OpenPull] = list.compactMap(Self.pull)
         guard !http.token.isEmpty else { return out }
-        for i in out.indices.prefix(10) {
-            guard let sha = out[i].sha else { continue }
-            out[i].checks = await checks(repo: repo, sha: sha)
+        // At most four pull requests at a time, as in fill().
+        let api = self
+        await withTaskGroup(of: (Int, OpenPull.Checks?).self) { g in
+            var n = 0
+            for i in out.indices.prefix(10) {
+                guard let sha = out[i].sha else { continue }
+                if n >= 4, let done = await g.next() { out[done.0].checks = done.1; n -= 1 }
+                g.addTask { (i, await api.checks(repo: repo, sha: sha)) }
+                n += 1
+            }
+            for await done in g { out[done.0].checks = done.1 }
         }
         return out
     }

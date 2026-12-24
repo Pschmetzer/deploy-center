@@ -59,10 +59,28 @@ enum ProtonPass {
         let left = own ? true : await signOut(cli)
         let warning = left ? "" : " " + L("Signing out of Proton failed. In the terminal: pass-cli logout --force", "Das Abmelden bei Proton ist gescheitert. Im Terminal: pass-cli logout --force")
         guard let found else { return L("Proton Pass could not be read. Nothing was taken over.", "Proton Pass ließ sich nicht lesen. Nichts wurde übernommen.") + warning }
-        let saved = found.filter { BrowserLogins.store.save(host: $0.host, user: $0.user, password: $0.password) == nil }
-        let none = hosts.subtracting(saved.map(\.host)).sorted().map { Demo.mask($0) }.joined(separator: ", ")
-        return L("Taken over from Proton Pass: \(saved.count) logins.", "Aus Proton Pass übernommen: \(saved.count) Zugänge.")
-            + (none.isEmpty ? "" : " " + L("None there for: ", "Dort keiner für: ") + none) + warning
+        var saved = 0
+        var failed: [(host: String, why: String)] = []
+        for row in found {
+            if let why = BrowserLogins.store.save(host: row.host, user: row.user, password: row.password) {
+                failed.append((row.host, why))
+            } else {
+                saved += 1
+            }
+        }
+        return report(hosts: hosts, found: found.map(\.host), saved: saved, failed: failed) + warning
+    }
+
+    /// What was taken over: a login Proton had but the keychain refused is not "none there".
+    static func report(hosts: Set<String>, found: [String], saved: Int, failed: [(host: String, why: String)]) -> String {
+        var text = L("Taken over from Proton Pass: \(saved) logins.", "Aus Proton Pass übernommen: \(saved) Zugänge.")
+        let none = hosts.subtracting(found).sorted().map { Demo.mask($0) }.joined(separator: ", ")
+        if !none.isEmpty { text += " " + L("None there for: ", "Dort keiner für: ") + none }
+        if let why = failed.first?.why {
+            let names = Set(failed.map(\.host)).sorted().map { Demo.mask($0) }.joined(separator: ", ")
+            text += " " + L("Found but not saved: ", "Gefunden, aber nicht gespeichert: ") + names + " (\(why))"
+        }
+        return text
     }
 
     private static func logins(_ cli: String, _ hosts: Set<String>) async -> [BrowserCredentials.Row]? {

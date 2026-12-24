@@ -71,7 +71,8 @@ enum HostBrowser {
     @MainActor static func item(for u: URL?, in items: [Item]) -> Item? {
         guard let u, let p = platform(u) else { return nil }
         let parts = u.pathComponents
-        return items.first { $0.platform == p && (p == .vercel ? parts.contains($0.name) : parts.contains($0.id)) }
+        // Vercel: /team/project/deploy. Only the project part, so a project named like the team does not match everywhere.
+        return items.first { $0.platform == p && (p == .vercel ? parts.dropFirst(2).first == $0.name : parts.contains($0.id)) }
     }
 
     // MARK: the log

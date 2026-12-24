@@ -48,6 +48,11 @@
       "minutes": 18.5,
       "usd": null
     },
+    "prev30": {
+      "builds": 1,
+      "minutes": 1,
+      "usd": null
+    },
     "failedMinutes": 1,
     "failedUsd": null,
     "minutes": 7.5,

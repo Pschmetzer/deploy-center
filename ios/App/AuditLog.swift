@@ -47,6 +47,8 @@ enum AuditLog {
         case teamLoaded = "team.loaded"
         /// Observer mode was switched on or off (329).
         case observerChanged = "observer.changed"
+        /// A project's auto-deploy was switched on again outside this app.
+        case autoDeployOn = "autodeploy.on"
         case note = "note"
         /// The connection broke while a deploy was asked for: it may or may not have started (1480).
         case unclear = "deploy.unclear"

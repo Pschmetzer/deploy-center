@@ -108,6 +108,27 @@ extension AuditLog {
         return rows.filter { r in iso.date(from: r.at).map { calendar.isDate($0, inSameDayAs: now) } ?? false }
     }
 
+    enum Period: Hashable { case today, week, all }
+
+    /// What the log screen shows: a period, one kind of action, one project, and words of the search field.
+    static func filtered(_ rows: [Row], period: Period, event: String = "", project: String = "", search: String = "",
+                         now: Date, calendar: Calendar) -> [Row] {
+        let iso = ISO8601DateFormatter()
+        var out = rows
+        switch period {
+        case .today: out = today(out, now: now, calendar: calendar)
+        case .week:
+            let from = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now)) ?? now
+            out = out.filter { r in iso.date(from: r.at).map { $0 >= from } ?? false }
+        case .all: break
+        }
+        if !event.isEmpty { out = out.filter { $0.event == event } }
+        if !project.isEmpty { out = out.filter { $0.name == project } }
+        let words = search.trimmingCharacters(in: .whitespaces)
+        if words.isEmpty { return out }
+        return out.filter { r in [r.name, r.platform, r.detail, r.by, r.sha, r.ticket].contains { $0.localizedCaseInsensitiveContains(words) } }
+    }
+
     /// What happened, in words; an event this version does not know stays its code.
     static func title(_ code: String) -> String {
         guard let e = Event(rawValue: code) else { return code }
@@ -142,6 +163,7 @@ extension AuditLog {
         case .appUpdated: return L("App updated", "App aktualisiert")
         case .teamLoaded: return L("Team rules read", "Teamregeln gelesen")
         case .observerChanged: return L("Observer mode changed", "Beobachter-Modus geändert")
+        case .autoDeployOn: return L("Auto-deploy switched on", "Auto-Deploy eingeschaltet")
         case .note: return L("Note", "Notiz")
         case .unclear: return L("Start unclear", "Start unklar")
         case .clarified: return L("Start clarified", "Start geklärt")

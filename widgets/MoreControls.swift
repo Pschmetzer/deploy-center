@@ -24,7 +24,7 @@ struct FailedControl: ControlWidget {
         return (row?.key == nil ? nil : c.url) ?? URL(string: "deploycenter://")!
     }
     var body: some ControlWidgetConfiguration {
-        let w = Words(DeploySnapshot.read())
+        let w = galleryWords
         return StaticControlConfiguration(kind: "app.deploycenter.ios.control.failed", provider: Value()) { n in
             // Straight to the newest failed project, when the snapshot names one.
             ControlWidgetButton(action: OpenURLIntent(newestFailed())) {
@@ -87,7 +87,7 @@ struct ProjectControl: ControlWidget {
         }
     }
     var body: some ControlWidgetConfiguration {
-        let w = Words(DeploySnapshot.read())
+        let w = galleryWords
         return AppIntentControlConfiguration(kind: "app.deploycenter.ios.control.project", provider: Value()) { s in
             ControlWidgetButton(action: OpenURLIntent(url(s.key))) {
                 Label {

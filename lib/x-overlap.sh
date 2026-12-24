@@ -12,6 +12,8 @@
 #                   newest 30 a repo), their title is the subject of their first commit
 #   local sessions  the Claude Code sessions running on this Mac (`deploys local-sessions`): the files changed in their
 #                   folder (uncommitted, or committed since the default branch), their title, the repo of origin
+# Two pull requests or branches also overlap when each adds its own migration with the same number to the same
+# migrations folder (0010_a.sql and 0010_b.sql, migrations/, migrate/; the whole timestamp for timestamped names).
 # Two of them overlap when they share a file, or when their titles are alike: the words of three letters or more,
 # without common words (fix, add, update, ...), as a Jaccard index of at least --similar (0.5) and two words in common.
 # A local session on the branch of a pull request is the same work and is not compared with it.
@@ -20,20 +22,23 @@
 # held back, closed, merged or stopped. Sourced by deploys; uses prs_fetch (lib/prs.sh), sessions_conf, sessions_fetch (lib/sessions.sh),
 # lsess_snapshot, lsess_changed (lib/localsessions.sh), notify_send (lib/x-notify.sh), atomic_write, die, die_usage, json.
 # Tests (DEPLOYS_TESTING=1 only): DEPLOYS_OVERLAP_LOCAL = a JSON file with the local sessions [{pid, title, repo, branch, files}].
-# x-command: overlap | double work: open pull requests, session branches and local sessions with the same files or a similar title; --notify tells new ones once | deploys overlap [--repo <owner/name>]... [--similar 0.5] [--hours 72] [--notify] [--json]
+# x-command: overlap | double work: open pull requests, session branches and local sessions with the same files, the same new migration number or a similar title; --notify tells new ones once | deploys overlap [--repo <owner/name>]... [--similar 0.5] [--hours 72] [--notify] [--json]
 
 OVERLAP_USAGE="Usage: deploys overlap [--repo <owner/name>]... [--similar 0.5] [--hours 72] [--notify] [--json]"
 
-# overlap_from <items [{kind, repo, ref, title, url, branch, base, files}]> <similar>: {items, pairs: [{repo, key, a, b,
-# files, sharedFiles, similarity, why}]}, the pairs with the most shared files first. Pure.
+# overlap_from <items [{kind, repo, ref, title, url, branch, base, files, added}]> <similar>: {items, pairs: [{repo, key, a, b,
+# files, sharedFiles, similarity, migrations, why}]}, the pairs with the most shared files first. Pure.
 overlap_from() {
   jq -c --argjson min "$2" '
     def stop: ["the","and","for","with","from","into","that","this","fix","fixes","fixed","add","adds","added","update",
       "updates","make","use","new","more","when","not","der","die","das","und","mit","für","von","bei","ein","eine","als",
       "auf","neu","claude","wip","feat","chore","docs","refactor","test","tests"];
     def words: ascii_downcase | [scan("[a-z0-9äöüß]+")] | map(select(length >= 3)) | unique | . - stop;
+    # the numbered migrations among the added files: the folder with the whole number, and the name behind it
+    def migs: [.added[]? | capture("^(?<dir>(?:[^/]+/)*(?:migrations?|migrate))/(?<n>[0-9]{4}[-_][0-9]{2}[-_][0-9]{2}(?:[-_][0-9]+)?|[0-9]+)[-_](?<name>[^/]*)")
+      | {at: "\(.dir) \(.n)", name}] | unique;
     def ref: if .kind == "pr" then "#\(.ref)" elif .kind == "local" then "session \(.ref)" else .ref end;
-    [.[] | select((.repo // "") != "") | . + {repo: (.repo | ascii_downcase), files: ((.files // []) | unique), words: ((.title // "") | words)}] as $all
+    [.[] | select((.repo // "") != "") | . + {repo: (.repo | ascii_downcase), files: ((.files // []) | unique), words: ((.title // "") | words), migs: migs}] as $all
     | [range(0; $all | length) as $i | range($i + 1; $all | length) as $j | $all[$i] as $a | $all[$j] as $b
         | select($a.repo == $b.repo)
         # the same work twice: a local session on the branch of the pull request, or the same branch
@@ -42,13 +47,14 @@ overlap_from() {
         | ($a.words - ($a.words - $b.words) | length) as $common
         | (($a.words + $b.words | unique | length)) as $union
         | (if $union == 0 then 0 else ($common / $union * 100 | round / 100) end) as $sim
-        | select(($shared | length) > 0 or ($sim >= $min and $common >= 2))
-        | {repo: $a.repo, key: ([$a.repo, ($a | ref), ($b | ref)] | join("|")),
+        | ([$a.migs[] as $x | $b.migs[] | select(.at == $x.at and .name != $x.name) | .at] | unique) as $migs
+        | select(($shared | length) > 0 or ($sim >= $min and $common >= 2) or ($migs | length) > 0)
+        | {repo: $a.repo, key: ([$a.repo, ($a | ref), ($b | ref)] + $migs | join("|")),
            a: ($a | {kind, ref, title, url} + {label: ref}), b: ($b | {kind, ref, title, url} + {label: ref}),
-           files: ($shared | length), sharedFiles: $shared[:10], similarity: $sim,
-           why: [(if ($shared | length) > 0 then "files" else empty end), (if $sim >= $min and $common >= 2 then "title" else empty end)]}]
+           files: ($shared | length), sharedFiles: $shared[:10], similarity: $sim, migrations: $migs,
+           why: [(if ($migs | length) > 0 then "migration" else empty end), (if ($shared | length) > 0 then "files" else empty end), (if $sim >= $min and $common >= 2 then "title" else empty end)]}]
     | {items: ($all | length), byKind: ($all | group_by(.kind) | map({key: .[0].kind, value: length}) | from_entries),
-       pairs: (sort_by([-.files, -.similarity, .key]))}' <<<"$1"
+       pairs: (sort_by([-(.migrations | length), -.files, -.similarity, .key]))}' <<<"$1"
 }
 
 overlap_print() {
@@ -58,7 +64,8 @@ overlap_print() {
     jq -r '"Possible double work: \(.pairs | length) pair\(if (.pairs | length) == 1 then "" else "s" end) (\(.items) compared)",
       (.pairs | group_by(.repo)[] | "", "  \(.[0].repo)",
         (.[] | "    \(.a.label) and \(.b.label): "
-          + ([(if .files > 0 then "\(.files) shared file\(if .files == 1 then "" else "s" end) (\(.sharedFiles[:3] | join(", "))\(if .files > 3 then ", ..." else "" end))" else empty end),
+          + ([(if (.migrations | length) > 0 then "same migration number (\(.migrations | join(", ")))" else empty end),
+              (if .files > 0 then "\(.files) shared file\(if .files == 1 then "" else "s" end) (\(.sharedFiles[:3] | join(", "))\(if .files > 3 then ", ..." else "" end))" else empty end),
               (if (.why | index("title")) then "similar title (\(.similarity * 100 | round) %)" else empty end)] | join(", ")),
                "      \(.a.title // "" | .[0:70])", "      \(.b.title // "" | .[0:70])"))' <<<"$1"
   fi
@@ -87,10 +94,10 @@ overlap_branches() {
   [ "$(jq '.refs.nodes | length' <<<"$data")" -lt 1000 ] || errors="$(jq -c --arg r "$r" '. + ["branches of \($r) past the first 1000"]' <<<"$errors")"
   while IFS= read -r b; do
     [ -n "$b" ] || continue
-    cmp="$(gh api "repos/$r/compare/$main...$b" --jq '{files: [.files[]?.filename], subject: ((.commits[0].commit.message // "") | split("\n")[0]), url: .html_url}' 2>/dev/null)" \
+    cmp="$(gh api "repos/$r/compare/$main...$b" --jq '{files: [.files[]?.filename], added: [.files[]? | select(.status == "added") | .filename], subject: ((.commits[0].commit.message // "") | split("\n")[0]), url: .html_url}' 2>/dev/null)" \
       || { errors="$(jq -c --arg e "branch $b of $r" '. + [$e]' <<<"$errors")"; continue; }
     out="$(jq -c --argjson c "$cmp" --arg r "$r" --arg b "$b" 'if ($c.files | length) > 0
-      then . + [{kind: "branch", repo: $r, ref: $b, branch: $b, title: (if $c.subject == "" then $b else $c.subject end), url: $c.url, files: $c.files}]
+      then . + [{kind: "branch", repo: $r, ref: $b, branch: $b, title: (if $c.subject == "" then $b else $c.subject end), url: $c.url, files: $c.files, added: $c.added}]
       else . end' <<<"$out")"
   done <<<"$(jq -r '.branches[]' <<<"$list")"
   jq -cn --argjson i "$out" --argjson e "$errors" '{items: $i, errors: $e}'
@@ -124,7 +131,7 @@ overlap_tell() {
     k="$(jq -r .key <<<"$t")"
     done_local=0; jq -e --arg k "$k" '(.local // []) | index($k) != null' <<<"$st" >/dev/null 2>&1 && done_local=1
     # Desktop and own command said it once; a failed webhook is the only thing tried again.
-    if declare -F notify_send >/dev/null; then DEPLOYS_NOTIFY_LOCAL_DONE="$done_local" notify_send "$(jq -r '"Possible double work in \(.repo): \(.a.label) and \(.b.label)" + (if .files > 0 then ", \(.files) shared file(s)" else ", similar title" end) + ". deploys overlap"' <<<"$t")" || { loc="$(jq -c --arg k "$k" '. + [$k]' <<<"$loc")"; continue; }
+    if declare -F notify_send >/dev/null; then DEPLOYS_NOTIFY_LOCAL_DONE="$done_local" notify_send "$(jq -r '"Possible double work in \(.repo): \(.a.label) and \(.b.label)" + (if (.migrations | length) > 0 then ", same migration number" elif .files > 0 then ", \(.files) shared file(s)" else ", similar title" end) + ". deploys overlap"' <<<"$t")" || { loc="$(jq -c --arg k "$k" '. + [$k]' <<<"$loc")"; continue; }
     else af_notify "$(jq -r '"Possible double work in \(.repo): \(.a.label) and \(.b.label)"' <<<"$t")" >/dev/null; fi
     sent="$(jq -c --arg k "$k" '. + [$k]' <<<"$sent")"
   done < <(jq -c '.[]' <<<"$new")
@@ -156,7 +163,8 @@ x_overlap_main() {
     errors="$(jq -c --arg e "pull requests: $(jq -r '.error' <<<"$raw" | head -c 200)" '. + [$e]' <<<"$errors")"; nodes='[]'
   else nodes="$(jq -c '.search.nodes // []' <<<"$raw")"; fi
   items="$(jq -c '[.[] | select(.number != null) | {kind: "pr", repo: (.repository.nameWithOwner // ""), ref: .number, title: (.title // ""),
-      url: (.url // ""), branch: (.headRefName // ""), files: [.files.nodes[]?.path | strings]}]' <<<"$nodes")"
+      url: (.url // ""), branch: (.headRefName // ""), files: [.files.nodes[]?.path | strings],
+      added: [.files.nodes[]? | select(.changeType == "ADDED") | .path | strings]}]' <<<"$nodes")"
   conf="$(sessions_conf 2>/dev/null)" || conf='{"repos":[],"prefix":"claude/"}'
   prefix="$(jq -r '.prefix // "claude/"' <<<"$conf")"
   for r in $(jq -r '.repos[]?' <<<"$conf"); do

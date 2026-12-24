@@ -13,12 +13,12 @@ struct SpeechOffer: Identifiable {
 
 extension VideoProject {
     /// The quiet stretches of the clips with sound. Stills and clips without sound are never offered.
-    func silenceOffers() async -> [SpeechOffer] {
+    func silenceOffers(below: Float = -40, least: Double = 0.7) async -> [SpeechOffer] {
         let places = speechPlacements
         var quiet: [String: [SpeechSpan]] = [:]
         for source in Set(places.filter { $0.cut != nil }.map(\.source)) {
             guard let file = resolve(source), !Self.isStill(file), let levels = try? await SpeechAudio.levels(file) else { continue }
-            quiet[source] = SpeechSpan.silences(levels: levels, window: 0.05)
+            quiet[source] = SpeechSpan.silences(levels: levels, window: 0.05, below: below, least: least)
         }
         return SpeechSpan.timelineSilences(places, quiet).map { s in
             SpeechOffer(span: s, label: String(format: "%.1f s ", s.length) + L("of silence", "Stille"))
@@ -84,6 +84,9 @@ struct SpeechTidy: View {
     @State private var looked: String?
     @State private var busy = false
     @AppStorage(SpeechJob.languageKey) private var language = isGerman ? "de-DE" : "en-US"
+    /// What counts as silence: at least this long and quieter than this; a loud room needs a higher limit.
+    @AppStorage("videoSilenceLeast") private var least = 0.7
+    @AppStorage("videoSilenceBelow") private var below = -40.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -92,7 +95,9 @@ struct SpeechTidy: View {
             Toggle(L("Remove background noise in all clips", "Hintergrundgeräusche in allen Clips entfernen"), isOn: p.cleansAll)
                 .help(L("Keeps the voices and takes away what is behind them, in the preview and the export", "Behält die Stimmen und nimmt weg, was dahinter liegt, in der Vorschau und im Export"))
             VStack(alignment: .leading) {
-                Button(L("Find silences", "Stille suchen")) { find { await p.silenceOffers() } }
+                Slider(value: $least, in: 0.3...3, step: 0.1) { Text(L("From \(uiNumber(least, digits: 1...1)) s long", "Ab \(uiNumber(least, digits: 1...1)) s Länge")) }
+                Slider(value: $below, in: -60 ... -20, step: 2) { Text(L("Quieter than \(Int(below)) dB", "Leiser als \(Int(below)) dB")) }
+                Button(L("Find silences", "Stille suchen")) { find { await p.silenceOffers(below: Float(below), least: least) } }
                 Button(L("Find fillers and repeats", "Füllwörter und Doppler suchen")) { find { p.stumbleOffers(language: language) } }
                     .disabled(p.subtitleLines.isEmpty).help(L("Needs the subtitles. The recognition leaves out some ums itself.", "Braucht die Untertitel. Manche Ähs lässt schon die Erkennung weg."))
                 if busy { ProgressView().controlSize(.small) }

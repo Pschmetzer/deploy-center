@@ -41,7 +41,8 @@ dsess_cloud_refresh() {  # writes the cache; prints it
     map="$(jq -c --argjson m "$map" '$m + ([.[] | {n: .number, s: .state, ids: [(.body // "") | scan("claude\\.ai/code/(session_[A-Za-z0-9]+)") | .[0]] | unique}
               | .ids[] as $i | {i: $i, pr: {number: .n, state: .s}}] | group_by(.i) | map({key: .[0].i, value: map(.pr)}) | from_entries)' <<<"$prs" 2>/dev/null)" || true
   done <<<"$dirs"
-  out="$(jq -c --argjson m "$map" --argjson now "$(dsess_now)" --argjson bad "$bad" --argjson old "$old" '{checkedAt: $now, sessions: [.[] | ($m[.id] // []) as $p
+  out="$(jq -c --argjson m "$map" --argjson now "$(dsess_now)" --argjson bad "$bad" --argjson old "$old" '{checkedAt: $now,
+      unreadable: [.[] | select((.gone | not) and (.dir as $d | $bad | index($d))) | .id], sessions:[.[] | ($m[.id] // []) as $p
       | if (.gone | not) and (.dir as $d | $bad | index($d)) then (.id as $i | $old | map(select(.id == $i)) | .[0] // empty | . + {stale: true}) else
       {account, id, title, gone, prs: $p, url: ("https://claude.ai/code/" + .id),
          state: (if .gone then "gone" elif ($p | any(.state == "OPEN")) then "open" elif ($p | length) > 0 then "done" else "nopr" end)} end]}' <<<"$tasks")" || return 1

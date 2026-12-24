@@ -393,7 +393,7 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   const alBad = await s.call("deploys_audit_list", { by: "--all" });
   check("audit list: a login that reads as an option is refused", alBad.error, alBad.text);
   const ap = await s.call("deploys_approval_status", { project: "web" });
-  check("approval status: team ask as JSON", !ap.error && /team ask web --json/.test(callLog()) && /"need":1/.test(ap.text), ap.text);
+  check("approval status: team ask as JSON", !ap.error && /team ask web --no-journal --json/.test(callLog()) && /"need":1/.test(ap.text), ap.text);
   const apBad = await s.call("deploys_approval_status", { project: "--yes" });
   check("approval status: an option as a project is refused", apBad.error, apBad.text);
   const tb50 = await s.call("deploys_team_budgets", { warn: 50 });

@@ -188,6 +188,7 @@ extension PhoneStore {
         let o = await gate(p, kind, sha: sha, count: count, message: message, checkLog: true)
         let at = Date(), by = auditLogin
         gateLocks[p.key] = o.allowed ? nil : o
+        if kind == .deploy { gateChecks[p.key] = (at, o.have.map(\.user)) }
         if o.allowed {
             if let e = DeployGate.approvalEntry(o, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }
             return o
@@ -214,10 +215,16 @@ extension PhoneStore {
     /// nil: no reason, or no answer by <until> (the tap asks the same again). Says and records nothing.
     func redeployRefusal(_ p: PhoneProject, until: Date) async -> String? {
         guard !demo else { return nil }
-        if let why = Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil) { return why }
-        if let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { return b.text }
+        if let why = localRefusal(p) { return why }
         let o = await gateAnswer(p, until: until)
         return o.flatMap { $0.allowed ? nil : $0.lines.first }
+    }
+
+    /// What refuses a deploy of <p> without asking anyone: the role and a blocking company policy. No break-glass
+    /// lifts these, so a shortcut can say so instead of opening the question.
+    func localRefusal(_ p: PhoneProject) -> String? {
+        if let why = Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil) { return why }
+        return PolicyCheck.banner(policyViolations.filter { $0.severity == .block })?.text
     }
 
     /// The deploy gate's answer for <p> in the background, or nil when none came by <until>. Says and records nothing.
@@ -233,6 +240,11 @@ extension PhoneStore {
             g.cancelAll()
             return first
         }
+    }
+
+    /// For is:needs-approval: known only once `approvalsOpen` found approvals missing for the waiting commit.
+    func approvalStatus(_ p: PhoneProject) -> Approvals.Status? {
+        p.headSha.flatMap { approvalsSeen[p.key + "@" + $0]?.open == true ? .needed(have: 0, need: 1) : nil }
     }
 
     /// How many waiting projects are held back by missing approvals: each is asked the deploy gate, and an answer
@@ -261,5 +273,6 @@ extension PhoneStore {
         // The detail was left meanwhile: a read cut off by that must not leave a lock behind.
         guard !Task.isCancelled else { return }
         gateLocks[p.key] = o.allowed ? nil : o
+        gateChecks[p.key] = (Date(), o.have.map(\.user))
     }
 }

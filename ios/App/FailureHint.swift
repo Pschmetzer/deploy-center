@@ -30,6 +30,15 @@ enum FailureHint {
         ("deploy window closed", "deploy-window-closed"),
         ("no anthropic api key", "no-anthropic-api-key-run-pbpaste--deploys-ai-set-key-or-set-anthropic_api_key"),
         ("is being started already", "project-is-being-started-already-wait-a-minute"),
+        ("output directory", "no-output-directory"),
+        ("module not found", "module-not-found"),
+        ("cannot find module", "module-not-found"),
+        ("out of memory", "out-of-memory"),
+        ("enospc", "enospc-no-space-left-on-device"),
+        ("no space left", "enospc-no-space-left-on-device"),
+        ("rate limit exceeded", "rate-limit-exceeded"),
+        ("http 401", "http-401--403"),
+        ("http 403", "http-401--403")
     ]
 
     /// Typical causes in a build log: phrases (lowercase) and the hint. The first matching entry wins, so the narrow ones come first.
@@ -37,7 +46,7 @@ enum FailureHint {
         (["heap out of memory", "out of memory", "oomkilled", "exit code 137", "exited with 137"],
          "The build ran out of memory. Try a bigger build machine, or fewer tasks at the same time. On Vercel, set NODE_OPTIONS=--max-old-space-size=4096.",
          "Dem Build ging der Speicher aus. Eine größere Build-Maschine oder weniger parallele Aufgaben helfen. Bei Vercel NODE_OPTIONS=--max-old-space-size=4096 setzen."),
-        (["enospc", "no space left on device"],
+        (["enospc", "no space left"],
          "The build machine ran out of disk space. Redeploy without cache in the dashboard.",
          "Auf der Build-Maschine ist kein Platz mehr. Im Dashboard ohne Cache neu deployen."),
         (["saml_required", "saml required", "saml enforcement", "sso_required"],
@@ -46,6 +55,9 @@ enum FailureHint {
         (["single sign-on is required", "sso is required", "sso required"],
          "The workspace requires single sign-on. Sign in with SSO on the host, then create a new API key for this device.",
          "Der Workspace verlangt Single Sign-on. Beim Host mit SSO anmelden, dann einen neuen API-Schlüssel für dieses Gerät erstellen."),
+        (["password authentication failed", "access denied for user"],
+         "The database refused the login during the build. Check the database address and password among the project's variables.",
+         "Die Datenbank hat die Anmeldung beim Build abgelehnt. Datenbank-Adresse und Passwort in den Variablen des Projekts prüfen."),
         (["could not read from remote repository", "authentication failed"],
          "The platform could not read the repository. Check its Git connection.",
          "Die Plattform konnte das Repository nicht lesen. Git-Verbindung prüfen."),
@@ -105,7 +117,7 @@ enum FailureHint {
 
     /// The step a cause points to, by the cause's first phrase.
     static let actions: [String: Action] = [
-        "environment variable": .envNames, "heap out of memory": .dashboard, "enospc": .dashboard,
+        "environment variable": .envNames, "password authentication failed": .envNames,"heap out of memory": .dashboard, "enospc": .dashboard,
         "could not read from remote repository": .dashboard, "unsupported engine": .dashboard,
         "no open ports detected": .dashboard, "health check fail": .dashboard,
     ]
@@ -114,6 +126,10 @@ enum FailureHint {
     static let topicTexts: [String: (en: String, de: String)] = [
         "install the vercel cli": ("The Vercel CLI is missing on your Mac: install it, then log in once.", "Auf dem Mac fehlt die Vercel CLI: installieren, dann einmal anmelden."),
         "log in once in terminal": ("Log in to Vercel once in Terminal on your Mac.", "Einmal im Terminal am Mac bei Vercel anmelden."),
+        "output directory": ("The build ended without the folder the host serves: check the output directory in the project's settings.", "Der Build endete ohne den Ordner, den der Anbieter ausliefert: Ausgabeordner in den Projekteinstellungen prüfen."),
+        "rate limit exceeded": ("The host's limit for requests is used up: try again later.", "Das Anfrage-Limit des Anbieters ist aufgebraucht: später noch einmal versuchen."),
+        "http 401": ("The key was refused: it is wrong or expired.", "Der Schlüssel wurde abgelehnt: Er ist falsch oder abgelaufen."),
+        "http 403": ("The key may not do this: it lacks a right.", "Der Schlüssel darf das nicht: Ihm fehlt ein Recht."),
         "several vercel teams": ("Several Vercel teams: choose one.", "Mehrere Vercel-Teams: eines auswählen."),
         "ignored build step": ("Vercel's ignored build step skipped or canceled this build.", "Vercels „Ignored Build Step“ hat diesen Build übersprungen oder abgebrochen."),
         "github cli is not logged in": ("The GitHub CLI on your Mac is not logged in: run “gh auth login”.", "Die GitHub CLI am Mac ist nicht angemeldet: „gh auth login“ ausführen."),
@@ -128,20 +144,20 @@ enum FailureHint {
     /// The troubleshooting page on the website: easier to read on a phone than the Markdown on GitHub.
     static let base = "https://deploycenter.app/"
 
-    /// The hint for one text (an error line or a message): a documented topic first, then a typical cause. nil when nothing matches.
+    /// The hint for one text (an error line or a message): a documented topic with its own sentence first, then a typical cause,
+    /// with the topic's section when there is one. nil when nothing matches.
     static func hint(for text: String) -> Hint? {
         let m = text.lowercased()
         guard !m.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        if let t = topics.first(where: { m.contains($0.needle) }) {
-            let s = topicTexts[t.needle]
-            return Hint(en: (s.map { $0.en + " " } ?? "") + "More in the troubleshooting guide.",
-                        de: (s.map { $0.de + " " } ?? "") + "Mehr dazu in der Fehlerhilfe.", anchor: t.anchor)
+        let topic = topics.first(where: { m.contains($0.needle) })
+        if let t = topic, let s = topicTexts[t.needle] {
+            return Hint(en: s.en + " More in the troubleshooting guide.", de: s.de + " Mehr dazu in der Fehlerhilfe.", anchor: t.anchor)
         }
         let setting = undefinedSetting(text)
         if let cause = causes.first(where: { c in
             c.needles.contains(where: { n in matches(m, n) }) || (setting && c.needles.first == "environment variable")
         }) {
-            return Hint(en: cause.en, de: cause.de, anchor: nil, action: cause.needles.first.flatMap { actions[$0] })
+            return Hint(en: cause.en, de: cause.de, anchor: topic?.anchor, action: cause.needles.first.flatMap { actions[$0] })
         }
         return nil
     }

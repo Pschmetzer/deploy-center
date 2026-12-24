@@ -39,6 +39,14 @@ struct WallModeKeeper: ViewModifier {
             .onChange(of: GuidedAccessHint.keepAwake(wallMode: wall, active: phase == .active, locked: locked), initial: true) { _, on in
                 UIApplication.shared.isIdleTimerDisabled = on
             }
+            // A screen on the wall has nobody to pull it down: it reads again every five minutes.
+            .task(id: GuidedAccessHint.keepAwake(wallMode: wall, active: phase == .active, locked: locked)) {
+                guard GuidedAccessHint.keepAwake(wallMode: wall, active: phase == .active, locked: locked) else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(300))
+                    if !Task.isCancelled { await PhoneStore.shared.reload() }
+                }
+            }
     }
 }
 
@@ -47,7 +55,7 @@ struct WallModeToggle: View {
     @AppStorage(GuidedAccessHint.wallKey) private var wall = false
     var body: some View {
         Toggle(isOn: $wall) {
-            Text(L("Wall display: keep the screen on", "Wandanzeige: Bildschirm anlassen"))
+            Text(L("Wall display: screen on, updates itself", "Wandanzeige: Bildschirm an, lädt selbst neu"))
             Text(L("For a team iPad in Guided Access or Single App Mode. Only while the app is in front and unlocked.",
                    "Für ein Team-iPad im geführten Zugriff oder Einzel-App-Modus. Nur solange die App vorn und entsperrt ist."))
         }

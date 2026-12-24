@@ -17,6 +17,9 @@ struct InsightsView: View {
     /// Every project's history, read from the disk once (and on pull to refresh), not on every redraw.
     @State private var histories: [String: [DeployRecord]] = [:]
     @State private var gradeInfo = false
+    @State private var reportPage = false
+    /// The year's numbers as a picture, rendered once per change.
+    @State private var picture: Image?
 
     init(store: PhoneStore) {
         self.store = store
@@ -117,6 +120,7 @@ struct InsightsView: View {
                     } header: { Text(L("From your Mac", "Von deinem Mac")) }
                 }
             }
+            if let c = feed?.costs, ManagedConfig.current.costs(user: true) { CostSection(costs: c, hideNames: NameMask.on) }
             if records.isEmpty {
                 // Nothing read yet: say how the page fills instead of zeros and an empty calendar.
                 Section {
@@ -125,6 +129,10 @@ struct InsightsView: View {
                 }
             } else {
                 InsightsCalendar(store: store, histories: histories, month: $month)
+                Section {
+                    Button { reportPage = true } label: { Label(L("Deploy report …", "Deploy-Bericht …"), systemImage: "doc.text") }
+                        .sheet(isPresented: $reportPage) { ReportView(store: store) }
+                }
                 Section {
                     let total = review.deploys + review.failures
                     Text(L("Live: \(review.deploys), failed: \(review.failures)", "Live: \(review.deploys), fehlgeschlagen: \(review.failures)")
@@ -177,7 +185,11 @@ struct InsightsView: View {
                                   preview: SharePreview(title)) {
                             Label(L("Share the review as text", "Rückblick als Text teilen"), systemImage: "square.and.arrow.up")
                         }.managedShare()
-                        if let image = reviewImage(review, title: title) {
+                        // Rendering is work on the main thread: only when the numbers or the year change.
+                        .task(id: "\(title) \(review.deploys) \(review.failures) \(review.cleanStreak) \(appLanguage)") {
+                            picture = reviewImage(review, title: title)
+                        }
+                        if let image = picture {
                             ShareLink(item: image, preview: SharePreview(title, image: image)) {
                                 Label(L("Share the review as a picture", "Rückblick als Bild teilen"), systemImage: "photo")
                             }.managedShare()

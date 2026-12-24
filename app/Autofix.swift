@@ -52,26 +52,26 @@ struct AutofixSettings: View {
             HStack {
                 TextField(L("Routine ID", "Routinen-ID"), text: $routineId, prompt: Text("trig_…"))
                 Button(L("Save", "Speichern")) { Task { await saveRoutine() } }
-                    .disabled(!routineId.hasPrefix("trig_") || busy)
+                    .disabled(!Self.looksLikeRoutine(routineId) || busy)
                     .help(busy ? L("Wait for the running step.", "Auf den laufenden Schritt warten.")
-                               : L("A routine ID starts with trig_.", "Eine Routinen-ID beginnt mit trig_."))
+                               : L("A routine ID starts with trig_ and has no spaces.", "Eine Routinen-ID beginnt mit trig_ und hat keine Leerzeichen."))
                 check(status?.routine != nil)
             }
-            if !routineId.isEmpty, !routineId.hasPrefix("trig_") {
-                Text(L("A routine ID starts with trig_.", "Eine Routinen-ID beginnt mit trig_.")).font(.caption).foregroundStyle(.secondary)
+            if !routineId.isEmpty, !Self.looksLikeRoutine(routineId) {
+                Text(L("A routine ID starts with trig_ and has no spaces.", "Eine Routinen-ID beginnt mit trig_ und hat keine Leerzeichen.")).font(.caption).foregroundStyle(.secondary)
             }
             HStack {
                 SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
                 Button(L("Save", "Speichern")) { Task { await saveToken() } }
                     .disabled(!Self.looksLikeToken(token) || busy)
                     .help(busy ? L("Wait for the running step.", "Auf den laufenden Schritt warten.")
-                               : L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-."))
+                               : L("An API token starts with sk-ant- and has no spaces.", "Ein API-Token beginnt mit sk-ant- und hat keine Leerzeichen."))
                 check(status?.token == true)
             }
             // A typed token does not wait in memory after the panel is closed.
             .onDisappear { token = "" }
             if !token.isEmpty, !Self.looksLikeToken(token) {
-                Text(L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-.")).font(.caption).foregroundStyle(.secondary)
+                Text(L("An API token starts with sk-ant- and has no spaces.", "Ein API-Token beginnt mit sk-ant- und hat keine Leerzeichen.")).font(.caption).foregroundStyle(.secondary)
             }
 
             // 3. Every 10 minutes through launchd, also while the app is closed.
@@ -132,18 +132,19 @@ struct AutofixSettings: View {
                     }
                     ForEach(Self.newestFirst(fires, limit: showAllFires ? fires.count : 10)) { f in
                         HStack {
-                            Text(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
+                            Text(uiRelative(Date(timeIntervalSince1970: f.at)))
                                 .foregroundStyle(.secondary)
+                                .help(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
                             Text(Demo.mask(f.project))
                             Spacer()
-                            if f.status == "failed" { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
+                            if f.status == "failed" { Image(systemName: "xmark.octagon.fill").foregroundStyle(Color.dangerText).accessibilityHidden(true) }
                             if f.tries > 1 { Text(L("\(f.tries). try", "\(f.tries). Versuch")).foregroundStyle(.secondary) }
                             Text(Self.label(f)).foregroundStyle(f.status == "failed" ? Color.dangerText : Color.secondary)
                                 .help(f.error.map { Demo.scrub(LogTools.maskSecrets($0), items: items) } ?? "")
                             if let n = f.prNumber, let s = f.prUrl, let url = URL(string: s), !Demo.on {
                                 Button("PR #\(n)") { SafeLink.open(url) }.buttonStyle(.link)
                             }
-                            if let s = f.session, let url = URL(string: s) {
+                            if let s = f.session, let url = URL(string: s), !Demo.on {
                                 Button(L("Session", "Sitzung")) { SafeLink.open(url) }.buttonStyle(.link)
                             }
                         }
@@ -170,13 +171,21 @@ struct AutofixSettings: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
             Text(L("Failed builds' logs go to the cloud routine, which may open a pull request. Nothing is merged or deployed by it. Use Test to see which projects would be sent.",
-                   "Die Logs fehlgeschlagener Builds gehen an die Cloud-Routine, die einen Pull Request öffnen kann. Gemergt oder deployt wird dadurch nichts. Mit Testen siehst du, welche Projekte gesendet würden."))
+                   "Die Logs fehlgeschlagener Builds gehen an die Cloud-Routine, die einen Pull Request öffnen kann. Gemergt oder deployt wird dadurch nichts. Mit Testen siehst du, welche Projekte gesendet würden.")
+                 + Self.failedLine(items.filter(\.failed).map { Demo.mask($0.name) }))
         }
     }
 
     private func check(_ ok: Bool) -> some View {
         Image(systemName: ok ? "checkmark.circle.fill" : "circle").foregroundStyle(ok ? Color.good : .secondary)
             .accessibilityLabel(Self.savedLabel(ok))
+    }
+
+    /// The projects whose build fails now, under the "Run now" question; empty without one.
+    static func failedLine(_ names: [String]) -> String {
+        guard !names.isEmpty else { return "" }
+        let more = names.count > 8 ? L(" and \(names.count - 8) more", " und \(names.count - 8) weitere") : ""
+        return "\n\n" + L("Failing now: ", "Gerade fehlgeschlagen: ") + names.prefix(8).joined(separator: ", ") + more
     }
 
     /// What VoiceOver says for the saved / not saved mark.
@@ -214,7 +223,7 @@ struct AutofixSettings: View {
         do {
             status = try await Tool.json(["autofix", "status"], as: AutofixReport.self, timeout: 20)
             readError = nil
-        } catch { readError = error.localizedDescription }
+        } catch { readError = LogTools.maskSecrets(error.localizedDescription) }
         if routineId.isEmpty, let r = status?.routine { routineId = r }
     }
 
@@ -235,14 +244,19 @@ struct AutofixSettings: View {
     private func saveRoutine() async { await run(["autofix", "routine", routineId.trimmingCharacters(in: .whitespaces)]) }
 
     /// As `saveToken` sends it: a space or line break that came along with the paste does not count.
-    static func looksLikeToken(_ s: String) -> Bool { s.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("sk-ant-") }
+    static func looksLikeToken(_ s: String) -> Bool { shaped(s, after: "sk-ant-") }
+    static func looksLikeRoutine(_ s: String) -> Bool { shaped(s, after: "trig_") }
+    /// The prefix, then letters, digits, "-" and "_" only: a pasted sentence or half a line is not taken.
+    private static func shaped(_ s: String, after prefix: String) -> Bool {
+        s.trimmingCharacters(in: .whitespacesAndNewlines).range(of: "^" + prefix + "[A-Za-z0-9_-]+$", options: .regularExpression) != nil
+    }
 
     private func saveToken() async {
         busy = true; defer { busy = false }
         do {
             _ = try await Tool.run(["autofix", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
             token = ""; message = L("Token saved in the keychain.", "Token im Schlüsselbund gespeichert."); failed = false
-        } catch { message = error.localizedDescription; failed = true }
+        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
     }
 

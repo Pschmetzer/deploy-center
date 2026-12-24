@@ -48,7 +48,8 @@ private func activityLink(_ a: DeployActivity) -> URL {
 
 private func phaseIcon(_ p: DeployActivity.ContentState.Phase, _ w: Words, rollback: Bool = false) -> some View {
     let (name, color, label): (String, Color, String) = switch p {
-    case .running where rollback: ("arrow.uturn.backward.circle.fill", .orange, w("Rolling back", "Wird zurückgerollt"))
+    // Running and done differ by shape too, not only by colour.
+    case .running where rollback: ("arrow.uturn.backward", .orange, w("Rolling back", "Wird zurückgerollt"))
     case .running: ("hammer.fill", .orange, w("Building", "Wird gebaut"))
     case .live where rollback: ("arrow.uturn.backward.circle.fill", .green, w("Rolled back", "Zurückgerollt"))
     case .live: ("checkmark.circle.fill", .green, w("Live", "Live"))
@@ -67,6 +68,9 @@ private func phaseIcon(_ p: DeployActivity.ContentState.Phase, _ w: Words, rollb
         Text(timerInterval: ctx.attributes.started...Date.distantFuture, countsDown: false)
             .accessibilityLabel(w("Running for", "Läuft seit"))
             .accessibilityValue(Text(timerInterval: ctx.attributes.started...Date.distantFuture, countsDown: false))
+    } else if ctx.state.phase == .running {
+        // Stale while running: the last update is no end, so no "took".
+        Text("–").accessibilityLabel(w("Duration unknown", "Dauer unbekannt"))
     } else {
         let t = Duration.seconds(max(0, ctx.state.updated.timeIntervalSince(ctx.attributes.started))).formatted(.time(pattern: .minuteSecond))
         Text(t).accessibilityLabel(w("Took \(t)", "Dauerte \(t)"))

@@ -251,6 +251,7 @@ enum Background {
         if store.keyRefused { await notifyRefusedKey(by: store.refusedBy) }
         // The keys work again: a new refusal on the same day is told again (IDEEN-74 ui 1591).
         else if complete { UserDefaults.standard.removeObject(forKey: refusedKey) }
+        await notifyKeyExpiry()
         guard complete else { return }
         if let before { await store.notifyChanges(from: before) }
         schedule()      // again, now that it is known whether a build runs
@@ -260,12 +261,27 @@ enum Background {
     static let lastRunKey = "backgroundLastRun"
     static var lastRun: Date? { UserDefaults.standard.object(forKey: lastRunKey) as? Date }
 
+    /// A token whose end the host has said: one note at 14, 7 and 1 days and one when it is over.
+    @MainActor private static func notifyKeyExpiry(now: Date = Date()) async {
+        for (host, name) in [("api.github.com", "GitHub"), ("api.vercel.com", "Vercel")] {
+            guard let end = KeyHealth.expires(host: host), let step = KeyPolicy.warnStep(end, now: now) else { continue }
+            let key = "keyExpiryNoted." + host
+            // What was told: [end of the token, step]. Another end is another token.
+            let told = UserDefaults.standard.array(forKey: key) as? [Double] ?? []
+            let last = told.count == 2 && told[0] == end.timeIntervalSince1970 ? Int(told[1]) : nil
+            guard KeyPolicy.shouldNotify(step: step, lastNotified: last) else { continue }
+            UserDefaults.standard.set([end.timeIntervalSince1970, Double(step)], forKey: key)
+            await Notes.post(L("The \(name) token \(KeyHealth.expiryLine(end, now: now)).", "Das \(name)-Token \(KeyHealth.expiryLine(end, now: now))."),
+                             project: nil, id: AppPage.keyNote + "." + name, category: Notes.keyCategory)
+        }
+    }
+
     private static let refusedKey = "keyRefusedNotedOn"
-    /// One note a day that a provider refused the key; it names no project.
+    /// One note that a provider refused the key, not one per fetch or day; it is told again after the keys worked. It
+    /// names no project.
     @MainActor private static func notifyRefusedKey(by hosts: [String], now: Date = Date()) async {
-        let day = Calendar.current.startOfDay(for: now)
-        if let last = UserDefaults.standard.object(forKey: refusedKey) as? Date, last >= day { return }
-        UserDefaults.standard.set(day, forKey: refusedKey)
+        guard UserDefaults.standard.object(forKey: refusedKey) == nil else { return }
+        UserDefaults.standard.set(now, forKey: refusedKey)
         // Which key to renew: the host is named, no project (IDEEN-74 ui 1592). The note's button opens the key settings (IDEEN-74 ui 1593).
         await Notes.post(QuickWords.refused(by: hosts), project: nil, id: AppPage.keyNote, category: Notes.keyCategory)
     }
@@ -305,7 +321,12 @@ enum Background {
     static func writeLast(_ projects: [PhoneProject]) {
         // Application Support does not exist in a fresh sandbox.
         try? FileManager.default.createDirectory(at: lastURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(projects).write(to: lastURL, options: [.atomic, FileProtect.option()])
+        let kept: [PhoneProject] = HistoryCache.keepsTitles ? projects : projects.map { (p: PhoneProject) -> PhoneProject in
+            var x = p
+            x.liveMsg = nil; x.headMsg = nil; x.pendingTitles = nil; x.pendingInfo = nil
+            return x
+        }
+        try? JSONEncoder().encode(kept).write(to: lastURL, options: [.atomic, FileProtect.option()])
         // Project names, domains and commit titles: not for iCloud or a device backup.
         var url = lastURL, v = URLResourceValues(); v.isExcludedFromBackup = true
         try? url.setResourceValues(v)

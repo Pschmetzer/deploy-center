@@ -270,7 +270,7 @@ struct ApprovalInboxView: View {
         case .team(let t): parts.append(L("Asks your team \(t)", "Fragt dein Team \(t)"))
         }
         if let d = Approvals.date(e.waiting.pull.createdAt) {
-            parts.append(TeamDaily.ago(Date().timeIntervalSince(d), german: appLanguage == "de"))
+            parts.append(TeamDaily.when(d, now: Date(), team: nil, german: appLanguage == "de", locale: appLocale))
         }
         parts += e.clients
         return parts.joined(separator: " · ")

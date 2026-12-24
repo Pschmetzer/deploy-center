@@ -377,8 +377,6 @@ enum Journal {
         cacheLock.lock()
         // Lists of an older state of the files are of no use any more.
         loadCache = loadCache.filter { $0.value.key == key }
-        // Callers ask for lists of several lengths that overlap: only a few stay.
-        if loadCache.count >= 3 { loadCache = [:] }
         loadCache[limit] = (key, list)
         cacheLock.unlock()
         return list
@@ -389,22 +387,34 @@ enum Journal {
         (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) }
     }
 
-    private static func read(limit: Int) -> [JournalEntry] {
-        guard let text = text(of: url) else { return [] }
+    /// Each file's entries in file order, decoded once per change; a line already decoded is not decoded again, so an
+    /// append costs its own lines only. Every `limit` is cut from these.
+    private static var decoded: [String: (key: String, list: [JournalEntry], byLine: [String: JournalEntry])] = [:]
+    private static let decodeLock = NSLock()
+
+    private static func entries(of file: URL) -> [JournalEntry]? {
+        let a = try? FileManager.default.attributesOfItem(atPath: file.path)
+        let key = "\((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)|\((a?[.size] as? NSNumber)?.int64Value ?? -1)|\((a?[.systemFileNumber] as? NSNumber)?.int64Value ?? 0)"
+        // Held while decoding: several callers at once would each decode the same archive.
+        decodeLock.lock()
+        defer { decodeLock.unlock() }
+        let old = decoded[file.path]
+        if let old, old.key == key { return old.list }
+        guard let t = text(of: file) else { decoded[file.path] = nil; return nil }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
-        let lines = text.split(separator: "\n")
-        var all: [JournalEntry]
-        if limit == .max {
-            all = lines.compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
-        } else {
-            // Only the newest lines are decoded: from the end, until `limit` entries were read (a broken line is skipped).
-            all = []; all.reserveCapacity(max(0, min(limit, lines.count)))
-            for line in lines.reversed() {
-                if all.count >= limit { break }
-                if let e = try? dec.decode(JournalEntry.self, from: Data(line.utf8)) { all.append(e) }
-            }
-            all.reverse()
+        var list: [JournalEntry] = [], byLine: [String: JournalEntry] = [:]
+        for line in t.split(separator: "\n") {
+            let s = String(line)
+            if let e = old?.byLine[s] ?? (try? dec.decode(JournalEntry.self, from: Data(s.utf8))) { list.append(e); byLine[s] = e }
         }
+        decoded[file.path] = (key, list, byLine)
+        return list
+    }
+
+    private static func read(limit: Int) -> [JournalEntry] {
+        guard let journal = entries(of: url) else { return [] }
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        var all = Array(journal.suffix(max(0, limit)))
         // Lines parked while the lock was busy show up at once, before the next append merges them.
         if let p = Self.text(of: pendingURL) {
             all += p.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
@@ -418,11 +428,10 @@ enum Journal {
             // Newest month first, and no further back than asked for.
             for file in archives(beside: url).reversed() {
                 if all.count + older.count >= limit { break }
-                guard let t = Self.text(of: file) else { continue }
-                // From the end, and only as many as are asked for: decoding a whole month would stall the window.
-                for l in t.split(separator: "\n").reversed() {
+                // An old archive does not change: decoded once, then cut from the end.
+                for e in (entries(of: file) ?? []).reversed() {
                     if all.count + older.count >= limit { break }
-                    if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)), seen.insert(e.id).inserted { older.append(e) }
+                    if seen.insert(e.id).inserted { older.append(e) }
                 }
             }
             if !older.isEmpty { all = (older.reversed() + all).sorted { $0.at < $1.at } }
@@ -441,8 +450,10 @@ enum Journal {
     /// failed, forced, preview, rollback) gets it in the last column as an estimate (FEA-014).
     /// `mask` stands in for project names (demo mode), `scrub` for names inside texts; a token in a
     /// detail or a comment never leaves (IDEEN-11 203, 224).
+    /// `semicolon`: for a spreadsheet whose decimal separator is a comma (German Excel).
     static func csv(_ list: [JournalEntry], perBuild: ((String) -> Double?)? = nil,
-                    mask: (String) -> String = { $0 }, scrub: (String) -> String = { $0 }) -> String {
+                    mask: (String) -> String = { $0 }, scrub: (String) -> String = { $0 }, semicolon: Bool = false) -> String {
+        let sep = semicolon ? ";" : ","
         // Quoted, and a cell that a spreadsheet would read as a formula starts with ' instead.
         func q(_ s: String) -> String {
             let safe = s.first.map { "=+-@\t\r".contains($0) } == true ? "'" + s : s
@@ -451,11 +462,15 @@ enum Journal {
         func usd(_ e: JournalEntry) -> String {
             guard e.isVercel, ["live", "failed", "forced", "preview", "rollback"].contains(e.result),
                   let p = perBuild?(e.name) else { return "" }
-            return String(format: "%.2f", p)
+            let n = String(format: "%.2f", p)
+            return semicolon ? n.replacingOccurrences(of: ".", with: ",") : n
         }
-        return (["time,platform,project,result,seconds,detail,note,usd_estimate"] + list.map {
-            [$0.at.formatted(.iso8601), $0.platform, q(mask($0.name)), $0.result, $0.seconds.map { String(safeInt($0)) } ?? "",
-             q(scrub(LogTools.maskSecrets($0.detail ?? ""))), q(scrub(LogTools.maskSecrets($0.note ?? ""))), usd($0)].joined(separator: ",")
+        let head = ["time", "platform", "project", "result", "seconds", "detail", "note", "sha", "deploy_id", "source", "usd_estimate"]
+        return ([head.joined(separator: sep)] + list.map { e -> String in
+            let cells: [String] = [e.at.formatted(.iso8601), e.platform, q(mask(e.name)), e.result, e.seconds.map { String(safeInt($0)) } ?? "",
+                                   q(scrub(LogTools.maskSecrets(e.detail ?? ""))), q(scrub(LogTools.maskSecrets(e.note ?? ""))),
+                                   e.sha.map(q) ?? "", e.deployId.map(q) ?? "", e.source.map(q) ?? "", usd(e)]
+            return cells.joined(separator: sep)
         }).joined(separator: "\n")
     }
 
@@ -570,11 +585,13 @@ struct JournalRowActions {
     var rollback: ((JournalEntry) -> Void)?
     var url: ((JournalEntry) -> URL?)?
     var diff: ((JournalEntry) -> URL?)?
+    /// A `deploycenter://` link that shows the project in the main window or opens its build log.
+    var inApp: ((JournalEntry, DeepLink.Kind) -> URL?)?
 
     /// Set once by the app at start; the history picks it up without its callers passing a store.
     @MainActor static var shared = JournalRowActions()
 
-    enum Kind: String, Equatable { case redeploy, rollback, openURL, diff }
+    enum Kind: String, Equatable { case redeploy, rollback, openURL, diff, show, log }
     struct Entry: Equatable { let kind: Kind; let title: String }
 
     /// The entry each project serves now, by entry id: the newest of live, forced and rollback per project,
@@ -598,6 +615,8 @@ struct JournalRowActions {
         if rollback != nil, serving.contains(e.id) { out.append(Entry(kind: .rollback, title: L("Roll back to before …", "Auf den Stand davor zurückrollen …"))) }
         if url?(e) != nil { out.append(Entry(kind: .openURL, title: L("Open the site", "Seite öffnen"))) }
         if diff?(e) != nil { out.append(Entry(kind: .diff, title: L("Show the changes on GitHub", "Änderungen auf GitHub zeigen"))) }
+        if inApp?(e, .select) != nil { out.append(Entry(kind: .show, title: L("Show in the main window", "Im Hauptfenster zeigen"))) }
+        if ran, inApp?(e, .log) != nil { out.append(Entry(kind: .log, title: L("Open the project's build log", "Build-Log des Projekts öffnen"))) }
         return out
     }
 
@@ -607,6 +626,8 @@ struct JournalRowActions {
         case .rollback: rollback?(e)
         case .openURL: if let u = url?(e) { SafeLink.open(u) }
         case .diff: if let u = diff?(e) { SafeLink.open(u) }
+        case .show: if let u = inApp?(e, .select) { Notify.follow(u) }
+        case .log: if let u = inApp?(e, .log) { Notify.follow(u) }
         }
     }
 
@@ -626,6 +647,13 @@ struct JournalRowActions {
             guard let sha = e.sha, !sha.isEmpty, sha.allSatisfy(\.isHexDigit), let r = item(e)?.repo, r.split(separator: "/").count >= 2,
                   r.allSatisfy({ $0.isLetter || $0.isNumber || "-_./".contains($0) }) else { return nil }
             return URL(string: GitHost.web(r) + (GitHost(repo: r) == .github ? "/commit/" : "/-/commit/") + sha)
+        }
+        a.inApp = { e, kind in
+            guard let i = item(e) else { return nil }
+            var c = URLComponents()
+            c.scheme = "deploycenter"; c.host = kind == .log ? "log" : "select"
+            c.queryItems = [URLQueryItem(name: "project", value: "\(i.platform.cli):\(i.name)")]
+            return c.url
         }
         return a
     }
@@ -686,7 +714,9 @@ struct JournalView: View {
     private func scrub(_ s: String) -> String { Demo.on ? Demo.scrub(s, items: names) : s }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // `shown` filters every entry ever: once per redraw, not at each of the places that ask.
+        let list = shown
+        return VStack(alignment: .leading, spacing: 0) {
             if let e = saveError {
                 Text(L("Not saved: ", "Nicht gespeichert: ") + e).font(.caption).foregroundStyle(Color.warningText).padding(.horizontal, 12)
             }
@@ -694,9 +724,11 @@ struct JournalView: View {
                 Text(L("Deploy history", "Deploy-Verlauf")).font(.headline)
                 Spacer()
                 Button(L("Copy as CSV", "Als CSV kopieren")) {
-                    Pasteboard.copy(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub))
-                }.disabled(shown.isEmpty)
-                Button(L("Save as CSV …", "Als CSV sichern …")) { save() }.disabled(shown.isEmpty)
+                    Pasteboard.copy(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub, semicolon: Locale.current.decimalSeparator == ","))
+                }.disabled(list.isEmpty)
+                Button(L("Save as CSV …", "Als CSV sichern …")) { save() }.disabled(list.isEmpty)
+                // Not in demo mode: the CLI would show this Mac's real log.
+                if !Demo.on { AuditImportsButton() }
                 Menu(L("Markdown", "Markdown")) {
                     Button(L("Copy the list as a table", "Liste als Tabelle kopieren")) { copy(JournalStats.markdown(shown, mask: Demo.mask, scrub: scrub)) }
                     Button(L("Copy this month's report", "Bericht dieses Monats kopieren")) { copy(JournalStats.monthReport(entries, mask: Demo.mask)) }
@@ -763,17 +795,17 @@ struct JournalView: View {
             } else if entries.isEmpty {
                 Text(L("Nothing yet. Deploys that end are listed here.", "Noch nichts. Beendete Deploys stehen hier."))
                     .foregroundStyle(.secondary).padding(16)
-            } else if shown.isEmpty {
+            } else if list.isEmpty {
                 Text(L("Nothing matches.", "Nichts gefunden.")).foregroundStyle(.secondary).padding(16)
             } else {
                 List {
-                    ForEach(Journal.byDay(Array(shown.suffix(limit))), id: \.day) { group in
+                    ForEach(Journal.byDay(Array(list.suffix(limit))), id: \.day) { group in
                         Section(SavingsFormat.day(group.day)) {
                             DayTimeline(entries: group.entries)
                             ForEach(group.entries) { e in row(e) }
                         }
                     }
-                    if shown.count > limit {
+                    if list.count > limit {
                         Button(L("Show older entries", "Ältere Einträge zeigen")) { limit += 500 }.buttonStyle(.link)
                     }
                 }
@@ -872,9 +904,9 @@ struct JournalView: View {
         .accessibilityElement(children: (e.prs ?? []).isEmpty ? .combine : .contain)
         .accessibilityActions {
             Button(e.note == nil ? L("Add a comment", "Kommentar hinzufügen") : L("Edit the comment", "Kommentar ändern")) { noteText = e.note ?? ""; noteFor = e }
-            Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+            Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
             if k == .failed || k == .rollback {
-                Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
+                Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
             }
         }
         .contextMenu { rowMenu(e) }
@@ -886,12 +918,12 @@ struct JournalView: View {
         if let sha = e.sha, !sha.isEmpty { Button(L("Copy the commit", "Commit kopieren")) { copy(sha) } }
         if let id = e.deployId, !id.isEmpty { Button(L("Copy the deploy id", "Deploy-ID kopieren")) { copy(id) } }
         if k == .failed || k == .rollback {
-            Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
+            Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
         }
         Button(e.note == nil ? L("Add a comment …", "Kommentar hinzufügen …") : L("Edit the comment …", "Kommentar ändern …")) {
             noteText = e.note ?? ""; noteFor = e
         }
-        Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+        Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
         let more = JournalRowActions.shared.entries(for: e, serving: serving)
         if !more.isEmpty {
             Divider()
@@ -901,7 +933,8 @@ struct JournalView: View {
 
     /// The question comes from the window behind and cannot show over the open history: it closes first.
     private func run(_ k: JournalRowActions.Kind, _ e: JournalEntry) {
-        guard k == .redeploy || k == .rollback else { JournalRowActions.shared.run(k, e); return }
+        // These four act in the main window: the history closes first.
+        guard [.redeploy, .rollback, .show, .log].contains(k) else { JournalRowActions.shared.run(k, e); return }
         dismiss()
         Task { try? await Task.sleep(nanoseconds: 350_000_000); JournalRowActions.shared.run(k, e) }
     }
@@ -927,7 +960,7 @@ struct JournalView: View {
         panel.nameFieldStringValue = "deploy-history.csv"
         panel.allowedContentTypes = [.commaSeparatedText]
         guard panel.runModal() == .OK, let u = panel.url else { return }
-        do { try PrivateFile.write(Data(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub).utf8), to: u) }
+        do { try PrivateFile.write(Data(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub, semicolon: Locale.current.decimalSeparator == ",").utf8), to: u) }
         catch {
             Log.write("journal: CSV not saved (\(error.localizedDescription))")
             saveError = error.localizedDescription

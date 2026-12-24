@@ -81,6 +81,7 @@ else
   fi
   if [ -f app/ShortcutSheet.swift ]; then mkdir -p "$dir/app" && cp app/ShortcutSheet.swift "$dir/app/"; fi
   if [ -f man/deploys.1 ]; then mkdir -p "$dir/man" && cp man/deploys.1 "$dir/man/"; fi
+  if [ -f docs/roles.json ]; then mkdir -p "$dir/docs" && cp docs/roles.json "$dir/docs/"; fi
   if [ -f integrations/hooks/pre-push ]; then mkdir -p "$dir/integrations/hooks" && cp integrations/hooks/pre-push "$dir/integrations/hooks/"; fi
   if [ -f integrations/lib/post.sh ]; then mkdir -p "$dir/integrations/lib" && cp integrations/lib/post.sh "$dir/integrations/lib/"; fi
   chmod -R u=rwX,go=rX "$dir"

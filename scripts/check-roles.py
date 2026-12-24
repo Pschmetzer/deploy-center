@@ -6,6 +6,7 @@ ja/nein; Roles.swift `matrix` the same actions (in English) with true/false. An 
 
     python3 -I scripts/check-roles.py [repo root]
 """
+import json
 import pathlib
 import re
 import sys
@@ -39,6 +40,9 @@ def main():
         bad.append(f"docs/TEAM.md: the role table differs from Roles.matrix ({en} vs {app})")
     if de is None or [r[1:] for r in de] != [r[1:] for r in app]:
         bad.append("docs/TEAM.de.md: the role table differs from Roles.matrix (row by row)")
+    shared = json.loads((root / "docs/roles.json").read_text(encoding="utf-8"))["actions"]
+    if [(r["action"], r["viewer"], r["deployer"], r["admin"]) for r in shared] != app:
+        bad.append("docs/roles.json: the actions differ from Roles.matrix")
     for a, v, d, ad in app:
         if (d and not ad) or (v and not d):
             bad.append(f"Roles.swift: '{a}': a higher role may not do less than a lower one")

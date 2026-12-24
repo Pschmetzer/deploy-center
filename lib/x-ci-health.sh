@@ -107,6 +107,7 @@ x_ci_health_main() {
     else rows="$(jq -c --arg r "$r" --argjson ps "$ps" '. + [{repo: $r, projects: $ps, unreadable: true}]' <<<"$rows")"; fi
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$list")
   out="$(cih_from "$rows" "$now" "$days")"
-  if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then cih_markdown "$out"; else cih_print "$out"; fi
+  # The JSON carries the Markdown of the same run, so the app reads GitHub once.
+  if [ "${json:-0}" = 1 ]; then jq -c --arg md "$(cih_markdown "$out")" '. + {markdown: $md}' <<<"$out";elif [ "$md" = 1 ]; then cih_markdown "$out"; else cih_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq '.red + (.unreadable | length)' <<<"$out")" = 0 ] || return 1
 }

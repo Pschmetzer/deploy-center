@@ -71,8 +71,8 @@ enum SessionsNews {
             let names = done.prefix(4).map { Demo.mask($0.title ?? $0.branch) }.joined(separator: " · ")
             let n = done.count
             out.append(("sessions-done-\(Int(Date().timeIntervalSince1970))",
-                        n == 1 ? L("Cloud session done: room for a new one", "Cloud-Session fertig: Platz für eine neue")
-                               : L("\(n) cloud sessions done: room for \(n) new ones", "\(n) Cloud-Sessions fertig: Platz für \(n) neue"),
+                        n == 1 ? L("Cloud session done: room for a new one", "Cloud-Sitzung fertig: Platz für eine neue")
+                               : L("\(n) cloud sessions done: room for \(n) new ones", "\(n) Cloud-Sitzungen fertig: Platz für \(n) neue"),
                         names))
         }
         for r in news where r.state == "waiting" {
@@ -83,7 +83,7 @@ enum SessionsNews {
                         Demo.mask(r.title ?? r.branch)))
         }
         for r in news where r.state == "stuck" {
-            out.append(("sessions-" + key(r), L("Session seems stuck for \(r.idleMinutes ?? hold) min", "Session hängt seit \(r.idleMinutes ?? hold) Min."),
+            out.append(("sessions-" + key(r), L("Session seems stuck for \(r.idleMinutes ?? hold) min", "Sitzung hängt seit \(r.idleMinutes ?? hold) Min."),
                         (r.pr.map { "#\($0) " } ?? "") + Demo.mask(r.title ?? r.branch)))
         }
         return out
@@ -107,12 +107,12 @@ enum SessionsNews {
 
     /// The menu bar line: "Cloud sessions: 2 done, 1 waiting" when something is there.
     var menuTitle: String {
-        guard let s = report?.summary else { return L("Cloud Sessions …", "Cloud-Sessions …") }
+        guard let s = report?.summary else { return L("Cloud Sessions …", "Cloud-Sitzungen …") }
         var parts: [String] = []
         if s.mergedLastHour > 0 { parts.append(L("\(s.mergedLastHour) done", "\(s.mergedLastHour) fertig")) }
         if s.waiting > 0 { parts.append(SessionsNews.waitingText(s.waiting)) }
         if s.stuck > 0 { parts.append(SessionsNews.stuckText(s.stuck)) }
-        return parts.isEmpty ? L("Cloud Sessions …", "Cloud-Sessions …") : L("Cloud sessions: ", "Cloud-Sessions: ") + parts.joined(separator: ", ")
+        return parts.isEmpty ? L("Cloud Sessions …", "Cloud-Sitzungen …") : L("Cloud sessions: ", "Cloud-Sitzungen: ") + parts.joined(separator: ", ")
     }
 
     func start() {
@@ -125,7 +125,7 @@ enum SessionsNews {
                 let w = SessionsWatch.shared
                 let low = Store.current?.githubBudget.map { $0.limit > 0 && Double($0.remaining) < Double($0.limit) * 0.1 } ?? false
                 let every = low ? Double(Store.current?.effectiveRefreshMinutes ?? 15) * 60 : 60
-                guard !PollPace.screensAsleep, PollPace.due(last: w.lastPoll, every: every, factor: PollPace.now) else { return }
+                guard !PollPace.screensAsleep, !RefreshPause.active, PollPace.due(last: w.lastPoll, every: every, factor: PollPace.now) else { return }
                 await w.refresh()
             }
         }
@@ -266,7 +266,7 @@ struct SessionsView: View {
                     Text(L("\(c) only in the cloud", "\(c) nur in der Cloud")).font(.caption).foregroundStyle(.secondary)
                         .help(L("Running sessions whose branch no Claude Code session on this Mac has checked out", "Laufende Sitzungen, deren Branch keine Claude-Code-Sitzung auf diesem Mac ausgecheckt hat"))
                 }
-            } else { Text(L("Cloud sessions", "Cloud-Sessions")).font(.headline) }
+            } else { Text(L("Cloud sessions", "Cloud-Sitzungen")).font(.headline) }
             Spacer()
             if let at = watch.checkedAt { Text(L("As of ", "Stand ") + uiTime(at)).foregroundStyle(.secondary).font(.caption) }
             Button { Task { await watch.refresh() } } label: { Image(systemName: "arrow.clockwise") }
@@ -430,7 +430,7 @@ struct SessionRow: View {
     }
     private var color: Color {
         switch row.state {
-        case "merged": return .green
+        case "merged": return Color.good
         case "waiting": return .orange
         case "stuck": return .red
         case "orphaned": return .purple

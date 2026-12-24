@@ -12,6 +12,8 @@ final class ScreenSession: ObservableObject {
     @Published var status = ""
     @Published var control = false
     @Published var live = false
+    /// Waiting for the Mac's answer to "open".
+    @Published var asking = false
     private var conn: NWConnection?
     /// The connection stood once: an end now ends the session; before that the next address is tried.
     private var connected = false
@@ -20,9 +22,15 @@ final class ScreenSession: ObservableObject {
 
     func open() async {
         status = L("Asking the Mac …", "Frage den Mac …"); image = nil
-        guard await RemoteOutbox.shared.send("screen.open", title: L("Open the Mac screen", "Mac-Bildschirm öffnen")) != nil else { status = RemoteOutbox.shared.problem ?? ""; return }
+        asking = true; defer { asking = false }
+        guard let id = await RemoteOutbox.shared.send("screen.open", title: L("Open the Mac screen", "Mac-Bildschirm öffnen")) else { status = RemoteOutbox.shared.problem ?? ""; return }
         for _ in 0..<30 {
-            try? await Task.sleep(for: .seconds(2))
+            // Canceled when the page is left: nothing connects behind the back.
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            // A Mac that says no is not waited for.
+            if let e = RemoteOutbox.shared.log.entries.first(where: { $0.id == id }), e.state.finished, e.stateName != "done" {
+                status = RemoteRow.label(e, silent: false); return
+            }
             if let d = PhoneLink.readItem("screen.info"), let i = try? JSONDecoder().decode(ScreenInfo.self, from: d), i.dev == RemoteOutbox.shared.deviceID, i.usable(now: Int(Date().timeIntervalSince1970)) { info = i; connect(i, hostIndex: 0); return }
         }
         status = L("The Mac did not answer. Is sharing the screen switched on there?", "Der Mac hat nicht geantwortet. Ist das Teilen des Bildschirms dort eingeschaltet?")
@@ -101,6 +109,7 @@ final class ScreenSession: ObservableObject {
 struct RemoteScreenView: View {
     @StateObject private var s = ScreenSession()
     @State private var typed = ""
+    @State private var opening: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 8) {
@@ -109,11 +118,17 @@ struct RemoteScreenView: View {
                     guard s.control else { return }
                     if a == b { s.send(.tap(x: a.x, y: a.y)) } else { s.send(.drag(x: a.x, y: a.y, x2: b.x, y2: b.y)) }
                 }
+                // With VoiceOver too: touches go to the picture, as on the Mac's screen.
+                .accessibilityLabel(L("The Mac's screen", "Bildschirm des Mac"))
+                .accessibilityDirectTouch(s.control)
                 if s.control {
                     HStack {
                         TextField(L("Type on the Mac", "Am Mac tippen"), text: $typed).textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
                         Button(L("Send", "Senden")) { if !typed.isEmpty { s.send(.text(String(typed.prefix(200)))); typed = "" } }
-                        Button("↑") { s.send(.scroll(dy: 200)) }; Button("↓") { s.send(.scroll(dy: -200)) }
+                        Button { s.send(.scroll(dy: 200)) } label: { Text(verbatim: "↑").frame(minWidth: 44, minHeight: 44) }
+                            .accessibilityLabel(L("Scroll up", "Nach oben scrollen"))
+                        Button { s.send(.scroll(dy: -200)) } label: { Text(verbatim: "↓").frame(minWidth: 44, minHeight: 44) }
+                            .accessibilityLabel(L("Scroll down", "Nach unten scrollen"))
                     }.padding(.horizontal)
                     HStack {
                         ForEach(ScreenKey.allCases, id: \.self) { k in Button(Self.name(k)) { s.send(.key(k)) } }
@@ -127,11 +142,12 @@ struct RemoteScreenView: View {
                 Spacer()
             }
             Button(s.live ? L("Close", "Schließen") : L("Open the Mac screen", "Mac-Bildschirm öffnen"), role: s.live ? .destructive : nil) {
-                if s.live { s.close() } else { Task { await s.open() } }
-            }.buttonStyle(.borderedProminent).padding(.bottom)
+                if s.live { s.close() } else { opening = Task { await s.open() } }
+            }.buttonStyle(.borderedProminent).padding(.bottom).disabled(s.asking)
         }
         .navigationTitle(L("Mac screen", "Mac-Bildschirm"))
-        .onDisappear { if s.live { s.close() } }
+        // Also while still asking or connecting.
+        .onDisappear { opening?.cancel(); s.close() }
     }
 
     static func name(_ k: ScreenKey) -> String {

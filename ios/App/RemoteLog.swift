@@ -47,6 +47,14 @@ struct RemoteLog: Codable, Equatable {
         if let o = ack.output { entries[i].output = Self.safe(o) }
     }
 
+    /// An answer that did not come within a day does not come any more: the entry is closed, so it is not waited for.
+    mutating func expire(now: Date = Date()) {
+        for i in entries.indices where !entries[i].state.finished && now.timeIntervalSince(entries[i].sentAt) > 86_400 {
+            entries[i].stateName = "failed"
+            entries[i].reason = L("expired without an answer", "ohne Antwort abgelaufen")
+        }
+    }
+
     /// Masked, cut at 20000 characters.
     static func safe(_ text: String) -> String {
         let cut = text.count > 20000 ? String(text.prefix(20000)) + "\n[cut]" : text

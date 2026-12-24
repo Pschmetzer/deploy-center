@@ -112,7 +112,7 @@ struct NightlySettings: View {
                 .disabled(busy || status == nil)
             if status?.scheduled == true {
                 Picker(L("At", "Um"), selection: hour) {
-                    ForEach(0..<24, id: \.self) { h in Text(String(format: "%02d:00", h)).tag(h) }
+                    ForEach(0..<24, id: \.self) { h in Text(Self.timeText(hour: h, keeping: status?.at)).tag(h) }
                 }
                 .disabled(busy)
                 Text(L("A Mac that sleeps at that time runs it when it wakes.", "Schläft der Mac um diese Zeit, läuft die Prüfung beim Aufwachen."))

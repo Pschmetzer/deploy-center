@@ -17,6 +17,8 @@ struct PerfWindowView: View {
     @State private var picked: PerfHistoryPoint?
     @State private var pinned: PerfHistoryPoint?
     @State private var error: String?
+    /// The range whose history has been read; until it is this one, "nothing there" would be a guess.
+    @State private var loadedRange: Int?
     private var range: PerfRange { PerfRange.stored(rangeRaw, hours: PerfLoad.hasHours) }
 
     var body: some View {
@@ -25,7 +27,9 @@ struct PerfWindowView: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if let s = perf.shown, today.raw.count >= 2 || data.raw.count >= 2 { content(s) } else { empty }
+                    if let s = perf.shown, today.raw.count >= 2 || data.raw.count >= 2 { content(s) }
+                    else if loadedRange != range.rawValue || !perf.tried { ProgressView(L("Reading the history …", "Lese den Verlauf …")) }
+                    else { empty }
                 }
                 .padding(14)
             }
@@ -37,7 +41,7 @@ struct PerfWindowView: View {
             let d = await PerfLoad.load(range, now: now)
             let t = await PerfLoad.today(now: now)
             guard !Task.isCancelled else { return }
-            data = d; today = t; picked = nil
+            data = d; today = t; picked = nil; loadedRange = range.rawValue
             if let p = pinned, !d.raw.contains(p) { pinned = nil }
         }
     }

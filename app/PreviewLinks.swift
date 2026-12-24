@@ -57,20 +57,26 @@ enum PreviewLinks {
         store.show(Store.Toast(text: L("Looking for previews …", "Suche Vorschauen …"), ok: true, urgent: true))
         let before = NSPasteboard.general.changeCount
         let data: Data
-        do { data = try await Tool.run(["preview-links", "--json"], timeout: 120) } catch {
+        do { data = try await Tool.run(["preview-links", "--json", "--count-unreadable"], timeout: 120) } catch {
             let reason = (error as? ToolError)?.message ?? error.localizedDescription
             store.show(Store.Toast(text: failureToast(reason), ok: false))
             return
         }
-        let links = parse(data)
-        guard !links.isEmpty else { store.show(Store.Toast(text: toast(0), ok: false)); return }
+        let answer = try? JSONDecoder().decode(Counted.self, from: data)
+        let links = answer?.links ?? [], unreadable = answer?.unreadable ?? 0
+        // A part of the list is not the whole: say how many projects could not be read.
+        let partly = unreadable > 0 ? L(" · \(unreadable) not readable", " · \(unreadable) nicht lesbar") : ""
+        guard answer != nil, !links.isEmpty else { store.show(Store.Toast(text: (answer == nil ? failureToast(L("The answer could not be read.", "Die Antwort ließ sich nicht lesen.")) : toast(0) + partly), ok: false)); return }
         let text = markdown(links)
         if NSPasteboard.general.changeCount != before {
             // Something else was copied while the hosts answered: ask, never overwrite silently.
-            store.show(Store.Toast(text: changedToast(links.count), ok: true, undoLabel: L("Copy", "Kopieren"), undo: { Pasteboard.copy(text) }))
+            store.show(Store.Toast(text: changedToast(links.count) + partly, ok: unreadable == 0, undoLabel: L("Copy", "Kopieren"), undo: { Pasteboard.copy(text) }))
             return
         }
         Pasteboard.copy(text)
-        store.show(Store.Toast(text: toast(links.count), ok: true))
+        store.show(Store.Toast(text: toast(links.count) + partly, ok: unreadable == 0))
     }
+
+    /// `--count-unreadable`: the list with the number of projects whose previews could not be read.
+    private struct Counted: Decodable { let links: [PreviewLink]; let unreadable: Int }
 }

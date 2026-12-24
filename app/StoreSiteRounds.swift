@@ -25,7 +25,7 @@ extension Store {
         // Switched off: an old "down" must not say "back" days later.
         guard minutes > 0 else { siteRounds.fails = [:]; return }
         // Half a minute early counts: the loop's naps are a minute and a little loose.
-        guard !Demo.on, Date().timeIntervalSince(siteRounds.last) >= Double(minutes) * 60 - 30 else { return }
+        guard !Demo.on, !RefreshPause.active, Date().timeIntervalSince(siteRounds.last) >= Double(minutes) * 60 - 30 else { return }
         Task { await siteRound() }
     }
 

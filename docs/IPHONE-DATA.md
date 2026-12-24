@@ -36,6 +36,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | Method | Host | Path | What | Asks first |
 |---|---|---|---|---|
 | `GET` | api.vercel.com | `/v2/user` | who the key belongs to | - |
+| `GET` | api.vercel.com | `/v2/teams` | your role in the chosen team and its plan, when you test the key | - |
 | `GET` | api.vercel.com | `/v2/teams/{}` | the team's name | - |
 | `GET` | api.vercel.com | `/v10/projects` | the projects | - |
 | `GET` | api.vercel.com | `/v9/projects/{}` | the live production deployment | - |
@@ -85,6 +86,21 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}/issues/{}/events` | who added a deploy-approved-by: label | - |
 | `GET` | api.github.com | `/repos/{}/collaborators/{}/permission` | whether an approver may push (only they count) | - |
 | `GET` | api.github.com | `/orgs/{}/members/{}` | whether a label's approver is a member (only with membersOnly) | - |
+| `GET` | api.github.com | `/orgs/{}` | two-factor requirement and base permission, on "Organisation hygiene" | - |
+| `GET` | api.github.com | `/orgs/{}/members` | how many members, owners and members without two factors (counted); who of the waiting authors is a member | - |
+| `GET` | api.github.com | `/orgs/{}/outside_collaborators` | how many outside collaborators | - |
+| `GET` | api.github.com | `/orgs/{}/installations` | how many GitHub Apps are installed, and how many see every repository | - |
+| `GET` | api.github.com | `/repos/{}/branches/{}` | whether the production branch is protected, on "Repository protection" | - |
+| `GET` | api.github.com | `/repos/{}/branches/{}/protection` | the classic protection rules | - |
+| `GET` | api.github.com | `/repos/{}/rules/branches/{}` | the rulesets that apply | - |
+| `GET` | api.github.com | `/repos/{}/keys` | how many deploy keys, their age and whether they can write | - |
+| `GET` | api.github.com | `/repos/{}/hooks` | the webhooks' host names (addresses are not kept) | - |
+| `GET` | api.vercel.com | `/v5/user/tokens/current` | whether the key is a team's or a personal one, and when it ends (key test) | - |
+| `GET` | api.vercel.com | `/v3/events` | the newest account or team events, shown with secrets masked | - |
+| `GET` | api.vercel.com | `/v3/teams/{}/members` | the team's members counted by role (no names kept) | - |
+
+The organisation and repository reads need more than the recommended read-only key may have; then the page says
+"not readable with this key". Nothing asks for a wider key.
 
 So the full answer to "what can the app change at the hosts": start, cancel and roll back a deploy, suspend, resume and restart a
 Render service, and switch Render's auto-deploy. It cannot create or delete projects, change env variables, domains,
@@ -113,7 +129,8 @@ How the app talks to them:
 | Widget snapshot | `snapshot.json` (App Group) | until first unlock, left out of backups | replaced at each refresh |
 | Number of pull requests waiting for your approval, and when it was read (no names) | `approvals.json` (App Group) | until first unlock | replaced at the next read; without a GitHub token; "Remove all keys" |
 | Approvals list: the filter "only mine" and the clients you picked | `approvalsOnlyMine`, `approvalsMyClients` | app preferences | by you; "Remove all keys" |
-| Deploy history (metadata such as who started each deploy, no log text), up to 40 projects | `historyCache.v1` | app preferences | oldest dropped; after 30 days (7/30/90 in Settings, MDM retentionDays); "Remove all keys" |
+| The deploy report you share | `deploy-report.pdf` | temporary folder, not in backups | replaced by the next report; iOS clears the folder |
+| Deploy history (metadata such as who started each deploy, no log text), up to 300 projects | `historyCache.v1` | app preferences | oldest dropped; after 30 days (7/30/90 in Settings, MDM retentionDays); "Remove all keys" |
 | Names of environment variables per project (never a value), for offline | `envNameCache.v1` | app preferences | replaced at the next read; "Remove all keys" |
 | Profile points per project and month (numbers only), up to 24 months | `profileHistory` | app preferences | oldest months dropped; "Remove all keys" |
 | Notification inbox, at most 100 entries | `noteInbox` | app preferences | after 30 days; "Remove all keys" |
@@ -125,14 +142,14 @@ How the app talks to them:
 | Wall display: screen stays on, and whether the offer was answered | `wallMode`, `wallModeOffered` | app preferences | until changed |
 | Audit log of this iPhone (what was done here, incidents), hash-chained, masked | `audit-YYYY-MM.jsonl` (older versions: `audit.jsonl`); `audit.probe` for a moment, blanks only, to see whether the log can be written | Application Support, not in backups | kept; with 90 or 365 days chosen (or set by MDM), older monthly files go |
 | Notes per project and their dates | `projectNotes`, `projectNotesAt` | app preferences | by you; "Remove all keys" |
-| Mac remote control: the outbox and the commands you ran, favourites | `remoteLog`, `remoteShellHistory`, `remoteFavs` | app preferences | deleting the app |
+| Mac remote control: the outbox and the commands you ran, favourites | `remoteLog`, `remoteShellHistory`, `remoteFavs` | app preferences | "Delete history", "Clear" in Data of this app, "Remove all keys" (favourites: deleting the app) |
 | Followed builds | `followedRuns` | app preferences | when the build ends |
 | Recent searches | `recentSearches` | app preferences | by you |
-| Lock and privacy settings | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `typeToConfirm`, `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash`, `auditLogCommitTitles`, `auditRetentionDays`, `screenshotHintAt`, `securityCheckLast` (the security check's lights at the last app update) | app preferences | deleting the app |
+| Lock and privacy settings | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `typeToConfirm`, `holdToConfirm`, `lastSeenRole` (to tell when the role changed), `keyStrict.*` (whether a key was written with strict protection), `keyTestAttempts.*` (refused key tests), `keyHealth.expiry.*` and `keyExpiryNoted.*` (when a token ends and what was told), `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `noCommitCache` (commit texts are not written to this device), `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash`, `auditLogCommitTitles`, `auditRetentionDays`, `auditInstallID` (a random id; its hash names this device in an audit export), `screenshotHintAt`, `securityCheckLast` (the security check's lights at the last app update) | app preferences | deleting the app |
 | Notification settings | `notify`, `backgroundWifiOnly`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `badgeApprovals`, `notesAskDeclined`, `enterpriseNotesOff` | app preferences | deleting the app |
 | What was already notified (so nothing comes twice) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | app preferences | overwritten; "Remove all keys" |
-| List settings | `listSort`, `recentDays`, `linksInApp`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | app preferences | deleting the app |
-| Key and limit health | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `leakedKeys` (host and fingerprint of keys you reported as known, never a key), `providerLoadedAt`, `keyHealth.reminderAt` | app preferences | with the key; "Remove all keys" |
+| List settings | `costLine`, `listSort`, `recentDays`, `linksInApp`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | app preferences | deleting the app |
+| Key and limit health | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `leakedKeys` (host and fingerprint of keys you reported as known, never a key), `providerLoadedAt`, `keyHealth.reminderAt`, `keyHealth.expiry.` + host (when a token ends), `keyExpiryNoted.` + host (which reminder was given), `keyStrict.` + key (whether a key was saved under strict protection) | app preferences | with the key; "Remove all keys" |
 | Setup and tour state | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `adminCardClosed`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (ids of the last 20 QR codes, no keys) | app preferences | deleting the app |
 | Background and widget timing | `backgroundLastRun`, `widgetReloadAt` | app preferences | overwritten |
 | Settings your company set (MDM) | `com.apple.configuration.managed` (read), `com.apple.feedback.managed` (written: problems with those settings and the result of the security check) | app preferences, set by iOS | with the MDM profile |

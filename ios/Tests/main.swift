@@ -180,6 +180,11 @@ await GitHub(token: nil, session: Stub.session).fill(&priv)
 check(priv.fetchError?.contains("GitHub") == true, "GitHub: 404 without a token asks for a token")
 
 Stub.reset()
+var hidden = PhoneProject(provider: .vercel, id: "prj_4", name: "epsilon"); hidden.repo = "o/private"; hidden.branch = "main"
+await GitHub(token: "made-up", session: Stub.session).fill(&hidden)
+check(hidden.fetchError?.contains("o/private") == true, "GitHub: 404 with a token says the token has no access to the repository")
+
+Stub.reset()
 Stub.routes["/repos/o/r/commits/main"] = (200, [:], #"{"sha":"new","commit":{"message":"x","committer":{"date":"2026-01-02T03:04:05Z"}}}"#)
 Stub.routes["/repos/o/r/compare/old...main"] = (404, [:], #"{"message":"No common ancestor"}"#)
 var rw = PhoneProject(provider: .vercel, id: "prj_4", name: "epsilon"); rw.repo = "o/r"; rw.branch = "main"; rw.liveSha = "old"
@@ -370,8 +375,12 @@ HistoryCache.clear()
 check(HistoryCache.load("Vercel/a") == nil, "history cache: empty at first")
 HistoryCache.save([DeployRecord(id: "d1", state: "READY", at: sNow, sha: "abc1234", title: "Fix")], for: "Vercel/a")
 check(HistoryCache.load("Vercel/a")?.first?.id == "d1" && HistoryCache.load("Vercel/a")?.first?.title == "Fix", "history cache: round trip")
-for i in 0..<45 { HistoryCache.save([], for: "k\(i)") }
-check(HistoryCache.load("Vercel/a") == nil, "history cache: the oldest are dropped past 40")
+UserDefaults.standard.set(true, forKey: HistoryCache.noTitlesKey)
+HistoryCache.save([DeployRecord(id: "d2", state: "READY", at: sNow, title: "Fix for customer")], for: "Vercel/b")
+UserDefaults.standard.removeObject(forKey: HistoryCache.noTitlesKey)
+check(HistoryCache.load("Vercel/b")?.first?.id == "d2" && HistoryCache.load("Vercel/b")?.first?.title == nil, "history cache: without commit texts when they are not to be stored")
+for i in 0..<(HistoryCache.limit + 5) { HistoryCache.save([], for: "k\(i)") }
+check(HistoryCache.load("Vercel/a") == nil, "history cache: the oldest are dropped past the limit")
 HistoryCache.clear()
 check(HistoryCache.load("k44") == nil, "history cache: clear")
 
@@ -466,6 +475,7 @@ check(cancelLostText(APIError(status: 409, message: "finished"), "shop-web") == 
 check(cancelLostText(URLError(.cannotConnectToHost), "shop-web") == nil && cancelLostText(URLError(.notConnectedToInternet), "shop-web") == nil,
       "cancel: a request that never left keeps its plain reason")
 check(AppLink.parse(URL(string: "deploycenter://info")!) == .home, "links: the Codex widget's link opens the app")
+check(AppLink.parse(URL(string: "deploycenter://private")!) == .hideNames, "links: the private mode control hides the names")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")
@@ -544,7 +554,7 @@ check(Words.staleAfter == 3 * 3600, "words: a snapshot is old after three hours"
 
 check(FailureHint.hint(for: "") == nil && FailureHint.hint(for: "   ") == nil, "hint: an empty text has none")
 check(FailureHint.hint(for: "Deploy window closed until 09:00")?.anchor == "deploy-window-closed", "hint: a documented topic links its section")
-check(FailureHint.hint(for: "FATAL ERROR: Reached heap limit - JavaScript heap out of memory")?.anchor == nil
+check(FailureHint.hint(for: "FATAL ERROR: Reached heap limit - JavaScript heap out of memory")?.anchor == "out-of-memory"
       && FailureHint.hint(for: "FATAL ERROR: JavaScript heap out of memory")?.en.contains("memory") == true, "hint: out of memory")
 check(FailureHint.hint(for: "Error: Cannot find module 'left-pad'")?.en.contains("missing") == true, "hint: a missing module")
 check(FailureHint.hint(for: "npm ERR! code ERESOLVE")?.en.contains("versions") == true, "hint: a dependency conflict")
@@ -560,7 +570,7 @@ let anchored = FailureHint.hint(for: "deploy window closed")!
 check(FailureHint.url(for: anchored, german: true)?.absoluteString == "https://deploycenter.app/de/docs/troubleshooting/#deploy-window-closed"
       && FailureHint.url(for: anchored, german: false)?.absoluteString == "https://deploycenter.app/docs/troubleshooting/#deploy-window-closed",
       "hint: the link follows the language")
-check(FailureHint.url(for: FailureHint.hint(for: "ENOSPC")!, german: false) == nil, "hint: a cause without a topic has no link")
+check(FailureHint.url(for: FailureHint.hint(for: "command not found")!, german: false) == nil, "hint: a cause without a topic has no link")
 check(FailureHint.causes.allSatisfy { !$0.needles.isEmpty && $0.needles.allSatisfy { $0 == $0.lowercased() } && !$0.en.isEmpty && !$0.de.isEmpty },
       "hint: every cause has lowercase phrases and both texts")
 
@@ -1316,6 +1326,8 @@ do {
     box.save(ibox); check(NoteInbox.load(ibox) == box, "inbox: round trip")
     ibox.set(Data("not json".utf8), forKey: NoteInbox.defaultsKey)
     check(NoteInbox.load(ibox).entries.isEmpty, "inbox: damaged value is dropped")
+    check(["failed", "live", "recovered", "waiting", "queued", "x"].map { k in NoteInbox.Shown.allCases.filter { $0.holds(k) }.count } == [2, 2, 2, 2, 2, 1],
+          "inbox: each kind shows under All and its own filter, an unknown kind under All only")
     check(EveningSummary.text(live: 0, waiting: 0, failed: 0, asOf: "18:00") == nil
           && EveningSummary.text(live: 2, waiting: 1, failed: 0, asOf: "18:00")?.contains("2") == true, "evening: nothing to tell, counts")
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
@@ -1465,6 +1477,18 @@ runKeyPolicyTests()
 runChangeWindowTests()
 runChangeLogTests()
 runReportTests(fixtures: fixture("").path)
+do {
+    let t = Date(timeIntervalSince1970: 1_800_000_000)
+    let lines = ReportData.deploys(project: "shop-web", platform: "Vercel", records: [
+        DeployRecord(id: "a", state: "READY", at: t, finishedAt: t.addingTimeInterval(90), title: "Cart"),
+        DeployRecord(id: "b", state: "ERROR", at: t.addingTimeInterval(200)),
+        DeployRecord(id: "c", state: "BUILDING", at: t.addingTimeInterval(300)),
+        DeployRecord(id: "d", state: "CANCELED", at: t.addingTimeInterval(400)),
+    ])
+    check(lines.map(\.failed) == [false, true] && lines[0].seconds == 90 && lines[0].at == t.addingTimeInterval(90) && lines[1].seconds == nil,
+          "report data: live and failed deploys count, running and cancelled ones do not")
+    check(ReportData.spokenWeek(lines, now: t.addingTimeInterval(3600), zone: TimeZone(identifier: "UTC")!) == "This week: 1 deploy, 1 failed.", "report data: the spoken week")
+}
 runCostTests(fixtures: fixture("").path)
 runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
@@ -1506,6 +1530,13 @@ do {
     check(i?.commits.map(\.title) == ["new", "old"] && i?.commits.first?.author == "Bo" && i?.commits.first?.at != nil, "pending info: commits newest first with author and time")
     check(i?.files == 2 && i?.additions == 15 && i?.deletions == 2 && i?.big == false, "pending info: diff sums")
     check(PendingInfo.parse(nil, newest: []) == nil, "pending info: no compare answer")
+    let signed = PendingInfo.parse(cmp, newest: [["commit": ["message": "s", "verification": ["verified": true]]], ["commit": ["message": "u"]]])
+    check(signed?.commits.map(\.verified) == [nil, true], "pending info: GitHub's word about the signature, nil when not said")
+    var off = PhoneProject(provider: .render, id: "srv-1", name: "api"), on = off
+    on.autoDeploy = true
+    check(AutoDeployWatch.backOn(old: [off], new: [on]).map(\.key) == [on.key], "auto-deploy: off and then on is noticed")
+    off.autoDeploy = true
+    check(AutoDeployWatch.backOn(old: [off], new: [on]).isEmpty && AutoDeployWatch.backOn(old: [], new: [on]).isEmpty, "auto-deploy: on all along, or new in the list, is not")
     let day = { (n: Double) in Date(timeIntervalSince1970: n * 86400) }
     check(DeployRecord.lastLive([DeployRecord(id: "a", state: "ERROR", at: day(3)), DeployRecord(id: "b", state: "READY", at: day(1), finishedAt: day(2))]) == day(2)
           && DeployRecord.lastLive([DeployRecord(id: "a", state: "build_failed", at: day(3))]) == nil && DeployRecord.lastLive(nil) == nil,
@@ -1526,6 +1557,11 @@ do {
     let l = KeyHealth.limit(host: "api.github.com")
     check(l?.remaining == 40 && l?.limit == 5000 && l.map(KeyHealth.low) == true && KeyHealth.limit(host: "api.vercel.com") == nil, "key health: limit noted per host, low under a tenth")
     check(KeyHealth.expires(host: "api.github.com") != nil && KeyHealth.expiry("nonsense") == nil, "key health: token expiry parsed")
+    let small = ["x-ratelimit-remaining": "3", "x-ratelimit-limit": "10", "x-ratelimit-reset": "1800000900"]
+    for _ in 0..<3 { KeyHealth.note(host: "api.render.com", headers: { small[$0] }, now: now) }
+    check(KeyHealth.shareNote(host: "api.render.com") == nil, "key health: up to 30 % is this device's share")
+    KeyHealth.note(host: "api.render.com", headers: { small[$0] }, now: now)
+    check(KeyHealth.shareNote(host: "api.render.com")?.contains("40 %") == true, "key health: a device over 30 % of the limit is told")
     check(KeyHealth.expiry(of: now.addingTimeInterval(5 * 86_400), now: now) == .soon(days: 5) && KeyHealth.expiry(of: now.addingTimeInterval(-1), now: now) == .over
           && KeyHealth.expiry(of: now.addingTimeInterval(40 * 86_400), now: now) == .ok(days: 40), "key health: expiry states")
     check(KeyHealth.ageDays(savedAt: now.addingTimeInterval(-95 * 86_400), now: now) == 95 && KeyHealth.ageDays(savedAt: nil, now: now) == nil, "key health: key age")
@@ -1560,7 +1596,7 @@ do {
     Stub.routes["/v1/services/srv-9/deploys?limit=15"] = (200, [:], #"[{"deploy":{"id":"d1","status":"brand_new_state","commit":{"id":3}},"cursor":"x"},{"other":1},{"deploy":null}]"#)
     let r = try? await Render(key: "k", session: Stub.session).history(PhoneProject(provider: .render, id: "srv-9", name: "odd"))
     check(r?.map(\.id) == ["d1"] && r?[0].state == "brand_new_state" && r?[0].sha == nil, "render history: odd rows are skipped, unknown state kept")
-    check(PhoneProject(provider: .render, id: "x", name: "n", latestState: "brand_new_state").group != .attention || true, "unknown states do not crash the rule")
+    check(PhoneProject(provider: .render, id: "x", name: "n", latestState: "brand_new_state").group == .live, "an unknown state is neither building nor failed")
 }
 
 // MARK: Nachträge: inbox views, reminder, recovery
@@ -1688,7 +1724,7 @@ do {
           && ListSearch.suggestions(for: "cen") == ["center:"], "search: center: filters by cost center")
     check(FeedNotes.items(f, hideNames: true, now: now, calendar: cal)[0].text.contains("shop") == false, "feed notes: no host when names are hidden")
     var g = f; g.domains?.list = [.init(host: "a.example", kind: "tls", daysLeft: 1, state: "warn"), .init(host: "b.example", kind: "registration", daysLeft: 40, state: "ok")]; g.budget?.over = true
-    check(FeedNotes.items(g, hideNames: false, now: now, calendar: cal).map(\.id) == ["cert:a.example:1:2026-12", "budget:2026-12"], "feed notes: 1-day step, a far domain stays quiet, budget once a month")
+    check(FeedNotes.items(g, hideNames: false, now: now, calendar: cal).map(\.id) == ["cert:a.example:1:2026-12", "budget:2026-12:100"], "feed notes: 1-day step, a far domain stays quiet, budget once a month and step")
     var renewed = f; renewed.at = "2027-03-18T15:00:00Z"
     check(FeedNotes.items(renewed, hideNames: false, now: renewed.atDate!, calendar: cal)[0].id == "cert:shop.example.com:14:2027-3", "feed notes: the next certificate of a host is told again")
     check(FeedNotes.items(f, hideNames: false, now: now.addingTimeInterval(90000), calendar: cal).isEmpty, "feed notes: a stale feed tells nothing")
@@ -1824,6 +1860,23 @@ do {
     check(RemoteVerb.named("screen.open")?.cls == .screen && RemoteClass.screen.needsFaceID && !RemoteClass.screen.onByDefault && !RemoteClass.control.onByDefault, "screen: opening needs Face ID and is off by default")
 }
 
+// The calls of one refresh do not grow faster than the projects: Vercel reads any number (a page) with two, Render
+// with one for the list and one per service that is not paused.
+do {
+    let many = (1...40).map { "{\"id\":\"prj_\($0)\",\"name\":\"p\($0)\"}" }.joined(separator: ",")
+    Stub.reset()
+    Stub.routes["/v10/projects?limit=100"] = (200, [:], "{\"projects\":[\(many)]}")
+    Stub.routes["/v6/deployments?limit=100&target=production"] = (200, [:], #"{"deployments":[]}"#)
+    let v = try? await Vercel(token: "t", team: nil, session: Stub.session).projects().list
+    check(v?.count == 40 && Stub.seen.count == 2, "calls: 40 Vercel projects take 2 calls")
+    let services = (1...6).map { "{\"service\":{\"id\":\"srv-c\($0)\",\"name\":\"s\($0)\",\"suspended\":\"\($0 > 4 ? "suspended" : "not_suspended")\"}}" }.joined(separator: ",")
+    Stub.reset()
+    Stub.routes["/v1/services?limit=100"] = (200, [:], "[\(services)]")
+    for i in 1...4 { Stub.routes["/v1/services/srv-c\(i)/deploys?limit=10"] = (200, [:], "[]") }
+    let r = try? await Render(key: "k", session: Stub.session).projects().list
+    check(r?.count == 6 && Stub.seen.count == 5, "calls: 6 Render services, 2 paused, take 5 calls")
+}
+
 // A monorepo project's folder, and Vercel Rolling Releases.
 Stub.reset()
 Stub.routes["/v10/projects?limit=100"] = (200, [:], #"{"projects":[{"id":"prj_1","name":"web","rootDirectory":"apps/web"},{"id":"prj_2","name":"top","rootDirectory":null}]}"#)
@@ -1838,7 +1891,7 @@ do {
     check(l.map(\.rootDir) == ["services/api", nil], "render: the service's folder is its rootDir")
 } catch { check(false, "render services with a folder: \(error)") }
 Stub.routes["/repos/acme/shop/contents/apps/my web/deploy-center.json"] = (200, [:], #"{"encoding":"base64","content":"e30="}"#)
-let folderFile = await GitHub(token: "t", session: Stub.session).teamFile(repo: "acme/shop", rootDirectory: "apps/my web")
+let folderFile = try? await GitHub(token: "t", session: Stub.session).teamFile(repo: "acme/shop", rootDirectory: "apps/my web")
 check(folderFile == Data("{}".utf8), "github: the team file in a folder with a space")
 func rolls(_ json: String) -> String? { Vercel.rollingText(try? JSONSerialization.jsonObject(with: Data(json.utf8))) }
 let stage = rolls(#"{"rollingRelease":{"state":"ACTIVE","activeStage":{"index":1,"targetPercentage":25},"stages":[{},{},{},{}]}}"#)

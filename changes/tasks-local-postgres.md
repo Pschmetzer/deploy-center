@@ -1,0 +1,1 @@
+- Fixed: cloud tasks look for the installed Postgres server and start a throwaway one, instead of skipping the database tests.

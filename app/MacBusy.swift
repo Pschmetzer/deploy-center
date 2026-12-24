@@ -11,7 +11,7 @@ enum MacBusyText {
             switch health {
             case .outdated(let m):
                 return L("I do not know: the last reading of the Mac's load is \(PerfPillText.age(minutes: m)) old.",
-                         "Das weiß ich nicht: Die letzte Messung der Mac-Last ist \(PerfPillText.age(minutes: m)) alt.")
+                         "Das weiß ich nicht: Die letzte Messung der Mac-Last ist von vor \(PerfPillText.age(minutes: m)).")
             default: return L("I do not know: there is no reading of the Mac's load yet.", "Das weiß ich nicht: Es gibt noch keine Messung der Mac-Last.")
             }
         }

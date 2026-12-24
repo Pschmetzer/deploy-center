@@ -99,4 +99,13 @@ has "evidence: the extra files are in README.txt" "$(cat "$tmp/ev3/README.txt")"
 expect "evidence: README hashes match with the extra files" "$(cd "$tmp/ev3" && sed -n 's/^\([0-9a-f]\{64\}\)  \(.*\)$/\1  \2/p' README.txt | { if command -v shasum >/dev/null 2>&1; then shasum -a 256 -c --quiet; else sha256sum -c --quiet; fi; } >/dev/null 2>&1; echo $?)" "0"
 cli compliance evidence --dir "$tmp/ev4" --tar >/dev/null; expect "evidence --tar: one file" "$(tar -tzf "$tmp/ev4.tar.gz" | grep -c 'ev4/README.txt')" "1"
 has "listed in more" "$(cli more)" "compliance"
+# The GitHub parts, with a stand-in gh and stand-ins for the branch check and the team repos.
+mkdir -p "$tmp/ghev/bin" "$tmp/ghev/out"
+printf '#!/bin/bash\ncase "$2" in */commits\\?path=deploy-center.json*) echo "[{\\"sha\\":\\"abc\\",\\"title\\":\\"approvals: 2\\"}]" ;; *) echo "[]" ;; esac\n' > "$tmp/ghev/bin/gh"
+printf '#!/bin/bash\necho "{\\"repos\\":[]}"\n' > "$tmp/ghev/bin/bpr"
+chmod +x "$tmp/ghev/bin/gh" "$tmp/ghev/bin/bpr"
+names="$(PATH="$tmp/ghev/bin:$PATH" DEPLOYS_NO_GITHUB='' DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; . lib/x-compliance.sh
+  SELF="$1"; team_repo_list() { echo acme/shop; }; compliance_github "$2" 2026-01-01' _ "$tmp/ghev/bin/bpr" "$tmp/ghev/out")"
+expect "evidence: branch protection and team file commits" "$(echo $names)" "branch-protection.json team-file-changes.json"
+expect "evidence: the team file's commits, per repo" "$(jq -c '[.[] | [.repo, .path, .commits[0].sha]]' "$tmp/ghev/out/team-file-changes.json")" '[["acme/shop","deploy-center.json","abc"]]'
 exit "$fails"

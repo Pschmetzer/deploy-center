@@ -202,21 +202,53 @@ extension Store {
         checkingSite.insert(key)
         defer { checkingSite.remove(key) }
         show(Toast(text: L("\(Demo.mask(item.name)) is being checked …", "\(Demo.mask(item.name)) wird geprüft …"), ok: true))
-        let t0 = Date()
-        let (code, final) = await Self.probe(url, timeout: 20)
-        let ms = Int(Date().timeIntervalSince(t0) * 1000)
+        // The same addresses the check after a deploy asks; the first that does not answer well is the answer.
+        var asked = url, code: Int?, final: URL?, fine = false, ms = 0
+        for next in Self.checkLinks(link, healthPaths(item)).compactMap(URL.init(string:)) {
+            asked = next
+            let t0 = Date()
+            (code, final) = await Self.probe(next, timeout: 20)
+            ms = Int(Date().timeIntervalSince(t0) * 1000)
+            fine = code != nil && Self.siteVerdict(code: code, networkUp: true) == .fine
+            if !fine { break }
+        }
         let name = Demo.mask(item.name)
-        let fine = code != nil && Self.siteVerdict(code: code, networkUp: true) == .fine
+        // No answer and no other site answers either: this Mac is offline, which says nothing about the site.
+        if code == nil, !(await Self.networkUp()) {
+            show(Toast(text: L("This Mac cannot reach the network, \(name) was not checked", "Dieser Mac erreicht das Netz nicht, \(name) wurde nicht geprüft"), ok: false))
+            return
+        }
         var text = code.map { fine ? L("\(name) answers \($0) in \(ms) ms", "\(name) antwortet mit \($0) in \(ms) ms")
                                    : L("\(name) answers \($0)", "\(name) antwortet mit \($0)") }
                    ?? L("\(name) does not answer", "\(name) antwortet nicht")
         let away: String?
-        switch Self.landing(asked: url, final: final) {
+        switch Self.landing(asked: asked, final: final) {
         case .expected: away = nil
         case .otherHost(let h), .gate(let h): away = h
         }
         if let away { text += L(", after a redirect to \(Demo.mask(away))", ", nach Weiterleitung auf \(Demo.mask(away))") }
-        show(Toast(text: text, ok: fine && away == nil))
+        let want = siteText(item)
+        var lacks = false
+        if fine, !want.isEmpty {
+            if let rule = SiteHistory.jsonRule(want) { lacks = !SiteHistory.jsonHolds(await Self.pageText(asked) ?? "", path: rule.path, want: rule.want) }
+            else if let body = await Self.pageText(url) { lacks = !Self.pageHas(body, want) }
+            if lacks { text += L(", but its text is missing", ", aber der Text fehlt") }
+        }
+        show(Toast(text: text, ok: fine && away == nil && !lacks))
+    }
+
+    /// An address as notifications and messages show it: a query may hold a key.
+    nonisolated static func shownAddress(_ link: String) -> String {
+        guard var c = URLComponents(string: link), c.query != nil else { return link }
+        c.query = nil
+        return (c.string ?? "") + "?…"
+    }
+
+    /// What could not be reached while this Mac seemed offline is asked again once it is back (never rolls back).
+    func recheckUnreached() async {
+        let due = unreachedSites
+        unreachedSites = [:]
+        for (item, link) in due.values { await checkSite(item, [link], mayRollBack: false) }
     }
 
     /// "Save and check now" in the after-deploy check: every address once, status and time in one note.
@@ -247,7 +279,7 @@ extension Store {
         }
         guard Self.siteVerdict(code: code, networkUp: true) == .broken else { return }
         say(L("\(item.name): the preview does not answer", "\(item.name): die Vorschau antwortet nicht"),
-            (code.map { "HTTP \($0) — " } ?? "") + link, ok: false, project: item.name, key: Self.key(item))
+            (code.map { "HTTP \($0) — " } ?? "") + Self.shownAddress(link), ok: false, project: item.name, key: Self.key(item))
     }
 
     /// The picture is of the site itself: a health path only answers "ok" or JSON. Pure.
@@ -284,7 +316,7 @@ extension Store {
             }
             guard !SiteHistory.jsonHolds(answer, path: rule.path, want: rule.want) else { return }
             say(L("\(item.name) is live, but the answer lacks \(want)", "\(item.name) ist live, aber in der Antwort fehlt \(want)"),
-                url.absoluteString, ok: false, project: item.name, key: Self.key(item), rollBack: true)
+                Self.shownAddress(url.absoluteString), ok: false, project: item.name, key: Self.key(item))
             return
         }
         guard !want.isEmpty, let page = item.link.flatMap(URL.init(string:)),
@@ -296,8 +328,8 @@ extension Store {
         }
         guard !Self.pageHas(body, want) else { return }
         say(L("\(item.name) is live, but the page lacks its text", "\(item.name) ist live, aber der Seite fehlt ihr Text"),
-            L("Not found: ", "Nicht gefunden: ") + "\u{201C}\(want)\u{201D} – " + page.absoluteString, ok: false,
-            project: item.name, key: Self.key(item), rollBack: true)
+            L("Not found: ", "Nicht gefunden: ") + "\u{201C}\(want)\u{201D} – " + Self.shownAddress(page.absoluteString), ok: false,
+            project: item.name, key: Self.key(item))
     }
 
     /// One address: does it answer? A deploy can be "ready" and the page still broken. False when it
@@ -317,7 +349,7 @@ extension Store {
                 if timed {
                     var took = Date().timeIntervalSince(t0)
                     // The first request after a deploy often pays a cold start: ask again before calling it slower.
-                    if let before = Self.median(responseTimes[Self.key(item)] ?? []), Self.slower(before: before, after: took) {
+                    if let before = Self.median(answerTimes(Self.key(item))), Self.slower(before: before, after: took) {
                         let t1 = Date()
                         if Self.siteVerdict(code: await Self.probe(url, timeout: 20).code, networkUp: true) == .fine { took = min(took, Date().timeIntervalSince(t1)) }
                     }
@@ -339,23 +371,30 @@ extension Store {
         // A 404 may only be a wrong path, so it is not rolled back.
         if verdict == .broken, mayRollBack, rollsBack(item) { countDownToRollback(item, link, code); return false }
         if verdict == .unreachable {
+            unreachedSites[Self.key(item) + " " + link] = (item, link)
             say(L("\(name) is live, but this Mac cannot reach it", "\(name) ist live, aber dieser Mac erreicht die Seite nicht"),
-                L("The network seems down here; nothing was rolled back. ", "Hier scheint das Netz weg; es wurde nichts zurückgerollt. ") + link, ok: false)
+                L("The network seems down here; nothing was rolled back. ", "Hier scheint das Netz weg; es wurde nichts zurückgerollt. ") + Self.shownAddress(link), ok: false)
             return false
         }
         say(L("\(name) is live, but the site answers \(code.map(String.init) ?? "nothing")",
-              "\(name) ist live, aber die Seite antwortet mit \(code.map(String.init) ?? "nichts")"), link, ok: false,
+              "\(name) ist live, aber die Seite antwortet mit \(code.map(String.init) ?? "nichts")"), Self.shownAddress(link), ok: false,
             project: name, key: Self.key(item), rollBack: verdict == .broken)   // a 404 may be a wrong path: no rollback offer
         return false
     }
 
     // MARK: After the first check: the answer time against the last deploy's, and a watch for a while
 
+    /// This run's last answer times; after a restart, the ones the site log kept, so there is a baseline at once.
+    private func answerTimes(_ k: String) -> [TimeInterval] {
+        responseTimes[k] ?? Array(SiteLog.checks(k).compactMap { c in c.ok ? c.ms.map { Double($0) / 1000 } : nil }.suffix(5))
+    }
+
     private func noteResponseTime(_ item: Item, _ t: TimeInterval) {
         let k = Self.key(item)
         // Against the median of the last five: one odd measurement before does not decide.
-        let before = Self.median(responseTimes[k] ?? [])
-        responseTimes[k] = Array(((responseTimes[k] ?? []) + [t]).suffix(5))
+        let earlier = answerTimes(k)
+        let before = Self.median(earlier)
+        responseTimes[k] = Array((earlier + [t]).suffix(5))
         if let b = before, Self.slower(before: b, after: t) {
             say(L("\(item.name) answers slower since this deploy", "\(item.name) antwortet seit diesem Deploy langsamer"),
                 L("\(Int(b * 1000)) ms before, \(Int(t * 1000)) ms now", "vorher \(Int(b * 1000)) ms, jetzt \(Int(t * 1000)) ms"), ok: false)
@@ -401,7 +440,7 @@ extension Store {
                 self.endWatch(key)
                 if mayRollBack, self.rollsBack(item) { self.countDownToRollback(item, url.absoluteString, code); return }
                 self.say(L("\(item.name) stopped answering after the deploy", "\(item.name) antwortet nach dem Deploy nicht mehr richtig"),
-                         url.absoluteString + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), ok: false,
+                         Self.shownAddress(url.absoluteString) + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), ok: false,
                          project: item.name, key: Self.key(item), rollBack: true)
                 return
             }

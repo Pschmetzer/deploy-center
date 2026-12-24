@@ -366,7 +366,8 @@ struct LogText: NSViewRepresentable {
 
     final class Coordinator { var follow = true; var shown: [String]?; var filter = false; var noColour = false; var jump = 0; var errorRange: NSRange?; var size = 0.0; var marked = false
         // Error flags are worked out once per text, not on every update; the ranges serve next/previous.
-        var firstError: Int?; var flagsFor: [String]?; var flags: [Bool] = []; var errorRanges: [NSRange] = []; var cursor = -1; var next = 0; var prev = 0 }
+        var firstError: Int?; var flagsFor: [String]?; var flags: [Bool] = []; var errorRanges: [NSRange] = []; var cursor = -1; var next = 0; var prev = 0
+        @MainActor lazy var rotor = LogErrorRotor { [weak self] in self?.errorRanges ?? [] } }
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     /// How many lines went from the front of `old` when `new` continues it (0: none, it only grew); nil when it does not.
@@ -396,6 +397,7 @@ struct LogText: NSViewRepresentable {
             tv.textContainerInset = NSSize(width: 8, height: 8)
             tv.isAutomaticLinkDetectionEnabled = false
             tv.usesFindBar = true; tv.isIncrementalSearchingEnabled = true
+            context.coordinator.rotor.attach(to: tv)
         }
         sv.drawsBackground = false
         return sv
@@ -516,6 +518,8 @@ struct ProjectDetail: View {
     /// The row as it was when the sheet opened; `live` follows the store.
     let item: Item
     var deployCommit: ((String) -> Void)? = nil
+    /// A preview of one commit (not live); offered where the platform builds previews.
+    var previewCommit: ((String) -> Void)? = nil
     /// Opens the build log (the window closes this sheet first).
     var openLog: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
@@ -559,7 +563,8 @@ struct ProjectDetail: View {
     /// The release notes for the clipboard; in demo mode with stand-ins, as the screen shows them.
     static func releaseNotes(_ item: Item, _ commits: [Details.Commit], all: [Item]) -> String {
         let notes = LogTools.releaseNotes(name: Demo.mask(item.name), commits: Demo.on ? commits.map {
-            Details.Commit(sha: $0.sha, full: $0.full, url: $0.url, msg: Demo.scrub($0.msg, items: all), author: Demo.person($0.author),
+            // No address: it names the real repo, and the notes would link to it.
+            Details.Commit(sha: $0.sha, full: $0.full, url: nil, msg: Demo.scrub($0.msg, items: all), author: Demo.person($0.author),
                            bot: $0.bot, at: $0.at, pr: $0.pr)
         } : commits, prMark: GitHost(item) == .github ? "#" : "!")
         return notes
@@ -637,7 +642,7 @@ struct ProjectDetail: View {
             } else if let d = details {
                 if let reloadFailed {
                     HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText).accessibilityHidden(true)
                         Text(L("As of \(uiTime(reloadFailed)) – reloading failed",
                                "Stand von \(uiTime(reloadFailed)) – Neuladen fehlgeschlagen"))
                         Button(L("Try again", "Nochmal")) { attempt += 1 }.buttonStyle(.link)
@@ -679,7 +684,7 @@ struct ProjectDetail: View {
             if let full = confirmedCommit { confirmedCommit = nil; deployCommit?(full); dismiss() }
         }) {
             let c = commitToDeploy
-            DeployConfirmSheet(items: [live], platforms: false, marks: store.confirmMarks,
+            DeployConfirmSheet(items: [live], platforms: false, costNote: store.costNote(for:), marks: store.confirmMarks,
                                note: L("This commit goes live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Newer commits stay waiting.\n\n",
                                        "Dieser Commit geht live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Neuere Commits warten weiter.\n\n")) {
                 confirmedCommit = c?.full
@@ -695,7 +700,8 @@ struct ProjectDetail: View {
                 // Opened again within a minute (a sheet closed and reopened): the same answer, no new GitHub requests.
                 if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; askedKey = ck; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
                 if details == nil, let old = DetailsCache.stale(ck) { details = old; loadedAt = DetailsCache.when(ck); staleSince = loadedAt }
-                else if Self.showsOlder(shown: askedKey, asked: ck) { staleSince = loadedAt }
+                // A reload (⌘R) says so too, instead of looking the same until GitHub answers.
+                else if attempt > 0 || Self.showsOlder(shown: askedKey, asked: ck) { staleSince = loadedAt; reloadFailed = nil }
                 askedKey = ck
                 details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self, timeout: 60)
                 // A half-read answer is not kept: opening the sheet again asks again.
@@ -823,7 +829,7 @@ struct ProjectDetail: View {
             if let checks = d.checks, checks.total > 0 {
                 HStack(spacing: 6) {
                     Image(systemName: checks.failed > 0 ? "xmark.octagon.fill" : (checks.running > 0 ? "clock.fill" : "checkmark.seal.fill"))
-                        .foregroundStyle(checks.failed > 0 ? .red : (checks.running > 0 ? .orange : Color.good))
+                        .foregroundStyle(checks.failed > 0 ? Color.dangerText : (checks.running > 0 ? Color.warningText : Color.good))
                         .accessibilityHidden(true)
                     Text(checks.failed > 0
                          ? L("CI on the branch: \(checks.failed) of \(plural(checks.total, "check", "checks")) failed", "CI auf dem Branch: \(checks.failed) von \(plural(checks.total, "Check", "Checks")) rot")
@@ -842,6 +848,9 @@ struct ProjectDetail: View {
                 Text(L("Up in \(decimal(up * 100)) % of \(plural(checks.count, "check", "checks")) after deploys (30 days, this Mac)",
                        "Erreichbar bei \(decimal(up * 100)) % von \(plural(checks.count, "Prüfung", "Prüfungen")) nach Deploys (30 Tage, dieser Mac)"))
                     .font(.caption).foregroundStyle(up < 0.99 ? Color.warningText : .secondary)
+            }
+            if let slow = SiteLog.p95(checks) {
+                Text(L("95 % of the answers within \(slow) ms", "95 % der Antworten in höchstens \(slow) ms")).font(.caption).foregroundStyle(.secondary)
             }
             SiteHourBar(checks: checks)
             SiteShotButton(project: Store.key(item))
@@ -962,7 +971,7 @@ struct ProjectDetail: View {
                 }
                 if !d.risky.isEmpty {
                     HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText).accessibilityHidden(true)
                         if !Demo.on, let compare = d.compareUrl.flatMap(URL.init(string:)) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(L("Worth a look before it goes live:", "Vor dem Live-Gang ansehen:")).font(.caption)
@@ -1004,6 +1013,9 @@ struct ProjectDetail: View {
                                 // Asks first, like the paper plane: nothing starts from the menu itself.
                                 if staleSince == nil, deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
                                     Button(L("Deploy up to this commit …", "Bis zu diesem Commit deployen …")) { commitToDeploy = c }
+                                }
+                                if staleSince == nil, let previewCommit, item.deployable, store.provider(item.platform)?.caps.preview == true, let full = c.full {
+                                    Button(L("Preview of this commit (not live)", "Vorschau dieses Commits (nicht live)")) { previewCommit(full); dismiss() }
                                 }
                             }
                         if c.byAgent {
