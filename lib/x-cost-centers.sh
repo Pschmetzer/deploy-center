@@ -72,11 +72,13 @@ x_cost_centers_main() {
     set)
       [ $# = 3 ] || die_usage "Usage: deploys cost-centers set <project> <center>"
       cc_check_name "$2" "The project"; cc_check_name "$3" "The cost center"
+      json_keep "$(costc_file)"
       m="$(costc_map)"; jq -n --argjson m "$m" --arg p "$2" --arg c "$3" '{centers: ($m + {($p): $c})}' | atomic_write "$(costc_file)" \
         || die "Could not write $(costc_file)."
       echo "$2 belongs to cost center $3."; return 0 ;;
     remove)
       [ $# = 2 ] || die_usage "Usage: deploys cost-centers remove <project>"
+      json_keep "$(costc_file)"
       m="$(costc_map)"; jq -e --arg p "$2" 'has($p)' <<<"$m" >/dev/null || die "$2 has no cost center."
       jq -n --argjson m "$m" --arg p "$2" '{centers: ($m | del(.[$p]))}' | atomic_write "$(costc_file)" || die "Could not write $(costc_file)."
       echo "$2 has no cost center now."; return 0 ;;

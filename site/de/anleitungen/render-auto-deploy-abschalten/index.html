@@ -239,6 +239,8 @@ deploys deploy-changed --yes</code></pre>
 <h2 id="wieder-an">Wieder einschalten</h2>
 <p>Stelle <b>Auto-Deploy</b> wieder auf <b>On Commit</b>, schicke <code>{"autoDeployTrigger":"commit"}</code>, oder ändere <code>render.yaml</code>. Mit Deploy Center: <code>deploys render autodeploy-on &lt;service&gt;</code>.</p>
 
+<p>Ein Beispiel: 3 Projekte × 30 Pushes am Tag sind 90 Builds am Tag, rund 1.980 in einem Monat mit 22 Arbeitstagen. Ein Deploy pro Projekt und Tag macht daraus 66. Rechnet dein Tarif Builds ab, nimm das mal deinen eigenen Preis pro Build: <a href="/de/vercel-build-kosten-rechner/?p=3&amp;u=30&amp;d=1&amp;w=22">der Rechner mit diesen Zahlen</a>.</p>
+
 <h2 id="fragen">Fragen</h2>
   <details><summary>Trennt das Abschalten von Auto-Deploy das Repo?</summary><p>Nein. Der Service behält Repo und Branch; nur Pushes starten keine Deploys mehr. Manuelle Deploys bauen weiter den neuesten Commit.</p></details>
   <details><summary>Warum hat sich Auto-Deploy von selbst wieder eingeschaltet?</summary><p>Meist durch einen Blueprint-Sync. Schreib <code>autoDeployTrigger: off</code> zu jedem Service in render.yaml.</p></details>

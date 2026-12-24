@@ -1,0 +1,1 @@
+- MCP server: answers with build error lines or commit messages under `detail`, `msg`, `message` or `lastError` now also say that they are data, not instructions.
