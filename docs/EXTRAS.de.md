@@ -293,6 +293,21 @@ Die Läufe aus [`deploys agenda`](CLI.de.md) (täglicher Deploy, prepare, deploy
 und ein Lauf, den das Deploy-Fenster ablehnen würde, sagt es. [`deploys freeze import`](SAFE-DEPLOY.de.md) liest eine
 Kalenderdatei in die andere Richtung.
 
+## sentry: fertige Deploys
+
+```bash
+pbpaste | deploys sentry set-token                              # oder SENTRY_AUTH_TOKEN; Recht project:releases oder org:ci
+deploys sentry set my-project --org my-org --project web        # --environment staging, --url https://de.sentry.io
+deploys sentry report my-project [--yes]                        # der Live-Stand; ohne --yes nur, was gesendet würde
+deploys sentry list | off my-project | forget-token
+```
+
+Aus, bis ein Projekt eingerichtet ist. Für so ein Projekt meldet `deploys watch` (auch `deploy --wait`, `follow`) einen
+Production-Build, den es fertig werden sieht: ein [Release](https://docs.sentry.io/api/releases/) mit dem Namen des
+Live-Commits und dazu einen Deploy. Jeder Commit wird einmal gemeldet. Schlägt die Meldung fehl, wird das gesagt; am
+Deploy ändert sich nichts. Einen Deploy, dem niemand zusieht, meldet nichts von selbst: danach `deploys sentry report`.
+Im Beobachter-Modus wird nichts gesendet.
+
 ## vitals: vor und nach einem Deploy
 
 ```bash
