@@ -33,4 +33,7 @@ import Foundation
     try? lines.joined(separator: "\n").write(to: f, atomically: true, encoding: .utf8)
     defer { try? FileManager.default.removeItem(at: f) }
     expect("agents: transcript chat", Transcript.messages(f).map { "\($0.role):\($0.text)" }, ["user:Bau X", "agent:Fertig."])
+
+    let links = ChatList.shown("[harmless](file:///tmp/x) [app](myapp://run) [docs](https://example.com/x)")
+    expect("agents: only web links in a chat", links.runs.compactMap { $0.link?.scheme }, ["https"])
 }

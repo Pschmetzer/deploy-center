@@ -284,6 +284,9 @@ struct NewAgentTaskView: View {
 struct ChatList: View {
     let messages: [AgentMessage]
     let waiting: Bool
+    /// An answer may quote a log or a web page (prompt injection): only web links stay clickable, each with its domain.
+    static func shown(_ text: String) -> AttributedString { ClaudeAI.rendered(text) }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -291,7 +294,7 @@ struct ChatList: View {
                     ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
                         HStack {
                             if m.role == "user" { Spacer(minLength: 60) }
-                            Text((try? AttributedString(markdown: m.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(m.text)).textSelection(.enabled).padding(8)
+                            Text(Self.shown(m.text)).textSelection(.enabled).padding(8)
                                 .background(RoundedRectangle(cornerRadius: 8).fill(m.role == "user" ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1)))
                             if m.role != "user" { Spacer(minLength: 60) }
                         }.id(i)
@@ -302,6 +305,7 @@ struct ChatList: View {
             .onChange(of: messages.count) { _, n in withAnimation { proxy.scrollTo(waiting ? -1 : n - 1, anchor: .bottom) } }
             .onAppear { proxy.scrollTo(messages.count - 1, anchor: .bottom) }
         }
+        .environment(\.openURL, OpenURLAction { SafeLink.ok($0) ? .systemAction : .discarded })
     }
 }
 
