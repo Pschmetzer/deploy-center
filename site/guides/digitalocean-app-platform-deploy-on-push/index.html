@@ -189,6 +189,8 @@
 <h2>DigitalOcean in Deploy Center</h2>
 <p><a href="/">Deploy Center</a> supports App Platform as an opt-in host: <code>deploys providers enable digitalocean</code>, then <code>pbpaste | deploys digitalocean set-key</code> with a token that may read and update apps. <code>deploys digitalocean autodeploy-off &lt;app&gt;</code> reads the spec, sets <code>deploy_on_push</code> to <code>false</code> on every component, saves the old spec in your config folder, sends the spec back and checks the answer. Details: <a href="/docs/digitalocean/">the DigitalOcean provider docs</a>.</p>
 
+<p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
+
 <h2 id="faq">Questions</h2>
   <details><summary>What turns off autodeploy on DigitalOcean App Platform?</summary><p>deploy_on_push set to false on the component source in the app spec, or the Autodeploy switch of the component in the control panel.</p></details>
   <details><summary>Can the API change just one component?</summary><p>No. PUT /v2/apps/{id} takes the whole spec, so read it first and send it back with only the flags changed.</p></details>

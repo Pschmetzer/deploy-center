@@ -16,6 +16,8 @@
 #                                                   request, on main or out of the list; else after ttlHours; one whose
 #                                                   send got no clear answer counts too and is not sent again that long)
 #   deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>
+#                                                   perSession: items per session (default 3, at most 10): more items use
+#                                                   the same place longer, when the account allows few sessions at once;
 #                                                   cloudMax: cloud sessions at once (default 25, at most 30); localMax:
 #                                                   sessions on this Mac (default 2); ttlHours: a handed-out item counts as
 #                                                   running that long (default 6), then it may go out again
@@ -68,7 +70,7 @@ dispatch_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_NOW:-}" ];
 dispatch_conf() {
   { cat "$DISPATCH_FILE" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end) as $f
     | def n($k; $d; $max): ($f[$k] | if type == "number" and . >= 0 then ([floor, $max] | min) else $d end);
-    {perSession: ([n("perSession"; 3; 3), 1] | max), cloudMax: n("cloudMax"; 25; 30), localMax: n("localMax"; 2; 8),
+    {perSession: ([n("perSession"; 3; 10), 1] | max), cloudMax: n("cloudMax"; 25; 30), localMax: n("localMax"; 2; 8),
      ttlHours: ([n("ttlHours"; 6; 168), 1] | max), model: ($f.model | if type == "string" and test("^(haiku|sonnet|opus)$") then . else "sonnet" end),
      repos: [$f.repos[]? | strings],
      localTools: ([$f.localTools[]? | strings | select(test("^[A-Za-z]+(\\([^()]*\\))?$"))] | if length == 0 then $tools else . end)}' \
@@ -276,6 +278,7 @@ dispatch_prompt() {
     "For each item: first check the default branch and the open pull requests. Done there already, or not worth building: do not build it, but mark it in its backlog file ([x], or [rejected: why]) with its marker, else the next session gets it again.",
     "Work on a new branch. Put the marker of the item (for example [dc-task:\(.[0].id)]) into each commit message and list the markers in the pull request body.",
     "Mark the items as done in their backlog file in the same pull request (\"Status: PR\" or [x]).",
+    (if length > 3 then "Commit and push after every item, so nothing is lost if the session ends early." else empty end),
     "Run only the tests of what you changed. Open one pull request for the bundle; never deploy, never merge, never force-push.",
     (if $p == "local" then "You run on the Mac because these items need it (Xcode, a simulator, a local database or service).",
       "Nobody answers a permission question here. Besides reading and editing files, only commands that start like this run: \([$tools[] | select(startswith("Bash(")) | .[5:-1] | rtrimstr(":*")] | join(", ")). Anything else is refused.",
@@ -530,7 +533,7 @@ dispatch_tick() {
 dispatch_set() {
   local k="${1:-}" v="${2:-}"
   case "$k" in
-    perSession) [[ "$v" =~ ^[1-3]$ ]] || die_usage "deploys dispatch set perSession 1|2|3" ;;
+    perSession) [[ "$v" =~ ^([1-9]|10)$ ]] || die_usage "deploys dispatch set perSession <1-10>" ;;
     cloudMax) [[ "$v" =~ ^[0-9]{1,2}$ ]] && [ "$v" -le 30 ] || die_usage "deploys dispatch set cloudMax <0-30>" ;;
     localMax) [[ "$v" =~ ^[0-8]$ ]] || die_usage "deploys dispatch set localMax <0-8>" ;;
     ttlHours) [[ "$v" =~ ^[0-9]{1,3}$ ]] && [ "$v" -ge 1 ] && [ "$v" -le 168 ] || die_usage "deploys dispatch set ttlHours <1-168>" ;;

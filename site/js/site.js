@@ -143,7 +143,7 @@
       found.push({ e: x.e, s: score + (x.e.h ? 0 : 2) + (own(x.e.u) ? 4 : 0) });
     });
     found.sort(function (a, b) { return b.s - a.s; });
-    found = found.slice(0, 8);
+    found = found.slice(0, +q.getAttribute('data-results') || 8);
     list.innerHTML = found.length ? found.map(function (r) {
       var title = r.e.h ? r.e.p + ' › ' + r.e.h : r.e.p;
       return '<li><a href="' + esc(r.e.u) + '">' + esc(title) + '</a><small>' + esc(r.e.t.slice(0, 120)) + '</small></li>';
@@ -151,6 +151,9 @@
     list.hidden = false;
     st.textContent = found.length ? found.length + (found.length === 1 ? T(' result', ' Treffer') : T(' results', ' Treffer')) : T('No results', 'Nichts gefunden');
   }
+  // /search/?q=…: what the browser's own search box or a link asks for
+  var asked = new URLSearchParams(location.search).get('q');
+  if (asked && q.hasAttribute('data-results')) { q.value = asked.slice(0, 200); load().then(render); }
   q.addEventListener('focus', load);
   q.addEventListener('input', function () { load().then(render); });
   // a plain list of links, as in the docs search: the arrow keys move through them, Enter opens the first,

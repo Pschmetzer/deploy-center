@@ -1,0 +1,1 @@
+- `deploys local-sessions` also shows running Codex CLI and Gemini CLI sessions with folder, branch and age (read-only).

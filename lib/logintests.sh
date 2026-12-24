@@ -103,6 +103,8 @@ tl_describe() {
   TL_CMD=""; TL_URL=""; TL_USER=""; TL_PENV=""; TL_DIR=""; TL_SRC=""
   f="$CONFIG_DIR/test-logins-config.json"
   if [ -s "$f" ]; then j="$(jq -c --arg p "$1" 'if type == "object" and (.[$p] | type) == "object" then .[$p] else empty end' "$f" 2>/dev/null)"; [ -z "$j" ] || TL_SRC=personal; fi
+  # an entry that only says how to run the dev server (deploys dev) does not hide the repo's description
+  if [ -n "$j" ] && jq -e 'has("run") and (has("command") or has("url") | not)' <<<"$j" >/dev/null; then j=""; TL_SRC=""; fi
   d="$(tl_checkout "$1")"
   if [ -z "$j" ] && [ -n "$d" ] && [ -f "$d/.deploy-center/test-login.json" ]; then
     [ "$(wc -c < "$d/.deploy-center/test-login.json")" -le 4096 ] || { TL_WHY=".deploy-center/test-login.json is larger than 4 KB"; return 1; }
