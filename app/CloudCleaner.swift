@@ -66,8 +66,9 @@ struct CloudCleanerRow: Decodable, Equatable {
     }
     /// Finished by the page's own status, or by GitHub: `deploys desktop-sessions cloud` says every pull request of it
     /// is merged or closed ("done"). Never one with an open pull request or one that is running or waiting.
+    /// Never one whose pull requests could not be read ("unchecked"): an open one cannot be ruled out.
     func finished(cli: String?) -> Bool {
-        cli != "open" && (finished || (cli == "done" && !active))
+        cli != "open" && cli != "unchecked" && (finished || (cli == "done" && !active))
     }
 }
 
@@ -211,6 +212,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         defer { runAllActive = false }
         if accounts.isEmpty { await DesktopSessionsMonitor.shared.refresh() }
         let cli = await cliStates()
+        lastNow = prProblem   // said also when nothing is archived; a good run clears an old message
         if cliFailed && !test { return [] }   // open pull requests could not be checked: archive nothing
         var all: [CloudCleanerJournalEntry] = []
         for a in accounts where signedIn(a.id) {
@@ -225,6 +227,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         runAllActive = true
         defer { runAllActive = false }
         let cli = await cliStates()
+        lastNow = prProblem
         if cliFailed && !test { return [] }
         return await run(id, test: test, cli: cli)
     }
@@ -232,28 +235,34 @@ struct CloudCleanerRow: Decodable, Equatable {
     /// A cleanup (all accounts, or one) is under way or reserved.
     var busy: Bool { running != nil || runAllActive }
 
-    /// session id → "open" | "done" | "nopr" from `deploys desktop-sessions cloud --json` (empty when it fails).
-    /// Also refreshes the per-account counts the panel shows.
+    /// session id → "open" | "done" | "nopr" | "unchecked" from `deploys desktop-sessions cloud --json` (empty when
+    /// it fails). Also refreshes the per-account counts the panel shows.
     @discardableResult
     func cliStates() async -> [String: String] {
-        cliFailed = true
         guard let d = try? await Tool.run(["desktop-sessions", "cloud", "--json"], timeout: 120),
               let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-              let s = o["sessions"] as? [[String: Any]] else { return [:] }
-        cliFailed = false
+              let s = o["sessions"] as? [[String: Any]] else {
+            cliFailed = true; prProblem = CloudCleanerText.prProblem(failed: true, unchecked: 0)
+            return [:]
+        }
+        let unchecked = Set(o["unchecked"] as? [String] ?? [])
+        cliFailed = false; prProblem = CloudCleanerText.prProblem(failed: false, unchecked: unchecked.count)
         var m: [String: String] = [:], done: [String: Int] = [:], nopr: [String: Int] = [:]
         for x in s {
             guard let i = x["id"] as? String, let st = x["state"] as? String else { continue }
             m[i] = st
-            if (x["gone"] as? Bool) == true { continue }
+            if (x["gone"] as? Bool) == true || unchecked.contains(i) { continue }
             let a = (x["account"] as? String ?? "").lowercased()
             if st == "done" { done[a, default: 0] += 1 } else if st == "nopr" { nopr[a, default: 0] += 1 }
         }
+        for i in unchecked { m[i] = "unchecked" }
         cloudDone = done; cloudNoPR = nopr
         return m
     }
     /// The last pull-request lookup failed (timeout, bad JSON): without it nothing is archived, as an open PR cannot be ruled out.
     private(set) var cliFailed = false
+    /// Why pull requests could not be checked (all or some repos); nil when every one could.
+    @Published private(set) var prProblem: String?
     func doneCount(_ id: String) -> Int { cloudDone[id.lowercased()] ?? 0 }
     func noPRCount(_ id: String) -> Int { cloudNoPR[id.lowercased()] ?? 0 }
 
@@ -265,7 +274,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         defer { running = nil }
         let cli = await cliStates()
         if cliFailed {
-            lastNow = L("Pull requests could not be checked; nothing was archived.", "Pull Requests ließen sich nicht prüfen; nichts wurde archiviert.")
+            lastNow = prProblem
             return
         }
         let res: (Int, Int, Int)? = await withPage(id) { page, scan in
@@ -394,6 +403,8 @@ struct CloudCleanerRow: Decodable, Equatable {
         // Forget rows that are no longer finished (or gone), remember when each finished one was first seen.
         var seen: [String: Double] = [:]
         for r in finished { seen[r.id] = acct.firstSeenDone[r.id] ?? now }
+        // One whose pull requests could not be read this time keeps its clock: a gh hiccup does not restart the 24 h.
+        for r in scan.rows where cli[r.id] == "unchecked" { seen[r.id] = acct.firstSeenDone[r.id] }
         acct.firstSeenDone = seen
         // A test run lists every finished row as if its 24 h were over.
         let due = test ? finished : finished.filter { now - (seen[$0.id] ?? now) >= Self.minHours * 3600 }
@@ -753,7 +764,8 @@ struct CloudCleanerSection: View {
                 .disabled(cleaner.running != nil || !cleaner.accounts.contains { cleaner.signedIn($0.id) })
             }
             .controlSize(.small)
-            if let t = cleaner.lastNow { Text(t).font(.caption) }
+            if let p = cleaner.prProblem { Text(p).font(.caption).foregroundStyle(Color.warningText) }
+            if let t = cleaner.lastNow, t != cleaner.prProblem { Text(t).font(.caption) }
             if FileManager.default.fileExists(atPath: CloudCleaner.scanFile.path) {
                 Button(L("Show what the last scan saw", "Zeigen, was der letzte Lauf sah")) {
                     NSWorkspace.shared.activateFileViewerSelecting([CloudCleaner.scanFile])
@@ -802,6 +814,13 @@ enum CloudCleanerText {
     static func lastTestRun(_ journal: [CloudCleanerJournalEntry]) -> [CloudCleanerJournalEntry] {
         guard let at = journal.last(where: { $0.action == "would-archive" })?.at else { return [] }
         return journal.filter { $0.action == "would-archive" && $0.at >= at - 600 }
+    }
+    /// What the panel and `deploys claude cleanup` say when pull requests could not be checked; nil when all could.
+    static func prProblem(failed: Bool, unchecked: Int) -> String? {
+        if failed { return L("Pull requests can't be checked (sign in with gh): nothing is archived.", "Pull Requests nicht prüfbar (gh anmelden): nichts wird archiviert.") }
+        guard unchecked > 0 else { return nil }
+        return unchecked == 1 ? L("Pull requests can't be checked (sign in with gh): 1 session stays.", "Pull Requests nicht prüfbar (gh anmelden): 1 Sitzung bleibt.")
+            : L("Pull requests can't be checked (sign in with gh): \(unchecked) sessions stay.", "Pull Requests nicht prüfbar (gh anmelden): \(unchecked) Sitzungen bleiben.")
     }
     static func status(_ s: CloudCleanerState.Account?) -> String {
         guard let s, s.signedIn else { return s?.lastError ?? L("not signed in", "nicht angemeldet") }

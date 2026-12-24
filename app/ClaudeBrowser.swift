@@ -275,6 +275,12 @@ struct ClaudeBrowserView: View {
         return all.first { CloudCleaner.shared.signedIn($0.id) }?.id
     }
 
+    /// `cleanup`'s answer: not ok when nothing happened because pull requests could not be checked. Pure.
+    static func cleanupAnswer(_ entries: [[String: String]], problem: String?) -> [String: Any] {
+        guard let problem else { return ["ok": true, "entries": entries] }
+        return entries.isEmpty ? ["ok": false, "error": problem] : ["ok": true, "entries": entries, "warning": problem]
+    }
+
     func handle(_ req: [String: Any]) async -> [String: Any] {
         if let answer = await SessionLogins.shared.handle(req) { return answer }
         let cleaner = CloudCleaner.shared
@@ -310,7 +316,7 @@ struct ClaudeBrowserView: View {
                 made = await cleaner.runOne(id, test: test)
             } else { made = await cleaner.runAll(test: test) }
             let new = made.map { ["session": $0.session, "title": $0.title, "action": $0.action] }
-            return ["ok": true, "entries": new]
+            return Self.cleanupAnswer(new, problem: cleaner.prProblem)
         case "list":
             guard let id = account(req), cleaner.signedIn(id) else { return ["ok": false, "error": "no signed-in account: deploys claude open, then sign in"] }
             guard let scan = await cleaner.scanOnly(id) else { return ["ok": false, "error": cleaner.state.accounts[id]?.lastError ?? "the page could not be read"] }

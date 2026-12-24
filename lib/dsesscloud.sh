@@ -25,7 +25,7 @@ dsess_cloud_tasks() {  # [{account, id, title, dir, gone}], one per cloud sessio
       done | jq -sc 'group_by(.id) | map({account: .[0].account, id: .[0].id, title: .[0].title, dir: (map(.dir) | map(select(. != "")) | .[0] // ""), gone: any(.gone)})'
 }
 dsess_cloud_refresh() {  # writes the cache; prints it
-  local tasks out dirs d repo prs map='{}' bad='[]' badrepos=" " old
+  local tasks out dirs d repo prs map='{}' bad='[]' badrepos=" " unread='[]' old
   old="$(jq -c '.sessions // []' "$DSESS_CLOUD" 2>/dev/null)" || old='[]'; [ -n "$old" ] || old='[]'
   tasks="$(dsess_cloud_tasks)"
   dirs="$(jq -r '[.[] | select(.gone | not) | .dir] | unique[]' <<<"$tasks")"
@@ -37,11 +37,16 @@ dsess_cloud_refresh() {  # writes the cache; prints it
     case " $seen " in *" $repo "*) continue ;; esac; seen="$seen $repo"
     # Offline, not signed in or a timeout: this repo is not readable. Its sessions keep their old state (marked stale)
     # below; they must never turn into "no PR" because of a missing network.
-    prs="$(cd "$repo" && GH_PROMPT_DISABLED=1 perl -e 'alarm 60; exec @ARGV' gh pr list --state all --limit 500 --json number,state,body 2>/dev/null)" || { badrepos="$badrepos$repo "; bad="$(jq -c --arg d "$d" '. + [$d]' <<<"$bad")"; continue; }
+    prs="$(cd "$repo" && GH_PROMPT_DISABLED=1 perl -e 'alarm 60; exec @ARGV' gh pr list --state all --limit 500 --json number,state,body 2>/dev/null)" || { badrepos="$badrepos$repo "; bad="$(jq -c --arg d "$d" '. + [$d]' <<<"$bad")"; unread="$(jq -c --arg r "${repo##*/}" '. + [$r]' <<<"$unread")"; continue; }
     map="$(jq -c --argjson m "$map" '$m + ([.[] | {n: .number, s: .state, ids: [(.body // "") | scan("claude\\.ai/code/(session_[A-Za-z0-9]+)") | .[0]] | unique}
               | .ids[] as $i | {i: $i, pr: {number: .n, state: .s}}] | group_by(.i) | map({key: .[0].i, value: map(.pr)}) | from_entries)' <<<"$prs" 2>/dev/null)" || true
   done <<<"$dirs"
-  out="$(jq -c --argjson m "$map" --argjson now "$(dsess_now)" --argjson bad "$bad" --argjson old "$old" '{checkedAt: $now, sessions: [.[] | ($m[.id] // []) as $p
+  # unchecked: every session of an unreadable repo, also one never read before (not in .sessions): none of them
+  # may be archived, as an open PR cannot be ruled out. unreadable: those repos' folder names.
+  out="$(jq -c --argjson m "$map" --argjson now "$(dsess_now)" --argjson bad "$bad" --argjson old "$old" --argjson unread "$unread" '{checkedAt: $now,
+    unchecked: [.[] | select((.gone | not) and (.dir as $d | $bad | index($d))) | .id],
+    unreadable: $unread,
+    sessions: [.[] | ($m[.id] // []) as $p
       | if (.gone | not) and (.dir as $d | $bad | index($d)) then (.id as $i | $old | map(select(.id == $i)) | .[0] // empty | . + {stale: true}) else
       {account, id, title, gone, prs: $p, url: ("https://claude.ai/code/" + .id),
          state: (if .gone then "gone" elif ($p | any(.state == "OPEN")) then "open" elif ($p | length) > 0 then "done" else "nopr" end)} end]}' <<<"$tasks")" || return 1
@@ -81,5 +86,6 @@ dsess_cloud() {
   jq -r '"Cloud sessions: \(.totals.done) done (all PRs merged or closed) · \(.totals.open) with an open PR · \(.totals.nopr) without a PR",
     (.sessions[] | select(.state == "done") | "  done  \(.title) — \(.prs | map("#\(.number)") | join(", ")) — \(.url)\(if .stale then " (old state: GitHub was not reachable)" else "" end)"),
     (.sessions[] | select(.state == "nopr") | "  no PR \(.title) — \(.url)\(if .stale then " (old state: GitHub was not reachable)" else "" end)"),
+    ((.unreadable // []) | length) as $u | (if $u > 0 then "Pull requests could not be checked in \($u) repo\(if $u == 1 then "" else "s" end) (gh auth login?): \(.unreadable | join(", "))" else empty end),
     (if .totals.done > 0 then "Archive them in Claude (right-click → Archive), then: deploys desktop-sessions cloud hide <id>" else empty end)' <<<"$v"
 }
