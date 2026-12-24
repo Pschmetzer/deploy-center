@@ -1,0 +1,1 @@
+- Fly.io: a machine that is restarting or being created is shown as building, one in `launch_failed` as failed, and an unknown state no longer counts as ready. Archived machines can be started by a deploy.

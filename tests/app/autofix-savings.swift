@@ -155,10 +155,10 @@ import AppKit
         func live(_ days: Double) -> JournalEntry {
             JournalEntry(at: now.addingTimeInterval(-days * 86400), platform: "vercel", name: "web", result: "live", seconds: nil, detail: nil)
         }
-        expect("no badge yet", Achievements.earned(usd: 0.5, skipped: 99, entries: [live(1)], now: now), [])
+        expect("no badge yet", Achievements.earned(usd: 0.5, skipped: 99, entries: [live(1)], now: now), [] as [Achievements.Badge])
         expect("all three badges", Achievements.earned(usd: 1, skipped: 100, entries: [live(40), live(2)], now: now), Achievements.Badge.allCases)
-        expect("first look says nothing", Achievements.fresh([.firstDollar], already: nil), [])
-        expect("only the new badge", Achievements.fresh([.firstDollar, .cleanMonth], already: ["firstDollar"]), [.cleanMonth])
+        expect("first look says nothing", Achievements.fresh([.firstDollar], already: nil), [] as [Achievements.Badge])
+        expect("only the new badge", Achievements.fresh([.firstDollar, .cleanMonth], already: ["firstDollar"]), [Achievements.Badge.cleanMonth])
     }
     expect("milestones", [5, 10, 99, 100, 1999, 2500].map { SavingsModel.milestone(saved: $0).map { Int($0) } ?? 0 }, [0, 10, 50, 100, 1000, 2000])
     expect("lenient: an empty object is an empty simulation",

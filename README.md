@@ -22,8 +22,8 @@ Works great with Claude Code: let the agent push, you decide what ships.</p>
 
 | | |
 |---|---|
-| <img src="docs/images/main-dark.webp" width="430" alt="Main window in dark mode: projects with commits waiting to go live and the build costs of the last 14 days"><br><sub>What waits to go live, and what builds cost</sub> | <img src="docs/images/details-dark.png" width="430" alt="Details sheet of a project: the commit that is live, CI status and the three commits waiting"><br><sub>Details: what is live, what waits, CI status</sub> |
-| <img src="docs/images/log-dark.webp" width="430" alt="Build log with the first error highlighted, and the Jump to the first error and Copy for Claude buttons"><br><sub>Build log: jump to the first error, copy it for Claude</sub> | <img src="docs/images/settings-dark.png" width="430" alt="Settings, Autofix section: routine, API token, check every 10 minutes, test without sending"><br><sub>Autofix: a failed build becomes a fix PR</sub> |
+| <img src="docs/images/main-dark.webp" width="430" alt="Main window in dark mode: projects with commits waiting to go live and the build costs of the last 14 days"><br><sub>What waits to go live, and what builds cost</sub> | <img src="docs/images/details-dark.webp" width="430" alt="Details sheet of a project: the commit that is live, CI status and the three commits waiting"><br><sub>Details: what is live, what waits, CI status</sub> |
+| <img src="docs/images/log-dark.webp" width="430" alt="Build log with the first error highlighted, and the Jump to the first error and Copy for Claude buttons"><br><sub>Build log: jump to the first error, copy it for Claude</sub> | <img src="docs/images/settings-dark.webp" width="430" alt="Settings, Autofix section: routine, API token, check every 10 minutes, test without sending"><br><sub>Autofix: a failed build becomes a fix PR</sub> |
 | <img src="docs/images/menu-dark.webp" width="300" alt="Menu bar menu: commits waiting per project, Open Deploy Center, Deploy everything with changes"><br><sub>The menu bar: what waits, at a glance</sub> | |
 
 <sub>Demo mode: project names are stand-ins.</sub>
@@ -186,6 +186,13 @@ Which platform should come next? [Vote with an issue](https://github.com/Pschmet
 - **Status-only menu bar apps.** They show deploy status, some for more providers than Deploy Center
   supports. They leave auto-deploy as it is. If you only want to watch builds, they may be all you need.
 
+| You have | Take |
+|---|---|
+| one or two projects | the dashboard toggle |
+| a monorepo on Vercel that builds apps nobody touched | the Ignored Build Step |
+| only the wish to see builds | a status app |
+| many projects, several hosts or agents that push all day | Deploy Center, also together with the Ignored Build Step |
+
 ## FAQ
 
 **What does it cost?** Nothing. You pay your hosts (Vercel, Render, …) for the builds you start, and fewer of them.
@@ -223,7 +230,7 @@ The full list (team, install and integration tests, the public-repo check): [CON
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub or GitLab.
+MIT, see [LICENSE](LICENSE). Writing about it? [CITATION.cff](CITATION.cff) says how to cite it. Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub or GitLab.
 Claude is a trademark of Anthropic; not affiliated.
 
 [Legal notice (Impressum)](https://deploycenter.app/impressum.html) · [Privacy policy](https://deploycenter.app/privacy.html) ([Datenschutz](https://deploycenter.app/datenschutz.html))

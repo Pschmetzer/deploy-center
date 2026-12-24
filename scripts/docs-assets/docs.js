@@ -89,14 +89,12 @@
     heads.forEach(function (h) { io.observe(h); });
   }
 
-  // Search: /docs/search-index.json, loaded on first use.
+  // Search: /docs/search-index.en.json or .de.json, loaded on first use; the other language only when a search finds nothing.
   var q = document.getElementById('q'), list = document.getElementById('results');
   if (!q || !list) return;
   var index = null, loading = null, shown = [], offline = false;
-  // The index holds the English and the German pages: the page's own language comes first, and the messages follow it
-  var DE = document.documentElement.lang === 'de';
+  var DE = document.documentElement.lang === 'de', both = false;
   function T(en, de) { return DE ? de : en; }
-  function own(u) { return (u.indexOf('/de/') === 0) === DE; }
   // "auto-deploy" and "autodeploy", "<project>" and "project" are the same word here: hyphens, angle brackets,
   // backticks and underscores are dropped on both sides; a few words with their other spellings are one group.
   function norm(s) { return s.toLowerCase().replace(/[-_`<>]/g, ''); }
@@ -105,12 +103,14 @@
     for (var i = 0; i < SYNONYMS.length; i++) { if (SYNONYMS[i].indexOf(t) >= 0) return SYNONYMS[i]; }
     return [t];
   }
+  function get(lang) {
+    return fetch('/docs/search-index.' + lang + '.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      return d.map(function (e) { return { e: e, p: norm(e.p), h: norm(e.h), t: norm(e.t) }; });
+    });
+  }
   function load() {
     if (!loading) {
-      loading = fetch('/docs/search-index.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-        offline = false;
-        index = d.map(function (e) { return { e: e, p: norm(e.p), h: norm(e.h), t: norm(e.t) }; });
-      }).catch(function () {
+      loading = get(DE ? 'de' : 'en').then(function (d) { offline = false; index = d; }).catch(function () {
         // not cached as a failure: the next focus asks again (offline, a changed network)
         index = null; loading = null; offline = true;
       });
@@ -160,7 +160,6 @@
         score += s;
       }
       if (x.h.indexOf(whole) >= 0) score += 15;
-      if (own(x.e.u)) score += 6;
       res.push({ x: x, s: score });
     });
     res.sort(function (a, b) { return b.s - a.s; });
@@ -175,6 +174,10 @@
       list.hidden = false; setStatus(T('Search is not available offline', 'Die Suche geht offline nicht')); return;
     }
     shown = search(v);
+    if (!shown.length && index && !both) {
+      both = true;
+      get(DE ? 'en' : 'de').then(function (d) { index = index.concat(d); if (!list.hidden) render(); }, function () { both = false; });
+    }
     // a plain list of links: Tab and the arrow keys move through them, Enter opens one
     list.innerHTML = shown.length ? shown.map(function (r) {
       var title = r.e.h ? r.e.p + ' › ' + r.e.h : r.e.p;
@@ -270,4 +273,74 @@
   });
   box.appendChild(live);
   first.parentNode.insertBefore(box, first);
+})();
+
+// The troubleshooting page: paste an error message, see only the sections that talk about it. The sections with the most
+// words in common stay, best first in the count; an empty field shows the whole page again. Nothing is sent or kept.
+(function () {
+  'use strict';
+  if (!/\/docs\/troubleshooting\/$/.test(location.pathname)) return;
+  var prose = document.querySelector('.prose'), de = document.documentElement.lang === 'de';
+  if (!prose) return;
+  // words that are in every message and say nothing about it
+  var COMMON = ' the and for with you your this that not from has was are der die das und ist mit nicht ein eine von auf den error fehler http https deploys ';
+  function words(s) {
+    return s.toLowerCase().split(/[^a-z0-9äöüß_]+/).filter(function (w, i, all) { return w.length > 2 && COMMON.indexOf(' ' + w + ' ') < 0 && all.indexOf(w) === i; });
+  }
+  // a section: a heading (h2 or h3) and what follows it up to the next one; a row of the overview table counts by itself
+  var parts = [], group = null, cur = null;
+  Array.prototype.slice.call(prose.children).forEach(function (el) {
+    if (el.tagName === 'H2') { group = cur = { els: [el], kids: [], head: el.textContent }; parts.push(cur); }
+    else if (el.tagName === 'H3') { cur = { els: [el], group: group, head: el.textContent }; parts.push(cur); if (group) group.kids.push(cur); }
+    else if (cur) cur.els.push(el);
+  });
+  var rows = prose.querySelectorAll('tbody tr');
+  parts.forEach(function (p) {
+    p.h = words(p.head).join(' ');
+    p.t = p.els.map(function (e) { return e.textContent; }).join(' ').toLowerCase();
+  });
+  var box = document.createElement('p'), lab = document.createElement('label'), q = document.createElement('input'), out = document.createElement('span');
+  box.className = 'finder';
+  lab.htmlFor = 'errtext';
+  lab.textContent = de ? 'Fehlermeldung einfügen' : 'Paste the error message';
+  q.id = 'errtext'; q.type = 'search'; q.autocomplete = 'off'; q.spellcheck = false;
+  q.placeholder = de ? 'zum Beispiel: HTTP 429 (rate limit' : 'for example: HTTP 429 (rate limit';
+  out.setAttribute('role', 'status'); out.setAttribute('aria-live', 'polite');
+  box.appendChild(lab); box.appendChild(q); box.appendChild(out);
+  prose.insertBefore(box, prose.firstChild);
+  function show(p, on) { p.els.forEach(function (e) { e.hidden = !on; }); }
+  function run() {
+    var asked = words(q.value), best = 0;
+    rows.forEach(function (r) { r.hidden = false; });
+    if (!asked.length) {
+      parts.forEach(function (p) { show(p, true); });
+      out.textContent = '';
+      return;
+    }
+    parts.forEach(function (p) {
+      p.s = asked.reduce(function (n, w) { return n + ((' ' + p.h + ' ').indexOf(' ' + w + ' ') >= 0 ? 3 : p.t.indexOf(w) >= 0 ? 1 : 0); }, 0);
+      best = Math.max(best, p.s);
+    });
+    // a long message rarely matches in full: everything within half of the best hit stays
+    var hits = parts.filter(function (p) { return p.s && p.s >= best / 2; });
+    parts.forEach(function (p) { show(p, hits.indexOf(p) >= 0); });
+    // the heading above a section that stays: it says which host this is
+    hits.forEach(function (p) { if (p.group) p.group.els[0].hidden = false; });
+    // in a table that stays, the rows without any of the words go
+    rows.forEach(function (r) {
+      var t = r.textContent.toLowerCase();
+      r.hidden = !asked.some(function (w) { return t.indexOf(w) >= 0; });
+    });
+    out.textContent = hits.length ? hits.length + (de ? (hits.length === 1 ? ' Abschnitt passt' : ' Abschnitte passen') : (hits.length === 1 ? ' section matches' : ' sections match'))
+      : de ? 'Kein Abschnitt passt. Versuch weniger Wörter.' : 'No section matches. Try fewer words.';
+  }
+  q.addEventListener('input', run);
+  // a link in the page to a hidden section: show everything, or the click leads nowhere
+  window.addEventListener('hashchange', function () {
+    var t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (t && t.hidden) { q.value = ''; run(); t.scrollIntoView(); }
+  });
+  // ?q=…: a link with the message in it
+  var given = new URLSearchParams(location.search).get('q');
+  if (given) { q.value = given.slice(0, 300); run(); }
 })();

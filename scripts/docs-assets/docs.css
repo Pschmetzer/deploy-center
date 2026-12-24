@@ -153,6 +153,11 @@ footer a{color:var(--muted)}
   .brand{font-size:0;gap:0}
   .search kbd{display:none}
 }
+.finder{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg2);padding:14px 16px}
+.finder label{font-weight:600}
+.finder input{flex:1 1 260px;min-width:0;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.finder span{flex-basis:100%;color:var(--muted);font-size:14px}
+.finder span:empty{display:none}
 @media print{.top,.side,.toc,.copy,.theme,footer{display:none}.layout{display:block}}
 
 /* Windows high contrast and "more contrast": keep borders, links and focus visible */

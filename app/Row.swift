@@ -437,7 +437,8 @@ struct Row: View {
     enum KeyFigure: Equatable { case failed, waiting, unknown, lastDeploy, never }
     static func keyFigure(_ i: Item) -> KeyFigure {
         // The same rule as the widget (`Item.failed`): the newest attempt counts, not only production.
-        if i.lastAt != nil, look(i.lastState ?? "") == .failed || i.lastFailed { return .failed }
+        // A first deploy that failed has no `lastAt` yet and counts too.
+        if i.anyFailure { return .failed }
         if i.hasNewCommits { return .waiting }
         if i.headUnknown { return .unknown }
         return i.lastAt == nil ? .never : .lastDeploy
@@ -720,6 +721,16 @@ struct Row: View {
                 }
             }
             .help((failed ? L("The last build failed", "Der letzte Build ist fehlgeschlagen") + "\n" : "") + lastDeployHelp(at))
+        } else if item.anyFailure {
+            HStack(spacing: 4) {
+                Label(L("First deploy failed", "Erster Deploy fehlgeschlagen"), systemImage: "xmark.circle.fill")
+                    .font(.caption).foregroundStyle(Color.red)
+                if let showLog {
+                    Button(action: showLog) { Image(systemName: "text.alignleft").font(.caption2) }
+                        .buttonStyle(.borderless).help(L("Show the build log of the failed deploy", "Build-Log des fehlgeschlagenen Deploys zeigen"))
+                        .accessibilityLabel(L("Build log", "Build-Log"))
+                }
+            }
         } else {
             Text(L("Never deployed", "Noch nie deployt")).font(.caption).foregroundStyle(.secondary)
         }

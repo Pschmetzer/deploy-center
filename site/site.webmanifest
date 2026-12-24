@@ -12,6 +12,12 @@
   "theme_color": "#0b0d12",
   "icons": [
     {
+      "src": "/img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
       "src": "/img/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
@@ -43,6 +49,20 @@
     {
       "name": "Docs",
       "url": "/docs/getting-started/"
+    }
+  ],
+  "categories": [
+    "developer",
+    "productivity",
+    "utilities"
+  ],
+  "screenshots": [
+    {
+      "src": "/img/app-dark-1800.webp",
+      "sizes": "1800x1144",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "The Mac app: what waits on Vercel and Render"
     }
   ]
 }
