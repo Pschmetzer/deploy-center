@@ -845,6 +845,9 @@ struct ProjectDetail: View {
                        "Erreichbar bei \(decimal(up * 100)) % von \(plural(checks.count, "Prüfung", "Prüfungen")) nach Deploys (30 Tage, dieser Mac)"))
                     .font(.caption).foregroundStyle(up < 0.99 ? Color.warningText : .secondary)
             }
+            if let slow = SiteLog.p95(checks) {
+                Text(L("95 % of the answers within \(slow) ms", "95 % der Antworten in höchstens \(slow) ms")).font(.caption).foregroundStyle(.secondary)
+            }
             SiteHourBar(checks: checks)
             SiteShotButton(project: Store.key(item))
             Toggle(L("Roll back if the check fails", "Zurückrollen, wenn der Check fehlschlägt"),

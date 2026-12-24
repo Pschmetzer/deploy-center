@@ -11,6 +11,10 @@ import Security
     r9aWriteLevel()
     r9aBackup()
     r9aWeekHistory()
+    let answers = (1...20).map { SiteLog.Check(t: Double($0), ok: true, ms: $0 * 10) }
+    expect("p95: the 19th of 20 answers", SiteLog.p95(answers) ?? 0, 190)
+    expect("p95: one answer", SiteLog.p95([answers[0]]) ?? 0, 10)
+    expect("p95: nothing measured", SiteLog.p95([]) == nil, true)
     expect("allow one hour: the call", Store.allowHourArgs(item(named: "shop")) ?? [], ["autodeploy", "allow", "vercel", "shop", "1"])
     expect("allow one hour: never a name read as an option", Store.allowHourArgs(item(named: "--all")) == nil, true)
     expect("digest: the same title is counted",
