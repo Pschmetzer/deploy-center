@@ -1144,7 +1144,9 @@ struct MenuBarContent: View {
         SpeedMenuSection()
         UpdateMenuSection()
         if tipOn {
-            let tip = Tips.entry(failed: failedRows.count, backlog: SpeedWatch.shared.status?.backlog ?? 0, speedOn: SpeedWatch.shared.status?.on == true)
+            let week = Tips.firstWeek(start: UserDefaults.standard.object(forKey: Tips.firstDayKey) as? Date, hasCheckPath: store.healthPathCount > 0,
+                                      hasBudget: UserDefaults.standard.double(forKey: "monthlyBudget") > 0, autoOn: store.allItems.filter(\.auto).count)
+            let tip = Tips.entry(failed: failedRows.count, backlog: SpeedWatch.shared.status?.backlog ?? 0, speedOn: SpeedWatch.shared.status?.on == true, firstWeek: week)
             if let action = tip.action {
                 // A tip about something the app can do shows it: the window opens and does it.
                 Button(L("Tip: ", "Tipp: ") + tip.text) { openMain(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Tips.run(action) } }

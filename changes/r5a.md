@@ -9,3 +9,4 @@
 - iPhone: "Check now" on the widget and in Control Center reads your projects without opening the app.
 - iPhone: a savings widget for the lock screen and home screen ("≈ $41 saved since 1 Dec").
 - `deploys project-budget set group:<name> 15` puts one monthly warning line on all members of a group, for a client.
+- In the first seven days the menu's tip names a step this Mac has not taken yet (check path, budget, auto-deploy).
