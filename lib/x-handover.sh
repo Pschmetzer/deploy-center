@@ -63,7 +63,7 @@ handover_from() {
   open="$(failing_open_prs "$(failing_unignored "$open")")" || return 1
   jq -cRs --argjson now "$1" --argjson hours "$2" --argjson win "$3" --argjson fail "$open" "$INSIGHTS_JQ"'
     ($now - $hours * 3600) as $since
-    | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now) ] as $all
+    | [ split("\n")[] | fromjson? | select(type == "object") | select(prmerge_failed | not) | . + {t: ts} | select(.t != null and .t <= $now) ] as $all
     | ($fail.projects | map({project, failedAt, detail, ack})) as $open
     | ($all | map(select(.t >= $since)) | sort_by(-.t)) as $l
     | { hours: $hours,

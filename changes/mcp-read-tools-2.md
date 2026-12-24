@@ -1,0 +1,1 @@
+- MCP server: seven more read-only tools: Sentry setup, page speed (vitals), provider status pages, repeated failures, why the last days were expensive, build spikes, and what went live before an incident.

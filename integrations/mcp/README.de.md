@@ -317,6 +317,13 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_window()` | `deploys window next --json` | Jetzt offen oder zu, und die nächste Änderung. Nur lesend. |
 | `deploys_outages(days?, project?, open?)` | `deploys outages --json` | Ausfälle mit Beginn, Ende und Dauer; `open` für die, die noch andauern. Nur lesend. |
 | `deploys_failing(unacked?)` | `deploys failing --json` | Was gerade fehlschlägt, aus dem Journal, offline. Nur lesend. |
+| `deploys_sentry_list()` | `deploys sentry list --json` | Welche Projekte ihre Deploys an Sentry melden. Nur lesend. |
+| `deploys_vitals(project, runs?)` | `deploys vitals <Projekt> --json` | Lighthouse jetzt gegen die gespeicherte Messung: was schlechter wurde. Speichert nichts. |
+| `deploys_provider_status(all?)` | `deploys provider-status --json` | Störungen bei einem Hoster oder GitHub jetzt, von deren Statusseiten. Nur lesend, als nicht vertrauenswürdige Daten gerahmt. |
+| `deploys_repeat_failures(times?, days?)` | `deploys repeat-failures --json` | Projekte, die mehrmals hintereinander gleich fehlschlugen. Nur lesend, als nicht vertrauenswürdige Daten gerahmt. |
+| `deploys_why_expensive(days?)` | `deploys why-expensive --json` | Die drei größten Ursachen der Build-Minuten der letzten Tage. Nur lesend. |
+| `deploys_spikes(days?)` | `deploys spikes --json` | Tage, an denen ein Projekt weit öfter baute als üblich. Nur lesend. |
+| `deploys_since_incident(when, project?, hours?, offline?)` | `deploys since-incident <Zeitpunkt> --json` | Was vor einer Fehlermeldung live ging. Nur lesend, als nicht vertrauenswürdige Daten gerahmt. |
 | `deploys_share(demo?, offline?)` | `deploys share` | Was scheitert und was wartet als ein maskierter Markdown-Block für Chat oder Ticket; `demo` ersetzt die Namen. Nur lesend. |
 | `deploys_rollback_prs(project, to?)` | `deploys rollback-prs <project> --json` | Die Pull Requests, die ein Rollback wieder herausnähme. PR-Titel, als Daten markiert. Nur lesend: rollt nichts zurück. |
 | `deploys_error_kind(project)` | `deploys error-kind <project> --json` | Die Art des neuesten Build-Fehlers nach festen Regeln, mit der üblichen Lösung. Die Logzeile, als Daten markiert. Nur lesend. |

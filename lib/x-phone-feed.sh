@@ -60,7 +60,7 @@ pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets|h
 # just after midnight stays on its day.
 pf_local_from() {
   local ccs="${3:-}"; [ -n "$ccs" ] || ccs='{}'
-  jq -cRs --argjson now "$1" --argjson rate "$2" --argjson cc "$ccs" '
+  jq -cRs --argjson now "$1" --argjson rate "$2" --argjson cc "$ccs" "$PRMERGE_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def r2: . * 100 | round / 100;
     def ended: .result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled";
@@ -70,7 +70,7 @@ pf_local_from() {
     def center($n): $cc[$n] // ([$cc | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $n | startswith($p))]
       | max_by(.key | length) | .value?) // null;
     ($now | dayno) as $today | ($today - 13) as $start
-    | [split("\n")[] | fromjson? | select(type == "object" and (.platform | IN("cli", "claude", "disk") | not) and ended) | . + {t: ts}
+    | [split("\n")[] | fromjson? | select(type == "object" and (.platform | IN("cli", "claude", "disk") | not) and ended) | select(prmerge_failed | not) | . + {t: ts}
         | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $today - 29)
         | {d, t, ok: (.result == "live" or .result == "forced"), failed: (.result == "failed"),
            name: ((.name // "") | tostring | .[0:80]), platform: ((.platform // "") | tostring | ascii_downcase),

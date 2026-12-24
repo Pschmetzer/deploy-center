@@ -53,7 +53,7 @@ recur_autofix() {
 # recur_journal <project>: earlier failures with a detail, each with the start that went live after it, from the journal.
 recur_journal() {
   local jf; jf="$(journal_all_file)"; [ -s "$jf" ] || return 0
-  jq -c --arg p "${1#*:}" 'select(type == "object" and (.name // "") == $p)' "$jf" 2>/dev/null | jq -sc '
+  jq -cR --arg p "${1#*:}" 'fromjson? | select(type == "object" and (.name // "") == $p)' "$jf" 2>/dev/null | jq -sc '
     sort_by(.at) | . as $l | to_entries[] | select(.value.result == "failed" and ((.value.detail // "") | length) > 12) | .key as $i | .value as $f
     | ([$l[($i + 1):][] | select(.result == "live" or ((.result == "other") and ((.detail // "") | test("^Started"))))][0]) as $ok
     | select($ok != null)
@@ -83,7 +83,7 @@ recur_line() {
   fi
   if [ -z "$l" ]; then
     jf="$(journal_all_file)"
-    [ ! -s "$jf" ] || l="$(jq -c --arg p "$p" 'select(type == "object" and (.name // "") == $p and .result == "failed")' "$jf" 2>/dev/null | tail -n 1 | jq -r '.detail // empty' 2>/dev/null)" || l=""
+    [ ! -s "$jf" ] || l="$(jq -cR --arg p "$p" 'fromjson? | select(type == "object" and (.name // "") == $p and .result == "failed")' "$jf" 2>/dev/null | tail -n 1 | jq -r '.detail // empty' 2>/dev/null)" || l=""
   fi
   if [ -z "$l" ] && [ "${2:-0}" != 1 ]; then
     l="$("$SELF" error-kind "$1" --json 2>/dev/null | jq -r '.line // empty' 2>/dev/null)" || l=""

@@ -360,6 +360,20 @@ jobs:
         run: /bin/bash tests/cli-deploy-safety-tests.sh
       - name: Forecast, status, costs and triggers count right
         run: /bin/bash tests/cli-right-figures-tests.sh
+      - name: Second batch of left-over CLI fixes
+        run: /bin/bash tests/cli-backlog-b-tests.sh
+      - name: A damaged journal line hides nothing
+        run: /bin/bash tests/cli-damaged-journal-tests.sh
+      - name: Reports say what was not read
+        run: /bin/bash tests/cli-honest-reports-tests.sh
+      - name: A failed pull request merge is no failed deploy
+        run: /bin/bash tests/cli-journal-prmerge-tests.sh
+      - name: A forced group deploy journals each member by its own window
+        run: /bin/bash tests/deploy-group-tests.sh
+      - name: verify names the Sentry issues that are new since the deploy
+        run: /bin/bash tests/sentry-verify-tests.sh
+      - name: Incident timeline
+        run: /bin/bash tests/x-incident-timeline-tests.sh
       - name: Journal archive tests
         run: /bin/bash tests/journal-archive-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
@@ -747,6 +761,20 @@ jobs:
         run: bash tests/cli-deploy-safety-tests.sh
       - name: Forecast, status, costs and triggers count right
         run: bash tests/cli-right-figures-tests.sh
+      - name: Second batch of left-over CLI fixes
+        run: bash tests/cli-backlog-b-tests.sh
+      - name: A damaged journal line hides nothing
+        run: bash tests/cli-damaged-journal-tests.sh
+      - name: Reports say what was not read
+        run: bash tests/cli-honest-reports-tests.sh
+      - name: A failed pull request merge is no failed deploy
+        run: bash tests/cli-journal-prmerge-tests.sh
+      - name: A forced group deploy journals each member by its own window
+        run: bash tests/deploy-group-tests.sh
+      - name: verify names the Sentry issues that are new since the deploy
+        run: bash tests/sentry-verify-tests.sh
+      - name: Incident timeline
+        run: bash tests/x-incident-timeline-tests.sh
       - name: Journal archive tests
         run: bash tests/journal-archive-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
