@@ -7,3 +7,4 @@
 - `deploys where` says when Vercel cannot be reached instead of "not logged in".
 - Under the log of a failed build: when this error came before and what helped then.
 - iPhone: "Check now" on the widget and in Control Center reads your projects without opening the app.
+- iPhone: a savings widget for the lock screen and home screen ("≈ $41 saved since 1 Dec").

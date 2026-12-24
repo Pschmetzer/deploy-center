@@ -8,6 +8,9 @@ struct DeploySnapshot: Codable, Equatable {
         let before: Double   // average build cost a day before auto-deploy was turned off
         let after: Double    // and since, whole days only
         var month: Double { max(0, before - after) * 30 }
+        /// What the ledger says was saved in all, and since which day ("yyyy-MM-dd"); nil without a whole figure.
+        var total: Double? = nil
+        var since: String? = nil
     }
     struct Project: Codable, Equatable, Identifiable {
         enum Status: String, Codable { case waiting, building, failed }

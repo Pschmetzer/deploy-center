@@ -26,8 +26,11 @@ extension PhoneStore {
         let sorted = rows.sorted { (order[$0.status] ?? order.count, -$0.prs, $0.name) < (order[$1.status] ?? order.count, -$1.prs, $1.name) }
         // The saving is the Mac app's figure (handed over with the keys, a month's worth); without it the widget hides the line (IDEEN-12 C37).
         let saving: DeploySnapshot.Saving? = {
-            guard !demo, !ignoreLink, let m = linked?.savingPerMonth, m > 0 else { return nil }
-            return .init(before: m / 30, after: 0)
+            guard !demo, !ignoreLink else { return nil }
+            let m = max(0, linked?.savingPerMonth ?? 0)
+            let total = feed?.savings.flatMap { $0.complete == true && ($0.usd ?? 0) >= 1 ? $0.usd : nil }
+            guard m > 0 || total != nil else { return nil }
+            return .init(before: m / 30, after: 0, total: total, since: feed?.savings?.since)
         }()
         let byPlatform = DeploySnapshot.platformCounts(rows) { name in
             let mine = projects.filter { $0.provider.rawValue == name }
