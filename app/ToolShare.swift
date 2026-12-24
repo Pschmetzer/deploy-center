@@ -20,7 +20,10 @@ final class ToolShare: @unchecked Sendable {
     }
     /// A call after which an older read may be out of date.
     static func changes(_ args: [String], stdin: String?) -> Bool {
-        stdin != nil || args.contains("--yes") || !(args.contains("--json") || args.last == "json")
+        if stdin != nil || args.contains("--yes") { return true }
+        if args.contains("--json") || args.last == "json" || args.contains("--version") { return false }
+        // The follow-up polls (every 6 s) only read; they must not make the running reads outdated.
+        return !(args.count == 2 && args[1] == "status" && ["vercel", "render"].contains(args[0]))
     }
 
     private struct Run {

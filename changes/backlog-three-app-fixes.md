@@ -1,0 +1,1 @@
+- Mac app: status polls (`vercel status`, `render status`) and `--version` no longer outdate running reads; "Copy unreleased commits" shows "Reading releases …" at once and reads GitHub once; the "A check needs you" alarm no longer fires on chat titles (phrases count only on login and check paths).
