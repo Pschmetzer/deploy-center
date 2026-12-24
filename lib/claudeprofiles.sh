@@ -159,6 +159,8 @@ prs_profiles_main() {
     add|login)
       cp_name_ok "${2:-}" || die_usage "deploys prs claude $1 <name> (letters, digits, - and _)"
       [ "$1" = login ] || [ ! -d "$d/$2" ] || die "An account named $2 is there already: deploys prs claude login $2"
+      # Before the folder exists: without the CLI the sign-in cannot run, and a second `add` would say "there already".
+      [ -n "$(sc_claude_bin)" ] || die "The Claude Code CLI is not installed: npm i -g @anthropic-ai/claude-code, then deploys prs claude $1 $2"
       mkdir -p "$d/$2" && chmod 700 "$d" "$d/$2"
       if [ "${3:-}" = --no-open ]; then printf '%s\n' "$d/$2"; return 0; fi   # the app opens its own sign-in window
       cp_terminal_login "$d/$2"
