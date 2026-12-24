@@ -23,9 +23,10 @@ enum SettingsTransfer {
         return out
     }
     /// The script's export with the app's options added; nil when it is not a settings document.
-    static func merged(_ export: Data, preferences: [String: Any], patterns: [ErrorPatterns.Saved] = [], marks: CarriedMarks = .init()) -> Data? {
+    static func merged(_ export: Data, preferences: [String: Any], patterns: [ErrorPatterns.Saved] = [], marks: CarriedMarks = .init(), presets: [TaskPreset] = []) -> Data? {
         guard var doc = document(export) else { return nil }
         doc[prefsKey] = preferences
+        if !presets.isEmpty, let d = try? JSONEncoder().encode(presets), let list = try? JSONSerialization.jsonObject(with: d) { doc[presetsKey] = list }
         if !marks.isEmpty { doc[CarriedMarks.field] = marks.json }
         if !patterns.isEmpty { doc[patternsKey] = patterns.map { ["needle": $0.needle, "title": $0.title, "command": $0.command] } }
         return try? JSONSerialization.data(withJSONObject: doc, options: [.prettyPrinted, .sortedKeys])
@@ -81,6 +82,21 @@ enum SettingsTransfer {
             return ErrorPatterns.Saved(needle: needle, title: title, command: c.trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }
+    /// The presets of the Daily Tasks window (UserDefaults, JSON).
+    static let presetsKey = "taskPresets"
+    static func savedPresets(_ d: UserDefaults = .standard) -> [TaskPreset] {
+        d.data(forKey: presetsKey).flatMap { try? JSONDecoder().decode([TaskPreset].self, from: $0) } ?? []
+    }
+    /// The presets of a file that have every field, an id, a name and a time of day; at most 100.
+    static func presets(_ data: Data) -> [TaskPreset] {
+        guard let list = document(data)?[presetsKey] as? [[String: Any]] else { return [] }
+        return list.prefix(100).compactMap { o -> TaskPreset? in
+            guard let d = try? JSONSerialization.data(withJSONObject: o), let p = try? JSONDecoder().decode(TaskPreset.self, from: d),
+                  !p.id.isEmpty, !p.name.isEmpty, p.at.range(of: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$", options: .regularExpression) != nil,
+                  (p.step ?? 1) > 0, (p.days ?? []).allSatisfy({ (1...7).contains($0) }) else { return nil }
+            return p
+        }
+    }
     /// Imported patterns first; a saved one with the same text is replaced; at most 100 stay.
     static func mergedPatterns(saved: [ErrorPatterns.Saved], imported: [ErrorPatterns.Saved]) -> [ErrorPatterns.Saved] {
         let needles = Set(imported.map(\.needle))
@@ -103,6 +119,10 @@ enum SettingsTransfer {
                          "Gemerkte Fehlermuster (\(pats.count)); ein Muster kann einen Befehl tragen, den du an einer Fehlerkarte starten kannst, prüfe sie:"))
             out += pats.map { $0.command.isEmpty ? "\($0.needle) → \($0.title)" : "\($0.needle) → \($0.title) [\($0.command)]" }
         }
+        let tasks = presets(data)
+        if !tasks.isEmpty {
+            out.append(L("Daily task presets (\(tasks.count)): ", "Vorlagen der täglichen Aufgaben (\(tasks.count)): ") + tasks.map(\.name).joined(separator: ", "))
+        }
         let m = CarriedMarks(json: document(data)?[CarriedMarks.field])
         if !m.isEmpty {
             out.append(L("Added to this Mac: \(m.notes.count) notes, \(m.pinned.count) pins, \(m.colors.count) colors of projects.",
@@ -120,6 +140,11 @@ enum SettingsTransfer {
         let pats = patterns(data)
         if !pats.isEmpty, let enc = try? JSONEncoder().encode(mergedPatterns(saved: ErrorPatterns.saved(d), imported: pats)) {
             d.set(enc, forKey: patternsKey)
+        }
+        let tasks = presets(data)
+        if !tasks.isEmpty {
+            let ids = Set(tasks.map(\.id))
+            if let enc = try? JSONEncoder().encode(savedPresets(d).filter { !ids.contains($0.id) } + tasks) { d.set(enc, forKey: presetsKey) }
         }
         return set.count
     }
@@ -171,7 +196,7 @@ struct SettingsTransferSection: View {
             defer { busy = false }
             do {
                 let out = try await Tool.run(["settings", "export"], timeout: 60)
-                guard let data = SettingsTransfer.merged(out, preferences: SettingsTransfer.preferences(), patterns: ErrorPatterns.saved(), marks: CarriedMarks.saved()) else {
+                guard let data = SettingsTransfer.merged(out, preferences: SettingsTransfer.preferences(), patterns: ErrorPatterns.saved(), marks: CarriedMarks.saved(), presets: SettingsTransfer.savedPresets())else {
                     fail(L("The script's export could not be read.", "Der Export des Skripts ist nicht lesbar.")); return
                 }
                 try PrivateFile.write(data, to: url)
