@@ -136,7 +136,8 @@ sched_every() {
     shift
   done
   require_write "schedule every"
-  # One automatic deploy at a time: the interval one replaces the daily one (its skipped days go with it).
+  # One automatic deploy at a time: the interval one replaces the daily one. The skipped days (schedule-skip.json) stay:
+  # sched_skip_now holds the interval job back on them too.
   job_on "$EVERY_LABEL" "$s" DeployCenter-every deploy-changed --yes ${extra[@]+"${extra[@]}"}
   if [ -f "$CONFIG_DIR/schedule.json" ]; then sched_named_all_off; job_off "app.deploycenter.daily" >/dev/null; rm -f "$CONFIG_DIR/schedule.json"; echo "The daily deploy is off; the interval one replaces it."; fi
   jq -n --argjson m "$((s / 60))" --args '{minutes:$m, args:$ARGS.positional}' -- ${extra[@]+"${extra[@]}"} | atomic_write "$(sched_every_file)" || die "Could not write $(sched_every_file)"
@@ -243,8 +244,11 @@ schedule_main() {
       local n=1 dates
       case "${3:-}" in "") ;; --days) case "${4:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of runs, 1 to 31" ;; esac; n="$4" ;; *) die "Usage: deploys schedule skip-next [--days N] | skip-clear" ;; esac
       [ "$n" -le 31 ] || die_usage "--days takes a number of runs, 1 to 31"
-      [ -f "$sf" ] || die "The daily deploy is off: there is nothing to skip (deploys schedule daily)"
-      dates="$(sched_run_dates "$sf" "$n")" || die "$sf could not be read"
+      if [ -f "$sf" ]; then dates="$(sched_run_dates "$sf" "$n")" || die "$sf could not be read"
+      elif [ -f "$(sched_every_file)" ]; then
+        # Interval only: it runs every day, so the next n days from today are the ones to skip.
+        dates="$(jq -nr --arg d "$(now_parts | awk '{print $NF}')" --argjson n "$n" '($d + "T12:00:00Z" | fromdateiso8601) as $t | range(0; $n) | ($t + . * 86400) | strftime("%Y-%m-%d")')" || die "Could not work out the days"
+      else die "No automatic deploy is on: there is nothing to skip (deploys schedule daily, or every)"; fi
       require_write "schedule skip-next"
       json_keep "$(sched_skip_file)"
       jq -n --argjson old "$(sched_skip_load)" --arg new "$dates" '{dates:(($old + ($new | split("\n") | map(select(. != "")))) | unique)}' | atomic_write "$(sched_skip_file)" || die "Could not write $(sched_skip_file)"
@@ -267,7 +271,7 @@ schedule_main() {
       else
         jq -n --argjson old "$(sched_skip_load)" --arg w "$want" '{dates:(($old + ($w | split("\n") | map(select(. != "")))) | unique)}' | atomic_write "$(sched_skip_file)" || die "Could not write $(sched_skip_file)"
         echo "The daily deploy skips $(printf '%s' "$want" | paste -sd ',' - | sed 's/,/, /g')$([ -f "$sf" ] || echo ' once it is on (deploys schedule daily)'). Undo: deploys schedule skip <date> --undo"
-        [ ! -f "$(sched_every_file)" ] || echo "Note: the interval deploy (deploys schedule every) is on and does not skip any day; stop it with: deploys schedule every off"
+        [ ! -f "$(sched_every_file)" ] || echo "Note: the interval deploy (deploys schedule every) skips these days too."
       fi ;;
     skip-clear) rm -f "$(sched_skip_file)"; echo "No day is skipped." ;;
     ""|status)
