@@ -1140,6 +1140,7 @@ struct MenuBarContent: View {
             }
             Divider()
         }
+        MenuBarProjectActions(store: store, rows: changed + failedRows.filter { f in !changed.contains { $0.id == f.id && $0.platform == f.platform } }, openMain: openMain)
         if w.openPRs > 0 {
             Text(L("\(plural(w.openPRs, "PR", "PRs")) still open", "\(plural(w.openPRs, "PR", "PRs")) noch offen"))
         }
