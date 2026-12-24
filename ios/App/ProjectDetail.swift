@@ -90,7 +90,7 @@ struct ProjectDetail: View {
                     Button { Task { await store.followBuild(p) } } label: { Label(L("Follow the build", "Build verfolgen"), systemImage: "eye") }
                 }
                 if store.buildId(p) != nil && (p.building || store.running[p.key].map { !["rollback", "starting", "service"].contains($0) } == true) {
-                    Button(role: .destructive) { confirmCancel = true } label: {
+                    Button(role: .destructive) { Haptics.warning(); confirmCancel = true } label: {
                         Label(L("Cancel the build …", "Build abbrechen …"), systemImage: "stop.circle")
                     }
                 }
