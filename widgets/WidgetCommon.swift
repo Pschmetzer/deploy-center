@@ -98,6 +98,7 @@ extension DeploySnapshot {
                   "\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(waitingPRs == 1 ? "wartet" : "warten") in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))")
         if building > 0 { s += w(", \(building) building", ", \(building) im Bau") }
         if failed > 0 { s += w(", \(failed) failed", ", \(failed) fehlgeschlagen") }
+        if unknownCount > 0 { s += ", " + w.unknownState(unknownCount) }
         // The saving line is drawn in the layout, so VoiceOver (which reads only this sentence) must say it too.
         if let sv = saving, sv.after < sv.before { s += w(", about \(money(sv.month, w)) a month saved", ", etwa \(money(sv.month, w)) im Monat gespart") }
         // The "Demo" mark is hidden from VoiceOver with the rest of the header: say it here.
@@ -164,6 +165,10 @@ struct StatusLine: View {
             if snap.failed > 0 {
                 Label("\(snap.failed)", systemImage: "xmark.octagon.fill").badText()
                     .accessibilityLabel(w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys")))
+            }
+            if snap.unknownCount > 0 {
+                Label("\(snap.unknownCount)", systemImage: "questionmark.circle.fill").foregroundStyle(.secondary)
+                    .accessibilityLabel(w.unknownState(snap.unknownCount))
             }
         }
         .font(.caption2.weight(.semibold)).labelStyle(.titleAndIcon)

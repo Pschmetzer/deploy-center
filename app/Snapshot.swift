@@ -127,13 +127,15 @@ extension Store {
             return DeploySnapshot.Project(name: r.name, platform: r.platform, status: r.status, commits: r.commits, prs: r.prs, since: r.since,
                                           message: neutral ? nil : f.message.map { Demo.scrub($0, items: all) }, autofix: r.autofix)
         }
-        return DeploySnapshot(at: Date(), demo: Demo.on, waitingProjects: w.projects, waitingCommits: w.commits,
+        var snap = DeploySnapshot(at: Date(), demo: Demo.on, waitingProjects: w.projects, waitingCommits: w.commits,
                               waitingPRs: w.prs, building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: Self.counts(rows), saving: snapshotSaving,
                               projects: shown, language: isGerman ? "de" : "en",
                               nextScheduled: Self.nextScheduled(german: isGerman),
                               today: makeToday(failed: rows.filter { $0.status == .failed }),
                               autopilot: makeAutopilot(), freezeUntil: DeployWindowConfig.load().closedUntil())
+        snap.unknownOn = all.filter { $0.headUnknown && !isHidden($0) }.map(\.platform.rawValue)
+        return snap
     }
 
     /// The daily deploy (`deploys schedule daily`): its file and its launchd job. Read only; this starts nothing.

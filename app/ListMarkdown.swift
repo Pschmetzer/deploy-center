@@ -9,6 +9,7 @@ enum ListMarkdown {
         switch Row.keyFigure(i) {
         case .failed: return L("failed", "fehlgeschlagen")
         case .waiting: return L("changes waiting", "Änderungen warten")
+        case .unknown: return L("state unknown", "Stand unbekannt")
         case .lastDeploy: return L("live", "live")
         case .never: return L("never deployed", "nie deployt")
         }

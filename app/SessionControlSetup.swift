@@ -5,7 +5,7 @@ import SwiftUI
 /// Three steps with the commands to copy, instead of one sentence that only names the option.
 struct SessionControlSetup: View {
     /// Nil where the view around it reloads by itself.
-    var reload: (() async -> Void)? = nil
+    var reload: (@MainActor () async -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

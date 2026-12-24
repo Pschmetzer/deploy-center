@@ -105,7 +105,7 @@ struct WaitingIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         let s = try await IntentStore.ready()
         let rows = s.allItems.filter { s.isWaiting($0) }.sorted { ($0.pendingCommits ?? 0) > ($1.pendingCommits ?? 0) }
-        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: IntentText.waiting(rows) + IntentStore.asOf(s)))
+        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: IntentText.waiting(rows, doubt: s.liveDoubt()) + IntentStore.asOf(s)))
     }
 }
 

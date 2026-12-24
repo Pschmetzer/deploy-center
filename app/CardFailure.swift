@@ -25,7 +25,7 @@ extension Tool {
 struct CardFailure: View {
     let text: String
     let why: String
-    let retry: () async -> Void
+    let retry: @MainActor () async -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {

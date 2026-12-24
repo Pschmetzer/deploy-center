@@ -112,6 +112,8 @@ struct VercelProject: Decodable {
     /// The id of a finished production build that does not serve yet.
     let staged: String?
     let paused: Bool?
+    /// Why the branch state is not known (`Lax.unknownWhy`).
+    let unknownWhy: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
@@ -130,6 +132,7 @@ struct VercelProject: Decodable {
         headMsg = l.str("headMsg")
         lastSha = l.str("lastSha")
         headSha = l.str("headSha")
+        unknownWhy = l.unknownWhy(repo: l.str("repo"), head: l.str("headSha") != nil || l.num("headAt") != nil)
         changed = l.bool("changed")
         pendingCommits = Item.int(l.num("pendingCommits"))
         pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
@@ -170,6 +173,7 @@ struct RenderService: Decodable {
     let triggeredSha: String?; let phase: String?
     /// Why a deploy that built failed at start ("oom (exit 134)", "crash (exit 1)", "health-check …"); Render only.
     let failReason: String?
+    let unknownWhy: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
@@ -191,6 +195,7 @@ struct RenderService: Decodable {
         headMsg = l.str("headMsg")
         lastSha = l.str("lastSha")
         headSha = l.str("headSha")
+        unknownWhy = l.unknownWhy(repo: l.str("repo"), head: l.str("headSha") != nil || l.num("headAt") != nil)
         changed = l.bool("changed")
         pendingCommits = Item.int(l.num("pendingCommits"))
         pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
@@ -227,6 +232,7 @@ protocol ProjectRow {
     var latestId: String? { get }; var latestSha: String? { get }
     var openPRsPartial: Bool? { get }; var budgetLow: Bool? { get }; var partial: Bool? { get }
     var fetchWarn: String? { get }
+    var unknownWhy: String? { get }
     var triggeredSha: String? { get }; var phase: String? { get }
 }
 extension VercelProject: ProjectRow {}
@@ -246,7 +252,7 @@ extension ProjectRow {
              latestState: latestState, latestId: latestId, latestSha: latestSha,
              openPRsPartial: openPRsPartial ?? false, budgetLow: budgetLow ?? false, partial: partial ?? false,
              fetchWarn: fetchWarn.flatMap { $0.isEmpty ? nil : $0 },
-             triggered: triggeredSha.map { !$0.isEmpty } ?? false)
+             triggered: triggeredSha.map { !$0.isEmpty } ?? false, unknownWhy: unknownWhy)
     }
 }
 
@@ -408,6 +414,8 @@ struct Item: Identifiable {
     var paused = false
     /// A deploy hook: `lastSha`/`lastMsg` are what was asked for when it fired, not what is live.
     var triggered = false
+    /// Set when the git host did not say where the branch stands: see `headUnknown`.
+    var unknownWhy: String? = nil
     var selected = false
     var state: RunState = .idle
     var startedAt: Date? = nil

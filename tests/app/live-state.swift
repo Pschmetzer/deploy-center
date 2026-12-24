@@ -1,0 +1,26 @@
+// App tests: when "everything is live" may be said (app/LiveState.swift). Called from tests/app/main.swift.
+
+import Foundation
+
+@MainActor func suite_live_state() {
+    let json = #"[{"name":"shop","repo":"acme/shop","ref":"main","changed":false,"lastSha":"abc","lastAt":1000,"lastState":"READY","headError":"not logged in to GitHub (gh auth login)"},{"name":"docs","repo":"acme/docs","ref":"main","headSha":"abc","headAt":1,"changed":false},{"name":"raw","noRepo":"no git repo"},{"name":"nogh","repo":"acme/nogh","ref":"main","paused":true}]"#
+    let rows = ((try? decodeLossy(VercelProject.self, from: Data(json.utf8), label: "test")) ?? [])
+        .map { $0.item(id: $0.name, platform: .vercel, detail: "", note: nil, link: nil, latestState: nil) }
+    guard rows.count == 4 else { expect("unknown: rows read", rows.count, 4); return }
+    expect("unknown: only a row whose head could not be read", rows.map(\.headUnknown), [true, false, false, false])
+    expect("unknown: not shown as up to date", Row.keyFigure(rows[0]), Row.KeyFigure.unknown)
+    expect("unknown: not live on the wall", WallTile.of(rows[0]), WallTile.unknown)
+    expect("unknown: the next step is named", rows[0].unknownText.contains("gh auth login"), true)
+    expect("unknown: the status says it", IntentText.status(rows[0]).contains(rows[0].unknownText), true)
+    expect("unknown: a missing branch asks for its name", Item.unknownStep("the repo or branch is not on GitHub, or this login cannot see it").contains("SSO"), true)
+
+    let st = Store()
+    st.items[.vercel] = rows
+    let doubt = st.liveDoubt() ?? ""
+    expect("unknown: not all live, and which project", doubt.contains("shop"), true)
+    expect("unknown: another platform's list is not touched", st.liveDoubt([.render]) == nil, true)
+    expect("unknown: the summary says it", waitingSummary(Store.Waiting(), doubt: doubt), doubt)
+    expect("unknown: Siri says it", IntentText.waiting([], doubt: doubt), doubt + ".")
+    expect("unknown: the spoken summary says it", Speech.summary(waiting: 0, failed: 0, running: 0, doubt: doubt), doubt + ".")
+    expect("unknown: the widgets are told", st.makeSnapshot().unknownOn ?? [], ["Vercel"])
+}

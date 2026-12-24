@@ -37,6 +37,7 @@ extension PhoneStore {
                               catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max(), macState: macState)
         snap.role = Roles.current().role.rawValue    // the widget shows a lock where this role does not deploy
+        snap.unknownOn = projects.filter(\.unknown).map(\.provider.rawValue)
         // Every row, so the filtered widget finds any project; only a very long list is cut.
         return snap.capped() ?? snap
     }

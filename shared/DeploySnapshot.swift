@@ -85,6 +85,10 @@ struct DeploySnapshot: Codable, Equatable {
     /// Projects whose live deploy is the newest commit and healthy ("12 projects up to date"). Nil from the Mac, from
     /// older apps and when not counted. Last and optional.
     var upToDate: Int? = nil
+    /// One platform name for each project whose branch state could not be read: "nothing waits" would not be true for
+    /// them. Nil from older apps. Last and optional.
+    var unknownOn: [String]? = nil
+    var unknownCount: Int { unknownOn?.count ?? 0 }
     /// When the most recent project went live ("Last deployed 2 h ago"). Nil when unknown. Last and optional.
     var liveAt: Date? = nil
     /// Every planned deploy ahead (deploy windows, timers, `deploy-at`), oldest first, for the change calendar
@@ -199,7 +203,8 @@ struct DeploySnapshot: Codable, Equatable {
             s.failed = c?.failed ?? projects.filter { $0.platform == platform && $0.status == .failed }.count
             s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
         }
-        if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0 }
+        if let platform { s.unknownOn = unknownOn?.filter { $0 == platform } }
+        if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.unknownOn = nil }
         // Judged by the filtered numbers: a platform listed in full is not cut because another one is.
         s.cutShort = s.listsAll ? nil : true
         return s
