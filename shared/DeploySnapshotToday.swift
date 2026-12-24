@@ -112,3 +112,19 @@ extension DeploySnapshot {
         }
     }
 }
+
+extension DeploySnapshot {
+    /// The next scheduled deploy still ahead of `date`: a time in the past is not "next".
+    func upcomingRun(at date: Date) -> NextRun? { nextScheduled.flatMap { $0.at > date ? $0 : nil } }
+
+    /// All planned deploys still ahead of `date`, soonest first, each once, at most `limit`: the list when the
+    /// snapshot has one, else `nextScheduled` alone (older apps).
+    func upcomingRuns(at date: Date, limit: Int = 50) -> [NextRun] {
+        var seen = Set<String>(), out: [NextRun] = []
+        for r in (scheduled ?? nextScheduled.map { [$0] } ?? []).sorted(by: { $0.at < $1.at }) where r.at > date {
+            if seen.insert("\(r.name)|\(r.platform)|\(r.at.timeIntervalSince1970)").inserted { out.append(r) }
+            if out.count == limit { break }
+        }
+        return out
+    }
+}

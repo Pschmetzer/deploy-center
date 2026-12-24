@@ -17,9 +17,22 @@ struct IsLiveReport: Decodable, Equatable {
         return try? JSONDecoder().decode(IsLiveReport.self, from: data)
     }
 
+    /// A pasted GitHub link to a pull request or a commit, as what `deploys is-live` takes: "#42" or the
+    /// commit, and the repo the link names. Anything else comes back as typed, without a repo. Pure.
+    static func target(_ q: String) -> (what: String, repo: String?) {
+        let s = q.trimmingCharacters(in: .whitespaces)
+        guard let u = URL(string: s.contains("://") ? s : "https://" + s), u.host?.lowercased() == "github.com" else { return (s, nil) }
+        let p = u.pathComponents.filter { $0 != "/" }
+        guard p.count >= 4 else { return (s, nil) }
+        let repo = p[0] + "/" + p[1]
+        if p[2] == "pull" { return ("#" + p[3], repo) }
+        if p[2] == "commit" { return (p[3], repo) }
+        return (s, nil)
+    }
+
     /// Whether a palette query can be asked: a commit (7 to 40 hex characters) or "#<number>". Pure.
     static func askable(_ q: String) -> Bool {
-        let s = q.trimmingCharacters(in: .whitespaces)
+        let s = target(q).what
         if s.hasPrefix("#") { return s.count > 1 && s.dropFirst().allSatisfy(\.isNumber) && s.count <= 8 }
         return (7...40).contains(s.count) && s.allSatisfy(\.isHexDigit) && s.contains(where: \.isNumber)
     }
@@ -37,9 +50,12 @@ struct IsLiveReport: Decodable, Equatable {
         return ("\(what): " + parts.joined(separator: "; "), waits.isEmpty)
     }
 
+    /// `--repo owner/name` for a pasted link: a bare "#42" is ambiguous across repos.
+    static func repoArgs(_ query: String) -> [String] { target(query).repo.map { ["--repo", $0] } ?? [] }
+
     @MainActor static func ask(_ store: Store, _ query: String) async {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        let a = await Tool.answer(["is-live", q, "--json", "--exit-zero"], timeout: 90)
+        let q = target(query).what
+        let a = await Tool.answer(["is-live", q, "--json", "--exit-zero"] + repoArgs(query), timeout: 90)
         guard let r = parse(a.data) else {
             store.show(Store.Toast(text: Tool.failure(L("Could not tell whether \(q) is live. In the terminal: deploys is-live \(q)",
                                                         "Ob \(q) live ist, ließ sich nicht sagen. Im Terminal: deploys is-live \(q)"), a.why), ok: false))
@@ -51,14 +67,13 @@ struct IsLiveReport: Decodable, Equatable {
 
     /// Whether a query is a pull request ("#42"), for "the way of #42" (`deploys pr-lead`). Pure.
     static func isPullRequest(_ q: String) -> Bool {
-        let s = q.trimmingCharacters(in: .whitespaces)
-        return askable(s) && s.hasPrefix("#")
+        askable(q) && target(q).what.hasPrefix("#")
     }
 
     /// Copies a pull request's way (opened → merged → live per project) as Markdown, from `deploys pr-lead`.
     @MainActor static func copyWay(_ store: Store, _ query: String) async {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        let a = await Tool.answer(["pr-lead", q, "--markdown"], timeout: 60)
+        let q = target(query).what
+        let a = await Tool.answer(["pr-lead", q, "--markdown"] + repoArgs(query), timeout: 60)
         guard let d = a.data, let text = String(data: d, encoding: .utf8), !text.isEmpty else {
             store.show(Store.Toast(text: Tool.failure(L("Could not trace \(q). In the terminal: deploys pr-lead \(q)", "\(q) ließ sich nicht verfolgen. Im Terminal: deploys pr-lead \(q)"), a.why), ok: false))
             return

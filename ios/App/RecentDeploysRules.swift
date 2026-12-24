@@ -30,6 +30,13 @@ enum RecentDeploys {
     }
 
     /// The overview is shown only when there is something in it.
+    /// The builds running now, for "who is working on what". `shown` is how a person's name appears (initials when authors are hidden).
+    static func running(_ read: [(project: String, records: [DeployRecord])], shown: (String) -> String) -> [TeamDaily.Running] {
+        read.flatMap { s in
+            s.records.filter { PhoneProject.buildingStates.contains($0.state.lowercased()) }
+                .map { TeamDaily.Running(project: s.project, env: "Production", starter: $0.creator.map(shown), since: $0.at) }
+        }
+    }
     static func glanceWorthShowing(live: Int, failed: Int, waiting: Int) -> Bool { live + failed + waiting > 0 }
 
     /// "Today · 6 deploys · 2 failed", "Wed, 16 Dec · 1 deploy".

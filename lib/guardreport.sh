@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# lib/guardreport.sh — the guard's history and `deploys guard report`. Sourced by deploys; uses GUARD_HISTORY, GUARD_ACTIONS, CONFIG_DIR, atomic_write.
+# lib/guardreport.sh — the guard's history and `deploys guard report`. Sourced by deploys; uses GUARD_HISTORY, GUARD_ACTIONS, GUARD_NOW, enabled_providers, meta_flag, meta_str, provider_on, ad_list_any, CONFIG_DIR, atomic_write.
 
 # guard_history_add: the "off" actions of this run (GUARD_ACTIONS) into the history, which keeps 90 days. Never stops the guard.
 guard_history_add() {
@@ -57,4 +57,48 @@ revoke_main() {
   # Only what nothing else allows any more (guard_run checks every allowance).
   guard_run "" "$plat" "$name" || rc=1
   return "$rc"
+}
+# The guard command: one run, its result kept for `guard status`, a notification when it acted.
+guard_main() {
+  local dry="$1" first=false rc=0 names
+  log_rotate DeployCenter-guard
+  if [ -z "$dry" ] && [ "$(guard_state | jq '.firstRunPending == true')" = true ]; then dry=1; first=true; fi
+  guard_run "$dry" || rc=1
+  # What failed last time: the same failures again (Netlify waiting for its netlify.toml line)
+  # are not notified every 30 minutes, only a change is.
+  local before; before="$(guard_state | jq -r '[(.lastActions // [])[] | select(.action == "failed" or .action == "error") | "\(.platform)\(if .project then " " + .project else "" end)"] | sort | join(", ")')"
+  guard_state | jq --argjson t "$(date +%s)" --argjson a "$GUARD_ACTIONS" --argjson d "$([ -n "$dry" ] && echo true || echo false)" \
+    --argjson no "$GUARD_NOT_OFFABLE" '. + {lastRun:$t, lastDry:$d, lastActions:$a, notOffable:$no} | del(.firstRunPending)' | guard_save
+  [ -n "$dry" ] || guard_history_add
+  names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "off" or .action == "wouldOff") | "\(.platform) \(.project)\(if .reason then " (" + .reason + ")" else "" end)"] | join(", ")')"
+  if [ "$first" = true ]; then
+    af_notify "Auto-deploy guard is on. First run, nothing changed. ${names:+From the next run it turns off: $names}"
+  elif [ -n "$dry" ]; then [ -n "$names" ] || echo "guard (dry run): nothing to turn off."
+  elif [ -n "$names" ]; then af_notify "Auto-deploy guard: turned auto-deploy off for $names."
+  fi
+  names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "failed" or .action == "error") | "\(.platform)\(if .project then " " + .project else "" end)"] | sort | join(", ")')"
+  local why; why="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "failed" or .action == "error") | .error // empty][0] // ""' | af_mask 2>/dev/null | cut -c1-80)"
+  [ -z "$names" ] || [ "$names" = "$before" ] || af_notify "Auto-deploy guard: could not check or switch $names${why:+ ($why)}. See: deploys guard status"
+  return "$rc"
+}
+
+# Switched-on hosts without caps.off (Railway, Heroku ...): the guard cannot turn them off, so it says how many projects still build on push.
+GUARD_NOT_OFFABLE='[]'
+guard_not_offable() {
+  local p n label out='[]'
+  for p in $(enabled_providers); do
+    meta_flag "$p" off && continue
+    provider_on "$p" || continue
+    n="$(ad_list_any "$p" 2>/dev/null | jq -r '[.[] | select(.auto)] | length' 2>/dev/null)" || n=""
+    case "$n" in ''|*[!0-9]*) n=null ;; esac
+    label="$(meta_str "$p" label 2>/dev/null)"; [ -n "$label" ] || label="$p"
+    out="$(jq -c --arg p "$p" --arg l "$label" --argjson n "$n" '. + [{platform:$p, label:$l, building:$n}]' <<<"$out")"
+  done
+  GUARD_NOT_OFFABLE="$out"; : "$GUARD_NOT_OFFABLE"   # read by deploys
+}
+
+# One line of GUARD_ACTIONS, at the time guard_run started (GUARD_NOW).
+guard_act() {  # guard_act <platform> <project> <action> [<error>] [<reason>]
+  GUARD_ACTIONS="$(echo "$GUARD_ACTIONS" | jq -c --argjson t "${GUARD_NOW:-0}" --arg pl "$1" --arg p "$2" --arg a "$3" --arg e "${4:-}" --arg r "${5:-}" \
+    '. + [{at:$t, platform:$pl, project:(if $p == "" then null else $p end), action:$a, error:(if $e == "" then null else $e end), reason:(if $r == "" then null else $r end)}]')"
 }

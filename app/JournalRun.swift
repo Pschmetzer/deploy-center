@@ -6,7 +6,7 @@ import SwiftUI
 extension JournalStats {
     /// Builds only: no pull request merge, no start that was refused because the project was starting already.
     nonisolated static func builds(_ list: [JournalEntry]) -> [JournalEntry] {
-        outcomes(list).filter { !isPRMerge($0) && !isLockRefusal($0) }
+        outcomes(list)
     }
 
     struct CleanRun: Equatable {

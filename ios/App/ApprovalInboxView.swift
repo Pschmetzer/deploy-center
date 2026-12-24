@@ -156,7 +156,9 @@ struct ApprovalInboxView: View {
 
     private var myClients: [String] { myClientLines.split(separator: "\n").map(String.init) }
     private var state: ApprovalInboxState { store.inbox }
-    private var shown: [ApprovalInbox.Entry] { ApprovalInbox.filtered(state.entries, onlyMine: onlyMine, clients: myClients) }
+    private var shown: [ApprovalInbox.Entry] {
+        ApprovalInbox.sorted(ApprovalInbox.filtered(state.entries, onlyMine: onlyMine, clients: myClients), now: state.at ?? Date())
+    }
     private var knownClients: [String] {
         let labels = Tenants.labels()
         return Array(Set(store.projects.compactMap { store.client($0, labels: labels) } + state.entries.flatMap(\.clients) + myClients)).sorted()

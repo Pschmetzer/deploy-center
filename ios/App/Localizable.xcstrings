@@ -172,6 +172,40 @@
         }
       }
     },
+    "My approvals": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Freigaben"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My approvals"
+          }
+        }
+      }
+    },
+    "The pull requests that wait for your approval, as text.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Pull Requests, die auf deine Freigabe warten, als Text."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The pull requests that wait for your approval, as text."
+          }
+        }
+      }
+    },
     "Live today": {
       "extractionState": "manual",
       "localizations": {

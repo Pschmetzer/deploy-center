@@ -2763,31 +2763,12 @@ ad_platforms() {
 # guard_run <dry> [<platform>|all] [<name>|*]: auto-deploy off wherever it is on and not allowed.
 # Sets GUARD_ACTIONS (JSON). Returns 1 when a platform could not be read or a switch failed.
 GUARD_ACTIONS='[]'
-# Switched-on hosts without caps.off (Railway, Heroku ...): the guard cannot turn them off, so it says how many projects still build on push.
-GUARD_NOT_OFFABLE='[]'
-guard_not_offable() {
-  local p n label out='[]'
-  for p in $(enabled_providers); do
-    meta_flag "$p" off && continue
-    provider_on "$p" || continue
-    n="$(ad_list_any "$p" 2>/dev/null | jq -r '[.[] | select(.auto)] | length' 2>/dev/null)" || n=""
-    case "$n" in ''|*[!0-9]*) n=null ;; esac
-    label="$(meta_str "$p" label 2>/dev/null)"; [ -n "$label" ] || label="$p"
-    out="$(jq -c --arg p "$p" --arg l "$label" --argjson n "$n" '. + [{platform:$p, label:$l, building:$n}]' <<<"$out")"
-  done
-  GUARD_NOT_OFFABLE="$out"
-}
-# One line of GUARD_ACTIONS, at the time guard_run started (GUARD_NOW).
-guard_act() {  # guard_act <platform> <project> <action> [<error>] [<reason>]
-  GUARD_ACTIONS="$(echo "$GUARD_ACTIONS" | jq -c --argjson t "${GUARD_NOW:-0}" --arg pl "$1" --arg p "$2" --arg a "$3" --arg e "${4:-}" --arg r "${5:-}" \
-    '. + [{at:$t, platform:$pl, project:(if $p == "" then null else $p end), action:$a, error:(if $e == "" then null else $e end), reason:(if $r == "" then null else $r end)}]')"
-}
 # guard_why <platform> <name>: why it is switched off: an allowance that ended since the last run (GUARD_EXPIRED: its keys), or auto-deploy turned on again.
 GUARD_EXPIRED=""
 guard_why() { case " $GUARD_EXPIRED " in *" $1:$2 "*|*" $1:* "*|*" * "*) echo "its allowance ended" ;; *) echo "auto-deploy was on and no allowance covers it" ;; esac; }
 guard_run() {
   local dry="$1" sp="${2:-all}" sn="${3:-*}" now rc=0 plat list name id err out
-  now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"
+  now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"; : "$GUARD_NOW"   # read by guard_act (lib/guardreport.sh)
   guard_not_offable
   GUARD_EXPIRED="$(allow_read | jq -r --argjson t "$now" '[to_entries[] | select(.value <= $t and .value > ($t - 86400)) | .key] | join(" ")')"
   # A one-time allowance whose build has started is over (not in a dry run, which changes nothing).
@@ -2847,30 +2828,6 @@ guard_schedule_on() {
   guard_state | jq '.firstRunPending = true' | guard_save
 }
 guard_schedule_off() { job_off "$GUARD_LABEL"; }
-
-# The guard command: one run, its result kept for `guard status`, a notification when it acted.
-guard_main() {
-  local dry="$1" first=false rc=0 names
-  log_rotate DeployCenter-guard
-  if [ -z "$dry" ] && [ "$(guard_state | jq '.firstRunPending == true')" = true ]; then dry=1; first=true; fi
-  guard_run "$dry" || rc=1
-  # What failed last time: the same failures again (Netlify waiting for its netlify.toml line)
-  # are not notified every 30 minutes, only a change is.
-  local before; before="$(guard_state | jq -r '[(.lastActions // [])[] | select(.action == "failed" or .action == "error") | "\(.platform)\(if .project then " " + .project else "" end)"] | sort | join(", ")')"
-  guard_state | jq --argjson t "$(date +%s)" --argjson a "$GUARD_ACTIONS" --argjson d "$([ -n "$dry" ] && echo true || echo false)" \
-    --argjson no "$GUARD_NOT_OFFABLE" '. + {lastRun:$t, lastDry:$d, lastActions:$a, notOffable:$no} | del(.firstRunPending)' | guard_save
-  [ -n "$dry" ] || guard_history_add
-  names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "off" or .action == "wouldOff") | "\(.platform) \(.project)\(if .reason then " (" + .reason + ")" else "" end)"] | join(", ")')"
-  if [ "$first" = true ]; then
-    af_notify "Auto-deploy guard is on. First run, nothing changed. ${names:+From the next run it turns off: $names}"
-  elif [ -n "$dry" ]; then [ -n "$names" ] || echo "guard (dry run): nothing to turn off."
-  elif [ -n "$names" ]; then af_notify "Auto-deploy guard: turned auto-deploy off for $names."
-  fi
-  names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "failed" or .action == "error") | "\(.platform)\(if .project then " " + .project else "" end)"] | sort | join(", ")')"
-  local why; why="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "failed" or .action == "error") | .error // empty][0] // ""' | af_mask 2>/dev/null | cut -c1-80)"
-  [ -z "$names" ] || [ "$names" = "$before" ] || af_notify "Auto-deploy guard: could not check or switch $names${why:+ ($why)}. See: deploys guard status"
-  return "$rc"
-}
 
 # allow/revoke take <platform|all> <project>|--all. Prints "<key>\t<platform or all>\t<name or *>".
 ad_scope() {
@@ -4184,9 +4141,9 @@ case "${1:-} ${2:-}" in
                   running:([$r[] | select(.status!="completed")] | length)} end' 2>/dev/null || true)"
     # A failing gh (pipefail) after jq already printed must not leave two values: one JSON value or null.
     { [ -n "$checks" ] && jq -e 'type == "object" or . == null' >/dev/null 2>&1 <<<"$checks"; } || checks=null
-    open="$(gh pr list -R "$repo" --state open --limit 50 --json number,title,author,isDraft,updatedAt,url,statusCheckRollup 2>"$dt/open.err" \
+    open="$(gh pr list -R "$repo" --state open --limit 50 --json number,title,author,isDraft,updatedAt,url,statusCheckRollup,reviewDecision 2>"$dt/open.err" \
       | jq '[.[] | {number, title, author:.author.login, bot:(.author.is_bot // (.author.login | test("\\[bot\\]|dependabot|renovate"))),
-                    draft:.isDraft, updatedAt, url,
+                    draft:.isDraft, updatedAt, url, approved:(.reviewDecision == "APPROVED"),
                     ci:(.statusCheckRollup // [] | map(.conclusion // .state // "") | map(ascii_upcase)
                         | if length == 0 then "none" elif any(. == "FAILURE" or . == "ERROR" or . == "TIMED_OUT") then "failed"
                           elif any(. == "" or . == "PENDING" or . == "IN_PROGRESS" or . == "QUEUED") then "running" else "passed" end)}]' 2>/dev/null)" || { open='[]'; openerr="$(grep -v '^[[:space:]]*$' "$dt/open.err" | tail -n 1 | cut -c1-200 || true)"; openerr="${openerr:-the open pull requests could not be read}"; }

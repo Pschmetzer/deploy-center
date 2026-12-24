@@ -10,7 +10,7 @@ import Foundation
     expect("counter total", MenuBarSummary.counter(.total, waiting: 3, failed: 2, backlog: nil, freeBytes: nil) ?? "", "5")
     expect("counter total none", MenuBarSummary.counter(.total, waiting: 0, failed: 0, backlog: nil, freeBytes: nil) == nil, true)
     expect("counter backlog", MenuBarSummary.counter(.backlog, waiting: 0, failed: 0, backlog: 21, freeBytes: nil) ?? "", "21")
-    expect("free space under a gigabyte keeps a decimal", MenuBarSummary.freeText(400_000_000), "0.4 GB")
+    expect("free space under a gigabyte keeps a decimal", MenuBarSummary.freeText(400_000_000), L("0.4 GB", "0,4 GB"))
     expect("free space of many gigabytes is whole", MenuBarSummary.freeText(120_000_000_000), "120 GB")
     expect("failover is no failure", Item.isFailureState("failover"), false)
     expect("build_failed is a failure", Item.isFailureState("build_failed"), true)
@@ -40,5 +40,12 @@ import Foundation
     d.removePersistentDomain(forName: testSuite("r33-focus"))
 
     expect("tip for a failed deploy", Tips.entry(failed: 1, backlog: 0, speedOn: false).action == .search("is:failed"), true)
+    let start = Date(timeIntervalSince1970: 1_000_000)
+    let first = Tips.firstWeek(start: start, hasCheckPath: false, hasBudget: false, autoOn: 0, on: start)
+    let next = Tips.firstWeek(start: start, hasCheckPath: false, hasBudget: false, autoOn: 0, on: start.addingTimeInterval(86_400))
+    expect("first week: a step, another the next day", first != nil && next != nil && first?.text != next?.text, true)
+    expect("first week: over after seven days", Tips.firstWeek(start: start, hasCheckPath: false, hasBudget: false, autoOn: 3, on: start.addingTimeInterval(8 * 86_400)) == nil, true)
+    expect("first week: nothing open, no step", Tips.firstWeek(start: start, hasCheckPath: true, hasBudget: true, autoOn: 0, on: start) == nil, true)
+    expect("first week: not without a noted start", Tips.firstWeek(start: nil, hasCheckPath: false, hasBudget: false, autoOn: 1) == nil, true)
     expect("tip for a backlog", Tips.entry(failed: 0, backlog: 40, speedOn: false).text.contains("40"), true)
 }

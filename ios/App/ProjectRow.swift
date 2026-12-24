@@ -21,7 +21,7 @@ struct Summary: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let c = SummaryCounts(store.projects, hidden: hidden)
+        let c = SummaryCounts(store.projects, hidden: hidden, stale: store.stale)
         Group {
             if let good = c.allGood {
                 // Four zeros say nothing: one good line instead (ui 188).

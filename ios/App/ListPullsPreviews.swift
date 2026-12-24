@@ -124,12 +124,12 @@ private struct SearchWhenLong: ViewModifier {
 }
 
 /// An address to open inside the app (Safari view): back to the list with one swipe.
-private struct InAppLink: Identifiable {
+struct InAppLink: Identifiable {
     let url: URL
     var id: String { url.absoluteString }
 }
 
-private struct SafariView: UIViewControllerRepresentable {
+struct SafariView: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}

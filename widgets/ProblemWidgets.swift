@@ -63,7 +63,7 @@ struct OutagesView: View {
             Header(snap: snap, date: date, compact: true)
             if bad.isEmpty && snap.failures(stale: snap.isStale(at: date)) == .unknown {
                 Spacer(minLength: 0)
-                Label(w("Out of date: open the app", "Veraltet: App öffnen"), systemImage: "clock.badge.exclamationmark")
+                Label(snap.failureLine(stale: snap.isStale(at: date)), systemImage: "clock.badge.exclamationmark")
                     .font(.callout.weight(.medium)).warnText()
                 Spacer(minLength: 0)
             } else if bad.isEmpty && snap.failed > 0 {
@@ -96,6 +96,7 @@ struct OutagesView: View {
                                 if p.autofix == true {
                                     Label(w("Autofix is on it", "Autofix ist dran"), systemImage: "wrench.and.screwdriver").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                                 }
+                                if let o = p.owner { Label(o, systemImage: "person").font(.caption2).foregroundStyle(.secondary).lineLimit(1).privacySensitive() }
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -189,7 +190,7 @@ struct ProblemsView: View {
             if bad.isEmpty && snap.failures(stale: snap.isStale(at: date)) == .unknown {
                 // An old snapshot cannot say that nothing failed.
                 Spacer(minLength: 0)
-                Label(w("Out of date: open the app", "Veraltet: App öffnen"), systemImage: "clock.badge.exclamationmark")
+                Label(snap.failureLine(stale: snap.isStale(at: date)), systemImage: "clock.badge.exclamationmark")
                     .font(.callout.weight(.medium)).warnText()
                 Spacer(minLength: 0)
             } else if bad.isEmpty {

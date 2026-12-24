@@ -40,7 +40,7 @@ enum HistoryRows {
     static func rollbackText(records: [DeployRecord]?, target: DeployRecord, unlock: String, now: Date = Date()) -> String {
         let title = target.title.map { shortTitle($0) } ?? ""
         var out = (title.isEmpty ? L("This deploy", "Dieser Deploy") : L("\"\(title)\"", "„\(title)“"))
-            + L(" goes live again. Asks for \(unlock).", " geht wieder live. Fragt nach \(unlock).")
+            + L(" goes live again.", " geht wieder live.")
         if let n = records.flatMap({ HistoryInsight.rollbackSpan($0, target: target.id) }), n > 0 {
             out += " " + plural(n, ("newer deploy is then no longer live.", "neuerer Deploy ist dann nicht mehr live."),
                                 ("newer deploys are then no longer live.", "neuere Deploys sind dann nicht mehr live."))
@@ -48,7 +48,7 @@ enum HistoryRows {
         if HistoryInsight.oldTarget(target, now: now), let d = ageDays(target, now: now) {
             out += L(" It is \(d) days old: check the database and the APIs it uses.", " Er ist \(d) Tage alt: Datenbank und genutzte Schnittstellen prüfen.")
         }
-        return out
+        return out + L(" Asks for \(unlock).", " Fragt nach \(unlock).")
     }
 
     /// What the search field offers before anything is typed: states and the newest commits.
@@ -66,6 +66,32 @@ enum HistoryRows {
     }
 
     /// An SF Symbol per state, so the state reads without colour.
+    /// The filter or the period leaves no row.
+    static func nothingShown(_ f: HistoryFilter) -> String {
+        switch f {
+        case .all: return L("No deploys in this period", "Keine Deploys in diesem Zeitraum")
+        case .failed: return L("No failed deploys", "Keine fehlgeschlagenen Deploys")
+        case .live: return L("No deploy went live", "Kein Deploy ging live")
+        case .canceled: return L("No canceled deploys", "Keine abgebrochenen Deploys")
+        }
+    }
+
+    /// "Today · 4 deploys, 1 failed"; the year only when it is not this one.
+    static func dayTitle(_ d: HistoryInsight.Day, now: Date = Date(), calendar: Calendar = .current, locale: Locale = appLocale) -> String {
+        var name = HistoryInsight.undatedTitle
+        if let day = d.day {
+            if calendar.isDate(day, inSameDayAs: now) { name = L("Today", "Heute") }
+            else if let y = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: y) { name = L("Yesterday", "Gestern") }
+            else {
+                let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated)
+                name = day.formatted(calendar.isDate(day, equalTo: now, toGranularity: .year) ? style : style.year())
+            }
+        }
+        var out = name + " · " + plural(d.items.count, ("deploy", "Deploy"), ("deploys", "Deploys"))
+        if d.failed > 0 { out += ", " + L("\(d.failed) failed", "\(d.failed) fehlgeschlagen") }
+        return out
+    }
+
     static func stateIcon(_ r: DeployRecord) -> String {
         let s = r.state.lowercased()
         if r.failed { return "xmark.circle" }

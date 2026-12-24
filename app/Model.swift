@@ -122,9 +122,12 @@ struct VercelProject: Decodable {
     let paused: Bool?
     /// Why the branch state is not known (`Lax.unknownWhy`).
     let unknownWhy: String?
+    /// The folder of the repo the project builds from ("apps/web"); nil for the whole repo.
+    let rootDir: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
+        rootDir = l.str("rootDir")
         guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "VercelProject without name")) }
         staged = l.str("staged")
         stagedChecks = l.str("stagedChecks")
@@ -183,9 +186,12 @@ struct RenderService: Decodable {
     /// Why a deploy that built failed at start ("oom (exit 134)", "crash (exit 1)", "health-check …"); Render only.
     let failReason: String?
     let unknownWhy: String?
+    /// The folder of the repo the service builds from; nil for the whole repo.
+    let rootDir: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
+        rootDir = l.str("rootDir")
         guard let id = l.str("id"), !id.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without id")) }
         self.id = id
         guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without name")) }
@@ -269,6 +275,10 @@ struct Costs: Decodable {
     struct Day: Decodable, Identifiable { let day: String; let total: Double; let build: Double; var id: String { day } }
     struct Project: Decodable { let name: String; let build: Double; let builds: Int? }
     let days: [Day]; let projects: [Project]; let offDay: String?; let buildsComplete: Bool?
+    /// Days whose charges could not be read: left out of `days`, not $0.
+    var missingDays: Int? = nil
+    /// Not one day could be read: nothing to show, a failed read and not $0.00.
+    var unread: Bool { days.isEmpty && (missingDays ?? 0) > 0 }
     /// The cost per day before auto-deploy went off, kept on this Mac (see `Store.loadExtras`):
     /// two weeks after `offDay` the window of `costs 14` no longer holds a day before it.
     struct Baseline: Codable, Equatable { let offDay: String; let perDay: Double; let days: Int }
@@ -279,7 +289,7 @@ struct Costs: Decodable {
         var id: String { day + service + (project ?? "") }
     }
     var spikes: [Spike]? = nil
-    private enum CodingKeys: String, CodingKey { case days, projects, offDay, buildsComplete, spikes }
+    private enum CodingKeys: String, CodingKey { case days, projects, offDay, buildsComplete, spikes, missingDays }
 
     /// What one build of a project cost on average, only when every build of the week was counted.
     func perBuild(_ name: String) -> Double? {
@@ -309,15 +319,27 @@ struct Details: Decodable {
     struct Checks: Decodable { let total: Int; let failed: Int; let running: Int }
     struct OpenPR: Decodable, Identifiable {
         let number: Int; let title: String; let author: String?; let bot: Bool?; let draft: Bool; let updatedAt: String; let url: String; let ci: String
+        /// GitHub's review says approved; nil from a script or host that does not tell.
+        var approved: Bool? = nil
+        /// Green, approved and no draft: worth merging before the deploy.
+        var mergeReady: Bool { !draft && ci == "passed" && approved == true }
         var id: Int { number }
     }
     let commits: [Commit]; let files: Int; let additions: Int; let deletions: Int; let risky: [String]
     let onlyBots: Bool; let compareUrl: String?; let checks: Checks?; let open: [OpenPR]
+    /// Why the commits or the open pull requests could not be read: their empty list is then "not read", never "none".
+    var compareError: String? = nil
+    var openError: String? = nil
+    var complete: Bool { compareError == nil && openError == nil }
+    static func unread(_ what: String, _ why: String) -> String { what + " " + LogTools.maskSecrets(why) }
 }
 
 /// What waits to go live, scored by the script (`deploys risk`): green, yellow or red, and why.
 struct Risk: Decodable, Equatable {
-    struct Reason: Decodable, Equatable { let kind: String; let level: String; let files: [String]?; let text: String }
+    struct Reason: Decodable, Equatable {
+        let kind: String; let level: String; let files: [String]?; let text: String
+        var tables: [String]? = nil   // the tables a migration's added SQL touches
+    }
     let level: String; let reasons: [Reason]; let files: Int?; let lines: Int?
     var isRed: Bool { level == "red" }
 
@@ -325,7 +347,9 @@ struct Risk: Decodable, Equatable {
     func text(_ r: Reason) -> String {
         let f = (r.files ?? []).prefix(3).joined(separator: ", ") + ((r.files?.count ?? 0) > 3 ? " …" : "")
         switch r.kind {
-        case "migrations": return L("Database migrations: ", "Datenbank-Migrationen: ") + f
+        case "migrations":
+            let t = (r.tables ?? []).joined(separator: ", ")
+            return L("Database migrations: ", "Datenbank-Migrationen: ") + f + (t.isEmpty ? "" : L(" (tables: \(t))", " (Tabellen: \(t))"))
         case "lockfile": return L("Dependencies changed: ", "Abhängigkeiten geändert: ") + f
         case "runtime": return L("Runtime version changed: ", "Laufzeitversion geändert: ") + f
         case "env": return L("Environment files: ", "Umgebungsdateien: ") + f

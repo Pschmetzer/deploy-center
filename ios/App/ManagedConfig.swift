@@ -22,6 +22,7 @@ struct ManagedConfig: Equatable {
     var maxLockGraceMinutes: Int?
     var biometricsOnly: Bool?
     var strictKeyProtection: Bool?
+    var typeToConfirm: Bool?
     var allowDeployFromPhone: Bool?
     var allowRollbackFromPhone: Bool?
     var allowSettingsExport: Bool?
@@ -100,7 +101,7 @@ struct ManagedConfig: Equatable {
     static let keys: [(name: String, type: String)] = [
         ("organizationName", "string"), ("supportURL", "string"), ("role", "string"),
         ("requireAppLock", "boolean"), ("maxLockGraceMinutes", "integer"), ("biometricsOnly", "boolean"),
-        ("strictKeyProtection", "boolean"), ("allowDeployFromPhone", "boolean"), ("allowRollbackFromPhone", "boolean"),
+        ("strictKeyProtection", "boolean"), ("typeToConfirm", "boolean"),("allowDeployFromPhone", "boolean"), ("allowRollbackFromPhone", "boolean"),
         ("allowSettingsExport", "boolean"), ("allowDiagnosticsShare", "boolean"), ("hideProjectNames", "boolean"),
         ("allowSpotlight", "boolean"), ("allowMacLink", "boolean"), ("allowMacRemote", "boolean"), ("allowDemoMode", "boolean"),
         ("allowedProviders", "string[]"), ("vercelTeamIds", "string[]"), ("githubOrgs", "string[]"), ("blockedProjects", "string[]"),
@@ -184,6 +185,7 @@ struct ManagedConfig: Equatable {
         c.maxLockGraceMinutes = int("maxLockGraceMinutes", 0...60)
         c.biometricsOnly = bool("biometricsOnly")
         c.strictKeyProtection = bool("strictKeyProtection")
+        c.typeToConfirm = bool("typeToConfirm")
         c.allowDeployFromPhone = bool("allowDeployFromPhone")
         c.allowRollbackFromPhone = bool("allowRollbackFromPhone")
         c.allowSettingsExport = bool("allowSettingsExport")
@@ -335,6 +337,8 @@ struct ManagedConfig: Equatable {
     func lockGrace(user: Int) -> Int { min(user, maxLockGraceMinutes ?? user) }
     func biometrics(user: Bool) -> Bool { user || biometricsOnly == true }
     func strictKeys(user: Bool) -> Bool { user || strictKeyProtection == true }
+    /// Typing the project name, or the number of projects, before a deploy.
+    func typesToConfirm(user: Bool) -> Bool { user || typeToConfirm == true }
     func hideNames(user: Bool) -> Bool { user || hideProjectNames == true }
     /// Costs are shown when the person wants them and the MDM does not hide them.
     func costs(user: Bool) -> Bool { user && showCosts != false }

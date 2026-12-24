@@ -9,6 +9,8 @@ import AppKit
         let r = try JSONDecoder().decode(Risk.self, from: Data(json.utf8))
         expect("risk decodes, red", r.isRed, true)
         expect("risk: migrations named", r.text(r.reasons[0]), L("Database migrations: ", "Datenbank-Migrationen: ") + "prisma/migrations/1/migration.sql")
+        let named = try JSONDecoder().decode(Risk.Reason.self, from: Data(#"{"kind":"migrations","level":"red","files":["m.sql"],"tables":["orders","users"],"text":"x"}"#.utf8))
+        expect("risk: migrations name their tables", r.text(named), L("Database migrations: m.sql (tables: orders, users)", "Datenbank-Migrationen: m.sql (Tabellen: orders, users)"))
         expect("risk: size with numbers", r.text(r.reasons[1]), L("A very large diff: 120 files, 4,000 lines", "Ein sehr großer Diff: 120 Dateien, 4.000 Zeilen"))
         expect("risk: an unknown kind keeps the script's text", r.text(r.reasons[2]), "from a newer script")
         var m = item(changed: true); m.risk = r

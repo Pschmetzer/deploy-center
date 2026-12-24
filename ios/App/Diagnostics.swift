@@ -33,6 +33,17 @@ enum Diagnostics {
         var proxy: Bool? = nil
         /// Approvals.diagnosticsLine per checked project: rules and result, never a name (IDEEN-74 248).
         var approvals: [String] = []
+        /// auditLines: the audit log and the team file, one line each.
+        var audit: [String] = []
+    }
+
+    /// How much the audit log holds, and the version of the team file it saw last: numbers and a shortened commit SHA,
+    /// never a name or the file's content.
+    static func auditLines(_ rows: [AuditLog.Row]) -> [String] {
+        let refused = rows.filter { $0.event == AuditLog.Event.refused.rawValue }.count
+        let sha = rows.last { !$0.teamFile.isEmpty && $0.teamFile.allSatisfy(\.isHexDigit) }?.teamFile.prefix(12)
+        return ["Audit log: \(rows.count) entries, newest " + (rows.last.map { String($0.at.prefix(10)) } ?? "none"),
+                "Policy: \(refused) refused in the log, team file " + (sha.map(String.init) ?? "not seen")]
     }
 
     static func report(_ f: Facts, now: Date = Date()) -> String {
@@ -63,6 +74,7 @@ enum Diagnostics {
             if !f.policyCodes.isEmpty { m += " · policy: " + f.policyCodes.joined(separator: ", ") }
             lines.append(m)
         }
+        lines += f.audit
         if !f.privacy.isEmpty { lines.append(f.privacy) }
         if let p = f.proxy { lines.append("Proxy on the device: \(yes(p))") }
         lines += f.approvals.prefix(10)

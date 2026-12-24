@@ -1,0 +1,3 @@
+- iPhone: a project's buttons say more: Deploy names the commit (or that nothing is new), Roll back names its target once looked up, and a line says why an action is off.
+- iPhone: the actions sit above the commit list; "More" shows the last three deploys, changed variables, open pull requests and the build log; the "Open" links have icons, Copy link and Share, and dashboards can open inside the app.
+- iPhone: Recent deploys shows who is building what, search suggests terms after a space, and the costs link opens the team's Vercel usage page.

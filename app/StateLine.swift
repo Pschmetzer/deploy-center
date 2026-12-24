@@ -13,6 +13,8 @@ struct StateSummary: Equatable {
     var waiting: Int = 0        // Claude Code sessions that wait on you or ask
     var stuck: Int = 0
     var failedBuilds: Int = 0
+    /// Set when a list could not be read (Store.failureDoubt): "no red builds" is then not known.
+    var unread: String?
 
     /// What needs a look first, for the click: red builds, then a red Mac, a full Claude account, waiting sessions.
     enum Problem { case builds, mac, claude, sessions }
@@ -37,7 +39,8 @@ struct StateSummary: Equatable {
     var line: String {
         [macDot + " " + macWord, claudeWord,
          L(waiting == 1 ? "1 session waiting" : "\(waiting) sessions waiting", waiting == 1 ? "1 Sitzung wartet" : "\(waiting) Sitzungen warten"),
-         L(failedBuilds == 1 ? "1 red build" : "\(failedBuilds) red builds", failedBuilds == 1 ? "1 roter Build" : "\(failedBuilds) rote Builds")]
+         failedBuilds == 0 && unread != nil ? L("red builds ?", "rote Builds ?")
+            : L(failedBuilds == 1 ? "1 red build" : "\(failedBuilds) red builds", failedBuilds == 1 ? "1 roter Build" : "\(failedBuilds) rote Builds")]
             .joined(separator: " · ")
     }
 
@@ -55,15 +58,18 @@ struct StateSummary: Equatable {
                                   : L(waiting == 1 ? "1 session waits on you." : "\(waiting) sessions wait on you.",
                                       waiting == 1 ? "1 Sitzung wartet auf dich." : "\(waiting) Sitzungen warten auf dich."))
         if stuck > 0 { parts.append(L("\(stuck) hang.", "\(stuck) hängen.")) }
-        parts.append(failedBuilds == 0 ? L("No red builds.", "Keine roten Builds.")
-                                       : L(failedBuilds == 1 ? "1 red build." : "\(failedBuilds) red builds.",
-                                           failedBuilds == 1 ? "1 roter Build." : "\(failedBuilds) rote Builds."))
+        if failedBuilds > 0 {
+            parts.append(L(failedBuilds == 1 ? "1 red build." : "\(failedBuilds) red builds.",
+                           failedBuilds == 1 ? "1 roter Build." : "\(failedBuilds) rote Builds."))
+        } else if unread == nil { parts.append(L("No red builds.", "Keine roten Builds.")) }
+        if let unread { parts.append(unread + ".") }
         return parts.joined(separator: " ")
     }
 
-    @MainActor static func current(failedBuilds: Int) -> StateSummary {
+    @MainActor static func current(failedBuilds: Int, unread: String? = nil) -> StateSummary {
         var s = StateSummary()
         s.failedBuilds = failedBuilds
+        s.unread = unread
         s.mac = PerfMonitor.shared.level?.rawValue
         let c = SessionControlStore.shared
         if c.loaded && c.failed == nil {
@@ -91,7 +97,7 @@ struct MenuStateLine: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        let s = StateSummary.current(failedBuilds: failedRows.count)
+        let s = StateSummary.current(failedBuilds: failedRows.count, unread: store.failureDoubt())
         Button(s.line) {
             switch s.firstProblem {
             case .builds?: if let i = failedRows.first { store.show(i) } else { openMain() }

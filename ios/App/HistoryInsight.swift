@@ -4,6 +4,23 @@
 import Foundation
 
 enum HistoryInsight {
+    /// "a1b2c3d “Fix the header”, from Dec 3, 2:05 PM (3 days ago)"; without a commit "the deploy from Dec 3, 2:05 PM".
+    static func describe(_ t: RollbackTarget, now: Date = Date()) -> String {
+        let when = t.at.map { d in
+            d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale))
+                + " (" + d.formatted(Date.RelativeFormatStyle(presentation: .named, unitsStyle: .wide, locale: appLocale)) + ")"
+        }
+        guard let sha = t.sha else {
+            var what = when.map { L("the deploy from \($0)", "der Deploy vom \($0)") } ?? L("the deploy before", "der Deploy davor")
+            if let m = t.title, !m.isEmpty { what += L(" “\(m)”", " „\(m)“") }
+            return L("The previous deploy goes live again: \(what).", "Der vorige Deploy geht wieder live: \(what).")
+        }
+        var what = String(sha.prefix(7))
+        if let m = t.title, !m.isEmpty { what += L(" “\(m)”", " „\(m)“") }
+        if let when { what += L(", from ", ", vom ") + when }
+        return L("The previous deploy goes live again: \(what).", "Der vorige Deploy geht wieder live: \(what).")
+    }
+
     private static let ok = ["ready", "live", "deactivated"]
     private static func isOK(_ r: DeployRecord) -> Bool { ok.contains(r.state.lowercased()) }
 
