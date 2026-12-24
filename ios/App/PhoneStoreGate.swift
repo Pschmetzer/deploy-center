@@ -69,6 +69,7 @@ extension PhoneStore {
         i.team = team
         // Never read: a change does not trust the Mac's block; only stopping a build goes on.
         i.restricted = service || restricted ?? (kind != .cancel)
+        i.service = service
         // requireRollbackPlan: the history says when production last worked; a history that cannot be read says nothing.
         if kind == .deploy || kind == .bulk, DeployGate.rules(i).rules?.requireRollbackPlan == true {
             i.lastLive = DeployRecord.lastLive(await history(p, quiet: true, limit: 50))

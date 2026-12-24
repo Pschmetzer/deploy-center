@@ -42,6 +42,8 @@ enum DeployGate {
         var verified: Bool? = nil
         /// The Mac's block cannot stand in for an unreadable team file: it does not say who may change something.
         var restricted = false
+        /// A Render service action (pause, restart, auto-deploy), asked like a cancel.
+        var service = false
         /// What GitHub said about the approvals; nil: not asked (none needed).
         var approvals: ApprovalFetch.Result? = nil
         /// Pull request titles read for the ticket check alone, when no approvals are needed.
@@ -76,7 +78,9 @@ enum DeployGate {
     static func rules(_ i: Input) -> (rules: TeamRules.Rules?, extras: Policy.Extras, teamAt: Date?, failed: [String]) {
         switch i.team {
         case .found(let data):
-            return (TeamRules.rules(for: i.project, in: TeamRules.parse(data)), Policy.extras(data, project: i.project), nil, [])
+            // A build cancel goes ahead with a broken file. A service action does not: a broken "phoneUsers" or "roles" would let everyone through.
+            let broken = i.service && Roles.parse(data).problems.contains { p in ["roles", "phoneUsers", "not a JSON object"].contains { p.hasPrefix($0) } }
+            return (TeamRules.rules(for: i.project, in: TeamRules.parse(data)), Policy.extras(data, project: i.project), nil, broken ? ["projects"] : [])
         case .none:
             // No team file: no team rules, as on the Mac. Empty rules, so the managed configuration's minimum still counts.
             return (TeamRules.Rules(), Policy.Extras(), nil, [])
@@ -179,6 +183,8 @@ enum DeployGate {
                 lines.append("\(reason.text) \(reason.todo)")
                 if case .unreadable(let why) = i.team {
                     lines.append(L("deploy-center.json could not be read (\(why)).", "deploy-center.json ließ sich nicht lesen (\(why))."))
+                } else if i.service, case .found = i.team {
+                    lines.append(L("deploy-center.json has errors (deploys team validate).", "deploy-center.json hat Fehler (deploys team validate)."))
                 }
             case "team.file":
                 let problems = (r?.problems ?? []) + c.extras.problems

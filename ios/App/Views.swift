@@ -580,7 +580,7 @@ struct RootView: View {
     /// (IDEEN-74 ui 1536–1538). Not on an iPhone in landscape: turning it back would leave the person in the detail.
     private func pickFirst() {
         guard UIDevice.current.userInterfaceIdiom == .pad, wide, selected == nil, pendingOpen == nil,
-              store.openKey == nil, store.confirmDeployKey == nil else { return }
+              store.openKey == nil, store.confirmDeployKey == nil, store.rollbackKey == nil else { return }
         if let p = FirstShown.pick(store.projects, pins: Pins.all()) { selection = p.key }
     }
 

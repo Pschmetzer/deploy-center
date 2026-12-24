@@ -342,6 +342,11 @@ private func runDeployGateDecisionTests() {
     check(codes(#"{"roles": {"dev-one": "boss"}}"#).contains("team.file"), "gate: a role nobody knows is a broken file, not no rule")
     check(codes(#"{"requireSignedCommits": true}"#, verified: true).isEmpty && codes(#"{"requireSignedCommits": true}"#, verified: false) == ["commit.unsigned"]
           && codes(#"{"requireSignedCommits": true}"#) == ["commit.unsigned"], "gate: requireSignedCommits needs GitHub's yes")
+    var broken = DeployGate.Input(kind: .cancel, project: "shop", sha: nil, managed: ManagedConfig())
+    broken.team = .found(Data(#"{"phoneUsers": "dev-two"}"#.utf8))
+    check(DeployGate.decide(broken).allowed, "gate: a broken file never holds back a build cancel")
+    broken.service = true
+    check(DeployGate.decide(broken).decision.codes == ["check.failed"], "gate: a broken phoneUsers lets no service action through")
 
     // Observers: the login matters, and without a token it cannot be told.
     gh = github([], now: now, file: #"{"observers": ["dev-one"]}"#)
