@@ -86,11 +86,18 @@ extension PhoneStore {
 
     /// The widget is reloaded only when what it shows changed, or its time is 15 minutes old:
     /// each reload counts against the widget's daily budget.
+    /// What the builds of the last 7 days cost, from a fresh feed; nil when unknown or the organization hides costs.
+    var weekCost: Double? {
+        guard ManagedConfig.current.costs(user: true), let f = demo ? DemoData.feed() : (ignoreLink ? nil : feed), f.fresh(), f.costs?.complete == true else { return nil }
+        return CostLogic.clean(f.costs?.usd)
+    }
+
     func writeSnapshot() {
         QuickActions.update(projects)
         Spotlight.index(projects, demo: demo)
         guard let url = DeploySnapshot.groupURL else { return }
-        let snap = makeSnapshot()
+        var snap = makeSnapshot()
+        snap.weekUsd = weekCost
         let old = DeploySnapshot.read(url)
         Self.writeSnapshotFile(snap, to: url)
         // Widget reloads have a daily budget: only when the picture changed, or every 15 minutes so its

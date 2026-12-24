@@ -462,6 +462,8 @@ extension SettingsView {
     @ViewBuilder var helpSection: some View {
         Section {
             Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips).id(SettingsSection.help)
+            // Needs the Mac's feed with a price per build minute; without one the line stays away.
+            Toggle(L("Build costs of 7 days in the list", "Build-Kosten der letzten 7 Tage in der Liste"), isOn: $costLine)
                 // On again: the demo tour starts over too (GuideCards).
                 .onChange(of: showTips) { _, on in if on { DemoTour.reset() } }
             Toggle(L("Show health card", "Gesundheitskarte zeigen"), isOn: $showHealthCard)

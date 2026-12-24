@@ -122,6 +122,8 @@ struct DeploySnapshot: Codable, Equatable {
     /// Mac: until when `deploys freeze` (window.json) closes production deploys, so the iPhone keeps the same freeze.
     /// Nil: open, or an older app. Last and optional; the iPhone only shows it and refuses, nothing here starts a deploy.
     var freezeUntil: Date? = nil
+    /// iPhone: build costs of 7 days in USD from the Mac's feed; nil when unknown or hidden. Last and optional.
+    var weekUsd: Double? = nil
     /// iPhone: how busy the paired Mac is, for the "Mac" widget. Nil from the Mac and without the link. Last and optional.
     var macState: MacState? = nil
     /// Every row, also those `projects` does not list. A broken project with new commits is one row but counts as

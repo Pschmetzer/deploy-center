@@ -45,6 +45,7 @@ struct SettingsView: View {
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("typeToConfirm") var typeToConfirm = false
     @AppStorage("showTips") var showTips = true
+    @AppStorage("costLine") var costLine = false
     @AppStorage(QuietHours.onKey) var quietOn = false
     @AppStorage(QuietHours.fromKey) var quietFrom = QuietHours.defaultFrom
     @AppStorage(QuietHours.toKey) var quietTo = QuietHours.defaultTo

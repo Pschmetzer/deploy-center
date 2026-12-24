@@ -71,6 +71,10 @@ struct ListView: View {
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 if let end = snap.freezeUntil, end > date { FreezeLine(end: end) }
+                if let usd = snap.weekUsd, rows <= 3 {
+                    Text(w("Builds 7 days: \(money(usd, w))", "Builds 7 Tage: \(money(usd, w))")).font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
                 if let s = snap.saving, s.after < s.before {
                     Text(w("≈ \(money(s.month, w))/mo saved", "≈ \(money(s.month, w))/Monat gespart"))
                         .font(.caption2.weight(.semibold)).goodText()

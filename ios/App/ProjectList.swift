@@ -337,6 +337,10 @@ struct ProjectList: View {
             // The first heading of the screen looks like one (ui 134).
             let feed = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed)
             Text(ListHeadline.line(store.projects, today: ListHeadline.today(feed), stale: store.stale)).font(.headline).accessibilityAddTraits(.isHeader)
+            if UserDefaults.standard.bool(forKey: "costLine"), let usd = store.weekCost {
+                Text(L("Builds 7 days: \(CostLogic.money(usd, currency: feed?.costs?.currency))", "Builds 7 Tage: \(CostLogic.money(usd, currency: feed?.costs?.currency))"))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
         // Hidden projects are not counted; the PR number has a filter of its own (IDEEN-74 ui 170, 171, 187).
         Summary(store: store, active: scope, hidden: Set(store.projects.filter(away).map(\.key)), prsActive: query == "is:pr",
