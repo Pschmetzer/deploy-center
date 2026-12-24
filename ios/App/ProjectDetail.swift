@@ -41,6 +41,7 @@ struct ProjectDetail: View {
             DetailStatusSection(store: store, project: p, showPending: {
                 withAnimation { proxy.scrollTo(PendingSection.anchor, anchor: .top) }
             }, toggleAuto: { confirmAuto = true })
+            if noteOnTop { NoteSection(key: p.key).id(p.key) }
             CommitPairSection(project: p)
             if p.repo != nil && p.headSha != nil && !p.foreignRepo { TagSection(store: store, project: p).id(p.key + (p.headSha ?? "")) }
             SupplySection(store: store, project: p)
@@ -49,42 +50,13 @@ struct ProjectDetail: View {
                     ForEach(look, id: \.self) { Label($0, systemImage: "eye").font(.callout) }
                 }
             }
-            if !titles.isEmpty { PendingSection(project: p, titles: titles, risks: risks) }
-            Section(L("Deploys", "Deploys")) {
-                if let o = store.lastOwn[p.key] {
-                    Label(L("Last own deploy: ", "Letzter eigener Deploy: ") + o.text + " · "
-                          + o.at.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)),
-                          systemImage: o.ok ? "checkmark.circle" : "exclamationmark.triangle")
-                        .font(.footnote).foregroundStyle(o.ok ? Color.secondary : Color.red)
-                }
-                if p.failed {
-                    NavigationLink { BuildLogView(store: store, project: p, record: nil) } label: {
-                        Label(L("Why it failed (log)", "Warum es fehlschlug (Log)"), systemImage: "exclamationmark.bubble")
-                    }
-                }
-                NavigationLink { DeployHistoryView(store: store, project: p, deploy: deployAsk(p)) } label: {
-                    Label(L("History", "Verlauf"), systemImage: "clock.arrow.circlepath")
-                }
-                NavigationLink { EnvNamesView(store: store, project: p) } label: {
-                    Label(L("Environment variables", "Umgebungsvariablen"), systemImage: "key")
-                }
-                if p.repo != nil && p.branch != nil {
-                    NavigationLink { PullListView(store: store, project: p) } label: {
-                        Label(L("Pull requests", "Pull Requests"), systemImage: "arrow.triangle.pull")
-                    }
-                }
-                if p.provider == .vercel {
-                    NavigationLink { PreviewListView(store: store, project: p) } label: {
-                        Label(L("Previews", "Vorschauen"), systemImage: "eye.square")
-                    }
-                }
-            }
-            IncidentSection(store: store, asks: asks, project: p).id("incident-" + p.key)
-            NoteSection(key: p.key).id(p.key)
-            if !store.demo, let links = links(p), !links.isEmpty {
-                Section(L("Open", "Öffnen")) { ForEach(links, id: \.1) { Link($0.0, destination: $0.1) } }
-            }
+            // Before the commit list, so many commits do not push the buttons far down; the warnings stay above them.
             DetailActionSection(store: store, asks: asks, project: p, confirmCancel: $confirmCancel, renderAction: $renderAction)
+            if !titles.isEmpty { PendingSection(project: p, titles: titles, risks: risks) }
+            DetailMoreSection(store: store, project: p, deploy: deployAsk(p))
+            IncidentSection(store: store, asks: asks, project: p).id("incident-" + p.key)
+            if !noteOnTop { NoteSection(key: p.key).id(p.key) }
+            if !store.demo { DetailOpenSection(project: p) }
         }
         // The same grouped look in the iPad's detail column as on the iPhone.
         .listStyle(.insetGrouped)
