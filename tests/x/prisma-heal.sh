@@ -24,7 +24,12 @@ cat > "$b/npx" <<'G'
 log="$(dirname "$0")/../log"   # not $LOG: like every unknown variable it does not reach npx
 echo "npx $* url=${DATABASE_URL:+set}" >> "$log"
 echo "npx sees ${GH_TOKEN:+GH_TOKEN }${VERCEL_TOKEN:+VERCEL_TOKEN }${CLAUDE_CODE_OAUTH_TOKEN:+CLAUDE_CODE_OAUTH_TOKEN}." >> "$log"
-case "$*" in *"db execute"*) cat >/dev/null; [ ! -e "$(dirname "$0")/../exec-fails" ] || exit 1 ;; esac
+d="$(dirname "$0")/.."
+case "$*" in *"db execute"*) in="$(cat)"
+  case "$in" in
+    "SELECT 1;") [ ! -e "$d/conn-fails" ] || exit 1 ;;
+    *) [ ! -e "$d/exec-fails" ] || { echo "not an already-exists failure" >&2; exit 1; }; [ ! -e "$d/flag-fails" ] || { echo "unknown option" >&2; exit 1; } ;;
+  esac ;; esac
 G
 chmod +x "$b"/*
 heal() {
@@ -47,6 +52,11 @@ has "heal: a second failure is not touched again" "$(heal)" "rc=1 migration 2026
 rm -f "$DEPLOYS_CONFIG/prisma-heal.json"
 : > "$tmp/exec-fails"; has "heal: another error code is left to the person" "$(heal)" "rc=1 migration 20261201_kinds did not fail on an object that already exists"
 rm "$tmp/exec-fails"; expect "heal: and nothing was marked" "$([ -e "$DEPLOYS_CONFIG/prisma-heal.json" ] && echo yes || echo no)" "no"
+# A database that cannot be reached, or a changed CLI flag, gets its own reason, not the "already exists" one.
+: > "$tmp/conn-fails"; r="$(heal)"; has "heal: no connection is named as such" "$r" "could not be checked: the database was not reachable"
+expect "heal: no connection is not the already-exists reason" "$(grep -c 'did not fail on an object' <<<"$r")" "0"
+rm "$tmp/conn-fails"; : > "$tmp/flag-fails"; has "heal: a changed flag is named as such" "$(heal)" "could not be checked"
+rm "$tmp/flag-fails"; expect "heal: and nothing was marked either" "$([ -e "$DEPLOYS_CONFIG/prisma-heal.json" ] && echo yes || echo no)" "no"
 printf 'ALTER TABLE "t" ADD COLUMN "c" TEXT;\nCREATE INDEX IF NOT EXISTS "a" ON "t"("c");\n' > "$SQL"
 has "heal: a migration that is not idempotent is left to the person" "$(heal)" "is not idempotent"
 printf 'Error: P1001 Can not reach database server\n' > "$tmp/build.log"
