@@ -2938,46 +2938,46 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `ios/App/ProjectDetail.swift` — Autoren-Namen bei „Namen verbergen“ ebenfalls maskieren.
 - `ios/App/ProjectDetail.swift` — `.id(p.key)` an NoteSection: Wechsel des Projekts in Split View verliert ungespeicherte Notiz; vor Wechsel speichern (onDisappear).
 - `ios/App/ProjectDetail.swift` — Ganze Ansicht ist ein langer body (260 Zeilen); in Unteransichten `StatusSection`, `CommitsSection`, `ActionsSection` teilen.
-- `ios/App/ProjectDetail.swift` — Nach Tipp auf „Abbrechen …“ Bestätigungsdialog: Haptik `.warning` beim Öffnen.
-- `ios/App/ProjectDetail.swift` — Nach Umschalten Auto-Deploy Toast/Ansage „Auto-deploy off“ / „Auto-Deploy aus“.
-- `ios/App/ProjectDetail.swift` — Nach Pausieren „Undo“-Angebot (Fortsetzen mit erneuter Face ID) im Toast.
-- `ios/App/ProjectDetail.swift` — Deploy-Knopf zeigt kein Icon für den Zustand „läuft schon“; während `busy` Kreisel statt Flugzeug.
-- `ios/App/ProjectDetail.swift` — Deploy-Knopf in Akzentfarbe/`.borderedProminent` hervorheben; aktuell sieht er aus wie eine normale Zeile.
-- `ios/App/ProjectDetail.swift` — Rollback-Knopf ist rot wie „Abbrechen“; Reihenfolge Deploy, Folgen, Abbrechen, Rollback, Dienst wechselt je Zustand; feste Reihenfolge …
-- `ios/App/ProjectDetail.swift` — Fußzeile wiederholt sich bei jedem Projekt; nur einmal zeigen (gemerkt per `@AppStorage("seenDeployFooter")`) oder als Info-Knopf.
-- `ios/App/ProjectDetail.swift` — Bei „Namen verbergen“ ist Handoff aus; Handoff mit Ersatznamen erlauben (Projekt-Key ist kein Name).
-- `ios/App/ProjectDetail.swift` — ShareLink im Header ohne `.buttonStyle(.borderless)`: in manchen iOS-Versionen löst Tipp auf Header nichts aus.
-- `ios/App/ProjectDetail.swift` — Fallback-Titel-Liste ohne `.textSelection`; Titel kopierbar machen.
-- `ios/App/ProjectDetail.swift` — Repository-Wert bei AX5 ohne `lineLimit`; wird bei sehr langen Repos 4-zeilig.
-- `ios/App/ProjectDetail.swift` — „Plattform“-Zeile und Typ (Web Service, Static Site, Cron Job bei Render: `p.kind`) zusammen zeigen.
-- `ios/App/ProjectDetail.swift` — Querformat iPhone: Liste mit `.contentMargins` begrenzen (lesbare Breite), sonst sehr lange Zeilen.
-- `ios/App/ProjectDetail.swift` — Dunkelmodus: Warnfarben `Color.warningText` auf `secondarySystemGroupedBackground` prüfen (Contrast.swift-Test um diese Hintergrundfarbe …
-- `ios/App/DeployHistory.swift` — Fehlerzustand als einfacher VStack; `ContentUnavailableView` mit Icon `exclamationmark.icloud`, Titel und Knopf „Try again“.
-- `ios/App/DeployHistory.swift` — „The history could not be loaded.“ ohne Grund; `describe(error)` durchreichen (offline, 401, 429).
-- `ios/App/DeployHistory.swift` — „Erneut versuchen“-Knopf ohne Ladezustand; während des Ladens deaktivieren und Kreisel zeigen.
-- `ios/App/DeployHistory.swift` — Leerzustand „No deploys yet.“ als Text; `ContentUnavailableView` mit Knopf „Deploy …“ (öffnet die bestehende Face-ID-Frage).
-- `ios/App/DeployHistory.swift` — „Could not refresh.
-- `ios/App/DeployHistory.swift` — Der Hinweis steht als Listenzeile zwischen Inhalten; als `safeAreaInset(edge: .top)`-Banner.
-- `ios/App/DeployHistory.swift` — Statistik nutzt alle Datensätze, auch wenn Filter „Fehlgeschlagen“ aktiv ist; Kopf „All deploys“ / „Alle Deploys“ oder bei Filter …
-- `ios/App/DeployHistory.swift` — Statistik-Abschnitt auf- und zuklappbar (`DisclosureGroup`, Zustand gemerkt).
-- `ios/App/DeployHistory.swift` — Liefern Filter oder Suche nichts, bleibt die Liste leer; `ContentUnavailableView.search(text: query)` bzw. „No failed deploys“ / „Keine …
-- `ios/App/DeployHistory.swift` — `HistoryInsight.days(search(filter.apply(…)))` läuft bei jedem Neuzeichnen; in `@State` cachen und nur bei records/filter/query neu …
-- `ios/App/DeployHistory.swift` — Tagesüberschrift `.abbreviated` („16. Dez. 2026“); für heute/gestern „Today“/„Yesterday“ wie RecentDeploysView (DeployTimeline-Label …
-- `ios/App/DeployHistory.swift` — Tagesüberschrift mit Anzahl „Wed, 16 Dec · 4 deploys, 1 failed“ / „Mi., 16. Dez. · 4 Deploys, 1 fehlgeschlagen“.
-- `ios/App/DeployHistory.swift` — Jede Zeile öffnet das Log, auch für erfolgreiche Deploys ohne Fehler; Zeile direkt öffnet ein Deploy-Detail (Commit, Dauer, Zustand …
-- `ios/App/DeployHistory.swift` — `swipeActions` mit Standard `allowsFullSwipe: true`: voller Wisch öffnet direkt den Rollback-Dialog.
-- `ios/App/DeployHistory.swift` — Wisch-Knopf ohne Icon; `Label("…", systemImage: "arrow.uturn.backward")` damit bei schmaler Breite das Symbol erscheint.
-- `ios/App/DeployHistory.swift` — Orange Tönung bei weißer Schrift hat Kontrast unter 4,5:1; dunkleres Orange oder `.indigo`.
-- `ios/App/DeployHistory.swift` — Führende Wischaktion „Copy SHA“ / „SHA kopieren“ ergänzen.
-- `ios/App/DeployHistory.swift` — Kontextmenü nur mit „Wieder live“; ergänzen: „Copy commit“, „Open commit on GitHub“, „Share log“, „Open in dashboard“.
-- `ios/App/DeployHistory.swift` — Kontextmenü mit `preview:` (Kurzlog-Ausschnitt) für iPad/Peek.
-- `ios/App/DeployHistory.swift` — Fehlende Leerstelle `{Button` und sehr lange Zeile; formatieren.
-- `ios/App/DeployHistory.swift` — „Asks for Face ID.“ steht mitten im Satz; an den Schluss: „….
+- [x] `ios/App/ProjectDetail.swift` — Nach Tipp auf „Abbrechen …“ Bestätigungsdialog: Haptik `.warning` beim Öffnen.
+- [x] `ios/App/ProjectDetail.swift` — Nach Umschalten Auto-Deploy Toast/Ansage „Auto-deploy off“ / „Auto-Deploy aus“. (Schon gelöst: die Meldung nach dem Umschalten wird angezeigt und angesagt.)
+- [x] `ios/App/ProjectDetail.swift` — Nach Pausieren „Undo“-Angebot (Fortsetzen mit erneuter Face ID) im Toast.
+- [x] `ios/App/ProjectDetail.swift` — Deploy-Knopf zeigt kein Icon für den Zustand „läuft schon“; während `busy` Kreisel statt Flugzeug.
+- [x] `ios/App/ProjectDetail.swift` — Deploy-Knopf in Akzentfarbe/`.borderedProminent` hervorheben; aktuell sieht er aus wie eine normale Zeile.
+- [x] `ios/App/ProjectDetail.swift` — Rollback-Knopf ist rot wie „Abbrechen“; Reihenfolge Deploy, Folgen, Abbrechen, Rollback, Dienst wechselt je Zustand; feste Reihenfolge …
+- [x] `ios/App/ProjectDetail.swift` — Fußzeile wiederholt sich bei jedem Projekt; nur einmal zeigen (gemerkt per `@AppStorage("seenDeployFooter")`) oder als Info-Knopf.
+- [x] `ios/App/ProjectDetail.swift` — Bei „Namen verbergen“ ist Handoff aus; Handoff mit Ersatznamen erlauben (Projekt-Key ist kein Name).
+- [x] `ios/App/ProjectDetail.swift` — ShareLink im Header ohne `.buttonStyle(.borderless)`: in manchen iOS-Versionen löst Tipp auf Header nichts aus. (Schon gelöst: Teilen liegt in der Toolbar.)
+- [x] `ios/App/ProjectDetail.swift` — Fallback-Titel-Liste ohne `.textSelection`; Titel kopierbar machen. (Schon gelöst: die Titel sind kopierbar.)
+- [x] `ios/App/ProjectDetail.swift` — Repository-Wert bei AX5 ohne `lineLimit`; wird bei sehr langen Repos 4-zeilig.
+- [x] `ios/App/ProjectDetail.swift` — „Plattform“-Zeile und Typ (Web Service, Static Site, Cron Job bei Render: `p.kind`) zusammen zeigen.
+- [x] `ios/App/ProjectDetail.swift` — Querformat iPhone: Liste mit `.contentMargins` begrenzen (lesbare Breite), sonst sehr lange Zeilen.
+- [x] `ios/App/ProjectDetail.swift` — Dunkelmodus: Warnfarben `Color.warningText` auf `secondarySystemGroupedBackground` prüfen (Contrast.swift-Test um diese Hintergrundfarbe … (Schon gelöst: Contrast.darkCell ist diese Farbe und wird getestet.)
+- [x] `ios/App/DeployHistory.swift` — Fehlerzustand als einfacher VStack; `ContentUnavailableView` mit Icon `exclamationmark.icloud`, Titel und Knopf „Try again“.
+- [x] `ios/App/DeployHistory.swift` — „The history could not be loaded.“ ohne Grund; `describe(error)` durchreichen (offline, 401, 429).
+- [x] `ios/App/DeployHistory.swift` — „Erneut versuchen“-Knopf ohne Ladezustand; während des Ladens deaktivieren und Kreisel zeigen.
+- [x] `ios/App/DeployHistory.swift` — Leerzustand „No deploys yet.“ als Text; `ContentUnavailableView` mit Knopf „Deploy …“ (öffnet die bestehende Face-ID-Frage).
+- [x] `ios/App/DeployHistory.swift` — „Could not refresh.
+- [x] `ios/App/DeployHistory.swift` — Der Hinweis steht als Listenzeile zwischen Inhalten; als `safeAreaInset(edge: .top)`-Banner.
+- [x] `ios/App/DeployHistory.swift` — Statistik nutzt alle Datensätze, auch wenn Filter „Fehlgeschlagen“ aktiv ist; Kopf „All deploys“ / „Alle Deploys“ oder bei Filter …
+- [x] `ios/App/DeployHistory.swift` — Statistik-Abschnitt auf- und zuklappbar (`DisclosureGroup`, Zustand gemerkt).
+- [x] `ios/App/DeployHistory.swift` — Liefern Filter oder Suche nichts, bleibt die Liste leer; `ContentUnavailableView.search(text: query)` bzw. „No failed deploys“ / „Keine …
+- [x] `ios/App/DeployHistory.swift` — `HistoryInsight.days(search(filter.apply(…)))` läuft bei jedem Neuzeichnen; in `@State` cachen und nur bei records/filter/query neu … (Verworfen: höchstens 60 Zeilen, ein Cache kann nur veralten.)
+- [x] `ios/App/DeployHistory.swift` — Tagesüberschrift `.abbreviated` („16. Dez. 2026“); für heute/gestern „Today“/„Yesterday“ wie RecentDeploysView (DeployTimeline-Label …
+- [x] `ios/App/DeployHistory.swift` — Tagesüberschrift mit Anzahl „Wed, 16 Dec · 4 deploys, 1 failed“ / „Mi., 16. Dez. · 4 Deploys, 1 fehlgeschlagen“.
+- [x] `ios/App/DeployHistory.swift` — Jede Zeile öffnet das Log, auch für erfolgreiche Deploys ohne Fehler; Zeile direkt öffnet ein Deploy-Detail (Commit, Dauer, Zustand … (Verworfen: der Log-Bildschirm beginnt schon mit dem Commit; ein Zwischenschritt kostet einen Tipp.)
+- [x] `ios/App/DeployHistory.swift` — `swipeActions` mit Standard `allowsFullSwipe: true`: voller Wisch öffnet direkt den Rollback-Dialog.
+- [x] `ios/App/DeployHistory.swift` — Wisch-Knopf ohne Icon; `Label("…", systemImage: "arrow.uturn.backward")` damit bei schmaler Breite das Symbol erscheint.
+- [x] `ios/App/DeployHistory.swift` — Orange Tönung bei weißer Schrift hat Kontrast unter 4,5:1; dunkleres Orange oder `.indigo`.
+- [x] `ios/App/DeployHistory.swift` — Führende Wischaktion „Copy SHA“ / „SHA kopieren“ ergänzen.
+- [x] `ios/App/DeployHistory.swift` — Kontextmenü nur mit „Wieder live“; ergänzen: „Copy commit“, „Open commit on GitHub“, „Share log“, „Open in dashboard“. (Ohne „Log teilen“: das bleibt im Log-Bildschirm.)
+- [x] `ios/App/DeployHistory.swift` — Kontextmenü mit `preview:` (Kurzlog-Ausschnitt) für iPad/Peek.
+- [x] `ios/App/DeployHistory.swift` — Fehlende Leerstelle `{Button` und sehr lange Zeile; formatieren. (Schon gelöst: der Code ist formatiert.)
+- [x] `ios/App/DeployHistory.swift` — „Asks for Face ID.“ steht mitten im Satz; an den Schluss: „….
 - `ios/App/DeployHistory.swift` — iPad: Verlauf als `Table` mit Spalten Zustand, Dauer, Commit, Zeit, sortierbar, ab `.regular`.
-- `ios/App/DeployHistory.swift` — Tastatur: Pfeiltasten durch Zeilen und Return öffnet Log (`List(selection:)`).
-- `ios/App/DeployHistory.swift` — Kein ⌘C bei markierter Zeile auf iPad; `.onCopyCommand` liefert die SHA.
-- `ios/App/RecentDeploysView.swift` — Ohne Projekte (keine Schlüssel) sagt die Ansicht „Keine Deploys“; stattdessen „No projects yet – add a key in Settings“ / „Noch keine …
-- `ios/App/RecentDeploysView.swift` — `open(p)` schließt das Blatt ohne Animation-Hinweis; auf iPad bleibt der Kontext verloren.
+- [x] `ios/App/DeployHistory.swift` — Tastatur: Pfeiltasten durch Zeilen und Return öffnet Log (`List(selection:)`).
+- [x] `ios/App/DeployHistory.swift` — Kein ⌘C bei markierter Zeile auf iPad; `.onCopyCommand` liefert die SHA.
+- [x] `ios/App/RecentDeploysView.swift` — Ohne Projekte (keine Schlüssel) sagt die Ansicht „Keine Deploys“; stattdessen „No projects yet – add a key in Settings“ / „Noch keine …
+- [x] `ios/App/RecentDeploysView.swift` — `open(p)` schließt das Blatt ohne Animation-Hinweis; auf iPad bleibt der Kontext verloren. (Verworfen: das Projekt soll sich im Hauptfenster öffnen; das Log bleibt ohnehin im geteilten Blatt.)
 - `ios/App/KeyHealth.swift` — Limits liegen nur im Speicher; nach App-Start steht überall „noch nicht gesehen“. [Rest offen: noch nicht gesehen“]
 - `ios/App/KeyHealthView.swift` — Hosts-Liste fest; Zeile für GitHub erscheint auch ohne GitHub-Schlüssel mit „noch nicht gesehen“; nur Hosts mit Schlüssel zeigen. [Rest offen: ohne GitHub-Schlüssel mit „noch nicht gesehen“]
 - `ios/App/InsightsLogic.swift` — Schwellen 80/50 und Wörter „gut/beobachten/schlecht“ stehen in der View; `HealthGrade.word(score)` und `HealthGrade.icon(score)` in die …
