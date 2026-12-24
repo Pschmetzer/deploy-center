@@ -75,4 +75,19 @@ branches "${many[@]}" tax=2026-09-21T10:00:00Z
 has "what is cut is said" "$(run 2>/dev/null)" "Not read: 2 older branches of acme/web (30 a repo are compared)"
 has "a branch that cannot be compared is said" "$(run 2>/dev/null)" "Not read: branch claude/a10 of acme/web"
 has "more lists it" "$(cli more)" "overlap"
-[ "$fails" = 0 ] && echo "overlap: all ok"; exit "$fails"
+[ "$fails" = 0 ] && echo "overlap: all ok"; # Added files come from GitHub: the pull request query (lib/prs.sh) asks for each file's changeType.
+expect "the pull request query asks which files are new" "$(grep -c 'path additions deletions changeType' "$tmp/gh/calls" | grep -vc '^0$')" "1"
+# Migrations: the same number in the same folder, added by two pieces of work.
+mig() {  # <ref> <added paths...>: one pull request as overlap_from takes it
+  local r="$1"; shift
+  printf '%s\n' "$@" | jq -Rsc --arg r "$r" 'split("\n") | map(select(. != "")) | {kind: "pr", repo: "a/b", ref: $r, title: "", url: "", branch: $r, files: ., added: .}'
+}
+pairs() { bash -c '. lib/x-overlap.sh; overlap_from "$1" 0.5' _ "$(printf '%s\n' "$@" | jq -sc .)" | jq -c '[.pairs[] | .migrations[]]'; }
+expect "same number" "$(pairs "$(mig 1 db/migrations/0010_a.sql)" "$(mig 2 db/migrations/0010_b.sql)")" '["db/migrations 0010"]'
+expect "Prisma folders" "$(pairs "$(mig 1 prisma/migrations/20260101120000_a/migration.sql)" "$(mig 2 prisma/migrations/20260101120000_b/migration.sql)")" '["prisma/migrations 20260101120000"]'
+expect "another number, another folder" "$(pairs "$(mig 1 db/migrations/0010_a.sql api/migrations/0011_a.py)" "$(mig 2 db/migrations/0011_b.sql)")" '[]'
+expect "dated names compare whole" "$(pairs "$(mig 1 database/migrations/2026_01_02_000000_a.php)" "$(mig 2 database/migrations/2026_03_04_000000_b.php)")" '[]'
+expect "numbered files that are no migrations" "$(pairs "$(mig 1 docs/01_intro.md)" "$(mig 2 docs/01_setup.md)")" '[]'
+expect "changed files raise nothing" "$(pairs "$(mig 1 db/migrations/0010_a.sql | jq -c '.added = []')" "$(mig 2 db/migrations/0010_b.sql)")" '[]'
+
+exit "$fails"
