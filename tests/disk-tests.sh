@@ -281,6 +281,10 @@ expect "clear caches plan: the total is what goes" "$(jq -r '.kb == ([.items[] |
 cli disk clear caches --yes >/dev/null 2>&1
 expect "clear caches: the kept folder stays" "$([ -e "$HOME/Library/Caches/offline.music" ] && echo kept || echo gone)" kept
 expect "clear caches: the ticked one is gone" "$([ -e "$HOME/Library/Caches/some.app" ] && echo kept || echo gone)" gone
+cfg="$DEPLOYS_CONFIG/disk.json"; cp "$cfg" "$cfg.bak"; echo '{broken' > "$cfg"
+cli disk clear caches --yes >/dev/null 2>&1
+expect "clear caches: an unreadable disk.json deletes nothing" "$([ -e "$HOME/Library/Caches/offline.music" ] && echo kept || echo gone)" kept
+mv "$cfg.bak" "$cfg"
 cli disk cache-keep remove offline.music >/dev/null 2>&1; rm -rf "$HOME/Library/Caches/offline.music"
 expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
 

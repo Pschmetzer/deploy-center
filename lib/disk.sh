@@ -656,6 +656,10 @@ disk_clear_what() {
 # Names of the ~/Library/Caches folders you unticked ("cacheKeep" in disk.json): `disk clear caches` leaves them.
 disk_caches_list() {  # disk_caches_list [all]: with "all" also the folders you keep
   local running names e n keep=""
+  # A disk.json that cannot be read hides what you keep: then nothing goes.
+  if [ -f "$CONFIG_DIR/disk.json" ] && ! jq -e . "$CONFIG_DIR/disk.json" >/dev/null 2>&1; then
+    echo "disk.json cannot be read: the app caches are left alone." >&2; return 0
+  fi
   [ "${1:-}" = all ] || keep="$(disk_cfg '.cacheKeep[]?')"
   running="$(lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p' | sort -u)"
   # Some caches are named after the app, not its bundle id: the names of the running programs count too.
