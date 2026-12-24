@@ -67,7 +67,8 @@ struct WallDisplayView: View {
         WallTile.staleNote(Platform.allCases.filter { store.lastLoadError[$0] != nil || store.fromCache.contains($0) }.map(\.rawValue))
     }
 
-    private var pauseNote: String? { WallTile.pauseNote(until: RefreshPause.until) }
+    /// Read so the wall redraws when the pause key changes ("1 h longer", resume); the minute tick below ends an expired pause.
+    @AppStorage(RefreshPause.key) private var pausedUntil: Double = 0
 
     /// The newest successful load, so a wall without network still says how old it is.
     private var lastLoad: Date? { store.loadedAt.values.max() }
@@ -84,8 +85,10 @@ struct WallDisplayView: View {
                 TimelineView(.everyMinute) { c in Text(c.date, style: .time).font(.title).monospacedDigit() }
                 Button(L("Full screen", "Vollbild")) { NSApp.keyWindow?.toggleFullScreen(nil) }
             }
-            if let pauseNote {
-                Label(pauseNote, systemImage: "pause.circle.fill").font(.title3).foregroundStyle(Color.warningText)
+            TimelineView(.everyMinute) { _ in
+                if pausedUntil >= 0, let note = WallTile.pauseNote(until: RefreshPause.until) {
+                    Label(note, systemImage: "pause.circle.fill").font(.title3).foregroundStyle(Color.warningText)
+                }
             }
             if let lastLoad {
                 Text(L("As of: ", "Stand: ") + lastLoad.formatted(date: .omitted, time: .shortened)).font(.title3).foregroundStyle(.secondary)

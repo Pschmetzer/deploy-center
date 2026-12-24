@@ -67,9 +67,20 @@ enum WeekGoals {
     }
 
     /// Idle projects that still exist and are not hidden, as the journal remembers deleted and renamed ones for good.
-    /// `loaded` false (lists not read yet): nothing can be said, so the list stays as it is. Pure.
-    nonisolated static func existing(_ idle: [(project: String, last: Date)], keys: Set<String>, loaded: Bool) -> [(project: String, last: Date)] {
-        loaded ? idle.filter { keys.contains($0.project) } : idle
+    /// Only a platform whose list has loaded (`loaded`, lowercase names) is judged; the others stay as they are, since
+    /// their absence is not known yet. The platform part is compared lowercase (journals hold both spellings). Pure.
+    nonisolated static func existing(_ idle: [(project: String, last: Date)], keys: Set<String>, loaded: Set<String>) -> [(project: String, last: Date)] {
+        idle.filter { i in
+            let k = canonical(i.project)
+            guard let platform = k.split(separator: "/", maxSplits: 1).first, loaded.contains(String(platform)) else { return true }
+            return keys.contains(k)
+        }
+    }
+
+    /// "Platform/name" with the platform lowercased; the project name keeps its case.
+    nonisolated static func canonical(_ key: String) -> String {
+        let parts = key.split(separator: "/", maxSplits: 1).map(String.init)
+        return parts.count == 2 ? parts[0].lowercased() + "/" + parts[1] : key
     }
 }
 
@@ -135,8 +146,9 @@ struct GoalsSection: View {
                     Text(L("The 7 days before: ", "Die 7 Tage davor: ") + before).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            let live = Set(store.allItems.filter { !store.isHidden($0) }.map { "\($0.platform.rawValue)/\($0.name)" })
-            let idle = WeekGoals.existing(figures.idle, keys: live, loaded: !store.loadedAt.isEmpty && !store.allItems.isEmpty)
+            let live = Set(store.allItems.filter { !store.isHidden($0) }.map { WeekGoals.canonical("\($0.platform.rawValue)/\($0.name)") })
+            let idle = WeekGoals.existing(figures.idle, keys: live,
+                                          loaded: Set(Platform.allCases.filter { store.loadedAt[$0] != nil }.map { $0.rawValue.lowercased() }))
             if !idle.isEmpty {
                 Text(L("No deploy for 90 days (consider pausing):", "Seit 90 Tagen kein Deploy (Pausieren erwägen):")).font(.caption)
                 ForEach(idle.prefix(allIdle ? idle.count : 8), id: \.project) { i in
