@@ -2197,6 +2197,7 @@ final class Store: ObservableObject {
     }
     private func recordDuration(_ i: Item) {
         guard let start = itemNow(i)?.startedAt else { return }
+        if case .deploy(let j)? = lastAttempts[Self.key(i)], j.clearCache { return }   // a build without cache is not the usual time
         var all = durations; var d = all[Self.key(i)] ?? []
         d.append(Date().timeIntervalSince(start)); all[Self.key(i)] = Array(d.suffix(5)); durations = all
     }

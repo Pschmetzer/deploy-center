@@ -793,7 +793,7 @@ struct Row: View {
                         }
                         Text("\(s) · \(Self.clock(secs))"
                              + (usualMinutes.map { L(" (usually ~\($0) min)", " (meist ~\($0) Min)") } ?? ""))
-                            .font(.caption.monospacedDigit())
+                            .font(.caption.monospacedDigit()).lineLimit(2).help(s)
                             // Twice as long as usual: something may be stuck.
                             .foregroundStyle(usualMinutes.map { secs > 120 * $0 } == true ? Color.warningText : Color.primary)
                             // VoiceOver reads minutes, not a clock that changes every second.

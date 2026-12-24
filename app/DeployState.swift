@@ -48,7 +48,8 @@ enum DeployState {
         switch s {
         case "queued", "created", "initializing": return L("queued", "wartet")
         case "building", "build_in_progress": return L("building", "baut")
-        case "update_in_progress", "pre_deploy_in_progress": return L("going live", "geht live")
+        case "update_in_progress": return L("going live", "geht live")
+        case "pre_deploy_in_progress": return L("pre-deploy step", "Pre-Deploy-Schritt")
         default: return s.isEmpty ? L("running", "läuft") : s.replacingOccurrences(of: "_", with: " ")
         }
     }
