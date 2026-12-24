@@ -99,12 +99,21 @@ enum TeamPolicy {
     /// lifts an approval the iPhone keeps asking for.
     static func macOnly(_ data: Data, project: String) -> [String] {
         let r = read(data, project: project)
+        // Four the iPhone reads nowhere else, or reads and never asks; the project's entry over the top one.
+        let top = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        let entry = (top["projects"] as? [String: Any])?[project] as? [String: Any] ?? [:]
+        let cooldown = ((entry["cooldownMinutes"] ?? top["cooldownMinutes"]) as? NSNumber)?.doubleValue ?? 0
+        let comment = (entry["approvalComment"] ?? top["approvalComment"]) as? Bool == true
+        let signed = top["requireSignedCommits"] as? Bool == true
+        let wayBack = TeamRules.rules(for: project, in: TeamRules.parse(data)).requireRollbackPlan
         let held: [(name: String, on: Bool)] = [("version", r.version > knownVersion), ("blockOnCriticalAlerts", r.blockOnCriticalAlerts),
                 ("requireGreenMain", r.requireGreenMain), ("requireNoOpenIncident", r.requireNoOpenIncident),
                 ("lockWhileBuilding", r.lockWhileBuilding != nil), ("requireStaging", r.requireStaging != nil),
                 ("maxDeploysPerDay", r.maxDeploysPerDay != nil), ("minMinutesBetweenDeploys", r.minMinutesBetweenDeploys != nil),
                 ("noDeployAfterFailureMinutes", r.noDeployAfterFailureMinutes != nil), ("sensitivePaths", !r.sensitivePaths.isEmpty),
-                ("requireCodeOwner", readExtras(data, project: project).requireCodeOwner)]
+                ("requireCodeOwner", readExtras(data, project: project).requireCodeOwner),
+                ("requireRollbackPlan", wayBack), ("requireSignedCommits", signed),
+                ("cooldownMinutes", cooldown >= 1), ("approvalComment", comment)]
         return held.filter { $0.on }.map { $0.name }
     }
 

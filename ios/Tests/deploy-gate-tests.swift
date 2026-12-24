@@ -324,10 +324,13 @@ private func runDeployGateDecisionTests() {
     check(o.decision.codes == ["phone.off"] && o.lines.first?.contains("requireStaging, maxDeploysPerDay") == true,
           "gate: rules the iPhone cannot check send the deploy to the Mac (\(o.decision.codes), \(o.lines))")
     check(gate(gh, .rollback).allowed, "gate: and leave the rollback alone")
-    for file in [#"{"version": 2}"#, #"{"requireCodeOwner": true}"#] {
+    for file in [#"{"version": 2}"#, #"{"requireCodeOwner": true}"#, #"{"requireRollbackPlan": true}"#, #"{"requireSignedCommits": true}"#,
+                 #"{"cooldownMinutes": 10}"#, #"{"projects": {"shop": {"approvalComment": true}}}"#] {
         gh = github([], now: now, file: file)
-        check(gate(gh).decision.codes == ["phone.off"], "gate: a newer file version and requireCodeOwner too")
+        check(gate(gh).decision.codes == ["phone.off"], "gate: \(file) sends the deploy to the Mac")
     }
+    gh = github([], now: now, file: #"{"cooldownMinutes": 10, "requireRollbackPlan": true, "projects": {"shop": {"cooldownMinutes": 0, "requireRollbackPlan": false}}}"#)
+    check(gate(gh).allowed, "gate: a project may turn these off again (\(gate(gh).decision.codes))")
     gh = github([], now: now, file: #"{"version": 1, "escalation": ["@lead"], "sbomUrl": "https://shop.example/sbom", "bakeMinutes": 30, "quietDays": ["2026-12-24"]}"#)
     check(gate(gh).allowed, "gate: what refuses nothing stays allowed (\(gate(gh).decision.codes))")
     gh = github([], now: now, file: #"{"quietDays": ["2026-12-21"]}"#)
