@@ -188,7 +188,7 @@ extension PhoneStore {
         let o = await gate(p, kind, sha: sha, count: count, message: message, checkLog: true)
         let at = Date(), by = auditLogin
         gateLocks[p.key] = o.allowed ? nil : o
-        gateChecks[p.key] = (at, o.have.map(\.user))
+        if kind == .deploy { gateChecks[p.key] = (at, o.have.map(\.user)) }
         if o.allowed {
             if let e = DeployGate.approvalEntry(o, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }
             return o

@@ -121,7 +121,7 @@ private struct HoldButton: View {
             .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12))
             .opacity(!enabled ? 0.4 : pressing ? 0.7 : 1)
             .contentShape(Rectangle())
-            .gesture(LongPressGesture(minimumDuration: 1).updating($pressing) { now, state, _ in state = now }.onEnded { _ in action() })
+            .gesture(LongPressGesture(minimumDuration: 1).updating($pressing) { now, state, _ in state = now }.onEnded { _ in if enabled { action() } })
             .accessibilityElement()
             .accessibilityLabel(title)
             .accessibilityAddTraits(.isButton)

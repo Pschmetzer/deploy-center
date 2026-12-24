@@ -26,6 +26,8 @@ struct ApprovalStatusIntent: AppIntent {
             text = ([L("\(p.shownName) is not approved for a deploy:", "\(p.shownName) ist nicht für einen Deploy frei:")] + o.lines).joined(separator: "\n")
         } else if o.need == 0 {
             text = L("\(p.shownName) needs no approval.", "\(p.shownName) braucht keine Freigabe.")
+        } else if NameMask.on || PhoneStore.hideNames {
+            text = L("\(p.shownName) is approved.", "\(p.shownName) ist freigegeben.")
         } else {
             text = L("\(p.shownName) is approved by \(names).", "\(p.shownName) ist freigegeben von \(names).")
         }

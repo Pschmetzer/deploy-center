@@ -326,7 +326,15 @@ extension SettingsView {
             }
             // Separate lines instead of " · ": a long team name wraps in Split View (IDEEN-74 ui 1243).
             return KeyTestResult(host: "Vercel", ok: true, text: SettingsLogic.lines(who + note) + "\n" + took, at: Date())
-        } catch { return failure("Vercel", error) }
+        } catch {
+            var r = failure("Vercel", error)
+            // A team with SAML refuses a token made without it, and then nothing about the team can be asked.
+            if (error as? APIError)?.status == 403 {
+                r.text += "\n" + L("If the team uses SAML SSO, create a new token after signing in with SSO.",
+                                   "Nutzt das Team SAML-SSO, nach der Anmeldung mit SSO ein neues Token erstellen.")
+            }
+            return r
+        }
     }
 
     func renderTest(_ r: String?) async -> KeyTestResult? {

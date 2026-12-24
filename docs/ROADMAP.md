@@ -2591,7 +2591,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Suchfeld im Audit-Log (Projekt, SHA).
 - [x] Kopieren einer Zeile (maskiert).
 - Schlüssel `githubHost` (GHES), nur hier. (`ManagedConfig.swift`)
-- [x] Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? [Rest offen] (nicht gebaut, bewusst: jeder MDM-Admin kann die Werte lesen, siehe docs/MDM.md)
+- Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? [Rest offen]
 - MDM-Schlüssel für Sprache erzwingen? ⏭ iOS-Sprache je App reicht.
 - AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen.
 - [x] Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). (`BuildLogView`)

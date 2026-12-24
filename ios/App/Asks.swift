@@ -248,7 +248,7 @@ private struct DeploySheet: View {
         // When the rules were checked and who has approved: the question does not rest on an old answer unseen.
         var checked: [String] = []
         if let c = store.gateChecks[p.key] {
-            if !c.approvers.isEmpty {
+            if !c.approvers.isEmpty && !NameMask.on {
                 let names = c.approvers.joined(separator: ", ")
                 checked.append(L("Approved by \(names)", "Freigegeben von \(names)"))
             }
