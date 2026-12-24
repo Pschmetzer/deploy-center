@@ -9,7 +9,8 @@
 #   deploys dispatch tick --yes [--dry-run] [--json]
 #                                                   start as many bundles as there is room for now: 1 to perSession
 #                                                   items (default 3) of one repo per session
-#   deploys dispatch status [--json]                what runs: local and cloud bundles, the room left, the cooldowns
+#   deploys dispatch status [--json]                what runs: local and cloud bundles, the room left, the cooldowns, and what was
+#                                                   refused to the sessions here (with the line for localTools)
 #                                                   (a cloud bundle gives its place back once every item is in a pull
 #                                                   request, on main or out of the list; else after ttlHours; one whose
 #                                                   send got no clear answer counts too and is not sent again that long)
@@ -231,7 +232,7 @@ dispatch_green() {
 
 # dispatch_prompt <repo> <place> <items JSON array>: the text a session gets.
 dispatch_prompt() {
-  jq -r --arg r "$1" --arg p "$2" '
+  jq -r --arg r "$1" --arg p "$2" --argjson tools "$(dispatch_conf | jq -c .localTools)" '
     "Deploy Center hands you \(length) item\(if length == 1 then "" else "s" end) of the backlog of \($r), one after the other:\n",
     (to_entries[] | "\(.key + 1). [dc-task:\(.value.id)] \(.value.text)  (from \(.value.file))"),
     "",
@@ -239,7 +240,9 @@ dispatch_prompt() {
     "Work on a new branch. Put the marker of the item (for example [dc-task:\(.[0].id)]) into each commit message and list the markers in the pull request body.",
     "Mark the items as done in their backlog file in the same pull request (\"Status: PR\" or [x]).",
     "Run only the tests of what you changed. Open one pull request for the bundle; never deploy, never merge, never force-push.",
-    (if $p == "local" then "You run on the Mac because these items need it (Xcode, a simulator, a local database or service)." else empty end)' <<<"$3"
+    (if $p == "local" then "You run on the Mac because these items need it (Xcode, a simulator, a local database or service).",
+      "Nobody answers a permission question here. Besides reading and editing files, only commands that start like this run: \([$tools[] | select(startswith("Bash(")) | .[5:-1] | rtrimstr(":*")] | join(", ")). Anything else is refused.",
+      "One command per call (no &&, ;, | or $( )), and no cd: you are already in your worktree." else empty end)' <<<"$3"
   # The checklist of the bundle's kind (lib/x-checklist.sh): help for the session, never a gate.
   if declare -F checklist_kind_of >/dev/null; then
     local k; k="$(jq -c '{text: (map(.text) | join("\n")), files: []}' <<<"$3" | checklist_kind_of | jq -r .kind)" || k=""
@@ -335,6 +338,28 @@ dispatch_local() {
   printf '%s\n' "$st"
 }
 
+# dispatch_denied <log>: the refused calls of a session: {denied: n, allow: [localTools entries that would let them run]},
+# or {}. Only the program (or the script of bash) is kept, never a command: it may hold a token. Nothing that deploys,
+# deletes, leaves the Mac or runs any command is suggested.
+dispatch_denied() {
+  { cat "$1" 2>/dev/null || true; } | jq -Rsc '
+    def allow: if .tool_name != "Bash" then .tool_name // "" | select(test("^[A-Za-z]+$") and (IN("WebFetch", "WebSearch") | not))
+      else (.tool_input.command // "" | [splits("\\s+") | select(. != "")]) as $w
+      | (if $w[0] == "bash" or $w[0] == "sh" then $w[0:2] else $w[0:1] end) as $c
+      | select(($c | length) > 0 and all($c[]; test("^[A-Za-z0-9_./][A-Za-z0-9_./-]*$")))
+      | ($c[-1] | split("/") | last) as $n
+      | select(($n | test("deploy|release|publish|rollback|ship"; "i") | not) and ($n | IN(".", "source", "cd", "rm", "rmdir",
+          "unlink", "mv", "dd", "shred", "truncate", "trash", "diskutil", "sudo", "curl", "wget", "ssh", "scp", "sftp", "ftp",
+          "rsync", "nc", "bash", "sh", "zsh", "env", "xargs", "eval", "exec", "command", "time", "timeout", "nice", "nohup",
+          "caffeinate", "watch", "perl", "ruby", "docker", "crontab", "find", "kill", "pkill", "killall", "open", "osascript",
+          "security", "launchctl", "defaults", "gh", "vercel", "render", "netlify", "fly", "flyctl", "wrangler", "railway",
+          "heroku", "kubectl", "terraform", "aws", "gcloud", "az", "supabase", "firebase", "psql", "mysql") | not))
+      | "Bash(\($c | join(" ")):*)" end;
+    ([split("\n")[] | fromjson? | if type == "array" then .[] else . end | objects | select(.type == "result")]
+      | last | .permission_denials // []) as $d
+    | if ($d | length) > 0 then {denied: ($d | length), allow: ([$d[] | allow] | unique)} else {} end' 2>/dev/null || echo '{}'
+}
+
 # dispatch_reap <state> <now>: the state with each ended local session judged once. One whose log ends in an error, or that
 # committed nothing (a CLI that is not signed in or at its limit), is "failed": its items wait an hour and go out again.
 dispatch_reap() {
@@ -342,6 +367,7 @@ dispatch_reap() {
   while IFS=$'\t' read -r bid wt pid at repo; do
     [ -d "$wt" ] && ! dispatch_alive "$pid" "$at" || continue
     log="$CONFIG_DIR/dispatch/logs/$bid.log"
+    st="$(jq -c --arg b "$bid" --argjson o "$(dispatch_denied "$log")" '.bundles |= map(if .id == $b then . + $o else . end)' <<<"$st")"
     if ! jq -Re 'fromjson? | .. | objects | select(.type == "result" and (.is_error == true or (.subtype // "success") != "success"))' "$log" >/dev/null 2>&1 \
       && [ "$(git -C "$wt" log -g --format=%gs HEAD 2>/dev/null | grep -c '^commit')" != 0 ]; then
       st="$(jq -c --arg b "$bid" '.bundles |= map(if .id == $b then .judged = true else . end)' <<<"$st")"
@@ -470,11 +496,14 @@ x_dispatch_main() {
       [ "$#" -eq 0 ] || die_usage "Usage: deploys dispatch status [--json]"
       st="$(dispatch_state)"; run="$(dispatch_running "$st" "$(dispatch_now)" "$(dispatch_conf | jq -r .ttlHours)")"
       q="$(jq -c --argjson run "$run" --argjson c "$(dispatch_conf)" --argjson now "$(dispatch_now)" '{settings: $c, running: $run,
-        cooldown: ((.cooldown // {}) | with_entries(select(.value > $now))), last: ((.bundles // [])[-10:])}' <<<"$st")"
+        cooldown: ((.cooldown // {}) | with_entries(select(.value > $now))), last: ((.bundles // [])[-10:])}
+        | (([.last[].allow[]?] | unique) - .settings.localTools) as $more
+        | .localToolsToAllow = (if ($more | length) > 0 then .settings.localTools + $more else null end)' <<<"$st")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
-      jq -r '"Running: \(.running.local) of \(.settings.localMax) on this Mac, \(.running.cloud) of \(.settings.cloudMax) in the cloud; bundles of up to \(.settings.perSession) (\(.settings.model))",
+      jq -r --arg file "$DISPATCH_FILE" '"Running: \(.running.local) of \(.settings.localMax) on this Mac, \(.running.cloud) of \(.settings.cloudMax) in the cloud; bundles of up to \(.settings.perSession) (\(.settings.model))",
         (if (.cooldown | length) > 0 then "Accounts at their limit: \(.cooldown | length)" else empty end),
-        (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .status == "failed" then "  failed, log: \(.log)" elif .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)\(if .why then "  \(.status): \(.why)" else "" end)")' <<<"$q"
+        (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .status == "failed" then "  failed, log: \(.log)" elif .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)\(if .why then "  \(.status): \(.why)" else "" end)\(if .denied then "  \(.denied) call\(if .denied == 1 then "" else "s" end) refused" else "" end)"),
+        (if .localToolsToAllow then "Refused to sessions on this Mac; to allow it, put this line into \($file):", "  \"localTools\": \(.localToolsToAllow | tojson)" else empty end)' <<<"$q"
       ;;
     set) dispatch_set "$@" ;;
     plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;

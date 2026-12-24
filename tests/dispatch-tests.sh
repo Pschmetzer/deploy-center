@@ -123,6 +123,7 @@ sleep 1
 case "$(cat "$tmp/claude-cwd")" in "$DEPLOYS_CONFIG/dispatch/work/"*) ok "the session runs in its own worktree" ;; *) fail "the session runs in its own worktree" "$(cat "$tmp/claude-cwd")" ;; esac
 expect "the session gets no MCP server of yours" "$(grep -cx -- --strict-mcp-config "$tmp/claude-args")" 1
 expect "nor the secrets of the shell, but the CLI's login, toolchains and what push and pull request need" "$(grep -xE 'DATABASE_URL|ANTHROPIC_API_KEY|CLAUDE_CODE_OAUTH_TOKEN|GH_TOKEN|JAVA_HOME|SSH_AUTH_SOCK' "$tmp/claude-env" | sort | tr '\n' ' ')" "CLAUDE_CODE_OAUTH_TOKEN GH_TOKEN JAVA_HOME SSH_AUTH_SOCK "
+case "$(cat "$tmp/claude-prompt")" in *"Bash(git"*) fail "a local session is told what runs" "raw rule" ;; *"only commands that start like this run: git, gh pr create,"*"no cd"*) ok "a local session is told what runs" ;; *) fail "a local session is told what runs" "$(cat "$tmp/claude-prompt")" ;; esac
 expect "on a dc/ branch" "$(git -C "$(cat "$tmp/claude-cwd")" branch --show-current | cut -c1-3)" "dc/"
 [ -z "${DEBUG_DISPATCH:-}" ] || jq -c '.bundles[-2:]' "$DEPLOYS_CONFIG/dispatch-state.json"
 expect "running: two on this Mac" "$("$D" dispatch status --json | jq -r '.running.local')" 2
@@ -325,6 +326,19 @@ rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch set localMax 1 >/dev/
 "$D" dispatch tick --yes --json >/dev/null; sleep 1
 "$D" dispatch set localMax 0 >/dev/null; "$D" dispatch tick --yes --json >/dev/null
 expect "a session that committed is not failed" "$(jq -r '.bundles[0] | "\(.status) \(.judged)"' "$DEPLOYS_CONFIG/dispatch-state.json")" "started true"
+
+# refused calls: status gives the line for localTools; never the command itself, nothing that deploys or deletes
+deny() { printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$1"; }
+d="$(deny 'cargo test'),$(deny 'bash scripts/precheck.sh'),$(deny 'cd /tmp && git status'),$(deny 'vercel --prod')"
+d="$d,$(deny 'bash scripts/deploy.sh'),$(deny 'API_TOKEN=abc123 ./run'),$(deny 'timeout 5 make x'),{\"tool_name\":\"WebFetch\"}"
+printf '#!/bin/bash\necho %s\n' "'{\"type\":\"result\",\"is_error\":false,\"permission_denials\":[$d]}'" > "$tmp/bin/claude"
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch set localMax 1 >/dev/null
+"$D" dispatch tick --yes --json >/dev/null; sleep 1
+"$D" dispatch set localMax 0 >/dev/null; "$D" dispatch tick --yes --json >/dev/null
+st="$("$D" dispatch status)"
+case "$st" in *"8 calls refused"*) ok "status counts the refused calls" ;; *) fail "status counts the refused calls" "$st" ;; esac
+expect "what would allow them" "$("$D" dispatch status --json | jq -c '.localToolsToAllow - .settings.localTools')" '["Bash(bash scripts/precheck.sh:*)","Bash(cargo:*)"]'
+case "$st" in *abc123*|*vercel:*) fail "no command text and no deploy tool in status" "$st" ;; *'"localTools": ["Read"'*) ok "no command text and no deploy tool in status" ;; *) fail "no command text and no deploy tool in status" "$st" ;; esac
 
 # --- a damaged file is never written over ---
 echo '{"cloudMax":' > "$DEPLOYS_CONFIG/dispatch.json"
