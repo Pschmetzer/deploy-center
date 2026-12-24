@@ -33,6 +33,9 @@ enum SecurityCheck {
         var biometryChanged = false
     }
 
+    /// The place of an iOS major version in the line of releases: 18 is the one before 26.
+    static func release(_ major: Int) -> Int { major >= 26 ? major - 7 : major }
+
     static func run(_ f: Facts) -> [Item] {
         var out: [Item] = []
         func add(_ id: String, _ l: Light, _ t: (String, String), _ d: (String, String)) { out.append(Item(id: id, light: l, title: L(t.0, t.1), detail: L(d.0, d.1))) }
@@ -61,9 +64,11 @@ enum SecurityCheck {
             add("keys", .yellow, ("Old keys: \(old.joined(separator: ", "))", "Alte Schlüssel: \(old.joined(separator: ", "))"), ("Older than \(f.keyMaxAgeDays) days. Make new ones and replace them.", "Älter als \(f.keyMaxAgeDays) Tage. Neue erstellen und ersetzen."))
         }
         let major = Int(f.osVersion.split(separator: ".").first ?? "") ?? 0
-        if major > 0, major < f.newestMajor - 1 {
+        // iOS 26 came right after iOS 18: count releases, not numbers.
+        let behind = release(f.newestMajor) - release(major)
+        if major > 0, behind > 1 {
             add("os", .red, ("iOS \(f.osVersion) is old", "iOS \(f.osVersion) ist alt"), ("More than one major version behind; security fixes are missing. Update in Settings › General.", "Mehr als eine Hauptversion zurück; Sicherheitsupdates fehlen. Aktualisieren unter Einstellungen › Allgemein."))
-        } else if major > 0, major < f.newestMajor {
+        } else if major > 0, behind == 1 {
             add("os", .yellow, ("iOS \(f.osVersion)", "iOS \(f.osVersion)"), ("One major version behind. Install updates when they come.", "Eine Hauptversion zurück. Updates installieren, wenn sie kommen."))
         } else {
             add("os", .green, ("iOS \(f.osVersion)", "iOS \(f.osVersion)"), ("Current.", "Aktuell."))

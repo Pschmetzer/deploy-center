@@ -26,7 +26,8 @@ Die Prüfungen laufen immer in dieser Reihenfolge, und alle laufen: Eine Ablehnu
 
 **Im Zweifel nein.** Eine Prüfung, die sich nicht machen lässt (Datei nicht lesbar, Zeitzone unbekannt, GitHub antwortet
 nicht), lehnt mit `check.failed` oder `approval.unreadable` ab. Teamregeln vom Mac gelten eine Stunde; danach liest das
-iPhone die Teamdatei selbst oder lehnt mit `team.stale` ab.
+iPhone die Teamdatei selbst oder lehnt mit `team.stale` ab. Sie springen nur für eine Datei ein, die die App seit ihrem
+Start gelesen hat und die kein `roles`, `phoneUsers` oder `requireSignedCommits` hat.
 
 **Abbrechen geht immer.** Freeze, Fenster, Freigaben, Ticket oder ausgeschaltete Deploys halten einen Abbruch nie auf:
 Er stoppt nur etwas. „Nur ansehen“ und Beobachter können trotzdem nicht abbrechen, ein Gerät ohne Code auch nicht.
@@ -73,9 +74,12 @@ Die Codes bleiben stabil: Audit-Log, Support und Skripte nutzen sie. `deploys po
 | `role.viewer` | role | mdm | Dieses iPhone ist auf „nur ansehen“ gestellt. | Die IT um die Rolle „Deployer“ bitten. |
 | `role.observer` | role | team | Du bist Beobachter in deploy-center.json. | Einen Team-Admin bitten, dich von den Beobachtern zu nehmen. |
 | `login.unknown` | role | team | Das Team nennt Beobachter, und dieses iPhone kennt deinen GitHub-Login nicht. | Einen GitHub-Token hinzufügen. |
+| `role.team` | role | team | deploy-center.json erlaubt deinem GitHub-Login das nicht vom iPhone (roles, phoneUsers). | Einen GitHub-Token hinzufügen oder einen Team-Admin um eine Rolle bitten. |
 | `team.file` | projects | team | deploy-center.json hat Fehler. | Die Datei reparieren (deploys team validate). |
 | `team.stale` | projects | team | Die Teamregeln vom Mac sind älter als eine Stunde. | Zum Aktualisieren ziehen, damit das iPhone sie selbst liest. |
 | `phone.off` | projects | team | deploy-center.json erlaubt keine Produktions-Deploys vom iPhone. | Vom Mac deployen. |
+| `commit.unsigned` | projects | team | GitHub zeigt diesen Commit nicht als verifiziert (requireSignedCommits). | Den Commit signieren und neu pushen. |
+| `rollback.plan` | projects | team | Kein erfolgreicher Produktions-Deploy im Verlauf, auf den man zurückrollen kann (requireRollbackPlan). | Vom Mac mit --force und Begründung deployen. |
 | `rollback.off` | projects | team | deploy-center.json erlaubt keine Rollbacks vom iPhone (rollbackPolicy). | Vom Mac zurückrollen. |
 | `bulk.max` | projects | team | Mehr Projekte auf einmal, als das Team erlaubt (bulkPolicy). | Weniger Projekte wählen. |
 | `freeze.active` | freeze | team | Deploys sind eingefroren. | Bis zum Ende des Freeze warten oder einen Team-Admin fragen. |

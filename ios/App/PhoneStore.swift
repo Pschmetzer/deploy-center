@@ -454,6 +454,8 @@ final class PhoneStore: ObservableObject, DeployStage {
 
     /// The resolved Vercel team, per token: asked once, not on every status poll.
     var teamCache: (token: String, team: String?, teams: Int)?
+    /// The Vercel teams and Render workspaces the keys reach, read only when the MDM lists allowed ones (DC-P011).
+    var reachedTeams: [String] = [], reachedOwners: [String] = []
     func vercelTeam(_ v: String) async throws -> (id: String?, teams: Int) {
         if let t = vercelTeamToken() { return (t, 1) }
         if let c = teamCache, c.token == v { return (c.team, c.teams) }
@@ -471,6 +473,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         var error: Error? = nil
         /// Why the MDM's allowedEmailDomains keeps this account out; nothing of it was read.
         var refusal: String? = nil
+        var reached: [String] = []
     }
 
     func loadVercel(_ v: String?) async -> ProviderLoad? {
@@ -485,10 +488,12 @@ final class PhoneStore: ObservableObject, DeployStage {
             }
             teamCache = nil   // a new load may follow a new team; the polls in between reuse it
             let team = try await vercelTeam(v)
-            // vercelTeamIds: another team, or the personal account, is not read at all.
-            if !ManagedConfig.current.vercelTeamReadable(team.id) {
-                out.teamNote = L("Vercel: your company allows only certain teams. Enter one of their ids in Settings.",
-                                 "Vercel: Deine Firma erlaubt nur bestimmte Teams. Trag eine ihrer Team-IDs in den Einstellungen ein.")
+            let m = ManagedConfig.current
+            if m.vercelTeamIds != nil { out.reached = ((try? await Vercel.teamDetails(token: v)) ?? []).map(\.id) }
+            // vercelTeamIds: another team, or the personal account, is not read at all (docs/MDM.md).
+            if !m.vercelTeamReadable(team.id) {
+                out.teamNote = L("Vercel: your organization allows only listed teams. Enter one of their ids in Settings.",
+                                 "Vercel: Deine Organisation erlaubt nur gelistete Teams. Trage eine ihrer IDs in den Einstellungen ein.")
                 return out
             }
             if team.id == nil && team.teams > 1 {
@@ -512,7 +517,9 @@ final class PhoneStore: ObservableObject, DeployStage {
                 if out.refusal != nil { return out }
             }
             let x = try await Render(key: r).projects()
-            out.list = x.list; out.notes = x.notes
+            let m = ManagedConfig.current
+            out.reached = Set(x.list.compactMap(\.owner)).sorted()
+            out.list = x.list.filter { m.ownerAllowed($0.owner ?? "") }; out.notes = x.notes
         } catch { out.error = error }
         return out
     }
@@ -542,6 +549,7 @@ final class PhoneStore: ObservableObject, DeployStage {
             if let t = l.teamNote { errs.append(t) }
             if let e = l.error { note(l.provider, e); continue }
             read.insert(l.provider)
+            if l.provider == .vercel { reachedTeams = l.reached } else { reachedOwners = l.reached }
             all += l.list; errs += l.notes.map { l.provider.rawValue + ": " + $0 }
         }
         // iOS ended the background time: keep what was there, write nothing half-done.
@@ -570,6 +578,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         projects = Self.sorted(all.filter(managed.lists))    // also the rows kept from before a rule changed
         errors = errs; stale = failed; keyRefused = refused; refusedBy = refusedHosts
         loadedAt = times.values.min() ?? now
+        if ManagedConfig.current.vercelTeamIds != nil || ManagedConfig.current.renderOwnerIds != nil { DeviceFacts.refresh(self) }
         writeSnapshot()
         // What the person has seen; the background refresh only notes what is new after this.
         Background.writeLast(projects)
@@ -847,6 +856,14 @@ final class PhoneStore: ObservableObject, DeployStage {
         }
     }
 
+    func movedOn(_ p: PhoneProject, askAgain: Bool) -> Bool {
+        guard let head = projects.first(where: { $0.key == p.key })?.headSha, head != p.headSha else { return false }
+        say(L("\(p.shownName) has a newer commit now. Nothing was started; check and deploy again.",
+              "\(p.shownName) hat jetzt einen neueren Commit. Es wurde nichts gestartet; prüfe und deploye noch einmal."), error: true, project: p.key)
+        // After the old question has closed: a closing sheet would swallow the new one.
+        if askAgain { Task { try? await Task.sleep(for: .milliseconds(500)); confirmDeployKey = p.key } }
+        return true
+    }
     func deployClient(_ p: PhoneProject) async throws -> any DeployClient {
         switch p.provider {
         case .vercel: return try await vercel()
@@ -1028,6 +1045,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         running[p.key] = "service"; defer { running[p.key] = nil }
         if demo { say("\(p.shownName): \(a.done) (demo)."); return }
         guard requireOnline() else { return }
+        guard await passServiceGate(p) else { return }
         guard await authenticate(a.title.replacingOccurrences(of: " …", with: "") + ": " + p.shownName) else { return }
         do {
             try await Render(key: token(.render) ?? "").service(p, a)
@@ -1045,6 +1063,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         let word = on ? L("on", "an") : L("off", "aus")
         if demo { say(L("\(p.shownName): auto-deploy \(word) (demo).", "\(p.shownName): Auto-Deploy \(word) (Demo).")); return }
         guard requireOnline() else { return }
+        guard await passServiceGate(p) else { return }
         guard await authenticate(on ? L("Turn on auto-deploy: \(p.shownName)", "Auto-Deploy einschalten: \(p.shownName)")
                                     : L("Turn off auto-deploy: \(p.shownName)", "Auto-Deploy abschalten: \(p.shownName)")) else { return }
         do {

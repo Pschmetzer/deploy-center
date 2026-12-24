@@ -9,7 +9,7 @@ German: [MDM.de.md](MDM.de.md).
 1. Distribute the app as a Custom App or from the App Store through Apple Business Manager (see [Distribution](#distribution)).
 2. Import [ios/Config/managed-app-config.xml](../ios/Config/managed-app-config.xml) into the MDM console. It is the AppConfig Specfile format (appconfig.org) and gives a form for every key below, in English and German.
 3. Or upload the values as a plist: [docs/examples/managed-app-config.plist](examples/managed-app-config.plist) is a strict starting point; remove what you do not need. Bundle ID: `app.deploycenter.ios`.
-4. Each person still adds their own API keys on the phone. You can send a setup link (below) that fills in hosts, teams and organizations without a key.
+4. Each person still adds their own API keys on the phone. You can send a setup link (below) that fills in the Vercel team without a key.
 
 In the consoles the configuration is called:
 
@@ -104,7 +104,7 @@ What a person chose stays when it is stricter than the managed value. The settin
 
 ## The setup link
 
-Instead of a key in AppConfig, send a link like `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme`. The iPhone shows what it sets and asks first; it takes the Vercel team when none is set and then opens Settings, where each person adds their own keys. A link that carries anything that looks like a key (`token=`, a known key prefix, a long random value) is refused as a whole. On a managed phone a link cannot ask for more than the managed configuration allows. `deploys phone-setup-link` writes such links.
+Instead of a key in AppConfig, send a link like `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme`. The iPhone asks first and names what it saves: only the Vercel team (hosts, organizations and team repos are checked against the managed configuration, not stored); another saved team is replaced only when you say so. Then it opens Settings, where each person adds their own keys. A link that carries anything that looks like a key (`token=`, a known key prefix, a long random value) is refused as a whole. On a managed phone a link cannot ask for more than the managed configuration allows. `deploys phone-setup-link` writes such links.
 
 ## Policy codes
 

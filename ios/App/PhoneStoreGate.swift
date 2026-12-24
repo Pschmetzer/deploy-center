@@ -6,10 +6,14 @@
 import Foundation
 import LocalAuthentication
 
-/// The last reading of each team file and the token's login, so a cancel (which only stops something) asks GitHub nothing.
+/// The last reading of each team file, the token's login and teams, so a cancel (which only stops something) asks GitHub
+/// for little or nothing.
 enum GateCache {
     nonisolated(unsafe) static var team: [String: (at: Date, read: DeployGate.TeamRead)] = [:]
     nonisolated(unsafe) static var login: (token: String, login: String)?
+    nonisolated(unsafe) static var teams: (token: String, cache: Roles.TeamCache)?
+    /// Whether the last reading of each file said who or what may change (roles, phoneUsers, requireSignedCommits).
+    nonisolated(unsafe) static var restricted: [String: Bool] = [:]
     /// A cached reading counts this long for a cancel; a deploy or rollback always reads again.
     static let maxAge: TimeInterval = 3600
 }
@@ -34,33 +38,56 @@ extension PhoneStore {
     /// The project's folder in that repository. A central teamFileRepo has no such folder: only its root is read.
     private func teamFolder(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo == nil ? p.rootDir : nil }
 
-    /// The decision for <kind> on <p>, reading GitHub (a cancel only with what was read before). Says and records nothing.
-    /// <checkLog>: a change is about to be made or shown, so the audit log is tried (it writes a file as large as the
-    /// log: not for the badges and background questions).
+    /// The decision for <kind> on <p>, reading GitHub (a cancel takes a team file read in the last hour). `service`:
+    /// pause, restart or auto-deploy, asked like a cancel but with the file read anew. `checkLog`: a change is about to be
+    /// made or shown, so the audit log is tried (it writes a file as large as the log: not for the badges and background
+    /// questions). Says and records nothing.
     func gate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil,
-              checkLog: Bool = false) async -> DeployGate.Outcome {
+              checkLog: Bool = false, service: Bool = false) async -> DeployGate.Outcome {
         let token = token(.github) ?? ""
         let gh = GitHub(token: token)
         let input = gateInput(p, kind, sha: sha, count: count, message: message)
         let repo = p.foreignRepo ? nil : p.repo
         let team: DeployGate.TeamRead
+        var restricted: Bool?
         if let t = teamRepo(p) {
             // Two projects of one repository can have their own files: kept per folder.
             let folder = teamFolder(p), key = t + "\n" + (folder ?? "")
-            if kind == .cancel {
-                team = GateCache.team[key].flatMap { Date().timeIntervalSince($0.at) < GateCache.maxAge ? $0.read : nil } ?? .none
+            if kind == .cancel, !service, let c = GateCache.team[key], Date().timeIntervalSince(c.at) < GateCache.maxAge {
+                team = c.read
             } else {
                 team = await ApprovalFetch.teamFile(gh, repo: t, rootDirectory: folder)
                 GateCache.team[key] = (Date(), team)
+                switch team {
+                case .found(let data):
+                    let who = Roles.parse(data)
+                    GateCache.restricted[key] = who.limitsWho || who.requireSignedCommits
+                case .none: GateCache.restricted[key] = false
+                case .unreadable: break
+                }
             }
+            restricted = GateCache.restricted[key]
         } else { team = .none }
         var i = input
         i.team = team
         if checkLog { i.auditUnwritable = !AuditTrail.writable() }
-        // No request for a cancel: the approvals are never asked (Policy needs none), the login only from before.
-        if kind == .cancel { return DeployGate.decide(i) }
-        if i.login == nil, !token.isEmpty, let l = await ApprovalFetch.me(gh).0 {
+        // Never read: a change does not trust the Mac's block; only stopping a build goes on.
+        i.restricted = service || restricted ?? (kind != .cancel)
+        i.service = service
+        // requireRollbackPlan: the history says when production last worked; a history that cannot be read says nothing.
+        if kind == .deploy || kind == .bulk, DeployGate.rules(i).rules?.requireRollbackPlan == true {
+            i.lastLive = DeployRecord.lastLive(await history(p, quiet: true, limit: 50))
+        }
+        if i.login == nil, !token.isEmpty, kind != .cancel || DeployGate.needsLogin(i), let l = await ApprovalFetch.me(gh).0 {
             GateCache.login = (token, l); i.login = l
+        }
+        // Teams are kept an hour (GitHub /user/teams costs a call).
+        if let login = i.login, !token.isEmpty, DeployGate.needsTeams(i) {
+            if let c = GateCache.teams, c.token == token, c.cache.valid(for: login, now: Date()) {
+                i.teams = c.cache.teams
+            } else if let t = await ApprovalFetch.teams(gh) {
+                GateCache.teams = (token, .init(login: login, teams: t, fetched: Date())); i.teams = t
+            }
         }
         let ready = i
         return await DeployGate.run(gh, team: team, repo: repo, input: ready)
@@ -73,6 +100,7 @@ extension PhoneStore {
         if demo {
             i.managed = ManagedConfig.read(DemoEnterprise.managed)
             i.team = .found(Data(DemoEnterprise.teamFile.utf8))
+            i.login = "dev-one"; i.teams = ["@example/release"]
         } else if let t = teamRepo(p) {
             i.team = await ApprovalFetch.teamFile(GitHub(token: token(.github) ?? ""), repo: t, rootDirectory: teamFolder(p))
             noteProfiles(p, i.team)
@@ -167,6 +195,19 @@ extension PhoneStore {
         if let e = DeployGate.auditEntry(o, kind: kind, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }
         if !quiet { say(DeployGate.message(o, name: p.shownName, kind: kind), error: true, project: p.key) }
         return nil
+    }
+
+    /// Pause, resume, restart and the auto-deploy switch of a Render service: roles, phoneUsers and observers of the team
+    /// file, no approvals. Refused: says why, records it, and nothing may change.
+    func passServiceGate(_ p: PhoneProject) async -> Bool {
+        let o = await gate(p, .cancel, sha: nil, service: true)
+        if o.allowed { return true }
+        let current = token(.github) ?? ""
+        let by = GateCache.login.flatMap { !current.isEmpty && $0.token == current ? $0.login : nil }
+        if let e = DeployGate.auditEntry(o, kind: .deploy, project: p.shownName, platform: p.provider.rawValue, by: by, at: Date()) { AuditTrail.record(e) }
+        say(([L("\(p.shownName): nothing was changed.", "\(p.shownName): Es wurde nichts geändert.")] + o.lines).joined(separator: "\n"),
+            error: true, project: p.key)
+        return false
     }
 
     /// Why a deploy of <p> would be refused right now, so a failure note leaves "Deploy again" out and says why.

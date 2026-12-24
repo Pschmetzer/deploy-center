@@ -393,8 +393,11 @@ struct DeployRecord: Identifiable, Equatable, Codable {
     /// What is live now: not offered as "make live again".
     var current = false
     var failed: Bool { PhoneProject.failedStates.contains(state.lowercased()) && state.lowercased() != "canceled" }
+    var wasLive: Bool { ["ready", "live", "deactivated"].contains(state.lowercased()) }
+    /// When production last worked, from a production history (requireRollbackPlan).
+    static func lastLive(_ history: [DeployRecord]?) -> Date? { history?.filter(\.wasLive).compactMap { $0.finishedAt ?? $0.at }.max() }
     /// Built and once live: can go live again (a rollback to it).
-    var reusable: Bool { ["ready", "live", "deactivated"].contains(state.lowercased()) && !current }
+    var reusable: Bool { wasLive && !current }
     var target: RollbackTarget { RollbackTarget(id: id, sha: sha, title: title, at: at) }
 }
 

@@ -89,4 +89,4 @@ kommt auf die Liste für eine Erinnerung (`ChangeLog.unverified`).
 
 Die iPhone-App liest dieselbe `deploy-center.json` (`ios/App/TeamRules.swift`): Beobachter, Freeze (mit
 `freezeExempt`), Fenster und Freigaben lehnen einen Produktions-Deploy vom Telefon so ab wie am Mac, `requireRollbackPlan`
-liest sie nach denselben Regeln (`TeamRules.rollbackMissing`, gegen die Datei der CLI getestet), und `iphone` begrenzt, was das Telefon überhaupt darf. Sie deployt nie von selbst: Jeder Deploy ist ein Tipp und Face ID.
+hält einen Deploy zurück, wenn der Verlauf beim Anbieter keinen erfolgreichen zeigt, zu dem man zurück kann (ein `--force` gibt es am Telefon nicht: Der erste Deploy kommt vom Mac), und `iphone` begrenzt, was das Telefon überhaupt darf. Sie deployt nie von selbst: Jeder Deploy ist ein Tipp und Face ID.

@@ -30,6 +30,9 @@ extension Render: DeployClient {
     func describe(_ error: Error, _ provider: ProviderKind) -> String
     func refusedByRole(_ a: Roles.Action, _ p: PhoneProject?, bulk: Int?) -> Bool
     func requireOnline(missed: [String]) -> Bool
+    /// The list has a newer commit of <p> than the one that was asked about: says so (and asks again); the older one
+    /// would go back over it.
+    func movedOn(_ p: PhoneProject, askAgain: Bool) -> Bool
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?, quiet: Bool) async -> DeployGate.Outcome?
     func authenticate(_ reason: String) async -> Bool
     func waitOutUndo(_ p: PhoneProject) async -> Bool
@@ -55,6 +58,7 @@ extension DeployStage {
     func deploy(_ p: PhoneProject, authenticated: Bool = false, clearCache: Bool = false, gated: DeployGate.Outcome? = nil) async {
         // Taken before Face ID: a second tap meanwhile must not start a second build.
         guard running[p.key] == nil else { return }
+        guard !movedOn(p, askAgain: !authenticated) else { return }
         guard !refusedByRole(.deploy, p, bulk: nil) else { return }
         running[p.key] = "starting"; defer { running[p.key] = nil; deployIds[p.key] = nil }
         // The demo deploys nothing: no device code needed (App Review devices may have none).

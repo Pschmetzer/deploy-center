@@ -33,6 +33,7 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     func describe(_ error: Error, _ provider: ProviderKind) -> String { "failed" }
     func refusedByRole(_ a: Roles.Action, _ p: PhoneProject?, bulk: Int?) -> Bool { false }
     func requireOnline(missed: [String]) -> Bool { true }
+    func movedOn(_ p: PhoneProject, askAgain: Bool) -> Bool { false }
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?, quiet: Bool) async -> DeployGate.Outcome? {
         DeployGate.Outcome(decision: Policy.Decision(), lines: [], lock: nil, sha: approved ?? sha, need: 0, have: [], rules: nil)
     }

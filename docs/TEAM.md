@@ -499,7 +499,10 @@ rights away, remove them from the team in your directory.
   counts. With a `roles` map, whoever matches nothing is a viewer; without one, everyone is a deployer, as before.
   When the teams cannot be read (a token without `read:org`), only the login's own role counts: fail closed. The
   iPhone app's device management (`role`) can lower the role, never raise it.
-- `phoneUsers`: only these logins deploy from the iPhone app; everyone else can look.
+- `phoneUsers`: only these logins deploy from the iPhone app; everyone else can look (no rollback, cancel or restart
+  either). The app refuses when it cannot read the team file, or cannot read the login while the file has `roles` or
+  `phoneUsers`. Only cancelling a build still goes ahead when the file cannot be read and the app has not read one
+  with such rules since it started.
 - `requireSignedCommits` (top level): a production deploy is refused when GitHub does not show the commit to be deployed
   as verified.
 - `allowedWebhookHosts`: the hosts the repos' webhooks may send to; `deploys repo-access` names the others.

@@ -44,9 +44,11 @@ enum DeviceFacts {
 
     static func state(_ f: SecurityCheck.Facts) -> PolicyCheck.State {
         let gh = PhoneStore.shared.token(.github).flatMap(PolicyCheck.fineGrained(githubKey:))
-        return PolicyCheck.State(appVersion: appVersion, appBuild: appBuild, osVersion: f.osVersion, keyAgeDays: f.keyAgeDays, hasPasscode: f.passcode,
-                                 hasBiometrics: f.biometrics, jailbreakSuspect: f.jailbreak == .suspect, appLockOn: f.appLock,
-                                 githubFineGrained: gh)
+        var s = PolicyCheck.State(appVersion: appVersion, appBuild: appBuild, osVersion: f.osVersion, keyAgeDays: f.keyAgeDays, hasPasscode: f.passcode,
+                                  hasBiometrics: f.biometrics, jailbreakSuspect: f.jailbreak == .suspect, appLockOn: f.appLock,
+                                  githubFineGrained: gh)
+        s.vercelTeams = PhoneStore.shared.reachedTeams; s.renderOwners = PhoneStore.shared.reachedOwners
+        return s
     }
 
     /// Looks again, keeps the violations for the banner and the deploy buttons, and reports to the MDM (only when managed).

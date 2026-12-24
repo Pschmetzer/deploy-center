@@ -38,12 +38,22 @@ enum DeployGate {
         var macKey: String? = nil
         /// The GitHub login of this phone's token; nil: not known.
         var login: String? = nil
+        /// The login's teams as "@org/slug" (the team file's roles); nil: not asked or not readable.
+        var teams: [String]? = nil
+        /// GitHub's word on the commit's signature (requireSignedCommits); nil: not asked or not readable.
+        var verified: Bool? = nil
+        /// The Mac's block cannot stand in for an unreadable team file: it does not say who may change something.
+        var restricted = false
+        /// A Render service action (pause, restart, auto-deploy), asked like a cancel.
+        var service = false
         /// What GitHub said about the approvals; nil: not asked (none needed).
         var approvals: ApprovalFetch.Result? = nil
         /// Pull request titles read for the ticket check alone, when no approvals are needed.
         var titles: [String] = []
         /// The commit message, for requireTicket (the pull request titles come with `approvals`).
         var message = ""
+        /// The newest successful production deploy in the history, for requireRollbackPlan; nil: none or not readable.
+        var lastLive: Date? = nil
         var count = 1
         var passcode: Bool? = nil
         var auditUnwritable = false
@@ -70,12 +80,14 @@ enum DeployGate {
     static func rules(_ i: Input) -> (rules: TeamRules.Rules?, extras: Policy.Extras, teamAt: Date?, failed: [String]) {
         switch i.team {
         case .found(let data):
-            return (TeamRules.rules(for: i.project, in: TeamRules.parse(data)), Policy.extras(data, project: i.project), nil, [])
+            // A build cancel goes ahead with a broken file. A service action does not: a broken "phoneUsers" or "roles" would let everyone through.
+            let broken = i.service && Roles.parse(data).problems.contains { p in ["roles", "phoneUsers", "not a JSON object"].contains { p.hasPrefix($0) } }
+            return (TeamRules.rules(for: i.project, in: TeamRules.parse(data)), Policy.extras(data, project: i.project), nil, broken ? ["projects"] : [])
         case .none:
             // No team file: no team rules, as on the Mac. Empty rules, so the managed configuration's minimum still counts.
             return (TeamRules.Rules(), Policy.Extras(), nil, [])
         case .unreadable:
-            switch TeamSync.pick(phoneAt: nil, mac: i.mac, now: i.now) {
+            switch TeamSync.pick(phoneAt: nil, mac: i.restricted ? nil : i.mac, now: i.now) {
             case .mac(let at):
                 // The Mac's block carries what this project needs, not the whole file: the approvals it named.
                 var r = TeamRules.Rules()
@@ -83,7 +95,7 @@ enum DeployGate {
                 return (r, Policy.Extras(), at, [])
             case .phone, .none:
                 // No rules to decide with: a change refuses (check.failed); cancelling only stops something and goes ahead.
-                return (nil, Policy.Extras(), nil, i.kind == .cancel ? [] : ["projects"])
+                return (nil, Policy.Extras(), nil, i.kind == .cancel && !i.restricted ? [] : ["projects"])
             }
         }
     }
@@ -102,6 +114,8 @@ enum DeployGate {
             c.macFreezeUntil = f.freeze?.changesAt.flatMap { ISO8601DateFormatter().date(from: $0) } ?? .distantFuture
         }
         if case .found(let data) = i.team { c.macOnly = TeamPolicy.macOnly(data, project: i.project) }
+        c.lastLive = i.lastLive
+        c.teams = i.teams.map(Set.init); c.verified = i.verified
         return c
     }
 
@@ -119,10 +133,15 @@ enum DeployGate {
         }
     }
 
-    /// Whether the person needs to know who the token is before the decision: observers are listed, or approvals are needed.
+    /// Whether the person needs to know who the token is before the decision: observers, roles or phoneUsers are
+    /// listed, or approvals are needed.
     static func needsLogin(_ i: Input) -> Bool {
-        need(i) > 0 || !(rules(i).rules?.observers.isEmpty ?? true)
+        let r = rules(i)
+        return need(i) > 0 || !(r.rules?.observers.isEmpty ?? true) || r.extras.directory.limitsWho
     }
+
+    /// Whether the team file gives roles to teams, so the login's teams are read.
+    static func needsTeams(_ i: Input) -> Bool { rules(i).extras.directory.roles.keys.contains(where: Roles.isTeam) }
 
     /// Whether approvals that are still missing hold the action back (the badge counts these); unreadable ones do not count.
     static func awaitsApproval(_ o: Outcome) -> Bool {
@@ -170,10 +189,15 @@ enum DeployGate {
                     let span = Freeze.Span(start: i.now, end: end, sources: [.mac], reason: i.feed?.freeze?.reason)
                     lines.append(Freeze.banner(span, now: i.now, zone: i.local))
                 }
+            case "role.team":
+                lines.append("\(reason.text) \(reason.todo)")
+                if let note = Roles.effective(login: i.login, teams: c.teams, in: c.extras.directory, mdm: nil).note { lines.append(note) }
             case "check.failed":
                 lines.append("\(reason.text) \(reason.todo)")
                 if case .unreadable(let why) = i.team {
                     lines.append(L("deploy-center.json could not be read (\(why)).", "deploy-center.json ließ sich nicht lesen (\(why))."))
+                } else if i.service, case .found = i.team {
+                    lines.append(L("deploy-center.json has errors (deploys team validate).", "deploy-center.json hat Fehler (deploys team validate)."))
                 }
             case "team.file":
                 let problems = (r?.problems ?? []) + c.extras.problems
@@ -204,6 +228,10 @@ enum DeployGate {
         var i = input
         i.team = team
         if i.login == nil, needsLogin(i), s.hasToken { i.login = await ApprovalFetch.me(s).0 }
+        if i.teams == nil, s.hasToken, needsTeams(i) { i.teams = await ApprovalFetch.teams(s) }
+        if rules(i).extras.directory.requireSignedCommits, i.kind == .deploy || i.kind == .bulk, let repo, let sha = i.sha, !sha.isEmpty {
+            i.verified = await ApprovalFetch.verified(s, repo: repo, sha: sha)
+        }
         if need(i) > 0 {
             if let repo, let r = rules(i).rules {
                 i.approvals = await ApprovalFetch.read(s, repo: repo, sha: i.sha, me: i.login, rules: r)

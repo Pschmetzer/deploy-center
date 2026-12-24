@@ -142,14 +142,17 @@ enum SetupLink {
 }
 
 extension SetupLink {
-    /// What the app shows before it takes a setup link (IDEEN-74 E395): one line per part, in plain words. Names are
-    /// cleaned of hidden characters; the link holds no key, so nothing here is secret.
-    static func summary(_ f: Fields) -> [String] {
-        func names(_ a: [String]) -> String { a.map(TextSafety.clean).joined(separator: ", ") }
-        var out = [L("Hosts: \(names(f.providers))", "Anbieter: \(names(f.providers))")]
-        if let t = f.vercelTeam { out.append(L("Vercel team: \(TextSafety.clean(t))", "Vercel-Team: \(TextSafety.clean(t))")) }
-        if !f.githubOrgs.isEmpty { out.append(L("GitHub organizations: \(names(f.githubOrgs))", "GitHub-Organisationen: \(names(f.githubOrgs))")) }
-        if !f.teamRepos.isEmpty { out.append(L("Team rules from: \(names(f.teamRepos))", "Team-Regeln aus: \(names(f.teamRepos))")) }
+    /// What the app shows before it takes a setup link (IDEEN-74 E395): only what "Use" really saves (the Vercel team;
+    /// hosts, organizations and team repos of a link are not kept) and who sent it. Names are cleaned of hidden
+    /// characters; the link holds no key, so nothing here is secret. <current>: the team saved on this iPhone.
+    static func summary(_ f: Fields, current: String?) -> [String] {
+        var out: [String]
+        if let t = f.vercelTeam, t != current {
+            let new = TextSafety.clean(t)
+            if let old = current.map(TextSafety.clean) {
+                out = [L("Replaces your Vercel team \(old) with \(new).", "Ersetzt dein Vercel-Team \(old) durch \(new).")]
+            } else { out = [L("Saves the Vercel team: \(new)", "Speichert das Vercel-Team: \(new)")] }
+        } else { out = [L("Nothing new is saved; Settings open for your keys.", "Es wird nichts Neues gespeichert; die Einstellungen öffnen sich für deine Schlüssel.")] }
         if let l = f.label { out.append(L("From: \(TextSafety.clean(l))", "Von: \(TextSafety.clean(l))")) }
         return out
     }
