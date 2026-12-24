@@ -431,6 +431,8 @@ var fNone = fFailed; fNone.failed = 0; fNone.language = "de"
 check(fNone.failureLine(stale: false) == "Nichts fehlgeschlagen" && fNone.failureLine(stale: true) == "Veraltet: App öffnen", "filtered: only failed without a failure, fresh and old")
 fNone.failed = 2
 check(fNone.failureLine(stale: true) == "fehlgeschlagen", "filtered: an old failure is still a failure")
+fNone.failed = 0; fNone.projects = []; fNone.cutShort = true
+check(fNone.failureLine(stale: false) == "Nicht in der Kurzliste: App öffnen", "filtered: only failed in a cut list does not claim nothing failed")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")

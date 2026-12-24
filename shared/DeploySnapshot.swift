@@ -215,7 +215,9 @@ struct DeploySnapshot: Codable, Equatable {
         switch failures(stale: stale) {
         case .failed: text("failed", "fehlgeschlagen")
         case .unknown: text("Out of date: open the app", "Veraltet: App öffnen")
-        case .none: text("Nothing failed", "Nichts fehlgeschlagen")
+        // A cut list with a name filter counts only the listed rows: none found is not "nothing failed".
+        case .none: notListed ? text("Not in the short list: open the app", "Nicht in der Kurzliste: App öffnen")
+                               : text("Nothing failed", "Nichts fehlgeschlagen")
         }
     }
 
