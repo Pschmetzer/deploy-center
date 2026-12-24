@@ -43,7 +43,8 @@ struct ControlRoom: View {
     }
 
     @ViewBuilder private func tiles(_ t: DeploySnapshot.Today) -> some View {
-        let s = ControlRoomText.see(t), st = ControlRoomText.steer(t), c = ControlRoomText.collect(t)
+        let s = ControlRoomText.see(t), c = ControlRoomText.collect(t)
+        let st = ControlRoomText.steer(t, cause: perf.shown.flatMap { PerfPillText.cause($0, perf.level) })
         let sh = ControlRoomText.ship(changed: changedProjects, deploys: t.deploys)
         tile(L("See", "Sehen"), "eye", s.value, s.detail, s.alert) { openWindow(id: "control") }
         tile(L("Steer", "Steuern"), "slider.horizontal.3", st.value, st.detail, st.alert, action: nil)
@@ -149,7 +150,8 @@ enum ControlRoomText {
                     detail: detail, alert: waiting > 0)
     }
 
-    static func steer(_ t: DeploySnapshot.Today) -> Tile {
+    /// `cause`: what weighs most on a busy Mac (PerfPillText.cause); it says more than the free memory.
+    static func steer(_ t: DeploySnapshot.Today, cause: String? = nil) -> Tile {
         guard let m = t.mac else { return Tile(value: "–", detail: L("Mac load not known", "Mac-Last unbekannt"), alert: false) }
         let value: String
         switch m.level {
@@ -157,7 +159,8 @@ enum ControlRoomText {
         case "yellow": value = L("Mac busy", "Mac ausgelastet")
         default: value = L("Mac has room", "Mac hat Platz")
         }
-        return Tile(value: value, detail: m.freeGB.map { L("\($0) GB memory free", "\($0) GB Speicher frei") } ?? "", alert: m.level != "green")
+        let free = m.freeGB.map { L("\($0) GB memory free", "\($0) GB Speicher frei") } ?? ""
+        return Tile(value: value, detail: (m.level == "green" ? nil : cause) ?? free, alert: m.level != "green")
     }
 
     static func collect(_ t: DeploySnapshot.Today) -> Tile {
