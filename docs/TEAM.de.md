@@ -91,7 +91,7 @@ etwa für eine Doku-Seite, die auch im Freeze live gehen darf. Ein Freeze im eig
 ### Ein Weg zurück vor jedem Produktions-Deploy
 
 `"requireRollbackPlan": true` (auf oberster Ebene oder unter `projects.<name>`) lehnt einen Produktions-Deploy ab, wenn
-das Journal keinen erfolgreichen Produktions-Deploy dieses Projekts zeigt, zu dem man zurückrollen kann; eine Zahl (`30`)
+weder das Journal noch der Anbieter (was gerade live ist) einen erfolgreichen Produktions-Deploy dieses Projekts zeigt, zu dem man zurückrollen kann; eine Zahl (`30`)
 verlangt zusätzlich, dass er höchstens so viele Tage alt ist. Der erste Deploy eines Projekts geht mit `--force "erster
 Deploy"` durch und landet im Journal. Ein Projekt kann mit `false` den Standard seiner Datei senken; `overrides.json` auf
 deinem Mac kann ihn nur einschalten oder weniger Tage verlangen. Den ganzen Ablauf beschreibt

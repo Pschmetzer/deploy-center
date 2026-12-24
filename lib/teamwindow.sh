@@ -19,8 +19,22 @@ team_unread_gate() {
   echo "$2: the shared deploy-center.json cannot be read ($why); deploying anyway (--force: $DEPLOYS_FORCE_REASON)." >&2
 }
 
-# requireRollbackPlan (docs/CHANGE-MANAGEMENT.md): a production deploy needs a successful production deploy of the project
-# in the journal to roll back to (no older than N days with a number). team_rollback_target <project> [<days>]: its time.
+# team_live_deploy <platform> <project>: the production deploy the host serves now, as {sha, at (epoch seconds)}. Fails
+# when there is none or the host cannot be read. Reads only.
+team_live_deploy() {
+  local id
+  case "$1" in
+    vercel) vercel_call "/v9/projects/$2" 2>/dev/null | jq -ec "$VERCEL_META"'.targets.production
+        | select(.id != null and (.readyState // "READY") == "READY") | {sha:(.meta // {} | vsha), at:(((.createdAt // 0) / 1000) | floor)}' 2>/dev/null ;;
+    render) id="$(render_id_of "$2" 2>/dev/null)" && render_call GET "/services/$id/deploys?limit=100" 2>/dev/null \
+        | jq -ec "${JQ_T-}"'[.[]?.deploy | select(.status == "live")][0] // empty | {sha:(.commit.id // null), at:((.finishedAt // .createdAt) | t)}' 2>/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+
+# requireRollbackPlan (docs/CHANGE-MANAGEMENT.md): a production deploy needs a successful one of the project to roll back
+# to (no older than N days with a number): in the journal, else the one live at the host (a new Mac, a colleague, or a
+# start from the terminal, which the journal only has as started). team_rollback_target <project> [<days>]: its time.
 team_rollback_target() {
   local f; f="$(journal_file 2>/dev/null)"; [ -s "$f" ] || return 0
   jq -Rrn --arg n "$1" --arg d "${2:-}" --argjson now "$(team_now)" '[inputs | fromjson? | select(type == "object" and .name == $n
@@ -33,7 +47,9 @@ team_rollback_gate() {
   need="$(jq -r --arg p "$2" '.projects[$p].requireRollbackPlan.value // false' <<< "$3")"
   case "$need" in false|null|'') return 0 ;; true) ;; *[!0-9]*) die "\"requireRollbackPlan\" for $2 is \"$need\": true, false or a number of days. Fix the file; until then $2 is not deployed." ;; *) days="$need" ;; esac
   [ -z "$(team_rollback_target "$2" "$days")" ] || return 0
-  why="no successful production deploy of $2 in the history to roll back to$([ -z "$days" ] || echo " from the last $days days") (requireRollbackPlan, $(jq -r --arg p "$2" '.projects[$p].requireRollbackPlan.from' <<< "$3"))"
+  local live; live="$(team_live_deploy "$1" "$2")" || live=""
+  [ -z "$live" ] || [ "$(jq -r --arg d "$days" --argjson now "$(team_now)" '$d == "" or .at >= $now - (($d | tonumber) * 86400)' <<< "$live")" != true ] || return 0
+  why="no successful production deploy of $2 in the history or live at the host to roll back to$([ -z "$days" ] || echo " from the last $days days") (requireRollbackPlan, $(jq -r --arg p "$2" '.projects[$p].requireRollbackPlan.from' <<< "$3"))"
   if [ "${forced:-}" != 1 ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then die "No rollback plan for $2: $why. A first deploy, deliberately: --force \"why\""; fi
   ! declare -F journal_add >/dev/null || journal_add "$1" "$2" forced "Deployed without a rollback target ($why): ${DEPLOYS_FORCE_REASON:-${force_reason:-}}"
 }

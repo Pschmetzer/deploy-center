@@ -92,8 +92,8 @@ your Mac `freezeExempt` is ignored, so it cannot lift a freeze.
 
 ### A way back before every production deploy
 
-`"requireRollbackPlan": true` (at the top, or under `projects.<name>`) refuses a production deploy when the history
-(journal) has no successful production deploy of that project to roll back to; a number (`30`) also asks it to be at
+`"requireRollbackPlan": true` (at the top, or under `projects.<name>`) refuses a production deploy when neither the
+history (journal) nor the host (what is live now) has a successful production deploy of that project to roll back to; a number (`30`) also asks it to be at
 most that many days old. The first deploy of a project goes through with `--force "first deploy"`, journaled. A project
 may set `false` to lower the default of its file; `overrides.json` on your Mac can only turn it on or ask for fewer days.
 See [Change management](CHANGE-MANAGEMENT.md) for the whole process.
