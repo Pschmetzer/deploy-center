@@ -64,6 +64,16 @@ expect "badge: no branch head is unknown and grey" "$(jq -r '[.message, .color] 
 expect "badge: an unreadable live deploy is not 'not yet'" "$(jq -r .message "$tmp/unk/nolive.json")" "unknown"
 expect "badge: a project without a repo stays up to date" "$(jq -r .color "$tmp/unk/image.json")" "2e7d32"
 
+# digest: nothing listed because not all was read closes no issue, does not say "nothing waiting" and fails.
+printf '#!/bin/bash\necho "$*" >> "%s"\necho "[]"\n' "$tmp/gh.calls" > "$tmp/partial/gh"; chmod +x "$tmp/partial/gh"
+o="$(PATH="$tmp/partial:$PATH" DEPLOYS="$tmp/partial/deploys" DEPLOYS_LANG=en DEPLOYS_DIGEST_REPO=acme/ops bash integrations/digest/digest.sh --issue 2>&1)"; rc=$?
+expect "digest: an unreadable state fails the run" "$rc" "1"
+has "digest: the open digests stay" "$o" "left as they are"
+expect "digest: gh closes nothing" "$(cat "$tmp/gh.calls" 2>/dev/null | grep -c 'issue close\|issue list')" "0"
+o="$(DEPLOYS="$tmp/partial/deploys" DEPLOYS_LANG=en bash integrations/digest/digest.sh 2>/dev/null)"
+has "digest: says that the state could not be read" "$o" "could not be read completely"
+expect "digest: and not that all is live" "$(grep -c 'Nothing waiting' <<<"$o")" "0"
+
 # approve-deploy.yml: both platforms of a name approved is fine; one of two is refused.
 both() { jq -nr --argjson req "$1" --argjson list "$2" "$(sed -n "/both=\"\$(echo \"\$list\" | jq -r --argjson req \"\$req\" '/,/' --argjson list/p" integrations/digest/examples/approve-deploy.yml | sed "1s/.*jq -r --argjson req \"\$req\" '//; \$s/' --argjson list.*//")"; }
 l='[{"name":"web","platform":"vercel"},{"name":"web","platform":"render"}]'
