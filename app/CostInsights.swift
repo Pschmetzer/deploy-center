@@ -49,6 +49,18 @@ enum CostInsights {
         return n > 0 && usd.isFinite && usd > 0 ? (n, usd) : nil
     }
 
+    /// Why a project costs what it costs: its builds of the week, what one costs, and how many failed
+    /// in this Mac's history. Nil without a counted build.
+    static func cause(_ name: String, costs c: Costs, journal: [JournalEntry], now: Date = Date(), money: (Double) -> String) -> String? {
+        guard let p = c.projects.first(where: { $0.name == name }), let n = p.builds, n > 0 else { return nil }
+        var parts = [plural(n, L("build", "Build"), L("builds", "Builds")) + L(" in 7 days", " in 7 Tagen")]
+        if let each = c.perBuild(name) { parts.append(L("\(money(each)) each", "je \(money(each))")) }
+        let from = now.addingTimeInterval(-7 * 86_400)
+        let failed = JournalStats.outcomes(journal.filter { $0.at >= from }).filter { $0.kind == .failed && $0.name == name && $0.platform.lowercased() == "vercel" }.count
+        if failed > 0 { parts.append(L("\(failed) failed", "\(failed) fehlgeschlagen")) }
+        return parts.joined(separator: " · ")
+    }
+
     /// The last 7 days against the 7 before: the change in percent, nil with fewer than 14 days or a
     /// previous week without cost (a percentage of nothing says nothing).
     /// With `today`, the unfinished current day is left out (it would always look like a drop).
