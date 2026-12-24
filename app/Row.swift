@@ -67,7 +67,7 @@ struct Row: View {
     var slower: Int? = nil
     var slowerTimes: (last: Int, usual: Int)? = nil
     let toggle: () -> Void
-    /// Settings → General: less space between rows (FEA-130).
+    /// Settings → General: one line per project (FEA-130).
     @AppStorage("compactRows") private var compact = false
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColour
 
@@ -238,6 +238,7 @@ struct Row: View {
                 }
                 reasonLine
             }
+            .lineLimit(compact ? 1 : nil)
 
             Spacer()
 
@@ -327,7 +328,7 @@ struct Row: View {
     @ViewBuilder private var reasonLine: some View {
         switch item.state {
         case .failed(let m) where !m.isEmpty:
-            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(compact ? 1 : 2)
                 .help(LogTools.maskSecrets(Demo.scrub(m, items: [item])))
         case .skipped(let m) where !m.isEmpty:
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -335,7 +336,7 @@ struct Row: View {
         default:
             if let e = earlierError {
                 let shown = LogTools.maskSecrets(Demo.scrub(e, items: [item]))
-                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(compact ? 1 : 2)
                     .help(L("From an earlier run:\n", "Aus einem früheren Lauf:\n") + shown)
             }
             if !item.deployable {

@@ -1467,7 +1467,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Abschnitte: „Mit Änderungen" oben, „Pausiert/unbekannt" eingeklappt unten.
 - [x] Tab, Filter und Fenstergröße merken. (schon da: Tab, Filter und Fensterrahmen bleiben erhalten)
 - [x] Leerer Zustand, wenn ein Konto keine Projekte hat. (schon da: EmptyAccountView)
-- Kompakte Ansicht mit einer Zeile pro Projekt.
+- [x] Kompakte Ansicht mit einer Zeile pro Projekt.
 - [x] Projekt-Detailseite: Domains, Repo, Branch, letzte 10 Deploys, Umgebung. (schon da: ProjectDetail)
 - [x] Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …"). (schon da: der Simulator-Schritt im Erststart zeigt die Pushes am Tag)
 - [x] Logos als Fallback über den GitHub-Avatar der Organisation.
