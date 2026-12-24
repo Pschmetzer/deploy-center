@@ -13,3 +13,4 @@
 - A finished preview is checked too: you are warned when it does not answer (nothing is rolled back).
 - A changed Render key, host account or Claude key reaches the iPhone at once, not at the next start.
 - Settings → Deploy: a limit of simultaneous builds per platform, besides the one for all (off by default).
+- "Waiting: the key for this host is missing" named a Settings tab that does not exist; it now names Platforms.

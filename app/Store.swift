@@ -1963,7 +1963,7 @@ final class Store: ObservableObject {
     /// Observer mode: says so and is true; deploys and rollbacks then start nothing.
     func refusedAsObserver() -> Bool {
         guard observer else { return false }
-        say(L("Observer mode", "Beobachter-Modus"), L("This Mac only looks. Turn it off in Settings → Team.", "Dieser Mac schaut nur zu. Abschalten unter Einstellungen → Team."), ok: false)
+        say(L("Observer mode", "Beobachter-Modus"), L("This Mac only looks. Turn it off in \(SettingsTab.team.path).", "Dieser Mac schaut nur zu. Abschalten unter \(SettingsTab.team.path)."), ok: false)
         return true
     }
 

@@ -58,7 +58,7 @@ enum WaitReason {
     /// The most decisive reason first; nil when nothing known stands in the way (the row then
     /// simply waits for a click, which needs no line).
     static func text(_ c: Context) -> String? {
-        if c.keyMissing { return L("Waiting: the key for this host is missing (Settings → Access)", "Wartet: der Schlüssel für diesen Host fehlt (Einstellungen → Zugang)") }
+        if c.keyMissing { return L("Waiting: the key for this host is missing (\(SettingsTab.platforms.path))", "Wartet: der Schlüssel für diesen Host fehlt (\(SettingsTab.platforms.path))") }
         if c.observer { return L("Waiting: this Mac only watches (observer mode)", "Wartet: dieser Mac schaut nur zu (Beobachter-Modus)") }
         if c.freezeClosed {
             let why = (c.freezeReason ?? "").trimmingCharacters(in: .whitespaces)
