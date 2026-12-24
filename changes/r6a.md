@@ -1,4 +1,5 @@
 - The header's "live today" counts your local day, like the merged count next to it.
 - With more than one person deploying, a row says who made the last deploy.
 - "Changed only" is remembered for each tab on its own.
+- A row's right-click menu keeps all copy actions in one "Copy" submenu, now also with a Render service ID.
 - Render cron jobs no longer count commits as waiting; their row says each run takes the newest commit.
