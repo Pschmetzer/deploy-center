@@ -26,17 +26,22 @@ import WebKit
         return await Self.ok(panel, on: webView.window) ? panel.urls : nil
     }
 
+    // A page nobody sees (a background sign-in check, a tab that is not shown) gets WebKit's silent answer:
+    // no dialog pops up over other work, and confirm() stays "no".
+
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
+        guard let window = webView.window, window.isVisible else { return }
         let a = Self.dialog(message, from: frame)
         a.addButton(withTitle: "OK")
-        _ = await Self.answer(a, on: webView.window)
+        _ = await a.beginSheetModal(for: window)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
+        guard let window = webView.window, window.isVisible else { return false }
         let a = Self.dialog(message, from: frame)
         a.addButton(withTitle: "OK")
         a.addButton(withTitle: L("Cancel", "Abbrechen")).keyEquivalent = "\u{1b}"
-        return await Self.answer(a, on: webView.window) == .alertFirstButtonReturn
+        return await a.beginSheetModal(for: window) == .alertFirstButtonReturn
     }
 
     /// The site's name heads the dialog, so a page cannot pass its text off as the app's own question.
@@ -45,10 +50,6 @@ import WebKit
         a.messageText = L("\(frame.securityOrigin.host) says:", "\(frame.securityOrigin.host) meldet:")
         a.informativeText = message
         return a
-    }
-    private static func answer(_ a: NSAlert, on window: NSWindow?) async -> NSApplication.ModalResponse {
-        if let window { return await a.beginSheetModal(for: window) }
-        return a.runModal()
     }
     private static func ok(_ panel: NSSavePanel, on window: NSWindow?) async -> Bool {
         if let window { return await panel.beginSheetModal(for: window) == .OK }
@@ -74,7 +75,8 @@ import WebKit
         panel.nameFieldStringValue = suggestedFilename
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         guard await Self.ok(panel, on: download.webView?.window), let url = panel.url else { return nil }
-        try? FileManager.default.removeItem(at: url)   // WebKit fails on an existing file; the panel already asked to replace it
+        // WebKit fails on an existing file and the panel already asked to replace it. To the Trash, in case the download fails.
+        try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
         return url
     }
 }

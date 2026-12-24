@@ -94,11 +94,12 @@ struct ShipVerdictView: View {
             hasKey = await ClaudeAI.hasKey()
             guard ClaudeAI.enabled, hasKey else { return }
             answer = nil; error = nil
-            let version = item.latestSha ?? item.headSha ?? ""
             do {
-                answer = !version.isEmpty
-                    ? try await ClaudeAI.ask(.ship, project: item.id, version: version, fresh: attempt > 0)
-                    : try await ClaudeAI.ask(.ship, project: item.id)
+                if let version = ClaudeAI.cacheVersion(.ship, item: item) {
+                    answer = try await ClaudeAI.ask(.ship, project: item.id, version: version, fresh: attempt > 0)
+                } else {
+                    answer = try await ClaudeAI.ask(.ship, project: item.id)
+                }
             } catch { if !Task.isCancelled { self.error = LogTools.maskSecrets(error.localizedDescription) } }
         }
     }

@@ -69,7 +69,7 @@ struct CodexFixAllStatus: Decodable, Sendable {
     static let shared = CodexResume()
     @Published private(set) var at: Date?
     /// The start at that time did not work: shown where the offer was.
-    @Published private(set) var failed: String?
+    @Published var failed: String?
     private var task: Task<Void, Never>?
 
     func schedule(_ when: Date) {
@@ -226,6 +226,7 @@ struct CodexFixAllBar: View {
             do {
                 _ = try await Tool.run(args, timeout: 60)
                 failed = nil
+                resume.failed = nil   // what was done since clears the report of a later start that failed
             } catch {
                 failed = (error as? ToolError)?.message ?? error.localizedDescription
             }

@@ -120,12 +120,14 @@ enum ClaudeAI {
         try await askNow(what, project: project)
     }
     /// What a kept answer is about: the failed build's commit for an explanation; what is live and the branch
-    /// head for release notes and the ship check (the newest build's commit stays put while pushes wait).
-    /// nil: not known, so nothing is kept.
+    /// head for release notes and the ship check (the newest build's commit stays put while pushes wait);
+    /// for your own question also the newest build, which it may be about. nil: not known, so nothing is kept.
     static func cacheVersion(_ what: Ask, item: Item) -> String? {
         if what == .explain { return item.latestSha.flatMap { $0.isEmpty ? nil : $0 } }
         guard let head = item.headSha, !head.isEmpty else { return nil }
-        return (item.lastSha ?? "") + ".." + head
+        let waiting = (item.lastSha ?? "") + ".." + head
+        if case .question = what { return waiting + "+" + (item.latestId ?? item.latestSha ?? "") }
+        return waiting
     }
     /// Kept per question, project and `version` (`cacheVersion`): asking again about the same thing costs no tokens.
     /// `fresh` skips the kept answer ("Ask again") and keeps the new one instead.

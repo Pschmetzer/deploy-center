@@ -204,7 +204,7 @@ struct AutofixMenuSection: View {
         if working > 0 { parts.append(L("\(working) working", "\(working) in Arbeit")) }
         if open > 0 { parts.append(L("\(open) PR open", "\(open) PR offen")) }
         if merged > 0 { parts.append(L("\(merged) to deploy", "\(merged) zu deployen")) }
-        if waiting > 0 { parts.append(L("\(waiting) waiting", "\(waiting) wartet")) }
+        if waiting > 0 { parts.append(L("\(waiting) waiting", waiting == 1 ? "1 wartet" : "\(waiting) warten")) }
         if stuck > 0 { parts.append(L("\(stuck) need you", "\(stuck) brauchen dich")) }
         if settled > 0 { parts.append(L("\(settled) done", "\(settled) erledigt")) }
         return parts.joined(separator: " · ")

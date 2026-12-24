@@ -124,4 +124,5 @@ import AppKit
     expect("cache: release notes too", ClaudeAI.cacheVersion(.notes("en"), item: waiting) ?? "-", "aaa..bbb")
     expect("cache: an explanation is about the build", ClaudeAI.cacheVersion(.explain, item: waiting) ?? "-", "aaa")
     expect("cache: nothing is kept without a head", ClaudeAI.cacheVersion(.ship, item: item(head: nil)) ?? "-", "-")
+    expect("cache: your own question also follows the newest build", ClaudeAI.cacheVersion(.question("why?"), item: waiting) ?? "-", "aaa..bbb+aaa")
 }
