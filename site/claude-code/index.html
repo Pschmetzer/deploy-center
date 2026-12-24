@@ -96,7 +96,7 @@
     "name": "Can Claude deploy by itself?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Only one case: Autofix opens pull requests and never merges them, but once you merged its fix it deploys it once if the build is still failed. The MCP server is read-only by default; with deploys allowed, it deploys one project at a time and only after you confirm."
+     "text": "Autofix opens pull requests and never merges them, but once you merged its fix it deploys it once if the build is still failed. The MCP server is read-only by default; with deploys allowed, it deploys one project at a time and only after you confirm."
     }
    },
    {
@@ -156,7 +156,7 @@
 </ol>
 <p>Every 10 minutes Deploy Center looks for failed Vercel and Render builds. It hands each one, with the end of the build log and secrets masked, to a Claude Code routine in the cloud. Claude finds the cause, fixes it on its own branch, runs the build and opens a pull request. You review and merge; if the build is still failed, Deploy Center then deploys that fix once.</p>
 <ul>
-  <li><b>It never merges and never deploys by itself.</b> A person merges, and you start the deploy.</li>
+  <li><b>It never merges.</b> A person merges; if the build is still failed, Autofix then deploys that fix once.</li>
   <li><b>Rate limits:</b> at most 2 hand-overs per project and 6 per account in 24 hours. The same failure is never handed over twice.</li>
   <li><b>Not every PR will fix the deploy.</b> The cloud session does not have your platform's environment variables, and a missing secret cannot be fixed in code; Claude reports that instead.</li>
 </ul>
@@ -217,7 +217,7 @@ deploys autofix schedule on            # check every 10 minutes</code></pre>
 <h2 id="faq">Questions</h2>
   <details><summary>Does Deploy Center work with Claude Code?</summary><p>Yes. Claude Code pushes to GitHub as usual; Deploy Center turns off the automatic Vercel and Render builds, shows what is waiting, and deploys it when you decide. Autofix hands failed builds to a Claude Code routine.</p></details>
   <details><summary>How do I stop Claude Code from triggering a Vercel build on every push?</summary><p>Turn off auto-deploy for the project, either in Vercel's Git settings or for all projects at once in Deploy Center. Claude keeps pushing; nothing builds until you deploy.</p></details>
-  <details><summary>Can Claude deploy by itself?</summary><p>Only one case: Autofix opens pull requests and never merges them, but once you merged its fix it deploys it once if the build is still failed. The MCP server is read-only by default; with deploys allowed, it deploys one project at a time and only after you confirm.</p></details>
+  <details><summary>Can Claude deploy by itself?</summary><p>Autofix opens pull requests and never merges them, but once you merged its fix it deploys it once if the build is still failed. The MCP server is read-only by default; with deploys allowed, it deploys one project at a time and only after you confirm.</p></details>
   <details><summary>Is Deploy Center made by Anthropic?</summary><p>No. Deploy Center is an independent open-source project. Claude is a trademark of Anthropic; Deploy Center is not affiliated with Anthropic.</p></details>
 
 <div class="ctabox">

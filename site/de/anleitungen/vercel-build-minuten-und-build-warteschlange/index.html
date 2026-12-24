@@ -99,7 +99,7 @@
     "name": "Kostet ein übersprungener Build Geld?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Ein übersprungener Build wird abgebrochen, bevor der Build-Befehl läuft. Sieh auf deiner Usage-Seite nach, wie dein Tarif das zählt."
+     "text": "Sein Build-Befehl läuft nicht, aber Vercel zählt das abgebrochene Deployment trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds."
     }
    },
    {
@@ -200,7 +200,7 @@ deploys simulate        <span class="c"># Schätzung: ein Monat Auto-Deploy gege
 <h2 id="fragen">Fragen</h2>
   <details><summary>Wie kommen Build-Minuten zusammen?</summary><p>Builds mal die Dauer jedes Builds. Jeder Push baut jedes verbundene Projekt, also bestimmen Pushes, Projekte und Branches die Menge.</p></details>
   <details><summary>Wo finde ich meinen Preis pro Build-Minute?</summary><p>Auf deiner Usage-Seite bei Vercel. Deploy Center nimmt ihn, wo möglich, aus den Abrechnungsdaten oder aus deploys price set.</p></details>
-  <details><summary>Kostet ein übersprungener Build Geld?</summary><p>Ein übersprungener Build wird abgebrochen, bevor der Build-Befehl läuft. Sieh auf deiner Usage-Seite nach, wie dein Tarif das zählt.</p></details>
+  <details><summary>Kostet ein übersprungener Build Geld?</summary><p>Sein Build-Befehl läuft nicht, aber Vercel zählt das abgebrochene Deployment trotzdem für dein Deployment-Kontingent und deine gleichzeitigen Builds.</p></details>
   <details><summary>Sind die Zahlen von deploys costs und simulate exakt?</summary><p>costs liest, was Vercel pro Tag abgerechnet hat. simulate und das Ledger sind Schätzungen und als solche gekennzeichnet.</p></details>
 
 <div class="ctabox">

@@ -102,5 +102,6 @@ building after `--timeout`. Neither is a failure: check `deploys status <project
 ## Autofix
 
 If the user has set up `deploys autofix`, a failed build is handed to a Claude Code routine that
-opens a fix PR. It never merges and never deploys. Do not open a second fix PR for the same
+opens a fix PR. The routine never merges or deploys; after the merge `deploys autofix` deploys
+the fix once if the build is still failed. Do not open a second fix PR for the same
 failure; check for an open `autofix(<project>)` PR first.

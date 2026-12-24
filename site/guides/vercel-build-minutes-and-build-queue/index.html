@@ -99,7 +99,7 @@
     "name": "Does a skipped build cost money?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "A skipped build is cancelled before the build command runs. Check your usage page to see how your plan counts it."
+     "text": "Its build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots."
     }
    },
    {
@@ -200,7 +200,7 @@ deploys simulate        <span class="c"># an estimate: auto-deploy for a month a
 <h2 id="faq">Questions</h2>
   <details><summary>How do build minutes add up?</summary><p>Builds multiplied by how long each takes. Every push builds every connected project, so pushes, projects and branches drive the count.</p></details>
   <details><summary>Where do I find my price per build minute?</summary><p>On your Vercel usage page. Deploy Center takes it from the billing data where it can, or from deploys price set.</p></details>
-  <details><summary>Does a skipped build cost money?</summary><p>A skipped build is cancelled before the build command runs. Check your usage page to see how your plan counts it.</p></details>
+  <details><summary>Does a skipped build cost money?</summary><p>Its build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots.</p></details>
   <details><summary>Are the numbers from deploys costs and simulate exact?</summary><p>costs reads what Vercel charged per day. simulate and the ledger are estimates and are marked as such.</p></details>
 
 <div class="ctabox">

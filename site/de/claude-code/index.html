@@ -99,7 +99,7 @@
     "name": "Kann Claude selbst deployen?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Nur in einem Fall: Autofix öffnet Pull Requests und merged sie nie, deployt aber einen von dir gemergten Fix einmal, wenn der Build noch rot ist. Der MCP-Server liest standardmäßig nur; sind Deploys erlaubt, deployt er ein Projekt nach dem anderen und erst, nachdem du bestätigt hast."
+     "text": "Autofix öffnet Pull Requests und merged sie nie, deployt aber einen von dir gemergten Fix einmal, wenn der Build noch rot ist. Der MCP-Server liest standardmäßig nur; sind Deploys erlaubt, deployt er ein Projekt nach dem anderen und erst, nachdem du bestätigt hast."
     }
    },
    {
@@ -159,7 +159,7 @@
 </ol>
 <p>Alle 10 Minuten sucht Deploy Center nach fehlgeschlagenen Builds bei Vercel und Render. Jeden davon gibt es, mit dem Ende des Build-Logs und maskierten Geheimnissen, an eine Claude-Code-Routine in der Cloud. Claude findet die Ursache, behebt sie auf einem eigenen Branch, lässt den Build laufen und öffnet einen Pull Request. Du prüfst und mergst; ist der Build noch rot, deployt Deploy Center den Fix dann einmal.</p>
 <ul>
-  <li><b>Es merged nie und deployt nie von selbst.</b> Ein Mensch merged, und du startest den Deploy.</li>
+  <li><b>Es merged nie von selbst.</b> Ein Mensch merged; ist der Build noch rot, deployt Autofix den Fix dann einmal.</li>
   <li><b>Rate-Limits:</b> höchstens 2 Übergaben je Projekt und 6 je Konto in 24 Stunden. Derselbe Fehler wird nie zweimal übergeben.</li>
   <li><b>Nicht jeder PR repariert den Deploy.</b> Die Cloud-Sitzung hat die Umgebungsvariablen deiner Plattform nicht, und ein fehlendes Geheimnis lässt sich nicht im Code beheben; das meldet Claude dann.</li>
 </ul>
@@ -220,7 +220,7 @@ deploys autofix schedule on            # alle 10 Minuten prüfen</code></pre>
 <h2 id="fragen">Fragen</h2>
   <details><summary>Funktioniert Deploy Center mit Claude Code?</summary><p>Ja. Claude Code pusht wie gewohnt zu GitHub; Deploy Center schaltet die automatischen Builds bei Vercel und Render ab, zeigt, was wartet, und deployt es, wenn du es entscheidest. Autofix gibt fehlgeschlagene Builds an eine Claude-Code-Routine.</p></details>
   <details><summary>Wie verhindere ich, dass Claude Code bei jedem Push einen Vercel-Build startet?</summary><p>Schalte Auto-Deploy für das Projekt ab, entweder in den Git-Einstellungen bei Vercel oder für alle Projekte auf einmal in Deploy Center. Claude pusht weiter; nichts baut, bis du deployst.</p></details>
-  <details><summary>Kann Claude selbst deployen?</summary><p>Nur in einem Fall: Autofix öffnet Pull Requests und merged sie nie, deployt aber einen von dir gemergten Fix einmal, wenn der Build noch rot ist. Der MCP-Server liest standardmäßig nur; sind Deploys erlaubt, deployt er ein Projekt nach dem anderen und erst, nachdem du bestätigt hast.</p></details>
+  <details><summary>Kann Claude selbst deployen?</summary><p>Autofix öffnet Pull Requests und merged sie nie, deployt aber einen von dir gemergten Fix einmal, wenn der Build noch rot ist. Der MCP-Server liest standardmäßig nur; sind Deploys erlaubt, deployt er ein Projekt nach dem anderen und erst, nachdem du bestätigt hast.</p></details>
   <details><summary>Ist Deploy Center von Anthropic?</summary><p>Nein. Deploy Center ist ein unabhängiges Open-Source-Projekt. Claude ist eine Marke von Anthropic; Deploy Center ist nicht mit Anthropic verbunden.</p></details>
 
 <div class="ctabox">
