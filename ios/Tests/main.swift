@@ -906,6 +906,12 @@ let rLog = ["==> Cloning from https://github.com/example/app", "==> Running buil
 check(LogSections.sections(rLog) == [.init(kind: .clone, start: 0, end: 1), .init(kind: .build, start: 1, end: 4)], "log parts: Render, a part named once")
 check(LogSections.sections(["npm ERR! missing script: build", "  error: cloning failed"]).isEmpty && LogSections.sections([]).isEmpty, "log parts: none without their lines")
 check(LogSections.sections(DemoData.log(DemoData.projects()[0])).map(\.kind) == [.clone, .install, .build], "log parts: the demo log")
+check(LogSections.folded(Array(0..<vLog.count), vLog, keep: nil) == [0, 1, 2, 4, 5, 6, 7] && LogSections.folded(Array(0..<vLog.count), vLog, keep: 3).count == vLog.count,
+      "log parts: the install folds to its first line, the error line stays")
+let slowCalls = [NetCall(at: t0, method: "GET", host: "api.render.com", path: "/", status: 200, ms: 7200, bytes: 0),
+                 NetCall(at: t0, method: "GET", host: "api.vercel.com", path: "/", status: 200, ms: 900, bytes: 0)]
+check(NetLog.slowest(slowCalls, since: t0)?.name == "Render" && NetLog.slowest(slowCalls, since: t0)?.seconds == 7
+      && NetLog.slowest(slowCalls, since: t0.addingTimeInterval(1)) == nil, "slow host: the longest call of this pull, from five seconds on")
 // The last outage of a history: failed, rolled back, green again.
 func oRec(_ state: String, _ sec: Double) -> DeployRecord { DeployRecord(id: "o\(Int(sec))", state: state, at: t0.addingTimeInterval(sec)) }
 let oRecs = [oRec("READY", 300), oRec("ERROR", 200), oRec("ERROR", 100), oRec("READY", 0)]

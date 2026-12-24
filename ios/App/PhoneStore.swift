@@ -478,7 +478,12 @@ final class PhoneStore: ObservableObject, DeployStage {
             say(when.map { L("Offline. Showing the state of \($0).", "Offline. Stand von \($0).") } ?? L("Offline.", "Offline."))
             return
         }
+        let began = Date()
         await reload()
+        // A pull that took long says whose fault it was.
+        if let slow = NetLog.slowest(NetLog.shared.calls, since: began) {
+            say(L("\(slow.name) was slow: \(slow.seconds) s", "\(slow.name) war langsam: \(slow.seconds) s"))
+        }
     }
     /// Rows of a provider that cannot be read are shown for a day at most.
     static let rowsExpire: TimeInterval = 24 * 3600
