@@ -275,11 +275,8 @@ claude_cleanup_days() {
 # A note for `doctor --text` when session histories are about to go sooner than meant.
 disk_doctor_lines() {
   local d; d="$(claude_cleanup_days)"
-  case "$d" in
-    "") ;;
-    invalid) echo "NOTE ~/.claude/settings.json: cleanupPeriodDays is invalid or the file cannot be read; Claude Code pauses its clean-up   -> a whole number of 1 or more (default 30)" ;;
-    *) [ "$d" -ge 7 ] 2>/dev/null || echo "NOTE Claude Code deletes session histories after $d day(s) (cleanupPeriodDays, default 30; Claude Desktop's are kept)   -> raise it in ~/.claude/settings.json" ;;
-  esac
+  if [ "$d" = invalid ]; then echo "NOTE ~/.claude/settings.json: cleanupPeriodDays is invalid or the file cannot be read; Claude Code pauses its clean-up   -> a whole number of 1 or more (default 30)"
+  elif [ -n "$d" ] && [ "$d" -lt 7 ]; then echo "NOTE Claude Code deletes session histories after $d day(s) (cleanupPeriodDays, default 30; Claude Desktop's are kept)   -> raise it in ~/.claude/settings.json"; fi
 }
 
 # Claude Code transcripts older than this many days go with the button: "transcriptDays" in disk.json
@@ -289,8 +286,7 @@ disk_transcript_days() {
   d="$(disk_cfg .transcriptDays)"
   if [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -gt 0 ]; then echo "$d"; return 0; fi
   d="$(claude_cleanup_days)"
-  [[ "$d" =~ ^[0-9]+$ ]] || d=30
-  echo "$d"
+  if [[ "$d" =~ ^[0-9]+$ ]]; then echo "$d"; else echo 30; fi
 }
 
 # Old Claude Code transcripts: <project>/<session>.jsonl not written for that many days, and the session's own folder
