@@ -1,0 +1,1 @@
+- Nightly run first sweeps checks and scans a reboot left as "running", so the repo is no longer skipped every night. Output now says "1 process resumed", "Would archive 1 project", "Would compress 1 file", "in 1 day". `perf uninstall` continues check runs the load brake paused and says how many.

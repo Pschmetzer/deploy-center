@@ -177,7 +177,7 @@ disk_archive_main() {
       jq -nc --argjson k "$kb" --argjson n "${n:-0}" --arg w "$(disk_archive_what)" --arg l "$l" \
         "$DISK_KB_JQ"'{deleted:false, id:"archive-projects", kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | (.[0] | kbof) + {path:.[1], remote:.[2]}))}'
     else
-      echo "Would archive $n projects, about $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 1): $(disk_archive_what). Nothing was deleted; add --yes."
+      echo "Would archive $(plural "$n" project projects), about $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 1): $(disk_archive_what). Nothing was deleted; add --yes."
       [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' "$DISK_GB_AWK"'{printf "  %s  %s\n", gb($1), $2}'
     fi
     return 0
