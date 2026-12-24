@@ -15,6 +15,8 @@ import Foundation
     expect("record: bar shown", r?.showsBar ?? false, true)
     let green = RowRecord.table([e(1, "failed"), e(2, "live"), e(3, "live")])["vercel/shop"]
     expect("record: green now, no red streak", green?.redSha == nil && green?.redCount == 0, true)
+    let forced = RowRecord.table([e(1, "failed"), e(2, "forced")])["vercel/shop"]
+    expect("record: a forced deploy that went live ends the red streak", forced?.redSince == nil && forced?.total == 2 && forced?.afterFailure == true, true)
     expect("record: too few builds, no bar", RowRecord.table([e(1, "failed"), e(2, "live")])["vercel/shop"]?.showsBar ?? true, false)
     // Why a build may have been slow: only what the history shows.
     let cold = RowRecord.table([e(1, "live"), e(2, "failed"), e(3, "live")])["vercel/shop"]
