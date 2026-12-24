@@ -899,6 +899,7 @@ final class Store: ObservableObject {
             let due = self.wokeAlways || Self.refreshDue(since: self.lastAutoRefresh, minutes: self.effectiveRefreshMinutes)
             self.wokeAlways = false
             // Still offline: the network monitor reads the lists when it is back.
+            self.askDoctorSoon()
             if due, self.online, !RefreshPause.active { await self.autoRefresh() }
             self.remindIfDue(); self.summaryIfDue(); WindowReminder.checkIfDue(store: self); Notify.catchUpDigest()
         }
@@ -1206,6 +1207,7 @@ final class Store: ObservableObject {
             self.reconnectTask = nil
             if let at = self.offlineSince, Date().timeIntervalSince(at) >= 10 { self.retryAttempts = [:] }
             self.offlineSince = nil
+            self.askDoctorSoon()
             if !RefreshPause.active { await self.autoRefresh() }
         }
     }
@@ -1296,6 +1298,13 @@ final class Store: ObservableObject {
 
     /// Both lists and the agent status, during a deploy too; costs and triggers cost many calls: hourly.
     private var lastDoctor = Date()
+    /// Something was missing (a login, the Render key): ask again, at most every 30 minutes; at once after `askDoctorSoon`
+    /// (the network is back or the Mac woke: an answer from before may only have meant "offline").
+    func doctorDue(now: Date = Date()) -> Bool {
+        guard let d = doctor, !(d.vercelLoggedIn && d.vercelApi && d.renderKey && d.githubLoggedIn != false) else { return false }
+        return now.timeIntervalSince(lastDoctor) > Timing.doctorEvery
+    }
+    func askDoctorSoon() { lastDoctor = .distantPast }
     /// The wake handler and the loop can both call `autoRefresh`; `loading` is set only after the
     /// doctor's await, so this flag keeps a second round from starting meanwhile.
     private var refreshInFlight = false
@@ -1304,12 +1313,7 @@ final class Store: ObservableObject {
         refreshInFlight = true; defer { refreshInFlight = false }
         lastAutoRefresh = Date()
         if doctor == nil { await start(); return }
-        // Something was missing (a login, the Render key): ask again, at most every 30 minutes.
-        if let d = doctor, !(d.vercelLoggedIn && d.vercelApi && d.renderKey && d.githubLoggedIn != false),
-           Date().timeIntervalSince(lastDoctor) > Timing.doctorEvery {
-            lastDoctor = Date()
-            await refreshDoctor(timeout: 60)
-        }
+        if doctorDue() { lastDoctor = Date(); await refreshDoctor(timeout: 60) }
         // Both platforms load, a deploy under way too: `merge` keeps the state of an active row
         // (deploy id, timer, preview id), so the list stays current and the row is not touched.
         // A platform still being read (a slow one) is left alone; the other one is not held up by it.
