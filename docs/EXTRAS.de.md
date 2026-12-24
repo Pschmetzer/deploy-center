@@ -293,6 +293,20 @@ Die Läufe aus [`deploys agenda`](CLI.de.md) (täglicher Deploy, prepare, deploy
 und ein Lauf, den das Deploy-Fenster ablehnen würde, sagt es. [`deploys freeze import`](SAFE-DEPLOY.de.md) liest eine
 Kalenderdatei in die andere Richtung.
 
+## vitals: vor und nach einem Deploy
+
+```bash
+deploys vitals my-project --save          # vor dem Deploy (--runs 1..9, ab Werk 3: der Median zählt)
+deploys vitals my-project [--json]        # danach: mit dem Gemerkten vergleichen
+deploys vitals --before <url> --after <url>   # zwei Adressen gegeneinander
+```
+
+Braucht die [lighthouse](https://github.com/GoogleChrome/lighthouse)-CLI (`npm i -g lighthouse`) und Chrome. Verglichen
+werden Performance-Wert, LCP, FCP, Total Blocking Time und Layout-Verschiebung. Das sind Laborwerte, nicht die der
+Besucher; INP braucht einen Menschen, dafür steht die Blocking Time. Schlechter heißt: Wert -5, LCP oder FCP +10 % und
+200 ms, Blocking Time +10 % und 100 ms, Verschiebung +0,02. Exit 0 nichts schlechter, 1 schlechter, 3 nicht gemessen. Die
+Seite wird nur geladen; beim Host wird nichts gestartet oder geändert.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)

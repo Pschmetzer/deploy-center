@@ -52,6 +52,7 @@ No key is ever printed.
   deploys status [\-\-watch] [\-\-interval 10] [\-\-no\-github]    what is building or failed (\-\-no\-github: no GitHub calls)
   deploys watch <p> [<id>] [\-\-preview] [\-\-timeout 30m] [\-\-notify] [\-\-then <cmd>]   follow a deploy until it is live or failed
     [\-\-and <p2>]...                         several at once, each line starting with its project
+  deploys vitals <p|url> [\-\-save] [\-\-json]  Lighthouse before and after a deploy: what got worse (\-\-before/\-\-after: two URLs)
   deploys logs <project> [lines] [\-\-id <d>] the end of the newest build log (or of deploy <d>), keys masked
   deploys logs <project> \-\-errors           the part around the first error line of that log
     [\-\-grep <text>]                       only the lines with that text (case does not count); exit 1: none

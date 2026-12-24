@@ -376,6 +376,8 @@ deploys status --watch [--interval 10]  # redraw every 10 s (or --interval, or D
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # follow the newest deploy until live or failed
 deploys watch my-project --notify --then "open https://example.com"   # a notification at the end; the command runs after it is live (DEPLOYS_PROJECT set)
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
+deploys vitals my-project --save             # before a deploy: keep the Lighthouse figures ([EXTRAS.md](EXTRAS.md#vitals-before-and-after-a-deploy))
+deploys vitals my-project [--json]           # after it: what got worse; exit 1 when something did
 deploys logs my-project                 # the end of the newest build log, keys and tokens always masked
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
 deploys logs my-project 500 --grep error    # only the lines with that text (case does not count; searched after masking); exit 1: none

@@ -288,6 +288,20 @@ The runs of [`deploys agenda`](CLI.md) (the daily deploy, prepare, deploy-at, th
 events of 15 minutes, "Deploy Center: daily" and so on, in UTC; a day left out with `schedule skip-next` is not in it, and a run
 the deploy window would refuse says so. [`deploys freeze import`](SAFE-DEPLOY.md) reads a calendar file the other way.
 
+## vitals: before and after a deploy
+
+```bash
+deploys vitals my-project --save          # before the deploy (--runs 1..9, default 3: the median counts)
+deploys vitals my-project [--json]        # after it: compare with what was kept
+deploys vitals --before <url> --after <url>   # two addresses against each other
+```
+
+Needs the [lighthouse](https://github.com/GoogleChrome/lighthouse) CLI (`npm i -g lighthouse`) and Chrome. It compares the
+performance score, LCP, FCP, total blocking time and layout shift. These are lab figures, not what visitors measured, and
+INP needs a user, so blocking time stands for it. A figure counts as worse beyond: score -5, LCP or FCP +10 % and
+200 ms, blocking time +10 % and 100 ms, layout shift +0.02. Exit 0 nothing worse, 1 worse, 3 not measured. It only loads
+the page; nothing is deployed or changed at the host.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it
