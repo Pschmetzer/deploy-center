@@ -7,7 +7,7 @@
 # read with gh (at most 300). Per workflow: its state now (the last finished run), since when it is red, the share of
 # finished runs that passed, and flaky runs (a failure on a commit that later passed on the same commit, or a passed run that needed a re-run: run_attempt > 1).
 # Red workflows first, then the lowest pass rate. Exit 1 when one is red now or a repo cannot be read
-# (--exit-zero: 0 all the same).
+# (--exit-zero: 0 all the same). --json with --markdown: the JSON report with the table in "markdown".
 # Reads only: nothing is re-run or cancelled. `deploys ci` gives the verdict of one commit, `ci-minutes` the time.
 # Sourced by deploys; uses all_json, die, die_usage, json, DEPLOYS_NOW (tests).
 # x-command: ci-health | the GitHub Actions workflows on each repo's default branch: red now, pass rate, flaky re-runs | deploys ci-health [--days 14] [--repo <owner/repo>]... [--markdown] [--exit-zero] [--json]
@@ -107,6 +107,8 @@ x_ci_health_main() {
     else rows="$(jq -c --arg r "$r" --argjson ps "$ps" '. + [{repo: $r, projects: $ps, unreadable: true}]' <<<"$rows")"; fi
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$list")
   out="$(cih_from "$rows" "$now" "$days")"
-  if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then cih_markdown "$out"; else cih_print "$out"; fi
+  # --json --markdown: the table and the numbers of the same read, so nothing is asked twice (the app).
+  if [ "${json:-0}" = 1 ] && [ "$md" = 1 ]; then jq -c --arg m "$(cih_markdown "$out")" '. + {markdown: $m}' <<<"$out"
+  elif [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then cih_markdown "$out"; else cih_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq '.red + (.unreadable | length)' <<<"$out")" = 0 ] || return 1
 }

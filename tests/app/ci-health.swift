@@ -9,4 +9,6 @@ func suite_ci_health() {
     expect("ci health: the first red", CIHealth.firstRed(r!) ?? "", "acme/shop: CI")
     let green = CIHealth.Report(days: 14, repos: [.init(repo: "acme/api", red: 0, workflows: [])], red: 0, flaky: 0)
     expect("ci health: all green", CIHealth.line(green), L("CI is green everywhere – copied", "CI ist überall grün – kopiert"))
+    expect("ci health: the table comes with the numbers", CIHealth.markdown(Data(#"{"markdown":"## CI","red":0}"#.utf8)) ?? "", "## CI")
+    expect("ci health: no table, nothing to copy", CIHealth.markdown(Data(json.utf8)) == nil, true)
 }
