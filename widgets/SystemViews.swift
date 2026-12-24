@@ -35,20 +35,6 @@ struct SmallView: View {
     }
 }
 
-/// How long `deploys freeze` still closes production deploys; the time counts down by itself.
-struct FreezeLine: View {
-    let end: Date
-    var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "snowflake").accessibilityHidden(true)
-            Text(verbatim: "Freeze")
-            Text(end, style: .relative)
-        }
-        .font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// Medium (three rows), large (six) and extra large (ten, iPad only: the Mac has no extra-large widget).
 struct ListView: View {
     let snap: DeploySnapshot
