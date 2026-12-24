@@ -44,7 +44,7 @@ struct Doctor: Decodable {
         let nested = ((try? c.decodeIfPresent([String: Flags].self, forKey: .providers)) ?? nil) ?? [:]
         func flag(_ k: CodingKeys, of provider: String? = nil) -> Bool {
             if let provider, let v = nested[provider]?.values[k.stringValue] { return v }
-            return ((try? c.decodeIfPresent(Bool.self, forKey: k)) ?? nil) ?? nested.values.lazy.compactMap { $0.values[k.stringValue] }.first ?? false
+            return ((try? c.decodeIfPresent(Bool.self, forKey: k)) ?? nil) ?? nested.sorted { $0.key < $1.key }.lazy.compactMap { $0.value.values[k.stringValue] }.first ?? false
         }
         jobsMissing = ((try? c.decodeIfPresent([String].self, forKey: .jobsMissing)) ?? nil) ?? []
         jq = flag(.jq)

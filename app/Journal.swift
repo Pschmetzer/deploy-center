@@ -872,9 +872,9 @@ struct JournalView: View {
         .accessibilityElement(children: (e.prs ?? []).isEmpty ? .combine : .contain)
         .accessibilityActions {
             Button(e.note == nil ? L("Add a comment", "Kommentar hinzufügen") : L("Edit the comment", "Kommentar ändern")) { noteText = e.note ?? ""; noteFor = e }
-            Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+            Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
             if k == .failed || k == .rollback {
-                Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
+                Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
             }
         }
         .contextMenu { rowMenu(e) }
@@ -886,12 +886,12 @@ struct JournalView: View {
         if let sha = e.sha, !sha.isEmpty { Button(L("Copy the commit", "Commit kopieren")) { copy(sha) } }
         if let id = e.deployId, !id.isEmpty { Button(L("Copy the deploy id", "Deploy-ID kopieren")) { copy(id) } }
         if k == .failed || k == .rollback {
-            Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
+            Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
         }
         Button(e.note == nil ? L("Add a comment …", "Kommentar hinzufügen …") : L("Edit the comment …", "Kommentar ändern …")) {
             noteText = e.note ?? ""; noteFor = e
         }
-        Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+        Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub) + JournalFoot.ids(e)) }
         let more = JournalRowActions.shared.entries(for: e, serving: serving)
         if !more.isEmpty {
             Divider()

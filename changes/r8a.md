@@ -3,3 +3,5 @@
 - A Render pre-deploy step no longer reads "going live", and builds without cache do not count for the usual build time.
 - Dates follow the app's language everywhere, and warning colours stay readable in light mode.
 - "Pause updating" now also stops the site watch and the sessions reading.
+- The day summary names up to three projects that failed, and Markdown or a postmortem of one history entry carries commit, deploy id and duration.
+- From the third "is live" note in a row on, the note no longer makes a sound.

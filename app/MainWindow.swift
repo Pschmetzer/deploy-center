@@ -1208,7 +1208,7 @@ struct ContentView: View {
                 }
                 Button { closedIssuesRaw = Self.issuesKey(store.providerIssues) } label: { Image(systemName: "xmark") }
                     .buttonStyle(.borderless).help(L("Close until it changes", "Schließen, bis sich etwas ändert"))
-                    .accessibilityLabel(L("Close", "Schließen"))
+                    .accessibilityLabel(L("Close until it changes", "Schließen, bis sich etwas ändert"))
             }
             .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
         }
