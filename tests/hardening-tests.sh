@@ -89,6 +89,8 @@ printf '{"n":1}\n' > "$arch"; bash deploys journal backup --dir "$tmp/bk" >/dev/
 expect "journal backup: a cut-off archive keeps the good copy" "$(wc -l < "$tmp/bk/journal-archive-2020-01.jsonl" | tr -d ' ')" 2
 bash deploys journal restore latest --dir "$tmp/bk" --yes --allow-broken >/dev/null 2>&1
 expect "journal restore: a cut-off archive comes back" "$(wc -l < "$arch" | tr -d ' ')" 2
+: > "$arch"; bash deploys journal restore latest --dir "$tmp/bk" --yes --allow-broken >/dev/null 2>&1
+expect "journal restore: an emptied archive comes back" "$(wc -l < "$arch" | tr -d ' ')" 2
 rm -f "$arch"; bash deploys journal restore latest --dir "$tmp/bk" --yes --allow-broken >/dev/null 2>&1
 expect "journal restore: a missing archive comes back" "$(wc -l < "$arch" 2>/dev/null | tr -d ' ')" 2
 rm -f "$arch" "$tmp/bk/journal-archive-2020-01.jsonl"

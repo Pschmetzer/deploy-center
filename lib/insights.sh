@@ -403,7 +403,7 @@ journal_archives_copy() {
   for a in "$1"/journal-archive-*.jsonl; do
     [ -s "$a" ] || continue; t="$2/${a##*/}"
     ! cmp -s "$a" "$t" || continue
-    if [ -f "$t" ] && ! head -c "$(wc -c < "$t" | tr -d ' ')" "$a" | cmp -s - "$t"; then echo "Kept $t as it is: $a is not a longer version of it." >&2; continue; fi
+    if [ -s "$t" ] && ! head -c "$(wc -c < "$t" | tr -d ' ')" "$a" | cmp -s - "$t"; then echo "Kept $t as it is: $a is not a longer version of it." >&2; continue; fi
     ( umask 077; cp "$a" "$t.tmp" ) && chmod 600 "$t.tmp" && mv "$t.tmp" "$t" || { rm -f "$t.tmp"; echo "Could not write $t" >&2; return 1; }
     echo "Copied ${a##*/} to $2"
   done
@@ -493,8 +493,10 @@ journal_restore_main() {
   fi
   mkdir -p "$(dirname "$jf")" 2>/dev/null || die "No folder for $jf"
   file_lock "$jf" 0 || die "The journal is in use (its lock is held); try again in a moment"
-  if ( umask 077; cp "$src" "$jf.restore.$$" ) && mv -f "$jf.restore.$$" "$jf" && journal_archives_copy "$(dirname "$src")" "$(dirname "$jf")"; then rm -f "$jf.head" 2>/dev/null; file_unlock "$jf"
+  if ( umask 077; cp "$src" "$jf.restore.$$" ) && mv -f "$jf.restore.$$" "$jf"; then rm -f "$jf.head" 2>/dev/null
   else rm -f "$jf.restore.$$"; file_unlock "$jf"; die "Could not write $jf"; fi
+  journal_archives_copy "$(dirname "$src")" "$(dirname "$jf")" || { file_unlock "$jf"; die "The journal is restored, but not every archive beside the copy came back."; }
+  file_unlock "$jf"
   echo "Restored the journal from $src ($src_n lines). The journal before is in $dir."
 }
 
