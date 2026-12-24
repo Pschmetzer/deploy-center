@@ -302,6 +302,24 @@ build it sees become ready: a [release](https://docs.sentry.io/api/releases/) na
 it. Each commit is reported once. A report that fails is printed and changes nothing about the deploy. A deploy nobody
 watches is not reported by itself: run `deploys sentry report` afterwards. Observer mode sends nothing.
 
+## ticket-status: Linear and Jira
+
+```bash
+pbpaste | deploys ticket-status set-token linear            # or LINEAR_API_KEY; jira: JIRA_API_TOKEN
+deploys ticket-status set my-project --linear --status Done [--auto]
+deploys ticket-status set my-project --jira https://acme.atlassian.net --email dev@acme.example --status Done
+deploys ticket-status my-project                            # dry run: which tickets would change
+deploys ticket-status my-project --yes                      # change them
+deploys ticket-status list | off my-project | forget-token linear
+```
+
+Off until a project is set up. The tickets are the keys (`OPS-123`) in the titles and commit messages of the pull
+requests the newest deploy took live (from the journal, confirmed with the host; commit messages need `gh`). With
+`--auto`, `deploys watch` (and `deploy --wait`, `follow`) sets them once it sees a production build become ready;
+without it only `--yes` does. A ticket set for a commit is not set for it again. Jira with `--email` is Jira Cloud
+(account email and API token), without it a Data Center personal access token. A ticket that cannot be changed is named
+and changes nothing about the deploy. Observer mode changes nothing.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it

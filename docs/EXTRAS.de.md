@@ -308,6 +308,24 @@ Live-Commits und dazu einen Deploy. Jeder Commit wird einmal gemeldet. Schlägt 
 Deploy ändert sich nichts. Einen Deploy, dem niemand zusieht, meldet nichts von selbst: danach `deploys sentry report`.
 Im Beobachter-Modus wird nichts gesendet.
 
+## ticket-status: Linear und Jira
+
+```bash
+pbpaste | deploys ticket-status set-token linear            # oder LINEAR_API_KEY; jira: JIRA_API_TOKEN
+deploys ticket-status set my-project --linear --status Done [--auto]
+deploys ticket-status set my-project --jira https://acme.atlassian.net --email dev@acme.example --status Done
+deploys ticket-status my-project                            # Probelauf: welche Tickets sich ändern würden
+deploys ticket-status my-project --yes                      # ändern
+deploys ticket-status list | off my-project | forget-token linear
+```
+
+Aus, bis ein Projekt eingerichtet ist. Die Tickets sind die Schlüssel (`OPS-123`) in den Titeln und Commit-Texten der
+Pull Requests, die der neueste Deploy live genommen hat (aus dem Journal, vom Host bestätigt; die Commit-Texte brauchen
+`gh`). Mit `--auto` setzt sie `deploys watch` (auch `deploy --wait`, `follow`), sobald es einen Production-Build fertig
+werden sieht; sonst nur `--yes`. Ein Ticket, das für einen Commit gesetzt wurde, wird dafür nicht noch einmal gesetzt.
+Jira mit `--email` ist Jira Cloud (E-Mail und API-Token), ohne ein persönliches Zugriffstoken von Data Center. Ein Ticket,
+das sich nicht ändern lässt, wird genannt; am Deploy ändert sich nichts. Im Beobachter-Modus wird nichts geändert.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)
