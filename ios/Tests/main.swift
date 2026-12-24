@@ -262,11 +262,10 @@ let oldJSON = #"{"version":1,"at":"2026-01-01T00:00:00Z","demo":false,"waitingPr
 let oldSnap = try? DeploySnapshot.decoder.decode(DeploySnapshot.self, from: Data(oldJSON.utf8))
 check(oldSnap?.waitingProjects == 2 && oldSnap?.language == nil && oldSnap?.connected == nil && oldSnap?.saving == nil, "an old snapshot without the newer fields still decodes")
 var later = DeploySnapshot.sample
-later = DeploySnapshot(at: Date().addingTimeInterval(60), demo: later.demo, waitingProjects: later.waitingProjects,
-                       waitingCommits: later.waitingCommits, waitingPRs: later.waitingPRs, building: later.building,
-                       failed: later.failed, saving: later.saving, projects: later.projects, language: later.language,
-                       today: later.today, autopilot: later.autopilot, macState: later.macState)
+later.at = DeploySnapshot.sample.at.addingTimeInterval(60)
 check(later.sameShown(as: DeploySnapshot.sample), "a snapshot that differs only in time shows the same")
+later.week = [1]
+check(!later.sameShown(as: DeploySnapshot.sample), "a snapshot with another week shows something else")
 
 // The QR code: the Mac shows it for 60 s; a photo of it is good for 90 s, a code from the future for 30 s of clock difference.
 func qrAt(_ updated: Date) -> String { var k = LinkedKeys(); k.vercel = "tok"; k.updated = updated; return PhoneLink.qrText(k) ?? "" }
