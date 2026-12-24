@@ -408,6 +408,17 @@ struct Row: View {
         return i.lastAt == nil ? .never : .lastDeploy
     }
 
+    /// The link colour only where a click opens something: the waiting changes in the details.
+    @ViewBuilder private func opensDetails(_ label: some View) -> some View {
+        if let showDetails {
+            Button(action: showDetails) { label.foregroundStyle(Color.infoText) }
+                .buttonStyle(.plain)
+                .help(L("Details: waiting commits, files, CI, open PRs", "Details: wartende Commits, Dateien, CI, offene PRs"))
+        } else {
+            label.foregroundStyle(.secondary)
+        }
+    }
+
     @ViewBuilder private var keyFigure: some View {
         switch Self.keyFigure(item) {
         case .waiting where sharedChanges:
@@ -415,8 +426,8 @@ struct Row: View {
                 .help(Self.waitingText(item))
         case .waiting:
             HStack(spacing: 4) {
-                Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
-                    .font(.caption.weight(.semibold)).foregroundStyle(Color.infoText)
+                opensDetails(Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
+                    .font(.caption.weight(.semibold)))
                 // A backlog of a week or more should not look like this morning's merge.
                 if let days = Self.waitingDays(item) {
                     Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
@@ -432,8 +443,8 @@ struct Row: View {
             HStack(spacing: 6) {
                 lastDeploy
                 if item.hasNewCommits {
-                    Text(sharedChanges ? Self.sharedText : Self.waitingText(item))
-                        .font(.caption.weight(.semibold)).foregroundStyle(Color.infoText).lineLimit(1)
+                    opensDetails(Text(sharedChanges ? Self.sharedText : Self.waitingText(item))
+                        .font(.caption.weight(.semibold)).lineLimit(1))
                 }
             }
         case .lastDeploy, .never:

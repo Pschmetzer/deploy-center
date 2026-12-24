@@ -382,7 +382,7 @@ enum Tool {
                 Log.write("deploys \(Tool.loggable(args)): \(json.map { $0 + (msg.isEmpty ? "" : " | " + msg) } ?? plain)")
                 // The whole text is in the log; a toast or a row gets the end, where the cause usually is.
                 // Masked here: the text reaches banners, row details and loadError.
-                c.deliver(.failure(ToolError(message: shorten(LogTools.maskSecrets(CLIText.shown(text))), exitCode: p.terminationStatus)))
+                c.deliver(.failure(ToolError(message: shorten(LogTools.maskSecrets(CLIText.shown(text))), exitCode: p.terminationStatus, output: data)))
             }
             let read: @Sendable (FileHandle, Bool) -> Void = { h, isError in
                 let d = h.availableData
@@ -575,6 +575,9 @@ struct ToolError: LocalizedError {
     var timedOut = false
     /// The script's exit code, when it ended by itself with one other than 0.
     var exitCode: Int32? = nil
+    /// What it printed on stdout before it failed, unmasked: a command that does several things says there which
+    /// ones worked. Data, so that printing the error never prints it.
+    var output: Data? = nil
     var errorDescription: String? { message }
 }
 

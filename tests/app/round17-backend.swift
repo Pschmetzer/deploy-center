@@ -14,6 +14,8 @@ import AppKit
     expect("17-5 backend in the queue holds the frontend", wait([api], queued: [apiKey]), "web_service")
     var building = api; building.state = .running("building")
     expect("17-5 a building backend holds it", wait([building]), "web_service")
+    var spelled = building; spelled.repo = "Me/Shop"
+    expect("17-5 the hosts spell the repo differently", wait([spelled]), "web_service")
     expect("17-5 an idle backend does not", wait([api]), "nil")
     var cronBusy = cron; cronBusy.state = .running("building")
     expect("17-5 a cron job does not", wait([cronBusy]), "nil")

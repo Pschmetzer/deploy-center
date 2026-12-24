@@ -80,6 +80,11 @@ final class FakeReliefSignals: ReliefSignals {
     expect("relief: npm exec under claude is not paused", bg["50"] ?? "", "stopRun")
     expect("relief: busy CPU ranks the busiest tree first", ReliefPlanner.plan(inp).first?.target ?? "", "10")
     expect("relief: pause has quit as the second button", ReliefPlanner.plan(inp).first?.alternative?.rawValue ?? "", "stopRun")
+    inp.listening = [11]
+    let serving = ReliefPlanner.plan(inp, limit: 10).first { $0.target == "10" }
+    expect("relief: a tree that listens is ended, not paused", serving?.action.rawValue ?? "", "stopRun")
+    expect("relief: and it has no second button", serving?.alternative == nil, true)
+    inp.listening = []
     inp.paused = ["10"]
     expect("relief: a paused tree is not offered again", ReliefPlanner.plan(inp, limit: 10).contains { $0.target == "10" }, false)
     inp.paused = []; inp.cooling = ["10"]
@@ -104,6 +109,9 @@ final class FakeReliefSignals: ReliefSignals {
     let ss = ReliefPlanner.plan(inp).filter { $0.kind == .session }
     expect("relief: one session, the busiest idle one", ss.map(\.target), ["200"])
     expect("relief: session without terminal is paused", ss.first?.action.rawValue ?? "", "pause")
+    inp.listening = [200]
+    expect("relief: a session that listens is only offered to end", ReliefPlanner.plan(inp).first { $0.kind == .session }?.action.rawValue ?? "", "endSession")
+    inp.listening = []
     inp.procs = [ReliefProc(pid: 200, ppid: 1, cpu: 25, mb: 700, tty: "ttys001", comm: "claude")]
     expect("relief: session in a terminal is only offered to end", ReliefPlanner.plan(inp).first { $0.kind == .session }?.action.rawValue ?? "", "endSession")
 

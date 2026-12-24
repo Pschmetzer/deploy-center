@@ -84,6 +84,16 @@ struct RepoAgentsReport: Equatable {
             return URL(string: String(l[r.lowerBound...]).trimmingCharacters(in: .whitespaces))
         }
     }
+
+    /// What the window says after a run that opens pull requests. `error`: why the run failed, nil when it did not. Pure.
+    static func resultText(_ out: String, error: String?) -> String {
+        let said = LogTools.maskSecrets(out.trimmingCharacters(in: .whitespacesAndNewlines))
+        if prLinks(out).isEmpty {
+            return L("No pull request was opened: ", "Kein Pull Request geöffnet: ") + (said.isEmpty ? error ?? "" : said)
+        }
+        return error == nil ? L("Pull request opened.", "Pull Request geöffnet.")
+                            : L("Pull request opened, but not everything worked:", "Pull Request geöffnet, aber nicht alles hat geklappt:") + "\n" + said
+    }
 }
 
 struct AgentRuns: Decodable, Equatable {
@@ -234,11 +244,16 @@ struct RepoAgentsCard: View {
 
     private func run(_ args: [String]) async {
         checking = true
-        let out = (try? await Tool.run(args, timeout: 600)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-        let links = RepoAgentsReport.prLinks(out)
-        result = links.isEmpty ? L("No pull request was opened: ", "Kein Pull Request geöffnet: ") + out.trimmingCharacters(in: .whitespacesAndNewlines)
-                               : L("Pull request opened.", "Pull Request geöffnet.")
-        links.forEach { NSWorkspace.shared.open($0) }
+        var printed = Data(), error: String?
+        do { printed = try await Tool.run(args, timeout: 600) }
+        catch let e {
+            // A run over several repos fails when one of them did: what it opened before is still on stdout.
+            printed = (e as? ToolError)?.output ?? Data()
+            error = LogTools.maskSecrets((e as? ToolError)?.message ?? e.localizedDescription)
+        }
+        let out = String(decoding: printed, as: UTF8.self)
+        result = RepoAgentsReport.resultText(out, error: error)
+        RepoAgentsReport.prLinks(out).forEach { NSWorkspace.shared.open($0) }
         checking = false
         await check()
     }
