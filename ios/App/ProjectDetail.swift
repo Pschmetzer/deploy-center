@@ -83,6 +83,10 @@ struct ProjectDetail: View {
             ToolbarItem(placement: .primaryAction) { StatusCardShare(project: p) }
         }
         .refreshable { await store.refreshByHand(); refreshes += 1 }
+        // The deploy gate is asked as soon as a waiting project is shown, so a lock shows before the tap. Reads only.
+        .task(id: p.key + (p.headSha ?? "") + "\(refreshes)") {
+            if p.changed && p.deployable && RateGate.until == nil { await store.precheckDeploy(p) }
+        }
         // The pull is felt when it ends: an error when this project's provider could not be read.
         .sensoryFeedback(trigger: refreshes) { _, _ -> SensoryFeedback? in
             Haptics.on ? (store.offline || store.stale.contains(p.provider) ? .error : .success) : nil
