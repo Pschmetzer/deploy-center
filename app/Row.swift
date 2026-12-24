@@ -817,7 +817,8 @@ struct Row: View {
                 if item.previewId != nil {
                     Label(L("Preview ready", "Vorschau fertig"), systemImage: "eye.circle.fill").foregroundStyle(Color.infoText).font(.caption.weight(.semibold))
                 } else if item.rolledBack {
-                    Label(L("Rolled back", "Zurückgerollt"), systemImage: "arrow.uturn.backward.circle.fill").foregroundStyle(Color.infoText).font(.caption.weight(.semibold))
+                    Label(L("Rolled back", "Zurückgerollt") + (item.rolledBackNote.map { " " + $0 } ?? ""), systemImage: "arrow.uturn.backward.circle.fill")
+                        .foregroundStyle(Color.infoText).font(.caption.weight(.semibold)).lineLimit(1).help(Demo.scrub(item.rolledBackNote ?? "", items: [item]))
                 } else {
                     Label(RowHints.liveText(since: item.lastAt), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good).font(.caption.weight(.semibold))
                 }

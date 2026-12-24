@@ -601,6 +601,8 @@ final class Store: ObservableObject {
                 current.insert(key)
                 if seen.contains(key) { continue }
                 seen.append(key); rows[k].selected = true; touched = true
+                Notify.remind(L("\(Demo.mask(i.name)): fix merged", "\(Demo.mask(i.name)): Fix gemergt"),
+                              L("It is ticked; deploy it now?", "Er ist angehakt; jetzt deployen?"), id: "fixmerged-" + Self.key(i))
             }
             if touched { items[p] = rows }
         }
@@ -621,10 +623,12 @@ final class Store: ObservableObject {
         let name = Demo.mask(i.name)
         guard Self.safeArg(i.name) else { tell(L("\(name): not handed to Claude", "\(name): nicht an Claude übergeben"), L("The name starts with \"-\".", "Der Name beginnt mit \"-\"."), ok: false, key: key); return }
         autofixRunning.insert(key); defer { autofixRunning.remove(key) }
+        var handed = false
         do {
             let out = String(data: try await Tool.run(["autofix", "--only", i.platform.cli, i.name], timeout: 300), encoding: .utf8) ?? ""
             let last = out.split(separator: "\n").last.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
             tell(L("\(name): handed to Claude", "\(name): an Claude übergeben"), last, ok: true, key: key)
+            handed = true
         } catch {
             let msg = error.localizedDescription
             if Self.autofixNotSetUp(error) { offerAutofixSetup(); return }
@@ -640,6 +644,11 @@ final class Store: ObservableObject {
             tell(L("\(name): not handed to Claude", "\(name): nicht an Claude übergeben"), why, ok: false, key: key)
         }
         await loadAgentStatus()
+        // The session or pull request is known now: one click from the toast.
+        if handed, !Demo.on, let a = autofixState(i), let u = AgentChips.link(a) {
+            show(Toast(text: L("\(name): Claude is on it", "\(name): Claude ist dran"), ok: true,
+                       undoLabel: L("Open", "Öffnen"), undo: { SafeLink.open(u) }), logged: true)
+        }
     }
 
     /// A name from an API that the script would read as an option ("-x", "--all") is never passed on.
@@ -1079,7 +1088,7 @@ final class Store: ObservableObject {
             row.selected = o.selected && n.deployable
             if row.repo == nil, let linked = repoLinks[Self.key(row)] { row.repo = linked }
             if Self.keepsState(old: o, fresh: n) {
-                row.state = o.state; row.deployId = o.deployId; row.startedAt = o.startedAt; row.previewId = o.previewId; row.rolledBack = o.rolledBack
+                row.state = o.state; row.deployId = o.deployId; row.startedAt = o.startedAt; row.previewId = o.previewId; row.rolledBack = o.rolledBack; row.rolledBackNote = o.rolledBackNote
             }
             // Auto-deploy turned on since the last read: the same warning as after a full read.
             let again = Self.autoOnAgain(old: [o], fresh: [row]).filter { allowance($0) == nil }
@@ -1249,7 +1258,7 @@ final class Store: ObservableObject {
                 n.selected = o.selected && n.deployable
                 if Self.keepsState(old: o, fresh: n) {
                     // A deploy being followed keeps what cancelling, the timer and promoting need.
-                    n.state = o.state; n.deployId = o.deployId; n.startedAt = o.startedAt; n.previewId = o.previewId; n.rolledBack = o.rolledBack
+                    n.state = o.state; n.deployId = o.deployId; n.startedAt = o.startedAt; n.previewId = o.previewId; n.rolledBack = o.rolledBack; n.rolledBackNote = o.rolledBackNote
                     // The host's list still shows what was live before this run: "N commits waiting" must not come back.
                     if case .done = o.state, o.previewId == nil, !o.rolledBack, let start = o.startedAt, let at = n.lastAt, at < start {
                         n.lastSha = o.lastSha; n.lastAt = o.lastAt; n.lastState = o.lastState; n.changed = o.changed
@@ -1532,6 +1541,7 @@ final class Store: ObservableObject {
         if s.isActive { unknownRuns.remove("\(p.cli)/\(id)") }
         let unknown = unknownRuns.contains("\(p.cli)/\(id)")
         if case .done = s { row.rolledBack = !countsAsLive && !preview } else { row.rolledBack = false }
+        row.rolledBackNote = row.rolledBack ? uiTime(Date()) + (rollbackReasons[Self.key(row)].map { ": " + $0 } ?? "") : nil
         let runKey = "\(p.cli)/\(id)"
         if byPerson { endedByCancel.insert(runKey) } else if !s.isActive || s == .queued { endedByCancel.remove(runKey) }
         if !s.isActive { cancelWhenStarted.remove(runKey) }

@@ -476,6 +476,7 @@ struct Item: Identifiable {
     var deployId: String? = nil      // the deploy being followed, for cancelling
     var previewId: String? = nil     // a finished preview, for promoting it
     var rolledBack = false           // the finished run was a rollback, not a deploy
+    var rolledBackNote: String? = nil   // "14:03" and the reason given, if any
 
     /// GitHub's page of the commits between what is live and the branch.
     var compareURL: URL? {
