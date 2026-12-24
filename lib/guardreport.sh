@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# lib/guardreport.sh — the guard's history and `deploys guard report`. Sourced by deploys; uses GUARD_HISTORY, GUARD_ACTIONS, CONFIG_DIR, atomic_write.
+# lib/guardreport.sh — the guard's history and `deploys guard report`. Sourced by deploys; uses GUARD_HISTORY, GUARD_ACTIONS, GUARD_NOW, enabled_providers, meta_flag, meta_str, provider_on, ad_list_any, CONFIG_DIR, atomic_write.
 
 # guard_history_add: the "off" actions of this run (GUARD_ACTIONS) into the history, which keeps 90 days. Never stops the guard.
 guard_history_add() {
@@ -57,4 +57,25 @@ revoke_main() {
   # Only what nothing else allows any more (guard_run checks every allowance).
   guard_run "" "$plat" "$name" || rc=1
   return "$rc"
+}
+
+# Switched-on hosts without caps.off (Railway, Heroku ...): the guard cannot turn them off, so it says how many projects still build on push.
+GUARD_NOT_OFFABLE='[]'
+guard_not_offable() {
+  local p n label out='[]'
+  for p in $(enabled_providers); do
+    meta_flag "$p" off && continue
+    provider_on "$p" || continue
+    n="$(ad_list_any "$p" 2>/dev/null | jq -r '[.[] | select(.auto)] | length' 2>/dev/null)" || n=""
+    case "$n" in ''|*[!0-9]*) n=null ;; esac
+    label="$(meta_str "$p" label 2>/dev/null)"; [ -n "$label" ] || label="$p"
+    out="$(jq -c --arg p "$p" --arg l "$label" --argjson n "$n" '. + [{platform:$p, label:$l, building:$n}]' <<<"$out")"
+  done
+  GUARD_NOT_OFFABLE="$out"; : "$GUARD_NOT_OFFABLE"   # read by deploys
+}
+
+# One line of GUARD_ACTIONS, at the time guard_run started (GUARD_NOW).
+guard_act() {  # guard_act <platform> <project> <action> [<error>] [<reason>]
+  GUARD_ACTIONS="$(echo "$GUARD_ACTIONS" | jq -c --argjson t "${GUARD_NOW:-0}" --arg pl "$1" --arg p "$2" --arg a "$3" --arg e "${4:-}" --arg r "${5:-}" \
+    '. + [{at:$t, platform:$pl, project:(if $p == "" then null else $p end), action:$a, error:(if $e == "" then null else $e end), reason:(if $r == "" then null else $r end)}]')"
 }
