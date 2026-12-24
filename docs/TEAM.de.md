@@ -509,7 +509,8 @@ zu nehmen, die Person im Verzeichnis aus dem Team entfernen.
   Geräteverwaltung der iPhone-App (`role`) kann die Rolle senken, nie anheben.
 - `phoneUsers`: nur diese Logins deployen aus der iPhone-App; alle anderen können schauen (auch kein Zurückrollen,
   Abbrechen oder Neustarten). Die App lehnt ab, wenn sie die Teamdatei nicht lesen kann, oder den Login nicht lesen
-  kann, obwohl die Datei `roles` oder `phoneUsers` hat.
+  kann, obwohl die Datei `roles` oder `phoneUsers` hat. Nur das Abbrechen eines Builds geht weiter, wenn die Datei
+  nicht lesbar ist und die App seit ihrem Start keine mit solchen Regeln gelesen hat.
 - `requireSignedCommits` (oberste Ebene): ein Produktions-Deploy wird verweigert, wenn GitHub den Commit, der deployt
   werden soll, nicht als verifiziert zeigt.
 - `allowedWebhookHosts`: die Hosts, an die die Webhooks der Repos senden dürfen; `deploys repo-access` nennt die anderen.
