@@ -144,6 +144,15 @@ if (count > 1) {
   expect('tabs: the first panel is hidden', await page.locator(`#${panel}`).isHidden(), true);
 }
 
+// The search page takes its question from the address, as the browser's own search box sends it, and shows more than eight hits.
+await page.goto(`${base}/search/?q=vercel`);
+await page.waitForSelector('#site-results li a');
+expect('search page: the question from the address', await page.inputValue('#site-q'), 'vercel');
+expect('search page: more than the eight of the small boxes', String((await page.locator('#site-results li').count()) > 8), 'true');
+await page.goto(`${base}/de/suche/?q=rollback`);
+await page.waitForSelector('#site-results li a');
+has('Suche: deutsche Seiten zuerst', await page.getAttribute('#site-results li a', 'href'), '/de/');
+
 // The calculator by keyboard: Tab reaches the slider, arrow keys change it and the result, and the focus ring shows.
 await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20`);
 await page.focus('#p');
