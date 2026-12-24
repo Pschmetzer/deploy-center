@@ -302,6 +302,7 @@ deploys disk clear ai-models [--json]   # lokale KI-Modelle (Ollama, LM Studio, 
 deploys disk clear media-caches [--yes] [--json]   # Render Files und Proxy Media in Final-Cut-Pro-Bibliotheken, Previews und Smart Previews neben Lightroom-Katalogen, von denen, die 30 Tage unverändert sind (DEPLOYS_MEDIA_DAYS); nie, solange die App läuft; die App erzeugt sie neu
 deploys worktree-deps <worktree> | --hook [--json]   # ein verknüpfter Worktree bekommt die node_modules des Haupt-Checkouts als APFS-Klon (cp -c -R), wenn seine Lockfiles byte-identisch sind (macOS; docs/CLAUDE-CODE.md hat den Hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: Volumes, die kein Container nutzt, mit ihren Daten (ohne --yes ein Plan; nie automatisch)
+deploys disk clear tm-snapshots [--yes] [--json]   # lokale Time-Machine-Snapshots (com.apple.TimeMachine.*) einzeln mit tmutil deletelocalsnapshots <Datum>; Update-Snapshots bleiben; kann Administratorrechte brauchen (dann wird der Befehl gezeigt, nie mit sudo ausgeführt); nie automatisch
 deploys disk clear repo-copies [--yes] [--json]   # zusätzliche Klone eines Repositorys unter den Clean-Roots (gleicher Ursprung wie ein anderer Checkout; die zuletzt berührte Kopie bleibt), 14 Tage unberührt, ohne Änderungen, Stash oder Worktrees; Commits auf keinem Remote-Branch kommen zuerst in ein geprüftes Git-Bundle in <config>/disk/backup/ (Notizen und nur im Reflog stehende Commits auch), .env in den Backup-Ordner; `deploys disk restore <name>` klont es mit dem Bundle zurück (auch im Tageslauf mit auto-all)
 deploys disk clear app-copies [--yes] [--json]   # Ordner unter den Clean-Roots, die nur .app-Bundles enthalten (alte App-Versionen als Sicherung), 14 Tage unberührt, keine läuft, nie /Applications oder ~/Applications; in den Papierkorb verschoben (auch im Tageslauf mit auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # der perf-Agent führt `disk free --yes` aus, wenn weniger als <GB> frei sind (docs/PERF.md)
@@ -398,6 +399,7 @@ Was sich an- und ausschalten lässt, antwortet mit `--json` als `{"on": true|fal
 | Paket- und Build-Caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches` | gelöscht | neu heruntergeladen oder gebaut |
 | Docker: `docker` (Images und Build-Cache), `clean` (Docker-Reste; mit gesetzten `clean`-Roots auch Build-Ordner alter Worktrees und gemergter, unveränderter Worktrees) | gelöscht | neu gezogen oder gebaut |
 | Docker-Volumes (`docker-volumes`, nur für sich allein) | mit ihren Daten gelöscht | nicht möglich |
+| Lokale Time-Machine-Snapshots (`tm-snapshots`, nur für sich allein) | einzeln gelöscht | Time Machine legt neue an |
 | `simulators`, `sim-runtimes` | gelöscht | in Xcode neu angelegt oder geladen |
 | `tmp`, `own-temp`, `scan-mirrors`, `scratch-dirs` | gelöscht | nicht möglich (Arbeitsordner: nur ungenutzte, nie mit ungepushter Git-Arbeit) |
 | `node_modules` und Build-Ausgaben untätiger Projekte (`deps`) | gelöscht | `npm install`, nächster Build |
