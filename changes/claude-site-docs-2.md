@@ -1,0 +1,2 @@
+- The build cost calculator on the website takes your real numbers: paste the output of `deploys simulate --json` (read in the browser, sent nowhere). It also saves the result as a picture, copies a short text for your team, and shares to Bluesky and LinkedIn as well as X.
+- The guides for Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify and DigitalOcean show a worked example that opens the calculator with the same numbers.
