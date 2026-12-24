@@ -2177,7 +2177,8 @@ struct ContentView: View {
         let c = item.platform == .vercel ? costRows[item.name] : nil
         // Worked out once per row; the row and its background both need it.
         let fix = store.autofixState(item)
-        return Row(item: item, showPlatform: showsAll, sharedChanges: repeated, cost: c?.build,
+        return Row(item: item, showPlatform: showsAll, sharedChanges: repeated,
+            deployedBy: Row.teamDeployer(item.lastBy, among: store.items.values.flatMap { $0 }.map(\.lastBy)), cost: c?.build,
             perBuild: complete ? c.flatMap { p in p.builds.flatMap { $0 > 0 ? p.build / Double($0) : nil } } : nil,
             pinned: store.isPinned(item), note: store.note(item),
             showDetails: item.repo == nil ? nil : { detailItem = item },

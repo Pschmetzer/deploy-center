@@ -12,4 +12,7 @@ import AppKit
         return e
     }
     expect("live today: the local day, not the UTC day", Shipped.liveToday([live(1200, 1), live(45_000, 2)], items: [], now: now, cal: cal), 1)
+
+    expect("row: a teammate's deploy is named", Row.teamDeployer("alice", among: ["alice", "bob", nil]) ?? "-", "alice")
+    expect("row: one person alone is not", Row.teamDeployer("alice", among: ["alice", "alice", nil, ""]) ?? "-", "-")
 }

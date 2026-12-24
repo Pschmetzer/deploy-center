@@ -1,0 +1,2 @@
+- The header's "live today" counts your local day, like the merged count next to it.
+- With more than one person deploying, a row says who made the last deploy.

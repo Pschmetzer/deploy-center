@@ -9,6 +9,7 @@ struct Row: View {
     var showPlatform = false
     /// An earlier row of the repo header shows the same commits and PRs: say so, do not repeat the numbers.
     var sharedChanges = false
+    var deployedBy: String? = nil   // only where more than one person deploys: `teamDeployer`
     var cost: Double? = nil
     var perBuild: Double? = nil
     var pinned = false
@@ -348,6 +349,13 @@ struct Row: View {
                 }
             }
         }
+    }
+
+    /// Who made the last deploy, when the platform's list shows deploys by more than one person;
+    /// alone at it, a name on every row says nothing.
+    static func teamDeployer(_ by: String?, among all: [String?]) -> String? {
+        guard let by, !by.isEmpty, Set(all.compactMap { $0 }.filter { !$0.isEmpty }).count > 1 else { return nil }
+        return by
     }
 
     /// The error to show under a row whose newest deploy failed before this run (after a restart,
@@ -704,7 +712,7 @@ struct Row: View {
                 } else {
                     Circle().fill(ok ? Color.good : failed ? Color.red : look == .cancelled ? Color.secondary : Color.orange).frame(width: 7, height: 7)
                 }
-                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (ok || (saidRight && failed) ? "" : " · " + (item.failReason ?? Self.stateText(s))))
+                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (Demo.person(deployedBy).map { L(" by ", " von ") + $0 } ?? "") + (ok ||(saidRight && failed) ? "" : " · " + (item.failReason ?? Self.stateText(s))))
                     .font(.caption).foregroundStyle(.secondary)
                 if failed, !saidRight, let showLog {
                     Button(action: showLog) { Image(systemName: "text.alignleft").font(.caption2) }
