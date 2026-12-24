@@ -80,11 +80,6 @@ struct DeployHistoryView: View {
                         if let deploy { Button(L("Deploy …", "Deployen …"), action: deploy).buttonStyle(.borderedProminent) }
                     }
                 }
-                else if loadFailed {
-                    // The refresh failed: what is shown is the last read, and the list says so.
-                    Label(L("Could not refresh. This is the last state read.", "Konnte nicht aktualisieren. Das ist der zuletzt gelesene Stand."),
-                          systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.warningText)
-                }
                 if records.count >= 2 { statsSection(records) }
                 // What is live now stays on top as the point of reference, also when it is older than the rows shown.
                 if let live = records.first(where: \.current), query.isEmpty {
@@ -115,7 +110,7 @@ struct DeployHistoryView: View {
         }
         .navigationTitle(L("History", "Verlauf"))
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .top) { filterBar }
+        .safeAreaInset(edge: .top) { VStack(spacing: 0) { filterBar; staleBanner } }
         .searchable(text: $query, prompt: L("Find a commit or state", "Commit oder Status suchen"))
         .searchFocused($searchFocus)
         .searchSuggestions {
@@ -186,6 +181,18 @@ struct DeployHistoryView: View {
         .padding(.horizontal)
         .padding(.vertical, 6)
         .background(.bar)
+    }
+
+    /// The refresh failed: what is shown is the last read, said on top and not between the rows.
+    @ViewBuilder private var staleBanner: some View {
+        if loadFailed && records?.isEmpty == false {
+            Label(L("Could not refresh. This is the last state read.", "Konnte nicht aktualisieren. Das ist der zuletzt gelesene Stand.")
+                  + (why.map { "\n" + $0 } ?? ""), systemImage: "exclamationmark.triangle")
+                .font(.footnote).foregroundStyle(Color.warningText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal).padding(.vertical, 6)
+                .background(.bar)
+        }
     }
 
     private func rowLink(_ r: DeployRecord, blocked: String?, typical: TimeInterval?) -> some View {
