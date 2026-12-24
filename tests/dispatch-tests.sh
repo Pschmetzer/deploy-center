@@ -48,6 +48,7 @@ printf '{"repos":["%s","%s"]}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONF
 cat > "$tmp/bin/gh" <<SH
 #!/bin/bash
 echo "\$*" >> "$tmp/gh.log"
+[ ! -f "$tmp/gh-down" ] || { echo "HTTP 403: rate limit" >&2; exit 1; }
 case "\$*" in
   *"repos/acme/shop/pulls"*) printf 'Orders export\nclaude/csv\nExport orders as CSV for the accountant, with dates\n' ;;
   *) exit 0 ;;
@@ -61,6 +62,7 @@ cat > "$tmp/fire" <<SH
 #!/bin/bash
 echo "\$1" >> "$tmp/fire.log"; cat "\$2" > "$tmp/fire-\$(wc -l < "$tmp/fire.log" | tr -d ' ').txt"
 code=200; [ -f "$tmp/fire-429-\$1" ] && code=429
+[ -f "$tmp/fire-401-\$1" ] && code=401
 n="\$(wc -l < "$tmp/fire.log" | tr -d ' ')"
 printf '%s\t{"claude_code_session_url":"https://claude.ai/code/session_x%s"}' "\$code" "\$n"
 SH
@@ -137,6 +139,18 @@ expect "no room: nothing starts" "$("$D" dispatch tick --yes --json | jq '.start
 j="$("$D" dispatch tick --yes --json)"
 expect "429: the other account's routine takes it" "$(tail -n 1 "$tmp/fire.log")" "trig_bbbb2222"
 expect "the account at its limit waits" "$("$D" dispatch status --json | jq -r '.cooldown | keys | join(",")')" "acct-one-0001"
+
+rm -f "$tmp"/fire-429-*; : > "$tmp/fire.log"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; touch "$tmp/fire-401-trig_aaaa1111"
+DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notes'" "$D" dispatch tick --yes --json >/dev/null
+expect "401: the other account's routine takes it" "$(tail -n 1 "$tmp/fire.log")" "trig_bbbb2222"
+expect "401: told once, with the renewal command" "$(grep -c 'set-token --routine trig_aaaa1111' "$tmp/notes")" "1"
+rm -f "$tmp"/fire-401-*
+
+touch "$tmp/gh-down"; : > "$tmp/fire.log"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
+o="$("$D" dispatch tick --yes --json 2>"$tmp/err")"
+expect "GitHub does not answer: nothing goes out" "$(jq -r '.started | length' <<<"$o"):$(wc -l < "$tmp/fire.log" | tr -d ' ')" "0:0"
+expect "GitHub does not answer: said why" "$(grep -c 'acme/shop could not be read' "$tmp/err")" 1
+rm -f "$tmp/gh-down"
 
 # --- a cloud bundle gives its place back once its items are in a pull request, on main or out of the list ---
 rm -f "$tmp"/fire-429-*; : > "$tmp/fire.log"; rm -f "$DEPLOYS_CONFIG/dispatch-state.json"
@@ -252,5 +266,27 @@ expect "plan: nothing fired or started, nothing in the journal or the state" "$(
 "$D" dispatch plan --bundles 4 --task x >/dev/null 2>&1; expect "plan: --bundles 4 is refused" "$?" "2"
 "$D" dispatch plan --repo "a/b/c" --task "Fix a typo" >/dev/null 2>&1; expect "plan: a bad repo is refused" "$?" "2"
 "$D" dispatch plan "$tmp/nope.md" >/dev/null 2>&1; expect "plan: a missing file is refused" "$?" "1"
+
+# a local session that dies at once (not signed in): said, its items wait an hour, then go out again
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json" "$tmp/notes"; export DEPLOYS_LOADGUARD_SNAPSHOT="$green"
+printf '#!/bin/bash\necho "Invalid API key"; exit 1\n' > "$tmp/bin/claude"
+"$D" dispatch set cloudMax 0 >/dev/null; "$D" dispatch set localMax 1 >/dev/null
+"$D" dispatch tick --yes --json >/dev/null; sleep 1
+id="$(jq -r '.bundles[0].tasks[0]' "$DEPLOYS_CONFIG/dispatch-state.json")"
+"$D" dispatch set localMax 0 >/dev/null
+DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notes'" "$D" dispatch tick --yes --json >/dev/null
+of() { "$D" dispatch list --json | jq -r --arg i "$id" '.[] | select(.id == $i) | .status'; }
+expect "a dead session: the bundle failed" "$(jq -r '.bundles[0].status' "$DEPLOYS_CONFIG/dispatch-state.json")" failed
+expect "a dead session: told with its log" "$(grep -c 'ended without a result.*dispatch/logs/' "$tmp/notes")" 1
+has_log="$("$D" dispatch status | grep -c 'failed, log: ')"
+expect "a dead session: status shows it" "$has_log" 1
+expect "a dead session: its item waits" "$(of)" failed
+jq '.tasks |= map_values(if .failed then .failed -= 3601 else . end)' "$DEPLOYS_CONFIG/dispatch-state.json" > "$tmp/s" && mv "$tmp/s" "$DEPLOYS_CONFIG/dispatch-state.json"
+expect "an hour later: queued again" "$(of)" queued
+printf '#!/bin/bash\ngit commit -q --allow-empty -m done; echo %s\n' "'{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false}'" > "$tmp/bin/claude"
+rm -f "$DEPLOYS_CONFIG/dispatch-state.json"; "$D" dispatch set localMax 1 >/dev/null
+"$D" dispatch tick --yes --json >/dev/null; sleep 1
+"$D" dispatch set localMax 0 >/dev/null; "$D" dispatch tick --yes --json >/dev/null
+expect "a session that committed is not failed" "$(jq -r '.bundles[0] | "\(.status) \(.judged)"' "$DEPLOYS_CONFIG/dispatch-state.json")" "started true"
 
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }

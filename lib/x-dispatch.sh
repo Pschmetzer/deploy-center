@@ -146,16 +146,17 @@ dispatch_places() {
       else {place: "cloud", placeWhy: "needs nothing of this Mac"} end))'
 }
 
-# dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies).
+# dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies); 1 when gh
+# could not read them: no answer is not "no pull requests".
 dispatch_prs() {
-  [ -n "$1" ] || return 0
+  [ -n "$1" ] && command -v gh >/dev/null 2>&1 || return 0
   gh api "repos/$1/pulls?state=open&per_page=100" --jq '.[] | "\(.title)\n\(.head.ref)\n\(.body // "")"' </dev/null 2>/dev/null | tr '[:upper:]' '[:lower:]'
 }
 
 # dispatch_queue: JSON {items: [...], repos: n}. Each item: id, repo, dir, file, text, place, placeWhy, status (queued,
-# main, pr, running) and why.
+# main, pr, running, failed, held) and why.
 dispatch_queue() {
-  local st now ttl d ref slug items prs log macwhy next key seen=" " out='[]' only="${1:-}"
+  local st now ttl d ref slug items prs ghok log macwhy next key seen=" " out='[]' only="${1:-}"
   st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
   while IFS= read -r d; do
     [ -n "$d" ] || continue
@@ -167,12 +168,12 @@ dispatch_queue() {
     ref="$(dispatch_base "$d")"
     items="$(dispatch_items "$d" "$ref" "$slug")"
     [ "$(jq length <<<"$items")" -gt 0 ] || continue
-    prs="$(dispatch_prs "$slug")"
+    ghok=true; prs="$(dispatch_prs "$slug")" || { ghok=false; echo "dispatch: the open pull requests of $slug could not be read (gh api: offline, rate limit or signed out); nothing of it goes out now." >&2; }
     log="$(git -C "$d" log "$ref" --grep='dc-task:' --format=%B 2>/dev/null | grep -oE 'dc-task:[0-9]{10}' | sort -u)" || log=""
     macwhy=""; ! declare -F cloudfit_repo >/dev/null || macwhy="$(cloudfit_repo "$d" 2>/dev/null | grep -vE '^no GitHub remote$')" || true
     items="$(dispatch_places "$slug" "$macwhy" <<<"$items")"
     # On pipes, not in the arguments: together they pass the system's limit ("Argument list too long").
-    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
+    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --argjson ghok "$ghok" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") '
       (reduce ($st[0].bundles // [])[].tasks[]? as $id ({}; .[$id] += 1)) as $tries
       | $cur[0] + map(. as $i
         | ($i.text | ascii_downcase | .[0:40]) as $head
@@ -180,7 +181,9 @@ dispatch_queue() {
         | . + (if ($tries[$i.id] // 0) > 0 then {tries: $tries[$i.id]} else {} end) + (
           if ($log | contains("dc-task:\($i.id)")) then {status: "main", why: "a commit on the default branch carries its marker"}
           elif ($prs | contains("dc-task:\($i.id)")) or (($head | length) >= 24 and ($prs | contains($head))) then {status: "pr", why: "an open pull request has it"}
-          elif $t != null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
+          elif $t.failed != null and ($now - $t.failed) < 3600 then {status: "failed", why: "its session ended without a result; it goes out again an hour later (deploys dispatch status)"}
+          elif $t != null and $t.failed == null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
+          elif $ghok | not then {status: "held", why: "GitHub did not answer, so an open pull request for it would not be seen"}
           else {status: "queued", why: ""} end))' <<<"$items")" || { echo "dispatch: the backlog of ${slug:-${d##*/}} could not be read; skipped." >&2; continue; }
     out="$next"
   done < <(dispatch_repos)
@@ -271,6 +274,12 @@ dispatch_cloud() {
           break ;;
       429) st="$(jq -c --arg a "$acct" --argjson t "$((now + 3600))" '.cooldown = ((.cooldown // {}) + {($a): $t})' <<<"$st")"
            DISPATCH_WHY="the account $(tasks_account_label "$acct" 2>/dev/null) is at its limit" ;;
+      # A dead token or a routine that is gone is that account's problem alone: the next one, and said once a day.
+      401|403|404) DISPATCH_WHY="the routine answered HTTP $code"
+           if [ "$(jq -r --arg a "$acct" '.broken[$a] // 0' <<<"$st")" != "$((now / 86400))" ]; then
+             ! declare -F af_notify >/dev/null || af_notify "Dispatch: the routine of the Claude account $(tasks_account_label "$acct" 2>/dev/null) answered HTTP $code, so backlog items skip it. Renew its token (pbpaste | deploys tasks set-token --routine $routine), or name a new routine (deploys tasks routine <trig_id> --account $acct)." >/dev/null || true
+             st="$(jq -c --arg a "$acct" --argjson d "$((now / 86400))" '.broken = ((.broken // {}) + {($a): $d})' <<<"$st")"
+           fi ;;
       *) DISPATCH_WHY="the routine answered HTTP $code"; break ;;
     esac
   done
@@ -309,8 +318,32 @@ dispatch_local() {
   printf '%s\n' "$st"
 }
 
+# dispatch_reap <state> <now>: the state with each ended local session judged once. One whose log ends in an error, or that
+# committed nothing (a CLI that is not signed in or at its limit), is "failed": its items wait an hour and go out again.
+dispatch_reap() {
+  local st="$1" now="$2" bid wt pid at repo log
+  while IFS=$'\t' read -r bid wt pid at repo; do
+    [ -d "$wt" ] && ! dispatch_alive "$pid" "$at" || continue
+    log="$CONFIG_DIR/dispatch/logs/$bid.log"
+    if ! jq -Re 'fromjson? | .. | objects | select(.type == "result" and (.is_error == true or (.subtype // "success") != "success"))' "$log" >/dev/null 2>&1 \
+      && [ "$(git -C "$wt" log -g --format=%gs HEAD 2>/dev/null | grep -c '^commit')" != 0 ]; then
+      st="$(jq -c --arg b "$bid" '.bundles |= map(if .id == $b then .judged = true else . end)' <<<"$st")"
+      continue
+    fi
+    st="$(jq -c --arg b "$bid" --arg l "$log" --argjson now "$now" '.bundles |= map(if .id == $b then .status = "failed" | .log = $l else . end)
+      | reduce (.bundles[] | select(.id == $b) | .tasks[]) as $id (.; if .tasks[$id].bundle == $b then .tasks[$id].failed = $now else . end)' <<<"$st")"
+    journal_add claude "$repo" other "A dispatched session on this Mac (dc/$bid) ended without a result: $log" 2>/dev/null || true
+    if [ "$(jq -r '.failedTold // 0' <<<"$st")" != "$((now / 86400))" ]; then
+      ! declare -F af_notify >/dev/null || af_notify "Dispatch: the session for $repo on this Mac ended without a result; its items go out again in an hour. Log: $log" >/dev/null || true
+      st="$(jq -c --argjson d "$((now / 86400))" '.failedTold = $d' <<<"$st")"
+    fi
+  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and .judged != true and (.pid // 0) > 1) | [.id, .worktree, .pid, (.at // 0), .repo] | @tsv' <<<"$st")
+  printf '%s\n' "$st"
+}
+
 # dispatch_clean <state>: drops the worktrees of local bundles whose session has ended, only when nothing in them would be
-# lost: no uncommitted or untracked file and every commit on a remote. The branch stays.
+# lost: no uncommitted or untracked file and every commit on a remote. The branch stays. Only bundles dispatch_reap has
+# judged: a session that ended since would lose the worktree it is judged by.
 dispatch_clean() {
   local d wt pid at
   while IFS=$'\t' read -r d wt pid at; do
@@ -319,7 +352,7 @@ dispatch_clean() {
     [ -z "$(git -c core.fsmonitor=false -C "$wt" status --porcelain 2>/dev/null || echo unreadable)" ] || continue
     [ -z "$(git -C "$wt" log --oneline -1 HEAD --not --remotes -- 2>/dev/null || echo unreadable)" ] || continue
     git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$d" worktree remove "$wt" </dev/null >/dev/null 2>&1 || true
-  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | [.dir, .worktree, .pid, (.at // 0)] | @tsv' <<<"$1")
+  done < <(jq -r '.bundles // [] | .[] | select(.place == "local" and (.judged == true or .status == "failed") and (.pid // 0) > 1) | [.dir, .worktree, .pid, (.at // 0)] | @tsv' <<<"$1")
 }
 
 # dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.
@@ -329,7 +362,8 @@ dispatch_tick() {
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/dispatch"
   if [ -z "$dry" ]; then job_lock "$lock" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock"; fi
   st="$(dispatch_state)"
-  [ -n "$dry" ] || dispatch_clean "$st"
+  # Judged before the queue is read (it takes the released items from the file) and before a worktree is removed.
+  [ -n "$dry" ] || { st="$(dispatch_reap "$st" "$now")"; printf '%s\n' "$st" | dispatch_state_save; dispatch_clean "$st"; }
   q="$(dispatch_queue)"
   st="$(dispatch_settle "$st" "$q")"; [ -n "$dry" ] || printf '%s\n' "$st" | dispatch_state_save
   run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
@@ -417,7 +451,7 @@ x_dispatch_main() {
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
       jq -r '"Running: \(.running.local) of \(.settings.localMax) on this Mac, \(.running.cloud) of \(.settings.cloudMax) in the cloud; bundles of up to \(.settings.perSession) (\(.settings.model))",
         (if (.cooldown | length) > 0 then "Accounts at their limit: \(.cooldown | length)" else empty end),
-        (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)")' <<<"$q"
+        (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .status == "failed" then "  failed, log: \(.log)" elif .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)")' <<<"$q"
       ;;
     set) dispatch_set "$@" ;;
     plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;
