@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/deploy.schema.json",
+  "title": "deploys deploy <project> --yes --json",
+  "description": "The deploy that was started. A group answers with an array of these. Fields may be added; ignore the ones you do not know.",
+  "type": "object",
+  "required": [
+    "platform",
+    "id",
+    "url",
+    "state",
+    "phase"
+  ],
+  "properties": {
+    "platform": {
+      "type": "string",
+      "description": "The host's id: vercel, render, netlify …"
+    },
+    "id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The deploy's id, for watch, logs and cancel."
+    },
+    "serviceId": {
+      "type": "string",
+      "description": "Render: the service."
+    },
+    "url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Its address, where the host gives one at once."
+    },
+    "state": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The host's own word."
+    },
+    "phase": {
+      "enum": [
+        "queued",
+        "building",
+        "ready",
+        "failed",
+        "canceled",
+        null
+      ],
+      "description": "Where the newest deploy stands. null: no deploy yet, or a state the host's file does not know."
+    }
+  }
+}

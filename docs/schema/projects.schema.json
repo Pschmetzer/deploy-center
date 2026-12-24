@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/projects.schema.json",
+  "title": "deploys changed --json, deploys list --json",
+  "description": "One object per project; `changed` lists only those with something waiting. Fields may be added; ignore the ones you do not know.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "platform",
+      "name",
+      "id",
+      "auto",
+      "deployable",
+      "repo",
+      "ref",
+      "lastSha",
+      "headSha",
+      "changed",
+      "pendingCommits",
+      "pendingPRs",
+      "phase",
+      "fetchError"
+    ],
+    "properties": {
+      "platform": {
+        "type": "string",
+        "description": "The host's id: vercel, render, netlify …"
+      },
+      "name": {
+        "type": "string",
+        "description": "The project's name at the host."
+      },
+      "id": {
+        "type": "string",
+        "description": "What the host's commands take (Vercel: the name; Render: the srv- id)."
+      },
+      "type": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The kind of service, where the host has kinds."
+      },
+      "auto": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "A push still deploys it; null: not known."
+      },
+      "deployable": {
+        "type": "boolean",
+        "description": "deploys can start a deploy of it."
+      },
+      "paused": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "Paused at the host."
+      },
+      "repo": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "owner/name."
+      },
+      "repoUnknown": {
+        "type": "boolean",
+        "description": "Connected to Git, but the repo is not written down (deploys vercel map)."
+      },
+      "noRepo": {
+        "type": [
+          "boolean",
+          "null"
+        ],
+        "description": "It has no Git source at all."
+      },
+      "ref": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The production branch."
+      },
+      "rootDir": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The folder of a monorepo it builds from."
+      },
+      "domain": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Its own domain."
+      },
+      "url": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Its address."
+      },
+      "dashboardUrl": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Its page at the host."
+      },
+      "lastAt": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Unix seconds: the live deploy on Vercel, the newest attempt on the other hosts."
+      },
+      "liveAt": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Unix seconds: when what is live was made, where the host says."
+      },
+      "lastState": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The host's own word for the newest attempt."
+      },
+      "latestState": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The host's word for a newer attempt than the live one."
+      },
+      "lastSha": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The commit that is live."
+      },
+      "lastMsg": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Its message."
+      },
+      "lastBy": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Who started the live deploy."
+      },
+      "lastSource": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "How it was started: git, cli …"
+      },
+      "latestId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The id of the newest attempt."
+      },
+      "latestSha": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Its commit."
+      },
+      "failReason": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Why the newest attempt failed, where the host says."
+      },
+      "phase": {
+        "enum": [
+          "queued",
+          "building",
+          "ready",
+          "failed",
+          "canceled",
+          null
+        ],
+        "description": "Where the newest deploy stands. null: no deploy yet, or a state the host's file does not know."
+      },
+      "building": {
+        "type": "boolean",
+        "description": "A build is running or queued."
+      },
+      "fetchError": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Why the live deploy could not be read. Such a project is never counted as changed, nor as up to date."
+      },
+      "fetchWarn": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Something small that could not be read."
+      },
+      "headSha": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "The newest commit of the branch."
+      },
+      "headMsg": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Its message."
+      },
+      "headAt": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Unix seconds."
+      },
+      "headError": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Why the branch could not be read."
+      },
+      "changed": {
+        "type": "boolean",
+        "description": "Something waits to go live."
+      },
+      "pendingCommits": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Commits waiting; null: not known."
+      },
+      "pendingPRs": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Pull requests among them; null: not known."
+      },
+      "pendingPartial": {
+        "type": "boolean",
+        "description": "true: the two counts are a floor."
+      },
+      "pendingList": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "description": "The waiting pull requests (up to 100).",
+        "items": {
+          "type": "object"
+        }
+      },
+      "oldestPendingAt": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Unix seconds: the oldest waiting commit."
+      },
+      "rewritten": {
+        "type": "boolean",
+        "description": "The branch's history was rewritten; the live commit is no longer on it."
+      },
+      "compareStatus": {
+        "enum": [
+          "ahead",
+          "behind",
+          "diverged",
+          "identical",
+          null
+        ],
+        "description": "How the branch stands to the live commit; null: not compared."
+      },
+      "behindBy": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Commits that are live but not on the branch."
+      },
+      "risk": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "The risk light of the waiting commits; null when nothing was compared.",
+        "required": [
+          "level",
+          "reasons"
+        ],
+        "properties": {
+          "level": {
+            "enum": [
+              "green",
+              "yellow",
+              "red"
+            ],
+            "description": "The light."
+          },
+          "reasons": {
+            "type": "array",
+            "description": "Why it is not green, one entry per kind."
+          },
+          "files": {
+            "type": "integer",
+            "description": "Changed files."
+          },
+          "lines": {
+            "type": "integer",
+            "description": "Changed lines."
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "true: GitHub did not list every file."
+          }
+        }
+      },
+      "openPRs": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Open pull requests of the repo."
+      },
+      "openPartial": {
+        "type": "boolean",
+        "description": "true: openPRs is a floor."
+      },
+      "openDrafts": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Drafts among them."
+      },
+      "openBots": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "description": "Bot pull requests among them."
+      },
+      "openError": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Why the open pull requests could not be read."
+      },
+      "rootUntouched": {
+        "type": "boolean",
+        "description": "The branch moved, but nothing in this project's folder."
+      }
+    }
+  }
+}

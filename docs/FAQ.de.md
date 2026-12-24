@@ -156,6 +156,12 @@ Nur wenn du es erlaubst. Der MCP-Server liest standardmäßig nur; die Werkzeuge
 ## Stoppt das Abschalten von Auto-Deploy auch Preview-Builds?
 Nicht immer, und es hängt vom Anbieter ab. Bei Netlify und Cloudflare Pages stoppt der Schalter auch Previews, wenn du sie nicht mit einer Regel behältst; bei Render sind Pull-Request-Previews eine eigene Einstellung; bei Vercel entscheidet ein Ignored Build Step pro Branch. Siehe [die Anbieter-Tabelle](providers/README.de.md).
 
+## Was wird aus einem Vercel-Deploy-Hook, wenn ich Git trenne?
+Er geht mit der Verbindung: Vercel führt Deploy-Hooks in den Git-Einstellungen des Projekts. Verbindest du das Repo wieder, lege den Hook neu an und trage die neue Adresse dort ein, wo die alte stand (ein CMS, ein Cronjob). Hooks anderer Hosts bleiben. `deploys triggers` listet, was noch einen Build starten kann. Siehe [Auto-Deploy](AUTO-DEPLOY.de.md).
+
+## Kann ich Production abschalten und die Previews behalten?
+Ja, bei Hosts, die beides trennen. **Netlify:** Die zweite Ignore-Regel auf [der Netlify-Seite](providers/netlify.de.md) überspringt nur Production-Builds nach einem Push. **Cloudflare Pages:** Production und Previews haben im Dashboard je einen Schalter; `deploys cloudflare autodeploy-off` schaltet beide ab. **Vercel:** ein [Ignored Build Step](GLOSSARY.de.md#ignored-build-step), der den Production-Branch überspringt, bei weiter verbundenem Repo. **Render:** Previews für Pull Requests sind eine eigene Einstellung neben Auto-Deploy.
+
 ## Mergt Deploy Center Pull Requests?
 Nur, wenn du es einschaltest. `deploys prs` hält deine offenen Pull Requests frei von Merge-Konflikten: Es führt die Basis-Branch in einen konfliktierenden Branch, mit Claude Code, wenn git es allein nicht schafft, und lässt GitHub Branches, die zurückliegen, auf den neuesten Stand bringen. Grüne Pull Requests zu mergen ist ein eigener Schalter (`deploys prs set autoMerge on`). Beides ist aus, bis du es einschaltest. [PRS.de.md](PRS.de.md)
 

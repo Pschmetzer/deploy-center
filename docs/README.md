@@ -59,6 +59,7 @@ Start by what you want:
 | [AGENT-RULES.md](AGENT-RULES.md) | Rule files to copy for Codex (AGENTS.md), Cursor, GitHub Copilot and Windsurf |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit: app, CLI, hosts, keychain, iPhone, widgets, MCP, on one page |
 | [NEW-MAC.md](NEW-MAC.md) | Moving to a new Mac: export the settings, import them, make the keys again |
+| [UPGRADING.md](UPGRADING.md) | After an update: what behaves differently since which release, and how to turn it back |
 | [UNINSTALL.md](UNINSTALL.md) | Removing the app, the key and everything it kept |
 | [GITLAB.md](GITLAB.md) | GitLab as a source next to GitHub: `glab` or `GITLAB_TOKEN`, your own GitLab |
 | [providers/vercel.md](providers/vercel.md), [providers/render.md](providers/render.md) | The two default hosts: setup, turning auto-deploy off, deploying, undo |

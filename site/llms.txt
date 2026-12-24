@@ -270,6 +270,7 @@
 - [Northflank](https://deploycenter.app/docs/northflank/): Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand.
 - [Deno Deploy](https://deploycenter.app/docs/deno-deploy/): Deno Deploy in Deploy Center: the projects of one organization and redeploying a deployment as production by hand.
 - [Deploy from CI](https://deploycenter.app/docs/ci/): Run the deploys CLI without a Mac: a daily deploy from GitHub Actions, the environment variables it needs.
+- [Upgrading](https://deploycenter.app/docs/upgrading/): What behaves differently after an update, release by release, and the command to turn a new default back.
 - [Uninstall](https://deploycenter.app/docs/uninstall/): Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac.
 - [Set up a new Mac](https://deploycenter.app/docs/new-mac/): Move your settings in one file to a new Mac; keys never travel in an export, so you add them again. Nothing starts a build or a deploy.
 - [Moving from auto-deploy](https://deploycenter.app/docs/migrating/): A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy.
