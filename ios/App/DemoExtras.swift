@@ -19,7 +19,7 @@ extension DemoData {
     /// A made-up phone feed (made-up names and numbers), so the list card has something to show.
     static func feed(now: Date = Date()) -> PhoneFeed {
         var f = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now))
-        f.deploys = .init(day: nil, total: 6, live: 5, failed: 1, perDay: [1, 0, 2, 3, 1, 0, 0, 2, 4, 1, 3, 2, 5, 6], failedPerDay: nil)
+        f.deploys = .init(day: Incident.day(now, .current), total: 6, live: 5, failed: 1, perDay: [1, 0, 2, 3, 1, 0, 0, 2, 4, 1, 3, 2, 5, 6], failedPerDay: nil)
         f.freeze = .init(configured: true, closedNow: false, reason: nil, changesAt: nil, nextReason: "Friday afternoon")
         f.oncall = .init(name: "team-web", since: nil, swap: false)
         f.budget = .init(configured: true, monthlyUsd: 50, spentUsd: 42.5, percent: 85, over: false, asOf: nil)

@@ -1590,7 +1590,7 @@ do {
     check(FeedNotes.items(f, hideNames: false, now: now.addingTimeInterval(90000), calendar: cal).isEmpty, "feed notes: a stale feed tells nothing")
     let fd = UserDefaults(suiteName: "deploycenter-tests-feednotes")!; fd.removePersistentDomain(forName: "deploycenter-tests-feednotes")
     check(FeedNotes.take("cert:x:7", fd) && !FeedNotes.take("cert:x:7", fd) && FeedNotes.take("cert:x:1", fd), "feed notes: once per id")
-    check(DemoData.feed().fresh() && !FeedWords.lines(DemoData.feed(), hideNames: false).isEmpty && DemoData.inbox().unread == 2, "demo: a feed and an inbox with content")
+    check(DemoData.feed().fresh() && FeedWords.lines(DemoData.feed(), hideNames: false).contains { $0.symbol == "chart.bar" } && DemoData.inbox().unread == 2, "demo: a feed and an inbox with content")
 }
 
 // MARK: Remote commands (docs/REMOTE.md): the bytes that are signed, the fingerprint, the verbs of the Mac
