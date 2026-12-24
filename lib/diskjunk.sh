@@ -223,7 +223,7 @@ disk_leftovers_list() {
     # A command line tool has no app: an id that names a program on the PATH (com.acme.cli, org.example.acme) stays.
     if type -P "${v#*.}" >/dev/null || type -P "${id##*.}" >/dev/null; then continue; fi
     disk_junk_idle "$e" 30 || continue
-    ! printf '%s\n' "$open" | disk_junk_in_use "$e" || continue
+    ! disk_junk_in_use "$e" <<<"$open" || continue
     e2="${e#"$HOME/Library/"}"
     disk_junk_line "$e" "$e2"
   done <<<"$cand"

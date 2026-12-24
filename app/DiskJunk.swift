@@ -70,7 +70,7 @@ struct DiskListSheet: View {
             }
             HStack {
                 if isDerived, plan?.items.contains(where: { $0.gone == true }) == true {
-                    Button(L("Delete those of removed projects …", "Die gelöschter Projekte löschen …"), role: .destructive) { askGone = true }
+                    Button(L("Delete those of removed projects …", "Ordner gelöschter Projekte löschen …"), role: .destructive) { askGone = true }
                         .disabled(working)
                         .alert(L("Delete the folders of all projects that are gone?", "Die Ordner aller gelöschten Projekte löschen?"), isPresented: $askGone) {
                             Button(L("Delete", "Löschen"), role: .destructive) { Task { await remove(nil) } }

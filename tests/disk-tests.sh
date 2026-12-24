@@ -817,6 +817,12 @@ expect "logs: plan" "$(json=1 cli disk clear logs --json | jq -r '[.items[].name
 cli disk clear logs --yes >/dev/null 2>&1
 expect "logs: old files gone, new stays" "$([ ! -e "$LB/Logs/SomeApp/blob" ] && [ ! -e "$LB/Logs/DiagnosticReports/Tool-2020.ips" ] && [ -f "$LB/Logs/SomeApp/new.log" ] && echo yes)" yes
 
+# An open file early in a long list still counts (no SIGPIPE read as "not in use").
+fill "$LB/Application Support/com.gone.long" 8; old "$LB/Application Support/com.gone.long"
+cp "$tmp/bin/lsof" "$tmp/lsof.before-long"
+printf '#!/bin/bash\necho p1\necho "n%s/Library/Application Support/com.gone.long/db"\nseq 1 300000 | sed "s|^|n/zzzz/|"\n' "$HOME" > "$tmp/bin/lsof"
+expect "app-leftovers: open early in a long list is not offered" "$(json=1 cli disk clear app-leftovers --json | jq '[.items[] | select(.name | endswith("com.gone.long"))] | length')" 0
+cp "$tmp/lsof.before-long" "$tmp/bin/lsof"; rm -rf "$LB/Application Support/com.gone.long"
 # ios-leftovers: device support but the newest per platform, downloaded updates; xcode-archives older than 90 days.
 X="$LB/Developer/Xcode"
 fill "$X/iOS DeviceSupport/16.0 (20A1)" 32; fill "$X/iOS DeviceSupport/17.0 (21A1)" 32; fill "$X/watchOS DeviceSupport/10.0" 32
