@@ -24,6 +24,7 @@ import Foundation
     expect("unknown: Siri says it", IntentText.waiting([], doubt: doubt), doubt + ".")
     expect("unknown: the spoken summary says it", Speech.summary(waiting: 0, failed: 0, running: 0, doubt: doubt), doubt + ".")
     expect("unknown: the widgets are told", st.makeSnapshot().unknownOn ?? [], ["Vercel"])
+    expect("unknown: a platform's own read error does not send to gh", Item.unknownStep("HTTP 401: the Render key is wrong or expired").contains("gh auth"), false)
 
     // Every platform in use has to be connected, read and current.
     st.items[.vercel] = [rows[1]]

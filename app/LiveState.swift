@@ -15,12 +15,16 @@ extension Item {
     /// Whether anything waits is not known for this row: it never counts as live.
     var headUnknown: Bool { unknownWhy != nil && deployable }
 
-    /// What to do about it, from the script's reason.
+    /// What to do about it, from the script's reason. Its git-host reasons name GitHub or GitLab (`head_why`); any
+    /// other one is the platform's own read (`fetchError`), where `gh auth login` would not help.
     nonisolated static func unknownStep(_ why: String) -> String {
-        let t = why.lowercased()
-        if t.contains("glab") { return L("Run glab auth login in a terminal.", "Im Terminal glab auth login ausführen.") }
+        let t = why.lowercased(), gitlab = t.contains("gitlab") || t.contains("glab")
+        if !t.isEmpty, !gitlab, !t.contains("github"), !t.contains("gh auth login") {
+            return L("Check this platform in Settings → Platforms, then reload.", "Diese Plattform unter Einstellungen → Plattformen prüfen, dann neu laden.")
+        }
         if t.isEmpty || t.contains("auth login") || t.contains("not installed") || t.contains("401") {
-            return L("Run gh auth login in a terminal.", "Im Terminal gh auth login ausführen.")
+            return gitlab ? L("Run glab auth login in a terminal.", "Im Terminal glab auth login ausführen.")
+                : L("Run gh auth login in a terminal.", "Im Terminal gh auth login ausführen.")
         }
         if t.contains("403") || t.contains("cannot see") {
             return L("Check the branch name and that this login may see the repo (SSO).", "Branch-Namen prüfen und ob diese Anmeldung das Repo sehen darf (SSO).")

@@ -898,8 +898,8 @@ final class Store: ObservableObject {
             self.wakeTask = nil   // the round itself is never cancelled
             let due = self.wokeAlways || Self.refreshDue(since: self.lastAutoRefresh, minutes: self.effectiveRefreshMinutes)
             self.wokeAlways = false
-            // Still offline: the network monitor reads the lists when it is back.
             self.askDoctorSoon()
+            // Still offline: the network monitor reads the lists when it is back.
             if due, self.online, !RefreshPause.active { await self.autoRefresh() }
             self.remindIfDue(); self.summaryIfDue(); WindowReminder.checkIfDue(store: self); Notify.catchUpDigest()
         }

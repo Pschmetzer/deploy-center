@@ -34,7 +34,7 @@ extension PhoneStore {
                               building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: sorted,
                               language: appLanguage, connected: demo || hasAccount,
-                              catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
+                              catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue, unknown: $0.unknown ? true : nil) },
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max(), macState: macState)
         snap.role = Roles.current().role.rawValue    // the widget shows a lock where this role does not deploy
         snap.unknownOn = projects.filter(\.unknown).map(\.provider.rawValue)

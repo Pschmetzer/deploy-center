@@ -116,6 +116,8 @@ struct DeploySnapshot: Codable, Equatable {
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
+        /// The branch state could not be read: without a row it is still not up to date.
+        var unknown: Bool? = nil
     }
 
     struct Autopilot: Codable, Equatable {

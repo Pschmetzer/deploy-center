@@ -189,7 +189,7 @@ struct AccessoryView: View {
         }
     }
     private func worst(_ s: DeploySnapshot) -> String {
-        s.failed > 0 ? "xmark.octagon.fill" : s.building > 0 ? "hammer.fill" : s.waitingPRs > 0 ? "arrow.up.circle.fill" : "checkmark.circle.fill"
+        s.failed > 0 ? "xmark.octagon.fill" : s.building > 0 ? "hammer.fill" : s.waitingPRs > 0 ? "arrow.up.circle.fill" : s.unknownCount > 0 ? "questionmark.circle.fill" : "checkmark.circle.fill"
     }
 }
 #endif
