@@ -76,6 +76,8 @@ extension SettingsView {
             NavigationLink { PolicyView(store: store) } label: { Label(L("Policy in force", "Geltende Regeln"), systemImage: "checklist") }
             NavigationLink { AuditLogView(store: store) } label: { Label(L("Audit log", "Audit-Log"), systemImage: "list.bullet.rectangle") }
             NavigationLink { OrgHygieneView(store: store) } label: { Label(L("Organisation hygiene", "Org-Hygiene"), systemImage: "building.2") }
+            // Here and not under notifications: it must be switched off again with notifications off too.
+            WallModeToggle()
             Toggle(L("Lock the app", "App sperren"), isOn: held.contains(.lock) ? .constant(true) : lockBinding)
                 .disabled(held.contains(.lock))
                 .id(SettingsSection.protection)
@@ -381,7 +383,6 @@ extension SettingsView {
     @ViewBuilder var quietSection: some View {
         Section {
             OnCallToggle(store: store)
-            WallModeToggle()
             Toggle(L("Quiet hours", "Ruhezeiten"), isOn: $quietOn).id(SettingsSection.quiet)
             if quietOn {
                 clockPicker(L("Quiet from", "Ruhe ab"), $quietFrom)
