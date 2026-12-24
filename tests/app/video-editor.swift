@@ -47,6 +47,7 @@ func expectSame<T: Equatable>(_ name: String, _ got: T, _ want: T) {
     let new = await VideoProject.newCuts([png], taken: ["a"])
     expectSame("video: a picture lasts three seconds", new.map(\.outS), [3.0])
     expectSame("video: a new clip gets a free id", new.map(\.id), ["a-2"])
+    expect("video: a file that cannot be read is named", AddJob.skippedNote([png, URL(fileURLWithPath: "/nowhere/broken.mov")], read: new)?.contains(Demo.mask("broken.mov")) ?? false, true)
     // The timeline: trimming by its edges and moving, both one step to undo. The first cut runs at speed 2 from 2 to 4 s.
     step { p.trim(p.cuts[0].uid, start: false, by: -0.5) }
     expectSame("video: an edge moves in timeline seconds", p.cuts[0].outS, 3.0)
