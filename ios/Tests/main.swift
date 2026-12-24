@@ -116,6 +116,7 @@ Stub.routes["/v6/deployments?projectId=prj_1&target=production&state=READY&limit
  {"uid":"dpl_new","created":4000,"meta":{"githubCommitSha":"ccc","githubCommitMessage":"Newer"}},
  {"uid":"dpl_live","created":3000,"meta":{"githubCommitSha":"bbb","githubCommitMessage":"Live"}},
  {"uid":"dpl_again","created":2000,"meta":{"githubCommitSha":"bbb","githubCommitMessage":"Live, again"}},
+ {"uid":"dpl_staged","created":1500,"isRollbackCandidate":false,"meta":{"githubCommitSha":"staged"}},
  {"uid":"dpl_old","created":1000,"meta":{"githubCommitSha":"aaa","githubCommitMessage":"Older\nbody"}}]}
 """#)
 let vercel = Vercel(token: "t", team: nil, session: Stub.session)

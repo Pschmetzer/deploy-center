@@ -185,7 +185,8 @@ struct Vercel {
         _ = try await http.request("PATCH", t("/v12/deployments/\(id)/cancel"))
     }
 
-    /// The previous READY production deploy of a different commit (redeploys of the same commit are skipped).
+    /// The previous READY production deploy of a different commit (redeploys of the same commit are skipped, and so
+    /// are builds Vercel says were never live: staged ones after an earlier rollback).
     /// Throws when the live deploy is unknown or not among the recent ones: guessing could roll back to the wrong one.
     func rollbackTarget(_ p: PhoneProject) async throws -> RollbackTarget? {
         guard let cur = try await productionId(p) else {
@@ -197,7 +198,7 @@ struct Vercel {
                                                  "Der Live-Deploy von \(p.name) ist nicht unter den letzten \(list.count) fertigen Deploys. Bitte im Vercel-Dashboard zurückrollen."))
         }
         let curSha = list[i].str("meta.githubCommitSha")
-        guard let prev = list[(i + 1)...].first(where: { $0.str("meta.githubCommitSha") != curSha }), let id = prev.str("uid") else { return nil }
+        guard let prev = list[(i + 1)...].first(where: { $0.str("meta.githubCommitSha") != curSha && $0["isRollbackCandidate"] as? Bool != false }), let id = prev.str("uid") else { return nil }
         return RollbackTarget(id: id, sha: prev.str("meta.githubCommitSha"), title: firstLine(prev.str("meta.githubCommitMessage")),
                               at: (prev.int("created") ?? prev.int("createdAt")).map { Date(timeIntervalSince1970: Double($0) / 1000) })
     }
