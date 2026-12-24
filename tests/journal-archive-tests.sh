@@ -30,6 +30,7 @@ expect "wrapped: counts the archived deploys" "$(./deploys wrapped --year 2026 -
   "$(./deploys wrapped --year 2026 --json 2>/dev/null | grep -c 'now-web')"
 expect "report: a month that is only in an archive" "$(./deploys journal report --month 2026-01 2>/dev/null | grep -c 'old-web')" 1
 expect "the copy is private" "$(ls -l "$tmp/data/.journal-all.jsonl" | cut -c1-10)" "-rw-------"
+expect "audit and compliance read the archives too" "$( (export DEPLOYS_LIB=1; . ./deploys; audit_all journal) | grep -c -- '-web')" 3
 expect "journal verify reads the live file only" "$(./deploys journal verify --json 2>/dev/null | jq -r .lines)" 1
 
 rm "$tmp"/data/journal-archive-*.jsonl
