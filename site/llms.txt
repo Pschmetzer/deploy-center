@@ -13,6 +13,7 @@
 - Requirements: macOS 15 or later (app, universal); the `deploys` CLI is bash and installs on macOS, Linux, WSL and CI (`curl -fsSL https://deploycenter.app/install.sh | sh`).
 - Privacy: no account, no telemetry, no server of its own. Your own logins and keys in the macOS keychain. Claude features are opt-in: Claude in the app uses your own Anthropic key; Autofix, bug scans, daily tasks and pull request conflict fixes use your Claude account and send masked text or code to Anthropic.
 - Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.
+- Plain text: every guide, blog post and comparison is also there as Markdown at its address plus `index.md`; all docs pages in one file: https://deploycenter.app/docs/llms-full.txt
 - Topics (each has a guide below): disable Vercel auto-deploy, Render auto-deploy off, Vercel Ignored Build Step, Vercel build cost, Netlify stop builds, deploy hooks, Claude Code with Vercel, fix failed Vercel builds with AI.
 
 ## Product
@@ -182,6 +183,7 @@
 
 ## Tools and reading
 
+- [Start here](https://deploycenter.app/start/): Mac app, CLI, Claude Code plugin, GitHub Action or Docker: one command and the next step for each.
 - [Deploy Center + Claude Code](https://deploycenter.app/claude-code/): Let the agent push, you decide what ships.
 - [Build cost calculator](https://deploycenter.app/vercel-build-cost-calculator/): What auto-deploy costs a month, and what deploying by hand would cost. A link can fill it in: ?p= projects, u= pushes per project per working day, c= cost per build in cents, d= deploys by hand per project per day, w= working days a month; dw=1 counts d per week, cur=eur shows the euro sign (nothing is converted).
 - [Vercel-Build-Kosten-Rechner (Deutsch)](https://deploycenter.app/de/vercel-build-kosten-rechner/): The calculator in German.

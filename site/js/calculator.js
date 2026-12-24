@@ -12,14 +12,36 @@
     tweet: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '. Berechnet mit Deploy Center'; },
     share: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '.'; },
     shareTitle: 'Vercel-Build-Kosten-Rechner', peek: ['Du sparst ', ' im Monat'], nothing: 'Du deployst so oft, wie du pushst: Hier ist nichts zu sparen. Gespart wird, wenn ein Deploy mehrere Pushes bündelt.', range: function (min, max) { return 'Hier geht ' + min + ' bis ' + max + '.'; }, copy: 'Link kopieren', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', valuetext: function (c) { return c.toFixed(2).replace('.', ',') + ' ' + cur; },
-    report: 'Sch\u00e4tzung der Build-Kosten im Monat', note: 'Sch\u00e4tzung, kein Angebot. Nachrechnen: ', cents: 'Cent', now: 'Mit Auto-Deploy ($)', after: 'Deploy von Hand ($)', save: 'Ersparnis ($)', sep: ';', file: 'build-kosten.csv', md: 'Bericht kopieren (Markdown)'
+    report: 'Sch\u00e4tzung der Build-Kosten im Monat', note: 'Sch\u00e4tzung, kein Angebot. Nachrechnen: ', cents: 'Cent', now: 'Mit Auto-Deploy ($)', after: 'Deploy von Hand ($)', save: 'Ersparnis ($)', sep: ';', file: 'build-kosten.csv', png: 'build-kosten.png', perMonth: 'im Monat gespart', bossCopy: 'Text f\u00fcrs Team kopieren',
+    pngInputs: function (p, u, c, d, w) { return p + ' Projekte, ' + u + ' Pushes am Tag, ' + c + ' pro Build, ' + d + ', ' + w + ' Arbeitstage'; },
+    handDeploys: function (d, week) { return d + (d === 1 ? ' Deploy' : ' Deploys') + (week ? ' pro Woche' : ' am Tag'); },
+    boss: function (x) {
+      return 'Jeder Push auf ein verbundenes Repository startet einen Build. Bei ' + x.p + ' Projekten mit je ' + x.u + ' Pushes am Tag bezahlen wir viele St\u00e4nde, die niemand braucht, weil kurz darauf der n\u00e4chste kommt.\n\n'
+        + 'Gesch\u00e4tzt sind das ' + x.now + ' im Monat (' + x.c + ' pro Build, ' + x.w + ' Arbeitstage). Mit Deploys von Hand (' + x.d + ' pro Projekt) w\u00e4ren es ' + x.after + ', also ' + x.save + ' weniger. Es ist eine Sch\u00e4tzung, kein Angebot; enthaltene Build-Minuten sind nicht abgezogen. Nachrechnen: ' + x.link + '\n\n'
+        + 'Vorschlag: Auto-Deploy bei einem Projekt abschalten, zwei Wochen von Hand deployen und danach die Nutzungsseite des Hosts vergleichen. Das Risiko: Jemand muss an den Deploy denken, sonst bleibt Fertiges liegen, und ohne Preview-Builds sieht man \u00c4nderungen erst sp\u00e4ter. Der R\u00fcckweg: Auto-Deploy l\u00e4sst sich beim Host jederzeit wieder einschalten.\n';
+    },
+    simBad: 'Das ist nicht die Ausgabe von deploys simulate --json.', simNone: 'In diesem Zeitraum gab es keine Pushes, es gibt nichts zu \u00fcbernehmen.',
+    simRare: function (b, a, d) { return 'Rund ' + b + ' Builds im Monat, also weniger als ein Push pro Projekt und Arbeitstag. So kleine Zahlen k\u00f6nnen die Regler nicht zeigen, sie bleiben unver\u00e4ndert.' + (a ? ' deploys simulate selbst sagt: Auto-Deploy \u2248 ' + a + ', einmal am Tag \u2248 ' + d + '.' : ''); },
+    simDone: function (n, b, a, d) { return '\u00dcbernommen: ' + n + (n === 1 ? ' Projekt' : ' Projekte') + ' mit Pushes, rund ' + b + ' Builds im Monat.' + (a ? ' deploys simulate selbst sagt: Auto-Deploy \u2248 ' + a + ', einmal am Tag \u2248 ' + d + '.' : '') + ' Die Regler nehmen nur ganze Zahlen, das Ergebnis oben kann deshalb abweichen.'; },
+    simNoPrice: ' F\u00fcr kein Projekt ist ein Preis bekannt: Die Kosten pro Build bleiben, wie sie sind.', simPart: ' F\u00fcr einige Projekte ist kein Preis bekannt; sie fehlen in den Dollar-Zahlen.', md: 'Bericht kopieren (Markdown)'
   } : {
     locale: 'en-US', unit: '',
     said: function (save, now, after) { return 'You would save about ' + save + ' a month. With auto-deploy ' + now + ', deploying by hand ' + after + '.'; },
     tweet: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '. Calculated with Deploy Center'; },
     share: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '.'; },
     shareTitle: 'Vercel build cost calculator', peek: ['You save ', ' a month'], nothing: 'You deploy as often as you push, so there is nothing to save here. The saving comes from one deploy covering several pushes.', range: function (min, max) { return 'This takes ' + min + ' to ' + max + '.'; }, copy: 'Copy link', copied: 'Copied', failed: 'Copy failed', valuetext: function (c) { return cur + c.toFixed(2); },
-    report: 'Estimated build costs a month', note: 'An estimate, not a quote. Recalculate: ', cents: 'cents', now: 'With auto-deploy ($)', after: 'Deploying by hand ($)', save: 'Saving ($)', sep: ',', file: 'build-cost-estimate.csv', md: 'Copy report (Markdown)'
+    report: 'Estimated build costs a month', note: 'An estimate, not a quote. Recalculate: ', cents: 'cents', now: 'With auto-deploy ($)', after: 'Deploying by hand ($)', save: 'Saving ($)', sep: ',', file: 'build-cost-estimate.csv', png: 'build-cost-estimate.png', perMonth: 'saved a month', bossCopy: 'Copy text for your team',
+    pngInputs: function (p, u, c, d, w) { return p + ' projects, ' + u + ' pushes a day, ' + c + ' per build, ' + d + ', ' + w + ' working days'; },
+    handDeploys: function (d, week) { return d + (d === 1 ? ' deploy' : ' deploys') + (week ? ' a week' : ' a day'); },
+    boss: function (x) {
+      return 'Every push to a connected repository starts a build. With ' + x.p + ' projects at ' + x.u + ' pushes a day each, we pay for many versions nobody needs, because the next one follows shortly after.\n\n'
+        + 'The estimate is ' + x.now + ' a month (' + x.c + ' per build, ' + x.w + ' working days). Deploying by hand (' + x.d + ' per project) would be ' + x.after + ', so ' + x.save + ' less. It is an estimate, not a quote; build minutes included in the plan are not deducted. Recalculate: ' + x.link + '\n\n'
+        + 'Proposal: turn auto-deploy off for one project, deploy it by hand for two weeks, then compare the usage page of the host. The risk: someone has to think of the deploy, or finished work waits, and without preview builds changes are seen later. The way back: auto-deploy can be turned on again at the host at any time.\n';
+    },
+    simBad: 'This is not the output of deploys simulate --json.', simNone: 'There were no pushes in that time, so there is nothing to take over.',
+    simRare: function (b, a, d) { return 'About ' + b + ' builds a month, so less than one push per project and working day. The sliders cannot show numbers this small; they stay as they are.' + (a ? ' deploys simulate itself says: auto-deploy \u2248 ' + a + ', once a day \u2248 ' + d + '.' : ''); },
+    simDone: function (n, b, a, d) { return 'Taken over: ' + n + (n === 1 ? ' project' : ' projects') + ' with pushes, about ' + b + ' builds a month.' + (a ? ' deploys simulate itself says: auto-deploy \u2248 ' + a + ', once a day \u2248 ' + d + '.' : '') + ' The sliders take whole numbers only, so the result above can differ.'; },
+    simNoPrice: ' No price is known for any project: the cost per build stays as it is.', simPart: ' Some projects have no known price; they are missing from the dollar figures.', md: 'Copy report (Markdown)'
   };
   var ids = ['p', 'u', 'c', 'd', 'w'];
   if (!$('p')) return;
@@ -101,6 +123,9 @@
     withCents = [now, after, save].some(function (v) { return v > 0 && v < 10; });
     $('now').textContent = fmt(now); $('after').textContent = fmt(after); $('save').textContent = fmt(save);
     saved.textContent = fmt(save);
+    var social = encodeURIComponent(T.tweet(fmt(now), fmt(after)) + ' ' + link());
+    if ($('bsky')) $('bsky').href = 'https://bsky.app/intent/compose?text=' + social;
+    if ($('linkedin')) $('linkedin').href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(link());
     $('tweet').href = 'https://x.com/intent/post?text=' + encodeURIComponent(T.tweet(fmt(now), fmt(after))) + '&url=' + encodeURIComponent(link());
     // the address bar carries the numbers too, so a copied URL shows the same result
     if (moved) {
@@ -243,6 +268,72 @@
     a.href = url; a.download = T.file;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  });
+
+  // What the text and the picture say about the inputs: the same words, no project names (the page knows none).
+  function facts() {
+    var r = calc(), c = +$('c').value / 100;
+    return { p: $('p').value, u: $('u').value, c: T.valuetext(c), d: T.handDeploys(+$('d').value, weekly()), w: $('w').value, now: fmt(r.now), after: fmt(r.after), save: fmt(r.save), link: link() };
+  }
+  var boss = $('bossbtn');
+  if (boss) boss.addEventListener('click', function () {
+    copyText(T.boss(facts())).then(function () { boss.textContent = T.copied; }, function () { boss.textContent = T.failed; })
+      .then(function () { setTimeout(function () { boss.textContent = T.bossCopy; }, 1800); });
+  });
+  // The result as a picture, drawn here in the browser.
+  var png = $('pngbtn');
+  if (png) png.addEventListener('click', function () {
+    var x = facts(), cv = document.createElement('canvas'), g = cv.getContext('2d');
+    var font = function (w, s) { g.font = w + ' ' + s + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; };
+    // smaller until it fits the card
+    var text = function (t, left, y, w, s, color, right) {
+      font(w, s);
+      while (s > 14 && g.measureText(t).width > (right ? 460 : 1060)) font(w, --s);
+      g.fillStyle = color; g.textAlign = right ? 'right' : 'left'; g.fillText(t, left, y);
+    };
+    cv.width = 1200; cv.height = 630;
+    g.fillStyle = '#0b0d12'; g.fillRect(0, 0, 1200, 630);
+    text(T.report, 70, 110, 600, 40, '#e8eaf0');
+    text(x.save, 70, 270, 700, 130, '#4ade80');
+    text(T.perMonth, 70, 325, 400, 32, '#a3a9b8');
+    text(document.querySelector('#now').previousElementSibling.textContent, 70, 410, 400, 32, '#a3a9b8'); text(x.now, 1130, 410, 600, 32, '#e8eaf0', true);
+    text(document.querySelector('#after').previousElementSibling.textContent, 70, 460, 400, 32, '#a3a9b8'); text(x.after, 1130, 460, 600, 32, '#e8eaf0', true);
+    text(T.pngInputs(x.p, x.u, x.c, x.d, x.w), 70, 535, 400, 24, '#a3a9b8');
+    text(T.note + x.link.split('?')[0].replace(/^https?:\/\//, ''), 70, 575, 400, 24, '#a3a9b8');
+    cv.toBlob(function (blob) {
+      if (!blob) return;
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = T.png;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }, 'image/png');
+  });
+
+  // The output of `deploys simulate --json`, pasted: read here, never sent, and no project name is shown or kept.
+  var sim = $('sim'), simsay = $('simsay');
+  if (sim) $('simbtn').addEventListener('click', function () {
+    var j = null;
+    try { j = JSON.parse(sim.value); } catch (e) { j = null; }
+    if (!j || j.kind !== 'simulate' || !Array.isArray(j.projects) || !(j.days > 0)) { simsay.textContent = T.simBad; return; }
+    var rows = j.projects.filter(function (x) { return x && x.pushes > 0; });
+    if (!rows.length) { simsay.textContent = T.simNone; return; }
+    var clamp = function (id, v) { var el = $(id); el.value = Math.min(+el.max, Math.max(+el.min, Math.round(v))); };
+    var sum = function (list, f) { return list.reduce(function (a, x) { return a + (+f(x) || 0); }, 0); };
+    var builds = sum(rows, function (x) { return x.pushes; }) * 30 / j.days;
+    var priced = rows.filter(function (x) { return x.autoMonth && typeof x.autoMonth.usd === 'number' && x.autoMonth.builds > 0; });
+    var auto = sum(priced, function (x) { return x.autoMonth.usd; }), daily = sum(priced, function (x) { return x.dailyMonth && x.dailyMonth.usd; });
+    // simulate counts in US dollars, whatever sign the page shows
+    var usd = function (v) { var s = v.toLocaleString(T.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return de ? s + '\u00a0$' : '$' + s; };
+    var shown = Math.round(builds).toLocaleString(T.locale), perDay = builds / rows.length / (+$('w').value || 22);
+    // the least a slider takes is one push a day: rounding up would show several times the real cost
+    if (perDay < 1) { simsay.textContent = T.simRare(shown, priced.length ? usd(auto) : '', usd(daily)) + (priced.length && priced.length < rows.length ? T.simPart : ''); return; }
+    clearAgent();
+    clamp('p', rows.length); clamp('u', perDay); clamp('d', 1);
+    if (dweek) dweek.checked = false;
+    if (priced.length) { clearMinutes(); clamp('c', 100 * auto / sum(priced, function (x) { return x.autoMonth.builds; })); }
+    moved = true; say();
+    simsay.textContent = T.simDone(rows.length, shown, priced.length ? usd(auto) : '', usd(daily))
+      + (priced.length ? (priced.length < rows.length ? T.simPart : '') : T.simNoPrice);
   });
 
   $('copylink').addEventListener('click', function () {

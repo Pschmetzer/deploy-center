@@ -904,7 +904,17 @@
 <ul id="site-results" hidden></ul>
 </div>
 <p class="meta">Last updated <time datetime="2026-12-19">19 December 2026</time></p>
-<nav aria-label="Topics"><p><a href="#stop">Stop builds you do not need</a> · <a href="#cost">Build costs</a> · <a href="#ship">Deploy safely</a> · <a href="#history">Deploy history and metrics</a> · <a href="#sites">Check your production sites</a> · <a href="#repos">Repos, keys and dependencies</a> · <a href="#agents">Claude, agents and pull requests</a> · <a href="#app">The app, the iPhone and your Mac</a></p></nav>
+<nav aria-label="Topics"><p><a href="#which">Which way fits?</a> · <a href="#stop">Stop builds you do not need</a> · <a href="#cost">Build costs</a> · <a href="#ship">Deploy safely</a> · <a href="#history">Deploy history and metrics</a> · <a href="#sites">Check your production sites</a> · <a href="#repos">Repos, keys and dependencies</a> · <a href="#agents">Claude, agents and pull requests</a> · <a href="#app">The app, the iPhone and your Mac</a></p></nav>
+<h2 id="which">Which way fits?</h2>
+<p>Find your case on the left; the guide on the right needs no tool.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Which way fits?"><table>
+<tr><th scope="col">You want</th><th scope="col">The way</th><th scope="col">Guide</th></tr>
+<tr><td>No push builds anything; you deploy when you decide</td><td>Auto-deploy off</td><td><a href="/guides/disable-vercel-auto-deploy/">Vercel</a> · <a href="/guides/render-auto-deploy-off/">Render</a> · <a href="/guides/netlify-stop-builds/">Netlify</a> · <a href="/guides/cloudflare-pages-stop-builds/">Cloudflare Pages</a> · <a href="/guides/aws-amplify-disable-auto-build/">Amplify</a> · <a href="/guides/digitalocean-app-platform-deploy-on-push/">DigitalOcean</a> · <a href="/guides/coolify-auto-deploy-off/">Coolify</a></td></tr>
+<tr><td>Pushes to main still deploy, but not every one</td><td>An ignore rule in the build</td><td><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a> · <a href="/guides/ignored-build-step-or-auto-deploy-off/">Rule or switch?</a></td></tr>
+<tr><td>A monorepo builds only the app that changed</td><td>A path rule per project</td><td><a href="/guides/monorepo-skip-unchanged-builds/">Monorepo ignore rules</a></td></tr>
+<tr><td>Previews for people, none for bots and agents</td><td>A rule on the branch name</td><td><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Vercel</a> · <a href="/guides/skip-preview-builds-for-bots-netlify-cloudflare-render/">Netlify, Cloudflare, Render</a></td></tr>
+<tr><td>Your pipeline decides when to deploy</td><td>A deploy hook or a workflow</td><td><a href="/guides/deploy-hooks/">Deploy hooks</a> · <a href="/guides/deploy-to-vercel-from-github-actions/">From GitHub Actions</a></td></tr>
+</table></div>
 <h2 id="stop">Stop builds you do not need</h2>
 <div class="cards">
   <a href="/guides/disable-vercel-auto-deploy/"><b>Disable Vercel auto-deploy</b><span>Three ways to stop Vercel deploying on every push, and how to undo each.</span></a>

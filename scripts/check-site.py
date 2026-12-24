@@ -6,6 +6,9 @@
 - every page in sitemap.xml exists, and every indexable page is in sitemap.xml
 - every page has <html lang>, every <img> an alt (alt="" for decoration) and (a warning) a width and height,
   every indexable page one <h1>, every role="region" a name of its own, no <th> empty; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
+- every element is closed in the order it was opened (a stray </div>, a <details> without its end, a <li> outside a
+  list, a <div> or a list inside a <p>); an alt text over 160 characters is a warning (a caption is the place for more)
+- how easily the guides read (Flesch, English and German), as a number only
 - no id twice on a page; a page with its CSS and JS stays under 512 KB (warning over 200 KB); the calculator's
   "Last updated" is under 90 days old (warning)
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
@@ -29,6 +32,12 @@ problems = []
 warnings = []   # printed, not failing (yet): img width/height, until impressum and datenschutz have them
 
 
+VOID = set("area base br col embed hr img input link meta source track wbr".split())
+BLOCKS = set("address article aside blockquote details div dl fieldset figure footer form h1 h2 h3 h4 header main nav ol p pre section table ul".split())
+PARENTS = {"li": ("ul", "ol", "menu"), "summary": ("details",), "tr": ("table", "thead", "tbody", "tfoot"),
+           "td": ("tr",), "th": ("tr",), "dt": ("dl", "div"), "dd": ("dl", "div"), "figcaption": ("figure",)}
+
+
 class Page(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -40,8 +49,25 @@ class Page(HTMLParser):
         self.alts = {}   # hreflang -> href of <link rel="alternate" hreflang=...>
         self.dup_ids = set()   # an id given twice: the second #anchor and every label for= go to the first
         self.paras, self._p, self._code = [], None, 0   # the text of each <p> and <li>, code left out
+        self.open, self.nesting = [], []   # the elements open now, and what is wrong with their order
+
+    def nest(self, tag):
+        line = self.getpos()[0]
+        if tag in BLOCKS and "p" in self.open:   # a browser ends the <p> here, and the rest of it loses its style
+            self.nesting.append(f"line {line}: <{tag}> inside a <p>")
+        parent = self.open[-1] if self.open else ""
+        if tag in PARENTS and parent not in PARENTS[tag]:
+            self.nesting.append(f"line {line}: <{tag}> inside <{parent}>, not {' or '.join('<' + x + '>' for x in PARENTS[tag])}")
+        if tag not in VOID:
+            self.open.append(tag)
+
+    def handle_startendtag(self, tag, attrs):   # <path/> in an SVG, <br/>
+        self.handle_starttag(tag, attrs)
+        if tag not in VOID:
+            self.handle_endtag(tag)
 
     def handle_starttag(self, tag, attrs):
+        self.nest(tag)
         a = dict(attrs)
         rels = set((a.get("rel") or "").lower().split())  # rel="shortcut icon", "preload stylesheet"
         if "id" in a:
@@ -88,6 +114,16 @@ class Page(HTMLParser):
             self._in_ld, self._buf = True, ""
 
     def handle_endtag(self, tag):
+        if tag in VOID:
+            pass
+        elif self.open and self.open[-1] == tag:
+            self.open.pop()
+        elif tag in self.open:
+            while self.open[-1] != tag:
+                self.nesting.append(f"line {self.getpos()[0]}: <{self.open.pop()}> is still open at </{tag}>")
+            self.open.pop()
+        else:
+            self.nesting.append(f"line {self.getpos()[0]}: </{tag}> without a start")
         if tag == "title":
             self._in_title = False
         if tag in ("p", "li") and self._p is not None:
@@ -197,6 +233,8 @@ for p, pg in pages.items():
                     problems.append(f"{rel(p)}: {len(missing)} card(s) not in the ItemList JSON-LD, e.g. {missing[0]} (add a ListItem for each)")
         except ValueError as e:
             problems.append(f"{rel(p)}: invalid JSON-LD: {e}")
+    for what in (pg.nesting + [f"<{t}> is never closed" for t in pg.open])[:3]:
+        problems.append(f"{rel(p)}: {what}")
     if not pg.lang:
         problems.append(f"{rel(p)}: no <html lang>")
     elif pg.lang == "de" and '<footer class="site" lang="en">' in open(p, encoding="utf-8").read():
@@ -224,6 +262,8 @@ for p, pg in pages.items():
         name = img.get("src", "?")
         if img.get("alt") is None:
             problems.append(f"{rel(p)}: <img {name}> has no alt")
+        elif len(img["alt"]) > 160:
+            warnings.append(f"{rel(p)}: <img {name}> has an alt of {len(img['alt'])} characters (160 at most; the rest belongs in the text)")
         if not (img.get("width") and img.get("height")):
             warnings.append(f"{rel(p)}: <img {name}> has no width and height")
     if pg.meta.get("robots", "").startswith("noindex"):
@@ -529,5 +569,26 @@ if problems and ENFORCE_CSP and not os.path.isdir(os.path.join(ROOT, "docs")):
     print("note: site/docs/ is not built; run python3 scripts/build-docs.py first")
 for line in warnings:
     print("warning: " + line)
+
+
+def reading_ease(pg):
+    """Flesch's score of the running text (higher is easier): English 206.8 - 1.015 w/s - 84.6 syl/w, German after Amstad
+    180 - w/s - 58.5 syl/w. Syllables are counted as groups of vowels, so it is good for comparing pages, not as a grade."""
+    paras = [t for t in pg.paras if len(t.split()) >= 8]
+    text = " ".join(t if t[-1:] in ".!?:" else t + "." for t in paras)
+    words = re.findall(r"[A-Za-zÄÖÜäöüß]+", text)
+    if len(words) < 150:
+        return None
+    long = len(words) / max(1, len(re.findall(r"[.!?:](?:\s|$)", text)))
+    syl = sum(max(1, len(re.findall(r"[aeiouyäöü]+", w.lower()))) for w in words) / len(words)
+    return 180 - long - 58.5 * syl if pg.lang == "de" else 206.835 - 1.015 * long - 84.6 * syl
+
+
+for lang, folder in (("English", "guides/"), ("German", "de/anleitungen/")):
+    scores = sorted((x, r) for x, r in ((reading_ease(pg), rel(p).replace(os.sep, "/")) for p, pg in pages.items())
+                    if x is not None and re.match(re.escape(folder) + r"[^/]+/index\.html$", r))
+    if scores:
+        hardest = ", ".join(f"{r.split('/')[-2]} {x:.0f}" for x, r in scores[:3])
+        print(f"reading ease (Flesch, higher is easier), {len(scores)} {lang} guides: median {scores[len(scores) // 2][0]:.0f}, hardest {hardest}")
 print(f"{len(pages)} pages, {sum(len(p.links) for p in pages.values())} links, {len(problems)} problems")
 sys.exit(1 if problems else 0)
