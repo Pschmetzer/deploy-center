@@ -290,21 +290,44 @@ import ServiceManagement
     /// Sleep with the lid closed is off and the app did it: quitting asks to turn it back on first.
     var lidNeedsRestore: Bool { Self.lidEnd(lidOff: lidSleepOff, setByApp: d.bool(forKey: K.lidByApp)) == .restore }
 
-    /// macOS shows its own password window; the app never sees the password.
+    /// Turning sleep off asks for the password (macOS shows its own window; the app never sees it) and starts the root
+    /// watcher in the same call. Turning it back on is left to that watcher, which needs no window: a closed lid hides it.
+    /// The password is asked again only when no watcher did it (sleep turned off elsewhere or by an older version).
     func setLidSleepOff(_ off: Bool, done: (@MainActor @Sendable (Bool) -> Void)? = nil) {
-        let script = "do shell script \"/usr/bin/pmset -a disablesleep \(off ? 1 : 0)\" with administrator privileges"
+        let flag = Self.lidFlag
+        let script = Self.lidScript(off: off, flag: flag, pid: ProcessInfo.processInfo.processIdentifier)
+        let setByApp = d.bool(forKey: K.lidByApp)
         Task.detached {
-            let r = Self.run("/usr/bin/osascript", ["-e", script])
+            let fm = FileManager.default
+            var ok = false, failure = ""
+            if off {
+                try? fm.createDirectory(atPath: (flag as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+                fm.createFile(atPath: flag, contents: nil)
+            } else {
+                try? fm.removeItem(atPath: flag)
+                // The watcher looks every 2 seconds.
+                for _ in 0..<(setByApp ? 6 : 0) where !ok {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    let g = Self.run("/usr/bin/pmset", ["-g"])
+                    ok = g.ok && !Self.lidOff(pmset: g.out)
+                }
+            }
+            if !ok {
+                let r = Self.run("/usr/bin/osascript", ["-e", script])
+                ok = r.ok
+                // -128: the password window was closed, which is not an error.
+                if !r.ok, !r.err.contains("-128") { failure = r.err }
+            }
+            let result = (ok: ok, failure: failure)
             await MainActor.run {
                 let me = KeepAwake.shared
-                // -128: the password window was closed, which is not an error.
-                me.error = r.ok || r.err.contains("-128") ? nil : r.err
-                if r.ok {
+                me.error = result.failure.isEmpty ? nil : result.failure
+                if result.ok {
                     if off { me.d.set(true, forKey: K.lidByApp) } else { me.d.removeObject(forKey: K.lidByApp) }
                     me.lidSleepOff = off
                 }
                 me.readLid()
-                done?(r.ok)
+                done?(result.ok)
             }
         }
     }
@@ -387,8 +410,8 @@ struct KeepAwakeToggles: View {
         }
         Toggle(L("Stay awake with the lid closed (asks for your password)", "Auch zugeklappt wach bleiben (fragt nach dem Passwort)"),
                isOn: Binding(get: { awake.lidSleepOff }, set: { awake.setLidSleepOff($0) }))
-            .help(L("Turns sleep off for the whole Mac. It goes back on when keeping awake ends and when you quit the app (asks for your password again). A closed MacBook gets warm: not in a bag.",
-                    "Schaltet den Ruhezustand des ganzen Macs ab. Er geht wieder an, wenn das Wachhalten endet und wenn du die App beendest (fragt erneut nach dem Passwort). Ein zugeklapptes MacBook wird warm: nicht in die Tasche."))
+            .help(L("Turns sleep off for the whole Mac. It goes back on by itself when keeping awake ends or the app quits. A closed MacBook gets warm: not in a bag.",
+                    "Schaltet den Ruhezustand des ganzen Macs ab. Er geht von selbst wieder an, wenn das Wachhalten endet oder die App beendet wird. Ein zugeklapptes MacBook wird warm: nicht in die Tasche."))
         if let error = awake.error { Text(error).font(.caption).foregroundStyle(Color.dangerText) }
     }
 }
