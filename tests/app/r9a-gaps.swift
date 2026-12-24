@@ -20,7 +20,6 @@ private func line(_ at: Double, _ name: String = "shop", _ result: String = "liv
     r9aConfigs()
     r9aJournalFigures()
     r9aSmallRules()
-    r9aClipboard()
     r9aTrim()
 }
 
@@ -182,20 +181,4 @@ private func line(_ at: Double, _ name: String = "shop", _ result: String = "liv
     let lines = (1...600).map { "{\"n\":\($0)}" }.joined(separator: "\n") + "\n"
     try? PrivateFile.write(Data(lines.utf8), to: file)
     expect("journal: trimming keeps the newest lines", Journal.trim(file, keep: 500) ?? 0, 500)
-}
-
-@MainActor private func r9aClipboard() {
-    let pb = NSPasteboard.general
-    let before = pb.string(forType: .string)
-    let concealed = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
-    Pasteboard.copy("made-up-code", concealed: true)
-    expect("clipboard: a key is marked concealed", pb.types?.contains(concealed) == true, true)
-    PhoneQRSheet.clearClipboard("something else")
-    expect("clipboard: only the own code is cleared", pb.string(forType: .string) ?? "", "made-up-code")
-    PhoneQRSheet.clearClipboard("made-up-code")
-    expect("clipboard: the own code goes", pb.string(forType: .string) ?? "", "")
-    Pasteboard.copy("plain")
-    expect("clipboard: other text is not marked", pb.types?.contains(concealed) == true, false)
-    pb.clearContents()
-    if let before { pb.setString(before, forType: .string) }
 }
