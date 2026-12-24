@@ -1545,6 +1545,11 @@ do {
     let l = KeyHealth.limit(host: "api.github.com")
     check(l?.remaining == 40 && l?.limit == 5000 && l.map(KeyHealth.low) == true && KeyHealth.limit(host: "api.vercel.com") == nil, "key health: limit noted per host, low under a tenth")
     check(KeyHealth.expires(host: "api.github.com") != nil && KeyHealth.expiry("nonsense") == nil, "key health: token expiry parsed")
+    let small = ["x-ratelimit-remaining": "3", "x-ratelimit-limit": "10", "x-ratelimit-reset": "1800000900"]
+    for _ in 0..<3 { KeyHealth.note(host: "api.render.com", headers: { small[$0] }, now: now) }
+    check(KeyHealth.shareNote(host: "api.render.com") == nil, "key health: up to 30 % is this device's share")
+    KeyHealth.note(host: "api.render.com", headers: { small[$0] }, now: now)
+    check(KeyHealth.shareNote(host: "api.render.com")?.contains("40 %") == true, "key health: a device over 30 % of the limit is told")
     check(KeyHealth.expiry(of: now.addingTimeInterval(5 * 86_400), now: now) == .soon(days: 5) && KeyHealth.expiry(of: now.addingTimeInterval(-1), now: now) == .over
           && KeyHealth.expiry(of: now.addingTimeInterval(40 * 86_400), now: now) == .ok(days: 40), "key health: expiry states")
     check(KeyHealth.ageDays(savedAt: now.addingTimeInterval(-95 * 86_400), now: now) == 95 && KeyHealth.ageDays(savedAt: nil, now: now) == nil, "key health: key age")

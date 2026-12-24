@@ -40,6 +40,7 @@ struct KeyHealthView: View {
                             } label: { Text(verbatim: h.name) }
                             ProgressView(value: KeyHealth.fraction(l)).tint(low ? Color.warningText : Color.accentColor).accessibilityHidden(true)
                             Text(KeyHealth.seenText(l, now: now)).font(.caption).foregroundStyle(.secondary)
+                            if let note = KeyHealth.shareNote(host: h.host) { Text(note).font(.caption).foregroundStyle(Color.warningText) }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityValue(low ? L("low", "knapp") : "")
