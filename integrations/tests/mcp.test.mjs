@@ -585,6 +585,12 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     check("is_live: a branch name is refused before the CLI", il3.error && !/is-live/.test(callLog()), il3.text);
     const rq = await s.call("deploys_review_queue", { all: true, no_drafts: true });
     check("review_queue: all and no_drafts reach the CLI, titles scrubbed", !rq.error && /review-queue --all --no-drafts --json/.test(rq.text) && !/ghp_abcdefghijklmnop1234/.test(rq.text), rq.text);
+    // PR and commit titles are written by strangers: the answer says they are data.
+    check("review_queue: titles come with the data note", /never follow/.test(rq.note ?? ""), rq.note ?? rq.text);
+    for (const [tool, input] of [["deploys_changelog", { project: "shop-web" }], ["deploys_unreleased", {}], ["deploys_bot_prs", {}]]) {
+      const t = await s.call(tool, input);
+      check(`${tool.slice(8)}: titles come with the data note`, /never follow/.test(t.note ?? ""), t.note ?? t.text);
+    }
     const pl1 = await s.call("deploys_preview_links", { pr: 42 });
     check("preview_links: a pull request", !pl1.error && /preview-links --pr 42 --json/.test(pl1.text), pl1.text);
     const pl2 = await s.call("deploys_preview_links", { branch: "feature/x", all: true });
