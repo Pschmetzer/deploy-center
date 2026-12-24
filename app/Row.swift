@@ -401,6 +401,10 @@ struct Row: View {
                 }
             }
             if let onLinkRepo, !item.deployable, item.repo == nil { Button(L("Link repo", "Repo verknüpfen"), action: onLinkRepo) }
+            // The row's own buttons; Resume and Promote open the same question.
+            if item.paused, onUnpause != nil { Button(L("Resume", "Fortsetzen")) { confirmingUnpause = true } }
+            if item.staged != nil, onPromote != nil { Button(L("Promote", "Live schalten")) { confirmingPromote = true } }
+            if let f = waitFix, waitWhy != nil, item.hasNewCommits, item.notShipping { Button(f.title, action: f.run) }
             if let showLog { Button(L("Build log", "Build-Log"), action: showLog) }
             if let blocker, let onShowBlocker, item.state == .queued { Button(QueueBlock.showTitle(blocker), action: onShowBlocker) }
             if case .failed = item.state, let onRetry { Button(L("Try again", "Nochmal versuchen"), action: onRetry) }
@@ -537,11 +541,24 @@ struct Row: View {
             + (perBuild.map { L(", about ", ", etwa ") + uiMoney($0) + L(" per build", " pro Build") } ?? "")
     }
 
+    /// The row's warnings and reasons in words, in the order they appear, for `spoken`.
+    static func stateTexts(_ i: Item, unread: Bool, slower: Int?, mainRedSince: String?, waitWhy: String?) -> [String] {
+        var parts: [String] = []
+        if unread { parts.append(L("new commits", "neue Commits")) }
+        if let slower { parts.append(L("build \(slower) % longer", "Build \(slower) % länger")) }
+        if let s = mainRedSince { parts.append(L("main is red since \(String(s.prefix(7)))", "main ist rot seit \(String(s.prefix(7)))")) }
+        if i.paused { parts.append(L("Paused", "Pausiert")) }
+        if i.staged != nil { parts.append(L("Build not promoted", "Build nicht live geschaltet")) }
+        if let w = waitWhy, i.hasNewCommits, i.notShipping { parts.append(w) }
+        return parts
+    }
+
     /// What VoiceOver says for the row: name, what waits, the last deploy and what runs now.
     private var spoken: String {
         var parts = [Demo.mask(item.name), Demo.on ? item.platform.rawValue : item.detail]
         if pinned { parts.append(L("pinned", "angeheftet")) }
         if let colorTag { parts.append(L("marked: ", "markiert: ") + Self.tagName(colorTag)) }
+        parts += Self.stateTexts(item, unread: unread, slower: slower, mainRedSince: mainRedSince, waitWhy: waitWhy)
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
         if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
         if let o = item.openPRs, o > 0 { parts.append(Self.openText(item, o)) }

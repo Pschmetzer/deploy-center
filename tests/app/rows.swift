@@ -11,6 +11,15 @@ import AppKit
 
     // What the row says.
     do {
+        var i = item(changed: true)
+        i.paused = true; i.staged = "dpl_1"
+        let said = Row.stateTexts(i, unread: true, slower: 40, mainRedSince: "0123456789", waitWhy: "window closed").joined(separator: "|")
+        expect("spoken states", said, [L("new commits", "neue Commits"), L("build 40 % longer", "Build 40 % länger"),
+               L("main is red since 0123456", "main ist rot seit 0123456"), L("Paused", "Pausiert"),
+               L("Build not promoted", "Build nicht live geschaltet"), "window closed"].joined(separator: "|"))
+        expect("spoken states: nothing", Row.stateTexts(item(changed: false), unread: false, slower: nil, mainRedSince: nil, waitWhy: "x").count, 0)
+    }
+    do {
         let q = SearchQuery("is:waiting host:render repo:shop api")
         expect("search: waiting", q.waiting ? "y" : "n", "y")
         expect("search: host", q.platform ?? "", "render")
