@@ -6,6 +6,12 @@ import Foundation
     r9eCSV()
     expect("r9e markdown: a heading is bold, a number sign in text stays",
            MarkdownText.lines("## Cause\n#12 is fixed\n- one"), "**Cause**\n#12 is fixed\n• one")
+    let hits = [LogGroups.Hit(project: "shop", line: 3, text: "a"), LogGroups.Hit(project: "docs", line: 9, text: "b")]
+    expect("r9e logs: the hits as a block", LogGroups.block(hits), "shop:3: a\ndocs:9: b")
+    let g = LogGroups.Group(signature: "x", sample: "error: x", projects: ["shop", "docs"])
+    let prompt = LogGroups.prompt(g, logs: [("docs", "error: out of disk")])
+    expect("r9e logs: the group's prompt names both and carries a log",
+           prompt.contains("shop, docs") && prompt.contains("out of disk"), true)
 }
 
 @MainActor private func r9eCSV() {

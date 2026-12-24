@@ -40,6 +40,15 @@ enum LogGroups {
         return order.compactMap { by[$0] }.sorted { $0.projects.count > $1.projects.count }
     }
 
+    /// The hits as one block: "project:line: text".
+    static func block(_ hits: [Hit]) -> String { hits.map { "\($0.project):\($0.line): \($0.text)" }.joined(separator: "\n") }
+
+    /// One prompt for a whole group: its projects and the first of their logs, masked by `claudePrompt`.
+    static func prompt(_ g: Group, logs: [(project: String, text: String)]) -> String {
+        LogTools.claudePrompt(name: g.projects.joined(separator: ", "), repo: nil, ref: nil, sha: nil, message: nil,
+                              log: logs.first { g.projects.contains($0.project) }?.text ?? g.sample)
+    }
+
     /// Lines that contain the query (every word, any case, accents ignored), at most `perProject` of each project.
     /// True when the expression finds something in `line`; gives up (false) after `deadline`, so a pattern with
     /// endless backtracking cannot hold a core for good.
@@ -242,6 +251,8 @@ struct LogSearchView: View {
                                 }
                                 HStack(spacing: 12) {
                                     CopyButton(title: L("Copy error line", "Fehlerzeile kopieren")) { shown(g.sample) }.buttonStyle(.link).font(.caption)
+                                    CopyButton(title: L("Copy as prompt", "Als Prompt kopieren")) { shown(LogGroups.prompt(g, logs: logs)) }
+                                        .buttonStyle(.link).font(.caption)
                                     let same = failed.filter { $0.failed && g.projects.contains($0.name) && store.canFixWithClaude($0) }
                                     if !same.isEmpty && !store.observer {
                                         Button(same.count == 1 ? L("Fix with Claude", "Mit Claude beheben")
@@ -265,6 +276,9 @@ struct LogSearchView: View {
                         if Dictionary(grouping: hits, by: \.project).values.contains(where: { $0.count >= 20 }) {
                             Text(L("Showing at most 20 lines per project; narrow the search to see more.", "Es werden höchstens 20 Zeilen je Projekt gezeigt; Suche eingrenzen für mehr."))
                                 .font(.caption).foregroundStyle(.secondary)
+                        }
+                        if !hits.isEmpty {
+                            CopyButton(title: L("Copy all lines", "Alle Zeilen kopieren")) { shown(LogGroups.block(hits)) }.buttonStyle(.link).font(.caption)
                         }
                         ForEach(Array(hits.enumerated()), id: \.offset) { _, h in
                             Button {
