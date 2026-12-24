@@ -115,6 +115,24 @@ extension DeploySnapshot {
 }
 
 /// "Deploy Center", "Demo", and the time of the snapshot (orange once it is old).
+/// StandBy at night (a phone on a team-room desk) draws small widgets vibrant and without their background: project
+/// names are hidden then, the numbers stay.
+struct NightPrivate: ViewModifier {
+    @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.showsWidgetContainerBackground) private var background
+    @Environment(\.widgetFamily) private var family
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if family == .systemSmall && mode == .vibrant && !background { content.hidden() } else { content }
+        #else
+        content
+        #endif
+    }
+}
+extension View {
+    func nightPrivate() -> some View { modifier(NightPrivate()) }
+}
+
 struct Header: View {
     let snap: DeploySnapshot
     let date: Date

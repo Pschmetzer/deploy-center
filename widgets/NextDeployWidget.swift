@@ -63,7 +63,7 @@ struct NextDeployContent: View {
             VStack(alignment: .leading, spacing: 4) {
                 Label(w("Next deploy", "Nächster Deploy"), systemImage: "clock.fill").font(.caption.weight(.semibold)).foregroundStyle(.secondary).widgetAccentable()
                 if let r = run {
-                    if !numbersOnly { Text(r.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7).privacySensitive() }
+                    if !numbersOnly { Text(r.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7).privacySensitive().nightPrivate() }
                     Text(r.at, style: .relative).font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
                     // The plan may have changed on the Mac since: say that it is old.
                     if stale { Text(w("Old data: open the app", "Alter Stand: App öffnen")).font(.caption2).warnText(true).lineLimit(1).minimumScaleFactor(0.7) }

@@ -143,7 +143,7 @@ struct ProjectRow: View {
             Image(systemName: icon).foregroundStyle(tint).font(.caption).frame(width: iconWidth).widgetAccentable().accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 // Names and commit lines are hidden on a locked device's lock screen; the counts are not.
-                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
+                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive().nightPrivate()
                 detailText.font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
         }
