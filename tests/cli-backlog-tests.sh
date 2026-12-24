@@ -29,7 +29,9 @@ expect "completion uninstall: the target lost the lines" "$(cat "$tmp/dot/zshrc"
 # af_notify: the webhook gets the text.
 cat > "$tmp/bin/curl" <<'SH'
 #!/bin/bash
-cat > "$CURL_IN"; printf 200
+# The shared webhook code posts the body from a file (--data-binary @file) and the URL on stdin.
+[ "${1:-}" = "--help" ] && exit 0
+cat > "$CURL_IN"; prev=""; for a in "$@"; do [ "$prev" = "--data-binary" ] && cat "${a#@}" >> "$CURL_IN"; prev="$a"; done; exit 0
 SH
 chmod +x "$tmp/bin/curl"
 export CURL_IN="$tmp/curl-in"
