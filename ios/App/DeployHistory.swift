@@ -178,7 +178,7 @@ struct DeployHistoryView: View {
             }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { r in
-            Text(HistoryRows.rollbackText(records: records, target: r, unlock: store.unlockName))
+            Text((DetailActionSection.freezeNote(store.feed).map { $0 + "\n" } ?? "") + HistoryRows.rollbackText(records: records, target: r, unlock: store.unlockName))
         }
     }
 

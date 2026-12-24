@@ -180,7 +180,8 @@ struct DeployQuestions: ViewModifier {
                 Button(L("Roll back with \(store.unlockName)", "Mit \(store.unlockName) zurückrollen"), role: .destructive) { Task { await store.rollback(r.project, to: r.target) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { r in
-                Text(Self.rollbackText(r.project, r.target))
+                // Rolling back stays allowed in a freeze; the question says it first.
+                Text((DetailActionSection.freezeNote(store.feed).map { $0 + "\n" } ?? "") + Self.rollbackText(r.project, r.target))
             }
     }
 
@@ -261,7 +262,9 @@ private struct DeploySheet: View {
             let time = c.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
             checked.append(L("Rules checked at \(time)", "Regeln geprüft um \(time)"))
         }
-        let question = summary + [own, budget].compactMap { $0 } + checked
+        // Who is on call today, from the Mac's feed; a name, so not while names are hidden.
+        let oncall = store.feed.flatMap { f in f.fresh() && !NameMask.on ? f.oncall?.name : nil }.map { L("On call today: \($0)", "Bereitschaft heute: \($0)") }
+        let question = summary + [own, budget, oncall].compactMap { $0 } + checked
         // The usual reason for building the same commit again on Render: a stale build cache.
         var cache: (String, () -> Void)?
         if nothingNew && p.provider == .render && locked == nil {
