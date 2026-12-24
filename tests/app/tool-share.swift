@@ -6,6 +6,9 @@ import Foundation
     expect("share: a host's list", ToolShare.shareable(["vercel", "json"], stdin: nil), true)
     expect("share: never a write", ToolShare.shareable(["prs", "run", "--yes"], stdin: nil), false)
     expect("share: not with another flag", ToolShare.shareable(["providers", "--enable", "--json"], stdin: nil), false)
+    expect("share: vercel status is a read", ToolShare.changes(["vercel", "status"], stdin: nil), false)
+    expect("share: render status is a read", ToolShare.changes(["render", "status"], stdin: nil), false)
+    expect("share: --version is a read", ToolShare.changes(["--version"], stdin: nil), false)
     expect("share: a text command changes", ToolShare.changes(["ignore", "web"], stdin: nil), true)
 
     let share = ToolShare()
