@@ -69,5 +69,51 @@ rm "$FX/postgres@c1"
 r="$(run x_render_expiry_main)"
 has "expiry: a failing second page is unreadable" "$r" "rc=2"
 
+# --- render-failures ---
+: > "$CALLS"
+cat > "$FX/services" <<'EOS'
+[{"cursor":"a","service":{"id":"srv-1","name":"demo-api","suspended":"not_suspended","suspenders":[]}},
+ {"cursor":"b","service":{"id":"srv-2","name":"demo-off","suspended":"suspended","suspenders":["billing"]}},
+ {"cursor":"c","service":{"id":"srv-3","name":"demo-quiet","suspended":"not_suspended"}}]
+EOS
+cat > "$FX/services-srv-1-events" <<'EOS'
+[{"cursor":"e1","event":{"type":"server_failed","timestamp":"2026-11-04T08:00:00Z","details":{"reason":{"oomKilled":{"memoryLimit":"512Mi"}}}}},
+ {"cursor":"e2","event":{"type":"server_failed","timestamp":"2026-11-03T08:00:00Z","details":{}}},
+ {"cursor":"e3","event":{"type":"pipeline_minutes_exhausted","timestamp":"2026-11-02T08:00:00Z","details":{}}},
+ {"cursor":"e4","event":{"type":"build_started","timestamp":"2026-11-02T07:00:00Z","details":{}}}]
+EOS
+echo '[]' > "$FX/services-srv-2-events"; echo '[]' > "$FX/services-srv-3-events"
+r="$(run x_render_failures_main)"
+has "failures: time and reason" "$r" "2026-11-04 08:00 UTC  server failed: out of memory (limit 512Mi)"
+has "failures: a missing reason is said" "$r" "server failed: reason not given by Render"
+has "failures: build minutes" "$r" "build minutes used up"
+has "failures: a suspension, with what Render names" "$r" "SUSPENDED: billing (Render does not say"
+hasnt "failures: a quiet service is not listed" "$r" "demo-quiet"
+has "failures: exit 1" "$r" "rc=1"
+has "failures: events are asked with a start" "$(cat "$CALLS")" "events?limit=100&startTime="
+echo '[{"cursor":"a","service":{"id":"srv-3","name":"demo-quiet","suspended":"not_suspended"}}]' > "$FX/services"
+r="$(run x_render_failures_main --days 3)"
+expect "failures: nothing found" "$r" $'No crash, suspension or used-up build minutes in the events of the last 3 day(s) (1 service(s) read).\nrc=0'
+: > "$FX/services-srv-3-events"
+r="$(run x_render_failures_main)"
+has "failures: unreadable events are said" "$r" "its events could not be read"
+hasnt "failures: unreadable is never nothing found" "$r" "No crash"
+has "failures: unreadable exits 2" "$r" "rc=2"
+full event 100 '{"type":"build_started"}' > "$FX/services-srv-3-events"
+echo '[{"cursor":"z","event":{"type":"server_failed","timestamp":"2026-11-04T08:00:00Z","details":{"reason":{"nonZeroExit":3}}}}]' > "$FX/services-srv-3-events@c1"
+has "failures: the second page is read" "$(run x_render_failures_main)" "exit status 3"
+echo '[{"cursor":"a","service":{"id":"srv-4","name":"demo-odd","suspended":"suspended","suspenders":["unknown"]}}]' > "$FX/services"
+echo '[]' > "$FX/services-srv-4-events"
+has "failures: an unknown suspender is a cause not known" "$(run x_render_failures_main)" "SUSPENDED: cause not known"
+echo '[{"cursor":"a","service":{"id":"srv-4","name":"demo-odd"}}]' > "$FX/services"
+has "failures: a missing suspended field is not known" "$(run x_render_failures_main)" "whether it is suspended is not known"
+echo 'garbage' > "$FX/services"
+r="$(run x_render_failures_main)"
+has "failures: an unreadable service list exits 2" "$r" "rc=2"
+hasnt "failures: an unreadable service list is never nothing found" "$r" "No crash"
+echo '[]' > "$FX/services"
+has "failures: no service, nothing found" "$(run x_render_failures_main)" "(0 service(s) read)"
+has "failures: a name that is not there" "$(run x_render_failures_main nope)" "no Render service named nope"
+
 expect "no call left the stand-in's host" "$(grep -vc '^https://api.render.com/v1/' "$CALLS")" 0
 [ "$fails" = 0 ] && echo "all render health tests passed" || { echo "$fails failed"; exit 1; }
