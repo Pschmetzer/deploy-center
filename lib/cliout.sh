@@ -74,8 +74,22 @@ for_people() {
 }
 BUDGET_TEXT='if . == null then "GitHub: the rate limit could not be read (gh missing or not logged in?)"
   else "GitHub API: \(.remaining) of \(.limit) calls left this hour, full again at \(.reset | strflocaltime("%H:%M"))." end'
-# deploys costs: the days of cost_day, summed. $b builds per project, $off, $complete and $want come from the caller.
-COSTS_JQ='sort_by(.day) | {currency:"USD", offDay:(if $off == "" then null else $off end), buildsComplete:$complete,
+# costs_builds <from day> <until day, not included> (UTC): {complete, builds:[{n: project, d: day}]} of Vercel's
+# deployments in those days. complete is false when a page could not be read or there are more than five.
+costs_builds() {
+  local since until page rows="" next="" complete=true
+  since="$(jq -nr --arg d "$1" '"\($d)T00:00:00Z" | fromdateiso8601 * 1000')"
+  until="$(jq -nr --arg d "$2" '"\($d)T00:00:00Z" | fromdateiso8601 * 1000 - 1')"
+  for _ in 1 2 3 4 5; do   # five pages of 100 at most
+    page="$(vercel_call "/v6/deployments?limit=100&since=$since&until=${next:-$until}")" || { complete=false; next=""; break; }
+    rows="$rows$(echo "$page" | jq -c '.deployments[] | {n:.name, d:((.created // .createdAt // 0) / 1000 | floor | todate[0:10])}')"$'\n'
+    next="$(echo "$page" | jq -r '.pagination.next // empty')"; [ -n "$next" ] || break
+  done
+  [ -z "$next" ] || complete=false
+  printf '%s' "$rows" | jq -sc --argjson c "$complete" '{complete:$c, builds:.}'
+}
+# deploys costs: the days of cost_day, summed. $bc (costs_builds), $from, $off and $want come from the caller.
+COSTS_JQ='sort_by(.day) | {currency:"USD", offDay:(if $off == "" then null else $off end), buildsComplete:$bc.complete,
   days:map({day, total, build}),
   # Days whose charges could not be read (left out of days and months, not counted as $0).
   missingDays:($want - length),
@@ -87,8 +101,8 @@ COSTS_JQ='sort_by(.day) | {currency:"USD", offDay:(if $off == "" then null else 
   newServices:(. as $d | (length / 2 | floor) as $h | if $h == 0 then [] else
     ([$d[:$h][].services[]? | select(.cost > 0) | .name]) as $old
     | [$d[$h:][].services[]? | select(.cost > 0) | .name] | unique - $old end),
-  projects:(.[-7:] | map(.projects[]) | group_by(.name)
-    | map({name:.[0].name, build:(map(.build)|add), builds:($b[.[0].name] // null)}) | sort_by(-.build)),
+  projects:(map(select(.day >= $from)) | [.[].day] as $dd | map(.projects[]) | group_by(.name)
+    | map(.[0].name as $n | {name:$n, build:(map(.build)|add), builds:([$bc.builds[] | select(.n == $n and (.d as $x | $dd | index($x)))] | length | if . == 0 then null else . end)}) | sort_by(-.build)),
   # One service of one project far above the median of the (up to 14) days read before it: 3 times that and $1 more.
   # Only a warning, and only with 7 days of history before the day.
   spikes:(. as $d | map(reduce (.items // [])[] as $x ({}; .[[$x.service, $x.project] | tojson] = $x.cost)) as $m
@@ -108,8 +122,9 @@ COSTS_TEXT='def usd: . * 100 | round / 100 | tostring | "$" + .;
   (if (.newServices // [] | length) > 0 then "New in these days (not billed earlier): \(.newServices | join(", "))" else empty end),
   (if (.spikes // [] | length) > 0 then "", "Far above usual (3 times the median of the 14 days before):",
     (.spikes[] | "  \(.day)  \(.service)\(if .project then " (\(.project))" else "" end): \(.cost | usd), usually \(.usual | usd)") else empty end),
-  "", "Builds, last 7 days:",
-  (.projects[:10][] | "  \(.name): \(.build | usd)\(if .builds then " in \(.builds) builds" else "" end)"),
+  "", "Builds, the last 7 complete days at most:",
+  (.buildsComplete as $c | .projects[:10][] | "  \(.name): \(.build | usd)\(if .builds and $c then " in \(.builds) builds" else "" end)"),
+  (if .buildsComplete == false then "The number of builds could not be read in full, so none is shown." else empty end),
   "", "As JSON: deploys costs --json"'
 
 # desktop_notify <text>: a notification on this computer. macOS: osascript. Linux with a desktop session:

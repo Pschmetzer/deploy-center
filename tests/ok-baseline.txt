@@ -10,6 +10,7 @@ tests/cli-coverage-tests.sh 21
 tests/cli-dst-tests.sh 8
 tests/cli-early-tests.sh 65
 tests/cli-fixes-tests.sh 18
+tests/cli-right-figures-tests.sh 14
 tests/cli-i6-tests.sh 64
 tests/cli-r12b-tests.sh 80
 tests/cli-r36-tests.sh 13
