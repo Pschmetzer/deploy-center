@@ -2002,7 +2002,7 @@ final class Store: ObservableObject {
                                if let i = self.item(key: k) { self.cancel(i) }
                            }
                            self.retick(ticked)
-                       }, until: Date().addingTimeInterval(Double(n))))
+                       }, until: Date().addingTimeInterval(Double(n)), urgent: true))
             Task { try? await Task.sleep(nanoseconds: UInt64(n) * 1_000_000_000 + 300_000_000); pump() }
         }
         pump()
