@@ -13,9 +13,9 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - [x] Zeile: Tooltip am „fehlgeschlagen“-Text mit dem Fehler in einem Satz. (Status: PR, [dc-task:1132021066])
 - [x] „Alle Gruppen“-Zustand pro Anbieter-Tab getrennt merken. (Status: PR, [dc-task:2194978044])
 - Store.swift – Der Projektbudget-Alarm hat einen Schlüssel pro Tag für "nahe" und "über": wer morgens "nahe" bekam, hört "über Budget" erst morgen (das Monatsbudget hat …
-- Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als …
-- Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen.
-- Store.swift – `noteResponseTime` vergleicht nur mit dem einen Vorgängerwert: ein Kaltstart direkt nach dem Deploy löst "antwortet langsamer" aus.
+- [x] Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als … (Wartung wird schon übergangen; kleine Störungen nur an fremden Komponenten jetzt auch. Status: PR, [dc-task:1206305107])
+- [x] Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen. (Schon erledigt: `show()` schreibt jeden Toast vor dem Einreihen in die Meldungen. [dc-task:4073941563])
+- [x] Store.swift – `noteResponseTime` vergleicht nur mit dem einen Vorgängerwert: ein Kaltstart direkt nach dem Deploy löst "antwortet langsamer" aus. (Median gab es schon; eine langsame erste Antwort wird jetzt nachgemessen. Status: PR, [dc-task:4147651008])
 - Store.swift – 401/403/429 zählen immer als "fine".
 - Store.swift / 2098 – `probe` nutzt GET: der Watch-Modus (jede Minute, bis 30 Min) und die Prüfung zählen als Seitenaufrufe in Analytics und Zählern.
 - MainWindow.swift vs. 1015-1036 – `DeployConfirmSheet` zeigt die Live-Auswahl (`selectedAll`), `startDeploy` friert sie aber erst nach dem Schließen des Sheets ein.
