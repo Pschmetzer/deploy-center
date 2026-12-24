@@ -700,7 +700,8 @@ struct ProjectDetail: View {
                 // Opened again within a minute (a sheet closed and reopened): the same answer, no new GitHub requests.
                 if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; askedKey = ck; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
                 if details == nil, let old = DetailsCache.stale(ck) { details = old; loadedAt = DetailsCache.when(ck); staleSince = loadedAt }
-                else if Self.showsOlder(shown: askedKey, asked: ck) { staleSince = loadedAt }
+                // A reload (⌘R) says so too, instead of looking the same until GitHub answers.
+                else if attempt > 0 || Self.showsOlder(shown: askedKey, asked: ck) { staleSince = loadedAt; reloadFailed = nil }
                 askedKey = ck
                 details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self, timeout: 60)
                 // A half-read answer is not kept: opening the sheet again asks again.

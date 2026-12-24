@@ -461,7 +461,7 @@ struct ContentView: View {
             operatorSuggestions
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
-            ControlRoom(store: store, changedProjects: store.waiting.projects)   // ControlRoom.swift
+            ControlRoom(store: store, changedProjects: store.waiting.projects, openLog: { if store.provider($0.platform)?.caps.logs != false { logItem = $0 } })   // ControlRoom.swift
             noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
@@ -505,7 +505,10 @@ struct ContentView: View {
                 HStack(spacing: 10) {
                     Label(Demo.scrub(t.text, items: allItems), systemImage: t.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
                     if let label = t.undoLabel, let undo = t.undo {
-                        Button(label) { undo(); store.toast = nil }.buttonStyle(.link)
+                        // ⌘Z too, but not while a text field has the keyboard: there it undoes typing.
+                        let typing = searchFocused || SelectAllTarget.isText(NSApp.keyWindow?.firstResponder)
+                        Button(typing ? label : label + " (⌘Z)") { undo(); store.toast = nil }.buttonStyle(.link)
+                            .keyboardShortcut(typing ? nil : KeyboardShortcut("z"))
                     } else if !t.ok {
                         // A failure says where to look next, not only that it failed.
                         Button(L("Details", "Details")) {
@@ -550,7 +553,7 @@ struct ContentView: View {
         .onChange(of: store.toast) { _, t in
             guard let t else { return }
             // Said out loud once, instead of a region that "updates frequently".
-            AccessibilityNotification.Announcement(Demo.scrub(t.text, items: allItems)).post()
+            AccessibilityNotification.Announcement(Demo.scrub(t.text, items: allItems) + (t.undo == nil ? "" : ". " + (t.undoLabel ?? "") + ": " + L("Command Z", "Befehl Z"))).post()
             // Only a newer failure replaces it. A countdown never stays: its "Cancel" would do nothing afterwards.
             if !t.ok, t.until == nil { stickyError = t }
             // A failure that stays until it is closed is a stale one after a while: it lets go after two minutes
@@ -2324,9 +2327,9 @@ struct ContentView: View {
             FreezeNote(reply: $store.freezeReply)
             ThrottleNotice()
             if !store.loading.isEmpty { SlowReadNote() }
-            PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), refresh: reloadNow)
+            PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), budgetLow: store.githubBudgetLow, refresh: reloadNow)
             // In power-saving mode the line above says it already.
-            if PollPace.now <= 1, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
+            if PollPace.now <= 1, !store.githubBudgetLow, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
                 ReadStamp(at: at, minutes: store.effectiveRefreshMinutes).padding(.leading, 8)
             }
             // What these builds cost, before the button is pressed (an average build of the week each).

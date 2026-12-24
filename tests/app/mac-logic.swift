@@ -218,6 +218,10 @@ import AppKit
     expect("window: times", [DeployWindowConfig.validTime("15:00"), DeployWindowConfig.validTime("24:00"), DeployWindowConfig.validTime("9:5"), DeployWindowConfig.validTime("25:00")], [true, true, false, false])
     var badWin = win; badWin.deny[0].to = "7pm"
     expect("window: a bad time is named", badWin.problem != nil, true)
+    badWin.deny[0].to = "15:00"
+    expect("window: from equal to to closes nothing and is named", badWin.problem != nil, true)
+    badWin.deny[0].from = "24:00"; badWin.deny[0].to = nil
+    expect("window: 24:00 as the start is named", badWin.problem != nil, true)
     expect("window: unreadable file is no rules", DeployWindowConfig.parse(Data("nope".utf8)).deny.count, 0)
     // Saving must not drop a freeze added from outside; "9:00" against the "09:00" on disk is no change.
     let loaded = DeployWindowConfig(deny: [.init(days: ["fri"], from: "9:00")])

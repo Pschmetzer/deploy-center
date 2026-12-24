@@ -46,7 +46,8 @@ expect "a failure that passed again on the same commit is flaky" "$(jq -c '.repo
 expect "cancelled runs do not count" "$(jq -c '.repos[0].workflows[1] | [.name, .state, .runs]' <<<"$j")" '["Deploy","green",1]'
 expect "api: green again; a pass on a re-run (run_attempt 2) is flaky" "$(jq -c '.repos[1].workflows[0] | [.state, .passRate, .flaky, .redSince]' <<<"$j")" '["green",66.7,1,null]'
 expect "unreadable" "$(jq -c .unreadable <<<"$j")" '["acme/gone"]'
-expect "totals" "$(jq -c '[.red, .flaky]' <<<"$j")" '[1,2]'
+has "json carries the markdown of the same run" "$(jq -r .markdown <<<"$j")" "| acme/shop | CI | 🔴 red for 24h | 40% of 5 | 1 |"
+expect "totals""$(jq -c '[.red, .flaky]' <<<"$j")" '[1,2]'
 expect "exit 1 when red" "$rc" "1"
 expect "--exit-zero" "$(run 1 --exit-zero >/dev/null; echo $?)" "0"
 expect "the default branch and the window are in the query" "$(grep -c 'acme/api/actions/runs?branch=trunk&created=%3E%3D2026-11-16' "$GH_LOG")" "2"

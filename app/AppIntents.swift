@@ -286,7 +286,8 @@ struct CodexFindingsIntent: AppIntent {
         await InfoWatch.shared.refresh()
         guard let open = InfoWatch.shared.open else { throw IntentMessage(text: L("No Codex scan yet.", "Noch keine Codex-Prüfung.")) }
         let high = InfoWatch.shared.high ?? 0
-        return .result(value: high, dialog: IntentDialog(stringLiteral: L("\(open) open findings, \(high) high.", "\(open) offene Funde, \(high) hoch.")))
+        return .result(value: high, dialog: IntentDialog(stringLiteral: L("\(open) open \(open == 1 ? "finding" : "findings"), \(high) high.",
+                                                                        "\(open) \(open == 1 ? "offener Fund" : "offene Funde"), davon \(high) hoch.")))
     }
 }
 

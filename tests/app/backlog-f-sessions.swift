@@ -62,5 +62,6 @@ import Foundation
     try? fm.removeItem(atPath: home)
 
     let many = (1...14).map { DesktopSessionsSnapshot.Candidate(account: "acc", title: "t\($0)", folder: "/w/shop", live: true, pids: []) }
-    expect("f close list: the rest is counted", DesktopSessionsText.closeList(many).hasSuffix(L("… and 2 more", "… und 2 weitere")), true)
+    expect("f close list: at most 12 names and the rest line", DesktopSessionsText.closeList(many).split(separator: "\n").count, 13)
+    expect("f close list: the rest is counted",DesktopSessionsText.closeList(many).hasSuffix(L("… and 2 more", "… und 2 weitere")), true)
 }

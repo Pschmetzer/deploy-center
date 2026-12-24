@@ -27,11 +27,17 @@ enum EveningReportText {
         let merged = r.merged?.total.map { L("PRs merged: \($0)", "PRs gemergt: \($0)") } ?? L("PRs merged: not read", "PRs gemergt: nicht gelesen")
         return [
             merged + (owners.isEmpty ? "" : " (\(owners))"),
-            L("Went live: \(r.live?.count ?? 0)", "Live gegangen: \(r.live?.count ?? 0)"),
-            L("Failed: \(r.failed?.count ?? 0)", "Fehlgeschlagen: \(r.failed?.count ?? 0)"),
-            L("Fixed by autofix: \(r.autofixed?.count ?? 0)", "Vom Autofix repariert: \(r.autofixed?.count ?? 0)"),
+            L("Went live: \(r.live?.count ?? 0)", "Live gegangen: \(r.live?.count ?? 0)") + names((r.live ?? []).map(\.name)),
+            L("Failed: \(r.failed?.count ?? 0)", "Fehlgeschlagen: \(r.failed?.count ?? 0)") + names((r.failed ?? []).map(\.name)),
+            L("Fixed by autofix: \(r.autofixed?.count ?? 0)", "Vom Autofix repariert: \(r.autofixed?.count ?? 0)") + names((r.autofixed ?? []).map(\.project)),
             r.open.map { L("Still open: \($0)", "Noch offen: \($0)") } ?? L("Still open: not read", "Noch offen: nicht gelesen"),
         ]
+    }
+
+    /// " (shop, api …)": up to five project names behind a count; empty without names.
+    private static func names(_ list: [String?]) -> String {
+        let all = list.compactMap { $0 }
+        return all.isEmpty ? "" : " (" + all.prefix(5).map(Demo.mask).joined(separator: ", ") + (all.count > 5 ? " …" : "") + ")"
     }
 
     /// "2026-12-12 20:00" from the report's end (UTC in the file), in the Mac's time zone.

@@ -7,6 +7,8 @@ import SwiftUI
 struct ControlRoom: View {
     @ObservedObject var store: Store
     let changedProjects: Int
+    /// Opens the build log of a failed row (the sheet belongs to the main window).
+    var openLog: ((Item) -> Void)? = nil
     @ObservedObject private var desktop = DesktopSessionsMonitor.shared
     @ObservedObject private var cloud = SessionsWatch.shared
     @ObservedObject private var prs = PRsWatch.shared
@@ -87,6 +89,8 @@ struct ControlRoom: View {
             ForEach(shown) { i in
                 if let run = opener(i.ref) {
                     Button { run() } label: { row(i) }.buttonStyle(.plain).help(L("Open the session", "Sitzung öffnen"))
+                } else if i.kind == .failed, let openLog, let item = store.allItems.first(where: { Demo.mask($0.name) == i.title && $0.platform.rawValue == i.detail }) {
+                    Button { openLog(item) } label: { row(i) }.buttonStyle(.plain).help(L("Open the build log", "Build-Log öffnen"))
                 } else if let window = ControlRoomText.window(i.kind) {
                     Button { openWindow(id: window) } label: { row(i) }.buttonStyle(.plain).help(L("Show more about it", "Mehr dazu zeigen"))
                 } else {
