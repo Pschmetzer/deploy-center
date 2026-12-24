@@ -81,9 +81,13 @@ struct ProjectDetail: View {
                 Button {
                     asks.deploy = p
                 } label: {
-                    Label(p.failed ? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") : L("Deploy the newest commit …", "Neuesten Commit deployen …"),
-                          systemImage: "paperplane")
+                    HStack {
+                        if busy { ProgressView() } else { Image(systemName: "paperplane") }
+                        Text(p.failed ? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") : L("Deploy the newest commit …", "Neuesten Commit deployen …"))
+                    }
+                    .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.borderedProminent)
                 .disabled(!asks.canDeploy(p, store))
                 // A build that a push started: watch it here for the end note and the Live Activity.
                 if p.building, store.running[p.key] == nil, p.latestId != nil, !store.offline {
