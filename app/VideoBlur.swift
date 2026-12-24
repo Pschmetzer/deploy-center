@@ -265,11 +265,12 @@ private struct CoverSheet: View {
             edit(&all[i]); p.setCovers(cut.source, all)
         }
         // In percent of the picture, so an area can be placed without the mouse; it stays inside the picture.
-        func percent(_ name: String, _ get: CGFloat, _ set: @escaping (inout CGRect, CGFloat) -> Void) -> some View {
-            TextField(name, value: Binding(get: { Double(get) * 100 }, set: { v in change { a in
+        func percent(_ name: String, _ get: CGFloat, _ set: @escaping (inout CGRect, CGFloat) -> Void) -> AnyView {
+            let value = Binding<Double>(get: { Double(get) * 100 }, set: { v in change { (a: inout CoverArea) in
                 set(&a.rect, CGFloat(min(100, max(0, v)) / 100))
                 a.rect.origin.x = min(a.rect.origin.x, 1 - a.rect.width); a.rect.origin.y = min(a.rect.origin.y, 1 - a.rect.height)
-            } }), format: .number.precision(.fractionLength(0))).frame(width: 110)
+            } })
+            return AnyView(TextField(name, value: value, format: .number.precision(.fractionLength(0))).frame(width: 110))
         }
         let box = HStack {
             percent(L("Left %", "Links %"), a.rect.minX) { $0.origin.x = $1 }
