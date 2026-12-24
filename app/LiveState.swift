@@ -67,9 +67,12 @@ extension Store {
     func liveDoubt(_ platforms: [Platform] = Platform.allCases, dated: Bool = true) -> String? {
         let used = platforms.filter { isEnabled($0) && (canLoad($0) || loadedAt[$0] != nil) }
         guard !used.isEmpty else { return L("Nothing read yet", "Noch nichts gelesen") }
+        // One reason for every row beats a list of them.
+        if ghMissing { return liveCaveat }
         let unread = used.filter { !canLoad($0) || lastLoadError[$0] != nil || loadedAt[$0] == nil }
         let copies = used.filter { !unread.contains($0) && (fromCache.contains($0) || !online) }
         return LiveDoubt.text(unread: unread.map(\.rawValue), asOf: dated ? copies.compactMap { loadedAt[$0] }.min() : nil,
                               unknown: used.flatMap { items[$0] ?? [] }.filter { !isHidden($0) && $0.headUnknown }.map { Demo.mask($0.name) })
+            ?? (platforms.count == Platform.allCases.count ? liveCaveat : nil)
     }
 }

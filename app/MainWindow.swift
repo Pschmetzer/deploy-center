@@ -1038,7 +1038,7 @@ struct ContentView: View {
         if showsAll { for p in scopes where setupNeeded(p) != nil { out.append(.setup(p)) } }
         for p in scopes where !store.autoOn(p).isEmpty { out.append(.auto(p)) }
         if !store.activeAllowances.isEmpty { out.append(.allowance) }
-        if (!githubHintClosed && store.doctor.map({ $0.githubCli && $0.githubLoggedIn == false }) == true) || (store.githubBudget?.remaining ?? .max) < 300 { out.append(.github) }
+        if (!githubHintClosed && (store.ghMissing || store.doctor.map({ $0.githubCli && $0.githubLoggedIn == false }) == true)) || (store.githubBudget?.remaining ?? .max) < 300 { out.append(.github) }
         if !(store.doctor?.missingTools.isEmpty ?? true) { out.append(.tools) }
         if !store.providerIssues.isEmpty && !providerIssuesClosed { out.append(.provider) }
         if ClaudeNudge.visible(wanted: claudeNudge, dismissed: claudeNudgeDismissed) { out.append(.claude) }
@@ -1098,7 +1098,7 @@ struct ContentView: View {
         case .setup(let p): setupBanner(p)
         case .auto(let p): autoBanner(p)
         case .allowance: AllowanceBanner(store: store, allItems: allItems)
-        case .github: githubBanner
+        case .github: GitHubBanner(store: store)
         case .tools: toolsBanner
         case .provider: providerBanner
         case .claude: ClaudeNudgeLine()
@@ -1282,43 +1282,6 @@ struct ContentView: View {
             .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
         }
     }
-    /// Without a GitHub login, or with its hourly budget spent, the counts are missing. Say why.
-    @ViewBuilder private var githubBanner: some View {
-        if !githubHintClosed, let d = store.doctor, d.githubCli, d.githubLoggedIn == false {
-            HStack(spacing: 10) {
-                Image(systemName: "person.crop.circle.badge.exclamationmark").foregroundStyle(.orange).accessibilityHidden(true)
-                Text(L("GitHub CLI is not logged in, so the waiting commits and PRs cannot be counted. In Terminal: gh auth login",
-                       "Die GitHub-CLI ist nicht angemeldet, darum fehlen die Zahlen wartender Commits und PRs. Im Terminal: gh auth login"))
-                    .font(.caption).textSelection(.enabled)
-                Spacer()
-                CopyButton(title: L("Copy gh auth login", "gh auth login kopieren")) { "gh auth login" }.controlSize(.small)
-                Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open("gh auth login") }.controlSize(.small)
-                Button(L("Open Terminal", "Terminal öffnen")) {
-                    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
-                }.controlSize(.small)
-                Button { githubHintHiddenAt = Date().timeIntervalSince1970 } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless).help(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden")).accessibilityLabel(L("Hide this hint for 7 days", "Hinweis für 7 Tage ausblenden"))
-            }
-            .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
-        } else if let b = store.githubBudget, b.remaining < 300 {
-            HStack(spacing: 10) {
-                Image(systemName: "gauge.with.dots.needle.0percent").foregroundStyle(.orange).accessibilityHidden(true)
-                // The time left, counted down once a minute, next to the clock time.
-                TimelineView(.everyMinute) { ctx in
-                    let reset = Date(timeIntervalSince1970: b.reset)
-                    let mins = max(0, Int(ceil(reset.timeIntervalSince(ctx.date) / 60)))
-                    Text(L("GitHub's hourly budget is nearly spent (\(b.remaining) of \(b.limit) left). Counts pause until ",
-                           "GitHubs Stunden-Kontingent ist fast aufgebraucht (\(b.remaining) von \(b.limit) übrig). Die Zahlen pausieren bis ")
-                         + uiTime(reset)
-                         + (mins > 0 ? L(" (in \(mins) min).", " (in \(mins) Min).") : L(", back at the next reload.", ", zurück beim nächsten Neuladen.")))
-                        .font(.caption)
-                }
-                Spacer()
-            }
-            .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
-        }
-    }
-
     /// The platforms the platform chip cycles through; only under "All": on one tab it would empty the list.
     private var chipPlatforms: [String] { showsAll ? providers.compactMap(\.platform).map(\.cli) : [] }
 
@@ -1604,13 +1567,13 @@ struct ContentView: View {
         } else if store.doctor == nil && scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
             CheckingAccessView { Task { await store.start() } }
         } else if let d = store.doctor, !d.jq {
-            let hasBrew = FileManager.default.fileExists(atPath: "/opt/homebrew/bin/brew") || FileManager.default.fileExists(atPath: "/usr/local/bin/brew")
+            let hasBrew = TerminalRun.hasBrew
             Setup(title: L("jq is missing", "jq fehlt"),
                   text: hasBrew
                     ? L("Deploy Center needs the small tool jq. Install it with Homebrew:", "Deploy Center braucht das kleine Werkzeug jq. Installieren mit Homebrew:")
                     : L("Deploy Center needs the small tool jq, and Homebrew is not installed. Get Homebrew first (brew.sh), then install jq:",
                         "Deploy Center braucht das kleine Werkzeug jq, und Homebrew ist nicht installiert. Hole zuerst Homebrew (brew.sh), dann installiere jq:"),
-                  commands: ["brew install jq"], link: hasBrew ? nil : (L("Open brew.sh", "brew.sh öffnen"), URL(string: "https://brew.sh")!)) {
+                  commands: ["brew install jq"], link: hasBrew ? nil : (L("Open brew.sh", "brew.sh öffnen"), TerminalRun.brewSite)) {
                 await store.recheckSetup { $0.jq }
             }
         } else if showsAll && nothingConnected {
@@ -1634,11 +1597,8 @@ struct ContentView: View {
                   text: L("Your Vercel CLI is too old (it has no `vercel api`).", "Deine Vercel-CLI ist zu alt (ihr fehlt `vercel api`)."),
                   commands: ["npm i -g vercel@latest"]) { await store.recheckSetup { $0.vercelApi } }
         } else if !showsAll, platform == .vercel, let d = store.doctor, !d.vercelLoggedIn || forceSetup == .vercel {
-            Setup(title: L("Connect Vercel", "Vercel verbinden"),
-                  text: d.vercelCli
-                    ? L("Log in once in Terminal. The app uses that login.", "Einmal im Terminal anmelden. Die App nutzt diese Anmeldung.")
-                    : L("Install the Vercel CLI, then log in once in Terminal.", "Vercel-CLI installieren und einmal im Terminal anmelden."),
-                  commands: d.vercelCli ? ["vercel login"] : ["npm i -g vercel", "vercel login"],
+            let steps = VercelSteps(cli: d.vercelCli, npm: d.npm != false, brew: TerminalRun.hasBrew)
+            Setup(title: L("Connect Vercel", "Vercel verbinden"), text: steps.text, commands: steps.commands, link: steps.link,
                   back: forceSetup == .vercel ? { forceSetup = nil } : nil) {
                 forceSetup = nil
                 return await store.recheckSetup { $0.vercelLoggedIn }
@@ -1683,7 +1643,7 @@ struct ContentView: View {
                                             ? L("Everything is live. Enjoy your evening.", "Alles ist live. Schönen Feierabend.")
                                             : L("Everything is live", "Alles ist live"))
                      : L("Nothing waits on \(currentLabel)", "Bei \(currentLabel) wartet nichts"))
-                    .font(.headline)
+                    .font(.headline).multilineTextAlignment(.center).padding(.horizontal, 24)
                 // "Everything is live" as of when?
                 if appliedSearch.isEmpty, !incomplete, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
                     Text(L("As of ", "Stand ") + uiTime(at)).font(.caption).foregroundStyle(.secondary)
@@ -2496,7 +2456,7 @@ struct ContentView: View {
 }
 
 /// The one look of a notice above the list. `spoken` names its urgency for VoiceOver: the ground alone cannot.
-private struct BannerStyle: ViewModifier {
+struct BannerStyle: ViewModifier {
     let fill: Color
     var spoken: String = ""
     var vertical: CGFloat = 6

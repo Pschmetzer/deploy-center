@@ -34,6 +34,26 @@ func suite_ui_setup() {
     expect("terminal: free text is refused", TerminalRun.open("rm -rf /"), false)
     expect("terminal: allowed list", TerminalRun.allowed.contains("vercel login"), true)
 
+    // Without gh nothing on GitHub counts as waiting, so "everything is live" must not be said.
+    let noGh = doctor(#"{"jq":true,"githubCli":false,"githubLoggedIn":false,"gitlabCli":false,"gitlabLoggedIn":false}"#)
+    let glabOnly = doctor(#"{"jq":true,"githubCli":false,"gitlabCli":true,"gitlabLoggedIn":true}"#)
+    let withGh = doctor(#"{"jq":true,"githubCli":true,"githubLoggedIn":true}"#)
+    expect("gh missing: said instead of all live", MainTexts.liveCaveat(providers: ProviderInfo.builtIn, doctor: noGh) ?? "",
+           L("Waiting changes are not counted: GitHub CLI is missing", "Wartendes wird nicht gezählt: GitHub CLI fehlt"))
+    expect("gh missing: GitLab repos are read with glab", MainTexts.ghMissing(glabOnly, repos: ["gitlab.com/acme/shop", nil]), false)
+    expect("gh missing: a GitHub repo among them is not", MainTexts.ghMissing(glabOnly, repos: ["gitlab.com/acme/shop", "acme/site"]), true)
+    expect("gh missing: not with gh, nor before the doctor answers", MainTexts.ghMissing(withGh, repos: []) || MainTexts.ghMissing(nil, repos: []), false)
+    expect("terminal: gh can be installed", TerminalRun.allowed.contains("brew install gh"), true)
+
+    // The Vercel CLI comes with npm: without it, Node.js goes first.
+    let bare = VercelSteps(cli: false, npm: false, brew: true)
+    expect("vercel setup: Node.js first without npm", bare.commands, ["brew install node", "npm i -g vercel", "vercel login"])
+    expect("vercel setup: every step can run in Terminal", bare.commands.allSatisfy { TerminalRun.allowed.contains($0) }, true)
+    expect("vercel setup: brew.sh only without Homebrew", bare.link == nil && VercelSteps(cli: false, npm: false, brew: false).link != nil, true)
+    expect("vercel setup: npm is there", VercelSteps(cli: false, npm: true, brew: false).commands, ["npm i -g vercel", "vercel login"])
+    expect("vercel setup: the CLI is there", VercelSteps(cli: true, npm: false, brew: false).commands, ["vercel login"])
+    expect("doctor: npm read, unknown with an older script", "\(doctor(#"{"npm":false}"#)?.npm == false) \(doctor(#"{"jq":true}"#)?.npm == nil)", "true true")
+
     // First start also without anything to turn off, once nothing is connected.
     expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")
 

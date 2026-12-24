@@ -315,6 +315,7 @@ extension Costs {
 /// menu bar and the Dock badge (projects), so the three never disagree.
 /// `elsewhere`: projects waiting on other platforms than this tab's (`here`); then an empty tab
 /// does not claim that everything is live.
+/// `doubt` (Store.liveDoubt) replaces "everything is live" when that is not known.
 /// With `total` (the projects shown): "17 of 56 projects waiting · 46 merged PRs not live".
 func waitingSummary(_ w: Store.Waiting, elsewhere: Int = 0, here: String? = nil, total: Int? = nil, doubt: String? = nil) -> String {
     let waiting: String

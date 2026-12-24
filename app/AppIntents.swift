@@ -118,7 +118,7 @@ struct FailedIntent: AppIntent {
         // The menu bar's rule and list (a failed first deploy included), so both say the same number.
         let rows = MenuBarSummary.failed(s.allItems, hidden: { s.isHidden($0) })
         let text = rows.isEmpty ? L("No deploy failed.", "Kein Deploy ist fehlgeschlagen.")
-            : rows.prefix(IntentText.maxNames).map(IntentText.status).joined(separator: " ")
+            : rows.prefix(IntentText.maxNames).map { IntentText.status($0) }.joined(separator: " ")
               + (rows.count > IntentText.maxNames ? L(" And \(rows.count - IntentText.maxNames) more.", " Und \(rows.count - IntentText.maxNames) weitere.") : "")
         return .result(value: rows.count, dialog: IntentDialog(stringLiteral: text + IntentStore.asOf(s)))
     }
