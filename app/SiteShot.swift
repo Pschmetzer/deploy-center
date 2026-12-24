@@ -39,7 +39,14 @@ enum SiteShot {
         guard on, !Demo.on, url.scheme == "https", await allowed(url) else { return }
         let shooter = Shooter()
         if let png = await shooter.png(url) { keep(png, project: project) }
+        guard UserDefaults.standard.bool(forKey: phoneKey) else { return }
+        if let png = await Shooter().png(url, width: 390, height: 844, agent: phoneAgent) { keep(png, project: phone(project)) }
     }
+
+    /// A second picture as a phone shows the site, kept under a name of its own.
+    static let phoneKey = "siteShotsPhone"
+    static func phone(_ project: String) -> String { project + " phone" }
+    static let phoneAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
     /// The address check asks DNS: off the main thread.
     nonisolated static func allowed(_ url: URL?) async -> Bool { await Task.detached { PublicRedirect.allows(url) }.value }
@@ -47,13 +54,14 @@ enum SiteShot {
     @MainActor final class Shooter: NSObject, WKNavigationDelegate {
         private var done: CheckedContinuation<Bool, Never>?
 
-        func png(_ url: URL) async -> Data? {
+        func png(_ url: URL, width: CGFloat = 1280, height: CGFloat = 800, agent: String? = nil) async -> Data? {
             let c = WKWebViewConfiguration()
             c.websiteDataStore = .nonPersistent()
-            let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1280, height: 800), configuration: c)
+            let web = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: height), configuration: c)
+            web.customUserAgent = agent
             web.navigationDelegate = self
             // A web view in no window often draws nothing: one far off screen, never shown.
-            let window = NSWindow(contentRect: NSRect(x: -30_000, y: -30_000, width: 1280, height: 800), styleMask: .borderless,
+            let window = NSWindow(contentRect: NSRect(x: -30_000, y: -30_000, width: width, height: height), styleMask: .borderless,
                                   backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.isExcludedFromWindowsMenu = true
@@ -85,10 +93,12 @@ enum SiteShot {
 
 struct SiteShotSettings: View {
     @AppStorage(SiteShot.key) private var on = false
+    @AppStorage(SiteShot.phoneKey) private var phone = false
 
     var body: some View {
         Section {
             Toggle(L("Keep a picture of the site after going live", "Nach dem Live-Gang ein Bild der Seite behalten"), isOn: $on)
+            Toggle(L("Also in phone width", "Auch in Handy-Breite"), isOn: $phone).disabled(!on)
             Text(L("Stored only on this Mac: the last two per project, to compare before and after in the project's details.",
                    "Nur auf diesem Mac: die letzten zwei je Projekt, zum Vergleich vorher/nachher in den Projektdetails."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -159,12 +169,15 @@ struct SiteShotSheet: View {
     @State private var mode = 0 // 0 side by side, 1 overlay, 2 changes marked
     @State private var mix = 0.5
     @State private var enlarged: Bool?
+    @State private var phone = false
+    /// The pictures shown: the desktop ones, or those in phone width.
+    private var name: String { phone ? SiteShot.phone(project) : project }
 
-    private func image(_ before: Bool) -> NSImage? { NSImage(contentsOf: SiteShot.file(project, before: before)) }
+    private func image(_ before: Bool) -> NSImage? { NSImage(contentsOf: SiteShot.file(name, before: before)) }
     private func stamp(_ before: Bool) -> String {
-        let name = before ? L("Before", "Vorher") : L("After", "Nachher")
-        guard let d = SiteShot.date(project, before: before) else { return name }
-        return name + " · " + uiDate(d, time: .shortened)
+        let side = before ? L("Before", "Vorher") : L("After", "Nachher")
+        guard let d = SiteShot.date(name, before: before) else { return side }
+        return side + " · " + uiDate(d, time: .shortened)
     }
     private func picture(_ before: Bool) -> some View {
         VStack {
@@ -183,6 +196,12 @@ struct SiteShotSheet: View {
     var body: some View {
         let both = image(true) != nil && image(false) != nil
         VStack(spacing: 12) {
+            if phone || SiteShot.exists(SiteShot.phone(project), before: false) {
+                Picker(L("Width", "Breite"), selection: $phone) {
+                    Text(L("Desktop", "Desktop")).tag(false)
+                    Text(L("Phone", "Handy")).tag(true)
+                }.pickerStyle(.segmented).fixedSize()
+            }
             if both {
                 Picker("", selection: $mode) {
                     Text(L("Side by side", "Nebeneinander")).tag(0)
@@ -222,11 +241,11 @@ struct SiteShotSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             HStack {
                 Button(L("Show in Finder", "Im Finder zeigen")) {
-                    let urls = [true, false].map { SiteShot.file(project, before: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+                    let urls = [true, false].map { SiteShot.file(name, before: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) }
                     NSWorkspace.shared.activateFileViewerSelecting(urls)
                 }
                 if let a = image(false) {
-                    ShareLink(item: SiteShot.file(project, before: false), preview: SharePreview(L("The site after", "Die Seite nachher"), image: Image(nsImage: a)))
+                    ShareLink(item: SiteShot.file(name, before: false), preview: SharePreview(L("The site after", "Die Seite nachher"), image: Image(nsImage: a)))
                 }
                 Spacer()
                 Button(L("Close", "Schließen")) { open = false }.keyboardShortcut(.cancelAction)
