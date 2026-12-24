@@ -15,12 +15,26 @@ import Foundation
     expect("unknown: a missing branch asks for its name", Item.unknownStep("the repo or branch is not on GitHub, or this login cannot see it").contains("SSO"), true)
 
     let st = Store()
+    st.doctor = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"vercelCli":true,"vercelApi":true,"vercelLoggedIn":true,"renderKey":false}"#.utf8))
     st.items[.vercel] = rows
+    st.loadedAt[.vercel] = Date()
     let doubt = st.liveDoubt() ?? ""
     expect("unknown: not all live, and which project", doubt.contains("shop"), true)
-    expect("unknown: another platform's list is not touched", st.liveDoubt([.render]) == nil, true)
     expect("unknown: the summary says it", waitingSummary(Store.Waiting(), doubt: doubt), doubt)
     expect("unknown: Siri says it", IntentText.waiting([], doubt: doubt), doubt + ".")
     expect("unknown: the spoken summary says it", Speech.summary(waiting: 0, failed: 0, running: 0, doubt: doubt), doubt + ".")
     expect("unknown: the widgets are told", st.makeSnapshot().unknownOn ?? [], ["Vercel"])
+
+    // Every platform in use has to be connected, read and current.
+    st.items[.vercel] = [rows[1]]
+    expect("live: read now, and a platform never used does not count", st.liveDoubt() ?? "-", "-")
+    st.fromCache = [.vercel]
+    expect("live: a saved copy names its time", st.liveDoubt()?.contains(uiTimeOrDay(st.loadedAt[.vercel] ?? .distantPast)) ?? false, true)
+    st.fromCache = []
+    st.lastLoadError[.vercel] = Store.LoadFailure(message: "boom", at: Date())
+    expect("live: a failed list is not read", st.liveDoubt() ?? "-", L("Vercel not read", "Vercel nicht gelesen"))
+    st.lastLoadError = [:]
+    st.loadedAt[.render] = Date()
+    expect("live: a used platform that is logged out is not read", st.liveDoubt() ?? "-", L("Render not read", "Render nicht gelesen"))
+    expect("live: nothing read at all is not live", Store().liveDoubt() == nil, false)
 }

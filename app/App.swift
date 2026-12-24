@@ -1050,12 +1050,12 @@ struct MenuBarContent: View {
                 Label(L("\(p.rawValue) could not be loaded – show why …", "\(p.rawValue) konnte nicht geladen werden – Grund zeigen …"), systemImage: "exclamationmark.triangle")
             }
         }
-        if !unread.isEmpty && failed.isEmpty {
+        if !unread.isEmpty && failed.isEmpty && changed.count > 0 {
             Text(L("Not loaded yet: ", "Noch nicht geladen: ") + unread.map(\.rawValue).joined(separator: ", "))
         }
         if changed.count == 0 {
-            // Only said when it is known: every connected list was read and none failed.
-            if !connected.isEmpty && failed.isEmpty && unread.isEmpty {
+            // Only said when it is known: every list in use is connected, read and current; else what is missing.
+            if !connected.isEmpty || !store.loadedAt.isEmpty {
                 if let doubt = store.liveDoubt() { Label(doubt, systemImage: "questionmark.circle") }
                 else { Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle") }
             }
