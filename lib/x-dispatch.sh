@@ -570,7 +570,8 @@ x_dispatch_main() {
       [ -n "$dry" ] || require_write "dispatch tick"
       q="$(dispatch_tick "$dry")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
-      jq -r '(if .dry then "Would start:" else "Started:" end),
+      # The first line of a run carries the date and time: in the job log you see when something hung.
+      jq -r --arg ts "$(date '+%Y-%m-%d %H:%M:%S')" '(if .dry then "Would start:" else "Started:" end | "[\($ts)] " + .),
         (if (.started | length) == 0 then "  nothing\(if .note then " (\(.note))" else "" end)" else (.started[] | "  \(.place)  \(.repo // (.dir | split("/") | last))  \(.items | length) item(s)\(if .result == "not started" or .result == "unclear" then "  (\(.result): \(.why // "?"))" else "" end)") end),
         "\(if .queued == null then "" else "\(.queued) still queued\(if .queuedBefore then " at the last full run" else "" end); " end)running: \(.running.local) of \(.room.local) on this Mac, \(.running.cloud) of \(.room.cloud) in the cloud\(if .localHeld then "; on this Mac nothing starts: \(.localHeld)" else "" end)"' <<<"$q"
       ;;
