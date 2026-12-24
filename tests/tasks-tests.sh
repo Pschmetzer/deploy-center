@@ -179,6 +179,8 @@ DEPLOYS_TASKS_CLOCK="2026-11-30 02:00 1" d tick --yes >/dev/null 2>&1
 expect "tick: sent once the connection is back" "$(st '[.fires[].status] | unique | join(",")')" "fired"
 jq '.fires[-1] |= (.status = "pending" | .at = 1)' "$DEPLOYS_CONFIG/tasks-state.json" > "$tmp/s" && cp "$tmp/s" "$DEPLOYS_CONFIG/tasks-state.json"
 expect "list: an old pending send is called unclear" "$(d list 2>/dev/null | grep -c 'unclear, sent or not')" "1"
+jq '.fires = [range(1;13) | {task:"web", slot:"s\(.)", at:., status:(if . == 5 then "failed" else "fired" end)}]' "$DEPLOYS_CONFIG/tasks-state.json" > "$tmp/s" && cp "$tmp/s" "$DEPLOYS_CONFIG/tasks-state.json"
+expect "status: recent lists the last 10 sends of a task, newest first, failures included" "$(d status --json | jq -r '.tasks[] | select(.id == "web") | "\(.recent | length) \(.recent[0].slot) \(.recent[-1].slot) \([.recent[].status] | index("failed"))"')" "10 s12 s3 7"
 expect "fire: a routine id that is none goes nowhere" "$(tasks_fire '../../x' /dev/null | cut -f1)" "000"
 reset
 DEPLOYS_TASKS_ACCOUNT=nobody-0000 DEPLOYS_TASKS_CLOCK="2026-11-30 01:40 1" d tick --yes >/dev/null 2>&1

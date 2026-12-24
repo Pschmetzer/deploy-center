@@ -217,6 +217,14 @@ struct LockCover: View {
     }
 }
 
+/// Symbols of different widths in one column, so the texts beside them start at the same edge.
+struct AlignedSymbols: LabelStyle {
+    @ScaledMetric private var width = 28.0
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) { configuration.icon.frame(width: width); configuration.title }
+    }
+}
+
 struct Welcome: View {
     @ObservedObject var store: PhoneStore
     @Binding var settings: Bool
@@ -245,7 +253,7 @@ struct Welcome: View {
                            "Wähle beim Anlegen des Vercel-Tokens das Team, dessen Projekte du sehen willst. Ein Render-API-Key sieht alle Arbeitsbereiche seines Kontos."))
                         .font(.footnote)
                 }
-                .multilineTextAlignment(.leading)
+                .labelStyle(AlignedSymbols()).multilineTextAlignment(.leading)
             } actions: {
                 Button(L("Connect to the Mac", "Mit dem Mac verbinden")) { startGuide(); connect = true }
                     .buttonStyle(.borderedProminent).controlSize(.large)
@@ -266,7 +274,7 @@ struct Welcome: View {
                 VStack(spacing: 2) {
                     Button(L("Try the demo", "Demo ausprobieren")) { store.demo = true }
                     // No fear of a real deploy (IDEEN-74 ui 1651).
-                    Text(L("Made-up projects; nothing is deployed. End it in Settings.", "Ausgedachte Projekte; nichts wird deployt. Beenden in den Einstellungen."))
+                    Text(L("Made-up projects; nothing is deployed. End it at the top of the list.", "Ausgedachte Projekte; nichts wird deployt. Beenden oben in der Liste."))
                         .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 // Trust before a token is typed (IDEEN-74 ui 1652).

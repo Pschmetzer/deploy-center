@@ -113,9 +113,11 @@ struct ScheduledTask: Codable, Identifiable, Hashable {
     /// Filled by `tasks status` only; never written back.
     var runsOn: TaskRunsOn? = nil
     var last: TaskFire?
+    /// The last 10 sends, newest first (`tasks status`); nil from an older CLI.
+    var recent: [TaskFire]? = nil
 
     /// What goes into tasks.json: everything but what `tasks status` adds (the last send, the account it runs on).
-    var saved: ScheduledTask { var t = self; t.last = nil; t.runsOn = nil; return t }
+    var saved: ScheduledTask { var t = self; t.last = nil; t.runsOn = nil; t.recent = nil; return t }
 }
 
 struct TaskAccount: Decodable, Identifiable, Hashable {
@@ -424,7 +426,7 @@ struct TasksSettings: View {
                 .font(.caption).foregroundStyle(.secondary)
             if let r = t.runsOn { runsOnRow(r) }
             if let l = t.last { lastSendRow(l) }
-            if let list = runs[t.id], list.count > 1 {
+            if let list = t.recent ?? runs[t.id], list.count > 1 {
                 DisclosureGroup(L("Last \(list.count) runs", "Letzte \(list.count) Läufe")) {
                     ForEach(Array(list.enumerated()), id: \.offset) { _, f in lastSendRow(f) }
                 }.font(.caption)

@@ -30,10 +30,10 @@ extension DemoData {
     }
     /// Made-up notification history for the demo mode: never written to the device.
     static func inbox(now: Date = Date()) -> NoteInbox {
-        var b = NoteInbox()
-        b.add(noteId: "failed:render/Cedar-551", text: "Cedar-551 failed", project: "render/Cedar-551", at: now.addingTimeInterval(-3600))
-        b.add(noteId: "live:vercel/Nova-820", text: "Nova-820 is live", project: "vercel/Nova-820", at: now.addingTimeInterval(-7200))
-        b.add(noteId: "waiting:vercel/Harbor-307", text: "Harbor-307 is waiting", project: "vercel/Harbor-307", at: now.addingTimeInterval(-90000))
+        var b = NoteInbox()    // oldest first, as they come in
+        b.add(noteId: "waiting:vercel/Harbor-307", text: L("Harbor-307 is waiting", "Harbor-307 wartet"), project: "vercel/Harbor-307", at: now.addingTimeInterval(-90000))
+        b.add(noteId: "live:vercel/Nova-820", text: L("Nova-820 is live", "Nova-820 ist live"), project: "vercel/Nova-820", at: now.addingTimeInterval(-7200))
+        b.add(noteId: "failed:render/Cedar-551", text: L("Cedar-551 failed", "Cedar-551 fehlgeschlagen"), project: "render/Cedar-551", at: now.addingTimeInterval(-3600))
         b.entries[2].read = true
         return b
     }

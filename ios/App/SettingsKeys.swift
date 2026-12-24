@@ -33,7 +33,7 @@ extension SettingsView {
             }
             if nothingSetUp {
                 Button { connect = true } label: { Label(L("Connect to the Mac …", "Mit dem Mac verbinden …"), systemImage: "laptopcomputer.and.iphone") }
-                    .buttonStyle(.borderedProminent)
+                    .prominentRow()
             } else {
                 Button { connect = true } label: {
                     Label(store.linked == nil ? L("Connect to the Mac …", "Mit dem Mac verbinden …")

@@ -197,6 +197,8 @@ struct SessionAsk: Identifiable {
     enum Kind: Equatable { case signIn, read, act, click(String), store(proposed: Bool), handover(SecretHandover.Plan) }
     enum Answer { case yes(SavedLogin?), no, timeout }
     let id = UUID()
+    /// When `deploys` began to wait; it gives up 12 minutes later, whatever else is in front.
+    let queuedAt = Date()
     let kind: Kind
     let host: String
     let session: String
@@ -233,10 +235,10 @@ extension NSWindow {
     private var window: NSWindow?
 
     func ask(_ a: SessionAsk) async -> SessionAsk.Answer {
-        Task { try? await Task.sleep(nanoseconds: UInt64(a.seconds) * 1_000_000_000); self.answer(a.id, .timeout) }
         return await withCheckedContinuation { c in
             waiting[a.id] = c
             queue.append(a)
+            if queue.count == 1 { startClock(a) }
             if window == nil {
                 NotifyRouter.shared.onAsk = { [weak self] in self?.front() }
                 let w = NSWindow()
@@ -256,12 +258,20 @@ extension NSWindow {
     func front() {
         guard let w = window, let a = queue.first else { return }
         // Measured apart from the window, so the shown view never has to resize it (see setFixedHosting); room for one error line.
-        let size = NSHostingController(rootView: SessionAskForm(ask: a)).sizeThatFits(in: NSSize(width: 440, height: 2_000))
+        let size = NSHostingController(rootView: SessionAskForm(ask: a, total: queue.count)).sizeThatFits(in: NSSize(width: 440, height: 2_000))
         w.setContentSize(NSSize(width: 440, height: size.height + (a.isStore ? 40 : 0)))
         if let s = (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main)?.visibleFrame {
             w.setFrameOrigin(NSPoint(x: s.midX - w.frame.width / 2, y: s.midY - w.frame.height / 2))
         }
         w.orderFrontRegardless()
+    }
+
+    /// The time to answer runs from the moment a question is in front, never past the 12 minutes `deploys` waits.
+    private var clocked: Set<UUID> = []
+    private func startClock(_ a: SessionAsk) {
+        guard clocked.insert(a.id).inserted else { return }
+        let left = max(1, min(a.seconds, 720 - Date().timeIntervalSince(a.queuedAt)))
+        Task { try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)); self.answer(a.id, .timeout) }
     }
 
     /// A notification now and once a minute until it is answered or times out.
@@ -277,6 +287,8 @@ extension NSWindow {
     func answer(_ id: UUID, _ a: SessionAsk.Answer) {
         guard let c = waiting.removeValue(forKey: id) else { return }
         queue.removeAll { $0.id == id }
+        clocked.remove(id)
+        if let next = queue.first { startClock(next) }
         if queue.isEmpty { window?.close(); window = nil; Notify.remove(NotifyRouter.askCategory) } else { front() }
         c.resume(returning: a)
     }
@@ -284,11 +296,13 @@ extension NSWindow {
 
 struct SessionAskView: View {
     @ObservedObject var asks = SessionAsks.shared
-    var body: some View { if let a = asks.queue.first { SessionAskForm(ask: a).id(a.id) } }
+    var body: some View { if let a = asks.queue.first { SessionAskForm(ask: a, total: asks.queue.count).id(a.id) } }
 }
 
 struct SessionAskForm: View {
     let ask: SessionAsk
+    /// Questions waiting in all, this one included.
+    var total = 1
     @State private var login: SavedLogin?
     @State private var user = ""
     @State private var password = ""
@@ -331,6 +345,9 @@ struct SessionAskForm: View {
         VStack(alignment: .leading, spacing: 10) {
             Label(title, systemImage: "person.badge.key.fill").font(.title2.bold()).foregroundStyle(Color.accentColor)
                 .fixedSize(horizontal: false, vertical: true)
+            if total > 1 {
+                Text(L("1 of \(total) – the others wait behind this one", "1 von \(total) – die anderen warten hinter dieser")).font(.callout.bold()).foregroundStyle(.secondary)
+            }
             Text(verbatim: place).font(.title3.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             if !ask.account.isEmpty { Text(L("Account: ", "Konto: ") + Demo.mask(ask.account)).font(.body.bold()).textSelection(.enabled) }
             Text(L("Session (its own words, not checked): ", "Session (eigene Angabe, nicht geprüft): ") + ask.session).font(.callout).fixedSize(horizontal: false, vertical: true)
@@ -389,6 +406,11 @@ struct SessionAskForm: View {
     /// "read|host" or "act|host" → until when. Only in memory: gone when the app quits.
     @Published private(set) var grants: [String: Date] = [:]
     private var tabs: [String: UUID] = [:]
+    /// When a session last used the tab of a host (any `login-…` command counts).
+    private var lastUse: [String: Date] = [:]
+    private var sweeper: Task<Void, Never>?
+    /// A tab of its own with its own web process (50 to 400 MB): closed after this long without a command.
+    static let tabIdle: TimeInterval = 15 * 60
     /// Automatic hosts where only the person gets further (AutoLogins.todo): not tried again by itself.
     @Published private(set) var stuck: [String: String] = [:]
     private var signingIn: [String: Task<String, Never>] = [:]
@@ -425,6 +447,7 @@ struct SessionAskForm: View {
         if cmd == "login-handover" { return await handover(req) }
         if cmd == "login-stored" { return await stored(req["entries"] as? [[String: Any]] ?? []) }
         guard let (url, host) = SessionAccess.target(req["url"] as? String) else { return Self.result("refused") }
+        lastUse[host] = Date()
         let session = SessionAccess.name(req["session"] as? String), answer: [String: Any]
         switch cmd {
         case "login-request": answer = Self.result(await request(url, host, session, proposed: req["proposed"] as? Bool ?? false,
@@ -434,6 +457,7 @@ struct SessionAskForm: View {
         case "login-type": answer = Self.result(await type(req["text"] as? String ?? "", into: req["field"] as? String ?? "", host, session))
         default: return ["ok": false, "error": "unknown command"]
         }
+        lastUse[host] = Date()
         AutoLogins.log(host, "\(cmd.dropFirst(6)): \(answer["result"] as? String ?? "failed")", session: session)
         return answer
     }
@@ -486,7 +510,36 @@ struct SessionAskForm: View {
         if let front { browser.current = front }
         if t.web.frame.isEmpty { t.web.setFrameSize(NSSize(width: 1280, height: 840)) }   // a page without a size shows nothing
         tabs[host] = t.id
+        lastUse[host] = Date()
+        startSweeper()
         return t
+    }
+
+    private func startSweeper() {
+        guard sweeper == nil else { return }
+        sweeper = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                guard let self else { return }
+                self.closeIdleTabs()
+                if self.tabs.isEmpty { self.sweeper = nil; return }
+            }
+        }
+    }
+
+    /// Closes the tabs this class made that no session has used for `tabIdle`. Kept: a login waiting for the person (stuck),
+    /// a sign-in that runs, and the tab in front. Afterwards `login-page` and `login-request` open the page again; click and type
+    /// answer "no-page" until then.
+    func closeIdleTabs(now: Date = Date()) {
+        let browser = AppBrowser.shared
+        for (host, id) in tabs {
+            guard browser.tabs.contains(where: { $0.id == id }) else { tabs[host] = nil; lastUse[host] = nil; continue }
+            let idle = now.timeIntervalSince(lastUse[host] ?? .distantPast) > Self.tabIdle
+            guard idle, stuck[host] == nil, signingIn[host] == nil, browser.current != id else { continue }
+            browser.close(id)
+            tabs[host] = nil
+            lastUse[host] = nil
+        }
     }
 
     func run(_ script: String, _ args: [String: Any], in web: WKWebView) async -> [String: Any] {

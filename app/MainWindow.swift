@@ -85,7 +85,7 @@ struct ContentView: View {
     @State var linkRepoItem: Item?
     @State var linkRepoText = ""
     @State var linkRepoError: String?
-    @State private var showShortcuts = false
+    @State private var showShortcuts = false, showPreviews = false
     @State var pathItem: Item?
     @State var budgetItem: Item?
     @State var budgetText = ""
@@ -557,7 +557,7 @@ struct ContentView: View {
             }
         }
         // Not while a sheet is open: there ⌘F belongs to the build log's find bar.
-        .focusedSceneValue(\.windowActions, logItem != nil || detailItem != nil || showJournal || showCosts || showShortcuts ? nil
+        .focusedSceneValue(\.windowActions, logItem != nil || detailItem != nil || showJournal || showCosts || showShortcuts || showPreviews ? nil
                            : WindowActions(tabs: tabCommands, search: { searchFocused = true },
                                            history: { showJournal = true },
                                            costs: store.costs == nil ? nil : { showCosts = true },
@@ -590,7 +590,7 @@ struct ContentView: View {
         }
         .sheet(item: $logItem) { item in BuildLog(store: store, item: item) }
         .sheet(isPresented: $showJournal) { JournalView(costs: store.costs) }
-        .sheet(isPresented: $showShortcuts) { ShortcutSheet() }
+        .sheet(isPresented: $showShortcuts) { ShortcutSheet() }.sheet(isPresented: $showPreviews) { PreviewsSheet() }
         .sheet(item: $linkRepoItem) { i in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Link \(Demo.mask(i.name)) to a repo", "\(Demo.mask(i.name)) mit einem Repo verknüpfen")).font(.headline)
@@ -760,7 +760,7 @@ struct ContentView: View {
                 if let p = providers.compactMap(\.platform).first(where: { !Connection.isConnected($0, store.doctor) }) {
                     select(.provider(p.cli)); forceSetup = p
                 } else { store.openSettings(.platforms) }
-            case "shortcuts": showShortcuts = true
+            case "shortcuts", "previews": if req.kind == "shortcuts" { showShortcuts = true } else { showPreviews = true }
             case "journal": showJournal = true
             case "messages": showMessages = true
             case "firstStart": showFirstStart = true
@@ -2338,7 +2338,7 @@ struct ContentView: View {
                     .help(L("Ticked on another tab", "Auf einem anderen Tab angehakt"))
             }
             Spacer()
-            PRsDeadCheckLine(); ClaudeAccountChip()
+            PRsDeadCheckLine(); PRsLastRunLine(); ClaudeAccountChip()
             if !store.observer, scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
                 Button(L("Stop all deploys (\(allItems.filter { $0.state.isActive }.count)) …", "Alle Deploys stoppen (\(allItems.filter { $0.state.isActive }.count)) …"), role: .destructive) { confirmingStop = true }
                     .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it
