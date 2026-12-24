@@ -172,7 +172,7 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
 # the removal fails: the ignored files are checked and copied first, the changes are stashed last and come back
 # when git refuses to remove the folder.
 disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
-  local wt="$1" repo="$2" name dest ign kb sha="" tag n
+  local wt="$1" repo="$2" name dest ign kb sha="" tag n branch=""
   name="$(basename "$repo")-$(basename "$wt")"
   # A worktree of the same name retired earlier keeps its backup: the ref and the folder get a number.
   # The folder is made here (mkdir without -p fails when it is there), so two retirements at once never share a name.
@@ -187,6 +187,7 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   local dirty; dirty="$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)"
   # `deploys clean` takes only unchanged worktrees: one that changed since the scan stays, nothing is stashed.
   if [ -n "$dirty" ] && [ "${DISK_RETIRE_CLEAN:-0}" = 1 ]; then rmdir "$dest" 2>/dev/null; return 1; fi
+  branch="$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
   ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | disk_ignored_keep || true)"
   if [ -n "$ign" ]; then
     kb="$(cd "$wt" && printf '%s\n' "$ign" | disk_sum_kb)"
@@ -207,7 +208,19 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   rmdir "$dest" 2>/dev/null || true
   # Without --force: git looks once more, and keeps a worktree with anything changed or new since the backup.
   git -C "$repo" worktree remove "$wt" || { [ -z "$sha" ] || disk_stash_back "$wt" "$sha"; return 1; }
+  disk_backup_note "$repo" "$name" "$branch" "$sha" "$dest"
   git -C "$repo" worktree prune 2>/dev/null || true
+}
+
+# One line per saved worktree in <config>/disk/backups.tsv: time, repo, name, ref (- without stashed changes), branch,
+# folder (- without copied files). `deploys disk backups` reads it, so a ref is found without knowing its repo.
+# Tabs and newlines in a value would break the line: they become spaces.
+disk_backup_note() {  # disk_backup_note <repo> <name> <branch> <stash sha> <dest>
+  local ref="-" dest="-"
+  [ -z "$4" ] || ref="refs/deploy-center/backup/$2"
+  [ ! -d "$5" ] || dest="$5"
+  [ "$ref$dest" != "--" ] || return 0
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$(printf '%s' "$1" | tr '\t\n' '  ')" "$2" "$ref" "$(printf '%s' "${3:--}" | tr '\t\n' '  ')" "$dest" >> "$DISK_DIR/backups.tsv" 2>/dev/null || true
 }
 
 # Put the stashed changes of a worktree that stays back into it.

@@ -154,6 +154,12 @@ af_notify() {
   if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then
     printf '%s\n' "$m" | DEPLOYS_MESSAGE="$m" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true
   fi
+  notify_hook_post "$m"
+}
+# notify_hook_post <masked text>: to the push webhook when one is set up (lib/x-notify.sh); a failure is said on stderr, never fatal.
+notify_hook_post() {
+  declare -F notify_post >/dev/null || return 0
+  notify_post "$1" >/dev/null || true
 }
 
 # run_notify <started> <failed>: the end of a deploy-changed that started something, as a notification, when nobody
@@ -167,6 +173,7 @@ run_notify() {
   if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then
     printf '%s\n' "$m" | DEPLOYS_MESSAGE="$m" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true
   fi
+  notify_hook_post "$m"
 }
 
 # where_json: `deploys where --json`, the same facts as the text for a script: version, paths, providers, logins.
