@@ -1204,6 +1204,7 @@ struct MenuBarContent: View {
             Text(L("As of ", "Stand ") + uiTime(at)
                  + (store.fromCache.isEmpty ? "" : L(" (saved copy)", " (gespeicherte Kopie)")))
         }
+        if let n = store.saverNote { Text(n) }
         Button(L("Settings …", "Einstellungen …")) {
             // Menu bar only: without activating, the window opens behind the other apps.
             NSApp.activate(ignoringOtherApps: true); openSettings()
