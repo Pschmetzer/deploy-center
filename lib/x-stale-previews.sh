@@ -17,6 +17,16 @@ stale_pr_state() {
   gh api --cache 1h "repos/$1/pulls/$2" --jq 'if .merged then "merged" elif .state == "closed" then "closed" elif .state == "open" then "open" else "" end' 2>/dev/null | head -n 1 || true   # a 404 or rate limit is "" (no answer)
 }
 
+# stale_repo_states <owner/repo>: "<number> merged|closed|open" for the 100 pull requests touched last, in ONE call (a
+# project with many previews asked one call per pull request before and ran into the app's timeout). Nothing when not
+# GitHub, gh is missing or there is no answer; the caller then asks for the single ones it still lacks.
+stale_repo_states() {
+  [ "$(githost_of "$1" 2>/dev/null || echo github)" = github ] || return 0
+  command -v gh >/dev/null 2>&1 || return 0
+  gh api --cache 1h "repos/$1/pulls?state=all&per_page=100&sort=updated&direction=desc" \
+    --jq '.[] | "\(.number) \(if .merged_at != null then "merged" elif .state == "closed" then "closed" else "open" end)"' 2>/dev/null || true
+}
+
 # stale_from <rows with previews[].prState> <now> <days>: [{project, platform, pr, branch, url, at, why, days}],
 # oldest first. why: merged, closed or old. Pure.
 stale_from() {
@@ -59,8 +69,14 @@ x_stale_previews_main() {
     shift
   done
   rows="$(plinks_rows "$(plinks_projects ${only[@]+"${only[@]}"})")"
-  # The state of each pull request, asked once per repo and number.
+  # The state of each pull request: one call per repo for the lot, a single call only for one it did not list.
   n="$(jq length <<<"$rows")"; i=0
+  while IFS= read -r repo; do
+    [ -n "$repo" ] || continue
+    while read -r pr st; do
+      [ -z "$st" ] || cache="$cache|$repo#$pr=$st|"
+    done < <(stale_repo_states "$repo")
+  done < <(jq -r '[.[] | select((.previews | length) > 0) | .repo // empty] | unique | .[]' <<<"$rows")
   while [ "$i" -lt "$n" ]; do
     repo="$(jq -r --argjson i "$i" '.[$i].repo // ""' <<<"$rows")"
     if [ -n "$repo" ]; then

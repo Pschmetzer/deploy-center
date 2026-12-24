@@ -75,7 +75,7 @@ merges-cache.json models.json muted-errors.json night-queue.json nightly-tests.j
 opus-saver.json overlap-state.json page-weight.json pr-size-cache.json prepared.json prisma-heal.json
 prs-state.json rdap-cache.json render-names.json render-off-mode.json render-off.json render-owners.json
 repos-clean-last.json repos-last.json rescue-last.json rescue-state.json rescue.json route-check.json
-runtimes-cache.json scan.json schedule-every.json schedule-skip.json seen-projects.json session-sleep.json
+runtimes-cache.json scan.json schedule-every.json schedule-skip.json seen-projects.json session-sleep.json settings-backup-problem.json
 snoozed.json speed-state.json stale-branches-cache.json stranded-last.json stranded-rescued.json
 tasks-state.json test-logins-approved.json test-logins-config.json test-logins.json triggers-unchecked.json
 waiting-nudged.json webhook-check.json

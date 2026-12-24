@@ -41,5 +41,6 @@ cli digest --by-owner --min-group x >/dev/null 2>&1; expect "--min-group x: exit
 cli digest --by-owner --format markdown >/dev/null 2>&1; expect "markdown is refused: exit 2" "$?" "2"
 has "remove" "$(cli owners remove shop)" "no owner any more"
 cli owners remove shop >/dev/null 2>&1; expect "remove twice: exit 1" "$?" "1"
+cli owners set Vercel:api team >/dev/null; has "remove finds a capitalised platform" "$(cli owners remove Vercel:api)" "no owner any more"
 has "listed in more" "$(cli more)" "owners"
 exit "$fails"

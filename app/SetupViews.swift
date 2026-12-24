@@ -28,7 +28,7 @@ enum TerminalRun {
 
 /// The tools of the security check (docs/SCAN.md) and the commands that install the missing ones.
 enum CheckTools {
-    static let brew = "brew install osv-scanner gitleaks semgrep ruff"
+    static let brew = "brew install osv-scanner gitleaks semgrep ruff fallow shellcheck"
     static let npm = "npm install -g oxlint oxlint-tsgolint"
     static func commands(_ missing: [String]) -> [String] {
         let node = missing.filter { ["oxlint", "tsgolint"].contains($0) }

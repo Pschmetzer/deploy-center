@@ -18,7 +18,7 @@
 #   deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>
 #                                                   perSession: items per session (default 3, at most 10): more items use
 #                                                   the same place longer, when the account allows few sessions at once;
-#                                                   cloudMax: cloud sessions at once (default 25, at most 30); localMax:
+#                                                   cloudMax: cloud sessions at once (default 25, at most 99); localMax:
 #                                                   sessions on this Mac (default 2); ttlHours: a handed-out item counts as
 #                                                   running that long (default 6), then it may go out again
 #   deploys dispatch schedule on|off|status         `tick --yes` every 10 minutes (launchd); turning it on is the consent
@@ -40,19 +40,23 @@
 # Where it runs: on this Mac only what needs it — the item names Xcode, a simulator, Swift/SwiftUI, iOS or a Mac app, a
 # local database or service; or the repo has no GitHub remote (a cloud session clones from GitHub); or the repo needs
 # the Mac (lib/x-cloud-fit.sh: Xcode project, Swift package, local database) and the item points into its app part
-# (app/, ios/, *.swift). Everything else goes to the cloud, through the Claude routine of `deploys tasks` (your
-# accounts with a routine share the work: the one with the fewest sessions out is next; one at its limit (HTTP 429) waits an hour).
+# (app/, ios/, *.swift). Everything else goes to the cloud: with the sign-in of a saved account (lib/dispatchaccounts.sh),
+# else through a Claude routine of `deploys tasks`. The accounts share the work: fewest sessions out for the quota left is
+# next; one at its limit waits an hour. Your own tasks (`dispatch start`) go out first.
 # Local sessions start headless (`claude -p`) in a new worktree on a branch dc/<bundle>, only while the load guard says
 # green and fewer than localMax of them run. Nothing is merged or deployed here; the sessions open pull requests.
 # Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
 # Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
 # journal_add, atomic_write, require_write, die, die_usage, json.
-# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|status|set|schedule|plan] [--json]
+# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|start|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]
 # shellcheck source=lib/netbound.sh
 declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
 # shellcheck source=lib/dispatchplan.sh
 declare -F dispatch_plan_main >/dev/null || ! [ -f "${BASH_SOURCE[0]%/*}/dispatchplan.sh" ] || . "${BASH_SOURCE[0]%/*}/dispatchplan.sh"
+
+# shellcheck source=lib/dispatchaccounts.sh
+declare -F dispatch_accounts_main >/dev/null || . "${BASH_SOURCE[0]%/*}/dispatchaccounts.sh"
 
 DISPATCH_FILE="$CONFIG_DIR/dispatch.json"
 DISPATCH_STATE="$CONFIG_DIR/dispatch-state.json"
@@ -70,7 +74,7 @@ dispatch_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_NOW:-}" ];
 dispatch_conf() {
   { cat "$DISPATCH_FILE" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end) as $f
     | def n($k; $d; $max): ($f[$k] | if type == "number" and . >= 0 then ([floor, $max] | min) else $d end);
-    {perSession: ([n("perSession"; 3; 10), 1] | max), cloudMax: n("cloudMax"; 25; 30), localMax: n("localMax"; 2; 8),
+    {perSession: ([n("perSession"; 3; 10), 1] | max), cloudMax: n("cloudMax"; 25; 99), localMax: n("localMax"; 2; 8),
      ttlHours: ([n("ttlHours"; 6; 168), 1] | max), model: ($f.model | if type == "string" and test("^(haiku|sonnet|opus)$") then . else "sonnet" end),
      repos: [$f.repos[]? | strings],
      localTools: ([$f.localTools[]? | strings | select(test("^[A-Za-z]+(\\([^()]*\\))?$"))] | if length == 0 then $tools else . end)}' \
@@ -246,7 +250,7 @@ dispatch_alive() {
 # place for all of ttlHours.
 dispatch_settle() {
   jq -c --slurpfile q <(printf '%s' "$2") '([$q[0][] | select(.status == "running") | {key: .id, value: true}] | from_entries) as $out
-    | if (.bundles | type) == "array" then .bundles |= map(if .place == "cloud" and (.status == "fired" or .status == "unclear" or .status == "pending") and (any(.tasks[]?; $out[.]) | not) then .status = "done" else . end) else . end' <<<"$1"
+    | if (.bundles | type) == "array" then .bundles |= map(if .place == "cloud" and .own != true and (.status == "fired" or .status == "unclear" or .status == "pending") and (any(.tasks[]?; $out[.]) | not) then .status = "done" else . end) else . end' <<<"$1"
 }
 
 # dispatch_running <state> <now> <ttl hours>: {local: n, cloud: n} of the bundles that still count as running. A local
@@ -257,7 +261,7 @@ dispatch_running() {
     < <(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | [.pid, (.at // 0)] | @tsv' <<<"$1")
   jq -c --argjson now "$2" --argjson ttl "$3" --arg alive " $alive " '
     {local: ([.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid as $p | $alive | contains(" \($p) ")))] | length),
-     cloud: ([.bundles // [] | .[] | select(.place == "cloud" and (.status == "fired" or .status == "unclear" or .status == "pending") and ($now - .at) < $ttl * 3600)] | length)}' <<<"$1"
+     cloud: ([.bundles // [] | .[] | select(.place == "cloud" and .own != true and (.status == "fired" or .status == "unclear" or .status == "pending") and ($now - .at) < $ttl * 3600)] | length)}' <<<"$1"
 }
 
 # dispatch_green: 0 when the load guard says green (perf level green and memory not tight); its reason otherwise.
@@ -300,28 +304,28 @@ dispatch_fire() {
 # dispatch_cloud <bundle id> <repo> <items> <state>: fires the bundle at the routine of the first account with room.
 # Prints the new state; its bundle is in it when it went out ("fired") or may have ("unclear"), else .lastWhy says why not.
 dispatch_cloud() {
-  local bid="$1" repo="$2" items="$3" st="$4" model text acct accts routine resp code url now pend why="no Claude account has a routine with a token (deploys tasks routine)"
+  local bid="$1" repo="$2" items="$3" st="$4" model text acct accts routine resp code url now pend profile why="no Claude account is allowed to start sessions (deploys dispatch approve) or has a routine (deploys tasks routine)"
   model="$(dispatch_conf | jq -r .model)"; now="$(dispatch_now)"
   text="$(mktemp)"; trap_fn exit_rm "$text"
-  { dispatch_prompt "$repo" cloud "$items"; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; } > "$text"
+  { if [ "$(jq -r '.[0].own // false' <<<"$items")" = true ]; then dispatch_own_prompt "$repo" "$items"; else dispatch_prompt "$repo" cloud "$items"; fi; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; } > "$text"
   accts="$(tasks_active_account 2>/dev/null)"
   accts="$(printf '%s\n%s\n' "$accts" "$(tasks_routines | jq -r '.accounts | keys[]')" | awk 'NF && !seen[$0]++')"
-  # The account with the fewest cloud sessions out first, so each does its share; equal ones in the order above.
-  accts="$(jq -rn --arg a "$accts" --argjson st "$st" --argjson now "$now" --argjson ttl "$(dispatch_conf | jq .ttlHours)" '
-    [$st.bundles[]? | select(.place == "cloud" and (.status == "fired" or .status == "unclear" or .status == "pending") and ($now - .at) < $ttl * 3600) | .account] as $out
-    | $a | split("\n") | map(select(. != "")) | sort_by(. as $x | [$out[] | select(. == $x)] | length) | .[]')"
-  for acct in $accts; do
-    if [ "$(jq -r --arg a "$acct" --argjson now "$now" '(.cooldown[$a] // 0) > $now' <<<"$st")" = true ]; then why="every account with a routine is at its limit"; continue; fi
+  while IFS=$'\t' read -r acct profile; do
+    [ -n "$acct" ] || continue
+    if [ "$(jq -r --arg a "$acct" --argjson now "$now" '(.cooldown[$a] // 0) > $now' <<<"$st")" = true ]; then why="every account is at its limit"; continue; fi
+    if [ -z "$profile" ]; then
     routine="$(tasks_routine_for "$acct" "$model")"; [ -n "$routine" ] || continue
     # What tasks_fire refuses itself (answered as 000) is ruled out here: a 000 below is a call without an answer.
     printf '%s\n' "$routine" | grep -Eqx "$TASKS_TRIG_RE" && tasks_token "$routine" | grep -Eqx '[A-Za-z0-9._-]+' || continue
+    fi
     # Noted before the call, as `deploys tasks` does: the API has no idempotency, a run that dies here must not send again.
     pend="$(jq -c --arg b "$bid" --arg r "$repo" --argjson it "$items" --arg a "$acct" --arg m "$model" --argjson now "$now" '
       .bundles = ((.bundles // []) + [{id: $b, repo: $r, place: "cloud", status: "pending", why: "sent, no answer yet", at: $now, account: $a, model: $m,
         session: null, tasks: [$it[].id]}])
       | .tasks = ((.tasks // {}) + ([$it[] | {key: .id, value: {at: $now, bundle: $b, place: "cloud"}}] | from_entries))' <<<"$st")"
     printf '%s\n' "$pend" | dispatch_state_save
-    resp="$(dispatch_fire "$routine" "$text")"; code="${resp%%	*}"; resp="${resp#*	}"
+    if [ -n "$profile" ]; then resp="$(dispatch_cli "$profile" "$repo" "$text" "$model" </dev/null)"; else resp="$(dispatch_fire "$routine" "$text" </dev/null)"; fi
+    code="${resp%%	*}"; resp="${resp#*	}"
     case "$code" in
       2*) url="$(jq -r '.claude_code_session_url // empty' <<<"$resp" 2>/dev/null || true)"; case "$url" in https://*) ;; *) url="" ;; esac
           why=""
@@ -332,6 +336,10 @@ dispatch_cloud() {
            why="the account $(tasks_account_label "$acct" 2>/dev/null) is at its limit" ;;
       # A dead token or a routine that is gone is that account's problem alone: the next one, and said once a day.
       401|403|404) why="the routine answered HTTP $code"
+           if [ -n "$profile" ]; then
+             why="Claude did not start with the account $profile"; [ "$code" != 401 ] || why="the account $profile needs you: deploys dispatch approve, or sign in again"
+             st="$(jq -c --arg a "$acct" --argjson t "$((now + 3600))" '.cooldown = ((.cooldown // {}) + {($a): $t})' <<<"$st")"; continue
+           fi
            if [ "$(jq -r --arg a "$acct" '.broken[$a] // 0' <<<"$st")" != "$((now / 86400))" ]; then
              ! declare -F af_notify >/dev/null || af_notify "Dispatch: the routine of the Claude account $(tasks_account_label "$acct" 2>/dev/null) answered HTTP $code, so backlog items skip it. Renew its token (pbpaste | deploys tasks set-token --routine $routine), or name a new routine (deploys tasks routine <trig_id> --account $acct)." >/dev/null || true
              st="$(jq -c --arg a "$acct" --argjson d "$((now / 86400))" '.broken = ((.broken // {}) + {($a): $d})' <<<"$st")"
@@ -345,7 +353,7 @@ dispatch_cloud() {
          ! declare -F af_notify >/dev/null || af_notify "Dispatch: $repo: $why." >&2
          break ;;
     esac
-  done
+  done < <(dispatch_order "$st" "$accts")
   rm -f "$text"
   [ -z "$why" ] || st="$(jq -c --arg w "$why" '.lastWhy = $w' <<<"$st")"
   printf '%s\n' "$st"
@@ -474,6 +482,8 @@ dispatch_tick() {
   st="$(dispatch_state)"
   # Judged before the queue is read (it takes the released items from the file) and before a worktree is removed.
   [ -n "$dry" ] || { st="$(dispatch_reap "$st" "$now")"; printf '%s\n' "$st" | dispatch_state_save; dispatch_clean "$st"; }
+  # Your own tasks first; they are asked for one by one, so cloudMax does not hold them.
+  if [ -z "$dry" ] && [ "$(dispatch_own | jq length)" -gt 0 ]; then dispatch_accounts_load "$st"; st="$(dispatch_own_run "$st")"; fi
   per="$(jq -r .perSession <<<"$conf")"; cmax="$(jq -r .cloudMax <<<"$conf")"; lmax="$(jq -r .localMax <<<"$conf")"
   run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
   cfree=$((cmax - $(jq -r .cloud <<<"$run"))); [ "$cfree" -ge 0 ] || cfree=0
@@ -495,6 +505,7 @@ dispatch_tick() {
     fi
   fi
   dispatch_look ""
+  [ -n "$dry" ] || [ "$cfree" = 0 ] || dispatch_accounts_load "$st"
   # Bundles: per repo and place, up to perSession items, in the order of the files (never handed out before goes first); repos
   # take turns, the one served longest ago first. Every other bundle first: neighbours in a list edit neighbouring lines of
   # it and would collide in the merge.
@@ -538,7 +549,7 @@ dispatch_set() {
   local k="${1:-}" v="${2:-}"
   case "$k" in
     perSession) [[ "$v" =~ ^([1-9]|10)$ ]] || die_usage "deploys dispatch set perSession <1-10>" ;;
-    cloudMax) [[ "$v" =~ ^[0-9]{1,2}$ ]] && [ "$v" -le 30 ] || die_usage "deploys dispatch set cloudMax <0-30>" ;;
+    cloudMax) [[ "$v" =~ ^[0-9]{1,2}$ ]] || die_usage "deploys dispatch set cloudMax <0-99>" ;;
     localMax) [[ "$v" =~ ^[0-8]$ ]] || die_usage "deploys dispatch set localMax <0-8>" ;;
     ttlHours) [[ "$v" =~ ^[0-9]{1,3}$ ]] && [ "$v" -ge 1 ] && [ "$v" -le 168 ] || die_usage "deploys dispatch set ttlHours <1-168>" ;;
     model) case "$v" in haiku|sonnet|opus) ;; *) die_usage "deploys dispatch set model haiku|sonnet|opus" ;; esac ;;
@@ -589,6 +600,7 @@ x_dispatch_main() {
         (if .localToolsToAllow then "Refused to sessions on this Mac; to allow it, put this line into \($file):", "  \"localTools\": \(.localToolsToAllow | tojson)" else empty end)' <<<"$q"
       ;;
     set) dispatch_set "$@" ;;
+    accounts|waiting|drop|start|approve) dispatch_accounts_main "$sub" "$@" ;;
     plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;
     schedule)
       case "${1:-status}" in
@@ -600,6 +612,6 @@ x_dispatch_main() {
           if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" '{scheduled: $on}'; elif [ "$on" = true ]; then echo on; else echo off; fi ;;
         *) die_usage "Usage: deploys dispatch schedule on|off|status [--json]" ;;
       esac ;;
-    *) die_usage "Usage: deploys dispatch [list|tick|status|set|schedule|plan] [--json]" ;;
+    *) die_usage "Usage: deploys dispatch [list|tick|start|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]" ;;
   esac
 }
