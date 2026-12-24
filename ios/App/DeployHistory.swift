@@ -408,6 +408,8 @@ struct DeployHistoryView: View {
                 if let s = r.sha { Text(s.prefix(7)).monospaced().font(.caption) }
                 if let t = r.title { Text(t).font(.caption).lineLimit(AdaptiveLayout.titleLines(scale)) }
             }.foregroundStyle(.secondary)
+            // Who started it, as the host says it (Vercel; Render does not).
+            if let c = r.creator, !NameMask.on { Text(L("By \(c)", "Von \(c)")).font(.caption).foregroundStyle(.secondary) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(r, compare: compare))
@@ -419,6 +421,7 @@ struct DeployHistoryView: View {
         if let a = r.at, let b = r.finishedAt, b > a { parts.append(L("built in ", "gebaut in ") + DeployStats.duration(b.timeIntervalSince(a))) }
         if let c = compare, c != .usual { parts.append(c.text) }
         if let a = r.at { parts.append(relative(a)) }
+        if let c = r.creator, !NameMask.on { parts.append(L("by \(c)", "von \(c)")) }
         if let s = r.sha { parts.append(L("commit ", "Commit ") + LogLines.spelled(String(s.prefix(7)))) }
         return parts.joined(separator: ", ") + (r.title.map { ": " + $0 } ?? "")
     }
