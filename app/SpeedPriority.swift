@@ -51,7 +51,7 @@ struct SpeedPriorityRow: View {
             }
             ForEach(Array(l.enumerated()), id: \.element) { i, r in
                 HStack(spacing: 2) {
-                    Text("\(i + 1). \(name(r))").font(.caption.monospaced())
+                    Text("\(i + 1). " + name(r)).font(.caption.monospaced())
                     Button { move(l, i, by: -1) } label: { Image(systemName: "chevron.left") }
                         .disabled(i == 0).help(L("Earlier", "Früher")).accessibilityLabel(L("Move \(name(r)) up", "\(name(r)) nach vorn"))
                     Button { move(l, i, by: 1) } label: { Image(systemName: "chevron.right") }
