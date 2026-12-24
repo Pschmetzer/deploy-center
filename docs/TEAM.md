@@ -256,7 +256,8 @@ shows what the change does for which project.
 | Rule | Mac (`deploys`, app) | iPhone app |
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | yes | yes |
-| `freeze`, `window` | yes | yes |
+| `freeze`, `window`, `quietDays` | yes | yes |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging`, `bakeMinutes`, `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac |
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
 | `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes |
@@ -264,7 +265,7 @@ shows what the change does for which project.
 | `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
 | `health`, `checks`, `groups` | yes | shown, where the app shows them |
 | `releaseTrain` | yes | not yet |
-| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: yes | not yet |
+| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: yes | not yet; with `requireCodeOwner` the iPhone refuses a production deploy |
 | The company's MDM settings | no | yes, and they only tighten |
 
 ### Approving from the iPhone

@@ -94,6 +94,20 @@ enum TeamPolicy {
         return r
     }
 
+    /// The rules of the file that hold a production deploy back and that only a Mac checks, so the iPhone does not
+    /// deploy. quietDays are freezes (TeamRules), escalation and sbomUrl refuse nothing, and revertsNeedApproval only
+    /// lifts an approval the iPhone keeps asking for.
+    static func macOnly(_ data: Data, project: String) -> [String] {
+        let r = read(data, project: project)
+        let held: [(name: String, set: Bool)] = [("version", r.version > knownVersion), ("blockOnCriticalAlerts", r.blockOnCriticalAlerts),
+                ("requireGreenMain", r.requireGreenMain), ("requireNoOpenIncident", r.requireNoOpenIncident),
+                ("lockWhileBuilding", r.lockWhileBuilding != nil), ("requireStaging", r.requireStaging != nil),
+                ("maxDeploysPerDay", r.maxDeploysPerDay != nil), ("minMinutesBetweenDeploys", r.minMinutesBetweenDeploys != nil),
+                ("noDeployAfterFailureMinutes", r.noDeployAfterFailureMinutes != nil), ("sensitivePaths", !r.sensitivePaths.isEmpty),
+                ("requireCodeOwner", readExtras(data, project: project).requireCodeOwner)]
+        return held.filter { $0.set }.map { $0.name }
+    }
+
     // MARK: Paths and commits
 
     /// A CODEOWNERS-like glob as a regex (1297), the same as TEAM_GLOB_JQ: "/x" is anchored at the root, "x" matches at

@@ -318,6 +318,21 @@ private func runDeployGateDecisionTests() {
     check(o.allowed && !gh.calls.contains { $0.hasPrefix("pulls") }, "gate: cancel is never held back by a freeze or approvals")
     check(gate(gh).decision.codes == ["freeze.active", "approval.missing"], "gate: a freeze and the approvals both named")
 
+    // Rules only a Mac checks refuse a production deploy on the iPhone; a quiet day is a freeze the iPhone keeps itself.
+    gh = github([], now: now, file: #"{"requireStaging": true, "projects": {"shop": {"maxDeploysPerDay": 3}}}"#)
+    o = gate(gh)
+    check(o.decision.codes == ["phone.off"] && o.lines.first?.contains("requireStaging, maxDeploysPerDay") == true,
+          "gate: rules the iPhone cannot check send the deploy to the Mac (\(o.decision.codes), \(o.lines))")
+    check(gate(gh, .rollback).allowed, "gate: and leave the rollback alone")
+    for file in [#"{"version": 2}"#, #"{"requireCodeOwner": true}"#] {
+        gh = github([], now: now, file: file)
+        check(gate(gh).decision.codes == ["phone.off"], "gate: a newer file version and requireCodeOwner too")
+    }
+    gh = github([], now: now, file: #"{"version": 1, "escalation": ["@lead"], "sbomUrl": "https://shop.example/sbom", "bakeMinutes": 30, "quietDays": ["2026-12-24"]}"#)
+    check(gate(gh).allowed, "gate: what refuses nothing stays allowed (\(gate(gh).decision.codes))")
+    gh = github([], now: now, file: #"{"quietDays": ["2026-12-21"]}"#)
+    check(gate(gh).decision.codes == ["freeze.active"], "gate: a quiet day is a freeze")
+
     // Observers: the login matters, and without a token it cannot be told.
     gh = github([], now: now, file: #"{"observers": ["dev-one"]}"#)
     check(gate(gh).decision.codes == ["role.observer"], "gate: an observer may not deploy")

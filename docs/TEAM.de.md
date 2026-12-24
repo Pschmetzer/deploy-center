@@ -260,7 +260,8 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | Regel | Mac (`deploys`, App) | iPhone-App |
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | ja | ja |
-| `freeze`, `window` | ja | ja |
+| `freeze`, `window`, `quietDays` | ja | ja |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging`, `bakeMinutes`, `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen |
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
 | `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja |
@@ -268,7 +269,7 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | `--force "Grund"` an fehlender Freigabe oder Fenster vorbei | ja, im Team-Journal | nein: das iPhone übergeht nie |
 | `health`, `checks`, `groups` | ja | angezeigt, wo die App sie zeigt |
 | `releaseTrain` | ja | noch nicht |
-| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: ja | noch nicht |
+| `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: ja | noch nicht; mit `requireCodeOwner` verweigert das iPhone einen Produktions-Deploy |
 | MDM-Einstellungen der Firma | nein | ja, und sie verschärfen nur |
 
 ### Vom iPhone freigeben

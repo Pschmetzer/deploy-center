@@ -316,6 +316,8 @@ enum Policy {
         var failed: [String] = []
         /// The Mac's freeze from the snapshot (`deploys freeze`), so the phone keeps it too (IDEEN-74 E 421).
         var macFreezeUntil: Date?
+        /// Rules of deploy-center.json only a Mac checks (TeamPolicy.macOnly): with any, the iPhone does not deploy.
+        var macOnly: [String] = []
     }
 
     static func facts(_ kind: Kind, project: String, _ c: Context) -> Facts {
@@ -336,7 +338,7 @@ enum Policy {
             if let login = c.login { f.observer = TeamRules.isObserver(login, r.observers, now: c.now) }
             else { f.loginUnknown = !r.observers.isEmpty }
             f.fileProblems = !r.problems.isEmpty || !c.extras.problems.isEmpty
-            f.phoneOff = !r.phoneDeploy
+            f.phoneOff = !r.phoneDeploy || !c.macOnly.isEmpty
             if TeamRules.activeFreeze(r.freeze, now: c.now) != nil { f.freeze = true }
             if let w = r.window, !w.isEmpty { f.windowOpen = TeamRules.windowOpen(w, now: c.now, local: c.local) }
             if let h = r.phoneHours, !h.isEmpty, !TeamRules.windowOpen(h, now: c.now, local: c.local) { f.hoursOpen = false }
