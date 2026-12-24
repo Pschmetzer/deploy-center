@@ -381,8 +381,8 @@ struct WindowSightProbe: NSViewRepresentable {
     func updateNSView(_ nsView: WindowSight, context: Context) {}
 }
 
-/// What was typed and not sent yet, per field: "" for a new session, else the session's id. A view goes as soon as
-/// another session is picked; the text must not go with it.
+/// What was typed and not sent yet, per field: "" for a new session, the session's id, or a chat of the Agents window
+/// ("agent-new", "agent-<thread>", "chat-<session>"). A view goes as soon as another one is picked; the text must not.
 @MainActor final class HubDrafts: ObservableObject {
     static let shared = HubDrafts()
     @Published private(set) var texts: [String: String] = [:]

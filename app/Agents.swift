@@ -363,7 +363,7 @@ struct NewAgentTaskView: View {
     @ObservedObject private var store = AgentsStore.shared
     @AppStorage("agentsLastAgent") private var agent = ""
     @AppStorage("agentsLastFolder") private var folder = ""
-    @State private var task = ""
+    @ObservedObject private var drafts = HubDrafts.shared
     @State private var allowEdits = false
 
     var body: some View {
@@ -383,10 +383,13 @@ struct NewAgentTaskView: View {
                 }
             }
             Toggle(L("May change files", "Darf Dateien ändern"), isOn: $allowEdits)
-            TextField(L("Task", "Aufgabe"), text: $task, axis: .vertical).lineLimit(4...12)
-            Button(L("Assign", "Zuteilen")) { onCreate(store.create(agent: agent, folder: folder, task: task, allowEdits: allowEdits)); task = "" }
+            TextField(L("Task", "Aufgabe"), text: drafts.text("agent-new"), axis: .vertical).lineLimit(4...12)
+            Button(L("Assign", "Zuteilen")) {
+                let task = drafts.texts["agent-new"] ?? ""
+                onCreate(store.create(agent: agent, folder: folder, task: task, allowEdits: allowEdits)); drafts.sent(task, from: "agent-new")
+            }
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(agent.isEmpty || task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                .disabled(agent.isEmpty || (drafts.texts["agent-new"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                           || !FileManager.default.fileExists(atPath: folder))
         }
         .formStyle(.grouped)
@@ -428,24 +431,26 @@ struct ChatList: View {
 }
 
 struct ChatInput: View {
+    /// Whose draft this is: it stays with that chat and comes back with it.
+    let key: String
     let disabled: Bool
     /// True when the message was taken; the text stays in the field otherwise.
     let send: @MainActor (String) async -> Bool
-    @State private var text = ""
+    @ObservedObject private var drafts = HubDrafts.shared
     @State private var sending = false
     var body: some View {
         HStack(alignment: .bottom) {
-            TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(1...6).textFieldStyle(.roundedBorder)
+            TextField(L("Message", "Nachricht"), text: drafts.text(key), axis: .vertical).lineLimit(1...6).textFieldStyle(.roundedBorder)
             Button(L("Send", "Senden")) {
-                let sent = text
+                let sent = drafts.texts[key] ?? ""
                 sending = true
                 Task {
-                    if await send(sent), text == sent { text = "" }
+                    if await send(sent) { drafts.sent(sent, from: key) }
                     sending = false
                 }
             }
             .keyboardShortcut(.return, modifiers: .command)
-            .disabled(disabled || sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(disabled || sending || (drafts.texts[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }.padding(10)
     }
 }
@@ -474,7 +479,7 @@ struct AgentThreadView: View {
                         Spacer()
                     }.padding(.horizontal, 10).padding(.top, 6)
                 }
-                ChatInput(disabled: store.busy.contains(id)) { store.send(id, $0) }
+                ChatInput(key: "agent-\(id.uuidString)", disabled: store.busy.contains(id)) { store.send(id, $0) }
             }
             .onAppear { store.viewing = id; store.unread.remove(id) }
             .onDisappear { if store.viewing == id { store.viewing = nil } }
@@ -506,7 +511,7 @@ struct SessionChatView: View {
             ChatList(messages: messages, waiting: false)
             if let m = control.message { Text(Demo.text(m, words: [s.folder, label])).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10) }
             Divider()
-            ChatInput(disabled: false) { text in
+            ChatInput(key: "chat-\(s.session)", disabled: false) { text in
                 let ok = await control.send(s, text: text)
                 reload(force: true)
                 return ok
