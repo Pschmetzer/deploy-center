@@ -219,7 +219,8 @@ struct Vercel: Sendable {
             guard let id = d.str("uid") else { return nil }
             func ms(_ k: String) -> Date? { d.int(k).map { Date(timeIntervalSince1970: Double($0) / 1000) } }
             return DeployRecord(id: id, state: d.str("state") ?? d.str("readyState") ?? "UNKNOWN", at: ms("created"), finishedAt: ms("ready"),
-                                sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur)
+                                sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur,
+                                creator: d.str("creator.username"))
         }
     }
     /// The newest preview of every branch, newest first, with its state: a broken or building one shows as such (read only).

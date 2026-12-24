@@ -1507,11 +1507,16 @@ do {
     Stub.routes["/v9/projects/prj_9"] = (200, [:], #"{"targets":{"production":{"id":"dpl_b"}},"newField":{"deep":[1,2]}}"#)
     Stub.routes["/v6/deployments?projectId=prj_9&target=production&limit=15"] = (200, [:], #"""
     {"deployments":[{"uid":"dpl_a","state":"SOMETHING_NEW","created":"not a number","futureField":[1]},{"uid":7,"state":"READY"},{"state":"READY"},
-                    {"uid":"dpl_b","readyState":"READY","created":1800000000000,"ready":null,"meta":{"githubCommitSha":5}}]}
+                    {"uid":"dpl_b","readyState":"READY","created":1800000000000,"ready":null,"creator":{"username":"sam"},"meta":{"githubCommitSha":5}}]}
     """#)
     let v = Vercel(token: "t", team: nil, session: Stub.session)
     let h = try? await v.history(PhoneProject(provider: .vercel, id: "prj_9", name: "odd"))
     check(h?.map(\.id) == ["dpl_a", "dpl_b"] && h?[0].state == "SOMETHING_NEW" && h?[0].at == nil && h?[1].sha == nil, "vercel history: unknown fields, wrong types and rows without id are tolerated")
+    check(h?.map(\.creator) == [nil, "sam"], "vercel history: who started it")
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let busy = RecentDeploys.running([("web", [DeployRecord(id: "1", state: "BUILDING", at: at, creator: "sam"), DeployRecord(id: "0", state: "READY", at: at)]),
+                                      ("api", [DeployRecord(id: "2", state: "queued", at: at)])], shown: { $0.uppercased() })
+    check(TeamDaily.byStarter(busy).map(\.0) == ["?", "SAM"] && busy.map(\.project) == ["web", "api"], "who builds what: running ones only, grouped by starter")
     Stub.routes["/v6/deployments?projectId=prj_8&target=production&limit=15"] = (200, [:], #"{"deployments":null}"#)
     Stub.routes["/v9/projects/prj_8"] = (200, [:], #"[]"#)
     let none = try? await v.history(PhoneProject(provider: .vercel, id: "prj_8", name: "empty"))
