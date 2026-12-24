@@ -23,9 +23,10 @@ enum SettingsTransfer {
         return out
     }
     /// The script's export with the app's options added; nil when it is not a settings document.
-    static func merged(_ export: Data, preferences: [String: Any], patterns: [ErrorPatterns.Saved] = []) -> Data? {
+    static func merged(_ export: Data, preferences: [String: Any], patterns: [ErrorPatterns.Saved] = [], marks: ProjectMarks = .init()) -> Data? {
         guard var doc = document(export) else { return nil }
         doc[prefsKey] = preferences
+        if !marks.isEmpty { doc[ProjectMarks.field] = marks.json }
         if !patterns.isEmpty { doc[patternsKey] = patterns.map { ["needle": $0.needle, "title": $0.title, "command": $0.command] } }
         return try? JSONSerialization.data(withJSONObject: doc, options: [.prettyPrinted, .sortedKeys])
     }
@@ -102,6 +103,11 @@ enum SettingsTransfer {
                          "Gemerkte Fehlermuster (\(pats.count)); ein Muster kann einen Befehl tragen, den du an einer Fehlerkarte starten kannst, prüfe sie:"))
             out += pats.map { $0.command.isEmpty ? "\($0.needle) → \($0.title)" : "\($0.needle) → \($0.title) [\($0.command)]" }
         }
+        let m = ProjectMarks(json: document(data)?[ProjectMarks.field])
+        if !m.isEmpty {
+            out.append(L("Added to this Mac: \(m.notes.count) notes, \(m.pinned.count) pins, \(m.colors.count) colors of projects.",
+                         "Kommt auf diesem Mac dazu: \(m.notes.count) Notizen, \(m.pinned.count) Anpinnungen, \(m.colors.count) Farben von Projekten."))
+        }
         return out.joined(separator: "\n")
     }
     /// Takes over the known options of a file, only with a fitting type; the number of options set.
@@ -109,6 +115,8 @@ enum SettingsTransfer {
         let set = options(data).set
         for o in set { d.set(o.value, forKey: o.key) }
         SettingsChoice.snapAll(d)
+        let marks = ProjectMarks(json: document(data)?[ProjectMarks.field])
+        if !marks.isEmpty { ProjectMarks.saved(d).adding(marks).save(d) }
         let pats = patterns(data)
         if !pats.isEmpty, let enc = try? JSONEncoder().encode(mergedPatterns(saved: ErrorPatterns.saved(d), imported: pats)) {
             d.set(enc, forKey: patternsKey)
@@ -163,7 +171,7 @@ struct SettingsTransferSection: View {
             defer { busy = false }
             do {
                 let out = try await Tool.run(["settings", "export"], timeout: 60)
-                guard let data = SettingsTransfer.merged(out, preferences: SettingsTransfer.preferences(), patterns: ErrorPatterns.saved()) else {
+                guard let data = SettingsTransfer.merged(out, preferences: SettingsTransfer.preferences(), patterns: ErrorPatterns.saved(), marks: ProjectMarks.saved()) else {
                     fail(L("The script's export could not be read.", "Der Export des Skripts ist nicht lesbar.")); return
                 }
                 try PrivateFile.write(data, to: url)
@@ -202,6 +210,7 @@ struct SettingsTransferSection: View {
             do {
                 _ = try await Tool.run(["settings", "import", p.url.path, "--yes"], timeout: 60)
                 let n = SettingsTransfer.apply(p.data)
+                store.loadMarks()
                 message = L("Imported (\(n) app options).", "Importiert (\(n) App-Optionen)."); failed = false
             } catch { fail(error.localizedDescription) }
         }
