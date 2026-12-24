@@ -1270,6 +1270,7 @@ st="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" /bin/bash ./deploys guard
 expect "guard status --json: the shape the app reads" \
   "$(echo "$st" | jq -c '[.enabled, (.lastRun | type), (.lastActions[0] | [.platform, .project, .action, (.at | type), .error]), .allowances]')" \
   '[true,"number",["render","api","off","number",null],[]]'
+expect "guard status --json: notOffable is a list" "$(echo "$st" | jq -c '.notOffable | type')" '"array"'
 # A damaged state file may have held "first run pending": that run changes nothing, and writes a good file.
 printf 'not json' > "$GUARD_STATE"
 : > "$CALLS"; guard_main "" >/dev/null 2>&1
