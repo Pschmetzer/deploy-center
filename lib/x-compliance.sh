@@ -114,9 +114,8 @@ compliance_backup_age() {   # days since the newest copy in config/backups, or n
   echo $(( ($(date +%s) - m) / 86400 ))
 }
 
-compliance_team_journal() {   # the team journal as a JSON array (lines that are no JSON object are left out)
-  if [ -s "$TEAM_JOURNAL" ]; then jq -cRs '[split("\n")[] | fromjson? | select(type == "object")]' "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
-  else echo '[]'; fi
+compliance_team_journal() {   # this Mac's and the imported team journals as one JSON array
+  audit_all team | jq -cRs '[split("\n")[] | fromjson?]' 2>/dev/null || echo '[]'
 }
 
 compliance_eff() {   # the effective team config from the cache only: no network
@@ -131,9 +130,8 @@ compliance_verify() {   # `journal verify --json`, or null without a journal
   jq -e 'type == "object"' >/dev/null 2>&1 <<<"$v" && echo "$v" || echo '{"lines":0,"linked":0,"broken":["?"],"truncated":false}'
 }
 
-compliance_report() {   # compliance_report <days>: the check as JSON
-  local jf; jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
-  compliance_controls_from "$(date +%s)" "$1" "$(compliance_eff)" "$(compliance_team_journal)" "$(compliance_verify)" "$(compliance_backup_age)" < "$jf"
+compliance_report() {   # compliance_report <days>: the check as JSON; imported logs (deploys audit import) count too
+  audit_all journal | compliance_controls_from "$(date +%s)" "$1" "$(compliance_eff)" "$(compliance_team_journal)" "$(compliance_verify)" "$(compliance_backup_age)"
 }
 
 compliance_check() {
@@ -167,7 +165,7 @@ compliance_write() {   # compliance_write <file>: stdin into a 0600 file
 compliance_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
 compliance_evidence() {
-  local dir="" days=90 size=10 seed="" since eff tj g jf f out extra="" tar=""
+  local dir="" days=90 size=10 seed="" since eff tj g f out extra="" tar=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --dir) [ -n "${2:-}" ] || die_usage "--dir takes a folder"; dir="$2"; shift ;;
@@ -188,7 +186,6 @@ compliance_evidence() {
   chmod 700 "$dir" 2>/dev/null || true
   [ -n "$seed" ] || seed="$(date +%Y%m%d)"
   since="$(jq -rn --argjson t "$(( $(date +%s) - days * 86400 ))" '$t | strftime("%Y-%m-%d")')"
-  jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
   eff="$(compliance_eff)"; tj="$(compliance_team_journal)"
   "$SELF" journal export --since "$since" 2>/dev/null | compliance_write "$dir/journal.csv"
   compliance_verify | jq . | compliance_write "$dir/journal-verify.json"
@@ -202,7 +199,7 @@ compliance_evidence() {
   g="$(jq -c '[(.projects // {}) | to_entries[] | select(((.value.approvals.value // 0) | tonumber? // 0) >= 1 and (.value.ignored.value // false) != true) | .key]' <<<"$eff")"
   jq -cRs --argjson since "$(( $(date +%s) - days * 86400 ))" '
       def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
-      split("\n")[] | fromjson? | select(type == "object") | select((ts // 0) >= $since)' < "$jf" \
+      split("\n")[] | fromjson? | select(type == "object") | select((ts // 0) >= $since)' < <(audit_all journal) \
     | compliance_sample_from "$seed" "$size" "$tj" "$g" | compliance_write "$dir/sample.csv"
   ! declare -F change_evidence >/dev/null || extra="$(change_evidence "$dir" "$days")"
   {

@@ -60,6 +60,10 @@ the part in it by its hash.
 
 The app checks its log when it starts, and the result is one line under "Limits and keys" (`AuditLog.startCheck`).
 
+To bring several Macs together, each one runs `deploys audit export --logs --out <file>`: one file with its journal and
+its team journal, lines as written. `deploys audit import` checks both chains before it keeps either, and the imported
+approvals and deploys count in `audit gaps`, `audit approvals` and `deploys compliance`.
+
 `deploys audit import <file>` keeps a checked log on the Mac, and `deploys audit list` shows it together with the journal
 and the team journal (`--csv` for a spreadsheet; a cell that starts with `=`, `+`, `-` or `@` is quoted so no formula
 runs).

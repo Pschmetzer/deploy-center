@@ -64,6 +64,11 @@ Teils über ihren Hash darin.
 
 Die App prüft ihr Log beim Start; das Ergebnis steht als eine Zeile unter „Limits und Schlüssel“ (`AuditLog.startCheck`).
 
+Um mehrere Macs zusammenzuführen, führt jeder `deploys audit export --logs --out <datei>` aus: eine Datei mit seinem
+Journal und seinem Team-Journal, die Zeilen wie geschrieben. `deploys audit import` prüft beide Ketten, bevor es eine
+davon behält; die importierten Freigaben und Deploys zählen bei `audit gaps`, `audit approvals` und
+`deploys compliance`.
+
 `deploys audit import <datei>` legt ein geprüftes Log auf dem Mac ab, und `deploys audit list` zeigt es zusammen mit dem
 Journal und dem Team-Journal (`--csv` für eine Tabelle; eine Zelle, die mit `=`, `+`, `-` oder `@` beginnt, wird
 markiert, damit keine Formel läuft).
