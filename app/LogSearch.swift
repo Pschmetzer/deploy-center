@@ -259,6 +259,7 @@ struct LogSearchView: View {
                 if let readAt {
                     Divider()
                     Text(L("Read at \(uiTime(readAt))", "Gelesen um \(uiTime(readAt))")
+                         + " · " + L("last \(Self.linesPerProject) lines per project", "letzte \(Self.linesPerProject) Zeilen je Projekt")
                          + (unreadable > 0 ? " · " + L("\(plural(unreadable, "log", "logs")) could not be read", "\(plural(unreadable, "Log", "Logs")) nicht lesbar") : ""))
                         .font(.caption).foregroundStyle(unreadable > 0 ? Color.warningText : Color.secondary).padding(8)
                 }
@@ -268,6 +269,9 @@ struct LogSearchView: View {
         .task { searchFocused = true; await load() }
         .sheet(item: $opened) { o in BuildLog(store: store, item: o.item, line: o.line) }
     }
+
+    /// How much of each log is read; the footer says it, so "Nothing found." is not taken for the whole log.
+    static let linesPerProject = 2000
 
     private func load() async {
         var got: [(project: String, text: String)] = [], from: [Item] = []
@@ -281,7 +285,7 @@ struct LogSearchView: View {
             let key = "\(i.platform.cli)|\(i.id)", stamp = LogCache.stamp(latestId: i.latestId, lastAt: i.lastAt)
             if let t = LogCache.text(key, stamp: stamp) {
                 got.append((i.name, t)); from.append(i)
-            } else if let d = try? await Tool.run([i.platform.cli, "logs", i.id, "200"]), let t = String(data: d, encoding: .utf8) {
+            } else if let d = try? await Tool.run([i.platform.cli, "logs", i.id, "\(Self.linesPerProject)"]), let t = String(data: d, encoding: .utf8) {
                 LogCache.put(key, stamp: stamp, text: t)
                 got.append((i.name, t)); from.append(i)
             } else { bad += 1 }

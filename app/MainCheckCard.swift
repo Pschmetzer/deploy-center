@@ -3,6 +3,7 @@
 // one as suspects. A warning only, never a gate. "Check now" runs the typecheck on this Mac (heavy: only on a click).
 
 import SwiftUI
+import AppKit
 
 struct MainCheckEntry: Decodable, Equatable {
     struct Suspect: Decodable, Equatable { let pr: Int; let title: String }
@@ -47,6 +48,13 @@ enum MainCheck {
         }
         return (L("Checked.", "Geprüft."), false)
     }
+
+    /// The pull request's page, for a suspect. Nil when the repo name is not owner/name. Pure.
+    static func prURL(repo: String, pr: Int) -> URL? {
+        let parts = repo.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isLetter || $0.isNumber || "-_.".contains($0) } }) else { return nil }
+        return URL(string: "https://github.com/\(repo)/pull/\(pr)")
+    }
 }
 
 struct MainCheckCard: View {
@@ -70,7 +78,18 @@ struct MainCheckCard: View {
             ForEach((results ?? [:]).sorted { $0.key < $1.key }, id: \.key) { repo, e in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(Demo.mask(repo)) · " + (e.ok ? L("green", "grün") : L("red", "rot"))).font(.callout)
-                    if !e.ok { Text(MainCheck.suspects(e)).font(.caption).foregroundStyle(Color.warningText) }
+                    if !e.ok {
+                        if e.suspects.isEmpty { Text(MainCheck.suspects(e)).font(.caption).foregroundStyle(Color.warningText) }
+                        else {
+                            Text(L("Suspects:", "Verdächtige:")).font(.caption).foregroundStyle(Color.warningText)
+                            ForEach(e.suspects.prefix(5), id: \.pr) { s in
+                                if let url = MainCheck.prURL(repo: repo, pr: s.pr) { Link("#\(s.pr) \(s.title)", destination: url).font(.caption).lineLimit(1) }
+                                else { Text("#\(s.pr) \(s.title)").font(.caption).lineLimit(1) }
+                            }
+                        }
+                        Button(L("Copy the job", "Auftrag kopieren")) { Task { await copyJob(repo) } }
+                            .controlSize(.small).accessibilityHint(L("Copies the job for a fix to the clipboard", "Kopiert den Auftrag für einen Fix in die Zwischenablage"))
+                    }
                 }
                 .accessibilityElement(children: .contain)
             }
@@ -83,6 +102,17 @@ struct MainCheckCard: View {
     }
 
     private func load() async { results = MainCheck.parse(try? await Tool.run(["main-check", "status", "--json"], timeout: 30)) }
+
+    /// `deploys main-check prompt <repo>` onto the clipboard; a failure is said, not silent.
+    private func copyJob(_ repo: String) async {
+        note = nil
+        guard let data = try? await Tool.run(["main-check", "prompt", repo], timeout: 60), let text = String(data: data, encoding: .utf8),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            note = L("The job could not be made: deploys main-check prompt \(repo)", "Der Auftrag ließ sich nicht erstellen: deploys main-check prompt \(repo)"); return
+        }
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+        note = L("Job for \(repo) copied.", "Auftrag für \(repo) kopiert.")
+    }
 
     private func run(force: Bool = false) async {
         checking = true; note = nil; busy = false

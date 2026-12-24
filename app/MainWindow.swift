@@ -989,7 +989,7 @@ struct ContentView: View {
     /// No tabs for one provider, a segmented control for two or three, a menu from four on.
     @ViewBuilder private var tabPicker: some View {
         let keys = ProviderTab.shortcuts(tabs).values.sorted()
-        let hint = L("Projects · of them with changes waiting", "Projekte · davon mit wartenden Änderungen")
+        let hint = L("Projects with changes waiting", "Projekte mit wartenden Änderungen")
             + (keys.isEmpty ? "" : " (" + keys.map { "⌘\($0)" }.joined(separator: ", ") + ")")
             + "\n" + providers.compactMap(\.platform).map { Self.tabLabel(store, $0) }.joined(separator: "\n")
         switch tabLayout {

@@ -157,14 +157,28 @@ enum ProjectBudgets {
 struct ProjectBudgetEditor: View {
     let name: String
     var onSave: () -> Void = {}
-    @State private var value = 0.0
+    // The text is bound as a String and parsed on save: a number-format field only commits on Return or focus loss,
+    // and a click on "Save" does not take the focus away on the Mac, so the old value would be stored.
+    @State private var text = ""
+    /// Reads what the person typed in the interface's number format; empty or unreadable means no budget (0).
+    static func parseBudget(_ text: String, locale: Locale = uiLocale) -> Double {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return 0 }
+        let f = NumberFormatter(); f.locale = locale; f.numberStyle = .decimal
+        if let n = f.number(from: t)?.doubleValue, n.isFinite, n > 0 { return n }
+        return 0
+    }
+    private func save() { ProjectBudgets.set(name, Self.parseBudget(text)); onSave() }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L("Monthly budget for this project (0 = none)", "Monatsbudget für dieses Projekt (0 = keins)")).font(.caption)
-            TextField("0", value: $value, format: .currency(code: "USD").precision(.fractionLength(0...2)).locale(uiLocale))
-                .frame(width: 140).onSubmit { ProjectBudgets.set(name, value); onSave() }
-            Button(L("Save", "Sichern")) { ProjectBudgets.set(name, value); onSave() }
+            TextField("0", text: $text).frame(width: 140).onSubmit { save() }
+            Button(L("Save", "Sichern")) { save() }
         }
-        .padding(12).onAppear { value = ProjectBudgets.value(name: name) ?? 0 }
+        .padding(12).onAppear {
+            let v = ProjectBudgets.value(name: name) ?? 0
+            let f = NumberFormatter(); f.locale = uiLocale; f.numberStyle = .decimal; f.maximumFractionDigits = 2
+            text = v > 0 ? (f.string(from: NSNumber(value: v)) ?? "") : ""
+        }
     }
 }
