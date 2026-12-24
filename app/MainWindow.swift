@@ -626,6 +626,8 @@ struct ContentView: View {
             }
             .padding(20).frame(width: 400)
         }
+        .modifier(RepoDrop(unlinked: { store.observer ? [] : store.allItems.filter { !$0.deployable && $0.repo == nil && !store.isHidden($0) } },
+                           link: { i, repo in linkRepoText = repo; linkRepoError = nil; linkRepoItem = i }))
         .nightlyCard()
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
         .whatsNewSheet()
