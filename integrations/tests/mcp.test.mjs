@@ -1248,6 +1248,12 @@ r = await s.call("deploys_deploy", { project: "app-web" });
 check("a hidden project that cannot be read is not called up to date", !r.error && /could not check what is waiting/.test(s.asked.at(-1)?.message ?? ""),
   r.text + " | " + JSON.stringify(s.asked.at(-1)));
 s.stop();
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_NOTHING: "1", FAKE_ONE: "Error: rate limited" }, { elicit: yes });
+await s.init();
+r = await s.call("deploys_deploy", { project: "app-web" });
+check("nor one whose own read failed", !r.error && /could not check what is waiting/.test(s.asked.at(-1)?.message ?? ""),
+  r.text + " | " + JSON.stringify(s.asked.at(-1)));
+s.stop();
 
 // A name on two platforms is not guessed; a Render rollback goes to render.
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_RENDER_KEY: "true", FAKE_DUP: "1" }, { elicit: yes });

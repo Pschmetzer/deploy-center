@@ -55,7 +55,8 @@ case "\$*" in
   "vercel list --json"|"vercel json") cat "$tmp/vercel.json" ;;
   # One project by itself, ignored or not; FAKE_HIDDEN: it is left out of changed below. FAKE_ONE: the answer as given.
   "vercel json --one "*) [ -n "\${FAKE_ONE:-}" ] && { echo "\$FAKE_ONE"; exit 0; }
-    [ -n "\${FAKE_HIDDEN:-}" ] && jq --arg n "\$4" 'map(select(.name == \$n) | . + {headSha:"cccc333333333333333333333333333333333333"})' "$tmp/vercel.json" ;;
+    if [ -n "\${FAKE_HIDDEN:-}" ]; then jq --arg n "\$4" 'map(select(.name == \$n) | . + {headSha:"cccc333333333333333333333333333333333333"})' "$tmp/vercel.json"; else echo '[]'; fi ;;
+  "render json --one "*) echo '[]' ;;
   "render list --json"|"render json") cat "$tmp/render.json" ;;
   # As the real one: every provider that is on and set up. Render only with a key.
   "list --json") [ -n "\${FAKE_SLEEP:-}" ] && sleep "\$FAKE_SLEEP"

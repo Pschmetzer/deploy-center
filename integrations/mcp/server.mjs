@@ -3951,7 +3951,8 @@ async function waitingOf(name, platform) {
     } catch {
       rows = null;
     }
-    const own = Array.isArray(rows) ? rows.find((x) => x && x.name === name) : undefined;
+    if (!Array.isArray(rows)) return null; // the read failed or ran into its time limit
+    const own = rows.find((x) => x && x.name === name);
     // Its live deploy or branch head could not be read: not known to be up to date either.
     if (own && own.deployable && !own.paused && own.noRepo == null && (own.fetchError != null || (own.headSha == null && own.headAt == null)) && own.changed !== true) return null;
     hit = own?.changed === true ? own : undefined;
