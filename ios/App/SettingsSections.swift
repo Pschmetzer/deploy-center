@@ -362,7 +362,7 @@ extension SettingsView {
     func showExample(evening: Bool) {
         let c = counts(), asOf = (store.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
         let text = evening ? EveningSummary.text(live: c.live, waiting: c.waiting, failed: c.failed, asOf: asOf)
-                           : MorningSummary.text(waiting: c.waiting, failed: c.failed, asOf: asOf)
+                           : MorningSummary.text(waiting: c.waiting, failed: c.failed, asOf: asOf, closed: store.feed?.closed(at: Date()))
         example = text ?? L("Nothing waits and nothing failed: no summary would come now.", "Nichts wartet und nichts ist fehlgeschlagen: Jetzt käme kein Bericht.")
     }
     @ViewBuilder func quietWarning(_ minute: Int) -> some View {
