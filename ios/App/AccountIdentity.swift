@@ -41,8 +41,13 @@ enum AccountIdentity {
     static func domainProblem(_ a: Account, allowed: [String]?) -> String? {
         guard !domainAllowed(a.emailDomain, allowed: allowed) else { return nil }
         let d = a.emailDomain ?? L("no known address", "keine bekannte Adresse")
-        return L("\(a.host): this account (\(d)) is not a company account. Your organization allows only \((allowed ?? []).joined(separator: ", ")).",
-                 "\(a.host): dieses Konto (\(d)) ist kein Firmenkonto. Deine Organisation erlaubt nur \((allowed ?? []).joined(separator: ", ")).")
+        return L("\(a.host): this account (\(d)) is not a company account. Your organization allows only \((allowed ?? []).joined(separator: ", ")). Nothing of it is loaded.",
+                 "\(a.host): dieses Konto (\(d)) ist kein Firmenkonto. Deine Organisation erlaubt nur \((allowed ?? []).joined(separator: ", ")). Davon wird nichts geladen.")
+    }
+
+    /// The same for the address a host answered with; only its domain is looked at.
+    static func refusal(host: String, email: String?, allowed: [String]?) -> String? {
+        domainProblem(Account(host: host, login: "", emailDomain: domain(ofEmail: email)), allowed: allowed)
     }
 
     /// Another login than last time on a host: the hint (and an audit entry "identity.changed"), else nil.

@@ -362,6 +362,7 @@ struct ProjectList: View {
             FeedCard(store: store)
             OpenIncidentsRow(store: store)
             ClientOverview(store: store, query: $query)
+            ClientLockRow(store: store, search: search)
             WallModeOffer()
             AutopilotCard(store: store) { query = "is:pr" }
         }
@@ -840,9 +841,10 @@ struct ProjectList: View {
         case .render: if p.provider != .render { return false }
         }
         if onlyChanged && p.group == .live && !pins.contains(p.key) { return false }
+        let client = search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels())
+        if store.clientLocked(client, search) { return false }
         return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), center: CostLogic.center(p.name, in: store.feed?.costs?.centers),
-                                                client: search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels()),
-                                                alerts: store.alerts(of: p))
+                                                client: client, alerts: store.alerts(of: p))
     }
 }
 

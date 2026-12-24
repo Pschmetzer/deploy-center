@@ -35,7 +35,10 @@ extension PhoneStore {
     private func teamFolder(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo == nil ? p.rootDir : nil }
 
     /// The decision for <kind> on <p>, reading GitHub (a cancel only with what was read before). Says and records nothing.
-    func gate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil) async -> DeployGate.Outcome {
+    /// <checkLog>: a change is about to be made or shown, so the audit log is tried (it writes a file as large as the
+    /// log: not for the badges and background questions).
+    func gate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil,
+              checkLog: Bool = false) async -> DeployGate.Outcome {
         let token = token(.github) ?? ""
         let gh = GitHub(token: token)
         let input = gateInput(p, kind, sha: sha, count: count, message: message)
@@ -53,6 +56,7 @@ extension PhoneStore {
         } else { team = .none }
         var i = input
         i.team = team
+        if checkLog { i.auditUnwritable = !AuditTrail.writable() }
         // No request for a cancel: the approvals are never asked (Policy needs none), the login only from before.
         if kind == .cancel { return DeployGate.decide(i) }
         if i.login == nil, !token.isEmpty, let l = await ApprovalFetch.me(gh).0 {
@@ -65,6 +69,7 @@ extension PhoneStore {
     /// For the page "Policy": the gate's input with the team file as it reads now. The demo shows its made-up company.
     func policyInput(_ p: PhoneProject) async -> DeployGate.Input {
         var i = gateInput(p, .deploy, sha: p.foreignRepo ? nil : p.headSha, count: 1, message: nil)
+        i.auditUnwritable = !AuditTrail.writable()
         if demo {
             i.managed = ManagedConfig.read(DemoEnterprise.managed)
             i.team = .found(Data(DemoEnterprise.teamFile.utf8))
@@ -109,7 +114,7 @@ extension PhoneStore {
             if offline { blockers.append(L("This iPhone is offline.", "Dieses iPhone ist offline.")) }
             if let why = Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil) { blockers.append(why) }
             if let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { blockers.append(b.text) }
-            outcome = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha)
+            outcome = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha, checkLog: true)
         }
         if running[p.key] != nil || p.building { blockers.append(L("A build of this project is running.", "Ein Build dieses Projekts läuft.")) }
         return PolicyPreview.simulation(blockers: blockers, gate: outcome, project: p.name, shown: p.shownName)
@@ -119,7 +124,7 @@ extension PhoneStore {
     /// writes the refusal with its codes to the audit log, and returns nil: nothing may start then.
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil,
                   quiet: Bool = false) async -> DeployGate.Outcome? {
-        let o = await gate(p, kind, sha: sha, count: count, message: message)
+        let o = await gate(p, kind, sha: sha, count: count, message: message, checkLog: true)
         let current = token(.github) ?? ""
         let at = Date(), by = GateCache.login.flatMap { !current.isEmpty && $0.token == current ? $0.login : nil }
         gateLocks[p.key] = o.allowed ? nil : o
@@ -179,7 +184,7 @@ extension PhoneStore {
     /// nobody is asked for Face ID for it. Writes nothing to the audit log; the tap runs the gate again.
     func precheckDeploy(_ p: PhoneProject) async {
         guard !demo, !offline, running[p.key] == nil else { return }
-        let o = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha)
+        let o = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha, checkLog: true)
         gateLocks[p.key] = o.allowed ? nil : o
     }
 }

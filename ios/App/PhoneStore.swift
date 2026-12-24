@@ -159,6 +159,8 @@ final class PhoneStore: ObservableObject {
     func alerts(of p: PhoneProject) -> SupplyChain.Alerts? { p.repo.flatMap { alertsByRepo[$0]?.counts } }
     /// Whether approvals are missing, by project key and commit, for the badge (PhoneStoreGate.approvalsOpen).
     var approvalsSeen: [String: (open: Bool, at: Date)] = [:]
+    /// The sensitive clients opened with Face ID in this session, in lower case (TenantViews.swift).
+    @Published var openedClients: Set<String> = []
     /// The page "Waiting for your approval" (ApprovalInboxView.swift).
     @Published var inbox = ApprovalInboxState()
 
@@ -205,7 +207,19 @@ final class PhoneStore: ObservableObject {
         guard let l = linked, !ignoreLink, Self.linkRefusal == nil else { return nil }
         let v: String
         switch k { case .vercel: v = l.vercel; case .vercelTeam: v = l.vercelTeam; case .render: v = l.render; case .github: v = l.github }
-        return v.isEmpty ? nil : v
+        // A key reported as leaked stays unused, also when the Mac still delivers it.
+        let leaked = UserDefaults.standard.stringArray(forKey: KeyPolicy.leakedKey) ?? []
+        return v.isEmpty || (!leaked.isEmpty && KeyPolicy.isLeaked(k.rawValue, v, marks: leaked)) ? nil : v
+    }
+    /// "This key might be known": off this device, and the same key from the Mac is not used either.
+    /// True when the Mac still delivers that very key.
+    func dropLeakedKey(_ k: TokenKey) -> Bool {
+        guard let leaked = token(k) else { return false }
+        let fromMac = linkedToken(k).map(KeyPolicy.fingerprint) == KeyPolicy.fingerprint(leaked)
+        let d = UserDefaults.standard
+        d.set((d.stringArray(forKey: KeyPolicy.leakedKey) ?? []) + [KeyPolicy.leakedMark(k.rawValue, leaked)], forKey: KeyPolicy.leakedKey)
+        setOwnToken(k, "")
+        return fromMac
     }
     /// Why the MDM keeps the Mac's iCloud keys off this iPhone (allowMacLink, allowLinkedKeys), or nil.
     static var linkRefusal: String? { let m = ManagedConfig.current; return m.refusal(.linkMac) ?? m.refusal(.linkedKeys) }
@@ -443,12 +457,20 @@ final class PhoneStore: ObservableObject {
         var notes: [String] = []
         var teamNote: String? = nil
         var error: Error? = nil
+        /// Why the MDM's allowedEmailDomains keeps this account out; nothing of it was read.
+        var refusal: String? = nil
     }
 
     func loadVercel(_ v: String?) async -> ProviderLoad? {
         guard let v else { return nil }
         var out = ProviderLoad(provider: .vercel)
         do {
+            let allowed = ManagedConfig.current.allowedEmailDomains
+            if allowed?.isEmpty == false {
+                let email = try await Vercel(token: v, team: nil).email()
+                out.refusal = AccountIdentity.refusal(host: "Vercel", email: email, allowed: allowed)
+                if out.refusal != nil { return out }
+            }
             teamCache = nil   // a new load may follow a new team; the polls in between reuse it
             let team = try await vercelTeam(v)
             if team.id == nil && team.teams > 1 {
@@ -465,6 +487,12 @@ final class PhoneStore: ObservableObject {
         guard let r else { return nil }
         var out = ProviderLoad(provider: .render)
         do {
+            let allowed = ManagedConfig.current.allowedEmailDomains
+            if allowed?.isEmpty == false {
+                let email = try await Render(key: r).email()
+                out.refusal = AccountIdentity.refusal(host: "Render", email: email, allowed: allowed)
+                if out.refusal != nil { return out }
+            }
             let x = try await Render(key: r).projects()
             out.list = x.list; out.notes = x.notes
         } catch { out.error = error }
@@ -490,6 +518,8 @@ final class PhoneStore: ObservableObject {
         async let vercelLoad = loadVercel(token(.vercel))
         async let renderLoad = loadRender(token(.render))
         for l in [await vercelLoad, await renderLoad].compactMap({ $0 }) {
+            // Not "failed": the last rows of a refused account go too.
+            if let why = l.refusal { errs.append(why); continue }
             configured.insert(l.provider.rawValue)
             if let t = l.teamNote { errs.append(t) }
             if let e = l.error { note(l.provider, e); continue }

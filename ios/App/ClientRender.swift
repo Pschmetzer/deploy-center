@@ -37,6 +37,9 @@ struct Render {
             + (n.map { " · " + plural($0, ("service", "Dienst"), ("services", "Dienste"), atLeast: $0 == 100) } ?? "")
     }
 
+    /// The key's user's address, for the MDM's allowedEmailDomains only: never shown or kept.
+    func email() async throws -> String? { (try await http.get("/users") as? JSON)?.str("email") }
+
     /// The workspaces of the key (ideas 74 A9), to pick one per account.
     struct Owner: Equatable { var id: String; var name: String; var type: String? }
     static func ownerList(_ list: [JSON]?) -> [Owner] {

@@ -44,8 +44,13 @@ struct KeyCareView: View {
                             isPresented: Binding(get: { suspect != nil }, set: { if !$0 { suspect = nil } }),
                             titleVisibility: .visible, presenting: suspect) { k in
             Button(L("Delete and open the host", "Löschen und Anbieter öffnen"), role: .destructive) {
-                store.setOwnToken(k, "")
+                if store.dropLeakedKey(k) {
+                    store.say(L("The Mac still delivers the same \(Self.host(k)) key. This device no longer uses it. Revoke it at \(Self.host(k)) and give the Mac a new one.",
+                                "Der Mac liefert noch denselben \(Self.host(k))-Schlüssel. Dieses Gerät benutzt ihn nicht mehr. Widerrufe ihn bei \(Self.host(k)) und gib dem Mac einen neuen."),
+                              error: true)
+                }
                 KeyHealth.forget(k.rawValue)
+                Task { await store.reload() }
                 if let u = Self.revokePage(k) { openURL(u) }
                 suspect = nil
             }
