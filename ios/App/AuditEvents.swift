@@ -56,7 +56,6 @@ extension AuditLog {
         Entry(at: at, event: .observerChanged, platform: "iPhone", name: "", detail: "Observer mode \(on ? "on" : "off") (\(from))")
     }
 
-    /// Item 330: the app lock or strict protection switched; switching one off is said plainly.
     /// A key set, swapped or removed on this phone, named by fingerprint only; nil when it stayed the same.
     static func keyChanged(platform: String, old: String?, new: String, at: Date) -> Entry? {
         func mark(_ v: String) -> String? {
@@ -71,6 +70,7 @@ extension AuditLog {
         }
     }
 
+    /// Item 330: the app lock or strict protection switched; switching one off is said plainly.
     static func lockChanged(_ what: String, on: Bool, at: Date) -> Entry {
         Entry(at: at, event: .lockChanged, platform: "iPhone", name: "", detail: "\(what) \(on ? "on" : "OFF")")
     }

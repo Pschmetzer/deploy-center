@@ -963,9 +963,11 @@ final class PhoneStore: ObservableObject, DeployStage {
             Haptics.play(.rollback)
             IncidentStore.record(.rollback, project: p.key, text: L("Rollout aborted", "Rollout abgebrochen"))
             let back = RollbackTarget(id: live, sha: c.sha)
-            do { try await v.rollback(p, to: live) } catch {
-                if deployMayHaveStarted(error) { runUnclear(p, sha: c.sha, detail: "Rollout abort: the answer got lost") }
-                throw error
+            do { try await v.rollback(p, to: live) } catch let e where deployMayHaveStarted(e) {
+                runUnclear(p, sha: c.sha, detail: "Rollout abort: the answer got lost")
+                say(L("Unclear whether the rollback of \(p.shownName) started. Check its history first.",
+                      "Unklar, ob der Rollback von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, reload: true)
+                return
             }
             rollbackSent(p, to: back)
             say(L("\(p.shownName): rollout aborted, all visitors go back to the deploy before.",

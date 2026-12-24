@@ -9,9 +9,9 @@ old key once the new one works**.
 On the iPhone the screens are under *Settings → Limits and keys → Key care*: the keys with where they came from and a
 fingerprint, *Copy inventory*, *Share end dates*, the access review, a name for a new key, the guided rotation,
 *This key might be known* and the checklist to hand a device in. The sign-in with a code, the warnings at each end-date
-step, the SSO link, the audit-log entries for keys and the MDM keys below (except `allowLinkedKeys` and `allowKeyEdit`) are in the app's logic and its tests
-(`KeyPolicy.swift`, `DeviceFlow.swift`, `GitHubSSO.swift`, `AuditLog.swift`, `ManagedConfig.swift`) and come to the
-screens in a later version.
+step, the SSO link and the MDM keys below (except `allowLinkedKeys` and `allowKeyEdit`) are in the app's logic and its
+tests (`KeyPolicy.swift`, `DeviceFlow.swift`, `GitHubSSO.swift`, `ManagedConfig.swift`) and come to the screens in a
+later version.
 
 ## Where keys live
 

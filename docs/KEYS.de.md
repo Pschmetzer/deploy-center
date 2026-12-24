@@ -11,9 +11,9 @@ widerrufen, sobald der neue geht**.
 Auf dem iPhone stehen die Bildschirme unter *Einstellungen → Limits und Schlüssel → Schlüsselpflege*: die Schlüssel mit
 Herkunft und Fingerabdruck, *Inventar kopieren*, *Enddaten teilen*, die Zugriffsprüfung, ein Name für einen neuen
 Schlüssel, der geführte Wechsel, *Schlüssel könnte bekannt sein* und die Checkliste zum Abgeben eines Geräts. Die
-Anmeldung mit einem Code, die Warnungen je Ablaufstufe, der SSO-Link, die Audit-Log-Einträge für Schlüssel und die
-MDM-Schlüssel unten (außer `allowLinkedKeys` und `allowKeyEdit`) stehen in der Logik der App und ihren Tests (`KeyPolicy.swift`, `DeviceFlow.swift`,
-`GitHubSSO.swift`, `AuditLog.swift`, `ManagedConfig.swift`) und kommen in einer späteren Version auf die Bildschirme.
+Anmeldung mit einem Code, die Warnungen je Ablaufstufe, der SSO-Link und die MDM-Schlüssel unten (außer
+`allowLinkedKeys` und `allowKeyEdit`) stehen in der Logik der App und ihren Tests (`KeyPolicy.swift`,
+`DeviceFlow.swift`, `GitHubSSO.swift`, `ManagedConfig.swift`) und kommen in einer späteren Version auf die Bildschirme.
 
 ## Wo Schlüssel liegen
 
