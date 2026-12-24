@@ -930,7 +930,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_CODEX_WAIT` | seconds `codex fix-all` waits for a running bug scan (default 7200) |
 | `DEPLOYS_QUEUE_WAIT` | seconds a session that was ended waits for its place in the archive queue (default 30) |
 | `DEPLOYS_GIT_FETCH_SECS` | seconds `deploys clean` waits for one `git fetch` (default 120) |
-| `DEPLOYS_PERF_CACHE_SECS` | seconds `perf status --json` reuses its last answer (default 5, 0 in test runs; 0 turns the cache off) |
+| `DEPLOYS_PERF_CACHE_SECS` | seconds `perf status --json` reuses its last answer (default 10, 0 in test runs; 0 turns the cache off) |
 | `DEPLOYS_CHROME_DIR` | the Chrome folder `deploys logins` reads cookie names and expiry dates from (default `~/Library/Application Support/Google/Chrome`) |
 | `DEPLOYS_JOURNAL` | the deploy journal file (default: the app's, on Linux in the config folder) |
 | `DEPLOYS_NOTIFY` | `0`: no macOS notifications from autofix and guard |
