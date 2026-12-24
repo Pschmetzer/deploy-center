@@ -123,6 +123,9 @@ struct GuardSettings: View {
             HStack {
                 Button(L("Test (changes nothing)", "Testen (ändert nichts)")) { Task { await run(["guard", "--dry-run"], show: true) } }
                     .disabled(busy)
+                Button(L("Last 30 days", "Letzte 30 Tage")) { Task { await run(["guard", "report", "--days", "30"], show: true) } }
+                    .disabled(busy)
+                    .help(L("How often the guard stepped in, and where.", "Wie oft der Wächter eingegriffen hat, und wo."))
                 if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
@@ -187,8 +190,8 @@ struct GuardSettings: View {
             job.failed = false
         } catch { job.message = LogTools.maskSecrets(error.localizedDescription); job.failed = true }
         await reload()
-        // A test run changes nothing; allow, revoke and the schedule do.
-        guard !args.contains("--dry-run") else { return }
+        // A test run and the report change nothing; allow, revoke and the schedule do.
+        guard !args.contains("--dry-run"), !args.contains("report") else { return }
         // The window's "allowed until" badges at once, not at the next refresh.
         await store.loadAgentStatus()
         await withTaskGroup(of: Void.self) { g in
