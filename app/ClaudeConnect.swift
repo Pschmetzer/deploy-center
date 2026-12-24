@@ -446,11 +446,7 @@ final class ClaudeLink: ObservableObject {
         }
         // The switch shows what Claude's files say, not a preference that may be older (a reset,
         // or a connection made by the plugin or the CLI).
-        // Both connected: "on" only when both allow, so a later reconnect never widens what one of them may do.
-        if desktop == .connected || code == .connected {
-            let allows = (desktop != .connected || desktopAllows) && (code != .connected || codeAllows)
-            UserDefaults.standard.set(allows, forKey: "claudeAllowDeploy")
-        }
+        if let allows = allowsNow { UserDefaults.standard.set(allows, forKey: "claudeAllowDeploy") }
 
         autofix = try? await Tool.json(["autofix", "status"], as: AutofixReport.self, timeout: 20)
         autofixRead = autofix != nil
@@ -550,10 +546,20 @@ final class ClaudeLink: ObservableObject {
         failed || (desktopConnected && desktopAllows) || (codeConnected && codeAllows)
     }
 
+    /// The connections that may deploy, by name.
+    var allowedIn: [String] {
+        (desktop == .connected && desktopAllows ? ["Claude Desktop"] : []) + (code == .connected && codeAllows ? ["Claude Code"] : [])
+    }
+    /// What the switch must show: on while any connection may deploy. nil: nothing is connected, the choice stays.
+    var allowsNow: Bool? { desktop == .connected || code == .connected ? !allowedIn.isEmpty : nil }
+
     /// The switch, written into whatever is connected.
     func applyAllowDeploy(_ on: Bool) async {
         if desktop == .connected && desktopAllows != on { await connectDesktop(allowDeploy: on) }
-        if code == .connected && codeAllows != on && cli != nil { await connectCode(allowDeploy: on) }
+        if code == .connected && codeAllows != on {
+            if cli != nil { await connectCode(allowDeploy: on) }
+            else { say(L("Claude Code was not changed: the claude CLI was not found.", "Claude Code wurde nicht geändert: Die claude-CLI wurde nicht gefunden."), failed: true) }
+        }
     }
 
     private func describe(_ error: Error) -> String {
@@ -606,6 +612,10 @@ struct ClaudeSettings: View {
                         "Claude kann ein Produktions-Deploy oder einen Rollback eines Projekts starten. Es fragt vor jedem; ein Deploy kostet Build-Minuten und ändert, was live ist."),
                       systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(Color.warningText)
+                if !link.allowedIn.isEmpty {
+                    Text(L("Allowed now in: \(link.allowedIn.joined(separator: ", "))", "Gerade erlaubt in: \(link.allowedIn.joined(separator: ", "))"))
+                        .font(.caption).foregroundStyle(Color.warningText)
+                }
             }
 
             if let m = link.message {
@@ -627,12 +637,12 @@ struct ClaudeSettings: View {
         .alert(L("Let Claude deploy?", "Claude deployen lassen?"), isPresented: $askAllow) {
             Button(L("Allow", "Erlauben"), role: .destructive) {
                 // Production rights for Claude: the owner check like every other step of this kind (IDEEN-11 208),
-                // and the switch stays off when writing the config failed (IDEEN-11 190).
+                // and the switch then shows what was written: on while either of the two allows.
                 Task {
                     guard await OwnerCheck.confirm(L("let Claude deploy", "Claude deployen lassen")) else { return }
                     allowDeploy = true
                     await link.applyAllowDeploy(true)
-                    if link.failed { allowDeploy = false }
+                    allowDeploy = link.allowsNow ?? !link.failed
                 }
             }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
