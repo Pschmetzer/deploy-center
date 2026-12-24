@@ -253,7 +253,7 @@ Nicht jede Plattform lässt eine API einen Build aus einem Commit starten. Die P
 | Provider | `deploy` ist | Abgelehnt |
 |---|---|---|
 | `fly` | ein Neustart der gestarteten Maschinen auf ihrem aktuellen Image | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
-| `railway` | `serviceInstanceRedeploy` des neuesten Deployments | `--sha`, `--preview`, `--no-cache`, `off` |
+| `railway` | `serviceInstanceDeployV2` mit dem neuesten Commit des Branches (oder `--sha`); ohne Repository ein Redeploy des neuesten Deployments | `--preview`, `--no-cache`, `off` |
 | `heroku` | ein Neustart der Dynos (eine Deploy-ID ist eine Release-ID; `status` sieht auch auf die Dynos) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` |
 | `firebase` | die neueste fertige Version freigeben, die neuer ist als die live | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | ein Redeploy des Dienstes mit seiner aktuellen Definition | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` bricht einen noch laufenden Deploy ab; `logs` liest das Build-Log, `--runtime` das Dienst-Log) |

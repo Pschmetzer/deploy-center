@@ -75,7 +75,7 @@ x_freeze_breaches_main() {
   [ -z "$probs" ] || die "$file has problems (deploys team validate):
 $probs"
   fz="$(fb_freezes "$f")" || exit 1
-  now="$(fb_now)"; jf="$(journal_file)"
+  now="$(fb_now)"; jf="$(journal_all_file)"
   r="$( { [ -s "$jf" ] && cat "$jf" || true; } | jq -R 'try fromjson catch null' | jq -s -c --argjson fz "$fz" \
         --argjson names "$(jq -c '.projects // {} | keys' <<<"$f")" --argjson since "$((now - days * 86400))" --argjson until "$now" \
         "$FREEZE_BREACH_JQ")" || die "the journal could not be read"

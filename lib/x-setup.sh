@@ -44,7 +44,7 @@ setup_steps() {
   if [ "$g" = true ]; then setup_row guard "done" "The guard" "turns auto-deploy off again every 30 minutes where someone turned it on"
   else setup_row guard todo "The guard" "off: a teammate or a dashboard click can turn auto-deploy on again unnoticed" "deploys guard schedule on"; fi
   # 5. a first deploy by hand
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   # one jq, no pipe: grep -q would end jq with SIGPIPE, and pipefail made it "nothing went live"
   if [ -s "$jf" ] && jq -Rne 'any(inputs | fromjson? | objects; (.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "forced"
       or (.result == "other" and (.detail // "" | tostring | startswith("Started")))))' "$jf" >/dev/null 2>&1; then

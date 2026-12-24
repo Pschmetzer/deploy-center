@@ -580,7 +580,7 @@ vercel_status() {
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
   local d; d="$(vercel_call "/v13/deployments/${2:?deployment id}")" || return
   printf '%s' "$d" | jq -r "$VERCEL_PHASE$VERCEL_CHECKS"'if (.id // .uid) == null then error("Vercel: no deployment in the answer") else
-        vraw as $r | "\(.id // .uid)\t\(vline((.readyState // .status) | vphase // "") | if $r == "STAGED" then sub("\tREADY"; "\tSTAGED") else . end)" end' || return
+        vraw as $r | "\(.id // .uid)\t\(vline((.readyState // .status) | vphase // "") | if $r == "STAGED" and vheld == "" then sub("\tREADY"; "\tSTAGED") else . end)" end' || return
   vercel_blocked_note <<< "$d"
 }
 

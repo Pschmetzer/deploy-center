@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/teamwindow.sh — what holds a deploy back by time and history: requireRollbackPlan, the shared freeze and window of
 # deploy-center.json, and a shared file that cannot be read. Sourced by lib/team.sh (moved out of it for its line ceiling). Uses team_now, team_effective,
-# team_on, die, journal_add, journal_file, is_provider, now_parts.
+# team_on, die, journal_add, journal_all_file, is_provider, now_parts.
 
 # team_unread_gate <platform> <project> <owner/repo> <effective JSON>: a shared file that was never read well (broken, rate
 # limit, no access) leaves approvals, observers and freezes unknown: refused; --force goes past it, journaled. Counted are
@@ -37,7 +37,7 @@ team_live_deploy() {
 # to (no older than N days with a number): in the journal, else the one live at the host (a new Mac, a colleague, or a
 # start from the terminal, which the journal only has as started). team_rollback_target <project> [<days>]: its time.
 team_rollback_target() {
-  local f; f="$(journal_file 2>/dev/null)"; [ -s "$f" ] || return 0
+  local f; f="$(journal_all_file 2>/dev/null)"; [ -s "$f" ] || return 0
   jq -Rrn --arg n "$1" --arg d "${2:-}" --argjson now "$(team_now)" '[inputs | fromjson? | select(type == "object" and .name == $n
       and (.result == "live" or .result == "rollback")) | .at | strings | select(test("^[0-9]{4}-"))] | sort | last // empty
     | select($d == "" or (((sub("\\.[0-9]+"; "") | fromdateiso8601? // 0)) >= $now - (($d | tonumber) * 86400)))' "$f" 2>/dev/null

@@ -80,7 +80,7 @@ x_besttime_main() {
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [ "${#min}" -le 6 ] || die_usage "--min: too large"
   local tz=""
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   if [ -f "$WINDOW" ]; then
     win="$(jq -c 'select(type == "object")' "$WINDOW" 2>/dev/null)" || win=""
     if [ -z "$win" ]; then echo "Warning: $WINDOW could not be read; the deploy window is left out" >&2; win=null

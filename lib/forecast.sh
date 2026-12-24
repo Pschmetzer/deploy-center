@@ -60,7 +60,7 @@ forecast_main() {
   declare -F budget_spent >/dev/null || load_savings
   spent="$(budget_spent | jq -c '.spentUsd')"; [ -n "$spent" ] || spent=null
   limit=null; [ ! -f "$BUDGET" ] || limit="$(jq -c '.monthlyUsd | numbers' "$BUDGET" 2>/dev/null)" || die "$BUDGET could not be read (not JSON): fix it or set the budget again (deploys budget set 50)"; [ -n "$limit" ] || limit=null
-  j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
+  j="$(journal_all_file)"; [ -f "$j" ] || j=/dev/null
   out="$(forecast_from "$(date +%s)" "$spent" "$limit" "$warn" < "$j")"
   if [ "${json:-0}" = 1 ]; then echo "$out" | jq .; else echo "$out" | forecast_print; fi
   [ "$(echo "$out" | jq -r '.warning // ""')" != over ] || exit 1

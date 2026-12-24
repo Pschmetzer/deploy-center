@@ -75,7 +75,7 @@ x_project_hygiene_main() {
   o="$(owners_load)"
   eff="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null)" || eff=""
   jq -e 'type == "object"' >/dev/null 2>&1 <<<"$eff" || eff='{}'
-  local jf; jf="$(journal_file)"
+  local jf; jf="$(journal_all_file)"
   r="$( { [ ! -s "$jf" ] || cat "$jf"; } | project_hygiene_from "$(date +%s)" "$days" "$fdays" "$o" "$eff")" || die "the journal could not be read"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$r"; else project_hygiene_text <<<"$r"; fi
   if [ -n "$min" ] && [ "$(jq -r '.score' <<<"$r")" -lt "$min" ]; then return 1; fi

@@ -159,7 +159,8 @@ where the provider has one, and `list` is `json` where it has no `<p>_cli_list`.
 not have is refused with the list of its commands; `deploys --help` lists them for every
 provider that is on, from the same functions (so a provider's own command, like
 `cloudflare_cli_selftest`, shows up there by being defined). `<p>_setup_hint` (optional) is the
-next step `deploys providers enable <p>` prints while the provider is not set up. `<p> json` adds the branch heads and the
+next step `deploys providers enable <p>` prints while the provider is not set up; `<p>_notice` (optional) is
+printed on every enable (a host that is ending). `<p> json` adds the branch heads and the
 `changed` rule to `<p>_json`. `--json` turns `<p> list` into `<p> json` and `<p> deploy` into
 `<p> deploy-json`. Every older spelling keeps working (`vercel json`, `render deploy-json`, and
 `"$0" "$1" deploy-json` from autofix).
@@ -251,7 +252,7 @@ Not every platform lets an API start a build from a commit. The providers for su
 | Provider | `deploy` is | Refused |
 |---|---|---|
 | `fly` | a restart of the started machines on their current image (a start of the stopped ones when none runs); `--group <process group>` limits it to one group, `FLY_WAIT_SECS` (1 to 600, default 60) is how long each machine may take to start again; a started machine with a critical health check counts as failed | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
-| `railway` | `serviceInstanceRedeploy` of the newest deployment | `--sha`, `--preview`, `--no-cache`, `off` |
+| `railway` | `serviceInstanceDeployV2` of the branch's newest commit (or `--sha`); a redeploy of the newest deployment when the service has no repository | `--preview`, `--no-cache`, `off` |
 | `heroku` | a restart of the dynos (a deploy id is a release id; `status` also looks at the dynos) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` |
 | `firebase` | releasing the newest finished version that is newer than the live one and was live before | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | a redeploy of the service with its current definition | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` stops a deployment that is still being made; `logs` reads the build log, `--runtime` the service log) |

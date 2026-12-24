@@ -245,7 +245,7 @@ change_evidence() {
   change_breakglass_from "$(change_entries)" "$(date +%s)" 48 | jq --argjson s "$s" 'map(select(.at >= $s or .open))' \
     | { if declare -F af_mask >/dev/null; then af_mask; else cat; fi; } | compliance_write "$d/breakglass.json" && echo breakglass.json
   change_tickets_from "$(change_since "$days")" | jq . | compliance_write "$d/tickets.json" && echo tickets.json
-  change_rollbacks_from "$s" < "$(f="$(journal_file 2>/dev/null)"; [ -s "$f" ] && echo "$f" || echo /dev/null)" | jq . | compliance_write "$d/rollbacks.json" && echo rollbacks.json
+  change_rollbacks_from "$s" < "$(f="$(journal_all_file 2>/dev/null)"; [ -s "$f" ] && echo "$f" || echo /dev/null)" | jq . | compliance_write "$d/rollbacks.json" && echo rollbacks.json
   # Each of these is its own command; one that is missing or has nothing to read leaves its file out.
   change_evidence_one "$d/freeze-breaches.json" freeze-breaches --days "$days" --json --exit-zero
   change_evidence_one "$d/access-review.json" keys review --json --exit-zero

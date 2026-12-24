@@ -65,7 +65,7 @@ pbudget_status() {
     declare -F budget_spent >/dev/null || load_savings
     spent="$(budget_spent 2>/dev/null | jq -c '.spentUsd' 2>/dev/null)" || spent=""; [ -n "$spent" ] || spent=null
     limit=null
-    j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
+    j="$(journal_all_file)"; [ -f "$j" ] || j=/dev/null
     f="$(forecast_from "$(date +%s)" "$spent" "$limit" "$warn" < "$j")" || die "Could not read the journal"
     rows="$(pbudget_rows "$(pbudget_load)" "$f" "$warn")" || die "Could not read the project budgets"
   fi

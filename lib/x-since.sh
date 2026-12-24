@@ -59,7 +59,7 @@ x_since_main() {
     case "$from" in ''|0) from=$((now - 86400)) ;; esac
     [ "$from" -le "$now" ] || from=$((now - 86400))   # a mark in the future (a clock that jumped) counts as none
   fi
-  jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
   out="$(since_from "$from" "$now" < "$jf")" || die "Could not read the journal"
   fail='[]'
   if declare -F failing_from >/dev/null; then fail="$(failing_from "$now" < "$jf" 2>/dev/null | jq -c '[.projects[].project]' 2>/dev/null)" || fail='[]'; fi

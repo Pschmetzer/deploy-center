@@ -45,7 +45,7 @@ x_footprint_main() {
   done
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [[ "$k" =~ ^[0-9]{1,4}(\.[0-9]{1,6})?$ ]] && [[ "$g" =~ ^[0-9]{1,5}(\.[0-9]{1,3})?$ ]] || die_usage "DEPLOYS_KWH_PER_MIN and DEPLOYS_G_CO2_PER_KWH take plain numbers"
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(set -o pipefail; insights_window "$now" "$days" < "$jf" | footprint_from "$now" "$days" "$k" "$g" "$project")" || die "Could not read the journal"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else footprint_print <<<"$out"; fi
 }

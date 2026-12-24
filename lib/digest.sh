@@ -162,7 +162,7 @@ digest_main() {
     [ "$fmt" != json ] || json=1
     OWNERS_MIN_GROUP="$kmin" owners_digest "$days"; return $?
   fi
-  jf="$(journal_file)"; now="$(date +%s)"
+  jf="$(journal_all_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(digest_from "$now" "$days" < "$jf")"; else out="$(digest_from "$now" "$days" < /dev/null)"; fi
   # The approvals of the team (lib/team.sh writes team-journal.jsonl): approved, forced, asked, and by whom.
   if [ -n "${TEAM_JOURNAL:-}" ] && [ -s "$TEAM_JOURNAL" ]; then

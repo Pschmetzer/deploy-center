@@ -59,7 +59,7 @@ x_quiet_hours_main() {
   done
   [ ! -f "${WINDOW:-}" ] || tz="$(jq -r '.tz // empty | strings' "$WINDOW" 2>/dev/null)" || tz=""
   case "$tz" in *[!A-Za-z0-9/_+-]*) tz="" ;; esac
-  j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
+  j="$(journal_all_file)"; [ -f "$j" ] || j=/dev/null
   if [ -n "$tz" ]; then out="$(TZ="$tz" quiet_hours_from "$(date +%s)" "$days" "$min" < "$j")"
   else out="$(quiet_hours_from "$(date +%s)" "$days" "$min" < "$j")"; fi
   [ -n "$out" ] || die "Could not read the journal"
