@@ -241,7 +241,8 @@ speed_collect() {  # speed_collect <dir of the workers' state files>
     [ -n "$seed" ] || seed='{}'
     # Entry by entry against the seed: every worker carries the whole state, so its untouched copies must not
     # overwrite what another one changed; what it removed stays removed.
-    { cat "$main" 2>/dev/null || echo '{}'; } | jq -c --argjson w "$st" --argjson s "$seed" --argjson now "$(prs_now)" "$PRS_KEEP"'(if type == "object" then . else {} end)
+    { cat "$main" 2>/dev/null || echo '{}'; } | jq -c --slurpfile w <(printf '%s' "$st") --slurpfile s <(printf '%s' "$seed") --argjson now "$(prs_now)" "$PRS_KEEP"'$w[0] as $w | $s[0] as $s
+      | (if type == "object" then . else {} end)
       | reduce ($w | del(.events, .lastRun) | to_entries[]) as $e (.;
           if ($e.value | type) == "object" and (.[$e.key] | type) == "object" then
             ($s[$e.key] // {}) as $old

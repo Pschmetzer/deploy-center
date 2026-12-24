@@ -15,7 +15,7 @@ MORNING_KEEP=30
 
 # morning_from <now> <hours> <prs state JSON> <autofix state JSON> <waiting JSON or null>; stdin: the journal.
 morning_from() {
-  jq -cRs --argjson now "$1" --argjson h "$2" --argjson prs "$3" --argjson af "$4" --argjson w "$5" '
+  jq -cRs --argjson now "$1" --argjson h "$2" --slurpfile prs <(printf '%s' "$3") --argjson af "$4" --argjson w "$5" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
     def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
@@ -25,7 +25,7 @@ morning_from() {
        deployed:($l | map(select(started)) | map({name:(.name // "" | clean), platform:(.platform // "" | clean)}) | unique),
        failed:($l | map(select(.result == "failed")) | sort_by(-.t)
          | map({name:(.name // "" | clean), platform:(.platform // "" | clean), detail:((.detail // "") | clean)}) | unique_by(.name + .platform)),
-       merged:([($prs.events // [])[] | select(.kind == "merge" and .result == "merged" and (.at // 0) >= $since)
+       merged:([($prs[0].events // [])[] | select(.kind == "merge" and .result == "merged" and (.at // 0) >= $since)
          | {repo:(.repo // "" | clean), pr:(.pr // null), title:((.title // "") | clean)}] | unique_by(.repo + "#" + (.pr | tostring))),
        autofix:([($af.fires // [])[] | select((.at // 0) >= $since and (.status // "") == "fired") | (.project // "" | clean)] as $f
          | {handedOver:($f | length), projects:($f | unique)}),

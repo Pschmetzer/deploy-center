@@ -42,6 +42,9 @@ expect "morning: the text names the waiting project" "$(morning_text <<<"$out" |
 out="$(morning_from "$now" 24 '{}' '{"fires":[]}' null < /dev/null)"
 expect "morning: nothing at all, waiting not read" "$(morning_line <<<"$out")" "0 deployed, 0 failed, 0 PRs merged"
 expect "morning: the text says waiting was not read" "$(morning_text <<<"$out" | grep -c 'Still waiting: not read')" "1"
+# A busy day's state is over 1 MB: too long for an argument, so jq reads it as a file.
+big="$(jq -nc --argjson at "$((now - 60))" '{events: [range(5000) | {at: $at, kind: "merge", result: "merged", repo: "acme/web", pr: ., title: ("x" * 200)}]}')"
+expect "morning: a large state is read" "$(morning_from "$now" 24 "$big" '{"fires":[]}' null < /dev/null | jq '.merged | length')" "5000"
 
 # --- Claude Code sessions that need someone (deploys control) ---
 expect "morning: no session control, no sessions" "$(morning_sessions <<<'{}' | jq -c .sessions)" "null"

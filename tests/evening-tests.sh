@@ -56,6 +56,10 @@ expect "evening: the text names the owners" "$(evening_text <<<"$out" | grep -c 
 out="$(evening_from "$now" "$since" '{}' '{"fires":[]}' '{"today":{"total":null,"owners":[]}}' null < /dev/null)"
 expect "evening: nothing at all; a GitHub count that is not complete is not used" "$(evening_line <<<"$out")" "0 PRs merged, 0 live, 0 failed, 0 fixed by autofix"
 
+# A busy day's state is over 1 MB: too long for an argument, so jq reads it as a file.
+big="$(jq -nc --argjson at "$((now - 60))" '{events: [range(5000) | {at: $at, kind: "merge", result: "merged", repo: "acme/web", pr: ., title: ("x" * 200)}]}')"
+expect "evening: a large state is read" "$(evening_from "$now" "$since" "$big" '{"fires":[]}' null null < /dev/null | jq '.merged.total')" "5000"
+
 # --- the command: the files, last, offline, a bad option ---
 mkdir -p "$DEPLOYS_CONFIG/evening"
 for i in $(seq 1 35); do echo '{}' > "$DEPLOYS_CONFIG/evening/2020-01-$(printf '%02d' "$i").json"; : > "$DEPLOYS_CONFIG/evening/2020-01-$(printf '%02d' "$i").txt"; done
