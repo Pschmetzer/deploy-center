@@ -35,7 +35,7 @@ x_spikes_main() {
     esac
     shift
   done
-  j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
+  j="$(journal_all_file)"; [ -f "$j" ] || j=/dev/null
   out="$(spikes_from "$(date +%s)" "$days" "$factor" "$min" < "$j")" || die "Could not read the journal"
   if [ "${json:-0}" = 1 ]; then echo "$out"
   else jq -r '

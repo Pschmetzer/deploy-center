@@ -1,2 +1,1 @@
-- Deploy window rules that name projects now also hold for `deploy-changed --yes` and for names written as `vercel:shop`. With `--force`, only projects that were closed are journaled as forced.
 - `deploys cancel <project>` without an id works on hosts that answer in JSON (Netlify, Amplify and others). `deploy --wait --timeout` ends with code 4 (may still go live), and `vercel deploy --timeout` takes times like `30m`.

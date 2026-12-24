@@ -30,7 +30,7 @@ islive_compare() {
 # that time, from the journal ("2026-12-10 14:02 UTC"), or nothing. With a platform, only its lines (the journal
 # names it by label, "Vercel"; older lines by id): a project of the same name elsewhere does not count.
 islive_since() {
-  local jf; jf="$(journal_file)"; [ -s "$jf" ] || return 0
+  local jf; jf="$(journal_all_file)"; [ -s "$jf" ] || return 0
   jq -rRs --arg n "$1" --arg d "$2" --arg p "${3:-}" --arg l "$( [ -z "${3:-}" ] || meta_str "$3" label 2>/dev/null || true)" '
     def ts: (. // "" | tostring | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | try fromdateiso8601 catch null);
     ($d | ts) as $c | [split("\n")[] | fromjson? | select(type == "object" and .name == $n

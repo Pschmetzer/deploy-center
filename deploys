@@ -664,7 +664,7 @@ require_write() {
   if [ -z "$why" ] && team_on; then why="$(team_observer_from)"; fi
   # The refusal is written to the journal (as "skipped"), so a team can see who tried what in observer mode.
   [ -z "$why" ] || journal_add cli "${1%% *}" skipped "Refused in observer mode ($why): deploys $1" 2>/dev/null || true
-  [ -z "$why" ] || die "Observer mode ($why): \"deploys $1\" changes something and is refused. Observers can look, not deploy. To deploy from here: $(if [ -n "${DEPLOYS_READONLY:-}" ]; then echo "unset DEPLOYS_READONLY"; elif [ -e "$CONFIG_DIR/readonly" ]; then echo "deploys readonly off"; elif [[ "$why" == *"cannot tell who you are"* ]]; then echo "gh auth login"; else echo "ask to be taken off the observers list"; fi)."
+  [ -z "$why" ] || die "Observer mode ($why): \"deploys $1\" changes something and is refused. Observers can look, not deploy. To deploy from here: $(if [ -n "${DEPLOYS_READONLY:-}" ]; then echo "unset DEPLOYS_READONLY"; elif [ -e "$CONFIG_DIR/readonly" ]; then echo "deploys readonly off"; elif [[ "$why" == *"cannot tell who you are"* ]]; then echo "gh auth login"; elif [[ "$why" == viewer* ]]; then echo "ask a team admin for a role"; else echo "ask to be taken off the observers list"; fi)."
   # Without lib/team.sh the two-person rule and the observers list are not read at all. When this
   # Mac has seen a team file (repos added with `deploys team add`, overrides.json, a cached shared
   # file), going on would skip them without a word: refused instead (an install without lib/).
@@ -1427,9 +1427,10 @@ WINDOW_LINT='def time_ok: type == "string" and (test("^([01][0-9]|2[0-3]):[0-5][
       | "rule \($i + 1): \"\(.)\" is no day"),
      ((.dates // [])[] | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not) | "rule \($i + 1): \"\(.)\" is no date (YYYY-MM-DD)"))'
 
-window_json() {  # window_json [<project>]: with a project, the rules that name it count too
+window_json() {  # window_json [<project>]: with a project (or platform:project), the rules that name it count too
   [ -f "$WINDOW" ] || { echo '{"denied":false,"configured":false}'; return 0; }
-  local n tz; tz="$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null || true)"
+  local n tz proj="${1:-}"; case "$proj" in *:*) ! is_provider "${proj%%:*}" || proj="${proj#*:}" ;; esac
+  tz="$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null || true)"
   [[ -z "$tz" || "$tz" =~ ^[A-Za-z0-9_+/-]+$ ]] || die "$WINDOW: \"tz\" must be a time zone like Europe/Berlin"
   # No ".." and no leading "/": TZ would point at any file. An unknown name falls back to UTC silently in date: say so.
   case "$tz" in /*|*..*) die "$WINDOW: \"tz\" must be a time zone like Europe/Berlin (no .. and no leading /)" ;; esac
@@ -1438,7 +1439,6 @@ window_json() {  # window_json [<project>]: with a project, the rules that name 
     die "$WINDOW: the time zone \"$tz\" is not known on this machine (like Europe/Berlin); fix \"tz\" or the window would be read in UTC"
   fi
   n="$(now_parts "$tz")"
-  local proj="${1:-}"; ! is_provider "${proj%%:*}" || proj="${proj#*:}"   # vercel:shop is the project shop
   jq -c --arg proj "$proj" --arg day "${n%% *}" --arg time "$(echo "$n" | cut -d' ' -f2)" --arg date "${n##* }" "$WINDOW_RULE" "$WINDOW" 2>/dev/null \
     || die "$WINDOW could not be read (see docs/SAFE-DEPLOY.md for the format)"
 }
@@ -1465,7 +1465,9 @@ freeze_check() {
   fi
   for n in "$@"; do
     [ -n "$n" ] || continue
-    why="$(name_denied "$n")" || exit 1
+    why="$(team_window_denied "$n")"
+    [ -n "$why" ] || { w="$(window_json "$n")" || exit 1; [ "$(echo "$w" | jq -r .denied)" != true ] || why="the deploy window says \"$(echo "$w" | jq -r .reason)\" for it"; }
+    [ -n "$why" ] || why="$(lock_denied "$n")"
     [ -n "$why" ] || continue
     [ "$forced" = 1 ] || die "No deploys of $n now: $why. To deploy anyway: --force \"why\""
     frozen="${frozen:+$frozen; }$n: $why"
@@ -1873,7 +1875,7 @@ af_payload() {  # af_payload <candidate row json>
   did="$(echo "$c" | jq -r .latestId)"; sha="$(echo "$c" | jq -r '.latestSha // ""')"
   # Masked first: the error line is taken from what leaves this Mac, never from the raw log.
   # Without npm warnings and repeated lines: every turn of the session carries the log along.
-  log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | grep -Eiv 'npm warn ' | awk '!seen[$0]++' | tail -c 30000)" || return 1
+  log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | { grep -Eiv 'npm warn ' || true; } | awk '!seen[$0]++' | tail -c 30000)" || return 1
   err="$(printf '%s\n' "$log" | af_errline)"
   state="$(echo "$c" | jq -r '.lastState // ""')"; case "$state" in pre_deploy_failed) head="Pre-deploy log" ;; update_failed) head="Deploy log" ;; *) state="" ;; esac
   local fid="${sha:0:7}"; [ -n "$fid" ] || fid="${did:0:7}"   # no commit known: the deploy id keeps the branch name apart
@@ -3631,7 +3633,7 @@ case "${1:-} ${2:-}" in
     # line shows as a broken link. The first line is not checked (the app shortens the file from the front).
     jf="$(journal_file)"
     case "${2:-}" in
-    export)
+    export) jf="$(journal_all_file)"
       # journal export [--since YYYY-MM-DD] [--project <name>]: the journal as CSV (idea 27). Text that a spreadsheet
       # could read as a formula (= + - @ first) gets a ' in front.
       since=""; proj=""; shift 2
@@ -3646,7 +3648,7 @@ case "${1:-} ${2:-}" in
         | select($since == "" or ((.at // "") >= $since)) | select($proj == "" or .name == $proj)
         | [.at, .platform, .name, .result, .detail] | map(. // "" | tostring | if test("^[=+@\t\r-]") then "\u0027" + . else . end) | @csv' "$jf"
       exit 0 ;;
-    report)
+    report) jf="$(journal_all_file)"
       # journal report [--month YYYY-MM]: what happened in a month (local time, as the default month), as Markdown (idea 38).
       mon="$(date +%Y-%m)"; shift 2
       while [ $# -gt 0 ]; do case "$1" in
@@ -3751,7 +3753,7 @@ case "${1:-} ${2:-}" in
         ! declare -F rule_trace >/dev/null || rule_trace "team remove" "$r listed" "$r not listed"
         echo "$r removed" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
-      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path else .error // .note // "no file" end)"' ;;
+      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(.error // if .config then .path else .note // "no file" end)"' ;;
       journal) if [ "$json" = 1 ]; then jq -s . "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
                else jq -r '[(.at | strftime("%Y-%m-%d %H:%M")), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // .note // .rule // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
                  | (printf 'WHEN (UTC)\tKIND\tPROJECT\tCOMMIT\tBY\tAPPROVED BY\tREASON\n'; cat) | table; fi ;;
@@ -3846,7 +3848,7 @@ case "${1:-} ${2:-}" in
       local_o="$o"
       [ "$(has jq)" = false ] || local_o="$(printf '%s' "$o" | jq -c 'def first_of: map(select(. != null)) | .[0];
         . + {keySource: ([.keySource, .tokenSource, .renderKeySource, (.key | strings)] | first_of),
-             keyOk: ([.keyOk, .tokenOk, .tokenValid, .credentialsValid, .renderKeyOk] | first_of), error: (.error // null)}' 2>/dev/null)" || local_o="$o"
+             keyOk: ([.keyOk, .tokenOk, .tokenValid, .credentialsValid, .renderKeyOk, (if .vercelCli then .vercelLoggedIn else null end)] | first_of), error: (.error // .renderKeyError // .vercelError)}' 2>/dev/null)" || local_o="$o"
       pn="$pn,\"$p\":${local_o:-$o}"
       # Objects with plain keys (provider, key, tokenOk, error: Netlify, Coolify and others) also go
       # under the provider's name at the top: side by side, the last one would win. Vercel, Render
@@ -3886,7 +3888,7 @@ case "${1:-} ${2:-}" in
       printf '%s\n' "$dout"
       [ -z "$dstrict" ] || exit 1
     elif [ -n "$dtext" ]; then
-      dout="$(printf '%s' "$dj" | jq -r --arg hjq "$(install_hint jq)" --arg hgh "$(install_hint gh)" --arg hperl "$(install_hint perl)" --arg hcurl "$(install_hint curl)" '
+      dout="$(printf '%s' "$dj" | jq -r --arg hjq "$(install_hint jq)" --arg hgh "$(install_hint gh)" --arg hperl "$(install_hint perl)" --arg hcurl "$(install_hint curl)" "$FIXES_HOST_JQ"'
         def m($b; $t; $fix): (if $b then "ok   " else "FIX  " end) + $t + (if $b then "" else "   -> " + $fix end);
         m(.jq; "jq"; $hjq), m(.githubCli; "gh (GitHub CLI)"; $hgh),
         m(.githubLoggedIn; "gh is logged in"; "gh auth login"), m(.perl; "perl"; $hperl + "   (masking and time limits need it)"),
@@ -3896,7 +3898,7 @@ case "${1:-} ${2:-}" in
         (if .readonly then "NOTE observer mode is on: deploys readonly off" else empty end),
         (if .githubRateLimit then "     GitHub budget: \(.githubRateLimit.remaining) of \(.githubRateLimit.limit) calls left" else empty end),
         (if (.jobsMissing | length) > 0 then "FIX  a scheduled job lost a tool on its PATH: \(.jobsMissing | join(", ")); run its schedule on again" else empty end),
-        (.providers // {} | to_entries[] | "     \(.key): \(.value | del(.provider) | tojson | .[0:150])")')"
+        (.providers // {} | to_entries[] | hostfix(.key; .value) as $f | if $f then "FIX  \($f.problem)   -> \($f.command)" elif .value.keyOk == true then "ok   \(.key): the key works" else "     \(.key): \(.value | del(.provider) | tojson | .[0:150])" end)')"
       # Helpers the commands call (each missing one stops only that command, with a message of its own):
       # "ok" when found, "off" with what stops working when not. Only perl, curl, jq and gh can be a FIX.
       dtool() {  # dtool <program> <what needs it>
@@ -4088,7 +4090,7 @@ case "${1:-} ${2:-}" in
       elif .headSha == null and .headAt == null then "unknown: the branch head is not known (gh missing or not logged in?)"
       elif .compareStatus == "behind" then "no: the branch is \(.behindBy // "?") commits behind what is live (live came from newer commits); deploying it would go back"
       elif .rewritten then "yes: the live commit is gone from the repo (branch rewritten)"
-      elif .staged then "a finished build is not live yet: deploys vercel promote \(.name)"
+      elif .staged then "a finished build is not live yet\(if .stagedChecks == "failed" then " (a deployment check failed)" elif .stagedChecks == "pending" then " (waiting for deployment checks)" else "" end): deploys vercel promote \(.name)"
       elif .compareStatus == "diverged" then "yes: live \(.lastSha | s) and branch \(.headSha | s) have diverged (live has \(.behindBy // "?") commits the branch lacks, the branch \(.pendingCommits // "?") new ones)"
       elif .rootUntouched then "no: the waiting commits change nothing under its folder \(.rootDir) nor shared code of the repo"
       elif .changed then "yes: live \(.lastSha | s), branch \(.headSha | s), \(.pendingCommits // "?") commits, \(.pendingPRs // "?") PRs waiting"
@@ -4582,8 +4584,19 @@ case "${1:-} ${2:-}" in
       [ "$json" = 1 ] && echo '[]' || echo "It is $(date +%H:%M), outside $betw: nothing was started."
       exit 0
     fi
-    # A closed deploy window refuses a start before any platform is asked (--wait-for-window waits for it below instead).
-    [ -z "$yes" ] || [ -n "$wfw" ] || freeze_check
+    # --wait-for-window: a closed window is waited for (a minute at a time, up to that long) instead of ending the run;
+    # still closed at the end, the refusal below is the same as without it. For cron and launchd. Waited before the list
+    # is read: hours later it would start what was deployed by hand, locked or ignored meanwhile.
+    if [ -n "$yes" ] && [ -n "$wfw" ] && [ "$forced" != 1 ]; then
+      ww=0
+      while w="$(window_json)"; [ "$(jq -r .denied <<<"$w")" = true ] && [ "$ww" -lt "$wfw" ]; do
+        step=$((wfw - ww)); [ "$step" -lt 60 ] || step=60   # the last wait is only as long as what is left
+        [ "$json" = 1 ] || echo "The deploy window is closed ($(jq -r .reason <<<"$w")): looking again in ${step}s, $(( (wfw - ww) / 60 )) min left." >&2
+        sleep "$step"; ww=$((ww + step))
+      done
+    fi
+    # A closed deploy window refuses a start before any platform is asked.
+    [ -z "$yes" ] || freeze_check
     rc=0; list="$(changed_json)" || rc=$?
     window_checked=""   # reading the platforms takes time: the check before the first start looks at the window again
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
@@ -4622,17 +4635,7 @@ case "${1:-} ${2:-}" in
       else echo "Would deploy $([ "$n" = 1 ] && echo this one || echo "these $n"). Run again with --yes to start them."; fi
       park_notes "$list"; exit "$rc"
     fi
-    # --wait-for-window: a closed window is waited for (a minute at a time, up to that long) instead of ending the run;
-    # still closed at the end, the refusal below is the same as without it. For cron and launchd.
-    if [ -n "$wfw" ] && [ "$forced" != 1 ]; then
-      ww=0
-      while w="$(window_json)"; [ "$(jq -r .denied <<<"$w")" = true ] && [ "$ww" -lt "$wfw" ]; do
-        step=$((wfw - ww)); [ "$step" -lt 60 ] || step=60   # the last wait is only as long as what is left
-        [ "$json" = 1 ] || echo "The deploy window is closed ($(jq -r .reason <<<"$w")): looking again in ${step}s, $(( (wfw - ww) / 60 )) min left." >&2
-        sleep "$step"; ww=$((ww + step))
-      done
-    fi
-    freeze_check; window_all="$frozen"
+    freeze_check
     # The budget brake (budget.json): over it, this run needs --force "why" as a closed window does.
     if [ -f "$CONFIG_DIR/budget.json" ]; then load_savings; budget_check "$(echo "$list" | jq -c 'map(. + {action:"would-deploy"})')"; fi
     res="$(mktemp)"; ok=0; bad=0; skip=0
@@ -4652,10 +4655,12 @@ case "${1:-} ${2:-}" in
       esac
     }
     start() {  # start <platform> <name> <sha or empty> <reason> [<id>]
-      local st sha="$3" why="$4" note shut
-      frozen="$window_all"   # --force: the reason of this project only, not of one started before it
-      # Its shared window, a window rule that names it, or a lock (name_denied, lib/freeze.sh): skipped, unless --force.
-      shut="$(name_denied "$2" "$window_all")" || exit 1
+      local st sha="$3" why="$4" note shut w="" frozen="$frozen"   # what is closed for this project is not the next one's
+      # The shared deploy window of this project (deploy-center.json): closed means skipped, unless --force.
+      shut="$(team_window_denied "$2")"
+      # A window.json rule that names this project (with frozen set, the window as a whole is closed and forced).
+      [ -n "$shut" ] || [ -n "$frozen" ] || { w="$(window_json "$2")" || exit 1; [ "$(jq -r .denied <<<"$w")" != true ] || shut="the deploy window says \"$(jq -r .reason <<<"$w")\" for it"; }
+      [ -n "$shut" ] || shut="$(lock_denied "$2")"
       if [ -n "$shut" ]; then
         if [ "$forced" != 1 ]; then skip=$((skip+1)); say "$1" "$2" skipped "$shut (--force \"why\" to deploy anyway)"; return 0; fi
         frozen="${frozen:+$frozen; }$2: $shut"
@@ -4975,6 +4980,7 @@ case "${1:-} ${2:-}" in
         job_unlock "$pl"
         if [ "$2" = enable ]; then
           echo "$(meta_str "$p" label) is on."
+          ! declare -F "${p}_notice" >/dev/null || "${p}_notice"   # a host that is ending says so here
           # Not set up yet: the one step that makes it work (a key, or the provider's own setup).
           if ! ( "${p}_ready" ) >/dev/null 2>&1; then
             if declare -F "${p}_setup_hint" >/dev/null; then echo "Next: $("${p}_setup_hint")"

@@ -25,6 +25,8 @@ import WebKit
                   "download:decideDestinationUsingResponse:suggestedFilename:completionHandler:", "downloadDidFinish:",
                   "download:didFailWithError:resumeData:", "webView:didFailProvisionalNavigation:withError:", "webView:didFinishNavigation:",
                   "webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:"]
+    expect("browser: a closed window drops web pages only", [AppBrowser.parks(AppBrowser.chatGPT, keep: false), AppBrowser.parks(AppBrowser.chatGPT, keep: true),
+                                                           AppBrowser.parks(URL(string: "about:blank"), keep: false), AppBrowser.parks(nil, keep: false)], [true, false, false, false])
     for nav: NSObject in [BrowserNav(AppBrowser.shared), ClaudeBrowserNav()] {
         expect("browser: WebKit finds every method of \(type(of: nav))", wanted.filter { !nav.responds(to: NSSelectorFromString($0)) }, [])
     }

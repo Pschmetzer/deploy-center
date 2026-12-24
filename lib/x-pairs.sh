@@ -54,7 +54,7 @@ x_pairs_main() {
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [ "$within" -le 86400 ] || die_usage "--within: 24h at most"
   [ "${#min}" -le 5 ] || die_usage "--min: too large"
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(pairs_from "$now" "$days" "$within" "$min" < "$jf")" || die "Could not read the journal"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else pairs_print <<<"$out"; fi
 }

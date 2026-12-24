@@ -251,6 +251,23 @@ detects, tells and links, and the person (or a Claude session in the app) contin
 The account in use comes from `oauthAccount.accountUuid` in `~/.claude.json` (only that field is read); it names the
 account folder. Without it the `orgId` of `claude auth status` is the fallback.
 
+## The Claude browser: archiving cloud sessions
+
+The Mac app has its own window **Claude browser**. After you signed in to claude.ai there (once per Claude account; the
+password stays yours, the sign-in stays in that window's cookie store), the app **archives finished cloud sessions once
+an hour. This is on by default** and does nothing until an account is signed in.
+
+A session is archived only when all of this holds: its pull requests are merged or closed, it is not running, not waiting
+and not pinned, nothing in it is unread, and Deploy Center has seen it like that for 24 hours (so the first run only takes
+note). A session with an open pull request stays. The app clicks "Archive" only; nothing is ever deleted.
+"Archive … now" in the Claude accounts panel skips the 24 hours and the unread rule, and asks first.
+
+- **Switch it off:** Claude accounts panel, "Cloud sessions: archive automatically".
+- **What it did:** `cloud-cleaner-journal.jsonl` in `~/.config/deploys`. "Test run" lists what it would archive.
+- **Undo:** Claude's Archived list, "Restore".
+- **From the terminal** (the app has to run): `deploys claude status | list | archive <session_id> | open [<session_id>] | cleanup [--test]`.
+  `archive` archives that one session at once.
+
 ## Tests
 
 `tests/localsessions-tests.sh` runs on made-up files: `DEPLOYS_LOCAL_SESSIONS_FIXTURE` (a folder with a `ps` output),

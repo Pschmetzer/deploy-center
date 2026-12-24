@@ -211,8 +211,8 @@ enum PRsNews {
             a.messageText = L("Remove the required check “\(args[3])”?", "Pflicht-Check „\(args[3])“ entfernen?")
             a.informativeText = L("It never runs (GitHub Actions is off), so GitHub refuses every merge into \(args[2]) of \(Demo.mask(args[1])). This changes the branch protection on GitHub.",
                                   "Er läuft nie (GitHub Actions ist aus), darum lehnt GitHub jeden Merge in \(args[2]) von \(Demo.mask(args[1])) ab. Das ändert den Branch-Schutz auf GitHub.")
-            a.addButton(withTitle: L("Remove", "Entfernen")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
-            return a.runModal() == .alertFirstButtonReturn
+            a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Remove", "Entfernen")).hasDestructiveAction = true
+            return a.runModal() == .alertSecondButtonReturn
         }
         let isRun = args.first == "run"
         let switchesOn = args.first == "set" && args.count >= 3 && ["autoMerge", "autoResolve", "mergeWithoutChecks", "ignoreChecks", "readyDrafts", "cloudResolve"].contains(args[1]) && args[2] == "on"

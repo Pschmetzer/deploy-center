@@ -263,12 +263,31 @@ expect "clear docker: all unused images" "$(grep -c '^docker image prune -a -f$'
 expect "clear docker: no volume prune" "$(grep -c 'volume' "$calls")" 0
 cli disk clear pip --yes >/dev/null 2>&1
 expect "clear pip" "$(grep -c '^pip3 cache purge$' "$calls")" 1
-mkdir -p "$HOME/.Trash/old" "$HOME/Library/Caches/some.app" "$HOME/Library/Caches/com.apple.x"
+mkdir -p "$HOME/.Trash/old" "$HOME/Library/Caches/some.app" "$HOME/Library/Caches/com.apple.x" "$HOME/Library/Caches/JetBrains/Idea/LocalHistory" "$HOME/Library/Caches/Google/AndroidStudio1/LocalHistory"
 cli disk clear trash --yes >/dev/null 2>&1
 expect "clear trash empties it" "$(find "$HOME/.Trash" -mindepth 1 | wc -l | tr -d ' ')" 0
 cli disk clear caches --yes >/dev/null 2>&1
 expect "clear caches: app cache gone" "$([ -e "$HOME/Library/Caches/some.app" ] && echo kept || echo gone)" gone
 expect "clear caches: Apple's stays" "$([ -e "$HOME/Library/Caches/com.apple.x" ] && echo kept)" kept
+expect "clear caches: the IDEs' local history stays" "$([ -d "$HOME/Library/Caches/JetBrains/Idea/LocalHistory" ] && [ -d "$HOME/Library/Caches/Google/AndroidStudio1/LocalHistory" ] && echo kept)" kept
+# Unticked folders ("cacheKeep") are listed as kept and stay.
+mkdir -p "$HOME/Library/Caches/offline.music" "$HOME/Library/Caches/some.app"
+cli disk cache-keep add offline.music other.app >/dev/null 2>&1
+cli disk cache-keep remove other.app >/dev/null 2>&1
+expect "cache-keep: the list" "$(cli disk cache-keep)" offline.music
+expect "cache-keep: a path is refused" "$(cli disk cache-keep add ../x >/dev/null 2>&1 && echo ran || echo refused)" refused
+plan="$(cli disk clear caches --json)"   # as the app calls it
+expect "clear caches plan: a kept folder is marked" "$(jq -r '.items[] | select(.name == "offline.music") | .keep' <<<"$plan")" true
+expect "clear caches plan: the others go, with a size" "$(jq -r '.items[] | select(.name == "some.app") | (.keep == false and .kb != null)' <<<"$plan")" true
+expect "clear caches plan: the total is what goes" "$(jq -r '.kb == ([.items[] | select(.keep | not) | .kb // 0] | add)' <<<"$plan")" true
+cli disk clear caches --yes >/dev/null 2>&1
+expect "clear caches: the kept folder stays" "$([ -e "$HOME/Library/Caches/offline.music" ] && echo kept || echo gone)" kept
+expect "clear caches: the ticked one is gone" "$([ -e "$HOME/Library/Caches/some.app" ] && echo kept || echo gone)" gone
+cfg="$DEPLOYS_CONFIG/disk.json"; cp "$cfg" "$cfg.bak"; echo '{broken' > "$cfg"
+cli disk clear caches --yes >/dev/null 2>&1
+expect "clear caches: an unreadable disk.json deletes nothing" "$([ -e "$HOME/Library/Caches/offline.music" ] && echo kept || echo gone)" kept
+mv "$cfg.bak" "$cfg"
+cli disk cache-keep remove offline.music >/dev/null 2>&1; rm -rf "$HOME/Library/Caches/offline.music"
 expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
 
 # Finished Claude worktrees: only merged (same commit), clean ones go; branches stay.
@@ -435,17 +454,21 @@ D="$HOME/dupes"; mkdir -p "$D/a" "$D/b" "$HOME/Library/dup" "$D/proj/node_module
 dd if=/dev/urandom of="$D/a/video.mov" bs=1024 count=2100 2>/dev/null
 cp "$D/a/video.mov" "$D/b/video copy.mov"; ln "$D/a/video.mov" "$D/a/hardlink.mov"
 cp "$D/a/video.mov" "$HOME/Library/dup/v.mov"; cp "$D/a/video.mov" "$D/proj/node_modules/v.mov"
+for p in P.photoslibrary F.fcpbundle T.app V.utm; do mkdir -p "$D/$p"; cp "$D/a/video.mov" "$D/$p/inside.mov"; done
 # Same size, same first and last MB, another middle: only the full hash tells them apart.
 cp "$D/a/video.mov" "$D/b/other.mov"; printf 'X' | dd of="$D/b/other.mov" bs=1 seek=1075000 conv=notrunc 2>/dev/null
 dd if=/dev/zero of="$D/small1" bs=1024 count=100 2>/dev/null; cp "$D/small1" "$D/small2"
 out="$(json=1 cli disk dupes --min-mb 2 --json)"
 expect "dupes: one group" "$(echo "$out" | jq '.groups | length')" 1
 expect "dupes: the two copies, hard link once, not Library or node_modules" "$(echo "$out" | jq -r '.groups[0].paths | map(sub(".*/dupes/"; "")) | join(",")' | tr ',' '\n' | grep -c 'video')" 2
+expect "dupes: nothing inside a library, an app or a virtual machine" "$(echo "$out" | jq '[.groups[].paths[] | select(test("inside"))] | length')" 0
 expect "dupes: other content left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("other"))] | length')" 0
 expect "dupes: wasted is one copy" "$(echo "$out" | jq '.wastedKB == .groups[0].kb and .wastedKB >= 2100')" true
 expect "dupes: small files left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("small"))] | length')" 0
 expect "dupes: text names APFS clones" "$(cli disk dupes --min-mb 2 | grep -c 'APFS clones')" 1
 expect "dupes: second run from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" true
+c="$DEPLOYS_CONFIG/disk/dupes.json"; jq -c 'del(.v)' "$c" > "$c.old" && mv "$c.old" "$c"
+expect "dupes: a cache of the older search is not used" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" false
 # --clone: on another system it says so; on a Mac without --yes it only lists, and nothing changes.
 expect "dupes --clone: needs APFS clones off the Mac" "$(DEPLOYS_DISK_DEDUPE_OS=Linux cli disk dupes --min-mb 2 --clone --yes)" "Sharing identical files needs APFS clones (macOS)."
 out="$(DEPLOYS_DISK_DEDUPE_OS=Darwin cli disk dupes --min-mb 2 --clone)"
@@ -840,6 +863,12 @@ expect "logs: plan" "$(json=1 cli disk clear logs --json | jq -r '[.items[].name
 cli disk clear logs --yes >/dev/null 2>&1
 expect "logs: old files gone, new stays" "$([ ! -e "$LB/Logs/SomeApp/blob" ] && [ ! -e "$LB/Logs/DiagnosticReports/Tool-2020.ips" ] && [ -f "$LB/Logs/SomeApp/new.log" ] && echo yes)" yes
 
+# An open file early in a long list still counts (no SIGPIPE read as "not in use").
+fill "$LB/Application Support/com.gone.long" 8; old "$LB/Application Support/com.gone.long"
+cp "$tmp/bin/lsof" "$tmp/lsof.before-long"
+printf '#!/bin/bash\necho p1\necho "n%s/Library/Application Support/com.gone.long/db"\nseq 1 300000 | sed "s|^|n/zzzz/|"\n' "$HOME" > "$tmp/bin/lsof"
+expect "app-leftovers: open early in a long list is not offered" "$(json=1 cli disk clear app-leftovers --json | jq '[.items[] | select(.name | endswith("com.gone.long"))] | length')" 0
+cp "$tmp/lsof.before-long" "$tmp/bin/lsof"; rm -rf "$LB/Application Support/com.gone.long"
 # ios-leftovers: device support but the newest per platform, downloaded updates; xcode-archives older than 90 days.
 X="$LB/Developer/Xcode"
 fill "$X/iOS DeviceSupport/16.0 (20A1)" 32; fill "$X/iOS DeviceSupport/17.0 (21A1)" 32; fill "$X/watchOS DeviceSupport/10.0" 32
@@ -888,6 +917,25 @@ DEPLOYS_DISK_NOW=$(( $(date +%s) + 9999999 )) cli disk free --yes --auto >/dev/n
 expect "auto: the run moves the old installer to the Trash" "$([ -f "$HOME/.Trash/auto.dmg" ] && [ ! -e "$HOME/Downloads/auto.dmg" ] && echo yes)" yes
 rm -f "$tmp/bin/hdiutil"
 printf '#!/bin/bash\necho p1\necho "n%s/busy/sock.log"\n' "$TMPDIR" > "$tmp/bin/lsof"; chmod +x "$tmp/bin/lsof"
+# dev-caches: the caches build tools make again, a tool skipped while it builds. android-avds: one at a time, to the Trash.
+fill "$HOME/.gradle/caches/x" 32; fill "$HOME/.cargo/registry/x" 32; fill "$HOME/go/pkg/mod/x" 32
+fill "$HOME/Library/Developer/Xcode/DocumentationCache/x" 32; fill "$HOME/Library/Developer/Xcode/UserData/Previews/x" 32
+printf '#!/bin/bash\n[ "$1" = env ] && echo "%s/go/pkg/mod"\n[ "$1" = clean ] && echo "go $*" >> "%s"\nexit 0\n' "$HOME" "$calls" > "$tmp/bin/go"; chmod +x "$tmp/bin/go"
+expect "dev-caches: plan" "$(json=1 cli disk clear dev-caches --json | jq -r '[.items[].id] | join(",")')" "gradle,cargo,go,xcode-docs,previews"
+printf '#!/bin/bash\necho "/opt/homebrew/bin/cargo build"\nseq 1 300000\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
+cli disk clear dev-caches --yes >/dev/null 2>&1
+expect "dev-caches: a tool that builds is left alone, the others go" "$([ -d "$HOME/.cargo/registry" ] && [ ! -e "$HOME/.gradle/caches" ] && [ ! -e "$HOME/Library/Developer/Xcode/DocumentationCache" ] && echo yes)" yes
+expect "dev-caches: go and simctl clean their own" "$(grep -cE '^(go clean -modcache|xcrun simctl --set previews delete all)$' "$calls")" 2
+AV="$HOME/.android/avd"; fill "$AV/Pixel.avd" 32; fill "$AV/Tablet.avd" 32; echo x > "$AV/Pixel.ini"
+expect "android-avds: plan" "$(json=1 cli disk clear android-avds --json | jq -r '[.items[].name] | join(",")')" "Pixel,Tablet"
+expect "android-avds: --yes alone and odd names are refused" "$(cli disk clear android-avds --yes >/dev/null 2>&1 && echo ran || echo refused) $(cli disk clear android-avds --yes --only ../avd >/dev/null 2>&1 && echo ran || echo refused)" "refused refused"
+printf '#!/bin/bash\necho "/sdk/emulator/qemu/darwin-aarch64/qemu-system-aarch64 -avd Pixel"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
+expect "android-avds: not while an emulator runs" "$(cli disk clear android-avds --yes --only Pixel.avd >/dev/null 2>&1 && echo ran || echo refused) $([ -d "$AV/Pixel.avd" ] && echo kept)" "refused kept"
+printf '#!/bin/bash\necho /sbin/launchd\n' > "$tmp/bin/ps"; cli disk clear android-avds --yes --only Pixel.avd >/dev/null 2>&1
+expect "android-avds: one goes to the Trash with its .ini" "$([ -d "$HOME/.Trash/Pixel.avd" ] && [ -f "$HOME/.Trash/Pixel.ini" ] && [ -d "$AV/Tablet.avd" ] && echo yes)" yes
+expect "map: kinds for developer caches and virtual devices" "$(bash -c '. lib/diskmap.sh; for p in "$@"; do disk_map_kind "$p"; done' _ /u/.gradle/caches /u/go/pkg/mod /u/.android/avd | tr '\n' ' ')" "dev-caches dev-caches android-avds "
+rm -f "$tmp/bin/go"; calm_ps
+
 # media-caches: render files, proxies and previews of libraries and catalogs unchanged for 30 days, not while the app runs.
 printf '#!/bin/bash\ncase "$*" in *Final*) [ -n "${FAKE_FCP_RUNS:-}" ] ;; *) exit 1 ;; esac\n' > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
 M="$HOME/Movies"; L="$HOME/Pictures/Lightroom"
@@ -1184,6 +1232,83 @@ kill "$scan" 2>/dev/null; wait "$scan" 2>/dev/null
 expect "disk tick: a dead scan does not block it" "$(due)" 1
 rm -f "$DEPLOYS_CONFIG/disk/report.pid"
 rm -rf "$DEPLOYS_CONFIG/disk/auto-run"
+
+# Every "is it in use" check with its hit in the first line of a long list: a piped grep -q stops reading there, the
+# writer dies of SIGPIPE and, with pipefail, the hit reads as "not found".
+printf '{"roots":["%s"]}' "$R/code" > "$DEPLOYS_CONFIG/clean.json"
+long_ps() { printf '#!/bin/bash\necho "%s"\nseq 1 300000\n' "$1" > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; }
+mkdir -p "$R/code/BusyApps/Live.app/Contents"; find "$R/code/BusyApps" -exec touch -t 202001020304 {} +
+live="$(cd "$R/code/BusyApps" && pwd -P)/Live.app/Contents/MacOS/Live"
+listed() { json=1 cli disk clear app-copies --json | jq '[.items[] | select(.path | endswith("/BusyApps"))] | length'; }
+calm_ps; expect "app-copies: the idle folder is listed" "$(listed)" 1
+long_ps "$live"; expect "app-copies: a running app early in a long list is not listed" "$(listed)" 0
+# Started between the list and the move: the two lists (count, then work) see a calm ps, the check before the move not.
+: > "$tmp/ps.seen"
+printf '#!/bin/bash\necho x >> "%s"\n[ "$(wc -l < "%s")" -gt 2 ] || exit 0\necho "%s"\nseq 1 300000\n' "$tmp/ps.seen" "$tmp/ps.seen" "$live" > "$tmp/bin/ps"
+cli disk clear app-copies --yes >/dev/null 2>&1
+expect "app-copies: checked again before the move" "$(grep -c '/BusyApps: an app in it runs' "$DEPLOYS_CONFIG/disk/free.log") $([ -d "$R/code/BusyApps/Live.app" ] && echo kept)" "1 kept"
+long_ps "/System/Library/PrivateFrameworks/MobileDevice.framework/AppleMobileBackup"
+expect "ios-backups: not while a backup early in a long list runs" "$(cli disk clear ios-backups --yes --only 0000-BBBB >/dev/null 2>&1 && echo ran || echo refused) $([ -d "$BK/0000-BBBB" ] && echo kept)" "refused kept"
+# Old dependencies of a project that a process only names in its arguments.
+calm_ps
+P="$tmp/depsold"; mkdir -p "$P/shop/node_modules/pkg"; git -C "$P/shop" init -q; echo '{}' > "$P/shop/package.json"; echo node_modules/ > "$P/shop/.gitignore"
+echo x > "$P/shop/node_modules/pkg/i.js"; find "$P/shop" -exec touch -t 202001020304 {} +
+printf '{"roots":["%s"]}' "$P" > "$DEPLOYS_CONFIG/clean.json"
+deps() { (CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh; . lib/clean.sh; disk_deps_old) | grep -c '/shop/node_modules$'; }
+expect "deps: old node_modules are listed" "$(deps)" 1
+long_ps "node $P/shop/server.js"; expect "deps: kept for a process early in a long list" "$(deps)" 0
+# scratchDirs: the same for the process list and the open files (variables, so set without export).
+calm_ps; mkdir -p "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"; touch -t 202001010000 "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"
+echo '{"scratchDirs":["~/.cache/acme-*"]}' > "$DEPLOYS_CONFIG/disk.json"
+many="$(seq 1 300000)"
+scratch() { (CONFIG_DIR="$DEPLOYS_CONFIG"; DEPLOYS_DISK_PS="$1"; DEPLOYS_DISK_LSOF="$2"; . lib/disk.sh; . lib/diskworktrees.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | grep -c '/acme-'; }
+expect "scratch: both idle folders are listed" "$(scratch "" "")" 2
+expect "scratch: in use or open, early in a long list" "$(scratch "node $HOME/.cache/acme-run/x.js
+$many" "n$HOME/.cache/acme-open/log
+$many")" 0
+rm -rf "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"; rm -f "$DEPLOYS_CONFIG/disk.json"
+# repo-copies: a process whose folder is the first of many open ones.
+git -C "$R/code/old" clone -q "$R/remotes/widget.git" widget-live 2>/dev/null; find "$R/code/old/widget-live" -exec touch -t 202001020304 {} +
+printf '{"roots":["%s"]}' "$R/code" > "$DEPLOYS_CONFIG/clean.json"
+copies() { json=1 cli disk clear repo-copies --json | jq '[.items[] | select(.path | endswith("/widget-live"))] | length'; }
+cp "$tmp/bin/lsof" "$tmp/lsof.keep" 2>/dev/null || true
+printf '#!/bin/bash\n' > "$tmp/bin/lsof"; chmod +x "$tmp/bin/lsof"
+expect "repo-copies: the idle copy is listed" "$(copies)" 1
+printf '#!/bin/bash\necho p1\necho "n%s"\nseq 1 300000 | sed "s|^|n/zzzz/|"\n' "$(cd "$R/code/old/widget-live" && pwd -P)" > "$tmp/bin/lsof"
+expect "repo-copies: a process early in a long list keeps the copy" "$(copies)" 0
+# The last look right before rm -rf: a git stand-in makes the clone busy while it fetches, after the list was made.
+W="$R/code/old/widget-live"; printf '#!/bin/bash\n' > "$tmp/bin/lsof"; cp "$tmp/bin/lsof" "$tmp/lsof.calm"
+printf '#!/bin/bash\necho p1\necho "n%s"\n' "$(cd "$W" && pwd -P)" > "$tmp/lsof.busy"
+git -C "$W" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "local work"
+real_git="$(command -v git)"
+during_fetch() { printf '#!/bin/bash\ncase " $* " in *"/widget-live fetch "*) %s ;; esac\nexec "%s" "$@"\n' "$1" "$real_git" > "$tmp/bin/git"; chmod +x "$tmp/bin/git"; }
+kept_again() {  # "<messages> <folder> <bundles left>" after one clear
+  find "$W" -exec touch -t 202001020304 {} +; cp "$tmp/lsof.calm" "$tmp/bin/lsof"; : > "$DEPLOYS_CONFIG/disk/free.log"
+  cli disk clear repo-copies --yes >/dev/null 2>&1
+  echo "$(grep -c '/widget-live: used again$' "$DEPLOYS_CONFIG/disk/free.log") $([ -d "$W/.git" ] && echo kept) $(find "$DEPLOYS_CONFIG/disk/backup" -name 'widget-live-*.bundle' | wc -l | tr -d ' ')"
+}
+during_fetch "touch \"$W/a.txt\""; expect "repo-copies: a change after the list keeps the clone" "$(kept_again)" "1 kept 0"
+during_fetch "cp \"$tmp/lsof.busy\" \"$tmp/bin/lsof\""; expect "repo-copies: a process after the list keeps the clone" "$(kept_again)" "1 kept 0"
+rm -f "$tmp/bin/git"
+calm_ps
+
+# derived-data: DerivedData listed by project; --yes takes the folders of projects that are gone, --only one folder,
+# nothing while Xcode or a build runs.
+printf '#!/bin/bash\n' > "$tmp/bin/ps"
+DD="$HOME/Library/Developer/Xcode/DerivedData"; rm -rf "$DD"; mkdir -p "$tmp/dd src/Live.xcodeproj" "$DD/ModuleCache.noindex"
+dd_make() { fill "$DD/$1" 100; printf '<plist version="1.0"><dict>\n<key>WorkspacePath</key>\n<string>%s</string>\n</dict></plist>\n' "$2" > "$DD/$1/info.plist"; }
+dd_make Live-abc "$tmp/dd src/Live.xcodeproj"; dd_make Gone-def "$tmp/nowhere/Gone.xcworkspace"; dd_make Away-ghi "/Volumes/no-such-drive/Away.xcodeproj"
+dd_left() { ls "$DD" | tr '\n' ' '; }
+expect "derived-data: listed by project, gone ones marked" "$(json=1 cli disk clear derived-data --json | jq -r '[.items[] | "\(.name)=\(.gone)"] | sort | join(",")')" "Away=false,Gone=true,Live=false"
+expect "derived-data: the list deletes nothing" "$(dd_left)" "Away-ghi Gone-def Live-abc ModuleCache.noindex "
+long_ps /usr/bin/xcodebuild
+expect "derived-data: not while xcodebuild runs" "$(cli disk clear derived-data --yes >/dev/null 2>&1 && echo ran || echo refused) $(dd_left)" "refused Away-ghi Gone-def Live-abc ModuleCache.noindex "
+printf '#!/bin/bash\n' > "$tmp/bin/ps"
+expect "derived-data: an empty or unknown folder is refused" "$(cli disk clear derived-data --yes --only '' >/dev/null 2>&1 && echo ran || echo refused) $(cli disk clear derived-data --yes --only ../Live-abc >/dev/null 2>&1 && echo ran || echo refused)" "refused refused"
+expect "derived-data: --yes takes only projects that are gone" "$(json=1 cli disk clear derived-data --yes --json | jq -c '{ok, count}') $(dd_left)" '{"ok":true,"count":1} Away-ghi Live-abc ModuleCache.noindex '
+cli disk clear derived-data --yes --only Live-abc >/dev/null 2>&1
+expect "derived-data: --only takes that one" "$(dd_left)" "Away-ghi ModuleCache.noindex "
+calm_ps
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

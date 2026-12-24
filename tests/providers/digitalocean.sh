@@ -264,6 +264,11 @@ digitalocean_has nope >/dev/null && fail "has: nope" "found" || ok "has: unknown
 
 # --- logs: follow the historic URLs, without the token ---
 reset
+cli() { DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" DIGITALOCEAN_TOKEN=x /bin/bash ./deploys "$@" 2>&1 </dev/null; }
+cli providers enable digitalocean >/dev/null
+out="$(cli logs digitalocean:shop --runtime)"; rc=$?
+expect "logs --runtime: refused where the provider has no runtime log" "$rc:$(echo "$out" | grep -c 'no runtime log')" "1:1"
+reset
 out="$(digitalocean_logs shop 2>&1)"; rc=$?
 expect "logs: exit 0" "$rc" 0
 has "logs: component header" "$out" "== web (deployment d-shop-3) =="

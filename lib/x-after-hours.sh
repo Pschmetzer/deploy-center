@@ -62,7 +62,7 @@ x_after_hours_main() {
     shift
   done
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   if [ -n "$project" ]; then
     local one; one="$(mktemp)" || die "Could not make a temporary file"
     trap_fn exit_rm "$one"   # the filtered copy of the journal goes on any exit, a die included

@@ -4,8 +4,8 @@
 #
 # Railway has one GraphQL endpoint. A "project" there holds services; one service in one
 # environment (RAILWAY_ENVIRONMENT, else production, else the first) is one item here, and its id is
-# "<service id>:<environment id>". A deploy is Railway's "redeploy" of the service's newest
-# deployment (the same source, built again); it never takes a commit, and it is not a preview.
+# "<service id>:<environment id>". A deploy builds a commit of the service's repository (the given one, else
+# the branch's newest); without a repository it is a "redeploy" of the newest deployment. It is not a preview.
 #
 # Contract (docs/PROVIDERS.md): railway_meta, _ready, _json, _has, _off, _deploy_json, _status,
 # _latest, _cancel, _rollback, _logs, _url, _set_key, _doctor. Phases: queued | building | ready | failed | canceled.
@@ -111,7 +111,7 @@ RAILWAY_JQ='
 '
 
 railway_meta() {
-  printf '{"id":"railway","label":"Railway","noun":"service","defaultOn":false,"keyEnv":["RAILWAY_API_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$RAILWAY_KEYCHAIN"
+  printf '{"id":"railway","label":"Railway","noun":"service","defaultOn":false,"keyEnv":["RAILWAY_API_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$RAILWAY_KEYCHAIN"
 }
 
 railway_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && railway_key >/dev/null 2>&1; }
@@ -264,12 +264,12 @@ railway_newer() {
 }
 
 railway_deploy_json() {
-  local id="${1:-}" prev new="" lock="" d
+  local id="${1:-}" prev new="" lock="" d sha="" repo branch dep=""
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
       --preview) die "Railway cannot deploy a preview from here" ;;
-      --sha) die "Railway cannot deploy a given commit from here: a redeploy builds the source the service has" ;;
+      --sha) sha="${2:-}"; [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "Railway needs the full 40-character commit id after --sha"; shift ;;
       --no-cache) die "Railway cannot build without a cache from here" ;;
       "") ;;
       *) die "Unknown option $1. Usage: deploy-json <service id>" ;;
@@ -279,13 +279,26 @@ railway_deploy_json() {
   if declare -F start_lock >/dev/null; then lock="$(start_lock "railway-$id")" || exit 1; fi
   d="$(railway_deploys "$id")" || { rm -f "$lock"; die "Railway: could not read the deployments of $id"; }
   prev="$(printf '%s' "$d" | jq -r '.[0].id // ""')"
-  start_post railway_gql 'mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }' \
-    "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')" | jq -e '.serviceInstanceRedeploy == true' >/dev/null 2>&1 \
-    || { start_unlock "$lock"; die "Railway did not start the redeploy of $id"; }
+  # A redeploy builds the same source again, so a newer commit would stay waiting and be paid for again and
+  # again: a service from a repository is built from its branch's newest commit (serviceInstanceDeployV2).
+  repo="$(printf '%s' "$d" | jq -r '.[0].meta.repo // ""')"; branch="$(printf '%s' "$d" | jq -r '.[0].meta.branch // ""')"
+  if [ -z "$sha" ] && [ -n "$repo" ] && [ -n "$branch" ]; then
+    sha="$(gh api "repos/$repo/commits/$(jq -rn --arg b "$branch" '$b|@uri')" --jq .sha 2>/dev/null)" || sha=""
+    [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { sha=""; echo "Railway: the newest commit of $branch could not be read (gh): building the same source again" >&2; }
+  fi
+  if [ -n "$sha" ]; then
+    dep="$(start_post railway_gql 'mutation($s: String!, $e: String!, $c: String!) { serviceInstanceDeployV2(serviceId: $s, environmentId: $e, commitSha: $c) }' \
+      "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" --arg c "$sha" '{s:$s, e:$e, c:$c}')" | jq -er '.serviceInstanceDeployV2 | strings')" \
+      || { start_unlock "$lock"; die "Railway did not start the deploy of ${sha:0:7} for $id"; }
+  else
+    start_post railway_gql 'mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }' \
+      "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')" | jq -e '.serviceInstanceRedeploy == true' >/dev/null 2>&1 \
+      || { start_unlock "$lock"; die "Railway did not start the redeploy of $id"; }
+  fi
   new="$(railway_newer "$id" "$prev")"
   if [ -z "$new" ]; then
-    echo "Railway: the redeploy is accepted but its deployment is not listed yet; see: deploys railway latest $id" >&2
-    jq -nc '{id:null, url:null, state:"QUEUED", phase:"queued"}'
+    echo "Railway: the deploy is accepted but its deployment is not listed yet; see: deploys railway latest $id" >&2
+    jq -nc --arg d "$dep" '{id:(if $d == "" then null else $d end), url:null, state:"QUEUED", phase:"queued"}'
   else
     printf '%s' "$new" | jq -c "$RAILWAY_JQ"'{id, url:(host(.) | if . then "https://" + . else null end), state:.status, phase:(.status | phase)}'
   fi

@@ -25,7 +25,7 @@ x_release_page_main() {
   done
   [ -n "$p" ] || die_usage "$usage"
   [ "$days" -le 366 ] || die_usage "--days: 366 at most"
-  jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   data="$(shipped_from "$now" "$days" "$p" < "$jf")"
   # A name per deploy, made here so the page and `deploys release-name` agree.

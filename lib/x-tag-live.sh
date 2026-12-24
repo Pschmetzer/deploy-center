@@ -25,7 +25,7 @@ live_last() {  # optional 3rd argument "live": only lines that recorded a confir
 
 live_last_or_die() {  # <project> [live]: live_last from the journal, or the reason there is none
   local j l
-  j="$(journal_file)"; [ -f "$j" ] || j=/dev/null
+  j="$(journal_all_file)"; [ -f "$j" ] || j=/dev/null
   l="$(live_last "$1" "$(date +%s)" "${2:-}" < "$j")" || die "Could not read the journal"
   [ -n "$l" ] || die "The journal has no deploy of $1 with a repository and a commit (deploy it with deploys deploy, or see deploys shipped $1)."
   [ "${2:-}" = live ] || live_confirm "$l"  # "live" lines are confirmed already

@@ -1,5 +1,6 @@
 // Deploy Center — keeps this Mac awake and unlocked: for good, for a while, until a time,
-// while an app runs or while a download grows.
+// while an app runs, while a download grows or while Claude sessions work. A low battery or heat under
+// a closed lid ends any of them.
 
 import SwiftUI
 import AppKit
@@ -19,12 +20,13 @@ import ServiceManagement
         case date(Date)
         case app(bundleID: String, name: String)
         case download(path: String)
+        case sessions
     }
 
     private enum K {
         static let on = "keepAwake", until = "keepAwakeUntil", app = "keepAwakeApp", appName = "keepAwakeAppName"
         static let file = "keepAwakeFile", displayOff = "keepAwakeAllowDisplayOff", saver = "keepAwakeScreenSaverMinutes"
-        static let askedLogin = "keepAwakeAskedForLogin", since = "keepAwakeSince"
+        static let askedLogin = "keepAwakeAskedForLogin", since = "keepAwakeSince", sessions = "keepAwakeSessions"
         /// The app itself turned sleep off for the closed lid (pmset -a disablesleep 1): only then does it turn it back on.
         static let lidByApp = "keepAwakeLidSetByApp"
     }
@@ -49,6 +51,9 @@ import ServiceManagement
     /// The newest size read in the background (nil size: the file is gone); a big .download package is not walked on the main thread.
     private var downloadProbe: (size: UInt64?, at: Date)?
     private var probing = false
+    /// "While Claude sessions work": since when none has, and whether that has lasted long enough.
+    private var quietSince: Date?
+    private var sessionsOver = false
 
     private init() {
         on = d.bool(forKey: K.on)
@@ -58,15 +63,20 @@ import ServiceManagement
         if t > 0 { until = .date(Date(timeIntervalSince1970: t)) }
         else if let b = d.string(forKey: K.app) { until = .app(bundleID: b, name: d.string(forKey: K.appName) ?? b) }
         else if let f = d.string(forKey: K.file) { until = .download(path: f) }
+        else if d.bool(forKey: K.sessions) { until = .sessions }
         else { until = .forever }
     }
 
     func start() {
         // The lid is read first: a session that ran out meanwhile ends inside apply(), and only a known "sleep is off"
         // is turned back on. With nothing on, sleep still off from a run that did not end cleanly is handled the same.
+        // With keeping awake still on (restart of the Mac) no watcher is left for this run: back on now, while somebody
+        // is there to see the password window, not later under a closed lid.
         readLid(afterRead: {
             let me = KeepAwake.shared
-            if me.on { me.apply() } else { me.endLid() }
+            guard me.on else { me.endLid(); return }
+            me.apply()   // may end the session, and with it the lid, at once
+            if me.on, me.lidNeedsRestore { me.endLid() }
         })
     }
 
@@ -76,11 +86,13 @@ import ServiceManagement
         until = u
         d.removeObject(forKey: K.since)
         d.removeObject(forKey: K.until); d.removeObject(forKey: K.app); d.removeObject(forKey: K.appName); d.removeObject(forKey: K.file)
+        d.removeObject(forKey: K.sessions)
         switch u {
         case .forever: d.set(Date().timeIntervalSince1970, forKey: K.since)
         case .date(let t): d.set(t.timeIntervalSince1970, forKey: K.until)
         case .app(let b, let n): d.set(b, forKey: K.app); d.set(n, forKey: K.appName)
         case .download(let p): d.set(p, forKey: K.file); lastSize = nil; downloadProbe = nil
+        case .sessions: d.set(true, forKey: K.sessions); quietSince = nil; sessionsOver = false
         }
         on = true
         d.set(true, forKey: K.on)
@@ -127,6 +139,7 @@ import ServiceManagement
         case .download(let p):
             let n = (p as NSString).lastPathComponent
             return L("While \(n) downloads", "Solange \(n) lädt")
+        case .sessions: return L("While Claude sessions work", "Solange Claude-Sessions arbeiten")
         }
     }
 
@@ -149,6 +162,7 @@ import ServiceManagement
             else { error = L("macOS refused to keep the Mac awake.", "macOS hat das Wachhalten abgelehnt.") }
         }
         step()
+        guard on else { return }   // ended at once: time up, battery low
         tick = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
             Task { @MainActor in KeepAwake.shared.step() }
         }
@@ -166,6 +180,10 @@ import ServiceManagement
         now = Date()
         guard on else { return }
         if finished() { tellEnded(); end(); return }
+        if let strain = Self.strain(onBattery: PollPace.onBattery, percent: Self.batteryPercent,
+                                    thermal: ProcessInfo.processInfo.thermalState, lidClosed: Self.lidClosed) {
+            tellEnded(strain); end(); return
+        }
         guard !allowDisplayOff else { return }
         // A locked screen is left to go dark.
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
@@ -191,14 +209,18 @@ import ServiceManagement
         return sum
     }
 
-    /// A session that ended by itself (time, app, download) says so: the Mac may fall asleep from now on. Not for a switch turned off by hand.
-    private func tellEnded() {
+    /// A session that ended by itself (time, app, download, sessions at rest, battery, heat) says so: the Mac may
+    /// fall asleep from now on. Not for a switch turned off by hand.
+    private func tellEnded(_ strain: Strain? = nil) {
         let why: String
-        switch until {
-        case .forever: return
-        case .date: why = L("The time is up.", "Die Zeit ist um.")
-        case .app(_, let name): why = L("\(name) was closed.", "\(name) wurde beendet.")
-        case .download: why = L("The download is finished.", "Der Download ist fertig.")
+        switch (strain, until) {
+        case (.battery?, _): why = L("The battery is below 20 %.", "Der Akku ist unter 20 %.")
+        case (.heat?, _): why = L("The Mac got too hot with the lid closed.", "Der Mac wurde zugeklappt zu heiß.")
+        case (nil, .forever): return
+        case (nil, .date): why = L("The time is up.", "Die Zeit ist um.")
+        case (nil, .app(_, let name)): why = L("\(name) was closed.", "\(name) wurde beendet.")
+        case (nil, .download): why = L("The download is finished.", "Der Download ist fertig.")
+        case (nil, .sessions): why = L("No Claude session has worked for 5 minutes.", "Seit 5 Minuten arbeitet keine Claude-Session mehr.")
         }
         Notify.remind(L("Keeping the Mac awake ended", "Wachhalten beendet"), why + " " + L("It may sleep now.", "Der Mac darf jetzt schlafen."), id: "keep-awake-ended")
     }
@@ -209,6 +231,18 @@ import ServiceManagement
         Task.detached(priority: .utility) {
             let n = Self.downloadSize(path)
             await MainActor.run { KeepAwake.shared.downloadProbe = (n, Date()); KeepAwake.shared.probing = false }
+        }
+    }
+
+    private func probeSessions() {
+        guard !probing else { return }
+        probing = true
+        Task {
+            let working = await SessionsHub.shared.working()
+            let q = Self.quiet(since: quietSince, working: working, now: Date())
+            quietSince = q.since
+            sessionsOver = q.over
+            probing = false
         }
     }
 
@@ -226,6 +260,10 @@ import ServiceManagement
             if let last = lastSize, last.size == size { return Date().timeIntervalSince(last.at) > 120 }
             lastSize = (size, Date())
             return false
+        case .sessions:
+            // Like the download: the answer read in the background counts at the next tick.
+            probeSessions()
+            return sessionsOver
         }
     }
 
@@ -265,21 +303,44 @@ import ServiceManagement
     /// Sleep with the lid closed is off and the app did it: quitting asks to turn it back on first.
     var lidNeedsRestore: Bool { Self.lidEnd(lidOff: lidSleepOff, setByApp: d.bool(forKey: K.lidByApp)) == .restore }
 
-    /// macOS shows its own password window; the app never sees the password.
+    /// Turning sleep off asks for the password (macOS shows its own window; the app never sees it) and starts the root
+    /// watcher in the same call. Turning it back on is left to that watcher, which needs no window: a closed lid hides it.
+    /// The password is asked again only when no watcher did it (sleep turned off elsewhere or by an older version).
     func setLidSleepOff(_ off: Bool, done: (@MainActor @Sendable (Bool) -> Void)? = nil) {
-        let script = "do shell script \"/usr/bin/pmset -a disablesleep \(off ? 1 : 0)\" with administrator privileges"
+        let flag = Self.lidFlag
+        let script = Self.lidScript(off: off, flag: flag, pid: ProcessInfo.processInfo.processIdentifier)
+        let setByApp = d.bool(forKey: K.lidByApp)
         Task.detached {
-            let r = Self.run("/usr/bin/osascript", ["-e", script])
+            let fm = FileManager.default
+            var ok = false, failure = ""
+            if off {
+                try? fm.createDirectory(atPath: (flag as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+                fm.createFile(atPath: flag, contents: nil)
+            } else {
+                try? fm.removeItem(atPath: flag)
+                // The watcher looks every 2 seconds.
+                for _ in 0..<(setByApp ? 6 : 0) where !ok {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    let g = Self.run("/usr/bin/pmset", ["-g"])
+                    ok = g.ok && !Self.lidOff(pmset: g.out)
+                }
+            }
+            if !ok {
+                let r = Self.run("/usr/bin/osascript", ["-e", script])
+                ok = r.ok
+                // -128: the password window was closed, which is not an error.
+                if !r.ok, !r.err.contains("-128") { failure = r.err }
+            }
+            let result = (ok: ok, failure: failure)
             await MainActor.run {
                 let me = KeepAwake.shared
-                // -128: the password window was closed, which is not an error.
-                me.error = r.ok || r.err.contains("-128") ? nil : r.err
-                if r.ok {
+                me.error = result.failure.isEmpty ? nil : result.failure
+                if result.ok {
                     if off { me.d.set(true, forKey: K.lidByApp) } else { me.d.removeObject(forKey: K.lidByApp) }
                     me.lidSleepOff = off
                 }
                 me.readLid()
-                done?(r.ok)
+                done?(result.ok)
             }
         }
     }
@@ -350,8 +411,8 @@ struct KeepAwakeToggles: View {
     var body: some View {
         Toggle(L("Keep this Mac awake and unlocked", "Mac wach und entsperrt halten"),
                isOn: Binding(get: { awake.on }, set: { awake.setOn($0) }))
-            .help(L("No sleep, no screen saver, no automatic lock while Deploy Center runs. Anyone at this Mac can use it. Also turns on “Open at login” once. Timed sessions are in the menu bar.",
-                    "Kein Ruhezustand, kein Bildschirmschoner, keine automatische Sperre, solange Deploy Center läuft. Jeder am Mac kann ihn benutzen. Schaltet einmalig „Beim Anmelden öffnen“ ein. Zeitlich begrenzte Sitzungen gibt es in der Menüleiste."))
+            .help(L("No sleep, no screen saver, no automatic lock while Deploy Center runs. Anyone at this Mac can use it. Also turns on “Open at login” once. Timed sessions are in the menu bar. Ends below 20 % battery, or when the Mac gets too hot with the lid closed.",
+                    "Kein Ruhezustand, kein Bildschirmschoner, keine automatische Sperre, solange Deploy Center läuft. Jeder am Mac kann ihn benutzen. Schaltet einmalig „Beim Anmelden öffnen“ ein. Zeitlich begrenzte Sitzungen gibt es in der Menüleiste. Endet unter 20 % Akku oder wenn der Mac zugeklappt zu heiß wird."))
         if awake.on {
             Text(awake.statusLine).font(.caption).foregroundStyle(.secondary)
         }
@@ -362,8 +423,8 @@ struct KeepAwakeToggles: View {
         }
         Toggle(L("Stay awake with the lid closed (asks for your password)", "Auch zugeklappt wach bleiben (fragt nach dem Passwort)"),
                isOn: Binding(get: { awake.lidSleepOff }, set: { awake.setLidSleepOff($0) }))
-            .help(L("Turns sleep off for the whole Mac. It goes back on when keeping awake ends and when you quit the app (asks for your password again). A closed MacBook gets warm: not in a bag.",
-                    "Schaltet den Ruhezustand des ganzen Macs ab. Er geht wieder an, wenn das Wachhalten endet und wenn du die App beendest (fragt erneut nach dem Passwort). Ein zugeklapptes MacBook wird warm: nicht in die Tasche."))
+            .help(L("Turns sleep off for the whole Mac. It goes back on by itself when keeping awake ends or the app quits. A closed MacBook gets warm: not in a bag.",
+                    "Schaltet den Ruhezustand des ganzen Macs ab. Er geht von selbst wieder an, wenn das Wachhalten endet oder die App beendet wird. Ein zugeklapptes MacBook wird warm: nicht in die Tasche."))
         if let error = awake.error { Text(error).font(.caption).foregroundStyle(Color.dangerText) }
     }
 }
@@ -443,6 +504,7 @@ struct KeepAwakeMenuItems: View {
             }
             Section(L("Start a new session", "Neue Sitzung starten")) {
                 Button(L("Unlimited", "Unbegrenzt")) { awake.begin(.forever) }
+                Button(L("While Claude sessions work", "Solange Claude-Sessions arbeiten")) { awake.begin(.sessions) }
                 Menu(L("Minutes", "Minuten")) {
                     ForEach([5, 10, 15, 30, 45], id: \.self) { m in Button(L("\(m) minutes", "\(m) Minuten")) { awake.begin(minutes: m) } }
                 }

@@ -99,7 +99,7 @@ x_shipped_main() {
     shift
   done
   [ "$days" -le 366 ] || die_usage "--days: 366 at most"
-  jf="$(journal_file)"; now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"; [ -s "$jf" ] || jf=/dev/null
   if [ "${json:-0}" = 1 ]; then shipped_from "$now" "$days" "$project" < "$jf" | jq .; return; fi
   shipped_from "$now" "$days" "$project" < "$jf" | jq -r '
     "Pull requests taken live, the last \(.days) days: \(.prs)",
