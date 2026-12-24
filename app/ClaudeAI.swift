@@ -119,8 +119,17 @@ enum ClaudeAI {
     static func ask(_ what: Ask, project: String) async throws -> ClaudeAnswer {
         try await askNow(what, project: project)
     }
-    /// Kept per question, project and `version` (the commit of the failed build, or the branch
-    /// head for release notes): asking again about the same thing costs no tokens.
+    /// What a kept answer is about: the failed build's commit for an explanation; what is live and the branch
+    /// head for release notes and the ship check (the newest build's commit stays put while pushes wait);
+    /// for your own question also the newest build, which it may be about. nil: not known, so nothing is kept.
+    static func cacheVersion(_ what: Ask, item: Item) -> String? {
+        if what == .explain { return item.latestSha.flatMap { $0.isEmpty ? nil : $0 } }
+        guard let head = item.headSha, !head.isEmpty else { return nil }
+        let waiting = (item.lastSha ?? "") + ".." + head
+        if case .question = what { return waiting + "+" + (item.latestId ?? item.latestSha ?? "") }
+        return waiting
+    }
+    /// Kept per question, project and `version` (`cacheVersion`): asking again about the same thing costs no tokens.
     /// `fresh` skips the kept answer ("Ask again") and keeps the new one instead.
     static func ask(_ what: Ask, project: String, version: String, fresh: Bool = false) async throws -> ClaudeAnswer {
         let key = what.id + "|" + project + "@" + version
@@ -537,11 +546,12 @@ struct ClaudeAnswerSheet: View {
             if awaitingQuestion { return }
             // The same question about the same build is answered from the cache (no tokens);
             // "Ask again" / "Try again" asks anew and keeps the new answer.
-            let version = item.latestSha ?? item.headSha ?? ""
             do {
-                answer = !version.isEmpty
-                    ? try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: attempt > 0)
-                    : try await ClaudeAI.ask(ask, project: item.id)
+                if let version = ClaudeAI.cacheVersion(ask, item: item) {
+                    answer = try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: attempt > 0)
+                } else {
+                    answer = try await ClaudeAI.ask(ask, project: item.id)
+                }
             } catch { self.error = LogTools.maskSecrets(error.localizedDescription) }
         }
     }

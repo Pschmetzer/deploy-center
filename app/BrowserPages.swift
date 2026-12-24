@@ -99,29 +99,35 @@ class WebPageDelegate: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadD
         let p = NSOpenPanel()
         p.canChooseDirectories = parameters.allowsDirectories
         p.allowsMultipleSelection = parameters.allowsMultipleSelection
-        return p.runModal() == .OK ? p.urls : nil
+        guard let window = webView.window else { return p.runModal() == .OK ? p.urls : nil }
+        return await p.beginSheetModal(for: window) == .OK ? p.urls : nil
     }
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async {
-        _ = ask(message, frame, [L("OK", "OK")])
+        _ = await ask(message, webView, frame, [L("OK", "OK")])
     }
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool {
-        ask(message, frame, [L("OK", "OK"), L("Cancel", "Abbrechen")]) == .alertFirstButtonReturn
+        await ask(message, webView, frame, [L("OK", "OK"), L("Cancel", "Abbrechen")]) == .alertFirstButtonReturn
     }
-    /// The site's name is the title, so a page's words do not pass for the app's.
-    private func ask(_ message: String, _ frame: WKFrameInfo, _ buttons: [String]) -> NSApplication.ModalResponse {
+    /// The site's name is the title, so a page's words do not pass for the app's. A page nobody sees (a background
+    /// sign-in check, a tab that is not shown) gets no dialog over other work: its confirm() stays "no".
+    private func ask(_ message: String, _ webView: WKWebView, _ frame: WKFrameInfo, _ buttons: [String]) async -> NSApplication.ModalResponse {
+        guard let window = webView.window, window.isVisible else { return .cancel }
         let a = NSAlert()
         a.messageText = L("\(frame.securityOrigin.host) says", "\(frame.securityOrigin.host) meldet")
         a.informativeText = message
         buttons.forEach { a.addButton(withTitle: $0) }
-        return a.runModal()
+        return await a.beginSheetModal(for: window)
     }
 
     // MARK: downloads
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        let disposition = (navigationResponse.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
-        if disposition.lowercased().hasPrefix("attachment") { return .download }
-        return !navigationResponse.canShowMIMEType && navigationResponse.isForMainFrame ? .download : .allow
+        Self.isDownload(navigationResponse.response, showable: navigationResponse.canShowMIMEType, mainFrame: navigationResponse.isForMainFrame) ? .download : .allow
+    }
+    /// An answer the server marks as an attachment, or a whole page of a kind the browser cannot show.
+    nonisolated static func isDownload(_ response: URLResponse, showable: Bool, mainFrame: Bool) -> Bool {
+        let disposition = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        return disposition.lowercased().hasPrefix("attachment") || (mainFrame && !showable)
     }
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }

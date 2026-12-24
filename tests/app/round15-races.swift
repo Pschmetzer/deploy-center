@@ -26,5 +26,10 @@ import AppKit
     expect("allow switch: stays on after a failed write", ClaudeLink.stillAllows(failed: true, desktopConnected: false, desktopAllows: false, codeConnected: false, codeAllows: false), true)
     expect("allow switch: stays on while the config allows", ClaudeLink.stillAllows(failed: false, desktopConnected: true, desktopAllows: true, codeConnected: false, codeAllows: false), true)
     expect("allow switch: off when nothing allows", ClaudeLink.stillAllows(failed: false, desktopConnected: true, desktopAllows: false, codeConnected: true, codeAllows: false), false)
+    let link = ClaudeLink()
+    expect("allow switch: nothing connected, the choice stays", link.allowsNow == nil, true)
+    link.desktop = .connected; link.desktopAllows = true; link.code = .connected
+    expect("allow switch: on while only one side allows", link.allowsNow == true, true)
+    expect("allow switch: names that side", link.allowedIn, ["Claude Desktop"])
     expect("allow switch: a stale flag of a disconnected side is ignored", ClaudeLink.stillAllows(failed: false, desktopConnected: false, desktopAllows: true, codeConnected: false, codeAllows: true), false)
 }

@@ -336,7 +336,7 @@ extension WKWebsiteDataStore {
 /// http and https stay in the browser; a mail link goes to the mail program; nothing else starts an app.
 final class BrowserNav: WebPageDelegate {
     private weak var browser: AppBrowser?
-    init(_ browser: AppBrowser) { self.browser = browser }
+    init(_ browser: AppBrowser) { self.browser = browser; super.init() }
 
     nonisolated static func allowed(_ u: URL?) -> Bool {
         ["http", "https", "about", "blob", "data"].contains(u?.scheme?.lowercased() ?? "about")

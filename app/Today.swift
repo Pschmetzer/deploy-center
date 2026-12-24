@@ -88,7 +88,7 @@ enum TodaySummary {
             let t = d.totals
             sessions = .init(running: t.running, waiting: t.waiting, done: t.done, stopped: t.stopped)
             // One row per title and account: three "Fix login" read as one "Fix login ×3", with the age of the oldest.
-            var rows: [(kind: DeploySnapshot.Today.Item.Kind, name: String, account: String, count: Int, hours: Int?)] = []
+            var rows: [(kind: DeploySnapshot.Today.Item.Kind, name: String, account: String, count: Int, hours: Int?, ref: String?)] = []
             for a in d.accounts {
                 let account = d.accounts.count > 1 ? (demo ? L("Account", "Konto") : a.label) : ""
                 for s in a.sessions where s.state == "waiting" || s.state == "stopped" {
@@ -96,9 +96,10 @@ enum TodaySummary {
                     let kind: DeploySnapshot.Today.Item.Kind = s.state == "waiting" ? .waiting : .stopped
                     if let i = rows.firstIndex(where: { $0.kind == kind && $0.name == name && $0.account == account }) {
                         rows[i].count += 1
-                        if let h = s.idleHours { rows[i].hours = max(rows[i].hours ?? 0, h) }
+                        // The row opens the one that waits longest.
+                        if let h = s.idleHours, h > rows[i].hours ?? -1 { rows[i].hours = h; rows[i].ref = demo ? nil : s.id }
                     } else {
-                        rows.append((kind, name, account, 1, s.idleHours))
+                        rows.append((kind, name, account, 1, s.idleHours, demo ? nil : s.id))
                     }
                 }
             }
@@ -107,7 +108,7 @@ enum TodaySummary {
                 let parts: [String?] = [r.kind == .stopped ? L("stopped", "stehen geblieben") : nil, r.hours.map { age(hours: $0) },
                                         r.account.isEmpty ? nil : r.account]
                 let detail = parts.compactMap { $0 }.joined(separator: " · ")
-                return Item(kind: r.kind, title: r.count > 1 ? "\(r.name) ×\(r.count)" : r.name, detail: detail.isEmpty ? L("waiting", "wartet") : detail)
+                return Item(kind: r.kind, title: r.count > 1 ? "\(r.name) ×\(r.count)" : r.name, detail: detail.isEmpty ? L("waiting", "wartet") : detail, ref: r.ref)
             }
         }
         if let c = cloud {
@@ -115,9 +116,10 @@ enum TodaySummary {
             sessions?.cloudOpen = c.summary.open
             sessions?.cloudWaiting = c.summary.waiting
             sessions?.cloudStuck = c.summary.stuck
-            for r in c.sessions where r.state == "stuck" {
-                items.append(Item(kind: .stuck, title: mask(r.title ?? r.branch),
-                                  detail: L("cloud, idle \(r.idleMinutes ?? 0) min", "Cloud, seit \(r.idleMinutes ?? 0) Min. still")))
+            for r in c.sessions where r.state == "waiting" || r.state == "stuck" {
+                let title = mask(r.title ?? r.branch), ref: String? = demo ? nil : r.id
+                items.append(r.state == "waiting" ? Item(kind: .waiting, title: title, detail: L("cloud, waits on you", "Cloud, wartet auf dich"), ref: ref)
+                                                  : Item(kind: .stuck, title: title, detail: L("cloud, idle \(r.idleMinutes ?? 0) min", "Cloud, seit \(r.idleMinutes ?? 0) Min. still"), ref: ref))
             }
         }
 

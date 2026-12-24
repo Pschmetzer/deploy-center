@@ -1,7 +1,7 @@
 // The Info Center (InfoCenter.swift, CodexFixAll.swift): what counts as fixable and urgent, and the line on a run.
 import Foundation
 
-func suite_info_center() {
+@MainActor func suite_info_center() {
     func repo(_ extra: String, findings: Int = 2, pending: String = "[]") -> Overview.Repo {
         let f = Array(repeating: #"{"severity":"high","file":"a.js","line":1,"title":"t","detail":"d"}"#, count: findings).joined(separator: ",")
         let json = #"{"name":"shop","codex":{"at":"x","findings":[\#(f)],"pending":\#(pending)}\#(extra)}"#
@@ -39,4 +39,10 @@ func suite_info_center() {
     expect("info center: a link to a finding", DeepLink.info(URL(string: "deploycenter://info?finding=01234567890123")!)?.finding ?? "", "01234567890123")
     expect("info center: anything else is no id", DeepLink.info(URL(string: "deploycenter://info?finding=--all")!)?.finding == nil, true)
     expect("info center: demo mode hides the name", s.line(hideNames: true)?.contains("blog") ?? true, false)
+    // The wait belongs to the app, not to the open window.
+    let due = Date().addingTimeInterval(3600)
+    CodexResume.shared.schedule(due)
+    expect("info center: going on later is kept app-wide", CodexResume.shared.at == due, true)
+    CodexResume.shared.cancel()
+    expect("info center: cancelled", CodexResume.shared.at == nil, true)
 }

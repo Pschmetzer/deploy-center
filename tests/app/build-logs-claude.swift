@@ -117,4 +117,12 @@ import AppKit
         expect("undo toast is not pushed away", st.toast?.text ?? "nil", "hidden")
     }
 
+    // A kept answer: release notes and the ship check are about what waits, not about the last build.
+    var waiting = item(last: "aaa", head: "bbb")
+    waiting.latestSha = "aaa"
+    expect("cache: the ship check follows the branch head", ClaudeAI.cacheVersion(.ship, item: waiting) ?? "-", "aaa..bbb")
+    expect("cache: release notes too", ClaudeAI.cacheVersion(.notes("en"), item: waiting) ?? "-", "aaa..bbb")
+    expect("cache: an explanation is about the build", ClaudeAI.cacheVersion(.explain, item: waiting) ?? "-", "aaa")
+    expect("cache: nothing is kept without a head", ClaudeAI.cacheVersion(.ship, item: item(head: nil)) ?? "-", "-")
+    expect("cache: your own question also follows the newest build", ClaudeAI.cacheVersion(.question("why?"), item: waiting) ?? "-", "aaa..bbb+aaa")
 }

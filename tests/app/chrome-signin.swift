@@ -2,7 +2,7 @@
 import Foundation
 import SQLite3
 
-func suite_chrome_signin() {
+@MainActor func suite_chrome_signin() {
     let ps = [ChromeProfile(id: "Default", name: "A", email: "one@example.test"), ChromeProfile(id: "Profile 1", name: "B", email: "Two@Example.test")]
     expect("chrome: match by e-mail, case ignored", ChromeSignIn.suggest(email: "two@example.test", label: nil, in: ps)?.id ?? "-", "Profile 1")
     expect("chrome: the label counts when it is an address", ChromeSignIn.suggest(email: nil, label: "one@example.test", in: ps)?.id ?? "-", "Default")
@@ -46,4 +46,11 @@ func suite_chrome_signin() {
     expect("verify: a phrase", VerificationWatch.looksLikeCheck("Enter the Code we sent", codeField: false), true)
     expect("verify: German phrase", VerificationWatch.looksLikeCheck("Bestätigungscode eingeben", codeField: false), true)
     expect("verify: an ordinary page", VerificationWatch.looksLikeCheck("Your sessions", codeField: false), false)
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("chrome-forget-\(UUID().uuidString)")
+    setenv("DEPLOYS_CONFIG", dir.path, 1)
+    defer { unsetenv("DEPLOYS_CONFIG"); try? FileManager.default.removeItem(at: dir) }
+    let signIn = ChromeSignIn()
+    signIn.file.known = ["acme": 5, ChromeSignIn.chatGPTID: 0]
+    signIn.forget("acme")
+    expect("chrome: a sign-out on purpose is not remembered", ChromeSignInFile.load().known.keys.sorted(), [ChromeSignIn.chatGPTID])
 }

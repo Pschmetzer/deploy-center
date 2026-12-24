@@ -22,7 +22,7 @@ struct ControlRoom: View {
                     Image(systemName: "square.grid.2x2.fill").foregroundStyle(.tint).accessibilityHidden(true)
                     Text(L("Control room", "Leitstand")).font(.callout.weight(.semibold))
                     if today.attentionTotal > 0 {
-                        Text("· " + ControlRoomText.waiting(today.attentionTotal)).font(.callout).foregroundStyle(.orange)
+                        Text("· " + ControlRoomText.needLook(today.attentionTotal)).font(.callout).foregroundStyle(.orange)
                     }
                     Spacer()
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(.secondary)
@@ -73,35 +73,69 @@ struct ControlRoom: View {
 
     private func inbox(_ t: DeploySnapshot.Today) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(L("Waiting on you", "Wartet auf dich")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            ForEach(t.attention) { i in
-                HStack(spacing: 6) {
-                    Image(systemName: ControlRoomText.symbol(i.kind)).foregroundStyle(ControlRoomText.urgent(i.kind) ? .red : .orange)
-                        .frame(width: 16).accessibilityHidden(true)
-                    Text(i.title).font(.callout).lineLimit(1)
-                    Text(i.detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                    Spacer()
+            Text(L("Needs a look", "Braucht einen Blick")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            let shown = t.attention.prefix(ControlRoomText.rows)
+            ForEach(shown) { i in
+                if let run = opener(i.ref) {
+                    Button { run() } label: { row(i) }.buttonStyle(.plain).help(L("Open the session", "Sitzung öffnen"))
+                } else {
+                    row(i)
                 }
-                .accessibilityElement(children: .combine)
             }
-            if t.attentionTotal > t.attention.count {
-                Text(L("and \(t.attentionTotal - t.attention.count) more", "und \(t.attentionTotal - t.attention.count) weitere"))
-                    .font(.caption).foregroundStyle(.secondary)
+            if let more = ControlRoomText.more(t) {
+                Button(more) { openWindow(id: "control") }.buttonStyle(.link).font(.caption)
             }
         }
+    }
+
+    private func row(_ i: DeploySnapshot.Today.Item) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: ControlRoomText.symbol(i.kind)).foregroundStyle(ControlRoomText.urgent(i.kind) ? .red : .orange)
+                .frame(width: 16).accessibilityHidden(true)
+            Text(i.title).font(.callout).lineLimit(1)
+            Text(i.detail).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Spacer()
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    /// How to open the session behind a row; nil for a row that is no session.
+    private func opener(_ ref: String?) -> (@MainActor () -> Void)? {
+        guard let ref else { return nil }
+        for a in desktop.snapshot?.accounts ?? [] {
+            if let s = a.sessions.first(where: { $0.id == ref }) { return { DesktopSessionsText.open(s, in: a) } }
+        }
+        guard let r = cloud.report?.sessions.first(where: { $0.id == ref }),
+              let u = (r.session ?? r.url).flatMap(URL.init(string:)) else { return nil }
+        return { SafeLink.open(u) }
     }
 }
 
 /// The tiles' figures, apart from the view so tests can check them.
 enum ControlRoomText {
     struct Tile: Equatable { let value: String; let detail: String; let alert: Bool }
+    /// Rows of the list in the main window; the rest is in the control window.
+    static let rows = 3
 
     static func project(_ i: Item) -> DeploySnapshot.Project {
         DeploySnapshot.Project(name: Demo.mask(i.name), platform: i.platform.rawValue, status: .failed,
                                commits: i.pendingCommits ?? 0, prs: i.pendingPRs ?? 0, since: i.lastAt, message: nil)
     }
 
-    static func waiting(_ n: Int) -> String { L("\(n) waiting on you", "\(n) warten auf dich") }
+    /// The heading counts every kind of row (failed builds and conflicts too), so it does not say "waiting on you" as the tile does.
+    static func needLook(_ n: Int) -> String {
+        n == 1 ? L("1 needs a look", "1 braucht einen Blick") : L("\(n) need a look", "\(n) brauchen einen Blick")
+    }
+
+    /// Under the list: what is not shown, and how many of the stopped sessions are among it. nil when all is shown.
+    static func more(_ t: DeploySnapshot.Today) -> String? {
+        let shown = t.attention.prefix(rows)
+        let rest = t.attentionTotal - shown.count
+        guard rest > 0 else { return nil }
+        let stopped = (t.sessions?.stopped ?? 0) - shown.filter { $0.kind == .stopped }.count
+        return L("and \(rest) more", "und \(rest) weitere") + (stopped > 0 ? L(" · +\(stopped) stopped", " · +\(stopped) stehen geblieben") : "")
+    }
 
     static func see(_ t: DeploySnapshot.Today) -> Tile {
         guard let s = t.sessions else { return Tile(value: "–", detail: L("No sessions read yet", "Noch keine Sitzungen gelesen"), alert: false) }

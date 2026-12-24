@@ -187,6 +187,7 @@ struct CloudCleanerRow: Decodable, Equatable {
             update(id) { $0.lastError = L("could not sign out: the browser data was not removed", "Abmelden fehlgeschlagen: die Browserdaten wurden nicht entfernt") }
             return
         }
+        ChromeSignIn.shared.forget(id)
         update(id) { $0.signedIn = false; $0.firstSeenDone = [:]; $0.waiting = 0 }
     }
     private static func forget(_ id: String) async -> Bool {
