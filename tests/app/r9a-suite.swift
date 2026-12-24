@@ -1,10 +1,21 @@
 // Round r9a: roadmap leftovers. All names are made up; nothing real is called.
 
 import Foundation
+import Security
 
 @MainActor func suite_r9a() {
     r9aTimeChoices()
     r9aErrorHelp()
+    r9aKeychainAge()
+}
+
+private func r9aKeychainAge() {
+    let made = Date(timeIntervalSince1970: 100), changed = Date(timeIntervalSince1970: 200)
+    expect("key age: the change date counts",
+           KeychainAge.date([kSecAttrCreationDate as String: made, kSecAttrModificationDate as String: changed]) == changed, true)
+    expect("key age: else the creation date", KeychainAge.date([kSecAttrCreationDate as String: made]) == made, true)
+    expect("key age: the Render count starts at the key's date", KeychainAge.seeded(["render": 500], render: made)["render"] ?? 0, 100.0)
+    expect("key age: nothing is added for a key not seen", KeychainAge.seeded([:], render: made).isEmpty, true)
 }
 
 private func r9aErrorHelp() {

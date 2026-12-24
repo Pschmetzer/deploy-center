@@ -164,7 +164,9 @@ struct HealthCard: View {
             // Either login: a Render key added later is counted too.
             Color.clear.frame(height: 0).task(id: "\(store.doctor?.vercelLoggedIn == true)/\(store.doctor?.renderKey == true)") {
                 guard let d = store.doctor else { return }
-                TokenAge.save(TokenAge.update(TokenAge.load(), signedIn: ["vercel": d.vercelLoggedIn, "render": d.renderKey]))
+                let seen = TokenAge.update(TokenAge.load(), signedIn: ["vercel": d.vercelLoggedIn, "render": d.renderKey])
+                // The keychain knows how old the Render key really is.
+                TokenAge.save(KeychainAge.seeded(seen, render: PhoneLinkModel.renderServices.compactMap(KeychainAge.saved).first))
             }
             Text(L("Key expiry and the platforms' own request limits are not reported by the script yet.",
                    "Ablauf der Schlüssel und die Anfragegrenzen der Plattformen meldet das Skript noch nicht."))
