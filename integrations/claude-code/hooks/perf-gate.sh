@@ -23,6 +23,8 @@ heavy="$heavy"'((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|
 heavy="$heavy"'(tsc|vitest|jest|eslint|playwright|vite[[:space:]]+build|turbo[[:space:]]+(run[[:space:]]+)?(build|test|lint)|next[[:space:]]+build|xcodebuild|swift[[:space:]]+build|swift[[:space:]]+test|docker[[:space:]]+(build|compose[[:space:]]+build|compose[[:space:]]+up[[:space:]]+.*--build)|\./build\.sh'
 heavy="$heavy"'|cargo[[:space:]]+(build|test|check|clippy)|go[[:space:]]+(build|test|vet)|pytest|make([[:space:]]|$)|\./gradlew|gradle[[:space:]]+(build|test)|mvn[[:space:]]+(package|test|install|verify)|npm[[:space:]]+ci([[:space:]]|$)|(pnpm|yarn|bun)[[:space:]]+install([[:space:]]|$)'
 heavy="$heavy"'|(npm|pnpm|yarn|bun)[[:space:]]+(run[[:space:]]+(-r[[:space:]]+)?)?(verify|test|build|typecheck|type-check|lint|e2e)([[:space:]:"'"'"']|$)|npm[[:space:]]+t([[:space:]]|$)'
+# Shell suites: scripts/precheck.sh, scripts/ci-local.sh, tests/all.sh, tests/<name>-tests.sh (four at once filled 14 cores).
+heavy="$heavy"'|((ba|z)?sh[[:space:]]+)?([^[:space:];&|(]*/)?(scripts/(precheck|ci-local)|tests/(all|[A-Za-z0-9_-]+-tests))\.sh([[:space:]]|$)'
 # More of your own: DEPLOYS_PERF_HEAVY_EXTRA (an ERE, e.g. "terraform[[:space:]]+apply|bazel") and one ERE per line in ~/.config/deploys/heavy.txt.
 extra="${DEPLOYS_PERF_HEAVY_EXTRA:-}"
 hf="${DEPLOYS_CONFIG:-$HOME/.config/deploys}/heavy.txt"

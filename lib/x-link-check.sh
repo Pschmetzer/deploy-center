@@ -12,19 +12,16 @@
 # Sourced by deploys; uses all_json, die, die_usage, json.
 # x-command: link-check | broken links on the production sites: the home page's links and the sitemap, same site or all | deploys link-check [<project>...] [--max 60] [--external] [--markdown] [--exit-zero] [--json]
 
-# lc_links <html> <base url> <external 0|1>: absolute http(s) links of the page, one per line, without fragments.
+# lc_links <html> <page address> <external 0|1>: absolute http(s) links of the page, one per line, without fragments.
 lc_links() {
-  local base="${2%/}" ext="$3" origin
+  local base="$2" ext="$3" origin
   origin="$(printf '%s' "$base" | sed -E 's#^(https?://[^/]+).*#\1#')"
   printf '%s' "$1" | tr '\n' ' ' | { grep -oiE '<a[[:space:]][^>]*href=["'"'"']?[^"'"'"' >]+' || true; } | sed -E 's/.*[Hh][Rr][Ee][Ff]=["'"'"']?//' | while IFS= read -r h; do
     h="${h%%#*}"
     h="$(printf '%s' "$h" | sed 's/&amp;/\&/g')"
     case "$h" in
       ''|mailto:*|tel:*|javascript:*|data:*|sms:*) continue ;;
-      //*) h="https:$h" ;;
-      /*) h="$origin$h" ;;
-      http://*|https://*) ;;
-      *) h="$base/$h" ;;
+      *) h="$(probe_abs "$base" "$h")" ;;
     esac
     case "$h" in "$origin"|"$origin"/*) printf '%s\n' "$h" ;; *) [ "$ext" = 1 ] && printf '%s\n' "$h" ;; esac
   done
@@ -72,7 +69,7 @@ lc_markdown() {
 }
 
 x_link_check_main() {
-  local max=60 ext=0 md=0 zero=0 names=() all list rows="[]" pl nm u t origin links code checked found reached l from out usage="Usage: deploys link-check [<project>...] [--max 60] [--external] [--markdown] [--exit-zero] [--json]"
+  local r eff max=60 ext=0 md=0 zero=0 names=() all list rows="[]" pl nm u t origin links code checked found reached l from out usage="Usage: deploys link-check [<project>...] [--max 60] [--external] [--markdown] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --max) max="${2:-}"; [[ "$max" =~ ^[0-9]+$ ]] && [ "$max" -ge 1 ] && [ "$max" -le 1000 ] || die_usage "--max takes 1 to 1000"; shift ;;
@@ -99,10 +96,12 @@ x_link_check_main() {
     [ -n "$u" ] || continue
     origin="$(printf '%s' "$u" | sed -E 's#^(https?://[^/]+).*#\1#')"
     : > "$t/page"; : > "$t/map"
-    code="$(curl -sSL --max-time 20 -A 'deploys-link-check' -o "$t/page" -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
+    r="$(curl -sSL --max-time 20 -A 'deploys-link-check' -o "$t/page" -w '%{http_code} %{url_effective}' "$u/" 2>/dev/null)" || r=000
+    read -r code eff <<<"$r"
+    eff="${eff:-$u/}"; origin="$(printf '%s' "$eff" | sed -E 's#^(https?://[^/]+).*#\1#')"   # where the home page really is
     curl -sSL --max-time 20 -A 'deploys-link-check' -o "$t/map" "$origin/sitemap.xml" 2>/dev/null || : > "$t/map"
     reached=false; case "$code" in 2*|3*) reached=true ;; esac
-    links="$( { lc_links "$(head -c 500000 "$t/page")" "$u/" "$ext" | awk '{ print $0 "\thome page" }'; lc_sitemap "$(head -c 2000000 "$t/map")" "$origin" | awk '{ print $0 "\tsitemap" }'; } | awk -F'\t' '!seen[$1]++')"
+    links="$( { lc_links "$(head -c 500000 "$t/page")" "$eff" "$ext" | awk '{ print $0 "\thome page" }'; lc_sitemap "$(head -c 2000000 "$t/map")" "$origin" | awk '{ print $0 "\tsitemap" }'; } | awk -F'\t' '!seen[$1]++')"
     found="$(printf '%s' "$links" | grep -c . || true)"
     checked="[]"
     if [ "$reached" = true ]; then

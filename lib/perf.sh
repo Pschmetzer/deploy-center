@@ -67,6 +67,7 @@ PERF_AWK_FN='
       if (w ~ /^(node|bun|deno|npm|npx|pnpm|yarn|rtk)$/) { s = script(a)
         if (s ~ /^(tsc[0-9]*|tsgo|vitest|jest|eslint|playwright)$/ || (s == "next" && a ~ / build( |$)/)) return 1
         if (w ~ /^(npm|pnpm|yarn|bun|rtk)$/ && s ~ /^(lint|typecheck|type-check|test|verify|build|e2e)(:|$)/) return 1 }
+      if (w ~ /^(ba|z)?sh$/ && script(a) ~ /\.sh$/ && a ~ /^[^ ]+ +([^ ]*\/)?(scripts\/(precheck|ci-local)|tests\/(all|[A-Za-z0-9_-]+-tests))\.sh( |$)/) return 1
       return 0 }
 '
 
