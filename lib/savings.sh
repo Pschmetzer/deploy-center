@@ -94,11 +94,15 @@ sv_pushes() {  # sv_pushes <owner/repo> <branch> <since epoch>
       || raw=""
     [ -n "$raw" ] && [ "$raw" != "null" ] || { echo '{"error":"GitHub could not be read (is gh logged in?)"}'; return 0; }
   fi
+  # The activity list goes back a year at most (time_period=year): older pushes are not in it.
+  local partial=false
+  [ "$basis" != pushes ] || [ $(( $(date +%s) - since )) -le 31536000 ] || partial=true
   # --paginate prints one array per page: jq reads them as a stream.
-  echo "$raw" | jq -sc --arg b "$basis" --argjson since "$since" '[.[][] | select(.timestamp and .after)
+  echo "$raw" | jq -sc --arg b "$basis" --argjson since "$since" --argjson partial "$partial" '[.[][] | select(.timestamp and .after)
       | select((.activity_type // "push") | IN("push", "force_push", "pr_merge", "merge_queue_merge"))
       | {at:(.timestamp | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601), sha:.after}]
-      | map(select(.at >= $since)) | unique_by(.sha) | sort_by(.at) | {basis:$b, list:.}' 2>/dev/null \
+      | map(select(.at >= $since)) | unique_by(.sha) | sort_by(.at) | {basis:$b, list:.}
+      + (if $partial then {partial:true, why:"GitHub lists pushes of the last year only; older ones may be missing"} else {} end)' 2>/dev/null \
     || echo '{"error":"unreadable answer from GitHub"}'
 }
 
@@ -131,7 +135,7 @@ sv_gitlab_pushes() {  # sv_gitlab_pushes <gitlab slug> <branch> <since epoch>
 sv_builds() {  # sv_builds <platform> <name> <id>
   if [ "$1" = vercel ]; then
     # Production only: a preview of the same commit is no proof the push was built for production.
-    vercel_call "/v6/deployments?app=$(jq -rn --arg s "$2" '$s | @uri')&limit=100&target=production" 2>/dev/null | jq -c '[.deployments[]?] |
+    vercel_call "/v6/deployments?app=$(jq -rn --arg s "$2" '$s | @uri')&limit=100&target=production" 2>/dev/null | jq -sc '.[0].deployments | if type != "array" then error("no list") else . end |
       {minutes:(map(select(.state == "READY" and .buildingAt and .ready) | (.ready - .buildingAt) / 60000) | .[0:20]),
        built:map({at:((.buildingAt // .created) / 1000 | floor), sha:(.meta | (.githubCommitSha // .gitlabCommitSha // .bitbucketCommitSha) // null)}),
        full:(length < 100), oldestAt:(map((.buildingAt // .created) / 1000 | floor) | min)}' 2>/dev/null \
@@ -145,8 +149,8 @@ sv_builds() {  # sv_builds <platform> <name> <id>
       jq -nc --arg p "$1" '{error:"build history is not read for \($p) yet", unsupported:true}'
     fi
   else
-    render_call GET "/services/$3/deploys?limit=100" 2>/dev/null | jq -c 'def t: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
-      [.[]?.deploy] | {minutes:(map(select(.status == "live" or .status == "deactivated") | select(.createdAt and .finishedAt)
+    render_call GET "/services/$3/deploys?limit=100" 2>/dev/null | jq -sc 'def t: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
+      .[0] | if type != "array" then error("no list") else . end | [.[].deploy] | {minutes:(map(select(.status == "live" or .status == "deactivated") | select(.createdAt and .finishedAt)
                                  | ((.finishedAt | t) - (.createdAt | t)) / 60) | .[0:20]),
                        built:map(select(.createdAt) | {at:(.createdAt | t), sha:(.commit.id // null)}),
                        full:(length < 100), oldestAt:(map(select(.createdAt) | .createdAt | t) | min)}' 2>/dev/null \
@@ -183,7 +187,8 @@ sv_facts() {  # sv_facts <mode> <days>
   local op="${SV_ONLY_PROJECT:-}" opl="${SV_ONLY_PLATFORM:-}"
   now="$(date +%s)"; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
-  projects="$(sv_projects)"
+  # set -e does not reach into $( ): a failed read is passed on by hand.
+  projects="$(sv_projects)" || { rm -rf "$t"; return 1; }
   if [ -n "$op$opl" ]; then
     projects="$(echo "$projects" | jq -c --arg n "$op" --arg pl "$opl" \
       'map(. + {selected:(($n == "" or .name == $n) and ($pl == "" or .platform == $pl))})')"
@@ -250,9 +255,11 @@ def price($f; $p; $team): mins($p) as $m
     elif $m != null and ($f.rates[$p.platform + "UsdPerMinute"] // null) != null then {usd:($m * $f.rates[$p.platform + "UsdPerMinute"]), source:"rate-setting"}
     else {usd:null, source:null} end;
 def unit($p): if $p.platform == "vercel" then "build minutes" else "pipeline minutes" end;
+def unread($p): $p.builds == null or $p.builds.error != null;
 def problem($p): if $p.pushes == null then null
   elif $p.pushes.error then $p.pushes.error
-  elif $p.pushes.partial then "only the newest 2000 push events were read; pushes may be too low"
+  elif unread($p) then $p.builds.error // "the builds could not be read"
+  elif $p.pushes.partial then $p.pushes.why // "only the newest 2000 push events were read; pushes may be too low"
   elif ($p.builds.minutes // []) | length == 0 then "no finished build to measure"
   else null end;
 '
@@ -303,7 +310,8 @@ sv_ledger_from() {  # stdin: facts
       | (($p.pushes.list // []) | map(select(.at >= $p.offAt))) as $pu
       | (($p.builds.built // []) | map(select(.at >= $p.offAt))) as $bu
       | ($bu | map(.sha) | map(select(. != null))) as $shas
-      | ($pu | map(select(.sha as $s | $shas | index($s) | not))) as $sk
+      # Without the build history nobody knows what was skipped: none is counted.
+      | (if unread($p) then [] else $pu | map(select(.sha as $s | $shas | index($s) | not)) end) as $sk
       | {platform, name, unit:unit($p), offAt, offDay:($p.offAt | day), basis:($p.pushes.basis // null),
          # Only the newest 100 builds are read: when they do not reach back to the day it went off,
          # older pushes would count as skipped although they were built.
@@ -338,15 +346,16 @@ sv_ledger_from() {  # stdin: facts
 # For a person at a terminal: the same numbers in a few lines.
 sv_print() {  # stdin: simulate or ledger JSON
   jq -r 'def usd: if . == null then "?" else "$\(. * 100 | round / 100)" end;
+    def min($n; $u): if $n == null then "\($u) unknown" else "\($n) \($u)" end;
     if .kind == "simulate" then
       "Estimate over the last \(.days) days, per month:",
       (.projects[] | "  \(.name) (\(.platform)): \(.pushes) push\(if .pushes == 1 then "" else "es" end); auto-deploy ≈ \(.autoMonth.usd | usd), \(.autoMonth.minutes // "?") \(.unit); once a day ≈ \(.dailyMonth.usd | usd)\(if .problem then "  [\(.problem)]" else "" end)"),
       "Auto-deploy would cost ≈ \(.total.autoMonth.usd | usd) a month; deploying once a day ≈ \(.total.dailyMonth.usd | usd).",
       "", .method
     else
-      (if .since then "Since \(.since): ≈ \(.total.usd | usd) saved, \(.total.skipped) builds skipped (\(.total.vercelMinutes) Vercel build minutes, \(.total.renderMinutes) Render pipeline minutes)."
+      (if .since then "Since \(.since): ≈ \(.total.usd | usd) saved, \(.total.skipped) builds skipped (\(min(.total.vercelMinutes; "Vercel build minutes")), \(min(.total.renderMinutes; "Render pipeline minutes")))."
        else "Auto-deploy was not turned off here yet: nothing saved so far. Try: deploys simulate" end),
-      (.projects[] | "  \(.name) (\(.platform)), off since \(.offDay): \(.skipped) of \(.pushes) push\(if .pushes == 1 then "" else "es" end) not built, ≈ \(.savedUsd | usd), \(.savedMinutes // "?") \(.unit)"),
+      (.projects[] | "  \(.name) (\(.platform)), off since \(.offDay): \(.skipped) of \(.pushes) push\(if .pushes == 1 then "" else "es" end) not built, ≈ \(.savedUsd | usd), \(.savedMinutes // "?") \(.unit)\(if .problem then "  [\(.problem)]" else "" end)"),
       "", .method
     end'
 }
@@ -365,7 +374,7 @@ sv_markdown() {  # stdin: simulate or ledger JSON
       "## Saved since auto-deploy went off", "",
       (if .since then "Since \(.since): about **\(.total.usd | usd)** saved, \(.total.skipped) builds skipped." else "Auto-deploy was not turned off here yet: nothing saved so far." end),
       "", "| Project | Platform | Off since | Pushes not built | Saved |", "|---|---|---|---:|---:|",
-      (.projects[] | "| \(.name | cell) | \(.platform | cell) | \(.offDay) | \(.skipped) of \(.pushes) | \(.savedUsd | usd) |"),
+      (.projects[] | "| \(.name | cell) | \(.platform | cell) | \(.offDay) | \(.skipped) of \(.pushes)\(if .problem then " (\(.problem | cell))" else "" end) | \(.savedUsd | usd) |"),
       "", "_\(.method | cell)_"
     end'
 }
@@ -407,7 +416,7 @@ savings_main() {  # savings_main simulate|ledger [--days N] [--project NAME] [--
   # The ledger counts from the day auto-deploy went off; a --days there would be ignored in silence.
   [ "$mode" != ledger ] || [ -z "$gotdays" ] || die_usage "--days is for simulate; the ledger counts from the day auto-deploy went off"
   # gh is asked for per GitHub project (sv_pushes): projects on GitLab alone need none.
-  local facts; facts="$(sv_facts "$mode" "$days")"
+  local facts; facts="$(sv_facts "$mode" "$days")" || return 1
   # A name nobody has would read as "nothing to save": said instead.
   [ -z "$SV_ONLY_PROJECT$SV_ONLY_PLATFORM" ] || echo "$facts" | jq -e 'any(.projects[]; .selected != false)' >/dev/null \
     || die "No project matches${SV_ONLY_PROJECT:+ --project $SV_ONLY_PROJECT}${SV_ONLY_PLATFORM:+ --platform $SV_ONLY_PLATFORM}"
