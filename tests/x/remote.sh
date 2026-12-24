@@ -14,7 +14,14 @@ cat > "$fake" <<'F'
 printf '%s\n' "$*" >> "$CALLS"
 [ "$1" = control ] && [ "$2" = send ] && { printf 'stdin:' >> "$CALLS"; cat >> "$CALLS"; echo >> "$CALLS"; }
 [ "$1" = freeze ] && echo "${FAKE_FREEZE:-{\"closedNow\":false\}}"
-[ "$1" = secrets ] && exit "${FAKE_SECRETS:-0}"
+if [ "$1" = secrets ]; then
+  case "${FAKE_SECRETS:-0}" in
+    1) echo '{"found":1,"hits":[],"partial":false,"notScanned":[]}'; exit 1 ;;
+    3) echo '{"found":0,"hits":[],"partial":true,"notScanned":["package-lock.json"]}'; exit 3 ;;
+    die) echo '{"error":{"code":"auth","message":"gh is not logged in"}}'; exit 1 ;;
+  esac
+  exit 0
+fi
 [ "$1" = boom ] && exit 7
 echo "ran $1 ghp_abcdefghijklmnopqrstuvwxyz0123456789"
 F
@@ -246,4 +253,8 @@ sleep 0.3; expect "time limit: no child left running" "$(pgrep -f 'sleep 4[78]' 
 cli remote classes set shell off >/dev/null
 missing=""; for v in $(cli remote verbs --json | jq -r '.[].verb'); do grep -q "\"$v\":" ios/App/RemoteCommandsView.swift || missing="$missing $v"; done
 expect "every verb has its words in the phone's list" "$missing" ""
+# a deploy that is refused names the real reason: not scanned and an error are not a finding
+cli remote classes set live on >/dev/null
+expect "live with a file GitHub did not send" "$(mk id-sec003 $((now+9001)) deploy "$dep" "$pin" | FAKE_SECRETS=3 run | st)" "rejected:1 file(s) of the waiting changes of atlas were not checked for secrets (GitHub sent no patch): deploy from the Mac"
+expect "live when the check itself fails" "$(mk id-secdie $((now+9002)) deploy "$dep" "$pin" | FAKE_SECRETS=die run | st)" "rejected:the waiting lines of atlas could not be checked for secrets: gh is not logged in"
 exit "$fails"

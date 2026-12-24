@@ -30,5 +30,13 @@ echo $((now + 999*h)) > "$DEPLOYS_CONFIG/since-mark"
 expect "a mark in the future counts as none" "$(cli since --peek --json | jq .hours)" "24"
 cli since --hours x >/dev/null 2>&1; expect "--hours must be a number" "$?" "2"
 cli since --bogus >/dev/null 2>&1; expect "an unknown option: usage" "$?" "2"
+# a start from a terminal counts, unless a later line says how it ended; disk upkeep is no deploy
+export DEPLOYS_NOW=$now
+st() { printf '{"at":"%s","platform":"%s","name":"%s","result":"%s","detail":"%s"}\n' "$(at "$1")" "$2" "$3" "$4" "$5"; }
+{ st $((now - 3*h)) vercel web other "Started from the terminal"; st $((now - 2*h)) Vercel web live ""
+  st $((now - 2*h)) render api other "Started by deploy-changed from the terminal"
+  st $((now - h)) cli disk live "Freed 2 GB"; } > "$DEPLOYS_JOURNAL"
+expect "live once, the other one started, no upkeep" "$(cli since --peek --json | jq -c '[.live, .started, .startedProjects, .deployed]')" '[1,1,["api"],["web"]]'
+has "text: started" "$(cli since --peek)" "1 deploy(s) started, no outcome in the journal: api"
 has "more lists it" "$(cli more)" "since"
 exit "$fails"

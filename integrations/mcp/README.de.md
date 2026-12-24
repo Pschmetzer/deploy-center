@@ -164,7 +164,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_follow(since_minutes?, timeout_minutes?)` | `deploys follow --json` | Folgt jedem Deploy, der in den letzten Minuten gestartet wurde (Standard 15), bis jeder live oder gescheitert ist, und antwortet einmal mit den Zahlen. Startet nichts. |
 | `deploys_health_paths(project?)` | `deploys health-paths --json` | Welche Health-Endpunkte (/health, /healthz, /api/health …) jede Produktionsseite beantwortet, und die Adresse für die Prüfung nach einem Deploy. Nur lesend. |
 | `deploys_review_queue(all?, no_drafts?)` | `deploys review-queue --json` | Offene Pull Requests mit fertiger Vorschau, neueste zuerst, mit jeder Vorschau-Adresse. |
-| `deploys_preview_links(pr?, branch?, all?)` | `deploys preview-links --json` | Die Vorschau-Adresse jedes Projekts, oder die eines Pull Requests oder Branches. |
+| `deploys_preview_links(pr?, branch?, repo?, all?)` | `deploys preview-links --json` | Die Vorschau-Adresse jedes Projekts, oder die eines Pull Requests oder Branches. |
 | `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Vorschauen, deren Pull Request gemergt oder geschlossen ist oder die seit Tagen niemand anfasste. Löscht nichts. |
 | `deploys_domains_expiry(warn?)` | `deploys domains-expiry --exit-zero --json` | Wann die Registrierung jeder eigenen Domain ausläuft (RDAP; nur der Domainname wird gesendet). |
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variablennamen, die seit 180 Tagen nicht geändert wurden, als Erinnerung, Schlüssel zu tauschen. Nie ein Wert. |

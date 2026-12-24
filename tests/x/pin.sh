@@ -15,6 +15,10 @@ expect "no pins, json" "$(cli pin --json)" "[]"
 has "pin --live takes the newest deploy that worked" "$(cli pin web --live "before the big refactor")" "Pinned 3333333 as known good for web"
 expect "the stored pin" "$(jq -c '.web | [.sha, .deployId, .platform, .note, .at]' "$DEPLOYS_CONFIG/pins.json")" '["3333333ccccccc","dpl_good","Vercel","before the big refactor",1790000000]'
 cli pin api --live >/dev/null 2>&1; expect "pin --live without a commit in the journal is refused" "$?" "1"
+cli pin vercel:web 1111111 >/dev/null 2>&1; expect "pin by commit takes the deploy of that commit from the journal" "$(jq -c '."vercel:web" | [.sha, .deployId, .platform]' "$DEPLOYS_CONFIG/pins.json")" '["1111111","dpl_old","Vercel"]'
+has "so restore rolls back without a build" "$(cli pin restore vercel:web)" "would roll production back to deploy dpl_old"
+cli pin vercel:web 2222222 >/dev/null 2>&1; expect "a failed deploy of the commit is not taken" "$(jq -c '."vercel:web".deployId' "$DEPLOYS_CONFIG/pins.json")" "null"
+cli pin vercel:web --remove >/dev/null 2>&1
 has "pin by commit" "$(cli pin api ABCDEF1234 "safe")" "Pinned abcdef1 as known good for api"
 cli pin api notacommit >/dev/null 2>&1; expect "a note without a commit is refused" "$?" "2"
 cli pin 'we b' abcdef1 >/dev/null 2>&1; expect "a bad name is refused" "$?" "2"

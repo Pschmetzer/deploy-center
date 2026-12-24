@@ -4,14 +4,19 @@
 #   deploys session-proof [<session>] [--hours 24] [--json]
 #
 # From the transcript: your first task, the files edited, commits, pull requests, and the test, type-check and build
-# commands with their result. Unproven: the last answer says tests or the build are green, but no such command
+# commands with their result (unknown: run in the background, or piped without pipefail). Unproven: the last answer says tests or the build are green, but no such command
 # succeeded after the last edit; or it says done and nothing was changed. Exit 1 then. Reads only, output masked.
 # Sourced by deploys; uses tx_files, tx_mask, TX_DEFS (lib/x-recall.sh), die, die_usage, json.
 # x-command: session-proof | per session: asked, delivered, and what is only claimed (tests never run) | deploys session-proof [<session>] [--hours 24] [--json]
 
 session_proof_file() {
   jq -Rnc --arg s "$(basename "$1" .jsonl)" "$TX_DEFS"'
-    def checkcmd: test("(^|[;&|(\\n]\\s*)([A-Z_]+=\\S+\\s+)*((npm|pnpm|yarn|bun)\\s+(run\\s+)?(test|build|typecheck|lint|verify)|(npx\\s+)?(vitest|jest|tsc|playwright|eslint)\\b|pytest\\b|go\\s+(test|build)\\b|cargo\\s+(test|build)\\b|swift\\s+(test|build)\\b|xcodebuild\\b|bash\\s+\\S*(test|precheck|ci-local)\\S*\\.sh|\\./build\\.sh|make\\s+(test|build|check))");
+    def checkre: "(^|[;&|(\\n]\\s*)([A-Z_]+=\\S+\\s+)*((npm|pnpm|yarn|bun)\\s+(run\\s+)?(test|build|typecheck|lint|verify)|(npx\\s+)?(vitest|jest|tsc|playwright|eslint)\\b|pytest\\b|go\\s+(test|build)\\b|cargo\\s+(test|build)\\b|swift\\s+(test|build)\\b|xcodebuild\\b|bash\\s+\\S*(test|precheck|ci-local)\\S*\\.sh|\\./build\\.sh|make\\s+(test|build|check))";
+    def checkcmd: test(checkre);
+    # The result says nothing about a check that runs in the background, or whose output goes into a pipe without
+    # pipefail (the exit is then the one of tail or grep). Quoted text, || and 2>&1 are no pipe.
+    def unsure: .run_in_background == true or (.command // "" | (contains("pipefail") | not)
+      and (gsub("\"[^\"]*\"|\u0027[^\u0027]*\u0027|\\|\\||[0-9]*>&[0-9-]?|&>"; " ") | test(checkre + "[^;&\\n]*\\|")));
     [inputs | fromjson? | objects | select(.isSidechain | not)] as $l
     | ([$l[] | said] | first) as $task | select($task != null)
     | [$l[] | .message.content? | arrays | .[]] as $c
@@ -19,7 +24,8 @@ session_proof_file() {
     | [$c[] | select(.type == "tool_use")] as $u
     | ([$u | to_entries[] | select(.value.name | IN("Edit", "Write", "NotebookEdit")) | .key] | last // -1) as $lastEdit
     | [$u | to_entries[] | select(.value.name == "Bash" and (.value.input.command // "" | checkcmd))
-        | {command: (.value.input.command | gsub("\\s+"; " ") | .[0:120]), ok: ($ok[.value.id] // false), after: (.key > $lastEdit)}] as $checks
+        | ($ok[.value.id] // false) as $passed
+        | {command: (.value.input.command | gsub("\\s+"; " ") | .[0:120]), ok: (if $passed and (.value.input | unsure) then null else $passed end), after: (.key > $lastEdit)}] as $checks
     | ([$l[] | wrote] | last // "") as $last
     | {session: $s, project: ([$l[] | .cwd // empty] | last | project), at: ([$l[] | epoch // empty] | max // 0),
        asked: ($task | gsub("\\s+"; " ") | .[0:160]),
@@ -57,7 +63,7 @@ x_session_proof_main() {
     jq -r 'if (.sessions | length) == 0 then "No session in this time."
       else .sessions[] | "\(.project)  \(.session[0:8])  \(.asked)",
         "  delivered: \(.files) file(s), \(.commits) commit(s), \(.pullRequests | length) pull request(s)",
-        (.checks[] | "  check \(if .ok then "ok    " else "FAILED" end) \(.command)"),
+        (.checks[] | "  check \(if .ok then "ok    " elif .ok == null then "unknown" else "FAILED" end) \(.command)"),
         (.unproven[] | "  ONLY CLAIMED: \(.)") end' <<<"$out"
   fi
   [ "$(jq '[.sessions[] | select(.unproven != [])] | length' <<<"$out")" = 0 ]

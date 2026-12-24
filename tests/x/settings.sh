@@ -8,7 +8,7 @@ echo 'not json' > "$DEPLOYS_CONFIG/rules.json"
 echo 'https://hooks.slack.com/services/T000/B000/XXXX' > "$DEPLOYS_CONFIG/hook-urls"
 doc="$tmp/s.json"
 err="$(cli settings export --out "$doc" 2>&1)"
-expect "export holds the settings files" "$(jq -c '.files | keys' "$doc")" '["budget.json","groups.json","providers.json"]'
+expect "export holds the settings files" "$(jq -c '.files | keys' "$doc")" '["budget.json","groups.json","providers.json","vercel-repos.json"]'
 has "a file with a key is left out and said so" "$err" "Left out prices.json"
 has "invalid JSON is left out" "$err" "Left out rules.json"
 case "$(cat "$doc")" in *ghp_*|*slack*) fail "no secret in the export" "found one" ;; *) ok "no secret in the export" ;; esac
@@ -45,4 +45,40 @@ echo '{"deputies":{"team-web":{"deputy":"sam"}}}' > "$DEPLOYS_CONFIG/deputies.js
 expect "stand-ins and the MCP policy travel" "$(cli settings export 2>/dev/null | jq -c '[.files | has("deputies.json", "mcp-policy.json")]')" "[true,true]"
 cli settings >/dev/null 2>&1; expect "no subcommand exits 2" "$?" "2"
 has "listed in more" "$(cli more)" "settings"
+# Lists kept by hand travel too, one of them without .json.
+export DEPLOYS_CONFIG="$tmp/three"; mkdir -p "$DEPLOYS_CONFIG"
+for f in stars.json cards.json subscriptions.json retire.json health-paths.json sys-watch.json stuck-checks.json tasks-routines \
+    vercel-repos.json pins.json cost-centers.json env-diff.json model-rule.json long-sessions.json autofix-never.json; do echo '{"a":1}' > "$DEPLOYS_CONFIG/$f"; done
+cli settings export --out "$tmp/three.json" >/dev/null 2>&1
+expect "hand-kept lists travel" "$(jq '.files | length' "$tmp/three.json")" "15"
+expect "also the one without .json" "$(jq -c '.files["tasks-routines"]' "$tmp/three.json")" '{"a":1}'
+# Every config file the CLI names either travels or is listed here as state, a cache, a key or bound to this Mac.
+stays="
+access-review.json actions-audit-cache.json agent-builds.json agents.json ai-usage.json amplify-off.json
+answers.json api-shape.json approvals-state.json autodeploy-allow.json autofix-bisect.json autofix-hangs.json
+autofix-main-history.json autofix-main-on.json autofix-main.json autofix-schedule.json autofix-stopped.json
+autofix.json autoship-state.json balances-state.json balances.json build-cache.json chroma-sync.json
+claims.json claude-account.json claude-auth-kept.json claude-prices.json claude-quality-cache.json
+claude-usage.json claude.json clean.json cloud-move.json cloudflare.json codex-fixall.json codex-fixes.json
+codex-settings.json codex-state.json comment-live.json comment-next.json compact.json companion-sync.json
+deploy-at.json deps-cache.json dispatch-state.json dispatch.json dns-watch.json dora-cache.json
+failed-shas.json focus.json hook-state.json hooks.json latest.json leaks-state.json loadguard-state.json
+login-items.json logins-state.json logins.json main-check-config.json main-check.json mcp-shared-prev.json
+merges-cache.json models.json muted-errors.json night-queue.json nightly-tests.json notify-state.json
+opus-saver.json overlap-state.json page-weight.json pr-size-cache.json prepared.json prisma-heal.json
+prs-state.json rdap-cache.json render-names.json render-off-mode.json render-off.json render-owners.json
+repos-clean-last.json repos-last.json rescue-last.json rescue-state.json rescue.json route-check.json
+runtimes-cache.json scan.json schedule-every.json schedule-skip.json seen-projects.json session-sleep.json
+snoozed.json speed-state.json stale-branches-cache.json stranded-last.json stranded-rescued.json
+tasks-state.json test-logins-approved.json test-logins-config.json test-logins.json triggers-unchecked.json
+waiting-nudged.json webhook-check.json
+apple.json archive-queue.json claude-accounts.json cloud-sessions-hidden.json cloud-sessions.json
+desktop-sessions.json env-diff-cache.json local-sessions.json nudge.json perf.json wake-state.json
+autodeploy-once.json guard-history.json"
+travels="$(sed -n 's/^SETTINGS_FILES="\(.*\)"$/\1/p' lib/x-settings.sh)"
+# also the nested form ${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/x.json, which ends in two braces
+unsorted="$(grep -rhoE '(\$\{?(CONFIG_DIR|DEPLOYS_CONFIG)\}?(:-[^}]*\})?|\.config/deploys\}+)/[A-Za-z0-9._-]+' deploys lib providers |sed -E 's#.*/##; s/\.$//' | grep -E '\.json$' | sort -u |
+  while read -r f; do case " $(echo $travels $stays) " in (*" $f "*) ;; (*) printf '%s ' "$f" ;; esac; done)"
+expect "a new config file is added to SETTINGS_FILES or to the exceptions" "$unsorted" ""
+
 exit "$fails"
