@@ -508,6 +508,7 @@ struct SessionAskForm: View {
         let front = browser.current
         let t = browser.newTab(url, script: AutoLogins.framesWhileHidden)
         if let front { browser.current = front }
+        t.keep = true   // closeIdleTabs is what closes these
         if t.web.frame.isEmpty { t.web.setFrameSize(NSSize(width: 1280, height: 840)) }   // a page without a size shows nothing
         tabs[host] = t.id
         lastUse[host] = Date()

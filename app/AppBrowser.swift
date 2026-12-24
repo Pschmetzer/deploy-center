@@ -23,6 +23,8 @@ import UniformTypeIdentifiers
     @Published var loading = false
     /// Which plain cookie store the tab was made with (BrowserGitHub.swift); a tab is only reused for the same one.
     var storeKey = ""
+    /// A sign-in, key wait or handover is at work in it: BrowserPark.swift leaves it loaded.
+    var keep = false
     private var watch: Set<AnyCancellable> = []
 
     init(web: WKWebView, account: String?) {
@@ -61,7 +63,11 @@ extension WKWebsiteDataStore {
     @Published var note: String?
     @Published var threads: [CodexThreads.Entry] = []
     @Published var threadsLoaded = false
-    private var window: NSWindow?
+    var window: NSWindow?
+    /// Tabs dropped to save memory, and the timer for it (BrowserPark.swift).
+    var parked: [Parked] = []
+    var parkedCurrent: UUID?
+    var releasing: Task<Void, Never>?
     private lazy var nav = BrowserNav(self)
 
     var tab: BrowserTab? { tabs.first { $0.id == current } }
@@ -107,7 +113,7 @@ extension WKWebsiteDataStore {
         return t
     }
 
-    private func makeWeb(_ configuration: WKWebViewConfiguration, claude: Bool) -> WKWebView {
+    func makeWeb(_ configuration: WKWebViewConfiguration, claude: Bool) -> WKWebView {
         // Without a browser name in the user agent chatgpt.com can answer "unsupported browser". claude.ai tabs keep the
         // default one: they share their cookie store with the Claude browser and the cleaner, so they look like them.
         if !claude { configuration.applicationNameForUserAgent = Self.agent }
@@ -149,8 +155,15 @@ extension WKWebsiteDataStore {
 
     /// Closes every tab that uses the account's cookie store (before the store is removed).
     func closeTabs(account id: String) {
+        parked.removeAll { $0.account == id }
         for t in tabs where t.account == id { close(t.id) }
         if account == id { account = nil }
+    }
+
+    /// Closes every tab of one plain cookie store, dropped ones too.
+    func closeTabs(storeKey key: String) {
+        parked.removeAll { $0.storeKey == key }
+        for t in tabs where t.storeKey == key { close(t.id) }
     }
 
     /// A quick link: the tab that already shows that place, else a new one.
@@ -178,18 +191,23 @@ extension WKWebsiteDataStore {
 
     /// The browser as the right half of the main window. A web view has one superview, so the own window closes then.
     @Published var docked = UserDefaults.standard.bool(forKey: "browserDocked") {
-        didSet { UserDefaults.standard.set(docked, forKey: "browserDocked") }
+        didSet {
+            UserDefaults.standard.set(docked, forKey: "browserDocked")
+            if docked { restore() } else { scheduleRelease() }
+        }
     }
 
     func toggleDock() {
         if docked { docked = false; return }
         window?.close(); window = nil
+        restore()
         if tabs.isEmpty { newTab() }
         docked = true
     }
 
     func open(_ url: URL? = nil) {
         docked = false
+        restore()
         if let url { show(url) } else if tabs.isEmpty { newTab() }
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 840), styleMask: [.titled, .closable, .resizable, .miniaturizable],
@@ -200,6 +218,9 @@ extension WKWebsiteDataStore {
             if !w.setFrameUsingName("AppBrowser") { w.center() }
             w.setFrameAutosaveName("AppBrowser")
             window = w
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
+                MainActor.assumeIsolated { AppBrowser.shared.scheduleRelease() }
+            }
         }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
