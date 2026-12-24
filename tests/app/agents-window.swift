@@ -68,6 +68,18 @@ import Security
     let links = ChatList.shown("[harmless](file:///tmp/x) [app](myapp://run) [docs](https://example.com/x)", demo: false)
     expect("agents: only web links in a chat", links.runs.compactMap { $0.link?.scheme }, ["https"])
     expect("agents: demo mode hides chat texts", String(ChatList.shown("acme-shop in ~/acme", demo: true).characters).contains("acme"), false)
+
+    // Messages sent with `control send`: the transcript does not hold them.
+    let inbox = ChatMail.inbox(Data("{\"at\":300,\"kind\":\"note\",\"text\":\"later\"}\nbroken\n".utf8))
+    expect("agents: waiting messages from the inbox", inbox, [ChatMail.Entry(at: 300, text: "later")])
+    let handed = ChatMail.delivered(Data("50\tStop\told\n150\tPostToolUse\tread this\n".utf8))
+    expect("agents: handed over from the log", handed.map(\.text), ["old", "read this"])
+    let at = { (t: Double) in Date(timeIntervalSince1970: t) }
+    let chat = [AgentMessage(role: "user", text: "Build X", at: at(100)), AgentMessage(role: "agent", text: "Done.", at: at(200))]
+    let seen = [ChatMail.Entry(at: 120, text: "read this"), ChatMail.Entry(at: 250, text: "never mind")] + inbox
+    let merged = ChatMail.merged(chat, box: ChatMail.Box(waiting: inbox, delivered: handed), seen: seen)
+    expect("agents: sent messages sit in the chat by time", merged.map { "\($0.text):\($0.mail?.rawValue ?? "-")" },
+           ["Build X:-", "read this:delivered", "Done.:-", "never mind:withdrawn", "later:waiting"])
 }
 
 /// The screen sharing identity (app/RemoteScreen.swift) lives for one session: nothing of it may reach the keychain.

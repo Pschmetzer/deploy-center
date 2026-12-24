@@ -4,7 +4,7 @@
 // `claude` CLI knows. A task is a thread: agent + folder + messages; each message is one `claude -p --resume` in that
 // folder, so the agent keeps its context. Threads are kept in ~/.config/deploys/agent-chats.json.
 // Running sessions: the transcript (~/.claude/projects/…/<session>.jsonl) as a chat; a message goes out with
-// `deploys control send` and arrives at the session's next step. The label is the assignment (same as in the
+// `deploys control send` and arrives at the session's next step (shown in the chat by ChatMail.swift). The label is the assignment (same as in the
 // sessions window).
 
 import AppKit
@@ -23,6 +23,8 @@ struct AgentMessage: Codable, Hashable {
     let role: String  // "user" or "agent"
     let text: String
     let at: Date
+    /// Sent with `control send` (ChatMail): whether it still waits; nil for what the thread or transcript holds.
+    var mail: ChatMail.State? = nil
 }
 
 struct AgentThread: Codable, Identifiable, Hashable {
@@ -401,6 +403,8 @@ struct NewAgentTaskView: View {
 struct ChatList: View {
     let messages: [AgentMessage]
     let waiting: Bool
+    /// The button under a sent message that still waits.
+    var withdraw: (() -> Void)? = nil
     /// An answer may quote a log or a web page (prompt injection): only web links stay clickable, each with its domain.
     /// Chat texts quote files, paths and names, too many to replace one by one: demo mode hides them.
     static func shown(_ text: String, demo: Bool = Demo.on) -> AttributedString {
@@ -414,8 +418,16 @@ struct ChatList: View {
                     ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
                         HStack {
                             if m.role == "user" { Spacer(minLength: 60) }
-                            Text(Self.shown(m.text)).textSelection(.enabled).padding(8)
-                                .background(RoundedRectangle(cornerRadius: 8).fill(m.role == "user" ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1)))
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(Self.shown(m.text)).textSelection(.enabled).padding(8)
+                                    .background(RoundedRectangle(cornerRadius: 8).fill(m.role == "user" ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1)))
+                                if let state = m.mail {
+                                    HStack(spacing: 6) {
+                                        Text(ChatMail.line(state, at: m.at)).font(.caption2).foregroundStyle(.secondary)
+                                        if state == .waiting, let withdraw { Button(L("Withdraw …", "Zurückziehen …"), action: withdraw).buttonStyle(.link).font(.caption2) }
+                                    }
+                                }
+                            }
                             if m.role != "user" { Spacer(minLength: 60) }
                         }.id(i)
                     }
@@ -508,7 +520,7 @@ struct SessionChatView: View {
                 Button(L("Reload", "Neu laden")) { reload(force: true) }
             }.padding(10)
             Divider()
-            ChatList(messages: messages, waiting: false)
+            ChatList(messages: messages, waiting: false, withdraw: { Task { await control.unsend(s.session, folder: s.folder); reload(force: true) } })
             if let m = control.message { Text(Demo.text(m, words: [s.folder, label])).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10) }
             Divider()
             ChatInput(key: "chat-\(s.session)", disabled: false) { text in
@@ -528,20 +540,21 @@ struct SessionChatView: View {
         }
     }
 
-    /// Reads off the main thread, and only when the file's size or change time moved.
+    /// Reads off the main thread, and only when a file's size or change time moved.
     private func reload(force: Bool = false) {
         let session = s.session, cwd = s.cwd
         let before = seen
         Task {
-            let result: (sig: String?, rows: [AgentMessage])? = await Task.detached(priority: .utility) { () -> (sig: String?, rows: [AgentMessage])? in
-                guard let f = Transcript.file(session: session, cwd: cwd) else { return (nil, []) }
-                let sig = Transcript.signature(f)
-                if !force, sig != nil, sig == before { return nil }
-                return (sig, Transcript.messages(f))
+            let result: (sig: String, rows: [AgentMessage], box: ChatMail.Box)? = await Task.detached(priority: .utility) { () -> (sig: String, rows: [AgentMessage], box: ChatMail.Box)? in
+                let f = Transcript.file(session: session, cwd: cwd)
+                let sig = (f.flatMap { Transcript.signature($0) } ?? "-") + " " + ChatMail.signature(session)
+                if !force, sig == before { return nil }
+                return (sig, f.map { Transcript.messages($0) } ?? [], ChatMail.read(session))
             }.value
             guard let r = result, session == s.session else { return }
             seen = r.sig
-            if r.rows != messages { messages = r.rows }
+            let rows = ChatMail.add(r.box, to: r.rows, session: session)
+            if rows != messages { messages = rows }
         }
     }
 }

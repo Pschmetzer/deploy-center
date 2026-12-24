@@ -595,7 +595,7 @@ struct HubConversation: View {
                        "Cloud-Sitzungen laufen auf claude.ai. Öffne sie, um mitzulesen und zu antworten."))
                     .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ChatList(messages: messages, waiting: s.status == .working)
+                ChatList(messages: messages, waiting: s.status == .working, withdraw: { Task { await SessionControlStore.shared.unsend(s.id, folder: s.folder); await reload() } })
                 let silent = HubText.silent(s, reporting: hub.reporting)
                 if s.status == .asks {
                     Text(L("The session asks something. Answer it in its own window.", "Die Sitzung fragt etwas. Antworte in ihrem eigenen Fenster."))
@@ -628,7 +628,8 @@ struct HubConversation: View {
 
     private func reload() async {
         let id = s.id, cwd = s.folder, root = NewCloudSession.folder(s.account)
-        let m = await Task.detached { Transcript.file(session: id, cwd: cwd, config: root).map { Transcript.messages($0, limit: 100) } ?? [] }.value
+        let r = await Task.detached { (rows: Transcript.file(session: id, cwd: cwd, config: root).map { Transcript.messages($0, limit: 100) } ?? [], box: ChatMail.read(id)) }.value
+        let m = ChatMail.add(r.box, to: r.rows, session: id)
         if m != messages { messages = m }
     }
 }

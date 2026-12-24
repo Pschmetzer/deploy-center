@@ -1652,18 +1652,18 @@ final class SessionControlStore: ObservableObject {
     }
 
     /// Takes back the messages the session has not read yet (IDEEN-20 2): asks first, then `deploys control unsend`.
-    func unsend(_ s: ControlSession) async {
+    func unsend(_ session: String, folder: String) async {
         let a = NSAlert()
-        a.messageText = L("Withdraw the unread message to “\(Demo.mask(s.folder))”?", "Ungelesene Nachricht an „\(Demo.mask(s.folder))“ zurückziehen?")
+        a.messageText = L("Withdraw the unread message to “\(Demo.mask(folder))”?", "Ungelesene Nachricht an „\(Demo.mask(folder))“ zurückziehen?")
         a.informativeText = L("Messages the session has not read yet are removed. One it has already read stays read.",
                               "Nachrichten, die die Sitzung noch nicht gelesen hat, werden entfernt. Eine schon gelesene bleibt gelesen.")
         a.addButton(withTitle: L("Keep it", "Behalten"))
         a.addButton(withTitle: L("Withdraw", "Zurückziehen"))
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        let ok = await act(["control", "unsend", s.session], done: L("Unread messages to \(Demo.mask(s.folder)) withdrawn (if any still waited).",
-                                                                   "Ungelesene Nachrichten an \(Demo.mask(s.folder)) zurückgezogen (falls noch welche warteten)."))
-        if ok { lastSent[s.session] = nil }
+        let ok = await act(["control", "unsend", session], done: L("Unread messages to \(Demo.mask(folder)) withdrawn (if any still waited).",
+                                                                 "Ungelesene Nachrichten an \(Demo.mask(folder)) zurückgezogen (falls noch welche warteten)."))
+        if ok { lastSent[session] = nil }
     }
 
     /// Ends the Bash calls running over 60 s: only after a click and a confirmation listing them.
@@ -2465,7 +2465,7 @@ struct SessionControlView: View {
                 Button(L("Handed over", "Übergeben")) { logLines = nil; logError = nil; logFor = s }
                     .help(L("What Deploy Center handed this session, newest first", "Was Deploy Center dieser Sitzung übergeben hat, neueste zuerst"))
                 if s.pending {
-                    Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s) } }
+                    Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s.session, folder: s.folder) } }
                         .help(L("Take back the messages this session has not read yet", "Die Nachrichten zurücknehmen, die diese Sitzung noch nicht gelesen hat"))
                 }
                 if !SessionControlText.abortCalls(s).isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
