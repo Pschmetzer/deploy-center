@@ -28,6 +28,8 @@ Every number is an estimate and shows "≈". The JSON says how it was made (`met
 
 **ledger**: from the day auto-deploy was turned off (per project), every push whose commit was never built counts as a skipped build. Projects whose auto-deploy was never turned off here are left out.
 
+**What cannot be read** is named in the project's `problem`. Without the build history of a project none of its pushes counts as skipped. GitHub lists activity of the last year only, so a ledger older than that may miss pushes. When no project can be read at all, the command fails instead of answering zero.
+
 **One project or platform**: `--project NAME` and `--platform vercel` (both commands) show only those; the pushes of the others are not read.
 
 **Fresh or from the cache**: pushes and builds are kept for an hour, so a repeated run (the app asks often) costs GitHub nothing. `DEPLOYS_SAVINGS_TTL=0` reads everything again.
