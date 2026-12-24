@@ -521,6 +521,7 @@ GUARD_HISTORY="$tmp/guard-history.json"; rm -f "$GUARD_HISTORY"
 GUARD_ACTIONS="$(jq -nc --argjson t "$gnow" '[{at:$t,platform:"vercel",project:"web",action:"off",reason:"its allowance ended"},{at:$t,platform:"vercel",project:"blog",action:"wouldOff",reason:"x"},{at:$t,platform:"vercel",project:"web",action:"failed",error:"x"}]')"
 guard_history_add
 GUARD_ACTIONS="$(jq -nc --argjson t "$gnow" '[{at:$t,platform:"vercel",project:"web",action:"off",reason:"auto-deploy was on and no allowance covers it"}]')"
+: "$GUARD_ACTIONS"  # read by lib/guardreport.sh
 guard_history_add
 jq -nc --argjson t "$((gnow - 40 * 86400))" '{at:$t,platform:"render",project:"old",action:"off",reason:null}' | jq -sc --slurpfile h "$GUARD_HISTORY" '$h[0] + .' > "$tmp/gh2" && mv "$tmp/gh2" "$GUARD_HISTORY"
 expect "guard report: only real switch-offs, per project" "$(guard_report_json 7 "$gnow" | jq -c '[.interventions, (.projects | map([.project, .count]))]')" '[2,[["web",2]]]'

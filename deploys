@@ -2584,6 +2584,7 @@ ONCE_SAFETY_HOURS=24
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
 GUARD_HISTORY="$CONFIG_DIR/guard-history.json"   # every time the guard switched auto-deploy off (a real run), 90 days: `guard report`
+: "$GUARD_HISTORY"  # read by lib/guardreport.sh
 
 # {"vercel:web": <expiry epoch>, "render:*": …, "*": …}. A broken file counts as "no allowance".
 allow_read() {
