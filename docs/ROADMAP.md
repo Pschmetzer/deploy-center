@@ -1460,16 +1460,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Hörbarer Status. Ein kurzer Klang beim Öffnen der Menüleiste sagt den Gesamtstand an (alles live, wartet, rot), für blinde Nutzer und als Spielerei. [Rest offen]
 - `Store.swift` und `MainWindow.swift` weiter aufteilen (Zustände „wartend“, „läuft“, „fertig“ als eigene Typen).
 - Stabile Fehlercodes im Skript, damit `CLIText.swift` nicht per Regex übersetzen muss.
-- Den Hinweis „Claude gefunden“ mit „Nie wieder fragen“.
+- [x] Den Hinweis „Claude gefunden“ mit „Nie wieder fragen“. (schon da: das X am Hinweis blendet ihn dauerhaft aus)
 - [x] Commits und PRs in einer Zahl, wenn beide gleich sind.
 - [x] Tooltip am roten Punkt („Domain nicht erreichbar“ / „letzter Build fehlgeschlagen“). (der rote Punkt ist der letzte Build; Domain-Hinweise stehen als Text in der Zeile)
-- Sortierung „Zuletzt deployt“ und „Teuerste Builds zuerst“.
+- [x] Sortierung „Zuletzt deployt“ und „Teuerste Builds zuerst“. (schon da: Sortierung "recent" und "cost")
 - Abschnitte: „Mit Änderungen" oben, „Pausiert/unbekannt" eingeklappt unten.
-- Tab, Filter und Fenstergröße merken.
-- Leerer Zustand, wenn ein Konto keine Projekte hat.
+- [x] Tab, Filter und Fenstergröße merken. (schon da: Tab, Filter und Fensterrahmen bleiben erhalten)
+- [x] Leerer Zustand, wenn ein Konto keine Projekte hat. (schon da: EmptyAccountView)
 - Kompakte Ansicht mit einer Zeile pro Projekt.
-- Projekt-Detailseite: Domains, Repo, Branch, letzte 10 Deploys, Umgebung.
-- Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …").
+- [x] Projekt-Detailseite: Domains, Repo, Branch, letzte 10 Deploys, Umgebung. (schon da: ProjectDetail)
+- [x] Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …"). (schon da: der Simulator-Schritt im Erststart zeigt die Pushes am Tag)
 - [x] Logos als Fallback über den GitHub-Avatar der Organisation.
 - Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
 - Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen.
