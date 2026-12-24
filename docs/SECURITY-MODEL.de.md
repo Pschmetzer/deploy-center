@@ -43,7 +43,7 @@ Alles, was von außen kommt (Projektnamen, Commit-Nachrichten, Build-Logs, eine 
 | deine Claude-Routine, für Konflikte in Pull Requests | Repo, PR-Nummer und -Link, Base- und Head-Branch, Head-Commit und der Grund des Fehlschlags; die Routine holt den Code selbst | nur mit `cloudResolve` an (standardmäßig aus); ist dann `autoResolve` aus, geht ein Konflikt direkt an die Routine, ohne die `claude`-CLI auf dem Mac ([PRS.de.md](PRS.de.md)) |
 | deine Claude-Routine, für einen roten Preview-Build nach einem Konflikt | dieselben Angaben und das Ende des Build-Logs, maskiert | nur mit `cloudResolve` an; `deploys prs set cloudTypecheck off` stoppt die Preview-Builds ([PRS.de.md](PRS.de.md)) |
 | OpenAI, über deine Codex CLI | der Code deiner Repos, den Codex liest | nur `deploys codex`: gestartet, geplant oder aus der App |
-| `rdap.org` (leitet an die Registry der Domain weiter) | die Namen deiner eigenen Domains | nur `deploys domains-expiry`, und einmal am Tag bei eingeschalteter iPhone-Verbindung |
+| `rdap.org` (leitet an die Registry der Domain weiter) | die Namen deiner eigenen Domains | `deploys domains-expiry`, wenn du es ausführst; einmal am Tag bei eingeschalteter iPhone-Verbindung |
 | `registry.npmjs.org` | die Namen neu hinzugefügter npm-Pakete | nur `deploys new-deps` |
 | OSV und Semgrep | Paketnamen und -versionen; das Regelwerk wird heruntergeladen | nur für den Sicherheitscheck ([SCAN.de.md](SCAN.de.md)) |
 | ein Webhook deiner Wahl | Projektnamen und Zahlen | nur wenn du die tägliche Zusammenfassung startest |
