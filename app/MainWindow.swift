@@ -2315,9 +2315,9 @@ struct ContentView: View {
             }
             FreezeNote(reply: $store.freezeReply)
             ThrottleNotice()
-            PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), refresh: reloadNow)
+            PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), budgetLow: store.githubBudgetLow, refresh: reloadNow)
             // In power-saving mode the line above says it already.
-            if PollPace.now <= 1, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
+            if PollPace.now <= 1, !store.githubBudgetLow,let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
                 ReadStamp(at: at, minutes: store.effectiveRefreshMinutes).padding(.leading, 8)
             }
             // What these builds cost, before the button is pressed (an average build of the week each).
