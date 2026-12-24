@@ -885,86 +885,86 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - DetailViews.swift – Fehler-Navigationsknöpfe verdecken letzte Logzeilen; in Leiste unter dem Log.
 - Snapshot.swift – Widget-Snapshot enthält `message` (Commit-Zeile), die kein Layout zeigt; Datensparsamkeit.
 - Snapshot.swift – `reloadAllTimelines()`; `reloadTimelines(ofKind:)`.
-- Spotlight.swift – kein `expirationDate`; `.distantFuture` (prüfen).
-- Spotlight.swift – keine `keywords`, kein Logo; versteckte Projekte nicht indizieren (prüfen).
-- widgets/DeployWidget.swift – Zeilen ohne Hint/Zustand im Label; `.isLink`.
-- widgets/DeployWidget.swift – „+N weitere“ und „Nichts wartet.“ als Link zur App.
-- widgets/DeployWidget.swift – `ControlWidget` liest Sprache beim Aufbau von `body` (prüfen).
-- widgets/DeployWidget.swift – „veraltet“-Hinweis nur auf iOS; App-Heartbeat im Snapshot, auch auf dem Mac nach 3 h markieren.
-- WaitingControl – zweite Control „Fehlgeschlagene zeigen“ (`deploycenter://failed`).
+- [x] Spotlight.swift – kein `expirationDate`; `.distantFuture` (prüfen).
+- [x] Spotlight.swift – keine `keywords`, kein Logo; versteckte Projekte nicht indizieren (prüfen). (ohne eigenes Logo)
+- [x] widgets/DeployWidget.swift – Zeilen ohne Hint/Zustand im Label; `.isLink`. (schon gelöst: Zeilen sind Links, der Zustand steht im Text)
+- [x] widgets/DeployWidget.swift – „+N weitere“ und „Nichts wartet.“ als Link zur App. (schon gelöst: `widgetURL` öffnet die App)
+- [x] widgets/DeployWidget.swift – `ControlWidget` liest Sprache beim Aufbau von `body` (prüfen). (schon gelöst: die App lädt die Controls neu)
+- [x] widgets/DeployWidget.swift – „veraltet“-Hinweis nur auf iOS; App-Heartbeat im Snapshot, auch auf dem Mac nach 3 h markieren. (nach `validUntil`, 90 min)
+- [x] WaitingControl – zweite Control „Fehlgeschlagene zeigen“ (`deploycenter://failed`). (schon gelöst: `FailedControl`)
 - SetupViews.swift – nach `didBecomeActive` automatisch neu prüfen.
-- SetupViews.swift – Render-Key aus Zwischenablage anbieten, Feldbreite nicht fest, Speichern ansagen.
-- Tips.swift – nur 10 Tipps, keine zu Guard/Team/Autofix/Claude/Wochenziel; anklickbar, „nicht wieder zeigen“.
-- Notify/QuietDigest – Ruhezeit über Mitternacht, Sommerzeit, `quietFrom==quietTo`; `Team.ownerRepo` mit `.git/`, SSH-Form, Unicode.
-- DetailViews/LogSearch – Rotor „Fehler“, Aktion „Im Log zeigen“.
-- PhoneLinkMac.swift – „Code kopieren“ lässt den Code in der Zwischenablage; nach `qrMaxAge` löschen.
-- PhoneLinkMac.swift – Feld wird auch bei `keychainFailed` geleert; nur bei Erfolg.
-- Views.swift, PhoneStore.swift – Fehler in Einstellungen/Verbinden-Sheet nur für VoiceOver; Inline-Meldung.
-- PhoneStore.swift – `Notes.askOnce()` mitten im ersten Deploy; vorher erklärend fragen.
-- Views.swift – `confirmationDialog` am Wurzel-View, iPad-Popover ohne Anker (prüfen).
-- Views.swift – Offline-Banner mit `wifi.slash`, Deploy/Rollback deaktiviert mit Grund.
-- Clients.swift, Views.swift – Verlauf offline lesbar (Metadaten cachen).
-- Clients.swift – pro Render-Service ein `deploys?limit=10`; nur bei neuem `updatedAt`, Teilergebnisse behalten (prüfen).
-- Clients.swift + DeployCenterApp.swift – ohne GitHub-Token Limit nach 20 min verbraucht; `x-ratelimit-reset` persistieren (prüfen).
-- Clients.swift – Fehlerbody ungefiltert in Toast; `LogMask.mask` (prüfen).
-- DeployCenterApp.swift + Views.swift – `Background.lastRun` in Einstellungen zeigen.
-- PhoneStore.swift – „Build verfolgen“ für per Push gestartete Builds.
-- DeployCenterApp.swift + LiveDeploy.swift – nach Kaltstart Activity wieder anschließen statt beenden.
-- PhoneStore.swift – Übergang „Build lief → live“ melden.
-- PhoneStore.swift + DeployCenterApp.swift – Projektnamen auf Sperrbildschirm; `hiddenPreviewsBodyPlaceholder` bzw. neutral bei lockOnOpen.
-- PhoneStore.swift – `interruptionLevel`/`SetFocusFilterIntent`.
-- widgets/DeployWidget.swift – Timer-Label doppelt (prüfen).
-- LiveDeploy.swift – Stale-Text sachlicher („Stand 14:03“).
-- Intents.swift – `ReturnsValue<Int>`, `ShowsSnippetView`.
-- Intents.swift – `age()`-Zusatz nur wenn älter als ~15 min.
-- widgets/DeployWidget.swift – Control „Jetzt aktualisieren“.
-- widgets/DeployWidget.swift – `AppIntentConfiguration`-Widget (ein Projekt / nur Fehler / nur Vercel).
-- Views.swift – `deploycenter://deploy?key=…` (nur Bestätigung), `settings`, `reload`.
-- Views.swift – Handoff `webpageURL`.
-- Intents.swift – Spotlight `keywords`, `domainIdentifier`.
-- PhoneStore.swift – `saving: nil`; `savingPerMonth` nutzen oder Feld entfernen.
-- Views.swift – lockOnOpen/biometricsOnly/Schlüssel entfernen ohne neue Auth; Face ID vorher.
-- Views.swift – Token nach „Fertig“ aus Zwischenablage löschen, wenn gleich.
-- Keychain.swift – Hinweis auf minimalen Scope/kurze Laufzeit; getrennter Deploy-Token mit `.userPresence` (prüfen).
-- Views.swift – bei `isCaptured` Namen verdecken (prüfen).
-- Views.swift – „Kopiert“ zurücksetzen und ansagen.
-- Views.swift – „Fehler:“-Präfix, Zeilen gruppieren, Sprungaktion.
-- Views.swift – einspaltig ab AX-Größen (prüfen).
-- ConnectMac.swift – Taschenlampe `accessibilityValue`, 44 pt (prüfen).
-- Views.swift – Toast-Dauer bei Switch Control verlängern.
-- Views.swift – „Kein Log“: Erneut versuchen, Pull-to-Refresh, Live-Tail, `ShareLink`.
-- Views.swift – horizontales Scrollen, `.searchable` im Log, „Weiter oberhalb laden“.
-- Views.swift – Abschnitt „Aktuell“ einklappbar bei >15.
-- Views.swift – Suche mit Scopes/Tokens.
-- Views.swift – Mehrfach-Deploy mit einem Face-ID-Dialog.
-- Views.swift – „Über“-Zeile und „Fehler melden“ mit Diagnose (ohne Schlüssel).
-- DeployCenterApp.swift / pbxproj – `UIApplicationSupportsMultipleScenes` prüfen.
+- [x] SetupViews.swift – Render-Key aus Zwischenablage anbieten, Feldbreite nicht fest, Speichern ansagen. (schon gelöst)
+- [x] Tips.swift – nur 10 Tipps, keine zu Guard/Team/Autofix/Claude/Wochenziel; anklickbar, „nicht wieder zeigen“. (Abschalten: Einstellungen → Allgemein)
+- [x] Notify/QuietDigest – Ruhezeit über Mitternacht, Sommerzeit, `quietFrom==quietTo`; `Team.ownerRepo` mit `.git/`, SSH-Form, Unicode. (schon gelöst, mit Tests)
+- [x] DetailViews/LogSearch – Rotor „Fehler“, Aktion „Im Log zeigen“.
+- [x] PhoneLinkMac.swift – „Code kopieren“ lässt den Code in der Zwischenablage; nach `qrMaxAge` löschen. (schon gelöst)
+- [x] PhoneLinkMac.swift – Feld wird auch bei `keychainFailed` geleert; nur bei Erfolg. (schon gelöst)
+- [x] Views.swift, PhoneStore.swift – Fehler in Einstellungen/Verbinden-Sheet nur für VoiceOver; Inline-Meldung. (schon gelöst)
+- [x] PhoneStore.swift – `Notes.askOnce()` mitten im ersten Deploy; vorher erklärend fragen. (schon gelöst)
+- [x] Views.swift – `confirmationDialog` am Wurzel-View, iPad-Popover ohne Anker (prüfen). (schon gelöst: dort stehen Alerts)
+- [x] Views.swift – Offline-Banner mit `wifi.slash`, Deploy/Rollback deaktiviert mit Grund. (schon gelöst)
+- [x] Clients.swift, Views.swift – Verlauf offline lesbar (Metadaten cachen). (schon gelöst: `HistoryCache`)
+- [x] Clients.swift – pro Render-Service ein `deploys?limit=10`; nur bei neuem `updatedAt`, Teilergebnisse behalten (prüfen). (Teilergebnisse bleiben; auf `updatedAt` wird nicht gefiltert, ein Deploy ändert es nicht verlässlich)
+- [x] Clients.swift + DeployCenterApp.swift – ohne GitHub-Token Limit nach 20 min verbraucht; `x-ratelimit-reset` persistieren (prüfen). (schon gelöst)
+- [x] Clients.swift – Fehlerbody ungefiltert in Toast; `LogMask.mask` (prüfen). (schon gelöst)
+- [x] DeployCenterApp.swift + Views.swift – `Background.lastRun` in Einstellungen zeigen. (schon gelöst)
+- [x] PhoneStore.swift – „Build verfolgen“ für per Push gestartete Builds. (schon gelöst)
+- [x] DeployCenterApp.swift + LiveDeploy.swift – nach Kaltstart Activity wieder anschließen statt beenden. (schon gelöst)
+- [x] PhoneStore.swift – Übergang „Build lief → live“ melden. (schon gelöst)
+- [x] PhoneStore.swift + DeployCenterApp.swift – Projektnamen auf Sperrbildschirm; `hiddenPreviewsBodyPlaceholder` bzw. neutral bei lockOnOpen. (schon gelöst)
+- [x] PhoneStore.swift – `interruptionLevel`/`SetFocusFilterIntent`. (schon gelöst)
+- [x] widgets/DeployWidget.swift – Timer-Label doppelt (prüfen). (nicht doppelt)
+- [x] LiveDeploy.swift – Stale-Text sachlicher („Stand 14:03“). (schon gelöst)
+- [x] Intents.swift – `ReturnsValue<Int>`, `ShowsSnippetView`. (schon gelöst)
+- [x] Intents.swift – `age()`-Zusatz nur wenn älter als ~15 min. (schon gelöst)
+- [x] widgets/DeployWidget.swift – Control „Jetzt aktualisieren“. (schon gelöst: `RefreshControl`)
+- [x] widgets/DeployWidget.swift – `AppIntentConfiguration`-Widget (ein Projekt / nur Fehler / nur Vercel). (schon gelöst: `FilteredWidget`)
+- [x] Views.swift – `deploycenter://deploy?key=…` (nur Bestätigung), `settings`, `reload`. (schon gelöst)
+- [x] Views.swift – Handoff `webpageURL`. (schon gelöst)
+- [x] Intents.swift – Spotlight `keywords`, `domainIdentifier`. (schon gelöst)
+- [x] PhoneStore.swift – `saving: nil`; `savingPerMonth` nutzen oder Feld entfernen. (schon gelöst: wird genutzt)
+- [x] Views.swift – lockOnOpen/biometricsOnly/Schlüssel entfernen ohne neue Auth; Face ID vorher. (schon gelöst)
+- [x] Views.swift – Token nach „Fertig“ aus Zwischenablage löschen, wenn gleich. (schon gelöst)
+- [x] Keychain.swift – Hinweis auf minimalen Scope/kurze Laufzeit; getrennter Deploy-Token mit `.userPresence` (prüfen). (schon gelöst: Scope-Hinweis, Ablaufwarnung, Schlüsselschutz)
+- [x] Views.swift – bei `isCaptured` Namen verdecken (prüfen). (schon gelöst)
+- [x] Views.swift – „Kopiert“ zurücksetzen und ansagen. (schon gelöst)
+- Views.swift – „Fehler:“-Präfix, Zeilen gruppieren, Sprungaktion. [Rest offen: Sprungaktion]
+- [x] Views.swift – einspaltig ab AX-Größen (prüfen). (schon gelöst)
+- [x] ConnectMac.swift – Taschenlampe `accessibilityValue`, 44 pt (prüfen). (schon gelöst)
+- [x] Views.swift – Toast-Dauer bei Switch Control verlängern. (schon gelöst)
+- [x] Views.swift – „Kein Log“: Erneut versuchen, Pull-to-Refresh, Live-Tail, `ShareLink`. (schon gelöst)
+- Views.swift – horizontales Scrollen, `.searchable` im Log, „Weiter oberhalb laden“. [Rest offen: „Weiter oberhalb laden“]
+- [x] Views.swift – Abschnitt „Aktuell“ einklappbar bei >15. (schon gelöst)
+- [x] Views.swift – Suche mit Scopes/Tokens. (schon gelöst: Scopes und Suchvorschläge)
+- [x] Views.swift – Mehrfach-Deploy mit einem Face-ID-Dialog. (schon gelöst)
+- [x] Views.swift – „Über“-Zeile und „Fehler melden“ mit Diagnose (ohne Schlüssel). (schon gelöst)
+- [x] DeployCenterApp.swift / pbxproj – `UIApplicationSupportsMultipleScenes` prüfen. (geprüft: ist bewusst an)
 - widgets/DeployWidget.swift – Timeline/Control/`Words.n`; `ImageRenderer`-Snapshots.
-- Store.swift – nachrückender Toast ohne `logged: true`, doppelt in Meldungen.
-- Store.swift (`tell`) – `show` loggt, danach noch `log(m)`: doppelt.
-- Store.swift – `log(m)`/`autofixResult[key]` nicht durch `LogTools.maskSecrets`.
-- Store.swift vs 1204 – „Alle abbrechen“ 10 s sichtbar, `undoSeconds` 8 s: bricht laufende Builds ab; nur `.queued`.
-- MainWindow.swift – `stickyError` hält „Abbrechen“ des Rollback-Countdowns 110 s ohne Wirkung.
-- MainWindow.swift, Store.swift – Zähler für fehlgeschlagene Projekte schließen ausgeblendete ein (prüfen).
-- Store.swift+905 – `decodeLossy` (bis 30 %) lässt Zeilen samt Haken/Build-Zeiten verschwinden.
-- Store.swift – leise Zeile „2 von 40 Projekten nicht lesbar“.
-- Store.swift – `lastExtras` vor dem Lesen gesetzt; bei Fehler kurzer Backoff (prüfen).
-- Store.swift – ein Doctor-Lauf mit `vercelLoggedIn == false` löscht `costs`; erst nach zwei Läufen (prüfen).
-- Store.swift – fehlendes `jq` nur beim Start geprüft (prüfen).
-- Store.swift – Wochenrückblick-Nachholen nutzt `now` statt `thisMonday`.
+- [x] Store.swift – nachrückender Toast ohne `logged: true`, doppelt in Meldungen. (schon gelöst)
+- [x] Store.swift (`tell`) – `show` loggt, danach noch `log(m)`: doppelt. (schon gelöst)
+- [x] Store.swift – `log(m)`/`autofixResult[key]` nicht durch `LogTools.maskSecrets`. (schon gelöst)
+- [x] Store.swift vs 1204 – „Alle abbrechen“ 10 s sichtbar, `undoSeconds` 8 s: bricht laufende Builds ab; nur `.queued`.
+- [x] MainWindow.swift – `stickyError` hält „Abbrechen“ des Rollback-Countdowns 110 s ohne Wirkung.
+- [x] MainWindow.swift, Store.swift – Zähler für fehlgeschlagene Projekte schließen ausgeblendete ein (prüfen). (schon gelöst: `failedCount`)
+- [x] Store.swift+905 – `decodeLossy` (bis 30 %) lässt Zeilen samt Haken/Build-Zeiten verschwinden. (Build-Zeiten bleiben; die Meldung nennt die fehlenden Zeilen)
+- [x] Store.swift – leise Zeile „2 von 40 Projekten nicht lesbar“. (schon gelöst: Meldung mit Anzahl)
+- [x] Store.swift – `lastExtras` vor dem Lesen gesetzt; bei Fehler kurzer Backoff (prüfen).
+- [x] Store.swift – ein Doctor-Lauf mit `vercelLoggedIn == false` löscht `costs`; erst nach zwei Läufen (prüfen).
+- [x] Store.swift – fehlendes `jq` nur beim Start geprüft (prüfen). (falsch: jeder Befehl der CLI meldet fehlendes `jq`)
+- [x] Store.swift – Wochenrückblick-Nachholen nutzt `now` statt `thisMonday`. (schon gelöst)
 - Store.swift – Projektbudget rechnet angefangenen heutigen Tag mit, `monthPace` nicht.
-- Store.swift – `entrySha` bei Fehlschlag/Abbruch falscher SHA (prüfen).
-- Store.swift – Render „canceled“ (überholt) als `.failed` gezählt (prüfen).
-- Store.swift – bei `.unreachable` nie nachgeprüft; Nachprüfung nach Netzrückkehr.
-- Store.swift – fehlender Seitentext bietet „Zurückrollen“ an, widerspricht Kommentar.
-- Store.swift – „Seite jetzt prüfen“ ignoriert Prüfpfade/Seitentext; gleiche Kette (`checkLinks`, `pageHas`).
-- Store.swift – Prüflink mit Token-Query in Mitteilung/messages.json; Query kürzen (prüfen).
-- Store.swift – `cancel()` in `.starting` vormerken.
-- Store.swift – `scanPoll` unbegrenzt; Obergrenze, Pause bei Bildschirmschlaf (prüfen).
-- Store.swift – `busyMessage` Einzel-Slot; Zähler/Token.
-- Store.swift – gehaltener `.done` nimmt alten `lastSha`, „N Commits warten“ kehrt zurück (prüfen).
+- [x] Store.swift – `entrySha` bei Fehlschlag/Abbruch falscher SHA (prüfen).
+- [x] Store.swift – Render „canceled“ (überholt) als `.failed` gezählt (prüfen).
+- [x] Store.swift – bei `.unreachable` nie nachgeprüft; Nachprüfung nach Netzrückkehr.
+- [x] Store.swift – fehlender Seitentext bietet „Zurückrollen“ an, widerspricht Kommentar.
+- [x] Store.swift – „Seite jetzt prüfen“ ignoriert Prüfpfade/Seitentext; gleiche Kette (`checkLinks`, `pageHas`).
+- [x] Store.swift – Prüflink mit Token-Query in Mitteilung/messages.json; Query kürzen (prüfen).
+- [x] Store.swift – `cancel()` in `.starting` vormerken. (schon gelöst: `cancelWhenStarted`)
+- [x] Store.swift – `scanPoll` unbegrenzt; Obergrenze, Pause bei Bildschirmschlaf (prüfen). (schon gelöst: Pause bei Bildschirmschlaf, Ende nach Fehlern)
+- [x] Store.swift – `busyMessage` Einzel-Slot; Zähler/Token.
+- [x] Store.swift – gehaltener `.done` nimmt alten `lastSha`, „N Commits warten“ kehrt zurück (prüfen).
 - Store.swift – veraltete Kommentare.
-- Store.swift – gemeinsame Meldung bei „baut vielleicht schon“.
+- [x] Store.swift – gemeinsame Meldung bei „baut vielleicht schon“.
 - Store.swift – ab drei Projekten „live“-Mitteilungen `silent`.
 - Store.swift – „keine Checks gefunden, startet“ anzeigen.
 - Store.swift – ein Namensdialog für alle kritischen Projekte.
