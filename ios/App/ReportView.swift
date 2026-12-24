@@ -17,6 +17,9 @@ struct ReportView: View {
     @State private var all: [WeeklyReport.Deploy] = []
     @State private var pdf: URL?
 
+    /// The organization turned sharing off: no mail draft and no PDF either.
+    private var noShare: Bool { ManagedConfig.current.refusal(.share) != nil }
+
     private var text: String {
         var o = WeeklyReport.Options()
         o.kind = span == 30 ? .month : span == 90 ? .quarter : .week
@@ -52,11 +55,11 @@ struct ReportView: View {
                 }
                 Section {
                     ShareLink(item: shared) { Label(L("Share as text", "Als Text teilen"), systemImage: "square.and.arrow.up") }.managedShare()
-                    Button { if let u = mailDraft(shared) { openURL(u) } } label: { Label(L("Mail draft", "Mail-Entwurf"), systemImage: "envelope") }.managedShare()
+                    Button { if let u = mailDraft(shared) { openURL(u) } } label: { Label(L("Mail draft", "Mail-Entwurf"), systemImage: "envelope") }.disabled(noShare)
                     if let pdf {
                         ShareLink(item: pdf) { Label(L("Share the PDF", "PDF teilen"), systemImage: "doc.richtext") }.managedShare()
                     } else {
-                        Button { pdf = Self.pdf(ChatFormat.plain.render(shared)) } label: { Label(L("Make a PDF", "PDF erstellen"), systemImage: "doc") }.managedShare()
+                        Button { pdf = Self.pdf(ChatFormat.plain.render(shared)) } label: { Label(L("Make a PDF", "PDF erstellen"), systemImage: "doc") }.disabled(noShare)
                     }
                 }
                 Section {
@@ -99,8 +102,9 @@ struct ReportView: View {
                 y += height + 3
             }
         }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("deploy-report.pdf")
+        var url = FileManager.default.temporaryDirectory.appendingPathComponent("deploy-report.pdf")
         do { try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } catch { return nil }
+        var v = URLResourceValues(); v.isExcludedFromBackup = true; try? url.setResourceValues(v)
         return url
     }
 }
