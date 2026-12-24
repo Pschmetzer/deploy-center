@@ -55,5 +55,8 @@ expect "checklist remove with no number: exit 2" "$(cli checklist remove shop x)
 expect "note with a bad project name: exit 2" "$(cli note 'a b' text)" 2
 expect "codex schedule on 25:00: exit 2" "$(cli codex schedule on 25:00)" 2
 
+# codex schedule status --json carries the time (null while nothing is scheduled).
+expect "codex schedule status --json: at is a key" "$(bash ./deploys codex schedule status --json 2>/dev/null | jq -r 'has("at")')" true
+
 echo
 [ "$fails" = 0 ] && echo "All round 37 CLI tests passed." || { echo "$fails failed."; exit 1; }
