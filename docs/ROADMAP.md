@@ -2657,84 +2657,84 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Test: Rechte entzogen zwischen Anzeige und Bestätigung
 - Doku `SECURITY-MODEL.md`: Rolle ist UI-Schranke, echte Grenze ist der Anbieter.
 - Firmen-Kennzeichnung im App-Icon? ⏭ alternatives Icon für verwaltete Geräte (rotes Band)
-- Verwaltete Geräte: Demo-Modus aus und Hinweis. (`ManagedConfig.swift`)
-- Reine Logik Repo-Filter nach Org (Groß/Klein egal). (`AccountScope.swift`)
-- Teamdatei in privatem Repo zentral (`teamFileRepo`) mit Fallback auf Repo-Datei? (`TeamFile.swift`)
+- [x] Verwaltete Geräte: Demo-Modus aus und Hinweis. (`ManagedConfig.swift`) (gab es schon: `allowDemoMode`)
+- [x] Reine Logik Repo-Filter nach Org (Groß/Klein egal). (`AccountScope.swift`) (gab es schon: `ManagedConfig.repoAllowed`)
+- [x] Teamdatei in privatem Repo zentral (`teamFileRepo`) mit Fallback auf Repo-Datei? (`TeamFile.swift`) (gab es schon: ohne `teamFileRepo` gilt die Repo-Datei)
 - CLI-Unterstützung für `DEPLOYS_TEAM_FILE_REPO` (gleiches Prinzip). (`lib/team.sh`)
 - Tests für zentrale + Repo-Datei-Zusammenführung (bash und Swift, gleiche Fixtures).
-- Roaming: Hintergrundabruf aus (Option). (`KeepAlive.swift`)
-- Team-weites API-Kontingent schonen: Hinweis, wenn dieses Gerät > 30 % des Limits nutzt. (`KeyHealth.swift`)
+- [x] Roaming: Hintergrundabruf aus (Option). (`KeepAlive.swift`) (gab es schon: „Hintergrund-Prüfung nur im WLAN“)
+- [x] Team-weites API-Kontingent schonen: Hinweis, wenn dieses Gerät > 30 % des Limits nutzt. (`KeyHealth.swift`)
 - Audit-Log im Backup? Policy-Schalter (Standard: ja, damit Nachweis überlebt). (`AuditLog.swift`)
-- Ziel „höchstens N Aufrufe pro Abruf bei M Projekten“ als Test mit Fake-Backend.
-- Option „Commit-Texte nicht speichern“ (nur anzeigen, kein Cache). (`HistoryCache.swift`)
-- Löschung (Art. 17): „Alles löschen“ (vorhanden teilweise) vollständig mit Bericht. (`Wipe.swift`) [Rest offen]
+- [x] Ziel „höchstens N Aufrufe pro Abruf bei M Projekten“ als Test mit Fake-Backend.
+- [x] Option „Commit-Texte nicht speichern“ (nur anzeigen, kein Cache). (`HistoryCache.swift`)
+- [x] Löschung (Art. 17): „Alles löschen“ (vorhanden teilweise) vollständig mit Bericht. (`Wipe.swift`)
 - Kinder-/Jugendschutz? ⏭ nicht relevant (Entwickler-Werkzeug).
 - Einwilligung für Hintergrundabruf? ⏭ keine Datenübertragung an uns; iOS-Berechtigungen reichen.
-- Anonymisierter Demo-Export für Support (Projektnamen ersetzt). (`DemoExtras.swift`)
-- Test: Demo-Export enthält keinen echten Namen aus Fixture.
+- [x] Anonymisierter Demo-Export für Support (Projektnamen ersetzt). (`DemoExtras.swift`)
+- [x] Test: Demo-Export enthält keinen echten Namen aus Fixture. (gab es schon: Status-Export mit verborgenen Namen, `integration-tests.swift`)
 - Hinweis beim Teilen eines Screenshots im Demo-Modus? ⏭ iOS bietet keinen Haken.
-- „Privat-Modus“ für Präsentationen: Namen, Autoren, Commit-Texte verborgen per Schnellschalter (Kontrollzentrum). (`widgets/WidgetControls.swift`)
-- Prüfung: alle Stellen, die Projektnamen zeigen, nutzen `displayName(masked:)`. (`check-gates.py`)
-- Evidence: Branch-Schutz-Status je Repo zum Stichtag. (`lib/x-compliance.sh`)
-- Evidence: Änderungen an der Teamdatei im Zeitraum (Commits). (`lib/x-compliance.sh`)
-- iPhone: Evidence-Teil „vom Gerät“ (Audit-Export) mit gleicher Struktur. (`AuditLog.swift`)
-- iPhone zeigt Kontrollen-Status (vom Mac-Snapshot oder eigene Teile).
+- [x] „Privat-Modus“ für Präsentationen: Namen, Autoren, Commit-Texte verborgen per Schnellschalter (Kontrollzentrum). (`widgets/WidgetControls.swift`)
+- [x] Prüfung: alle Stellen, die Projektnamen zeigen, nutzen `displayName(masked:)`. (`check-gates.py`) (heißt `shownName`)
+- [x] Evidence: Branch-Schutz-Status je Repo zum Stichtag. (`lib/x-compliance.sh`)
+- [x] Evidence: Änderungen an der Teamdatei im Zeitraum (Commits). (`lib/x-compliance.sh`)
+- [x] iPhone: Evidence-Teil „vom Gerät“ (Audit-Export) mit gleicher Struktur. (`AuditLog.swift`)
+- [x] iPhone zeigt Kontrollen-Status (vom Mac-Snapshot oder eigene Teile). (gab es schon: Seite „Regeln“ mit erfüllten Punkten je Profil)
 - Ausgabeformat CEF/LEEF? ⏭ JSON reicht für moderne SIEM; Doku zeigt Feldzuordnung.
 - iPhone: Ticketfeld im Deploy-Dialog, wenn `requireTicket`. (`Asks.swift`)
-- iPhone: Vermerk erfassen.
-- iPhone-Hinweis beim Deploy eigener Commits („du bist Autor von 3 der 4 Commits“). (`Asks.swift`)
+- [x] iPhone: Vermerk erfassen.
+- [x] iPhone-Hinweis beim Deploy eigener Commits („du bist Autor von 3 der 4 Commits“). (`Asks.swift`)
 - Compliance-Abzeichen auf der Website? ⏭ keine Zertifizierung, kein Abzeichen.
-- Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. (`ProjectDetail.swift`)
-- Freeze-Countdown im Widget. (`widgets/`)
+- [x] Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. (`ProjectDetail.swift`) (gab es schon: die Deploy-Frage hat dann keinen Bestätigen-Knopf und nennt `Freeze.banner`)
+- [x] Freeze-Countdown im Widget. (`widgets/`)
 - Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel.
 - Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys.
 - Geplanten Deploy vom Handy abbrechen (Mac führt aus; Handy schreibt Abbruchwunsch über Kopplung?) ⏭ keine Rückleitung zum Mac ohne Server.
 - Teamdatei `changeClasses` mit eigenen Schwellen.
 - Normale Changes brauchen Freigabe, Standard-Changes nicht (`approvalsByClass`). (`Approvals.swift`)
 - Post-Deploy-Prüfung Pflicht (`requireVerify`): nach Deploy „Prüfung bestätigt“-Knopf. (`ProjectDetail.swift`)
-- Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. (`InsightsView.swift`)
-- Kosten je Kostenstelle als Liste.
-- Mitteilung bei 80 %/100 % Budget (einmal je Monat und Stufe). (`NotePlan.swift`) [Rest offen]
-- Ersparnis (Ledger) auf dem iPhone über Snapshot (`saving` vorhanden) – Monat, Jahr, seit Beginn.
-- Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. (`ListExtras.swift`)
-- Kosten im Widget (Mittel: 7-Tage-Kosten). (`widgets/`)
-- CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). (`lib/x-cost-centers.sh`)
+- [x] Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. (`InsightsView.swift`)
+- [x] Kosten je Kostenstelle als Liste.
+- [x] Mitteilung bei 80 %/100 % Budget (einmal je Monat und Stufe). (`NotePlan.swift`)
+- [x] Ersparnis (Ledger) auf dem iPhone über Snapshot (`saving` vorhanden) – Monat, Jahr, seit Beginn. (Jahr als Hochrechnung aus dem Monat)
+- [x] Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. (`ListExtras.swift`)
+- [x] Kosten im Widget (Mittel: 7-Tage-Kosten). (`widgets/`)
+- [x] CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). (`lib/x-cost-centers.sh`)
 - Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). (`lib/x-render-cost.sh`)
 - Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. (`ClientVercel.swift`)
-- Build-Minuten-Verbrauch (soweit API) je Konto. (`KeyHealth.swift`)
+- [x] Build-Minuten-Verbrauch (soweit API) je Konto. (`KeyHealth.swift`) (gab es schon: Ansicht „Build-Zeit“ für das Vercel-Konto; Render meldet keine)
 - CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen.
 - Kosten je Team-Mitglied? ⏭ Überwachungsrisiko; nur je Projekt/Kostenstelle.
 - Kosten je PR (`x-cost-per-pr`) im Detail.
 - Kosten seit letztem Deploy (wie viel kosteten die Previews).
 - Budgetüberschreitung sperrt Deploy? ⏭ zu hart; nur Hinweis im Dialog. (`Asks.swift`)
-- Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. (`Asks.swift`)
+- [x] Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. (`Asks.swift`)
 - CO₂-Schätzung? ⏭ keine belastbaren Daten der Anbieter.
-- Bericht als PDF (iOS `UIGraphicsPDFRenderer`).
-- Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. (`NotePlan.swift`)
-- Berichtszeitraum frei wählbar.
+- [x] Bericht als PDF (iOS `UIGraphicsPDFRenderer`).
+- [x] Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. (`NotePlan.swift`)
+- [x] Berichtszeitraum frei wählbar.
 - Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik.
 - Bericht an Statuspage/Changelog? ⏭ eigener Bereich (Integrationen).
 - SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot.
 - Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %).
-- Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server.
+- [x] Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server.
 - Bericht-Kennzahlen im Widget (groß): DORA-Vier. (`widgets/`)
-- iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor).
-- Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. (`Intents.swift`)
-- Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). (`Spoken.swift`)
+- [x] iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor).
+- [x] Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. (`Intents.swift`)
+- [x] Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). (`Spoken.swift`) (Kurzbefehle-Aktion ohne eigenen Siri-Satz: iOS erlaubt zehn)
 - Live Activity für offenen Vorfall (Dauer läuft). (`DeployActivity.swift`)
 - Health-Check der Live-URL (72-B45 ⏭) bleibt ⏭; stattdessen Mac-Ergebnis `deploys health` im Snapshot. [Rest offen: bleibt ⏭]
-- Teilen an Slack/Teams über das iOS-Teilen-Blatt (Text, keine API).
-- Text-Formate für Slack (mrkdwn) und Teams (Markdown) wählbar. (`ChatFormat.swift`)
-- Reine Logik Formatwandlung (Fett, Links, Listen, Escaping von `<`, `&`). (`ChatFormat.swift`)
-- Jira-Ticket-Links aus Commits erkennen und öffnen (Basis-URL per MDM `ticketBaseUrl`). (`PendingInfo.swift`)
-- Reine Logik Ticket-Link-Bau (nur https, Host aus MDM). (`Template.swift`)
-- ServiceNow-Change-Nummern (`CHG0012345`) erkennen. (`ChangeClass.swift`)
-- Linear/GitHub-Issue-Verweise (`#123`) zu Links. (`PendingInfo.swift`)
-- Prüfung check-hosts: Ticket-Hosts nur aus MDM, nie fest im Code. (`check-hosts.py`)
-- Kurzbefehle-Aktionen für Automationen der Firma (Status als JSON-Text). (`Intents.swift`)
-- Reine Logik Status-JSON (stabiles Schema, Version). (`StatusExport.swift`)
-- Schema-Datei für Status-JSON im Repo. (`docs/`)
-- Prüfung: Swift-Ausgabe passt zum Schema (Fixture).
+- [x] Teilen an Slack/Teams über das iOS-Teilen-Blatt (Text, keine API). (gab es schon: `IncidentViews.swift`)
+- [x] Text-Formate für Slack (mrkdwn) und Teams (Markdown) wählbar. (`ChatFormat.swift`) (gab es schon)
+- [x] Reine Logik Formatwandlung (Fett, Links, Listen, Escaping von `<`, `&`). (`ChatFormat.swift`) (gab es schon)
+- [x] Jira-Ticket-Links aus Commits erkennen und öffnen (Basis-URL per MDM `ticketBaseUrl`). (`PendingInfo.swift`) (gab es schon: `TicketLinks.swift`, `DetailCommits.swift`)
+- [x] Reine Logik Ticket-Link-Bau (nur https, Host aus MDM). (`Template.swift`) (gab es schon: `TicketLinks.base`)
+- [x] ServiceNow-Change-Nummern (`CHG0012345`) erkennen. (`ChangeClass.swift`) (gab es schon: `TicketLinks.find`)
+- [x] Linear/GitHub-Issue-Verweise (`#123`) zu Links. (`PendingInfo.swift`) (gab es schon: `TicketLinks.issueURL`)
+- [x] Prüfung check-hosts: Ticket-Hosts nur aus MDM, nie fest im Code. (`check-hosts.py`) (gab es schon)
+- [x] Kurzbefehle-Aktionen für Automationen der Firma (Status als JSON-Text). (`Intents.swift`) (gab es schon: `StatusJSONIntent`)
+- [x] Reine Logik Status-JSON (stabiles Schema, Version). (`StatusExport.swift`) (gab es schon)
+- [x] Schema-Datei für Status-JSON im Repo. (`docs/`) (gab es schon: `docs/status-export.schema.json`)
+- [x] Prüfung: Swift-Ausgabe passt zum Schema (Fixture). (gab es schon: `integration-tests.swift`)
 - Webhook vom Handy? ⏭ neuer Host je Firma = Schlüsselabfluss-Risiko; nur über Mac.
 - Teilen-Text mit Prüfsumme der Zahlen (Empfänger erkennt Bearbeitung grob)? ⏭ ohne Signatur wertlos; stattdessen Export-Hash im Kopf (266).
 - Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch).
