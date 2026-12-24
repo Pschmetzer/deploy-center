@@ -221,7 +221,8 @@ def check(root):
         t = store.read_text(encoding="utf-8")
         for needle, what in (("!ignoreLink, Self.linkRefusal == nil", "the Mac's iCloud keys (allowMacLink, allowLinkedKeys)"),
                              ("if let why = Self.codeRefusal {", "keys from a code (allowQRLink, allowLinkedKeys)"),
-                             ("if demo, let why = ManagedConfig.current.refusal(.demoMode)", "the demo (allowDemoMode)")):
+                             ("if demo, let why = ManagedConfig.current.refusal(.demoMode)", "the demo (allowDemoMode)"),
+                             ('if demoRefused { d.set(false, forKey: "demo") }', "a demo left on at launch (allowDemoMode)")):
             if needle not in t:
                 bad.append(f"mdm: ios/App/PhoneStore.swift: the MDM's switch for {what} is not asked")
 

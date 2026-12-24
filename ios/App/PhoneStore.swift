@@ -123,7 +123,10 @@ final class PhoneStore: ObservableObject {
         let argDemo = false
         #endif
         let d = UserDefaults.standard
-        demo = (argDemo || d.bool(forKey: "demo")) && ManagedConfig.current.refusal(.demoMode) == nil
+        // allowDemoMode (MDM): a demo left on ends here, also in the setting that Siri and Shortcuts read.
+        let demoRefused = ManagedConfig.current.refusal(.demoMode) != nil
+        if demoRefused { d.set(false, forKey: "demo") }
+        demo = !demoRefused && (argDemo || d.bool(forKey: "demo"))
         // "ignoreMacLink" was the key of the switch before it and "Remove all keys" became one setting.
         ignoreLink = d.bool(forKey: "ignoreLink") || d.bool(forKey: "ignoreMacLink")
         locked = Self.lockOnOpen && !demo
