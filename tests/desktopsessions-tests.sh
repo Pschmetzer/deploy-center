@@ -338,7 +338,7 @@ expect "today: nothing finished says so" "$(DEPLOYS_DESKTOP_SESSIONS_MIDNIGHT=$(
 cb="$tmp/cloudbase"; cr="$tmp/cloudrepo"; mkdir -p "$cb/acc/org" "$tmp/ghbin" "$tmp/cloudcfg"; git init -q "$cr"
 jq -n --arg d "$cr" '{cloudSpawnedTasks:[{sessionId:"session_Done1",taskId:"t1",title:"Finished work"}], originCwd:$d}' > "$cb/acc/org/local_cccccccc-0000-4000-8000-000000000001.json"
 printf '#!/bin/sh\necho '"'"'[{"number":7,"state":"MERGED","body":"https://claude.ai/code/session_Done1"}]'"'"'\n' > "$tmp/ghbin/gh"; chmod +x "$tmp/ghbin/gh"
-cloud() { PATH="$tmp/ghbin:$PATH" DEPLOYS_DESKTOP_SESSIONS_BASE="$cb" DEPLOYS_CONFIG="$tmp/cloudcfg" CONFIG_DIR="$tmp/cloudcfg" DEPLOYS_DESKTOP_SESSIONS_FIXTURE= bash lib/desktopsessions.sh cloud "$@"; }
+cloud() { PATH="$tmp/ghbin:$PATH" DEPLOYS_DESKTOP_SESSIONS_BASE="$cb" DEPLOYS_CONFIG="$tmp/cloudcfg" CONFIG_DIR="$tmp/cloudcfg" DEPLOYS_DESKTOP_SESSIONS_FIXTURE='' bash lib/desktopsessions.sh cloud "$@"; }
 cloud refresh >/dev/null 2>&1
 expect "cloud: a readable repo gives done" "$(cloud --json 2>/dev/null | jq -r '.sessions[0].state')" "done"
 printf '#!/bin/sh\nexit 1\n' > "$tmp/ghbin/gh"
