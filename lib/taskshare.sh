@@ -33,6 +33,11 @@ taskshare_export() {
     [ -n "$t" ] || die "No task \"$tid\". The list: deploys tasks list"
     ids="$(jq -c '.blocks' <<<"$t")"
   fi
+  if [ -z "$tid" ] && [ "$ids" != "null" ]; then
+    local unknown
+    unknown="$(jq -r --argjson ids "$ids" '[.blocks[].id] as $have | [$ids[] | select(. as $i | $have | index($i) | not)] | join(", ")' <<<"$conf")"
+    [ -z "$unknown" ] || die "No such block: $unknown. The list: deploys tasks blocks"
+  fi
   bl="$(jq -c --argjson ids "$ids" '[.blocks[] | select($ids == null or (.id as $i | $ids | index($i))) | {id, name, text}]' <<<"$conf")"
   while IFS= read -r id; do
     [ -n "$id" ] || continue

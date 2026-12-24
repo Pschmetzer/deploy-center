@@ -245,9 +245,14 @@ stranded_check_commits() {  # stranded_check_commits <tree>
 # The files of the rescue that must not go out, one reason per line: "secret: .env", "big: x.zip (9 MB)" ...
 stranded_check() {  # stranded_check <tree> <changed paths, one per line>
   local t="$1" f k n=0
+  # Count first: over the limit the rescue is refused anyway, so no file is read (a node_modules not ignored is tens of thousands).
+  n="$(printf '%s\n' "$2" | grep -c .)" || n=0
+  if [ "$n" -gt "$STRANDED_MAX_FILES" ]; then
+    echo "too many files: $n (at most $STRANDED_MAX_FILES; build output or node_modules not ignored?)"
+    return 0
+  fi
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    n=$((n+1))
     if [ "$f" = "(a file name with a line break)" ]; then echo "file name with a line break: cannot be checked"; continue; fi
     if stranded_secret_name "$f"; then echo "secret-like file: $f"; fi
     if [ -d "$t/$f" ] && [ -e "$t/$f/.git" ]; then echo "nested repository: $f"; continue; fi

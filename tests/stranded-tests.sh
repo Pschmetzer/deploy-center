@@ -113,6 +113,7 @@ expect "token in a quoted file name refused" "$(D repos rescue "$root/odd" --yes
 D repos rescue "$root/secret" --yes >/dev/null 2>&1; expect "refusal exits 1 without --json" "$?" 1
 expect "unstaged rename does not hide the next file" "$(D repos rescue "$root/ren" --yes --json | jq -r '"\(.state) \(.problems | join(","))"')" "refused looks like a key or token inside: zz.txt"
 expect "too many files refused" "$(DEPLOYS_STRANDED_MAX_FILES=10 D repos rescue "$root/many" --yes --json | jq -r '.state')" refused
+expect "over the limit no file is read" "$(. ./lib/stranded.sh 2>/dev/null; STRANDED_MAX_FILES=2; stranded_check /nonexistent $'a\nb\nc')" "too many files: 3 (at most 2; build output or node_modules not ignored?)"
 expect "big file refused" "$(DEPLOYS_STRANDED_MAX_KB=0 D repos rescue "$root/dirty" --json | jq -r '.problems | length > 0')" true
 D repos rescue "$root/live" --yes >/dev/null 2>&1; expect "live session refused" "$?" 1
 expect "nothing pushed when refused" "$(git -C "$tmp/origin-secret.git" branch --list 'rescue/*' | wc -l | tr -d ' ')" 0

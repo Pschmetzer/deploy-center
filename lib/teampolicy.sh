@@ -317,7 +317,7 @@ policy_hash() { jq -cS . <<<"$1" | sha256_stdin 2>/dev/null | cut -c1-16; }
 # member of an @org/team); the others move to .notOwner. No CODEOWNERS file, or files that cannot be read: none counts.
 TEAM_CODEOWNERS_JQ='def co_re: . as $p | glob_re
     | if ($p | endswith("/") | not) and ($p | endswith("**") | not) and ($p | split("/") | last | test("[*?]")) then sub("\\(/\\.\\*\\)\\?\\$$"; "$") else . end;
-  [split("\n")[] | sub("#.*$"; "") | gsub("^\\s+|\\s+$"; "") | select(length > 0) | split(" ") | map(select(length > 0))
+  [split("\n")[] | sub("#.*$"; "") | gsub("^\\s+|\\s+$"; "") | select(length > 0) | split("\\s+"; null) | map(select(length > 0))
   | {pat:.[0], owners:.[1:]}] as $rules
   | [$files[] as $f | ([$rules[] | select(. as $r | $f | test($r.pat | co_re))] | last // {owners:[]}).owners[]] | unique'
 # team_changed_files <repo> <sha>: the files of the pull requests the commit belongs to (every page, at most 3,000 a pull
