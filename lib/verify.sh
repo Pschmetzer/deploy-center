@@ -72,14 +72,14 @@ watch_main() {
             # --json: each watch writes its one JSON line to its own file (no prefix); the lines leave as one array.
             ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} --json > "$wd/$wi.json" 2>"$wd/$wi.err"; echo $? > "$wd/$wi" ) &
           else
-            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} 2>&1; echo $? > "$wd/$wi" ) | WNAME="$wn" perl -pe 'BEGIN { $| = 1 } s/^/[$ENV{WNAME}] /' &
+            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} 2>&1; echo $? > "$wd/$wi" ) | watch_prefix "$wn" &
           fi
         done
         wait
         if [ "$json" = 1 ]; then
           for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do cat "$wd/$wi.json" 2>/dev/null; done | jq -sc '.'
           # Why one is missing or failed, said per project on stderr (stdout stays the array).
-          for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do [ ! -s "$wd/$wi.err" ] || WNAME="${wnames[wi - 1]}" perl -pe 's/^/[$ENV{WNAME}] /' "$wd/$wi.err" >&2; done
+          for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do [ ! -s "$wd/$wi.err" ] || watch_prefix "${wnames[wi - 1]}" < "$wd/$wi.err" >&2; done
         fi
         wrc=0
         for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do
@@ -167,6 +167,9 @@ watch_main() {
       sleep "$(watch_jitter "$poll")"; waited=$((waited + poll)); [ $((SECONDS - t0)) -le "$waited" ] || waited=$((SECONDS - t0)); [ "$waited" -lt 120 ] || [ "$poll" -ge 15 ] || poll=15
     done
 }
+
+# watch_prefix <name>: each line of stdin as "[<name>] <line>", as it arrives. Plain bash: not every system has perl.
+watch_prefix() { local l; while IFS= read -r l || [ -n "$l" ]; do printf '[%s] %s\n' "$1" "$l"; done; }
 
 verify_main() {
     # verify <project> [--path /health] [--rollback-after 10] [--no-rollback] [--url <address>]

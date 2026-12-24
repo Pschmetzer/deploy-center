@@ -203,6 +203,7 @@ case " $* " in *" --json "*) printf '{"project":"%s","phase":"ready"}\n' "$2" ;;
 W
 chmod +x "$SELF"
 expect "watch --and --json: one array of each project's line" "$( ( json=1; watch_main watch a --and b ) 2>/dev/null | jq -c 'map(.project)')" '["a","b"]'
+expect "watch --and: each line starts with its project, without perl" "$( (perl() { return 127; }; watch_main watch a --and b) 2>/dev/null | sort | tr '\n' ' ')" "[a] plain a [b] plain b "
 ( sleep 30 ) & sp1=$!; ( sleep 30 ) & sp2=$!
 watch_stop_all; sleep 0.3
 expect "watch_stop_all: Ctrl-C of --and ends the background watches" "$(kill -0 $sp1 2>/dev/null && echo alive || echo gone):$(kill -0 $sp2 2>/dev/null && echo alive || echo gone)" "gone:gone"
