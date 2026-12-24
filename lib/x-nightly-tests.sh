@@ -129,7 +129,8 @@ nt_switch() {  # nt_switch on|off <repo>... | --all
   done
   require_write "nightly-tests $to"
   tasks_locked
-  nt_sync sonnet >/dev/null
+  # Switching off does not need the list of repos: a host that cannot be read must not keep a test running.
+  if [ "$to" = on ]; then nt_sync sonnet >/dev/null; else (nt_sync sonnet) >/dev/null 2>&1 || true; fi
   local miss; miss="$(tasks_conf | jq -r --argjson w "$want" '[.tasks[] | select(.id | startswith("nt-")) | .repo] as $h | $w[] | select(. as $x | $h | index($x) | not)')"
   [ -z "$miss" ] || die "Not in the repos of the nightly check: $(echo "$miss" | paste -sd' ' -) (deploys nightly list; deploys nightly unskip <repo>)"
   n="$(tasks_conf | jq -r --argjson w "$want" --argjson all "$all" '[.tasks[] | select((.id | startswith("nt-")) and ($all == 1 or (.repo as $r | $w | index($r))))] | length')"

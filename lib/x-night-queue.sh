@@ -124,7 +124,8 @@ nq_fix_order() {
   local job="$1" log="$2" id dir repo pf tail_ d hm
   id="$(jq -r .id <<<"$job")"; dir="$(jq -r .dir <<<"$job")"
   mkdir -p "$NQ_DIR/fixes"; pf="$NQ_DIR/fixes/$id.md"
-  tail_="$(tail -n 120 "$log" 2>/dev/null | cut -c1-400)"
+  # The end of the log is what failed: cut to fit the task's text (19000), and it cannot close the fence around it.
+  tail_="$(tail -n 120 "$log" 2>/dev/null | cut -c1-400 | tail -c 15000 | sed "s/\`\`\`/'''/g")"
   if declare -F af_mask >/dev/null; then tail_="$(printf '%s\n' "$tail_" | af_mask 2>/dev/null)" || tail_="(the log could not be masked, so it is left out)"; fi
   repo="$(nq_repo_of "$dir")"
   {
