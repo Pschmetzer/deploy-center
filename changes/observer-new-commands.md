@@ -1,0 +1,1 @@
+- Observer mode refuses `deploys sentry report --yes` and `deploys ticket-status --yes` before anything is read, as it does for the other commands that change something.
