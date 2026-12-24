@@ -197,6 +197,16 @@ var many = PhoneProject(provider: .vercel, id: "prj_5", name: "theta"); many.rep
 await GitHub(token: "g", session: Stub.session).fill(&many)
 check(many.pendingPRs == 0 && many.pendingPRsAtLeast && many.prsAtLeast, "GitHub: commits whose PRs are not looked up make the PR count a minimum")
 
+Stub.reset()
+let merged12 = [("b1", "add the button"), ("m1", "Merge pull request #12 from acme/button")].map { #"{"sha":"\#($0.0)","commit":{"message":"\#($0.1)","committer":{"date":"2026-01-02T03:04:05Z"}}}"# }.joined(separator: ",")
+Stub.routes["/repos/o/r/commits/main"] = (200, [:], #"{"sha":"new","commit":{"message":"x","committer":{"date":"2026-01-02T03:04:05Z"}}}"#)
+Stub.routes["/repos/o/r/compare/old...main"] = (200, [:], #"{"ahead_by":2,"status":"ahead","commits":["# + merged12 + "]}")
+Stub.routes["/repos/o/r/pulls?state=open&per_page=100&base=main"] = (200, [:], "[]")
+Stub.routes["/repos/o/r/commits/b1/pulls"] = (200, [:], #"[{"number":12}]"#)
+var once = PhoneProject(provider: .vercel, id: "prj_6", name: "iota"); once.repo = "o/r"; once.branch = "main"; once.liveSha = "old"
+await GitHub(token: "g", session: Stub.session).fill(&once)
+check(once.pendingPRs == 1 && !once.pendingPRsAtLeast, "GitHub: a merge commit and its branch commits count their PR once")
+
 var w1 = PhoneProject(provider: .vercel, id: "a", name: "a"); w1.deployable = true; w1.repo = "o/r"; w1.liveSha = "1"; w1.headSha = "2"; w1.pendingPRs = 3
 var w2 = w1; w2.latestState = "ERROR"      // failed: not "waiting"
 var w3 = PhoneProject(provider: .render, id: "b", name: "b"); w3.deployable = true; w3.repo = "o/r"; w3.liveSha = "1"; w3.headSha = "2"; w3.pendingPRs = 2
