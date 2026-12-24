@@ -19,6 +19,10 @@ enum SpeedPriority {
         guard l.indices.contains(i), l.indices.contains(j) else { return l }
         l.swapAt(i, j); return l
     }
+    /// A repo as the row says and reads it: in demo mode the listed and offered repos are names to mask by themselves.
+    static func shown(_ repo: String, among repos: [String], words: Set<String> = [], demo: Bool = Demo.on) -> String {
+        Demo.text(repo, words: words.union(Demo.words(repos: repos)), demo: demo)
+    }
     /// Repos to offer: the running jobs, the day's journal and the projects in the window, owner/name only, sorted.
     @MainActor static func candidates(_ s: SpeedStatus?, journal: [String] = []) -> [String] {
         let all = (s?.now?.jobs ?? []).map(\.repo) + journal + (Store.current?.allItems.compactMap(\.repo) ?? [])
@@ -37,6 +41,8 @@ struct SpeedPriorityRow: View {
     var body: some View {
         let s = watch.status
         let l = SpeedPriority.list(s)
+        let c = SpeedPriority.candidates(s, journal: journal)
+        let name = { (r: String) in SpeedPriority.shown(r, among: l + c, words: words) }
         HStack(spacing: 6) {
             Image(systemName: "star.fill").foregroundStyle(.yellow).frame(width: 16)
             Text(L("First:", "Zuerst:")).font(.callout.bold())
@@ -45,21 +51,20 @@ struct SpeedPriorityRow: View {
             }
             ForEach(Array(l.enumerated()), id: \.element) { i, r in
                 HStack(spacing: 2) {
-                    Text("\(i + 1). " + Demo.text(r, words: words)).font(.caption.monospaced())
+                    Text("\(i + 1). " + name(r)).font(.caption.monospaced())
                     Button { move(l, i, by: -1) } label: { Image(systemName: "chevron.left") }
-                        .disabled(i == 0).help(L("Earlier", "Früher")).accessibilityLabel(L("Move \(r) up", "\(r) nach vorn"))
+                        .disabled(i == 0).help(L("Earlier", "Früher")).accessibilityLabel(L("Move \(name(r)) up", "\(name(r)) nach vorn"))
                     Button { move(l, i, by: 1) } label: { Image(systemName: "chevron.right") }
-                        .disabled(i == l.count - 1).help(L("Later", "Später")).accessibilityLabel(L("Move \(r) down", "\(r) nach hinten"))
+                        .disabled(i == l.count - 1).help(L("Later", "Später")).accessibilityLabel(L("Move \(name(r)) down", "\(name(r)) nach hinten"))
                     Button { set(l.filter { $0 != r }) } label: { Image(systemName: "xmark") }
-                        .help(L("Remove from the priority", "Aus der Priorität nehmen")).accessibilityLabel(L("Remove \(r)", "\(r) entfernen"))
+                        .help(L("Remove from the priority", "Aus der Priorität nehmen")).accessibilityLabel(L("Remove \(name(r))", "\(name(r)) entfernen"))
                 }
                 .buttonStyle(.borderless).controlSize(.small)
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .background(Capsule().fill(Color.yellow.opacity(0.15)))
             }
-            let c = SpeedPriority.candidates(s, journal: journal)
             Menu {
-                ForEach(c, id: \.self) { r in Button(Demo.text(r, words: words)) { set(l + [r]) } }
+                ForEach(c, id: \.self) { r in Button(name(r)) { set(l + [r]) } }
                 if !l.isEmpty { Divider(); Button(L("Clear priority", "Priorität löschen")) { set([]) } }
             } label: { Label(L("Add repo", "Repo hinzufügen"), systemImage: "plus") }
                 .menuStyle(.borderlessButton).fixedSize().controlSize(.small)

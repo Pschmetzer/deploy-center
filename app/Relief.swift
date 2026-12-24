@@ -117,6 +117,8 @@ struct ReliefInputs {
     var docker: [DockerStack] = []
     var sessions: [LocalClaudeSession] = []
     var procs: [ReliefProc] = []
+    /// pids that hold a listening TCP port: their trees are offered to end, not to pause.
+    var listening: Set<Int32> = []
     var never: Set<String> = []
     /// Targets paused now, and those resumed less than 30 minutes ago (not offered again so soon).
     var paused: Set<String> = []
@@ -147,10 +149,11 @@ enum ReliefPlanner {
 
     /// Can this background tree be paused? Dev servers and test browsers; checks and npm exec helpers only without a
     /// live session above them. Never an MCP server (the session calling it would hang), never anything with a
-    /// terminal (the shell takes the terminal back and the job stays stopped).
+    /// terminal (the shell takes the terminal back and the job stays stopped) or with a listening port.
     static func pausable(_ r: CheckRun, _ inp: ReliefInputs) -> Bool {
         let pid = Int32(r.pid)
-        guard let p = inp.procs.first(where: { $0.pid == pid }), p.detached else { return false }
+        guard let p = inp.procs.first(where: { $0.pid == pid }), p.detached,
+              !hasListener(tree(pid, inp.procs), listening: inp.listening) else { return false }
         switch r.kind {
         case "devserver", "testbrowser": return true
         case "check", "npmexec": return !underSession(pid, inp.procs, sessions: Set(inp.sessions.map { Int32($0.pid) }))
@@ -197,7 +200,8 @@ enum ReliefPlanner {
         if let s = inp.sessions.filter({ $0.idle && !skip.contains(String($0.pid)) }).max(by: { ($0.cpu, $0.mb) < ($1.cpu, $1.mb) }),
            s.cpu >= 5 || s.mb >= 500 {
             let detached = inp.procs.first(where: { $0.pid == Int32(s.pid) })?.detached ?? false
-            out.append(ReliefSuggestion(kind: .session, action: detached ? .pause : .endSession, target: String(s.pid), name: LocalSessionsText.name(s),
+            let canPause = detached && !hasListener(tree(Int32(s.pid), inp.procs), listening: inp.listening)
+            out.append(ReliefSuggestion(kind: .session, action: canPause ? .pause : .endSession, target: String(s.pid), name: LocalSessionsText.name(s),
                                         detail: L("Claude Code session, waiting for \(LocalSessionsText.age(s.idleMin))", "Claude-Code-Sitzung, wartet seit \(LocalSessionsText.age(s.idleMin))"),
                                         mb: s.mb, cpu: s.cpu))
         }

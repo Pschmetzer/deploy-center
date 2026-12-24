@@ -30,6 +30,11 @@ func suite_today() {
     let d = TodaySummary.deploys(journal, now: noon, calendar: cal)
     expect("today: deploys live today", d.live, 3)
     expect("today: deploys failed today", d.failed, 1)
+    let noisy = journal + [entry(noon, "failed"),
+                           JournalEntry(at: noon, platform: "GitHub", name: "shop#4", result: "failed", seconds: 1, detail: nil),
+                           JournalEntry(at: noon, platform: "Vercel", name: "web", result: "failed", seconds: 1, detail: "web is being started already")]
+    expect("today: a second try, a PR merge and a refused double start are no further failed builds",
+           TodaySummary.deploys(noisy, now: noon, calendar: cal).failed, 1)
 
     // The sources: desktop sessions (all accounts), cloud sessions, PRs, the load guard.
     let desktop = try! dec.decode(DesktopSessionsSnapshot.self, from: Data("""
@@ -61,6 +66,19 @@ func suite_today() {
     expect("today: the Mac", "\(t.mac?.level ?? "")/\(t.mac?.freeGB ?? -1)", "red/21")
     expect("today: attention, most urgent first", t.attention.map(\.kind.rawValue), ["failed", "mac", "conflict", "waiting", "stopped", "stuck"])
     expect("today: a session without a title shows its folder", t.attention.first { $0.kind == .stopped }?.title ?? "", "site")
+    expect("today: a waiting row says how long, and the account when there are two",
+           t.attention.first { $0.kind == .waiting }?.detail ?? "", "\(TodaySummary.age(hours: 1)) · Work")
+    let twice = try! dec.decode(DesktopSessionsSnapshot.self, from: Data("""
+    {"totals":{"accounts":1,"open":3,"done":0,"waiting":3,"running":0,"stopped":0,"accountsWithDone":0},
+     "accounts":[{"id":"a1","label":"Work","active":true,"open":3,"done":0,"waiting":3,"running":0,"stopped":0,"sessions":[
+        {"id":"s1","title":"Fix login","folder":"app","state":"waiting","idleHours":1,"prs":[],"stopReason":null,"stopKey":null,"stopNote":null,"openUrl":"claude://a"},
+        {"id":"s2","title":"Fix login","folder":"app","state":"waiting","idleHours":50,"prs":[],"stopReason":null,"stopKey":null,"stopNote":null,"openUrl":"claude://b"},
+        {"id":"s3","title":"Docs","folder":"site","state":"waiting","idleHours":0,"prs":[],"stopReason":null,"stopKey":null,"stopNote":null,"openUrl":"claude://c"}]}]}
+    """.utf8))
+    let bundled = TodaySummary.make(now: noon, calendar: cal, desktop: twice, cloud: nil, prs: nil, level: nil, memory: nil,
+                                    journal: [], failed: [], demo: false, mask: { $0 }).attention
+    expect("today: the same title is one row with its count", bundled.map(\.title), ["Fix login ×2", "Docs"])
+    expect("today: the oldest age, no account name when there is only one", bundled.map(\.detail), [TodaySummary.age(hours: 50), TodaySummary.age(hours: 0)])
     expect("today: the conflict names repo and PR", t.attention.first { $0.kind == .conflict }?.title ?? "", "me/app#42")
 
     // Nothing known is not zero: switched-off sources stay nil; an unknown level is no Mac at all.
@@ -126,6 +144,25 @@ func suite_today() {
     expect("mac load: an old Mac part decodes", oldMac?.diskFreeGB == nil && oldMac?.freeGB == 12, true)
     let macData = (try? DeploySnapshot.encoder.encode(withExtra.mac)) ?? Data()
     expect("mac load: round trip", (try? DeploySnapshot.decoder.decode(DeploySnapshot.Today.Mac.self, from: macData)) == withExtra.mac, true)
+
+    // A session's row knows which session to open; a demo does not say.
+    expect("today: a row knows its session", t.attention.filter { $0.kind == .waiting || $0.kind == .stopped || $0.kind == .stuck }.map { $0.ref ?? "-" },
+           ["s1", "s2", "me/app#claude/x"])
+    expect("today: no session ids in demo mode", demo.attention.contains { $0.ref != nil }, false)
+
+    // A cloud session that waits is in the list, as the tile counts it; what the three rows hide is named.
+    let waitingCloud = try! dec.decode(SessionsReport.self, from: Data("""
+    {"settings":{"prefix":"claude/","wait":30,"idle":45,"hours":24},"repos":["me/app"],"errors":[],
+     "summary":{"merged":0,"mergedLastHour":0,"open":1,"waiting":1,"stuck":0,"closed":0},
+     "sessions":[{"repo":"me/app","branch":"claude/y","state":"waiting","title":"Review me","pr":7}]}
+    """.utf8))
+    let both = TodaySummary.make(now: noon, calendar: cal, desktop: desktop, cloud: waitingCloud, prs: prs, level: "red", memory: nil,
+                                 journal: [], failed: failed, demo: false, mask: { $0 })
+    expect("today: a waiting cloud session is listed", both.attention.filter { $0.kind == .waiting }.map(\.title), ["Fix login", "Review me"])
+    expect("control room: the rest and the stopped ones in it", ControlRoomText.more(both) ?? "",
+           L("and 3 more", "und 3 weitere") + L(" · +1 stopped", " · +1 stehen geblieben"))
+    expect("control room: nothing hidden, no line", ControlRoomText.more(none) == nil, true)
+    expect("control room: the heading does not say waiting", ControlRoomText.needLook(2), L("2 need a look", "2 brauchen einen Blick"))
 }
 
 /// On its own and late in main.swift: spinning the run loop also runs what earlier suites left queued.

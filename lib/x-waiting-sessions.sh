@@ -80,5 +80,5 @@ x_waiting_sessions_main() {
     printf '%s\n' "$new" > "$state"
     n=$((n + 1)); echo "  nudged: $(jq -r .title <<<"$row")"
   done < <(jq -c '.[] | select(.suggest == "nudge")' <<<"$rows")
-  echo "Nudged $n (each session once per 6 hours; it gets the message at its next step)."
+  echo "Nudged $n (each session once per 6 hours; a waiting session reads it only once you type something in it)."
 }

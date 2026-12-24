@@ -8,13 +8,20 @@ if [ -n "${DEPLOYS_FAKE_ARGS_LOG:-}" ]; then _l="$#"$'\n'; for _a in "$@"; do _l
 if [ -n "${DEPLOYS_FAKE_SLEEP:-}" ]; then sleep "$DEPLOYS_FAKE_SLEEP" & echo $! > "${DEPLOYS_FAKE_PIDFILE:-/dev/null}"; wait; fi
 [ -n "${DEPLOYS_FAKE_OBSERVER:-}" ] && case "$2" in deploy-json) echo "Error: Observer mode (DEPLOYS_READONLY): \"deploys $1 $2\" changes something and is refused." >&2; exit 1 ;; esac
 case "$*" in
+  "plan --json") echo '{"total":{"builds":3,"usd":0.42}}' ;;
   "changed --json")
+    [ -n "${DEPLOYS_FAKE_DOWN:-}" ] && { echo '[]'; echo "Error: could not read vercel: timeout" >&2; exit 1; }
+    [ -n "${DEPLOYS_FAKE_NONE:-}" ] && { echo '[]'; exit 0; }
     [ -n "${DEPLOYS_FAKE_CHANGED_FAIL:-}" ] && { echo "Error: could not read render: timeout" >&2; exit 1; }
-    cat "$here/changed.json"
+    if [ -n "${DEPLOYS_FAKE_HEAD:-}" ]; then jq --arg h "$DEPLOYS_FAKE_HEAD" 'map(. + {headSha:$h})' "$here/changed.json"; else cat "$here/changed.json"; fi
     [ -n "${DEPLOYS_FAKE_PARTIAL:-}" ] && { echo "Error: state unknown, left out:" >&2; echo "  render api: branch head unknown" >&2; exit 1; }
     exit 0 ;;
   "status --json --no-github")
+    [ -n "${DEPLOYS_FAKE_DOWN:-}" ] && { echo '[]'; echo "Error: could not read vercel: timeout" >&2; exit 1; }
+    [ -n "${DEPLOYS_FAKE_LOST:-}" ] && { jq --arg n "$DEPLOYS_FAKE_LOST" 'map(if .name == $n then .state = null else . end)' "$here/status.json"; exit 0; }
+    [ -n "${DEPLOYS_FAKE_NONE:-}" ] && { echo '[]'; exit 0; }
     [ -n "${DEPLOYS_FAKE_OLD_STATUS:-}" ] && { jq 'map(del(.repo))' "$here/status.json"; exit 0; }
+    [ -n "${DEPLOYS_FAKE_FAIL:-}" ] && { jq --arg n "$DEPLOYS_FAKE_FAIL" 'map(if .name == $n then .state = "ERROR" else . end)' "$here/status.json"; exit 0; }
     cat "$here/status.json" ;;
   "costs 31")
     [ -n "${DEPLOYS_FAKE_COSTS_FAIL:-}" ] && { echo "Error: Vercel is off here" >&2; exit 1; }
@@ -66,5 +73,6 @@ JSON
   "render rollback api") echo "Error: no earlier deploy of api" >&2; exit 1 ;;
   "render deploy-json api") echo "Error: render-x is being started already (wait a minute)" >&2; exit 1 ;;
   "logs worker 200") printf 'Cloning\nInstalling\n\033[31mnpm ERR! missing script: build\033[0m\nnpm ERR! A complete log is in /tmp/x\n' ;;
+  "logs worker 2000") echo "src/a.ts: error TS2304: Cannot find name 'first'"; for i in $(seq 1 300); do echo "step $i"; done; echo "Error: exited with 1" ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
 esac

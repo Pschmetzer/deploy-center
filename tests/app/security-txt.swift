@@ -10,6 +10,11 @@ func suite_security_txt() {
     expect("security.txt: the headline", r!.summary, L("1 thing to fix in a security.txt.", "1 Sache in einer security.txt zu beheben."))
     let none = SecurityTxtReport(sites: [r!.sites[1]], problems: 0, missing: 1)
     expect("security.txt: missing only", none.summary, L("Valid where there is one; 1 site has none.", "Gültig, wo es eine gibt; 1 Seite hat keine."))
+    let silent = SecurityTxtReport.parse(Data(#"{"sites":[{"project":"vercel:gone","url":"https://gone.example.com","status":0,"found":false,"contacts":[],"expires":null,"policy":null,"daysLeft":null,"problems":[],"notes":[]}],"problems":0,"missing":0}"#.utf8))!
+    expect("security.txt: nothing answered, no all-clear", silent.summary, L("1 site not checked (no answer).", "1 Seite nicht geprüft (keine Antwort)."))
+    expect("security.txt: and it is a row", SiteCheckResult.securityTxt(silent).rows.map(\.title), ["vercel:gone"])
+    let part = SecurityTxtReport(sites: [r!.sites[1], silent.sites[0]], problems: 0, missing: 1)
+    expect("security.txt: one not reached is named", part.summary.hasSuffix(L("1 site not checked (no answer).", "1 Seite nicht geprüft (keine Antwort).")), true)
     let site = SiteCheckResult.securityTxt(r)
     expect("site checks: only sites with problems are rows", site.rows.map(\.title), ["vercel:old"])
     expect("site checks: a failed security.txt read names the command", SiteCheckResult.securityTxt(nil).summary.contains("deploys security-txt"), true)

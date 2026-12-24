@@ -50,6 +50,7 @@ case "$path" in
     jq -n --rawfile c "$FIX/files/$repo/$file" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0 ;;
   repos/*/collaborators/*/permission)
     who="${path#*/collaborators/}"; who="${who%/permission}"
+    [ "$who" != "${GH_PERM_DOWN:-}" ] || { echo "gh: Server Error (HTTP 500)" >&2; exit 1; }
     r=write; [ ! -f "$FIX/perm/$who" ] || r="$(cat "$FIX/perm/$who")"
     jq -n --arg r "$r" '{role_name:$r}' | answer; exit 0 ;;
   repos/acme/shop/commits/main|repos/acme/shop/commits/release)
@@ -57,6 +58,7 @@ case "$path" in
   # The commit checked before a pinned production deploy: on the branch (providers/vercel.sh).
   repos/acme/shop/compare/*) echo '{"status":"identical"}' | answer; exit 0 ;;
 esac
+case "$path" in repos/*/pulls/*/reviews*) [ -z "${GH_REVIEWS_DOWN:-}" ] || { echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1; } ;; esac
 f="$FIX/api/$(printf '%s' "$path" | tr '/?&=' '____').json"
 [ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 answer < "$f"
@@ -137,6 +139,11 @@ cfg="$("${D[@]}" config --json)"
 expect "window.json wins over the repo file's window" "$(q '.projects.web.window | "\(.value.days[0]) \(.from)"')" "fri window.json"
 expect "a higher local approvals number tightens" "$(q '.projects.web.approvals | "\(.value) \(.from)"')" "3 overrides.json"
 expect "a higher local number for one project tightens it" "$(q '.projects.docs.approvals | "\(.value) \(.from)"')" "3 overrides.json"
+# A local freeze (a deny list, also an emptied one) leaves the shared window in place.
+for w in '{"deny":[]}' '{"deny":[{"days":["sun"]}]}' '{}' '{"tz":"UTC"}'; do
+  echo "$w" > "$DEPLOYS_CONFIG/window.json"; cfg="$("${D[@]}" config --json)"
+  expect "window.json $w keeps the shared window" "$(q '.projects.web.window | "\(.value.from)-\(.value.to) \(.from)"')" "09:00-16:00 acme/shop:deploy-center.json"
+done
 rm -f "$DEPLOYS_CONFIG/window.json"
 echo '{"projects":{"web":{"health":"/up","approvals":0},"playground":{"ignored":false}}}' > "$DEPLOYS_CONFIG/overrides.json"
 printf 'acme/tools\nacme/empty\n' > "$DEPLOYS_CONFIG/team-repos"; unset GH_HIDDEN   # an unreadable repo is never cached
@@ -296,6 +303,11 @@ fresh
   expect "changes requested are listed apart" "$(team_approvals acme/shop bbbb222bbbb222bbbb222bbbb222bbbb222bbbb dev-one | jq -r '[.blocked[] | "\(.user) \(.via)"] | join(",")')" "dev-two changes requested on PR #13"
   out="$(team_gate render api acme/shop main bbbb222bbbb222bbbb222bbbb222bbbb222bbbb 2>&1)"
   hasnt "blockOnChangesRequested off: no word of it" "$out" "changes were requested"
+  # Reviews or a blocker's permission that cannot be read are no answer, never "nobody asked for changes".
+  expect "reviews not readable: an error, not an empty list" "$(GH_REVIEWS_DOWN=1 team_approvals acme/shop bbbb222bbbb222bbbb222bbbb222bbbb222bbbb dev-one | jq -r .error)" \
+    "reviews of #13: gh: API rate limit exceeded (HTTP 403)"
+  expect "a blocker's permission not readable: an error" "$(GH_PERM_DOWN=dev-two team_approvals acme/shop bbbb222bbbb222bbbb222bbbb222bbbb222bbbb dev-one | jq -r .error)" \
+    "the permission of dev-two could not be read"
   jq -c '. + {projects:((.projects // {}) + {api:{blockOnChangesRequested:true}})}' "$tmp/overrides.gate" > "$DEPLOYS_CONFIG/overrides.json"
   rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
   out="$(team_gate render api acme/shop main bbbb222bbbb222bbbb222bbbb222bbbb222bbbb 2>&1)"; rc=$?
@@ -333,6 +345,9 @@ expect "team ask: not yet approved, says what counts" "$rc:$(echo "$out" | head 
 has "team ask: the PR to approve" "$out" "Approve: an approving review on PR #13"
 expect "team ask: nothing was deployed" "$(grep -c 'vercel POST' "$CALLS")" "0"
 expect "team ask: journaled as asked" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.sha[0:7])"')" "asked web dev-one bbbb222"
+before="$(wc -l < "$DEPLOYS_CONFIG/team-journal.jsonl")"
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --no-journal --json 2>/dev/null)"
+expect "team ask --no-journal: the same answer, nothing journaled" "$(jq -c '[.ready, .need]' <<< "$j"):$(wc -l < "$DEPLOYS_CONFIG/team-journal.jsonl")" "[true,1]:$before"
 j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
 expect "team ask --json: approved, with who and the button's link" "$(jq -c '[.ready, .need, [.have[].user], (.approveUrl | test("/pull/12$"))]' <<< "$j")" '[true,1,["dev-two"],true]'
 cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.ask"

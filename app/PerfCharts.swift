@@ -132,6 +132,15 @@ enum PerfTone {
     case green, yellow, red
     var color: Color { self == .green ? .green : (self == .yellow ? .orange : .red) }
     var text: String { self == .green ? L("OK", "OK") : (self == .yellow ? L("busy", "knapp") : L("full", "voll")) }
+
+    /// The swap gauge. Little free swap is normal (macOS adds swap files as needed; with none, `freeMB` is nil):
+    /// full only when swap is in use, little is free and the Mac's level is red too. Pure.
+    static func swap(_ s: PerfStatus) -> PerfTone {
+        let short = s.swap.usedMB > 0 && (s.swap.freeMB.map { $0 < 256 } ?? false)
+        if short && s.level == "red" { return .red }
+        let big = s.swap.usedMB >= (s.limits?.maxSwapUsedMB ?? 3072)
+        return big || (short && (s.swap.swapoutMBPerMin ?? 0) >= 1) ? .yellow : .green
+    }
 }
 
 /// The four gauges in one row.
@@ -150,9 +159,7 @@ struct PerfGauges: View {
         out.append((L("Load/core", "Last/Kern"), min(1, s.load.perCore / redL), decimal(s.load.perCore),
                     s.load.perCore >= redL ? .red : (s.load.perCore >= maxL ? .yellow : .green)))
         let total = Double(s.swap.totalMB ?? max(1, s.swap.usedMB + (s.swap.freeMB ?? 0)))
-        let maxS = Double(lim?.maxSwapUsedMB ?? 3072)
-        out.append((L("Swap", "Swap"), total > 0 ? min(1, Double(s.swap.usedMB) / total) : 0, PerfText.gb(s.swap.usedMB),
-                    (s.swap.freeMB ?? 1) < 256 ? .red : (Double(s.swap.usedMB) >= maxS ? .yellow : .green)))
+        out.append((L("Swap", "Swap"), total > 0 ? min(1, Double(s.swap.usedMB) / total) : 0, PerfText.gb(s.swap.usedMB), PerfTone.swap(s)))
         if perf.replay == nil, let c = perf.cpuCelsius {
             // Coloured by macOS's thermal state, not by degrees: Apple silicon runs at 90 °C under normal load.
             let t = perf.thermalState

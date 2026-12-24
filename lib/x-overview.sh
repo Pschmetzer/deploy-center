@@ -40,7 +40,7 @@ overview_ask_batch() {
       + "m\($k): search(query: \($s + " is:merged" | tojson), type: ISSUE, first: 1) { issueCount } "
       + "p\($k): search(query: \($s + " sort:created-desc" | tojson), type: ISSUE, first: 50) { nodes { ... on PullRequest { number title state url headRefName createdAt mergedAt changedFiles additions deletions mergeCommit { oid } } } }")
       | "query { " + join(" ") + " }"' <<<"$1")"
-  { gh api graphql -f query="$q" 2>/dev/null || true; } | jq -c --argjson names "$1" '.data // empty | . as $d | range(0; $names | length) as $i | $d["r\($i)"] | select(. != null) | {($names[$i]): {
+  { gh api graphql -f query="$q" 2>/dev/null || true; } | jq -c --argjson names "$1" '.data // empty | . as $d | range(0; $names | length) as $i | $d["r\($i)"] | select(. != null and $d["m\($i)"] != null and $d["p\($i)"] != null) | {($names[$i]): {
       push: (.viewerPermission | IN("ADMIN", "MAINTAIN", "WRITE")), private: .isPrivate, merged: $d["m\($i)"].issueCount,
       prs: [$d["p\($i)"].nodes[]? | select(.headRefName // "" | test("^claude/(scan|autofix|codexfix)-")) | . + {mergeCommit: .mergeCommit.oid}] | sort_by(.createdAt) | reverse}}' 2>/dev/null || true
 }
@@ -86,10 +86,14 @@ x_overview_main() {
     | [.[] | select($o == "" or .repo == $o) | {repo, name, path, codex: (.codex // null), check: (.check // null), nightly: (.nightly // null)}]' > "$tmp/repos" \
     || { rm -rf "$tmp"; die "the saved results could not be read"; }
   : > "$tmp/prs"
+  # The last look first, GitHub's answer over it: a repo GitHub does not answer for (offline, rate limit) keeps its row.
+  if { [ "$prs" = 1 ] || [ "$keep" = 1 ]; } && [ -s "$(overview_cache)" ]; then
+    jq -c '.repos[]? | select(.repo != null and .prs != null) | {(.repo): {prs, merged, push, private}}' "$(overview_cache)" > "$tmp/prs" 2>/dev/null || : > "$tmp/prs"
+  fi
   if [ "$prs" = 1 ] && command -v gh >/dev/null 2>&1; then
-    jq -r '.[] | .repo // empty' "$tmp/repos" > "$tmp/names"; overview_ask "$tmp/names" "$tmp/prs"
-  elif [ "$keep" = 1 ] && [ -s "$(overview_cache)" ]; then
-    jq -c '.repos[]? | select(.repo != null) | {(.repo): {prs, merged, push, private}}' "$(overview_cache)" > "$tmp/prs" 2>/dev/null || : > "$tmp/prs"
+    jq -r '.[] | .repo // empty' "$tmp/repos" > "$tmp/names"; overview_ask "$tmp/names" "$tmp/asked"
+    [ -s "$tmp/asked" ] || [ ! -s "$tmp/names" ] || echo "GitHub did not answer: pull requests are as of the last look." >&2
+    cat "$tmp/asked" >> "$tmp/prs"
   fi
   # What the check found as secrets, by verdict: the numbers only, the hits are in `deploys leaks`.
   leaks_all 2>/dev/null | jq -c 'group_by(.repo) | map({key: (.[0].repo | ascii_downcase), value: {open: ([.[] | select(.state == "open")] | length), inHead: ([.[] | select(.state == "open" and .inHead == true)] | length),

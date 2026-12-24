@@ -6,6 +6,8 @@ import Foundation
 enum QuietDigest {
     static let key = "quietHeld"
     static let id = "quiet-digest"
+    /// Epoch seconds the scheduled note is due, and when the Mac last went to sleep.
+    static let dueKey = "quietDigestDue", sleptKey = "quietDigestSleptAt"
     /// A held line older than this belongs to an earlier night.
     static let maxAge: TimeInterval = 20 * 3600
 
@@ -26,8 +28,18 @@ enum QuietDigest {
 
     /// On wake: the quiet hours ended while the Mac slept, so the scheduled note may never have come.
     /// True when lines are held and it is no longer quiet; the note is then delivered at once.
-    static func catchUp(held: [String], quiet: QuietHours, now: Date = Date(), calendar: Calendar = .current) -> Bool {
-        !held.isEmpty && quiet.from != quiet.to && !quiet.isQuiet(now, calendar: calendar)
+    /// With `due` (when the note was scheduled) and `sleptAt` known, only a note that fell into sleep is made up:
+    /// an awake Mac showed it on time, so the held lines are stale (`stale`) and are dropped, not shown again.
+    static func catchUp(held: [String], quiet: QuietHours, due: Double? = nil, sleptAt: Double? = nil,
+                        now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard !held.isEmpty, quiet.from != quiet.to, !quiet.isQuiet(now, calendar: calendar) else { return false }
+        return !stale(due: due, sleptAt: sleptAt, now: now)
+    }
+    /// True when the note was due and delivered while awake: the Mac went to sleep only after the due time.
+    static func stale(due: Double?, sleptAt: Double?, now: Date = Date()) -> Bool {
+        guard let due, due <= now.timeIntervalSince1970 else { return false }
+        guard let sleptAt else { return false }
+        return sleptAt > due
     }
 
     /// The note for the held lines: how many, and the first few. `neutral` (lock screen) says only the number.

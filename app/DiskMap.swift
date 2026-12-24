@@ -185,7 +185,8 @@ enum DiskMapText {
         return parts.count >= 2 && standardFolders.contains(String(parts[0]))
     }
 
-    static func short(_ p: String) -> String {
+    static func short(_ p: String, demo: Bool = Demo.on) -> String {
+        if demo { return Demo.path(p, demo: true) }
         let h = NSHomeDirectory()
         return p.hasPrefix(h) ? "~" + p.dropFirst(h.count) : p
     }
@@ -278,8 +279,8 @@ struct DiskMapSection: View {
             Text(L("Every folder of 0.5 GB and more on this Mac, with what it is. Runs in the background at the lowest priority (often 15–30 minutes).",
                    "Jeder Ordner ab 0,5 GB auf diesem Mac, mit Erklärung. Läuft im Hintergrund mit niedrigster Priorität (oft 15–30 Minuten)."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
-            if disk.messageAtMap, let e = disk.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let e = model.error { Text(Demo.fileError(e)).foregroundStyle(Color.dangerText).font(.callout) }
+            if disk.messageAtMap, let e = disk.error { Text(Demo.fileError(e)).foregroundStyle(Color.dangerText).font(.callout) }
             if disk.messageAtMap, let d = disk.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if let u = model.undo {
@@ -394,7 +395,7 @@ struct DiskMapSection: View {
         Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) } label: { Image(systemName: "magnifyingglass") }
             .buttonStyle(.borderless)
             .help(L("Show in Finder", "Im Finder zeigen"))
-            .accessibilityLabel(L("Show \((path as NSString).lastPathComponent) in Finder", "\((path as NSString).lastPathComponent) im Finder zeigen"))
+            .accessibilityLabel(L("Show \(Demo.file((path as NSString).lastPathComponent)) in Finder", "\(Demo.file((path as NSString).lastPathComponent)) im Finder zeigen"))
     }
 
     /// The cleanup that fits the folder's kind: a `disk clear` category, the plan of the button, or the Trash.
@@ -437,12 +438,12 @@ struct DiskMapSection: View {
                         .font(kids.isEmpty ? .system(size: 4) : .caption).frame(width: 14)
                 }
                 .buttonStyle(.plain).disabled(kids.isEmpty)
-                .accessibilityLabel(open ? L("Collapse folder \((n.path as NSString).lastPathComponent)", "Ordner \((n.path as NSString).lastPathComponent) zuklappen")
-                                    : L("Expand folder \((n.path as NSString).lastPathComponent)", "Ordner \((n.path as NSString).lastPathComponent) aufklappen"))
+                .accessibilityLabel(open ? L("Collapse folder \(Demo.file((n.path as NSString).lastPathComponent))", "Ordner \(Demo.file((n.path as NSString).lastPathComponent)) zuklappen")
+                                    : L("Expand folder \(Demo.file((n.path as NSString).lastPathComponent))", "Ordner \(Demo.file((n.path as NSString).lastPathComponent)) aufklappen"))
                 .accessibilityValue(open ? L("expanded", "aufgeklappt") : L("collapsed", "zugeklappt"))
                 .accessibilityHidden(kids.isEmpty)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(depth == 0 ? DiskMapText.short(n.path) : (n.path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
+                    Text(depth == 0 ? DiskMapText.short(n.path) : Demo.file((n.path as NSString).lastPathComponent)).lineLimit(1).truncationMode(.middle)
                     if let i = info {
                         Text(i.hint.isEmpty ? i.title : i.title + " · " + i.hint).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }

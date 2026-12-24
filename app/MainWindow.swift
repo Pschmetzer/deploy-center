@@ -446,7 +446,7 @@ struct ContentView: View {
             operatorSuggestions
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
-            ControlRoom(store: store, changedProjects: allItems.filter { $0.changed == true }.count)   // ControlRoom.swift
+            ControlRoom(store: store, changedProjects: store.waiting.projects)   // ControlRoom.swift
             noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
@@ -1235,8 +1235,7 @@ struct ContentView: View {
         }
         Task {
             defer { startingDeploy = false }
-            if OwnerCheck.needed(projects: count) || (OwnerCheck.on && critical),
-               !(await OwnerCheck.confirm(L("put \(plural(count, "project", "projects")) live", "\(plural(count, "Projekt", "Projekte")) live schalten"))) { return }
+            guard await OwnerCheck.confirmLive(count, critical: critical) else { return }
             if let w = await store.deployWindow(), w.denied {
                 frozenRun = { why in restore(); store.deploySelected(chosen, force: why) }
                 freezeReason = w.reason ?? ""; return
@@ -1358,11 +1357,11 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                     .help(line + "\n" + summaryHelp(w))
-                    .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen"))
+                    .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen")).layoutPriority(1)
                     WaitingTrend(history: store.history)
                     NextUpButton(items: store.allItems.filter { !store.isHidden($0) })
                 } else {
-                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)   // before the pills: what waits is the line's message
                         .help([line, summaryHelp(w)].filter { !$0.isEmpty }.joined(separator: "\n"))
                 }
                 FailureAlarm(sortOrder: $sortOrder)
@@ -1468,10 +1467,11 @@ struct ContentView: View {
         if m.contains("invalid json") || m.contains("jq: error") || m.contains("parse error") {
             return L("\(platform)'s answer could not be read. Try again in a moment.", "Die Antwort von \(platform) war nicht lesbar. Gleich nochmal versuchen.")
         }
-        if m.contains("timed out") || word("timeout") {
+        if m.contains("timed out") || word("timeout") || m.contains("etimedout") || m.contains("no answer within") {
             return L("\(platform) did not answer in time.", "\(platform) hat nicht rechtzeitig geantwortet.")
         }
-        if m.contains("could not resolve host") || m.contains("network is unreachable") || word("offline") || m.contains("connection refused") {
+        if m.contains("could not resolve host") || m.contains("network is unreachable") || word("offline") || m.contains("connection refused")
+            || m.contains("enotfound") || m.contains("eai_again") || m.contains("econnrefused") || m.contains("fetch failed") {
             return L("No connection to \(platform). Is the Mac online?", "Keine Verbindung zu \(platform). Ist der Mac online?")
         }
         // Status codes as words around them, so "4013" in some id is not taken for a 401.
@@ -2255,9 +2255,9 @@ struct ContentView: View {
     /// the error is on screen and the copy is all there is.
     private var waitsForFreshList: Bool { scopes.contains { store.fromCache.contains($0) && store.loadError[$0] == nil } }
 
-    /// ⌘A: in the search field it selects the text, as everywhere; otherwise it ticks what changed.
+    /// ⌘A: where somebody types (search, docked browser) it selects the text, as everywhere; otherwise it ticks what changed.
     private func selectAllCommand() {
-        if searchFocused { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil); return }
+        if searchFocused || SelectAllTarget.isText(NSApp.keyWindow?.firstResponder) { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil); return }
         guard !waitsForFreshList else { return }
         // Only what the list shows: not hidden, not filtered away by the search (one rule, Store.isWaiting).
         let keys = Set(shownRows.map(Store.key))
@@ -2339,7 +2339,7 @@ struct ContentView: View {
             }
             Spacer()
             PRsDeadCheckLine(); ClaudeAccountChip()
-            if scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
+            if !store.observer, scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
                 Button(L("Stop all deploys (\(allItems.filter { $0.state.isActive }.count)) …", "Alle Deploys stoppen (\(allItems.filter { $0.state.isActive }.count)) …"), role: .destructive) { confirmingStop = true }
                     .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it
             }

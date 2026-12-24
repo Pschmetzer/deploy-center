@@ -75,6 +75,11 @@ bash deploys journal verify >/dev/null 2>&1; expect "journal verify: a line adde
 # The front of the file may be shortened by the app (our last line stays in it).
 ( DEPLOYS_LIB=1 . ./deploys; journal_add vercel p3 started c ); tail -n 2 "$J" > "$J.x" && mv "$J.x" "$J"
 bash deploys journal verify >/dev/null 2>&1; expect "journal verify: a shortened front is no cut" "$?" 0
+# The app's comments lie beside the journal: a backup takes them along.
+echo '{"entry":"why"}' > "$tmp/journal-notes.json"
+bash deploys journal backup --dir "$tmp/bk" >/dev/null 2>&1
+expect "journal backup: the comments go along" "$(cat "$tmp/bk/journal-notes.json" 2>/dev/null)" '{"entry":"why"}'
+rm -f "$tmp/journal-notes.json"
 
 # doctor: a key in plain text in a profile or .env (the name is said, never the value).
 printf 'export PATH=$PATH:/x\nexport VERCEL_TOKEN=abcdefghijklmnop123456\nexport RENDER_API_KEY="$(op read x)"\n' > "$HOME/.zshrc"

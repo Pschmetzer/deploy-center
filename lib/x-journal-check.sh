@@ -10,7 +10,8 @@
 # x-command: journal-check | the journal checked line by line: broken lines, future times, unknown results, out of order, doubles | deploys journal-check [--limit 50] [--json]
 
 # The results the app (Journal.swift, Kind) and the CLI write.
-JOURNAL_RESULTS='["live","preview","rollback","forced","failed","skipped","cancelled","other","note","ack","locked","unlocked","shed"]'
+JOURNAL_RESULTS='["live","preview","rollback","forced","failed","skipped","cancelled","other","note","ack","locked","unlocked","shed",
+"ok","ended","check-removed","migration-resolved","merged","resolved","updated","fixed","passed","handed","done","red","started","stalled"]'
 
 # journal_check_from <now> <limit>: stdin is the journal.
 journal_check_from() {

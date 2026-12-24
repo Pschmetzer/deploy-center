@@ -56,6 +56,10 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     @Published var looking: UUID?
     /// The picture size of each overlay, noted while the preview is built.
     var overlaySizes: [String: CGSize] = [:]
+    /// The first clip's picture size, the frame while `metadata.resolution` names none; noted with the preview.
+    var firstClipFrame: CGSize?
+    /// Each clip's picture size as it is turned, noted with the preview.
+    var clipBoxes: [UUID: CGSize] = [:]
     /// Set while another list has the keys (VideoSpeechTidy.swift): ⌫ is its own then.
     var deleteKey: (() -> Void)?
     /// The clips chosen together (VideoMoreSelect.swift).
@@ -108,9 +112,24 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
     func committed(from before: Snapshot) {
         undo?.registerUndo(withTarget: self) { p in MainActor.assumeIsolated { p.restore(before) } }
         // Undone back to what is in the file, there is nothing to save.
-        dirty = !NSDictionary(dictionary: whole).isEqual(to: saved)
-        version += 1
+        dirty = !LookStore.same(whole, saved)
+        // Markers and subtitle lines are no part of the composition: the preview stays, only the views redraw.
+        if Self.onlyTextChanged(before, snapshot) { objectWillChange.send() } else { version += 1 }
         keepDraft()
+    }
+    private static func onlyTextChanged(_ a: Snapshot, _ b: Snapshot) -> Bool {
+        func picture(_ s: Snapshot) -> NSDictionary {
+            var o = s.doc
+            o["subtitles"] = nil
+            var meta = o["metadata"] as? [String: Any] ?? [:]; meta["markers"] = nil
+            o["metadata"] = meta.isEmpty ? nil : meta
+            LookStore.pack(s.cuts, into: &o)
+            // A file read again makes new cuts, which the preview has to be built from.
+            o["volume"] = s.volume; o["uids"] = s.cuts.map(\.uid.uuidString)
+            return o as NSDictionary
+        }
+        // Nothing changed at all is not "only text": Reload asks for a new preview that way.
+        return !NSDictionary(dictionary: a.doc).isEqual(to: b.doc) && picture(a).isEqual(picture(b))
     }
     private func restore(_ s: Snapshot) {
         let before = snapshot
@@ -340,11 +359,13 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
         get { (doc["metadata"] as? [String: Any])?["resolution"] as? String }
         set {
             guard newValue != resolution else { return }
+            let old = Self.frame(doc) ?? firstClipFrame ?? overlayFrame
             edit { var m = doc["metadata"] as? [String: Any] ?? [:]; m["resolution"] = newValue
                 // What OpenMontage's ffmpeg renderer reads; "cover" fills the frame as the preview does.
                 let wh = newValue?.split(separator: "x").compactMap { Int($0) } ?? []
                 m["compose_target"] = wh.count == 2 ? ["width": wh[0], "height": wh[1], "fit": "cover"] as [String: Any] : nil
-                doc["metadata"] = m.isEmpty ? nil : m }
+                doc["metadata"] = m.isEmpty ? nil : m
+                moveOverlays(from: old, to: Self.frame(doc) ?? firstClipFrame) }
         }
     }
 
@@ -517,6 +538,8 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             let shown = CGRect(origin: .zero, size: natural).applying(pref)
             let box = shown.size
             if size == nil { size = box }
+            if placed.isEmpty { firstClipFrame = box }
+            clipBoxes[c.uid] = box
             placed.append(LookClip(cut: c, start: t, filled: filled, end: end, video: v, has: has, still: still, natural: natural, turn: pref))
             if c.speed != 1 || still {
                 let r = CMTimeRange(start: t, duration: range.duration)
@@ -560,13 +583,13 @@ private func sec(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale:
             guard a.runModal() == .alertSecondButtonReturn else { return }
         }
         stampSubtitles()
-        doc = whole
+        let out = whole   // `doc` keeps the layout the editor reads
         Self.keepVersion(of: url)
         let bak = url.appendingPathExtension("bak")
         if !FileManager.default.fileExists(atPath: bak.path) { try? FileManager.default.copyItem(at: url, to: bak) }
         do {
-            try Self.write(doc, to: url)
-            onDisk = try? Data(contentsOf: url); saved = doc
+            try Self.write(out, to: url)
+            onDisk = try? Data(contentsOf: url); saved = out
             dirty = false; dropDraft()
             note = L("Saved. Ask Claude to render it again with OpenMontage.", "Gespeichert. Claude kann es jetzt mit OpenMontage neu rendern.")
         } catch { note = error.localizedDescription }
@@ -588,7 +611,7 @@ struct VideoEditorView: View {
     private var editor: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.overlay(LookPreview(p: p, selected: selected))
+                PlayerView(player: p.player).overlay { SubtitleOverlay(p: p, clock: p.clock) }.overlay(LookPreview(p: p, selected: selected)).overlay { PreviewWait(p: p) }
                 CompareSide(p: p)
             }.frame(minHeight: 220)
             tools.padding(.horizontal, 8).padding(.top, 6)
@@ -729,6 +752,38 @@ struct VideoEditorButton: View {
         .buttonStyle(.plain).fixedSize()
         .help(L("Opens the video editor: start a cut from your videos or go on with one from OpenMontage.", "Öffnet den Video-Editor: einen Schnitt aus deinen Videos beginnen oder einen aus OpenMontage weiterbearbeiten."))
         .accessibilityLabel(L("Video editor", "Video-Editor"))
+    }
+}
+
+extension VideoProject {
+    /// What the preview waits for: cleaned or levelled sound is worked out for the whole file, which takes long.
+    var previewWaitText: String {
+        voiceLevel != nil || cuts.contains { $0.primary && $0.cleansSound }
+            ? L("Preparing the preview (cleaning the sound)", "Vorschau wird vorbereitet (Ton wird bereinigt)")
+            : L("Preparing the preview", "Vorschau wird vorbereitet")
+    }
+}
+
+/// Says why the old picture still stands and Export is grey, once the preview takes more than a second.
+private struct PreviewWait: View {
+    @ObservedObject var p: VideoProject
+    @State private var late = false
+    var body: some View {
+        ZStack {
+            Color.clear
+            if late && !p.ready {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(p.previewWaitText).font(.callout) }
+                    .padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityElement(children: .combine)
+            }
+        }
+        .allowsHitTesting(false)
+        .task(id: p.ready) {
+            late = false
+            guard !p.ready else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { late = true }
+        }
     }
 }
 

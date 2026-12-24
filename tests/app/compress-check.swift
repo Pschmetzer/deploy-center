@@ -9,6 +9,6 @@ func suite_compress_check() {
     expect("compression: the headline", r!.summary, L("1 file is sent uncompressed.", "1 Datei wird unkomprimiert gesendet."))
     expect("compression: the line", CompressCheckReport.line(r!.sites[0]), "/app.js (46 KB)")
     let site = SiteCheckResult.compression(r)
-    expect("site checks: only sites with problems are rows", site.rows.map(\.title), ["vercel:shop"])
+    expect("site checks: a site with a problem and one not read are rows", site.rows.map(\.title), ["vercel:shop", "render:api"])
     expect("site checks: a failed compression read names the command", SiteCheckResult.compression(nil).summary.contains("deploys compress-check"), true)
 }

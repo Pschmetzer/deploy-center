@@ -266,7 +266,7 @@ struct DiskDupesView: View {
             Text(L("Files above the chosen size in your home folder with exactly the same content (without Library, .git and node_modules). APFS clones share their space, so moving a copy to the Trash can free less than shown.",
                    "Dateien ab der gewählten Größe im Benutzerordner mit genau gleichem Inhalt (ohne Library, .git und node_modules). APFS-Klone teilen sich den Platz, eine Kopie in den Papierkorb zu legen kann also weniger freigeben als angezeigt."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let e = model.error { Text(Demo.fileError(e)).foregroundStyle(Color.dangerText).font(.callout) }
             if let u = model.undo { TrashUndoBar(items: u.items, undo: { model.undoTrash() }, close: { model.undo = nil }) }
             if let d = model.dupes {
                 if model.shown.isEmpty {
@@ -318,10 +318,10 @@ struct DiskDupesView: View {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) } label: { Image(systemName: "magnifyingglass") }
                         .buttonStyle(.borderless)
                         .help(L("Show in Finder", "Im Finder zeigen"))
-                        .accessibilityLabel(L("Show \((p as NSString).lastPathComponent) in Finder", "\((p as NSString).lastPathComponent) im Finder zeigen"))
+                        .accessibilityLabel(L("Show \(Demo.file((p as NSString).lastPathComponent)) in Finder", "\(Demo.file((p as NSString).lastPathComponent)) im Finder zeigen"))
                     Button { model.exclude((p as NSString).deletingLastPathComponent) } label: { Image(systemName: "eye.slash") }
                         .buttonStyle(.borderless).help(L("Leave this folder out of the list", "Diesen Ordner aus der Liste ausschließen"))
-                        .accessibilityLabel(L("Leave the folder of \((p as NSString).lastPathComponent) out of the list", "Ordner von \((p as NSString).lastPathComponent) aus der Liste ausschließen"))
+                        .accessibilityLabel(L("Leave the folder of \(Demo.file((p as NSString).lastPathComponent)) out of the list", "Ordner von \(Demo.file((p as NSString).lastPathComponent)) aus der Liste ausschließen"))
                     Button(L("Move to Trash …", "In den Papierkorb …"), role: .destructive) { toTrash = p }
                         .controlSize(.small)
                         .disabled(g.paths.count < 2)

@@ -168,6 +168,10 @@ import AppKit
     expect("phone GitHub: own token wins", PhoneLinkModel.githubSource(own: "github_pat_x", shareGh: true), PhoneLinkModel.GitHubSource.own)
     expect("phone GitHub: gh only when switched on", [PhoneLinkModel.githubSource(own: nil, shareGh: true), PhoneLinkModel.githubSource(own: "", shareGh: false)],
            [PhoneLinkModel.GitHubSource.gh, .none])
+    let read = { (status: Int32?, out: String) in KeyRead.of(status: status, out: Data(out.utf8), absent: [44]) }
+    expect("phone keys: a key, no key, or no answer", [read(0, "k\n"), read(44, ""), read(nil, ""), read(51, "")], [KeyRead.value("k"), .absent, .failed, .failed])
+    expect("phone keys: a failed read keeps what the phone has, a removed key goes",
+           [read(nil, "").or("old"), read(44, "").or("old"), read(0, "new").or("old"), read(nil, "").or(nil)], ["old", "", "new", ""])
     var lk = LinkedKeys(); lk.render = "r"; var lk2 = lk; lk2.updated = Date().addingTimeInterval(99)
     expect("same keys at another time", PhoneLinkModel.sameKeys(lk, lk2), true)
     lk2.github = "g"

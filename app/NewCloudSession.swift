@@ -101,6 +101,7 @@ struct NewCloudSessionView: View {
     @State private var text = ""
     @State private var signedIn: [ClaudeProfile] = []
     @State private var loaded = false
+    @State private var loadFailed: [String] = []
     @State private var failure: String?
     private static let usedKey = "newCloudSessionUsed"
 
@@ -109,7 +110,18 @@ struct NewCloudSessionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("New cloud session", "Neue Cloud-Sitzung")).font(.headline)
-            if loaded && signedIn.isEmpty {
+            if !loaded {
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text(L("Loading projects and accounts …", "Lade Projekte und Konten …")).font(.callout).foregroundStyle(.secondary) }
+            }
+            if loaded && !loadFailed.isEmpty {
+                HStack {
+                    Text(L("Could not load: ", "Konnte nicht geladen werden: ") + loadFailed.joined(separator: ", "))
+                        .font(.callout).foregroundStyle(.red)
+                    Spacer()
+                    Button(L("Try again", "Nochmal versuchen")) { Task { await load() } }
+                }
+            }
+            if loaded && loadFailed.isEmpty && signedIn.isEmpty {
                 Text(L("No saved account is signed in. Add one under Claude account > Saved accounts.",
                        "Kein gespeichertes Konto ist angemeldet. Füge eins unter Claude-Konto > Gespeicherte Konten hinzu."))
                     .font(.callout).foregroundStyle(.secondary)
@@ -140,14 +152,33 @@ struct NewCloudSessionView: View {
             }
         }
         .padding(20).frame(width: 520)
-        .task {
-            async let list = try? Tool.json(["tasks", "repos", "--json"], as: [String].self, timeout: 60)
-            async let saved = try? Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60)
-            signedIn = (await saved ?? []).filter { $0.loggedIn == true }
-            loaded = true
-            account = NewCloudSession.suggested(signedIn.map(\.id), lastUsed: used) ?? ""
-            repos = await list ?? []
+        .task { await load() }
+    }
+
+    /// A failed call is remembered and shown with "Try again": it must not look like "no account" or an empty list.
+    private static func attempt<T>(_ work: () async throws -> T) async -> Result<T, Error> {
+        do { return .success(try await work()) } catch { return .failure(error) }
+    }
+
+    private func load() async {
+        loaded = false; loadFailed = []
+        async let list = Self.attempt { try await Tool.json(["tasks", "repos", "--json"], as: [String].self, timeout: 60) }
+        async let saved = Self.attempt { try await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60) }
+        let (l, s) = (await list, await saved)
+        var failed: [String] = []
+        switch s {
+        case .success(let p): signedIn = p.filter { $0.loggedIn == true }
+        case .failure: failed.append(L("accounts", "Konten"))
         }
+        switch l {
+        case .success(let r): repos = r
+        case .failure: failed.append(L("projects", "Projekte"))
+        }
+        loadFailed = failed
+        if !signedIn.contains(where: { $0.id == account }) {
+            account = NewCloudSession.suggested(signedIn.map(\.id), lastUsed: used) ?? ""
+        }
+        loaded = true
     }
 
     private var used: [String: Double] { UserDefaults.standard.dictionary(forKey: Self.usedKey) as? [String: Double] ?? [:] }

@@ -36,7 +36,8 @@ struct DeployWindowSettings: View {
         // Moving the zone can open a time that is closed now: like any loosening, the owner check.
         if !DeployWindowConfig.parse(old).deny.isEmpty,
            !(await OwnerCheck.confirm(L("change the time zone of the deploy window", "die Zeitzone des Deploy-Fensters ändern"))) { return }
-        guard let data = Self.zoned(old, tz: new) else {
+        // Read again: the owner check took a while, and a freeze may have been added meanwhile.
+        guard let data = Self.zoned(try? Data(contentsOf: DeployWindowConfig.url), tz: new) else {
             self.error = L("window.json is not valid JSON; nothing was changed. Fix it by hand first.",
                            "window.json ist kein gültiges JSON; es wurde nichts geändert. Erst von Hand korrigieren.")
             return
@@ -123,13 +124,13 @@ struct DeployWindowSettings: View {
                 Button(L("Add a time", "Zeit hinzufügen")) { config.deny.append(.init(days: ["fri"], from: "15:00")) }
                 Spacer()
                 if done { Text(L("Saved", "Gespeichert")).font(.caption).foregroundStyle(.secondary) }
-                Button(L("Revert", "Zurücksetzen")) { config = saved; error = nil }.disabled(config == saved)
+                Button(L("Revert", "Zurücksetzen")) { saved = DeployWindowConfig.load(); config = saved; error = nil }.disabled(config == saved)
                 Button(L("Save", "Speichern")) {
                     Task {
                         // "9:00" and "09:00" are the same block, not a loosened one.
                         if DeployWindowConfig.loosens(from: saved.normalized, to: config.normalized),
                            !(await OwnerCheck.confirm(L("loosen the deploy window", "das Deploy-Fenster lockern"))) { return }
-                        error = config.save()
+                        error = config.save(over: saved)
                         if error == nil { saved = config; done = true }
                     }
                 }

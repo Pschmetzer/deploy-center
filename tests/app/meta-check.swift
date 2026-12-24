@@ -12,6 +12,10 @@ func suite_meta_check() {
            L("canonical points to https://shop.vercel.app/", "Canonical zeigt auf https://shop.vercel.app/"))
     expect("meta: an unknown problem stays", MetaCheckReport.problem("odd"), "odd")
     let site = SiteCheckResult.meta(r)
-    expect("site checks: only sites with problems are rows", site.rows.map(\.title), ["vercel:shop"])
+    expect("site checks: an unreached site is a row too", site.rows.map(\.title), ["vercel:shop", "render:api"])
+    expect("site checks: the headline says a page was not checked", site.summary,
+           L("1 head tag to fix. 1 page not checked.", "1 Head-Tag zu reparieren. 1 Seite nicht geprüft."))
+    let down = MetaCheckReport.parse(Data(#"{"sites":[{"project":"render:api","url":"https://api.example.net","reached":false,"meta":{},"problems":[],"notes":[]}],"problems":0,"notes":0}"#.utf8))
+    expect("site checks: not all in order when nothing was read", SiteCheckResult.meta(down).summary, L("1 page not checked.", "1 Seite nicht geprüft."))
     expect("site checks: a failed meta read names the command", SiteCheckResult.meta(nil).summary.contains("deploys meta-check"), true)
 }

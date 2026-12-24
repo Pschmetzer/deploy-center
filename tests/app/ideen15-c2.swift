@@ -37,6 +37,9 @@ import Foundation
     d.removePersistentDomain(forName: testSuite("ideen15-c2"))
 
     expect("c2 deploy-at time", PlannedDeploy.argument(Date(timeIntervalSince1970: 0), zone: TimeZone(identifier: "UTC")!), "1970-01-01 00:00")
+    let planned = PlannedDeploy(platform: "vercel", name: "acme", at: 0)
+    expect("c2 folded heading names the plan", PlannedDeploy.title(planned).contains(uiTimeOrDay(Date(timeIntervalSince1970: 0))), true)
+    expect("c2 folded heading without a plan", PlannedDeploy.title(nil).contains(":"), false)
 
     Accounts.markActive(host: "render", label: "nobody", d)
     expect("c2 no stale account", Accounts.stale("render", d) == nil, true)

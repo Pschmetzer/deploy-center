@@ -55,7 +55,7 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `allowLinkedKeys` | true/false | false: Schlüssel aus der Mac-Kopplung werden nicht benutzt; jedes Gerät braucht einen eigenen. |
 | `githubOAuthClientId` | Text | Die Client-ID der GitHub-App oder OAuth-App deiner Organisation (öffentlich, kein Geheimnis). Schaltet die Anmeldung mit Code ein. |
 | `allowKeyEdit` | true/false | false: nach der Einrichtung lassen sich die Schlüssel am Gerät nicht ersetzen; Löschen bleibt möglich. |
-| `allowedEmailDomains` | Liste | Konten bei den Hosts müssen eine Adresse in einer dieser Domains haben (example.com erlaubt auch eu.example.com). |
+| `allowedEmailDomains` | Liste | Ohne Wirkung: Die App liest keine E-Mail-Adressen von den Hosts. Private Konten haltet ihr mit `vercelTeamIds`, `renderOwnerIds` und `githubOrgs` draußen. |
 | `allowedLinkHosts` | Liste | Die Links aus deploy-center.json (Runbook, Monitoring, Vorfall-Tool, Kontakt) dürfen nur auf diese Hosts zeigen (`example.com` oder `*.example.com`); andere werden nicht gezeigt. |
 | `ticketBaseUrl` | Text | Ein Ticket-Schlüssel in einer Commit-Nachricht (`OPS-123`) verlinkt auf diese https-Adresse mit dem Schlüssel dahinter (Jira: `https://example.atlassian.net/browse/`; Linear genauso). Ohne sie steht der Schlüssel als Text da. |
 | `changeBaseUrl` | Text | Eine ServiceNow-Change-Nummer in einer Commit-Nachricht (`CHG0012345`) verlinkt auf diese https-Adresse mit der Nummer dahinter. |

@@ -95,6 +95,18 @@ logins_stamp() {  # <id>: now as the last time it was seen signed in
   chmod 600 "$CONFIG_DIR/logins-state.json" 2>/dev/null || true
 }
 
+# logins_notify: rows on stdin. One notification per entry and state (expiring, expired), not one per run;
+# signed in again, and the next time it runs out is news again. What was said: logins-notified.json.
+logins_notify() {
+  local f="$CONFIG_DIR/logins-notified.json" rows old new news
+  rows="$(cat)"
+  old="$(jq -c 'objects' "$f" 2>/dev/null)" || old=""; [ -n "$old" ] || old='{}'
+  news="$(jq -r --argjson o "$old" '.[] | select((.seen != null or .source == "chrome") and .state != "signed-in" and $o[.id] != .state) | "\(.label): \(.state)"' <<<"$rows")"
+  new="$(jq -c --argjson o "$old" 'reduce .[] as $r ($o; if $r.state == "signed-in" then del(.[$r.id]) elif $r.seen != null or $r.source == "chrome" then .[$r.id] = $r.state else . end)' <<<"$rows")"
+  [ "$new" = "$old" ] || atomic_write "$f" <<<"$new"
+  [ -z "$news" ] || ! declare -F af_notify >/dev/null || af_notify "Sign in again (one place: deploys logins open <id>): $(tr '\n' ' ' <<<"$news")" >/dev/null 2>&1
+}
+
 logins_print() {  # rows on stdin, json: 0|1
   local rows; rows="$(cat)"
   if [ "${1:-0}" = 1 ]; then echo "$rows"; return 0; fi
@@ -299,9 +311,9 @@ x_logins_main() {
       for a in $(jq -r '.[] | select(.kind == "platform") | .id' <<<"$rows"); do if logins_probe "$a"; then logins_stamp "$a"; fi; done
       rows="$(logins_rows)"
       e="$(jq -r '.[] | select((.seen != null or .source == "chrome") and .state != "signed-in") | "\(.label): \(.state)"' <<<"$rows")"
+      logins_notify <<<"$rows"
       [ -z "$e" ] && return 0
-      echo "$e"; ! declare -F af_notify >/dev/null || af_notify "Sign in again (one place: deploys logins open <id>): $(tr '\n' ' ' <<<"$e")" >/dev/null 2>&1
-      return 1 ;;
+      echo "$e"; return 1 ;;
     mark)
       [ -n "$id" ] || die_usage "$usage"
       jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$rows" >/dev/null || die "No login entry '$id'. See: deploys logins list"

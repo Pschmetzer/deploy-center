@@ -61,6 +61,11 @@ final class FakeSecrets: SecretStore {
     expect("news: told states only", SessionsNews.fresh(rows, seen: []).map(\.branch), ["claude/a", "claude/c", "claude/d"])
     expect("news: a seen key is not news", SessionsNews.fresh(rows, seen: [SessionsNews.key(rows[0])]).map(\.branch), ["claude/c", "claude/d"])
     expect("news: a new state of a seen branch is news", SessionsNews.fresh([row("claude/c", "merged")], seen: [SessionsNews.key(rows[2])]).count, 1)
+    // Held back (quiet hours, Focus "only failures"): nothing is marked as told, except the notes of a muted repo.
+    let news = SessionsNews.fresh(rows, seen: [])
+    expect("news: held ones are not remembered", SessionsNews.remembered(news, held: true, muted: []), [])
+    expect("news: a muted repo's waiting and stuck are", SessionsNews.remembered(news, held: true, muted: ["me/app"]), [SessionsNews.key(rows[2]), SessionsNews.key(rows[3])])
+    expect("news: told ones are all remembered", SessionsNews.remembered(news, held: false, muted: []), news.map(SessionsNews.key))
     let notes = SessionsNews.notes(SessionsNews.fresh(rows, seen: []), hold: 30)
     expect("news: finished ones are one note, the others one each", notes.count, 3)
     let two = SessionsNews.notes([row("claude/x", "merged"), row("claude/y", "closed")], hold: 30)

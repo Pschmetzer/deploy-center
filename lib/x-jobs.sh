@@ -46,7 +46,15 @@ wake|app.deploycenter.wake||desktop-sessions wake on|desktop-sessions wake off|e
 env-diff|cfg:env-diff.json:warn||env-diff warn on|env-diff warn off|before a deploy, preview, plan and the app name projects whose production and preview variable names differ
 warn-archive|cfg:desktop-sessions.json:warnAutoArchive||desktop-sessions warn on|desktop-sessions warn off|one notification per Claude account whose auto-archive after a PR merge is off
 settings-backup|app.deploycenter.settings-backup||settings backup schedule on|settings backup schedule off|backs up the settings once a day
+dispatch|app.deploycenter.dispatch||dispatch schedule on|dispatch schedule off|hands out backlog items to new Claude sessions every 10 minutes when there is room
+night-queue|app.deploycenter.nightqueue||night-queue schedule on|night-queue schedule off|runs the queued tasks in the night window, at full load
+logins-watch|app.deploycenter.logins||logins schedule on|logins schedule off|checks every 4 hours that your sign-ins still work and warns before one runs out
+balances-watch|app.deploycenter.balances||balances schedule on|balances schedule off|reads the credit of your accounts every hour and warns when one runs low
 ROWS
+  # The named daily deploys (schedule daily --name): one launchd job each, listed while they exist.
+  jq -r '(.named // {}) | to_entries[] | (if .value.weekdays then " --weekdays" else "" end) as $w
+    | "deploy-daily-\(.key)|app.deploycenter.daily.\(.key)|d|schedule daily \(.value.at) --name \(.key)\($w)\([.value.args[]? | " " + gsub("[|]"; "/")] | add // "")|schedule off --name \(.key)|deploy-changed --yes every \(if $w == "" then "day" else "weekday" end) at \(.value.at)"' \
+    "$CONFIG_DIR/schedule.json" 2>/dev/null || true
 }
 
 # jobs_on <label>: true when the job is installed (and launchd has it, where there is launchd).
@@ -99,14 +107,19 @@ x_jobs_main() {
     *)
       local row words
       row="$(jobs_rows | grep "^$1|" || true)"
-      [ -n "$row" ] && [[ "$1" =~ ^[a-z-]+$ ]] || die_usage "deploys jobs: no job \"$1\". The jobs: $(jobs_rows | cut -d'|' -f1 | paste -sd ' ' -)"
+      [ -n "$row" ] && [[ "$1" =~ ^[a-z0-9-]+$ ]] || die_usage "deploys jobs: no job \"$1\". The jobs: $(jobs_rows | cut -d'|' -f1 | paste -sd ' ' -)"
       case "${2:-}" in
         on) words="$(cut -d'|' -f4 <<<"$row")" ;;
         off) words="$(cut -d'|' -f5 <<<"$row")" ;;
         *) die_usage "Usage: deploys jobs <name> on|off" ;;
       esac
-      # The words are fixed above (no user text), so splitting them on spaces is safe.
-      local w=(); read -r -a w <<<"$words"
+      # The words are fixed above (no user text), so splitting them on spaces is safe. A named daily deploy's `on` takes
+      # its saved options one by one instead: a project name may have a space.
+      local w=() a
+      if [[ "$1" == deploy-daily-?* && "$2" == on ]]; then
+        while IFS= read -r a; do w+=("$a"); done < <(jq -r --arg n "${1#deploy-daily-}" \
+          '.named[$n] | "schedule", "daily", .at, "--name", $n, (if .weekdays then "--weekdays" else empty end), .args[]?' "$CONFIG_DIR/schedule.json")
+      else read -r -a w <<<"$words"; fi
       bash "$SELF" "${w[@]}" ;;
   esac
 }

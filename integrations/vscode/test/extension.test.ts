@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { activate, Controller } from "../src/extension";
+import { activate, Controller, PendingProvider } from "../src/extension";
 import * as vs from "./fake-vscode";
 
 const FAKE = path.resolve(__dirname, "../../test/fixtures/deploys");
@@ -108,14 +108,18 @@ test("deploy this repo: one confirmation, then each waiting project; failures ar
   vs.answers.warning.push("Deploy");
   await c.deployRepo();
   assert.match(said("warning")[0], /Deploy 2 projects of this repo/);
+  // As for a single deploy: the risk and the rule of each, under its name.
+  const detail = String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail);
+  assert.match(detail, /• app-web .*\n {4}Rule "weekend" says hold\.\n[^]* {4}Risk: high/);
   assert.match(cliCalls(), /app-web/); assert.match(cliCalls(), /render\ndeploy-json\napi/);
   assert.match(said("error")[0], /^1 started, 1 failed to start\. api: /);
 });
 
-test("copy for AI: the first error block of the log", async () => {
+test("copy for AI: the first error block of the log, read further back than the log that is shown", async () => {
   const c = await ready();
-  await c.copyForAi(project(c, "worker"));
-  assert.match(vs.clipboardText.value, /npm ERR! missing script: build/);
+  vs.answers.warning.push("Copy for AI");
+  await c.showLog(project(c, "worker")); // shows 200 lines; its button reads again
+  assert.match(vs.clipboardText.value, /Cannot find name 'first'/);
   assert.doesNotMatch(vs.clipboardText.value, /\u001B\[/);
 });
 
@@ -514,4 +518,144 @@ test("a second rollback while one is open does not start another", async () => {
   await first;
   assert.equal(said("info").filter((m) => /being rolled back already/.test(m)).length, 1);
   assert.equal(said("warning").length, 1);
+});
+
+test("a command from the waiting-commits view takes the clicked row's project", async () => {
+  const c = await ready();
+  const node = new PendingProvider(c).getChildren()[1];
+  // Only one project fits the filter, and it is another one: asking again would silently take it.
+  assert.equal((await c.pick(node, (p) => p.name === "app-web"))?.name, "blog");
+});
+
+test("deploy while a build runs: the question and the menu say that a second one costs again", async () => {
+  const c = await ready();
+  vs.answers.warning.push(undefined);
+  await c.deploy(project(c, "docs"));
+  const detail = String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail);
+  assert.match(detail, /A build is running already\. A second one costs again\./);
+  assert.doesNotMatch(detail, /Nothing is known to be waiting/);
+  const shown: { label: string; description?: string }[][] = [];
+  const orig = vs.window.showQuickPick;
+  vs.window.showQuickPick = (items) => { shown.push(items); return Promise.resolve(undefined); };
+  try { await c.projectMenu(project(c, "docs")); } finally { vs.window.showQuickPick = orig; }
+  assert.match(String(shown[0].find((i) => i.label.includes("Deploy again"))?.description), /costs again/);
+});
+
+test("deploy this repo without previews: the closed deploy window is still said", async () => {
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "git@github.com:me/app.git"]);
+  vs.workspace.workspaceFolders = [{ uri: { scheme: "file", fsPath: dir } }];
+  vs.settings.previewBeforeDeploy = false;
+  process.env.DEPLOYS_FAKE_FREEZE_CLOSED = "true";
+  try {
+    const c = await ready();
+    vs.answers.warning.push(undefined);
+    await c.deployRepo();
+    assert.match(String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail), /^The deploy window is closed \(release freeze\)/);
+    assert.doesNotMatch(cliCalls(), /^preview$|deploy-json/m);
+  } finally { delete process.env.DEPLOYS_FAKE_FREEZE_CLOSED; }
+});
+
+test("changed failed: nothing is called up to date, and deploying the repo does not say nothing waits", async () => {
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "git@github.com:me/site.git"]);
+  vs.workspace.workspaceFolders = [{ uri: { scheme: "file", fsPath: dir } }];
+  process.env.DEPLOYS_FAKE_CHANGED_FAIL = "1";
+  try {
+    const c = await ready();
+    assert.equal(c.status.text, "$(warning) waiting unknown");
+    const item = c.getTreeItem(project(c, "site"));
+    assert.match(String(item.description), /^waiting unknown · /);
+    assert.equal((item.iconPath as { id: string }).id, "question");
+    await c.deployRepo();
+    assert.match(said("info")[0], /^What waits could not be read: .*timeout/);
+  } finally { delete process.env.DEPLOYS_FAKE_CHANGED_FAIL; }
+});
+
+test("changed partly failed: what it listed waits, the rest is unknown", async () => {
+  process.env.DEPLOYS_FAKE_PARTIAL = "1";
+  try {
+    const c = await ready();
+    assert.match(c.status.text, /3 waiting.*waiting unknown/);
+    assert.match(String(c.getTreeItem(project(c, "site")).description), /^waiting unknown/);
+    assert.doesNotMatch(String(c.getTreeItem(project(c, "blog")).description), /unknown/);
+  } finally { delete process.env.DEPLOYS_FAKE_PARTIAL; }
+});
+
+test("no projects, or none for this repo: never called up to date, and the waiting view says which", async () => {
+  process.env.DEPLOYS_FAKE_NONE = "1";
+  try {
+    const c = await ready();
+    assert.equal(c.status.text, "$(info) No projects");
+    assert.doesNotMatch(String((c.status.tooltip as { value: string }).value), /Nothing is waiting/);
+    ctl?.dispose();
+  } finally { delete process.env.DEPLOYS_FAKE_NONE; }
+  vs.settings.scope = "repo";
+  assert.equal((await ready()).status.text, "$(info) No project for this repo");
+  // The waiting view has one welcome text per state, so "no commits are waiting" only shows when that was read.
+  const pkg = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"));
+  const when = (pkg.contributes.viewsWelcome as { view: string; contents: string; when: string }[])
+    .filter((w) => w.view === "deployCenter.pending").map((w) => `${w.contents} ${w.when}`);
+  assert.equal(when.length, 7);
+  assert.ok(when.includes("%welcome.pending% deployCenter.state == ok && !deployCenter.waitingUnknown"));
+  assert.ok(vs.calls.some((x) => x.args[1] === "deployCenter.waitingUnknown"));
+});
+
+test("the estimate (plan) is read again only when another commit waits", async () => {
+  const plans = () => cliCalls().split("\n").filter((l) => l === "plan").length;
+  const c = await ready();
+  await c.refresh(); await c.costLoad;
+  assert.equal(plans(), 1);
+  assert.match(String((c.status.tooltip as { value: string }).value), /Next deploy: ≈ \$0\.42/);
+  process.env.DEPLOYS_FAKE_HEAD = "abc1234";
+  try {
+    c.locate(); // the runner takes the environment when it is made
+    await c.refresh(); await c.costLoad;
+    assert.equal(plans(), 2);
+  } finally { delete process.env.DEPLOYS_FAKE_HEAD; }
+});
+
+test("a build that fails later is said once, one already failed at the first read is not", async () => {
+  const c = await ready();
+  assert.deepEqual(said("error"), []); // worker had failed before
+  process.env.DEPLOYS_FAKE_FAIL = "site";
+  try {
+    c.locate(); // the runner takes the environment when it is made
+    await c.refresh(); await c.refresh();
+    assert.deepEqual(said("error"), ["site: the build failed."]);
+    assert.deepEqual(vs.calls.find((x) => x.kind === "error")!.args.slice(1), ["Copy for AI", "Show log"]);
+  } finally { delete process.env.DEPLOYS_FAKE_FAIL; }
+});
+
+test("a followed deploy that fails is said once, not a second time by the refresh", async () => {
+  const c = await ready();
+  process.env.DEPLOYS_FAKE_FAIL = "app-web";
+  try {
+    c.locate();
+    vs.answers.warning.push("Deploy");
+    await c.deploy(project(c, "app-web"));
+    await until(() => said("error").length > 0);
+    await c.refresh();
+    assert.deepEqual(said("error"), ["app-web: the build failed."]);
+  } finally { delete process.env.DEPLOYS_FAKE_FAIL; }
+});
+
+test("no host answers: a read error, not \"no projects\"", async () => {
+  process.env.DEPLOYS_FAKE_DOWN = "1";
+  try {
+    const c = await ready();
+    assert.equal(c.status.text, "$(warning) Deploy Center");
+  } finally { delete process.env.DEPLOYS_FAKE_DOWN; }
+});
+
+test("a state that could not be read in between does not make an old failure new", async () => {
+  const c = await ready();
+  process.env.DEPLOYS_FAKE_LOST = "worker";
+  try {
+    c.locate(); // the runner takes the environment when it is made
+    await c.refresh();
+  } finally { delete process.env.DEPLOYS_FAKE_LOST; }
+  c.locate();
+  await c.refresh();
+  assert.deepEqual(said("error"), []);
 });

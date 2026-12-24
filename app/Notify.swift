@@ -24,13 +24,15 @@ enum Notify {
         // The same single request as `add`: the first deploy asks from both places at once.
         Task { then?(await authorized()) }
     }
+    /// Quiet hours, or a Focus filter set to "only failures" (FocusFilter.swift): reminders are held back. A caller
+    /// that remembers what it told asks here first and marks nothing while this is true.
+    static func held(_ d: UserDefaults = .standard) -> Bool { QuietHours.current(d).isQuiet() || FocusRule.current(d)?.failuresOnly == true }
     /// A reminder the person set up themselves: shown whether or not the window is in front.
     /// Quiet hours hold it back too. `then` (main actor) gets whether the notification was really
     /// handed to the system, so a caller marks it as sent only then.
     static func remind(_ title: String, _ body: String, id: String = NotifyRouter.reminderId, then: (@MainActor (Bool) -> Void)? = nil) {
         let d = UserDefaults.standard
-        // A Focus filter set to "only failures" holds reminders back too (FocusFilter.swift).
-        guard available, !QuietHours.current(d).isQuiet(), FocusRule.current(d)?.failuresOnly != true else {
+        guard available, !held(d) else {
             then?(false); return
         }
         // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry
@@ -109,7 +111,9 @@ enum Notify {
             let held = QuietDigest.adding(line, to: d.stringArray(forKey: QuietDigest.key) ?? [])
             d.set(held, forKey: QuietDigest.key)
             let n = QuietDigest.note(held, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
-            add(n.title, n.body, id: QuietDigest.id, after: QuietDigest.seconds(until: d.integer(forKey: "quietTo")))
+            let wait = QuietDigest.seconds(until: d.integer(forKey: "quietTo"))
+            d.set(Date().timeIntervalSince1970 + wait, forKey: QuietDigest.dueKey)
+            add(n.title, n.body, id: QuietDigest.id, after: wait)
             return
         }
         // Outside the quiet hours the earlier note has been delivered: start the next night empty.
@@ -206,14 +210,25 @@ enum Notify {
         let from = d.integer(forKey: "quietFrom"), to = d.integer(forKey: "quietTo")
         guard !held.isEmpty, from != to else { remove(QuietDigest.id); return }
         let n = QuietDigest.note(held, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
-        add(n.title, n.body, id: QuietDigest.id, after: QuietDigest.seconds(until: to))
+        let wait = QuietDigest.seconds(until: to)
+        d.set(Date().timeIntervalSince1970 + wait, forKey: QuietDigest.dueKey)
+        add(n.title, n.body, id: QuietDigest.id, after: wait)
     }
     /// After wake: a digest whose quiet hours ended in sleep is delivered now (see `QuietDigest.catchUp`), once.
     static func catchUpDigest() {
         guard available else { return }
         let d = UserDefaults.standard
         let held = d.stringArray(forKey: QuietDigest.key) ?? []
-        guard QuietDigest.catchUp(held: held, quiet: QuietHours.current(d)) else { return }
+        let due = d.object(forKey: QuietDigest.dueKey) as? Double
+        let slept = d.object(forKey: QuietDigest.sleptKey) as? Double
+        guard QuietDigest.catchUp(held: held, quiet: QuietHours.current(d), due: due, sleptAt: slept) else {
+            // Delivered on time while awake: the held lines are done, so they never come a second time.
+            if QuietDigest.stale(due: due, sleptAt: slept), !held.isEmpty, !QuietHours.current(d).isQuiet() {
+                d.removeObject(forKey: QuietDigest.key); d.removeObject(forKey: QuietDigest.dueKey)
+            }
+            return
+        }
+        d.removeObject(forKey: QuietDigest.dueKey)
         let n = QuietDigest.note(held, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
         add(n.title, n.body, id: QuietDigest.id, after: 1)
         d.removeObject(forKey: QuietDigest.key)
@@ -451,6 +466,9 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let f = info["finding"] as? String, let u = URL(string: "deploycenter://info?finding=\(f)") {
             Task { @MainActor in NSWorkspace.shared.open(u) }
+        }
+        else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let u = NotifyTarget.url(id: id, info: info) {
+            Task { @MainActor in if u.scheme == "deploycenter" { NSWorkspace.shared.open(u) } else { SafeLink.open(u) } }
         }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             let project = response.notification.request.content.userInfo["project"] as? String

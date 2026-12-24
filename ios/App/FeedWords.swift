@@ -119,7 +119,9 @@ enum FeedNotes {
             let what = d.kind == "tls" ? L("Certificate", "Zertifikat") : L("Domain", "Domain")
             let who = hideNames ? "" : " " + host
             let when = left <= 0 ? L("has run out", "ist abgelaufen") : left == 1 ? L("runs out tomorrow", "läuft morgen ab") : L("runs out in \(left) days", "läuft in \(left) Tagen ab")
-            out.append(Item(id: "cert:\(host):\(t)", text: "\(what)\(who) \(when)"))
+            // The month it runs out is part of the id, so the host's next certificate or renewal is told again.
+            let end = calendar.dateComponents([.year, .month], from: (f.atDate ?? now).addingTimeInterval(Double(left) * 86400))
+            out.append(Item(id: "cert:\(host):\(t):\(end.year ?? 0)-\(end.month ?? 0)", text: "\(what)\(who) \(when)"))
         }
         guard showCosts else { return out }
         let c = calendar.dateComponents([.year, .month], from: now)

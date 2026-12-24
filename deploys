@@ -714,7 +714,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-if [ "$forced" = 1 ] && { [ -z "${force_reason// /}" ] || [ "${force_reason:0:1}" = - ]; }; then
+if [ "$forced" = 1 ] && [ "${args[0]:-}" != main-check ] && { [ -z "${force_reason// /}" ] || [ "${force_reason:0:1}" = - ]; }; then   # main-check starts nothing
   die '--force needs a reason. Say why with --force: --force "hotfix for the login page"'
 fi
 if [ "$json" = 1 ]; then
@@ -3650,7 +3650,7 @@ case "${1:-} ${2:-}" in
         team_init_json "$r" ;;
       propose) [ -n "${3:-}" ] || die "Usage: deploys team propose <owner/repo> [--yes]  (checks the file "team init" prints; --yes opens a draft pull request that adds it)"
                case "${4:-}" in ""|--yes) team_propose "$3" "$([ "${4:-}" = --yes ] && echo 1)" ;; *) die_usage "Unknown option $4. Usage: deploys team propose <owner/repo> [--yes]" ;; esac ;;
-      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor | whoami | ack <at|last> \"note\"" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" "${4:-}" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor | whoami | ack <at|last> \"note\"" ;;
     esac ;;
 
   "hooks "*)

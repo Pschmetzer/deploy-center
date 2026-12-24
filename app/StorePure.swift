@@ -83,4 +83,40 @@ extension Store {
 
     /// One project's builds at the week's pace, a month long. Nil when its costs are not known.
     nonisolated static func projectMonth(build: Double, days: Int) -> Double? { days > 0 ? build / Double(days) * 30 : nil }
+
+    /// Rows whose auto-deploy was off at the last read and is on now (FEA-060): someone turned it on
+    /// in the dashboard, or a new connection did. The first read of a run says nothing.
+    nonisolated static func autoOnAgain(old: [Item], fresh: [Item]) -> [Item] {
+        let was = Dictionary(old.map { ($0.id, $0.auto) }, uniquingKeysWith: { a, _ in a })
+        return fresh.filter { $0.auto && was[$0.id] == false }
+    }
+
+    /// Whether a reload keeps the row's state: always while it runs; an end state (live, failed,
+    /// skipped) only while the branch has no commit that came after it.
+    nonisolated static func keepsState(old o: Item, fresh n: Item) -> Bool {
+        if o.state == .idle { return false }
+        if o.state.isActive { return true }
+        // Built again successfully somewhere else (the dashboard): the failure here is history.
+        if case .failed = o.state, let since = o.startedAt, let at = n.lastAt, at > since, !n.anyFailure { return false }
+        guard let was = o.headSha, !was.isEmpty, let now = n.headSha else { return false }
+        return was == now
+    }
+
+    /// "Last build 8 min, usually 3 min": what the percentage in the row compares.
+    static func slowdownTimes(_ d: [Double]) -> (last: Int, usual: Int)? {
+        guard slowdown(d) != nil, let last = d.last, let usual = median(Array(d.dropLast())) else { return nil }
+        return (max(1, Int((last / 60).rounded())), max(1, Int((usual / 60).rounded())))
+    }
+
+    /// The body of "X is live": the host, and when this build took clearly longer than usual, "Build 8 min (usually 3 min)".
+    static func liveBody(_ host: String, slowdown t: (last: Int, usual: Int)?) -> String {
+        guard let t else { return host }
+        return host + " · " + L("Build \(t.last) min (usually \(t.usual) min)", "Build \(t.last) Min (sonst \(t.usual) Min)")
+    }
+
+    static func slowdown(_ d: [Double]) -> Int? {
+        guard d.count >= 3, let last = d.last, let usual = median(Array(d.dropLast())), usual > 0,
+              last > usual * 1.4, last - usual >= 60 else { return nil }
+        return Int(((last / usual - 1) * 100).rounded())
+    }
 }

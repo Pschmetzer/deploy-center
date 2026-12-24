@@ -267,5 +267,33 @@ python3 -I "$cs/scripts/check-strings.py" >/dev/null 2>&1; expect "strings: a sh
 printf '# X\n\nKurzfassung, vollständig: [X.md](X.md).\n' > "$cs/docs/X.de.md"
 python3 -I "$cs/scripts/check-strings.py" >/dev/null 2>&1; expect "strings: with the link it passes" "$?" 0
 
+# --- views: nothing that loads hangs on a Group whose `if` may show nothing (it would never run, app/AlwaysThere.swift) ---
+bare="$(python3 -I - <<'PY'
+import glob, re
+for f in sorted(glob.glob("app/*.swift")):
+    lines = open(f, encoding="utf-8").read().split("\n")
+    for n, line in enumerate(lines):
+        m = re.match(r"( *)Group \{$", line)
+        if not m:
+            continue
+        pad = m.group(1)
+        end = next((k for k in range(n + 1, len(lines)) if lines[k] == pad + "}"), n)
+        top = [l[len(pad) + 4:] for l in lines[n + 1:end] if l.startswith(pad + "    ") and l[len(pad) + 4:len(pad) + 5] != " "]
+        # Only bare `if`s: with an `else` something is there, at least at first.
+        if not any(t.startswith("if ") for t in top) or any(t.startswith("} else") or not t.startswith(("if ", "}", "//")) for t in top):
+            continue
+        for l in lines[end + 1:]:
+            if not l.startswith((pad + ".", pad + " ", pad + "}", pad + "//")):
+                break
+            mod = re.match(re.escape(pad) + r"\.(\w+)", l)
+            if mod and mod.group(1) == "alwaysThere":
+                break
+            if mod and mod.group(1) in ("task", "onAppear", "onReceive"):
+                print(f"{f}:{n + 1}")
+                break
+PY
+)"
+expect "views: no load on a Group that can be empty" "$bare" ""
+
 echo
 [ "$fails" -eq 0 ] && echo "All round-10 tests passed." || { echo "$fails failed."; exit 1; }

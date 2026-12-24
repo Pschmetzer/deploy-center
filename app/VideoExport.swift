@@ -111,6 +111,8 @@ extension VideoProject {
         let c = VideoProject(path: url.path)   // reads the manifests the sources may need
         c.doc = doc; c.cuts = cuts; c.musicVolume = musicVolume
         var m = c.doc["metadata"] as? [String: Any] ?? [:]; m["resolution"] = frame; c.doc["metadata"] = m
+        c.overlaySizes = overlaySizes
+        if let new = Self.frame(c.doc) { c.moveOverlays(from: Self.frame(doc) ?? firstClipFrame ?? overlayFrame, to: new) }
         return c
     }
 
@@ -252,10 +254,14 @@ extension VideoProject {
     }
 
     func writePicture(to out: URL, at: Double, _ src: ExportSource? = nil) async -> ExportEnd {
-        guard let g = pictures(nil, (src ?? source).built) else { return noPicture }
+        let src = src ?? source
+        guard let g = pictures(nil, src.built) else { return noPicture }
         // At the very end there is no picture any more.
-        let t = CMTime(seconds: min(max(0, at.isFinite ? at : 0), max(0, total - 0.05)), preferredTimescale: 600)
-        return await replacing(out) { try Self.save([try await g.image(at: t).image], to: $0, .png) }
+        let second = min(max(0, at.isFinite ? at : 0), max(0, total - 0.05))
+        return await replacing(out) { tmp in
+            let img = try await g.image(at: CMTime(seconds: second, preferredTimescale: 600)).image
+            try Self.save([self.subtitled(img, at: second, src)], to: tmp, .png)
+        }
     }
 
     func writeGIF(to out: URL, _ src: ExportSource? = nil) async -> ExportEnd {
@@ -266,7 +272,8 @@ extension VideoProject {
             var all: [CGImage] = []
             for (i, t) in times.enumerated() {
                 try Task.checkCancellation()
-                all.append(try await g.image(at: CMTime(seconds: from + t, preferredTimescale: 600)).image)
+                let img = try await g.image(at: CMTime(seconds: from + t, preferredTimescale: 600)).image
+                all.append(self.subtitled(img, at: from + t, src))
                 self.report(Double(i + 1) / Double(times.count))
             }
             try Self.save(all, to: tmp, .gif)

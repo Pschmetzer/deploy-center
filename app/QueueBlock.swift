@@ -18,7 +18,7 @@ enum QueueBlock {
         }
         guard item.platform == .vercel else { return nil }
         return renders.first { b in
-            guard b.repo == repo else { return false }
+            guard let r = b.repo, RepoGroup.key(r) == RepoGroup.key(repo) else { return false }
             // A cron job, a worker or a static site is independent: the frontend does not wait for it.
             if let k = b.kind, !["web_service", "private_service"].contains(k) { return false }
             if b.state.isActive || queued.contains("\(b.platform.cli)/\(b.id)") { return true }

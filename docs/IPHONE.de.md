@@ -207,8 +207,6 @@ ein; die Schlüssel und was sie bewirken stehen in [KEYS.de.md](KEYS.de.md) und 
 - Auf einem privaten iPhone mischt eine Verbindung zu einem privaten Mac private und Firmen-Schlüssel. Für verwaltete
   Geräte ausschalten: `allowMacLink = false` (und `allowLinkedKeys = false`, damit ein Schlüssel aus einer früheren
   Verbindung nicht benutzt wird).
-- `allowedEmailDomains` lässt nur Konten mit Firmenadresse zu; ein privates Vercel- oder Render-Konto wird in den
-  Einstellungen genannt und nicht benutzt.
 - `showCosts = false` blendet Build-Kosten, Budgets und Ersparnis am Gerät aus, für Personen, die nicht sehen sollen, was
   die Hosts berechnen.
 - `reportRecipients` (bis zu 20 E-Mail-Adressen) trägt ein, an wen ein geteilter Deploy-Bericht geht.
@@ -261,8 +259,10 @@ GitHub-Token, das eine Organisation nicht sieht, lässt deren Pull Requests leer
 ## Richtlinien und Sicherheit
 
 Die Regeln, die ein Deploy durchläuft, an einer Stelle: das Gerät (Code), die Geräteverwaltung deiner Organisation,
-deine Rolle, die Teamdatei (`deploy-center.json`: Freeze, Fenster, Freigaben und die weiteren Regeln
-[der Team-Seite](TEAM.de.md#weitere-regeln)), dann das Ticket. Ein gesperrter Knopf bleibt sichtbar, mit Schloss und
+deine Rolle, der am Mac gesetzte Freeze (`deploys freeze`, Stand des letzten Feeds vom Mac; Rollbacks bleiben
+frei), die Teamdatei (`deploy-center.json`: Freeze, Fenster, Freigaben und die weiteren Regeln
+[der Team-Seite](TEAM.de.md#weitere-regeln)), dann das Ticket. Ein Projekt aus einem privaten Repo braucht ein GitHub-Token, das es lesen darf: ohne kann das
+iPhone nicht erkennen, ob es eine Teamdatei gibt, und ein Deploy ist gesperrt. Ein gesperrter Knopf bleibt sichtbar, mit Schloss und
 Grund in Worten statt Codes; Codes stehen in der Diagnose und im Audit-Log. Für Firmen:
 [ENTERPRISE.de.md](ENTERPRISE.de.md) und [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md).
 

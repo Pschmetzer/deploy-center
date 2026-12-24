@@ -1,6 +1,6 @@
 // Deploy Center — Domain registrations (`deploys domains-expiry`, lib/x-domains-expiry.sh): when the registration of
 // each custom domain runs out, from RDAP, soonest first. In Settings → Platforms; "Check" runs the read. Only domain
-// names leave the Mac (to rdap.org), and only on that click.
+// names leave the Mac (to rdap.org), on that click, or once a day when that is switched on (off at first).
 
 import SwiftUI
 
@@ -32,6 +32,14 @@ struct DomainExpiryReport: Decodable, Equatable {
         }
     }
 
+    static let dailyKey = "domainExpiryDaily"
+    /// The run without a click: only when switched on, and once per calendar day. Pure.
+    static func dailyDue(on: Bool, last: String?, today: String) -> Bool { on && last != today }
+    static func read() async -> DomainExpiryReport? {
+        // --exit-zero: "one needs renewing" is an answer here, not a failure.
+        parse(try? await Tool.run(["domains-expiry", "--json", "--exit-zero"], timeout: 180))
+    }
+
     /// "example.com – 9 days (2026-10-01)". Pure.
     static func line(_ d: Domain) -> String {
         let when: String
@@ -43,7 +51,19 @@ struct DomainExpiryReport: Decodable, Equatable {
     }
 }
 
+extension Store {
+    /// Warns about a registration that runs out without anyone pressing "Check".
+    func checkDomainsDaily() async {
+        let d = UserDefaults.standard, today = localDay()
+        guard Bundle.main.bundleIdentifier != nil, !Demo.on,
+              DomainExpiryReport.dailyDue(on: d.bool(forKey: DomainExpiryReport.dailyKey), last: d.string(forKey: "domainDailyCheck"), today: today) else { return }
+        d.set(today, forKey: "domainDailyCheck")
+        if let r = await DomainExpiryReport.read() { ExpiryAlerts.announce(r) }
+    }
+}
+
 struct DomainExpiryCard: View {
+    @AppStorage(DomainExpiryReport.dailyKey) private var daily = false
     @State private var report: DomainExpiryReport?
     @State private var checking = false
     @State private var failed = false
@@ -58,6 +78,8 @@ struct DomainExpiryCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
+            Toggle(L("Check once a day and warn me (sends the domain names to rdap.org)",
+                     "Einmal am Tag prüfen und warnen (schickt die Domainnamen an rdap.org)"), isOn: $daily)
             if failed {
                 Text(L("Could not read the domains. In the terminal: deploys domains-expiry", "Die Domains ließen sich nicht lesen. Im Terminal: deploys domains-expiry"))
                     .font(.caption).foregroundStyle(Color.warningText)
@@ -75,8 +97,7 @@ struct DomainExpiryCard: View {
 
     private func check() async {
         checking = true; failed = false
-        // --exit-zero: "one needs renewing" is an answer here, not a failure.
-        let r = DomainExpiryReport.parse(try? await Tool.run(["domains-expiry", "--json", "--exit-zero"], timeout: 180))
+        let r = await DomainExpiryReport.read()
         report = r; failed = r == nil; checking = false
         if let r { ExpiryAlerts.announce(r) }
     }

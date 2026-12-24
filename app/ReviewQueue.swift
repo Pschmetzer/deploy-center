@@ -33,8 +33,12 @@ enum ReviewQueue {
         }.joined(separator: "\n")
     }
 
-    /// The toast after copying. Pure.
-    static func toast(_ n: Int) -> String {
+    /// The toast after copying. `unread`: what the command said when it could not read everything, nil when it could. Pure.
+    static func toast(_ n: Int, unread: String? = nil) -> String {
+        if let unread {
+            if n == 0 { return L("Review queue not read: \(unread)", "Review-Liste nicht gelesen: \(unread)") }
+            return L("\(toast(n)), but not everything was read: \(unread)", "\(toast(n)), aber nicht alles gelesen: \(unread)")
+        }
         switch n {
         case 0: return L("Nothing to review: no open pull request has a ready preview", "Nichts zu prüfen: kein offener Pull Request hat eine fertige Vorschau")
         case 1: return L("1 pull request with its previews copied", "1 Pull Request mit Vorschauen kopiert")
@@ -43,11 +47,20 @@ enum ReviewQueue {
     }
 
     @MainActor static func copy(_ store: Store) async {
-        let items = parse(try? await Tool.run(["review-queue", "--json"], timeout: 180))
+        // It asks GitHub and the hosts, up to three minutes: say that something is under way.
+        store.show(Store.Toast(text: L("Reading the review queue …", "Lese Review-Liste …"), ok: true), logged: true)
+        var data = Data(), unread: String?
+        do { data = try await Tool.run(["review-queue", "--json"], timeout: 180) }
+        catch {
+            // One unreadable repo ends it with exit 1, the readable ones are on stdout all the same.
+            data = (error as? ToolError)?.output ?? Data()
+            unread = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription)
+        }
+        let items = parse(data)
         if !items.isEmpty {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(markdown(items), forType: .string)
         }
-        store.show(Store.Toast(text: toast(items.count), ok: !items.isEmpty))
+        store.show(Store.Toast(text: toast(items.count, unread: unread), ok: !items.isEmpty && unread == nil))
     }
 }

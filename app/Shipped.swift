@@ -98,35 +98,36 @@ struct ShippedSection: View {
 
     var body: some View {
         let waiting = item.pendingList ?? []
-        if waiting.isEmpty && entries.isEmpty {
-            EmptyView().task(id: item.id) { load() }
-        } else {
-            DisclosureGroup(isExpanded: $open) {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !waiting.isEmpty {
-                        Text(L("These PRs go live with the next deploy", "Diese PRs gehen beim nächsten Deploy live"))
-                            .font(.caption.weight(.semibold))
-                        prList(waiting, repo: item.repo, more: (item.pendingPRs ?? waiting.count) - waiting.count)
+        // The stack is there even while empty: a task on an EmptyView never runs, and the history would never load.
+        VStack(alignment: .leading, spacing: 0) {
+            if !waiting.isEmpty || !entries.isEmpty {
+                DisclosureGroup(isExpanded: $open) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !waiting.isEmpty {
+                            Text(L("These PRs go live with the next deploy", "Diese PRs gehen beim nächsten Deploy live"))
+                                .font(.caption.weight(.semibold))
+                            prList(waiting, repo: item.repo, more: (item.pendingPRs ?? waiting.count) - waiting.count)
+                        }
+                        ForEach(entries, id: \.id) { e in
+                            let live = Shipped.isLive(e, item: item)
+                            Text(live ? L("Live with deploy \(label(e)) · \(uiTime(e.at))", "Mit Deploy \(label(e)) live gegangen · \(uiTime(e.at))")
+                                      : L("Started with deploy \(label(e)) · \(uiTime(e.at)), not live yet", "Mit Deploy \(label(e)) gestartet · \(uiTime(e.at)), noch nicht live"))
+                                .font(.caption.weight(.semibold)).foregroundStyle(live ? Color.primary : Color.secondary)
+                            prList(e.prs ?? [], repo: e.repo, more: 0)
+                        }
                     }
-                    ForEach(entries, id: \.id) { e in
-                        let live = Shipped.isLive(e, item: item)
-                        Text(live ? L("Live with deploy \(label(e)) · \(uiTime(e.at))", "Mit Deploy \(label(e)) live gegangen · \(uiTime(e.at))")
-                                  : L("Started with deploy \(label(e)) · \(uiTime(e.at)), not live yet", "Mit Deploy \(label(e)) gestartet · \(uiTime(e.at)), noch nicht live"))
-                            .font(.caption.weight(.semibold)).foregroundStyle(live ? Color.primary : Color.secondary)
-                        prList(e.prs ?? [], repo: e.repo, more: 0)
-                    }
+                    .padding(.top, 4)
+                } label: {
+                    Text(waiting.isEmpty ? L("Pull requests that went live", "Live gegangene Pull Requests")
+                                         : L("Pull requests: \(item.pendingPRs ?? waiting.count) waiting", "Pull Requests: \(item.pendingPRs ?? waiting.count) wartend"))
+                        .font(.callout.weight(.medium))
                 }
-                .padding(.top, 4)
-            } label: {
-                Text(waiting.isEmpty ? L("Pull requests that went live", "Live gegangene Pull Requests")
-                                     : L("Pull requests: \(item.pendingPRs ?? waiting.count) waiting", "Pull Requests: \(item.pendingPRs ?? waiting.count) wartend"))
-                    .font(.callout.weight(.medium))
+                .padding(.horizontal, 16).padding(.vertical, 8)
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
-            .task(id: item.id) { load() }
-            .onDisappear { loading?.cancel() }
-            .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in load() }
         }
+        .task(id: item.id) { load() }
+        .onDisappear { loading?.cancel() }
+        .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in load() }
     }
 
     private func load() {
@@ -172,7 +173,8 @@ struct MergesHeadline: View {
     @State private var live = 0
 
     var body: some View {
-        Group {
+        // Not a Group: empty until the first answer, its task would never run and the line would never show.
+        VStack(spacing: 0) {
             if let merged {
                 Button(action: showWaiting) {
                 Text(Shipped.headline(merged: merged, live: live))

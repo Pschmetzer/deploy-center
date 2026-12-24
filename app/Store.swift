@@ -83,6 +83,9 @@ final class Store: ObservableObject {
     }
     /// Projects that need others' approval (deploy-center.json), by name: set where Settings → Team reads the config.
     @Published var teamApprovals: [String: Int] = [:]
+    /// What `team ask` answered, and when it was last asked, by project and commit (ApprovalRead.swift).
+    @Published var approvalReads: [String: TeamAsk] = [:]
+    var approvalsAsked: [String: Date] = [:]
     /// Observer mode: the window shows no deploy buttons, and the script would refuse anyway.
     var observer: Bool { doctor?.readonly == true || teamObserver == true }
     @Published var busyMessage: String?
@@ -208,7 +211,7 @@ final class Store: ObservableObject {
               // Said once a day, so only when every platform has answered (or failed).
               Platform.allCases.filter(canLoad).allSatisfy({ (loadedAt[$0] != nil && !fromCache.contains($0)) || loadError[$0] != nil }) else { return }
         let old = allItems.filter { i in
-            i.hasNewCommits && i.state == .idle && i.deployable && !isHidden(i)
+            isWaiting(i)
                 && (i.oldestPendingAt.map { Date().timeIntervalSince($0) > Double(days) * 86400 } ?? false)
         }
         guard !old.isEmpty else { return }
@@ -823,6 +826,10 @@ final class Store: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.woke(always: true) }
         }
+        // The sleep time tells the quiet digest whether its note fell into sleep (QuietDigest.stale).
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { _ in
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: QuietDigest.sleptKey)
+        }
         // Screens off: nobody looks, so no refresh; on wake one, if it is due.
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
@@ -1243,12 +1250,6 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Rows whose auto-deploy was off at the last read and is on now (FEA-060): someone turned it on
-    /// in the dashboard, or a new connection did. The first read of a run says nothing.
-    nonisolated static func autoOnAgain(old: [Item], fresh: [Item]) -> [Item] {
-        let was = Dictionary(old.map { ($0.id, $0.auto) }, uniquingKeysWith: { a, _ in a })
-        return fresh.filter { $0.auto && was[$0.id] == false }
-    }
     /// A word and, outside observer mode, "Turn off" in the toast and the notification; one click,
     /// nothing turns off by itself.
     private func autoBackOn(_ item: Item) {
@@ -1264,17 +1265,6 @@ final class Store: ObservableObject {
     func turnOffAutoDeploy(key: String) {
         guard !observer, let i = item(key: key), i.auto else { return }
         Task { await turnOffAutoDeploy(i) }
-    }
-
-    /// Whether a reload keeps the row's state: always while it runs; an end state (live, failed,
-    /// skipped) only while the branch has no commit that came after it.
-    nonisolated static func keepsState(old o: Item, fresh n: Item) -> Bool {
-        if o.state == .idle { return false }
-        if o.state.isActive { return true }
-        // Built again successfully somewhere else (the dashboard): the failure here is history.
-        if case .failed = o.state, let since = o.startedAt, let at = n.lastAt, at > since, !n.anyFailure { return false }
-        guard let was = o.headSha, !was.isEmpty, let now = n.headSha else { return false }
-        return was == now
     }
 
     nonisolated private static func decode(_ p: Platform, _ data: Data) throws -> [Item] {
@@ -1328,6 +1318,7 @@ final class Store: ObservableObject {
         for t in reads { await t.value }
         await loadAgentStatus()
         Task { await checkCertificatesDaily() }
+        Task { await checkDomainsDaily() }
         // Costs and strays cost many calls: hourly. The status feeds are cheap: every time.
         // In Low Power Mode costs and strays wait (many calls); the status feeds stay.
         if Date().timeIntervalSince(lastExtras) > Timing.extrasEvery, !ProcessInfo.processInfo.isLowPowerModeEnabled { await loadExtras() } else { await checkProviders() }
@@ -1502,7 +1493,7 @@ final class Store: ObservableObject {
     private var rollbackReasons: [String: String] = [:]
     /// Rows whose status could not be read: shown as they are, but neither a failure in the journal nor in the badge.
     private var unknownRuns: Set<String> = []
-    private func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+    func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
         guard let i = items[p]?.firstIndex(where: { $0.id == id }) else {
             // The row is gone (project deleted, platform switched off, list reloaded): the result of a
             // deploy that just ended still goes into the journal and the messages.
@@ -1857,7 +1848,7 @@ final class Store: ObservableObject {
         return lastAttempts[Self.key(i)]
     }
     private(set) var queue: [Job] = [] { didSet { queueTextCache = [:] } }
-    private var running = 0
+    private(set) var running = 0
     private var cancelled: Set<String> = []
     /// Projects whose site is being asked by hand.
     var checkingSite: Set<String> = []
@@ -2026,9 +2017,11 @@ final class Store: ObservableObject {
         let waiting = queue
         queue.removeAll()
         for j in waiting { set(j.item.platform, j.item.id, .idle, cancelled: true) }
+        // An observer's own queue is emptied all the same; builds on the hosts are not this Mac's to stop.
+        defer { pump() }
+        guard !refusedAsObserver() else { return }
         let gone = Set(waiting.map { Self.key($0.item) })
         for i in allItems where i.state.isActive && !gone.contains(Self.key(i)) { cancel(i) }
-        pump()
     }
 
     private func summarize() {
@@ -2056,7 +2049,11 @@ final class Store: ObservableObject {
     }
     /// The same runs again: a preview stays a preview; commit, cache and reason are kept.
     func retry(_ jobs: [Job]) {
-        for j in jobs { deployOne(j.item, preview: j.preview, sha: j.sha, clearCache: j.clearCache, force: j.force) }
+        let live = jobs.filter { !$0.preview }.map(\.item)
+        Task {
+            guard await OwnerCheck.confirmLive(live.count, critical: live.contains(where: isCritical)) else { return }
+            for j in jobs { deployOne(j.item, preview: j.preview, sha: j.sha, clearCache: j.clearCache, force: j.force) }
+        }
     }
 
     func itemNow(_ i: Item) -> Item? { items[i.platform]?.first { $0.id == i.id } }
@@ -2127,9 +2124,11 @@ final class Store: ObservableObject {
         if let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(item) }) {
             queue.remove(at: k); set(item.platform, item.id, .idle, cancelled: true); pump(); return
         }
+        // The single "Cancel" buttons (menu bar, row, detail) end here: an observer stops nothing on a host.
+        guard !refusedAsObserver() else { return }
         // `vercel rollback` moves production at once: there is no deploy that could be cancelled.
         if vercelRollbacks.contains(Self.key(item)) {
-            show(Toast(text: L("A Vercel rollback of \(item.name) cannot be cancelled", "Ein Vercel-Rollback von \(item.name) lässt sich nicht abbrechen"), ok: false))
+            show(Toast(text: L("A Vercel rollback or promote of \(item.name) cannot be cancelled", "Ein Vercel-Rollback oder Live-Schalten von \(item.name) lässt sich nicht abbrechen"), ok: false))
             return
         }
         guard let id = itemNow(item)?.deployId else {
@@ -2162,8 +2161,8 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Vercel rollbacks under way (they cannot be cancelled).
-    private var vercelRollbacks: Set<String> = []
+    /// Vercel rollbacks and promotes under way (production moves at once: they cannot be cancelled).
+    var vercelRollbacks: Set<String> = []
     /// Rows (`Store.key`) to cancel once their start has answered.
     private var cancelWhenStarted: Set<String> = []
     private func cancelIfAsked(_ item: Item) {
@@ -2183,22 +2182,7 @@ final class Store: ObservableObject {
     }
     /// How much longer (percent) the newest build took than the usual one before it; nil below 40 % or a minute.
     func buildSlowdown(_ i: Item) -> Int? { Self.slowdown(durations[Self.key(i)] ?? []) }
-    /// "Last build 8 min, usually 3 min": what the percentage in the row compares.
-    static func slowdownTimes(_ d: [Double]) -> (last: Int, usual: Int)? {
-        guard slowdown(d) != nil, let last = d.last, let usual = median(Array(d.dropLast())) else { return nil }
-        return (max(1, Int((last / 60).rounded())), max(1, Int((usual / 60).rounded())))
-    }
-    /// The body of "X is live": the host, and when this build took clearly longer than usual, "Build 8 min (usually 3 min)".
-    static func liveBody(_ host: String, slowdown t: (last: Int, usual: Int)?) -> String {
-        guard let t else { return host }
-        return host + " · " + L("Build \(t.last) min (usually \(t.usual) min)", "Build \(t.last) Min (sonst \(t.usual) Min)")
-    }
     func buildSlowdownTimes(_ i: Item) -> (last: Int, usual: Int)? { Self.slowdownTimes(durations[Self.key(i)] ?? []) }
-    static func slowdown(_ d: [Double]) -> Int? {
-        guard d.count >= 3, let last = d.last, let usual = median(Array(d.dropLast())), usual > 0,
-              last > usual * 1.4, last - usual >= 60 else { return nil }
-        return Int(((last / usual - 1) * 100).rounded())
-    }
     func usualMinutes(_ i: Item) -> Int? {
         guard let d = durations[Self.key(i)], !d.isEmpty else { return nil }
         return Self.median(d).map { max(1, Int(($0 / 60).rounded())) }   // one hung build does not skew it
@@ -2284,6 +2268,7 @@ final class Store: ObservableObject {
                 }
             } catch let e as ToolError where e.timedOut {
                 unsureStarts[Self.key(item)] = Date()
+                unknownRuns.insert(Self.key(item))
                 set(p, item.id, .failed(L("No answer from the rollback – it may have happened anyway. Check the dashboard.",
                                           "Keine Antwort beim Zurückrollen – es ist vielleicht trotzdem passiert. Im Dashboard nachsehen.")))
             } catch { set(p, item.id, .failed(error.localizedDescription)) }
@@ -2319,6 +2304,7 @@ final class Store: ObservableObject {
             // A fresh list says whether a build is under way; the wait below holds either way.
             unsureStarts[Self.key(item)] = Date()
             await load(p, fresh: true)
+            unknownRuns.insert(Self.key(item))   // not a failure: no journal "failed", no task for a build that may run
             set(p, item.id, .failed(itemNow(item)?.building == true
                 ? L("No answer from the start, but a build is running – check the dashboard.",
                     "Keine Antwort beim Start, aber ein Build läuft – im Dashboard nachsehen.")
@@ -2502,8 +2488,6 @@ final class Store: ObservableObject {
     }
     // The rollback countdown (opt-in per project) is in StoreReminders.swift.
 
-    // MARK: Updates come from Sparkle (SoftwareUpdate.swift); it asks this before it restarts the app.
-
     /// While deploys are queued or building: no App Nap (it stretches the status naps, "live" would come
     /// minutes late) and no idle sleep (the queue would stop in the middle). Ends with the last deploy.
     private var awake: NSObjectProtocol?
@@ -2517,9 +2501,6 @@ final class Store: ObservableObject {
             ProcessInfo.processInfo.endActivity(a); awake = nil
         }
     }
-
-    /// Deploys queued or building; an update waits for them instead of quitting in the middle.
-    var deploysBusy: Bool { !queue.isEmpty || running > 0 || !rollbackCountdowns.isEmpty || allItems.contains { $0.state.isActive } }
 
     /// States the app knows; any other is shown as the platform sent it, and logged once.
     static var knownStates: Set<String> { DeployState.known }

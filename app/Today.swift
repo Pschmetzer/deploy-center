@@ -62,11 +62,18 @@ enum TodaySummary {
                  loadPerCore: perf.flatMap { $0.load.perCore > 0 ? ($0.load.perCore * 10).rounded() / 10 : nil }, celsius: celsius.map { Int($0.rounded()) }, history: history)
     }
 
-    /// Deploys that ended on the day of `now`: live (also rollbacks and forced) and failed.
+    /// Deploys that ended on the day of `now`: live (also rollbacks and forced), and failed builds counted as the
+    /// window's subtitle counts them (JournalStats.todaySummary: no PR merges, no double starts, once per commit).
     static func deploys(_ journal: [JournalEntry], now: Date, calendar: Calendar = .current) -> DeploySnapshot.Today.Deploys {
         let today = journal.filter { calendar.isDate($0.at, inSameDayAs: now) }
         return .init(live: today.filter { [.live, .rollback, .forced].contains($0.kind) }.count,
-                     failed: today.filter { $0.kind == .failed }.count)
+                     failed: JournalStats.todaySummary(journal, now: now, calendar: calendar).failedBuilds)
+    }
+
+    /// How long a session has sat still, short.
+    static func age(hours: Int) -> String {
+        if hours < 1 { return L("< 1 h", "< 1 Std.") }
+        return hours < 48 ? L("\(hours) h", "\(hours) Std.") : L("\(hours / 24) d", "\(hours / 24) T.")
     }
 
     static func make(now: Date, calendar: Calendar = .current, desktop: DesktopSessionsSnapshot?, cloud: SessionsReport?,
@@ -80,13 +87,28 @@ enum TodaySummary {
         if let d = desktop {
             let t = d.totals
             sessions = .init(running: t.running, waiting: t.waiting, done: t.done, stopped: t.stopped)
+            // One row per title and account: three "Fix login" read as one "Fix login ×3", with the age of the oldest.
+            var rows: [(kind: DeploySnapshot.Today.Item.Kind, name: String, account: String, count: Int, hours: Int?, ref: String?)] = []
             for a in d.accounts {
-                let account = demo ? L("Account", "Konto") : a.label
+                let account = d.accounts.count > 1 ? (demo ? L("Account", "Konto") : a.label) : ""
                 for s in a.sessions where s.state == "waiting" || s.state == "stopped" {
                     let name = mask(s.title.isEmpty ? s.folder : s.title)
-                    items.append(s.state == "waiting" ? Item(kind: .waiting, title: name, detail: L("waits on you · ", "wartet auf dich · ") + account)
-                                                      : Item(kind: .stopped, title: name, detail: L("stopped · ", "stehen geblieben · ") + account))
+                    let kind: DeploySnapshot.Today.Item.Kind = s.state == "waiting" ? .waiting : .stopped
+                    if let i = rows.firstIndex(where: { $0.kind == kind && $0.name == name && $0.account == account }) {
+                        rows[i].count += 1
+                        // The row opens the one that waits longest.
+                        if let h = s.idleHours, h > rows[i].hours ?? -1 { rows[i].hours = h; rows[i].ref = demo ? nil : s.id }
+                    } else {
+                        rows.append((kind, name, account, 1, s.idleHours, demo ? nil : s.id))
+                    }
                 }
+            }
+            items += rows.map { r in
+                // The heading over the list already says who waits: the row says since when.
+                let parts: [String?] = [r.kind == .stopped ? L("stopped", "stehen geblieben") : nil, r.hours.map { age(hours: $0) },
+                                        r.account.isEmpty ? nil : r.account]
+                let detail = parts.compactMap { $0 }.joined(separator: " · ")
+                return Item(kind: r.kind, title: r.count > 1 ? "\(r.name) ×\(r.count)" : r.name, detail: detail.isEmpty ? L("waiting", "wartet") : detail, ref: r.ref)
             }
         }
         if let c = cloud {
@@ -94,9 +116,10 @@ enum TodaySummary {
             sessions?.cloudOpen = c.summary.open
             sessions?.cloudWaiting = c.summary.waiting
             sessions?.cloudStuck = c.summary.stuck
-            for r in c.sessions where r.state == "stuck" {
-                items.append(Item(kind: .stuck, title: mask(r.title ?? r.branch),
-                                  detail: L("cloud, idle \(r.idleMinutes ?? 0) min", "Cloud, seit \(r.idleMinutes ?? 0) Min. still")))
+            for r in c.sessions where r.state == "waiting" || r.state == "stuck" {
+                let title = mask(r.title ?? r.branch), ref: String? = demo ? nil : r.id
+                items.append(r.state == "waiting" ? Item(kind: .waiting, title: title, detail: L("cloud, waits on you", "Cloud, wartet auf dich"), ref: ref)
+                                                  : Item(kind: .stuck, title: title, detail: L("cloud, idle \(r.idleMinutes ?? 0) min", "Cloud, seit \(r.idleMinutes ?? 0) Min. still"), ref: ref))
             }
         }
 

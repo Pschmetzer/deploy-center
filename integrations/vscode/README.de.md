@@ -30,7 +30,8 @@ Eine Anleitung: [Aus VS Code, Cursor oder Windsurf deployen](https://deploycente
   baut oder fehlgeschlagen ist. Aktualisieren steht in der Titelleiste der Ansicht.
 - **Fehlgeschlagene Builds:** **Build-Log zeigen** öffnet das Build-Log als schreibgeschütztes Dokument (der Ausgabekanal
   „Deploy Center“ behält seine Warnungen und Deploy-Ergebnisse). **Für KI kopieren** kopiert den ersten Fehler und die Zeilen
-  drumherum, mit maskierten Tokens und Schlüsseln.
+  drumherum, mit maskierten Tokens und Schlüsseln. Schlägt ein Build fehl, während du arbeitest, meldet die Erweiterung
+  das einmal, egal wer ihn gestartet hat.
 
 ## Befehle
 

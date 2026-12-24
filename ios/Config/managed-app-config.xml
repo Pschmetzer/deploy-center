@@ -429,8 +429,8 @@
           <language value="de-DE">E-Mail-Domains der Firma</language>
         </label>
         <description>
-          <language value="en-US">Accounts at the hosts must use an address in one of these domains (example.com also allows eu.example.com).</language>
-          <language value="de-DE">Konten bei den Hosts müssen eine Adresse in einer dieser Domains haben (example.com erlaubt auch eu.example.com).</language>
+          <language value="en-US">Not in effect: the app reads no e-mail addresses from the hosts. Use vercelTeamIds, renderOwnerIds and githubOrgs.</language>
+          <language value="de-DE">Ohne Wirkung: Die App liest keine E-Mail-Adressen von den Hosts. Nutze vercelTeamIds, renderOwnerIds und githubOrgs.</language>
         </description>
       </field>
       <field keyName="allowShareSheet" type="checkbox">

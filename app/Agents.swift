@@ -49,10 +49,36 @@ enum AgentCatalog {
         return block[r].split(separator: "'").enumerated().filter { $0.offset % 2 == 1 }.map { String($0.element) }
     }
 
+    /// The object of one `register(…)` call: up to the `}` that closes its first `{`; braces in strings and comments do not count.
+    static func registerBlock(_ part: Substring) -> String {
+        var quote: Character?, escaped = false, depth = 0, i = part.startIndex
+        while i < part.endIndex {
+            let c = part[i], next = part.index(after: i)
+            if let q = quote {
+                if escaped { escaped = false } else if c == "\\" { escaped = true } else if c == q { quote = nil }
+            } else if c == "'" || c == "\"" || c == "`" {
+                quote = c
+            } else if c == "/", part[next...].first == "/" {
+                i = part[next...].firstIndex(where: \.isNewline) ?? part.endIndex
+                continue
+            } else if c == "/", part[next...].first == "*" {
+                i = part[part.index(after: next)...].range(of: "*/")?.upperBound ?? part.endIndex
+                continue
+            } else if c == "{" {
+                depth += 1
+            } else if c == "}" {
+                depth -= 1
+                if depth == 0 { return String(part[..<next]) }
+            }
+            i = next
+        }
+        return String(part)
+    }
+
     /// Agents a mod registers; the name gets the mod's name in front, as in Claude Code (team:recherche).
     static func modAgents(_ source: String, mod: String) -> [AgentDef] {
         source.components(separatedBy: "agent.register(").dropFirst().compactMap { part in
-            let block = String(part.prefix(while: { $0 != ")" }))
+            let block = registerBlock(Substring(part))
             guard let name = field("name", in: block), let prompt = field("prompt", in: block) else { return nil }
             let desc = field("description", in: block) ?? ""
             let model = field("model", in: block)
@@ -93,18 +119,18 @@ enum AgentCatalog {
 }
 
 enum AgentRunner {
-    static func claude(_ args: [String], cwd: URL?, timeout: Double) async -> (status: Int32?, out: Data) {
-        await Tool.exec("/usr/bin/env", ["PATH=" + Tool.searchPath, "claude"] + args, cwd: cwd, mergeStderr: true, timeout: timeout)
+    static func claude(_ args: [String], cwd: URL?, timeout: Double, running: Tool.Running? = nil) async -> (status: Int32?, out: Data) {
+        await Tool.exec("/usr/bin/env", ["PATH=" + Tool.searchPath, "claude"] + args, cwd: cwd, mergeStderr: true, timeout: timeout, running: running)
     }
 
     /// One turn: the reply text and the session to resume next time.
-    static func ask(_ t: AgentThread, def: AgentDef?, text: String) async -> (reply: String, session: String?, failed: Bool) {
+    static func ask(_ t: AgentThread, def: AgentDef?, text: String, running: Tool.Running) async -> (reply: String, session: String?, failed: Bool) {
         var args = ["-p", "--output-format", "json", "--agent", t.agent]
         if let inline = def?.inline { args += ["--agents", inline] }
         if let s = t.session { args += ["--resume", s] }
         if t.allowEdits { args += ["--permission-mode", "acceptEdits"] }
         args += ["--", text]
-        let r = await claude(args, cwd: URL(fileURLWithPath: t.folder), timeout: 1800)
+        let r = await claude(args, cwd: URL(fileURLWithPath: t.folder), timeout: 1800, running: running)
         guard let obj = try? JSONSerialization.jsonObject(with: r.out) as? [String: Any] else {
             let raw = String(decoding: r.out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             return (raw.isEmpty ? L("No answer (time limit or claude not found).", "Keine Antwort (Zeitlimit oder claude nicht gefunden).") : Tool.shorten(raw, max: 800), t.session, true)
@@ -120,6 +146,8 @@ final class AgentsStore: ObservableObject {
     @Published var agents: [AgentDef] = []
     @Published var threads: [AgentThread] = []
     @Published var busy: Set<UUID> = []
+    /// The process of each busy thread, to stop it.
+    private var runs: [UUID: Tool.Running] = [:]
     /// Threads with an answer nobody has looked at yet (the dot in the list).
     @Published var unread: Set<UUID> = []
     /// A thread a notification asked for; the window picks it up and clears it.
@@ -144,31 +172,54 @@ final class AgentsStore: ObservableObject {
         var t = AgentThread(agent: agent, folder: folder, title: String(task.prefix(80)))
         t.allowEdits = allowEdits
         threads.insert(t, at: 0); save()
-        Task { await send(t.id, task) }
+        send(t.id, task)
         return t.id
     }
 
-    func delete(_ id: UUID) { threads.removeAll { $0.id == id }; save() }
+    func delete(_ id: UUID) { stop(id); threads.removeAll { $0.id == id }; save() }
+    func stop(_ id: UUID) { runs[id]?.cancel() }
+    func stopAll() { runs.values.forEach { $0.cancel() } }
 
+    /// Asks before quitting (or restarting) stops running agents; true when the app may go.
+    func confirmQuit(restart: Bool = false) -> Bool {
+        guard !busy.isEmpty else { return true }
+        NSApp.activate(ignoringOtherApps: true)
+        let a = NSAlert()
+        a.messageText = busy.count == 1 ? L("An agent is still working", "Ein Agent arbeitet noch") : L("\(busy.count) agents are still working", "\(busy.count) Agents arbeiten noch")
+        a.informativeText = L("If Deploy Center closes now, they are stopped and their answers are lost.", "Wird Deploy Center jetzt beendet, werden sie gestoppt und ihre Antworten gehen verloren.")
+        a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
+        a.addButton(withTitle: restart ? L("Restart anyway", "Trotzdem neu starten") : L("Quit anyway", "Trotzdem beenden"))
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
+    /// Takes the message into the thread and runs the agent on it; false when the thread is gone or still running.
     /// `resend`: ask again with the last message of the person, which is already in the thread (after an error, or after
     /// the app was closed during the turn); a trailing error text is dropped first.
-    func send(_ id: UUID, _ text: String, resend: Bool = false) async {
-        guard let i = threads.firstIndex(where: { $0.id == id }), !busy.contains(id) else { return }
+    @discardableResult func send(_ id: UUID, _ text: String, resend: Bool = false) -> Bool {
+        guard let i = threads.firstIndex(where: { $0.id == id }), !busy.contains(id) else { return false }
         if resend, threads[i].messages.last?.role == "agent", threads[i].messages.last?.text.hasPrefix("⚠︎ ") == true { threads[i].messages.removeLast() }
         if !resend { threads[i].messages.append(AgentMessage(role: "user", text: text, at: Date())) }
         save()
         busy.insert(id)
-        let t = threads[i]
-        let r = await AgentRunner.ask(t, def: agents.first { $0.name == t.agent }, text: text)
-        busy.remove(id)
+        let t = threads[i], run = Tool.Running()
+        runs[id] = run
+        Task { await answer(t, text, run) }
+        return true
+    }
+
+    private func answer(_ t: AgentThread, _ text: String, _ run: Tool.Running) async {
+        let id = t.id
+        let r = await AgentRunner.ask(t, def: agents.first { $0.name == t.agent }, text: text, running: run)
+        busy.remove(id); runs[id] = nil
         guard let j = threads.firstIndex(where: { $0.id == id }) else { return }
         threads[j].session = r.session
-        threads[j].messages.append(AgentMessage(role: "agent", text: (r.failed ? "⚠︎ " : "") + r.reply, at: Date())); save()
-        // A turn can last half an hour: say when it is over, unless the person is looking at this very thread.
-        if !(NSApp.isActive && viewing == id) {
+        let reply = run.isCancelled && r.failed ? L("Stopped.", "Gestoppt.") : r.reply
+        threads[j].messages.append(AgentMessage(role: "agent", text: (r.failed ? "⚠︎ " : "") + reply, at: Date())); save()
+        // A turn can last half an hour: say when it is over, unless the person stopped it or is looking at this very thread.
+        if !run.isCancelled, !(NSApp.isActive && viewing == id) {
             unread.insert(id)
             Notify.agentReply(r.failed ? L("Agent failed: ", "Agent fehlgeschlagen: ") + threads[j].title : L("Agent answered: ", "Agent hat geantwortet: ") + threads[j].title,
-                              r.reply, thread: id, failed: r.failed)
+                              reply, thread: id, failed: r.failed)
         }
     }
 
@@ -177,10 +228,10 @@ final class AgentsStore: ObservableObject {
         guard !busy.contains(id), let last = threads.first(where: { $0.id == id })?.messages.last else { return false }
         return last.role == "user" || last.text.hasPrefix("⚠︎ ")
     }
-    func resend(_ id: UUID) async {
+    func resend(_ id: UUID) {
         guard let t = threads.first(where: { $0.id == id }),
               let user = t.messages.last(where: { $0.role == "user" }) else { return }
-        await send(id, user.text, resend: true)
+        send(id, user.text, resend: true)
     }
 }
 
@@ -257,20 +308,24 @@ struct AgentsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 4) {
                                 if store.unread.contains(t.id) { Circle().fill(Color.accentColor).frame(width: 8, height: 8).accessibilityLabel(L("unread answer", "ungelesene Antwort")) }
-                                Text(t.title).lineLimit(1)
+                                Text(Demo.mask(t.title)).lineLimit(1)
                             }
-                            Text("\(t.agent) · \(URL(fileURLWithPath: t.folder).lastPathComponent)" + (store.busy.contains(t.id) ? " · …" : ""))
+                            Text("\(t.agent) · \(Demo.mask(URL(fileURLWithPath: t.folder).lastPathComponent))" + (store.busy.contains(t.id) ? " · …" : ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         .tag(Pick.thread(t.id))
-                        .contextMenu { Button(L("Delete", "Löschen"), role: .destructive) { store.delete(t.id) } }
+                        .contextMenu {
+                            if store.busy.contains(t.id) { Button(L("Stop", "Stoppen")) { store.stop(t.id) } }
+                            Button(L("Delete", "Löschen"), role: .destructive) { askDelete(t) }
+                        }
                     }
                 }
                 Section(L("Running sessions", "Laufende Sessions")) {
-                    ForEach(control.sessions) { s in
+                    // Not the ended ones; the last good answer, so one failed read does not close the open chat.
+                    ForEach(control.lastLive) { s in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(control.labels[s.session] ?? s.folder).lineLimit(1)
-                            Text("\(s.folder) · \(s.state)").font(.caption).foregroundStyle(.secondary)
+                            Text(Demo.mask(control.labels[s.session] ?? s.folder)).lineLimit(1)
+                            Text("\(Demo.mask(s.folder)) · \(SessionControlText.state(s))").font(.caption).foregroundStyle(.secondary)
                         }.tag(Pick.session(s.session))
                     }
                 }
@@ -278,17 +333,28 @@ struct AgentsView: View {
             .frame(minWidth: 240)
         } detail: {
             switch pick {
-            case .thread(let id)?: AgentThreadView(id: id)
+            case .thread(let id)?: AgentThreadView(id: id).id(id)
             case .session(let id)?:
-                if let s = control.sessions.first(where: { $0.session == id }) { SessionChatView(s: s) }
+                if let s = control.lastLive.first(where: { $0.session == id }) { SessionChatView(s: s).id(id) }
                 else { Text(L("The session has ended.", "Die Session ist beendet.")).foregroundStyle(.secondary) }
             default: NewAgentTaskView { pick = .thread($0) }
             }
         }
         .frame(minWidth: 820, minHeight: 520)
-        .task { control.start(); await control.refresh(); await store.loadAgents() }
+        .task { control.window("agents", open: true); control.start(); await control.refresh(); await store.loadAgents() }
         .onChange(of: store.requested) { _, id in if let id { pick = .thread(id); store.requested = nil } }
-        .onAppear { if let id = store.requested { pick = .thread(id); store.requested = nil } }
+        .onAppear { control.window("agents", open: true); if let id = store.requested { pick = .thread(id); store.requested = nil } }
+        .onDisappear { control.window("agents", open: false) }
+    }
+
+    private func askDelete(_ t: AgentThread) {
+        let a = NSAlert()
+        a.messageText = L("Delete “\(t.title)”?", "„\(t.title)“ löschen?")
+        a.informativeText = store.busy.contains(t.id) ? L("The agent is stopped and the chat is gone for good.", "Der Agent wird gestoppt, und der Verlauf ist dann weg.")
+            : L("The chat is gone for good.", "Der Verlauf ist dann weg.")
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.addButton(withTitle: L("Delete", "Löschen"))
+        if a.runModal() == .alertSecondButtonReturn { store.delete(t.id) }
     }
 }
 
@@ -309,7 +375,8 @@ struct NewAgentTaskView: View {
                 Text(d).font(.caption).foregroundStyle(.secondary)
             }
             HStack {
-                TextField(L("Folder", "Ordner"), text: $folder)
+                if Demo.on { LabeledContent(L("Folder", "Ordner"), value: Demo.path(folder)) }
+                else { TextField(L("Folder", "Ordner"), text: $folder) }
                 Button(L("Choose …", "Wählen …")) {
                     let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false
                     if p.runModal() == .OK, let u = p.url { folder = u.path }
@@ -331,6 +398,12 @@ struct NewAgentTaskView: View {
 struct ChatList: View {
     let messages: [AgentMessage]
     let waiting: Bool
+    /// An answer may quote a log or a web page (prompt injection): only web links stay clickable, each with its domain.
+    /// Chat texts quote files, paths and names, too many to replace one by one: demo mode hides them.
+    static func shown(_ text: String, demo: Bool = Demo.on) -> AttributedString {
+        demo ? AttributedString(L("Hidden in demo mode", "Im Demo-Modus ausgeblendet")) : ClaudeAI.rendered(text)
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -338,7 +411,7 @@ struct ChatList: View {
                     ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
                         HStack {
                             if m.role == "user" { Spacer(minLength: 60) }
-                            Text((try? AttributedString(markdown: m.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(m.text)).textSelection(.enabled).padding(8)
+                            Text(Self.shown(m.text)).textSelection(.enabled).padding(8)
                                 .background(RoundedRectangle(cornerRadius: 8).fill(m.role == "user" ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1)))
                             if m.role != "user" { Spacer(minLength: 60) }
                         }.id(i)
@@ -346,22 +419,33 @@ struct ChatList: View {
                     if waiting { ProgressView().controlSize(.small).id(-1) }
                 }.padding()
             }
-            .onChange(of: messages.count) { _, n in withAnimation { proxy.scrollTo(waiting ? -1 : n - 1, anchor: .bottom) } }
+            // The last message, not the count: at the reader's cap (40, 100) the count stays the same.
+            .onChange(of: messages.last) { _, _ in withAnimation { proxy.scrollTo(waiting ? -1 : messages.count - 1, anchor: .bottom) } }
             .onAppear { proxy.scrollTo(messages.count - 1, anchor: .bottom) }
         }
+        .environment(\.openURL, OpenURLAction { SafeLink.ok($0) ? .systemAction : .discarded })
     }
 }
 
 struct ChatInput: View {
     let disabled: Bool
-    let send: (String) -> Void
+    /// True when the message was taken; the text stays in the field otherwise.
+    let send: @MainActor (String) async -> Bool
     @State private var text = ""
+    @State private var sending = false
     var body: some View {
         HStack(alignment: .bottom) {
             TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(1...6).textFieldStyle(.roundedBorder)
-            Button(L("Send", "Senden")) { send(text); text = "" }
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(disabled || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button(L("Send", "Senden")) {
+                let sent = text
+                sending = true
+                Task {
+                    if await send(sent), text == sent { text = "" }
+                    sending = false
+                }
+            }
+            .keyboardShortcut(.return, modifiers: .command)
+            .disabled(disabled || sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }.padding(10)
     }
 }
@@ -374,9 +458,10 @@ struct AgentThreadView: View {
             VStack(spacing: 0) {
                 HStack {
                     Text(t.agent).font(.headline)
-                    Text(t.folder).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                    Text(Demo.path(t.folder)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
                     Spacer()
                     if t.allowEdits { Text(L("may change files", "darf Dateien ändern")).font(.caption).foregroundStyle(.orange) }
+                    if store.busy.contains(id) { Button(L("Stop", "Stoppen")) { store.stop(id) } }
                 }.padding(10)
                 Divider()
                 ChatList(messages: t.messages, waiting: store.busy.contains(id))
@@ -385,11 +470,11 @@ struct AgentThreadView: View {
                     HStack {
                         Text(t.messages.last?.role == "user" ? L("No answer yet.", "Noch keine Antwort.") : L("The last turn failed.", "Der letzte Zug ist fehlgeschlagen."))
                             .font(.caption).foregroundStyle(.secondary)
-                        Button(L("Send again", "Nochmal senden")) { Task { await store.resend(id) } }
+                        Button(L("Send again", "Nochmal senden")) { store.resend(id) }
                         Spacer()
                     }.padding(.horizontal, 10).padding(.top, 6)
                 }
-                ChatInput(disabled: store.busy.contains(id)) { text in Task { await store.send(id, text) } }
+                ChatInput(disabled: store.busy.contains(id)) { store.send(id, $0) }
             }
             .onAppear { store.viewing = id; store.unread.remove(id) }
             .onDisappear { if store.viewing == id { store.viewing = nil } }
@@ -408,22 +493,33 @@ struct SessionChatView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                TextField(L("Assignment (label)", "Zuteilung (Label)"), text: $label).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
-                    .onSubmit { control.setLabel(s, label) }
-                Text("\(s.folder) · \(s.state)").font(.caption).foregroundStyle(.secondary)
+                if Demo.on { Text(Demo.mask(label)).lineLimit(1) }
+                else {
+                    TextField(L("Assignment (label)", "Zuteilung (Label)"), text: $label).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                        .onSubmit { control.setLabel(s, label) }
+                }
+                Text("\(Demo.mask(s.folder)) · \(SessionControlText.state(s))").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button(L("Reload", "Neu laden")) { reload(force: true) }
             }.padding(10)
             Divider()
             ChatList(messages: messages, waiting: false)
-            if let m = control.message { Text(m).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10) }
+            if let m = control.message { Text(Demo.text(m, words: [s.folder, label])).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10) }
             Divider()
-            ChatInput(disabled: false) { text in Task { await control.send(s, text: text); reload(force: true) } }
+            ChatInput(disabled: false) { text in
+                let ok = await control.send(s, text: text)
+                reload(force: true)
+                return ok
+            }
         }
         .onAppear { label = control.labels[s.session] ?? ""; reload(force: true) }
         .onChange(of: s.session) { _, _ in label = control.labels[s.session] ?? ""; seen = nil; reload(force: true) }
         .task(id: s.session) {
-            while !Task.isCancelled { try? await Task.sleep(nanoseconds: 5_000_000_000); reload() }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                if Task.isCancelled { break }
+                reload()
+            }
         }
     }
 

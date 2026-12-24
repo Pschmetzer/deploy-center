@@ -100,7 +100,8 @@ extension VideoProject {
         }
         /// A clip's picture at a second of the timeline, moved `dx` frames to the side.
         func place(_ c: LookClip, _ t: Double, _ dx: Double) -> CGAffineTransform {
-            let p = c.cut.placement(at: (t - c.start.seconds) / max(0.001, (c.end - c.start).seconds))
+            let p = c.cut.placement(at: (t - c.start.seconds) / max(0.001, (c.end - c.start).seconds),
+                                    box: CGRect(origin: .zero, size: c.natural).applying(c.turn).size, frame: size)
             return LookMath.transform(natural: c.natural, turn: c.turn, frame: size, p).concatenating(CGAffineTransform(translationX: dx * size.width, y: 0))
         }
         func covers(_ c: LookClip) -> Bool {

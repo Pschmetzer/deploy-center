@@ -81,4 +81,8 @@ func suite_video_speech() {
     expectSame("speech: a loud one is lowered", decibels(SpeechText.gain(squares: [0.1], peak: 0.9, target: -18)), -8.0)
     expectSame("speech: the peak sets a limit", decibels(SpeechText.gain(squares: [0.001], peak: 0.5, target: -16)), 5.0)
     expectSame("speech: silence stays as it is", SpeechText.gain(squares: [0], peak: 0, target: -16), Float(1))
+
+    let upright = CGSize(width: 1080, height: 1920), wide = CGSize(width: 1920, height: 1080)
+    expectSame("subtitles: upright stands above the apps' overlays, wide at the bottom", [SubtitlePlace.standard(upright), .standard(wide), .standard(.zero)], [.safe, .bottom, .bottom])
+    expectSame("subtitles: the lower edge of each place", [SubtitlePlace.bottom, .safe, .middle].map { $0.lower(100, in: upright).rounded() }, [154, 672, 910])
 }

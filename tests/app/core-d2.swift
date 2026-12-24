@@ -86,9 +86,17 @@ import AppKit
     let live = JournalEntry(platform: "vercel", name: "p", result: "live", seconds: nil, detail: nil)
     let skipped = JournalEntry(platform: "vercel", name: "p", result: "skipped", seconds: nil, detail: nil)
     let acts = JournalRowActions(redeploy: { _ in }, rollback: { _ in }, url: { _ in URL(string: "https://example.com") }, diff: { _ in nil })
-    expect("row menu: live offers deploy, rollback, site", acts.entries(for: live).map(\.kind.rawValue), ["redeploy", "rollback", "openURL"])
-    expect("row menu: skipped offers only the site", acts.entries(for: skipped).map(\.kind.rawValue), ["openURL"])
-    expect("row menu: nothing wired, nothing shown", JournalRowActions().entries(for: live).count, 0)
+    let now = JournalRowActions.serving([live, skipped])
+    expect("row menu: live offers deploy, rollback, site", acts.entries(for: live, serving: now).map(\.kind.rawValue), ["redeploy", "rollback", "openURL"])
+    expect("row menu: skipped offers only the site", acts.entries(for: skipped, serving: now).map(\.kind.rawValue), ["openURL"])
+    expect("row menu: nothing wired, nothing shown", JournalRowActions().entries(for: live, serving: now).count, 0)
+    func menuEntry(_ t: Double, _ result: String, _ platform: String = "vercel") -> JournalEntry {
+        JournalEntry(at: Date(timeIntervalSince1970: t), platform: platform, name: "p", result: result, seconds: nil, detail: nil)
+    }
+    let old = menuEntry(1, "live", "Vercel"), newer = menuEntry(2, "forced"), failedLater = menuEntry(3, "failed")
+    expect("row menu: rollback only on what is live now", JournalRowActions.serving([old, newer, failedLater]), [newer.id])
+    expect("row menu: an older live entry has no rollback", acts.entries(for: old, serving: [newer.id]).map(\.kind.rawValue), ["redeploy", "openURL"])
+    expect("row menu: nothing to roll back after a rollback", JournalRowActions.serving([old, menuEntry(4, "rollback")]), [])
 
     // Deep links.
     func p(_ s: String) -> String { DeepLink.panel(URL(string: s)!).map { "\($0)" } ?? "none" }
@@ -114,6 +122,9 @@ import AppKit
     expect("digest: caught up after the quiet hours", QuietDigest.catchUp(held: ["1|x"], quiet: q, now: noon, calendar: cal), true)
     expect("digest: not while quiet", QuietDigest.catchUp(held: ["1|x"], quiet: q, now: night, calendar: cal), false)
     expect("digest: nothing held", QuietDigest.catchUp(held: [], quiet: q, now: noon, calendar: cal), false)
+    let dueAt = noon.timeIntervalSince1970 - 3600
+    expect("digest: due while awake, slept later: not again", QuietDigest.catchUp(held: ["1|x"], quiet: q, due: dueAt, sleptAt: dueAt + 60, now: noon, calendar: cal), false)
+    expect("digest: due in sleep: made up", QuietDigest.catchUp(held: ["1|x"], quiet: q, due: dueAt, sleptAt: dueAt - 60, now: noon, calendar: cal), true)
 
     // Speech queue.
     var sq = SpeechQueue(); sq.limit = 3
@@ -168,6 +179,9 @@ import AppKit
     expect("R37: English ordinals", [1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 111].map(JournalStats.ordinal),
            ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "111th"])
     expect("R37: one PR merged is singular", DoneTodayText.merged(1), L("1 PR merged", "1 PR gemergt"))
+    let claude = (try? JSONDecoder().decode([DesktopSessionsSnapshot.ClaudeAccount].self, from: Data(#"[{"id":"a","label":"Work","active":true},{"id":"b","label":"Home","active":false}]"#.utf8))) ?? []
+    expect("done today: another account is named, the signed-in and an unknown one open",
+           ["a", "b", "c"].map { DesktopSessionsText.accountToSwitchTo($0, in: claude) ?? "open" }, ["open", "Home", "open"])
 
     // Task triggers.
     let tasks: [(id: String, repo: String, on: Bool)] = [("a", "Me/App", true), ("b", "me/other", true), ("c", "me/app", false)]

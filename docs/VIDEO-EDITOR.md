@@ -81,7 +81,10 @@ another clip, measured on a few pictures of each; it is one step to undo and the
 
 **Subtitles** are made from what is said in the cut with Apple's speech recognition. If this Mac cannot recognise the
 language itself, the editor asks before it sends the sound to Apple. You can change the text and the times, pick a
-style (outlined, on a box, word by word), show them in the video or not, and save an `.srt` file.
+style (outlined, on a box, word by word), a position (bottom, above the app overlays, middle) and a size, show them
+in the video or not, and save an `.srt` file. In an upright 9:16 video they stand above the app overlays unless you
+choose otherwise. **Line at the playhead** adds a
+line of two seconds for words the recognition missed.
 
 The subtitles also have a row on the timeline: click a line to go there and to it in the panel, drag it to move it, or
 drag its ends to change when it starts and ends.
@@ -116,11 +119,12 @@ Save writes the same file. Fields the editor does not know stay.
 
 | In the file | What |
 | --- | --- |
-| `cuts` | The clips: source, in, out, speed, layer, volume, fades, transitions, `transform` |
+| `cuts` | The clips: source, in, out, speed, layer, transitions, `transform` |
 | `audio` or `music`, `audio.narration` | Music and narration |
-| `subtitles` | The subtitle lines and whether they are in the picture |
+| `metadata.subtitles` | The subtitle lines, their style and whether they are in the picture |
 | `metadata.resolution`, `metadata.fps` | Format and frame rate |
-| `metadata.look` | Per clip id what OpenMontage's schema has no field for: colour, background, face following, end of a slow zoom, noise removal |
+| `metadata.look` | Per clip id what OpenMontage's schema has no field for: volume, fades, colour, background, face following, end of a slow zoom, noise removal |
+| `metadata.voice_level_db` | The level clip sound is brought to |
 | `metadata.markers` | Markers |
 | `metadata.clips_set_aside` | Clips set aside; they are not in `cuts`, so no renderer plays them |
 

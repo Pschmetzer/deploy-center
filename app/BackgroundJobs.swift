@@ -33,13 +33,15 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         switch name {
         case "deploy-every", "deploy-daily", "prepare", "autoship", "speed", "loadguard", "guard", "env-diff":
             return (0, L("Deploy", "Deploy"))
+        case let n where n.hasPrefix("deploy-daily-"):
+            return (0, L("Deploy", "Deploy"))
         case "prs", "prs-cloud", "autofix", "autofix-persist":
             return (1, L("Pull requests and fixes", "Pull Requests und Fixes"))
         case "repos", "repos-clean", "rescue", "clean", "clean-worktrees", "disk", "disk-daily", "settings-backup":
             return (2, L("Cleanup and backup", "Aufräumen und Sichern"))
-        case "morning", "evening", "nightly", "tasks", "perf", "warn-archive":
+        case "morning", "evening", "nightly", "tasks", "perf", "warn-archive", "night-queue", "logins-watch", "balances-watch":
             return (3, L("Reports and checks", "Berichte und Prüfungen"))
-        case "cloud-move", "opus-saver", "claude-auto", "idle-archive", "wake", "codex":
+        case "cloud-move", "opus-saver", "claude-auto", "idle-archive", "wake", "codex", "dispatch":
             return (4, "Claude")
         default:
             return (5, L("Other", "Weitere"))
@@ -90,6 +92,13 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "env-diff": return L("Before a deploy: name differing production and preview variables", "Vor dem Deploy: abweichende Production- und Preview-Variablen nennen")
         case "warn-archive": return L("Warn when auto-archive is off in a Claude account", "Warnen, wenn Auto-Archiv in einem Claude-Konto aus ist")
         case "settings-backup": return L("Back up the settings every day", "Einstellungen täglich sichern")
+        case "dispatch": return L("Hand out backlog items to Claude sessions", "Aufgaben aus dem Backlog an Claude-Sitzungen verteilen")
+        case "night-queue": return L("Night queue (queued tasks at full load)", "Nacht-Warteschlange (Aufgaben mit voller Last)")
+        case "logins-watch": return L("Warn before a sign-in runs out", "Warnen, bevor eine Anmeldung abläuft")
+        case "balances-watch": return L("Warn when credit runs low", "Warnen, wenn Guthaben knapp wird")
+        case let n where n.hasPrefix("deploy-daily-"):
+            let own = String(n.dropFirst("deploy-daily-".count))
+            return L("Daily deploy “\(own)”", "Täglicher Deploy „\(own)“")
         default: return what ?? name
         }
     }
@@ -107,13 +116,13 @@ enum AutoDeployChoice: Hashable {
         return dailyAt == nil ? .off : .daily
     }
 
-    /// The words after `deploys` for this choice; nil for daily without a valid time.
-    func args(at: String, skipFailed: Bool) -> [String] {
-        let extra = skipFailed ? ["--skip-failed"] : []
+    /// The words after `deploys` for this choice. `options` and `weekdays` are those of the schedule that runs, also
+    /// the ones set in the terminal (--only, --max ...): a new time or interval that dropped one would deploy more.
+    func args(at: String, options: [String] = [], weekdays: Bool = false) -> [String] {
         switch self {
         case .off: return ["schedule", "off"]
-        case .every(let m): return ["schedule", "every", m % 60 == 0 ? "\(m / 60)h" : "\(m)m"] + extra
-        case .daily: return ["schedule", "daily", at] + extra
+        case .every(let m): return ["schedule", "every", m % 60 == 0 ? "\(m / 60)h" : "\(m)m"] + options
+        case .daily: return ["schedule", "daily", at] + (weekdays ? ["--weekdays"] : []) + options
         }
     }
 }
@@ -167,6 +176,15 @@ struct ScheduleStatus: Decodable {
     let args: [String]?
     let scheduled: Bool?
     let every: Every?
+    var weekdays: Bool? = nil
+
+    /// The options of the schedule that runs (the interval's when one is set, else the daily one's), with `flag`
+    /// switched on or off when one is named.
+    func options(set flag: String? = nil, on: Bool = false) -> [String] {
+        let now = (every?.minutes != nil ? every?.args : args) ?? []
+        guard let flag else { return now }
+        return now.filter { $0 != flag } + (on ? [flag] : [])
+    }
 }
 
 struct AutoDeploySettings: View {
@@ -183,7 +201,7 @@ struct AutoDeploySettings: View {
         guard let m = status?.every?.minutes, !AutoDeployChoice.intervals.contains(m) else { return nil }
         return m
     }
-    private var skipFailed: Bool { ((status?.every?.minutes != nil ? status?.every?.args : status?.args) ?? []).contains("--skip-failed") }
+    private func has(_ flag: String) -> Bool { status?.options().contains(flag) ?? false }
 
     var body: some View {
         Section {
@@ -201,7 +219,7 @@ struct AutoDeploySettings: View {
             } else {
                 Picker(L("Deploy changes automatically", "Änderungen automatisch deployen"), selection: Binding(
                     get: { choice },
-                    set: { c in Task { await apply(c, skipFailed: skipFailed) } })) {
+                    set: { c in Task { await apply(c) } })) {
                     Text(L("Off", "Aus")).tag(AutoDeployChoice.off)
                     ForEach(AutoDeployChoice.intervals, id: \.self) { m in
                         Text(m % 60 == 0 ? L("Every \(m / 60) h", "Alle \(m / 60) Std.") : L("Every \(m) minutes", "Alle \(m) Minuten")).tag(AutoDeployChoice.every(m))
@@ -219,14 +237,20 @@ struct AutoDeploySettings: View {
                             // Waits for the typing or arrow keys to stop: one `schedule daily` call, not one per minute.
                             timeSave = Task {
                                 try? await Task.sleep(for: .seconds(1))
-                                if !Task.isCancelled { await apply(.daily, skipFailed: skipFailed) }
+                                if !Task.isCancelled { await apply(.daily) }
                             }
                         }
                 }
                 Toggle(L("Leave out projects whose last build failed at the same commit", "Projekte auslassen, deren letzter Build am selben Commit fehlschlug"), isOn: Binding(
-                    get: { skipFailed },
-                    set: { on in Task { await apply(choice, skipFailed: on) } }))
+                    get: { has("--skip-failed") },
+                    set: { on in Task { await apply(choice, set: "--skip-failed", on: on) } }))
                     .disabled(choice == .off)
+                Toggle(L("Only what a rule allows", "Nur was eine Regel freigibt"), isOn: Binding(
+                    get: { has("--by-rules") },
+                    set: { on in Task { await apply(choice, set: "--by-rules", on: on) } }))
+                    .disabled(choice == .off)
+                    .help(L("Only projects that a \"deploy it\" rule under Rules matches (--by-rules). With no rule switched on, nothing is deployed.",
+                            "Nur Projekte, auf die unter Regeln eine Regel „deployen“ passt (--by-rules). Ist keine Regel eingeschaltet, wird nichts deployt."))
             }
             if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
         } header: {
@@ -244,10 +268,10 @@ struct AutoDeploySettings: View {
         } catch { readError = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
     }
 
-    /// Turning it on deploys without asking from then on: the owner check and a question first. Off, and a change while
-    /// it is on (another interval, another time), never ask.
-    private func apply(_ c: AutoDeployChoice, skipFailed: Bool) async {
-        if c != .off && choice == .off {
+    /// Turning it on deploys without asking from then on: the owner check and a question first, and again when the
+    /// limit to the rules goes. Off, and any other change while it is on (another interval, another time), never ask.
+    private func apply(_ c: AutoDeployChoice, set flag: String? = nil, on: Bool = false) async {
+        if c != .off && (choice == .off || (flag == "--by-rules" && !on)) {
             guard await OwnerCheck.confirm(L("deploy changes automatically", "Änderungen automatisch deployen")) else { return }
             guard SafeAlert.confirm(L("Deploy by itself from now on?", "Ab jetzt selbst deployen?"),
                                     L("Every project with new commits is deployed to production at these times without asking again. Switch it off here at any time.",
@@ -256,7 +280,12 @@ struct AutoDeploySettings: View {
         }
         busy = true; defer { busy = false }
         do {
-            let out = try await Tool.run(c.args(at: Self.text(dailyTime), skipFailed: skipFailed), timeout: 60)
+            // Read right before writing: the terminal may have changed the options since this view loaded. When they
+            // cannot be read, nothing is written.
+            var now: ScheduleStatus?
+            if c != .off { now = try await Tool.json(["schedule", "status", "--json"], as: ScheduleStatus.self, timeout: 30) }
+            let out = try await Tool.run(c.args(at: Self.text(dailyTime), options: now?.options(set: flag, on: on) ?? [],
+                                                weekdays: now?.weekdays ?? false), timeout: 60)
             message = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
         } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
         await reload()

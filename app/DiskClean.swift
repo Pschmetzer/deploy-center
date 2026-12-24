@@ -149,7 +149,7 @@ struct DiskCleanView: View {
                         DisclosureGroup {
                             ForEach(Array(row.items.enumerated()), id: \.offset) { _, i in
                                 HStack {
-                                    Text(Demo.path(DiskMapText.short(i.path))).font(.callout).lineLimit(1).truncationMode(.middle).help(Demo.text(i.what))
+                                    Text(DiskMapText.short(i.path)).font(.callout).lineLimit(1).truncationMode(.middle).help(Demo.text(i.what))
                                     Spacer()
                                     Text(i.sizeUnknown == true ? DiskText.unknown : Self.gb(i.kb)).monospacedDigit()
                                     Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: i.path)]) } label: { Image(systemName: "magnifyingglass") }

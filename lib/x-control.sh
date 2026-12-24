@@ -575,7 +575,7 @@ x_control_main() {
       [ "$stop" = 1 ] && [ -z "$text" ] && text="Please stop here."
       control_send "$id" "$([ "$stop" = 1 ] && echo stop || echo note)" "$text"
       if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" --argjson stop "$([ "$stop" = 1 ] && echo true || echo false)" '{session: $s, queued: true, stop: $stop}'
-      else echo "Queued for ${id:0:8}: the session reads it at its next step (after a tool call, before the next one when it is a stop, or when it ends its turn)."; fi
+      else echo "Queued for ${id:0:8}: the session reads it at its next step (after a tool call, before the next one when it is a stop, or when it ends its turn). A session that waits for you reads it only once you type something in its terminal."; fi
       ;;
     abort)
       all="$(control_rows)"

@@ -135,11 +135,16 @@ struct CapturedCover: View {
                 }
                 .accessibilityElement(children: .combine)
                 // For a presentation: on purpose and after Face ID, or with made-up projects (IDEEN-74 ui 1624, 1628).
-                Button(L("Show for this recording …", "Für diese Aufnahme zeigen …")) {
-                    Task { if await store.authenticate(L("Show the projects while the screen is recorded", "Projekte während der Aufnahme zeigen")) { store.showWhileCaptured = true } }
+                if ManagedConfig.current.screenshotGuard(user: false) {
+                    Label(L("Blocked by your organization", "Von deiner Organisation gesperrt"), systemImage: "lock.shield")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    Button(L("Show for this recording …", "Für diese Aufnahme zeigen …")) {
+                        Task { if await store.authenticate(L("Show the projects while the screen is recorded", "Projekte während der Aufnahme zeigen")) { store.showWhileCaptured = true } }
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
-                Button(L("Switch to the demo", "Zur Demo wechseln")) { store.demo = true }
+                if ManagedConfig.current.refusal(.demoMode) == nil { Button(L("Switch to the demo", "Zur Demo wechseln")) { store.demo = true } }
             }
             .padding()
         }
@@ -232,8 +237,8 @@ struct Welcome: View {
                     Label(L("Or add a Vercel token or a Render API key. Keys go only to Vercel, Render and GitHub and stay in the keychain.",
                             "Oder füge ein Vercel-Token oder einen Render-API-Key hinzu. Schlüssel gehen nur an Vercel, Render und GitHub und bleiben im Schlüsselbund."),
                           systemImage: "key")
-                    Label(L("A GitHub token is optional; private repos need it for their commits and pull requests.",
-                            "Ein GitHub-Token ist optional; private Repos brauchen es für ihre Commits und Pull Requests."), systemImage: "arrow.triangle.branch")
+                    Label(L("A GitHub token is optional; private repos need it for their commits, pull requests and deploys.",
+                            "Ein GitHub-Token ist optional; private Repos brauchen es für Commits, Pull Requests und Deploys."), systemImage: "arrow.triangle.branch")
                     Text(L("When you create the Vercel token, pick the team whose projects you want to see. A Render API key sees every workspace of its account.",
                            "Wähle beim Anlegen des Vercel-Tokens das Team, dessen Projekte du sehen willst. Ein Render-API-Key sieht alle Arbeitsbereiche seines Kontos."))
                         .font(.footnote)
