@@ -57,6 +57,7 @@ has "text: stale" "$o" "feat/old  3 commits not merged, last commit 181 days ago
 has "text: the GitHub page" "$o" "https://github.com/acme/shop/branches/stale"
 has "text: nothing deleted" "$o" "Nothing was deleted"
 has "markdown" "$(run 0 --markdown)" '| acme/shop | `feat/old` | 3 ahead | 181 days ago |'
+has "markdown: a repo not read is named" "$(run 0 --markdown)" 'Not readable: acme/gone'
 run 1 --days x >/dev/null 2>&1; expect "a bad --days" "$?" "2"
 run 1 --repo x >/dev/null 2>&1; expect "a bad --repo" "$?" "2"
 expect "no deleting call was made" "$(grep -ci 'delete\|refs' "$GH_LOG")" "0"

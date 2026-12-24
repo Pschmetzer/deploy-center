@@ -9,6 +9,7 @@ cat > "$tmp/bin/gh" <<'G'
 #!/bin/bash
 u="$2"; [ "$u" = --paginate ] && u="$3"
 echo "$u" >> "$GH_LOG"
+case "$u" in */check-runs*) [ -z "$BP_NOREAD" ] || { echo "rate limit" >&2; exit 1; } ;; esac
 case "$u" in
   repos/acme/shop/pulls\?*) cat <<'J'
 {"number":12,"title":"Bump lodash from 4.17.20 to 4.17.21","bot":"dependabot[bot]","created":"2026-10-01T10:00:00Z","draft":false,"url":"https://github.com/acme/shop/pull/12","sha":"aaaaaaa1"}
@@ -22,7 +23,7 @@ J
   repos/acme/shop/commits/bbbbbbb2/*) printf 'success\nfailure\n' ;;
   repos/acme/shop/commits/ccccccc3/*) printf 'in_progress\n' ;;
   repos/acme/api/commits/ddddddd4/check-runs*) : ;;
-  repos/acme/api/commits/ddddddd4/status) [ -n "$BP_STATUS" ] && echo "$BP_STATUS" ;;
+  repos/acme/api/commits/ddddddd4/status*) [ -n "$BP_STATUS" ] && echo "$BP_STATUS" ;;
   *) echo 'Not Found' >&2; exit 1 ;;
 esac
 G
@@ -48,6 +49,8 @@ expect "unreadable and without a repo" "$(jq -c '[.unreadable, .noRepo]' <<<"$j"
 expect "always exit 0" "$rc" "0"
 expect "each repo's pull requests read once" "$(grep -c '^repos/acme/shop/pulls' "$GH_LOG")" "1"
 expect "a failing commit status counts" "$(BP_STATUS=error run 1 | jq -r '.repos[1].prs[0].ci')" "failing"
+expect "check runs not read: not green" "$(BP_NOREAD=1 run 1 | jq -c '[.green, .repos[0].prs[0].ci]')" '[0,"unknown"]'
+expect "check runs not read: a failing status still counts" "$(BP_NOREAD=1 BP_STATUS=error run 1 | jq -r '.repos[1].prs[0].ci')" "failing"
 expect "--stale 0" "$(run 1 --stale 0 | jq .stale)" "3"
 expect "bp_ci" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; bp_ci "$(printf "success\nneutral\n")"; bp_ci ""; bp_ci "$(printf "SUCCESS\ncancelled\n")"; bp_ci error' | tr '\n' ' ')" "green none failing failing "
 o="$(run 0)"

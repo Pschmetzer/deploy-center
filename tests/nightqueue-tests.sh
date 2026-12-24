@@ -100,6 +100,12 @@ has "remove: unknown id" "$(d remove q1)" "No queued run"
 d clear --done >/dev/null
 expect "clear --done" "$(q '.jobs | length')" "0"
 
+# --- a long log: the fix order keeps its end, inside one fence (a made-up log) ---
+big="$tmp/big.log"; for i in $(seq 1 120); do printf '%0390d\n' "$i"; done > "$big"; printf '```\nTHE REAL ERROR\n' >> "$big"
+DEPLOYS_LIB=1 bash -c '. ./deploys; nq_fix_order "{\"id\":\"qbig\",\"dir\":\"/nowhere\",\"name\":\"big\",\"cmd\":[\"a\"],\"rc\":1}" "$1"' _ "$big" >/dev/null
+bf="$DEPLOYS_CONFIG/night-queue/fixes/qbig.md"
+expect "long log: the error is inside what the task keeps" "$(head -c 19000 "$bf" | grep -c 'THE REAL ERROR')" "1"
+expect "long log: a fence in the log does not close the block" "$(grep -c '^```' "$bf")" "2"
 echo
 [ "$fails" = 0 ] && echo "nightqueue: all passed" || echo "nightqueue: $fails failed"
 [ "$fails" = 0 ]

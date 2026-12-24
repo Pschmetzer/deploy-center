@@ -64,6 +64,11 @@ expect "on --all" "$(jq -c '[.tasks[] | select(.id | startswith("nt-")) | .on]' 
 run off acme/blog >/dev/null
 expect "off: one repo" "$(jq -c '[.tasks[] | select(.id | startswith("nt-")) | .on]' "$f")" "[false,true,true]"
 
+# --- a host that cannot be read must not keep a test running ---
+( ng_projects() { [ -z "${NG_STRICT:-}" ] || return 1; echo '[]'; }; x_nightly_tests_main off acme/docs ) >/dev/null 2>&1
+expect "off with an unreadable host" "$(jq -c '[.tasks[] | select(.id == "nt-acme-docs") | .on]' "$f")" "[false]"
+run on acme/docs >/dev/null
+
 # --- a repo that leaves the list loses its task; the window moves the times ---
 ng_set --arg r acme/shop '.skip = [$r]'
 run sync >/dev/null
