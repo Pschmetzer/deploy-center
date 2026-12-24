@@ -98,7 +98,8 @@ struct NewCloudSessionView: View {
     @AppStorage("newCloudSessionRepo") private var repo = ""
     @State private var repos: [String] = []
     @State private var account = ""
-    @State private var text = ""
+    /// Kept until the session started: Esc or Cancel must not lose a long task list.
+    @AppStorage("newCloudSessionDraft") private var text = ""
     @State private var signedIn: [ClaudeProfile] = []
     @State private var loaded = false
     @State private var loadFailed: [String] = []
@@ -188,6 +189,7 @@ struct NewCloudSessionView: View {
             try NewCloudSession.launch(repo: repo, accounts: [account], prompt: NewCloudSession.prompt(tasks))
             var u = used; u[account] = Date().timeIntervalSince1970
             UserDefaults.standard.set(u, forKey: Self.usedKey)
+            text = ""
             dismiss()
         } catch {
             failure = L("Could not start: ", "Start fehlgeschlagen: ") + error.localizedDescription
