@@ -128,7 +128,6 @@ fi
 # Too old to hand over: a message Deploy Center wrote by itself after an hour; a stop after an hour when it would go
 # out with a new prompt (what it should stop is long over), and after a day in any case. What the user typed is kept
 # and says how old it is. A message without "at" counts as new.
-# shellcheck disable=SC2016  # $now and $ev are jq's
 agedef='def age: if (.at | type) == "number" then $now - .at else 0 end;
   def stale: if .from == "auto" then age > 3600
     elif .kind == "stop" then age > 86400 or ($ev == "UserPromptSubmit" and age > 3600) else false end;
@@ -146,7 +145,6 @@ esac
 # Claim the file first, so two hooks of one session never hand the same message over twice.
 claim="$box.$$"
 mv -f "$box" "$claim" 2>/dev/null || exit 0
-# shellcheck disable=SC2016  # $w is jq's
 text="$(jqbox '[.[] | select(stale | not) | written as $w | (.text // "") | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; " ") | .[0:2000]
   | select(length > 0) | $w + .] | join("\n- ")' "$claim")"
 old="$(jqbox '[.[] | select(stale) | written + (.text // "")] | join("; ")' "$claim")"

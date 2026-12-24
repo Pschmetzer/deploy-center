@@ -97,7 +97,6 @@ disk_idle_refs() {  # disk_idle_refs <scan file> <names file>
 
 # One folder, walked once: sizes, the newest file, the class of every file, the checkpoints and duplicates, the
 # level (green, yellow, or redmodel: nothing to drop but weights with no other copy) and the plan. JSON on stdout.
-# shellcheck disable=SC2016
 DISK_IDLE_PL='
 use strict; use warnings; use File::Find (); use JSON::PP ();
 my ($unit, $index, $samef) = @ARGV; my $MB = 1048576;

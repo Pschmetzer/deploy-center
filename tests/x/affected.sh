@@ -117,7 +117,6 @@ run >/dev/null 2>&1; expect "no package: exit 2" "$?" 2
 run 'a b' >/dev/null 2>&1; expect "not a package name: exit 2" "$?" 2
 
 # lockfiles 6 and 5 of pnpm
-# shellcheck disable=SC2016
 pn() { ( export DEPLOYS_LIB=1; . ./deploys; set +e; affected_pnpm "$1" . <<<"$2" | jq -r 'map("\(.version):\(.direct)") | join(" ")' ); }
 expect "pnpm 6" "$(pn left-pad "lockfileVersion: '6.0'
 
