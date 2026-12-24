@@ -207,6 +207,9 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   out="$(DEPLOYS_FORCE_REASON="outage" gate)"; rc=$?
   expect "broken file, no good copy: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.rule)"')" "0:forced unreadable"
 
+  out="$(forced=1; force_reason="outage"; gate)"; rc=$?
+  expect "broken file, no good copy: --force of vercel deploy and promote goes past it too" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r .reason)" "0:outage"
+
   # "roles": a viewer is refused like an observer, by require_write and by the gate; --force does not help.
   teams() { api "user/teams?per_page=100" "$1"; rm -f "$DEPLOYS_CONFIG/team-cache/teams-"* "$DEPLOYS_CONFIG/team-cache/eff."*; }
   write() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; (require_write "deploy web") 2>&1; }
@@ -231,6 +234,13 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   expect "roles: a deployer in another file is no observer everywhere" "$rc" "0"
   out="$(gate)"; rc=$?
   expect "roles: but a viewer for the projects of this file" "$rc:$(echo "$out" | grep -c 'Deploying web is refused')" "1:1"
+  back() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; (args=("$@"); require_write "$1 $2") 2>&1; }
+  out="$(back rollback vercel:web)"; rc=$?
+  expect "roles: and may not roll them back" "$rc:$(echo "$out" | grep -c 'viewer by "roles" in the deploy-center.json of web')" "1:1"
+  out="$(back vercel rollback web)"; rc=$?
+  expect "roles: nor with vercel rollback" "$rc" "1"
+  out="$(back rollback api)"; rc=$?
+  expect "roles: another project's rollback is not held" "$rc" "0"
   echo acme/shop > "$DEPLOYS_CONFIG/team-repos"; rm -rf "$FIX/files/acme/tools" "$DEPLOYS_CONFIG/team-cache"
 
   # A window exception of the team file opens the deploy gate, as on the iPhone; it never lifts a freeze.

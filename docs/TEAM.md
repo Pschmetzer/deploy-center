@@ -536,7 +536,7 @@ A member of a `breakGlassTeams` team may break glass too. Observers are viewers 
 
 The iPhone app and the Mac (`deploys`) both apply these roles. On the Mac a viewer is in observer mode: everything that
 changes something is refused, also with `--force`, and written to the journal. With more than one team file that has
-`roles`, a viewer in every one of them is an observer; a viewer in the file of one project cannot deploy that project.
+`roles`, a viewer in every one of them is an observer; a viewer in the file of one project cannot deploy, cancel or roll back that project.
 Without `breakGlassTeams`, whoever may deploy may also `--force`.
 
 ### Why each point of `deploys org-hygiene`

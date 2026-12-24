@@ -7,16 +7,17 @@
 # limit, no access) leaves approvals, observers and freezes unknown: refused; --force goes past it, journaled. Counted are
 # the repo of the project and the repos named on this Mac (team add, overrides.json). A gh never signed in is no team setup.
 team_unread_gate() {
-  local mine why
+  local mine why said="${DEPLOYS_FORCE_REASON:-}"
+  [ -n "$said" ] || [ "${forced:-}" != 1 ] || said="${force_reason:-}"   # deploys vercel deploy / promote --force "why"
   mine="$({ printf '%s\n' "$3"; cat "$TEAM_REPOS" 2>/dev/null; jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null; } \
     | jq -Rsc 'split("\n") | map(select(. != "") | ascii_downcase)')"
   why="$(jq -r --arg p "$2" --argjson mine "$mine" '($mine + [.projects[$p].repo.value // empty | ascii_downcase]) as $m
     | [.sources[] | select((.found | not) and .error != null and (.error | contains("gh is not signed in") | not)
         and (.repo | ascii_downcase | IN($m[]))) | "\(.repo): \(.error)"] | join("; ")' <<< "$4")"
   [ -n "$why" ] || return 0
-  [ -n "${DEPLOYS_FORCE_REASON:-}" ] || die "$2 is not deployed: the shared deploy-center.json cannot be read and there is no good copy ($why), so its approvals, observers and freezes are unknown. Fix it (deploys team doctor), or: --force \"why\""
-  team_journal "$(jq -nc --arg p "$2" --arg pl "$1" --arg w "$why" --arg why "$DEPLOYS_FORCE_REASON" '{kind:"forced", project:$p, platform:$pl, rule:"unreadable", held:$w, reason:$why}')"
-  echo "$2: the shared deploy-center.json cannot be read ($why); deploying anyway (--force: $DEPLOYS_FORCE_REASON)." >&2
+  [ -n "$said" ] || die "$2 is not deployed: the shared deploy-center.json cannot be read and there is no good copy ($why), so its approvals, observers and freezes are unknown. Fix it (deploys team doctor), or: --force \"why\""
+  team_journal "$(jq -nc --arg p "$2" --arg pl "$1" --arg w "$why" --arg why "$said" '{kind:"forced", project:$p, platform:$pl, rule:"unreadable", held:$w, reason:$why}')"
+  echo "$2: the shared deploy-center.json cannot be read ($why); deploying anyway (--force: $said)." >&2
 }
 
 # team_live_deploy <platform> <project>: the production deploy the host serves now, as {sha, at (epoch seconds)}. Fails

@@ -515,13 +515,19 @@ team_ignored() { team_effective | jq -c '[.projects | to_entries[] | select(.val
 
 # Observer by the shared lists or "roles" (cache only, no network): prints where it comes from, or nothing. With no login
 # known yet, or a viewer by the saved teams, gh is asked once (team_me and identity_teams keep the answer).
+# rollback and cancel do not pass team_gate, so a viewer of the named project's file is stopped here (args: deploys' own).
 team_observer_from() {
-  local r f='select(.readonly.value and .readonly.source == "team") | .readonly.from'
-  r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r "$f" 2>/dev/null || true)"
+  local r p="" f='if .readonly.value and .readonly.source == "team" then .readonly.from elif (.viewerIn // [] | index($p)) != null then "viewer by \"roles\" in the deploy-center.json of \($p)" else empty end'
+  case "${args[0]:-} ${args[1]:-}" in
+    "vercel rollback"|"vercel cancel"|"render rollback"|"render cancel") p="${args[2]:-}" ;;
+    "rollback "*|"cancel "*) p="${args[1]:-}" ;;
+  esac
+  p="${p#*:}"
+  r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r --arg p "$p" "$f" 2>/dev/null || true)"
   case "$r" in *"cannot tell who you are"*|viewer*)
     identity_teams "$(team_me 2>/dev/null)" >/dev/null 2>&1 || true
     team_eff_forget
-    r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r "$f" 2>/dev/null || true)" ;;
+    r="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r --arg p "$p" "$f" 2>/dev/null || true)" ;;
   esac
   printf '%s' "$r"
 }
