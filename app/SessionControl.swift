@@ -718,7 +718,7 @@ enum SessionControlText {
         if s.state == "waiting" {
             return L("The session waits for you: it reads the message only once you type there.", "Die Sitzung wartet auf dich: Sie liest die Nachricht erst, wenn du dort tippst.")
         }
-        pendingStale(s) ? L("Unread for over 10 minutes: the session takes no step. It reads the message at its next one.",
+        return pendingStale(s) ? L("Unread for over 10 minutes: the session takes no step. It reads the message at its next one.",
                             "Seit über 10 Minuten ungelesen: die Sitzung macht keinen Schritt. Sie liest die Nachricht beim nächsten.")
                         : L("The session reads the message at its next step.", "Die Sitzung liest die Nachricht beim nächsten Schritt.")
     }
