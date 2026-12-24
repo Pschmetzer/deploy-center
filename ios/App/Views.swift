@@ -111,7 +111,8 @@ struct RootView: View {
         return true
     }
     private func blockedText(_ p: PhoneProject) -> String {
-        "\(p.shownName): " + (p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline)
+        "\(p.shownName): " + (Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil)
+                              ?? p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline)
                               ?? L("It cannot be deployed from here.", "Es lässt sich hier nicht deployen."))
     }
 

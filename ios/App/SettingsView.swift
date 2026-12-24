@@ -45,6 +45,7 @@ struct SettingsView: View {
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("typeToConfirm") var typeToConfirm = false
     @AppStorage("holdToConfirm") var holdToConfirm = false
+    @AppStorage(Roles.localKey) var roleLocal = ""
     @AppStorage("showTips") var showTips = true
     @AppStorage("costLine") var costLine = false
     @AppStorage(QuietHours.onKey) var quietOn = false

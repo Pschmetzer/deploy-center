@@ -364,6 +364,7 @@ struct ProjectList: View {
             ClientOverview(store: store, query: $query)
             ClientLockRow(store: store, search: search)
             WallModeOffer()
+            ObserverLine()
             AutopilotCard(store: store) { query = "is:pr" }
         }
         deployAll(shown)

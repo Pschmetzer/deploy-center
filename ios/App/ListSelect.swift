@@ -36,6 +36,9 @@ struct SelectProjectsView: View {
             Group {
                 if store.projects.isEmpty {
                     ContentUnavailableView(L("No projects to select.", "Keine Projekte zum Auswählen."), systemImage: "checklist")
+                } else if !Roles.current().may(.deploy) {
+                    ContentUnavailableView(L("No projects with the right to deploy", "Keine Projekte mit Deploy-Recht"), systemImage: "eye",
+                                           description: Text(Roles.header(Roles.current())))
                 } else {
                     List(selection: $chosen) {
                         // The main list's groups and order: projects are where one knows them.

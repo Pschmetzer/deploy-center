@@ -18,7 +18,7 @@ struct DetailActionSection: View {
 
     /// A build of this project runs and can be stopped from here.
     static func canCancel(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
-        DetailStatus.canCancel(buildId: store.buildId(p), building: p.building, running: store.running[p.key])
+        Roles.current().may(.cancel) && DetailStatus.canCancel(buildId: store.buildId(p), building: p.building, running: store.running[p.key])
     }
 
     var body: some View {
@@ -27,6 +27,15 @@ struct DetailActionSection: View {
         // Known once it was looked up; not shown any more after something else went live.
         let target = asks.found[p.key].flatMap { $0.live == p.liveId ? DetailStatus.rollbackLabel($0.target) : nil }
         let deployOff = p.deployBlocked(running: busy, offline: store.offline)
+        // An observer gets no buttons at all, only why.
+        let observer = Roles.current().role == .viewer
+        if observer {
+            Section {
+                Label(Roles.header(Roles.current()), systemImage: "eye")
+            } footer: {
+                Text(L("Look only: no deploy, rollback or cancel from this iPhone.", "Nur ansehen: Von diesem iPhone kein Deploy, Zurückrollen oder Abbrechen."))
+            }
+        } else {
         Section {
             // Deploy and roll back keep their place, whatever else the project offers.
             Button {
@@ -83,8 +92,9 @@ struct DetailActionSection: View {
                 }
             }
         }
+        }
         // Pausing and restarting touch what is live: apart from Deploy, so a slip does not hit them.
-        if p.provider == .render {
+        if p.provider == .render && !observer {
             Section {
                 ForEach(p.paused ? [RenderAction.resume] : [.restart, .suspend], id: \.self) { a in
                     Button(role: a == .suspend ? .destructive : nil) { renderAction = a } label: { Label(a.title, systemImage: a.icon) }

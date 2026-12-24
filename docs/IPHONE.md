@@ -230,6 +230,8 @@ The phone knows six roles: Observer (looks only), Emergency (rolls back and canc
 manager (production, one project at a time), Deployer (everything but the policy) and Admin. Today the role comes from
 your organization's MDM (`role`: `viewer`, `deployer` or `admin`); without one the phone deploys as before. Every deploy,
 rollback, cancel and Render service action asks it before Face ID, and a refusal says which role and where it came from.
+In Settings you can also make this iPhone look only ("Look only (observer)"): on at once, off again only after Face ID.
+The buttons are gone, and a line above the list says so.
 When the phone reads `deploy-center.json` and offers a role in its settings, the strictest of them will win: each can
 only take rights away.
 
