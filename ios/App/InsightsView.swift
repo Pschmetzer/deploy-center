@@ -17,6 +17,7 @@ struct InsightsView: View {
     /// Every project's history, read from the disk once (and on pull to refresh), not on every redraw.
     @State private var histories: [String: [DeployRecord]] = [:]
     @State private var gradeInfo = false
+    @State private var reportPage = false
 
     init(store: PhoneStore) {
         self.store = store
@@ -125,6 +126,10 @@ struct InsightsView: View {
                 }
             } else {
                 InsightsCalendar(store: store, histories: histories, month: $month)
+                Section {
+                    Button { reportPage = true } label: { Label(L("Deploy report …", "Deploy-Bericht …"), systemImage: "doc.text") }
+                        .sheet(isPresented: $reportPage) { ReportView(store: store) }
+                }
                 Section {
                     let total = review.deploys + review.failures
                     Text(L("Live: \(review.deploys), failed: \(review.failures)", "Live: \(review.deploys), fehlgeschlagen: \(review.failures)")

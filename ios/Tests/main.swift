@@ -1468,6 +1468,18 @@ runKeyPolicyTests()
 runChangeWindowTests()
 runChangeLogTests()
 runReportTests(fixtures: fixture("").path)
+do {
+    let t = Date(timeIntervalSince1970: 1_800_000_000)
+    let lines = ReportData.deploys(project: "shop-web", platform: "Vercel", records: [
+        DeployRecord(id: "a", state: "READY", at: t, finishedAt: t.addingTimeInterval(90), title: "Cart"),
+        DeployRecord(id: "b", state: "ERROR", at: t.addingTimeInterval(200)),
+        DeployRecord(id: "c", state: "BUILDING", at: t.addingTimeInterval(300)),
+        DeployRecord(id: "d", state: "CANCELED", at: t.addingTimeInterval(400)),
+    ])
+    check(lines.map(\.failed) == [false, true] && lines[0].seconds == 90 && lines[0].at == t.addingTimeInterval(90) && lines[1].seconds == nil,
+          "report data: live and failed deploys count, running and cancelled ones do not")
+    check(ReportData.spokenWeek(lines, now: t.addingTimeInterval(3600), zone: TimeZone(identifier: "UTC")!) == "This week: 1 deploy, 1 failed.", "report data: the spoken week")
+}
 runCostTests(fixtures: fixture("").path)
 runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
