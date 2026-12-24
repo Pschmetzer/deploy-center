@@ -131,9 +131,14 @@ extension Store {
     /// so everything else is asked again with GET, which decides.
     nonisolated static func headSettles(code: Int?) -> Bool { code.map { $0 < 400 } ?? false }
 
+    /// Tests: what an address answers instead of the network, and the wait between two questions.
+    nonisolated(unsafe) static var probeFake: (@Sendable (URL) -> Int)?
+    nonisolated(unsafe) static var siteNanos: UInt64?
+
     /// The HTTP status of an address (nil when nothing answered) and where the redirects ended. `light` asks with HEAD
     /// first: page view counters do not count it (the watch asks every minute).
     nonisolated private static func probe(_ url: URL, timeout: TimeInterval, light: Bool = false) async -> (code: Int?, final: URL?) {
+        if let fake = probeFake { return (fake(url), url) }
         if light {
             let head = await probe(url, timeout: timeout, method: "HEAD")
             if headSettles(code: head.code) { return head }
@@ -291,7 +296,7 @@ extension Store {
             }
             // A 4xx is an answer (a wrong path, say): asking again will not change it.
             if Self.siteVerdict(code: code, networkUp: true) == .odd { break }
-            if attempt < 2 { try? await Task.sleep(nanoseconds: 6_000_000_000) }
+            if attempt < 2 { try? await Task.sleep(nanoseconds: Self.siteNanos ?? 6_000_000_000) }
         }
         // No answer at all: is it the site, or this Mac (offline, DNS, a VPN switching)? A second,
         // well-known address decides; production is never rolled back for the Mac's own network.
@@ -349,7 +354,7 @@ extension Store {
             var seen: [SiteVerdict] = []
             // Wall-clock deadline: a Mac that slept or a slow probe does not stretch the watch.
             while Date() < deadline {
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                try? await Task.sleep(nanoseconds: Self.siteNanos ?? 60_000_000_000)
                 guard !Task.isCancelled, let self else { return }
                 // A new deploy of the row is checked on its own.
                 if self.itemNow(item)?.state.isActive == true { self.endWatch(key); return }

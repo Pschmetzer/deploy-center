@@ -387,6 +387,7 @@ suite_ideen33_autopilot()
     suite_perf_queue()
     suite_perf_replay()
     suite_site_shot_page()
+    suite_rollback_countdown()
 }
 
 clearTestSuites()
