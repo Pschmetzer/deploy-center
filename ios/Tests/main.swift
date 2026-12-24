@@ -1843,6 +1843,23 @@ do {
     check(RemoteVerb.named("screen.open")?.cls == .screen && RemoteClass.screen.needsFaceID && !RemoteClass.screen.onByDefault && !RemoteClass.control.onByDefault, "screen: opening needs Face ID and is off by default")
 }
 
+// The calls of one refresh do not grow faster than the projects: Vercel reads any number (a page) with two, Render
+// with one for the list and one per service that is not paused.
+do {
+    let many = (1...40).map { "{\"id\":\"prj_\($0)\",\"name\":\"p\($0)\"}" }.joined(separator: ",")
+    Stub.reset()
+    Stub.routes["/v10/projects?limit=100"] = (200, [:], "{\"projects\":[\(many)]}")
+    Stub.routes["/v6/deployments?limit=100&target=production"] = (200, [:], #"{"deployments":[]}"#)
+    let v = try? await Vercel(token: "t", team: nil, session: Stub.session).projects().list
+    check(v?.count == 40 && Stub.seen.count == 2, "calls: 40 Vercel projects take 2 calls")
+    let services = (1...6).map { "{\"service\":{\"id\":\"srv-c\($0)\",\"name\":\"s\($0)\",\"suspended\":\"\($0 > 4 ? "suspended" : "not_suspended")\"}}" }.joined(separator: ",")
+    Stub.reset()
+    Stub.routes["/v1/services?limit=100"] = (200, [:], "[\(services)]")
+    for i in 1...4 { Stub.routes["/v1/services/srv-c\(i)/deploys?limit=10"] = (200, [:], "[]") }
+    let r = try? await Render(key: "k", session: Stub.session).projects().list
+    check(r?.count == 6 && Stub.seen.count == 5, "calls: 6 Render services, 2 paused, take 5 calls")
+}
+
 // A monorepo project's folder, and Vercel Rolling Releases.
 Stub.reset()
 Stub.routes["/v10/projects?limit=100"] = (200, [:], #"{"projects":[{"id":"prj_1","name":"web","rootDirectory":"apps/web"},{"id":"prj_2","name":"top","rootDirectory":null}]}"#)
