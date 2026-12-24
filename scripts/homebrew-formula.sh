@@ -65,6 +65,8 @@ class Deploys < Formula
     libexec.install "lib" if File.directory?("lib")
     # The pre-push hook \`deploys hooks install\` copies into a repo: it looks for it next to deploys.
     (libexec/"integrations/hooks").install "integrations/hooks/pre-push" if File.exist?("integrations/hooks/pre-push")
+    # The shared webhook code \`deploys notify\` sources from next to deploys.
+    (libexec/"integrations/lib").install "integrations/lib/post.sh" if File.exist?("integrations/lib/post.sh")
     # \`deploys whatsnew\` and \`deploys shortcuts\` read these next to deploys, as in a clone.
     libexec.install "CHANGELOG.md" if File.exist?("CHANGELOG.md")
     (libexec/"app").install "app/ShortcutSheet.swift" if File.exist?("app/ShortcutSheet.swift")
