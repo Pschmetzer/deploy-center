@@ -41,6 +41,16 @@ struct ListView: View {
     let date: Date
     let rows: Int
     @Environment(\.words) private var w
+    /// "12 projects up to date · last live 2 hours ago" (the iPhone writes both); nil when neither is known.
+    private var upToDateLine: String? {
+        var parts: [String] = []
+        if let n = snap.upToDate, n > 0 { parts.append(w.n(n, ("project up to date", "Projekt aktuell"), ("projects up to date", "Projekte aktuell"))) }
+        if let at = snap.liveAt, at < date {
+            let ago = at.formatted(Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .abbreviated, locale: w.locale))
+            parts.append(w("last live \(ago)", "zuletzt live \(ago)"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
     @ScaledMetric(relativeTo: .caption) private var columnWidth = 104.0
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -79,6 +89,10 @@ struct ListView: View {
                          : snap.failed > 0 ? w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
                          : snap.failureLine(stale: snap.isStale(at: date)))
                         .font(.callout).foregroundStyle(.secondary)
+                    // All done: how many are up to date and when something last went live, as far as known.
+                    if snap.onlyFailed != true, !snap.notListed, snap.unknownCount == 0, !snap.isStale(at: date), let good = upToDateLine {
+                        Text(good).font(.caption2).foregroundStyle(.secondary)
+                    }
                     // Old data (iPhone only, see isStale): the app reads the list again, in the background where its keys
                     // may be read there, else in front.
                     #if os(iOS)
