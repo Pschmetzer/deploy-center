@@ -182,11 +182,14 @@ struct PRInboxView: View {
             }
             .accessibilityElement(children: .combine)
             Spacer()
-            Button(L("Open", "Öffnen")) {
-                NSWorkspace.shared.open(i.url)
-                looked(i)
+            // Demo mode (screen sharing): the real page would show the real names.
+            if !Demo.on {
+                Button(L("Open", "Öffnen")) {
+                    NSWorkspace.shared.open(i.url)
+                    looked(i)
+                }
+                .accessibilityLabel(L("Open \(name)", "\(name) öffnen"))
             }
-            .accessibilityLabel(L("Open \(name)", "\(name) öffnen"))
             Button(L("To a session …", "An eine Sitzung …")) { forward = i }
                 .accessibilityLabel(L("Send the review comments of \(name) to a session", "Review-Kommentare von \(name) an eine Sitzung senden"))
             if i.reasons.contains(where: { if case .comments = $0 { return true }; return false }) {
