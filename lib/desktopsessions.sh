@@ -335,7 +335,10 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
         | ([$live[] | select(.host == $s.id or (.sessionId as $x | $s.cli | index([$x]) != null))]) as $procs
         | ([$procs[].status] + [$procs[].sessionId as $x | $ag[$x] // empty] + [$s.cli[] as $x | $ag[$x] // empty]) as $st
         | ($st | index("busy") != null) as $busy
-        | ($s.awaiting or $s.needsAction or ($st | index("waiting") != null)) as $asks
+        # A run of a scheduled task that has ended and left a note (needs_action) asks nobody any more: the next run has
+        # come since. It is idle, never stopped (so no nudge) and never closable (so the note is not archived unread).
+        | ($s.scheduled and $s.needsAction and ($s.awaiting | not) and ($procs | length) == 0) as $note
+        | (($s.awaiting or $s.needsAction or ($st | index("waiting") != null)) and ($note | not)) as $asks
         | (($s.prs | length) > 0 and ($s.prs | all(.state == "MERGED" or .state == "CLOSED"))) as $prsDone
         | (if $s.lastActivity then ([($now - $s.lastActivity) / 3600 | floor, 0] | max) else null end) as $idleH
         | (($tails // {}) as $tails | [$s.cli[] as $x | $tails[$x] // empty | . + {cli: $x}] | max_by(.mtime) // null) as $t
@@ -344,20 +347,21 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
         | (if $last > 0 then ([($now - $last) / 60 | floor, 0] | max) else null end) as $idleM
         | (if $busy then "running"
            elif $asks then "waiting"
+           elif $note then "idle"
            elif $prsDone and ($s.status != "review_ready" and $s.status != "blocked") then "done"
            elif $s.status == "review_ready" then "review"
            elif $s.status == "blocked" then "blocked"
            elif ($s.prs | length) == 0 and $s.status == "completed" then "idle"
            else "open" end) as $base
         | ($t.end // "") as $end
-        | ($base != "running" and $base != "waiting" and $base != "done"
+        | ($base != "running" and $base != "waiting" and $base != "done" and ($note | not)
            and ($end == "limit" or $end == "error" or $end == "cut")
            and $idleM != null and $idleM >= $conf.stoppedMin) as $stopped
         | ($procs | map(.pid) | unique) as $pids
         | (($base == "done" or ($base != "running" and $base != "waiting" and ($s.prs | length) == 0 and ($pids | length) == 0))
-           and ($s.pinned | not) and ($stopped | not) and ($end != "tool") and ($s.prs | any(.state == "OPEN") | not)
+           and ($s.pinned | not) and ($note | not) and ($stopped | not) and ($end != "tool") and ($s.prs | any(.state == "OPEN") | not)
            and $idleM != null and $idleM >= ($conf.idleHours * 60)) as $closable
-        | $s + {live: ($procs | length > 0), pids: $pids, closable: $closable, busy: $busy, waiting: $asks, idleHours: $idleH, idleMin: $idleM,
+        | $s + {live: ($procs | length > 0), pids: $pids, closable: $closable, busy: $busy, waiting: ($asks or $note), note: $note, idleHours: $idleH, idleMin: $idleM,
                 folder: ($s.cwd | split("/") | map(select(. != "")) | last // ""),
                 state: (if $stopped then "stopped" else $base end),
                 stopReason: (if $stopped then $t.end else null end),
@@ -391,6 +395,7 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
                 waiting: ($all | map(select(.state == "waiting")) | length),
                 running: ($all | map(select(.state == "running")) | length),
                 stopped: ($all | map(select(.state == "stopped")) | length),
+                scheduledNotes: ($all | map(select(.note)) | length),
                 closable: ($all | map(select(.closable)) | length),
                 accountsWithDone: ($accounts | map(select(.done > 0)) | length)},
        accounts: $accounts,
@@ -485,7 +490,7 @@ dsess_print() {
     def name: if .title == "" then (if .folder == "" then .id else .folder end) else .title end;
     def prs: .prs | map("#\(.number // "?") \(.state | ascii_downcase)") | join(", ");
     .idleHours as $ih |
-    "Claude desktop sessions: \(.totals.open) open across \(.totals.accounts) accounts · done, still open: \(.totals.done) · waiting on you: \(.totals.waiting) · stopped: \(.totals.stopped)",
+    "Claude desktop sessions: \(.totals.open) open across \(.totals.accounts) accounts · done, still open: \(.totals.done) · waiting on you: \(.totals.waiting) · stopped: \(.totals.stopped)\(if .totals.scheduledNotes > 0 then " · scheduled runs that left a note: \(.totals.scheduledNotes)" else "" end)",
     (if .totals.accounts == 0 then "  no desktop sessions found on this Mac" else empty end),
     (.accounts[] |
       "",
