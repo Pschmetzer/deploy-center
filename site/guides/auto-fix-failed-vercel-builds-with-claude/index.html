@@ -91,7 +91,7 @@
     "name": "Does Autofix merge or deploy by itself?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "No. It opens a pull request. A person merges it, and you deploy the fix with one click."
+     "text": "It never merges: you (or the repo's auto-merge) merge the pull request. Then it deploys that fix once, if the build is still failed."
     }
    },
    {
@@ -149,7 +149,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>How to auto-fix failed Vercel builds with Claude</h1>
-<p class="answer">Deploy Center's Autofix checks for failed Vercel and Render builds every 10 minutes and hands each one, with the build log and secrets masked, to a Claude Code routine that fixes the error and opens a pull request. You review and merge the PR, then deploy the fix with one click.</p>
+<p class="answer">Deploy Center's Autofix checks for failed Vercel and Render builds every 10 minutes and hands each one, with the build log and secrets masked, to a Claude Code routine that fixes the error and opens a pull request. You review and merge the PR; if the build is still failed, Autofix then deploys that fix once.</p>
 <p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
@@ -207,7 +207,7 @@ deploys autofix routine trig_XXXXXXXX</code></pre>
 
 <h2 id="faq">Questions</h2>
   <details><summary>How do I fix a failed Vercel build with AI?</summary><p>Give the agent the error lines from the build log and the commit. Deploy Center does this for you: Copy for Claude for one failure, or Autofix, which hands every failed build to a Claude Code routine that opens a fix PR.</p></details>
-  <details><summary>Does Autofix merge or deploy by itself?</summary><p>No. It opens a pull request. A person merges it, and you deploy the fix with one click.</p></details>
+  <details><summary>Does Autofix merge or deploy by itself?</summary><p>It never merges: you (or the repo's auto-merge) merge the pull request. Then it deploys that fix once, if the build is still failed.</p></details>
   <details><summary>Is my build log sent anywhere?</summary><p>Only to your own Claude Code routine, with recognized secrets masked. Deploy Center has no server of its own.</p></details>
   <details><summary>Does it work for Render?</summary><p>Yes, for Render deploys that fail in the build. Runtime and health-check failures are reported but not handed over.</p></details>
 

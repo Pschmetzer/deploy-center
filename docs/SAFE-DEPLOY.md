@@ -139,7 +139,7 @@ with the window and the reason. These still go out inside a window:
 - rollbacks
 - `verify` (a rollback is a fix)
 
-Autofix never deploys (see [AUTOFIX.md](AUTOFIX.md)). The fix you deploy after merging it goes through the window like any other deploy.
+Autofix never merges, but once you merged its fix it deploys it once if the build is still failed (see [AUTOFIX.md](AUTOFIX.md)). That deploy goes through the window like any other deploy.
 
 ```bash
 deploys window          # Open / Closed, and which rule

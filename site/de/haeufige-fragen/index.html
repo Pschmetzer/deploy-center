@@ -86,7 +86,7 @@
     "name": "Mergt oder deployt Claude von allein?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Nein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie; Deployen bleibt ein Klick. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die Pull-Request-Pflege selbst einschaltest."
+     "text": "Nein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie. Deployen bleibt ein Klick, außer bei Automationen, die du selbst einschaltest; Autofix etwa deployt einen von dir gemergten Fix einmal, wenn der Build noch rot ist. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die Pull-Request-Pflege selbst einschaltest."
     }
    },
    {
@@ -209,7 +209,7 @@
 <h2 id="faq-data">Gehen meine Daten irgendwohin?</h2>
 <p>Kein Server von uns und keine Telemetrie. Die App spricht mit deinen Hosts über deine eigenen Anmeldungen, mit GitHub über <code>gh</code> oder mit GitLab und einmal am Tag mit <code>deploycenter.app/appcast.xml</code>, um nach Updates zu suchen (abschaltbar). Nur wenn du Claude in der App einschaltest, sendet sie maskierten Text an <code>api.anthropic.com</code>, mit deinem eigenen Key. Diese Website setzt keine Cookies, hat keine Analyse und keine Tracker und lädt nichts von fremden Servern; sie merkt sich nur deine Wahl zwischen hell und dunkel, in deinem Browser.</p>
 <h2 id="faq-claude">Mergt oder deployt Claude von allein?</h2>
-<p>Nein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie; Deployen bleibt ein Klick. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die <a href="/de/docs/prs/">Pull-Request-Pflege</a> selbst einschaltest.</p>
+<p>Nein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie. Deployen bleibt ein Klick, außer bei Automationen, die du selbst einschaltest; Autofix etwa deployt einen von dir gemergten Fix einmal, wenn der Build noch rot ist. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die <a href="/de/docs/prs/">Pull-Request-Pflege</a> selbst einschaltest.</p>
 <h2 id="faq-api-key">Brauche ich einen Anthropic-API-Key?</h2>
 <p>Nur für Claude in der App (Fehler erklären, Release Notes, Ship-Check); das ist standardmäßig aus und hat ein monatliches Token-Limit. <a href="/de/docs/autofix/">Autofix</a> läuft als deine eigene Claude-Code-Routine. Alles andere funktioniert ohne Claude.</p>
 <h2 id="faq-lose">Was verliere ich ohne Auto-Deploy?</h2>

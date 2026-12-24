@@ -8,7 +8,7 @@ Deploy Center schaltet Auto-Deploy aus, damit nichts ohne Klick baut. Es kann vo
 
 Willst du, dass Pushes bauen (ein hektischer Nachmittag, ein Vorfall), gib eine **Freigabe**: Auto-Deploy für 1 bis 168 Stunden an. Der Wächter lässt es an, bis die Freigabe endet, und schaltet es dann aus.
 
-> Solange Auto-Deploy erlaubt ist, baut jeder Push und kostet Geld. Auch jeder gemergte Autofix-PR: Autofix deployt einen Fix nie selbst, aber bei eingeschaltetem Auto-Deploy tut es der Merge.
+> Solange Auto-Deploy erlaubt ist, baut jeder Push und kostet Geld. Auch jeder gemergte Autofix-PR: Autofix selbst deployt einen gemergten Fix nur, wenn der Build noch rot ist, aber bei eingeschaltetem Auto-Deploy tut es jeder Merge.
 
 ## Befehle
 

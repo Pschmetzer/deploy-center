@@ -100,8 +100,8 @@ Viele Pushes auf einmal (KI-Agenten)? [Sichere Deploys](docs/SAFE-DEPLOY.de.md):
 ## Deploy Center + Claude Code
 
 - **Autofix: Ein fehlgeschlagener Build repariert sich (fast) selbst.** Deploy Center gibt das maskierte Build-Log
-  an eine Claude-Code-Routine, und Claude öffnet einen PR mit dem Fix. Nach deinem Merge sagt dir der nächste Lauf
-  Bescheid; du deployst den Fix mit einem Klick. Gemergt und deployt wird nie von selbst. [Autofix](docs/AUTOFIX.de.md)
+  an eine Claude-Code-Routine, und Claude öffnet einen PR mit dem Fix. Gemergt wird nie von selbst. Nach deinem
+  Merge deployt der nächste Lauf den Fix einmal, wenn der Build noch rot ist; sonst sagt er nur Bescheid. [Autofix](docs/AUTOFIX.de.md)
 - **Ein Deploy für viele Pushes.** Der Agent darf pushen, so oft er will; gebaut wird erst, wenn du deployst, was sich geändert hat.
 - **Für Claude kopieren.** Im Build-Log eines fehlgeschlagenen Deploys kopiert ein Knopf den Fehler und das Log drumherum als Prompt, fertig zum Einfügen.
 - **MCP-Server.** Claude kann fragen, was wartet, und deployt nur mit deinem OK. [MCP-Server](integrations/mcp/README.de.md) · [Claude-Code-Plugin](integrations/claude-code/README.de.md)

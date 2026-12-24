@@ -111,7 +111,7 @@ A mode in which `deploys` only reads: commands that change something are refused
 An optional team rule: a live deploy needs an approval from someone else, kept in the repo's shared `deploy-center.json`, without a server. See [TEAM.md](TEAM.md).
 
 ## Autofix routine
-A Claude Code routine you set up once. When a build fails, `deploys autofix` sends it the masked build log and the routine opens a fix pull request. It never merges and never deploys. See [AUTOFIX.md](AUTOFIX.md).
+A Claude Code routine you set up once. When a build fails, `deploys autofix` sends it the masked build log and the routine opens a fix pull request. The routine never merges and never deploys. After you merge, `deploys autofix` deploys the fix once if the build is still failed. See [AUTOFIX.md](AUTOFIX.md).
 
 ## Guard
 `deploys guard` notices when auto-deploy has come back on by itself and turns it off again; it can also allow auto-deploy for a few hours on purpose. See [GUARD.md](GUARD.md).

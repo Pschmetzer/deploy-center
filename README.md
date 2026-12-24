@@ -99,8 +99,8 @@ Batching many pushes (AI agents)? [Safe deploys](docs/SAFE-DEPLOY.md): green CI 
 ## Deploy Center + Claude Code
 
 - **Autofix: a failed build fixes itself (almost).** Deploy Center hands the masked build log to a Claude Code
-  routine, and Claude opens a PR with the fix. After you merge, the next run tells you; you deploy the fix with a click.
-  It never merges or deploys by itself. [Autofix](docs/AUTOFIX.md)
+  routine, and Claude opens a PR with the fix. It never merges. After you merge, the next run
+  deploys that fix once if the build is still failed; otherwise it only tells you. [Autofix](docs/AUTOFIX.md)
 - **One deploy for many pushes.** Let the agent push as often as it likes; nothing builds until you deploy what changed.
 - **Copy for Claude.** The build log of a failed deploy has a button that copies the error and the log around it as a prompt, ready to paste.
 - **MCP server.** Claude can ask what is waiting and deploy only with your OK. [MCP server](integrations/mcp/) · [Claude Code plugin](integrations/claude-code/)

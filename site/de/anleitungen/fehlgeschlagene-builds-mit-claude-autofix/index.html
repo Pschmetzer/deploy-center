@@ -91,7 +91,7 @@
     "name": "Merged oder deployt Autofix selbst?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Nein. Es öffnet einen Pull Request. Du mergst ihn (oder das Auto-Merge des Repos), und du deployst den Fix mit einem Klick."
+     "text": "Gemergt wird nie von ihm: Du mergst den Pull Request (oder das Auto-Merge des Repos). Danach deployt Autofix den Fix einmal, wenn der Build noch rot ist."
     }
    },
    {
@@ -149,7 +149,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Fehlgeschlagene Vercel-Builds automatisch mit Claude reparieren</h1>
-<p class="answer">Autofix von Deploy Center sucht alle 10 Minuten nach fehlgeschlagenen Builds bei Vercel und Render. Jeden davon gibt es mit dem Build-Log, erkannte Secrets maskiert, an eine Claude-Code-Routine, die den Fehler behebt und einen Pull Request öffnet. Du prüfst und mergst den PR und deployst den Fix dann mit einem Klick.</p>
+<p class="answer">Autofix von Deploy Center sucht alle 10 Minuten nach fehlgeschlagenen Builds bei Vercel und Render. Jeden davon gibt es mit dem Build-Log, erkannte Secrets maskiert, an eine Claude-Code-Routine, die den Fehler behebt und einen Pull Request öffnet. Du prüfst und mergst den PR; ist der Build noch rot, deployt Autofix den Fix dann einmal.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/auto-fix-failed-vercel-builds-with-claude/" hreflang="en" lang="en">English version</a></p>
 
@@ -207,7 +207,7 @@ deploys autofix routine trig_XXXXXXXX</code></pre>
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Wie repariere ich einen fehlgeschlagenen Vercel-Build mit KI?</summary><p>Gib dem Agenten die Fehlerzeilen aus dem Build-Log und den Commit. Deploy Center macht das für dich: „Für Claude kopieren“ für einen einzelnen Fehler oder Autofix, das jeden fehlgeschlagenen Build an eine Claude-Code-Routine gibt, die einen Fix-PR öffnet.</p></details>
-  <details><summary>Merged oder deployt Autofix selbst?</summary><p>Nein. Es öffnet einen Pull Request. Du mergst ihn (oder das Auto-Merge des Repos), und du deployst den Fix mit einem Klick.</p></details>
+  <details><summary>Merged oder deployt Autofix selbst?</summary><p>Gemergt wird nie von ihm: Du mergst den Pull Request (oder das Auto-Merge des Repos). Danach deployt Autofix den Fix einmal, wenn der Build noch rot ist.</p></details>
   <details><summary>Wird mein Build-Log irgendwohin gesendet?</summary><p>Nur an deine eigene Claude-Code-Routine, erkannte Secrets sind maskiert. Deploy Center hat keinen eigenen Server.</p></details>
   <details><summary>Geht das auch mit Render?</summary><p>Ja, für Render-Deploys, die beim Build scheitern. Laufzeit- und Health-Check-Fehler werden gemeldet, aber nicht übergeben.</p></details>
 

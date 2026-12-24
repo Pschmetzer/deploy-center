@@ -8,7 +8,7 @@ When you do want pushes to build (a busy afternoon, an incident), give an **allo
 on for 1 to 168 hours. The guard leaves it on until the allowance ends, then turns it off.
 
 > While auto-deploy is allowed, every push builds and costs money. So does every merged
-> autofix PR: autofix never deploys a fix itself, but with auto-deploy on, the merge does.
+> autofix PR: autofix itself deploys a merged fix only while the build is still failed, but with auto-deploy on, every merge does.
 
 ## Commands
 

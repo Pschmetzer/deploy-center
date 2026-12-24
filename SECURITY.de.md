@@ -122,9 +122,9 @@ Nimm ein Vercel-Token nur fürs Telefon und einen Render-Key, den du widerrufen 
 ## Was einen Build startet und was von selbst läuft
 
 - Jeder Start, Rollback und Abbruch ist ein Klick in der App oder ein Befehl (`deploy-changed` nur mit `--yes`). Ein zweiter Start desselben Projekts innerhalb einer Minute wird abgelehnt.
-- Einige Automationen deployen oder mergen ohne Klick, aber jede ist aus, bis du sie einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`), Autoship (`deploys autoship`), Vorbereiten (`deploys prepare`, das nur dann einen Deploy startet, wenn es mit `--yes` eingerichtet wurde), der Speed-Modus (`deploys speed on`; nach jeder Runde deployt er, was sich geändert hat, und lässt Autofix an fehlgeschlagenen Builds arbeiten, außer `deploys speed set deploy off` oder `autofix off`) und die PR-Pflege mit `autoMerge` (`deploys prs`). Die Tabelle unten listet jeden launchd-Job, den Deploy Center schreiben kann, was er tut und wie man ihn abschaltet.
+- Einige Automationen deployen oder mergen ohne Klick, aber jede ist aus, bis du sie einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`), Autoship (`deploys autoship`), Vorbereiten (`deploys prepare`, das nur dann einen Deploy startet, wenn es mit `--yes` eingerichtet wurde), der Speed-Modus (`deploys speed on`; nach jeder Runde deployt er, was sich geändert hat, und lässt Autofix an fehlgeschlagenen Builds arbeiten, außer `deploys speed set deploy off` oder `autofix off`), der Autofix-Job (`deploys autofix schedule`; er deployt einen von dir gemergten Fix einmal, wenn der Build noch rot ist) und die PR-Pflege mit `autoMerge` (`deploys prs`). Die Tabelle unten listet jeden launchd-Job, den Deploy Center schreiben kann, was er tut und wie man ihn abschaltet.
 - `deploycenter://select?project=<name>` (oder `platform:name`) zeigt nur dieses Projekt im Hauptfenster, und `deploycenter://settings/<tab>` öffnet nur einen Einstellungs-Tab. Keiner hakt etwas an, startet oder rollt etwas zurück, was auch immer der Link sagt.
-- Die launchd-Jobs (`app.deploycenter.<name>` oder `com.deploycenter.<name>` in `~/Library/LaunchAgents`) werden nur geschrieben, wenn du den jeweiligen Job einschaltest; `deploys jobs` listet sie alle mit ihren Schaltern. Der Wächter schaltet nur Auto-Deploy aus; Autofix öffnet Fix-PRs und mergt nie.
+- Die launchd-Jobs (`app.deploycenter.<name>` oder `com.deploycenter.<name>` in `~/Library/LaunchAgents`) werden nur geschrieben, wenn du den jeweiligen Job einschaltest; `deploys jobs` listet sie alle mit ihren Schaltern. Der Wächter schaltet nur Auto-Deploy aus; Autofix öffnet Fix-PRs und mergt nie; einen gemergten Fix deployt es einmal, wenn der Build noch rot ist.
 
 | Job (`app.deploycenter.`) | Was er tut | Abschalten |
 |---|---|---|
@@ -134,7 +134,7 @@ Nimm ein Vercel-Token nur fürs Telefon und einen Render-Key, den du widerrufen 
 | `autoship` | deployt die Projekte und Commit-Muster aus `autoship.json` | `deploys autoship off` |
 | `speed` | parallele PR-Runden, dann Deploy und Autofix | `deploys speed off` |
 | `prs` | löst Konflikte und mergt deine Pull Requests alle 5 Minuten | `deploys prs schedule off` |
-| `autofix` | gibt fehlgeschlagene Builds an deine Claude-Routine (Fix-PRs) | `deploys autofix schedule off` |
+| `autofix` | gibt fehlgeschlagene Builds an Claude (Fix-PRs); deployt einen gemergten Fix einmal, wenn der Build noch rot ist | `deploys autofix schedule off` |
 | `tasks` | schickt deine geplanten Prompts an eine Claude-Routine | `deploys tasks schedule off` |
 | `guard` | prüft alle 30 min, ob Auto-Deploy bei den Hosts aus bleibt | `deploys guard schedule off` |
 | `nightly` | Sicherheitsprüfung und Bug-Scan jedes Repos, jede Nacht | `deploys nightly schedule off` |

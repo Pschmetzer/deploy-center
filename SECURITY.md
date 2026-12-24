@@ -210,13 +210,14 @@ does not make a copied key useless.
   scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`), prepare (`deploys prepare`,
   which starts a deploy only when set up with `--yes`), the speed mode (`deploys speed on`;
   after each round it deploys what changed and lets Autofix work on failed builds, unless
-  `deploys speed set deploy off` or `autofix off`), and PR upkeep with `autoMerge` (`deploys prs`).
+  `deploys speed set deploy off` or `autofix off`), the autofix job (`deploys autofix schedule`; it deploys a fix you
+  merged once if the build is still failed), and PR upkeep with `autoMerge` (`deploys prs`).
   The table below lists every launchd job Deploy Center can write, what it does and how to switch it off.
 - `deploycenter://select?project=<name>` (or `platform:name`) only shows that project in the main
   window, and `deploycenter://settings/<tab>` only opens a settings tab. Neither ticks, starts or
   rolls back anything, whatever the link says.
 - The launchd jobs (`app.deploycenter.<name>` or `com.deploycenter.<name>` in `~/Library/LaunchAgents`) are
-  written only when you switch their job on; `deploys jobs` lists all of them with their switches. The guard only turns auto-deploy off; Autofix opens fix PRs and never merges.
+  written only when you switch their job on; `deploys jobs` lists all of them with their switches. The guard only turns auto-deploy off; Autofix opens fix PRs and never merges; it deploys a merged fix once if the build is still failed.
 
 | Job (`app.deploycenter.`) | What it does | Switch it off |
 |---|---|---|
@@ -226,7 +227,7 @@ does not make a copied key useless.
 | `autoship` | deploys the projects and commit patterns set in `autoship.json` | `deploys autoship off` |
 | `speed` | parallel PR rounds, then autofix (a deploy only after set deploy on) | `deploys speed off` |
 | `prs` | resolves conflicts and merges your pull requests every 5 minutes | `deploys prs schedule off` |
-| `autofix` | hands failed builds to your Claude routine (fix PRs) | `deploys autofix schedule off` |
+| `autofix` | hands failed builds to Claude (fix PRs); deploys a merged fix once if the build is still failed | `deploys autofix schedule off` |
 | `tasks` | sends your scheduled prompts to a Claude routine | `deploys tasks schedule off` |
 | `guard` | every 30 min checks that auto-deploy stays off on the hosts | `deploys guard schedule off` |
 | `nightly` | security check and bug scan on every repo, every night | `deploys nightly schedule off` |
