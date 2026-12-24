@@ -112,11 +112,13 @@ enum DiskRules {
         return d
     }
 
-    struct TrashItem: Equatable { let name: String; let kb: Int; let modified: Date }
+    /// `kb` is nil when `du` gave no size (it ran out of time, or could not read the item).
+    struct TrashItem: Equatable { let name: String; let kb: Int?; let modified: Date }
 
     /// The five biggest, and everything younger than 7 days (it may still be wanted).
     static func trashView(_ items: [TrashItem], now: Date = Date()) -> (biggest: [TrashItem], recent: [TrashItem]) {
-        (Array(items.sorted { $0.kb > $1.kb }.prefix(5)),
+        // Unmeasured ones come first: any of them may be the biggest.
+        (Array(items.sorted { ($0.kb ?? .max) > ($1.kb ?? .max) }.prefix(5)),
          items.filter { now.timeIntervalSince($0.modified) < 7 * 86400 }.sorted { $0.modified > $1.modified })
     }
 
@@ -438,6 +440,8 @@ final class DiskModel: ObservableObject {
         guard let f = freeBytes, let t = totalBytes, t > 0 else { return 0 }
         return min(1, max(0, 1 - Double(f) / Double(t)))
     }
+    /// "Free up space" waits for whatever deletes right now.
+    var freeBlocked: Bool { freeing || preparing || clearing != nil }
     /// What the button frees, per the last report.
     var autoKB: Int { report?.categories.filter { $0.action == "auto" }.reduce(0) { $0 + ($1.freeableKB ?? $1.kb) } ?? 0 }
 
@@ -611,7 +615,7 @@ struct DiskDetailSheet: View {
             case .trash:
                 if let t = trash {
                     Text(L("The five biggest", "Die fünf größten")).font(.headline)
-                    ForEach(t.biggest, id: \.name) { i in HStack { Text(Demo.file(i.name)).lineLimit(1); Spacer(); Text(DiskText.gb(i.kb)).monospacedDigit() } }
+                    ForEach(t.biggest, id: \.name) { i in HStack { Text(Demo.file(i.name)).lineLimit(1); Spacer(); Text(i.kb.map { DiskText.gb($0) } ?? DiskText.unknown).monospacedDigit() } }
                     Text(L("Younger than 7 days (you may still want them)", "Jünger als 7 Tage (vielleicht brauchst du sie noch)")).font(.headline)
                     if t.recent.isEmpty { Text(L("None", "Keine")).foregroundStyle(.secondary) }
                     ForEach(t.recent, id: \.name) { i in HStack { Text(Demo.file(i.name)).lineLimit(1); Spacer(); Text(i.modified.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))).foregroundStyle(.secondary) } }
@@ -672,7 +676,7 @@ struct DiskDetailSheet: View {
                 let sizes = DiskRules.duSizes(String(decoding: r.out, as: UTF8.self))
                 items += batch.map { u in
                     let m = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
-                    return DiskRules.TrashItem(name: u.lastPathComponent, kb: sizes[u.path] ?? 0, modified: m)
+                    return DiskRules.TrashItem(name: u.lastPathComponent, kb: sizes[u.path], modified: m)
                 }
                 trash = DiskRules.trashView(items)
                 if Task.isCancelled { return }
@@ -756,6 +760,7 @@ struct DiskFreeConfirm: View {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { shown = false }.keyboardShortcut(.cancelAction)
                 // No default button: Return must not delete.
                 Button(L("Free up space", "Platz freigeben"), role: .destructive) { shown = false; Task { if await disk.free() { shown = true } } }
+                    .disabled(disk.freeBlocked)
             }
         }
         .padding(20).frame(width: 480)
@@ -813,7 +818,7 @@ struct DiskPill: View {
                     else { freeButton.buttonStyle(.borderedProminent).tint(disk.color) }
                 }
                 .controlSize(.small)
-                .disabled(disk.preparing)
+                .disabled(disk.freeBlocked)
                 if disk.preparing { DiskElapsed(op: "prepare", short: true) }
             }
             if let e = disk.error {
@@ -904,7 +909,7 @@ struct DiskSpaceSection: View {
                 if disk.freeing || disk.preparing { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Free up space …", "Platz freigeben …")) { Task { if await disk.prepare() { confirming = true } } }
                     .buttonStyle(.borderedProminent).controlSize(.large)
-                    .disabled(disk.freeing || disk.preparing)
+                    .disabled(disk.freeBlocked)
             }
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.10)))

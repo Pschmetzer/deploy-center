@@ -41,9 +41,19 @@ enum SettingsTransfer {
     /// Every option that travels with its default, which says what type a value from a file must have.
     static var defaults: [String: Any] {
         let off = ["hideDock", "paletteHotKey", "spotlightProjects", "compactRows", "colorBlind", "weeklySummary", "speakResults",
+<<<<<<< HEAD
                    "remindFailures", "resultSounds"]
         let on = ["showMenuBar", "achievements", "notifications", "checkUpdates", "tipOfTheDay", "loadLogos", "sound.live", "sound.failed",
                   "sound.rollback", LocalSessionsMonitor.key, StatusAlerts.enabledKey]
+||||||| 68488c166
+                   "remindFailures", "resultSounds"]
+        let on = ["showMenuBar", "notifications", "checkUpdates", "tipOfTheDay", "loadLogos", "sound.live", "sound.failed",
+                  "sound.rollback", LocalSessionsMonitor.key, StatusAlerts.enabledKey]
+=======
+                   "remindFailures", "resultSounds", "reminderWeekdays", "perfMenuNumber"]
+        let on = ["showMenuBar", "notifications", "checkUpdates", "tipOfTheDay", "loadLogos", "sound.live", "sound.failed",
+                  "sound.rollback", LocalSessionsMonitor.key, StatusAlerts.enabledKey, "perfIndicator"]
+>>>>>>> claude/app-honest-reads
         var out: [String: Any] = ["refreshMinutes": 15, "reminderHour": 0, "quietFrom": 0, "quietTo": 0, "summaryHour": 0,
                                   "maxParallel": 3, "maxParallel.vercel": 0, "maxParallel.render": 0, "undoSeconds": 8, "remindFailuresMinutes": 30, "staleDays": 0, "watchMinutes": 0, "siteCheckMinutes": 0, "savingsDays": 30,
                                   "monthlyBudget": 0.0]

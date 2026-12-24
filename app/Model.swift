@@ -275,6 +275,10 @@ struct Costs: Decodable {
     struct Day: Decodable, Identifiable { let day: String; let total: Double; let build: Double; var id: String { day } }
     struct Project: Decodable { let name: String; let build: Double; let builds: Int? }
     let days: [Day]; let projects: [Project]; let offDay: String?; let buildsComplete: Bool?
+    /// Days whose charges could not be read: left out of `days`, not $0.
+    var missingDays: Int? = nil
+    /// Not one day could be read: nothing to show, a failed read and not $0.00.
+    var unread: Bool { days.isEmpty && (missingDays ?? 0) > 0 }
     /// The cost per day before auto-deploy went off, kept on this Mac (see `Store.loadExtras`):
     /// two weeks after `offDay` the window of `costs 14` no longer holds a day before it.
     struct Baseline: Codable, Equatable { let offDay: String; let perDay: Double; let days: Int }
@@ -285,7 +289,7 @@ struct Costs: Decodable {
         var id: String { day + service + (project ?? "") }
     }
     var spikes: [Spike]? = nil
-    private enum CodingKeys: String, CodingKey { case days, projects, offDay, buildsComplete, spikes }
+    private enum CodingKeys: String, CodingKey { case days, projects, offDay, buildsComplete, spikes, missingDays }
 
     /// What one build of a project cost on average, only when every build of the week was counted.
     func perBuild(_ name: String) -> Double? {
@@ -323,6 +327,11 @@ struct Details: Decodable {
     }
     let commits: [Commit]; let files: Int; let additions: Int; let deletions: Int; let risky: [String]
     let onlyBots: Bool; let compareUrl: String?; let checks: Checks?; let open: [OpenPR]
+    /// Why the commits or the open pull requests could not be read: their empty list is then "not read", never "none".
+    var compareError: String? = nil
+    var openError: String? = nil
+    var complete: Bool { compareError == nil && openError == nil }
+    static func unread(_ what: String, _ why: String) -> String { what + " " + LogTools.maskSecrets(why) }
 }
 
 /// What waits to go live, scored by the script (`deploys risk`): green, yellow or red, and why.

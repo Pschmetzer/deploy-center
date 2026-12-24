@@ -535,6 +535,10 @@ struct ProjectDetail: View {
     @State private var reloadFailed: Date?
     /// Set while an older cached answer is on screen and the fresh one is not there yet.
     @State private var staleSince: Date?
+    /// Which repo, live commit and branch the list on screen answers.
+    @State private var askedKey: String?
+    /// The list on screen answers an older question (a deploy ended, a commit came in): no deploy from it.
+    static func showsOlder(shown: String?, asked: String) -> Bool { shown.map { $0 != asked } ?? false }
     @State private var showAllCommits = false
     /// Waiting commits listed at first; the rest behind "Show … more".
     static let commitsShown = 30
@@ -689,10 +693,13 @@ struct ProjectDetail: View {
                 // compare the wrong branch in a repo on "master" or "develop".
                 let ck = "\(repo)|\(item.lastSha ?? "")|\(item.ref ?? item.headSha ?? "main")"
                 // Opened again within a minute (a sheet closed and reopened): the same answer, no new GitHub requests.
-                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
+                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; askedKey = ck; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
                 if details == nil, let old = DetailsCache.stale(ck) { details = old; loadedAt = DetailsCache.when(ck); staleSince = loadedAt }
+                else if Self.showsOlder(shown: askedKey, asked: ck) { staleSince = loadedAt }
+                askedKey = ck
                 details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self, timeout: 60)
-                if let d = details { DetailsCache.put(ck, d) }
+                // A half-read answer is not kept: opening the sheet again asks again.
+                if let d = details, d.complete { DetailsCache.put(ck, d) }
                 error = nil; loadedAt = Date(); reloadFailed = nil; staleSince = nil
             } catch {
                 // Replaced by a newer read (what is live or the branch moved): not a failed reload.
@@ -1026,6 +1033,9 @@ struct ProjectDetail: View {
                     moreOnGitHub(commits.count - listLimit, d.compareUrl.flatMap(URL.init(string:)), host: GitHost(item))
                 }
             }
+        } else if let why = d.compareError {
+            Label(scrub(Details.unread(L("Could not compare what is live with the branch:", "Live-Stand und Branch ließen sich nicht vergleichen:"), why)),
+                  systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Color.warningText).textSelection(.enabled)
         } else if item.hasNewCommits {
             Text(L("\(GitHost(item).name) could not compare what is live with the branch (rewritten branch, or the live commit is unknown).",
                    "\(GitHost(item).name) konnte Live-Stand und Branch nicht vergleichen (Branch umgeschrieben oder Live-Commit unbekannt)."))
@@ -1067,7 +1077,10 @@ struct ProjectDetail: View {
                     Button(L("All on \(GitHost(live).name)", "Alle auf \(GitHost(live).name)")) { SafeLink.open(u) }.buttonStyle(.link)
                 }
             }
-            if d.open.isEmpty {
+            if let why = d.openError {
+                Label(scrub(Details.unread(L("Could not read the open pull requests:", "Die offenen Pull Requests ließen sich nicht lesen:"), why)),
+                      systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Color.warningText).textSelection(.enabled)
+            } else if d.open.isEmpty {
                 Text(L("None", "Keine")).font(.callout).foregroundStyle(.secondary)
             }
             LazyVStack(alignment: .leading, spacing: 6) {

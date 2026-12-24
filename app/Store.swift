@@ -139,11 +139,13 @@ final class Store: ObservableObject {
         async let t = Self.extra(["triggers"], [Trigger].self)
         async let b = github ? Self.extra(["github-budget"], Budget.self) : nil
         if let r = await c {
-            if case .success(let v) = r {
+            if case .success(let v) = r, !v.unread {
                 costs = withBaseline(v); checkBudget(); writeSnapshot()
                 PhoneLinkModel.shared.update(savingPerMonth: savingPerMonth)
             }
-            note("costs", r)
+            if case .success(let v) = r, v.unread {
+                note("costs", Result<Costs, Error>.failure(NSError(domain: "costs", code: 1, userInfo: [NSLocalizedDescriptionKey: "no day of the billing data could be read"])))
+            } else { note("costs", r) }
         }
         if let r = await t { if case .success(let v) = r { triggers = v }; note("triggers", r) }
         if let r = await b { if case .success(let v) = r { githubBudget = v; SavingsModel.shared.lastBudget = v; reloadWhenBudgetResets(v) }; note("github-budget", r) }
@@ -803,18 +805,18 @@ final class Store: ObservableObject {
         NotifyRouter.shared.onAction = { [weak self] action, key in
             guard let self else { return }
             // "Turn off" works in the background; it needs no window.
-            if action == NotifyRouter.autoOffAction { self.turnOffAutoDeploy(key: key); return }
+            if action == NotifyRouter.autoOffAction { self.withRow(key) { _ in self.turnOffAutoDeploy(key: key) }; return }
             if action == NotifyRouter.openSiteAction {
-                if let u = self.item(key: key)?.link.flatMap(URL.init(string:)) { SafeLink.open(u) }
+                self.withRow(key) { if let u = $0.link.flatMap(URL.init(string:)) { SafeLink.open(u) } }
                 return
             }
             NotifyRouter.shared.onOpen?(nil)
-            if action == NotifyRouter.logAction { self.pendingLog = key }
+            if action == NotifyRouter.logAction { self.withRow(key) { _ in self.pendingLog = key } }
             else if action == NotifyRouter.digestAction { PaletteCenter.shared.ask("messages") }
             else if self.observer { return }
-            else if action == NotifyRouter.retryAction { self.pendingAskDeploy = self.item(key: key) }
-            else if action == NotifyRouter.fixAction { if let i = self.item(key: key) { Task { await self.fixWithClaude(i) } } }
-            else if action == NotifyRouter.rollbackAction { self.pendingRollback = key }
+            else if action == NotifyRouter.retryAction { self.withRow(key) { self.pendingAskDeploy = $0 } }
+            else if action == NotifyRouter.fixAction { self.withRow(key) { i in Task { await self.fixWithClaude(i) } } }
+            else if action == NotifyRouter.rollbackAction { self.withRow(key) { _ in self.pendingRollback = key } }
         }
         // Back in the app: the failures were seen, their second reminders go.
         // The window comes to the front: lists older than a couple of minutes are read at once, not at the next round.
@@ -1365,14 +1367,16 @@ final class Store: ObservableObject {
         return w
     }
     private var waitingCache: [String: Waiting] = [:]
-    private func countWaiting(_ platforms: [Platform]) -> Waiting {
+    /// What the menu bar counts: what waits, without the projects muted there.
+    var menuWaiting: Waiting { countWaiting(Platform.allCases, skip: isMenuMuted) }
+    private func countWaiting(_ platforms: [Platform], skip: (Item) -> Bool = { _ in false }) -> Waiting {
         var w = Waiting()
         let all = platforms.flatMap { items[$0] ?? [] }
         // Projects of one repo (frontend + backend) share their commits and PRs: count them once.
         // Keyed by repo and branch: staging on `develop` and production on `main` wait for different commits.
         var perRepo: [String: (commits: Int, prs: Int)] = [:]
         // What the person hid, or what the app cannot deploy, is not waiting on them.
-        for i in all where isWaiting(i) {
+        for i in all where isWaiting(i) && !skip(i) {
             w.projects += 1
             if let r = i.repo {
                 let key = RepoGroup.key(r) + "#" + RepoGroup.branch(i.ref)
@@ -1385,7 +1389,7 @@ final class Store: ObservableObject {
         for v in perRepo.values { w.commits += v.commits; w.prs += v.prs }
         // Open pull requests belong to a repo, and several projects can share one.
         var seen = Set<String>()
-        for i in all where !isHidden(i) { if let r = i.repo, let n = i.openPRs, seen.insert(RepoGroup.key(r)).inserted { w.openPRs += n } }
+        for i in all where !isHidden(i) && !skip(i) { if let r = i.repo, let n = i.openPRs, seen.insert(RepoGroup.key(r)).inserted { w.openPRs += n } }
         return w
     }
 
@@ -1720,7 +1724,13 @@ final class Store: ObservableObject {
     // MARK: The person's own marks: pinned, hidden, a note. Kept in this Mac's preferences.
 
     @Published var pinned: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "pinned") ?? [])
-    @Published var hidden: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "hidden") ?? []) { didSet { waitingCache = [:] } }
+    @Published var hidden: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "hidden") ?? []) {
+        didSet {
+            waitingCache = [:]
+            // A project hidden now leaves Spotlight now, not with the next read.
+            Spotlight.update(allItems.filter { !isHidden($0) })
+        }
+    }
     @Published var notes: [String: String] = (UserDefaults.standard.dictionary(forKey: "notes") as? [String: String]) ?? [:]
     nonisolated static func key(_ i: Item) -> String { "\(i.platform.cli)/\(i.id)" }
     /// Every row of every platform, in one list. Use this instead of joining `items` by hand.

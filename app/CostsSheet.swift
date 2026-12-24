@@ -38,6 +38,8 @@ struct CostsSheet: View {
     @State private var editing: String?
     @State private var budgets = ProjectBudgets.all()
     @State private var machines: [String: BuildMachine] = [:]
+    /// What the week's failed builds cost; the history is read off the main thread, not in the body.
+    @State private var failedCost: (count: Int, usd: Double)?
     /// The display currency, for everything on the sheet. Budgets are entered in USD.
     @AppStorage(CostMoney.key) private var currency = "USD"
     private var rate: Double { CostMoney.rate(currency, prices: PlatformSwitch.pricesData()) }
@@ -136,6 +138,10 @@ struct CostsSheet: View {
             }
         }
         .padding(20)
+        .task {
+            let list = await Task.detached { Journal.load(limit: Journal.maxEntries) }.value
+            failedCost = CostInsights.failedBuildCost(list, since: Date().addingTimeInterval(-7 * 86_400), perBuild: costs.perBuild)
+        }
         // Scrolls on a small screen; "Done" stays at the bottom.
         .frame(width: 520, height: max(420, min(820, (NSScreen.main?.visibleFrame.height ?? 900) - 120)))
     }
@@ -171,6 +177,11 @@ struct CostsSheet: View {
                 Text(L("Auto-deploy off since \(off); the saving shows after a full day", "Auto-Deploy aus seit \(off); die Ersparnis zeigt sich nach einem ganzen Tag"))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let n = costs.missingDays, n > 0 {
+                Text(L("\(plural(n, "day", "days")) could not be read and \(n == 1 ? "is" : "are") missing from these figures",
+                       "\(plural(n, "Tag", "Tage")) ließen sich nicht lesen und fehlen in diesen Zahlen"))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
             if let line = Self.budgetLine(budget: budget, days: costs.days, today: Self.today(), money: money) {
                 Text(line.text).font(.caption.weight(.medium)).foregroundStyle(line.over ? Color.warningText : .secondary)
             }
@@ -187,7 +198,7 @@ struct CostsSheet: View {
                     Text(why).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if let f = CostInsights.failedBuildCost(Journal.load(limit: Journal.maxEntries), since: Date().addingTimeInterval(-7 * 86_400), perBuild: costs.perBuild) {
+            if let f = failedCost {
                 Text(L("of which \(money(f.usd)) for \(plural(f.count, "build", "builds")) that failed (estimate)",
                        "davon \(money(f.usd)) für \(plural(f.count, "Build", "Builds")), die fehlschlugen (geschätzt)"))
                     .font(.caption).foregroundStyle(.secondary)
