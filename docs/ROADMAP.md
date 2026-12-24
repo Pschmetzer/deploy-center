@@ -277,9 +277,9 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - „Mergen, wenn grün“ im Autofix-Verlauf: Ist der Fix-PR grün und ändert nur wenige Zeilen, ein Knopf „Mergen“ (mit Owner-Check), nicht nur Link zum PR.
 - Postmortem mit Claude: `JournalStats.postmortem` (JournalStats.swift) liefert eine leere Vorlage; ein Knopf „Entwurf mit Claude“ füllt „Was passiert / Auswirkung / …
 - [x] Wochen-Rückblick in Klartext: die Zahlen aus `JournalStats.periods` plus Kosten als drei Sätze für Kunden oder Team („Diese Woche 14 Deploys, 2 Fehler, beide am Mittwoch … (Status: PR, `deploys digest --format sentences`, [dc-task:0278219790])
-- Modell je Frage: „Fehler erklären“ mit dem kleinen Modell, „Kann das live gehen?“ mit dem großen.
-- Freie Frage zu einem Projekt: Eingabefeld im Antwort-Sheet („Warum war der Build gestern langsamer?“) mit demselben maskierten Kontext; heute drei feste Fragen.
-- Pre-Deploy-Urteil im Bestätigungsdialog (`DeployConfirmSheet`): bei kritischen Projekten optional automatisch „Kann das live gehen?“ mit Ampel, ohne den Dialog zu …
+- [x] Modell je Frage: „Fehler erklären“ mit dem kleinen Modell, „Kann das live gehen?“ mit dem großen. (Status: PR, [dc-task:2592468911])
+- [x] Freie Frage zu einem Projekt: Eingabefeld im Antwort-Sheet („Warum war der Build gestern langsamer?“) mit demselben maskierten Kontext; heute drei feste Fragen. (Status: PR, [dc-task:0711882601])
+- [x] Pre-Deploy-Urteil im Bestätigungsdialog (`DeployConfirmSheet`): bei kritischen Projekten optional automatisch „Kann das live gehen?“ mit Ampel, ohne den Dialog zu … (Status: PR, [dc-task:1682776013])
 - Release-Notes mit Ton und Länge (Kunde/intern/kurz), Speichern als GitHub-Release oder CHANGELOG-Eintrag; heute nur EN/DE (ClaudeAI.swift).
 - Tageslimit zusätzlich zum Monatslimit und „teuerste Anfrage“ in der Statistik (ClaudeAI.swift); Antworten verlauflich als Verlauf („Was habe ich gefragt?“) mit Token je …
 - [x] MCP-Selbsttest: Ein Knopf „Verbindung prüfen“ startet `server.mjs` kurz, listet die Werkzeuge und meldet, ob Node, Pfade und `DEPLOYS_BIN` stimmen (heute nur … (Status: PR, [dc-task:0657924653])

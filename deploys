@@ -210,7 +210,7 @@
 #                                             plain release notes (--lang en|de|fr|...), is it safe to ship
 #   deploys ai ask <p> --question "…"         your own question about a project (its commits and log go along)
 #   deploys ai slow <p> | risk <p>            why its builds take long; risk = ship
-#   deploys ai set-key | verify | model [<id>] | cap [<n>] | status | forget-key   (see docs/CLAUDE-IN-APP.md)
+#   deploys ai set-key | verify | model [<id> | <question> <id|auto>] | cap [<n>] | status | forget-key   (see docs/CLAUDE-IN-APP.md)
 #
 #   deploys costs [days]                      Vercel charges per day and kind of service (Vercel only)
 #   deploys netlify lock|unlock <s> [--yes]   lock or unlock the published deploy
@@ -2995,6 +2995,7 @@ ai_api_check() { api_url_ok "$AI_API" || die "DEPLOYS_ANTHROPIC_API must be an h
 AI_VERSION="2026-10-21"
 AI_DEFAULT_MODEL="claude-haiku-5-5"
 AI_MODELS="claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5"
+AI_SHIP_MODEL="claude-opus-5-5"
 AI_DEFAULT_CAP=300000
 AI_USAGE="$CONFIG_DIR/ai-usage.json"
 
@@ -3011,6 +3012,17 @@ ai_key_source() {
   elif [ -n "$(ai_key)" ]; then echo keychain; else echo none; fi
 }
 ai_model() { local m; m="$(cat "$CONFIG_DIR/ai-model" 2>/dev/null || true)"; echo "${m:-$AI_DEFAULT_MODEL}"; }
+# The model for one question: its own choice (`deploys ai model <question> <id>`), else the one model chosen for
+# everything, else the built-in split: the small model explains, the large one judges "is this safe to ship?".
+AI_QUESTIONS="explain notes ship ask slow"
+ai_model_for() {  # ai_model_for <question>
+  local m="" q="${1:-}"
+  case " $AI_QUESTIONS " in *" $q "*) m="$(cat "$CONFIG_DIR/ai-model-$q" 2>/dev/null || true)";; esac
+  case " $AI_MODELS " in *" $m "*) echo "$m"; return;; esac
+  m="$(cat "$CONFIG_DIR/ai-model" 2>/dev/null || true)"
+  case " $AI_MODELS " in *" $m "*) echo "$m"; return;; esac
+  [ "$q" = ship ] && echo "$AI_SHIP_MODEL" || echo "$AI_DEFAULT_MODEL"
+}
 ai_cap() { local c; c="$(cat "$CONFIG_DIR/ai-cap" 2>/dev/null || true)"; case "$c" in ''|*[!0-9]*) echo "$AI_DEFAULT_CAP";; *) echo "$c";; esac; }
 ai_month() { date -u +%Y-%m; }
 ai_used() { local u; u="$(jq -r --arg m "$(ai_month)" '.[$m] // 0' "$AI_USAGE" 2>/dev/null || true)"; echo "${u:-0}"; }
@@ -3049,7 +3061,7 @@ ai_http() {  # ai_http <GET|POST> <path> [body file]
 ai_ask() {  # ai_ask <system file> <user file>
   [ -n "$(ai_key)" ] || die "No Anthropic API key. Run: pbpaste | deploys ai set-key (or set ANTHROPIC_API_KEY)"
   local used cap model body resp code text tokens stop beta=""
-  used="$(ai_used)"; cap="$(ai_cap)"; model="$(ai_model)"
+  used="$(ai_used)"; cap="$(ai_cap)"; model="$(ai_model_for "${AI_WHAT:-}")"
   [ "$used" -lt "$cap" ] || die "This month's Claude cap is reached ($used of $cap tokens). Raise it in Settings > Claude in the app, or: deploys ai cap <tokens>"
   # A refusal on Opus or Sonnet is answered by a fallback model on the server; Haiku has none.
   case "$model" in claude-opus-*|claude-sonnet-*) beta="server-side-fallback-2026-07-01";; esac
@@ -3121,6 +3133,7 @@ ai_project() {  # ai_project <project>: {row, d}
 ai_run() {  # ai_run <explain|notes|ship> <project> [--json] [--lang en|de|fr|…]
   local what="${1:-}" p="${2:-}" lang=en sys usr q="" lg=""
   [ -n "$p" ] || die "Usage: deploys ai $what <project> [--json]"
+  export AI_WHAT="$what"
   shift 2
   while [ $# -gt 0 ]; do case "$1" in --json) export AI_JSON=1;; --question) [ $# -ge 2 ] || die_usage "--question needs the question: deploys ai ask <project> --question \"…\""; q="$2"; shift;; --lang) [ $# -ge 2 ] || die_usage "--lang needs a language code (en, de, fr …): deploys ai notes <project> --lang de"; lang="$2"; shift;; *) die "Unknown option $1";; esac; shift; done
   sys="$(mktemp)"; usr="$(mktemp)"
@@ -4807,10 +4820,18 @@ case "${1:-} ${2:-}" in
       *) die "Anthropic API answered $code." ;;
     esac ;;
   "ai model")
-    if [ -n "${3:-}" ]; then
+    # `ai model <id>`: one model for everything. `ai model <question> <id|auto>`: one question's own model
+    # (auto = back to the default: the small model, and the large one for ship).
+    if [ -n "${4:-}" ]; then
+      case " $AI_QUESTIONS " in *" $3 "*) ;; *) die "Choose a question: $AI_QUESTIONS";; esac
+      if [ "$4" = auto ]; then rm -f "$CONFIG_DIR/ai-model-$3"; echo "Claude model for $3: automatic ($(ai_model_for "$3"))"
+      else case " $AI_MODELS " in *" $4 "*) ;; *) die "Choose one of: $AI_MODELS, or auto";; esac
+        printf '%s' "$4" > "$CONFIG_DIR/ai-model-$3"; echo "Claude model for $3 set to $4"; fi
+    elif [ -n "${3:-}" ]; then
       case " $AI_MODELS " in *" $3 "*) ;; *) die "Choose one of: $AI_MODELS";; esac
       printf '%s' "$3" > "$CONFIG_DIR/ai-model"; echo "Claude model set to $3"
-    elif [ "$json" = 1 ]; then jq -nc --arg m "$(ai_model)" --arg all "$AI_MODELS" '{model:$m, models:($all | split(" ") | map(select(length > 0)))}'; else ai_model; fi ;;
+    elif [ "$json" = 1 ]; then jq -nc --arg m "$(ai_model)" --arg all "$AI_MODELS" --arg qs "$AI_QUESTIONS" --arg e "$(ai_model_for explain)" --arg n "$(ai_model_for notes)" --arg s "$(ai_model_for ship)" --arg a "$(ai_model_for ask)" --arg l "$(ai_model_for slow)" \
+      '{model:$m, models:($all | split(" ") | map(select(length > 0))), questions:{explain:$e, notes:$n, ship:$s, ask:$a, slow:$l}}'; else ai_model; fi ;;
   "ai cap")
     if [ -n "${3:-}" ]; then
       case "$3" in ''|*[!0-9]*|0) die "The cap is a number of tokens per month, above 0";; esac
@@ -4822,8 +4843,8 @@ case "${1:-} ${2:-}" in
     hides=false
     if [ -z "${DEPLOYS_ANTHROPIC_API_KEY:-}" ] && [ -n "${ANTHROPIC_API_KEY:-}" ] \
       && [ -n "$(security find-generic-password -a "$USER" -s "$AI_KEYCHAIN" -w 2>/dev/null || true)" ]; then hides=true; fi
-    jq -n --arg s "$(ai_key_source)" --arg m "$(ai_model)" --argjson c "$(ai_cap)" --argjson u "$(ai_used)" --arg mo "$(ai_month)" --arg ms "$AI_MODELS" --argjson h "$hides" \
-      '{key:($s != "none"), source:$s, model:$m, models:($ms | split(" ")), cap:$c, used:$u, month:$mo, envHidesKeychain:$h}' ;;
+    jq -n --arg s "$(ai_key_source)" --arg m "$(ai_model)" --arg qe "$(ai_model_for explain)" --arg qs "$(ai_model_for ship)" --argjson c "$(ai_cap)" --argjson u "$(ai_used)" --arg mo "$(ai_month)" --arg ms "$AI_MODELS" --argjson h "$hides" \
+      '{key:($s != "none"), source:$s, model:$m, models:($ms | split(" ")), questionModels:{explain:$qe, ship:$qs}, cap:$c, used:$u, month:$mo, envHidesKeychain:$h}' ;;
   "ai risk")
     # FEA-019: the same as ai ship (deploys risk is the rule-based verdict without Claude).
     [ "${json:-0}" != 1 ] || export AI_JSON=1
