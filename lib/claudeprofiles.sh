@@ -92,8 +92,8 @@ cp_plan() {
                        blockedUntil: (.usage.blockedUntil // null)}]}'
 }
 cp_plan_print() {  # stdin: cp_plan
-  jq -r '
-    def when: if . == null then "reset unknown" else "resets \(strflocaltime("%a %d.%m. %H:%M"))" end;
+  LC_ALL=C jq -r '
+    def when: if . == null then "reset unknown" else "resets \(strflocaltime("%a %d %b %H:%M"))" end;
     .next as $n | (.accounts[] | "\(if .name == $n then "next" else "    " end)  \(.name)\(if .active then " (in use)" else "" end): "
       + (if .week == null then "use unknown" else "\(.week * 100 | floor) % used" end) + ", " + (.resetsAt | when)
       + (if .ready then "" else " - full or signed out" end)),

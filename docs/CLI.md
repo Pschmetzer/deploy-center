@@ -186,7 +186,7 @@ deploys slo --by-month [--months 6] [--exit-zero] [--json]   # the same per cale
 deploys slo set 99.5 | off               # write or remove the goal (refused in observer mode)
 deploys overdue [--days 180] [--factor 3] [--min 4] [--project <name>] [--json]   # projects that deploy at a steady pace and now have not for more than 3x their usual gap (median); exit 1 when one is (from the journal; reads only)
 deploys buildtimes [--days 30] [--project <name>] [--json]   # build time per project as median (p50), p90 and the longest, the slowest p90 first (from the journal; reads only)
-deploys incident start "site is down" [--rollback shop] [--project shop] [--yes] | end [--yes]   # the first minutes of an incident in one step: close deploys every day, optionally put one project back to its previous deploy, one journal line, a postmortem template under config/incidents/; without --yes only the plan; `end` removes the closing rule (not the rollback)
+deploys incident start "site is down" [--rollback shop] [--project shop] [--yes] | end [--yes]   # the first minutes of an incident in one step: close deploys every day, optionally put one project back to its previous deploy, one journal line, a postmortem template under config/incidents/ with the project's journal of the last 24 hours as its timeline; without --yes only the plan; `end` removes the closing rule (not the rollback) and adds end and duration to the postmortem
 deploys export-iac [<project>...] [--json]   # the lines for vercel.json (git.deploymentEnabled false) or render.yaml (autoDeployTrigger: off) that keep auto-deploy off in the repository, for the projects where it is off now, so a re-import or Blueprint sync cannot switch it on quietly; prints only, writes nothing
 deploys preflight [<dir>] [--yes] [--timeout 600]   # the project's own build (buildCommand of vercel.json, else npm run build) on this computer before the paid build, so a compile error costs seconds; without --yes it only says what it would run; starts no deploy
 deploys freeze-say "friday after 15:00" [--yes]   # a closed time in everyday words, English or German ("Freitag nach 15 Uhr nichts", "am 24.12.2026 nichts", "weekend", "friday until monday" with the days in between), read by a small fixed parser (not a model) into the `freeze add` line; shows it first, writes only with --yes; a sentence it cannot read fully is refused
@@ -232,7 +232,7 @@ deploys leak-check <domain> [--json]                # are .env, .git or source m
 deploys backup-check supabase|render <id> [--max-age <hours>] [--json]   # how old is the newest database backup (green, yellow, red; exit 1 if not green); at Render, point-in-time recovery is green
 deploys price-radar [--days 30] [--json]   # has the host changed its prices? billed price per build minute against the one you set (exit 1: it differs)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM and DMARC of a mail domain (exit 1: missing or weak)
-deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project ("do not deploy until the client says so")
+deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project ("do not deploy until the client says so"); `deploy`, `plan` and `changed` show it as a hint on stderr, it blocks nothing
 deploys new-deps <project> [--json]                  # new npm packages in the waiting code, with licence and age (exit 1: very new or risky licence, or a lockfile changed without any package.json)
 deploys affected <package>[@version] [--json]       # which live projects hold an npm package: resolved versions, direct or indirect, from the npm or pnpm lockfile at the live commit (gh; exit 1: found, 3: none found but a project could not be checked)
 deploys build-machines [--json]                     # the build machine of each Vercel project and on-demand concurrent builds, the costly settings marked with their settings page (reads only; the app marks them in the Costs sheet)
@@ -631,6 +631,8 @@ deploys savings-card [--svg]             # builds skipped and money saved since 
 deploys error-watch shop [--minutes 10]  # after a deploy, count new error lines in the runtime log; exit 1 over --max 5, exit 3 when the log could not be read after the first time (rolls back nothing)
 deploys new-projects [--peek]           # projects that appeared on a platform since the last look, and whether a push deploys them; exit 1 when one does
 deploys rollback-prs shop [--to 3]       # the pull requests a rollback would take out of production again, from the journal; rolls back nothing
+rolls back nothing
+deploys rollback-prs shop --revert 12 --yes   # open the revert pull request of #12 (your own PR: with autoMerge on, the next pass merges it)
 deploys checklist shop --after           # the points for after a deploy (add them as after:shop or after:*)
 deploys checklist kind "Add a column for the invoice number" --git   # the kind of a task (migration, auth, ui, build-fix, api, docs or small) from its text and changed files, and its checklist; `checklist kinds` lists them
 deploys error-kind --failing             # the kind of failure for every project that fails now, one line each

@@ -34,3 +34,22 @@ x_memo_main() {
       | if . == [] then "No note." else .[] | "\(.key): \(.value.text | gsub("[\\x00-\\x1f\\x7f]"; " "))  (\(.value.at[0:10]))" end' <<<"$all"
   fi
 }
+
+# memo_hint <project>...: the sticky note of each project, one line on stderr, for deploy, plan and changed. Only a hint:
+# it never stops anything and never changes the output on stdout (--json stays clean). A missing or damaged file says nothing.
+memo_hint() {
+  local f="$CONFIG_DIR/memos.json" p
+  [ -s "$f" ] || return 0
+  for p in "$@"; do
+    [ -n "$p" ] || continue
+    jq -r --arg p "$p" 'if type == "object" and (.[$p].text | type) == "string" then "Note on \($p): \(.[$p].text | gsub("[\\x00-\\x1f\\x7f]"; " "))  (deploys memo \($p) --clear)" else empty end' "$f" >&2 2>/dev/null || true
+  done
+  return 0
+}
+# memo_hint_list <JSON list with .name>: the same for the rows of changed and plan.
+memo_hint_list() {
+  local n names=()
+  while IFS= read -r n; do [ -z "$n" ] || names+=("$n"); done < <(printf '%s' "$1" | jq -r '.[]?.name // empty' 2>/dev/null)
+  [ "${#names[@]}" = 0 ] || memo_hint "${names[@]}"
+  return 0
+}
