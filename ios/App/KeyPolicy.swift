@@ -166,6 +166,11 @@ enum KeyPolicy {
         String(SHA256.hex(value.trimmingCharacters(in: .whitespacesAndNewlines)).prefix(12))
     }
 
+    /// Where the keys the person reported as leaked are noted: the host's key name and the fingerprint, never a key.
+    static let leakedKey = "leakedKeys"
+    static func leakedMark(_ name: String, _ value: String) -> String { name + ":" + fingerprint(value) }
+    static func isLeaked(_ name: String, _ value: String, marks: [String]) -> Bool { marks.contains(leakedMark(name, value)) }
+
     /// The hosts where this phone uses the same key as the Mac (from the fingerprints of both): one key per device is
     /// better, so a lost phone is revoked without stopping the Mac.
     static func sharedWithMac(phone: [String: String], mac: [String: String]) -> [String] {

@@ -192,7 +192,19 @@ final class PhoneStore: ObservableObject {
         guard let l = linked, !ignoreLink else { return nil }
         let v: String
         switch k { case .vercel: v = l.vercel; case .vercelTeam: v = l.vercelTeam; case .render: v = l.render; case .github: v = l.github }
-        return v.isEmpty ? nil : v
+        // A key reported as leaked stays unused, also when the Mac still delivers it.
+        let leaked = UserDefaults.standard.stringArray(forKey: KeyPolicy.leakedKey) ?? []
+        return v.isEmpty || KeyPolicy.isLeaked(k.rawValue, v, marks: leaked) ? nil : v
+    }
+    /// "This key might be known": off this device, and the same key from the Mac is not used either.
+    /// True when the Mac still delivers that very key.
+    func dropLeakedKey(_ k: TokenKey) -> Bool {
+        guard let leaked = token(k) else { return false }
+        let fromMac = linkedToken(k).map(KeyPolicy.fingerprint) == KeyPolicy.fingerprint(leaked)
+        let d = UserDefaults.standard
+        d.set((d.stringArray(forKey: KeyPolicy.leakedKey) ?? []) + [KeyPolicy.leakedMark(k.rawValue, leaked)], forKey: KeyPolicy.leakedKey)
+        setOwnToken(k, "")
+        return fromMac
     }
     /// iCloud Keychain can take a minute after the Mac wrote: read again when the app comes back.
     /// Synced items can be slow to read, so never on the main thread.

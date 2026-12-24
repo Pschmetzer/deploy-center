@@ -71,6 +71,10 @@ func runKeyPolicyTests() {
     let fp = KeyPolicy.fingerprint("made-up-key-1")
     check(fp.count == 12 && fp == KeyPolicy.fingerprint(" made-up-key-1\n") && fp != KeyPolicy.fingerprint("made-up-key-2")
           && !fp.contains("made"), "keys: a 12-character fingerprint, same for the same key")
+    // A key reported as leaked: the same value for the same host is out, everything else stays.
+    let marks = [KeyPolicy.leakedMark("vercel", "made-up-key-1")]
+    check(KeyPolicy.isLeaked("vercel", "made-up-key-1\n", marks: marks) && !KeyPolicy.isLeaked("vercel", "made-up-key-2", marks: marks)
+          && !KeyPolicy.isLeaked("render", "made-up-key-1", marks: marks) && !marks[0].contains("made"), "keys: a leaked key is marked by host and fingerprint")
     check(KeyPolicy.sharedWithMac(phone: ["Vercel": fp, "Render": "x"], mac: ["Vercel": fp, "Render": "y"]) == ["Vercel"], "keys: the same key on Mac and phone")
 
     // Name suggestion (515, 516)
