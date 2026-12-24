@@ -176,7 +176,7 @@
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 #
-#   deploys autodeploy allow <platform|all> <p>|--all <hours|forever>   auto-deploy on for a while (1-168 h) or until revoked
+#   deploys autodeploy allow <platform|all> <p>|--all <hours|once|forever>   auto-deploy on for a while (1-168 h), for one build, or until revoked
 #   deploys autodeploy allowed [--json] | revoke <platform|all> <p>|--all
 #   deploys guard [--dry-run]                 auto-deploy off wherever it is on without an allowance
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
@@ -2654,6 +2654,10 @@ ck_findings_prompt() {
 
 ALLOW_FILE="$CONFIG_DIR/autodeploy-allow.json"
 ALLOW_FOREVER=9999999999   # the expiry of an allowance that never ends (shown as "until revoked")
+# One-time allowances ("once"): {"vercel:web": <epoch it was given>}. The allowance itself sits in ALLOW_FILE with a
+# 24-hour safety expiry; it ends as soon as a build of the project started after that moment (once_spent).
+ONCE_FILE="$CONFIG_DIR/autodeploy-once.json"
+ONCE_SAFETY_HOURS=24
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
 
@@ -2673,11 +2677,15 @@ allow_covers() {
   allow_read | jq -e --arg k "$1:$2" --arg pk "$1:*" --argjson t "${3:-$(date +%s)}" \
     '[.[$k], .[$pk], .["*"]] | map(select(. != null and . > $t)) | length > 0' >/dev/null
 }
-# The running allowances for people and the app: [{platform, project, expiresAt}], "all"/"*" for wildcards.
+# The one-time allowances still on file ({key: since}); a missing or broken file is "none".
+once_read() {
+  if [ -s "$ONCE_FILE" ] && jq -e 'type == "object"' "$ONCE_FILE" >/dev/null 2>&1; then cat "$ONCE_FILE"; else echo '{}'; fi
+}
+# The running allowances for people and the app: [{platform, project, expiresAt, once}], "all"/"*" for wildcards.
 allow_list() {
-  allow_read | jq --argjson t "$(date +%s)" '[to_entries[] | select(.value > $t)
+  allow_read | jq --argjson t "$(date +%s)" --argjson o "$(once_read)" '[to_entries[] | select(.value > $t)
     | (if .key == "*" then {platform:"all", project:"*"} else {platform:(.key | split(":")[0]), project:(.key | split(":")[1:] | join(":"))} end)
-      + {expiresAt:.value}] | sort_by(.expiresAt)'
+      + {expiresAt:.value, once:($o[.key] != null)}] | sort_by(.expiresAt)'
 }
 
 # One lock for every switch of auto-deploy (allow, revoke, guard): waited for, never stolen while
@@ -2704,6 +2712,37 @@ ad_list() { if declare -F "ad_list_$1" >/dev/null; then "ad_list_$1"; else ad_li
 # Whether auto-deploy of <p> can be switched on again from here (Netlify has no such switch).
 # Netlify's _on only takes the build hook away: its ignore rule in netlify.toml still skips every push.
 ad_can_on() { case "$1" in vercel|render) return 0 ;; netlify) return 1 ;; esac; declare -F "${1}_on" >/dev/null; }
+# ad_build_since <platform> <name> <id> <epoch>: succeeds when a build of the project started after that moment.
+# A seam the tests replace. Only Vercel and Render are read; for any other platform it fails (a one-time allowance is refused there).
+ad_build_since() {
+  case "$1" in
+    vercel) vercel_call "/v6/deployments?app=$(vuri "$2")&since=$(( $4 * 1000 + 1 ))&limit=1" 2>/dev/null \
+              | jq -e '(.deployments | type) == "array" and (.deployments | length) > 0' >/dev/null ;;
+    render) render_call GET "/services/$3/deploys?limit=5" 2>/dev/null \
+              | jq -e --argjson s "$4" '[.[]? | (.deploy // .) | .createdAt | sub("\\.[0-9]+";"") | sub("Z$";"") + "Z" | (try fromdateiso8601 catch 0) | select(. > $s)] | length > 0' >/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+# once_spent [<dry>]: ends every one-time allowance whose project started a build since it was given. A project that
+# cannot be read keeps its allowance (the 24-hour expiry ends it at the latest). Sets ONCE_ENDED (the keys). Under the lock.
+ONCE_ENDED=""
+once_spent() {
+  local key since plat name id ended=""
+  while IFS=$'\t' read -r key since; do
+    [ -n "$key" ] || continue
+    plat="${key%%:*}"; name="${key#*:}"; id="$name"
+    [ "$plat" = render ] && { id="$( (render_id_of "$name") 2>/dev/null)" || continue; }
+    ad_build_since "$plat" "$name" "$id" "$since" && ended="$ended $key"
+  done < <(once_read | jq -r 'to_entries[] | "\(.key)\t\(.value)"')
+  ONCE_ENDED="${ended# }"
+  [ -n "$ONCE_ENDED" ] && [ -z "${1:-}" ] || return 0
+  ad_lock || return 0
+  for key in $ONCE_ENDED; do
+    allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write || true
+    once_read | jq --arg k "$key" 'del(.[$k])' | atomic_write "$ONCE_FILE" || true
+  done
+  ad_unlock
+}
 # Read back after every switch: an answer that cannot be read is not "turned off" (it used to count as off).
 ad_verify_off() {  # <platform> <name> <id>
   local lst; lst="$(ad_list "$1" 2>/dev/null)" || die "$(meta_str "$1" label): could not read back whether auto-deploy of $2 is off"
@@ -2754,6 +2793,8 @@ guard_run() {
   local dry="$1" sp="${2:-all}" sn="${3:-*}" now rc=0 plat list name id err out
   now="$(date +%s)"; GUARD_ACTIONS='[]'; GUARD_NOW="$now"
   GUARD_EXPIRED="$(allow_read | jq -r --argjson t "$now" '[to_entries[] | select(.value <= $t and .value > ($t - 86400)) | .key] | join(" ")')"
+  # A one-time allowance whose build has started is over (not in a dry run, which changes nothing).
+  once_spent "$dry"
   # Expired allowances go first, under the lock.
   if [ -z "$dry" ] && ad_lock; then
     allow_read | jq --argjson t "$now" 'with_entries(select(.value > $t))' | allow_write || true; ad_unlock
@@ -2856,7 +2897,14 @@ allow_main() {
   local scope key plat name hours until bad=0 skipped=0 list p id
   hours="${3:-}"
   # "forever": a standing exception for a project that is cheap enough to build on every push; revoke ends it.
-  if [ "$hours" = forever ]; then hours=0; else
+  local once=0
+  if [ "$hours" = forever ]; then hours=0
+  elif [ "$hours" = once ]; then
+    # "once": auto-deploy for exactly one build of one project. It ends when that build started (see once_spent).
+    once=1; hours="$ONCE_SAFETY_HOURS"
+    case "${1:-}:${2:-}" in all:*|*:--all|*:) die "A one-time allowance is for one project: allow <vercel|render> <project> once";; esac
+    case "${1:-}" in vercel|render) ;; *) die "A one-time allowance needs a platform whose builds can be read (vercel or render)";; esac
+  else
     case "$hours" in ''|*[!0-9]*) die "Hours must be a whole number (1 to 168) or forever";; esac
     hours="$((10#$hours))"
     [ "$hours" -ge 1 ] && [ "$hours" -le 168 ] || die "Hours must be between 1 and 168 (or forever)"
@@ -2869,7 +2917,11 @@ allow_main() {
   # Written before switching on: a guard run in between must already see it.
   ad_lock || die "Could not take the auto-deploy lock; nothing changed"
   local before; before="$(allow_read | jq -c --arg k "$key" '.[$k] // null')"
+  local oncebefore; oncebefore="$(once_read | jq -c --arg k "$key" '.[$k] // null')"
   allow_read | jq --arg k "$key" --argjson u "$until" '.[$k] = $u' | allow_write || { ad_unlock; exit 1; }
+  # A new allowance for the same project replaces an older one-time mark (a plain allowance is not "once").
+  if [ "$once" = 1 ]; then once_read | jq --arg k "$key" --argjson s "$(date +%s)" '.[$k] = $s' | atomic_write "$ONCE_FILE"
+  elif [ "$oncebefore" != null ]; then once_read | jq --arg k "$key" 'del(.[$k])' | atomic_write "$ONCE_FILE"; fi
   ad_unlock
   if [ "$name" != "*" ]; then
     id="$name"
@@ -2880,6 +2932,7 @@ allow_main() {
     esac
     if [ "$bad" = 0 ] && ( ad_on "$plat" "$name" "$id" ); then :; else
       ad_lock && { allow_read | jq --arg k "$key" --argjson b "${before:-null}" 'if $b == null then del(.[$k]) else .[$k] = $b end' | allow_write || true; ad_unlock; }
+      ad_lock && { once_read | jq --arg k "$key" --argjson b "${oncebefore:-null}" 'if $b == null then del(.[$k]) else .[$k] = $b end' | atomic_write "$ONCE_FILE" || true; ad_unlock; }
       die "Auto-deploy of $plat $name was not turned on; the allowance is withdrawn"
     fi
   else
@@ -2897,7 +2950,9 @@ allow_main() {
     done
     [ "$skipped" = 0 ] || echo "$skipped Vercel project$([ "$skipped" = 1 ] || echo s) left manual: their repo is not known (deploys vercel map)."
   fi
-  if [ "$until" = "$ALLOW_FOREVER" ]; then
+  if [ "$once" = 1 ]; then
+    echo "Auto-deploy allowed for $key for exactly one build: it ends when a build starts (at the latest after $ONCE_SAFETY_HOURS hours)."
+  elif [ "$until" = "$ALLOW_FOREVER" ]; then
     echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until revoked."
   else
     echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until $(date -u -r "$until" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || date -u -d "@$until" '+%Y-%m-%d %H:%M UTC')."
@@ -2916,6 +2971,8 @@ revoke_main() {
   if [ "$key" = "*" ]; then echo '{}' | atomic_write "$ALLOW_FILE"
   elif [ "$name" = "*" ]; then allow_read | jq --arg p "$plat:" 'with_entries(select(.key | startswith($p) | not))' | allow_write || { ad_unlock; exit 1; }
   else allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write || { ad_unlock; exit 1; }; fi
+  if [ "$key" = "*" ] && [ "$plat" = all ]; then echo '{}' | atomic_write "$ONCE_FILE"
+  else once_read | jq --arg k "$key" --arg p "$plat:" 'with_entries(select((.key == $k or (($k | endswith(":*")) and (.key | startswith($p)))) | not))' | atomic_write "$ONCE_FILE" || true; fi
   ad_unlock
   echo "Allowance withdrawn: $( [ "$key" = "*" ] && echo everything || echo "$key")."
   # Only what nothing else allows any more (guard_run checks every allowance).
@@ -4690,7 +4747,7 @@ case "${1:-} ${2:-}" in
     [ -z "$strict" ] || [ "$skip" = 0 ] || exit 2 ;;
 
   "autodeploy allow")
-    # autodeploy allow <vercel|render|all> <project>|--all <hours|forever>
+    # autodeploy allow <vercel|render|all> <project>|--all <hours|once|forever>
     allow_main "${3:-}" "${4:-}" "${5:-}" ;;
   "autodeploy revoke")
     revoke_main "${3:-}" "${4:-}" ;;
@@ -4701,7 +4758,7 @@ case "${1:-} ${2:-}" in
         | (printf 'PLATFORM\tPROJECT\tUNTIL\tLEFT\n'; cat) | table
     fi ;;
   "autodeploy "*)
-    die "Usage: deploys autodeploy allow <vercel|render|all> <project>|--all <hours|forever> | allowed [--json] | revoke <vercel|render|all> <project>|--all" ;;
+    die "Usage: deploys autodeploy allow <vercel|render|all> <project>|--all <hours|once|forever> | allowed [--json] | revoke <vercel|render|all> <project>|--all" ;;
 
   "guard schedule")
     case "${3:-}" in
