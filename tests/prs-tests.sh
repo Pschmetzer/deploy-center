@@ -597,5 +597,29 @@ DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null; DEPLOYS_PRS_FORCE=1 cli prs ru
 expect "drafts: marked ready once, not again when it is a draft again" "$(grep -c '^pr ready 40' "$tmp/gh.log")" 1
 cli prs set autoMerge off >/dev/null; cli prs set readyDrafts off >/dev/null
 
+# --- the Claude notification text and merge errors (direct calls of the functions) ---
+cat > "$tmp/fn-test.sh" <<'SH'
+for f in prs_claude_down_text prs_merge_method prs_gh_merge; do eval "$(sed -n "/^$f()/,/^}/p" "$1")"; done
+disk_de() { [ "$DE" = 1 ]; }
+row='{"pr":7,"headOid":"abc","methods":["merge"]}'
+DE=1; prs_claude_down_text "Claude is not available: You have hit your weekly limit"
+DE=1; prs_claude_down_text "Claude is not available: not logged in"
+DE=0; prs_claude_down_text "Claude is not available: no answer (signed out?)"
+DE=0; prs_claude_down_text "Claude is not available: timed out"
+gh() { case "$*" in "pr merge"*) echo "read tcp 1.2.3.4: connection reset by peer" >&2; return 1 ;; *) echo "$MERGED" ;; esac; }
+MERGED=true; prs_gh_merge "$row" a/b; echo " rc=$?"
+MERGED=false; prs_gh_merge "$row" a/b; echo " rc=$?"
+gh() { case "$*" in "pr merge"*) echo "Pull request is part of a stack" >&2; return 1 ;; esac; }
+prs_gh_merge "$row" a/b; echo " rc=$?"
+SH
+res="$(bash "$tmp/fn-test.sh" lib/prsfix.sh 2>&1)"
+expect "notify: German limit" "$(sed -n 1p <<<"$res" | cut -c1-15)" "Claude im Limit"
+expect "notify: German signed out names it" "$(sed -n 2p <<<"$res" | cut -c1-21)" "Claude ist abgemeldet"
+expect "notify: English, one language" "$(sed -n 3p <<<"$res")" "Claude is signed out. Conflicts wait. Click your account in Deploy Center to sign in."
+expect "notify: no answer" "$(sed -n 4p <<<"$res" | cut -c1-31)" "Claude gave no answer. Conflict"
+expect "merge: network error but merged = success" "$(sed -n 5p <<<"$res")" "merge"
+expect "merge: network error, not merged: no attempt" "$(grep -c '^network: read tcp 1.2.3.4: connection reset by peer rc=1' <<<"$res")" 1
+expect "merge: stack refusal is named" "$(grep -c 'stack: part of a stack, merge it in GitHub' <<<"$res")" 1
+
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]
