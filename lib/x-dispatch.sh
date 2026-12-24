@@ -326,7 +326,7 @@ dispatch_reap() {
     [ -d "$wt" ] && ! dispatch_alive "$pid" "$at" || continue
     log="$CONFIG_DIR/dispatch/logs/$bid.log"
     if ! jq -Re 'fromjson? | .. | objects | select(.type == "result" and (.is_error == true or (.subtype // "success") != "success"))' "$log" >/dev/null 2>&1 \
-      && { [ "$(git -C "$wt" log -g --format=%gs HEAD 2>/dev/null | grep -c '^commit')" != 0 ] || [ -n "$(git -C "$wt" log --oneline -1 HEAD --not --remotes -- 2>/dev/null)" ]; }; then
+      && [ "$(git -C "$wt" log -g --format=%gs HEAD 2>/dev/null | grep -c '^commit')" != 0 ]; then
       st="$(jq -c --arg b "$bid" '.bundles |= map(if .id == $b then .judged = true else . end)' <<<"$st")"
       continue
     fi
