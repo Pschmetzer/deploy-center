@@ -55,13 +55,13 @@ extension VideoProject {
     /// The picture at second `t` with its subtitle drawn on: a picture and a GIF have no layers to carry it.
     func subtitled(_ img: CGImage, at t: Double, _ src: ExportSource) -> CGImage {
         guard subtitlesInPicture, let frame = src.built?.1?.renderSize, frame.width > 0, frame.height > 0, let s = SpeechText.line(at: t, src.said),
-              let text = SubtitleArt.image(s, word: subtitleLook == .word ? SpeechText.word(at: t, s) : nil, look: subtitleLook, frame: frame),
+              let text = SubtitleArt.image(s, word: subtitleLook == .word ? SpeechText.word(at: t, s) : nil, look: subtitleLook, scale: subtitleSize.factor, frame: frame),
               let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return img }
         // A GIF's pictures are smaller than the frame; the place is the one the video export gives the line.
         let k = CGFloat(img.width) / frame.width, w = CGFloat(text.width) * k, h = CGFloat(text.height) * k
         ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
-        ctx.draw(text, in: CGRect(x: (CGFloat(img.width) - w) / 2, y: CGFloat(img.height) * SubtitleArt.bottom, width: w, height: h))
+        ctx.draw(text, in: CGRect(x: (CGFloat(img.width) - w) / 2, y: subtitlePlace(for: frame).lower(CGFloat(text.height), in: frame) * k, width: w, height: h))
         return ctx.makeImage() ?? img
     }
 
