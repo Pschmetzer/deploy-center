@@ -117,10 +117,17 @@ extension DeploySnapshot {
     func capped(maxBytes: Int = DeploySnapshot.writeMaxBytes) -> DeploySnapshot? {
         func size(_ s: DeploySnapshot) -> Int { (try? Self.encoder.encode(s).count) ?? Int.max }
         var s = self
-        func cutRows(downTo rows: Int) { while size(s) > maxBytes, s.projects.count > rows { s.projects.removeLast() } }
+        func cutRows(downTo rows: Int) {
+            var n = size(s)
+            while n > maxBytes, s.projects.count > rows {
+                // Several at once (a row is under 1 KB): a list of thousands is not encoded once per row, on the main thread.
+                s.projects.removeLast(max(1, min((n - maxBytes) / 1024, s.projects.count - rows)))
+                n = size(s)
+            }
+        }
         cutRows(downTo: 10)
-        if size(s) > maxBytes { s.catalog = nil }
-        cutRows(downTo: 0)
+        // Without the catalog there is room again: cut from the whole list, not from the ten.
+        if size(s) > maxBytes { s.catalog = nil; s.projects = projects; cutRows(downTo: 0) }
         return size(s) <= maxBytes ? s : nil
     }
 }

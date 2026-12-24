@@ -190,7 +190,6 @@ struct DeploySnapshot: Codable, Equatable {
     /// The numbers come from the platform split when the snapshot has one.
     func filtered(platform: String?, onlyFailed: Bool) -> DeploySnapshot {
         var s = self
-        s.cutShort = listsAll ? nil : true
         s.projects = projects.filter { (platform == nil || $0.platform == platform) && (!onlyFailed || $0.status == .failed) }
         if let platform {
             let c = byPlatform?.first { $0.platform == platform }
@@ -201,6 +200,8 @@ struct DeploySnapshot: Codable, Equatable {
             s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
         }
         if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0 }
+        // Judged by the filtered numbers: a platform listed in full is not cut because another one is.
+        s.cutShort = s.listsAll ? nil : true
         return s
     }
 

@@ -43,6 +43,8 @@ func runEnterpriseTests(fixtures: String) {
     var picker = big
     picker.catalog = [.init(key: "v/a", name: "a", platform: "Vercel")]
     check(picker.capped()?.catalog == picker.catalog, "snapshot cap: rows go before the picker's list")
+    picker.catalog = (0..<2000).map { .init(key: "v/\($0)", name: "project-\($0)", platform: "Vercel") }
+    check(picker.capped().map { $0.catalog == nil && $0.projects.count > 10 } ?? false, "snapshot cap: a picker list that is too large goes, and the rows fill the room")
 
     // What widgets may show (1241–1243)
     let hidden = snap.forWidgets(.init(hideNames: true))

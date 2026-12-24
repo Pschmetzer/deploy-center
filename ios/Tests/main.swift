@@ -397,6 +397,7 @@ check(fSnap.filtered(platform: nil, onlyFailed: false) == fSnap, "filtered: noth
 var fCut = fWithSplit; fCut.projects.removeLast()   // "d" waits but is not listed
 check(fCut.filtered(platform: nil, onlyFailed: false).matching("d").notListed
       && !fWithSplit.filtered(platform: nil, onlyFailed: false).matching("zzz").notListed, "filtered: a cut list does not claim a project is not there")
+check(!fCut.filtered(platform: "Render", onlyFailed: false).matching("zzz").notListed, "filtered: a platform listed in full can say a name is not there")
 
 // An error body is masked before it reaches a toast
 check(!(LogMask.mask("vercel deploy --token abcdefSECRET123456 --prod") ?? "").contains("abcdefSECRET123456"), "error body: a token is masked")
