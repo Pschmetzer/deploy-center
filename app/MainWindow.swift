@@ -755,9 +755,9 @@ struct ContentView: View {
         .onReceive(PaletteCenter.shared.$searchRequest.dropFirst()) { search = $0.text }
         .onReceive(PaletteCenter.shared.$windowRequest.dropFirst()) { req in
             switch req.kind {
-            case "connect":
-                // The first platform that is not connected: its setup screen; else Settings → Platforms.
-                if let p = providers.compactMap(\.platform).first(where: { !Connection.isConnected($0, store.doctor) }) {
+            case "connect", "connect-vercel", "connect-render":
+                // The asked platform, else the first one not connected: its setup screen; else Settings → Platforms.
+                if let p = Connection.setupTarget(req.kind, providers.compactMap(\.platform), store.doctor) {
                     select(.provider(p.cli)); forceSetup = p
                 } else { store.openSettings(.platforms) }
             case "shortcuts", "previews": if req.kind == "shortcuts" { showShortcuts = true } else { showPreviews = true }
@@ -1341,7 +1341,7 @@ struct ContentView: View {
         // A list that failed or still loads says nothing about what waits there.
         // ("Saved" has one place: the ledger's "saved since <date>" in the Savings line, IDEEN-NACHTRAG 13.)
         let line = w.projects == 0 && elsewhere == 0 && listsIncomplete ? MainTexts.incomplete
-            : waitingSummary(w, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count)
+            : waitingSummary(w, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count, doubt: store.liveDoubt(scopes))
         // With a platform connected the line stays: the disk and load pills live in it.
         if !nothingConnected || w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil || (sessionsOn && (sessionsMon.snapshot?.totals.done ?? 0) > 0) {
             HStack(spacing: 8) {
@@ -1669,17 +1669,17 @@ struct ContentView: View {
             // Nothing waits here, but maybe on another tab: say where, instead of "everything is live".
             let elsewhere = appliedSearch.isEmpty ? providers.compactMap(\.platform).filter { !scopes.contains($0) && store.changedCount($0) > 0 } : []
             // Parsed once, not once per hidden project.
-            let terms = SearchQuery(appliedSearch).terms
+            let terms = SearchQuery(appliedSearch).terms, doubt = store.liveDoubt(scopes)
             let hiddenHits = appliedSearch.isEmpty ? 0 : inScope.filter { store.isHidden($0)
                 && { name in terms.allSatisfy { Row.matches(name, $0) } }(Demo.on ? Demo.mask($0.name) : $0.name) }.count
             VStack(spacing: 8) {
-                Image(systemName: !appliedSearch.isEmpty ? "magnifyingglass" : elsewhere.isEmpty ? "checkmark.seal.fill" : "checkmark.circle").font(.system(size: 34)).accessibilityHidden(true)
-                    .foregroundStyle(appliedSearch.isEmpty && elsewhere.isEmpty ? Color.good : .secondary)
+                Image(systemName: !appliedSearch.isEmpty ? "magnifyingglass" : doubt != nil ? "questionmark.circle" : elsewhere.isEmpty ? "checkmark.seal.fill" : "checkmark.circle").font(.system(size: 34)).accessibilityHidden(true)
+                    .foregroundStyle(appliedSearch.isEmpty && elsewhere.isEmpty && doubt == nil ? Color.good : .secondary)
                 // A list that failed or still loads says nothing about what waits there.
                 let incomplete = appliedSearch.isEmpty && scopes.contains { store.lastLoadError[$0] != nil || store.loadError[$0] != nil || store.loading.contains($0) }
                 Text(!appliedSearch.isEmpty ? L("Nothing matches “\(appliedSearch)”", "Nichts passt zu „\(appliedSearch)“")
                      : incomplete ? MainTexts.incomplete
-                     : elsewhere.isEmpty ? (Calendar.current.component(.hour, from: Date()) >= 18
+                     : elsewhere.isEmpty ? doubt ?? (Calendar.current.component(.hour, from: Date()) >= 18
                                             ? L("Everything is live. Enjoy your evening.", "Alles ist live. Schönen Feierabend.")
                                             : L("Everything is live", "Alles ist live"))
                      : L("Nothing waits on \(currentLabel)", "Bei \(currentLabel) wartet nichts"))

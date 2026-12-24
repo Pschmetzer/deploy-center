@@ -15,6 +15,11 @@ enum Connection {
     /// Unknown (no doctor answer yet) counts as connected: nothing is flagged before it is known.
     static func isConnected(_ p: Platform, _ d: Doctor?) -> Bool { d.map { isConnected(p, $0) } ?? true }
 
+    /// The setup screen a window request asks for: "connect-render" names it, plain "connect" means the first not connected.
+    static func setupTarget(_ kind: String, _ platforms: [Platform], _ d: Doctor?) -> Platform? {
+        platforms.first { kind.hasSuffix("-" + $0.cli) } ?? platforms.first { !isConnected($0, d) }
+    }
+
     static func connectedCount(_ d: Doctor?, _ platforms: [Platform]) -> Int {
         platforms.filter { isConnected($0, d) }.count
     }

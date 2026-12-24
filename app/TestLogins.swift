@@ -137,7 +137,10 @@ struct TestAccountPlan: Decodable, Equatable, Sendable {
 
 /// The calls to the CLI, without any view state (tested with a fake runner).
 enum TestAccountsFlow {
-    static func list() async -> [TestAccount]? { TestAccount.parse(try? await Tool.run(["logins", "test", "list", "--json"], timeout: 180)) }
+    static func list() async -> (rows: [TestAccount]?, why: String) {
+        let a = await Tool.answer(["logins", "test", "list", "--json"], timeout: 180)
+        return (TestAccount.parse(a.data), a.why)
+    }
 
     private static func said(_ error: Error) -> String { (error as? ToolError)?.message ?? error.localizedDescription }
     private static func lastLine(_ d: Data) -> String { String(decoding: d, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? "" }
@@ -287,15 +290,15 @@ enum TestLoginKeychain {
     @Published private(set) var busy = false
     @Published var note: String?
 
-    @Published private(set) var unread = false   // the last read of the list failed; a later good one takes the message away
+    @Published private(set) var unread: String?   // why the last read of the list failed; a later good one takes the message away
 
     /// Something is left to go through: an account to make or a suggestion to look at.
     var missing: Int { rows.filter { $0.canCreate || $0.canSuggest }.count }
 
     func load() async {
         let r = await TestAccountsFlow.list()
-        if let r { rows = r }
-        unread = r == nil
+        if let read = r.rows { rows = read }
+        unread = r.rows == nil ? r.why : nil
     }
 
     private func work(_ job: () async -> String) async { busy = true; note = await job(); busy = false; await load() }
@@ -357,9 +360,8 @@ struct TestAccountsSection: View {
                        "Die Anmeldung des eingebauten Browsers funktioniert auf https-Testadressen und auf localhost, 127.0.0.1, *.localhost und *.test (auch http). Andere http-Adressen können sie nicht nutzen."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            if model.unread {
-                Text(L("Could not read the test accounts. In the terminal: deploys logins test list", "Die Testkonten ließen sich nicht lesen. Im Terminal: deploys logins test list"))
-                    .font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            if let why = model.unread {
+                CardFailure(text: L("Could not read the test accounts. In the terminal: deploys logins test list", "Die Testkonten ließen sich nicht lesen. Im Terminal: deploys logins test list"), why: why) { await model.load() }
             }
             if let n = model.note { Text(n).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             ScrollView {

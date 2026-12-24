@@ -19,6 +19,8 @@ struct Words {
     var demoMark: String { "Demo" }
     /// A widget's filter found no row in a list that was cut short.
     var notListed: String { self("Not in the short list: open the app", "Nicht in der Kurzliste: App öffnen") }
+    /// Projects whose branch could not be read.
+    func unknownState(_ count: Int) -> String { self("\(count) with unknown state", "\(count) mit unbekanntem Stand") }
     /// Numbers, money and times in the language of the words; the region still sets the formats.
     var locale: Locale {
         var c = Locale.Components(locale: .current)

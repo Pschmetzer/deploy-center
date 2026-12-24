@@ -28,8 +28,9 @@ enum LinkCheck {
     /// Runs `deploys link-check --json --exit-zero` once, copies the broken links as Markdown, says the count.
     @MainActor static func copy(_ store: Store) async {
         // One run: asking every link twice would be slow and rude to the sites.
-        guard let data = try? await Tool.run(["link-check", "--json", "--exit-zero"], timeout: 600), let r = parse(data) else {
-            store.show(Store.Toast(text: L("Could not check the links. In the terminal: deploys link-check", "Die Links ließen sich nicht prüfen. Im Terminal: deploys link-check"), ok: false))
+        let a = await Tool.answer(["link-check", "--json", "--exit-zero"], timeout: 600)
+        guard let data = a.data, let r = parse(data) else {
+            store.show(Store.Toast(text: Tool.failure(L("Could not check the links. In the terminal: deploys link-check", "Die Links ließen sich nicht prüfen. Im Terminal: deploys link-check"), a.why), ok: false))
             return
         }
         Pasteboard.copy(markdown(r))

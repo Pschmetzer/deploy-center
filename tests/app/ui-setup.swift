@@ -37,6 +37,11 @@ func suite_ui_setup() {
     // First start also without anything to turn off, once nothing is connected.
     expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")
 
+    // The first start's button per platform opens that platform, not always the first one.
+    expect("setup target: the asked platform", Connection.setupTarget("connect-render", both, none)?.cli ?? "-", "render")
+    expect("setup target: else the first not connected", Connection.setupTarget("connect", both, vercelOnly)?.cli ?? "-", "render")
+    expect("setup target: all connected", Connection.setupTarget("connect", [.vercel], vercelOnly)?.cli ?? "-", "-")
+
     // Search: quotes, typos.
     let q = SearchQuery(#""my app" is:failed host:render"#)
     expect("search: phrase with a space", q.text, "my app")

@@ -38,6 +38,14 @@ import AppKit
     let refT = Date(timeIntervalSince1970: 0)
     expect("refresh not due yet", Store.refreshDue(since: refT, minutes: 15, now: refT.addingTimeInterval(14 * 60)), false)
     expect("refresh due with a shorter interval", Store.refreshDue(since: refT, minutes: 5, now: refT.addingTimeInterval(5 * 60)), true)
+    // A login missing at launch (no network yet): asked again at once when the network is back.
+    let st = Store()
+    st.doctor = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"vercelCli":true,"vercelApi":true,"vercelLoggedIn":false,"renderKey":true}"#.utf8))
+    expect("doctor: not asked again right away", st.doctorDue(), false)
+    st.askDoctorSoon()
+    expect("doctor: asked at once after a reconnect", st.doctorDue(), true)
+    st.doctor = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"vercelCli":true,"vercelApi":true,"vercelLoggedIn":true,"renderKey":true,"githubLoggedIn":true}"#.utf8))
+    expect("doctor: nothing missing, not asked", st.doctorDue(), false)
     // The interval stretches while nobody needs fresh lists, at most four times the setting.
     func rm(_ lp: Bool = false, _ bat: Bool = false, _ bg: Bool = false, _ over: Bool = false, _ low: Bool = false) -> Int {
         Store.refreshMinutes(base: 15, lowPower: lp, onBattery: bat, background: bg, overloaded: over, budgetLow: low)

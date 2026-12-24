@@ -66,7 +66,7 @@ struct RuntimesReport: Decodable, Equatable {
 struct RuntimesCard: View {
     @State private var report: RuntimesReport?
     @State private var checking = false
-    @State private var failed = false
+    @State private var failed: String?
 
     var body: some View {
         Section(L("Runtimes", "Laufzeiten")) {
@@ -78,9 +78,8 @@ struct RuntimesCard: View {
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
-            if failed {
-                Text(L("Could not read the runtimes. In the terminal: deploys runtimes", "Die Laufzeiten ließen sich nicht lesen. Im Terminal: deploys runtimes"))
-                    .font(.caption).foregroundStyle(Color.warningText)
+            if let why = failed {
+                CardFailure(text: L("Could not read the runtimes. In the terminal: deploys runtimes", "Die Laufzeiten ließen sich nicht lesen. Im Terminal: deploys runtimes"), why: why) { await check() }
             }
             if let u = report?.unreadable, !u.isEmpty {
                 Text(L("Not readable: ", "Nicht lesbar: ") + u.map { Demo.mask($0) }.joined(separator: ", "))
@@ -98,10 +97,11 @@ struct RuntimesCard: View {
     }
 
     private func check() async {
-        checking = true; failed = false
+        checking = true; failed = nil
         // --exit-zero: "one has ended" is an answer here, not a failure.
-        let r = RuntimesReport.parse(try? await Tool.run(["runtimes", "--json", "--exit-zero"], timeout: 180))
-        report = r; failed = r == nil; checking = false
+        let a = await Tool.answer(["runtimes", "--json", "--exit-zero"], timeout: 180)
+        let r = RuntimesReport.parse(a.data)
+        report = r; failed = r == nil ? a.why : nil; checking = false
     }
 }
 

@@ -969,7 +969,7 @@ struct DeployCenterApp: App {
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
-                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count) ?? L("everything is live", "alles ist live"))
+                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count) ?? store.liveDoubt() ?? L("everything is live", "alles ist live"))
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
                             failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count,
                             critical: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).filter { store.isCritical($0) }.count,
@@ -1050,13 +1050,14 @@ struct MenuBarContent: View {
                 Label(L("\(p.rawValue) could not be loaded – show why …", "\(p.rawValue) konnte nicht geladen werden – Grund zeigen …"), systemImage: "exclamationmark.triangle")
             }
         }
-        if !unread.isEmpty && failed.isEmpty {
+        if !unread.isEmpty && failed.isEmpty && changed.count > 0 {
             Text(L("Not loaded yet: ", "Noch nicht geladen: ") + unread.map(\.rawValue).joined(separator: ", "))
         }
         if changed.count == 0 {
-            // Only said when it is known: every connected list was read and none failed.
-            if !connected.isEmpty && failed.isEmpty && unread.isEmpty {
-                Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle")
+            // Only said when it is known: every list in use is connected, read and current; else what is missing.
+            if !connected.isEmpty || !store.loadedAt.isEmpty {
+                if let doubt = store.liveDoubt() { Label(doubt, systemImage: "questionmark.circle") }
+                else { Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle") }
             }
             // Nothing waits any more, but builds still run (the last waiting project was started).
             if let line = MenuBarSummary.text(waiting: 0, failed: 0, building: MenuBarSummary.building(store.allItems, hidden: { store.menuHidden($0) })) {

@@ -56,7 +56,7 @@ struct ListView: View {
             VStack(alignment: .leading, spacing: 7) {
                 if snap.projects.isEmpty {
                     Spacer()
-                    Text(snap.notListed ? w.notListed : w("Nothing waits.", "Nichts wartet.")).font(.callout).foregroundStyle(.secondary)
+                    Text(snap.notListed ? w.notListed : snap.unknownCount > 0 ? w.unknownState(snap.unknownCount) : w("Nothing waits.", "Nichts wartet.")).font(.callout).foregroundStyle(.secondary)
                     // Old data (iPhone only, see isStale): the app reads the list again.
                     if snap.isStale(at: date), let url = URL(string: "deploycenter://reload") {
                         Link(destination: url) { Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold)) }
@@ -189,7 +189,7 @@ struct AccessoryView: View {
         }
     }
     private func worst(_ s: DeploySnapshot) -> String {
-        s.failed > 0 ? "xmark.octagon.fill" : s.building > 0 ? "hammer.fill" : s.waitingPRs > 0 ? "arrow.up.circle.fill" : "checkmark.circle.fill"
+        s.failed > 0 ? "xmark.octagon.fill" : s.building > 0 ? "hammer.fill" : s.waitingPRs > 0 ? "arrow.up.circle.fill" : s.unknownCount > 0 ? "questionmark.circle.fill" : "checkmark.circle.fill"
     }
 }
 #endif

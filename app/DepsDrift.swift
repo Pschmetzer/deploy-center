@@ -31,8 +31,9 @@ enum DepsDrift {
 
     /// Runs `deploys deps-drift --markdown` and `--json`, copies the Markdown, says the count.
     @MainActor static func copy(_ store: Store) async {
-        guard let md = try? await Tool.run(["deps-drift", "--markdown"], timeout: 180), let text = String(data: md, encoding: .utf8), !text.isEmpty else {
-            store.show(Store.Toast(text: L("Could not read the dependencies. In the terminal: deploys deps-drift", "Die Abhängigkeiten ließen sich nicht lesen. Im Terminal: deploys deps-drift"), ok: false))
+        let a = await Tool.answer(["deps-drift", "--markdown"], timeout: 180)
+        guard let md = a.data, let text = String(data: md, encoding: .utf8), !text.isEmpty else {
+            store.show(Store.Toast(text: Tool.failure(L("Could not read the dependencies. In the terminal: deploys deps-drift", "Die Abhängigkeiten ließen sich nicht lesen. Im Terminal: deploys deps-drift"), a.why), ok: false))
             return
         }
         Pasteboard.copy(text)
