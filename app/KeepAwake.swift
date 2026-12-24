@@ -70,9 +70,13 @@ import ServiceManagement
     func start() {
         // The lid is read first: a session that ran out meanwhile ends inside apply(), and only a known "sleep is off"
         // is turned back on. With nothing on, sleep still off from a run that did not end cleanly is handled the same.
+        // With keeping awake still on (restart of the Mac) no watcher is left for this run: back on now, while somebody
+        // is there to see the password window, not later under a closed lid.
         readLid(afterRead: {
             let me = KeepAwake.shared
-            if me.on { me.apply() } else { me.endLid() }
+            guard me.on else { me.endLid(); return }
+            me.apply()   // may end the session, and with it the lid, at once
+            if me.on, me.lidNeedsRestore { me.endLid() }
         })
     }
 
