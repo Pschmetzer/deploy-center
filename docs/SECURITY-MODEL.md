@@ -41,7 +41,7 @@ Everything that comes from outside (project names, commit messages, build logs, 
 | your Claude routine, for pull request conflicts | repo, PR number and link, base and head branch, head commit and why it failed; the routine fetches the code itself | only with `cloudResolve` on (off by default); with `autoResolve` off a conflict then goes straight to the routine, without the `claude` CLI on the Mac ([PRS.md](PRS.md)) |
 | your Claude routine, for a red preview build after a conflict | the same facts and the end of the build log, masked | only with `cloudResolve` on; `deploys prs set cloudTypecheck off` stops the preview builds ([PRS.md](PRS.md)) |
 | OpenAI, through your Codex CLI | the code of your repos that Codex reads | only `deploys codex`: run, scheduled or started in the app |
-| `rdap.org` (forwards to the domain's registry) | the names of your own domains | only `deploys domains-expiry` |
+| `rdap.org` (forwards to the domain's registry) | the names of your own domains | `deploys domains-expiry` when you run it; once a day with the iPhone link on |
 | `registry.npmjs.org` | the names of newly added npm packages | only `deploys new-deps` |
 | OSV and Semgrep | package names and versions; the rule set is downloaded | only for the security check ([SCAN.md](SCAN.md)) |
 | a webhook you chose | project names and counts | only when you run the daily summary |
