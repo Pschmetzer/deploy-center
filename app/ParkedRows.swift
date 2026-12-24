@@ -10,8 +10,8 @@ enum ParkedRows {
     /// The others in their order, then the parked ones when `show`, else without them. Pinned rows stay where they
     /// are; when nothing else is left, all rows show.
     static func arranged(_ rows: [Item], show: Bool, pinned: (Item) -> Bool) -> [Item] {
-        let folds: (Item) -> Bool = { !pinned($0) && parks($0) }
-        let parked = rows.filter(folds), rest = rows.filter { !folds($0) }
+        let parked = rows.filter { !pinned($0) && parks($0) }
+        let rest = rows.filter { pinned($0) || !parks($0) }
         return show || rest.isEmpty ? rest + parked : rest
     }
 }
