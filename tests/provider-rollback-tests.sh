@@ -29,7 +29,7 @@ printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/gh"
 chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 starts() { grep -c -- '--method \(POST\|PATCH\)' "$CALLS" 2>/dev/null || true; }
-reset() { : > "$CALLS"; : > "$DEPLOYS_JOURNAL"; rm -rf "$DEPLOYS_CONFIG"/*; }
+reset() { : > "$CALLS"; : > "$DEPLOYS_JOURNAL"; rm -rf "${DEPLOYS_CONFIG:?}"/*; }
 
 reset; out="$(bash ./deploys vercel rollback web --dry-run 2>&1)"; rc=$?
 expect "rollback --dry-run: looks and starts nothing" "$rc:$(starts)" "0:0"
