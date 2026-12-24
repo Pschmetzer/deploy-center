@@ -273,7 +273,7 @@ struct AppDataView: View {
         } footer: {
             Text(L("Versions, counts and sizes only. No project names, domains, error texts or keys. You can read the text before sending it.",
                    "Nur Versionen, Anzahlen und Größen. Keine Projektnamen, Domains, Fehlertexte oder Schlüssel. Du siehst den Text vor dem Senden."))
-            if let why = diagnosticsRefusal { Text(why) }
+            if let why = diagnosticsRefusal ?? ManagedConfig.current.refusal(.share) { Text(why) }
         }
     }
 
