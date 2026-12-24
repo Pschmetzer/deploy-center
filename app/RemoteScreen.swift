@@ -277,7 +277,12 @@ final class RemoteScreen: NSObject, ObservableObject {
         return out
     }
 
-    /// A key and a certificate for this session only (one day, never written outside a temporary folder that is removed at once).
+    /// Without "memory only" macOS files every imported key and certificate in the login keychain and keeps them.
+    nonisolated static func importOptions(_ pass: String) -> [String: Any] {
+        [kSecImportExportPassphrase as String: pass, kSecImportToMemoryOnly as String: true]
+    }
+
+    /// A key and a certificate for this session only (one day; on disk only in a temporary folder that is removed at once).
     nonisolated static func makeIdentity() throws -> (SecIdentity, Data) {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("dc-screen-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -295,7 +300,7 @@ final class RemoteScreen: NSObject, ObservableObject {
         var items: CFArray?
         let fail = NSError(domain: "screen", code: 1, userInfo: [NSLocalizedDescriptionKey: "identity"])
         // No force cast: the item is checked to be a SecIdentity before it is used as one.
-        guard SecPKCS12Import(try Data(contentsOf: URL(fileURLWithPath: x)) as CFData, [kSecImportExportPassphrase as String: pass] as CFDictionary, &items) == errSecSuccess,
+        guard SecPKCS12Import(try Data(contentsOf: URL(fileURLWithPath: x)) as CFData, importOptions(pass) as CFDictionary, &items) == errSecSuccess,
               let d = (items as? [[String: Any]])?.first, let item = d[kSecImportItemIdentity as String] else { throw fail }
         let ref = item as AnyObject
         guard CFGetTypeID(ref) == SecIdentityGetTypeID() else { throw fail }

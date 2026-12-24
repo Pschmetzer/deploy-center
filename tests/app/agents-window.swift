@@ -1,6 +1,7 @@
 // App tests: the Agents window (app/Agents.swift): reading mod agents, the CLI's agent list and a transcript.
 
 import Foundation
+import Security
 
 @MainActor func suite_agents() {
     let ts = """
@@ -36,4 +37,9 @@ import Foundation
 
     let links = ChatList.shown("[harmless](file:///tmp/x) [app](myapp://run) [docs](https://example.com/x)")
     expect("agents: only web links in a chat", links.runs.compactMap { $0.link?.scheme }, ["https"])
+}
+
+/// The screen sharing identity (app/RemoteScreen.swift) lives for one session: nothing of it may reach the keychain.
+@MainActor func suite_screen_identity() {
+    expect("screen identity: stays in memory", RemoteScreen.importOptions("x")[kSecImportToMemoryOnly as String] as? Bool, true)
 }
