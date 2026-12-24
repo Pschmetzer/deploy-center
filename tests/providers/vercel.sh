@@ -103,6 +103,17 @@ VHANG=/v13/deployments DEPLOYS_VERCEL_TIMEOUT=1 lib 'vercel_status alpha dpl_alp
 took=$(( $(date +%s) - start ))
 expect "hung CLI: ends, and says it" "$([ "$took" -lt 15 ] && echo fast):$(grep -c 'no answer within 1 s' "$tmp/err")" "fast:1"
 
+# --- BLOCKED (Vercel refuses to build, e.g. the commit author has no team access): failed, with the reason ---
+blocked="$tmp/fx/vercel/GET_v13_deployments_dpl_alpha2.json"; cp "$blocked" "$tmp/status.bak"
+printf '{"id":"dpl_alpha2","url":"alpha-2.vercel.app","readyState":"BLOCKED","readyStateReason":"the commit author has no access"}\n200\n' > "$blocked"
+fresh
+expect "BLOCKED: status says failed" "$(lib 'vercel_status alpha dpl_alpha2')" "$(printf 'dpl_alpha2\tfailed\tBLOCKED')"
+expect "BLOCKED: status says why" "$(grep -c 'blocked this deploy: the commit author has no access. Check that the commit email' "$tmp/err")" "1"
+expect "BLOCKED: the app gets the reason as its error" "$(lib 'vercel_cli_status dpl_alpha2' | jq -r '.state + ":" + .error')" "BLOCKED:the commit author has no access"
+fresh; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys watch alpha dpl_alpha2 </dev/null >/dev/null 2>"$tmp/err"; rc=$?
+expect "BLOCKED: watch ends as failed and shows the reason" "$rc:$(grep -c 'the commit author has no access' "$tmp/err")" "1:1"
+cp "$tmp/status.bak" "$blocked"
+
 # --- a finished build that does not serve (readySubstate STAGED) and promote ---
 fx="$tmp/fx/vercel"; list=GET_v6_deployments_limit_100_target_production.json
 v7=GET_v7_deployments_projectId_alpha_target_production_state_READY_limit_1.json

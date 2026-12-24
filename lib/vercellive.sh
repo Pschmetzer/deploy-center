@@ -79,3 +79,8 @@ vercel_logs() {
   vercel_call "/v3/deployments/$d/events?builds=1&direction=backward&limit=2000" \
     | jq -r --argjson n "$n" 'sort_by(.created) | map(.payload.text // .text // "" | select(test("\\S"))) | .[-$n:][]'
 }
+
+# vercel_blocked_note: a deployment as JSON on stdin; for a BLOCKED one, Vercel's reason on stderr (`watch` shows it).
+vercel_blocked_note() {
+  jq -r 'select((.readyState // .status) == "BLOCKED") | "Vercel blocked this deploy: \(.readyStateReason // .errorMessage // "no reason given"). Check that the commit email belongs to someone with access to the Vercel team."' >&2
+}

@@ -1019,7 +1019,7 @@ final class Store: ObservableObject {
         let result: String
         switch state {
         case "ready", "live", "succeeded": result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
-        case "error", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
+        case "error", "blocked", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
         case "canceled": result = "cancelled"
         default: return
         }
@@ -2429,6 +2429,9 @@ final class Store: ObservableObject {
             // Usually the project's "Ignored Build Step" decided nothing changed.
             set(p, item.id, .skipped(L("Skipped or canceled by Vercel (Ignored Build Step?)",
                                       "Von Vercel übersprungen oder abgebrochen (Ignored Build Step?)"))); return true
+        case (.vercel, "blocked"):
+            // Vercel refuses to build it (often: the commit author is not on the team); nothing follows.
+            set(p, item.id, .failed(L("Blocked by Vercel. Does the commit email have access to the team?", "Von Vercel blockiert. Hat die Commit-E-Mail Zugang zum Team?") + (s.error.map { " " + $0 } ?? ""))); return true
         case (.vercel, "error"), (.render, "build_failed"), (.render, "update_failed"),
              (.render, "canceled"), (.render, "pre_deploy_failed"), (.render, "deactivated"):
             set(p, item.id, .failed(s.error ?? Row.stateText(state))); return true

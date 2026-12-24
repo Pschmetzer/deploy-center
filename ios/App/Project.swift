@@ -115,6 +115,7 @@ struct PhoneProject: Identifiable, Equatable, Codable {
         case "update_in_progress", "pre_deploy_in_progress", "deploying": L("going live", "geht live")
         case "ready", "live", "succeeded": L("live", "live")
         case "error", "build_failed": L("build failed", "Build fehlgeschlagen")
+        case "blocked": L("blocked by Vercel", "von Vercel blockiert")
         case "update_failed": L("update failed", "Update fehlgeschlagen")
         case "pre_deploy_failed": L("pre-deploy failed", "Pre-Deploy fehlgeschlagen")
         case "canceled", "cancelled": L("canceled", "abgebrochen")

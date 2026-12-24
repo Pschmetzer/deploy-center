@@ -126,6 +126,8 @@ watch_main() {
       misses=0; poll="$wpoll"; IFS=$'\t' read -r id ph st <<<"$s"; wlast="$id"
       dbg "watch $p ($plat): id=$id phase=$ph state=$st, next ask in ${poll}s"
       [ "$id" != "none" ] || die "No deploy of $p found"
+      # What the platform said beside a failed state (Vercel: why it blocked the deploy).
+      [ "$ph" != failed ] || cat "$werr" >&2
       if [ "$first" = 1 ] && [ -z "$did" ] && watch_final "$ph"; then
         [ -n "$wquiet" ] || echo "Nothing is building for $p. The newest deploy ($id) is $st."
         u=""; [ "$ph" != ready ] || [ "${json:-0}" != 1 ] || { u="$( ("${plat}_url" "$PID") 2>/dev/null || true)"; case "$u" in http*) ;; *) u="" ;; esac; }

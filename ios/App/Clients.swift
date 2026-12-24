@@ -449,14 +449,14 @@ struct PreviewDeploy: Identifiable, Equatable {
     let branch: String
     var title: String? = nil
     var at: Date? = nil
-    /// Vercel's state: READY, BUILDING, QUEUED, ERROR, CANCELED; nil when the answer has none.
+    /// Vercel's state: READY, BUILDING, QUEUED, ERROR, CANCELED, BLOCKED; nil when the answer has none.
     var state: String? = nil
     /// The commit, 7 characters.
     var sha: String? = nil
     /// Vercel's custom environment ("staging"); nil for an ordinary preview.
     var environment: String? = nil
     var ready: Bool { state == nil || state == "READY" }
-    var broken: Bool { state == "ERROR" || state == "CANCELED" }
+    var broken: Bool { state == "ERROR" || state == "CANCELED" || state == "BLOCKED" }
 }
 
 /// Build time per project name, see `Vercel.buildTime`.
