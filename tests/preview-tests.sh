@@ -291,7 +291,8 @@ cat > "$tmp/pv/deploys" <<'EOF'
 case "$1 $2" in
   "notes web"|"notes norisk") echo '{"commits":[{"sha":"abc1234567","message":"Fix header","author":"ann"}]}' ;;
   "risk web") echo '{"level":"red","reasons":[{"level":"red","text":"database migrations: db/001.sql"}],"files":2,"lines":9}' ;;
-  "rules check") echo '[{"name":"norisk","platform":"vercel","rule":"nofri","index":1,"matched":false,"action":"hold"},{"name":"web","platform":"vercel","rule":"nofri","index":1,"matched":false,"action":"hold"},{"name":"other","platform":"vercel","rule":"x","index":2,"matched":true,"action":"hold"}]' ;;
+  "rules check") [ -z "${PV_LOG:-}" ] || echo "${DEPLOYS_ONLY_PLATFORM:-all}" >> "$PV_LOG"
+    echo '[{"name":"norisk","platform":"vercel","rule":"nofri","index":1,"matched":false,"action":"hold"},{"name":"web","platform":"vercel","rule":"nofri","index":1,"matched":false,"action":"hold"},{"name":"other","platform":"vercel","rule":"x","index":2,"matched":true,"action":"hold"}]' ;;
   *) exit 1 ;;
 esac
 EOF
@@ -312,6 +313,8 @@ expect "preview cmd: the commit from notes" "$(grep -c 'abc1234  Fix header (ann
 expect "preview cmd: says nothing started, exit 0" "$(grep -c '^Nothing was started' <<<"$out"):$(tail -n 1 <<<"$out")" "1:rc=0"
 j="$(json=1 pm '{"denied":false}' web | sed '$d')"
 expect "preview cmd: red risk is careful" "$(jq -r .verdict <<<"$j")" "careful"
+PV_LOG="$tmp/pv/log" pm '{"denied":false}' web >/dev/null
+expect "preview cmd: rules check lists only this project's platform" "$(cat "$tmp/pv/log" 2>/dev/null)" "vercel"
 expect "preview cmd: only this project's rules count" "$(jq -r .rule <<<"$j")" "null"
 expect "preview cmd: a closed window blocks" "$(json=1 pm '{"denied":true,"reason":"Friday"}' web | sed '$d' | jq -c '[.verdict, .blockers[0]]')" '["blocked","deploy window closed: Friday"]'
 expect "preview cmd: notes and risk that fail are no error; that project's hold rule blocks" "$(json=1 pm '{"denied":false}' other | sed '$d' | jq -c '[.verdict, .commits.count, .rule.name]')" '["blocked",0,"x"]'

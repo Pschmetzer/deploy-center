@@ -1203,7 +1203,7 @@ provider_json() {
 all_json() {
   local t rc=0 p why; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
-  for p in $(enabled_providers); do
+  for p in $(enabled_providers); do [ "$p" = "${DEPLOYS_ONLY_PLATFORM:-$p}" ] || continue
     if ! ( "${p}_ready" ) >/dev/null 2>&1; then
       if ! keychain_broken "$p"; then
         meta_flag "$p" defaultOn || echo "Warning: $(meta_str "$p" label) is on but not set up, so it was not read. See: deploys providers" >&2
