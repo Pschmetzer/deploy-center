@@ -47,6 +47,9 @@ struct DetailActionSection: View {
                 }
                 Text(L("Each deploy, cancel, rollback and service change asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
                        "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+                if let b = store.biometryNotSetUp {
+                    Text(L("Set up \(b) in Settings for faster confirmation.", "Richte \(b) in den Einstellungen ein, um schneller zu bestätigen."))
+                }
             }
         }
         // Pausing and restarting touch what is live: apart from Deploy, so a slip does not hit them.

@@ -339,19 +339,35 @@ final class PhoneStore: ObservableObject, DeployStage {
     func lockIfAway() {
         if graceExpired && Self.lockOnOpen && !demo { locked = true }
         awaySince = nil
+        biometryCache = nil
     }
 
     /// "Face ID", "Touch ID", "Optic ID" or the device code, for texts that name it.
     var unlockName: String {
-        let ctx = LAContext()
-        _ = ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)   // sets biometryType
-        switch ctx.biometryType {
-        case .faceID: return "Face ID"
-        case .touchID: return "Touch ID"
-        case .opticID: return "Optic ID"
-        default: return L("the device code", "dem Gerätecode")
-        }
+        let b = biometry
+        return (b.enrolled ? b.name : nil) ?? L("the device code", "dem Gerätecode")
     }
+
+    /// "Face ID" when the device has it and nothing is enrolled: confirmations then ask for the code.
+    var biometryNotSetUp: String? { biometry.enrolled ? nil : biometry.name }
+
+    /// Asked once, not on every redraw; `lockIfAway` empties it, because Face ID can be set up in Settings meanwhile.
+    private var biometry: (name: String?, enrolled: Bool) {
+        if let c = biometryCache { return c }
+        let ctx = LAContext()
+        var error: NSError?
+        _ = ctx.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)   // sets biometryType
+        let name: String? = switch ctx.biometryType {
+        case .faceID: "Face ID"
+        case .touchID: "Touch ID"
+        case .opticID: "Optic ID"
+        default: nil
+        }
+        let c = (name: name, enrolled: (error as? LAError)?.code != .biometryNotEnrolled)
+        biometryCache = c
+        return c
+    }
+    private var biometryCache: (name: String?, enrolled: Bool)?
 
     // MARK: Removing everything from this phone
 
