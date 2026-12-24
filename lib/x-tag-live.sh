@@ -9,7 +9,7 @@
 #
 # A comment is written once per pull request and commit (comment-live.json remembers them), so a second run adds none.
 # Sourced by deploys; uses journal_file, CONFIG_DIR, INSIGHTS_JQ (lib/insights.sh), require_write, atomic_write, die,
-# die_usage, json, ai_row.
+# die_usage, json, SELF, is_provider, pin_id (lib/x-pin.sh).
 # x-command: tag-live | a Git tag on GitHub for the commit a project's newest deploy took live (only with --yes) | deploys tag-live <project> [--name <tag>] [--yes]
 
 # live_last <project> <now>: stdin is the journal. The newest deploy of that project with a repository and a commit:
@@ -34,9 +34,13 @@ live_last_or_die() {  # <project> [live]: live_last from the journal, or the rea
 
 # live_confirm <live_last json>: dies unless the host says it serves that commit.
 live_confirm() {
-  local plat name sha now
+  local plat name sha now=""
   plat="$(jq -r .platform <<<"$1")"; name="$(jq -r .name <<<"$1")"; sha="$(jq -r .sha <<<"$1")"
-  now="$(ai_row "$plat:$name" </dev/null | jq -r '.lastSha // empty')" || now=""
+  # The journal names the host by its label ("Vercel", "Cloudflare Pages"). Not through resolve: its names may hold no "/".
+  if is_provider "$(pin_id "$plat")"; then
+    now="$(DEPLOYS_ONLY="$name" "$SELF" "$(pin_id "$plat")" json </dev/null \
+      | jq -r --arg n "$name" '[.[] | select(.name == $n or .id == $n)][0].lastSha // empty')" || now=""
+  fi
   [ -n "$now" ] || die "$plat does not say which commit of $name is live, so nothing was tagged or commented."
   [[ "$now" == "$sha"* || "$sha" == "$now"* ]] \
     || die "$plat/$name serves ${now:0:7}, not ${sha:0:7} of the newest deploy in the journal (it failed, still builds, or another one followed). Nothing was tagged or commented."

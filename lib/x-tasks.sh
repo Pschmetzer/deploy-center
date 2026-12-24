@@ -138,6 +138,8 @@ tasks_write() {
   [ -z "$p" ] || { rm -f "$t"; die "tasks.json was not changed:"$'\n'"$(printf '%s\n' "$p" | sed 's/^/  /')"; }
   [ ! -s "$TASKS_FILE" ] || prev="$(jq -c 'select(type == "object")' "$TASKS_FILE" 2>/dev/null)" || prev=""
   [ -n "$prev" ] || prev='{}'
+  # Only what is compared: the block texts of a large file would not fit on a command line.
+  prev="$(jq -c '{tasks: [.tasks[]? | {id, on, onAt, schedule}]}' <<<"$prev" 2>/dev/null)" || prev='{}'
   read -r d hm _ <<<"$(tasks_clock)"
   jq --argjson prev "$prev" --arg now "${d}T$hm" '
     def times: (.schedule // {}) as $s | [$s.kind, (if $s.kind == "once" then $s.date else null end),
