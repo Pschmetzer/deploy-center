@@ -17,6 +17,12 @@ import Foundation
     let item = "{\"path\":\"/tmp/x\",\"name\":\"x\",\"repoName\":\"x\",\"branch\":\"main\",\"changed\":1,\"unpushed\":0,\"idleHours\":3,\"session\":\"\",\"title\":\"\",\"class\":\"stranded\"}"
     if let i = try? JSONDecoder().decode(StrandedReport.Item.self, from: Data(item.utf8)) {
         expect("r41 stranded: 1 file", StrandedText.what(i), L("1 file", "1 Datei"))
+        expect("r41 stranded: not rescued, no note", StrandedText.rescuedNote(i), "")
+    }
+    let resc = "{\"path\":\"/tmp/x\",\"name\":\"x\",\"repoName\":\"x\",\"branch\":\"main\",\"changed\":1,\"unpushed\":0,\"idleHours\":3,\"session\":\"\",\"title\":\"\",\"class\":\"stranded\",\"rescued\":{\"branch\":\"rescue/x\",\"pr\":\"https://example.test/pr/1\",\"newSince\":true}}"
+    if let i = try? JSONDecoder().decode(StrandedReport.Item.self, from: Data(resc.utf8)) {
+        expect("r41 stranded: rescued with new changes", StrandedText.rescuedNote(i), L(" – rescued, pull request open, new changes since", " – gerettet, PR offen, seitdem Neues"))
+        expect("r41 stranded: pull request address", StrandedText.prURL(i)?.absoluteString ?? "", "https://example.test/pr/1")
     }
     var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
     let d = cal.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 12))!

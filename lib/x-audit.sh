@@ -227,20 +227,22 @@ audit_retention() {
 # Only the decoded detail goes through af_mask, one line per entry (so who did it stays as it is and the JSON stays whole);
 # a private key block is replaced here first, as af_mask would drop the lines after its start.
 audit_masked() {
-  local tmp m n; tmp="$(mktemp)"
+  local tmp mf m n; tmp="$(mktemp)"; mf="$(mktemp)"
   jq -c 'map(.detail |= (tostring | gsub("[\r\n]+"; " ")
                          | if test("-----BEGIN [A-Z0-9 ]*PRIVATE KEY") then "[masked private key]" else .[0:3900] end))' > "$tmp"
   # A closing "." keeps empty details at the end: $(...) would drop their newlines and the count would not match.
-  m="$( { jq -r '.[].detail' "$tmp"; echo .; } | af_mask)" || { rm -f "$tmp"; die "Masking is not available here (perl), so nothing is listed."; }
+  m="$( { jq -r '.[].detail' "$tmp"; echo .; } | af_mask)" || { rm -f "$tmp" "$mf"; die "Masking is not available here (perl), so nothing is listed."; }
   m="${m%.}"; m="${m%$'\n'}"
   n="$(jq length "$tmp")"
   if [ "$n" = 0 ]; then echo '[]'
   # One entry with no detail leaves "": split makes no line of that, so it is one empty line here.
-  else jq -c --arg m "$m" '(if $m == "" then [""] else $m | split("\n") end) as $d | if ($d | length) != length then error("masking changed the number of lines")
+  else printf '%s' "$m" > "$mf"
+       # The masked texts go in by file: as one argument they hit "Argument list too long" at about 1 MB of details.
+       jq -c --rawfile m "$mf" '(if $m == "" then [""] else $m | split("\n") end) as $d | if ($d | length) != length then error("masking changed the number of lines")
          else to_entries | map(.value + {detail: ($d[.key] | .[0:1000])}) end' "$tmp" \
-         || { rm -f "$tmp"; die "The details could not be masked, so nothing is listed."; }
+         || { rm -f "$tmp" "$mf"; die "The details could not be masked, so nothing is listed."; }
   fi
-  rm -f "$tmp"
+  rm -f "$tmp" "$mf"
 }
 
 # audit_range <days> <since> <until>: "from to" in seconds (--days back from now, or from --since; --until ends the day).
@@ -438,7 +440,7 @@ audit_gaps() {
 # journal to the team journal's `approved` line. An approval with no refusal before it (approved before anyone tried) has no
 # wait and is not in the median. The app has the same rule in ios/App/ApprovalStats.swift.
 audit_approvals() {
-  local days=90 names=0 fmt=text now tj out
+  local days=90 names=0 fmt=text now tj out tjf
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;;
@@ -451,15 +453,16 @@ audit_approvals() {
   case "$days" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac
   now="$(date +%s)"
   # line by line: one broken line must not make every deploy look unapproved.
-  tj="$(audit_all team | jq -cRs '[split("\n")[] | fromjson?]')" || tj='[]'
-  out="$(audit_all journal | jq -cRs --argjson now "$now" --argjson days "$((10#$days))" --argjson tj "$tj" --argjson names "$names" '
+  # The team journal goes in by file (--slurpfile): as an argument a big journal hits "Argument list too long".
+  tjf="$(mktemp)"; audit_all team | jq -cRs '[split("\n")[] | fromjson?]' > "$tjf" 2>/dev/null || echo '[]' > "$tjf"
+  out="$(audit_all journal | jq -cRs --argjson now "$now" --argjson days "$((10#$days))" --slurpfile tjs "$tjf" --argjson names "$names" '
     def ts: (.at // "" | if type == "number" then . else tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null end);
     def median: sort | if length == 0 then null elif length % 2 == 1 then .[length / 2 | floor] else (.[length / 2 - 1] + .[length / 2]) / 2 end;
     ($now - $days * 86400) as $from
     | [ split("\n")[] | fromjson? | select(type == "object" and .result == "skipped") | . + {t: ts}
         | select(.t != null) | ((.detail // "") | tostring | capture("^Waiting for approval: .* for (?<sha>[0-9a-f]{7,40})")?) as $m
         | select($m != null) | {project:(.name // ""), sha:$m.sha, t} ] as $asked
-    | [ $tj[] | select(.kind == "approved" and (.at | type) == "number" and .at >= $from and .at <= $now) ] as $ok
+    | [ $tjs[0][] | select(.kind == "approved" and (.at | type) == "number" and .at >= $from and .at <= $now) ] as $ok
     | [ $ok[] | . as $a
         | ([ $asked[] | select(.project == $a.project and .t <= $a.at and ((.sha | ascii_downcase) as $s | ($a.sha // "") | ascii_downcase | startswith($s))) ] | map(.t) | min) as $first
         | {at:($a.at | todate), project:($a.project // ""), sha:(($a.sha // "") | .[0:12]), by:($a.by // ""), need:($a.need // null),
@@ -474,7 +477,8 @@ audit_approvals() {
        rows:(if $names == 1 then $rows else
                ($who | to_entries | map({key:.value.login, value:"approver \(.key + 1)"}) | from_entries) as $alias
                | $rows | map(.approvers |= map($alias[.] // "approver") | .by = (if .by == "" then "" else "deployer" end)) end)}')" \
-    || die "The journals could not be read, so no approval figures are shown."
+    || { rm -f "$tjf"; die "The journals could not be read, so no approval figures are shown."; }
+  rm -f "$tjf"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
   if [ "$fmt" = csv ]; then
     jq -r 'def f: tostring | gsub("[\r\n]+"; " ") | (if test("^[=+@\t\r-]") then "\u0027" + . else . end) | "\"" + gsub("\""; "\"\"") + "\"";
