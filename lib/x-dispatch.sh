@@ -344,6 +344,7 @@ dispatch_cloud() {
              ! declare -F af_notify >/dev/null || af_notify "Dispatch: the routine of the Claude account $(tasks_account_label "$acct" 2>/dev/null) answered HTTP $code, so backlog items skip it. Renew its token (pbpaste | deploys tasks set-token --routine $routine), or name a new routine (deploys tasks routine <trig_id> --account $acct)." >/dev/null || true
              st="$(jq -c --arg a "$acct" --argjson d "$((now / 86400))" '.broken = ((.broken // {}) + {($a): $d})' <<<"$st")"
            fi ;;
+      repo) why="$DISPATCH_REPO_WHY $repo"; break ;;
       offline) why="no connection to the routine API"; break ;;
       4??) why="the routine answered HTTP $code"; break ;;
       # Sent, but no clear answer (a timeout, a server error): the session may run, so the items are not sent again for ttlHours.
@@ -475,7 +476,7 @@ dispatch_look() {
 
 # dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.
 dispatch_tick() {
-  local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' only place lock result why
+  local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' only place lock result why badrepos=" "
   conf="$(dispatch_conf)"; now="$(dispatch_now)"
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/dispatch"
   if [ -z "$dry" ]; then job_lock "$lock" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock"; fi
@@ -519,6 +520,8 @@ dispatch_tick() {
     place="$(jq -r '.[0].place' <<<"$b")"
     if [ "$place" = local ] && [ "$lfree" -le 0 ]; then continue; fi
     if [ "$place" = cloud ] && [ "$cfree" -le 0 ]; then continue; fi
+    # A repo that could not be read is not asked again in this tick, and holds up no other.
+    if [ "$place" = cloud ]; then case "$badrepos" in *" $(jq -r '.[0].repo' <<<"$b") "*) continue ;; esac; fi
     local bid repo dir; bid="$(printf '%s%s' "$now" "$(jq -r 'map(.id) | join("")' <<<"$b")" | cksum | awk '{printf "%08x", $1}')"
     repo="$(jq -r '.[0].repo' <<<"$b")"; dir="$(jq -r '.[0].dir' <<<"$b")"
     if [ -n "$dry" ]; then
@@ -533,7 +536,8 @@ dispatch_tick() {
       printf '%s\n' "$st" | dispatch_state_save
       out="$(jq -c --argjson b "$b" --arg p "$place" --arg id "$bid" --arg res "$result" --arg w "$why" '. + [{bundle: $id, place: $p, repo: ($b[0].repo // ""), dir: $b[0].dir,
         items: [$b[] | {id, text}], result: $res} + (if $w == "" then {} else {why: $w} end)]' <<<"$out")"
-      # No more to the cloud in a tick where the routine did not take one.
+      case "$why" in "$DISPATCH_REPO_WHY"*) badrepos="$badrepos$repo "; continue ;; esac
+      # No more to the cloud in a tick where no account took one.
       [ "$result" = started ] || { [ "$place" = cloud ] && cfree=0; continue; }
     fi
     if [ "$place" = cloud ]; then cfree=$((cfree - 1)); else lfree=$((lfree - 1)); fi
