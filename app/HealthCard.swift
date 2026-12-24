@@ -141,6 +141,7 @@ struct HealthCard: View {
                 Button(checking ? L("Checking …", "Prüfe …") : L("Check again", "Erneut prüfen")) {
                     checking = true
                     Task {
+                        Tool.forgetSearchPath()   // a CLI installed just now may sit in a new folder
                         do { store.doctor = try await Tool.json(["doctor"], as: Doctor.self, timeout: 60); store.doctorError = nil }
                         catch { store.doctorError = error.localizedDescription }
                         checking = false

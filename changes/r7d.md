@@ -1,0 +1,4 @@
+- "Check again" on the health card finds a CLI installed just now, without a restart.
+- The outage widgets still name failed projects when many builds are running.
+- The menu says "merged PRs not live" instead of "PRs waiting".
+- The widget settings "Only waiting projects" and "Name contains" are shown in German.

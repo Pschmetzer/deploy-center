@@ -36,8 +36,7 @@ final class Store: ObservableObject {
             if !Task.isCancelled { self?.flushSelectionSave() }
         }
     }
-    /// `waiting(for:)` per set of platforms, until the rows or the hidden marks change: the window
-    /// asks for it several times per redraw (tabs, filter, footer, subtitle, badge).
+    /// The platforms whose list is being read.
     @Published var loading: Set<Platform> = []
     @Published var loadError: [Platform: String] = [:]
     @Published var doctor: Doctor?
@@ -247,7 +246,6 @@ final class Store: ObservableObject {
     /// The month at the pace of the last 7 whole days of builds, nil without costs.
     var monthPace: Double? { costs.flatMap { Self.monthPace($0.days, today: CostsSheet.today()) } }
 
-    /// Once a day: if the pace of the last 7 days passes 80 % of the monthly budget (Settings), say so.
     // MARK: A budget per project (Vercel builds, from the week's costs), next to the monthly one
 
     var projectBudgets: [String: Double] { ProjectBudgets.all() }
@@ -310,6 +308,7 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Once a day: if the pace of the last 7 days passes 80 % of the monthly budget (Settings), say so.
     private func checkBudget() {
         checkProjectBudgets()
         let d = UserDefaults.standard
@@ -1366,6 +1365,7 @@ final class Store: ObservableObject {
         waitingCache[cacheKey] = w
         return w
     }
+    /// `waiting(for:)` per set of platforms, until the rows or the hidden marks change (asked for several times per redraw).
     private var waitingCache: [String: Waiting] = [:]
     /// What the menu bar counts: what waits, without the projects muted there.
     var menuWaiting: Waiting { countWaiting(Platform.allCases, skip: isMenuMuted) }
