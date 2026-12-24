@@ -49,4 +49,14 @@ o="$(PATH="$tmp/bin:$PATH" cli provider-status github --uses 'git operations')";
 has "uses: a component you use alarms" "$o" "INCIDENT github"; expect "uses: exit 1" "$rc" "1"
 expect "pstatus_components: a body that is not JSON is null" "$(bash -c '. lib/x-provider-status.sh; pstatus_components "nope" ""')" "null"
 
+# A page of your own named claude, from before it was built in: asked once, at your address, and still changeable.
+echo 'claude=https://status.example.com' > "$DEPLOYS_CONFIG/status-pages.txt"
+o="$(PATH="$tmp/bin:$PATH" cli provider-status --json 2>&1)"
+expect "own claude page: one row" "$(jq '[.providers[] | select(.provider == "claude")] | length' <<<"$o")" "1"
+expect "own claude page: your address" "$(bash -c '. lib/x-provider-status.sh; CONFIG_DIR="$1"; pstatus_url claude' _ "$DEPLOYS_CONFIG")" "https://status.example.com"
+has "own claude page: add still works" "$(cli provider-status add claude https://status.example.org 2>&1)" "Added claude"
+echo 'anthropic=https://status.claude.com' > "$DEPLOYS_CONFIG/status-pages.txt"
+o="$(PATH="$tmp/bin:$PATH" cli provider-status --json 2>&1)"
+expect "the same page under your name: no second row" "$(jq -r '[.providers[].provider | select(. == "claude" or . == "anthropic")] | join(",")' <<<"$o")" "anthropic"
+
 exit "$fails"
