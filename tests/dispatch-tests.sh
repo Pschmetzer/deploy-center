@@ -258,4 +258,12 @@ expect "plan: nothing fired or started, nothing in the journal or the state" "$(
 "$D" dispatch plan --repo "a/b/c" --task "Fix a typo" >/dev/null 2>&1; expect "plan: a bad repo is refused" "$?" "2"
 "$D" dispatch plan "$tmp/nope.md" >/dev/null 2>&1; expect "plan: a missing file is refused" "$?" "1"
 
+# --- a damaged file is never written over ---
+echo '{"cloudMax":' > "$DEPLOYS_CONFIG/dispatch.json"
+o="$("$D" dispatch set perSession 2 2>&1)"; case "$o" in *"could not be read"*) ok "set: damaged dispatch.json is told" ;; *) fail "set: damaged dispatch.json is told" "$o" ;; esac
+expect "set: and the file stays" "$(cat "$DEPLOYS_CONFIG/dispatch.json")" '{"cloudMax":'
+eval "$(sed -n '/^atomic_write() {/,/^}/p' "$D")"
+echo '{"a":1}' > "$tmp/k.json"; : | atomic_write "$tmp/k.json"; expect "atomic_write: nothing never replaces a .json" "$? $(cat "$tmp/k.json")" '1 {"a":1}'
+echo a > "$tmp/k.txt"; : | atomic_write "$tmp/k.txt"; expect "atomic_write: a text list may get empty" "$? $(wc -c < "$tmp/k.txt" | tr -d ' ')" "0 0"
+
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }

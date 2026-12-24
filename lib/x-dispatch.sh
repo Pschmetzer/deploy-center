@@ -385,7 +385,8 @@ dispatch_set() {
     model) case "$v" in haiku|sonnet|opus) ;; *) die_usage "deploys dispatch set model haiku|sonnet|opus" ;; esac ;;
     *) die_usage "deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>" ;;
   esac
-  ( umask 077; { cat "$DISPATCH_FILE" 2>/dev/null || echo '{}'; } | jq -c --arg k "$k" --arg v "$v" \
+  json_keep "$DISPATCH_FILE"
+  ( umask 077; { if [ -s "$DISPATCH_FILE" ]; then cat "$DISPATCH_FILE"; else echo '{}'; fi; } | jq -c --arg k "$k" --arg v "$v" \
       '(if type == "object" then . else {} end) | .[$k] = (if $k == "model" then $v else ($v | tonumber) end)' | atomic_write "$DISPATCH_FILE" ) \
     || die "Cannot write $DISPATCH_FILE"
   dispatch_conf | jq -r '"Bundles of up to \(.perSession), at most \(.cloudMax) cloud and \(.localMax) local sessions at once, \(.model); an item counts as running for \(.ttlHours) h."'
