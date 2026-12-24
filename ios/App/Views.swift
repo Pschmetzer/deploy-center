@@ -555,6 +555,8 @@ struct RootView: View {
 
     /// Back in front: read the Mac's keys again, and the list when it is old, after a dead spot, or when a host failed.
     private func refreshOnReturn() async {
+        // A profile that arrived while the demo runs ends it.
+        if store.demo, ManagedConfig.current.refusal(.demoMode) != nil { store.demo = false }
         guard !store.demo, !store.loading else { return }
         store.forgetKeptTokens()    // the keychain may have changed while the app was away
         let had = store.linked

@@ -71,6 +71,14 @@ func runEnterpriseTests(fixtures: String) {
     check(!NoteEnterprise.text(.live, count: 3, project: "shop-web", mode: "none").body.contains("3"), "notes: none says only that something changed")
     let strict = ManagedConfig.read(["notificationPreview": "counts"])
     check(!NoteEnterprise.text(.approval, count: 2, project: "shop-web", user: "full", managed: strict).body.contains("shop-web"), "notes: the MDM's stricter preview wins")
+    let failed = NoteEnterprise.masked(id: "failed:shop-web-1", mode: "counts")
+    check(failed?.body == "1 failure" && NoteEnterprise.masked(id: "waiting:shop-web", mode: "counts")?.body == "1 project waits",
+          "notes: a posted note under counts says how many of its kind")
+    check(NoteEnterprise.masked(id: "failed:shop-web-1", mode: "none")?.body == NoteEnterprise.masked(id: "summary", mode: "counts")?.body
+          && NoteEnterprise.masked(id: nil, mode: "none")?.body.contains("shop") == false && NoteEnterprise.masked(id: "failed:x", mode: "full") == nil,
+          "notes: none and notes of no kind say only that something changed; full keeps the note")
+    check(NoteEnterprise.summary("2 failed", mode: "counts") == "2 failed" && !NoteEnterprise.summary("2 failed", mode: "none").contains("2"),
+          "notes: the summaries keep their numbers under counts, not under none")
     check(!NoteEnterprise.wanted(.budget, off: ["budget"]) && NoteEnterprise.wanted(.freeze, off: ["budget"]), "notes: a category turned off")
     let items = [NoteEnterprise.Item(category: .key, at: at("2026-12-16T08:00:00Z"), line: "GitHub key ends in 5 days"),
                  NoteEnterprise.Item(category: .budget, at: at("2026-12-16T09:00:00Z"), line: "web at 80 %"),

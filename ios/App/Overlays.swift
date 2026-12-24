@@ -135,11 +135,16 @@ struct CapturedCover: View {
                 }
                 .accessibilityElement(children: .combine)
                 // For a presentation: on purpose and after Face ID, or with made-up projects (IDEEN-74 ui 1624, 1628).
-                Button(L("Show for this recording …", "Für diese Aufnahme zeigen …")) {
-                    Task { if await store.authenticate(L("Show the projects while the screen is recorded", "Projekte während der Aufnahme zeigen")) { store.showWhileCaptured = true } }
+                if ManagedConfig.current.screenshotGuard(user: false) {
+                    Label(L("Blocked by your organization", "Von deiner Organisation gesperrt"), systemImage: "lock.shield")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    Button(L("Show for this recording …", "Für diese Aufnahme zeigen …")) {
+                        Task { if await store.authenticate(L("Show the projects while the screen is recorded", "Projekte während der Aufnahme zeigen")) { store.showWhileCaptured = true } }
+                    }
+                    .buttonStyle(.bordered)
                 }
-                .buttonStyle(.bordered)
-                Button(L("Switch to the demo", "Zur Demo wechseln")) { store.demo = true }
+                if ManagedConfig.current.refusal(.demoMode) == nil { Button(L("Switch to the demo", "Zur Demo wechseln")) { store.demo = true } }
             }
             .padding()
         }

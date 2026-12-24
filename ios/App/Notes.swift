@@ -77,12 +77,14 @@ enum Notes {
                      sha: String? = nil, refusal: String? = nil) async {
         let onCallFailure = (id ?? "").hasPrefix("failed:") && OnCallMode.active()
         if news && muted && !onCallFailure { return }
-        // With "Unlock on open" the lock screen must not name projects either (IDEEN-12 C23).
-        let hide = UserDefaults.standard.bool(forKey: "lockOnOpen") || NameMask.on
-        let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide, refused: refusal != nil)
+        // With "Unlock on open" or the MDM's requireAppLock the lock screen must not name projects either (IDEEN-12 C23).
+        let hide = await PhoneStore.hideNames
+        // notificationPreview (MDM): under counts and none no name, no cause line and no summary name.
+        let masked = NoteEnterprise.masked(id: id, mode: ManagedConfig.current.preview(user: "full"))
+        let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide || masked != nil, refused: refusal != nil)
         let c = UNMutableNotificationContent()
-        c.title = "Deploy Center"; c.sound = .default
-        c.body = hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : [body, detail, refusal].compactMap { $0 }.joined(separator: "\n")
+        c.title = masked?.title ?? "Deploy Center"; c.sound = .default
+        c.body = masked?.body ?? (hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : [body, detail, refusal].compactMap { $0 }.joined(separator: "\n"))
         // One thread per project groups its history; failures rise in the notification summary, news falls.
         c.threadIdentifier = plan.thread
         c.relevanceScore = plan.relevance
