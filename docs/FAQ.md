@@ -167,7 +167,7 @@ Each account you add for these functions is its own folder under `claude-profile
 `deploys local-sessions` counts the Claude Code sessions on this Mac, flags tasks that should have been bundled on one repo, twins and idle sessions, and lists the extras you can close. [Local sessions](LOCAL-SESSIONS.md)
 
 ## How do I move Deploy Center to a new Mac?
-`deploys settings export --out <file>` writes this Mac's settings to one file without keys; `deploys settings import <file> --yes` on the new Mac writes it, keeping each replaced file as `.bak`. The journal moves with `deploys journal backup` and `restore`, and keys you set up again from a login or the keychain. [Guide](https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/)
+`deploys settings export --out <file>` writes this Mac's settings (the remembered Vercel repos too) to one file without keys; `deploys settings import <file> --yes` on the new Mac writes it, keeping each replaced file as `.bak`. The journal moves with `deploys journal backup` and `restore`, and keys you set up again from a login or the keychain. [Guide](https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/)
 
 ## Why do the waiting counts disappear for a while?
 GitHub's hourly API budget for your login was nearly spent: under 300 calls left, only branch heads are read, so what has changes is still right but the counts wait for the reset. `deploys github-budget` shows what is left. [Guide](https://deploycenter.app/guides/github-api-rate-limit-with-many-repos/)

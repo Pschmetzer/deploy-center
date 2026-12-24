@@ -8,7 +8,7 @@ echo 'not json' > "$DEPLOYS_CONFIG/rules.json"
 echo 'https://hooks.slack.com/services/T000/B000/XXXX' > "$DEPLOYS_CONFIG/hook-urls"
 doc="$tmp/s.json"
 err="$(cli settings export --out "$doc" 2>&1)"
-expect "export holds the settings files" "$(jq -c '.files | keys' "$doc")" '["budget.json","groups.json","providers.json"]'
+expect "export holds the settings files" "$(jq -c '.files | keys' "$doc")" '["budget.json","groups.json","providers.json","vercel-repos.json"]'
 has "a file with a key is left out and said so" "$err" "Left out prices.json"
 has "invalid JSON is left out" "$err" "Left out rules.json"
 case "$(cat "$doc")" in *ghp_*|*slack*) fail "no secret in the export" "found one" ;; *) ok "no secret in the export" ;; esac
@@ -43,6 +43,10 @@ echo 'not json' > "$DEPLOYS_CONFIG/rules.json"; echo '{"deployCenterSettings":1,
 has "an unreadable local file is changed, not new" "$(cli settings import "$tmp/r.json")" "changed  rules.json"
 echo '{"deputies":{"team-web":{"deputy":"sam"}}}' > "$DEPLOYS_CONFIG/deputies.json"; echo '{"writes":"preview"}' > "$DEPLOYS_CONFIG/mcp-policy.json"
 expect "stand-ins and the MCP policy travel" "$(cli settings export 2>/dev/null | jq -c '[.files | has("deputies.json", "mcp-policy.json")]')" "[true,true]"
+own="vercel-repos health-paths autofix-never model-rule claude-prices cards subscriptions cost-centers memos pins stars muted-errors"
+for f in $own; do echo '{"web":"acme/web"}' > "$DEPLOYS_CONFIG/$f.json"; done
+out="$(cli settings export 2>/dev/null)"
+for f in $own; do expect "$f.json travels" "$(jq --arg f "$f.json" '.files | has($f)' <<<"$out")" "true"; done
 cli settings >/dev/null 2>&1; expect "no subcommand exits 2" "$?" "2"
 has "listed in more" "$(cli more)" "settings"
 exit "$fails"

@@ -10,7 +10,7 @@ The counterpart of [UNINSTALL.md](UNINSTALL.md). Your settings move in one file;
 deploys settings export --out ~/Desktop/deploy-center-settings.json
 ```
 
-The file holds rules, window, budget, groups and prices: never keys or webhook URLs. If `deploys settings backup schedule on` was on, the dated files in `config/backups` are the same export (`deploys settings backups` lists them). Move the file to the new Mac with AirDrop or a USB stick, not by e-mail or chat: it names your projects.
+The file holds rules, window, budget, groups, prices, the remembered Vercel repos and your notes: never keys or webhook URLs. `deploys settings list` names what travels. Deploy hooks, webhook URLs, your own login pages, balance accounts, Claude accounts, team repos (`deploys team add`) and the journal do not. If `deploys settings backup schedule on` was on, the dated files in `config/backups` are the same export (`deploys settings backups` lists them). Move the file to the new Mac with AirDrop or a USB stick, not by e-mail or chat: it names your projects.
 
 ## 2. On the new Mac: install and look
 
