@@ -302,6 +302,20 @@ build it sees become ready: a [release](https://docs.sentry.io/api/releases/) na
 it. Each commit is reported once. A report that fails is printed and changes nothing about the deploy. A deploy nobody
 watches is not reported by itself: run `deploys sentry report` afterwards. Observer mode sends nothing.
 
+## vitals: before and after a deploy
+
+```bash
+deploys vitals my-project --save          # before the deploy (--runs 1..9, default 3: the median counts)
+deploys vitals my-project [--json]        # after it: compare with what was kept
+deploys vitals --before <url> --after <url>   # two addresses against each other
+```
+
+Needs the [lighthouse](https://github.com/GoogleChrome/lighthouse) CLI (`npm i -g lighthouse`) and Chrome. It compares the
+performance score, LCP, FCP, total blocking time and layout shift. These are lab figures, not what visitors measured, and
+INP needs a user, so blocking time stands for it. A figure counts as worse beyond: score -5, LCP or FCP +10 % and
+200 ms, blocking time +10 % and 100 ms, layout shift +0.02. Exit 0 nothing worse, 1 worse, 3 not measured. It only loads
+the page; nothing is deployed or changed at the host.
+
 ## ticket-status: Linear and Jira
 
 ```bash
