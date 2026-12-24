@@ -25,6 +25,11 @@ import AppKit
     expect("seen: pruned when all repos were read", SessionsNews.kept(seen: seen, live: live, complete: true), live)
     expect("seen: kept when a repo failed", SessionsNews.kept(seen: seen, live: live, complete: false), seen)
 
+    let first = SessionsNews.firstReads(repos: ["a", "b"], read: ["a", "gone"], failed: [])
+    expect("first read: a new repo is unread, a removed one is dropped", [first.unread.sorted(), first.read.sorted()], [["b"], ["a", "b"]])
+    expect("first read: a failed repo stays unread", SessionsNews.firstReads(repos: ["a", "b"], read: ["a"], failed: ["b"]).read, ["a"])
+    expect("first read: undo after a removal reads silently again", SessionsNews.firstReads(repos: ["a", "b"], read: SessionsNews.firstReads(repos: ["a"], read: ["a", "b"], failed: []).read, failed: []).unread, ["b"])
+
     let d = UserDefaults.standard, before = d.object(forKey: "demoMode")
     d.set(true, forKey: "demoMode"); defer { if let before { d.set(before, forKey: "demoMode") } else { d.removeObject(forKey: "demoMode") } }
     var ui = Item(id: "ui", name: "ui", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil); ui.repo = nil
