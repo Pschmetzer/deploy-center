@@ -146,6 +146,50 @@ private struct AuditReasons: View {
     }
 }
 
+/// The follow-up of an emergency deploy (IDEEN-74 K864, as `deploys change ack`): what was checked afterwards, written
+/// into the audit log once.
+private struct FollowupSection: View {
+    let row: AuditLog.Row
+    @State private var note = ""
+    /// The note already in the log; nil: none yet.
+    @State private var noted: String?
+    @State private var failed = false
+
+    private var forced: Followup.Forced? {
+        ISO8601DateFormatter().date(from: row.at).map { Followup.Forced(id: Followup.id(at: $0, project: row.name), at: $0, project: row.name) }
+    }
+
+    var body: some View {
+        Section {
+            if let noted {
+                Label(NameMask.on ? L("Noted", "Vermerkt") : noted, systemImage: "checkmark.circle")
+            } else {
+                TextField(L("What was checked afterwards?", "Was wurde danach geprüft?"), text: $note, axis: .vertical)
+                Button(L("Save the note", "Vermerk speichern")) { save() }
+                    .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if failed {
+                    Label(L("The note could not be saved.", "Der Vermerk ließ sich nicht speichern."), systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(Color.warningText)
+                }
+            }
+        } header: { Text(L("Follow-up", "Nachbereitung")) }
+        .task { noted = read() }
+    }
+
+    private func read() -> String? {
+        guard let f = forced else { return nil }
+        let prefix = f.id + ": "
+        return AuditLog.rows(AuditTrail.read()).first { $0.event == AuditLog.Event.followup.rawValue && $0.detail.hasPrefix(prefix) }
+            .map { String($0.detail.dropFirst(prefix.count)) }
+    }
+
+    private func save() {
+        guard let f = forced, let e = Followup.entry(f, note: note, by: AuditLog.actor(login: GateCache.login?.login), platform: row.platform, at: Date()) else { return }
+        failed = !AuditTrail.record(e)
+        if !failed { noted = note.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+}
+
 /// One entry with everything its line says. Read only. With names hidden, whatever could name someone is left out.
 private struct AuditEntryView: View {
     let row: AuditLog.Row
@@ -157,6 +201,8 @@ private struct AuditEntryView: View {
         let time = ISO8601DateFormatter().date(from: row.at)?
             .formatted(Date.FormatStyle(date: .complete, time: .standard).locale(appLocale)) ?? row.at
         List {
+            // Not in the demo: its entries are invented, and a note would land in the real log.
+            if row.event == AuditLog.Event.breakGlass.rawValue, !UserDefaults.standard.bool(forKey: "demo") { FollowupSection(row: row) }
             Section {
                 field(L("Time", "Zeit"), time)
                 field(L("Project", "Projekt"), hidden ? "" : row.name)
