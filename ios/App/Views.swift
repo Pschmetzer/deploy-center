@@ -353,14 +353,16 @@ struct RootView: View {
             }
         }
         .alert(L("Set up from a link?", "Über einen Link einrichten?"), isPresented: Binding(get: { setupOffer != nil }, set: { if !$0 { setupOffer = nil } })) {
-            Button(L("Use", "Übernehmen")) {
-                if let t = setupOffer?.vercelTeam, store.ownToken(.vercelTeam) == nil { _ = store.setOwnToken(.vercelTeam, t) }
+            let current = store.ownToken(.vercelTeam)
+            let replaces = current != nil && setupOffer?.vercelTeam != nil && setupOffer?.vercelTeam != current
+            Button(replaces ? L("Replace", "Ersetzen") : L("Use", "Übernehmen")) {
+                if let t = setupOffer?.vercelTeam { _ = store.setOwnToken(.vercelTeam, t) }
                 setupOffer = nil
                 store.settingsSection = nil; settings = true    // the keys are still each person's own
             }
             Button(L("Cancel", "Abbrechen"), role: .cancel) { setupOffer = nil }
         } message: {
-            Text((setupOffer.map(SetupLink.summary) ?? []).joined(separator: "\n") + "\n\n"
+            Text((setupOffer.map { SetupLink.summary($0, current: store.ownToken(.vercelTeam)) } ?? []).joined(separator: "\n") + "\n\n"
                  + L("The link holds no key: add your own keys next.", "Der Link enthält keinen Schlüssel: Trag als Nächstes deine eigenen ein."))
         }
         // A deploycenter:// link or a domain dragged in from Safari or Notes selects its project (IDEEN-74 ui 1490).

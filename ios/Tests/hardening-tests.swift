@@ -100,8 +100,9 @@ func runHardeningTests() {
 
     // E395: what a setup link sets, shown before it is used
     if case .success(let f) = SetupLink.parse("deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_abc&githubOrg=example-org&label=Example%20Co") {
-        let sum = SetupLink.summary(f)
-        check(sum.first == "Hosts: vercel, github" && sum.contains("Vercel team: team_abc") && sum.contains("GitHub organizations: example-org")
-              && sum.last == "From: Example Co", "setup link: the summary names every part (\(sum))")
+        let sum = SetupLink.summary(f, current: nil)
+        check(sum == ["Saves the Vercel team: team_abc", "From: Example Co"], "setup link: the summary names only what is saved (\(sum))")
+        check(SetupLink.summary(f, current: "team_old").first == "Replaces your Vercel team team_old with team_abc."
+              && SetupLink.summary(f, current: "team_abc").first?.hasPrefix("Nothing new") == true, "setup link: another team is replaced only when said")
     } else { check(false, "setup link: a good link parses") }
 }

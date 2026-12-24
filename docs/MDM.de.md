@@ -9,7 +9,7 @@ Deploy Center für iPhone liest eine verwaltete App-Konfiguration aus deiner Ger
 1. Die App als Custom App oder aus dem App Store über Apple Business Manager verteilen (siehe [Verteilung](#verteilung)).
 2. [ios/Config/managed-app-config.xml](../ios/Config/managed-app-config.xml) in die MDM-Konsole importieren. Das ist das AppConfig-Specfile-Format (appconfig.org) und ergibt ein Formular für jeden Schlüssel unten, auf Englisch und Deutsch.
 3. Oder die Werte als plist hochladen: [docs/examples/managed-app-config.plist](examples/managed-app-config.plist) ist ein strenger Ausgangspunkt; was ihr nicht braucht, löschen. Bundle-ID: `app.deploycenter.ios`.
-4. Jede Person trägt ihre eigenen API-Schlüssel auf dem iPhone ein. Ein Einrichtungs-Link (unten) füllt Anbieter, Teams und Organisationen ohne Schlüssel aus.
+4. Jede Person trägt ihre eigenen API-Schlüssel auf dem iPhone ein. Ein Einrichtungs-Link (unten) füllt das Vercel-Team ohne Schlüssel aus.
 
 In den Konsolen heißt die Konfiguration:
 
@@ -103,7 +103,7 @@ Was eine Person gewählt hat, bleibt, wenn es strenger ist als der verwaltete We
 
 ## Der Einrichtungs-Link
 
-Statt eines Schlüssels in AppConfig einen Link wie `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme` schicken. Das iPhone zeigt, was er setzt, und fragt zuerst; es übernimmt das Vercel-Team, wenn keins gesetzt ist, und öffnet dann die Einstellungen, wo jede Person ihre eigenen Schlüssel einträgt. Ein Link, der etwas enthält, das wie ein Schlüssel aussieht (`token=`, ein bekanntes Schlüssel-Präfix, ein langer Zufallswert), wird ganz abgelehnt. Auf einem verwalteten iPhone kann ein Link nicht mehr verlangen, als die verwaltete Konfiguration erlaubt. `deploys phone-setup-link` schreibt solche Links.
+Statt eines Schlüssels in AppConfig einen Link wie `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme` schicken. Das iPhone fragt zuerst und nennt, was es speichert: nur das Vercel-Team (Anbieter, Organisationen und Team-Repos werden gegen die verwaltete Konfiguration geprüft, nicht gespeichert); ein anderes gespeichertes Team wird nur auf deine Bestätigung ersetzt. Dann öffnet es die Einstellungen, wo jede Person ihre eigenen Schlüssel einträgt. Ein Link, der etwas enthält, das wie ein Schlüssel aussieht (`token=`, ein bekanntes Schlüssel-Präfix, ein langer Zufallswert), wird ganz abgelehnt. Auf einem verwalteten iPhone kann ein Link nicht mehr verlangen, als die verwaltete Konfiguration erlaubt. `deploys phone-setup-link` schreibt solche Links.
 
 ## Policy-Codes
 
