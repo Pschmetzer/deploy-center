@@ -51,6 +51,9 @@ Rules that always hold:
 - Never a rebase, never a force push, never `gh pr merge --admin`, never a merge with red or missing checks
   (`set mergeWithoutChecks on` allows a repo without any checks).
 - One attempt per `repo#pr:headOid`. A new push to the branch is a new attempt.
+- A stacked pull request whose base branch was merged while it was open is not merged (its code would never reach the
+  default branch): it shows as blocked until you change its base. `develop`, `release/*` and other long-lived branches
+  do not count. Stacks into a base that is still open merge as usual.
 - A pull request that a pass just pushed to is not merged in the same pass; its checks have to run first. At most one
   merge per repo and base per pass, because the base moved and what GitHub said about the others is old.
 - A branch that a busy Claude Code session on this Mac has checked out is skipped, so the pass never races that

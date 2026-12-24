@@ -527,5 +527,27 @@ expect "train: nothing to push when main is in the branch already" "$(act resolv
 cli prs set train off >/dev/null; cli prs set ignoreChecks off >/dev/null; cli prs set autoMerge off >/dev/null
 cli prs set perRun 2 >/dev/null; cli prs set perDay 8 >/dev/null; cli prs set mergesPerRun 10 >/dev/null
 
+# --- stacked pull requests: never merged into a base that was merged already ---
+stacked() {  # <n> <branch> <base> <state of the base's own pull request> <its number>
+  node "$1" "$2" MERGEABLE CLEAN SUCCESS | jq -c --arg b "$3" --arg s "$4" --argjson p "$5" '.baseRefName = $b | .createdAt = "2026-01-01T00:00:00Z"
+    | .baseRef = {associatedPullRequests: {nodes: [{number: $p, state: $s, mergedAt: (if $s == "MERGED" then "2026-01-02T00:00:00Z" else null end)}]}}'
+}
+{ node 30 feat/parent MERGEABLE CLEAN SUCCESS
+  stacked 31 feat/child feat/parent OPEN 30
+  stacked 32 feat/orphan feat/old MERGED 29
+  stacked 33 feat/dev-fix develop MERGED 28
+  stacked 34 feat/top feat/open OPEN 27
+} | jq -sc '.[].repository.defaultBranchRef = {name: "main"} | {data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"; echo 1 > "$tmp/merge-n"
+cli prs set autoMerge on >/dev/null
+DEPLOYS_PRS_FORCE=1 cli prs run --yes >/dev/null
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "stack: parent merged, its child waits in the same pass" "$(act merge 30):$(act merge 31):$(skip 31)" \
+  "merged::its base feat/parent was merged in this pass: change the base to main"
+expect "stack: a base merged earlier is reported, not merged" "$(cli prs --json | jq -r '.prs[] | select(.pr == 32) | "\(.state): \(.why)"')" \
+  "blocked: its base feat/old is merged already (#29): change the base to main"
+expect "stack: a long-lived base and an open one merge as before" "$(act merge 33),$(act merge 34),$(act merge 32)" "merged,merged,"
+cli prs set autoMerge off >/dev/null
+
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]

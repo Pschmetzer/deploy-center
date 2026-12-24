@@ -76,8 +76,8 @@ prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(i
 prs_query() {
   cat <<'GRAPHQL'
 query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
- number title url isDraft files(first:100){totalCount nodes{path additions deletions}} mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository createdAt updatedAt
- repository{nameWithOwner mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
+ number title url isDraft files(first:100){totalCount nodes{path additions deletions}} mergeable mergeStateStatus reviewDecision baseRefName baseRef{associatedPullRequests(first:1,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state mergedAt}}} headRefName headRefOid isCrossRepository createdAt updatedAt
+ repository{nameWithOwner defaultBranchRef{name} mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
 GRAPHQL
 }
@@ -145,9 +145,17 @@ prs_rows_jq() {
    | ($repo | ascii_downcase) as $low
    | select((($c.allow | length) == 0 or any($c.allow[]; ascii_downcase == $low)) and (any($c.deny[]; ascii_downcase == $low) | not))
    | (.commits.nodes[0].commit.statusCheckRollup.state // null) as $ci
+   # A stacked pull request: its base is neither the default branch nor a long-lived one.
+   | .repository.defaultBranchRef.name as $main
+   | ($main != null and .baseRefName != $main
+      and (.baseRefName | test("^(main|master|trunk|develop|development|dev|next|staging|production)$|^releases?/") | not)) as $stack
+   # The newest pull request from that base: merged while this one was open, the base leads nowhere any more.
+   | (.baseRef.associatedPullRequests.nodes[0]) as $parent
    # A rescue (deploys repos rescue) holds work nobody has looked at: merged by hand only.
    | (if (.headRefName // "" | startswith("rescue/")) then ["draft", "a rescue: merge it yourself after a look"]
       elif .isDraft then ["draft", "a draft"]
+      elif $stack and $parent.state == "MERGED" and $parent.mergedAt >= .createdAt
+      then ["blocked", "its base \(.baseRefName) is merged already (#\($parent.number)): change the base to \($main)"]
       elif .mergeable == "CONFLICTING" then ["conflict", "merge conflict with \(.baseRefName)"]
       elif .mergeable != "MERGEABLE" then ["unknown", "GitHub is still computing whether it merges"]
       elif .reviewDecision == "CHANGES_REQUESTED" then ["changes", "changes requested"]
@@ -169,7 +177,7 @@ prs_rows_jq() {
                      reasons: ($risk0.reasons + ["only the first \(.files.nodes | length) of \(.files.totalCount) files were looked at"])}
       else $risk0 end) as $risk
    | {risk: $risk, repo: $repo, pr: .number, title, url, draft: .isDraft, mergeable, mergeState: .mergeStateStatus,
-      review: .reviewDecision, ci: $ci, base: .baseRefName, head: .headRefName, headOid: .headRefOid,
+      review: .reviewDecision, ci: $ci, base: .baseRefName, head: .headRefName, headOid: .headRefOid, stack: $stack, defaultBranch: $main,
       cross: .isCrossRepository, createdAt, updatedAt, state: $s[0], why: $s[1],
       key: "\($repo)#\(.number):\(.headRefOid)",
       methods: ([(if .repository.mergeCommitAllowed then "merge" else empty end),
