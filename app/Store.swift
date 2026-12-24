@@ -941,6 +941,8 @@ final class Store: ObservableObject {
         do {
             doctor = try await Tool.json(["doctor"], as: Doctor.self); doctorError = nil
             doctorAttempts = 0; doctorRetry?.cancel(); doctorRetry = nil
+            // The age of a login counts from the first launch that saw it, not from the first visit to Settings.
+            if let d = doctor { TokenAge.save(TokenAge.update(TokenAge.load(), signedIn: ["vercel": d.vercelLoggedIn, "render": d.renderKey])) }
         } catch {
             doctorError = error.localizedDescription; retryStart(); return
         }
