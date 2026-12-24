@@ -10,4 +10,7 @@ func suite_inbox_backlog() {
     let monday = ISO8601DateFormatter().date(from: "2026-01-05T12:00:00Z")!
     expect("reminder: weekends off when asked", Store.reminderDay(saturday, weekdaysOnly: true, calendar: cal), false)
     expect("reminder: Monday", Store.reminderDay(monday, weekdaysOnly: true, calendar: cal), true)
+    expect("reminder: a Mac started late says nothing", Store.reminderTime(23, at: 17, waited: false), false)
+    expect("reminder: held while away comes on return", Store.reminderTime(23, at: 17, waited: true), true)
+    expect("reminder: never before the hour", Store.reminderTime(8, at: 17, waited: true), false)
 }
