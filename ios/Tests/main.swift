@@ -379,8 +379,8 @@ UserDefaults.standard.set(true, forKey: HistoryCache.noTitlesKey)
 HistoryCache.save([DeployRecord(id: "d2", state: "READY", at: sNow, title: "Fix for customer")], for: "Vercel/b")
 UserDefaults.standard.removeObject(forKey: HistoryCache.noTitlesKey)
 check(HistoryCache.load("Vercel/b")?.first?.id == "d2" && HistoryCache.load("Vercel/b")?.first?.title == nil, "history cache: without commit texts when they are not to be stored")
-for i in 0..<45 { HistoryCache.save([], for: "k\(i)") }
-check(HistoryCache.load("Vercel/a") == nil, "history cache: the oldest are dropped past 40")
+for i in 0..<(HistoryCache.limit + 5) { HistoryCache.save([], for: "k\(i)") }
+check(HistoryCache.load("Vercel/a") == nil, "history cache: the oldest are dropped past the limit")
 HistoryCache.clear()
 check(HistoryCache.load("k44") == nil, "history cache: clear")
 
@@ -554,7 +554,7 @@ check(Words.staleAfter == 3 * 3600, "words: a snapshot is old after three hours"
 
 check(FailureHint.hint(for: "") == nil && FailureHint.hint(for: "   ") == nil, "hint: an empty text has none")
 check(FailureHint.hint(for: "Deploy window closed until 09:00")?.anchor == "deploy-window-closed", "hint: a documented topic links its section")
-check(FailureHint.hint(for: "FATAL ERROR: Reached heap limit - JavaScript heap out of memory")?.anchor == nil
+check(FailureHint.hint(for: "FATAL ERROR: Reached heap limit - JavaScript heap out of memory")?.anchor == "out-of-memory"
       && FailureHint.hint(for: "FATAL ERROR: JavaScript heap out of memory")?.en.contains("memory") == true, "hint: out of memory")
 check(FailureHint.hint(for: "Error: Cannot find module 'left-pad'")?.en.contains("missing") == true, "hint: a missing module")
 check(FailureHint.hint(for: "npm ERR! code ERESOLVE")?.en.contains("versions") == true, "hint: a dependency conflict")
@@ -570,7 +570,7 @@ let anchored = FailureHint.hint(for: "deploy window closed")!
 check(FailureHint.url(for: anchored, german: true)?.absoluteString == "https://deploycenter.app/de/docs/troubleshooting/#deploy-window-closed"
       && FailureHint.url(for: anchored, german: false)?.absoluteString == "https://deploycenter.app/docs/troubleshooting/#deploy-window-closed",
       "hint: the link follows the language")
-check(FailureHint.url(for: FailureHint.hint(for: "ENOSPC")!, german: false) == nil, "hint: a cause without a topic has no link")
+check(FailureHint.url(for: FailureHint.hint(for: "command not found")!, german: false) == nil, "hint: a cause without a topic has no link")
 check(FailureHint.causes.allSatisfy { !$0.needles.isEmpty && $0.needles.allSatisfy { $0 == $0.lowercased() } && !$0.en.isEmpty && !$0.de.isEmpty },
       "hint: every cause has lowercase phrases and both texts")
 

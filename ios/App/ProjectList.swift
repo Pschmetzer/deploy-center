@@ -862,8 +862,8 @@ struct ProjectList: View {
         if onlyChanged && p.group == .live && !pins.contains(p.key) { return false }
         let client = search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels())
         if store.clientLocked(client, search) { return false }
-        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), center: CostLogic.center(p.name, in: store.feed?.costs?.centers),
-                                                approval: store.approvalStatus(p), client: client, alerts: store.alerts(of: p))
+        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), approval: store.approvalStatus(p),
+                                                center: CostLogic.center(p.name, in: store.feed?.costs?.centers), client: client, alerts: store.alerts(of: p))
     }
 }
 

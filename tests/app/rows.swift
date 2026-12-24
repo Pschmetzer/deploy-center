@@ -128,7 +128,7 @@ import AppKit
         let a = Item(id: "prj_a", name: "a", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
         let b = Item(id: "prj_b", name: "b", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
         let seeded = Store.seeds([a, b], have: [Store.key(b)], medians: ["vercel/a": 90, "vercel/b": 30])
-        expect("durations from the history: only rows without their own", seeded, [Store.key(a): [90]])
+        expect("durations from the history: only rows without their own", seeded == [Store.key(a): [90]], true)
     }
     expect("trigger id: one line", Trigger(kind: "hook", where: "a", detail: "x\ny").id, "hookax y")
     expect("state unknown word",Row.stateText("some_new_state"), "some new state")

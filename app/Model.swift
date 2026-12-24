@@ -900,6 +900,6 @@ extension TeamConfig {
         me = c.opt("me")
         readonly = c.opt("readonly") ?? Flag(value: false, from: "")
         sources = (c.opt("sources", [Lossy<Source>].self) ?? []).compactMap(\.value)
-        projects = c.opt("projects"); groups = c.opt("groups")
+        projects = c.opt("projects"); groups = c.opt("groups"); observers = c.opt("observers")
     }
 }
