@@ -57,6 +57,12 @@ expect "weight: eslint is 1" "$(w 560)" "1 0"
 expect "weight: six runs, weight 11 over the cap holds" "$(jq -c '[.checks.running, .checks.weight, .admit]' <<<"$jw")" '[6,11,false]'
 expect "weight: the hold names it" "$(jq -r '.hold[]' <<<"$jw" | grep -c 'weight 11, cap 3')" "1"
 mv "$fx/ps.keep" "$fx/ps"
+# Names come from the program's path: spaces stay, a simulator or a dev build is told apart.
+cp "$fx/ps" "$fx/ps.keep"
+printf '601 1 900000 /Applications/Deploy Center.app/Contents/MacOS/Deploy Center --x\n602 1 800000 /u/Library/Developer/CoreSimulator/Devices/A/My App.app/My App\n603 1 700000 /w/My Apps/DerivedData/x/Demo\n' > "$fx/ps"
+printf '  601 /Applications/Deploy Center.app/Contents/MacOS/Deploy Center\n  602 /u/Library/Developer/CoreSimulator/Devices/A/My App.app/My App\n  603 /w/My Apps/DerivedData/x/Demo\n' > "$fx/ps-comm"
+expect "names: the whole program name, simulator and build marked" "$(DEPLOYS_PERF_NORECORD=1 perf status --json | jq -r '[.top[].name] | join("|")')" "Deploy Center|My App (Simulator)|Demo (Build)"
+rm "$fx/ps-comm"; mv "$fx/ps.keep" "$fx/ps"
 expect "groups by memory" "$(jq -r '.groups[0].key' <<<"$j")" "checks"
 expect "the MCP server is grouped" "$(jq -r '[.groups[] | select(.key == "mcp") | .count][0]' <<<"$j")" "1"
 expect "swap free in MB" "$(jq -r .swap.freeMB <<<"$j")" "7168"
