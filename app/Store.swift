@@ -342,6 +342,8 @@ final class Store: ObservableObject {
     /// The last status check: which feeds, and when; and when each feed was last read.
     private var providerChecked: (feeds: String, at: Date)?
     private var providerReadAt: [String: Date] = [:]
+    /// Rows whose build failed during a provider's problem: provider → row key → name (StoreOutage.swift).
+    var failedInOutage: [String: [String: String]] = [:]
     func checkProviders() async {
         let feeds = enabledProviders.compactMap { p in p.statusFeed.map { (p.label, $0.absoluteString) } }
             + ProviderInfo.watchedGitHosts(repos: allItems.map(\.repo)).map { ($0.label, $0.feed) }
@@ -377,6 +379,7 @@ final class Store: ObservableObject {
         let kept = recent.compactMap { r in providerIssues.first { $0.hasPrefix(feeds[r.0].0 + ":") }.map { (r.0, $0) } }
         let issues = (found.compactMap { r in r.1.map { (r.0, $0) } } + kept).sorted { $0.0 < $1.0 }.map(\.1)
         if providerIssues != issues { providerIssues = issues }
+        announceOutageOver(found.filter { !$0.2 && $0.1 == nil }.map { feeds[$0.0].0 })
     }
 
     /// Words in a status page component's name that no build or deploy depends on. A name not listed here counts.
@@ -865,6 +868,7 @@ final class Store: ObservableObject {
             while !Task.isCancelled {
                 // A loose timer lets macOS bundle wake-ups.
                 try? await Task.sleep(for: .seconds(60), tolerance: .seconds(15))
+                siteRoundIfDue()   // its own interval, also while the screens sleep
                 // Screens asleep: nobody looks; one round when they wake (below). Low Power Mode or a
                 // low GitHub budget: less often (effectiveRefreshMinutes).
                 // A refresh in between (the window came to the front, the Mac woke) counts as a round too.
@@ -1258,6 +1262,7 @@ final class Store: ObservableObject {
             }
             return n
         }
+        announcePaused(Self.newlyPaused(old: had, fresh: fresh))
     }
 
     /// A word and, outside observer mode, "Turn off" in the toast and the notification; one click,
@@ -1295,9 +1300,10 @@ final class Store: ObservableObject {
                 // Render's lastState is its newest attempt already.
                 var i = r.item(id: r.id, platform: .render,
                                detail: Self.typeName(r.type) + (r.repo.map { " · \($0) · \(r.ref ?? "main")" } ?? ""),
-                               note: r.paused ? L("suspended", "pausiert") : (r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil),
+                               note: r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil,
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type
+                i.paused = r.paused
                 i.failReason = DeployState.startFailure(r.failReason)
                 return i
             }
@@ -1506,14 +1512,15 @@ final class Store: ObservableObject {
         }
     }
     /// Names of rows a deploy was started for, so the result survives the row leaving the list.
-    private var rowNames: [String: String] = [:]
+    private(set) var rowNames: [String: String] = [:]
     /// Started inside a closed deploy window, with the reason given: journaled as "forced".
     private var forcedReasons: [String: String] = [:]
     /// Why a rollback by hand was started, for its journal line.
     private var rollbackReasons: [String: String] = [:]
     /// Rows whose status could not be read: shown as they are, but neither a failure in the journal nor in the badge.
     private var unknownRuns: Set<String> = []
-    func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+    func set(_ p: Platform, _ id: String, _ state: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+        let s = byPerson ? state : noteOutage(p, id, state, listed: !unknownRuns.contains("\(p.cli)/\(id)"))
         guard let i = items[p]?.firstIndex(where: { $0.id == id }) else {
             // The row is gone (project deleted, platform switched off, list reloaded): the result of a
             // deploy that just ended still goes into the journal and the messages.
@@ -2502,6 +2509,7 @@ final class Store: ObservableObject {
     /// Seconds the site took to answer after the last two deploys, per project (this run only).
     @Published var responseTimes: [String: [TimeInterval]] = [:]
     var watches: [String: Task<Void, Never>] = [:]
+    var siteRounds = SiteRounds()   // StoreSiteRounds.swift
 
     // MARK: Roll back by itself when the check after going live fails (opt-in per project, in the details)
 

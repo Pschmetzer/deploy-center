@@ -185,7 +185,7 @@ struct Row: View {
                     if item.paused {
                         Label(L("Paused", "Pausiert"), systemImage: "pause.circle.fill")
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
-                            .help(L("Vercel paused this project: its production serves nothing.", "Vercel hat dieses Projekt pausiert: Die Live-Seite liefert nichts aus."))
+                            .help(L("\(item.platform.rawValue) paused this project: its production serves nothing.", "\(item.platform.rawValue) hat dieses Projekt pausiert: Die Live-Seite liefert nichts aus."))
                         if onUnpause != nil {
                             Button(L("Resume …", "Fortsetzen …")) { confirmingUnpause = true }
                                 .buttonStyle(.link).font(.caption)

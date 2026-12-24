@@ -388,6 +388,12 @@ suite_ideen33_autopilot()
     suite_perf_health()
     suite_perf_queue()
     suite_perf_replay()
+    suite_site_shot_page()
+    suite_rollback_countdown()
+    suite_deploy_start_args()
+    suite_paused_alert()
+    suite_outage_note()
+    suite_site_rounds()
 }
 
 clearTestSuites()

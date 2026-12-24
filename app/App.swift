@@ -78,6 +78,7 @@ struct SettingsView: View {
     @AppStorage(OwnerCheck.key) private var ownerCheck = false
     @AppStorage("neutralNotifications") private var neutralNotifications = false
     @AppStorage("watchMinutes") private var watchMinutes = 0
+    @AppStorage(Store.siteCheckKey) private var siteCheckMinutes = 0
     @AppStorage(MigrationCheck.key) private var migrationCheck = true
     @AppStorage("confirmSingleDeploy") private var confirmSingle = true
     @AppStorage("ignoredTriggers") private var ignoredTriggers = ""
@@ -579,6 +580,12 @@ struct SettingsView: View {
             }
             .help(L("Two failed answers in a row warn, or roll back where the project rolls back by itself (its details).",
                     "Zwei fehlgeschlagene Antworten hintereinander warnen, oder rollen zurück, wo das Projekt selbst zurückrollt (seine Details)."))
+            Picker(L("Check the sites regularly", "Seiten regelmäßig prüfen"), selection: $siteCheckMinutes) {
+                Text(L("Off", "Aus")).tag(0)
+                ForEach([5, 15], id: \.self) { Text(L("Every \($0) minutes", "Alle \($0) Minuten")).tag($0) }
+            }
+            .help(L("Only while this Mac is awake. Two failures in a row send a message, and one more when the site answers again. Nothing is rolled back.",
+                    "Nur solange der Mac wach ist. Zwei Fehler hintereinander melden sich, und noch einmal, wenn die Seite wieder antwortet. Nichts wird zurückgerollt."))
             Toggle(L("Neutral notifications (no project names)", "Neutrale Mitteilungen (ohne Projektnamen)"), isOn: $neutralNotifications)
                 .help(L("The lock screen shows that a deploy needs a look, not which project or why.", "Der Sperrbildschirm zeigt, dass ein Deploy einen Blick braucht, nicht welches Projekt oder warum."))
             Toggle(L("Ask for a tick before database migrations go live", "Vor dem Live-Gang von Datenbank-Migrationen ein Häkchen verlangen"), isOn: $migrationCheck)

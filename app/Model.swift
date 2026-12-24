@@ -430,7 +430,7 @@ struct Item: Identifiable {
     /// Vercel: a finished production build that does not serve yet (its deployment id).
     var staged: String? = nil
     var stagedChecks: String? = nil
-    /// Vercel: the project is paused and serves nothing.
+    /// The host paused (Render: suspended) the project: it serves nothing.
     var paused = false
     /// A deploy hook: `lastSha`/`lastMsg` are what was asked for when it fired, not what is live.
     var triggered = false
