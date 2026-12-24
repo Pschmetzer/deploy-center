@@ -11,7 +11,11 @@ struct AuditLogView: View {
     /// There are log files, but nothing could be read from them: that is not "no entries".
     @State private var unreadable = false
     /// Opens on today; "All" shows the older days.
-    @State private var todayOnly = true
+    @State private var period = AuditLog.Period.today
+    /// Narrowed to one kind of action, one project and the words of the search field; "" means all.
+    @State private var event = ""
+    @State private var project = ""
+    @State private var search = ""
     /// The files of the export, once made.
     @State private var exported: [URL] = []
     /// The refused entries that are folded out.
@@ -20,7 +24,7 @@ struct AuditLogView: View {
     var body: some View {
         List {
             if let rows {
-                let shown = todayOnly ? AuditLog.today(rows, now: Date(), calendar: .current) : rows
+                let shown = AuditLog.filtered(rows, period: period, event: event, project: project, search: search, now: Date(), calendar: .current)
                 if unreadable {
                     Label(L("The audit log could not be read.", "Das Audit-Log konnte nicht gelesen werden."), systemImage: "exclamationmark.triangle")
                         .foregroundStyle(Color.warningText)
@@ -31,9 +35,10 @@ struct AuditLogView: View {
                                                                "Was du auf diesem iPhone tust, etwa ein Deploy oder ein neuer Schlüssel, steht hier.")))
                 } else if shown.isEmpty {
                     ContentUnavailableView {
-                        Label(L("Nothing today", "Heute nichts"), systemImage: "calendar")
+                        Label(period == .today && event.isEmpty && project.isEmpty && search.isEmpty ? L("Nothing today", "Heute nichts")
+                              : L("No matching entries", "Keine passenden Einträge"), systemImage: "calendar")
                     } actions: {
-                        Button(L("Show all entries", "Alle Einträge zeigen")) { todayOnly = false }
+                        Button(L("Show all entries", "Alle Einträge zeigen")) { period = .all; event = ""; project = ""; search = "" }
                     }
                 }
                 ForEach(AuditLog.days(shown, calendar: .current), id: \.day) { d in
@@ -47,12 +52,22 @@ struct AuditLogView: View {
         }
         .navigationTitle(L("Audit log", "Audit-Log"))
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, prompt: L("Project, commit, login", "Projekt, Commit, Login"))
         .toolbar {
+            if let rows, !rows.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) { filterMenu(rows) }
+            }
             // The device's part of the evidence (IDEEN-74 266): the lines as written and a manifest beside them.
             if !store.demo, rows?.isEmpty == false {
                 ToolbarItem(placement: .topBarTrailing) {
                     if exported.isEmpty {
-                        Button { exported = Self.export() } label: { Label(L("Export", "Export"), systemImage: "square.and.arrow.up") }
+                        // The log names projects and people: only after Face ID does a copy leave the app.
+                        Button {
+                            Task {
+                                guard await store.authenticate(L("Export the audit log", "Audit-Log exportieren")) else { return }
+                                exported = Self.export()
+                            }
+                        } label: { Label(L("Export", "Export"), systemImage: "square.and.arrow.up") }
                             .disabled(ManagedConfig.current.refusal(.share) != nil)
                     } else {
                         ShareLink(items: exported) { Label(L("Share the export", "Export teilen"), systemImage: "paperplane") }.managedShare()
@@ -61,9 +76,10 @@ struct AuditLogView: View {
             }
         }
         .safeAreaInset(edge: .top) {
-            Picker(L("Show", "Zeigen"), selection: $todayOnly) {
-                Text(L("Today", "Heute")).tag(true)
-                Text(L("All", "Alle")).tag(false)
+            Picker(L("Show", "Zeigen"), selection: $period) {
+                Text(L("Today", "Heute")).tag(AuditLog.Period.today)
+                Text(L("7 days", "7 Tage")).tag(AuditLog.Period.week)
+                Text(L("All", "Alle")).tag(AuditLog.Period.all)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -76,8 +92,8 @@ struct AuditLogView: View {
     }
 
     /// audit.jsonl and manifest.json in the temporary folder; empty when they could not be written. The export is
-    /// written into the log first, so it is part of what leaves.
-    private static func export() -> [URL] {
+    /// written into the log first, so it is part of what leaves. Also used before this device is handed back.
+    static func export() -> [URL] {
         AuditTrail.record(.init(at: Date(), event: .exported, platform: "iPhone", name: "", detail: "audit log"))
         let text = AuditTrail.read()
         let id = UserDefaults.standard.string(forKey: "auditInstallID") ?? UUID().uuidString
@@ -124,6 +140,34 @@ struct AuditLogView: View {
             } label: { row(r) }
         } else {
             NavigationLink { AuditEntryView(row: r) } label: { row(r) }
+                .contextMenu { Button { Self.copy(r) } label: { Label(L("Copy the line", "Zeile kopieren"), systemImage: "doc.on.doc") } }
+        }
+    }
+
+    /// One entry as a line of text for a ticket or a chat: secrets masked, without names while names are hidden.
+    private static func copy(_ r: AuditLog.Row) {
+        let hidden = NameMask.on
+        let parts = [r.at, AuditLog.title(r.event), hidden ? "" : r.name, r.platform, hidden ? "" : r.detail, hidden ? "" : r.by]
+        if let line = LogMask.mask(parts.filter { !$0.isEmpty }.joined(separator: " · ")) { Clip.copy(line, log: true) }
+    }
+
+    /// One action and one project out of those in the log.
+    private func filterMenu(_ rows: [AuditLog.Row]) -> some View {
+        Menu {
+            Picker(L("Action", "Aktion"), selection: $event) {
+                Text(L("All actions", "Alle Aktionen")).tag("")
+                ForEach(Set(rows.map(\.event)).sorted(), id: \.self) { Text(AuditLog.title($0)).tag($0) }
+            }
+            .pickerStyle(.menu)
+            if !NameMask.on {
+                Picker(L("Project", "Projekt"), selection: $project) {
+                    Text(L("All projects", "Alle Projekte")).tag("")
+                    ForEach(Set(rows.map(\.name)).filter { !$0.isEmpty }.sorted(), id: \.self) { Text($0).tag($0) }
+                }
+                .pickerStyle(.menu)
+            }
+        } label: {
+            Label(L("Filter", "Filter"), systemImage: event.isEmpty && project.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
         }
     }
 
