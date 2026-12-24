@@ -5,7 +5,7 @@
 #
 # For each project's GitHub repo (or each --repo), the workflow runs on the default branch of the last --days days are
 # read with gh (at most 300). Per workflow: its state now (the last finished run), since when it is red, the share of
-# finished runs that passed, and flaky runs (a failure on a commit that later passed on the same commit, a re-run).
+# finished runs that passed, and flaky runs (a failure on a commit that later passed on the same commit, or a passed run that needed a re-run: run_attempt > 1).
 # Red workflows first, then the lowest pass rate. Exit 1 when one is red now or a repo cannot be read
 # (--exit-zero: 0 all the same).
 # Reads only: nothing is re-run or cancelled. `deploys ci` gives the verdict of one commit, `ci-minutes` the time.
@@ -20,7 +20,7 @@ cih_runs() {
   e="$(jq -rn --arg s "$def" '$s | @uri')"
   while [ "$page" -le 3 ]; do
     got="$(gh api "repos/$1/actions/runs?branch=$e&created=%3E%3D$2&per_page=100&page=$page" 2>/dev/null)" || { [ "$page" -gt 1 ] || return 0; partial=true; break; }
-    got="$(jq -c '[.workflow_runs[]? | {name: (.name // "?"), wid: .workflow_id, status, conclusion, sha: .head_sha, at: (.run_started_at // .created_at), url: .html_url}]' <<<"$got" 2>/dev/null)" || { [ "$page" -gt 1 ] || return 0; partial=true; break; }
+    got="$(jq -c '[.workflow_runs[]? | {name: (.name // "?"), wid: .workflow_id, status, conclusion, sha: .head_sha, attempt: (.run_attempt // 1), at: (.run_started_at // .created_at), url: .html_url}]' <<<"$got" 2>/dev/null)" || { [ "$page" -gt 1 ] || return 0; partial=true; break; }
     out="$(jq -c --argjson g "$got" '. + $g' <<<"$out")"
     [ "$(jq length <<<"$got")" -eq 100 ] || break
     page=$((page + 1))
@@ -43,7 +43,8 @@ cih_from() {
           | {name: .[0].name, runs: ($f | length), passed: ([$f[] | select(bad | not)] | length),
              state: (if ($last | bad) then "red" else "green" end),
              redSince: (if ($last | bad) then ($f[(if $lastok == null then 0 else $lastok + 1 end)].at) else null end),
-             flaky: ([$f[] | select(bad) | .sha as $s | .at as $a | select(any($f[]; .sha == $s and .at > $a and (bad | not)))] | length),
+             flaky: (([$f[] | select(bad) | .sha as $s | .at as $a | select(any($f[]; .sha == $s and .at > $a and (bad | not)))] | length)
+                     + ([$f[] | select((bad | not) and ((.attempt // 1) > 1))] | length)),
              lastUrl: $last.url}
           | . + {passRate: (.passed / .runs * 1000 | round / 10),
                  redHours: (if .redSince then ((($now - (.redSince | t)) / 3600) | floor) else null end)} ]
