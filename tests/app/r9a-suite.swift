@@ -29,13 +29,13 @@ import Security
     expect("speech: a rate stays in range", SpeechPrefs.rate(9) == AVSpeechUtteranceMaximumSpeechRate, true)
 }
 
-private func r9aBackup() {
+@MainActor private func r9aBackup() {
     let names = ["c.json", "c.json.bak-20260102-090000", "c.json.bak-20260105-090000", "other.json.bak-20260109-090000"]
     expect("claude backup: the newest of this file", ClaudeConfig.newestBackup(of: "c.json", in: names) ?? "-", "c.json.bak-20260105-090000")
     expect("claude backup: none", ClaudeConfig.newestBackup(of: "x.json", in: names) ?? "-", "-")
 }
 
-private func r9aWriteLevel() {
+@MainActor private func r9aWriteLevel() {
     func level(_ s: String) -> String { McpWriteLevel.read(Data(s.utf8))?.rawValue ?? "-" }
     expect("claude writes: no rule is everything", level("{}"), "on")
     expect("claude writes: the rule", level(#"{"writes":"preview"}"#), "preview")
@@ -45,7 +45,7 @@ private func r9aWriteLevel() {
     expect("claude writes: less is not", McpWriteLevel.off.allowsMore(than: .preview), false)
 }
 
-private func r9aKeychainAge() {
+@MainActor private func r9aKeychainAge() {
     let made = Date(timeIntervalSince1970: 100), changed = Date(timeIntervalSince1970: 200)
     expect("key age: the change date counts",
            KeychainAge.date([kSecAttrCreationDate as String: made, kSecAttrModificationDate as String: changed]) == changed, true)
@@ -54,7 +54,7 @@ private func r9aKeychainAge() {
     expect("key age: nothing is added for a key not seen", KeychainAge.seeded([:], render: made).isEmpty, true)
 }
 
-private func r9aErrorHelp() {
+@MainActor private func r9aErrorHelp() {
     func anchor(_ message: String) -> String { ErrorHelp.url(for: message, german: false)?.fragment ?? "" }
     expect("help: a missing module", anchor("Error: Cannot find module 'left-pad'"), "module-not-found")
     expect("help: a full disk", anchor("ENOSPC: no space left on device"), "enospc-no-space-left-on-device")
@@ -63,13 +63,13 @@ private func r9aErrorHelp() {
            "---http-401-the-render-key-is-wrong-or-expired-deploys-render-set-key")
 }
 
-private func r9aTimeChoices() {
+@MainActor private func r9aTimeChoices() {
     expect("time choices: half hours of a day", TimeChoices.list(end: false, current: nil).count, 48)
     expect("time choices: an end may be 24:00", TimeChoices.list(end: true, current: nil).last ?? "", "24:00")
     expect("time choices: a time of the file stays", Array(TimeChoices.list(end: false, current: "00:15").prefix(3)), ["00:00", "00:15", "00:30"])
 }
 
-private func r9aWeekHistory() {
+@MainActor private func r9aWeekHistory() {
     var cal = Calendar(identifier: .gregorian)
     cal.timeZone = TimeZone(identifier: "UTC")!
     let now = Date(timeIntervalSince1970: 1_800_000_000)

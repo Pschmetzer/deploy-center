@@ -24,7 +24,7 @@ private func line(_ at: Double, _ name: String = "shop", _ result: String = "liv
     r9aTrim()
 }
 
-private func r9aFilesAndKeys() {
+@MainActor private func r9aFilesAndKeys() {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-r9a-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: dir) }
     let file = dir.appendingPathComponent("a/b/c.json")
@@ -64,7 +64,7 @@ private func r9aFilesAndKeys() {
     expect("claude: an unknown name stays", ClaudeAI.modelName("other-model"), "other-model")
 }
 
-private func r9aConfigs() {
+@MainActor private func r9aConfigs() {
     let old = Data(#"{"mcpServers":{"deploy-center":{"command":"x","args":["a"],"env":{"DEPLOYS_CONFIG":"/tmp/c"}}}}"#.utf8)
     let merged = try? ClaudeConfig.merge(old, entry: ["command": "node", "args": ["server.mjs", "--flag"], "env": ["DEPLOYS_BIN": "d"]])
     let root = merged.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
@@ -176,7 +176,7 @@ private func r9aConfigs() {
     expect("what if: no span is counted as a month", (try? JSONDecoder().decode(SimulateReport.self, from: month))?.whatIf(perDay: 1).builds ?? 0, 2.0)
 }
 
-private func r9aTrim() {
+@MainActor private func r9aTrim() {
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("dc-r9a-\(UUID().uuidString)/journal.jsonl")
     defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
     let lines = (1...600).map { "{\"n\":\($0)}" }.joined(separator: "\n") + "\n"
