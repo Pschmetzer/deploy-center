@@ -29,6 +29,11 @@ enum Tips {
         Entry(text: L("⌥↓ jumps to the next failed row, ⇧⌥↓ to the next one that waits.", "⌥↓ springt zur nächsten fehlgeschlagenen Zeile, ⇧⌥↓ zur nächsten wartenden.")),
         Entry(text: L("⌘/ lists every keyboard shortcut.", "⌘/ listet alle Tastenkürzel."), action: .shortcuts),
         Entry(text: L("Save a search you use often: the bookmark next to the search field keeps it.", "Eine oft genutzte Suche speichern: das Lesezeichen neben dem Suchfeld behält sie.")),
+        Entry(text: L("\(SettingsTab.costs.path): set a weekly deploy goal and see how the week goes.", "\(SettingsTab.costs.path): ein Wochenziel für Deploys setzen und sehen, wie die Woche läuft.")),
+        Entry(text: L("Autofix hands a failed build to Claude, which opens a fix as a pull request.", "Autofix gibt einen fehlgeschlagenen Build an Claude, das den Fix als Pull Request öffnet.")),
+        Entry(text: L("With several Claude accounts, ⌘K finds the one with the most room.", "Bei mehreren Claude-Konten findet ⌘K das mit den meisten Reserven."), action: .palette),
+        Entry(text: L("\(SettingsTab.team.path): share projects and rules with your team.", "\(SettingsTab.team.path): Projekte und Regeln mit dem Team teilen.")),
+        Entry(text: L("deploys perf status says whether this Mac has room for another test run.", "deploys perf status sagt, ob dieser Mac Platz für einen weiteren Testlauf hat.")),
     ] }
 
     /// A tip that fits what is going on comes before the day's one: a failed deploy, or a backlog with the speed mode off.
