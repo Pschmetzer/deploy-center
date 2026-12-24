@@ -70,16 +70,8 @@ pf_local_from() {
     def center($n): $cc[$n] // ([$cc | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $n | startswith($p))]
       | max_by(.key | length) | .value?) // null;
     ($now | dayno) as $today | ($today - 13) as $start
-<<<<<<< HEAD
-    | [split("\n")[] | fromjson? | select(type == "object" and (.platform | IN("cli", "claude", "disk") | not) and ended) | . + {t: ts}
-        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $today - 60)
-||||||| 3b9f12ead
-    | [split("\n")[] | fromjson? | select(type == "object" and (.platform | IN("cli", "claude", "disk") | not) and ended) | . + {t: ts}
-        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $today - 29)
-=======
     | [split("\n")[] | fromjson? | select(type == "object" and (.platform | IN("cli", "claude", "disk") | not) and ended) | select(prmerge_failed | not) | . + {t: ts}
-        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $today - 29)
->>>>>>> origin/main
+        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $today - 60)
         | {d, t, ok: (.result == "live" or .result == "forced"), failed: (.result == "failed"),
            name: ((.name // "") | tostring | .[0:80]), platform: ((.platform // "") | tostring | ascii_downcase),
            sec: (if (.seconds | type) == "number" and .seconds > 0 then .seconds else 0 end)}] as $all
