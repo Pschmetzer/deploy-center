@@ -1474,9 +1474,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
 - Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen.
 - Plattform-übergreifende Projekt-ID in der Mac-App, erst nötig wenn ein dritter Anbieter dazukommt (app/)
-- Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh)
+- [x] Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh)
 - Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp)
-- Logo-Abruf mit DNS-Prüfung über eigene URLSession-Konfiguration absichern (app/)
+- [x] Logo-Abruf mit DNS-Prüfung über eigene URLSession-Konfiguration absichern (app/) (schon da: eigene ephemere Session, DNS-Prüfung je Anfrage und Redirect)
 - Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/)
 - Eingang „Wartet auf dich“: Rückfragen, PR-Konflikte, rote Builds, wartende Deploys in einer Liste, Antwort auch vom iPhone (app/, ios/)
 - Einrichtung in fünf Minuten: Assistent findet Claude Code, Repos und Hosts, erst nur lesend (app/)
@@ -1484,7 +1484,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Aufgaben-Verteiler: bündeln, lokal/Cloud und Modell wählen, Überschneidungen prüfen, starten (x-overlap, x-tasks, x-dispatch)
 - Bilanz pro Sitzung: PR gemergt/live/zurückgerollt und Kosten je gelieferter Änderung (claude-quality, x-cost-per-pr)
 - Limit-Planer über alle Claude-Konten: Prognose und Modellwechsel-Vorschläge (x-opus-saver)
-- Info Center v2: App liest Cache-Datei direkt, frischt nach 5 min auf, „nur Dringendes“ = critical/high (app/InfoCenter.swift)
+- [x] Info Center v2: App liest Cache-Datei direkt, frischt nach 5 min auf, „nur Dringendes“ = critical/high (app/InfoCenter.swift) (schon da: overview --cached, Neuladen alle 5 min, Filter Nur Dringendes)
 
 ## CLI
 
