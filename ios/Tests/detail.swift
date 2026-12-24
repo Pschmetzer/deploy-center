@@ -63,4 +63,9 @@ func runDetailChecks() {
     gh.liveSha = "bbbbbbb"
     check(!DetailCommits.gitHubLinks(gh, name: "x").contains { $0.1.path.contains("compare") || $0.1.path.hasSuffix("bbbbbbb") }, "detail: no live link when live is the newest")
     check(DetailCommits.offlineText(readAt: d0, now: d0, calendar: cal) != DetailCommits.offlineText(readAt: nil), "detail: the offline banner names the time")
+    let long = (1...5).map { r("\($0)", "READY", Double($0) * 1000, 900) }
+    let typical = BuildTime.typical(long)
+    check(DetailStatus.leftText(started: d0, records: long, typical: typical, now: d0.addingTimeInterval(60), calendar: cal) == DeployPlan.eta(records: long, started: d0, now: d0.addingTimeInterval(60), calendar: cal)
+          && DetailStatus.leftText(started: d0, records: long, typical: typical, now: d0.addingTimeInterval(800), calendar: cal) == HistoryInsight.remaining(elapsed: 800, typical: typical),
+          "detail: a long wait is given as a clock time")
 }

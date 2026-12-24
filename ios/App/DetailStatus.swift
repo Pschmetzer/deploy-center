@@ -55,6 +55,13 @@ enum DetailStatus {
         return c.url
     }
 
+    /// What is left of a running build: the clock time when that is more than five minutes away.
+    static func leftText(started: Date, records: [DeployRecord], typical: TimeInterval?, now: Date, calendar: Calendar = .current) -> String? {
+        let elapsed = now.timeIntervalSince(started)
+        if let typical, typical - elapsed > 300, let eta = DeployPlan.eta(records: records, started: started, now: now, calendar: calendar) { return eta }
+        return HistoryInsight.remaining(elapsed: elapsed, typical: typical)
+    }
+
     static func platformSymbol(_ p: ProviderKind) -> String { p == .vercel ? "triangle.fill" : "r.square.fill" }
 
     /// "acme/shop-web" and "main" apart, so a long name wraps in one place only.

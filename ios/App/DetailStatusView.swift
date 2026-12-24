@@ -267,7 +267,7 @@ struct DetailStatusSection: View {
                 let start = DetailStatus.runStart(state: r, building: p.building, latestAt: p.latestAt,
                                                   followed: FollowedRuns.fresh(now: ctx.date).first { $0.key == p.key }?.started)
                 let elapsed = start.map { ctx.date.timeIntervalSince($0) }
-                let left = elapsed.flatMap { HistoryInsight.remaining(elapsed: $0, typical: typical) }
+                let left = start.flatMap { DetailStatus.leftText(started: $0, records: records, typical: typical, now: ctx.date) }
                 VStack(alignment: .trailing, spacing: 4) {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.small).accessibilityHidden(true)
