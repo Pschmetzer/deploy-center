@@ -293,7 +293,8 @@ struct AppDataView: View {
                 Label(L("Share diagnostics", "Diagnose teilen"), systemImage: "stethoscope")
             }.managedShare(.shareDiagnostics)
             // For support (IDEEN-74 J): states and counts with "Project 1" for every name, no domain, no commit text.
-            ShareLink(item: DiagnosticsText { anonymousStatus }) {
+            ShareLink(item: DiagnosticsText { anonymousStatus },
+                      preview: SharePreview(L("Status without names", "Status ohne Namen"))) {
                 Label(L("Share the status without names", "Status ohne Namen teilen"), systemImage: "person.fill.questionmark")
             }.managedShare(.shareDiagnostics)
             // For pasting into a form (IDEEN-74 ui 1296).

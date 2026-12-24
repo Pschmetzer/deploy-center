@@ -37,6 +37,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | Methode | Host | Pfad | Was | Fragt vorher |
 |---|---|---|---|---|
 | `GET` | api.vercel.com | `/v2/user` | wem der Schlüssel gehört | - |
+| `GET` | api.vercel.com | `/v2/teams` | deine Rolle im gewählten Team und sein Tarif, wenn du den Schlüssel testest | - |
 | `GET` | api.vercel.com | `/v2/teams/{}` | der Name des Teams | - |
 | `GET` | api.vercel.com | `/v10/projects` | die Projekte | - |
 | `GET` | api.vercel.com | `/v9/projects/{}` | das Live-Deployment der Produktion | - |

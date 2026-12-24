@@ -36,6 +36,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | Method | Host | Path | What | Asks first |
 |---|---|---|---|---|
 | `GET` | api.vercel.com | `/v2/user` | who the key belongs to | - |
+| `GET` | api.vercel.com | `/v2/teams` | your role in the chosen team and its plan, when you test the key | - |
 | `GET` | api.vercel.com | `/v2/teams/{}` | the team's name | - |
 | `GET` | api.vercel.com | `/v10/projects` | the projects | - |
 | `GET` | api.vercel.com | `/v9/projects/{}` | the live production deployment | - |

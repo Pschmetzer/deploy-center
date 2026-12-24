@@ -30,6 +30,15 @@ enum FailureHint {
         ("deploy window closed", "deploy-window-closed"),
         ("no anthropic api key", "no-anthropic-api-key-run-pbpaste--deploys-ai-set-key-or-set-anthropic_api_key"),
         ("is being started already", "project-is-being-started-already-wait-a-minute"),
+        ("output directory", "no-output-directory"),
+        ("module not found", "module-not-found"),
+        ("cannot find module", "module-not-found"),
+        ("out of memory", "out-of-memory"),
+        ("enospc", "enospc-no-space-left-on-device"),
+        ("no space left", "enospc-no-space-left-on-device"),
+        ("rate limit exceeded", "rate-limit-exceeded"),
+        ("http 401", "http-401--403"),
+        ("http 403", "http-401--403")
     ]
 
     /// Typical causes in a build log: phrases (lowercase) and the hint. The first matching entry wins, so the narrow ones come first.

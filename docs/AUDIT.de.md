@@ -136,7 +136,7 @@ noch nicht.
 | `deploy.unclear` | `deploy` | ja | Die Verbindung brach ab, während ein Deploy angefragt wurde: Er kann gestartet sein oder nicht. Mit Versuchs-ID. |
 | `deploy.clarified` | `deploy` | noch nicht | Was aus einem unklaren Start wurde, mit derselben Versuchs-ID. |
 | `account.relabeled` | `settings` | noch nicht | Das Etikett eines Kontos wurde geändert: altes und neues Etikett. |
-| `chain.restarted` | `chain` | noch nicht | Die App hat die Kette ihres Logs gebrochen gefunden: Diese Zeile nennt die gebrochenen Zeilen, und das Log geht von dort weiter. |
+| `chain.restarted` | `chain` | ja | Die App hat die Kette ihres Logs gebrochen gefunden: Diese Zeile nennt die gebrochenen Zeilen, und das Log geht von dort weiter. |
 | `app.updated` | `update` | noch nicht | Die App wurde aktualisiert: die Version davor und jetzt. |
 | `team.loaded` | `settings` | noch nicht | Die Teamdatei wurde gelesen: ihr Repository und der Commit der Datei, damit klar ist, welche Regeln galten. |
 | `observer.changed` | `settings` | noch nicht | Der Beobachter-Modus wurde ein- oder ausgeschaltet, und von wo. |

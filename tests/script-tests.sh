@@ -1771,7 +1771,8 @@ expect "check: no findings, no prompt" "$(echo '{"osv":{"items":[]},"semgrep":{"
 # --- check_start / check_run / ck_reap: a whole check on the local stand-in repo (gh clones $sc/remote.git) ---
 gh() { case "$*" in "repo clone"*) git clone -q "$sc/remote.git" "$4";; *) return 1;; esac; }
 export DEPLOYS_SCAN_FOREGROUND=1
-sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1)"
+# The linters of this Mac (oxlint, ruff, fallow ...) stay out: which are installed must not change the count.
+sc_reset; out="$( ( PATH="$ck/bin:$PATH"; ck_lint() { cat; }; check_start me/web main ) 2>&1)"
 cid="$(echo "$out" | tail -n 1)"
 # (a case inside $( ) inside quotes is a syntax error in bash 3.2, so the id is judged first)
 cid_ok="$cid"; case "$cid" in check-*web-[0-9]*) cid_ok=ok ;; esac

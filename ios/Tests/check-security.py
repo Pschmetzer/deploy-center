@@ -194,7 +194,10 @@ def check(root):
     notes = root / "ios/App/Notes.swift"
     if notes.exists():
         t = notes.read_text(encoding="utf-8")
-        if not ("let hide = await PhoneStore.hideNames" in t and re.search(r"\(hide \?", t)):
+        # Every place that shows or keeps a text: the notification and the history of one that was not shown.
+        hides = re.findall(r"let hide = (.+)", t)
+        if not hides or any(h.strip() != "await PhoneStore.hideNames" for h in hides) or not re.search(r"\(hide \?", t) \
+                or re.search(r"box\.keep\([^\n]*text: (?!hide \?)", t):
             bad.append("lock: ios/App/Notes.swift: notifications must hide names by PhoneStore.hideNames (app lock of the person or the MDM, masked names)")
         if "NoteEnterprise.masked(" not in t:
             bad.append("lock: ios/App/Notes.swift: notifications must follow the MDM's notificationPreview (NoteEnterprise.masked)")

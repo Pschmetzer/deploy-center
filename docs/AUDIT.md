@@ -129,7 +129,7 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `deploy.unclear` | `deploy` | yes | The connection broke while a deploy was asked for: it may or may not have started. With an attempt id. |
 | `deploy.clarified` | `deploy` | not yet | What became of an unclear start, with the same attempt id. |
 | `account.relabeled` | `settings` | not yet | An account's label changed: old and new label. |
-| `chain.restarted` | `chain` | not yet | The app found its log's chain broken: this line names the broken lines and the log goes on from there. |
+| `chain.restarted` | `chain` | yes | The app found its log's chain broken: this line names the broken lines and the log goes on from there. |
 | `app.updated` | `update` | not yet | The app was updated: the version before and now. |
 | `team.loaded` | `settings` | not yet | The team file was read: its repository and the commit of the file, so it is clear which rules applied. |
 | `observer.changed` | `settings` | not yet | Observer mode was switched on or off, and from where. |
