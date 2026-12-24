@@ -160,7 +160,7 @@ struct DeployQuestions: ViewModifier {
                     asks.deployAll = nil; Task { await store.deployMany(fresh) }
                 } cancel: { asks.deployAll = nil }
             }
-            .ask(L("Roll back \(asks.rollback?.project.shownName ?? "")?", "\(asks.rollback?.project.shownName ?? "") zurückrollen?"),
+            .ask(L("Roll back \(asks.rollback?.project.shownName ?? "") on \(asks.rollback?.project.provider.rawValue ?? "")?", "\(asks.rollback?.project.shownName ?? "") auf \(asks.rollback?.project.provider.rawValue ?? "") zurückrollen?"),
                  isPresented: Binding(get: { asks.rollback != nil }, set: { if !$0 { asks.rollback = nil } }), presenting: asks.rollback) { r in
                 Button(L("Roll back with \(store.unlockName)", "Mit \(store.unlockName) zurückrollen"), role: .destructive) { Task { await store.rollback(r.project, to: r.target) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -188,16 +188,16 @@ struct DeployQuestions: ViewModifier {
                                     : L("\(skipped) are up to date and are skipped.", "\(skipped) sind schon aktuell und werden übersprungen."))
         }
         // A first deploy is named apart: "waiting" does not say that it never went live (IDEEN-74 ui 20).
-        out += [DeployAllLabel.neverLine(fresh.filter(\.neverDeployed).map(\.shownName)), DeployWarnings.window(), DeployWarnings.many(fresh)]
+        out += [DeployAllLabel.neverLine(fresh.filter(\.neverDeployed).map(\.shownName)), DeployWarnings.window() ?? DeployWarnings.night(), DeployWarnings.many(fresh)]
             .compactMap { $0 }.map { L("Note: ", "Hinweis: ") + $0 }
         return out
     }
 
     /// What goes live again, what is live now, and what the host does after it.
     static func rollbackText(_ p: PhoneProject, _ t: RollbackTarget) -> String {
-        var out = describe(t)
+        var out = HistoryInsight.describe(t)
         if let sha = p.liveSha {
-            let msg = p.liveMsg.map { " “\($0)”" } ?? ""
+            let msg = p.liveMsg.map { L(" “\($0)”", " „\($0)“") } ?? ""
             out += "\n" + L("Live now: \(sha.prefix(7))\(msg).", "Jetzt live: \(sha.prefix(7))\(msg).")
         }
         switch p.provider {
@@ -206,23 +206,6 @@ struct DeployQuestions: ViewModifier {
                                        "Vercel stellt danach neue Produktions-Deploys nicht mehr automatisch live, bis du wieder einen freigibst.")
         }
         return out
-    }
-
-    /// "a1b2c3d “Fix the header”, from Dec 3, 2:05 PM (3 days ago)"; without a commit "the deploy from Dec 3, 2:05 PM".
-    static func describe(_ t: RollbackTarget, now: Date = Date()) -> String {
-        let when = t.at.map { d in
-            d.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale))
-                + " (" + d.formatted(Date.RelativeFormatStyle(presentation: .named, unitsStyle: .wide, locale: appLocale)) + ")"
-        }
-        guard let sha = t.sha else {
-            var what = when.map { L("the deploy from \($0)", "der Deploy vom \($0)") } ?? L("the deploy before", "der Deploy davor")
-            if let m = t.title, !m.isEmpty { what += " “\(m)”" }
-            return L("The previous deploy goes live again: \(what).", "Der vorige Deploy geht wieder live: \(what).")
-        }
-        var what = String(sha.prefix(7))
-        if let m = t.title, !m.isEmpty { what += " “\(m)”" }
-        if let when { what += L(", from ", ", vom ") + when }
-        return L("The previous deploy goes live again: \(what).", "Der vorige Deploy geht wieder live: \(what).")
     }
 }
 
@@ -249,7 +232,7 @@ private struct DeploySheet: View {
         }
         let confirm = nothingNew ? L("Build anyway with \(store.unlockName)", "Mit \(store.unlockName) trotzdem bauen")
                                  : L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen")
-        return AskSheet(title: nothingNew ? L("Nothing new to deploy", "Nichts Neues zu deployen") : L("Deploy \(p.shownName)?", "\(p.shownName) deployen?"),
+        return AskSheet(title: nothingNew ? L("Nothing new to deploy", "Nichts Neues zu deployen") : L("Deploy \(p.shownName) on \(p.provider.rawValue)?", "\(p.shownName) auf \(p.provider.rawValue) deployen?"),
                         target: p.shownName + " · " + p.provider.rawValue, lines: question + (locked?.lines ?? []), names: [],
                         confirm: locked == nil ? confirm : nil, extra: cache) {
             close(); Task { await store.deploy(p) }

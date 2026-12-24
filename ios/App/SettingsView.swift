@@ -42,7 +42,6 @@ struct SettingsView: View {
     @AppStorage(PrivacyMode.hideAuthorsKey) var hideAuthors = false
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("showTips") var showTips = true
-    @State var guide = false
     @AppStorage(QuietHours.onKey) var quietOn = false
     @AppStorage(QuietHours.fromKey) var quietFrom = QuietHours.defaultFrom
     @AppStorage(QuietHours.toKey) var quietTo = QuietHours.defaultTo
@@ -152,8 +151,8 @@ struct SettingsView: View {
                 Button(L("Try again", "Erneut versuchen")) { if save() { dismiss() } }    // IDEEN-74 ui 1201
                 Button("OK", role: .cancel) {}
             } message: {
-                Text(L("The device's keychain refused it. The keys that were there before are kept.",
-                       "Der Schlüsselbund des Geräts hat abgelehnt. Die vorherigen Schlüssel bleiben erhalten."))
+                Text([Keychain.lastFailure.map(Keychain.reason), L("The device's keychain refused it. The keys that were there before are kept.",
+                       "Der Schlüsselbund des Geräts hat abgelehnt. Die vorherigen Schlüssel bleiben erhalten.")].compactMap { $0 }.joined(separator: " "))
             }
             .confirmationDialog(L("Discard the changed keys?", "Geänderte Schlüssel verwerfen?"), isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button(L("Save", "Sichern")) { if save() { finish() } }
@@ -188,7 +187,6 @@ struct SettingsView: View {
             .sheet(isPresented: $connect, onDismiss: reloadChangedFields) {
                 ConnectMacView(store: store).presentationSizing(.form)    // IDEEN-74 ui 1251
             }
-            .sheet(isPresented: $guide) { SetupGuideView(store: store) }
             .confirmationDialog(L("Switch to demo data?", "Zu Demodaten wechseln?"), isPresented: $confirmDemo, titleVisibility: .visible) {
                 Button(L("Show demo projects", "Demo-Projekte zeigen")) { store.demo = true }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -248,6 +246,7 @@ struct SettingsView: View {
 
     /// The protection of a key is set when it is written: write each one again.
     func rewriteKeys() {
+        Keychain.lastFailure = nil
         let ok = Key.allCases.compactMap { k in store.ownToken(k).map { store.setOwnToken(k, $0) } }.allSatisfy { $0 }
         if !ok { saveFailed = true }
     }
@@ -287,7 +286,7 @@ struct SettingsView: View {
         guard dirty else { return true }
         let changed = Key.allCases.filter { (fields[$0] ?? "") != (saved[$0] ?? "") }
         // Every problem at once, not one alert per field (IDEEN-74 ui 1196).
-        let problems = SettingsLogic.problems(changed.map { SettingsLogic.Field(name: name($0), value: fields[$0] ?? "", team: $0 == .vercelTeam, render: $0 == .render) })
+        let problems = SettingsLogic.problems(changed.map { SettingsLogic.Field(name: name($0), value: fields[$0] ?? "", kind: kind($0)) })
         if !problems.isEmpty {
             badFocus = changed.first { k in problems.contains { $0.name == name(k) } }
             badKeys = problems
@@ -302,6 +301,7 @@ struct SettingsView: View {
         if !refused.isEmpty { return false }
         // Only what was changed: a key that could not be read (locked keychain) shows as an empty field,
         // and writing that field back would delete it.
+        Keychain.lastFailure = nil
         let ok = changed.map { store.setOwnToken($0, fields[$0] ?? "") }.allSatisfy { $0 }
         Background.schedule()
         Task { await store.reload() }
@@ -315,6 +315,15 @@ struct SettingsView: View {
     }
 
     /// The name of a field, as the alerts and labels say it.
+    /// The shape a field expects.
+    func kind(_ k: Key) -> TokenShape.Kind {
+        switch k {
+        case .vercel: .vercel
+        case .vercelTeam: .team
+        case .render: .render
+        case .github: .github
+        }
+    }
     func name(_ k: Key) -> String {
         switch k {
         case .vercel: L("Vercel token", "Vercel-Token")

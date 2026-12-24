@@ -51,11 +51,10 @@ enum SettingsLogic {
     static func isRefused(_ error: Error) -> Bool { (error as? APIError)?.isAuth ?? false }
 
     /// The shape problems of all changed fields at once, "Vercel token: …" (IDEEN-74 ui 1196).
-    struct Field { var name: String; var value: String; var team = false; var render = false }
+    struct Field { var name: String; var value: String; var kind = TokenShape.Kind.vercel }
     static func problems(_ fields: [Field]) -> [(name: String, why: String)] {
         fields.compactMap { f in
-            let why = f.team ? TokenShape.teamProblem(f.value) : TokenShape.problem(f.value, render: f.render)
-            return why.map { (f.name, $0) }
+            TokenShape.problem(f.value, kind: f.kind).map { (f.name, $0) }
         }
     }
     /// The alert's title names the field when there is one (IDEEN-74 ui 1194).

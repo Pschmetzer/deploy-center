@@ -452,7 +452,7 @@ extension SettingsView {
             Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips).id(SettingsSection.help)
                 // On again: the demo tour starts over too (GuideCards).
                 .onChange(of: showTips) { _, on in if on { DemoTour.reset() } }
-            Toggle(L("Show health card", "Zustandskarte zeigen"), isOn: $showHealthCard)
+            Toggle(L("Show health card", "Gesundheitskarte zeigen"), isOn: $showHealthCard)
             // Tips shown once are gone for good otherwise (IDEEN-74 ui 1171).
             Button(L("Show tips again", "Tipps erneut zeigen")) {
                 UserDefaults.standard.set(true, forKey: Self.resetTipsKey)
@@ -463,7 +463,8 @@ extension SettingsView {
             if tipsReset {
                 Text(L("The tips come back the next time Deploy Center starts.", "Die Tipps kommen beim nächsten Start von Deploy Center wieder.")).font(.footnote).foregroundStyle(.secondary)
             }
-            Button(L("Setup guide …", "Einrichtungshilfe …")) { guide = true }.disabled(store.demo || !store.hasAccount)
+            NavigationLink(L("Setup guide …", "Einrichtungshilfe …")) { SetupGuideView(store: store, pushed: true).onDisappear { reloadChangedFields() } }
+                .disabled(store.demo || !store.hasAccount)
             if store.demo || !store.hasAccount {
                 // Grey without a reason was a riddle (IDEEN-74 ui 1172).
                 Text(L("Available once a key is in place.", "Verfügbar, sobald ein Schlüssel eingetragen ist.")).font(.footnote).foregroundStyle(.secondary)

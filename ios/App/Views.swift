@@ -635,7 +635,7 @@ struct RootView: View {
     private func open(name: String, platform: String?) {
         // "vercel:web" (the Mac, Alfred and Raycast write it so) or a name with a platform parameter; any case.
         let t = DeepLink.target(project: name, platform: platform)
-        let fits = store.projects.filter { $0.name == t.name && DeepLink.samePlatform($0.provider.rawValue, t.platform) }
+        let fits = store.projects.filter { DeepLink.sameName($0.name, t.name) && DeepLink.samePlatform($0.provider.rawValue, t.platform) }
         if fits.count > 1 {
             // Two teams, one name: no guess; the search shows both (IDEEN-74 ui 1558).
             pendingOpen = nil

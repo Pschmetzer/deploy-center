@@ -2978,45 +2978,45 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `ios/App/DeployHistory.swift` — Kein ⌘C bei markierter Zeile auf iPad; `.onCopyCommand` liefert die SHA.
 - `ios/App/RecentDeploysView.swift` — Ohne Projekte (keine Schlüssel) sagt die Ansicht „Keine Deploys“; stattdessen „No projects yet – add a key in Settings“ / „Noch keine …
 - `ios/App/RecentDeploysView.swift` — `open(p)` schließt das Blatt ohne Animation-Hinweis; auf iPad bleibt der Kontext verloren.
-- `ios/App/KeyHealth.swift` — Limits liegen nur im Speicher; nach App-Start steht überall „noch nicht gesehen“. [Rest offen: noch nicht gesehen“]
-- `ios/App/KeyHealthView.swift` — Hosts-Liste fest; Zeile für GitHub erscheint auch ohne GitHub-Schlüssel mit „noch nicht gesehen“; nur Hosts mit Schlüssel zeigen. [Rest offen: ohne GitHub-Schlüssel mit „noch nicht gesehen“]
-- `ios/App/InsightsLogic.swift` — Schwellen 80/50 und Wörter „gut/beobachten/schlecht“ stehen in der View; `HealthGrade.word(score)` und `HealthGrade.icon(score)` in die …
-- `ios/App/HealthViews.swift` — „Health“ / „Zustand“: „Zustand“ ist mehrdeutig (Status ist auch Zustand); „Gesundheit“ / „Health“ oder „Deploy-Note“.
-- `ios/App/SettingsView.swift` — Liste der Schreibrechte ist unvollständig (fehlen u. a.
-- `ios/App/SettingsView.swift` — Bei geänderten, noch nicht gesicherten Feldern heißt der Knopf „Eingaben testen“ / "Test what you typed", sonst „Schlüssel testen“; er … [Rest offen: noch nicht gesicherten Feldern heißt der Knopf „Eingaben testen“ / "Test what yo]
-- `ios/App/SettingsView.swift` — `activeKeys` liest nur den gesicherten Stand; während des Tippens steht „Vercel: keiner“ neben einem gefüllten Feld. [Rest offen: noch nicht gesichert]
-- `ios/App/SettingsView.swift` — „Im Hintergrund wurde noch nichts geprüft.“ ergänzen: „iOS startet die Prüfung nach einer Weile; öfter, wenn du die App täglich öffnest.“ … [Rest offen: noch nichts geprüft]
-- `ios/App/Project.swift` — GitHub-Feld: Form prüfen (beginnt mit `ghp_`, `github_pat_`, `gho_` oder ist 40 Hex-Zeichen), sonst Hinweis; eigener Fall statt `render: Bool`.
-- `ios/App/SettingsView.swift` — Ursache nennen: „Der Schlüsselbund hat abgelehnt.
+- [x] `ios/App/KeyHealth.swift` — Limits liegen nur im Speicher; nach App-Start steht überall „noch nicht gesehen“. [Rest offen: noch nicht gesehen“] (schon gelöst: Limits werden gespeichert)
+- [x] `ios/App/KeyHealthView.swift` — Hosts-Liste fest; Zeile für GitHub erscheint auch ohne GitHub-Schlüssel mit „noch nicht gesehen“; nur Hosts mit Schlüssel zeigen. [Rest offen: ohne GitHub-Schlüssel mit „noch nicht gesehen“] (schon gelöst: nur Hosts mit Schlüssel)
+- [x] `ios/App/InsightsLogic.swift` — Schwellen 80/50 und Wörter „gut/beobachten/schlecht“ stehen in der View; `HealthGrade.word(score)` und `HealthGrade.icon(score)` in die …
+- [x] `ios/App/HealthViews.swift` — „Health“ / „Zustand“: „Zustand“ ist mehrdeutig (Status ist auch Zustand); „Gesundheit“ / „Health“ oder „Deploy-Note“.
+- [x] `ios/App/SettingsView.swift` — Liste der Schreibrechte ist unvollständig (fehlen u. a.
+- [x] `ios/App/SettingsView.swift` — Bei geänderten, noch nicht gesicherten Feldern heißt der Knopf „Eingaben testen“ / "Test what you typed", sonst „Schlüssel testen“; er … [Rest offen: noch nicht gesicherten Feldern heißt der Knopf „Eingaben testen“ / "Test what yo] (schon gelöst: Knopf heißt schon „Eingaben testen“)
+- [x] `ios/App/SettingsView.swift` — `activeKeys` liest nur den gesicherten Stand; während des Tippens steht „Vercel: keiner“ neben einem gefüllten Feld. [Rest offen: noch nicht gesichert] (schon gelöst: ungesicherte Felder werden genannt)
+- [x] `ios/App/SettingsView.swift` — „Im Hintergrund wurde noch nichts geprüft.“ ergänzen: „iOS startet die Prüfung nach einer Weile; öfter, wenn du die App täglich öffnest.“ … [Rest offen: noch nichts geprüft] (schon gelöst: Text ist ergänzt)
+- [x] `ios/App/Project.swift` — GitHub-Feld: Form prüfen (beginnt mit `ghp_`, `github_pat_`, `gho_` oder ist 40 Hex-Zeichen), sonst Hinweis; eigener Fall statt `render: Bool`.
+- [x] `ios/App/SettingsView.swift` — Ursache nennen: „Der Schlüsselbund hat abgelehnt.
 - `ios/App/SettingsView.swift` — Einstellungen sind ~15 Abschnitte lang; Unterseiten „Schlüssel“, „Schutz“, „Mitteilungen“, „Live-Aktivitäten“, „Hilfe und Daten“ als …
 - `ios/App/SettingsView.swift` — iPad im Querformat: Schlüsselabschnitt und Testergebnisse nebeneinander (`ViewThatFits` mit HStack).
-- `ios/App/SettingsView.swift` — Einrichtungshilfe als `.sheet` über dem Einstellungs-Sheet: auf dem iPhone stapeln sich zwei Karten; stattdessen per `NavigationLink` im …
-- `ios/App/AppDataView.swift` — Text ergänzen: „Was die Datei nicht enthält, bleibt.“ / "What the file does not hold stays as it is." (`apply` ersetzt nur genannte Felder). [Rest offen: bleibt]
-- `ios/App/AppDataView.swift` — Eigener Dateityp (`UTType` „app.deploycenter.settings“, Endung `.deploycenter`), damit eine Sicherung in „Dateien“ per Tipp die App öffnet …
-- `ios/App/Views.swift` — Spotlight-Treffer (`CSSearchableItemActionType`, `Spotlight.activity`) über denselben Pfad wie Widget-Links (`pendingOpen`) öffnen, statt … [Rest offen: noch nicht geladenes Projekt zeigt sonst „Wähle ein Projekt“]
-- `ios/App/Views.swift` — Beim Öffnen eines Projekts über `openKey` offene Sheets (Einstellungen, Letzte Deploys) schließen; heute wählt der Tipp im Mitteilungsverlauf das … [Rest offen]
-- `ios/App/Views.swift` — Text „Deploying shop-web …“ / „shop-web wird deployt …“ ist falsch, solange noch nichts gestartet ist; ändern zu „shop-web starts in a moment …“ … [Rest offen: noch nichts gestartet ist]
-- `ios/App/Views.swift` — Namensvergleich für Links ohne Groß-/Kleinschreibung (`DeepLink.sameName`, reine Logik in Project.swift mit Test); „Shop-Web“ aus einer …
-- `ios/App/Overlays.swift` — Neben VoiceOver auch Sprachsteuerung und „Voller Tastaturzugriff“ beachten (länger stehen lassen).
-- `ios/App/Asks.swift` — Plattform im Titel nennen: `L("Deploy \(name) on \(provider)?", "\(name) auf \(provider) deployen?")`.
-- `ios/App/Asks.swift` — Nachtwarnung ergänzen: `DeployWarnings.window()` kennt nur Wochenende und Freitag; Spätabends/nachts (wie `DayLight.night`) in ListTools.swift …
-- `ios/App/Asks.swift` — Projekte im Stapel, die schon aktuell sind (`upToDate`), herausrechnen: reine Funktion `DeployWarnings.upToDate(_:)` in ListTools.swift mit Test.
-- `ios/App/Asks.swift` — Plattform auch im Rollback-Titel nennen („shop-web auf Render zurückrollen?“).
-- `ios/App/Asks.swift` — `describe(_:)` in eine von ios/test.sh kompilierte Datei (HistoryInsight.swift) verschieben und testen (SHA, Titel, Datum, nur ID).
-- `ios/App/Asks.swift` — Deutsche Anführungszeichen: `L(" “\(m)”", " „\(m)“")` statt englischer im deutschen Text.
-- `ios/App/InsightsView.swift` — Tipps als `L(...)`-Aufrufe schreiben statt als Tupel, damit `scripts/check-strings.py` sie prüft.
+- [x] `ios/App/SettingsView.swift` — Einrichtungshilfe als `.sheet` über dem Einstellungs-Sheet: auf dem iPhone stapeln sich zwei Karten; stattdessen per `NavigationLink` im …
+- [x] `ios/App/AppDataView.swift` — Text ergänzen: „Was die Datei nicht enthält, bleibt.“ / "What the file does not hold stays as it is." (`apply` ersetzt nur genannte Felder). [Rest offen: bleibt] (schon gelöst: steht im Rückfragetext)
+- [x] `ios/App/AppDataView.swift` — Eigener Dateityp (`UTType` „app.deploycenter.settings“, Endung `.deploycenter`), damit eine Sicherung in „Dateien“ per Tipp die App öffnet … (übersprungen: ios/Tests/check-security.py verbietet Dateitypen, damit keine Datei in die App hineinkommt)
+- [x] `ios/App/Views.swift` — Spotlight-Treffer (`CSSearchableItemActionType`, `Spotlight.activity`) über denselben Pfad wie Widget-Links (`pendingOpen`) öffnen, statt … [Rest offen: noch nicht geladenes Projekt zeigt sonst „Wähle ein Projekt“] (schon gelöst: läuft über pendingOpen)
+- [x] `ios/App/Views.swift` — Beim Öffnen eines Projekts über `openKey` offene Sheets (Einstellungen, Letzte Deploys) schließen; heute wählt der Tipp im Mitteilungsverlauf das … [Rest offen] (schon gelöst: closeSheets beim Auswählen)
+- [x] `ios/App/Views.swift` — Text „Deploying shop-web …“ / „shop-web wird deployt …“ ist falsch, solange noch nichts gestartet ist; ändern zu „shop-web starts in a moment …“ … [Rest offen: noch nichts gestartet ist] (schon gelöst: heißt „startet gleich“)
+- [x] `ios/App/Views.swift` — Namensvergleich für Links ohne Groß-/Kleinschreibung (`DeepLink.sameName`, reine Logik in Project.swift mit Test); „Shop-Web“ aus einer …
+- [x] `ios/App/Overlays.swift` — Neben VoiceOver auch Sprachsteuerung und „Voller Tastaturzugriff“ beachten (länger stehen lassen). (übersprungen: iOS meldet weder Sprachsteuerung noch Tastaturzugriff an Apps)
+- [x] `ios/App/Asks.swift` — Plattform im Titel nennen: `L("Deploy \(name) on \(provider)?", "\(name) auf \(provider) deployen?")`.
+- [x] `ios/App/Asks.swift` — Nachtwarnung ergänzen: `DeployWarnings.window()` kennt nur Wochenende und Freitag; Spätabends/nachts (wie `DayLight.night`) in ListTools.swift …
+- [x] `ios/App/Asks.swift` — Projekte im Stapel, die schon aktuell sind (`upToDate`), herausrechnen: reine Funktion `DeployWarnings.upToDate(_:)` in ListTools.swift mit Test. (schon gelöst: Stapel rechnet aktuelle Projekte heraus)
+- [x] `ios/App/Asks.swift` — Plattform auch im Rollback-Titel nennen („shop-web auf Render zurückrollen?“).
+- [x] `ios/App/Asks.swift` — `describe(_:)` in eine von ios/test.sh kompilierte Datei (HistoryInsight.swift) verschieben und testen (SHA, Titel, Datum, nur ID).
+- [x] `ios/App/Asks.swift` — Deutsche Anführungszeichen: `L(" “\(m)”", " „\(m)“")` statt englischer im deutschen Text.
+- [x] `ios/App/InsightsView.swift` — Tipps als `L(...)`-Aufrufe schreiben statt als Tupel, damit `scripts/check-strings.py` sie prüft.
 - `ios/App/InsightsView.swift` — Auf dem iPad in regulärer Breite Ampel, Kalender und Jahreszahlen nebeneinander (`Grid`/zwei Spalten) statt einer langen Liste.
-- `ios/App/InsightsView.swift` — Ampel um den Grund „große Warteschlange mit Migration“ erweitern (`DayLight.Reason.bigQueue` aus `DeployWarnings.migrationInBigQueue`) …
-- `ios/App/NoteInboxView.swift` — Auf dem iPad mit Tastatur: ausgewählte Zeile mit ⌫ löschen (`.onDeleteCommand`).
-- `ios/App/Shortcuts.swift` — „Waiting“ / „Wartend“ als Filtertitel ist Adjektiv; im Menü „Nur wartende“ / „Only waiting“ – ebenso „Nur laufende“, „Nur fehlgeschlagene“.
-- `ios/App/Shortcuts.swift` — „Failed“ / „Fehler“ hier, „Fehlgeschlagen“ in ListTools.swift; auf einen Begriff festlegen.
+- [x] `ios/App/InsightsView.swift` — Ampel um den Grund „große Warteschlange mit Migration“ erweitern (`DayLight.Reason.bigQueue` aus `DeployWarnings.migrationInBigQueue`) …
+- [x] `ios/App/NoteInboxView.swift` — Auf dem iPad mit Tastatur: ausgewählte Zeile mit ⌫ löschen (`.onDeleteCommand`).
+- [x] `ios/App/Shortcuts.swift` — „Waiting“ / „Wartend“ als Filtertitel ist Adjektiv; im Menü „Nur wartende“ / „Only waiting“ – ebenso „Nur laufende“, „Nur fehlgeschlagene“.
+- [x] `ios/App/Shortcuts.swift` — „Failed“ / „Fehler“ hier, „Fehlgeschlagen“ in ListTools.swift; auf einen Begriff festlegen.
 - `ios/App/Shortcuts.swift` — „Zurück zur Liste“ zusätzlich auf Esc legen, wenn kein Textfeld fokussiert ist.
-- `ios/App/Shortcuts.swift` — Liste um fehlende Kürzel ergänzen, sobald sie da sind: Rückgängig (⌘Z/Esc im Rücknahme-Fenster), Letzte Deploys, Log.
-- `ios/App/SiriExtras.swift` — „This project is not in the state read last.“ / „Dieses Projekt ist nicht im zuletzt gelesenen Stand.“ ersetzen durch „Deploy Center doesn't … [Rest offen: noch nicht]
-- `ios/App/UndoWait.swift` — Dasselbe bei zwei schnell nacheinander bestätigten Einzel-Deploys (A, dann B innerhalb von 5 s): A wird still abgebrochen.
-- `ios/App/UndoWait.swift` — Bei laufendem VoiceOver/Schaltersteuerung das Fenster verlängern (z. B. 15 s); reine Funktion `UndoWindow.steps(_:assistive:)` in …
-- `ios/App/UndoWait.swift` — Wahlmöglichkeit 10 s ergänzen (`UndoWindow.choices = [0, 5, 10]`) mit Test.
-- Widget „Nächster geplanter Deploy“. [teils erledigt, offen: Mac-App füllt das Snapshot-Feld noch nicht]
+- [x] `ios/App/Shortcuts.swift` — Liste um fehlende Kürzel ergänzen, sobald sie da sind: Rückgängig (⌘Z/Esc im Rücknahme-Fenster), Letzte Deploys, Log. (schon gelöst: Rückgängig und Letzte Deploys stehen in der Liste; fürs Log gibt es kein Kürzel)
+- [x] `ios/App/SiriExtras.swift` — „This project is not in the state read last.“ / „Dieses Projekt ist nicht im zuletzt gelesenen Stand.“ ersetzen durch „Deploy Center doesn't … [Rest offen: noch nicht] (schon gelöst: Text ist ersetzt)
+- [x] `ios/App/UndoWait.swift` — Dasselbe bei zwei schnell nacheinander bestätigten Einzel-Deploys (A, dann B innerhalb von 5 s): A wird still abgebrochen. (schon gelöst: Liste statt eines Schlüssels)
+- [x] `ios/App/UndoWait.swift` — Bei laufendem VoiceOver/Schaltersteuerung das Fenster verlängern (z. B. 15 s); reine Funktion `UndoWindow.steps(_:assistive:)` in …
+- [x] `ios/App/UndoWait.swift` — Wahlmöglichkeit 10 s ergänzen (`UndoWindow.choices = [0, 5, 10]`) mit Test. (schon gelöst: choices = [0, 5, 10] mit Test)
+- [x] Widget „Nächster geplanter Deploy“. [teils erledigt, offen: Mac-App füllt das Snapshot-Feld noch nicht] (schon gelöst: Mac-App füllt das Feld, Widget vorhanden)
 - Komplikation für die Apple Watch.
 
 ## Website und Doku
