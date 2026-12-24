@@ -699,7 +699,9 @@ struct JournalView: View {
     private func scrub(_ s: String) -> String { Demo.on ? Demo.scrub(s, items: names) : s }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // `shown` filters every entry ever: once per redraw, not at each of the places that ask.
+        let list = shown
+        return VStack(alignment: .leading, spacing: 0) {
             if let e = saveError {
                 Text(L("Not saved: ", "Nicht gespeichert: ") + e).font(.caption).foregroundStyle(Color.warningText).padding(.horizontal, 12)
             }
@@ -708,8 +710,8 @@ struct JournalView: View {
                 Spacer()
                 Button(L("Copy as CSV", "Als CSV kopieren")) {
                     Pasteboard.copy(Journal.csv(shown, perBuild: costs?.perBuild, mask: Demo.mask, scrub: scrub))
-                }.disabled(shown.isEmpty)
-                Button(L("Save as CSV …", "Als CSV sichern …")) { save() }.disabled(shown.isEmpty)
+                }.disabled(list.isEmpty)
+                Button(L("Save as CSV …", "Als CSV sichern …")) { save() }.disabled(list.isEmpty)
                 Menu(L("Markdown", "Markdown")) {
                     Button(L("Copy the list as a table", "Liste als Tabelle kopieren")) { copy(JournalStats.markdown(shown, mask: Demo.mask, scrub: scrub)) }
                     Button(L("Copy this month's report", "Bericht dieses Monats kopieren")) { copy(JournalStats.monthReport(entries, mask: Demo.mask)) }
@@ -776,17 +778,17 @@ struct JournalView: View {
             } else if entries.isEmpty {
                 Text(L("Nothing yet. Deploys that end are listed here.", "Noch nichts. Beendete Deploys stehen hier."))
                     .foregroundStyle(.secondary).padding(16)
-            } else if shown.isEmpty {
+            } else if list.isEmpty {
                 Text(L("Nothing matches.", "Nichts gefunden.")).foregroundStyle(.secondary).padding(16)
             } else {
                 List {
-                    ForEach(Journal.byDay(Array(shown.suffix(limit))), id: \.day) { group in
+                    ForEach(Journal.byDay(Array(list.suffix(limit))), id: \.day) { group in
                         Section(SavingsFormat.day(group.day)) {
                             DayTimeline(entries: group.entries)
                             ForEach(group.entries) { e in row(e) }
                         }
                     }
-                    if shown.count > limit {
+                    if list.count > limit {
                         Button(L("Show older entries", "Ältere Einträge zeigen")) { limit += 500 }.buttonStyle(.link)
                     }
                 }
