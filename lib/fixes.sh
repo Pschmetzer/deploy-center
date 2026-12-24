@@ -40,6 +40,11 @@ fixes_window() {
 fixes_locks() {
   [ -d "${CONFIG_DIR:-}" ] || { echo '[]'; return 0; }
   find "$CONFIG_DIR" -maxdepth 2 \( -name '*.lock' -o -name '*.stale.*' \) -mmin +60 2>/dev/null | sort | while IFS= read -r f; do
+    # A job's lock folder (with a pid file) is left over only when its process is gone: a job may run for hours.
+    if [ -d "$f" ] && [ -f "$f/pid" ]; then
+      if declare -F job_locked >/dev/null; then job_locked "$f" && continue
+      else pid="$(cat "$f/pid" 2>/dev/null || true)"; case "$pid" in ''|*[!0-9]*) ;; *) kill -0 "$pid" 2>/dev/null && continue ;; esac; fi
+    fi
     printf '%s\n' "$f"
   done | jq -R -s -c --arg c "$CONFIG_DIR" 'split("\n") | map(select(. != "")) | map({problem:("a lock file is left over from a run that did not end: " + (.[($c | length + 1):])), command:("rm -rf " + ("\u0027" + (gsub("\u0027"; "\u0027\\\u0027\u0027")) + "\u0027"))})' 2>/dev/null || echo '[]'
 }

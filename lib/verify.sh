@@ -148,6 +148,8 @@ watch_main() {
       case "$ph" in
         # Built but held back (Vercel's deployment checks): a warning, and no "Live:".
         ready) case "$st" in *"not live"*) echo "Warning: $p: $st" >&2; watch_json ready "$p" "$id" "$st"; exit 0 ;; esac
+               ! declare -F sentry_live >/dev/null || sentry_live "$plat" "$PNAME" "${pv:-}" || true
+               ! declare -F ticket_status_live >/dev/null || ticket_status_live "$plat" "$PNAME" "${pv:-}" || true
                u="$( ("${plat}_url" "$PID") 2>/dev/null || true)"; case "$u" in http*) [ -n "$wquiet" ] && [ "$json" != 1 ] && echo "$u" || { [ -n "$wquiet" ] || echo "Live: $u"; } ;; *) u="" ;; esac
                watch_json ready "$p" "$id" "$st" "$u"; exit 0 ;;
         failed|canceled) watch_json "$ph" "$p" "$id" "$st"; exit 1 ;;

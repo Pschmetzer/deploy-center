@@ -417,6 +417,9 @@ find "$tmp/code/oldproj-side" -mindepth 1 -maxdepth 1 -exec touch -h -t 20200101
 cli disk free --yes >/dev/null 2>&1
 expect "named worktree stays with the button" "$([ -d "$tmp/code/oldproj-side" ] && echo kept)" kept
 expect "named worktree listed" "$(json=1 cli disk clear worktrees-idle --json | jq -r .count)" 1
+# A size that cannot be measured (du hangs) is {kb:0, sizeUnknown:true}, not a jq error.
+mkdir -p "$tmp/slowdu"; printf '#!/bin/bash\nexec sleep 30\n' > "$tmp/slowdu/du"; chmod +x "$tmp/slowdu/du"
+expect "disk clear --json: unknown size keeps the preview" "$(PATH="$tmp/slowdu:$PATH" DEPLOYS_DISK_TIMEOUT=1 cli disk clear worktrees-idle --json 2>&1 | jq -c '[.deleted, .kb, .sizeUnknown, .count]')" '[false,0,true,1]'
 cli disk clear worktrees-idle --yes >/dev/null 2>&1
 expect "named worktree removed by click" "$([ -d "$tmp/code/oldproj-side" ] && echo kept || echo gone)" gone
 expect "named change backed up" "$(git -C "$O" show "refs/deploy-center/backup/oldproj-oldproj-side:a.txt" 2>/dev/null | tail -n 1)" side
@@ -567,6 +570,26 @@ res="$(json=1 cli disk clear sim-runtimes --yes --json)"
 expect "sim-runtimes: deleted A1 and A3 only" "$(grep '^xcrun simctl runtime delete' "$calls" | awk '{print $NF}' | sort | tr '\n' ' ')" "A1 A3 "
 expect "sim-runtimes: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
 printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n' "$calls" > "$tmp/bin/xcrun"
+
+# Local Time Machine snapshots: only com.apple.TimeMachine.*, one by one, by click; update snapshots stay; never sudo.
+: > "$calls"
+cat > "$tmp/bin/tmutil" <<TM
+#!/bin/bash
+echo "tmutil \$*" >> "$calls"
+case "\$1" in
+  listlocalsnapshots) printf 'Snapshots for disk /:\ncom.apple.TimeMachine.2026-01-02-030405.local\ncom.apple.os.update-ABC123\ncom.apple.TimeMachine.2026-01-03-040506.local\n' ;;
+  deletelocalsnapshots) [ "\$2" != 2026-01-03-040506 ] ;;
+esac
+TM
+chmod +x "$tmp/bin/tmutil"
+plan="$(json=1 cli disk clear tm-snapshots --json)"
+expect "tm-snapshots: plan lists the Time Machine ones only" "$(echo "$plan" | jq -c '{deleted, count, ids:[.items[].id]}')" '{"deleted":false,"count":2,"ids":["2026-01-02-030405","2026-01-03-040506"]}'
+expect "tm-snapshots: plan deletes nothing" "$(grep -c deletelocalsnapshots "$calls")" 0
+expect "tm-snapshots: never by disk free" "$(cli disk free --yes >/dev/null 2>&1; grep -c deletelocalsnapshots "$calls")" 0
+res="$(cli disk clear tm-snapshots --yes --json 2>/dev/null)"
+expect "tm-snapshots: each date by itself, no sudo, the update snapshot stays" "$(grep '^tmutil deletelocalsnapshots' "$calls" | awk '{print $NF}' | tr '\n' ' ')" "2026-01-02-030405 2026-01-03-040506 "
+expect "tm-snapshots: a refused delete is a failed run" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":false}'
+rm -f "$tmp/bin/tmutil"
 
 # Docker volumes: only by click, the plan says the data is lost, the run is `docker volume prune -f`.
 : > "$calls"

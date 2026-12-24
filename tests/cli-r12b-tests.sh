@@ -277,6 +277,11 @@ cli config import "$tmp/cfg.json" --yes >/dev/null
 expect "config import --yes: written" "$(jq -c .monthlyUsd "$DEPLOYS_CONFIG/budget.json")" "50"
 jq '.files["budget.json"].token = "ghp_abcdefgh1234567890abcdefgh1234567890"' "$tmp/cfg.json" > "$tmp/cfg-key.json"
 expect "config import: a file with a key in it is refused" "$(cli config import "$tmp/cfg-key.json" --yes >/dev/null 2>"$tmp/ci.err"; echo $?; grep -c 'looks like a key' "$tmp/ci.err")" $'1\n1'
+# Project names are keys, not secrets; an address is no secret either. A real key is still refused.
+jq '.files["vercel-repos.json"] = {"my-auth":"owner/repo","api-token":{"owner":"me@example.com"}}' "$tmp/cfg.json" > "$tmp/cfg-names.json"
+expect "config import: a project named my-auth or api-token, and an e-mail address, pass" "$(cli config import "$tmp/cfg-names.json" 2>&1 | grep -c 'looks like a key')" "0"
+jq '.files["vercel-repos.json"] = {"x":{"token":"abc"}}' "$tmp/cfg.json" > "$tmp/cfg-tok.json"
+expect "config import: a field named token is still refused" "$(cli config import "$tmp/cfg-tok.json" 2>&1 | grep -c 'looks like a key')" "1"
 jq '.files["../evil.json"] = {}' "$tmp/cfg.json" > "$tmp/cfg-evil.json"
 expect "config import: a file name outside the list is refused" "$(cli config import "$tmp/cfg-evil.json" --yes >/dev/null 2>&1; echo $?)" "1"
 expect "config import: the line of the key is named" "$(grep -c '(line [0-9]*)' "$tmp/ci.err")" "1"

@@ -645,7 +645,7 @@ disk_map_bg() { disk_detach "$DISK_DIR/map.log" disk map --refresh; }
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes installers app-leftovers mail-downloads ios-leftovers xcode-archives ios-backups logs ai-models repo-copies app-copies dev-caches android-avds derived-data"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes tm-snapshots installers app-leftovers mail-downloads ios-leftovers xcode-archives ios-backups logs ai-models repo-copies app-copies dev-caches android-avds derived-data"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
@@ -768,7 +768,7 @@ disk_clear_main() {
     kb="$(jq -r --arg i "$id" '[.categories[] | select(.id == $i) | .kb][0] // 0' <<<"$rep")"
   fi
   if [ "$yes" != 1 ]; then
-    if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --argjson k "$kb" --arg n "$n" --arg w "$(disk_clear_what "$id")" '{deleted:false, id:$i, kb:$k, count:($n | tonumber? // null), what:$w}'
+    if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --arg k "$kb" --arg n "$n" --arg w "$(disk_clear_what "$id")" "$DISK_KB_JQ"'{deleted:false, id:$i} + ($k | kbof) + {count:($n | tonumber? // null), what:$w}'
     else echo "Would delete about $(disk_gb "$kb") GB: $(disk_clear_what "$id"). Nothing was deleted; add --yes."; fi
     return 0
   fi
@@ -785,7 +785,7 @@ disk_clear_main() {
 
 # `disk clear <id>`: each id to the file that knows it.
 disk_clear_any() {
-  case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*|*" media-caches "*|*" dev-caches "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" git-share "*) disk_gitshare_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *" repo-copies "*|*" app-copies "*) disk_copies_main "$@" ;; *) disk_clear_main "$@" ;; esac
+  case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" tm-snapshots "*|*" hf-old "*|*" media-caches "*|*" dev-caches "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" git-share "*) disk_gitshare_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *" repo-copies "*|*" app-copies "*) disk_copies_main "$@" ;; *) disk_clear_main "$@" ;; esac
 }
 
 disk_main() {

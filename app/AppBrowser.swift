@@ -72,6 +72,23 @@ extension WKWebsiteDataStore {
 
     var tab: BrowserTab? { tabs.first { $0.id == current } }
 
+    /// Counts up with each ⌘L; the address bar takes the focus and marks its text.
+    @Published private(set) var addressAsked = 0
+
+    /// A key of the browser's own window (BrowserWindow).
+    func perform(_ key: BrowserKey, in window: NSWindow) {
+        switch key {
+        case .closeTab:
+            // As in Safari, the window goes with its last tab.
+            if let current { close(current) }
+            if tabs.isEmpty { window.performClose(nil) }
+        case .reload: tab?.web.reload()
+        case .address:
+            window.makeFirstResponder(nil)   // out of the web page first, else the address bar cannot take the focus
+            DispatchQueue.main.async { self.addressAsked += 1 }
+        }
+    }
+
     /// What the address bar's text means: an address, a host name, else a web search. Pure.
     nonisolated static func address(_ text: String) -> URL? {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -210,7 +227,7 @@ extension WKWebsiteDataStore {
         restore()
         if let url { show(url) } else if tabs.isEmpty { newTab() }
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 840), styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            let w = BrowserWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 840), styleMask: [.titled, .closable, .resizable, .miniaturizable],
                              backing: .buffered, defer: false)
             w.title = "Browser"
             w.isReleasedWhenClosed = false
@@ -360,6 +377,31 @@ extension WKWebsiteDataStore {
     }
 }
 
+enum BrowserKey: Equatable {
+    case closeTab, address, reload
+
+    /// ⌘W, ⌘L, ⌘R with Command alone: ⇧⌘R and the like keep their own meaning. Pure.
+    init?(characters: String?, modifiers: NSEvent.ModifierFlags) {
+        guard modifiers.intersection([.command, .shift, .option, .control]) == .command else { return nil }
+        switch characters?.lowercased() {
+        case "w": self = .closeTab
+        case "l": self = .address
+        case "r": self = .reload
+        default: return nil
+        }
+    }
+}
+
+/// The browser's own window: its keys count before the web page and before File → Close, which would close the
+/// whole window. The docked browser is part of the main window and leaves that window's keys alone.
+final class BrowserWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard let key = BrowserKey(characters: event.characters, modifiers: event.modifierFlags) else { return super.performKeyEquivalent(with: event) }
+        AppBrowser.shared.perform(key, in: self)
+        return true
+    }
+}
+
 /// http and https stay in the browser; a mail link goes to the mail program; nothing else starts an app.
 final class BrowserNav: WebPageDelegate {
     private weak var browser: AppBrowser?
@@ -462,6 +504,7 @@ struct BrowserTabButton: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             Button { AppBrowser.shared.close(tab.id) } label: { Image(systemName: "xmark").font(.caption2) }
                 .buttonStyle(.plain).accessibilityLabel(L("Close tab", "Tab schließen"))
+                .help(L("Close tab (⌘W in the browser window)", "Tab schließen (⌘W im Browser-Fenster)"))
         }
         .padding(.horizontal, 8).padding(.vertical, 3)
         .background(selected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
@@ -506,12 +549,18 @@ struct BrowserToolbar: View {
                 .accessibilityLabel(L("Back", "Zurück"))
             Button { tab.web.goForward() } label: { Image(systemName: "chevron.right") }.help(L("Forward", "Vor"))
                 .accessibilityLabel(L("Forward", "Vor"))
-            Button { tab.web.reload() } label: { Image(systemName: "arrow.clockwise") }.help(L("Reload", "Neu laden"))
+            Button { tab.web.reload() } label: { Image(systemName: "arrow.clockwise") }.help(L("Reload (⌘R in the browser window)", "Neu laden (⌘R im Browser-Fenster)"))
                 .accessibilityLabel(L("Reload", "Neu laden"))
             if tab.loading { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             TextField(L("Address or search", "Adresse oder Suche"), text: $address)
                 .textFieldStyle(.roundedBorder).focused($typing)
                 .onSubmit { typing = false; browser.go(address) }
+                .help(L("Address or search (⌘L in the browser window)", "Adresse oder Suche (⌘L im Browser-Fenster)"))
+                .onChange(of: browser.addressAsked) { _, _ in
+                    typing = true
+                    // The field has the focus one turn later; then its whole text is marked.
+                    DispatchQueue.main.async { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
+                }
             if cleaner.accounts.count > 1 {
                 Picker(L("Claude account", "Claude-Konto"), selection: Binding(get: { browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id ?? "" }, set: { browser.account = $0; browser.show(AppBrowser.claudeCode) })) {
                     ForEach(cleaner.accounts) { a in Text(Demo.mask(a.label)).tag(a.id) }
@@ -531,7 +580,7 @@ struct BrowserToolbar: View {
                 Button(L("Import CSV …", "CSV importieren …")) { pickCSV() }
                 if !logins.isEmpty {
                     Menu(L("Remove", "Entfernen")) {
-                        ForEach(logins) { l in Button(Demo.mask(l.user) + " @ " + Demo.mask(l.host)) { BrowserLogins.store.remove(l); logins = BrowserLogins.store.list() } }
+                        ForEach(logins) { l in Button(Demo.mask(l.user) + " @ " + Demo.mask(l.host)) { if BrowserLogins.remove(l) { logins = BrowserLogins.store.list() } } }
                     }
                 }
             } label: { Label(L("Logins", "Zugangsdaten"), systemImage: "key.fill") }

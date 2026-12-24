@@ -153,7 +153,7 @@ struct SettingsView: View {
                 CodexScanSettings().id("codex")
             }
             page(.tasks) { _ in TasksSettings() }
-            page(.iphone) { _ in PhoneLinkSettings(); RemoteSettings() }
+            page(.iphone) { _ in PhoneLinkSettings(); RemoteSettings(); AppleSetupSettings().id("apple") }
             page(.team) { _ in TeamSettings(store: store) }
             page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
         }

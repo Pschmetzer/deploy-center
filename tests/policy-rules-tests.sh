@@ -310,6 +310,9 @@ expect "freeze ics: a calendar, CRLF lines" "$("${D[@]}" freeze ics | head -n 1 
 expect "freeze ics: a weekly rule from window.json" "$(echo "$ics" | grep -c 'RRULE:FREQ=WEEKLY;BYDAY=FR')" "1"
 expect "freeze ics: the quiet day, whole day" "$(echo "$ics" | grep -A3 'DTSTART;VALUE=DATE:20261224' | grep -c 'DTEND;VALUE=DATE:20261225')" "1"
 expect "freeze ics: the timed team freeze in its zone, commas escaped" "$(echo "$ics" | grep -c 'DTSTART;TZID=Europe/Berlin:20261228T180000'):$(echo "$ics" | grep -c 'Year end\\, calm')" "1:1"
+echo '{"deny":[{"dates":["2026-12-24"],"from":"22:00","to":"06:00"}]}' > "$DEPLOYS_CONFIG/window.json"
+ics="$("${D[@]}" freeze ics | tr -d '\r')"
+expect "freeze ics: a rule over midnight ends on the next day" "$(echo "$ics" | grep -c 'DTSTART:20261224T220000'):$(echo "$ics" | grep -c 'DTEND:20261225T060000')" "1:1"
 echo '{"at":1700000000,"kind":"forced","project":"web","sha":"abc","by":"dev-one","reason":"hotfix"}' >> "$DEPLOYS_CONFIG/team-journal.jsonl"
 out="$("${D[@]}" team ack last "rotated the key" 2>&1)"; rc=$?
 expect "team ack: a note to the last forced deploy" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.ref) \(.note)"')" "0:ack 1700000000 rotated the key"

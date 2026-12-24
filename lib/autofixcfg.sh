@@ -302,6 +302,7 @@ af_ask_prs() {
   local k="$1/$2" e n why
   e="$(mktemp)"
   if AF_PRS="$(af_prs "$3" "$2" "$4" 2>"$e")"; then
+    : "$AF_PRS"  # read by the callers in deploys and lib/autofixrun.sh
     rm -f "$e"
     [ "$(jq --arg k "$k" '.ghFail[$k] != null' <<<"${st:?}")" != true ] || st="$(jq --arg k "$k" 'del(.ghFail[$k])' <<<"$st")"
     return 0

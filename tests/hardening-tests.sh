@@ -72,6 +72,14 @@ rm -f "$J" "$J.head"; ( DEPLOYS_LIB=1 . ./deploys; journal_add vercel p1 started
 last="$(tail -n 1 "$J")"; hash="$(printf '%s\n' "$last" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)"
 printf '{"at":"2026-01-01T00:00:00Z","platform":"Vercel","name":"p2","result":"started","detail":"","prevHash":"%s"}\n' "$hash" >> "$J"
 bash deploys journal verify >/dev/null 2>&1; expect "journal verify: a line added by the app is no cut" "$?" 0
+# The app moved our last line into an archive: no cut. Gone from the archives too: a cut.
+rm -f "$J" "$J.head" "$tmp"/journal-archive-*.jsonl; ( DEPLOYS_LIB=1 . ./deploys; journal_add vercel p1 started a )
+last="$(tail -n 1 "$J")"; hash="$(printf '%s\n' "$last" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)"
+printf '{"at":"2026-01-01T00:00:00Z","platform":"Vercel","name":"p2","result":"started","detail":"","prevHash":"%s"}\n' "$hash" > "$J.new"
+mv "$J" "$tmp/journal-archive-2026-01.jsonl"; mv "$J.new" "$J"
+bash deploys journal verify >/dev/null 2>&1; expect "journal verify: our last line in an archive is no cut" "$?" 0
+rm -f "$tmp"/journal-archive-*.jsonl
+bash deploys journal verify >/dev/null 2>&1; expect "journal verify: our last line in no archive is a cut" "$?" 1
 # The front of the file may be shortened by the app (our last line stays in it).
 ( DEPLOYS_LIB=1 . ./deploys; journal_add vercel p3 started c ); tail -n 2 "$J" > "$J.x" && mv "$J.x" "$J"
 bash deploys journal verify >/dev/null 2>&1; expect "journal verify: a shortened front is no cut" "$?" 0
