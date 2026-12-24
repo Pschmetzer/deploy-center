@@ -796,6 +796,13 @@ final class PhoneStore: ObservableObject {
     func deploy(_ p: PhoneProject, authenticated: Bool = false, clearCache: Bool = false, gated: DeployGate.Outcome? = nil) async {
         // Taken before Face ID: a second tap meanwhile must not start a second build.
         guard running[p.key] == nil else { return }
+        // The list moved on while the question was open: the older commit would go back over a newer one. Ask again.
+        if let head = projects.first(where: { $0.key == p.key })?.headSha, head != p.headSha {
+            say(L("\(p.shownName) has a newer commit now. Nothing was started; check and deploy again.",
+                  "\(p.shownName) hat jetzt einen neueren Commit. Es wurde nichts gestartet; prüfe und deploye noch einmal."), error: true, project: p.key)
+            if !authenticated { confirmDeployKey = p.key }
+            return
+        }
         guard !refusedByRole(.deploy, p) else { return }
         running[p.key] = "starting"; defer { running[p.key] = nil; deployIds[p.key] = nil }
         // The demo deploys nothing: no device code needed (App Review devices may have none).

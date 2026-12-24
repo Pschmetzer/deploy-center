@@ -584,15 +584,24 @@ struct RootView: View {
         guard keyWindow else { return }
         if let k = store.openKey { store.openKey = nil; show(key: k) }
         if !store.locked, let page = store.openPage { store.openPage = nil; openPage(page) }
-        guard !store.locked, let k = store.confirmDeployKey, lookingFor != k, !openDeploy(k) else { return }
+        guard !store.locked else { return }
+        openQuestion(\.confirmDeployKey, open: openDeploy)
+    }
+
+    /// A deploy question from a link, widget, shortcut or another device. The list can be hours old (a cold start), and a
+    /// deploy pins the commit it shows: a list older than half a minute is read first. The key stays until it is answered.
+    private func openQuestion(_ path: ReferenceWritableKeyPath<PhoneStore, String?>, open: @escaping (String) -> Bool) {
+        guard let k = store[keyPath: path], lookingFor != k else { return }
+        if let t = store.loadedAt, Date().timeIntervalSince(t) < 30, open(k) { return }
         lookingFor = k
         // Not a seemingly ignored tap while the list is read (IDEEN-74 ui 1524).
-        store.say(L("Looking for the project from the link …", "Suche das Projekt aus dem Link …"))
+        store.say(L("Reading the newest state …", "Lese den neuesten Stand …"))
         Task {
             defer { lookingFor = nil }
             await store.reload()
-            guard store.confirmDeployKey == k, !openDeploy(k) else { return }
-            store.confirmDeployKey = nil
+            // Locked meanwhile: the key stays for after Face ID.
+            guard !store.locked, store[keyPath: path] == k, !open(k) else { return }
+            store[keyPath: path] = nil
             store.say(L("Project not found. Nothing was started. It may be hidden or belong to another account.", "Projekt nicht gefunden. Es wurde nichts gestartet. Es ist vielleicht ausgeblendet oder gehört zu einem anderen Konto."), error: true)
         }
     }
