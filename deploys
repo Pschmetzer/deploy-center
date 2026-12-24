@@ -449,9 +449,19 @@ die() {
 dbg() { [ -z "${DEPLOYS_DEBUG:-}" ] || { printf 'debug: %s\n' "$*" | af_mask >&2 2>/dev/null || true; }; }
 die_usage() { local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"; echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2; ! declare -F die_json >/dev/null || DIE_CODE=usage die_json "$_dm"; exit 2; }
 # atomic_write <file>: stdin becomes the whole file or nothing (temp file, then mv), mode 600; a .json never an empty one.
+# real_path <file>: a symlink (a dotfiles repo) followed to its target, so a replace writes the target and keeps the link.
+real_path() {
+  local f="$1" d n=0
+  while [ -L "$f" ] && [ "$n" -lt 20 ]; do
+    d="$(readlink "$f")" || break
+    case "$d" in /*) f="$d" ;; *) f="$(dirname "$f")/$d" ;; esac
+    n=$((n + 1))
+  done
+  printf '%s' "$f"
+}
 atomic_write() {
-  local t; mkdir -p "$(dirname "$1")" 2>/dev/null; t="$(mktemp "$1.XXXXXX")" || return 1
-  if cat > "$t" && { [[ "$1" != *.json ]] || [ -s "$t" ]; } && mv "$t" "$1"; then return 0; fi
+  local f t; f="$(real_path "$1")"; mkdir -p "$(dirname "$f")" 2>/dev/null; t="$(mktemp "$f.XXXXXX")" || return 1
+  if cat > "$t" && { [[ "$f" != *.json ]] || [ -s "$t" ]; } && mv "$t" "$f"; then return 0; fi
   rm -f "$t"; return 1
 }
 # json_keep <file> [jq test]: asked before a file is rewritten. One that is there but cannot be read ends the command, so it
