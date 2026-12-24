@@ -213,6 +213,11 @@ extension Store {
             if !fine { break }
         }
         let name = Demo.mask(item.name)
+        // No answer and no other site answers either: this Mac is offline, which says nothing about the site.
+        if code == nil, !(await Self.networkUp()) {
+            show(Toast(text: L("This Mac cannot reach the network, \(name) was not checked", "Dieser Mac erreicht das Netz nicht, \(name) wurde nicht geprüft"), ok: false))
+            return
+        }
         var text = code.map { fine ? L("\(name) answers \($0) in \(ms) ms", "\(name) antwortet mit \($0) in \(ms) ms")
                                    : L("\(name) answers \($0)", "\(name) antwortet mit \($0)") }
                    ?? L("\(name) does not answer", "\(name) antwortet nicht")
