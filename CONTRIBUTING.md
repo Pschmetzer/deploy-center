@@ -133,8 +133,18 @@ python3 -m http.server -d site 8000
 The first writes `site/docs/` and the docs part of `site/sitemap.xml`, and puts `VERSION` into
 `site/index.html`. The checks need no network. The last serves the site at http://localhost:8000.
 
-A new guide is a folder `site/guides/<slug>/index.html`, copied from a guide close to it. By hand:
+A new guide starts as one text file, English and German: copy `examples/guide-template.md` (it says what a guide needs),
+fill it in and run
 
+```bash
+python3 scripts/new-guide.py my-guide.md
+```
+
+That writes both pages with their JSON-LD, the cards, both sitemap entries and the `llms.txt` line. Guests are welcome:
+topics are in `docs/MISSING-GUIDES.md`, and `author: Your Name` in the file puts your name under the guide. Do not commit
+your text file. What the script writes, for a change by hand:
+
+- a folder `site/guides/<slug>/index.html`, in the frame of the other guides;
 - a card in `site/guides/index.html` and a `ListItem` for it in that page's ItemList JSON-LD;
 - its German twin in `site/de/anleitungen/<slug>/index.html`, with a card in `site/de/anleitungen/index.html`, and
   `hreflang` links between the two pages;

@@ -1,0 +1,11 @@
+{
+ "version": "1.0",
+ "type": "rich",
+ "title": "Vercel-Build-Kosten-Rechner",
+ "provider_name": "Deploy Center",
+ "provider_url": "https://deploycenter.app/",
+ "cache_age": 86400,
+ "width": 700,
+ "height": 620,
+ "html": "<iframe src=\"https://deploycenter.app/de/vercel-build-kosten-rechner/?embed=1\" title=\"Vercel-Build-Kosten-Rechner\" width=\"100%\" height=\"620\" loading=\"lazy\" allow=\"clipboard-write; web-share\" style=\"border:0\"></iframe>"
+}

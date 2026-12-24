@@ -1,7 +1,9 @@
 # Everyone, search engines and AI crawlers included, may read the whole site.
+# Content-Signal says the same for what happens afterwards: search, answers and training are all fine.
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
-Disallow: /docs/search-index.json
+Disallow: /docs/search-index.
 Disallow: /install/
 
 User-agent: GPTBot
@@ -19,8 +21,9 @@ User-agent: meta-externalagent
 User-agent: DuckAssistBot
 User-agent: MistralAI-User
 User-agent: cohere-ai
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
-Disallow: /docs/search-index.json
+Disallow: /docs/search-index.
 Disallow: /install/
 
 Sitemap: https://deploycenter.app/sitemap.xml

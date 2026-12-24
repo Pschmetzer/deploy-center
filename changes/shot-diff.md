@@ -1,0 +1,1 @@
+- `deploys shot-diff <project>` takes a picture of the live page and compares it with a preview (`--preview` or an address) or with the last picture, and says how much differs. It uses a browser already on the Mac, with a throwaway profile.

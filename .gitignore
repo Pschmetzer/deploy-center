@@ -31,6 +31,12 @@ site/blog/feed.xml
 site/security.xml
 site/de/blog/feed.xml
 site/schema/
+site/guides/*/index.md
+site/blog/*/index.md
+site/compare/*/index.md
+site/de/anleitungen/*/index.md
+site/de/blog/*/index.md
+site/de/vergleich/*/index.md
 .build/
 .swiftpm/
 Package.resolved

@@ -35,6 +35,22 @@ probe_pages() {
   done <<<"$list"
 }
 
+# probe_abs <page address> <reference>: the reference as a full address, as a browser reads it on that page: a relative
+# one belongs to the page's folder, not to the page ("about" on /en/start.html is /en/about). Give the address after
+# redirects. curl itself removes "./" and "../".
+probe_abs() {
+  local base="${1%%[?#]*}" o
+  o="$(printf '%s' "$base" | sed -E 's#^(https?://[^/]+).*#\1#')"
+  [ "$base" != "$o" ] || base="$o/"
+  case "$2" in
+    http://*|https://*) printf '%s\n' "$2" ;;
+    //*) printf '%s\n' "${o%%//*}$2" ;;
+    /*) printf '%s\n' "$o$2" ;;
+    \?*) printf '%s\n' "$base$2" ;;
+    *) printf '%s\n' "${base%/*}/$2" ;;
+  esac
+}
+
 # probe_custom_hosts <projects JSON>: "platform<TAB>name<TAB>host" (lower case) of each custom domain.
 probe_custom_hosts() {
   jq -r --arg own "$PROBE_OWN_HOSTS" '.[] | .platform as $pl | .name as $n | [.domain, .url]

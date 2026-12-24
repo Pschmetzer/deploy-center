@@ -87,3 +87,54 @@ deploys journal report --month 2026-11
 deploys certs --days 14
 deploys site-check
 ```
+
+## Drei Setups, und was `changed` sagt
+
+`~/.config/deploys/providers.json` sagt, welche Hosts gelesen werden. Schreib sie nicht von Hand: Das macht `deploys providers`. `deploys changed` liest nur. Die Projektnamen sind erfunden; im Repo `example/shop` wartet ein Commit.
+
+**Nur Vercel.** Die Projekte ohne Git-Verbindung stehen in `vercel-repos.json`; `autodeploy-off` schreibt sie.
+
+```bash
+deploys providers disable render
+```
+
+```json
+{ "enabled": ["vercel"] }
+```
+
+```text
+PLATFORM  PROJECT   WAITING   PRS    NEWEST COMMIT
+vercel    shop-web  1 commit  0 PRs  Add the order page
+1 project, 1 commit, 0 pull requests waiting.
+```
+
+**Nur Render.** Außer dem Schlüssel (`pbpaste | deploys render set-key`) braucht es keine Datei: Render selbst kennt Repo und Branch.
+
+```bash
+deploys providers disable vercel
+```
+
+```json
+{ "enabled": ["render"] }
+```
+
+```text
+PLATFORM  PROJECT   WAITING   PRS    NEWEST COMMIT
+render    shop-api  1 commit  0 PRs  Add the order page
+1 project, 1 commit, 0 pull requests waiting.
+```
+
+**Beide, aus einem Monorepo.** Drei Projekte bauen aus `example/shop`: `shop-web` (`apps/web`) und `shop-docs` (`apps/docs`) bei Vercel, `shop-api` (`apps/api`) bei Render. Der wartende Commit ändert nur `apps/web/page.tsx`.
+
+```json
+{ "enabled": ["vercel", "render"] }
+```
+
+```text
+PLATFORM  PROJECT   WAITING   PRS    NEWEST COMMIT
+render    shop-api  1 commit  0 PRs  Add the order page
+vercel    shop-web  1 commit  0 PRs  Add the order page
+2 projects, 2 commits, 0 pull requests waiting.
+```
+
+`shop-docs` fehlt in der Liste: Der Commit ändert nichts unter seinem Root-Ordner. `shop-api` steht darin, obwohl sich in `apps/api` nichts geändert hat: Verglichen werden nur die Projekte desselben Hosts, für Render zählt eine Änderung in `apps/web` deshalb als gemeinsamer Code. Diesmal auslassen: `deploys deploy-changed --exclude shop-api`.

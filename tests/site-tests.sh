@@ -12,7 +12,7 @@ export NODE_PATH="${NODE_PATH:-$(npm root -g 2>/dev/null)}"
 if ! command -v node >/dev/null || ! node -e "require('playwright')" >/dev/null 2>&1; then
   echo "skip site browser tests: node with Playwright is not installed"; exit 0
 fi
-[ -f site/docs/search-index.json ] || python3 scripts/build-docs.py >/dev/null 2>&1 || true
+[ -f site/docs/search-index.en.json ] || python3 scripts/build-docs.py >/dev/null 2>&1 || true
 port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 python3 -m http.server "$port" --bind 127.0.0.1 --directory site >/dev/null 2>&1 & server=$!
 trap 'kill "$server" 2>/dev/null' EXIT
