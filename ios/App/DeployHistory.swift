@@ -20,6 +20,7 @@ struct DeployHistoryView: View {
     @SceneStorage private var filterRaw: String
     @SceneStorage private var spanDays: Int
     @State private var query = ""
+    @SceneStorage("historyStatsOpen") private var statsOpen = true
     /// The list could not be read: that is not "no deploys yet".
     @State private var loadFailed = false
     /// Why it failed, in the app's words (offline, 401, 429).
@@ -270,44 +271,47 @@ struct DeployHistoryView: View {
     @ViewBuilder private func statsSection(_ records: [DeployRecord]) -> some View {
         let st = DeployStats.from(records)
         Section {
-            buildChart(records)
-            if let w = st.perWeek {
-                metric("week", L("Deploys per week", "Deploys pro Woche"), HistoryRows.perWeek(w, locale: appLocale),
-                       info: L("Deploys read here, divided by the weeks between the first and the last.", "Die hier gelesenen Deploys, geteilt durch die Wochen zwischen dem ersten und dem letzten."))
+            DisclosureGroup(isExpanded: $statsOpen) {
+                buildChart(records)
+                if let w = st.perWeek {
+                    metric("week", L("Deploys per week", "Deploys pro Woche"), HistoryRows.perWeek(w, locale: appLocale),
+                           info: L("Deploys read here, divided by the weeks between the first and the last.", "Die hier gelesenen Deploys, geteilt durch die Wochen zwischen dem ersten und dem letzten."))
+                }
+                if let f = st.failureRate {
+                    metric("fail", L("Failure rate", "Fehlerquote"), HistoryRows.percent(f, locale: appLocale),
+                           info: L("Failed builds among the finished ones read here.", "Fehlgeschlagene Builds unter den hier gelesenen fertigen."),
+                           tint: HistoryRows.highFailureRate(f) ? Color.errorText : nil)
+                }
+                if let m = st.medianBuild {
+                    metric("median", L("Typical build time (median)", "Typische Bauzeit (Median)"), DeployStats.duration(m),
+                           info: L("The middle of the build times: half were faster, half slower.", "Die Mitte der Bauzeiten: die Hälfte war schneller, die Hälfte langsamer."))
+                }
+                if let g = HistoryTrend.lastGreen(records) {
+                    LabeledContent(L("Last green", "Zuletzt grün"), value: ((g.at ?? g.finishedAt).map { relative($0) } ?? "") + (g.sha.map { " · " + String($0.prefix(7)) } ?? ""))
+                }
+                if let d = HistoryTrend.direction(HistoryTrend.buildSeconds(records)) {
+                    Label(d == "slower" ? L("Builds are getting slower", "Builds werden langsamer") : L("Builds are getting faster", "Builds werden schneller"),
+                          systemImage: d == "slower" ? "tortoise" : "hare").foregroundStyle(d == "slower" ? Color.warningText : Color.successText)
+                }
+                if let s = HistoryInsight.streakText(records) {
+                    let bad = HistoryInsight.streak(records).failed > 0
+                    Label(s, systemImage: bad ? "xmark.octagon" : "flame").foregroundStyle(bad ? Color.errorText : Color.successText)
+                }
+                if let e = HistoryInsight.extremes(records) {
+                    LabeledContent(L("Fastest build", "Schnellster Build"), value: DeployStats.duration(e.fastest))
+                    LabeledContent(L("Slowest build", "Langsamster Build"), value: DeployStats.duration(e.slowest))
+                }
+                if let wd = HistoryInsight.busiestWeekday(records), let name = HistoryInsight.weekdayName(wd) {
+                    LabeledContent(L("Busiest day", "Häufigster Tag"), value: name)
+                }
+                if let t = st.recovery {
+                    metric("recover", L("Time to recover", "Zeit bis zur Behebung"), DeployStats.duration(t),
+                           info: L("From a failed deploy to the next one that went live.", "Von einem fehlgeschlagenen Deploy bis zum nächsten, der live ging."))
+                }
+            } label: {
+                // The numbers count every deploy read, also while a filter narrows the rows below.
+                Text(filter != .all || spanDays > 0 || !query.isEmpty ? L("Numbers · all deploys", "Kennzahlen · alle Deploys") : L("Numbers", "Kennzahlen")).font(.headline)
             }
-            if let f = st.failureRate {
-                metric("fail", L("Failure rate", "Fehlerquote"), HistoryRows.percent(f, locale: appLocale),
-                       info: L("Failed builds among the finished ones read here.", "Fehlgeschlagene Builds unter den hier gelesenen fertigen."),
-                       tint: HistoryRows.highFailureRate(f) ? Color.errorText : nil)
-            }
-            if let m = st.medianBuild {
-                metric("median", L("Typical build time (median)", "Typische Bauzeit (Median)"), DeployStats.duration(m),
-                       info: L("The middle of the build times: half were faster, half slower.", "Die Mitte der Bauzeiten: die Hälfte war schneller, die Hälfte langsamer."))
-            }
-            if let g = HistoryTrend.lastGreen(records) {
-                LabeledContent(L("Last green", "Zuletzt grün"), value: ((g.at ?? g.finishedAt).map { relative($0) } ?? "") + (g.sha.map { " · " + String($0.prefix(7)) } ?? ""))
-            }
-            if let d = HistoryTrend.direction(HistoryTrend.buildSeconds(records)) {
-                Label(d == "slower" ? L("Builds are getting slower", "Builds werden langsamer") : L("Builds are getting faster", "Builds werden schneller"),
-                      systemImage: d == "slower" ? "tortoise" : "hare").foregroundStyle(d == "slower" ? Color.warningText : Color.successText)
-            }
-            if let s = HistoryInsight.streakText(records) {
-                let bad = HistoryInsight.streak(records).failed > 0
-                Label(s, systemImage: bad ? "xmark.octagon" : "flame").foregroundStyle(bad ? Color.errorText : Color.successText)
-            }
-            if let e = HistoryInsight.extremes(records) {
-                LabeledContent(L("Fastest build", "Schnellster Build"), value: DeployStats.duration(e.fastest))
-                LabeledContent(L("Slowest build", "Langsamster Build"), value: DeployStats.duration(e.slowest))
-            }
-            if let wd = HistoryInsight.busiestWeekday(records), let name = HistoryInsight.weekdayName(wd) {
-                LabeledContent(L("Busiest day", "Häufigster Tag"), value: name)
-            }
-            if let t = st.recovery {
-                metric("recover", L("Time to recover", "Zeit bis zur Behebung"), DeployStats.duration(t),
-                       info: L("From a failed deploy to the next one that went live.", "Von einem fehlgeschlagenen Deploy bis zum nächsten, der live ging."))
-            }
-        } header: {
-            Text(L("Numbers", "Kennzahlen"))
         } footer: {
             Text(L("From the last \(records.count) deploys.", "Aus den letzten \(records.count) Deploys."))
         }
