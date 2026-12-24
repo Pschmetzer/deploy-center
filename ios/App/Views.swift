@@ -597,7 +597,7 @@ struct RootView: View {
 
     /// A deploy or rollback question from a link, widget, shortcut, note or another device. The list can be hours old (a cold start), and a
     /// deploy pins the commit it shows: a list older than half a minute is read first. The key stays until it is answered.
-    private func openQuestion(_ path: ReferenceWritableKeyPath<PhoneStore, String?>, open: @escaping (String) -> Bool) {
+    private func openQuestion(_ path: ReferenceWritableKeyPath<PhoneStore, String?>, open: @escaping @MainActor (String) -> Bool) {
         guard let k = store[keyPath: path], lookingFor != k else { return }
         if let t = store.loadedAt, Date().timeIntervalSince(t) < 30, open(k) { return }
         lookingFor = k
