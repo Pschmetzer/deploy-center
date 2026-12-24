@@ -13,8 +13,8 @@ struct BranchProtectionReport: Decodable, Equatable {
         let protected: Bool
         let pullRequest: Bool?
         let statusChecks: Bool?
-        let forcePushBlocked: Bool
-        let deletionBlocked: Bool
+        let forcePushBlocked: Bool?
+        let deletionBlocked: Bool?
         let state: String
         let notes: [String]
     }
@@ -49,6 +49,8 @@ struct BranchProtectionReport: Decodable, Equatable {
         default:
             if n.hasPrefix("pull request rule unknown") { return L("pull request rule unknown (admin only)", "Pull-Request-Regel unbekannt (nur für Admins)") }
             if n.hasPrefix("status checks unknown") { return L("status checks unknown (admin only)", "Status-Checks unbekannt (nur für Admins)") }
+            if n.hasPrefix("force push rule unknown") { return L("force push rule unknown (admin only)", "Force-Push-Regel unbekannt (nur für Admins)") }
+            if n.hasPrefix("deletion rule unknown") { return L("deletion rule unknown (admin only)", "Lösch-Regel unbekannt (nur für Admins)") }
             return n
         }
     }
