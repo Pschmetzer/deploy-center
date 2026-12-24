@@ -270,7 +270,7 @@ disk_idle_git() {  # disk_idle_git <folder>
     r="${g%/.git}"; rel="${r#"$u"}"; rel="${rel#/}"; [ -n "$rel" ] || rel="."
     # A repository git cannot read may hold open work: it counts as changed.
     local st; st="$(git -C "$r" status --porcelain 2>/dev/null)" || { printf 'git-changes\t%s\t0\n' "$rel"; continue; }
-    [ -z "$st" ] || printf 'git-changes\t%s\t0\n' "$rel"
+    [ -z "$st" ] && ! git_hidden_changes "$r" || printf 'git-changes\t%s\t0\n' "$rel"   # lib/diskworktrees.sh
     ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || printf 'git-stash\t%s\t0\n' "$rel"
     n="$(git -C "$r" rev-list --count --all --not --remotes 2>/dev/null || echo 0)"
     [ "${n:-0}" = 0 ] || printf 'git-unpushed\t%s\t%s\n' "$rel" "$n"
