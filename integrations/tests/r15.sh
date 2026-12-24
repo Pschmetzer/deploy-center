@@ -388,6 +388,7 @@ deploy-at cancel $2|deploy-at cancel web
 deploy-changed --yes|deploy-changed --yes
 desktop-sessions wake|desktop-sessions wake on
 dispatch schedule|dispatch schedule on
+dispatch start|dispatch start --repo o/r --yes "fix the header"
 dispatch tick|dispatch tick --yes
 evening schedule|evening schedule on
 group run|group run g

@@ -171,6 +171,7 @@ deploys_write_cmd() {
       esac ;;
     dispatch)
       case "$w2" in
+        start) [ "$yes" = 0 ] || text="dispatch start" ;;   # starts Claude sessions
         tick) [ "$yes" = 0 ] || [ "$dry" = 1 ] || text="dispatch tick" ;;
         schedule) [ "$w3" != on ] || text="dispatch schedule on" ;;
       esac ;;
