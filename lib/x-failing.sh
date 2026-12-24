@@ -89,6 +89,13 @@ failing_open_prs() {  # failing_open_prs <failing JSON>
   printf '%s\n' "$out"
 }
 
+# failing_unignored <failing JSON>: without the projects left out on purpose (deploys ignore).
+failing_unignored() {
+  declare -F ignored_list >/dev/null || { printf '%s\n' "$1"; return 0; }
+  jq -c --argjson i "$(ignored_list)" '.projects |= map(select(((.name as $n | $i | index($n)) or ((((.platform // "") | ascii_downcase) + ":" + (.name // "")) as $q | $i | index($q))) | not))
+    | .failing = (.projects | length) | .acknowledged = (.projects | map(select(.ack != null)) | length)' <<<"$1"
+}
+
 x_failing_main() {
   local jf now out only="" all=0
   while [ "$#" -gt 0 ]; do
@@ -102,10 +109,7 @@ x_failing_main() {
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(failing_from "$now" "$only" < "$jf")" || die "Could not read the journal"
   # Left out on purpose (deploys ignore): not shown and no exit 1, unless --all asks.
-  if [ "$all" = 0 ] && declare -F ignored_list >/dev/null; then
-    out="$(jq -c --argjson i "$(ignored_list)" '.projects |= map(select(((.name as $n | $i | index($n)) or ((((.platform // "") | ascii_downcase) + ":" + (.name // "")) as $q | $i | index($q))) | not))
-      | .failing = (.projects | length) | .acknowledged = (.projects | map(select(.ack != null)) | length)' <<<"$out")" || die "Could not read the journal"
-  fi
+  [ "$all" = 1 ] || out="$(failing_unignored "$out")" || die "Could not read the journal"
   out="$(failing_open_prs "$out")"
   out="$(failing_people "$out")"
   out="$(failing_human "$out")"

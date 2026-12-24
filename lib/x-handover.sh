@@ -54,26 +54,23 @@ window_next_main() {
          else "; opens \(.next.at)." end) end' <<<"$w"
 }
 
-# handover_from <now> <hours> <window json>: stdin is the journal.
+# handover_from <now> <hours> <window json>: stdin is the journal. What fails now is what `deploys failing` shows.
 handover_from() {
-  jq -cRs --argjson now "$1" --argjson hours "$2" --argjson win "$3" "$INSIGHTS_JQ"'
-    def key: ((.platform // "") | clean) + "/" + ((.name // "") | clean);
+  local j open
+  j="$(cat)"
+  open="$(failing_from "$1" <<<"$j")" || return 1
+  open="$(failing_open_prs "$(failing_unignored "$open")")" || return 1
+  jq -cRs --argjson now "$1" --argjson hours "$2" --argjson win "$3" --argjson fail "$open" "$INSIGHTS_JQ"'
     ($now - $hours * 3600) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now) ] as $all
-    | ($all | map(select(.result == "ack"))) as $acks
-    | ($all | map(select(started or .result == "failed")) | group_by(key)
-       | map(sort_by(.t) | last | select(.result == "failed") | (.name // "" | clean) as $n | (.platform // "" | clean) as $pf | .t as $ft
-           | {project: key, failedAt: .at, t: .t, detail: ((.detail // "") | clean),
-              ack: ([$acks[] | select((.name // "" | clean) == $n and .t >= $ft and ((.platform // "cli" | clean | ascii_downcase) as $ap | $ap == "cli" or $ap == ($pf | ascii_downcase)))] | sort_by(.t) | last
-                    | if . == null then null else {at: .at, text: ((.detail // "") | clean)} end)})
-       | sort_by(-.t) | map(del(.t))) as $open
+    | ($fail.projects | map({project, failedAt, detail, ack})) as $open
     | ($all | map(select(.t >= $since)) | sort_by(-.t)) as $l
     | { hours: $hours,
         open: $open,
         notes: ($l | map(select(.result == "note") | {at: .at, project: ((.name // "") | clean), text: ((.detail // "") | clean)})),
         deploys: ($l | map(select(started)) | length),
         failures: ($l | map(select(.result == "failed")) | length),
-        window: {configured: ($win.configured // false), closed: ($win.denied // false), reason: ($win.reason // null), next: ($win.next // null)} }'
+        window: {configured: ($win.configured // false), closed: ($win.denied // false), reason: ($win.reason // null), next: ($win.next // null)} }' <<<"$j"
 }
 
 # handover_owners: stdin is the handover JSON; each project still failing gets its owner (owners.json) and, when the owner
