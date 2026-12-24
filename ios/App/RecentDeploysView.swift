@@ -181,7 +181,7 @@ struct RecentDeploysView: View {
                 ForEach(RecentDeploys.periods, id: \.self) { Text(RecentDeploys.periodTitle($0)).tag($0) }
             }
             if !days.isEmpty {
-                ShareLink(item: RecentDeploys.shareText(days)) { Label(L("Share as text", "Als Text teilen"), systemImage: "text.alignleft") }
+                ShareLink(item: RecentDeploys.shareText(days)) { Label(L("Share as text", "Als Text teilen"), systemImage: "text.alignleft") }.managedShare()
             }
         } label: {
             Image(systemName: filter == .all && provider == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")

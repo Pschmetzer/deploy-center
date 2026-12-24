@@ -251,9 +251,9 @@ struct ProjectList: View {
             // One share button for the three ways to share (ui 86).
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
-                    ShareLink(item: store.shareText) { Label(L("Status summary", "Statusübersicht"), systemImage: "text.alignleft") }
-                    ShareLink(item: ListMarkdown.text(store.projects)) { Label(L("List as Markdown", "Liste als Markdown"), systemImage: "text.badge.checkmark") }
-                    ShareLink(item: ListMarkdown.text(shown)) { Label(L("Visible as Markdown", "Sichtbare als Markdown"), systemImage: "text.badge.checkmark") }
+                    ShareLink(item: store.shareText) { Label(L("Status summary", "Statusübersicht"), systemImage: "text.alignleft") }.managedShare()
+                    ShareLink(item: ListMarkdown.text(store.projects)) { Label(L("List as Markdown", "Liste als Markdown"), systemImage: "text.badge.checkmark") }.managedShare()
+                    ShareLink(item: ListMarkdown.text(shown)) { Label(L("Visible as Markdown", "Sichtbare als Markdown"), systemImage: "text.badge.checkmark") }.managedShare()
                 } label: { Image(systemName: "square.and.arrow.up") }
                 .accessibilityLabel(L("Share", "Teilen"))
             }

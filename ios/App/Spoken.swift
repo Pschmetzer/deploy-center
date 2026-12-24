@@ -40,7 +40,7 @@ enum Spoken {
     static func feedNotes(_ f: PhoneFeed?, now: Date = Date(), hideNames: Bool = false) -> String {
         guard let f, f.fresh(now: now) else { return "" }
         var out = ""
-        if f.freeze?.closedNow == true {
+        if f.closed(at: now) == true {
             let reason = f.freeze?.reason.flatMap { $0.isEmpty ? nil : $0 }
             out += " " + (reason.map { L("Deploys are closed: \($0).", "Deploys sind gesperrt: \($0).") } ?? L("Deploys are closed.", "Deploys sind gesperrt."))
         }

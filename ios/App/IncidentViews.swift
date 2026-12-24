@@ -134,22 +134,22 @@ struct IncidentView: View {
                     let hide = PhoneStore.hideNames
                     ShareLink(item: i.escalation(rollbackRunning: store.running[project.key] == "rollback", hideName: hide)) {
                         Label(L("Share the escalation text", "Eskalations-Text teilen"), systemImage: "megaphone")
-                    }
+                    }.managedShare()
                     Picker(L("Status page text", "Statusseiten-Text"), selection: $phase) {
                         Text(L("Investigating", "Untersuchung")).tag(Incident.Phase.investigating)
                         Text(L("Identified", "Ursache gefunden")).tag(Incident.Phase.identified)
                         Text(L("Monitoring", "Beobachtung")).tag(Incident.Phase.monitoring)
                         Text(L("Resolved", "Behoben")).tag(Incident.Phase.resolved)
                     }
-                    ShareLink(item: Incident.statusText(phase)) { Label(L("Share the status page draft", "Statusseiten-Entwurf teilen"), systemImage: "text.bubble") }
-                    ShareLink(item: i.summary(hideName: hide)) { Label(L("Share the summary", "Zusammenfassung teilen"), systemImage: "doc.plaintext") }
+                    ShareLink(item: Incident.statusText(phase)) { Label(L("Share the status page draft", "Statusseiten-Entwurf teilen"), systemImage: "text.bubble") }.managedShare()
+                    ShareLink(item: i.summary(hideName: hide)) { Label(L("Share the summary", "Zusammenfassung teilen"), systemImage: "doc.plaintext") }.managedShare()
                     // The same summary for a chat: Slack mrkdwn or Teams Markdown (IDEEN-74 P 1081-1082). The share sheet sends it.
                     Menu {
                         ForEach([ChatFormat.slack, .teams]) { f in
-                            ShareLink(item: f.render(ChatFormat.markup(fromPlain: i.summary(hideName: hide)))) { Text(f.title) }
+                            ShareLink(item: f.render(ChatFormat.markup(fromPlain: i.summary(hideName: hide)))) { Text(f.title) }.managedShare()
                         }
                     } label: { Label(L("Share the summary in a chat", "Zusammenfassung in einen Chat teilen"), systemImage: "bubble.left.and.bubble.right") }
-                    ShareLink(item: i.postmortem(hideName: hide)) { Label(L("Share a postmortem template", "Postmortem-Vorlage teilen"), systemImage: "doc.richtext") }
+                    ShareLink(item: i.postmortem(hideName: hide)) { Label(L("Share a postmortem template", "Postmortem-Vorlage teilen"), systemImage: "doc.richtext") }.managedShare()
                 } header: { Text(L("Tell others", "Andere informieren")) }
                 if i.open {
                     Section {

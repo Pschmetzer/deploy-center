@@ -186,12 +186,18 @@ final class PhoneStore: ObservableObject {
     /// Every write goes through here, so the kept copy never differs from the keychain.
     @discardableResult
     func setOwnToken(_ k: TokenKey, _ value: String) -> Bool {
+        if let why = keyLock(k, value) { say(why, error: true); return false }
         let ok = Keychain.set(k.rawValue, value)
         if ok { KeyHealth.saved(k.rawValue) }
         // A limit belongs to the token that hit it: a new GitHub token is tried at once.
         if k == .github { RateGate.clear(); alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil) }
         ownCache[k] = nil; failedReadAt[k] = nil
         return ok
+    }
+    /// MDM allowKeyEdit: why a key that is set up may not be replaced, or nil. A first key and deleting stay possible.
+    func keyLock(_ k: TokenKey, _ value: String) -> String? {
+        guard k != .vercelTeam, !value.isEmpty, let old = ownToken(k), old != value else { return nil }
+        return ManagedConfig.current.refusal(.saveKey)
     }
     /// The keychain may have changed while the app was away (or was locked): read it again.
     func forgetKeptTokens() { ownCache = [:]; failedReadAt = [:] }
@@ -227,8 +233,10 @@ final class PhoneStore: ObservableObject {
     @discardableResult
     func adopt(_ k: LinkedKeys) -> Bool {
         func given(_ v: String) -> Bool { !v.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        if let why = Self.codeRefusal { say(why, error: true); return false }
-        // The MDM's hosts and teams, before anything is written: a code with one refused key is not taken at all.
+        // The MDM's QR rule, key lock, hosts and teams, before anything is written: a code with one refused key is not taken at all.
+        if let why = Self.codeRefusal ?? keyLock(.vercel, k.vercel) ?? keyLock(.render, k.render) ?? keyLock(.github, k.github) {
+            say(why, error: true); return false
+        }
         let refused = SetupPolicy.refusals(saving: [("vercel", k.vercel), ("render", k.render), ("github", k.github)],
                                            vercelTeam: k.vercelTeam, managed: ManagedConfig.current)
         if !refused.isEmpty { say(refused.joined(separator: "\n"), error: true); return false }

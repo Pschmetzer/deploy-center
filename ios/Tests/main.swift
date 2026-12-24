@@ -46,6 +46,9 @@ final class Stub: URLProtocol {
 
 check(DeployRule.building(live: "READY", latest: "BUILDING"), "a building attempt counts as building")
 check(!DeployRule.building(live: "READY", latest: "ERROR"), "an error is not building")
+check(["READY", "ERROR", "CANCELED", "live", "deactivated", "build_failed"].allSatisfy(DeployRule.over), "rule: an ended deploy is over (following stops)")
+check(!["BUILDING", "QUEUED", "created", "update_in_progress", "UNKNOWN"].contains(where: DeployRule.over), "rule: a running or unknown state is not over")
+
 check(DeployRule.failed(latest: "ERROR", building: false), "an error is failed")
 check(!DeployRule.failed(latest: "CANCELED", building: false), "a canceled attempt is not failed")
 check(!DeployRule.failed(latest: "ERROR", building: true), "nothing is failed while it builds")
@@ -113,6 +116,7 @@ Stub.routes["/v6/deployments?projectId=prj_1&target=production&state=READY&limit
  {"uid":"dpl_new","created":4000,"meta":{"githubCommitSha":"ccc","githubCommitMessage":"Newer"}},
  {"uid":"dpl_live","created":3000,"meta":{"githubCommitSha":"bbb","githubCommitMessage":"Live"}},
  {"uid":"dpl_again","created":2000,"meta":{"githubCommitSha":"bbb","githubCommitMessage":"Live, again"}},
+ {"uid":"dpl_staged","created":1500,"isRollbackCandidate":false,"meta":{"githubCommitSha":"staged"}},
  {"uid":"dpl_old","created":1000,"meta":{"githubCommitSha":"aaa","githubCommitMessage":"Older\nbody"}}]}
 """#)
 let vercel = Vercel(token: "t", team: nil, session: Stub.session)
@@ -128,7 +132,7 @@ do { _ = try await vercel.rollbackTarget(vp); check(false, "Vercel: an unknown l
 catch { check(true, "Vercel: an unknown live deploy is an error, not a guess") }
 
 Stub.reset()
-Stub.routes["/v1/services/srv-1/deploys?limit=50"] = (200, [:], #"""
+Stub.routes["/v1/services/srv-1/deploys?limit=100"] = (200, [:], #"""
 [{"deploy":{"id":"dep-4","status":"build_failed","commit":{"id":"ddd"}}},
  {"deploy":{"id":"dep-3","status":"live","commit":{"id":"ccc"}}},
  {"deploy":{"id":"dep-2","status":"deactivated","commit":{"id":"ccc"}}},
@@ -140,6 +144,18 @@ do {
     check(t?.id == "dep-1" && t?.sha == "bbb" && t?.title == "Before" && t?.at != nil,
           "Render: the deactivated deploy of another commit before the live one")
 } catch { check(false, "Render rollback target: \(error)") }
+
+// After a rollback the live commit is an old one again, and the broken newer one sits right under it.
+Stub.routes["/v1/services/srv-1/deploys?limit=100"] = (200, [:], #"""
+[{"deploy":{"id":"dep-9","status":"live","commit":{"id":"aaa"}}},
+ {"deploy":{"id":"dep-8","status":"deactivated","commit":{"id":"bad"}}},
+ {"deploy":{"id":"dep-7","status":"deactivated","commit":{"id":"aaa"}}},
+ {"deploy":{"id":"dep-6","status":"deactivated","commit":{"id":"older"}}}]
+"""#)
+do {
+    let t = try await render.rollbackTarget(PhoneProject(provider: .render, id: "srv-1", name: "beta"))
+    check(t?.id == "dep-6", "Render: after a rollback the broken deploy is not offered again")
+} catch { check(false, "Render rollback target after a rollback: \(error)") }
 
 // MARK: GitHub: ETags, private repos, rewritten history
 
@@ -193,6 +209,16 @@ Stub.routes["/repos/o/r/pulls?state=open&per_page=100&base=main"] = (200, [:], "
 var many = PhoneProject(provider: .vercel, id: "prj_5", name: "theta"); many.repo = "o/r"; many.branch = "main"; many.liveSha = "old"
 await GitHub(token: "g", session: Stub.session).fill(&many)
 check(many.pendingPRs == 0 && many.pendingPRsAtLeast && many.prsAtLeast, "GitHub: commits whose PRs are not looked up make the PR count a minimum")
+
+Stub.reset()
+let merged12 = [("b1", "add the button"), ("m1", "Merge pull request #12 from acme/button")].map { #"{"sha":"\#($0.0)","commit":{"message":"\#($0.1)","committer":{"date":"2026-01-02T03:04:05Z"}}}"# }.joined(separator: ",")
+Stub.routes["/repos/o/r/commits/main"] = (200, [:], #"{"sha":"new","commit":{"message":"x","committer":{"date":"2026-01-02T03:04:05Z"}}}"#)
+Stub.routes["/repos/o/r/compare/old...main"] = (200, [:], #"{"ahead_by":2,"status":"ahead","commits":["# + merged12 + "]}")
+Stub.routes["/repos/o/r/pulls?state=open&per_page=100&base=main"] = (200, [:], "[]")
+Stub.routes["/repos/o/r/commits/b1/pulls"] = (200, [:], #"[{"number":12}]"#)
+var once = PhoneProject(provider: .vercel, id: "prj_6", name: "iota"); once.repo = "o/r"; once.branch = "main"; once.liveSha = "old"
+await GitHub(token: "g", session: Stub.session).fill(&once)
+check(once.pendingPRs == 1 && !once.pendingPRsAtLeast, "GitHub: a merge commit and its branch commits count their PR once")
 
 var w1 = PhoneProject(provider: .vercel, id: "a", name: "a"); w1.deployable = true; w1.repo = "o/r"; w1.liveSha = "1"; w1.headSha = "2"; w1.pendingPRs = 3
 var w2 = w1; w2.latestState = "ERROR"      // failed: not "waiting"
@@ -454,6 +480,9 @@ check(!Keychain.mayRead(inBackground: true) && Keychain.mayRead(inBackground: fa
 UserDefaults.standard.set(false, forKey: Keychain.strictKey)
 UserDefaults.standard.set(["strictKeyProtection": true], forKey: ManagedConfig.defaultsKey)
 check(Keychain.strict && !Keychain.mayRead(inBackground: true), "keychain: the MDM's strictKeyProtection counts like the switch")
+UserDefaults.standard.removeObject(forKey: ManagedConfig.defaultsKey)
+UserDefaults.standard.set(["undoWindowMinSeconds": 20], forKey: ManagedConfig.defaultsKey)
+check(UndoWindow.seconds == 20, "undo window: the MDM's shortest wait applies (\(UndoWindow.seconds))")
 UserDefaults.standard.removeObject(forKey: ManagedConfig.defaultsKey)
 UserDefaults.standard.set(strictBefore, forKey: Keychain.strictKey)
 
@@ -1511,10 +1540,17 @@ do {
     check(future?.version == 2 && future?.deploys?.total == 4 && future?.domains?.list?.first?.host == "shop.example.com" && future?.freeze?.closedNow == false
           && future?.secrets?.found == nil && future?.costs == nil, "feed: a newer feed keeps what this app knows, the rest stays unknown")
     let now = feed!.atDate!.addingTimeInterval(3600)
-    let ls = FeedWords.lines(feed!, hideNames: false, now: now)
+    let utc = TimeZone(identifier: "UTC")!
+    let ls = FeedWords.lines(feed!, hideNames: false, now: now, timeZone: utc)
     check(ls.first?.tone == .alert && ls.first?.text.contains("Friday afternoon") == true, "feed: the freeze comes first")
     check(ls.contains { $0.text.contains("3 deploys today, 1 failed") } && ls.contains { $0.text.contains("team-web") } && ls.contains { $0.text.contains("shop.example.com") && $0.text.contains("12") }, "feed: deploys, on call, expiring domain")
-    check(!feed!.deploysAlarm && ls.first { $0.text.contains("deploys today") }?.tone == .warning, "feed: 1 of 3 failed stays a warning")
+    // The window opened at 18:00 (changesAt): an hour later the old "closed" is not said any more.
+    let opened = feed!.atDate!.addingTimeInterval(4 * 3600)
+    check(!FeedWords.lines(feed!, hideNames: false, now: opened).contains { $0.symbol == "lock.fill" } && !Spoken.feedNotes(feed!, now: opened).contains("Friday afternoon"),
+          "feed: past the window's change nothing is called closed")
+    check(!PhoneFeed.deploysAlarm(total: 3, failed: 1) && ls.first { $0.text.contains("deploys today") }?.tone == .warning, "feed: 1 of 3 failed stays a warning")
+    let nextDay = FeedWords.lines(feed!, hideNames: false, now: feed!.atDate!.addingTimeInterval(10 * 3600), timeZone: utc)
+    check(!nextDay.isEmpty && !nextDay.contains { $0.text.contains("deploys today") }, "feed: after midnight yesterday's count is not called today's")
     check(ls.contains { $0.text.contains("2 possible secrets") } && ls.contains { $0.text.contains("1 Claude session waits") } && ls.contains { $0.text.contains("$36") }, "feed: secrets, Claude, savings")
     var claude = PhoneFeed(format: PhoneFeed.format, at: feed!.at)
     let said = { (done: Int?) -> [String] in claude.claude = .init(waiting: 0, done: done); return FeedWords.lines(claude, hideNames: false, now: now).map(\.text) }
@@ -1560,7 +1596,7 @@ do {
     check(FeedNotes.items(f, hideNames: false, now: now.addingTimeInterval(90000), calendar: cal).isEmpty, "feed notes: a stale feed tells nothing")
     let fd = UserDefaults(suiteName: "deploycenter-tests-feednotes")!; fd.removePersistentDomain(forName: "deploycenter-tests-feednotes")
     check(FeedNotes.take("cert:x:7", fd) && !FeedNotes.take("cert:x:7", fd) && FeedNotes.take("cert:x:1", fd), "feed notes: once per id")
-    check(DemoData.feed().fresh() && !FeedWords.lines(DemoData.feed(), hideNames: false).isEmpty && DemoData.inbox().unread == 2, "demo: a feed and an inbox with content")
+    check(DemoData.feed().fresh() && FeedWords.lines(DemoData.feed(), hideNames: false).contains { $0.symbol == "chart.bar" } && DemoData.inbox().unread == 2, "demo: a feed and an inbox with content")
 }
 
 // MARK: Remote commands (docs/REMOTE.md): the bytes that are signed, the fingerprint, the verbs of the Mac

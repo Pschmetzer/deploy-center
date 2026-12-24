@@ -231,6 +231,12 @@ enum TeamRules {
                 }
             } else { problems.append("\(at)freeze: must be an object or a list of objects") }
         }
+        // A quiet day is a freeze of that whole day, as the CLI reads it (lib/team.sh).
+        if let q = o["quietDays"] {
+            let days = q as? [String]
+            if days?.allSatisfy({ $0.count == 10 && isStamp($0) }) != true { problems.append(at + "quietDays: a list of dates as YYYY-MM-DD") }
+            for d in days ?? [] where d.count == 10 && isStamp(d) { e.freeze.append(Freeze(from: d, to: d, reason: L("quiet day", "Ruhetag"), tz: nil)) }
+        }
         if let b = o["blockOnChangesRequested"] {
             if let n = b as? NSNumber, String(cString: n.objCType) == "c" { e.blockOnChangesRequested = n.boolValue }
             else if let v = b as? Bool { e.blockOnChangesRequested = v }

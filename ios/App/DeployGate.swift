@@ -101,6 +101,7 @@ enum DeployGate {
         if let f = i.feed, f.closed(at: i.now) == true {
             c.macFreezeUntil = f.freeze?.changesAt.flatMap { ISO8601DateFormatter().date(from: $0) } ?? .distantFuture
         }
+        if case .found(let data) = i.team { c.macOnly = TeamPolicy.macOnly(data, project: i.project) }
         return c
     }
 
@@ -177,6 +178,10 @@ enum DeployGate {
             case "team.file":
                 let problems = (r?.problems ?? []) + c.extras.problems
                 lines.append("\(reason.text) \(reason.todo)" + (problems.isEmpty ? "" : " " + problems.prefix(3).joined(separator: "; ")))
+            case "phone.off" where !c.macOnly.isEmpty:
+                let names = c.macOnly.joined(separator: ", ")
+                lines.append(L("deploy-center.json has rules this iPhone cannot check (\(names)). Deploy from a Mac.",
+                               "deploy-center.json hat Regeln, die dieses iPhone nicht prüfen kann (\(names)). Vom Mac deployen."))
             default:
                 lines.append("\(reason.text) \(reason.todo)")
             }

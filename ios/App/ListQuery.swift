@@ -218,7 +218,7 @@ struct ListSearch: Equatable {
 enum ListHeadline {
     /// The Mac's count of today's deploys, only while its feed is fresh and its day is this iPhone's day.
     static func today(_ f: PhoneFeed?, now: Date = Date(), timeZone: TimeZone = .current) -> (total: Int, failed: Int)? {
-        guard let f, f.fresh(now: now), f.deploys?.day == Incident.day(now, timeZone), let t = f.today, t.total > 0 else { return nil }
+        guard let f, f.fresh(now: now), let t = f.today(at: now, timeZone: timeZone), t.total > 0 else { return nil }
         return t
     }
     /// "324 deploys today (262 failed)".

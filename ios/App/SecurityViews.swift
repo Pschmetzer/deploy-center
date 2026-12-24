@@ -127,8 +127,7 @@ struct SecurityCheckView: View {
             Section {
                 ShareLink(item: SecurityCheck.shareText(items, appVersion: DeviceFacts.appVersion, now: Date())) {
                     Label(L("Send to your IT", "An die IT senden"), systemImage: "square.and.arrow.up")
-                }
-                .disabled(!ManagedConfig.current.shareSheet(user: true))
+                }.managedShare()
             } footer: {
                 Text(L("The text holds the lights and titles only: no project, team or account name and no key.",
                        "Der Text enthält nur Ampeln und Titel: keinen Projekt-, Team- oder Kontonamen und keinen Schlüssel."))

@@ -153,13 +153,15 @@ enum Spotlight {
     /// nil: not written in this launch yet (an earlier launch may have left items behind).
     private static var indexed: [String]? = nil
     private static var indexedIDs: Set<String> = []
+    /// The person's "Keep projects out of Spotlight" or the MDM's allowSpotlight.
+    static var keptOut: Bool { !ManagedConfig.current.spotlight(user: !UserDefaults.standard.bool(forKey: "noSpotlight")) }
 
     /// Project names in Spotlight, opening the project. Demo projects are not indexed, and neither is anything when
     /// "Keep out of Spotlight" is on (the domain would sit in the system-wide index); only when the list changed.
     /// The new items are written first and only the ones that are gone are removed: no gap where a project is missing.
     @MainActor static func index(_ projects: [PhoneProject], demo: Bool) {
         // No key (or "Remove all keys"): nothing of the account may stay in the system-wide index.
-        let off = demo || projects.isEmpty || UserDefaults.standard.bool(forKey: "noSpotlight") || PhoneStore.hideNames
+        let off = demo || projects.isEmpty || keptOut || PhoneStore.hideNames
         let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") }
         guard keys != indexed else { return }
         indexed = keys
@@ -167,7 +169,7 @@ enum Spotlight {
         let now = off ? Set<String>() : Set(projects.map(\.key))
         let gone = Array(indexedIDs.subtracting(now))
         indexedIDs = now
-        if PhoneStore.hideNames || UserDefaults.standard.bool(forKey: "noSpotlight") { Donations.forgetProjects() }
+        if PhoneStore.hideNames || keptOut { Donations.forgetProjects() }
         if off {
             // Also what an earlier launch left behind: the index outlives the process.
             idx.deleteAllSearchableItems { _ in }
