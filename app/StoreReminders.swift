@@ -20,8 +20,8 @@ extension Store {
         let w = waiting
         guard w.projects > 0 else { return }
         // Nobody at the Mac (displays asleep, or nothing touched for ten minutes): it comes on return, the same day.
-        let anyInput = CGEventType(rawValue: ~0)!
-        if PollPace.screensAsleep || CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: anyInput) >= 600 {
+        let idle = CGEventType(rawValue: ~0).map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) } ?? 0
+        if PollPace.screensAsleep || idle >= 600 {
             d.set(today, forKey: "reminderWaited")
             return
         }

@@ -1246,7 +1246,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - app/Providers.swift — „46 PRs waiting“ klingt wie offene PRs
 - app/MainWindow.swift — „56 · 17 wartend“ liest sich wie zwei Projektzahlen ohne Einheit
 - [x] app/DetailViews.swift — Commits lassen sich nicht bis zu einem Stand ausliefern — already there: a waiting commit can be deployed up to
-- [x] app/DetailViews.swift — Risikogrund Migration zeigt nur Dateinamen — already there: the risk reason names the tables, the files open on the host
+- [x] app/DetailViews.swift — Risikogrund Migration zeigt nur Dateinamen 
 - [x] app/DetailViews.swift — Migrationen werden nicht erklärt — already there: "What does this migration do?"
 - [x] app/Row.swift — „seit 91 Tagen“ ohne Bezug — already there: the tooltip names the oldest waiting commit and the last deploy
 - [x] app/ListMarkdown.swift — Liste kopieren kennt keine PR-Links — already there: copy with pull requests
@@ -1259,7 +1259,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] app/CommandPalette.swift — Palette zeigt keine Zahlen — already there: waiting and running counts in its lines
 - app/DiskSpace.swift — Rote Pille ohne Ursache
 - app/DiskSpace.swift — Prognose sagt nicht, was wächst
-- [x] app/DiskSpace.swift — GB-Zahlen mit Punkt neben Euro-Komma
+- app/DiskSpace.swift — GB-Zahlen mit Punkt neben Euro-Komma
 - [x] app/Tool.swift — Sprache weicht von der Mac-Sprache ab, ohne dass man es merkt
 - [x] app/PullRequests.swift — E-Mail steht dauerhaft in der Fußzeile — already there: the address is only in the popover
 - [x] app/DemoText.swift — Demo-Modus muss man selbst einschalten — already there: a Focus filter hides project names by itself
