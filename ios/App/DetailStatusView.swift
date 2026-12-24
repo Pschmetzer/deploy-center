@@ -17,11 +17,24 @@ struct DetailStatusSection: View {
     @State private var askAdvance: Vercel.RollingRelease?
     @State private var askAbort: Vercel.RollingRelease?
     @AppStorage("notify") private var notify = false
+    /// Briefly true when a build watched on this screen went live.
+    @State private var justLive = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let p = project
         Section {
             LabeledContent(L("Status", "Status")) { statusValue(p) }
+            .listRowBackground(justLive ? Color.successText.opacity(0.18) : nil)
+            .animation(reduceMotion ? nil : .easeInOut, value: justLive)
+            .onChange(of: p.building) { was, now in
+                guard was, !now else { return }
+                // A followed deploy ends with its own spoken note.
+                if store.running[p.key] == nil { AccessibilityNotification.Announcement(p.shownName + ": " + p.stateText).post() }
+                guard !p.failed, !p.canceled else { return }
+                justLive = true
+                Task { try? await Task.sleep(for: .seconds(2)); justLive = false }
+            }
             // The list can mute a project too: the open detail follows.
             .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
                 let now = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
