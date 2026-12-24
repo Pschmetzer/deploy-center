@@ -1033,7 +1033,7 @@ final class Store: ObservableObject {
         default: return
         }
         Journal.append(JournalEntry(platform: item.platform.rawValue, name: item.name, result: result, seconds: nil,
-                                    detail: s.error, sha: f.sha, deployId: f.deployId))
+                                    detail: state == "deactivated" ? L("Replaced by a newer deploy", "Durch einen neueren Deploy ersetzt") : s.error, sha: f.sha, deployId: f.deployId))
     }
 
     /// The platform is on and its login is there: the same rule at start and on every refresh.
@@ -1675,8 +1675,9 @@ final class Store: ObservableObject {
     }
     /// When the list of messages was last opened: failures after it are "unread" (the red number on "More").
     @Published var messagesSeenAt: Date = {
-        let t = UserDefaults.standard.object(forKey: "messagesSeenAt") as? Double
-        return t.map { Date(timeIntervalSince1970: $0) } ?? Date()
+        let t = UserDefaults.standard.object(forKey: "messagesSeenAt") as? Double ?? Date().timeIntervalSince1970
+        UserDefaults.standard.set(t, forKey: "messagesSeenAt") // the first start counts too, not every start anew
+        return Date(timeIntervalSince1970: t)
     }()
     /// `rollBack`: production is live and broken, so the notification offers "Roll back …" (a failed
     /// build never replaced production: there it offers only the log). `row` (`Store.key`) ties the
