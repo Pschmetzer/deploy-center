@@ -32,5 +32,7 @@ extension MainTexts {
 
 extension Store {
     var ghMissing: Bool { MainTexts.ghMissing(doctor, repos: allItems.map(\.repo)) }
+    /// Why one project's "nothing waits" is not known; nil when it is.
+    func uncounted(_ i: Item) -> String? { MainTexts.liveCaveat(providers: [], doctor: doctor, repos: [i.repo]) }
     var liveCaveat: String? { MainTexts.liveCaveat(providers: providers, doctor: doctor, repos: allItems.map(\.repo)) }
 }

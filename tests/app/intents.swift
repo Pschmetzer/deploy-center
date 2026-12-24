@@ -21,6 +21,7 @@ import Foundation
     // Status: live, waiting, failed, deploying, never deployed.
     let live = named("docs")
     expect("intents: live says nothing waits", IntentText.status(live).hasSuffix(L("live, nothing waiting.", "live, nichts wartet.")), true)
+    expect("intents: not counted is not \"nothing waits\"", IntentText.status(live, uncounted: "gh is missing").hasSuffix("live. gh is missing."), true)
     expect("intents: status names the platform", IntentText.status(live).contains("Vercel"), true)
     expect("intents: waiting status", IntentText.status(w).contains(L("live, but ", "live, aber ")), true)
     var failed = failedItem(); failed.lastAt = Date()

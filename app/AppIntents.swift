@@ -118,7 +118,7 @@ struct FailedIntent: AppIntent {
         // The menu bar's rule and list (a failed first deploy included), so both say the same number.
         let rows = MenuBarSummary.failed(s.allItems, hidden: { s.isHidden($0) })
         let text = rows.isEmpty ? L("No deploy failed.", "Kein Deploy ist fehlgeschlagen.")
-            : rows.prefix(IntentText.maxNames).map(IntentText.status).joined(separator: " ")
+            : rows.prefix(IntentText.maxNames).map { IntentText.status($0) }.joined(separator: " ")
               + (rows.count > IntentText.maxNames ? L(" And \(rows.count - IntentText.maxNames) more.", " Und \(rows.count - IntentText.maxNames) weitere.") : "")
         return .result(value: rows.count, dialog: IntentDialog(stringLiteral: text + IntentStore.asOf(s)))
     }
@@ -135,7 +135,7 @@ struct ProjectStatusIntent: AppIntent {
         guard let i = s.item(key: project.id) else {
             throw IntentMessage(text: L("\(project.name) is not in Deploy Center's list any more.", "\(project.name) ist nicht mehr in der Liste von Deploy Center."))
         }
-        let text = IntentText.status(i)
+        let text = IntentText.status(i, uncounted: s.uncounted(i))
         return .result(value: text, dialog: IntentDialog(stringLiteral: text + IntentStore.asOf(s, [i.platform])))
     }
 }

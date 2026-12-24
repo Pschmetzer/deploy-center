@@ -27,7 +27,7 @@ import Foundation
     }
 
     /// "shop on Vercel: deploying." / "… failed (build failed)." / "… live, 2 commits waiting." / "… live."
-    static func status(_ i: Item) -> String {
+    static func status(_ i: Item, uncounted: String? = nil) -> String {
         let head = Demo.mask(i.name) + L(" on ", " auf ") + i.platform.rawValue + ": "
         if i.state.isActive { return head + L("deploying now.", "wird gerade deployt.") }
         // A deploy that failed here comes first: the platform's fields are from before it until the next reload.
@@ -41,7 +41,7 @@ import Foundation
         }
         if i.lastAt == nil && i.lastSha == nil { return head + L("never deployed.", "noch nie deployt.") }
         if i.hasNewCommits { return head + L("live, but ", "live, aber ") + Row.waitingText(i) + "." }
-        return head + L("live, nothing waiting.", "live, nichts wartet.")
+        return head + (uncounted.map { "live. " + $0 + "." } ?? L("live, nothing waiting.", "live, nichts wartet."))
     }
 
     /// Why Shortcuts may not deploy this row; nil when it may ask. Nothing here starts a build.

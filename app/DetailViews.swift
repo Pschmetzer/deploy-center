@@ -1025,7 +1025,9 @@ struct ProjectDetail: View {
                    "\(GitHost(item).name) konnte Live-Stand und Branch nicht vergleichen (Branch umgeschrieben oder Live-Commit unbekannt)."))
                 .font(.callout).foregroundStyle(.secondary)
         } else {
-            Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
+            let unread = store.uncounted(item)
+            Label(unread ?? L("Everything merged is live", "Alles Gemergte ist live"), systemImage: unread == nil ? "checkmark.circle.fill" : "questionmark.circle")
+                .foregroundStyle(unread == nil ? Color.good : .secondary)
         }
     }
 
