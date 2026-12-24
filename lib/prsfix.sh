@@ -110,9 +110,9 @@ prs_nfiles() {  # prs_nfiles <lines>: "1 file", "3 files"
 
 prs_event() {
   local now; now="$(prs_now)"
-  prs_put --arg k "$1" --argjson r "$2" --arg res "$3" --arg d "$4" --argjson now "$now" '
+  prs_put --arg k "$1" --argjson r "$2" --arg res "$3" --arg d "$4" --argjson now "$now" "$PRS_KEEP"'
     .attempts = ((.attempts // {}) + {("\($k):\($r.key)"): {at: $now, result: $res}})
-    | .events = (((.events // []) + [{at: $now, kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, title: $r.title, url: $r.url, result: $res, detail: $d}]) | .[-300:])
+    | .events = (((.events // []) + [{at: $now, kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, title: $r.title, url: $r.url, result: $res, detail: $d}]) | keep($now))
     | .run.actions += [{kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, result: $res, detail: $d}]'
   local res="$3"; [ "$3" != merged ] && [ "$3" != pushed ] || { res="${1}d"; [ "$1" != fix ] || res=fixed; }   # resolved, updated, merged, fixed
   journal_add github "$(jq -r '"\(.repo)#\(.pr)"' <<<"$2")" "$res" "$4" 2>/dev/null || true

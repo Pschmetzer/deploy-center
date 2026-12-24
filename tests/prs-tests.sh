@@ -197,6 +197,11 @@ expect "update-branch with the expected head" "$(grep -c "update-branch -f expec
 expect "the other ready one merged now" "$(act merge 9)" merged
 expect "Claude not asked again" "$(grep -c -- '--permission-mode' "$tmp/claude.log" 2>/dev/null || true)" 0
 expect "report: merged today" "$(cli prs --json | jq '.summary.mergedToday')" 2
+# A merge of a minute before midnight is yesterday's, though less than 24 hours old; today's events are never cut to 300.
+midnight=$(( $(date +%s) - 10#$(date +%H) * 3600 - 10#$(date +%M) * 60 - 10#$(date +%S) ))
+jq --argjson at $((midnight - 60)) '.events = [{at: $at, kind: "merge", result: "merged", key: "old"}] + .events' <<<"$state" > "$tmp/day.json"
+expect "report: not yesterday's" "$(DEPLOYS_PRS_STATE_FILE="$tmp/day.json" cli prs --json | jq '.summary.mergedToday')" 2
+expect "ring: all of today's stay, older ones go" "$(bash -c '. lib/prs.sh; jq -n --argjson now "$(prs_now)" "$PRS_KEEP"'\''[{at: 0}] + [range(400) | {at: $now}] | keep($now) | length'\')" 400
 
 # --- Claude fails: nothing is pushed; the day cap ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; echo fail > "$tmp/claude-mode"

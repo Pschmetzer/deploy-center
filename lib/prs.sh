@@ -68,6 +68,9 @@ prs_state() { { [ -s "$PRS_STATE" ] && jq -c 'if type == "object" then . else {}
 prs_state_save() { jq . | atomic_write "$PRS_STATE"; }
 # DEPLOYS_NOW stands in only with DEPLOYS_TESTING=1, as everywhere else.
 prs_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
+# The events a pass remembers: the last 300, and never less than all of today's (this Mac's day), so "merged today" is complete.
+# shellcheck disable=SC2016,SC2034  # a jq definition, used here and by lib/x-speed.sh
+PRS_KEEP='def keep($now): ($now | strflocaltime("%F")) as $d | .[-([300, ([.[] | select((.at // 0 | strflocaltime("%F")) == $d)] | length)] | max):];'
 prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(id -u)/$PRS_LABEL" >/dev/null 2>&1; }
 
 prs_query() {
@@ -206,15 +209,16 @@ prs_report() {  # the whole answer as JSON
      --slurpfile stf <(printf '%s' "$state") --argjson pending "$pending" --arg user "$user" --argjson sched "$sched" --argjson running "$running" --argjson claude "$claude" '
     . as $rows | $stf[0] as $st | def cnt($s): [$rows[] | select(.state == $s)] | length;
     ([$st.events[]? | select((.at // 0) >= $now - 86400)]) as $day
+    | ($now | strflocaltime("%F")) as $date | ([$st.events[]? | select((.at // 0 | strflocaltime("%F")) == $date)]) as $today
     | {at: ($now | todate), user: $user, settings: $conf, schedule: $sched, running: $running,
        firstRunPending: ($pending or $st.firstRunPending == true), errors: $errors,
        claude: $claude,
        summary: {open: ($rows | length), conflicts: cnt("conflict"), unknown: cnt("unknown"), behind: cnt("behind"),
                  ready: cnt("ready"), queued: cnt("queued"), red: cnt("red"), pending: cnt("pending"), draft: cnt("draft"),
                  changes: cnt("changes"), blocked: cnt("blocked"), resolving: (if $running == null then 0 else 1 end),
-                 mergedToday: ([$day[] | select(.kind == "merge" and .result == "merged")] | length),
-                 resolvedToday: ([$day[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length),
-                 failedToday: ([$day[] | select(.result == "failed")] | length)},
+                 mergedToday: ([$today[] | select(.kind == "merge" and .result == "merged")] | length),
+                 resolvedToday: ([$today[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length),
+                 failedToday: ([$today[] | select(.result == "failed")] | length)},
        conflicts: [$rows[] | select(.state == "conflict")],
        ready: [$rows[] | select(.state == "ready")],
        deadChecks: [($st.deadChecks // {})[]],
