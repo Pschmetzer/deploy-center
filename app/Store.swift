@@ -1819,35 +1819,9 @@ final class Store: ObservableObject {
     // MARK: How many PRs waited, per day (the highest count seen that day), for 30 days.
 
     @Published var history: [String: Int] = (UserDefaults.standard.dictionary(forKey: "waitingHistory") as? [String: Int]) ?? [:]
-    private func recordHistory() {
-        let day = localDay()
-        var next = history
-        next[day] = max(next[day] ?? 0, waiting.prs)
-        let keep = Set(next.keys.sorted().suffix(30))
-        next = next.filter { keep.contains($0.key) }
-        // Written only when something changed: a refresh every minute would rewrite the same numbers.
-        guard next != history else { return }
-        history = next
-        UserDefaults.standard.set(history, forKey: "waitingHistory")
-    }
 
     /// Set by the menu bar or a `deploycenter://select` link: the window shows exactly this project.
     @Published var pendingShow: ShowRequest?
-    /// One project to show: `key` (`Store.key`) when it is known, else every project of that name.
-    struct ShowRequest: Equatable { let name: String; let key: String? }
-    /// What a link's `project=` value points at: `platform:name` or a bare name. A bare name on two
-    /// platforms (or one not loaded yet) shows every project of that name. Nothing is ticked or started.
-    nonisolated static func showRequest(_ value: String, items: [Item]) -> ShowRequest? {
-        let v = value.trimmingCharacters(in: .whitespaces)
-        guard !v.isEmpty else { return nil }
-        var name = v, platform: String?
-        if let c = v.firstIndex(of: ":"), Platform.allCases.contains(where: { $0.cli == v[..<c].lowercased() }) {
-            platform = v[..<c].lowercased(); name = String(v[v.index(after: c)...])
-        }
-        let hits = items.filter { $0.name == name && (platform == nil || $0.platform.cli == platform) }
-        return ShowRequest(name: name, key: hits.count == 1 ? "\(hits[0].platform.cli)/\(hits[0].id)" : nil)   // = Store.key
-    }
-    func show(_ i: Item) { pendingShow = ShowRequest(name: i.name, key: Self.key(i)) }
     /// A notification's "Show log" / "Roll back …": the key (Store.key) of the project, for the palette host.
     @Published var pendingLog: String?
     /// With `pendingLog`, from `deploycenter://log?…&line=N`: the line to mark when the log opens.
@@ -2548,9 +2522,5 @@ final class Store: ObservableObject {
             ProcessInfo.processInfo.endActivity(a); awake = nil
         }
     }
-
-    /// States the app knows; any other is shown as the platform sent it, and logged once.
-    static var knownStates: Set<String> { DeployState.known }
-    private static var loggedStates: Set<String> = []
-    static func stateName(_ s: String) -> String { DeployState.running(s) }
+    private static var loggedStates: Set<String> = []   // states DeployState does not know, logged once
 }
