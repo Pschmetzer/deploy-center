@@ -1,0 +1,1 @@
+- The setup checklist shows `brew install jq` and `deploys setup` as commands, not as texts to translate.

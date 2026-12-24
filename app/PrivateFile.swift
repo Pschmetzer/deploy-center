@@ -8,8 +8,10 @@ enum PrivateFile {
     static let ordered = DispatchQueue(label: "app.deploycenter.private-file", qos: .utility)
     /// Writes `data` to `url` in one step with mode 0600: a temporary file is created with that mode,
     /// then moved over the target, so the file is never readable by others, not even briefly.
-    static func write(_ data: Data, to url: URL) throws {
+    static func write(_ data: Data, to link: URL) throws {
         let fm = FileManager.default
+        // A symlink (a file kept in a dotfiles repo) stays a link: the file it points at is replaced.
+        let url = linkTarget(link)
         // A new folder is 0700 too: its file names (projects) are private as well (IDEEN-11 221).
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let tmp = url.deletingLastPathComponent().appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
@@ -22,6 +24,17 @@ enum PrivateFile {
         } catch { try? fm.removeItem(at: tmp); throw error }
         // replaceItemAt may carry the old file's mode over: 0600 again, whatever it was.
         try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    /// The file a chain of symlinks ends at (at most 20 hops); a path that is no link is returned as it is.
+    static func linkTarget(_ url: URL) -> URL {
+        let fm = FileManager.default
+        var u = url
+        for _ in 0..<20 {
+            guard let dest = try? fm.destinationOfSymbolicLink(atPath: u.path) else { break }
+            u = dest.hasPrefix("/") ? URL(fileURLWithPath: dest) : u.deletingLastPathComponent().appendingPathComponent(dest)
+        }
+        return u.standardizedFileURL
     }
 
     /// Temporary files an interrupted write left behind (`.name.UUID.tmp`, older than `age` seconds) in these folders.

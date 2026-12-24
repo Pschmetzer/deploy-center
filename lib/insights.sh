@@ -524,6 +524,18 @@ journal_verify_main() {
   done < "$jf"
   # The last line is the one the loop above never hashed.
   if [ -n "$jhead" ] && [ -z "$jfound" ] && [ "$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)" = "$jhead" ]; then jfound=1; fi
+  # The app moves old lines (byte for byte) into journal-archive-*.jsonl beside the journal: the line this tool wrote last
+  # may have gone there since. Only when no archive holds it either, the end was cut off.
+  if [ -n "$jhead" ] && [ -z "$jfound" ]; then
+    for jl in "$(dirname "$jf")"/journal-archive-*.jsonl; do
+      [ -f "$jl" ] || continue
+      while IFS= read -r ph || [ -n "$ph" ]; do
+        [ -n "$ph" ] || continue
+        if [ "$(printf '%s\n' "$ph" | $hasher | cut -d' ' -f1)" = "$jhead" ]; then jfound=1; break; fi
+      done < "$jl"
+      [ -z "$jfound" ] || break
+    done
+  fi
   cut_end=false; [ -z "$jhead" ] || [ -n "$jfound" ] || cut_end=true
   bj="$(printf '%s\n' $broken | jq -R 'select(. != "") | tonumber' | jq -sc .)"
   if [ "$json" = 1 ]; then jq -nc --argjson n "$n" --argjson l "$linked" --argjson u "$unlinked" --argjson b "$bj" --argjson t "$cut_end" '{lines:$n, linked:$l, unlinked:$u, broken:$b, truncated:$t}'

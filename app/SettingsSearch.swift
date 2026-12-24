@@ -50,6 +50,7 @@ enum SettingsSearch {
         Entry(en: "Claude sessions and usage", de: "Claude-Sitzungen und Verbrauch", tab: .claude, anchor: "claudeAI", words: "limit cloud local lokal tokens"),
         Entry(en: "Terminal on the iPhone", de: "Terminal auf dem iPhone", tab: .iphone, words: "remote fernsteuerung shell command befehl"),
         Entry(en: "Screen sharing to the iPhone", de: "Bildschirm auf dem iPhone", tab: .iphone, words: "remote fernsteuerung screenshot screen"),
+        Entry(en: "iPhone app uploads (Apple data)", de: "iPhone-Apps hochladen (Apple-Daten)", tab: .iphone, anchor: "apple", words: "app store connect api key schlüssel issuer team id testflight p8"),
         Entry(en: "Command palette shortcut", de: "Tastenkürzel der Befehlspalette", tab: .general, anchor: "general", words: "hot key palette befehlspalette cmd k"),
         Entry(en: "Demo mode", de: "Demo-Modus", tab: .general, anchor: "general", words: "mask names namen maskieren screenshots"),
         Entry(en: "Export and import settings", de: "Einstellungen exportieren und importieren", tab: .general, anchor: "general", words: "backup sicherung transfer move umziehen"),

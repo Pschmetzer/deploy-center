@@ -1,0 +1,3 @@
+- Fixed: `config import` and `settings export` no longer refuse a file because a project is called `my-auth` or `api-token`, or because it holds an e-mail address; fields named `token`, `secret`, `password` or `apiKey` and real keys are still refused.
+- New: `deploys disk clear tm-snapshots` deletes local Time Machine snapshots one by one (`tmutil deletelocalsnapshots`), only after `--yes`; update snapshots stay, and without the right the command is shown, never run with sudo.
+- Fixed: `deploys disk clear worktrees-idle --json` and `worktrees-merged --json` give the preview with `sizeUnknown` when the size could not be measured, instead of a jq error.

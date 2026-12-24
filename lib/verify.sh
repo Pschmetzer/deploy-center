@@ -136,7 +136,9 @@ watch_main() {
       # The time since watch began, once there is some.
       [ -n "$wquiet" ] || printf '%s  %s%s\n' "$(date +%H:%M:%S)" "$st" "$([ "$waited" = 0 ] || echo "  ($(watch_took "$waited"))")"
       case "$ph" in
-        ready) u="$( ("${plat}_url" "$PID") 2>/dev/null || true)"; case "$u" in http*) [ -n "$wquiet" ] && [ "$json" != 1 ] && echo "$u" || { [ -n "$wquiet" ] || echo "Live: $u"; } ;; *) u="" ;; esac
+        ready) ! declare -F sentry_live >/dev/null || sentry_live "$plat" "$PNAME" "${pv:-}" || true
+               ! declare -F ticket_status_live >/dev/null || ticket_status_live "$plat" "$PNAME" "${pv:-}" || true
+               u="$( ("${plat}_url" "$PID") 2>/dev/null || true)"; case "$u" in http*) [ -n "$wquiet" ] && [ "$json" != 1 ] && echo "$u" || { [ -n "$wquiet" ] || echo "Live: $u"; } ;; *) u="" ;; esac
                watch_json ready "$p" "$id" "$st" "$u"; exit 0 ;;
         failed|canceled) watch_json "$ph" "$p" "$id" "$st"; exit 1 ;;
       esac

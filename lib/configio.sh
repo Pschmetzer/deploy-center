@@ -32,7 +32,9 @@ configio_main() {
   # A key or token that found its way in is refused: the masker of the logs is the judge. The line is named, not its text.
   # Compared in the shape `jq .` gives: the masker cuts lines over 4000 characters, and a compact export is one line.
   pretty="$(jq . "$cfile")" || die "$cfile could not be read; nothing was written"
-  masked="$(af_mask <<<"$pretty")" || die "$cfile could not be checked for keys; nothing was written"
+  # Project names are keys of these files ("my-auth": {...}) and an address is no secret: names made neutral, no e-mail masking.
+  pretty="$(mask_neutral_keys <<<"$pretty")" || die "$cfile could not be read; nothing was written"
+  masked="$(AF_MASK_SCAN=1 af_mask <<<"$pretty")" || die "$cfile could not be checked for keys; nothing was written"
   line="$(awk 'FILENAME == "-" { a[FNR] = $0; next } a[FNR] != $0 { print FNR; exit }' - <(printf '%s\n' "$pretty") <<<"$masked")"
   [ -z "$line" ] || die "$cfile holds something that looks like a key or token (line $line); remove it, keys belong in the keychain"
   names="$(jq -r '.files | keys[]' "$cfile")"

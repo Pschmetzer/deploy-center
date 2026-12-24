@@ -288,6 +288,52 @@ The runs of [`deploys agenda`](CLI.md) (the daily deploy, prepare, deploy-at, th
 events of 15 minutes, "Deploy Center: daily" and so on, in UTC; a day left out with `schedule skip-next` is not in it, and a run
 the deploy window would refuse says so. [`deploys freeze import`](SAFE-DEPLOY.md) reads a calendar file the other way.
 
+## sentry: finished deploys
+
+```bash
+pbpaste | deploys sentry set-token                              # or SENTRY_AUTH_TOKEN; scope project:releases or org:ci
+deploys sentry set my-project --org my-org --project web        # --environment staging, --url https://de.sentry.io
+deploys sentry report my-project [--yes]                        # what is live now; without --yes only what would be sent
+deploys sentry list | off my-project | forget-token
+```
+
+Off until a project is set up. For such a project, `deploys watch` (and `deploy --wait`, `follow`) reports a production
+build it sees become ready: a [release](https://docs.sentry.io/api/releases/) named after the live commit, then a deploy of
+it. Each commit is reported once. A report that fails is printed and changes nothing about the deploy. A deploy nobody
+watches is not reported by itself: run `deploys sentry report` afterwards. Observer mode sends nothing.
+
+## vitals: before and after a deploy
+
+```bash
+deploys vitals my-project --save          # before the deploy (--runs 1..9, default 3: the median counts)
+deploys vitals my-project [--json]        # after it: compare with what was kept
+deploys vitals --before <url> --after <url>   # two addresses against each other
+```
+
+Needs the [lighthouse](https://github.com/GoogleChrome/lighthouse) CLI (`npm i -g lighthouse`) and Chrome. It compares the
+performance score, LCP, FCP, total blocking time and layout shift. These are lab figures, not what visitors measured, and
+INP needs a user, so blocking time stands for it. A figure counts as worse beyond: score -5, LCP or FCP +10 % and
+200 ms, blocking time +10 % and 100 ms, layout shift +0.02. Exit 0 nothing worse, 1 worse, 3 not measured. It only loads
+the page; nothing is deployed or changed at the host.
+
+## ticket-status: Linear and Jira
+
+```bash
+pbpaste | deploys ticket-status set-token linear            # or LINEAR_API_KEY; jira: JIRA_API_TOKEN
+deploys ticket-status set my-project --linear --status Done [--auto]
+deploys ticket-status set my-project --jira https://acme.atlassian.net --email dev@acme.example --status Done
+deploys ticket-status my-project                            # dry run: which tickets would change
+deploys ticket-status my-project --yes                      # change them
+deploys ticket-status list | off my-project | forget-token linear
+```
+
+Off until a project is set up. The tickets are the keys (`OPS-123`) in the titles and commit messages of the pull
+requests the newest deploy took live (from the journal, confirmed with the host; commit messages need `gh`). With
+`--auto`, `deploys watch` (and `deploy --wait`, `follow`) sets them once it sees a production build become ready;
+without it only `--yes` does. A ticket set for a commit is not set for it again. Jira with `--email` is Jira Cloud
+(account email and API token), without it a Data Center personal access token. A ticket that cannot be changed is named
+and changes nothing about the deploy. Observer mode changes nothing.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it

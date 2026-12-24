@@ -50,6 +50,16 @@ case "$out" in *new.json.lock*) fail "doctor --fix: a young lock is not named" "
 has "doctor --fix: the command is quoted" "$out" "rm -rf '"
 expect "doctor --fix: nothing was removed" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c 'lock')" 3
 expect "doctor --fix --json: changed false, lock fixes in the list" "$(bash deploys doctor --fix --json | jq -r '[.changed, ([.fixes[] | select(.problem | test("lock file"))] | length)] | @csv')" "false,2"
+# doctor --fix: the lock folder of a running job is not "left over", the one of a dead process is
+mkdir "$DEPLOYS_CONFIG/live-job.lock" "$DEPLOYS_CONFIG/dead-job.lock"
+sleep 120 & livepid=$!
+echo "$livepid" > "$DEPLOYS_CONFIG/live-job.lock/pid"; echo 999999 > "$DEPLOYS_CONFIG/dead-job.lock/pid"
+perl -e '$t = time - 10800; utime $t, $t, @ARGV' "$DEPLOYS_CONFIG/live-job.lock" "$DEPLOYS_CONFIG/dead-job.lock"
+out="$(bash deploys doctor --fix 2>&1)"
+kill "$livepid" 2>/dev/null; wait "$livepid" 2>/dev/null
+expect "doctor --fix: a lock held by a running process is not named" "$(echo "$out" | grep -c 'live-job.lock')" 0
+has "doctor --fix: a lock of a dead process is named" "$out" "dead-job.lock"
+rm -rf "$DEPLOYS_CONFIG/live-job.lock" "$DEPLOYS_CONFIG/dead-job.lock"
 expect "doctor: says whether npm is there (the app's Vercel setup)" "$(bash deploys doctor </dev/null | jq -r '.npm | type')" "boolean"
 
 # deploy-at cancel is refused to an observer too: the planned deploy stays

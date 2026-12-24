@@ -21,13 +21,13 @@ SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json gr
 # 0 when nothing in the pretty-printed JSON on stdin would be masked. af_mask cuts a line over 4000 characters, which is
 # no secret: a long line is checked in overlapping windows (a key is far shorter than the 1000 characters they overlap).
 settings_clean() {
-  local txt in; in="$(cat)"
+  local txt in; in="$(cat | mask_neutral_keys)" || return 1
   txt="$(printf '%s\n' "$in" | awk '{ n = length($0); if (n <= 3500) print; else for (i = 1; i <= n; i += 2000) print substr($0, i, 3000) }')"
-  [ "$(printf '%s\n' "$txt" | af_mask 2>/dev/null)" = "$txt" ] || return 1
+  [ "$(printf '%s\n' "$txt" | AF_MASK_SCAN=1 af_mask 2>/dev/null)" = "$txt" ] || return 1
   # The windows cut an assignment from its quoted value (TOKEN='<6000 characters>'): the same lines with every long run
   # of characters shortened keep the quotes and the name together.
   txt="$(printf '%s\n' "$in" | perl -pe 'if (length($_) > 3500) { s/([A-Za-z0-9_+\/=.-]{200})[A-Za-z0-9_+\/=.-]+/$1/g }')" || return 1
-  [ "$(printf '%s\n' "$txt" | af_mask 2>/dev/null)" = "$txt" ]
+  [ "$(printf '%s\n' "$txt" | AF_MASK_SCAN=1 af_mask 2>/dev/null)" = "$txt" ]
 }
 
 settings_export_doc() {  # the document on stdout; skipped files on stderr; no content ever on a command line

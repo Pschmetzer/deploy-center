@@ -48,6 +48,7 @@ completion_uninstall() {
     echo "Remove it: deploys completion uninstall $sh --yes"
     return 0
   fi
+  local rcl="$rc"; rc="$(real_path "$rc")"   # a linked file (dotfiles repo) is written at its target, the link stays
   t="$(mktemp "$rc.XXXXXX")" || die "Could not write next to $rc"
   awk -v line="$line" -v cm="$cm" 'BEGIN { held = 0 }
     { if (held) { if ($0 == line) { held = 0; next } print cm; held = 0 }
@@ -57,7 +58,7 @@ completion_uninstall() {
     END { if (held) print cm }' "$rc" > "$t" || { rm -f "$t"; die "Could not write $rc"; }
   chmod --reference="$rc" "$t" 2>/dev/null || chmod "$(stat -c %a "$rc" 2>/dev/null || stat -f %Lp "$rc")" "$t" 2>/dev/null || true
   if [ "$sh" = fish ] && [ ! -s "$t" ]; then rm -f "$t" "$rc"; else mv -f "$t" "$rc" || { rm -f "$t"; die "Could not write $rc"; }; fi
-  echo "Removed from $rc. Open a new terminal."
+  echo "Removed from $rcl. Open a new terminal."
 }
 
 # completion_main completion <zsh|bash|fish|install|uninstall> ...: the script is made once and kept in
@@ -171,7 +172,7 @@ completion:zsh bash fish
 self-update:--check --json
 exit-codes:"
     # The flags of a command or provider verb (third place on): "<verb>:<flags>". Offered after a word that starts with -.
-    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --no-cache --json
+    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --json
 deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and --notify --then
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
@@ -241,6 +242,9 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     done <<< "$subs_table"
     # Flags: for a word that starts with "-", whatever command it follows (a provider verb takes the flags of the verb).
     zfl=""; bfl=""
+    # --no-cache is a flag of `deploys <provider> deploy` only; `deploys deploy` rejects it (Unknown option).
+    zfl="    [[ \$cmd != deploy && \$words[sub+1] == deploy ]] && [[ \$PREFIX == --n* ]] && compadd -- --no-cache"$'\n'
+    bfl="    [ \"\$cmd\" != deploy ] && [ \"\${COMP_WORDS[sub+1]}\" = deploy ] && case \"\$cur\" in --n*) COMPREPLY=(--no-cache); return ;; esac"$'\n'
     while IFS=: read -r _c _w; do
       [ -n "$_w" ] || continue
       zfl="$zfl    [[ \$cmd == $_c || \$words[sub+1] == $_c || \$words[sub+2] == $_c ]] && { compadd -- $_w; return; }"$'\n'
@@ -312,6 +316,7 @@ BASH
             echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -l ${_f#--}$_r$_v"
           done
         done <<< "$flags_table"
+        echo "complete -c deploys -n '__fish_seen_subcommand_from ${PROVIDERS[*]}; and __fish_seen_subcommand_from deploy' -l no-cache"
         printf "complete -c deploys -n '__fish_seen_subcommand_from deploy' -k -a '(cat %s 2>/dev/null)'\n" "$wq"
         printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(cat %s 2>/dev/null)'\n" "$nq" ;;
       *) die_usage "zsh, bash or fish" ;;
