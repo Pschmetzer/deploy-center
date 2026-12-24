@@ -53,7 +53,7 @@ af_cfg_main() {  # af_cfg_main on|off|status [--json]
   esac
 }
 
-af_heads() { DEPLOYS_NO_GITHUB="" with_heads <<<"${all:?}"; }
+af_heads() { DEPLOYS_NO_GITHUB="" with_heads "${all:?}"; }
 af_preview_build() { "$SELF" vercel deploy-json "$1" --preview --sha "$2"; }  # <project> <sha>
 # <deploy id>: ready, failed, canceled or building. `vercel status` takes the id alone and answers JSON.
 af_preview_status() { "$SELF" vercel status "$1" | jq -r '.state // "" | if . == "READY" then "ready" elif . == "ERROR" then "failed" elif . == "CANCELED" then "canceled" else "building" end'; }
@@ -107,7 +107,7 @@ af_main_check() {
   AF_MAIN_CANDS=""
   af_main_on || return 0
   state="$(af_main_state)"
-  heads="$(af_heads 2>/dev/null)" || return 0
+  heads="$(af_heads 2>/dev/null)" || { echo "autofix main: the branch heads could not be read; no preview builds in this run" >&2; return 0; }
   while IFS=$'\t' read -r p head lsha lstate; do
     [ -n "$p" ] || continue
     e="$(jq -c --arg p "$p" '.[$p] // {}' <<<"$state")"; old="$e"

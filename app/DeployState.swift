@@ -25,6 +25,7 @@ enum DeployState {
         case "": return L("unknown", "unbekannt")
         case "ready", "live", "succeeded": return L("live", "live")
         case "error": return L("failed", "fehlgeschlagen")
+        case "blocked": return L("blocked by Vercel", "von Vercel blockiert")
         case "build_failed": return L("build failed", "Build fehlgeschlagen")
         case "update_failed": return L("update failed", "Update fehlgeschlagen")
         case "pre_deploy_failed": return L("pre-deploy step failed", "Pre-Deploy-Schritt fehlgeschlagen")

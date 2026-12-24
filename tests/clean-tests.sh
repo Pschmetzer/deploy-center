@@ -121,4 +121,13 @@ expect "open Claude session: kept" "$([ -d "$tmp/root/shop-open1" ] && echo ther
 expect "locked: kept" "$([ -d "$tmp/root/shop-lock1" ] && echo there)" there
 expect "--only-worktrees leaves build folders" "$([ -d "$tmp/root/shop-fresh/node_modules" ] && echo there)" there
 
+# The daily job carries PATH and the DEPLOYS_* settings: launchd's bare PATH has no docker, and a job that reads
+# the default configuration runs against other settings. launchctl is a stand-in; nothing is loaded.
+mkdir -p "$tmp/bin"; printf '#!/bin/bash\n[ "$1" != print ]\n' > "$tmp/bin/launchctl"; chmod +x "$tmp/bin/launchctl"
+( export PATH="$tmp/bin:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/la"; cli clean schedule on --min-free 40 >/dev/null 2>&1 )
+plist="$tmp/la/com.deploycenter.clean.plist"
+expect "schedule on: PATH goes into the job" "$(grep -c '<key>PATH</key><string>[^<]*'"$tmp/bin" "$plist")" 1
+expect "schedule on: DEPLOYS_CONFIG goes along" "$(grep -c "<key>DEPLOYS_CONFIG</key><string>$DEPLOYS_CONFIG</string>" "$plist")" 1
+expect "schedule on: 04:30, with the minimum" "$(grep -c '<key>Hour</key><integer>4</integer><key>Minute</key><integer>30</integer>' "$plist") $(DEPLOYS_LAUNCH_DIR="$tmp/la" cli clean schedule status --json | jq -c '[.on, .minFreeGB]')" '1 [true,40]'
+
 echo; [ "$fails" = 0 ] && echo "All clean tests passed." || { echo "$fails failed."; exit 1; }

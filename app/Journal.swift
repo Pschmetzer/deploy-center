@@ -32,6 +32,8 @@ struct JournalEntry: Codable, Identifiable {
     var fromClaude: Bool { source == "mcp" }
     /// Vercel, however the platform was written (older entries kept "Vercel", the script writes "vercel").
     var isVercel: Bool { platform.lowercased() == "vercel" }
+    /// Written by the script for its own work (a disk cleared, a session archived): "live" there is no deploy.
+    var isHousekeeping: Bool { ["cli", "claude", "disk"].contains(platform) }
     init(at: Date = Date(), platform: String, name: String, result: String, seconds: Double?, detail: String?,
          sha: String? = nil, deployId: String? = nil) {
         self.at = at; self.platform = platform; self.name = name; self.result = result; self.seconds = seconds; self.detail = detail
@@ -411,11 +413,13 @@ enum Journal {
             for file in archives(beside: url).reversed() {
                 if all.count + older.count >= limit { break }
                 guard let t = try? String(contentsOf: file, encoding: .utf8) else { continue }
-                for l in t.split(separator: "\n") {
+                // From the end, and only as many as are asked for: decoding a whole month would stall the window.
+                for l in t.split(separator: "\n").reversed() {
+                    if all.count + older.count >= limit { break }
                     if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)), seen.insert(e.id).inserted { older.append(e) }
                 }
             }
-            if !older.isEmpty { all = (older + all).sorted { $0.at < $1.at } }
+            if !older.isEmpty { all = (older.reversed() + all).sorted { $0.at < $1.at } }
         }
         return noted(limit == .max ? all : Array(all.suffix(limit)), notes() ?? [:])
     }

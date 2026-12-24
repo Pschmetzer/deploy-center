@@ -41,7 +41,7 @@ cr_build() {
     done | jq -sc 'add // {}')" || merged='{}'
     [ -n "$merged" ] || merged='{}'
   else merged=null; fi
-  jf="$(journal_file)"
+  jf="$(journal_all_file)"
   if [ -s "$jf" ]; then
     fails="$(jq -cRs --argjson a "$since" --argjson b "$until" --argjson now "$now" '
       def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];

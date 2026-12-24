@@ -36,6 +36,12 @@ import Foundation
         try? (line + "\n" + line + "\n").write(to: real, atomically: true, encoding: .utf8)
         expect("archive: read with the history, no duplicate", Journal.load(limit: .max).filter { $0.name == "archived-only" }.count, 1)
         try? fm.removeItem(at: real)
+        // A limit that reaches into an archive takes its newest lines.
+        let held = Journal.load(limit: .max).count
+        let months = (1...3).compactMap { try? String(decoding: enc.encode(JournalEntry(at: Date(timeIntervalSince1970: Double($0)), platform: "vercel", name: "month-\($0)", result: "live", seconds: nil, detail: nil)), as: UTF8.self) }
+        try? text(months).write(to: real, atomically: true, encoding: .utf8)
+        expect("archive: the newest lines first", Journal.load(limit: held + 2).map(\.name).filter { $0.hasPrefix("month-") }, ["month-2", "month-3"])
+        try? fm.removeItem(at: real)
     }
 
     // The archive cannot be written: the journal stays whole.

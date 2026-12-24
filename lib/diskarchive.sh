@@ -30,6 +30,7 @@ disk_archive_block() {  # disk_archive_block <repo>
   # Submodules keep their own commits in .git/modules, which no check here looks at: such a project stays.
   [ ! -f "$r/.gitmodules" ] && [ ! -d "$r/.git/modules" ] || { echo "submodules"; return; }
   [ -z "$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 1)" ] || { echo "uncommitted changes"; return; }
+  ! git_hidden_changes "$r" || { echo "changes git status does not show (skip-worktree, assume-unchanged)"; return; }
   ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || { echo "a stash"; return; }
   [ "$(git -C "$r" worktree list 2>/dev/null | wc -l | tr -d ' ')" = 1 ] || { echo "worktrees"; return; }
   # Pushed to the remote that is recorded and cloned back, not to some other one.
@@ -99,8 +100,8 @@ disk_archive_list() {
       case "$repo" in */.claude/worktrees/*) continue ;; esac
       clean_recent "$repo" "$days" && continue
       [ -z "$(disk_archive_block "$repo")" ] || continue
-      printf '%s\n' "$cwds" | grep -qxF "$(cd "$repo" && pwd -P)" && continue
-      printf '%s\n' "$cwds" | grep -qF "$(cd "$repo" && pwd -P)/" && continue
+      grep -qxF "$(cd "$repo" && pwd -P)" <<<"$cwds" && continue
+      grep -qF "$(cd "$repo" && pwd -P)/" <<<"$cwds" && continue
       url="$(git -C "$repo" remote get-url origin 2>/dev/null || git -C "$repo" remote get-url "$(git -C "$repo" remote | head -n 1)" 2>/dev/null)"
       printf '%s\t%s\t%s\n' "$(disk_kb "$repo")" "$repo" "$url"
     done
@@ -177,7 +178,7 @@ disk_archive_main() {
       jq -nc --argjson k "$kb" --argjson n "${n:-0}" --arg w "$(disk_archive_what)" --arg l "$l" \
         "$DISK_KB_JQ"'{deleted:false, id:"archive-projects", kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | (.[0] | kbof) + {path:.[1], remote:.[2]}))}'
     else
-      echo "Would archive $n projects, about $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 1): $(disk_archive_what). Nothing was deleted; add --yes."
+      echo "Would archive $(plural "$n" project projects), about $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 1): $(disk_archive_what). Nothing was deleted; add --yes."
       [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' "$DISK_GB_AWK"'{printf "  %s  %s\n", gb($1), $2}'
     fi
     return 0

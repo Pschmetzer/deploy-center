@@ -466,6 +466,8 @@ struct PresetManagerView: View {
                 Button(L("Import presets …", "Presets importieren …")) { importPresets() }
             } label: { Image(systemName: "ellipsis.circle") }
             .menuStyle(.borderlessButton).fixedSize()
+            // Without the loaded blocks the list reads as empty: a file written or saved then would hold nothing.
+            .disabled(status == nil)
             .help(L("Export or import presets as a file", "Presets als Datei exportieren oder importieren"))
             .accessibilityLabel(L("More preset actions", "Weitere Preset-Aktionen"))
         }
@@ -503,6 +505,7 @@ struct PresetManagerView: View {
                     Toggle("", isOn: Binding(get: { !rows.isEmpty && rows.allSatisfy { picked.contains($0) } },
                                              set: { picked = $0 ? Set(rows) : [] }))
                         .labelsHidden().help(L("Pick all shown repos for a preset", "Alle angezeigten Repos für ein Preset wählen"))
+                        .accessibilityLabel(L("Select all repos", "Alle Repos auswählen"))
                     Text(L("Repo", "Repo")).bold()
                     ForEach(blocks) { b in
                         Button { showBlock = b } label: {
@@ -536,6 +539,7 @@ struct PresetManagerView: View {
         GridRow {
             Toggle("", isOn: Binding(get: { picked.contains(repo) },
                                      set: { if $0 { picked.insert(repo) } else { picked.remove(repo) } })).labelsHidden()
+                .accessibilityLabel(L("Select \(Demo.mask(repo))", "\(Demo.mask(repo)) auswählen"))
             HStack(spacing: 8) {
                 Logo(domain: Demo.on ? nil : PresetRules.domain(for: repo, in: sites),
                      name: Demo.mask(String(repo.split(separator: "/").last ?? Substring(repo))), size: 24)
@@ -565,6 +569,7 @@ struct PresetManagerView: View {
                                          // To what was clicked: a box someone else ticked meanwhile is not toggled back.
                                          set: { v in Task { await save { PresetRules.isOn(b.id, repo: repo, in: $0) == v ? $0 : PresetRules.toggle(b.id, repo: repo, in: $0) } } }))
                     .labelsHidden().disabled(busy).frame(maxWidth: 110)
+                    .accessibilityLabel(L("\(b.name) for \(Demo.mask(repo))", "\(b.name) für \(Demo.mask(repo))"))
             }
             Text(t.map { TasksSettings.scheduleText($0.schedule) } ?? "–").font(.caption).foregroundStyle(.secondary)
             if let t {
@@ -683,6 +688,7 @@ struct PresetManagerView: View {
     }
 
     private func storePresets(_ list: [TaskPreset]) {
+        guard status != nil else { return }
         stored = list
         if let d = try? JSONEncoder().encode(list) { UserDefaults.standard.set(d, forKey: "taskPresets") }
     }

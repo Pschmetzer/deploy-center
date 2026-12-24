@@ -4,7 +4,7 @@
 #   deploys disk large [--min-mb 200] [--limit 100] [--refresh] [--json]
 #       The biggest single files under the home folder: path, KB, kind (from the extension and the place), when last
 #       opened and modified, and the folder group (Downloads, Movies, Documents, Desktop, other). Left out: the Trash,
-#       .git, node_modules, app bundles (*.app), photo and media libraries, Apple's own containers (Mail, Messages,
+#       .git, node_modules, app bundles (*.app), photo and media libraries, virtual machine bundles, Apple's own containers (Mail, Messages,
 #       Containers/com.apple.*), simulators, and the virtual disks of Docker, OrbStack, Colima and Lima.
 #   deploys disk apps [--refresh] [--json]
 #       Every app in /Applications and ~/Applications (and one vendor folder deep): size, last used (Spotlight's
@@ -43,6 +43,7 @@ disk_large_find() {  # disk_large_find <min bytes>
   perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 find "$HOME" -xdev \
       \( -path "$HOME/.Trash" -o -name .git -o -name node_modules -o -name '*.app' \
          -o -name '*.photoslibrary' -o -name '*.musiclibrary' -o -name '*.fcpbundle' -o -name '*.tvlibrary' \
+         -o -name '*.aplibrary' -o -name '*.imovielibrary' -o -name '*.pvm' -o -name '*.utm' -o -name '*.vmwarevm' \
          -o -path "$L/Containers/com.apple.*" -o -path "$L/Group Containers/group.com.apple.*" \
          -o -path "$L/Group Containers/*.com.apple.*" -o -path "$L/Mail" -o -path "$L/Messages" \
          -o -path "$L/Developer/CoreSimulator" -o -path "$L/Containers/com.docker.docker" \

@@ -138,7 +138,8 @@ struct SiteShotButton: View {
     let project: String
     @State private var open = false
 
-    private var count: Int { [true, false].filter { SiteShot.exists(project, before: $0) }.count }
+    // None in the demo: the pictures show the real sites behind the made-up names.
+    private var count: Int { Demo.on ? 0 : [true, false].filter { SiteShot.exists(project, before: $0) }.count }
 
     var body: some View {
         if count == 1 {

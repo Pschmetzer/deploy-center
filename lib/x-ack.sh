@@ -16,7 +16,7 @@ x_ack_main() {
   shift
   case "$name" in -*) die_usage "Usage: deploys ack <project> \"why\"" ;; *[!A-Za-z0-9._:/@-]*|'') die_usage "A project name has letters, digits and . _ : / @ - only" ;; esac
   text="$(note_text "$*")" || exit 1
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   hit="$(failing_from "$now" < "$jf" | jq -c --arg n "$name" '[.projects[] | select(.name == $n or .project == $n)]')" || die "Could not read the journal"
   case "$(jq length <<<"$hit")" in
     0) die "$name does not fail now (its newest start or failure worked, or it is not in the journal): nothing to acknowledge. See deploys failing" ;;

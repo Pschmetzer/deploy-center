@@ -342,6 +342,8 @@ final class Store: ObservableObject {
     /// The last status check: which feeds, and when; and when each feed was last read.
     private var providerChecked: (feeds: String, at: Date)?
     private var providerReadAt: [String: Date] = [:]
+    /// Rows whose build failed during a provider's problem: provider → row key → name (StoreOutage.swift).
+    var failedInOutage: [String: [String: String]] = [:]
     func checkProviders() async {
         let feeds = enabledProviders.compactMap { p in p.statusFeed.map { (p.label, $0.absoluteString) } }
             + ProviderInfo.watchedGitHosts(repos: allItems.map(\.repo)).map { ($0.label, $0.feed) }
@@ -377,6 +379,7 @@ final class Store: ObservableObject {
         let kept = recent.compactMap { r in providerIssues.first { $0.hasPrefix(feeds[r.0].0 + ":") }.map { (r.0, $0) } }
         let issues = (found.compactMap { r in r.1.map { (r.0, $0) } } + kept).sorted { $0.0 < $1.0 }.map(\.1)
         if providerIssues != issues { providerIssues = issues }
+        announceOutageOver(found.filter { !$0.2 && $0.1 == nil }.map { feeds[$0.0].0 })
     }
 
     /// Words in a status page component's name that no build or deploy depends on. A name not listed here counts.
@@ -773,6 +776,7 @@ final class Store: ObservableObject {
             UserDefaults.standard.set(true, forKey: "migratedCacheV2")
         }
         Journal.migrate()
+        Notify.record = { [weak self] m in if let list = Message.noting(m, in: self?.messages ?? []) { self?.messages = list } }
         // The Cancel of the rollback countdown (see countDownToRollback).
         NotifyRouter.shared.install()
         AwayWatch.shared.start(self)
@@ -864,6 +868,7 @@ final class Store: ObservableObject {
             while !Task.isCancelled {
                 // A loose timer lets macOS bundle wake-ups.
                 try? await Task.sleep(for: .seconds(60), tolerance: .seconds(15))
+                siteRoundIfDue()   // its own interval, also while the screens sleep
                 // Screens asleep: nobody looks; one round when they wake (below). Low Power Mode or a
                 // low GitHub budget: less often (effectiveRefreshMinutes).
                 // A refresh in between (the window came to the front, the Mac woke) counts as a round too.
@@ -1018,9 +1023,13 @@ final class Store: ObservableObject {
     private func journalLate(_ item: Item, _ f: Followed) async {
         guard let s = await status(item, f.deployId).reply, let state = s.state?.lowercased() else { return }
         let result: String
+        // Held back by Vercel's Deployment Checks: not live. Still running: nothing to write down yet.
+        let held = state == "ready" && s.checks != nil && !f.preview
+        if held, s.checks == "pending" { return }
         switch state {
+        case "ready" where held: result = "skipped"
         case "ready", "live", "succeeded": result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
-        case "error", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
+        case "error", "blocked", "staged", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
         case "canceled": result = "cancelled"
         default: return
         }
@@ -1132,6 +1141,7 @@ final class Store: ObservableObject {
             }
             droppedRows[p] = dropped
             fromCache.remove(p); loadedAt[p] = Date(); lastLoadError[p] = nil; listAccount[p] = account
+            if p == .vercel { EnvChanged.shared.check(items[p] ?? []) }
             recordHistory()
             writeSnapshot()
             resumeWatches()
@@ -1252,6 +1262,7 @@ final class Store: ObservableObject {
             }
             return n
         }
+        announcePaused(Self.newlyPaused(old: had, fresh: fresh))
     }
 
     /// A word and, outside observer mode, "Turn off" in the toast and the notification; one click,
@@ -1261,8 +1272,8 @@ final class Store: ObservableObject {
         let title = L("Auto-deploy is on again for \(name)", "Auto-Deploy ist wieder an bei \(name)")
         let body = L("Every push builds again (costs build minutes).", "Jeder Push baut wieder (kostet Build-Minuten).")
         log(Message(date: Date(), text: title, ok: false))
-        guard !observer else { Notify.post(title, body, project: item.name); show(Toast(text: title, ok: false)); return }
-        Notify.post(title, body, project: item.name, key: key, autoOn: true)
+        guard !observer else { Notify.post(title, body, project: item.name, listed: false); show(Toast(text: title, ok: false)); return }
+        Notify.post(title, body, project: item.name, key: key, autoOn: true, listed: false)
         show(Toast(text: title, ok: false, undoLabel: L("Turn off", "Ausschalten"), undo: { [weak self] in self?.turnOffAutoDeploy(key: key) }))
     }
     /// "Turn off" from the toast or the notification, by `Store.key`.
@@ -1280,7 +1291,7 @@ final class Store: ObservableObject {
                        note: v.auto ? L("deploys on every push", "deployt bei jedem Push")
                            : nil,
                        link: v.domain.map { "https://\($0)" }, latestState: v.latestState)
-                i.staged = v.staged
+                i.staged = v.staged; i.stagedChecks = v.stagedChecks
                 i.paused = v.paused ?? false
                 return i
             }
@@ -1289,9 +1300,10 @@ final class Store: ObservableObject {
                 // Render's lastState is its newest attempt already.
                 var i = r.item(id: r.id, platform: .render,
                                detail: Self.typeName(r.type) + (r.repo.map { " · \($0) · \(r.ref ?? "main")" } ?? ""),
-                               note: r.paused ? L("suspended", "pausiert") : (r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil),
+                               note: r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil,
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type
+                i.paused = r.paused
                 i.failReason = DeployState.startFailure(r.failReason)
                 return i
             }
@@ -1500,14 +1512,15 @@ final class Store: ObservableObject {
         }
     }
     /// Names of rows a deploy was started for, so the result survives the row leaving the list.
-    private var rowNames: [String: String] = [:]
+    private(set) var rowNames: [String: String] = [:]
     /// Started inside a closed deploy window, with the reason given: journaled as "forced".
     private var forcedReasons: [String: String] = [:]
     /// Why a rollback by hand was started, for its journal line.
     private var rollbackReasons: [String: String] = [:]
     /// Rows whose status could not be read: shown as they are, but neither a failure in the journal nor in the badge.
     private var unknownRuns: Set<String> = []
-    func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+    func set(_ p: Platform, _ id: String, _ state: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+        let s = byPerson ? state : noteOutage(p, id, state, listed: !unknownRuns.contains("\(p.cli)/\(id)"))
         guard let i = items[p]?.firstIndex(where: { $0.id == id }) else {
             // The row is gone (project deleted, platform switched off, list reloaded): the result of a
             // deploy that just ended still goes into the journal and the messages.
@@ -1700,7 +1713,7 @@ final class Store: ObservableObject {
         let title = LogTools.maskSecrets(Demo.scrub(title, items: all)), body = LogTools.maskSecrets(Demo.scrub(body, items: all))
         // The project ran again: a second reminder of its last failure is no longer true.
         if let key { Notify.dropEscalations(key) }
-        Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent, unknown: unknown)
+        Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent, unknown: unknown, listed: false)
         // `unknown`: the end of the run could not be read; no task and no "Retry" for something that may be live.
         if !ok, !unknown, let key { TaskTriggers.failed(repo: item(key: key)?.repo) }
         show(Toast(text: title, ok: ok, undoLabel: undoLabel, undo: undo, project: row ?? key), logged: true)
@@ -1806,35 +1819,9 @@ final class Store: ObservableObject {
     // MARK: How many PRs waited, per day (the highest count seen that day), for 30 days.
 
     @Published var history: [String: Int] = (UserDefaults.standard.dictionary(forKey: "waitingHistory") as? [String: Int]) ?? [:]
-    private func recordHistory() {
-        let day = localDay()
-        var next = history
-        next[day] = max(next[day] ?? 0, waiting.prs)
-        let keep = Set(next.keys.sorted().suffix(30))
-        next = next.filter { keep.contains($0.key) }
-        // Written only when something changed: a refresh every minute would rewrite the same numbers.
-        guard next != history else { return }
-        history = next
-        UserDefaults.standard.set(history, forKey: "waitingHistory")
-    }
 
     /// Set by the menu bar or a `deploycenter://select` link: the window shows exactly this project.
     @Published var pendingShow: ShowRequest?
-    /// One project to show: `key` (`Store.key`) when it is known, else every project of that name.
-    struct ShowRequest: Equatable { let name: String; let key: String? }
-    /// What a link's `project=` value points at: `platform:name` or a bare name. A bare name on two
-    /// platforms (or one not loaded yet) shows every project of that name. Nothing is ticked or started.
-    nonisolated static func showRequest(_ value: String, items: [Item]) -> ShowRequest? {
-        let v = value.trimmingCharacters(in: .whitespaces)
-        guard !v.isEmpty else { return nil }
-        var name = v, platform: String?
-        if let c = v.firstIndex(of: ":"), Platform.allCases.contains(where: { $0.cli == v[..<c].lowercased() }) {
-            platform = v[..<c].lowercased(); name = String(v[v.index(after: c)...])
-        }
-        let hits = items.filter { $0.name == name && (platform == nil || $0.platform.cli == platform) }
-        return ShowRequest(name: name, key: hits.count == 1 ? "\(hits[0].platform.cli)/\(hits[0].id)" : nil)   // = Store.key
-    }
-    func show(_ i: Item) { pendingShow = ShowRequest(name: i.name, key: Self.key(i)) }
     /// A notification's "Show log" / "Roll back …": the key (Store.key) of the project, for the palette host.
     @Published var pendingLog: String?
     /// With `pendingLog`, from `deploycenter://log?…&line=N`: the line to mark when the log opens.
@@ -2408,8 +2395,12 @@ final class Store: ObservableObject {
     private func status(_ item: Item, _ deployId: String) async -> (reply: StatusReply?, error: Error?) {
         // `deploys <platform> status` (JSON for the app); never another platform's command.
         let args = item.platform == .vercel ? ["vercel", "status", deployId] : [item.platform.cli, "status", item.id, deployId]
-        do { return (try await Tool.json(args, as: StatusReply.self, timeout: 60), nil) }
-        catch { return (nil, error) }
+        do {
+            var r = try await Tool.json(args, as: StatusReply.self, timeout: 60)
+            // Vercel moves the domains a moment after READY: "STAGED" is asked again for about 30 s before it counts.
+            for _ in 0..<5 where r.state == "STAGED" { try await Task.sleep(nanoseconds: Self.pollNanos ?? 6_000_000_000); r = try await Tool.json(args, as: StatusReply.self, timeout: 60) }
+            return (r, nil)
+        } catch { return (nil, error) }
     }
 
     /// One status answer applied to the row; true when the deploy ended.
@@ -2420,6 +2411,15 @@ final class Store: ObservableObject {
             set(p, item.id, .failed(L("Cancelled", "Abgebrochen")), cancelled: true); return true
         }
         switch (p, state) {
+        case (.vercel, "ready") where s.checks != nil && !preview:
+            // Deployment Checks hold the domain: the site still serves the build before.
+            if s.checks == "pending" {
+                if !cancelled.contains(Self.key(item)) { set(p, item.id, .running(L("waiting for checks", "wartet auf Checks"))) }
+                return false
+            }
+            set(p, item.id, .skipped(L("Built, but not live: a deployment check failed", "Gebaut, aber nicht live: ein Deployment Check ist fehlgeschlagen")))
+            Task { await load(p, fresh: true) }
+            return true
         case (.vercel, "ready"), (.render, "live"):
             if preview {
                 if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].previewId = deployId }
@@ -2443,6 +2443,12 @@ final class Store: ObservableObject {
             // Usually the project's "Ignored Build Step" decided nothing changed.
             set(p, item.id, .skipped(L("Skipped or canceled by Vercel (Ignored Build Step?)",
                                       "Von Vercel übersprungen oder abgebrochen (Ignored Build Step?)"))); return true
+        case (.vercel, "staged"):   // built, production still serves the old one: the row offers Promote
+            if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].staged = deployId }
+            set(p, item.id, .failed(L("Built, not live. Put it live with \"Promote …\".", "Gebaut, nicht live. Mit „Live schalten …“ live stellen."))); return true
+        case (.vercel, "blocked"):
+            // Vercel refuses to build it (often: the commit author is not on the team); nothing follows.
+            set(p, item.id, .failed(L("Blocked by Vercel. Does the commit email have access to the team?", "Von Vercel blockiert. Hat die Commit-E-Mail Zugang zum Team?") + (s.error.map { " " + $0 } ?? ""))); return true
         case (.vercel, "error"), (.render, "build_failed"), (.render, "update_failed"),
              (.render, "canceled"), (.render, "pre_deploy_failed"), (.render, "deactivated"):
             set(p, item.id, .failed(s.error ?? Row.stateText(state))); return true
@@ -2477,6 +2483,7 @@ final class Store: ObservableObject {
     /// Seconds the site took to answer after the last two deploys, per project (this run only).
     @Published var responseTimes: [String: [TimeInterval]] = [:]
     var watches: [String: Task<Void, Never>] = [:]
+    var siteRounds = SiteRounds()   // StoreSiteRounds.swift
 
     // MARK: Roll back by itself when the check after going live fails (opt-in per project, in the details)
 
@@ -2515,9 +2522,5 @@ final class Store: ObservableObject {
             ProcessInfo.processInfo.endActivity(a); awake = nil
         }
     }
-
-    /// States the app knows; any other is shown as the platform sent it, and logged once.
-    static var knownStates: Set<String> { DeployState.known }
-    private static var loggedStates: Set<String> = []
-    static func stateName(_ s: String) -> String { DeployState.running(s) }
+    private static var loggedStates: Set<String> = []   // states DeployState does not know, logged once
 }

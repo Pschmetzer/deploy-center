@@ -31,4 +31,13 @@ import Foundation
     let long = SessionGit.clip(Data(String(repeating: "+x\n", count: SessionGit.maxLines + 1).utf8))
     expect("session git: lines cut", long.cut && long.lines.count == SessionGit.maxLines, true)
     expect("session git: long line cut", SessionGit.clip(Data(String(repeating: "y", count: 600).utf8)).cut, true)
+
+    // A comment on a diff line names its line in the file, and quoted keys are masked.
+    let places = DiffComment.places(["diff --git a/x b/x", "--- a/x", "+++ b/x", "@@ -3,2 +3,3 @@ func f()", " a", "-b", "+c", "+d"])
+    expect("diff: headers have no line", places[1] == nil && places[2] == nil && places[3] == nil, true)
+    expect("diff: lines of the new file, removed ones of the old", (4...7).map { "\(places[$0]?.line ?? 0)\(places[$0]?.removed == true ? "-" : "")" }, ["3", "4-", "4", "5"])
+    let key = "ghp_" + String(repeating: "a", count: 36)
+    let message = DiffComment.message([DiffComment(path: "x", place: DiffPlace(line: 4, removed: false), quote: "token = \"\(key)\"", text: "why?")])
+    expect("diff: file, line and comment in the message", message.contains("x:4") && message.hasSuffix("\nwhy?"), true)
+    expect("diff: a key in the quote is masked", message.contains(key), false)
 }

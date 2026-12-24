@@ -50,6 +50,7 @@ check_run() {  # check_run <id> <repo> <branch>
 SCANS="$tmp/scans"; : > "$SCANS"
 scan_start() {  # records what Claude would get; SCAN_REFUSE makes it refuse like an open PR does
   [ -z "${SCAN_REFUSE:-}" ] || die "acme/docs has an open bug-scan PR (#4); merge or close it first"
+  [ "$1" != "${SCAN_REFUSE_REPO:-}" ] || die "$1 has an open bug-scan PR (#4); merge or close it first"
   if jq -e .review "$SCAN_DIR/checks/$3.json" >/dev/null; then echo "$1 review $3" >> "$SCANS"
   else echo "$1 $(jq -c '[.osv.items[]?.package, .semgrep.items[]?.rule]' "$SCAN_DIR/checks/$3.json")" >> "$SCANS"; fi
   local id; id="$(sc_slug "$1")-$RANDOM"
@@ -103,6 +104,13 @@ st="$(nightly_status)"
 expect "status: fix on, at 03:00, three repos plus docs" "$(echo "$st" | jq -c '[.fix, .at, (.repos | length)]')" '[true,"03:00",4]'
 expect "status: no finding text leaves the run" "$(echo "$st" | grep -c 'lodash\|generic-api-key\|js.eval\|axios')" "0"
 expect "status: the scan's PR is named" "$(echo "$st" | jq -r '[.repos[] | select(.prUrl != null)] | length > 0')" "true"
+
+# The repo that waited longest goes first, and a refused scan takes no place of the night's limit.
+FINDINGS="$(echo "$FINDINGS" | jq -c '.semgrep.items += [{"rule":"js.ssrf","file":"g.js","line":1,"severity":"ERROR","message":"ssrf"}]')"
+sleep 1; : > "$SCANS"; NIGHTLY_MAX_SCANS=1 nightly_run >/dev/null 2>&1
+expect "limit: the repo that was left out goes first" "$(cut -d' ' -f1 "$SCANS" | tr '\n' ' ')" "acme/c "
+: > "$SCANS"; SCAN_REFUSE_REPO=acme/a NIGHTLY_MAX_SCANS=1 nightly_run >/dev/null 2>&1
+expect "limit: a refused scan leaves its place to the next repo" "$(cut -d' ' -f1 "$SCANS" | tr '\n' ' ')" "acme/b "
 
 # A second run while one holds the lock does nothing.
 mkdir -p "$DEPLOYS_CONFIG/locks/nightly"
@@ -243,6 +251,11 @@ out="$(nightly_run 2>&1)"
 expect "control clean: an old ended session goes" "$([ -e "$cd_/sessions/old1.json" ] || [ -e "$cd_/inbox/old1.jsonl" ] && echo left || echo gone)" "gone"
 expect "control clean: one that ended today stays" "$([ -e "$cd_/sessions/new1.json" ] && echo kept)" "kept"
 expect "control clean: the run says so" "$(grep -c '^nightly: control: Removed 1 ended session' <<<"$out")" "1"
+
+# A run broken off by a reboot: the next nightly run sweeps it first instead of skipping the repo for good.
+reaped=""; sc_reap() { reaped="$reaped sc"; }; ck_reap() { reaped="$reaped ck"; }
+nightly_run >/dev/null 2>&1
+expect "nightly_run sweeps stale scans and checks first" "$reaped" " sc ck"
 
 # --- nightly fix and nightly review through the CLI: settings only, nothing runs (a config of its own) ---
 ncli() { env -u DEPLOYS_LIB DEPLOYS_CONFIG="$tmp/cfg-cli" bash ./deploys nightly "$@" 2>&1; }

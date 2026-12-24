@@ -54,7 +54,7 @@ x_eta_main() {
     want="$("$SELF" changed --json 2>/dev/null | jq -c 'if type == "array" then map({platform, name}) else empty end')" || want=""
     [ -n "$want" ] || die "Could not tell what waits (deploys changed). Name the projects: deploys eta <project>..."
   fi
-  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   bt="$(set -o pipefail; insights_window "$now" "$days" < "$jf" | buildtimes_from "$now" "$days")" || die "Could not read the journal"
   out="$(eta_from "$want" "$bt")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; else eta_print <<<"$out"; fi

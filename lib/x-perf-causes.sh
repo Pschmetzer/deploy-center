@@ -107,7 +107,7 @@ perfat_json() {  # perfat_json <epoch>
   local t="$1" near live jf log
   near="$(perf_history_lines $((t - 300)) $((t + 359)) | jq -sc --argjson t "$t" 'if length == 0 then null else min_by(.t - $t | fabs) end')"
   live="$(jq -c '[.[]? | {k, s, e: .seen, cpu, mb, dir, sid}]' "$PERF_DIR/usage-live.json" 2>/dev/null)" || live=""; [ -n "$live" ] || live='[]'
-  jf="$(journal_file 2>/dev/null)" || jf=""; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file 2>/dev/null)" || jf=""; [ -s "$jf" ] || jf=/dev/null
   log="$(perfat_log $((t - 300)) $((t + 359)))"
   # The journal is long: only the days around are looked at.
   { LC_ALL=C grep -F -e "\"at\":\"$(jq -nr --argjson t $((t - 900)) '$t | todate | .[0:10]')" -e "\"at\":\"$(jq -nr --argjson t $((t + 959)) '$t | todate | .[0:10]')" "$jf" || true; } \
@@ -142,7 +142,7 @@ perfat_main() {
 # perfbuilds_tick: the new journal lines of deploys and builds, each with the history line of the minute it started.
 perfbuilds_tick() {
   local jf size f="$PERF_DIR/journal-load.jsonl" new have
-  jf="$(journal_file 2>/dev/null)" || return 0; [ -s "$jf" ] || return 0
+  jf="$(journal_all_file 2>/dev/null)" || return 0; [ -s "$jf" ] || return 0
   size="$(wc -c < "$jf" | tr -d ' ')"
   [ "$size" != "$(cat "$PERF_DIR/journal-size" 2>/dev/null)" ] || return 0
   have="$( [ ! -s "$f" ] || tail -n 300 "$f" | jq -Rnc '[inputs | fromjson? | .id]')"; [ -n "$have" ] || have='[]'

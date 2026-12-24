@@ -146,6 +146,7 @@ expect "digest_from: control characters in a detail are replaced" \
 expect "digest_from: a fraction in the time is read" "$(printf '{"at":"%s","name":"w","result":"live"}\n' "${d1%Z}.123Z" | digest_from "$now" 7 | jq .deploys)" "1"
 
 # who started them, and the team journal (approved, forced, asked)
+expect "digest: a failed pull request merge is no failed build" "$(printf '{"at":"%s","platform":"github","name":"acme/web#12","result":"failed"}\n{"at":"%s","platform":"vercel","name":"web","result":"failed"}\n' "$d1" "$d1" | digest_from "$now" 7 | jq -c '[.failures, [.projects[].name]]')" '[1,["web"]]'
 bj="$(printf '{"at":"%s","name":"w","result":"live","by":"dev-one"}\n{"at":"%s","name":"w","result":"live","by":"dev-one"}\n{"at":"%s","name":"a","result":"failed","by":"dev-two"}\n{"at":"%s","name":"a","result":"live"}\n' "$d1" "$d1" "$d2" "$d2")"
 expect "digest_from: people, the most deploys first, lines without by left out" "$(digest_from "$now" 7 <<<"$bj" | jq -c '[.people[] | "\(.by) \(.deploys)/\(.failures)"]')" '["dev-one 2/0","dev-two 0/1"]'
 # the branches (the journal's "ref", IDEEN-44-5-12 #7): counted when there are some, shown when more than one
@@ -198,6 +199,25 @@ dj='{"jq":true,"githubCli":true,"githubLoggedIn":false,"perl":true,"curl":false,
 fx="$(fixes_from "$dj")"
 expect "fixes_from: problems and commands" "$(jq -c '[.[] | .command]' <<<"$fx")" \
   '["gh auth login","install curl","deploys autofix schedule on","deploys netlify set-key","deploys render set-key","deploys readonly off"]'
+# A rejected Render key arrives as keyOk, a logged-out Vercel as keyOk too; no network must not ask for a new key.
+hosts() { fixes_from "{\"jq\":true,\"githubCli\":true,\"githubLoggedIn\":true,\"perl\":true,\"curl\":true,\"configWritable\":true,\"providers\":$1}" | jq -r 'map(.command | split("   ")[0]) | join(",")'; }
+expect "fixes_from: a key that is not accepted" "$(hosts '{"render":{"keyOk":false,"error":"HTTP 401 (the Render key is wrong or expired)"},"vercel":{"keyOk":false,"error":"Error: No existing credentials found"},"netlify":{"keyOk":true},"hook":{"keyOk":null}}')" "deploys render set-key,deploys vercel set-key"
+expect "fixes_from: no network is no key problem" "$(hosts '{"render":{"keyOk":false,"error":"Render GET /owners?limit=1 -> HTTP 000 (no answer: network or timeout)"}}')" "deploys doctor"
+expect "fixes_from: milliseconds are no status code" "$(hosts '{"render":{"keyOk":false,"error":"HTTP 000 (no answer: network or timeout): curl: (28) Connection timed out after 10403 milliseconds"}}')" "deploys doctor"
+expect "fixes_from: offline, though the path names a token" "$(hosts '{"cloudflare":{"keyOk":false,"error":"Cloudflare GET /user/tokens/verify -> HTTP 000 (no answer: network or timeout): curl: (6)"}}')" "deploys doctor"
+expect "fixes_from: not accepted without a word why (no key, or offline) asks for nothing" "$(hosts '{"cloudflare":{"keyOk":false},"amplify":{"keyOk":false}}')" ""
+# The same through doctor itself, with a Vercel CLI and a curl that answer for the hosts.
+printf '{"enabled":["vercel","render"]}' > "$DEPLOYS_CONFIG/providers.json"
+printf '#!/bin/bash\necho "Error: The specified token is not valid." >&2\nexit 1\n' > "$tmp/bin/vercel"
+printf '#!/bin/bash\ncat >/dev/null\nprintf %s\n' "'{\"message\":\"Unauthorized\"}\\n401'" > "$tmp/bin/curl"; chmod +x "$tmp/bin/vercel" "$tmp/bin/curl"
+out="$(RENDER_API_KEY=made-up cli doctor --text 2>&1)"
+expect "doctor --text: one FIX line per host with a rejected key" "$(grep -c '^FIX  render: .*-> deploys render set-key$' <<<"$out") $(grep -c '^FIX  vercel: .*-> deploys vercel set-key$' <<<"$out")" "1 1"
+expect "doctor --fix: names the rejected Render key" "$(RENDER_API_KEY=made-up cli doctor --fix 2>&1 | grep -c 'deploys render set-key')" 1
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/vercel"
+printf '#!/bin/bash\ncat >/dev/null\nprintf %s\n' "'[]\\n200'" > "$tmp/bin/curl"
+out="$(RENDER_API_KEY=made-up cli doctor --text 2>&1)"
+expect "doctor --text: ok lines for keys that work" "$(grep -c '^ok   render: the key works$' <<<"$out") $(grep -c '^ok   vercel: the key works$' <<<"$out")" "1 1"
+rm -f "$tmp/bin/vercel" "$tmp/bin/curl" "$DEPLOYS_CONFIG/providers.json"
 expect "fixes_from: a healthy machine has none" "$(fixes_from '{"jq":true,"githubCli":true,"githubLoggedIn":true,"perl":true,"curl":true,"configWritable":true,"jobsMissing":[],"readonly":false,"providers":{}}')" "[]"
 expect "fixes_from: no gh means no login hint, only the install" "$(fixes_from '{"jq":true,"githubCli":false,"perl":true,"curl":true,"configWritable":true}' | jq -c 'map(.command)')" '["brew install gh"]'
 expect "fixes_from: not JSON gives []" "$(fixes_from 'nope')" "[]"

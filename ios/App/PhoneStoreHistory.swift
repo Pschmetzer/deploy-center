@@ -166,7 +166,13 @@ extension PhoneStore {
                 canceledByOthers = true; break
             }
             if PhoneProject.failedStates.contains(s) || ["deactivated", "cancelled", "canceled"].contains(s) {
-                outcome = "\(p.shownName): \(PhoneProject.stateWord(s))"; failed = true; break
+                outcome = "\(p.shownName): \(PhoneProject.stateWord(s))"; failed = true
+                if s == "blocked" {
+                    var why: String?
+                    if !Self.hideNames { why = try? await vercel().blockReason(id) }
+                    outcome! += L(". Check that the commit email has access to the Vercel team.", ". Prüfe, ob die Commit-E-Mail Zugang zum Vercel-Team hat.") + (why.map { " " + $0 } ?? "")
+                }
+                break
             }
         }
         let text = outcome ?? L("\(p.shownName): no final state after \(Int(limit / 60)) minutes. Check it on \(p.provider.rawValue).",

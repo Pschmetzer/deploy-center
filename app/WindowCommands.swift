@@ -31,6 +31,12 @@ enum DeployConfirm {
     /// The branch's newest commit, wherever the repo lives.
     static var newest: String { L("The newest commit of the branch goes live.", "Der neueste Stand des Branches geht live.") }
 
+    /// Many projects, a red risk or the person's own marks (`Store.confirmMarks`): Return must not be the way to go
+    /// live, Cancel is the default then.
+    static func careful(_ items: [Item], marks: String) -> Bool {
+        items.count > 3 || items.contains { $0.risk?.isRed == true } || !marks.isEmpty
+    }
+
     /// Name, what waits, the platform when two can carry the same name, and a mark when it is risky.
     static func line(_ i: Item, platform: Bool) -> String {
         Demo.mask(i.name)

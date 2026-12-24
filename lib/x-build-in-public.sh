@@ -20,7 +20,7 @@ x_build_in_public_main() {
     shift
   done
   [ "$days" -le 366 ] || die_usage "--days: 366 at most"
-  jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
+  jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   data="$(shipped_from "$now" "$days" "$p" < "$jf")"
   draft="$(jq -r --arg p "$p" '
