@@ -132,9 +132,10 @@ struct CoolingScatter: View {
 
 /// The chart and the export button, for the cooling card.
 struct CoolingChartRow: View {
-    @State private var samples: [CoolingSample] = []
+    /// Handed over by the card, which reads the log off the main thread and renews them every few minutes.
+    let samples: [CoolingSample]
+    let skipped: Int
     @State private var error: String?
-    @State private var skipped = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             CoolingChart(samples: samples)
@@ -147,7 +148,6 @@ struct CoolingChartRow: View {
                 if let error { Text(error).font(.caption).foregroundStyle(Color.warningText) }
             }
         }
-        .task { samples = CoolingLog.load(); skipped = CoolingLog.skipped() }
     }
     private func save() {
         let panel = NSSavePanel()
