@@ -2261,6 +2261,7 @@ struct ContentView: View {
             TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                          onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
             QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
+            BatchProgressNote(store: store)
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
             let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: shownRows)
             if hiddenTicks > 0 {

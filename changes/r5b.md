@@ -5,3 +5,4 @@
 - File paths in a build log ("src/app/page.tsx:42") are links to that line at the built commit.
 - An open pull request that is green, approved and no draft is marked "ready to merge" in the project details.
 - Hovering a waiting row also lists the titles of its waiting pull requests.
+- While several deploys run, the footer shows "3 of 7 live · 1 failed" with a small bar.

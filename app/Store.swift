@@ -1940,7 +1940,7 @@ final class Store: ObservableObject {
 
     /// Seconds between the click and the first build; in this time "cancel" in the row still costs nothing.
     var undoSeconds: Int { UserDefaults.standard.object(forKey: "undoSeconds") as? Int ?? 8 }
-    private var batch: [(Platform, String)] = []
+    private(set) var batch: [(Platform, String)] = []
 
     /// Starts that got no answer in time, by row: they may be building anyway (see `deploy`).
     /// Kept on disk until they run out: a restart must not allow a second, paid build.
