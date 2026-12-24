@@ -52,7 +52,7 @@ pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets|h
 
 # pf_local_from <now> <rates JSON {"vercel": usd/min}> [<cost centers JSON {"shop-*": "marketing"}>]: stdin is the journal.
 # Pure but for the time zone (TZ). {deploys:{day, total, live, failed, perDay[14], failedPerDay[14]}, costs:{days, builds,
-# minutes, usd, complete, priced, currency, failedMinutes, failedUsd, perDayUsd[14], days30:{builds, minutes, usd},
+# minutes, usd, complete, priced, currency, failedMinutes, failedUsd, perDayUsd[14], days30:{builds, minutes, usd}, prev30 (the 30 days before),
 # top:[{name, center, builds, failed, minutes, usd, failedUsd}] (5, dearest first), centers}} (IDEEN-74 M). A sum over a
 # platform without a price is null (unknown), never 0; the centers are the map of cost-centers.json (at most 100).
 # A deploy is a line that ended (live, forced, failed, cancelled), as `deploys fail-cost` counts; days are local, oldest first.
@@ -71,7 +71,7 @@ pf_local_from() {
       | max_by(.key | length) | .value?) // null;
     ($now | dayno) as $today | ($today - 13) as $start
     | [split("\n")[] | fromjson? | select(type == "object" and (.platform | IN("cli", "claude", "disk") | not) and ended) | . + {t: ts}
-        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $today - 29)
+        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $today - 60)
         | {d, t, ok: (.result == "live" or .result == "forced"), failed: (.result == "failed"),
            name: ((.name // "") | tostring | .[0:80]), platform: ((.platform // "") | tostring | ascii_downcase),
            sec: (if (.seconds | type) == "number" and .seconds > 0 then .seconds else 0 end)}] as $all
@@ -81,6 +81,7 @@ pf_local_from() {
     | ($week | map(select(.sec > 0)) | group_by(.platform) | map({p: .[0].platform, sec: (map(.sec) | add)})) as $byp
     | ($byp | map(select($rate[.p] != null) | .sec / 60 * $rate[.p]) | add) as $usd
     | [$all[] | select(.t >= $now - 30 * 86400)] as $month
+    | [$all[] | select(.t >= $now - 60 * 86400 and .t < $now - 30 * 86400)] as $before
     | {deploys: {day: ($today * 86400 | strftime("%Y-%m-%d")), total: ($day | length),
                  live: ($day | map(select(.ok)) | length), failed: ($day | map(select(.failed)) | length),
                  perDay: [range($start; $today + 1) as $d | $ev | map(select(.d == $d)) | length],
@@ -91,6 +92,7 @@ pf_local_from() {
                failedMinutes: ($week | map(select(.failed) | .sec) | add // 0 | . / 60 | r2), failedUsd: ($week | map(select(.failed)) | usd),
                perDayUsd: [range($start; $today + 1) as $d | $ev | map(select(.d == $d)) | usd],
                days30: {builds: ($month | length), minutes: (($month | map(.sec) | add // 0) / 60 | r2), usd: ($month | usd)},
+               prev30: {builds: ($before | length), minutes: (($before | map(.sec) | add // 0) / 60 | r2), usd: ($before | usd)},
                top: ($week | map(select(.name != "")) | group_by(.name)
                  | map({name: .[0].name, center: center(.[0].name), builds: length, failed: (map(select(.failed)) | length),
                         minutes: ((map(.sec) | add // 0) / 60 | r2), usd: usd, failedUsd: (map(select(.failed)) | usd)})
