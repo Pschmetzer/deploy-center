@@ -12,6 +12,11 @@ enum MenuBarSummary {
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
+    /// Waiting projects muted in the menu bar are still not live: said instead of "everything is live"; nil for none.
+    static func muted(_ n: Int) -> String? {
+        n > 0 ? L("\(plural(n, "muted project waits", "muted projects wait"))", "\(plural(n, "stummes Projekt wartet", "stumme Projekte warten"))") : nil
+    }
+
     /// The row's rule (Row.keyFigure), a first deploy that failed included. A cancel here is not a failure.
     static func isFailed(_ i: Item) -> Bool { Row.keyFigure(i) == .failed }
 

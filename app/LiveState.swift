@@ -62,14 +62,27 @@ enum LiveDoubt {
 }
 
 extension Store {
+    private func usedPlatforms(_ platforms: [Platform]) -> [Platform] {
+        platforms.filter { isEnabled($0) && (canLoad($0) || loadedAt[$0] != nil) }
+    }
+    private func unreadPlatforms(_ used: [Platform]) -> [Platform] {
+        used.filter { !canLoad($0) || lastLoadError[$0] != nil || loadedAt[$0] == nil }
+    }
+    /// Why "no deploy failed" may not be said; nil when every list in use was read. A commit that could not be
+    /// read (`headUnknown`) says nothing about a failed build, so it does not count here.
+    func failureDoubt() -> String? {
+        let used = usedPlatforms(Platform.allCases)
+        guard !used.isEmpty else { return L("Nothing read yet", "Noch nichts gelesen") }
+        return LiveDoubt.text(unread: unreadPlatforms(used).map(\.rawValue), asOf: nil, unknown: [])
+    }
     /// `LiveDoubt` for these platforms. In use: connected, or read before (a saved list): one never used does not count.
     /// `dated: false` where the answer names its own time (Shortcuts). Hidden projects stay out, as in the counts.
     func liveDoubt(_ platforms: [Platform] = Platform.allCases, dated: Bool = true) -> String? {
-        let used = platforms.filter { isEnabled($0) && (canLoad($0) || loadedAt[$0] != nil) }
+        let used = usedPlatforms(platforms)
         guard !used.isEmpty else { return L("Nothing read yet", "Noch nichts gelesen") }
         // One reason for every row beats a list of them.
         if ghMissing { return liveCaveat }
-        let unread = used.filter { !canLoad($0) || lastLoadError[$0] != nil || loadedAt[$0] == nil }
+        let unread = unreadPlatforms(used)
         let copies = used.filter { !unread.contains($0) && (fromCache.contains($0) || !online) }
         return LiveDoubt.text(unread: unread.map(\.rawValue), asOf: dated ? copies.compactMap { loadedAt[$0] }.min() : nil,
                               unknown: used.flatMap { items[$0] ?? [] }.filter { !isHidden($0) && $0.headUnknown }.map { Demo.mask($0.name) })
