@@ -114,6 +114,11 @@ echo '[{"url":"https://github.com/acme-test/shop/pull/9","state":"MERGED","merge
 cli overview --json >/dev/null
 expect "codex fix <n>: merged, so settled" "$(open)$(jq -c '.fixes[0].synced' "$DEPLOYS_CONFIG/codex-fixes.json")" "[]true"
 
+# A fix PR closed without a merge opens the finding again but keeps the owner's note.
+echo '{"items":{"k":{"path":"/p","file":"a.js","title":"t","note":"keep me","result":"fixed","pr":"https://x/pull/1","merged":null},"o":{"pr":"https://x/pull/2","result":"fixed"}}}' > "$DEPLOYS_CONFIG/codex-fixall.json"
+( DEPLOYS_LIB=1 . ./deploys 2>/dev/null; cfa_change '.items |= with_entries(if .value.pr == $u then .value |= del(.result, .pr, .merged) else . end)' --arg u "https://x/pull/1" )
+expect "closed fix PR: the note and the file stay, the result goes" "$(jq -c '.items.k | [.note, .file, has("result"), has("pr")]' "$DEPLOYS_CONFIG/codex-fixall.json")" '["keep me","a.js",false,false]'
+
 cli codex fix-all auto on >/dev/null 2>&1; expect "auto on" "$(st .auto)" "true"
 cli codex fix-all auto off >/dev/null; expect "auto off" "$(st .auto)" "false"
 cli codex fix-all nonsense >/dev/null 2>&1; expect "a wrong word is a usage error" "$?" "2"
