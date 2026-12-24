@@ -461,6 +461,50 @@
         }
       }
     },
+    "Deploy report as text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deploy-Bericht als Text"
+          }
+        }
+      }
+    },
+    "The report of the last seven days as text, from the histories Deploy Center has read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Bericht der letzten sieben Tage als Text, aus den Verläufen, die Deploy Center gelesen hat."
+          }
+        }
+      }
+    },
+    "How was the week?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie lief die Woche?"
+          }
+        }
+      }
+    },
+    "The deploys and failures of the last seven days in one sentence.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deploys und Fehler der letzten sieben Tage in einem Satz."
+          }
+        }
+      }
+    },
     "Deploy status as JSON": {
       "extractionState": "manual",
       "localizations": {
