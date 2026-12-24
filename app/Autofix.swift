@@ -52,26 +52,26 @@ struct AutofixSettings: View {
             HStack {
                 TextField(L("Routine ID", "Routinen-ID"), text: $routineId, prompt: Text("trig_…"))
                 Button(L("Save", "Speichern")) { Task { await saveRoutine() } }
-                    .disabled(!routineId.hasPrefix("trig_") || busy)
+                    .disabled(!Self.looksLikeRoutine(routineId) || busy)
                     .help(busy ? L("Wait for the running step.", "Auf den laufenden Schritt warten.")
-                               : L("A routine ID starts with trig_.", "Eine Routinen-ID beginnt mit trig_."))
+                               : L("A routine ID starts with trig_ and has no spaces.", "Eine Routinen-ID beginnt mit trig_ und hat keine Leerzeichen."))
                 check(status?.routine != nil)
             }
-            if !routineId.isEmpty, !routineId.hasPrefix("trig_") {
-                Text(L("A routine ID starts with trig_.", "Eine Routinen-ID beginnt mit trig_.")).font(.caption).foregroundStyle(.secondary)
+            if !routineId.isEmpty, !Self.looksLikeRoutine(routineId) {
+                Text(L("A routine ID starts with trig_ and has no spaces.", "Eine Routinen-ID beginnt mit trig_ und hat keine Leerzeichen.")).font(.caption).foregroundStyle(.secondary)
             }
             HStack {
                 SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
                 Button(L("Save", "Speichern")) { Task { await saveToken() } }
                     .disabled(!Self.looksLikeToken(token) || busy)
                     .help(busy ? L("Wait for the running step.", "Auf den laufenden Schritt warten.")
-                               : L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-."))
+                               : L("An API token starts with sk-ant- and has no spaces.", "Ein API-Token beginnt mit sk-ant- und hat keine Leerzeichen."))
                 check(status?.token == true)
             }
             // A typed token does not wait in memory after the panel is closed.
             .onDisappear { token = "" }
             if !token.isEmpty, !Self.looksLikeToken(token) {
-                Text(L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-.")).font(.caption).foregroundStyle(.secondary)
+                Text(L("An API token starts with sk-ant- and has no spaces.", "Ein API-Token beginnt mit sk-ant- und hat keine Leerzeichen.")).font(.caption).foregroundStyle(.secondary)
             }
 
             // 3. Every 10 minutes through launchd, also while the app is closed.
@@ -244,7 +244,12 @@ struct AutofixSettings: View {
     private func saveRoutine() async { await run(["autofix", "routine", routineId.trimmingCharacters(in: .whitespaces)]) }
 
     /// As `saveToken` sends it: a space or line break that came along with the paste does not count.
-    static func looksLikeToken(_ s: String) -> Bool { s.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("sk-ant-") }
+    static func looksLikeToken(_ s: String) -> Bool { shaped(s, after: "sk-ant-") }
+    static func looksLikeRoutine(_ s: String) -> Bool { shaped(s, after: "trig_") }
+    /// The prefix, then letters, digits, "-" and "_" only: a pasted sentence or half a line is not taken.
+    private static func shaped(_ s: String, after prefix: String) -> Bool {
+        s.trimmingCharacters(in: .whitespacesAndNewlines).range(of: "^" + prefix + "[A-Za-z0-9_-]+$", options: .regularExpression) != nil
+    }
 
     private func saveToken() async {
         busy = true; defer { busy = false }

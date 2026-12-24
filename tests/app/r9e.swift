@@ -18,6 +18,9 @@ import Foundation
         return 1.05 / (0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b) + 0.05) < 4.5
     }
     expect("r9e logos: every letter tile carries white text", low.count, 0)
+    expect("r9e autofix: ids and tokens in one piece",
+           [AutofixSettings.looksLikeRoutine(" trig_made-up_1\n"), AutofixSettings.looksLikeRoutine("trig_"),
+            AutofixSettings.looksLikeToken("sk-ant-made up")], [true, false, false])
 }
 
 @MainActor private func r9eCSV() {
