@@ -40,7 +40,7 @@ enum HistoryRows {
     static func rollbackText(records: [DeployRecord]?, target: DeployRecord, unlock: String, now: Date = Date()) -> String {
         let title = target.title.map { shortTitle($0) } ?? ""
         var out = (title.isEmpty ? L("This deploy", "Dieser Deploy") : L("\"\(title)\"", "„\(title)“"))
-            + L(" goes live again. Asks for \(unlock).", " geht wieder live. Fragt nach \(unlock).")
+            + L(" goes live again.", " geht wieder live.")
         if let n = records.flatMap({ HistoryInsight.rollbackSpan($0, target: target.id) }), n > 0 {
             out += " " + plural(n, ("newer deploy is then no longer live.", "neuerer Deploy ist dann nicht mehr live."),
                                 ("newer deploys are then no longer live.", "neuere Deploys sind dann nicht mehr live."))
@@ -48,7 +48,7 @@ enum HistoryRows {
         if HistoryInsight.oldTarget(target, now: now), let d = ageDays(target, now: now) {
             out += L(" It is \(d) days old: check the database and the APIs it uses.", " Er ist \(d) Tage alt: Datenbank und genutzte Schnittstellen prüfen.")
         }
-        return out
+        return out + L(" Asks for \(unlock).", " Fragt nach \(unlock).")
     }
 
     /// What the search field offers before anything is typed: states and the newest commits.
