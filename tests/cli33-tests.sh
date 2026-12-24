@@ -139,6 +139,11 @@ expect "claude: use is saved" "$(jq -r .active "$C/claude.json")" "work"
 d prs claude remove work >/dev/null
 expect "claude: remove signs out, deletes and goes back to default" \
   "$(jq -r .active "$C/claude.json"):$([ -e "$C/claude-profiles/work" ] && echo there || echo gone):$(grep -c 'logout .*/work' "$HOME/claude.log")" "default:gone:1"
+# [dc-task:2790714780] without the CLI, add stops before it makes the folder, and a second add is no "there already"
+mv "$tmp/bin/claude" "$tmp/claude.keep"
+has "claude: add without the CLI says how to install it" "$(PATH="$tmp/bin:$(dirname "$(command -v jq)"):/usr/bin:/bin" d prs claude add nocli)" "npm i -g @anthropic-ai/claude-code"
+[ ! -d "$C/claude-profiles/nocli" ] && ok "claude: add without the CLI leaves no folder" || fail "claude: add without the CLI leaves no folder" "folder exists"
+mv "$tmp/claude.keep" "$tmp/bin/claude"
 rm -f "$tmp/bin/claude"
 
 if [ "$fails" = 0 ]; then echo "all tests passed"; else echo "$fails failed"; exit 1; fi

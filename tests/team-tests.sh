@@ -200,6 +200,8 @@ out="$("${D[@]}" ignore old-site --undo 2>&1)"; rc=$?
 expect "this Mac's own settings stay allowed" "$rc" "0"
 "${D[@]}" readonly off >/dev/null
 expect "readonly off" "$("${D[@]}" readonly):$("${D[@]}" doctor | jq .readonly)" "off:false"
+# [dc-task:3121039225] loosening a rule leaves a line in the team journal: what, before, after
+expect "readonly off: written to the team journal" "$(jq -r 'select(.kind == "rule" and .what == "readonly") | "\(.before)>\(.after)"' "$DEPLOYS_CONFIG/team-journal.jsonl" | tail -n 1)" "on>off"
 
 # An observer by the shared list: the gh login is in observers.
 fresh; rm -f "$DEPLOYS_CONFIG/team-cache/me"
@@ -654,6 +656,7 @@ out="$("${D[@]}" team add https://gitlab.com/acme/web 2>&1)"; rc=$?
 expect "FEA-052: team add refuses another host" "$rc:$(echo "$out" | grep -c 'GitHub repos only')" "1:1"
 "${D[@]}" team remove https://github.com/acme/web >/dev/null 2>&1
 expect "FEA-052: team remove takes the same address" "$(grep -c '^acme/web$' "$DEPLOYS_CONFIG/team-repos")" "0"
+expect "team remove: written to the team journal" "$(jq -r 'select(.kind == "rule" and .what == "team remove") | .before' "$DEPLOYS_CONFIG/team-journal.jsonl" | tail -n 1)" "acme/web listed"
 cp "$tmp/team-repos.keep" "$DEPLOYS_CONFIG/team-repos"
 # ===== end CLI track =====
 

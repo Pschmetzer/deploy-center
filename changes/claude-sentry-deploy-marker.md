@@ -1,0 +1,1 @@
+- `deploys sentry`: a finished production deploy can be told to Sentry (release and deploy), set up per project, off by default. A report that fails never fails the deploy.

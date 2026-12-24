@@ -103,6 +103,7 @@ expect "freeze add: a window.json that cannot be read is not overwritten" "$rc $
 cp "$tmp/w.bak" "$DEPLOYS_CONFIG/window.json"
 cli freeze add fri 17 --reason $'bad\001text' >/dev/null; expect "freeze add: control characters leave the reason" "$(jq -r '.deny[-1].reason' "$DEPLOYS_CONFIG/window.json")" "badtext"
 cli freeze clear >/dev/null; expect "freeze clear: no rules, file kept" "$(jq -c '.deny' "$DEPLOYS_CONFIG/window.json")" "[]"
+expect "freeze clear: written to the team journal [dc-task:3121039225]" "$(jq -r 'select(.kind == "rule" and .what == "freeze clear") | .after' "$DEPLOYS_CONFIG/team-journal.jsonl" 2>/dev/null | tail -n 1)" "0 rule(s)"
 expect "freeze: nothing set after clear" "$(cli freeze | head -n 1)" "No closed times set. Deploys are allowed at any time."
 rm -f "$DEPLOYS_CONFIG/window.json"; expect "freeze clear: without a file" "$(cli freeze clear)" "No closed times set."
 # Observer mode may look and set a closed time: it only restricts.
@@ -520,6 +521,7 @@ GUARD_HISTORY="$tmp/guard-history.json"; rm -f "$GUARD_HISTORY"
 GUARD_ACTIONS="$(jq -nc --argjson t "$gnow" '[{at:$t,platform:"vercel",project:"web",action:"off",reason:"its allowance ended"},{at:$t,platform:"vercel",project:"blog",action:"wouldOff",reason:"x"},{at:$t,platform:"vercel",project:"web",action:"failed",error:"x"}]')"
 guard_history_add
 GUARD_ACTIONS="$(jq -nc --argjson t "$gnow" '[{at:$t,platform:"vercel",project:"web",action:"off",reason:"auto-deploy was on and no allowance covers it"}]')"
+: "$GUARD_ACTIONS"  # read by lib/guardreport.sh
 guard_history_add
 jq -nc --argjson t "$((gnow - 40 * 86400))" '{at:$t,platform:"render",project:"old",action:"off",reason:null}' | jq -sc --slurpfile h "$GUARD_HISTORY" '$h[0] + .' > "$tmp/gh2" && mv "$tmp/gh2" "$GUARD_HISTORY"
 expect "guard report: only real switch-offs, per project" "$(guard_report_json 7 "$gnow" | jq -c '[.interventions, (.projects | map([.project, .count]))]')" '[2,[["web",2]]]'

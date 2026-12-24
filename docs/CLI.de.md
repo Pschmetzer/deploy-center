@@ -302,6 +302,7 @@ deploys disk clear ai-models [--json]   # lokale KI-Modelle (Ollama, LM Studio, 
 deploys disk clear media-caches [--yes] [--json]   # Render Files und Proxy Media in Final-Cut-Pro-Bibliotheken, Previews und Smart Previews neben Lightroom-Katalogen, von denen, die 30 Tage unverändert sind (DEPLOYS_MEDIA_DAYS); nie, solange die App läuft; die App erzeugt sie neu
 deploys worktree-deps <worktree> | --hook [--json]   # ein verknüpfter Worktree bekommt die node_modules des Haupt-Checkouts als APFS-Klon (cp -c -R), wenn seine Lockfiles byte-identisch sind (macOS; docs/CLAUDE-CODE.md hat den Hook)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: Volumes, die kein Container nutzt, mit ihren Daten (ohne --yes ein Plan; nie automatisch)
+deploys disk clear tm-snapshots [--yes] [--json]   # lokale Time-Machine-Snapshots (com.apple.TimeMachine.*) einzeln mit tmutil deletelocalsnapshots <Datum>; Update-Snapshots bleiben; kann Administratorrechte brauchen (dann wird der Befehl gezeigt, nie mit sudo ausgeführt); nie automatisch
 deploys disk clear repo-copies [--yes] [--json]   # zusätzliche Klone eines Repositorys unter den Clean-Roots (gleicher Ursprung wie ein anderer Checkout; die zuletzt berührte Kopie bleibt), 14 Tage unberührt, ohne Änderungen, Stash oder Worktrees; Commits auf keinem Remote-Branch kommen zuerst in ein geprüftes Git-Bundle in <config>/disk/backup/ (Notizen und nur im Reflog stehende Commits auch), .env in den Backup-Ordner; `deploys disk restore <name>` klont es mit dem Bundle zurück (auch im Tageslauf mit auto-all)
 deploys disk clear app-copies [--yes] [--json]   # Ordner unter den Clean-Roots, die nur .app-Bundles enthalten (alte App-Versionen als Sicherung), 14 Tage unberührt, keine läuft, nie /Applications oder ~/Applications; in den Papierkorb verschoben (auch im Tageslauf mit auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # der perf-Agent führt `disk free --yes` aus, wenn weniger als <GB> frei sind (docs/PERF.md)
@@ -356,6 +357,10 @@ deploys status --watch [--interval 10]  # alle 10 s neu zeichnen (oder --interva
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]   # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist
 deploys watch my-project --notify --then "open https://example.com"   # eine Mitteilung am Ende; der Befehl läuft, sobald es live ist (DEPLOYS_PROJECT gesetzt)
 deploys watch a --and b --and c   # mehrere zugleich (sechs auf einmal); Strg-C stoppt alle
+deploys sentry set my-project --org my-org --project web   # fertige Deploys an Sentry melden ([EXTRAS.de.md](EXTRAS.de.md#sentry-fertige-deploys)); ab Werk aus
+deploys sentry report my-project [--yes]   # den Live-Stand melden; ohne --yes nur, was gesendet würde
+deploys vitals my-project --save   # vor einem Deploy: die Lighthouse-Werte merken ([EXTRAS.de.md](EXTRAS.de.md#vitals-vor-und-nach-einem-deploy))
+deploys vitals my-project [--json]   # danach: was schlechter wurde; Exit 1, wenn etwas schlechter ist
 deploys logs my-project   # das Ende des neuesten Build-Logs, Schlüssel und Tokens immer maskiert
 deploys logs my-project 200 --id <deploy>   # das Log dieses Deploys statt des neuesten, 200 Zeilen
 deploys logs my-project 500 --grep error   # nur die Zeilen mit diesem Text (Groß/klein egal; nach dem Maskieren gesucht); Exit 1: keine
@@ -394,6 +399,7 @@ Was sich an- und ausschalten lässt, antwortet mit `--json` als `{"on": true|fal
 | Paket- und Build-Caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches` | gelöscht | neu heruntergeladen oder gebaut |
 | Docker: `docker` (Images und Build-Cache), `clean` (Docker-Reste; mit gesetzten `clean`-Roots auch Build-Ordner alter Worktrees und gemergter, unveränderter Worktrees) | gelöscht | neu gezogen oder gebaut |
 | Docker-Volumes (`docker-volumes`, nur für sich allein) | mit ihren Daten gelöscht | nicht möglich |
+| Lokale Time-Machine-Snapshots (`tm-snapshots`, nur für sich allein) | einzeln gelöscht | Time Machine legt neue an |
 | `simulators`, `sim-runtimes` | gelöscht | in Xcode neu angelegt oder geladen |
 | `tmp`, `own-temp`, `scan-mirrors`, `scratch-dirs` | gelöscht | nicht möglich (Arbeitsordner: nur ungenutzte, nie mit ungepushter Git-Arbeit) |
 | `node_modules` und Build-Ausgaben untätiger Projekte (`deps`) | gelöscht | `npm install`, nächster Build |
@@ -1051,7 +1057,7 @@ stattdessen an. Render hat keine Abrechnungs-API, seine Kosten des laufenden Mon
 Schätzung des Plans zählt Render-Builds mit bekanntem Preis). `deploys costs --json` nennt Tage, die es nicht lesen konnte (`missingDays`), und
 summiert je Monat (`months`).
 
-`DEPLOYS_NOW` (die Zeit, die die Fensterregeln lesen) zählt nur mit `DEPLOYS_TESTING=1`: es ist für Tests. Dasselbe gilt für `DEPLOYS_TEST_TODAY` (der UTC-Tag, ab dem `costs` und das Budget zählen).
+`DEPLOYS_NOW` (die Zeit, die die Fensterregeln lesen) zählt nur mit `DEPLOYS_TESTING=1`: es ist für Tests. Dasselbe gilt für `DEPLOYS_TEST_TODAY` (der UTC-Tag, ab dem `costs` und das Budget zählen). Mit `DEPLOYS_DISK_BG=1` startet ein Test die Speicher-Läufe im Hintergrund, die Tests sonst auslassen.
 
 `deploys hooks install` legt einen kleinen `pre-push` in den Hooks-Ordner des Repos (den von git selbst oder
 `core.hooksPath`). Ein vorhandener `pre-push` bleibt als `pre-push.local` erhalten und läuft zuerst; sein

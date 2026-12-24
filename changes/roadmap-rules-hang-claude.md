@@ -1,0 +1,3 @@
+- Rules loosened on this Mac now leave a line in the team journal (`readonly off`, `team remove`, `freeze remove`/`clear`: who, what, before, after), and an observer can no longer remove the repo that lists them as an observer.
+- New switch `deploys autofix hang on|off|status` for the cancelling of long production builds (on as before); `autofix persist off` now says so instead of answering "on: always" with exit 0.
+- `deploys prs claude add` stops with the install command when the Claude CLI is missing, before it makes the account folder.

@@ -14,6 +14,8 @@
 # What a project says about its test account (a small file in the repo, or your own settings, which win):
 #   <checkout>/.deploy-center/test-login.json   {"command": "npm run seed:test-user", "url": "http://localhost:3000"}
 #   ${CONFIG_DIR}/test-logins-config.json       {"<project>": {"command": "...", "url": "...", "path": "~/Code/x", "user": "...", "passwordEnv": "NAME"}}
+# In your own settings also: {"<project>": {"login": false}} (it has no sign-in) and {"<project>": {"sameAs": "<other project>"}} (it uses
+# the account of that one). Projects deployed from one repo share its account by themselves, unless one says its own.
 # command: runs in the checkout (bash -c). The password is its first stdin line; with passwordEnv also that variable, of this
 # process only. DEPLOY_CENTER_TEST_USER and DEPLOY_CENTER_TEST_URL are set too. user (optional) must contain "test".
 # A command that comes from a repo (or any file) runs only after `approve` of exactly this text, address and user name; a
@@ -140,7 +142,35 @@ tl_rec() {  # the record of a project (one JSON line), or nothing
   return 0
 }
 
-# <project>: TL_STATE = ready|lost|missing|needs-approval|changed|no-description|no-login|address-refused (and the TL_* of tl_describe).
+# <project> <key>: one value of your own settings for it (false too), or nothing.
+tl_own() { [ ! -s "$CONFIG_DIR/test-logins-config.json" ] || jq -r --arg p "$1" --arg k "$2" 'if type == "object" and (.[$p] | type) == "object" then .[$p][$k] | select(. != null) else empty end' "$CONFIG_DIR/test-logins-config.json" 2>/dev/null || true; }
+
+# <project>: another project with a ready account that this one shares: the one your settings name (sameAs), else one deployed from the
+# same repo. Prints that project's record.
+tl_shared() {
+  local same rec
+  [ -s "$(tl_file)" ] || return 0
+  same="$(tl_own "$1" sameAs)"
+  [ -n "${TL_REPOS+x}" ] || TL_REPOS="$(tl_repos)"
+  while IFS= read -r rec; do
+    [ -n "$rec" ] || continue
+    if tl_kc_has "$(jq -r .host <<<"$rec")" "$(jq -r .user <<<"$rec")"; then printf '%s\n' "$rec"; return 0; fi
+  done < <(jq -c --arg p "$1" --arg same "$same" --argjson repos "$TL_REPOS" '($p | ascii_downcase) as $me | $repos[$me] as $r | .[]?
+    | (.project | ascii_downcase) as $o | select($o != $me and (if $same != "" then $o == ($same | ascii_downcase) else $r != null and $repos[$o] == $r end))' "$(tl_file)" 2>/dev/null)
+  return 0
+}
+
+# {"<project in lower case>": "owner/repo in lower case"} from names.json and vercel-repos.json, read once per run.
+tl_repos() {
+  local n='[]' v='{}'
+  [ ! -s "$CONFIG_DIR/names.json" ] || n="$(jq -c 'if type == "array" then . else [] end' "$CONFIG_DIR/names.json" 2>/dev/null)" || n='[]'
+  [ ! -s "$CONFIG_DIR/vercel-repos.json" ] || v="$(jq -c 'if type == "object" then . else {} end' "$CONFIG_DIR/vercel-repos.json" 2>/dev/null)" || v='{}'
+  jq -nc --argjson n "$n" --argjson v "$v" '([$n[] | objects | select((.name | type) == "string" and (.repo | type) == "string") | {key: .name, value: .repo}]
+    + [$v | to_entries[] | select((.value | type) == "object" and .value.org and .value.repo) | {key, value: "\(.value.org)/\(.value.repo)"}])
+    | map({key: (.key | ascii_downcase), value: (.value | ascii_downcase)}) | from_entries'
+}
+
+# <project>: TL_STATE = shared|ready|lost|missing|needs-approval|changed|no-description|no-login|address-refused (and the TL_* of tl_describe).
 tl_state() {
   local rec approved
   TL_STATE=""; TL_WHY=""; TL_HOST=""; TL_REC=""
@@ -150,7 +180,13 @@ tl_state() {
     if tl_kc_has "$TL_HOST" "$TL_USER"; then TL_STATE=ready; else TL_STATE=lost; TL_WHY="the password is no longer in the keychain; remove it and create it again"; fi
     return 0
   fi
+  if [ "$(tl_own "$1" login)" = false ]; then TL_STATE=no-login; TL_USER=""; TL_URL=""; TL_WHY="your settings say it has no sign-in"; return 0; fi
   if ! tl_describe "$1"; then
+    rec="$(tl_shared "$1")"
+    if [ -n "$rec" ]; then
+      TL_USER="$(jq -r .user <<<"$rec")"; TL_URL="$(jq -r .url <<<"$rec")"; TL_HOST="$(jq -r .host <<<"$rec")"
+      TL_STATE=shared; TL_WHY="it uses the test account of $(jq -r .project <<<"$rec")"; return 0
+    fi
     TL_STATE=no-description
     # a repo that has no sign-in at all (a plain website) is not "open": there is nothing to make
     if declare -F ts_suggest >/dev/null && [[ "$TL_WHY" == "no description"* ]]; then
@@ -180,7 +216,7 @@ tl_list() {  # [json 0|1]
   if [ "$(jq length <<<"$rows")" = 0 ]; then echo "No projects yet. Run deploys list first, then: deploys logins test create <project>"; return 0; fi
   jq -r '.[] | [.project, (.user // "-"), (.url // "-"), .state, (if .created == null then "-" else (.created | strftime("%Y-%m-%d")) end)] | @tsv' <<<"$rows" \
     | (printf 'PROJECT\tUSER\tADDRESS\tSTATE\tCREATED\n'; cat) | table
-  jq -r 'map(.state) as $s | "\([$s[] | select(. == "ready")] | length) ready, \([$s[] | select(. != "ready" and . != "no-login")] | length) open, \([$s[] | select(. == "no-login")] | length) without sign-in"' <<<"$rows"
+  jq -r 'map(.state) as $s | "\([$s[] | select(. == "ready" or . == "shared")] | length) ready, \([$s[] | select(. != "ready" and . != "shared" and . != "no-login")] | length) open, \([$s[] | select(. == "no-login")] | length) without sign-in"' <<<"$rows"
 }
 
 # <project> <json 0|1>: what a project says about its account, with a hash of exactly that text (for the app, which shows it
@@ -228,6 +264,7 @@ tl_create() {
   tl_state "$p"
   case "$TL_STATE" in
     ready) echo "$p: the test account $TL_USER exists already. Nothing changed."; return 0 ;;
+    shared) echo "$p: nothing to make: $TL_WHY ($TL_USER)."; return 0 ;;
     lost) echo "$p: $TL_WHY" >&2; return 1 ;;
     no-description) echo "$p: no test account made. $TL_WHY" >&2; return 1 ;;
     no-login) echo "$p: nothing to make: $TL_WHY" >&2; return 1 ;;
@@ -254,6 +291,8 @@ tl_create() {
   n="$(jq -nc --arg p "$p" --arg u "$TL_USER" --arg h "$TL_HOST" --arg a "$TL_URL" --argjson t "$(date +%s)" '{project: $p, user: $u, host: $h, url: $a, created: $t}')"
   { [ ! -s "$(tl_file)" ] && echo '[]' || cat "$(tl_file)"; } | jq -c --argjson n "$n" '(if type == "array" then . else [] end) + [$n]' | atomic_write "$(tl_file)"
   chmod 600 "$(tl_file)" 2>/dev/null || true
+  # A worktree made for this holds the local settings of the account: locked, no cleanup takes it once its branch is merged.
+  git -C "$TL_DIR" worktree lock --reason "Deploy Center test account" "$TL_DIR" >/dev/null 2>&1 || true
   echo "$p: test account $TL_USER made by the repo's command; the password is in the keychain only. Address: $TL_URL"
 }
 
@@ -279,7 +318,7 @@ logins_test_main() {
   case "$sub" in show|approve|create|remove)   # the listed spelling (Shop for shop), so records and approvals sit under one name
     if [ -n "$name" ] && tl_project_ok "$name"; then name="$(tl_projects | grep -ixF -- "$name" | head -n 1)"; fi ;;
   esac
-  TL_INDEX="$(tl_index)"   # here, not in tl_checkout: that runs in a subshell and would read it again for each project
+  TL_REPOS="$(tl_repos)"; TL_INDEX="$(tl_index)"   # here, not in tl_checkout: that runs in a subshell and would read it again for each project
   case "$sub" in
     -h|--help|help) echo "$usage"; return 0 ;;
     list) tl_list "$js" ;;
@@ -295,7 +334,7 @@ logins_test_main() {
           tl_state "$p"
           case "$TL_STATE" in
             missing) if tl_create "$p"; then made=$((made + 1)); else bad=1; fi ;;
-            ready) ;;
+            ready|shared) ;;
             *) skipped=$((skipped + 1)); echo "$p: skipped ($TL_STATE${TL_WHY:+; $TL_WHY})" ;;
           esac
         done
