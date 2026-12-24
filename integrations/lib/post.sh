@@ -275,25 +275,39 @@ mail_send() {
 #    "Still failing after"; "owner" (from owners.json) adds "Owner")
 #    Status "approval" (a deploy refused until someone approves it) takes "approvalsHave" and "approvalsNeeded"
 #    (the fact "Approvals: 0 of 1"); its url is the pull request to approve.
+#    A live event may carry "prs" ([{"n":12, "title":"…"}], listed under "Now live": 10 at most, then "+N more"),
+#    "prsMore" (how many were left out before) and "prsPartial" (there are more than anyone could list).
 # Its link ("url") wins over the link argument. Nothing here deploys or rolls back: for a live or failed deploy the
 # message carries a rollback HINT (the commands to look and decide), as text. DEPLOYS_LANG=de for German.
 # Sets $WEBHOOK_BODY and $WEBHOOK_TYPE like webhook_body; returns 1 with a message for a bad event.
+# shipped($lang): the pull requests a live event took out, as lines; used here and by the burst list of watch.sh.
+# shellcheck disable=SC2016  # $p and $more are jq's
+WEBHOOK_SHIPPED_DEF='def shipped($lang): . as $e
+  | [(if $e.status == "live" and ($e.prs | type) == "array" then $e.prs[] else empty end)
+      | select(type == "object" and (.n | type) == "number" and (.title | type) == "string")] as $p
+  | (([($p | length) - 10, 0] | max) + (if ($e.prsMore | type) == "number" and $e.prsMore > 0 then ($e.prsMore | floor) else 0 end)) as $more
+  | if ($p | length) == 0 then [] else
+      [$p[0:10][] | "#\(.n | floor) \(.title | gsub("[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+"; " ") | .[0:80])"]
+      + (if $more > 0 then ["+\($more) " + (if $lang == "de" then "weitere" else "more" end)] else [] end)
+      + (if $e.prsPartial == true then [if $lang == "de" then "(Liste unvollständig)" else "(list incomplete)" end] else [] end)
+    end;'
+
 webhook_event_body() {
   local format="$1" ev="$2" link="${3:-}" label="${4:-Open}" norm text
   WEBHOOK_EVENT=deploy
-  norm="$(jq -c --arg lang "${DEPLOYS_LANG:-en}" --arg u "$link" '
+  norm="$(jq -c --arg lang "${DEPLOYS_LANG:-en}" --arg u "$link" "$WEBHOOK_SHIPPED_DEF"'
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 3600 then "\($s / 3600 | floor) h \(($s % 3600) / 60 | floor | pad)"
       elif $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
     (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt", waiting:"Wartet", approval:"Freigabe gesucht",
         waits:"wartet", waitfor:"Wartet seit", awaits:"wartet auf Freigabe", approvals:"Freigaben", approvalsv:"%s von %s", hours:"%s h", commits:"Commits",
         project:"Projekt", status:"Status", duration:"Dauer", commit:"Commit", platform:"Plattform", by:"Gestartet von",
-        row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer", still:"Nicht behoben seit", stillv:"%s min", owner:"Zuständig",
+        nowlive:"Jetzt live", row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer", still:"Nicht behoben seit", stillv:"%s min", owner:"Zuständig",
         is:"ist", hint:"Rollback nur nach Prüfung: deploys history %s, dann deploys rollback %s --yes. Diese Nachricht rollt nichts zurück."}
      else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back", waiting:"Waiting", approval:"Approval wanted",
         waits:"is waiting", waitfor:"Waiting for", awaits:"waits for approval", approvals:"Approvals", approvalsv:"%s of %s", hours:"%s h", commits:"Commits",
         project:"Project", status:"Status", duration:"Duration", commit:"Commit", platform:"Platform", by:"Started by",
-        row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower", still:"Still failing after", stillv:"%s min", owner:"Owner",
+        nowlive:"Now live", row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower", still:"Still failing after", stillv:"%s min", owner:"Owner",
         is:"is", hint:"Roll back only after checking: deploys history %s, then deploys rollback %s --yes. This message rolls nothing back."} end) as $t
     | if type != "object" then error("the event must be a JSON object") else . end
     | if (.project | type) != "string" or (.project | test("^[A-Za-z0-9._:-]{1,100}$") | not) then error("event.project must be a project name") else . end
@@ -314,7 +328,7 @@ webhook_event_body() {
     | (if $link == null or $link == "" then ""
        elif ($link | test("^https://[^ \"\\\\<>]+$")) or ($link | test("^http://(localhost|127\\.0\\.0\\.1)([:/][^ \"\\\\<>]*)?$")) then $link
        else error("event.url must be an https:// address") end) as $url
-    | {project, status, title: (if .status == "waiting" then "\(.project) \($t.waits)" elif .status == "approval" then "\(.project) \($t.awaits)" else "\(.project) \($t.is) \($t[.status])" end),
+    | {shipped: shipped($lang), shippedTitle: $t.nowlive, project, status, title: (if .status == "waiting" then "\(.project) \($t.waits)" elif .status == "approval" then "\(.project) \($t.awaits)" else "\(.project) \($t.is) \($t[.status])" end),
        color: ({live: 3066993, failed: 15158332, building: 15844367, rolledback: 9807270, waiting: 3447003, approval: 10181046}[.status]),
        fields: ([[$t.project, .project], [$t.status, $t[.status]]]
          + (if .platform then [[$t.platform, .platform]] else [] end)
@@ -342,11 +356,14 @@ webhook_event_body() {
                {text: (.title | esc), blocks: ([
                  {type:"header", text:{type:"plain_text", text:(.title | .[0:150])}},
                  {type:"section", fields: (.fields | map({type:"mrkdwn", text:"*\(.[0] | esc)*\n\(.[1] | esc)"}))}]
+                + (if .shipped != [] then [{type:"section", text:{type:"mrkdwn", text:((["*\(.shippedTitle)*"] + (.shipped | map(esc)) | join("\n")) | .[0:2900])}}] else [] end)
                 + (if .hint != "" then [{type:"context", elements:[{type:"mrkdwn", text:(.hint | esc)}]}] else [] end)
                 + (if .url != "" then [{type:"actions", elements:[{type:"button", style:(if .status == "failed" then "danger" else "primary" end), text:{type:"plain_text", text:$l}, url:.url}]}] else [] end))}' <<<"$norm")" ;;
     discord) WEBHOOK_TYPE="application/json"
+             # A field value takes 1024 characters; [ ] would make a link of a pull request title.
              WEBHOOK_BODY="$(jq -c '{allowed_mentions:{parse:[]}, embeds:[{title:.title, color:.color,
-               fields: (.fields | map({name:.[0], value:.[1], inline:true}))}
+               fields: ((.fields | map({name:.[0], value:.[1], inline:true}))
+                 + (if .shipped != [] then [{name:.shippedTitle, value:(.shipped | join("\n") | gsub("\\["; "(") | gsub("\\]"; ")") | .[0:1024]), inline:false}] else [] end))}
                + (if .hint != "" then {footer:{text:.hint}} else {} end)
                + (if .url != "" then {url:.url} else {} end)]}' <<<"$norm")" ;;
     teams)   WEBHOOK_TYPE="application/json"
@@ -355,6 +372,8 @@ webhook_event_body() {
                body: ([{type:"TextBlock", text:.title, weight:"Bolder", size:"Medium", wrap:true,
                          color:({live:"Good", failed:"Attention", building:"Warning", rolledback:"Default", waiting:"Accent", approval:"Accent"}[.status])},
                        {type:"FactSet", facts:(.fields | map({title:.[0], value:.[1]}))}]
+                      + (if .shipped != [] then [{type:"TextBlock", text:.shippedTitle, weight:"Bolder", wrap:true}]
+                          + (.shipped | map({type:"TextBlock", text:(gsub("\\["; "(") | gsub("\\]"; ")")), spacing:"None", wrap:true})) else [] end)
                       + (if .hint != "" then [{type:"TextBlock", text:.hint, isSubtle:true, wrap:true, size:"Small"}] else [] end))}
                + (if .url != "" then {actions:[{type:"Action.OpenUrl", title:$l, url:.url}]} else {} end))}]}' <<<"$norm")" ;;
     pagerduty) WEBHOOK_TYPE="application/json"
@@ -366,9 +385,10 @@ webhook_event_body() {
                else {event_action:"trigger"} end
                + {payload:{summary:(.title | .[0:1024]), source:"deploy-center", component:.project,
                    severity:(if .status == "failed" then "error" else "info" end),
-                   custom_details:((.fields | map({key:.[0], value:.[1]}) | from_entries) + (if .hint != "" then {hint:.hint} else {} end))}}
+                   custom_details:((.fields | map({key:.[0], value:.[1]}) | from_entries)
+                     + (if .shipped != [] then {(.shippedTitle): (.shipped | join("\n"))} else {} end) + (if .hint != "" then {hint:.hint} else {} end))}}
                + (if .url != "" then {links:[{href:.url, text:$l}]} else {} end)' <<<"$norm")" ;;
-    *)       text="$(jq -r '[.title] + (.fields | map("\(.[0]): \(.[1])")) + (if .hint != "" then [.hint] else [] end) | join("\n")' <<<"$norm")"
+    *)       text="$(jq -r '[.title] + (.fields | map("\(.[0]): \(.[1])")) + (if .shipped != [] then ["\(.shippedTitle):"] + .shipped else [] end) + (if .hint != "" then [.hint] else [] end) | join("\n")' <<<"$norm")"
              webhook_body "$format" "$text" "$WEBHOOK_LINK" "$label"; local rc=$?; WEBHOOK_EVENT=deploy; return "$rc" ;;
   esac
 }

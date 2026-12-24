@@ -35,6 +35,8 @@ same facts as text. The event is JSON, `project` and `status` are required:
 ```
 
 `by` (optional) is who started the deploy, a login or a name; it shows as "Started by" in every format.
+A `live` event may carry `prs` (`[{"n": 12, "title": "New cart"}]`): every format lists them under "Now live", 10 at
+most, then "+N more"; with `"prsPartial": true` it says the list is incomplete. `watch.sh` takes them from the journal.
 
 `status` is `live`, `failed`, `building` or `rolledback`; `duration` is in seconds ("2 min 05 s"); `url` (https
 only) or `--link` becomes the button. A `live` or `failed` message carries a rollback hint: the commands to look

@@ -35,6 +35,9 @@ Text. Das Ereignis ist JSON, `project` und `status` sind Pflicht:
 ```
 
 `by` (optional) ist, wer den Deploy gestartet hat, ein Login oder ein Name; es erscheint in jedem Format als „Started by“.
+Ein `live`-Ereignis kann `prs` tragen (`[{"n": 12, "title": "New cart"}]`): Jedes Format listet sie unter „Jetzt live“,
+höchstens 10, dann „+N weitere“; mit `"prsPartial": true` steht dabei, dass die Liste unvollständig ist. `watch.sh`
+nimmt sie aus dem Journal.
 
 `status` ist `live`, `failed`, `building` oder `rolledback`; `duration` ist in Sekunden („2 min 05 s“); `url` (nur https) oder
 `--link` wird zum Knopf. Eine Nachricht zu `live` oder `failed` trägt einen Hinweis zum Rollback: die Befehle, die man zuerst

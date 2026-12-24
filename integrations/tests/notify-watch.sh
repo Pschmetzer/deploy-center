@@ -331,4 +331,27 @@ add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"a-one","result":"f
 printf '%s' '{"routes":[{"to":"PD_URL","format":"pagerduty"}]}' > "$tmp/r-pd.json"
 expect "PagerDuty: a burst stays one event each, each with its incident key" "$(PD_URL=https://events.pagerduty.com/v2/enqueue w --now $t0 --dry-run --routes "$tmp/r-pd.json" 2>&1 | grep '^{' | jq -r '"\(.event_action) \(.dedup_key)"' | tr '\n' ' ')" "trigger deploy-center/a-one trigger deploy-center/b-two resolve deploy-center/c-three "
 
+# A live deploy says what went live: the pull requests of its journal line, 10 at most.
+export DEPLOYS_CONFIG="$tmp/cfg-pr"; j="$tmp/j-pr.jsonl"; : > "$j"; : > "$tmp/posts"
+w --now $t0 >/dev/null
+prs="$(jq -cn '[range(12) | {n: (100 - .), title: "Change \(.)"}] | .[0].title = "Fix <!channel> [x](https://evil.example)\nsecond"')"
+add "{\"at\":\"2026-12-11T09:59:00Z\",\"platform\":\"Vercel\",\"name\":\"pr-web\",\"result\":\"live\",\"prs\":$prs,\"prsPartial\":true}"
+w --now $t0 >/dev/null
+block="$(posts | cut -d' ' -f2- | jq -r '.blocks[2].text.text')"
+expect "now live: the heading, 10 titles, then how many more, and that the list is partial" "$(printf '%s\n' "$block" | wc -l | tr -d ' '):$(head -n 1 <<<"$block"):$(tail -n 2 <<<"$block" | tr '\n' '|')" "13:*Now live*:+2 more|(list incomplete)|"
+contains "now live: Slack cannot be pinged by a title" "$block" '#100 Fix &lt;!channel&gt; [x](https://evil.example) second'
+ev="$(jq -cn --argjson p "$prs" '{project:"pr-web", status:"live", prs:$p}')"
+. lib/post.sh
+webhook_event_body discord "$ev" "" Open
+expect "now live: Discord gets no link of a title" "$(jq -r '.embeds[0].fields[-1] | .name + ":" + (.value | split("\n")[0])' <<<"$WEBHOOK_BODY")" "Now live:#100 Fix <!channel> (x)(https://evil.example) second"
+webhook_event_body teams "$ev" "" Open
+contains "now live: Teams lists them too" "$(jq -r '[.attachments[0].content.body[].text // empty] | join("|")' <<<"$WEBHOOK_BODY")" 'Now live|#100 Fix <!channel> (x)'
+DEPLOYS_LANG=de webhook_event_body plain "$ev" "" Open
+contains "now live: German text" "$(jq -r .text <<<"$WEBHOOK_BODY")" $'Jetzt live:\n#100 Fix'
+contains "now live: German more" "$(jq -r .text <<<"$WEBHOOK_BODY")" '+2 weitere'
+: > "$tmp/posts"
+add '{"at":"2026-12-11T09:59:10Z","platform":"Vercel","name":"pr-a","result":"live","prs":[{"n":7,"title":"New cart"}]}' '{"at":"2026-12-11T09:59:11Z","platform":"Vercel","name":"pr-b","result":"live"}' '{"at":"2026-12-11T09:59:12Z","platform":"Vercel","name":"pr-c","result":"failed","prs":[{"n":8,"title":"Not live"}]}'
+w --now $t0 >/dev/null
+expect "now live: a burst names them under their line, not for a failure" "$(posts | cut -d' ' -f2- | jq -r .text)" $'Deploy Center: 3 deploys\n- pr-a is live\n    #7 New cart\n- pr-b is live\n- pr-c failed'
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

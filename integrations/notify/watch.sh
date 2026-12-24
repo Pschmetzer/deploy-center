@@ -170,6 +170,11 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
         + (if (.seconds | type) == "number" and .seconds > 0 then {duration:(.seconds | floor)} else {} end)
         + (if (.sha | type) == "string" and (.sha | test("^[0-9a-fA-F]{4,40}$")) then {commit:.sha} else {} end)
         + (if (.by | type) == "string" then {by:.by} else {} end)
+        # The pull requests it took live (lib/x-shipped.sh), cut here: an event travels as a jq argument.
+        + (if $s == "live" and (.prs | type) == "array" and (.prs | length) > 0
+           then {prs:[.prs[0:10][] | objects | {n, title:(.title | if type == "string" then .[0:80] else "" end)}]}
+             + (if (.prs | length) > 10 then {prsMore:((.prs | length) - 10)} else {} end)
+             + (if .prsPartial == true then {prsPartial:true} else {} end) else {} end)
         + (if $ap then {approvalsHave:($ap.h | tonumber), approvalsNeeded:($ap.n | tonumber), commit:$ap.c} + (if ($ap.u // "") | test("^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$") then {url:$ap.u} else {} end) else {} end)
       | if $s != "failed" then . else
           # The results of this project up to this line, newest last; the failures at the end are the streak.
@@ -313,7 +318,7 @@ plan="$(TZ="$tz" jq -c --argjson old "$old" --argjson routes "$routes" --argjson
 plan="$(jq -c --argjson rem "$reminded" --argjson at "$remind_at" --argjson sent "$asked" --argjson esc "$escalated" '. + {reminded:$rem, remindCheckedAt:$at, approvalSent:$sent, escalated:$esc}' <<<"$plan")"
 
 title() {  # title <event json>: the one line of a list
-  jq -r --arg lang "$lang" '
+  jq -r --arg lang "$lang" "$WEBHOOK_SHIPPED_DEF"'
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
     (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt", waiting:"wartet seit", approval:"wartet auf Freigabe"}
@@ -324,7 +329,8 @@ title() {  # title <event json>: the one line of a list
       + (if .commit then ", \(.commit[0:7])" else "" end) + (if .by then ", \(.by)" else "" end) + (if .owner then " (\(.owner))" else "" end)
       + (if .failedInARow then (if $lang == "de" then " – \(.failedInARow) Mal in Folge" else " – \(.failedInARow) times in a row" end) else "" end)
       + (if .failingMinutes then (if $lang == "de" then " – seit \(.failingMinutes) min nicht behoben" else " – still failing after \(.failingMinutes) min" end) else "" end)
-      + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)' <<<"$1"
+      + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)
+      + (shipped($lang) | map("\n    " + .) | join(""))' <<<"$1"
 }
 
 post_one() {  # posts $WEBHOOK_BODY to $url as $format (or prints it in a dry run)
