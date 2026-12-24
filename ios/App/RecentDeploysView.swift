@@ -86,6 +86,12 @@ struct RecentDeploysView: View {
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(L("Loading history", "Verlauf wird geladen"))
+                } else if store.projects.isEmpty {
+                    ContentUnavailableView {
+                        Label(L("No projects yet", "Noch keine Projekte"), systemImage: "key")
+                    } description: {
+                        Text(L("Add a key in Settings.", "Schlüssel in den Einstellungen hinzufügen."))
+                    }
                 } else if !search.isEmpty { ContentUnavailableView.search(text: search) }
                 else {
                     ContentUnavailableView {
@@ -95,6 +101,7 @@ struct RecentDeploysView: View {
                     }
                 }
             }
+            workingNow
             // The overview heads today's section; without a deploy today it stands alone (when there is something to say).
             if !days.contains(where: { $0.label == .today }), !loading || !days.isEmpty, glanceWorth(days) {
                 Section { glance(days) } header: { Text(L("Today", "Heute")) }
@@ -199,6 +206,23 @@ struct RecentDeploysView: View {
     }
 
     // MARK: Today at a glance
+
+    /// Who is building what right now, from the lists read in this visit (a saved list may show a build long over).
+    @ViewBuilder private var workingNow: some View {
+        let sources: [(project: String, records: [DeployRecord])] = store.projects.filter { fresh.contains($0.key) }.map { (project: $0.shownName, records: read[$0.key] ?? []) }
+        let groups = TeamDaily.byStarter(RecentDeploys.running(sources, shown: { PrivacyMode.shownAuthor($0) }))
+        if !groups.isEmpty {
+            Section(L("Building now", "Baut gerade")) {
+                ForEach(groups, id: \.0) { starter, builds in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(starter == "?" ? L("Unknown", "Unbekannt") : starter).font(.headline)
+                        Text(builds.map(\.project).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
 
     private func glanceWorth(_ days: [DeployTimeline.Day]) -> Bool {
         let t = DeployTimeline.today(days)
@@ -306,7 +330,7 @@ struct RecentDeploysView: View {
                 if running >= RecentDeploys.parallel, let answer = await group.next() { take(answer); running -= 1 }
                 group.addTask { @MainActor in
                     var bad = false
-                    let r = await phone.history(p, quiet: true, failed: { bad = true })
+                    let r = await phone.history(p, quiet: true, failed: { _ in bad = true })
                     return (p, r, bad)
                 }
                 running += 1

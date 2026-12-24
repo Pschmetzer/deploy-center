@@ -223,7 +223,21 @@ actor LogoCache {
         return (data.isEmpty ? nil : data, false)
     }
 
+    /// The cache key of the repo owner's picture on GitHub, shown where the project's site has no icon.
+    nonisolated static func ownerKey(_ repo: String?) -> String? {
+        guard let repo, GitHost(repo: repo) == .github else { return nil }
+        let parts = GitHost.web(repo).split(separator: "/")   // "https:", "github.com", owner, name
+        guard parts.count >= 4, parts[2].allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return nil }
+        return "owner:" + parts[2].lowercased()
+    }
+
     private func fetch(_ domain: String) async -> (NSImage?, Data?, transient: Bool) {
+        if domain.hasPrefix("owner:") {
+            guard let url = URL(string: "https://github.com/\(domain.dropFirst(6)).png?size=128") else { return (nil, nil, false) }
+            let r = await get(url, limit: Self.iconLimit)
+            if let data = r.data, let img = NSImage(data: data), img.size.width > 0 { return (img, data, false) }
+            return (nil, nil, r.transient)
+        }
         guard let base = URL(string: "https://\(domain)/") else { return (nil, nil, false) }
         var candidates: [URL] = []
         let page = await get(base, limit: Self.pageLimit, cut: true)
@@ -269,6 +283,8 @@ struct Logo: View {
     let name: String
     /// Side of the tile; the main list uses 34, small lists (Daily Tasks) less.
     var size: CGFloat = 34
+    /// Its owner's picture stands in where the site has no icon.
+    var repo: String? = nil
     @State private var image: NSImage?
     /// Measured once when the logo arrives, not on every redraw.
     @State private var lightOnClear = false
@@ -287,8 +303,8 @@ struct Logo: View {
                     .background(RoundedRectangle(cornerRadius: 8).fill(lightOnClear ? Color(white: 0.18) : (scheme == .dark ? Color(white: 0.88) : Color.white)))
             } else {
                 RoundedRectangle(cornerRadius: 8).fill(color.gradient)
-                Text(String(name.prefix(1)).uppercased())
-                    .font(.system(size: size * 0.47, weight: .bold, design: .rounded))
+                Text(Self.initials(name))
+                    .font(.system(size: size * (Self.initials(name).count > 1 ? 0.38 : 0.47), weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
             }
         }
@@ -301,25 +317,36 @@ struct Logo: View {
                 Button(L("Reload icon", "Icon neu laden")) {
                     Task {
                         await LogoCache.shared.reload(domain)
-                        let img = await LogoCache.shared.image(for: domain)
-                        lightOnClear = img?.isLightOnClear ?? false
-                        image = img
+                        await show()
                     }
                 }
             }
         }
         // In demo mode no real logo, also not the one fetched before demo mode was switched on.
-        .task(id: demoMode || !loadLogos ? nil : domain) {
-            guard let domain, !demoMode, loadLogos else { image = nil; return }
-            let img = await LogoCache.shared.image(for: domain)
-            lightOnClear = img?.isLightOnClear ?? false
-            image = img
+        .task(id: demoMode || !loadLogos ? nil : "\(domain ?? "") \(repo ?? "")") {
+            guard !demoMode, loadLogos else { image = nil; return }
+            await show()
         }
     }
 
+    /// The site's icon, else its repo owner's picture.
+    private func show() async {
+        var img: NSImage?
+        if let domain { img = await LogoCache.shared.image(for: domain) }
+        if img == nil, let key = LogoCache.ownerKey(repo) { img = await LogoCache.shared.image(for: key) }
+        lightOnClear = img?.isLightOnClear ?? false
+        image = img
+    }
+
+    /// Up to two letters, one per word ("acme-web" → "AW"), so projects of one family do not all look alike.
+    nonisolated static func initials(_ name: String) -> String {
+        name.split(whereSeparator: { "-_. /".contains($0) }).prefix(2).compactMap(\.first).map { String($0).uppercased() }.joined()
+    }
+
+    /// Follows the order of the letters too: two names with the same letters get different colors more often.
     private var color: Color {
         let palette: [Color] = [.blue, .purple, .pink, .orange, .teal, .indigo, .green, .red, .mint, .cyan]
-        let sum = name.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
-        return palette[sum % palette.count]
+        let sum = name.unicodeScalars.reduce(0) { $0 &* 31 &+ Int($1.value) }
+        return palette[Int(sum.magnitude % UInt(palette.count))]
     }
 }

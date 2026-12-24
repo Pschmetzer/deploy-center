@@ -6,6 +6,16 @@ tests/cli-backlog-tests.sh deploys
 tests/cli-backlog-tests.sh lib/*
 tests/journal-archive-tests.sh deploys
 tests/journal-archive-tests.sh lib/*
+tests/cli-damaged-journal-tests.sh deploys
+tests/cli-damaged-journal-tests.sh lib/*
+tests/cli-honest-reports-tests.sh deploys
+tests/cli-honest-reports-tests.sh lib/*
+tests/cli-journal-prmerge-tests.sh deploys
+tests/cli-journal-prmerge-tests.sh lib/*
+tests/deploy-group-tests.sh deploys
+tests/deploy-group-tests.sh lib/*
+tests/sentry-verify-tests.sh deploys
+tests/sentry-verify-tests.sh lib/*
 tests/cli-deploy-safety-tests.sh deploys
 tests/cli-deploy-safety-tests.sh lib/*
 tests/cli-deploy-safety-tests.sh providers/*
@@ -393,22 +403,10 @@ tests/source-retry-tests.sh deploys
 tests/savings-tests.sh lib/*
 tests/savings-tests.sh providers/*
 tests/savings-tests.sh tests/fixtures/*
-tests/disk-archive-safety-tests.sh deploys
-tests/disk-archive-safety-tests.sh lib/*
-tests/disk-archive-safety-tests.sh providers/*
-tests/disk-archive-safety-tests.sh tests/fixtures/*
 tests/disk-archive-safety-tests.sh tests/cli/*
 tests/disk-archive-safety-tests.sh tests/providers/*
-tests/disk-trash-tests.sh deploys
-tests/disk-trash-tests.sh lib/*
-tests/disk-trash-tests.sh providers/*
-tests/disk-trash-tests.sh tests/fixtures/*
 tests/disk-trash-tests.sh tests/cli/*
 tests/disk-trash-tests.sh tests/providers/*
-tests/disk-worktree-tests.sh deploys
-tests/disk-worktree-tests.sh lib/*
-tests/disk-worktree-tests.sh providers/*
-tests/disk-worktree-tests.sh tests/fixtures/*
 tests/disk-worktree-tests.sh tests/cli/*
 tests/disk-worktree-tests.sh tests/providers/*
 tests/disk-bound-tests.sh deploys
@@ -533,6 +531,11 @@ tests/x-done-check-tests.sh lib/x-done-check.sh
 tests/x-effort-tests.sh lib/x-effort.sh
 tests/x-emergency-tests.sh lib/x-emergency.sh
 tests/x-backup-check-tests.sh lib/x-backup-check.sh
+tests/x-render-health-tests.sh lib/x-render-expiry.sh
+tests/x-render-health-tests.sh providers/render.sh
+tests/x-render-health-tests.sh lib/x-render-failures.sh
+tests/x-render-health-tests.sh lib/morning.sh
+tests/x-render-health-tests.sh lib/x-render-maintenance.sh
 tests/x-price-radar-tests.sh lib/x-price-radar.sh
 tests/x-price-radar-tests.sh lib/savings.sh
 tests/x-leak-check-tests.sh lib/x-leak-check.sh
@@ -540,7 +543,8 @@ tests/x-claude-md-tests.sh lib/x-claude-md.sh
 tests/x-ports-tests.sh lib/x-ports.sh
 tests/x-mail-check-tests.sh lib/x-mail-check.sh
 tests/x-memo-tests.sh lib/x-memo.sh
-tests/x-incident-timeline-tests.sh lib/x-incident.sh lib/x-memo.sh
+tests/x-incident-timeline-tests.sh lib/x-incident.sh
+tests/x-incident-timeline-tests.sh lib/x-memo.sh
 tests/x-new-deps-tests.sh lib/x-new-deps.sh
 tests/x-new-errors-tests.sh lib/x-new-errors.sh
 tests/x-on-this-day-tests.sh lib/x-on-this-day.sh
@@ -599,4 +603,9 @@ tests/json-schema-tests.sh providers/vercel.sh
 tests/json-schema-tests.sh docs/schema/*
 tests/json-schema-tests.sh docs/CLI.md
 tests/json-schema-tests.sh scripts/check-schema.py
-tests/cli-backlog-b-tests.sh lib/x-preflight.sh lib/x-provider-status.sh lib/x-session-actions.sh lib/x-settings.sh lib/x-redirect-check.sh lib/x-preview-links.sh
+tests/cli-backlog-b-tests.sh lib/x-preflight.sh
+tests/cli-backlog-b-tests.sh lib/x-provider-status.sh
+tests/cli-backlog-b-tests.sh lib/x-session-actions.sh
+tests/cli-backlog-b-tests.sh lib/x-settings.sh
+tests/cli-backlog-b-tests.sh lib/x-redirect-check.sh
+tests/cli-backlog-b-tests.sh lib/x-preview-links.sh

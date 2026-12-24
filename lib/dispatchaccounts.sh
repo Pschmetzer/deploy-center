@@ -17,6 +17,7 @@
 
 DISPATCH_OWN="$CONFIG_DIR/dispatch-own.json"
 DISPATCH_ACCTS=""   # dispatch_accounts of this run
+DISPATCH_REPO_WHY="GitHub did not hand out"   # the start failed for this repo only
 
 dispatch_start_dir() { printf '%s' "$CONFIG_DIR/cloud-start/repos"; }
 
@@ -89,12 +90,13 @@ dispatch_cli() {
   local r b out rc=0 bin t cleanenv=(-u ANTHROPIC_API_KEY) g=(-c credential.helper= -c 'credential.helper=!gh auth git-credential')
   bin="$(sc_claude_bin 2>/dev/null)"; [ -n "$bin" ] || { printf '403\t{}\n'; return 0; }
   r="$(dispatch_start_dir)"; mkdir -p "$r"
-  [ -d "$r/.git" ] || git init -q "$r" >/dev/null 2>&1 || { printf '403\t{}\n'; return 0; }
-  git -C "$r" remote set-url origin "https://github.com/$2.git" 2>/dev/null || git -C "$r" remote add origin "https://github.com/$2.git"
-  b="$(git_net -C "$r" "${g[@]}" ls-remote --symref origin HEAD 2>/dev/null | sed -n 's#^ref: refs/heads/\(.*\)[[:space:]]HEAD$#\1#p')" || b=""
-  [ -n "$b" ] || { printf 'offline\t{}\n'; return 0; }
-  git_net -C "$r" "${g[@]}" fetch -q --no-tags --depth 1 --filter=tree:0 origin "+refs/heads/$b:refs/remotes/origin/$b" >/dev/null 2>&1 \
-    && git -C "$r" update-ref "refs/heads/$b" "refs/remotes/origin/$b" && git -C "$r" symbolic-ref HEAD "refs/heads/$b" || { printf 'offline\t{}\n'; return 0; }
+  # New for every start: after the history of another repo the fetch of this one fails.
+  rm -rf "${r:?}/.git"
+  git init -q "$r" >/dev/null 2>&1 && git -C "$r" remote add origin "https://github.com/$2.git" || { printf '403\t{}\n'; return 0; }
+  b="$(DEPLOYS_GIT_NET_SECS=60 git_net -C "$r" "${g[@]}" ls-remote --symref origin HEAD 2>/dev/null | sed -n 's#^ref: refs/heads/\(.*\)[[:space:]]HEAD$#\1#p')" || b=""
+  [ -n "$b" ] || { printf 'repo\t{}\n'; return 0; }
+  DEPLOYS_GIT_NET_SECS=60 git_net -C "$r" "${g[@]}" fetch -q --no-tags --depth 1 --filter=tree:0 origin "+refs/heads/$b:refs/remotes/origin/$b" >/dev/null 2>&1 \
+    && git -C "$r" update-ref "refs/heads/$b" "refs/remotes/origin/$b" && git -C "$r" symbolic-ref HEAD "refs/heads/$b" || { printf 'repo\t{}\n'; return 0; }
   while IFS= read -r t; do [ -z "$t" ] || cleanenv+=(-u "$t"); done < <(build_secret_env)
   out="$(mktemp)"
   # It wants a terminal: script gives it one. Nobody answers a question there, the time limit ends it.
@@ -137,7 +139,9 @@ dispatch_own_run() {
     st="$(jq -c --arg b "$bid" 'del(.lastWhy) | .bundles = ((.bundles // []) | map(if .id == $b then .own = true else . end))' <<<"$st")"
     printf '%s\n' "$st" | dispatch_state_save
     if [ -z "$status" ]; then
-      dispatch_own_edit 'map(if .group == $g then .why = $w else . end)' --arg g "$(jq -r '.[0].group' <<<"$g")" --arg w "$why"; break
+      dispatch_own_edit 'map(if .group == $g then .why = $w else . end)' --arg g "$(jq -r '.[0].group' <<<"$g")" --arg w "$why"
+      # A repo that cannot be read holds up only its own tasks.
+      case "$why" in "$DISPATCH_REPO_WHY"*) continue ;; *) break ;; esac
     fi
     dispatch_own_edit 'map(select(.group != $g))' --arg g "$(jq -r '.[0].group' <<<"$g")"
   done < <(dispatch_own | jq -c 'group_by(.group) | sort_by(.[0].at) | .[]')

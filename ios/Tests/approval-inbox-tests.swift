@@ -45,6 +45,19 @@ func runApprovalInboxTests(fixtures: String) {
     check(ApprovalInbox.filtered(all, onlyMine: true, clients: ["north"]).map(\.waiting.pull.number) == [1, 3], "inbox filter: my clients and my teams")
     check(ApprovalInbox.filtered(all, onlyMine: true, clients: []).map(\.waiting.pull.number) == [3], "inbox filter: no client picked leaves the team requests")
 
+    // Age times risk: 10 h standard (10) < 4 h emergency (12) < 20 h standard (20); no time comes last.
+    func aged(_ n: Int, hours: Double?, _ cls: ChangeClass) -> ApprovalInbox.Entry {
+        var p = Approvals.PullRequest(repo: "acme/shop", number: n, author: "dev-two")
+        p.createdAt = hours.map { ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: 1_800_000_000 - $0 * 3600)) }
+        return .init(waiting: .init(pull: p, why: .named), changeClass: cls)
+    }
+    let waiting = [aged(1, hours: nil, .emergency), aged(2, hours: 10, .standard), aged(3, hours: 4, .emergency), aged(4, hours: 20, .standard)]
+    check(ApprovalInbox.sorted(waiting, now: Date(timeIntervalSince1970: 1_800_000_000)).map(\.waiting.pull.number) == [4, 3, 2, 1], "inbox order: age times risk, no time last")
+
+    let hidden = ApprovalInbox.text(all, hideNames: true, partial: false)
+    check(hidden.contains("4") && !hidden.contains("acme"), "inbox text: hidden names leave only the number")
+    check(ApprovalInbox.text(all, hideNames: false, partial: false).components(separatedBy: "\n").count == 5, "inbox text: a line each")
+
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("approvals-\(UUID().uuidString).json")
     let value = ApprovalCount(count: 2, at: Date(timeIntervalSince1970: 1_800_000_000))
     ApprovalCount.write(value, to: url)

@@ -1,0 +1,1 @@
+- Figures: failed pull request merges no longer count as failed deploys, the month estimate no longer skips today or unread billing days (which the costs sheet now names), a page that could not be measured is named instead of sized, and disk totals say when they are only a floor.

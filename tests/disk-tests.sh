@@ -46,7 +46,10 @@ calm_ps() { printf '#!/bin/bash\n/bin/ps "$@" | grep -vE "xcodebuild|swift-build
 calm_ps
 printf '#!/bin/bash\necho "notify $*" >> "%s"\n' "$calls" > "$tmp/bin/notify"; chmod +x "$tmp/bin/notify"
 cli() { env DEPLOYS_JOURNAL="$tmp/journal.jsonl" bash ./deploys "$@"; }
-fill() { mkdir -p "$1"; dd if=/dev/zero of="$1/blob" bs=1024 count="$2" 2>/dev/null; }
+# <kb> of zeros, at least, in few large writes: written in 1 KB blocks, APFS keeps up to 15 % of extra blocks for a
+# while (du says more, then less), and the map's "unchanged" and "grew by" checks fail.
+zeros() { if [ "$2" -ge 1024 ]; then dd if=/dev/zero of="$1" bs=1048576 count=$(( ($2 + 1023) / 1024 )) 2>/dev/null; else dd if=/dev/zero of="$1" bs=$(( $2 * 1024 )) count=1 2>/dev/null; fi; }
+fill() { mkdir -p "$1"; zeros "$1/blob" "$2"; }
 
 # A made-up home: caches, models, transcripts, the Trash, old and new DerivedData.
 fill "$HOME/.npm/_cacache" 2048
@@ -358,7 +361,7 @@ expect "tick: with the map fresh, large files and apps in the background" "$(jq 
 
 unset DEPLOYS_DISK_BG
 # Growth: the previous map stays; each node gets deltaKB against it, new nodes null.
-dd if=/dev/zero of="$M/proj/node_modules/more" bs=1024 count=200000 2>/dev/null; fill "$M/new/big" 600000
+zeros "$M/proj/node_modules/more" 200000; fill "$M/new/big" 600000
 out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
 expect "growth: previous map kept" "$(jq -r .time "$D/map.prev.json")" "$t1"
 expect "growth: prevTime" "$(echo "$out" | jq -r .prevTime)" "$t1"
@@ -1033,6 +1036,15 @@ expect "idle apply: red refused" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply ke
 expect "idle apply: yellow needs --include-yellow" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply clip-render --yes 2>&1 | grep -c include-yellow)" 1
 DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply lora-alpha >/dev/null 2>&1
 expect "idle apply: without --yes nothing moves" "$(ls "$IC/lora-alpha" | wc -l | tr -d ' ')" 5
+# A process that works in the folder (its own directory, or a file of it in its arguments) keeps all of it.
+cp "$tmp/bin/lsof" "$tmp/lsof.idle"; ic="$(cd "$IC" && pwd -P)"
+in_use() { echo "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply lora-alpha --yes 2>&1 | grep -c 'A process works in') $(ls "$IC/lora-alpha" | wc -l | tr -d ' ')"; }
+printf '#!/bin/bash\necho p1\necho "n%s/lora-alpha"\n' "$ic" > "$tmp/bin/lsof"
+expect "idle apply: a folder a process runs in is refused" "$(in_use)" "1 5"
+cp "$tmp/lsof.idle" "$tmp/bin/lsof"
+printf '#!/bin/bash\necho "python3 %s/lora-alpha/serve.py"\n' "$ic" > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
+expect "idle apply: a folder a process names is refused" "$(in_use)" "1 5"
+calm_ps
 res="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle apply "$IC/lora-alpha" --yes --json)"
 expect "idle apply: result" "$(echo "$res" | jq -c '{moved, count, failed}')" '{"moved":true,"count":3,"failed":0}'
 expect "idle apply: only the planned paths left" "$(ls "$IC/lora-alpha" | tr '\n' ' ')" "config.yaml demo.safetensors "

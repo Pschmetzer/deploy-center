@@ -26,8 +26,11 @@ extension PhoneStore {
         let sorted = rows.sorted { (order[$0.status] ?? order.count, -$0.prs, $0.name) < (order[$1.status] ?? order.count, -$1.prs, $1.name) }
         // The saving is the Mac app's figure (handed over with the keys, a month's worth); without it the widget hides the line (IDEEN-12 C37).
         let saving: DeploySnapshot.Saving? = {
-            guard !demo, !ignoreLink, let m = linked?.savingPerMonth, m > 0 else { return nil }
-            return .init(before: m / 30, after: 0)
+            guard !demo, !ignoreLink, ManagedConfig.current.costs(user: true) else { return nil }
+            let m = max(0, linked?.savingPerMonth ?? 0)
+            let total = feed?.savings.flatMap { $0.complete == true && ($0.usd ?? 0) >= 1 ? $0.usd : nil }
+            guard m > 0 || total != nil else { return nil }
+            return .init(before: m / 30, after: 0, total: total, since: feed?.savings?.since)
         }()
         let byPlatform = DeploySnapshot.platformCounts(rows) { name in
             let mine = projects.filter { $0.provider.rawValue == name }
@@ -41,7 +44,11 @@ extension PhoneStore {
                               catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue, unknown: $0.unknown ? true : nil) },
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max(), macState: macState, total: rows.count)
         snap.role = Roles.current().role.rawValue    // the widget shows a lock where this role does not deploy
-        snap.unknownOn = projects.filter(\.unknown).map(\.provider.rawValue)
+        snap.readsInBackground = !demo && Keychain.mayRead(inBackground: true)
+        let unread = stale.filter { host in !projects.contains { $0.provider == host } }.map(\.rawValue).sorted()
+        snap.unread = unread.isEmpty ? nil : unread
+        snap.unknownOn = projects.filter(\.unknown).map(\.provider.rawValue) + unread
+        snap.autopilot = demo || ignoreLink ? nil : autopilot?.autopilot    // the "Speed mode" control
         // Every row, so the filtered widget finds any project; only a very long list is cut.
         return snap.capped() ?? snap
     }
@@ -54,12 +61,16 @@ extension PhoneStore {
     }
 
     /// Only the Mac's state is new and the list stays as it is: that part of the written snapshot changes, and only the
-    /// "Mac" widget loads again.
+    /// "Mac" widget and the "Speed mode" control load again.
     func writeMacState() {
-        guard !demo, let url = DeploySnapshot.groupURL, var snap = DeploySnapshot.read(url), !snap.demo, snap.macState != macState else { return }
+        let pilot = ignoreLink ? nil : autopilot?.autopilot
+        guard !demo, let url = DeploySnapshot.groupURL, var snap = DeploySnapshot.read(url), !snap.demo,
+              snap.macState != macState || snap.autopilot != pilot else { return }
         snap.macState = macState
+        snap.autopilot = pilot
         Self.writeSnapshotFile(snap, to: url)
         WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macStateKind)
+        if #available(iOS 18, *) { ControlCenter.shared.reloadControls(ofKind: DeploySnapshot.speedStateControlKind) }
     }
 
     private static func writeSnapshotFile(_ snap: DeploySnapshot, to url: URL) {

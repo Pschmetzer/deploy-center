@@ -98,6 +98,8 @@
 	<string>acme/deploy-rules</string>
 	<key>timeZone</key>
 	<string>Europe/Berlin</string>
+	<key>typeToConfirm</key>
+	<true/>
 	<key>undoWindowMinSeconds</key>
 	<integer>5</integer>
 	<key>vercelTeamIds</key>

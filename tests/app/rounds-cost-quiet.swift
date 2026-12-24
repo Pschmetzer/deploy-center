@@ -131,6 +131,12 @@ import AppKit
         expect("digest: a cleanup is no deploy", WeekDigest.make([tidy], now: t0).isEmpty, true)
         expect("digest: markdown masks names and scrubs", WeekDigest.make(list, now: t0).markdown(mask: { "X-" + $0 }, scrub: { $0.replacingOccurrences(of: "error", with: "###") }).contains("X-a: Build ###"), true)
 
+        var shipped = e(0.2, "a", "live"), again = e(1, "a", "live")
+        shipped.prs = [ShippedPR(n: 7, title: "Faster checkout")]; again.prs = shipped.prs
+        let s = WeekDigest.make([shipped, again], now: t0)
+        expect("digest: what went live, each PR once", s.shipped.map(\.id), ["a#7"])
+        expect("digest: markdown lists it", s.markdown().contains("- a: #7 Faster checkout"), true)
+
         var waiting = Item(id: "1", name: "shop", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
         waiting.changed = true; waiting.pendingCommits = 2; waiting.headMsg = "Fix cart"; waiting.headSha = "abcdef1234"
         expect("copy: waiting commits", Row.waitingCopy(waiting)?.contains("abcdef1 Fix cart") ?? false, true)

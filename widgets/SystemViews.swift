@@ -2,6 +2,9 @@
 
 import SwiftUI
 import WidgetKit
+#if os(iOS)
+import AppIntents
+#endif
 
 struct SmallView: View {
     let snap: DeploySnapshot
@@ -69,10 +72,18 @@ struct ListView: View {
                          : snap.failed > 0 ? w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
                          : snap.failureLine(stale: snap.isStale(at: date)))
                         .font(.callout).foregroundStyle(.secondary)
-                    // Old data (iPhone only, see isStale): the app reads the list again.
-                    if snap.isStale(at: date), let url = URL(string: "deploycenter://reload") {
-                        Link(destination: url) { Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold)) }
+                    // Old data (iPhone only, see isStale): the app reads the list again, in the background where its keys
+                    // may be read there, else in front.
+                    #if os(iOS)
+                    if snap.isStale(at: date) {
+                        let check = Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold))
+                        if snap.readsInBackground == true {
+                            Button(intent: ReloadListIntent()) { check }
+                        } else if let url = URL(string: "deploycenter://reload") {
+                            Link(destination: url) { check }
+                        }
                     }
+                    #endif
                     Spacer()
                 } else {
                     ForEach(snap.projects.prefix(rows)) { p in
@@ -155,7 +166,7 @@ struct ProjectRow: View {
     private var detail: String {
         switch p.status {
         case .building: return w("building · \(p.platform)", "baut · \(p.platform)")
-        case .failed: return w("failed · \(p.platform)", "fehlgeschlagen · \(p.platform)") + (p.autofix == true ? w(" · autofix is on it", " · Autofix ist dran") : "")
+        case .failed: return w("failed · \(p.platform)", "fehlgeschlagen · \(p.platform)") + (p.autofix == true ? w(" · autofix is on it", " · Autofix ist dran") : "") + (p.owner.map { " · " + $0 } ?? "")
         case .waiting:
             let prs = p.prs > 0 ? w.n(p.prs, ("PR", "PR"), ("PRs", "PRs")) + " · " : ""
             // A waiting row with 0 commits means the count is unknown (e.g. rewritten history).
@@ -177,7 +188,7 @@ struct AccessoryView: View {
             // Old data is marked: a clock instead of the state, "old" in the texts.
             let stale = s.isStale(at: date)
             let age = stale ? w(" · old", " · alt") : ""
-            let spoken = s.spoken(w, at: date) + (stale ? w(" Out of date.", " Veraltet.") : "")
+            let spoken = s.spoken(w, at: date)
             switch family {
             case .accessoryCircular:
                 ZStack {

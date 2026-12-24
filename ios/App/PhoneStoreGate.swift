@@ -255,9 +255,11 @@ extension PhoneStore {
 
     /// When the deploy question opens: the same gate, so a deploy that will be refused shows its lock before the tap and
     /// nobody is asked for Face ID for it. Writes nothing to the audit log; the tap runs the gate again.
-    func precheckDeploy(_ p: PhoneProject) async {
+    func precheckDeploy(_ p: PhoneProject, checkLog: Bool = true) async {
         guard !demo, !offline, running[p.key] == nil else { return }
-        let o = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha, checkLog: true)
+        let o = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha, checkLog: checkLog)
+        // The detail was left meanwhile: a read cut off by that must not leave a lock behind.
+        guard !Task.isCancelled else { return }
         gateLocks[p.key] = o.allowed ? nil : o
     }
 }

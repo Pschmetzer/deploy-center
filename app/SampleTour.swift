@@ -100,7 +100,7 @@ struct SampleTourView: View {
                 guide(L("Connect a host", "Einen Host verbinden"),
                       L("Deploy Center reads your projects with the logins you already have: the Vercel CLI, a Render API key in the keychain, and GitHub's gh for the commits. Netlify, Cloudflare and others come as providers.",
                         "Deploy Center liest deine Projekte mit den Logins, die du schon hast: die Vercel-CLI, ein Render-API-Key im Schlüsselbund und GitHubs gh für die Commits. Netlify, Cloudflare und andere kommen als Provider dazu."))
-                Button(L("Open Settings → Platforms", "Einstellungen → Plattformen öffnen")) { store.openSettings(.platforms) }
+                Button(L("Open \(SettingsTab.platforms.path)", "\(SettingsTab.platforms.path) öffnen")) { store.openSettings(.platforms) }
             case 2:
                 guide(L("Find your projects", "Deine Projekte finden"),
                       L("Once connected, every project of the account shows up in the main window, with its repo and the commit that is live. Nothing is changed by reading them. The list on the right is what it looks like, with made-up projects.",

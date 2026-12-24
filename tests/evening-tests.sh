@@ -102,6 +102,12 @@ expect "schedule status: on at 20:00" "$(ev status 2>&1)" "on, every day at 20:0
 ev on 19:30 >/dev/null 2>&1
 expect "schedule: the time can be set" "$(ev status --json 2>/dev/null | jq -c .)" '{"scheduled":true,"at":"19:30"}'
 expect "jobs: evening is listed and on" "$(PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" env -u DEPLOYS_LIB bash ./deploys jobs --json | jq -r '.[] | select(.name == "evening") | .enabled')" "true"
+jlog="$(sed -n 's|.*<key>StandardOutPath</key><string>\([^<]*\)</string>.*|\1|p' "$plist" | head -n 1)"
+case "$jlog" in "$tmp"/*)
+  mkdir -p "$(dirname "$jlog")"; printf 'starting\nreport written\n\n' > "$jlog"
+  expect "jobs: the last line of the log says what it did" "$(PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" env -u DEPLOYS_LIB bash ./deploys jobs --json | jq -r '.[] | select(.name == "evening") | .lastLine')" "report written" ;;
+*) echo "FAIL jobs: the evening log is outside the test folder: $jlog"; fails=$((fails+1)) ;;
+esac
 rc=0; ev on 25:00 >/dev/null 2>&1 || rc=$?
 expect "schedule: a bad time is refused" "$rc" "1"
 ev off >/dev/null 2>&1

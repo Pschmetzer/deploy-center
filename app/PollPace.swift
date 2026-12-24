@@ -57,6 +57,18 @@ extension Store {
         return Self.refreshMinutes(base: refreshMinutes, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
                                    onBattery: PollPace.onBattery, background: !NSApp.isActive, overloaded: PollPace.overloaded, budgetLow: budgetLow)
     }
+    /// "Saving energy: reload every 30 min (on battery)" while the lists are read less often than set; nil otherwise.
+    var saverNote: String? {
+        let m = effectiveRefreshMinutes
+        guard m > refreshMinutes else { return nil }
+        var why: [String] = []
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { why.append(L("Low Power Mode", "Stromsparmodus")) }
+        if PollPace.onBattery && !NSApp.isActive { why.append(L("on battery", "im Akkubetrieb")) }
+        if PollPace.overloaded { why.append(L("the Mac is busy", "der Mac ist ausgelastet")) }
+        if let b = githubBudget, b.limit > 0, Double(b.remaining) < Double(b.limit) * 0.1 { why.append(L("little GitHub budget left", "wenig GitHub-Budget übrig")) }
+        let reason = why.isEmpty ? "" : " (" + why.joined(separator: ", ") + ")"
+        return L("Reloading less often: every \(m) min", "Lädt seltener: alle \(m) Min.") + reason
+    }
     /// Doubled in Low Power Mode, on battery while the app is in the background, while the Mac is overloaded (the load
     /// brake is red) and while less than a tenth of GitHub's hourly budget is left; at most four times the setting.
     nonisolated static func refreshMinutes(base: Int, lowPower: Bool, onBattery: Bool, background: Bool, overloaded: Bool, budgetLow: Bool) -> Int {

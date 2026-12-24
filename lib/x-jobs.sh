@@ -68,18 +68,22 @@ jobs_on() {
   esac
 }
 
-# jobs_log <label>: "<mtime>\t<last Error: line>" of the job's log (both empty without one).
+# jobs_log <label>: "<mtime>\t<last Error: line>\t<last line>" of the job's log (all empty without one).
 jobs_log() {
-  local p log t="" e=""
-  case "$1" in cfg:*) printf '\t'; return 0 ;; esac
+  local p log t="" e="" l=""
+  case "$1" in cfg:*) printf '\t\t'; return 0 ;; esac
   p="$(job_plist "$1")"
   [ ! -f "$p" ] || log="$(sed -n 's|.*<key>StandardOutPath</key><string>\([^<]*\)</string>.*|\1|p' "$p" | head -n 1)"
   if [ -n "${log:-}" ] && [ -s "$log" ]; then
     t="$(stat -c %Y "$log" 2>/dev/null || stat -f %m "$log" 2>/dev/null)" || t=""
     e="$(tail -n 40 "$log" 2>/dev/null | grep '^Error:' | tail -n 1 | tr -d '\000-\010\013-\037' | tr '\t' ' ' | cut -c1-200)" || e=""
     [ -z "$e" ] || ! declare -F af_mask >/dev/null || e="$(printf '%s\n' "$e" | af_mask)"
+    # What it last did: without the masker, nothing is quoted from the log.
+    if declare -F af_mask >/dev/null; then
+      l="$(tail -n 40 "$log" 2>/dev/null | grep '[^[:space:]]' | tail -n 1 | tr -d '\000-\010\013-\037' | tr '\t' ' ' | cut -c1-200 | af_mask)" || l=""
+    fi
   fi
-  printf '%s\t%s' "$t" "$e"
+  printf '%s\t%s\t%s' "$t" "$e" "$l"
 }
 
 jobs_json() {
@@ -90,7 +94,7 @@ jobs_json() {
       "$(jobs_on "$label" && echo true || echo false)" "$(jobs_log "$label")"
   done < <(jobs_rows) | jq -cRn '[inputs | split("\t") | {name:.[0], enabled:(.[6] == "true"), deploys:(.[2] == "d"), merges:(.[2] == "m"), what:.[5],
       on:("deploys " + .[3]), off:("deploys " + .[4]), label:(if (.[1] | startswith("cfg:")) then null else .[1] end),
-      lastOutput:(if (.[7] // "") == "" then null else (.[7] | tonumber) end), lastError:(if (.[8] // "") == "" then null else .[8] end)}]'
+      lastOutput:(if (.[7] // "") == "" then null else (.[7] | tonumber) end), lastError:(if (.[8] // "") == "" then null else .[8] end), lastLine:(if (.[9] // "") == "" then null else .[9] end)}]'
 }
 
 x_jobs_main() {

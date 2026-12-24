@@ -13,8 +13,8 @@
 
 # prompt_from <now> <hours> <window JSON> <observer true|false> <speed true|false>: stdin is the journal. Pure.
 prompt_from() {
-  jq -cRs --argjson now "$1" --argjson h "$2" --argjson w "$3" --argjson obs "$4" --argjson sp "$5" '
-    [ split("\n")[] | fromjson? | select(type == "object" and (.name // "") != "")
+  jq -cRs --argjson now "$1" --argjson h "$2" --argjson w "$3" --argjson obs "$4" --argjson sp "$5" "$PRMERGE_JQ"'
+    [ split("\n")[] | fromjson? | select(type == "object" and (.name // "") != "") | select(prmerge_failed | not)
       | select((.result // "") | IN("started", "failed", "live", "ready", "deployed", "rolled-back", "rollback"))
       | . + {ts: ((.t // .at // 0) | if type == "number" then . else (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601? // 0) end)} ]
     | group_by([.platform, .name]) | map(max_by(.ts))

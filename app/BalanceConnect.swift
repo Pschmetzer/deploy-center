@@ -234,7 +234,7 @@ enum BillingPage {
             let problem: BillingPage.Problem = at?.host != url.host || BillingPage.isSignIn(at?.path ?? "") ? .signedOut : .unreadable
             if problems[e.id] == nil {
                 Notify.remind(L("Credit is no longer read", "Guthaben wird nicht mehr gelesen"),
-                              L("\(e.label): connect it again in Settings → Costs.", "\(e.label): in Einstellungen → Kosten neu verbinden."), id: "balance-\(e.id)", failed: true)
+                              L("\(e.label): connect it again in \(SettingsTab.costs.path).", "\(e.label): in \(SettingsTab.costs.path) neu verbinden."), id: "balance-\(e.id)", failed: true)
             }
             problems[e.id] = problem
         }

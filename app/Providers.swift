@@ -351,7 +351,7 @@ func usd0(_ v: Double) -> String { uiMoney(v, digits: 0) }
 
 extension Store {
     /// The providers the window shows, in the script's order.
-    var enabledProviders: [ProviderInfo] { ProviderInfo.enabled(providers) }
+    var enabledProviders: [ProviderInfo] { TabOrder.apply(ProviderInfo.enabled(providers)) }
     func isEnabled(_ p: Platform) -> Bool { enabledProviders.contains { $0.id == p.cli } }
     func provider(_ p: Platform) -> ProviderInfo? { providers.first { $0.id == p.cli } }
     /// Failed last deploys among the shown rows: title, chip, speech and repo header count alike.
