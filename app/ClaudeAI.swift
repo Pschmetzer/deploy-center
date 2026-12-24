@@ -75,12 +75,17 @@ enum ClaudeAI {
 
     enum Ask: Identifiable, Equatable {
         case explain, notes(String), ship
-        var id: String { switch self { case .explain: return "explain"; case .notes(let l): return "notes-\(l)"; case .ship: return "ship" } }
+        /// Your own question about the project (`deploys ai ask`); empty = the sheet waits for it to be typed.
+        case question(String)
+        var id: String { switch self { case .explain: return "explain"; case .notes(let l): return "notes-\(l)"; case .ship: return "ship"; case .question(let q): return "question-\(q)" } }
+        /// Longest question the script takes.
+        static let maxQuestion = 2000
         var title: String {
             switch self {
             case .explain: return L("Explain this failure", "Diesen Fehler erklären")
             case .notes: return L("Release notes for humans", "Release-Notes für Menschen")
             case .ship: return L("Is this safe to ship?", "Kann das live gehen?")
+            case .question: return L("Ask your own question", "Eigene Frage stellen")
             }
         }
         /// The script call, without the project: `deploys ai <what> <project> --json …`.
@@ -89,6 +94,7 @@ enum ClaudeAI {
             case .explain: return ["ai", "explain", project, "--json"]
             case .notes(let lang): return ["ai", "notes", project, "--json", "--lang", lang]
             case .ship: return ["ai", "ship", project, "--json"]
+            case .question(let q): return ["ai", "ask", project, "--json", "--question", q]
             }
         }
     }
@@ -181,6 +187,7 @@ struct ClaudeAISettings: View {
     let items: [Item]
     /// Read so the output redraws at once when demo mode is switched (⇧⌘D).
     @AppStorage("demoMode") private var demoMode = false
+    @AppStorage(ShipVerdict.autoKey) private var autoVerdict = false
     init(status: ClaudeAIStatus? = nil, items: [Item] = []) { _status = State(initialValue: status); self.items = items }
     @State private var key = ""
     @State private var cap = ""
@@ -233,6 +240,13 @@ struct ClaudeAISettings: View {
                     Picker(L("Model", "Modell"), selection: Binding(get: { s.model }, set: { m in Task { await run(["ai", "model", m]) } })) {
                         ForEach(s.models, id: \.self) { Text(ClaudeAI.modelName($0)).tag($0) }
                     }
+                    Text(L("Each question uses a model of its own: the small one explains a failed build, the large one judges whether something can go live. This picker is the model for everything else and, once chosen, for all questions; in Terminal: deploys ai model <question> <model|auto>.",
+                           "Jede Frage hat ihr eigenes Modell: das kleine erklärt einen fehlgeschlagenen Build, das große urteilt, ob etwas live gehen kann. Die Auswahl hier gilt für alles andere und, einmal gewählt, für alle Fragen; im Terminal: deploys ai model <Frage> <Modell|auto>."))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Toggle(L("Check critical projects before going live", "Kritische Projekte vor dem Live-Schalten prüfen"), isOn: $autoVerdict)
+                    Text(L("For a project marked critical, the \"Put this live now?\" question asks Claude \"Is this safe to ship?\" and shows a traffic light. It never stops a deploy and uses tokens each time the question opens.",
+                           "Bei einem als kritisch markierten Projekt fragt der Dialog „Jetzt live schalten?“ Claude „Kann das live gehen?“ und zeigt eine Ampel. Er hält nie einen Deploy auf und braucht jedes Mal Tokens, wenn er sich öffnet."))
+                        .font(.caption).foregroundStyle(.secondary)
                     HStack {
                         TextField(L("Monthly cap (tokens)", "Monatslimit (Tokens)"), text: $cap, prompt: Text("\(s.cap)"))
                             .onSubmit { Task { await saveCap() } }
@@ -376,6 +390,9 @@ struct ClaudeMenu: View {
                             Button(ClaudeAI.Ask.notes(isGerman ? "de" : "en").title) { asking = .notes(isGerman ? "de" : "en") }
                             Button(ClaudeAI.Ask.ship.title) { asking = .ship }
                         }
+                        if waiting || ClaudeAI.isFailed(item) {
+                            Button(ClaudeAI.Ask.question("").title + " …") { asking = .question("") }
+                        }
                     }
                     if canFix {
                         if canAsk { Divider() }
@@ -415,6 +432,8 @@ struct ClaudeAnswerSheet: View {
     @State private var answer: ClaudeAnswer?
     @State private var error: String?
     @State private var attempt = 0
+    /// The text field for your own question; sent with Return or "Ask".
+    @State private var draft = ""
     /// Hands this failed build to Autofix (`Store.fixWithClaude`); nil when Autofix cannot take it.
     let onAutofix: (() -> Void)?
     /// `answer` is given only by tests and screenshots.
@@ -423,6 +442,12 @@ struct ClaudeAnswerSheet: View {
         _answer = State(initialValue: answer); preset = answer != nil
     }
     private let preset: Bool
+
+    private var typedQuestion: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSend: Bool { !typedQuestion.isEmpty && typedQuestion.count <= ClaudeAI.Ask.maxQuestion }
+    /// Waiting for the question to be typed: nothing is asked yet.
+    private var awaitingQuestion: Bool { if case .question(let q) = ask { return q.isEmpty }; return false }
+    private func send() { if canSend { ask = .question(typedQuestion); error = nil } }
 
     private var lang: String { if case .notes(let l) = ask { return l }; return "en" }
 
@@ -441,7 +466,11 @@ struct ClaudeAnswerSheet: View {
                 }
             }
             Group {
-                if let answer {
+                if awaitingQuestion {
+                    Text(L("Ask anything about this project, for example: Why was the build slower yesterday? Claude gets the same masked facts, commits and build log as for the fixed questions.",
+                           "Frag etwas zu diesem Projekt, zum Beispiel: Warum war der Build gestern langsamer? Claude bekommt dieselben maskierten Fakten, Commits und Build-Logs wie bei den festen Fragen."))
+                        .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                } else if let answer {
                     // Markdown as it is meant (lists, bold, code); "Copy" still copies the raw text.
                     ScrollView {
                         MarkdownText(text: Demo.scrub(answer.text, items: [item])).frame(maxWidth: .infinity, alignment: .leading)
@@ -464,6 +493,19 @@ struct ClaudeAnswerSheet: View {
                 }
             }
             .frame(minHeight: 120, maxHeight: .infinity, alignment: .topLeading)
+            if case .question = ask {
+                HStack {
+                    TextField(L("Your question", "Deine Frage"), text: $draft)
+                        .textFieldStyle(.roundedBorder).onSubmit { send() }
+                        .accessibilityLabel(L("Your question about this project", "Deine Frage zu diesem Projekt"))
+                    Button(L("Ask", "Fragen")) { send() }.disabled(!canSend)
+                        .help(L("Asks Claude with your key and costs tokens", "Fragt Claude mit deinem Schlüssel und kostet Tokens"))
+                }
+                if typedQuestion.count > ClaudeAI.Ask.maxQuestion {
+                    Text(L("The question is longer than \(ClaudeAI.Ask.maxQuestion) characters.", "Die Frage ist länger als \(ClaudeAI.Ask.maxQuestion) Zeichen."))
+                        .font(.caption).foregroundStyle(.red)
+                }
+            }
             if let answer {
                 Text(L("\(ClaudeAI.modelName(answer.model)) · \(uiInt(answer.tokens)) tokens · \(uiInt(answer.used)) of \(uiInt(answer.cap)) this month",
                        "\(ClaudeAI.modelName(answer.model)) · \(uiInt(answer.tokens)) Tokens · \(uiInt(answer.used)) von \(uiInt(answer.cap)) diesen Monat"))
@@ -491,6 +533,7 @@ struct ClaudeAnswerSheet: View {
         .task(id: "\(ask.id)|\(attempt)") {
             if preset { return }
             answer = nil; error = nil
+            if awaitingQuestion { return }
             // The same question about the same build is answered from the cache (no tokens);
             // "Ask again" / "Try again" asks anew and keeps the new answer.
             let version = item.latestSha ?? item.headSha ?? ""

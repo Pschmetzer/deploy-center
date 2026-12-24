@@ -1354,7 +1354,19 @@ expect "ai: no key, no call" "$(echo "$out" | grep -c 'No Anthropic API key'):$r
 : > "$CALLS"
 expect "ai verify: a free models lookup" "$(env -u DEPLOYS_LIB AISTUB=models PATH="$ai/bin:$PATH" ANTHROPIC_API_KEY=sk-ant-x NO_COLOR=1 ./deploys ai verify 2>&1; grep -c 'argv .*-X GET .*/models/claude-haiku-5-5' "$CALLS")" $'The key works, claude-haiku-5-5 is available.\n1'
 expect "ai model: only known models" "$(cli ai model gpt-x | grep -c 'Choose one of'):$(cli ai model claude-sonnet-5-5)" "1:Claude model set to claude-sonnet-5-5"
-rm -f "$DEPLOYS_CONFIG/ai-model"
+rm -f "$DEPLOYS_CONFIG/ai-model" "$DEPLOYS_CONFIG/ai-model-"*
+# A model for each question: the small one explains, the large one judges "ship"; a choice wins.
+airun ai_run explain web >/dev/null; m1="$(jq -r .model "$AIBODY")"
+airun ai_run ship web >/dev/null; m2="$(jq -r .model "$AIBODY")"
+expect "ai: explain asks the small model, ship the large one" "$m1:$m2" "claude-haiku-5-5:claude-opus-5-5"
+expect "ai model <question> <id>: its own model" "$(cli ai model ship claude-sonnet-5-5)" "Claude model for ship set to claude-sonnet-5-5"
+airun ai_run ship web >/dev/null
+expect "ai: a question's own model wins" "$(jq -r .model "$AIBODY")" "claude-sonnet-5-5"
+echo claude-opus-5-5 > "$DEPLOYS_CONFIG/ai-model"; airun ai_run explain web >/dev/null
+expect "ai: one model chosen for everything holds for explain too" "$(jq -r .model "$AIBODY")" "claude-opus-5-5"
+expect "ai model <question> auto: back to the default" "$(cli ai model ship auto | grep -c 'automatic'):$(rm -f "$DEPLOYS_CONFIG/ai-model"; cli ai model ship auto >/dev/null; cli ai model --json | jq -r '.questions | "\(.explain) \(.ship)"')" "1:claude-haiku-5-5 claude-opus-5-5"
+expect "ai model: an unknown question or model is refused" "$(cli ai model nope claude-haiku-5-5 2>&1 | grep -c 'Choose a question'):$(cli ai model ship gpt-x 2>&1 | grep -c 'Choose one of')" "1:1"
+rm -f "$DEPLOYS_CONFIG/ai-model" "$DEPLOYS_CONFIG/ai-model-"*
 # The whole command as the app runs it: real lookups (stand-ins for vercel, gh, Render), --json kept.
 fresh; export RENDER_API_KEY=rnd_test
 expect "ai ship (whole command): --json answer for a Vercel project" \
