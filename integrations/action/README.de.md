@@ -23,8 +23,8 @@ deployen (Input `repo`), nicht für jedes Projekt, das die Tokens sehen.
 Hefte die Action an einen vollständigen Commit-SHA oder einen Release-Tag, nicht an `main`. Tags bis `v0.9.1` haben die Inputs
 `repo`, `only`, `exclude`, `dry-run` und `setup` noch nicht: Dort startet `deploy: true` jedes geänderte Projekt, das die Tokens
 sehen. Die Action bekommt deine Tokens für Vercel und Render, und ein Branch führt aus, was als Nächstes darauf gepusht wird.
-Dependabot oder Renovate können den Tag aktuell halten. Gib dem Job ein `timeout-minutes`: Mit einem falschen Render-Key kommt die
-CLI derzeit nicht zurück.
+Dependabot oder Renovate können den Tag aktuell halten. Gib dem Job ein `timeout-minutes`: Ein falscher Render-Key schlägt nach kurzer
+Zeit mit 401 oder 403 fehl, das Zeitlimit fängt einen Host ab, der nicht antwortet.
 
 | Input | Standard | |
 |---|---|---|

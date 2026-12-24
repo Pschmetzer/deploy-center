@@ -24,7 +24,7 @@ Pin the action to a full commit SHA or a release tag, not to `main`. Tags up to 
 have the inputs `repo`, `only`, `exclude`, `dry-run` and `setup` yet: there `deploy: true` starts
 every changed project the tokens can see. The action gets your Vercel and Render tokens, and a
 branch runs whatever is pushed to it next. Dependabot or
-Renovate can keep the tag current. Give the job a `timeout-minutes`: with a wrong Render key the CLI currently does not come back.
+Renovate can keep the tag current. Give the job a `timeout-minutes`: a wrong Render key fails after a short while with 401 or 403, and the timeout covers a host that does not answer.
 
 | Input | Default | |
 |---|---|---|
