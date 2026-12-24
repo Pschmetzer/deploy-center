@@ -212,20 +212,26 @@ final class DiskMapModel: ObservableObject {
     /// Moves a folder to the Trash (never deletes it) and takes it and what lies inside it off the map.
     /// The last move to the Trash, to put it back from the banner: where it was, where it is, what left the map.
     struct Undo { let original: URL; let trashed: URL; let node: DiskMap.Node; let removed: [DiskMap.Node] }
-    @Published var undo: Undo?
+    /// Every move since the banner was closed, oldest first.
+    @Published var undo: [Undo] = []
     @Published var done: String?
 
     func undoRecycle() {
-        guard let u = undo else { return }
-        do {
-            try FileManager.default.moveItem(at: u.trashed, to: u.original)
-            if let nodes = map?.nodes { map?.nodes = DiskMap.restoring(u.node, u.removed, in: nodes) }
-            undo = nil
-            done = L("Put back: ", "Zurückgelegt: ") + DiskMapText.short(u.original.path)
+        guard !undo.isEmpty else { return }
+        var back: [URL] = []
+        for u in undo.reversed() {
+            do {
+                try FileManager.default.moveItem(at: u.trashed, to: u.original)
+                if let nodes = map?.nodes { map?.nodes = DiskMap.restoring(u.node, u.removed, in: nodes) }
+                back.append(u.original)
+            } catch {
+                self.error = L("Could not put it back (it may be gone from the Trash): ", "Ließ sich nicht zurücklegen (evtl. nicht mehr im Papierkorb): ") + error.localizedDescription
+            }
+        }
+        undo = []
+        if let first = back.first {
+            done = L("Put back: ", "Zurückgelegt: ") + (back.count == 1 ? DiskMapText.short(first.path) : L("\(back.count) items", "\(back.count) Objekte"))
             DiskModel.shared.poll()
-        } catch {
-            self.error = L("Could not put it back (it may be gone from the Trash): ", "Ließ sich nicht zurücklegen (evtl. nicht mehr im Papierkorb): ") + error.localizedDescription
-            undo = nil
         }
     }
 
@@ -235,7 +241,7 @@ final class DiskMapModel: ObservableObject {
             let moved = try await NSWorkspace.shared.recycle([URL(fileURLWithPath: n.path)])
             let cut = DiskMap.without(n, in: map?.nodes ?? [])
             map?.nodes = cut.nodes
-            if let t = moved.values.first { undo = Undo(original: URL(fileURLWithPath: n.path), trashed: t, node: n, removed: cut.removed) }
+            if let t = moved.values.first { undo.append(Undo(original: URL(fileURLWithPath: n.path), trashed: t, node: n, removed: cut.removed)) }
             else { done = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + DiskMapText.short(n.path) }
             DiskModel.shared.poll()
         } catch { self.error = L("Could not move it to the Trash: ", "Konnte nicht in den Papierkorb gelegt werden: ") + error.localizedDescription }
@@ -287,8 +293,8 @@ struct DiskMapSection: View {
             if disk.messageAtMap, let e = disk.error { Text(Demo.fileError(e)).foregroundStyle(Color.dangerText).font(.callout) }
             if disk.messageAtMap, let d = disk.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if let d = model.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
-            if let u = model.undo {
-                TrashUndoBar(items: [TrashedItem(original: u.original, trashed: u.trashed)], undo: { model.undoRecycle() }, close: { model.undo = nil })
+            if !model.undo.isEmpty {
+                TrashUndoBar(items: model.undo.map { TrashedItem(original: $0.original, trashed: $0.trashed) }, undo: { model.undoRecycle() }, close: { model.undo = [] })
             }
             if let m = model.map { content(m) }
             DiskDupesView()
