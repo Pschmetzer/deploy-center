@@ -21,3 +21,14 @@ case "$text" in
   *) echo "FAIL autofix stats text: $text"; exit 1 ;;
 esac
 echo "ok   autofix stats: merged and deployed fixes"
+
+# The daily cap says once a day that it holds a build back.
+. lib/autofixrun.sh
+af_save() { cat >/dev/null; }
+af_notify() { echo "$1" >>"$tmp/told"; }
+AUTOFIX_PER_DAY=5 now=1000000 st='{"fires":[]}'
+af_cap_tell; af_cap_tell
+now=1100000; af_cap_tell
+got="$(wc -l <"$tmp/told" | tr -d ' ')"
+if [ "$got" != 2 ]; then echo "FAIL autofix cap note: told $got times"; exit 1; fi
+echo "ok   autofix cap: told once a day"

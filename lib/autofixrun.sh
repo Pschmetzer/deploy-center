@@ -2,6 +2,13 @@
 # One autofix run: sync the fix PRs, then hand the next failed build over (`deploys autofix`).
 # Sourced by deploys; uses the af_* helpers there and in lib/autofix*.sh.
 
+af_cap_tell() {  # the daily cap holds a failed build back: said once in 24 h. Uses and changes autofix_run's st and now.
+  [ "$(jq --argjson t "$now" '(.capToldAt // 0) > ($t - 86400)' <<<"$st")" != true ] || return 0
+  st="$(jq -c --argjson t "$now" '.capToldAt = $t' <<<"$st")"
+  echo "$st" | af_save
+  af_notify "Autofix: the daily limit of $AUTOFIX_PER_DAY hand-overs is reached; the next failed build waits."
+}
+
 autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: --only, this one failure now)
   af_rule
   local dry="${1:-}" oplat="${2:-}" oname="${3:-}" again="${4:-}" lock all now trig st rc=0
@@ -93,7 +100,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ((.deployId != $d or $eng == "cloud") and .at > ($t - (if .bisect then 21600 else 5400 end))) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
     proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.platform // $pl) == $pl and (.status == "fired" or .status == "failed") and (.kind // "") != "codex" and .at > ($t - 86400))] | length' --arg pl "$plat")"
     if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fix$([ "$proj_count" = 1 ] || echo es) today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
-    if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
+    if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; [ -n "$dry$oname" ] || af_cap_tell; break; fi
     local open; af_ask_prs "$plat" "$p" "$repo" open || { rc=1; continue; }; open="$AF_PRS"
     if [ "$(echo "$open" | jq length)" != 0 ]; then echo "autofix: $p has an open autofix PR (#$(echo "$open" | jq '.[0].number')); waiting for it."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
     if [ -n "$dry" ]; then echo "autofix (dry run): would hand $plat $p (deploy $did, ${sha:0:7}) to the routine"; break; fi
