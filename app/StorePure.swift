@@ -76,7 +76,7 @@ extension Store {
         var title = L("\(ok) live, \(bad) failed", "\(ok) live, \(bad) fehlgeschlagen")
         // A preview that was built changed nothing in production, so it is not among the "live".
         if previews > 0 { title += L(", \(plural(previews, "preview", "previews")) ready", ", \(plural(previews, "Vorschau", "Vorschauen")) fertig") }
-        if skipped > 0 { title +=L(", \(skipped) skipped", ", \(skipped) übersprungen") }
+        if skipped > 0 { title += L(", \(skipped) skipped", ", \(skipped) übersprungen") }
         if stopped > 0 { title += L(", \(stopped) cancelled", ", \(stopped) abgebrochen") }
         // A run whose end nobody knows is no success.
         if unknown > 0 { title += L(", \(unknown) unknown", ", \(unknown) unbekannt") }

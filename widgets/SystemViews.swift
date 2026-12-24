@@ -46,8 +46,7 @@ struct ListView: View {
         var parts: [String] = []
         if let n = snap.upToDate, n > 0 { parts.append(w.n(n, ("project up to date", "Projekt aktuell"), ("projects up to date", "Projekte aktuell"))) }
         if let at = snap.liveAt, at < date {
-            let ago = at.formatted(Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .abbreviated, locale: w.locale))
-            parts.append(w("last live \(ago)", "zuletzt live \(ago)"))
+            parts.append(w("last live ", "zuletzt live ") + at.formatted(Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .abbreviated, locale: w.locale)))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

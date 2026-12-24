@@ -56,8 +56,8 @@ struct ClaudeStateContent: View {
         let s = today?.sessions
         let waiting = s?.allWaiting.map(String.init) ?? "–"
         let running = s?.running.map(String.init) ?? "–"
-        let waits = s?.allWaiting == 1 ? "wartet" : "warten", runs = s?.running == 1 ? "läuft" : "laufen"
-        return w("\(waiting) waiting · \(running) running", "\(waiting) \(waits) · \(running) \(runs)")
+        return w("\(waiting) waiting", s?.allWaiting == 1 ? "\(waiting) wartet" : "\(waiting) warten") + " · "
+            + w("\(running) running", s?.running == 1 ? "\(running) läuft" : "\(running) laufen")
     }
 
     var body: some View {
