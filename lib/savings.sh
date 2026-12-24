@@ -346,14 +346,15 @@ sv_ledger_from() {  # stdin: facts
 # For a person at a terminal: the same numbers in a few lines.
 sv_print() {  # stdin: simulate or ledger JSON
   jq -r 'def usd: if . == null then "?" else "$\(. * 100 | round / 100)" end;
-    def min($n; $u): if $n == null then "\($u) unknown" else "\($n) \($u)" end;
+    # A total that leaves out projects without a price is a lower bound, and with no price at all it is unknown.
+    def tusd($v; $ok): $v | if $ok then usd elif (. // 0) > 0 then "at least \(usd) (some projects have no price: deploys price set)" else "?" end;
     if .kind == "simulate" then
       "Estimate over the last \(.days) days, per month:",
       (.projects[] | "  \(.name) (\(.platform)): \(.pushes) push\(if .pushes == 1 then "" else "es" end); auto-deploy ≈ \(.autoMonth.usd | usd), \(.autoMonth.minutes // "?") \(.unit); once a day ≈ \(.dailyMonth.usd | usd)\(if .problem then "  [\(.problem)]" else "" end)"),
-      "Auto-deploy would cost ≈ \(.total.autoMonth.usd | usd) a month; deploying once a day ≈ \(.total.dailyMonth.usd | usd).",
+      "Auto-deploy would cost ≈ \(tusd(.total.autoMonth.usd; .total.usdComplete)) a month; deploying once a day ≈ \(tusd(.total.dailyMonth.usd; .total.usdComplete)).",
       "", .method
     else
-      (if .since then "Since \(.since): ≈ \(.total.usd | usd) saved, \(.total.skipped) builds skipped (\(min(.total.vercelMinutes; "Vercel build minutes")), \(min(.total.renderMinutes; "Render pipeline minutes")))."
+      (if .since then "Since \(.since): ≈ \(tusd(.total.usd; .total.usdComplete)) saved, \(.total.skipped) builds skipped (\(.total.vercelMinutes // "?") Vercel build minutes, \(.total.renderMinutes // "?") Render pipeline minutes)."
        else "Auto-deploy was not turned off here yet: nothing saved so far. Try: deploys simulate" end),
       (.projects[] | "  \(.name) (\(.platform)), off since \(.offDay): \(.skipped) of \(.pushes) push\(if .pushes == 1 then "" else "es" end) not built, ≈ \(.savedUsd | usd), \(.savedMinutes // "?") \(.unit)\(if .problem then "  [\(.problem)]" else "" end)"),
       "", .method
@@ -363,16 +364,18 @@ sv_print() {  # stdin: simulate or ledger JSON
 # The same numbers as Markdown: a heading, a table per project, the method as a note.
 sv_markdown() {  # stdin: simulate or ledger JSON
   jq -r 'def usd: if . == null then "?" else "$\(. * 100 | round / 100)" end;
+    # A total that leaves out projects without a price is a lower bound, and with no price at all it is unknown.
+    def tusd($v; $ok): $v | if $ok then usd elif (. // 0) > 0 then "at least \(usd) (some projects have no price: deploys price set)" else "?" end;
     def cell: tostring | gsub("[|]"; "\\|") | gsub("[\r\n]"; " ");
     if .kind == "simulate" then
       "## Estimate over the last \(.days) days, per month", "",
       "| Project | Platform | Pushes | Auto-deploy | Once a day |", "|---|---|---:|---:|---:|",
       (.projects[] | "| \(.name | cell) | \(.platform | cell) | \(.pushes) | \(.autoMonth.usd | usd) | \(.dailyMonth.usd | usd) |"),
-      "", "Auto-deploy would cost about \(.total.autoMonth.usd | usd) a month; deploying once a day about \(.total.dailyMonth.usd | usd).",
+      "", "Auto-deploy would cost about \(tusd(.total.autoMonth.usd; .total.usdComplete)) a month; deploying once a day about \(tusd(.total.dailyMonth.usd; .total.usdComplete)).",
       "", "_\(.method | cell)_"
     else
       "## Saved since auto-deploy went off", "",
-      (if .since then "Since \(.since): about **\(.total.usd | usd)** saved, \(.total.skipped) builds skipped." else "Auto-deploy was not turned off here yet: nothing saved so far." end),
+      (if .since then "Since \(.since): about **\(tusd(.total.usd; .total.usdComplete))** saved, \(.total.skipped) builds skipped." else "Auto-deploy was not turned off here yet: nothing saved so far." end),
       "", "| Project | Platform | Off since | Pushes not built | Saved |", "|---|---|---|---:|---:|",
       (.projects[] | "| \(.name | cell) | \(.platform | cell) | \(.offDay) | \(.skipped) of \(.pushes)\(if .problem then " (\(.problem | cell))" else "" end) | \(.savedUsd | usd) |"),
       "", "_\(.method | cell)_"
