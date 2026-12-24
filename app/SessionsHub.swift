@@ -201,10 +201,28 @@ enum HubText {
         return (r.status == 0, r.out)
     }
 
-    func loadProfiles() async {
-        let all = (try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60)) ?? []
+    /// False: the accounts could not be read, the list is the one from before.
+    @discardableResult func loadProfiles() async -> Bool {
+        guard let all = try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60) else { return false }
         let on = all.filter { $0.loggedIn == true }.map(\.name)
         if !on.isEmpty { profiles = on }
+        return true
+    }
+
+    /// When `working()` last read the accounts.
+    private var accountsReadAt = Date.distantPast
+
+    /// Whether a session of a signed-in account works on this Mac right now (KeepAwake.swift): true as soon as one does,
+    /// nil when none does but not every list could be read.
+    func working() async -> Bool? {
+        if Date().timeIntervalSince(accountsReadAt) > 600, await loadProfiles() { accountsReadAt = Date() }
+        var unread = accountsReadAt == .distantPast
+        for p in profiles {
+            let r = await Self.claude(["agents", "--json", "--all"], account: p)
+            guard r.ok, let list = HubText.local(r.data, account: p) else { unread = true; continue }
+            if list.contains(where: { $0.status == .working }) { return true }
+        }
+        return unread ? nil : false
     }
 
     func refreshLocal() async {

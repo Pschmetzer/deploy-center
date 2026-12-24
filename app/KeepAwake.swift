@@ -1,5 +1,5 @@
 // Deploy Center — keeps this Mac awake and unlocked: for good, for a while, until a time,
-// while an app runs or while a download grows.
+// while an app runs, while a download grows or while Claude sessions work.
 
 import SwiftUI
 import AppKit
@@ -19,12 +19,13 @@ import ServiceManagement
         case date(Date)
         case app(bundleID: String, name: String)
         case download(path: String)
+        case sessions
     }
 
     private enum K {
         static let on = "keepAwake", until = "keepAwakeUntil", app = "keepAwakeApp", appName = "keepAwakeAppName"
         static let file = "keepAwakeFile", displayOff = "keepAwakeAllowDisplayOff", saver = "keepAwakeScreenSaverMinutes"
-        static let askedLogin = "keepAwakeAskedForLogin", since = "keepAwakeSince"
+        static let askedLogin = "keepAwakeAskedForLogin", since = "keepAwakeSince", sessions = "keepAwakeSessions"
         /// The app itself turned sleep off for the closed lid (pmset -a disablesleep 1): only then does it turn it back on.
         static let lidByApp = "keepAwakeLidSetByApp"
     }
@@ -49,6 +50,9 @@ import ServiceManagement
     /// The newest size read in the background (nil size: the file is gone); a big .download package is not walked on the main thread.
     private var downloadProbe: (size: UInt64?, at: Date)?
     private var probing = false
+    /// "While Claude sessions work": since when none has, and whether that has lasted long enough.
+    private var quietSince: Date?
+    private var sessionsOver = false
 
     private init() {
         on = d.bool(forKey: K.on)
@@ -58,6 +62,7 @@ import ServiceManagement
         if t > 0 { until = .date(Date(timeIntervalSince1970: t)) }
         else if let b = d.string(forKey: K.app) { until = .app(bundleID: b, name: d.string(forKey: K.appName) ?? b) }
         else if let f = d.string(forKey: K.file) { until = .download(path: f) }
+        else if d.bool(forKey: K.sessions) { until = .sessions }
         else { until = .forever }
     }
 
@@ -76,11 +81,13 @@ import ServiceManagement
         until = u
         d.removeObject(forKey: K.since)
         d.removeObject(forKey: K.until); d.removeObject(forKey: K.app); d.removeObject(forKey: K.appName); d.removeObject(forKey: K.file)
+        d.removeObject(forKey: K.sessions)
         switch u {
         case .forever: d.set(Date().timeIntervalSince1970, forKey: K.since)
         case .date(let t): d.set(t.timeIntervalSince1970, forKey: K.until)
         case .app(let b, let n): d.set(b, forKey: K.app); d.set(n, forKey: K.appName)
         case .download(let p): d.set(p, forKey: K.file); lastSize = nil; downloadProbe = nil
+        case .sessions: d.set(true, forKey: K.sessions); quietSince = nil; sessionsOver = false
         }
         on = true
         d.set(true, forKey: K.on)
@@ -127,6 +134,7 @@ import ServiceManagement
         case .download(let p):
             let n = (p as NSString).lastPathComponent
             return L("While \(n) downloads", "Solange \(n) lädt")
+        case .sessions: return L("While Claude sessions work", "Solange Claude-Sessions arbeiten")
         }
     }
 
@@ -191,7 +199,7 @@ import ServiceManagement
         return sum
     }
 
-    /// A session that ended by itself (time, app, download) says so: the Mac may fall asleep from now on. Not for a switch turned off by hand.
+    /// A session that ended by itself (time, app, download, sessions at rest) says so: the Mac may fall asleep from now on. Not for a switch turned off by hand.
     private func tellEnded() {
         let why: String
         switch until {
@@ -199,6 +207,7 @@ import ServiceManagement
         case .date: why = L("The time is up.", "Die Zeit ist um.")
         case .app(_, let name): why = L("\(name) was closed.", "\(name) wurde beendet.")
         case .download: why = L("The download is finished.", "Der Download ist fertig.")
+        case .sessions: why = L("No Claude session has worked for 5 minutes.", "Seit 5 Minuten arbeitet keine Claude-Session mehr.")
         }
         Notify.remind(L("Keeping the Mac awake ended", "Wachhalten beendet"), why + " " + L("It may sleep now.", "Der Mac darf jetzt schlafen."), id: "keep-awake-ended")
     }
@@ -209,6 +218,18 @@ import ServiceManagement
         Task.detached(priority: .utility) {
             let n = Self.downloadSize(path)
             await MainActor.run { KeepAwake.shared.downloadProbe = (n, Date()); KeepAwake.shared.probing = false }
+        }
+    }
+
+    private func probeSessions() {
+        guard !probing else { return }
+        probing = true
+        Task {
+            let working = await SessionsHub.shared.working()
+            let q = Self.quiet(since: quietSince, working: working, now: Date())
+            quietSince = q.since
+            sessionsOver = q.over
+            probing = false
         }
     }
 
@@ -226,6 +247,10 @@ import ServiceManagement
             if let last = lastSize, last.size == size { return Date().timeIntervalSince(last.at) > 120 }
             lastSize = (size, Date())
             return false
+        case .sessions:
+            // Like the download: the answer read in the background counts at the next tick.
+            probeSessions()
+            return sessionsOver
         }
     }
 
@@ -443,6 +468,7 @@ struct KeepAwakeMenuItems: View {
             }
             Section(L("Start a new session", "Neue Sitzung starten")) {
                 Button(L("Unlimited", "Unbegrenzt")) { awake.begin(.forever) }
+                Button(L("While Claude sessions work", "Solange Claude-Sessions arbeiten")) { awake.begin(.sessions) }
                 Menu(L("Minutes", "Minuten")) {
                     ForEach([5, 10, 15, 30, 45], id: \.self) { m in Button(L("\(m) minutes", "\(m) Minuten")) { awake.begin(minutes: m) } }
                 }
