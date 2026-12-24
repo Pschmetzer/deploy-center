@@ -221,7 +221,7 @@ disk_leftovers_list() {
     [ -n "$e" ] || continue
     [ -z "$vendors" ] || ! printf '%s' "$vendors" | grep -qxF "$v" || continue
     # A command line tool has no app: an id that names a program on the PATH (com.acme.cli, org.example.acme) stays.
-    ! type -P "${v#*.}" >/dev/null && ! type -P "${id##*.}" >/dev/null || continue
+    if type -P "${v#*.}" >/dev/null || type -P "${id##*.}" >/dev/null; then continue; fi
     disk_junk_idle "$e" 30 || continue
     ! printf '%s\n' "$open" | disk_junk_in_use "$e" || continue
     e2="${e#"$HOME/Library/"}"
