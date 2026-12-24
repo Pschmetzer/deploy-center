@@ -12,6 +12,8 @@ struct ProjectDetail: View {
     @State private var confirmCancel = false
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
+    /// Counts pulls to refresh, for the haptic at their end.
+    @State private var refreshes = 0
 
     var body: some View {
         let p = project
@@ -86,7 +88,11 @@ struct ProjectDetail: View {
             // The picture is made when the button is tapped, not on every change (IDEEN-74 B 587, 1047).
             ToolbarItem(placement: .primaryAction) { StatusCardShare(project: p) }
         }
-        .refreshable { await store.refreshByHand() }
+        .refreshable { await store.refreshByHand(); refreshes += 1 }
+        // The pull is felt when it ends: an error when this project's provider could not be read.
+        .sensoryFeedback(trigger: refreshes) { _, _ in
+            Haptics.on ? (store.offline || store.stale.contains(p.provider) ? .error : .success) : nil
+        }
         // With the app lock on, the project's name does not leave for other devices through Handoff.
         .userActivity(Spotlight.activity, isActive: !store.demo && !PhoneStore.hideNames && asks.deploy?.key != p.key) { a in
             a.title = p.shownName; a.userInfo = ["project": p.key]
