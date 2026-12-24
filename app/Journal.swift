@@ -377,8 +377,6 @@ enum Journal {
         cacheLock.lock()
         // Lists of an older state of the files are of no use any more.
         loadCache = loadCache.filter { $0.value.key == key }
-        // Callers ask for lists of several lengths that overlap: only a few stay.
-        if loadCache.count >= 3 { loadCache = [:] }
         loadCache[limit] = (key, list)
         cacheLock.unlock()
         return list
@@ -389,22 +387,34 @@ enum Journal {
         (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) }
     }
 
-    private static func read(limit: Int) -> [JournalEntry] {
-        guard let journal = text(of: url) else { return [] }
+    /// Each file's entries in file order, decoded once per change; a line already decoded is not decoded again, so an
+    /// append costs its own lines only. Every `limit` is cut from these.
+    private static var decoded: [String: (key: String, list: [JournalEntry], byLine: [String: JournalEntry])] = [:]
+    private static let decodeLock = NSLock()
+
+    private static func entries(of file: URL) -> [JournalEntry]? {
+        let a = try? FileManager.default.attributesOfItem(atPath: file.path)
+        let key = "\((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)|\((a?[.size] as? NSNumber)?.int64Value ?? -1)|\((a?[.systemFileNumber] as? NSNumber)?.int64Value ?? 0)"
+        // Held while decoding: several callers at once would each decode the same archive.
+        decodeLock.lock()
+        defer { decodeLock.unlock() }
+        let old = decoded[file.path]
+        if let old, old.key == key { return old.list }
+        guard let t = text(of: file) else { decoded[file.path] = nil; return nil }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
-        let lines = journal.split(separator: "\n")
-        var all: [JournalEntry]
-        if limit == .max {
-            all = lines.compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
-        } else {
-            // Only the newest lines are decoded: from the end, until `limit` entries were read (a broken line is skipped).
-            all = []; all.reserveCapacity(max(0, min(limit, lines.count)))
-            for line in lines.reversed() {
-                if all.count >= limit { break }
-                if let e = try? dec.decode(JournalEntry.self, from: Data(line.utf8)) { all.append(e) }
-            }
-            all.reverse()
+        var list: [JournalEntry] = [], byLine: [String: JournalEntry] = [:]
+        for line in t.split(separator: "\n") {
+            let s = String(line)
+            if let e = old?.byLine[s] ?? (try? dec.decode(JournalEntry.self, from: Data(s.utf8))) { list.append(e); byLine[s] = e }
         }
+        decoded[file.path] = (key, list, byLine)
+        return list
+    }
+
+    private static func read(limit: Int) -> [JournalEntry] {
+        guard let journal = entries(of: url) else { return [] }
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        var all = Array(journal.suffix(max(0, limit)))
         // Lines parked while the lock was busy show up at once, before the next append merges them.
         if let p = Self.text(of: pendingURL) {
             all += p.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
@@ -418,11 +428,10 @@ enum Journal {
             // Newest month first, and no further back than asked for.
             for file in archives(beside: url).reversed() {
                 if all.count + older.count >= limit { break }
-                guard let t = Self.text(of: file) else { continue }
-                // From the end, and only as many as are asked for: decoding a whole month would stall the window.
-                for l in t.split(separator: "\n").reversed() {
+                // An old archive does not change: decoded once, then cut from the end.
+                for e in (entries(of: file) ?? []).reversed() {
                     if all.count + older.count >= limit { break }
-                    if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)), seen.insert(e.id).inserted { older.append(e) }
+                    if seen.insert(e.id).inserted { older.append(e) }
                 }
             }
             if !older.isEmpty { all = (older.reversed() + all).sorted { $0.at < $1.at } }
