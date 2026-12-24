@@ -245,6 +245,13 @@ def check(root):
         for number, line in code_lines(diag):
             if re.search(r"Keychain\.(get|lookup)\(|\btoken\(", line):
                 bad.append(f"share: ios/App/Diagnostics.swift:{number}: the diagnostics text reads a key")
+    # A copy stays on this device and expires: only Clip.swift and the log view (checked above) write. Clearing is fine.
+    for path in files:
+        if rel(path) in ("ios/App/Clip.swift", "ios/App/BuildLogView.swift"):
+            continue
+        for number, line in code_lines(path):
+            if re.search(r"UIPasteboard\.general\.(?:set\w*\(|(?:string|strings|url|urls|image)\s*=[^=])", line):
+                bad.append(f"share: {rel(path)}:{number}: copy through Clip.copy (local to the device, expires)")
     for path in files:
         for number, line in code_lines(path):
             if "UIPasteboard" in line and "=" in line and re.search(r"Keychain\.get\(|\btoken\(", line):
