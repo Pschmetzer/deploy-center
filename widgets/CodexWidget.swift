@@ -26,11 +26,12 @@ struct CodexWidgetView: View {
         .widgetURL(URL(string: "deploycenter://info"))
     }
     private func content(_ s: DeploySnapshot, _ w: Words) -> some View {
-        let c = s.today?.current(at: entry.date)?.codex
+        let stale = s.isStale(at: entry.date)
+        let c = stale ? nil : s.today?.current(at: entry.date)?.codex
         return VStack(alignment: .leading, spacing: 5) {
             Label(w("Codex bugs", "Codex-Fehler"), systemImage: "ladybug").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             Text(c.map { "\($0.open)" } ?? "–").font(.largeTitle.weight(.bold).monospacedDigit())
-            Text(w("open findings", "offene Funde")).font(.caption).foregroundStyle(.secondary)
+            Text(stale ? w("Out of date: open the app", "Veraltet: App öffnen") : w("open findings", "offene Funde")).font(.caption).foregroundStyle(.secondary)
             Spacer(minLength: 0)
             if let c { Text(w("\(c.high) high", "\(c.high) hoch")).font(.caption.weight(.semibold)).foregroundStyle(c.high > 0 ? Color.red : Color.secondary) }
         }

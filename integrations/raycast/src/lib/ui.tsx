@@ -16,7 +16,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { aiPrompt } from "./log";
-import { deployPreviewLines, followStep, plural, snoozeUntil } from "./text";
+import { Hidden, deployPreviewLines, followStep, plural, snoozeUntil } from "./text";
 import {
   DeploysError,
   DeploysErrorKind,
@@ -35,6 +35,7 @@ import {
   rollback,
   snooze,
   unsnooze,
+  unignore,
 } from "./deploys";
 
 export const INSTALL_URL = "https://github.com/Pschmetzer/deploy-center#readme";
@@ -438,6 +439,27 @@ export function SnoozeAction(props: { name: string; projectRef: string; onDone: 
         />
       ))}
     </ActionPanel.Submenu>
+  );
+}
+
+// Takes a snooze or an ignore back: the project counts as waiting again. Deploys nothing.
+export function UnhideAction(props: { name: string; hidden: Hidden; onDone: () => void }) {
+  const { key, until } = props.hidden;
+  return (
+    <Action
+      title={until === undefined ? "Stop Ignoring" : "Unsnooze"}
+      icon={Icon.Eye}
+      onAction={async () => {
+        try {
+          await (until === undefined ? unignore(key) : unsnooze(key));
+          await showToast({ style: Toast.Style.Success, title: `${props.name} counts as waiting again` });
+        } catch (e) {
+          await showToast({ style: Toast.Style.Failure, title: `${props.name} is still left out`, message: errorMessage(e) });
+        } finally {
+          props.onDone();
+        }
+      }}
+    />
   );
 }
 

@@ -92,8 +92,9 @@ local function is_failed(p)
 end
 
 -- One row per project: failed first, then building, then waiting, then live; each by name.
-local function merge(status, changed)
-  local waiting, known = {}, changed ~= nil
+-- `complete` is false when `changed` exited with an error: its list then leaves projects out.
+local function merge(status, changed, complete)
+  local waiting, known = {}, complete and changed ~= nil
   for _, c in ipairs(changed or {}) do
     if type(c) == "table" and c.platform and c.name then waiting[c.platform .. ":" .. c.name] = c end
   end
@@ -147,8 +148,8 @@ function M.refresh(cb)
         "konnte die Projekte nicht lesen (deploys status im Terminal zeigt, warum)")
       return finish(false)
     end
-    run({ "changed", "--json" }, function(_, cout)
-      state.projects, state.counts = merge(status, decode(cout))
+    run({ "changed", "--json" }, function(ccode, cout)
+      state.projects, state.counts = merge(status, decode(cout), ccode == 0)
       state.at, state.error = os.time(), nil
       finish(true)
     end)

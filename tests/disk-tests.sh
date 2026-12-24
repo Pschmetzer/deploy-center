@@ -786,6 +786,10 @@ fill "$LB/Group Containers/group.is.workflow.shortcuts" 8; fill "$LB/Group Conta
 mkdir -p "$LB/Preferences"; echo p > "$LB/Preferences/com.gone.app.plist"; echo p > "$LB/Preferences/com.acme.Kept.plist"
 old "$LB/Application Support" "$LB/Caches/com.gone.busy" "$LB/Containers" "$LB/Group Containers" "$LB/Preferences" "$LB/Saved Application State"
 fill "$LB/WebKit/com.gone.fresh" 8
+# Command line tools have no app: a known one, and one whose program is on the PATH.
+printf '#!/bin/bash\n' > "$tmp/bin/acmectl"; chmod +x "$tmp/bin/acmectl"
+fill "$LB/Application Support/com.vercel.cli" 8; fill "$LB/Application Support/dev.tools.acmectl" 8; fill "$LB/Application Support/org.acmectl.data" 8
+old "$LB/Application Support/com.vercel.cli" "$LB/Application Support/dev.tools.acmectl" "$LB/Application Support/org.acmectl.data"
 printf '#!/bin/bash\necho p1\necho "n%s/Library/Caches/com.gone.busy/blob"\n' "$HOME" > "$tmp/bin/lsof"
 printf '#!/bin/bash\ncase "$*" in *com.spotlit*) echo /Volumes/Other/Spot.app ;; esac\n' > "$tmp/bin/mdfind"; chmod +x "$tmp/bin/lsof" "$tmp/bin/mdfind"
 jq '.leftoverKeep = ["com.gone.keepme"]' "$DEPLOYS_CONFIG/disk.json" > "$tmp/dj" 2>/dev/null || echo '{"leftoverKeep":["com.gone.keepme"]}' > "$tmp/dj"; mv "$tmp/dj" "$DEPLOYS_CONFIG/disk.json"
@@ -794,7 +798,7 @@ expect "app-leftovers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | j
 expect "app-leftovers: no app found, nothing offered" "$(DEPLOYS_APP_ROOTS="$tmp/none" json=1 cli disk clear app-leftovers --json | jq .count)" 0
 cli disk clear app-leftovers --yes >/dev/null 2>&1
 expect "app-leftovers: in the Trash" "$([ -d "$HOME/.Trash/com.gone.app" ] && [ -f "$HOME/.Trash/com.gone.app.plist" ] && [ ! -e "$LB/Application Support/com.gone.app" ] && echo yes)" yes
-expect "app-leftovers: the rest stays" "$(for p in "Application Support/com.acme.kept.helper" "Application Support/com.apple.thing" "Application Support/Some Name" "Caches/com.gone.busy" "Containers/com.spotlit.app" "Application Support/com.gone.keepme" "WebKit/com.gone.fresh" Preferences/com.acme.Kept.plist "Group Containers/group.is.workflow.shortcuts" "Group Containers/systemgroup.com.apple.x"; do [ -e "$LB/$p" ] || echo "gone: $p"; done)" ""
+expect "app-leftovers: the rest stays" "$(for p in "Application Support/com.acme.kept.helper" "Application Support/com.apple.thing" "Application Support/Some Name" "Caches/com.gone.busy" "Containers/com.spotlit.app" "Application Support/com.gone.keepme" "WebKit/com.gone.fresh" Preferences/com.acme.Kept.plist "Group Containers/group.is.workflow.shortcuts" "Group Containers/systemgroup.com.apple.x" "Application Support/com.vercel.cli" "Application Support/dev.tools.acmectl" "Application Support/org.acmectl.data"; do [ -e "$LB/$p" ] || echo "gone: $p"; done)" ""
 unset DEPLOYS_APP_ROOTS; rm -f "$tmp/bin/mdfind"
 
 # mail-downloads: entries older than 30 days.
@@ -956,6 +960,7 @@ res="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle apply "$IC/lora-alpha" --yes -
 expect "idle apply: result" "$(echo "$res" | jq -c '{moved, count, failed}')" '{"moved":true,"count":3,"failed":0}'
 expect "idle apply: only the planned paths left" "$(ls "$IC/lora-alpha" | tr '\n' ' ')" "config.yaml demo.safetensors "
 expect "idle apply: they are in the Trash" "$(ls "$HOME/.Trash" | awk '/^demo_0/{n++} END{print n+0}')" 3
+expect "idle apply: putback knows them" "$(cli disk putback | grep -c "lora-alpha/demo_0")" 3
 expect "idle apply: the list drops the folder" "$(jq -r '[.folders[].name] | index("lora-alpha")' "$DEPLOYS_CONFIG/disk/idle.json")" null
 touch -t 202001020304 "$IC/zoo/bench-sort/run.py"; rnd "$IC/zoo/bench-sort/samples/m2.npy" 1000; touch -t 202001020304 "$IC/zoo/bench-sort/samples/m2.npy" "$IC/zoo/bench-sort/samples"
 rm -rf "$IC/zoo/bench-sort/venv"

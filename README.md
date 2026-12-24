@@ -99,8 +99,8 @@ Batching many pushes (AI agents)? [Safe deploys](docs/SAFE-DEPLOY.md): green CI 
 ## Deploy Center + Claude Code
 
 - **Autofix: a failed build fixes itself (almost).** Deploy Center hands the masked build log to a Claude Code
-  routine, and Claude opens a PR with the fix. After you merge, the next run tells you; you deploy the fix with a click.
-  It never merges or deploys by itself. [Autofix](docs/AUTOFIX.md)
+  routine, and Claude opens a PR with the fix. Autofix never merges.
+  If its fix PR is merged and the build is still red, Deploy Center deploys exactly that commit itself. [Autofix](docs/AUTOFIX.md)
 - **One deploy for many pushes.** Let the agent push as often as it likes; nothing builds until you deploy what changed.
 - **Copy for Claude.** The build log of a failed deploy has a button that copies the error and the log around it as a prompt, ready to paste.
 - **MCP server.** Claude can ask what is waiting and deploy only with your OK. [MCP server](integrations/mcp/) · [Claude Code plugin](integrations/claude-code/)
@@ -190,7 +190,7 @@ Which platform should come next? [Vote with an issue](https://github.com/Pschmet
 
 **What does it cost?** Nothing. You pay your hosts (Vercel, Render, …) for the builds you start, and fewer of them.
 
-**Does it deploy anything by itself?** No, not unless you switch on an automation: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship, or the speed mode, which deploys what changed after each pull request round. Otherwise it deploys when you press **Deploy** or run a `deploys` command with `--yes`. Examples for scheduled deploys: [examples/](examples/). The list of background jobs: [SECURITY.md](SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
+**Does it deploy anything by itself?** No, not unless you switch on an automation: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship, the speed mode with `deploys speed set deploy on`, or Autofix, which deploys its merged fix while the build is still red. Otherwise it deploys when you press **Deploy** or run a `deploys` command with `--yes`. Examples for scheduled deploys: [examples/](examples/). The list of background jobs: [SECURITY.md](SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 **Where is my Render key?** In your macOS keychain. It is sent only to api.render.com. It gives full
 access to your Render account.

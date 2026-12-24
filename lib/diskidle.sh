@@ -392,7 +392,8 @@ disk_idle_to_trash() {  # disk_idle_to_trash <path>
   [ "$(perl -e 'print((lstat shift)[0])' "$p")" = "$(perl -e 'print((stat shift)[0])' "$tr")" ] || { echo "on another volume" >&2; return 1; }
   b="${p##*/}"; n="$b"
   while [ -e "$tr/$n" ] || [ -L "$tr/$n" ]; do i=$(( i + 1 )); n="$b $i"; done
-  mv -- "$p" "$tr/$n"
+  mv -- "$p" "$tr/$n" || return 1
+  disk_trash_note "$p" "$tr/$n"
 }
 
 disk_idle_apply() {  # disk_idle_apply <folder> <yes> <yellow> <days>

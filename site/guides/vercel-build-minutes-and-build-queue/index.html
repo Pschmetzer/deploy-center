@@ -99,7 +99,7 @@
     "name": "Does a skipped build cost money?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "A skipped build is cancelled before the build command runs. Check your usage page to see how your plan counts it."
+     "text": "Its build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots."
     }
    },
    {
@@ -192,7 +192,7 @@ deploys simulate        <span class="c"># an estimate: auto-deploy for a month a
   <li>Skip projects a commit did not touch in a monorepo: <a href="/guides/stop-vercel-building-every-push/">stop Vercel building every push</a>.</li>
   <li>Turn off auto-deploy for production and deploy once when you are ready: <a href="/guides/disable-vercel-auto-deploy/">disable Vercel auto-deploy</a>.</li>
 </ol>
-<p>A build that is skipped never reaches the build command. Faster builds help after that, but every build you remove is a build that never queues.</p>
+<p>A build skipped by the Ignored Build Step never reaches the build command, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. A deployment that is never created (<code>git.deploymentEnabled</code> set to false in <code>vercel.json</code>, or auto-deploy off) never queues. Faster builds help after that.</p>
 <div class="note"><p><b>Trade-offs.</b> Fewer builds mean fewer preview links in review and a fix that is not live until you deploy it. Keep previews where people review.</p></div>
 <h2>In Deploy Center</h2>
 <p><a href="/">Deploy Center</a> shows the charges, the simulation and, after you switched auto-deploy off, a ledger of the builds you did not start. <code>deploys deploy-changed --yes</code> deploys only what changed, and the setting for builds at the same time keeps a bulk deploy from queueing everything at once. See <a href="/docs/savings/">savings</a>.</p>
@@ -200,7 +200,7 @@ deploys simulate        <span class="c"># an estimate: auto-deploy for a month a
 <h2 id="faq">Questions</h2>
   <details><summary>How do build minutes add up?</summary><p>Builds multiplied by how long each takes. Every push builds every connected project, so pushes, projects and branches drive the count.</p></details>
   <details><summary>Where do I find my price per build minute?</summary><p>On your Vercel usage page. Deploy Center takes it from the billing data where it can, or from deploys price set.</p></details>
-  <details><summary>Does a skipped build cost money?</summary><p>A skipped build is cancelled before the build command runs. Check your usage page to see how your plan counts it.</p></details>
+  <details><summary>Does a skipped build cost money?</summary><p>Its build command does not run, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots.</p></details>
   <details><summary>Are the numbers from deploys costs and simulate exact?</summary><p>costs reads what Vercel charged per day. simulate and the ledger are estimates and are marked as such.</p></details>
 
 <div class="ctabox">
@@ -210,6 +210,7 @@ deploys simulate        <span class="c"># an estimate: auto-deploy for a month a
     <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
   </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
 </div>
 
 <p class="reference"><b>Reference:</b> <a href="/docs/vercel/">Vercel in Deploy Center</a> · <a href="/docs/cli/#more">CLI: costs, simulate, ledger</a></p>

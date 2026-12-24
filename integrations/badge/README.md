@@ -13,7 +13,7 @@ deploys vercel list --json > v.json && integrations/badge/badge.sh badges/ v.jso
 
 A badge reads, for example, `deploy | 2027-01-05 · 4 commits waiting` (the date of the live deploy, UTC: the file is read long after it was written). It is green when the project
 is up to date, yellow when commits are waiting, red when the newest build failed, blue while one
-is building, and grey when the project was never deployed.
+is building, and grey when the project was never deployed or its state could not be read ("unknown").
 
 `--lang de` (or `DEPLOYS_LANG=de`) writes German badges: `live | 05.01.2027 · 4 Commits warten`.
 The age is that of the commit that is live. On Render, a newer failed attempt does not reset it.

@@ -16,6 +16,7 @@ deploys prs --json                   # the same for scripts and the app: a confl
 deploys prs run --dry-run            # what one pass would do, without touching anything
 deploys prs set autoResolve on       # resolve conflicts (off by default)
 deploys prs set autoMerge on         # merge green pull requests (off by default)
+deploys prs set readyDrafts on       # mark your drafts ready for review (off by default; see "draft" below)
 deploys prs run --yes                # one pass now
 deploys prs schedule on              # one pass every 5 minutes (launchd); the first only reports what it would do
 deploys prs schedule off
@@ -23,7 +24,7 @@ deploys prs allow acme/web           # only these repos (empty: all of them)
 deploys prs deny acme/legacy         # never these
 deploys prs drop-check acme/web main ci/test --yes   # a required check that never runs (GitHub Actions off): out of the branch protection and the repo's rulesets; only by hand, the report names it ("deadChecks")
 deploys prs set perRun 2             # caps: resolves per pass, per day (perDay), merges per pass (mergesPerRun); 0 = no cap
-deploys prs set train off            # the merge train (on by default): several pull requests per base in one pass, main merged into each branch right before its merge (a merge commit, never a rebase or a force push); with ignoreChecks also merged right after a resolve
+deploys prs set train off            # the merge train (on by default): several pull requests per base in one pass, main merged into each branch right before its merge (a merge commit, never a rebase or a force push); with ignoreChecks also merged right after a resolve. With autoResolve off it resolves no conflict. Without ignoreChecks a pushed branch in a repo with checks waits for them
 deploys prs set cloudResolve on      # what fails here goes to a Claude routine (off by default; see below)
 deploys prs-usage [--days 7] [--json] # Claude runs and tokens of the conflict fixes per repo (JSON: also the cost the CLI names)
 ```
@@ -44,7 +45,8 @@ settings are in `~/.config/deploys/prs.json`, what the passes did in `prs-state.
 | ready | not a draft, `MERGEABLE`, `CLEAN`, checks green, no changes requested | `gh pr merge --merge --match-head-commit <sha>` (squash when the repo allows only that). |
 | queued | the repo has a local check (no CI) | Checked on this Mac, then merged. See "Repos without CI" below. |
 | unknown | GitHub has not computed mergeability yet | Nothing. This is normal on a first read; the next pass reads it again. Never notified. |
-| red, pending, changes, draft, blocked | | Nothing. |
+| draft | a draft, or any `rescue/` branch | Nothing. With `set readyDrafts on` (off by default) `prs run` marks a draft as ready for review (`gh pr ready`); later passes check and merge it like the rest. Left as drafts: `rescue/` branches and branches a busy Claude Code session on this Mac is on. |
+| red, pending, changes, blocked | | Nothing. |
 
 Rules that always hold:
 
@@ -61,7 +63,7 @@ Rules that always hold:
 - When `deploys perf` says memory or swap is tight, the pass is skipped and the next one tries again.
 - Claude runs with the CLI's own login (`claude login`), not an API key, with `--restricted`: the repo's own Claude
   settings and MCP servers are ignored, and the environment variables of this Mac that are not needed are removed.
-- In a normal pass, merging is all it does. Auto-deploy stays as it is, and so does a host that deploys on every merge to main. The speed mode below also deploys after each round unless you switch that off.
+- In a normal pass, merging is all it does. Auto-deploy stays as it is, and so does a host that deploys on every merge to main. The speed mode below also deploys after each round, but only if you switch that on.
 
 ## Several Claude accounts
 
@@ -246,7 +248,7 @@ every one it left alone.
 | cap of … per pass, per day, merges per pass reached | the caps | the next pass, or `set perRun`, `perDay`, `mergesPerRun` |
 | the Mac is busy | memory or swap is tight | nothing: the next pass tries again |
 | Claude is not available | signed out or at the usage limit | `deploys prs claude use <name>` with another saved account, or `claude auth login` |
-| another pull request was merged into … in this pass | one merge per base and pass (only with `set train off`) | the next pass, or `set train on` |
+| another pull request was merged into … in this pass | one merge per base and pass (with `set train off` or no answer from `claude agents`) | the next pass, or `set train on` |
 | a review is required | a rule on GitHub | approve it |
 | the repo allows neither merge commits nor squash | repository settings | allow one of the two |
 | red: checks failed | CI failed, also a `deploy-center/verify` failure left from before `check off` | push a new commit |

@@ -12,6 +12,8 @@
 	<false/>
 	<key>allowMacLink</key>
 	<false/>
+	<key>allowMacRemote</key>
+	<false/>
 	<key>allowQRLink</key>
 	<false/>
 	<key>allowRollbackFromPhone</key>

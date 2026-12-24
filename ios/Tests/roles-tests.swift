@@ -145,6 +145,25 @@ func runRolesTests() {
     check(!ListSearch("owner:me").isEmpty && ListSearch.suggestions(for: "own").contains("owner:"), "search: owner terms count and are suggested")
     let snapP = try? JSONDecoder().decode(DeploySnapshot.Project.self, from: Data(#"{"name":"shop","platform":"Vercel","status":"waiting","commits":1,"prs":0,"owner":"team-web"}"#.utf8))
     check(snapP?.owner == "team-web", "snapshot: a project names its owner (B107)")
+
+    do {
+        let none = ManagedConfig.read(nil), strict = ManagedConfig.read(["organizationName": "Acme IT", "allowMacRemote": false])
+        // The Mac remote (RemoteLog.swift): off by the MDM, else a deploy, rollback or free command as a direct one
+        let verb = { (n: String) in RemoteVerb.named(n)! }
+        let all = Roles.effective([]), looker = Roles.effective([(.local, .viewer)]), oncall = Roles.effective([(.local, .emergency)])
+        check(Roles.remoteRefusal(verb("status"), all, managed: strict)?.contains("Acme IT") == true && Roles.remoteRefusal(verb("status"), looker, managed: none) == nil,
+              "managed: the Mac remote off stops every command; a viewer still looks")
+        check(["deploy", "rollback", "shell.run"].allSatisfy { Roles.remoteRefusal(verb($0), project: "shop", looker, managed: none) != nil && Roles.remoteRefusal(verb($0), project: "shop", all, managed: none) == nil }
+              && Roles.remoteRefusal(verb("rollback"), project: "shop", oncall, managed: none) == nil && Roles.remoteRefusal(verb("deploy"), project: "shop", oncall, managed: none) != nil,
+              "remote: the role holds a deploy, a rollback and a free command")
+        check(Roles.remoteRefusal(verb("deploy"), project: "vercel:billing", all, managed: ManagedConfig.read(["blockedProjects": ["billing"]])) != nil
+              && Roles.remoteRefusal(verb("deploy"), project: "shop", all, managed: ManagedConfig.read(["freezeCalendar": ["2000-01-01/2999-01-01"]])) != nil,
+              "remote: a blocked project and a freeze of the MDM")
+        let two = [PhoneProject(provider: .vercel, id: "prj_1", name: "billing"), PhoneProject(provider: .render, id: "srv-2", name: "billing")]
+        check(Roles.remoteProjects("prj_1", in: two).map(\.id) == ["prj_1"] && Roles.remoteProjects("render:Billing", in: two).map(\.id) == ["srv-2"]
+              && Roles.remoteProjects("billing", in: two).count == 2 && Roles.remoteProjects("shop", in: two).isEmpty && Roles.remoteProjects(nil, in: two).isEmpty,
+              "remote: an id or a host before the name is the listed project")
+    }
 }
 
 func runRolesTests(fixtures: String) {

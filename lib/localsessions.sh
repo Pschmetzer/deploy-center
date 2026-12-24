@@ -137,7 +137,8 @@ lsess_judge() {  # lsess_judge <files> <procs> <activity> <conf> <now>
                       sameFolder: (.pid as $x | $sp | index([$x]) != null),
                       burst: (.pid as $x | $bp | index([$x]) != null),
                       burstExtra: (.pid as $x | $bx | index([$x]) != null),
-                      idle: (.idleMin != null and .idleMin >= $conf.idleMin)}] as $out
+                      # a long command writes nothing into the transcript: busy or using CPU is never idle
+                      idle: (.idleMin != null and .idleMin >= $conf.idleMin and .state != "busy" and .cpu <= 20)}] as $out
     | ($out | length) as $n
     | {time: $now,
        level: (if $n >= $conf.maxLocal then "yellow" else "green" end),
@@ -261,6 +262,7 @@ lsess_stop() {
   fi
   if [ "$yes" != 1 ]; then
     echo "Would end session $pid ($(jq -r 'if .title == "" then .folder else .title end' <<<"$s")). Its transcript file stays; the Claude app may show it as stopped. Add --yes."
+    jq -r 'select(.state == "busy" or .cpu > 20) | "It is working right now (\(.cpu) % CPU): ending it loses what it is doing."' <<<"$s"
     return 0
   fi
   # Checked again right before the signal: still alive, still claude, started no later than the session. Bash cannot

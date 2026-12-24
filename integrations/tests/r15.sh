@@ -346,4 +346,151 @@ out="$(PATH="$tmp/bin:$PATH" webhook_send 'http://[::1]:8080/t' ntfy 2>&1)"; cas
 # An early refusal (a bad priority) gives the caller its own INT trap back and leaves no message file.
 # (bash 3.2 lists no traps in a pipeline, hence the file.)
 expect "post: a refused setting restores the caller's INT trap" "$(mkdir -p "$tmp/t2"; trap 'echo mine' INT; DEPLOYS_NOTIFY_PRIORITY=99 TMPDIR="$tmp/t2" PATH="$tmp/bin:$PATH" webhook_send https://push.example.test/message gotify >/dev/null 2>&1; trap -p INT > "$tmp/trap"; grep -c 'echo mine' "$tmp/trap"; ls "$tmp/t2" | wc -l | tr -d ' ')" $'1\n0'
+
+# Every require_write of the CLI has a call here, and the gate asks for it. A new require_write without one fails:
+# add the call, and teach deploys_write_cmd if the gate stays quiet.
+samples='$1|freeze clear;unlock web
+$1 $2|deploy web;rollback api;cancel web;vercel deploy web;render rollback api;hook deploy x;autodeploy allow web;netlify selftest x;netlify deploy x
+$1 $2 off|limit web off
+$1|autofix;guard
+$1${2:+ $2}|freeze clear;unlock web
+agents $act|agents remove o/r reviewer --yes;agents install o/r reviewer --yes;agents update --all reviewer --yes
+agents learn|agents learn o/r --yes
+agents sync|agents sync --yes
+attack-mode $to|attack-mode web on;attack-mode web off --yes
+autoship on|autoship on
+autoship run --yes|autoship run --yes
+balances key|balances key openai web
+build-cache $to|build-cache on o/r;build-cache off --all
+build-cache set-token|build-cache set-token
+build-cache setup|build-cache setup vercel --team acme
+check|check run
+checklist add|checklist add web x
+checklist remove|checklist remove web x
+ci-rerun|ci-rerun web
+claude $cmd|claude archive abc;claude cleanup
+codex|codex;codex --only o/r;codex night on 02:00;codex night off
+codex fix|codex fix 1
+codex fix-all|codex fix-all;codex fix-all stop;codex fix-all auto on
+codex mark|codex mark 1 open
+codex note|codex note 1 text
+codex revert|codex revert https://github.com/o/r/pull/1 --yes
+codex schedule|codex schedule on
+codex semgrep|codex semgrep o/r --save
+codex set|codex set model x
+codex similar|codex similar 1
+comment-live|comment-live web --yes
+comment-next|comment-next web --yes
+commit-status|commit-status web --yes
+config import --yes|config import f --yes
+deploy-at $p|deploy-at web 18:00 --yes
+deploy-at cancel $2|deploy-at cancel web
+deploy-changed --yes|deploy-changed --yes
+desktop-sessions wake|desktop-sessions wake on
+dispatch schedule|dispatch schedule on
+dispatch tick|dispatch tick --yes
+evening schedule|evening schedule on
+group run|group run g
+incident|incident start outage --yes;incident end --yes
+journal restore|journal restore latest --yes
+keys confirm|keys confirm --yes
+leaks mark|leaks mark o/r rule file open
+limit $p|limit web 3/h
+logins $sub|logins request github;logins click github Save;logins type github user bot
+logins account|logins account github bot
+logins handover|logins handover a /x b /y --show Show --field key --save Save
+logins test approve|logins test approve web
+logins test create|logins test create web
+logins test init|logins test init web
+logins test remove|logins test remove web
+maintenance $to|maintenance web on;maintenance web off --yes
+morning schedule|morning schedule on
+netlify $what|netlify lock web --yes;netlify unlock web --yes
+night-queue run|night-queue run --yes
+night-queue schedule|night-queue schedule on
+nightly|nightly run
+nightly-tests $to|nightly-tests on o/r;nightly-tests off --all
+nightly-tests sync|nightly-tests sync
+nightly-tests window|nightly-tests window 01:00-05:00
+prepare off|prepare off
+prepare on|prepare on
+prepare run (--yes stored)|prepare run
+prs check auto --yes|prs check auto --yes
+prs check off|prs check o/r off
+prs drop-check|prs drop-check o/r main ci --yes
+prs run|prs run --yes
+purge|purge web;purge --type cdn web
+render $what|render restart web --yes;render suspend web --yes;render resume web --yes;render run-cron web --yes
+render-job|render-job web "npm run seed"
+render-scale|render-scale web 3
+repos rescue --auto --yes|repos rescue --auto --yes
+repos rescue --yes|repos rescue d --yes
+scan|scan start
+schedule daily|schedule daily 09:00
+schedule every|schedule every 4
+schedule skip|schedule skip 2026-01-01
+schedule skip-next|schedule skip-next
+settings backup schedule on|settings backup schedule on
+settings import|settings import f --yes
+slo off|slo off
+slo set|slo set 95
+speed auto|speed auto on
+speed focus|speed focus on --yes
+speed on|speed on
+speed tick|speed tick
+tag-live|tag-live web --yes
+tasks $1|tasks enable t;tasks disable t;tasks remove t
+tasks add|tasks add o/r
+tasks import|tasks import f
+tasks routine|tasks routine trig_1
+tasks run|tasks run t --yes
+tasks save|tasks save n
+tasks schedule|tasks schedule on
+tasks set-token|tasks set-token
+tasks template add|tasks template add n
+vercel promote|vercel promote web
+vercel unpause|vercel unpause web
+vercel-budget --set|vercel-budget --set 20;vercel-budget web --set 5 --yes
+verify (it may roll back; add --no-rollback to only check)|verify web
+worklog post --yes|worklog 12 post --yes'
+names="$(grep -rhE 'require_write "' deploys lib providers | grep -vE '^[[:space:]]*#' | grep -oE 'require_write "[^"]*"' | sed 's/^require_write "//; s/"$//' | sort -u)"
+[ -n "$names" ] || fail "require_write" "no names found in the CLI"
+while IFS= read -r name; do
+  calls="$(NAME="$name" awk -F'|' '$1 == ENVIRON["NAME"] { print $2 }' <<<"$samples" | tr ';' '\n')"
+  [ -n "$calls" ] || { fail "the gate knows: $name" "no sample call for this require_write"; continue; }
+  while IFS= read -r c; do
+    [ -n "$(sub "deploys $c")" ] || fail "the gate asks: deploys $c" "quiet, but the CLI refuses it in observer mode ($name)"
+  done <<<"$calls"
+done <<<"$names"
+while IFS= read -r c; do
+  expect "quiet: deploys $c" "$(sub "deploys $c")" ""
+done <<'LIST'
+codex open
+codex open --json
+codex night status
+codex fix-all status
+codex fix 1 --preview
+codex last
+codex schedule status
+agents
+agents sync
+attack-mode web status
+maintenance web
+logins account
+logins account --json
+logins page github
+logins test list
+vercel-budget
+claude cleanup --test
+claude status
+netlify lock web
+render restart web
+tag-live web
+dispatch tick --dry-run
+night-queue list
+nightly-tests window
+keys review
+leaks
+build-cache status
+LIST
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

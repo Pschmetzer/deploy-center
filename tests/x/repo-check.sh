@@ -26,6 +26,31 @@ expect "exit 1 with a problem" "$rc" "1"
 expect "--exit-zero" "$(run 1 --exit-zero >/dev/null; echo $?)" "0"
 : > "$SELF_LOG"; run 1 --exit-zero >/dev/null
 expect "each check once, the right flags" "$(sort "$SELF_LOG" | tr '\n' '|')" "actions-audit --json --exit-zero|bot-prs --json|branch-protection --json --exit-zero|repo-hygiene --json|runtimes --json --exit-zero|scan-alerts --json --exit-zero|vulns --json --exit-zero|"
+# what could not be read is no all-clear
+cat > "$tmp/blind" <<'S'
+#!/bin/bash
+case "$1" in
+  vulns) echo '{"repos":[],"open":0,"unreadable":["acme/api"]}' ;;
+  scan-alerts) echo '{"repos":[],"secrets":0,"code":0,"high":0,"readable":0,"secretsOff":["acme/api"],"codeOff":["acme/api"]}' ;;
+  branch-protection) [ -n "$RC_FAIL" ] && exit 1; echo '{"repos":[],"unprotected":0,"partial":0,"unreadable":["acme/api"]}' ;;
+  actions-audit) echo '{"repos":[],"problems":0,"warnings":0,"unreadable":[]}' ;;
+  runtimes) echo '{"projects":[],"problems":0,"unreadable":[]}' ;;
+  repo-hygiene) echo '{"repos":[],"complete":0,"unreadable":["acme/api"]}' ;;
+  bot-prs) echo '{"repos":[],"open":0,"green":0,"stale":0,"unreadable":[]}' ;;
+esac
+S
+chmod +x "$tmp/blind"
+blind() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; shift; json="$1"; shift; x_repo_check_main "$@"' _ "$tmp/blind" "$@"; }
+o="$(blind 0)"; rc=$?
+expect "unread repos are named, not an exit code" "$rc" "0"
+has "unread repos: named and marked" "$o" "Security alerts   ! not readable: acme/api; the rest: none open"
+has "scanning off: named" "$o" "Scanning          ! off or not readable: acme/api; the rest:"
+has "an info line is marked too" "$o" "Hygiene           ! not readable: acme/api"
+has "a read line stays" "$o" "Actions             no risky pattern"
+has "no all-clear" "$o" "this is no all-clear"
+has "markdown heading without a count" "$(blind 0 --markdown)" "## Repo checks: not everything could be read"
+expect "--exit-zero stays 0" "$(blind 0 --exit-zero >/dev/null; echo $?)" "0"
+expect "a check that did not run is no exit 0" "$(RC_FAIL=1 blind 0 >/dev/null; echo $?)" "3"
 expect "a check that cannot run is null" "$(RC_FAIL=1 run 1 --exit-zero | jq -c '[.branches, .failed, .problems]')" '[null,["branch-protection"],3]'
 o="$(run 0 --exit-zero)"
 has "text: vulns" "$o" "Security alerts   ! 2 open (1 critical, 0 high): acme/shop"

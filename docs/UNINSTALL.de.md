@@ -87,7 +87,7 @@ Mit Homebrew installiert:
 brew uninstall --cask deploy-center
 ```
 
-`brew uninstall --zap --cask deploy-center` entfernt auch die Einstellungen und das Fehlerprotokoll (siehe unten). `~/.config/deploys` bleibt erhalten.
+`brew uninstall --zap --cask deploy-center` entfernt auch die Einstellungen, das Fehlerprotokoll und die Anmeldungen der eingebauten Browser (siehe unten). `~/.config/deploys` bleibt erhalten.
 
 Von Hand installiert: Ziehe **Deploy Center** aus Programme (oder `~/Applications`) in den Papierkorb.
 
@@ -117,6 +117,7 @@ Nur die CLI, mit Homebrew installiert: `brew uninstall deploys`.
 | Widget-Daten (ein kleiner Schnappschuss dessen, was wartet) | `~/Library/Group Containers/<team id>.app.deploycenter/` | lösche diesen Ordner (nur Builds mit Widgets haben ihn) |
 | App-Einstellungen | `~/Library/Preferences/app.deploycenter.mac.plist` | `defaults delete app.deploycenter.mac` |
 | Zwischengespeicherte Listen, Deploy-Verlauf, Site-Logos | `~/Library/Caches/app.deploycenter.mac/` | `rm -rf ~/Library/Caches/app.deploycenter.mac` |
+| Anmeldungen der eingebauten Browser der App (claude.ai, GitHub, Hoster, Guthaben-Seiten): Cookies und Website-Daten | `~/Library/WebKit/app.deploycenter.mac/`, `~/Library/HTTPStorages/app.deploycenter.mac/` | App beenden, dann `rm -rf ~/Library/WebKit/app.deploycenter.mac ~/Library/HTTPStorages/app.deploycenter.mac` |
 | Fehlerprotokoll | `~/Library/Logs/DeployCenter.log` | `rm ~/Library/Logs/DeployCenter.log` |
 | CLI-Einstellungen: gemerkte Repos, Team, ignorierte Projekte, Claude-Modell, Limit und Verbrauch (`ai-*`), Autofix- und Wächter-Zustand, Freigaben, Netlify-Hook-URLs | `~/.config/deploys/`, oder der Ordner, den `$DEPLOYS_CONFIG` nennt | `rm -rf ~/.config/deploys`; hast du `DEPLOYS_CONFIG` gesetzt, prüfe zuerst `echo "$DEPLOYS_CONFIG"` und entferne stattdessen diesen Ordner |
 

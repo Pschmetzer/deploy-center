@@ -86,7 +86,7 @@
     "name": "Does Claude merge or deploy on its own?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "No, unless you switch it on. Autofix opens a fix pull request and never merges it. Deploying stays a click, except for the automations you turn on yourself: the speed mode (it deploys after each merge round), scheduled deploys, deploy-at and autoship. The MCP server is read-only unless you switch on “Let Claude deploy”, and then Claude asks before each deploy or rollback, one project at a time. Merging green pull requests happens only if you turn on pull request upkeep yourself."
+     "text": "No, unless you switch it on. Autofix opens a fix pull request and never merges it. If that PR is merged and the build is still red, Deploy Center deploys exactly that commit itself. Otherwise deploying stays a click, except for the automations you turn on yourself: the speed mode with speed set deploy on, scheduled deploys, deploy-at and autoship. The MCP server is read-only unless you switch on “Let Claude deploy”, and then Claude asks before each deploy or rollback, one project at a time. Merging green pull requests happens only if you turn on pull request upkeep yourself."
     }
    },
    {
@@ -126,7 +126,7 @@
     "name": "Which hosts are supported?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Vercel and Render are on by default. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy and a generic deploy hook are opt-in: deploys providers enable netlify, or Settings → Platforms. On Cloudflare Pages it saves build quota rather than money. Waiting commits come from GitHub or GitLab."
+     "text": "Vercel and Render are on by default. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy and a generic deploy hook are opt-in, on the command line only: deploys providers enable netlify. The Mac app does not show these hosts yet. On Cloudflare Pages it saves build quota rather than money. Waiting commits come from GitHub or GitLab."
     }
    },
    {
@@ -209,7 +209,7 @@
 <h2 id="faq-data">Does my data go anywhere?</h2>
 <p>No server of ours and no telemetry. The app talks to your hosts with your own logins, to GitHub through <code>gh</code> or to GitLab, to the public status pages of Vercel, Render and GitHub, and once a day to <code>deploycenter.app/appcast.xml</code> to look for updates (you can turn that off). Claude gets masked text or code only if you turn on Claude in the app, Autofix, a bug scan or pull request upkeep: Claude in the app uses your own key at <code>api.anthropic.com</code>, the others your Claude account. This website sets no cookies, runs no analytics or trackers and loads nothing from other servers; it keeps only your light or dark choice, in your browser.</p>
 <h2 id="faq-claude">Does Claude merge or deploy on its own?</h2>
-<p>No, unless you switch it on. Autofix opens a fix pull request and never merges it. Deploying stays a click, except for the automations you turn on yourself: the speed mode (it deploys after each merge round), scheduled deploys, deploy-at and autoship. The MCP server is read-only unless you switch on “Let Claude deploy”, and then Claude asks before each deploy or rollback, one project at a time. Merging green pull requests happens only if you turn on <a href="/docs/prs/">pull request upkeep</a> yourself.</p>
+<p>No, unless you switch it on. Autofix opens a fix pull request and never merges it. If that PR is merged and the build is still red, Deploy Center deploys exactly that commit itself. Otherwise deploying stays a click, except for the automations you turn on yourself: the speed mode with speed set deploy on, scheduled deploys, deploy-at and autoship. The MCP server is read-only unless you switch on “Let Claude deploy”, and then Claude asks before each deploy or rollback, one project at a time. Merging green pull requests happens only if you turn on <a href="/docs/prs/">pull request upkeep</a> yourself.</p>
 <h2 id="faq-api-key">Do I need an Anthropic API key?</h2>
 <p>Only for Claude in the app (explain a failure, release notes, ship check), which is off by default and has a monthly token cap. <a href="/docs/autofix/">Autofix</a> runs as your own Claude Code routine; bug scans, daily tasks and pull request conflict fixes use your Claude account. Everything else works without Claude.</p>
 <h2 id="faq-lose">What do I lose without auto-deploy?</h2>
@@ -219,7 +219,7 @@
 <h2 id="faq-undo">Can I go back?</h2>
 <p>Yes. <code>deploys vercel autodeploy-on --all</code> and <code>deploys render autodeploy-on --all</code> turn it back on, or use the dashboards. Deploy Center remembers each Vercel repo before it disconnects it. <a href="/docs/auto-deploy/">Auto-deploy off and on</a> · <a href="/docs/uninstall/">Uninstall</a></p>
 <h2 id="faq-hosts">Which hosts are supported?</h2>
-<p>Vercel and Render are on by default. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy and a <a href="/docs/deploy-hooks/">generic deploy hook</a> are opt-in: <code>deploys providers enable netlify</code>, or Settings → Platforms. On Cloudflare Pages it saves build quota rather than money. Waiting commits come from GitHub or GitLab.</p>
+<p>Vercel and Render are on by default. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy and a <a href="/docs/deploy-hooks/">generic deploy hook</a> are opt-in, on the command line only: <code>deploys providers enable netlify</code>. The Mac app does not show these hosts yet. On Cloudflare Pages it saves build quota rather than money. Waiting commits come from GitHub or GitLab.</p>
 <h2 id="faq-iphone">Is there an iPhone app?</h2>
 <p>It is built and on its way to the App Store: what waits, deploy and rollback with Face ID, and Home Screen widgets. The Mac app and its widgets are available now. To hear when it is out without a mail for every commit, follow the <a href="/docs/changelog/feed.xml">release feed</a> or watch the repo with <a href="https://github.com/Pschmetzer/deploy-center">Watch → Custom → Releases</a>.</p>
 <h2 id="faq-prs">What does pull request upkeep change in my repos?</h2>

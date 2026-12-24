@@ -23,7 +23,8 @@ morning_from() {
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now) ] as $l
     | {hours:$h, since:($since | todate), until:($now | todate),
        deployed:($l | map(select(started)) | map({name:(.name // "" | clean), platform:(.platform // "" | clean)}) | unique),
-       failed:($l | map(select(.result == "failed")) | sort_by(-.t)
+       # Open failures only: a later start or live of the same project has repaired it.
+       failed:($l | map(select(started or .result == "failed")) | group_by([.platform, .name]) | map(sort_by(.t) | last | select(.result == "failed"))
          | map({name:(.name // "" | clean), platform:(.platform // "" | clean), detail:((.detail // "") | clean)}) | unique_by(.name + .platform)),
        merged:([($prs.events // [])[] | select(.kind == "merge" and .result == "merged" and (.at // 0) >= $since)
          | {repo:(.repo // "" | clean), pr:(.pr // null), title:((.title // "") | clean)}] | unique_by(.repo + "#" + (.pr | tostring))),

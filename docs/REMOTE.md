@@ -107,7 +107,7 @@ Center may use iCloud Drive; until you allow it, the export fails.
 ## Siri, waking the Mac, widgets, watch
 
 - **Siri and Shortcuts** (`ios/App/RemoteIntents.swift`): "How is the Mac in Deploy Center" (`perf.status`, a read), "Stop all sessions in Deploy Center" (`session.stopall`, class session, Face ID) and "Lock the Mac with Deploy Center" (`mac.lock`, class power, Face ID). Each waits up to 24 seconds for the Mac and says what it answered; a class that is off on the Mac says so. Nothing deploys.
-- **Wake-on-LAN**: the Mac app puts the card's address and the network's broadcast address (`deploys mac wolinfo`) into `remote.state`; the phone's "Wake the Mac" button sends the magic packet (UDP, ports 9 and 7) to that broadcast address. It works on the same network when the Mac's "Wake for network access" is on. Over Tailscale alone a sleeping Mac cannot be woken: a sleeping Mac has no Tailscale. Not run for real (it needs a sleeping Mac).
+- **Wake-on-LAN**: the Mac app puts the card's address and the network's broadcast address (`deploys mac wolinfo`) into `remote.state`; the phone's "Wake the Mac" button sends the magic packet (UDP, ports 9 and 7) to that broadcast address. It works on the same network when the Mac's "Wake for network access" is on. Over Tailscale alone a sleeping Mac cannot be woken: a sleeping Mac has no Tailscale. The phone says "Sent" or shows the system's error. iOS allows a broadcast only to apps with Apple's multicast permission (`com.apple.developer.networking.multicast`, asked for from Apple); the project does not carry it, so on a real iPhone the button is expected to report an error until it does. Not run for real (it needs a sleeping Mac).
 - **Widgets and Live Activity**: the build widgets and the Live Activity of a running build exist already (`DeployCenterWidgets`, `Common/DeployActivity.swift`). ⏭ A Live Activity for a running Claude *session*: a Live Activity updates only from the app in the foreground or by push, and this channel has no push server (nothing outside iCloud, by design). The sessions list and the answers stay in the Remote screen.
 - **Apple Watch**: ⏭ A watch companion is a second app target with its own signing and provisioning; it cannot be built and checked here without a watch. The Not-Stop works from the phone (the `panic` command and the Siri phrase, which the Watch's Siri also speaks to the phone's shortcuts).
 
@@ -165,7 +165,7 @@ Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verb
    one sign-in message and nothing else, and a wrong message, a bad answer or silence closes that connection only, never the session.
    Someone else on the same network can neither end the session nor take the phone's place. If no phone signs in within 75 seconds,
    the session ends.
-4. Then JPEG frames. A tap, drag, scroll or typed text comes back only when `control` is on and Accessibility is granted; positions are
+4. Then JPEG frames. On the phone two fingers zoom and move the picture and one finger taps and drags. A tap, drag, scroll, typed text or one of the keys Return, Delete, Esc and Tab comes back only when `control` is on and Accessibility is granted; positions are
    fractions of the screen, text is cut at 200 characters.
 5. The menu bar shows "iPhone is watching" with Disconnect now. A session ends after 30 minutes, when the phone goes or is removed, or on
    `deploys remote screen revoke`. Every start and end is a journal line (`screen: ...`).

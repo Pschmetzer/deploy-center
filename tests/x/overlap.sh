@@ -11,20 +11,22 @@ cat > "$tmp/gh/graphql.json" <<'J'
  {"number":11,"title":"Checkout page faster loading","url":"u11","headRefName":"claude/speed","baseRefName":"main","repository":{"nameWithOwner":"acme/web"},"files":{"totalCount":1,"nodes":[{"path":"docs/a.md"}]}},
  {"number":12,"title":"Dark mode","url":"u12","headRefName":"claude/dark","baseRefName":"main","repository":{"nameWithOwner":"acme/web"},"files":{"totalCount":1,"nodes":[{"path":"app/theme.ts"}]}}]}}}
 J
-echo '{"default_branch":"main"}' > "$tmp/gh/repo.json"
-echo '[{"ref":"refs/heads/claude/checkout"},{"ref":"refs/heads/claude/tax"},{"ref":"refs/heads/claude/old"}]' > "$tmp/gh/refs.json"
-echo '{"html_url":"c-tax","files":[{"filename":"app/pay.ts"}],"commits":[{"commit":{"message":"Tax rules\n\nbody","committer":{"date":"2026-09-21T10:00:00Z"}}}]}' > "$tmp/gh/tax.json"
-echo '{"html_url":"c-old","files":[{"filename":"app/pay.ts"}],"commits":[{"commit":{"message":"Old work","committer":{"date":"2026-09-01T10:00:00Z"}}}]}' > "$tmp/gh/old.json"
+# branches <name=date>...: what the branch query of `deploys sessions` answers
+branches() {
+  local x
+  for x in "$@"; do jq -cn --arg n "${x%%=*}" --arg d "${x#*=}" '{name: $n, target: {committedDate: $d}}'; done |
+    jq -sc '{data: {repository: {defaultBranchRef: {name: "main"}, pullRequests: {nodes: []}, refs: {pageInfo: {hasNextPage: false}, nodes: .}}}}' > "$tmp/gh/branches.json"
+}
+branches checkout=2026-09-21T12:00:00Z old=2026-09-01T10:00:00Z tax=2026-09-21T10:00:00Z
+echo '{"html_url":"c-tax","files":[{"filename":"app/pay.ts"}],"commits":[{"commit":{"message":"Tax rules\n\nbody"}}]}' > "$tmp/gh/tax.json"
 cat > "$tmp/bin/gh" <<G
 #!/bin/bash
 q="."; a=("\$@"); for ((i = 0; i < \${#a[@]}; i++)); do [ "\${a[i]}" = --jq ] && q="\${a[i+1]}"; done
 echo "\$*" >> "$tmp/gh/calls"
 case "\$*" in
+  *"-f owner="*) f=branches ;;
   *graphql*) f=graphql ;;
-  *matching-refs/heads/claude/*) f=refs ;;
   *compare/main...claude/tax*) f=tax ;;
-  *compare/main...claude/old*) f=old ;;
-  *"repos/acme/web "*|*"repos/acme/web") f=repo ;;
   *) exit 1 ;;
 esac
 jq -r "\$q" "$tmp/gh/\$f.json"
@@ -42,6 +44,7 @@ j="$(run --json 2>/dev/null)"
 expect "items: 3 PRs, 1 branch (a PR head and an old one left out), 3 local" "$(jq -c '[.items, .byKind.pr, .byKind.branch, .byKind.local]' <<<"$j")" "[7,3,1,3]"
 expect "the pairs" "$(jq -c '[.pairs[] | "\(.a.label)~\(.b.label)~\(.why | join("+"))"] | sort' <<<"$j")" \
   '["#10~#11~title","#10~claude/tax~files","#10~session 501~files","#11~session 502~title","claude/tax~session 501~files+title"]'
+expect "an old branch is not even compared" "$(grep -c 'compare/main...claude/old' "$tmp/gh/calls")" "0"
 expect "a local session on the PR's branch is the same work" "$(jq '[.pairs[] | select(.a.label == "#10" and .b.label == "session 502")] | length' <<<"$j")" "0"
 expect "another repo is not compared" "$(jq '[.pairs[] | select(.a.label == "session 503" or .b.label == "session 503")] | length' <<<"$j")" "0"
 expect "shared files" "$(jq -c '.pairs[] | select(.a.label == "claude/tax") | [.files, .sharedFiles, .similarity]' <<<"$j")" '[1,["app/pay.ts"],0.67]'
@@ -63,5 +66,13 @@ has "none" "$(run --repo acme/none 2>/dev/null)" "No double work found"
 run --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"
 run --similar 2 >/dev/null 2>&1; expect "--similar over 1" "$?" "2"
 run --repo nope >/dev/null 2>&1; expect "--repo needs owner/name" "$?" "2"
+# many old branches ahead in the alphabet do not push out a new one; more than 30 recent ones are said
+many=(); for i in $(seq 10 45); do many+=("a$i=2026-09-01T10:00:00Z"); done
+branches "${many[@]}" tax=2026-09-21T10:00:00Z
+expect "36 old branches: the new one is still compared" "$(run --json 2>/dev/null | jq -c '[.byKind.branch, .errors]')" '[1,[]]'
+many=(); for i in $(seq 10 40); do many+=("a$i=2026-09-21T11:00:00Z"); done
+branches "${many[@]}" tax=2026-09-21T10:00:00Z
+has "what is cut is said" "$(run 2>/dev/null)" "Not read: 2 older branches of acme/web (30 a repo are compared)"
+has "a branch that cannot be compared is said" "$(run 2>/dev/null)" "Not read: branch claude/a10 of acme/web"
 has "more lists it" "$(cli more)" "overlap"
 [ "$fails" = 0 ] && echo "overlap: all ok"; exit "$fails"

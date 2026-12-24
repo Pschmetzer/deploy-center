@@ -35,16 +35,21 @@ x_dns_watch_main() {
   new="$old"
   for d in "${names[@]}"; do
     rows=""
-    for t in A AAAA CNAME MX TXT NS; do
+    # A name with a CNAME has no record of its own: dig would follow it and give the target's addresses, which a CDN
+    # changes from one query to the next. The CNAME alone is kept.
+    for t in CNAME A AAAA MX TXT NS; do
       # dig exits 0 with a ";;" line on some failures
       if ! r="$(dig +short +time=3 +tries=2 "$t" "$d" 2>/dev/null)" || grep -q '^;;' <<<"$r"; then rows=FAILED; break; fi
       rows+="$(sed -n "s/^\(..*\)/$t \1/p" <<<"$r")"$'\n'
+      [ "$t" != CNAME ] || [ -z "$r" ] || break
     done
     if [ "$rows" = FAILED ]; then failed="$(jq -c --arg d "$d" '. + [$d]' <<<"$failed")"; continue; fi
     n=$((n+1))
     rec="$(printf '%s' "$rows" | jq -Rnc '[inputs | select(length > 0)] | unique')"
+    # A copy saved before holds the target's addresses beside the CNAME: only its CNAME counts.
     changes="$(jq -c --arg d "$d" --argjson r "$rec" --argjson o "$old" '
-      if $o[$d] and $o[$d] != $r then . + [{domain: $d, removed: ($o[$d] - $r), added: ($r - $o[$d])}] else . end' <<<"$changes")"
+      ($o[$d] | if . != null and any(.[]; startswith("CNAME ")) then map(select(startswith("CNAME "))) else . end) as $was
+      | if $was and $was != $r then . + [{domain: $d, removed: ($was - $r), added: ($r - $was)}] else . end' <<<"$changes")"
     new="$(jq -c --arg d "$d" --argjson r "$rec" --argjson s "$save" 'if $s == 1 or (has($d) | not) then . + {($d): $r} else . end' <<<"$new")"
   done
   [ "$new" = "$old" ] || { mkdir -p "$CONFIG_DIR" && atomic_write "$f" <<<"$new"; }

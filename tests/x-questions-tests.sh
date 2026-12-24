@@ -26,4 +26,16 @@ out="$( export DEPLOYS_LIB=1; . ./deploys; dsess_snapshot() { echo "$snapfix"; }
 expect "the stack, longest wait first" "$(jq -c '[[.questions[].id], .waitingHours]' <<<"$out")" '[["local_2","local_1"],1.1]'
 out="$( DEPLOYS_LIB=1; . ./deploys; dsess_snapshot() { echo "$snapfix"; }; x_questions_main --answer local_1 "yes" )"
 expect "no answer without --yes" "$out" "Nothing is sent without --yes."
+# an answer is only kept: it says so, fills the clipboard, opens the session, and shows as unread
+mkdir -p "$tmp/bin"
+printf '#!/bin/bash\ncat > "%s/clip"\n' "$tmp" > "$tmp/bin/pbcopy"
+printf '#!/bin/bash\necho "$*" >> "%s/opened"\n' "$tmp" > "$tmp/bin/open"
+chmod +x "$tmp/bin/pbcopy" "$tmp/bin/open"
+snapsend='{"accounts":[{"sessions":[{"id":"local_1","title":"Cart","folder":"shop","state":"open","idleMin":6,"pids":[42],"cli":["aaa"],"openUrl":"claude://claude.ai/epitaxy/local_1"}]}]}'
+send() { ( PATH="$tmp/bin:$PATH"; export DEPLOYS_LIB=1; . ./deploys; dsess_snapshot() { echo "$snapsend"; }; wsess_beats() { echo '[{"pid":42,"session":"aaa","state":"idle","lastAt":1}]'; }; x_questions_main "$@" ); }
+out="$(send --answer local_1 "yes please" --yes)"
+case "$out" in *"reads it only once you send something there"*) echo "ok   says it waits" ;; *) echo "FAIL says it waits: $out"; fails=$((fails+1)) ;; esac
+expect "the answer is on the clipboard" "$(cat "$tmp/clip" 2>/dev/null)" "yes please"
+expect "the session is opened" "$(cat "$tmp/opened" 2>/dev/null)" "claude://claude.ai/epitaxy/local_1"
+expect "listed as not read yet" "$(send --json | jq -c '[.questions[].unread]')" '[true]'
 exit "$fails"

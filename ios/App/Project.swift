@@ -65,7 +65,7 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var otherHost: String? = nil
     /// A repo outside GitHub (GitLab, Bitbucket): deployable, but only GitHub is compared.
     var foreignRepo: Bool { otherHost != nil }
-    /// Render: the workspace (owner) id, for reading build logs.
+    /// Render: the workspace (owner) id, for reading build logs and renderOwnerIds. Vercel: the team it was read from.
     var owner: String? = nil
 
     var key: String { provider.rawValue + "/" + id }

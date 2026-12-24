@@ -23,6 +23,15 @@ expect "window closed" "$(jq -c '.window | [.closed, .reason]' <<<"$o")" '[true,
 txt="$(handover_print <<<"$o")"
 has "text: failing" "$txt" "vercel/web  since"
 has "text: window and when it opens" "$txt" "Deploy window: CLOSED now (Friday); opens sat 00:00 2026-09-26"
+pj="$(
+  ln $((now - 9*h)) github "acme/shop#7" failed "merge conflict"
+  ln $((now - 8*h)) github "acme/shop#7" merged "merged on the second try"
+  ln $((now - 7*h)) vercel parked failed "left alone"
+)"
+expect "a merge that worked later is not failing" "$(handover_from "$now" 24 "$w" <<<"$pj" | jq -c '[.open[].project]')" '["vercel/parked"]'
+ignored_list() { echo '["parked"]'; }
+expect "an ignored project is not listed" "$(handover_from "$now" 24 "$w" <<<"$pj" | jq -c '[.open[].project]')" '[]'
+unset -f ignored_list
 expect "empty journal" "$(handover_from "$now" 24 '{}' </dev/null | handover_print | sed -n 2p)" "  Failing now: nothing"
 has "no window set" "$(handover_from "$now" 24 '{}' </dev/null | handover_print)" "Deploy window: none set"
 # the next change of the window: only the start and end of each rule are asked

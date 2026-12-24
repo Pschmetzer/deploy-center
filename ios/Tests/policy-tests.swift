@@ -81,8 +81,13 @@ func runPolicyTests(fixtures: String) {
     check(Policy.reportLines(x.exceptions, now: at("2026-12-16T10:00:00Z")).contains { $0.contains("shop-api") && $0.contains("ended") }, "policy exceptions: the report marks ended ones")
 
     // Tickets
-    check(Policy.hasTicket("Fix login (OPS-123)") && Policy.hasTicket("Merge pull request #42") && !Policy.hasTicket("Fix login") && !Policy.hasTicket("UTF-8 issue") && !Policy.hasTicket("ISO-8601 dates"),
+    check(Policy.hasTicket("Fix login (OPS-123)") && Policy.hasTicket("Fix login, closes #42") && !Policy.hasTicket("Fix login") && !Policy.hasTicket("UTF-8 issue") && !Policy.hasTicket("ISO-8601 dates"),
           "policy tickets: OPS-123 and #42, not UTF-8")
+    // The pull request's own number is no ticket (the same cases as change_ticket_in, lib/x-change.sh).
+    for (message, ticket) in [("Fix (#12)", nil), ("Merge pull request #42 from acme/fix", nil), ("Fix (#12)\r\n\r\nMore words", nil),
+                              ("Fix (#12)\n\ncloses #7", "#7"), ("Fix (OPS-5) (#12)", "OPS-5"), ("Undo (#12) by hand", "#12")] as [(String, String?)] {
+        check(Policy.hasTicket(message) == (ticket != nil) && Ticket.find(in: message) == ticket, "policy tickets: \(message.debugDescription)")
+    }
 
     // From the real inputs
     let team = TeamRules.parse(Data(#"{"approvals": 1, "freeze": {"from": "2026-12-24", "to": "2026-12-26"}, "observers": ["watcher"]}"#.utf8))

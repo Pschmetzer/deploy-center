@@ -56,6 +56,14 @@ final class Asks: ObservableObject {
         if rollback != nil && !e.may(.rollback) { rollback = nil }
         store.say(L("Your role changed: the question was closed.", "Deine Rolle hat sich geändert: Die Frage wurde geschlossen."), error: true)
     }
+    /// Why the rollback question of a notification cannot open now; nil: it can.
+    func rollbackBlocked(_ p: PhoneProject, _ store: PhoneStore) -> String? {
+        if store.offline { return L("This iPhone is offline.", "Dieses iPhone ist offline.") }
+        if p.paused { return L("It is paused.", "Es ist pausiert.") }
+        if p.building || store.running[p.key] != nil { return L("A build is running.", "Ein Build läuft gerade.") }
+        if p.neverDeployed { return L("It was never deployed.", "Es wurde noch nie deployt.") }
+        return busy ? L("Another question is open.", "Eine andere Frage ist offen.") : nil
+    }
     func canDeploy(_ p: PhoneProject, _ store: PhoneStore) -> Bool { p.deployable && !p.building && store.running[p.key] == nil && !store.offline && !store.locked }
     func canRollBack(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
         finding == nil && !p.paused && !p.building && !p.neverDeployed && store.running[p.key] == nil && !store.offline && !store.locked

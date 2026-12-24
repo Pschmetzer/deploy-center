@@ -12,7 +12,7 @@ func runManagedConfigTests() {
         "organizationName": "Acme IT", "supportURL": "https://help.example.com/deploy", "role": "Deployer",
         "requireAppLock": true, "maxLockGraceMinutes": 1, "biometricsOnly": true, "allowDeployFromPhone": true,
         "allowRollbackFromPhone": true, "allowSettingsExport": false, "allowDiagnosticsShare": false, "hideProjectNames": true,
-        "allowSpotlight": false, "allowMacLink": false, "allowDemoMode": false, "allowedProviders": ["Vercel", "github"],
+        "allowSpotlight": false, "allowMacLink": false, "allowMacRemote": false, "allowDemoMode": false, "allowedProviders": ["Vercel", "github"],
         "vercelTeamIds": ["team_acme"], "githubOrgs": ["Acme"], "blockedProjects": ["billing", "shop-*"],
         "keyMaxAgeDays": 90, "maxBulkDeploy": 3, "undoWindowMinSeconds": 5, "minimumAppVersion": "1.4",
         "notificationPreview": "counts",

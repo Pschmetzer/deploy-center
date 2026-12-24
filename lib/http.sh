@@ -216,7 +216,8 @@ http_call() {
 # "not found" (HTTP 404), 2 with the reason on stderr when the platform could not be asked (network, login).
 has_call() {
   local e rc=0; e="$(mktemp)" || return 2
-  "$@" 2>"$e" || rc=$?
+  # A subshell: the die of a <p>_call ends it, not this function, so 404 and other failures stay apart.
+  ( "$@" ) 2>"$e" || rc=$?
   if [ "$rc" = 0 ]; then rm -f "$e"; return 0; fi
   if grep -qE 'HTTP 404' "$e"; then rm -f "$e"; return 1; fi
   cat "$e" >&2; rm -f "$e"; return 2

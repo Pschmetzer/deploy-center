@@ -56,7 +56,7 @@ struct DeploySnapshot: Codable, Equatable {
     /// show one platform. Nil from older apps.
     var byPlatform: [PlatformCount]? = nil
     let saving: Saving?
-    /// Building and failed first, then waiting by the number of PRs; at most ten.
+    /// Building and failed first, then waiting by the number of PRs. The Mac writes at most ten, the iPhone all that fit (capped()).
     var projects: [Project]
     /// "en" or "de": the language the Mac app shows, so its widgets match it. Nil from older apps.
     var language: String? = nil
@@ -99,6 +99,11 @@ struct DeploySnapshot: Codable, Equatable {
     var team: Team? = nil
     /// What widgets may show (names, commits, costs), set by the app from its own and the MDM's settings. Last and optional.
     var widgetPolicy: WidgetPolicy? = nil
+    /// Set by filtered() when the list lacks projects, so a filter cannot say that one is not there. Never written to the file.
+    var cutShort: Bool? = nil
+    var listsAll: Bool { projects.count >= waitingProjects + building + failed }
+    /// A filter found no row in a cut list: the project may only be missing from it.
+    var notListed: Bool { cutShort == true && projects.isEmpty }
     /// Mac: until when `deploys freeze` (window.json) closes production deploys, so the iPhone keeps the same freeze.
     /// Nil: open, or an older app. Last and optional; the iPhone only shows it and refuses, nothing here starts a deploy.
     var freezeUntil: Date? = nil
@@ -195,6 +200,8 @@ struct DeploySnapshot: Codable, Equatable {
             s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
         }
         if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0 }
+        // Judged by the filtered numbers: a platform listed in full is not cut because another one is.
+        s.cutShort = s.listsAll ? nil : true
         return s
     }
 

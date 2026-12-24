@@ -100,8 +100,8 @@ Viele Pushes auf einmal (KI-Agenten)? [Sichere Deploys](docs/SAFE-DEPLOY.de.md):
 ## Deploy Center + Claude Code
 
 - **Autofix: Ein fehlgeschlagener Build repariert sich (fast) selbst.** Deploy Center gibt das maskierte Build-Log
-  an eine Claude-Code-Routine, und Claude öffnet einen PR mit dem Fix. Nach deinem Merge sagt dir der nächste Lauf
-  Bescheid; du deployst den Fix mit einem Klick. Gemergt und deployt wird nie von selbst. [Autofix](docs/AUTOFIX.de.md)
+  an eine Claude-Code-Routine, und Claude öffnet einen PR mit dem Fix. Autofix mergt nie.
+  Ist sein Fix-PR gemergt und der Build noch rot, deployt Deploy Center genau diesen Commit selbst. [Autofix](docs/AUTOFIX.de.md)
 - **Ein Deploy für viele Pushes.** Der Agent darf pushen, so oft er will; gebaut wird erst, wenn du deployst, was sich geändert hat.
 - **Für Claude kopieren.** Im Build-Log eines fehlgeschlagenen Deploys kopiert ein Knopf den Fehler und das Log drumherum als Prompt, fertig zum Einfügen.
 - **MCP-Server.** Claude kann fragen, was wartet, und deployt nur mit deinem OK. [MCP-Server](integrations/mcp/README.de.md) · [Claude-Code-Plugin](integrations/claude-code/README.de.md)
@@ -192,7 +192,7 @@ Welche Plattform soll als Nächstes kommen? [Stimm per Issue ab](https://github.
 
 **Was kostet es?** Nichts. Deine Hosts (Vercel, Render, …) bezahlst du für die Builds, die du startest, und davon gibt es weniger.
 
-**Deployt es etwas von selbst?** Nicht solange du es nicht einschaltest. Geplante Deploys (`deploys schedule`, `deploys deploy-at`), Autoship oder der Speed-Modus deployen von selbst, wenn du sie einschaltest; der Speed-Modus deployt die Änderungen nach jeder PR-Runde. Sonst deployt es, wenn du **Deployen** drückst oder einen `deploys`-Befehl mit `--yes` ausführst. Beispiele für geplante Deploys: [examples/](examples/). Die Liste der Hintergrundjobs: [SECURITY.md](SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
+**Deployt es etwas von selbst?** Nicht solange du es nicht einschaltest. Geplante Deploys (`deploys schedule`, `deploys deploy-at`), Autoship, der Speed-Modus und Autofix deployen von selbst, wenn du sie einschaltest: der Speed-Modus nur mit `deploys speed set deploy on`, Autofix seinen gemergten Fix, solange der Build noch rot ist. Sonst deployt es, wenn du **Deployen** drückst oder einen `deploys`-Befehl mit `--yes` ausführst. Beispiele für geplante Deploys: [examples/](examples/). Die Liste der Hintergrundjobs: [SECURITY.md](SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 **Wo liegt mein Render-Key?** Im macOS-Schlüsselbund. Er geht nur an api.render.com. Er gibt vollen Zugriff
 auf dein Render-Konto.

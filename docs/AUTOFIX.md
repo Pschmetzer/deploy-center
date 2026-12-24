@@ -6,7 +6,7 @@
 build fails ──> deploys autofix (this Mac, every 10 min)
                   └─ POST /fire with project, repo, commit, build log (secrets masked)
                        └─ Claude Code routine: fix on claude/autofix-<project>-<sha>, build, open PR
-you merge ──> deploys autofix: notifies you; you deploy with a click
+you merge ──> deploys autofix: build still red: deploys that merge commit; else notifies you
 ```
 
 ## What it does and does not do

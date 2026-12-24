@@ -34,6 +34,9 @@ w='[{"platform":"vercel","name":"blog","pendingCommits":3}]'
 out="$(morning_from "$now" 24 "$prs" "$af" "$w" < "$DEPLOYS_JOURNAL")"
 expect "morning: deployed once per project" "$(jq -c '[.deployed[].name]' <<<"$out")" '["shop"]'
 expect "morning: failed in the last hours only" "$(jq -c '[.failed[].name]' <<<"$out")" '["api"]'
+mended="$( { echo "{\"at\":\"$(iso $((now - 900)))\",\"platform\":\"vercel\",\"name\":\"site\",\"result\":\"live\"}"
+  echo "{\"at\":\"$(iso $((now - 1800)))\",\"platform\":\"vercel\",\"name\":\"site\",\"result\":\"failed\"}"; } | morning_from "$now" 24 '{}' '{"fires":[]}' null)"
+expect "morning: a build repaired since is not failed" "$(jq -c '[.failed, [.deployed[].name]]' <<<"$mended")" '[[],["site"]]'
 expect "morning: merged PRs only, in the time" "$(jq -c '[.merged[].pr]' <<<"$out")" '[7]'
 expect "morning: autofix in the time" "$(jq -c '.autofix' <<<"$out")" '{"handedOver":1,"projects":["api"]}'
 expect "morning: waiting" "$(jq -c '[.waiting[].name]' <<<"$out")" '["blog"]'
