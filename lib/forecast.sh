@@ -8,7 +8,7 @@
 forecast_from() {
   jq -cRs --argjson now "$1" --argjson spent "$2" --argjson limit "$3" --argjson warn "$4" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
-    def started: (.result == "live") or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+    def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
     ($now | strftime("%Y-%m")) as $ym
     | ($now | strftime("%d") | tonumber) as $day
     | ($now | gmtime) as $g

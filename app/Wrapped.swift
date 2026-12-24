@@ -33,7 +33,7 @@ enum Wrapped {
             formatters[f] = df
             return df.string(from: d)
         }
-        let all = entries.filter { calendar.component(.year, from: $0.at) == year }.sorted { $0.at < $1.at }
+        let all = entries.filter { !$0.isHousekeeping && calendar.component(.year, from: $0.at) == year }.sorted { $0.at < $1.at }
         let live = all.filter { $0.result == "live" || $0.result == "forced" }
         var w = YearInDeploys(year: year)
         w.live = live.count

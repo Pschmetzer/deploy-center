@@ -38,7 +38,7 @@ costc_deploys_from() {
     def center($n): $m[$n] // ([$m | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $n | startswith($p))]
       | max_by(.key | length) | .value?) // "(none)";
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
-    [split("\n")[] | fromjson? | objects | select(.result == "live" or .result == "failed" or .result == "forced")
+    [split("\n")[] | fromjson? | objects | select((.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "failed" or .result == "forced"))
       | select((.name | type) == "string") | ts as $t | select($t != null and $t <= $now and $t > $now - $days * 86400) | .name] as $d
     | ($d | length) as $total
     | {days: $days, by: "deploys", total: $total,

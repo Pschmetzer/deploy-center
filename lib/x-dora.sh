@@ -28,7 +28,7 @@ dora_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson merged "$4" "$DORA_BANDS"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def median: sort as $s | ($s | length) as $n | if $n == 0 then null elif $n % 2 == 1 then $s[($n - 1) / 2] else (($s[$n / 2 - 1] + $s[$n / 2]) / 2) end;
-    def islive: .result == "live" or .result == "forced";
+    def islive: (.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "forced");
     ($now - $days * 86400) as $since
     | [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now)
         | select($p == "" or ((.name // "") | tostring) == $p)] | sort_by(.t) as $all
