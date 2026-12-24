@@ -20,6 +20,9 @@ struct LiveBalanceNote: View {
         Group {
             if let text { Text(text).font(.caption).foregroundStyle(.secondary) }
         }
-        .task { text = LiveBalance.line(Journal.load(limit: 500), ago: { Row.ago($0) }) }
+        .task {
+            let entries = await Task.detached(priority: .utility) { Journal.load(limit: 500) }.value
+            text = LiveBalance.line(entries, ago: { Row.ago($0) })
+        }
     }
 }

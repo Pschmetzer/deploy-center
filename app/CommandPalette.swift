@@ -553,8 +553,10 @@ struct CommandPalette: View {
         if code == kVK_Escape { dismiss(); return true }
         if shift && (code == kVK_Return || code == kVK_ANSI_KeypadEnter) {
             guard let current = results.first(where: { $0.id == selection }) ?? results.first,
-                  let preview = PaletteCommands.previewTwin(of: current, in: commands) else { return false }
-            run(preview); return true
+                  case .project(.deploy, _) = current.kind else { return false }
+            // Without a preview on offer the key does nothing: it must never fall through to the live deploy.
+            if let preview = PaletteCommands.previewTwin(of: current, in: commands) { run(preview) }
+            return true
         }
         guard let step = paletteStep(code: code, chars: chars, control: control) else { return false }
         move(step)
@@ -854,10 +856,14 @@ struct CommandPaletteHost: ViewModifier {
             NSApp.activate(ignoringOtherApps: true); openSettings()
         case .deployRepo(let repo):
             guard !store.observer else { refuse(nil); return }
-            // Only these get ticked, then the footer's own question, as for any tick.
+            // Only these get ticked, then the footer's own question, as for any tick. Platforms with a tab only,
+            // like "deploy all": a ticked project on a switched-off one would deploy unseen.
+            let keys = store.enabledProviders.compactMap(\.platform).flatMap { store.items[$0] ?? [] }
+                .filter { $0.repo == repo && $0.hasNewCommits && $0.deployable && !$0.state.isActive && !store.isHidden($0) }.map(Store.key)
+            guard !keys.isEmpty else { return }
             Platform.allCases.forEach { store.clearSelection($0) }
-            let keys = store.allItems.filter { $0.repo == repo && $0.hasNewCommits }.map(Store.key)
-            if store.applySelectionSet(SelectionSets.Set(name: repo, keys: keys)).ticked > 0 { PaletteCenter.shared.ask("confirmSelected") }
+            store.applySelectionSet(SelectionSets.Set(name: repo, keys: keys))
+            PaletteCenter.shared.ask("confirmSelected")
         case .platformTab(let id):
             UserDefaults.standard.set(false, forKey: "showAll")
             UserDefaults.standard.set(id, forKey: "lastPlatform")

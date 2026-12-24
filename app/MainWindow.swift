@@ -394,7 +394,7 @@ struct ContentView: View {
                 .font(.body).frame(height: 110)
                 .border(Color.secondary.opacity(0.3))
                 .accessibilityLabel(L("Note, e.g. only after the release mail", "Notiz, z. B. erst nach der Release-Mail"))
-            NoteUntilPicker(until: $noteUntil).onAppear { noteUntil = NoteExpiry.until(Store.key(item)) }
+            NoteUntilPicker(until: $noteUntil).onAppear { noteUntil = NoteExpiry.lastDay(Store.key(item)) }
             HStack {
                 Spacer()
                 Button(L("Cancel", "Abbrechen")) { noteItem = nil }.keyboardShortcut(.cancelAction)
@@ -769,7 +769,7 @@ struct ContentView: View {
             case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
-            case "confirmSelected": if !selectedAll.isEmpty { confirming = true }
+            case "confirmSelected": showAllNow = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if !selectedAll.isEmpty { confirming = true } }
             default: break
             }
         }
