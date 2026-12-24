@@ -546,6 +546,8 @@ tests/x-stale-flags-tests.sh lib/x-stale-flags.sh
 tests/x-subs-tests.sh lib/x-subs.sh
 tests/x-task-estimate-tests.sh lib/x-task-estimate.sh
 tests/x-transcript-secrets-tests.sh lib/x-transcript-secrets.sh
+tests/x-transcript-secrets-tests.sh lib/x-env-reach.sh
+tests/x-transcript-secrets-tests.sh lib/secretkinds.sh
 tests/x-twin-check-tests.sh lib/x-twin-check.sh
 tests/x-whose-tests.sh lib/x-whose.sh
 tests/x-api-shape-tests.sh lib/x-api-shape.sh

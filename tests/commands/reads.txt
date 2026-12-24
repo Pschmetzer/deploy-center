@@ -96,6 +96,7 @@ emergency
 env-age
 env-check
 env-diff
+env-reach
 error-kind
 error-watch
 eta
