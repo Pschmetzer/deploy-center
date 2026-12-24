@@ -88,16 +88,7 @@ final class Store: ObservableObject {
     /// Observer mode: the window shows no deploy buttons, and the script would refuse anyway.
     var observer: Bool { doctor?.readonly == true || teamObserver == true }
     @Published var busyMessage: String?
-    private var busyCount = 0
-    /// Sets the progress line; the returned call ends this task's share, the line stays while another runs.
-    private func busy(_ message: String) -> () -> Void {
-        busyCount += 1; busyMessage = message
-        return { [weak self] in
-            guard let self else { return }
-            self.busyCount -= 1
-            if self.busyCount == 0 { self.busyMessage = nil }
-        }
-    }
+    var busyCount = 0   // running tasks behind `busyMessage`, see `busy(_:)` in StoreMessages.swift
 
     @Published var doctorError: String?
     /// `deploys --version`, read once, for "Copy diagnostics".
@@ -1693,29 +1684,6 @@ final class Store: ObservableObject {
         let t = UserDefaults.standard.object(forKey: "messagesSeenAt") as? Double
         return t.map { Date(timeIntervalSince1970: $0) } ?? Date()
     }()
-    nonisolated static func unreadFailures(_ messages: [Message], since: Date) -> Int { messages.filter { !$0.ok && $0.date > since }.count }
-    var unreadFailures: Int { Self.unreadFailures(messages, since: messagesSeenAt) }
-    func markMessagesSeen() {
-        messagesSeenAt = Date()
-        UserDefaults.standard.set(messagesSeenAt.timeIntervalSince1970, forKey: "messagesSeenAt")
-    }
-    nonisolated static var messagesURL: URL { AppDirs.support.appendingPathComponent("messages.json") }
-    nonisolated static func readMessages() -> [Message] {
-        guard let d = try? Data(contentsOf: messagesURL) else { return [] }
-        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
-        return Array(((try? dec.decode([Message].self, from: d)) ?? []).prefix(Timing.messageLimit))
-    }
-    /// In order: the newest list is the one that stays on disk.
-    nonisolated private static let messageQueue = DispatchQueue(label: "app.deploycenter.messages", qos: .utility)
-    /// Waits until every list handed to `writeMessages` is on disk (tests).
-    nonisolated static func flushMessages() { messageQueue.sync {} }
-    nonisolated static func writeMessages(_ list: [Message]) {
-        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
-        guard let d = try? enc.encode(list) else { return }
-        messageQueue.async {
-            try? PrivateFile.write(d, to: messagesURL)
-        }
-    }
     /// `rollBack`: production is live and broken, so the notification offers "Roll back …" (a failed
     /// build never replaced production: there it offers only the log). `row` (`Store.key`) ties the
     /// message to its row. Names scrubbed in demo mode: a Mac notification shows up in a screen recording too.
