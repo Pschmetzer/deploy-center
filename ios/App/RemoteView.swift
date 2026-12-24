@@ -4,6 +4,7 @@ import UIKit
 
 struct RemoteView: View {
     @ObservedObject private var box = RemoteOutbox.shared
+    @State private var answer: String?
     private let reads: [(String, String, String)] = [
         ("status", "Status", "Status"), ("changed", "Waiting to go live", "Wartet auf Live"), ("prs", "Pull requests", "Pull Requests"),
         ("jobs", "Background jobs", "Hintergrund-Jobs"), ("freeze.status", "Deploy window", "Deploy-Fenster"), ("speed.status", "Speed mode", "Speed-Modus"),
@@ -32,16 +33,16 @@ struct RemoteView: View {
                     Text(L("Open Settings → iPhone on the Mac and compare this fingerprint. Pair there only if both are the same.",
                            "Öffne am Mac Einstellungen → iPhone und vergleiche diesen Fingerabdruck. Dort nur koppeln, wenn beide gleich sind.")).font(.caption).foregroundStyle(.secondary)
                 }
-                Button(L("Test the connection", "Verbindung testen")) { Task { await box.send("status", title: L("Test", "Test")) } }
+                Button(L("Test the connection", "Verbindung testen")) { Task { answer = await box.send("status", title: L("Test", "Test")) } }
             } header: { Text(L("Pairing", "Kopplung")) }
             Section(L("Look", "Ansehen")) {
-                ForEach(reads, id: \.0) { r in Button(L(r.1, r.2)) { Task { await box.send(r.0, title: L(r.1, r.2)) } } }
+                ForEach(reads, id: \.0) { r in Button(L(r.1, r.2)) { Task { answer = await box.send(r.0, title: L(r.1, r.2)) } } }
             }
             Section(L("Claude sessions", "Claude-Sessions")) {
                 NavigationLink(L("Sessions on the Mac", "Sessions auf dem Mac")) { RemoteSessionsView() }
             }
             Section(L("Troubleshooting and more", "Fehlersuche und mehr")) {
-                Button { Task { await box.send("diagnose", title: L("Diagnostic bundle", "Diagnose-Paket")) } } label: {
+                Button { Task { answer = await box.send("diagnose", title: L("Diagnostic bundle", "Diagnose-Paket")) } } label: {
                     Label(L("Diagnostic bundle (emergency)", "Diagnose-Paket (Notfall)"), systemImage: "stethoscope")
                 }
                 NavigationLink(L("All commands", "Alle Befehle")) { RemoteCommandsView() }
@@ -58,6 +59,7 @@ struct RemoteView: View {
         .navigationTitle(L("Mac remote", "Mac fernsteuern"))
         .task { box.refresh(); box.watch() }
         .refreshable { box.refresh() }
+        .remoteAnswer($answer)
     }
 }
 
@@ -80,6 +82,15 @@ struct RemoteRow: View {
     }
 }
 
+extension View {
+    /// Opens the answer of the command just sent (the id `send` returned; nil: nothing was sent).
+    func remoteAnswer(_ id: Binding<String?>) -> some View {
+        navigationDestination(isPresented: Binding(get: { id.wrappedValue != nil }, set: { if !$0 { id.wrappedValue = nil } })) {
+            if let i = id.wrappedValue { RemoteResultView(entryID: i) }
+        }
+    }
+}
+
 /// The answer of one command: searchable, copyable and shareable (masked).
 struct RemoteResultView: View {
     let entryID: String
@@ -89,7 +100,8 @@ struct RemoteResultView: View {
         let e = box.log.entries.first { $0.id == entryID }
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                if let e { Text(RemoteRow.label(e, silent: false)).font(.headline)
+                if let e { Text(RemoteRow.label(e, silent: box.log.silent(e))).font(.headline)
+                    if !e.state.finished { ProgressView() }
                     Text(RemoteLog.shown(e.output, query: query)).font(.system(.footnote, design: .monospaced)).textSelection(.enabled) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding()
         }
@@ -105,30 +117,36 @@ struct RemoteSessionsView: View {
     @State private var target: RemoteRows.Row?
     @State private var text = ""
     @State private var confirmStop: RemoteRows.Row?
+    @State private var answer: String?
     var body: some View {
-        let rows = RemoteRows.parse(box.log.entries.first { $0.id == listID }?.output)
+        let list = box.log.entries.first { $0.id == listID }
+        let rows = RemoteRows.parse(list?.output)
         List {
-            Section { Button(L("Load the list", "Liste laden")) { Task { listID = await box.send("session.list", title: L("Sessions", "Sessions")) } } }
+            Section {
+                Button(L("Load the list", "Liste laden")) { Task { listID = await box.send("session.list", title: L("Sessions", "Sessions")) } }
+                if let list, list.stateName != "done" { RemoteRow(entry: list) }
+            }
             if !rows.isEmpty {
                 Section {
                     ForEach(rows) { r in
                         VStack(alignment: .leading) { Text(r.title); if !r.detail.isEmpty { Text(r.detail).font(.caption).foregroundStyle(.secondary) } }
                             .swipeActions { Button(L("Stop", "Stoppen"), role: .destructive) { confirmStop = r }
                                             Button(L("Message", "Nachricht")) { target = r }.tint(.blue) }
-                            .contextMenu { Button(L("Show", "Anzeigen")) { Task { await box.send("session.show", ["session": r.id], title: r.title) } } }
+                            .contextMenu { Button(L("Show", "Anzeigen")) { Task { answer = await box.send("session.show", ["session": r.id], title: r.title) } } }
                     }
                 } footer: { Text(L("Swipe a row: message or stop. Hold: show. Face ID is asked before each.", "Zeile wischen: Nachricht oder Stopp. Halten: anzeigen. Vor jedem wird Face ID gefragt.")) }
             }
             if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
         }
         .navigationTitle(L("Sessions", "Sessions"))
+        .remoteAnswer($answer)
         .alert(L("Message to the session", "Nachricht an die Session"), isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } })) {
             TextField(L("Text", "Text"), text: $text)
-            Button(L("Send", "Senden")) { if let t = target, !text.isEmpty { let m = text; Task { await box.send("session.send", ["session": t.id, "text": m], title: t.title) } }; text = ""; target = nil }
+            Button(L("Send", "Senden")) { if let t = target, !text.isEmpty { let m = text; Task { answer = await box.send("session.send", ["session": t.id, "text": m], title: t.title) } }; text = ""; target = nil }
             Button(L("Cancel", "Abbrechen"), role: .cancel) { text = ""; target = nil }
         }
         .confirmationDialog(L("Ask this session to stop?", "Diese Session bitten zu stoppen?"), isPresented: Binding(get: { confirmStop != nil }, set: { if !$0 { confirmStop = nil } }), titleVisibility: .visible) {
-            Button(L("Stop", "Stoppen"), role: .destructive) { if let t = confirmStop { Task { await box.send("session.stop", ["session": t.id], title: t.title) } }; confirmStop = nil }
+            Button(L("Stop", "Stoppen"), role: .destructive) { if let t = confirmStop { Task { answer = await box.send("session.stop", ["session": t.id], title: t.title) } }; confirmStop = nil }
         }
     }
 }
