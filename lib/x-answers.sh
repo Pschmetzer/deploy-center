@@ -23,7 +23,7 @@ answers_file() {  # {question, answer, at} per question and the message after it
         | ([$l[$i+1:][] | select(.toolUseResult.answers? != null and (.message.content | arrays | any(.[]; .tool_use_id? == $u.id)))] | first) as $r
         | select($r != null) | $r.toolUseResult.answers | to_entries[] | {question: .key[0:300], answer: (.value | tostring | .[0:300]), at: ($r | epoch // 0)}
       else . as $e | said as $a
-        | ([range($i - 1; -1; -1) | $l[.] | select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text] | first // "") as $t
+        | (first(range($i - 1; -1; -1) | $l[.] | select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text) // "") as $t
         | ([$t | split("\n\n")[] | select(test("\\S"))] | last // "") as $q
         | select($q | test("\\?")) | select($a | length <= 300) | {question: $q[-300:], answer: $a, at: ($e | epoch // 0)}
       end' "$1"
