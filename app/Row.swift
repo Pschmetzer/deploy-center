@@ -975,9 +975,9 @@ struct AgentChips: View {
     private func label(_ a: RowAutofix) -> String {
         if let fire {
             switch a {
-            case .fixing: return fire.progressText()
+            case .fixing: return fire.progressText(autoMerge: AutofixMenuSection.autoMergeOn)
             // With the age; "see the session" only when there is one to see.
-            case .noPR(let u): return u == nil && !fire.isLocal ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText()
+            case .noPR(let u): return u == nil && !fire.isLocal ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText(autoMerge: AutofixMenuSection.autoMergeOn)
             default: break
             }
         }
@@ -985,7 +985,7 @@ struct AgentChips: View {
     }
     /// Steps, error and commit; else the short reason. In demo mode not the hand-over's error: it names the project.
     private func tip(_ a: RowAutofix, link: URL? = nil) -> String {
-        var lines: [String] = Demo.on ? [] : fire?.detailLines() ?? []
+        var lines: [String] = Demo.on ? [] : fire?.detailLines(autoMerge: AutofixMenuSection.autoMergeOn) ?? []
         if lines.isEmpty, let h = Self.help(a) { lines.append(h) }
         if let link { lines.append(L("Click: ", "Klick: ") + link.absoluteString) }
         return LogTools.maskSecrets(lines.joined(separator: "\n"))

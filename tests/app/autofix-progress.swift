@@ -24,6 +24,9 @@ import AppKit
     let m = f(#"{"at":1,"project":"app","status":"fired","prNumber":4,"mergedSha":"abc"}"#).detailLines()
     expect("merged: three steps ticked", m.prefix(4).filter { $0.hasPrefix("✓") }.count, 3)
 
+    let open = f(#"{"at":1,"project":"app","status":"fired","prNumber":4,"prState":"open"}"#)
+    expect("steps say the next run merges it with auto-merge", open.detailLines(autoMerge: true).contains("→ " + open.progressText(autoMerge: true)), true)
+
     expect("short reason stays whole", AutofixReport.Fire.clipped("build failed", 90), "build failed")
     expect("long reason ends at a word", AutofixReport.Fire.clipped("one two three four", 10), "one two…")
     expect("long reason without a space is cut", AutofixReport.Fire.clipped("abcdefghij", 4), "abcd…")

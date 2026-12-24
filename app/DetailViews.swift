@@ -715,7 +715,7 @@ struct ProjectDetail: View {
                     }
                 }
                 if state != nil, let f = store.autofixFire(item) {
-                    Text(scrub(f.detailLines().joined(separator: "\n"))).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(scrub(f.detailLines(autoMerge: AutofixMenuSection.autoMergeOn).joined(separator: "\n"))).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 if let result {
                     Text(scrub(result.text)).font(.caption).foregroundStyle(result.ok ? Color.secondary : Color.dangerText).textSelection(.enabled)
