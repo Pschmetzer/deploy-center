@@ -12,3 +12,4 @@
 - The share card of your savings also comes in a light look, for posts on a light background.
 - A finished preview is checked too: you are warned when it does not answer (nothing is rolled back).
 - A changed Render key, host account or Claude key reaches the iPhone at once, not at the next start.
+- Settings → Deploy: a limit of simultaneous builds per platform, besides the one for all (off by default).

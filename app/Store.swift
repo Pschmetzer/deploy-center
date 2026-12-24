@@ -1010,9 +1010,9 @@ final class Store: ObservableObject {
             rowNames[key] = item.name   // so the result is journaled even when the row leaves the list
             queueBatch.insert(item.id)
             // It takes a slot like any deploy, so no more than `maxParallel` build at once.
-            running += 1
+            running += 1; runningOn[p, default: 0] += 1
             Task {
-                defer { running -= 1; pump() }
+                defer { running -= 1; runningOn[p, default: 0] -= 1; pump() }
                 try? await follow(item, deployId: f.deployId, url: item.link, preview: f.preview, rolledBack: f.rolledBack, sha: f.sha, resumed: true)
             }
         }
@@ -1851,7 +1851,7 @@ final class Store: ObservableObject {
         return lastAttempts[Self.key(i)]
     }
     private(set) var queue: [Job] = [] { didSet { queueTextCache = [:] } }
-    private(set) var running = 0
+    private(set) var running = 0, runningOn: [Platform: Int] = [:]
     private var cancelled: Set<String> = []
     /// Projects whose site is being asked by hand.
     var checkingSite: Set<String> = []
@@ -2065,10 +2065,10 @@ final class Store: ObservableObject {
     }
 
     private func pump() {
-        while running < maxParallel, let k = queue.firstIndex(where: { $0.readyAt <= Date() && waitsFor($0) == nil }) {
+        while running < maxParallel, let k = queue.firstIndex(where: { $0.readyAt <= Date() && waitsFor($0) == nil && runningOn[$0.item.platform, default: 0] < PlatformLimit.of($0.item.platform) }) {
             let job = queue.remove(at: k)
-            running += 1
-            Task { defer { running -= 1; pump() }; await deploy(job) }
+            running += 1; runningOn[job.item.platform, default: 0] += 1
+            Task { defer { running -= 1; runningOn[job.item.platform, default: 0] -= 1; pump() }; await deploy(job) }
         }
         // A frontend whose backend failed in this batch does not go out alone.
         for job in queue {

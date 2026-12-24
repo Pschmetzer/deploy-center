@@ -565,6 +565,7 @@ struct SettingsView: View {
             Picker(L("Builds at the same time", "Builds gleichzeitig"), selection: $maxParallel) {
                 ForEach(SettingsChoice.maxParallel, id: \.self) { Text("\($0)").tag($0) }
             }
+            PlatformLimitPickers()
             Picker(L("Wait before a deploy starts", "Warten, bevor ein Deploy startet"), selection: $undoSeconds) {
                 Text(L("No wait", "Nicht warten")).tag(0)
                 ForEach(SettingsChoice.undoSeconds.filter { $0 > 0 }, id: \.self) { Text(L("\($0) seconds (cancel possible)", "\($0) Sekunden (Abbrechen möglich)")).tag($0) }
