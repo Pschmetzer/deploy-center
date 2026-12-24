@@ -193,6 +193,41 @@ extension RulesConfig {
         guard let i = rules.firstIndex(where: { $0.id == id }), rules.indices.contains(i + step) else { return }
         rules.swapAt(i, i + step)
     }
+    /// A copy right below the rule, with its own identity.
+    mutating func duplicate(_ id: Rule.ID) {
+        guard let i = rules.firstIndex(where: { $0.id == id }) else { return }
+        var copy = rules[i]
+        copy.id = UUID()
+        rules.insert(copy, at: i + 1)
+    }
+}
+
+/// `deploys rules check`: which saved rule matches which waiting project, and why not. Reads only.
+private struct RulesCheckRow: View {
+    let items: [Item]
+    /// Unsaved edits are not in the file the script reads.
+    let edited: Bool
+    @State private var busy = false
+    @State private var report: String?
+    var body: some View {
+        HStack {
+            Button(L("Check against what waits", "Gegen das Wartende prüfen")) {
+                busy = true
+                Task {
+                    defer { busy = false }
+                    do { report = String(data: try await Tool.run(["rules", "check"], timeout: 120), encoding: .utf8) ?? "" }
+                    catch { report = error.localizedDescription }
+                }
+            }
+            .disabled(busy || edited)
+            .help(edited ? L("Save first: the saved rules are checked.", "Erst speichern: geprüft werden die gespeicherten Regeln.")
+                         : L("Which rule matches which waiting project; starts nothing.", "Welche Regel auf welches wartende Projekt passt; startet nichts."))
+            if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+        }
+        if let report {
+            Text(Demo.scrub(LogTools.maskSecrets(report), items: items)).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary)
+        }
+    }
 }
 
 /// A comma-separated field. The text is kept as typed (a comma does not vanish while the next entry is still
@@ -211,6 +246,8 @@ private struct RuleListField: View {
 }
 
 struct RulesSettings: View {
+    /// The projects, to pick from instead of typing "vercel/name".
+    var items: [Item] = []
     /// Read so the summaries redraw at once when demo mode is switched (⇧⌘D).
     @AppStorage("demoMode") private var demoMode = false
     // Read from the file in onAppear below, not on every init of the view.
@@ -248,6 +285,14 @@ struct RulesSettings: View {
                 DisclosureGroup {
                     TextField(L("Name", "Name"), text: $r.name)
                     RuleListField(title: L("Projects (vercel/name, comma-separated; empty = all)", "Projekte (vercel/name, mit Komma; leer = alle)"), list: $r.projects)
+                    if !items.isEmpty {
+                        Menu(L("Add a project", "Projekt hinzufügen")) {
+                            ForEach(items.filter(\.deployable)) { i in
+                                let key = "\(i.platform.cli)/\(i.name)"
+                                Button("\(i.platform.cli)/\(Demo.mask(i.name))") { if !r.projects.contains(key) { r.projects.append(key) } }
+                            }
+                        }.fixedSize()
+                    }
                     Toggle(L("CI is green", "CI ist grün"), isOn: $r.ciGreen)
                     RuleListField(title: L("Changed files (globs, e.g. docs/**, *.md)", "Geänderte Dateien (Muster, z. B. docs/**, *.md)"), list: $r.paths)
                     Toggle(L("Only these files changed", "Nur diese Dateien geändert"), isOn: $r.onlyPaths).disabled(r.paths.isEmpty)
@@ -279,6 +324,7 @@ struct RulesSettings: View {
                             .disabled(config.rules.first?.id == r.id).help(L("Move up", "Nach oben")).accessibilityLabel(L("Move up", "Nach oben"))
                         Button { moveRule(r.id, by: 1) } label: { Image(systemName: "arrow.down") }
                             .disabled(config.rules.last?.id == r.id).help(L("Move down", "Nach unten")).accessibilityLabel(L("Move down", "Nach unten"))
+                        Button(L("Duplicate", "Duplizieren")) { config.duplicate(r.id) }
                         Spacer()
                         Button(L("Remove this rule", "Diese Regel entfernen"), role: .destructive) { config.rules.removeAll { $0.id == r.id } }
                     }
@@ -308,6 +354,7 @@ struct RulesSettings: View {
                     .disabled(config == saved || config.problem != nil)
             }
             if let p = config.problem ?? error { ErrorText(p) }
+            RulesCheckRow(items: items, edited: config != saved)
         } header: {
             Text(L("Rules", "Regeln"))
         } footer: {

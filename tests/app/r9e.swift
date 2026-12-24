@@ -23,6 +23,11 @@ import Foundation
             AutofixSettings.looksLikeToken("sk-ant-made up")], [true, false, false])
     let team = try? JSONDecoder().decode(TeamConfig.self, from: Data(#"{"readonly":{"value":false,"from":""},"sources":[],"projects":{"shop":{"approvals":{"value":1,"from":"file a"}}},"observers":{"value":["sam"],"from":{"sam":"file b"}}}"#.utf8))
     expect("r9e team: observers and where settings come from", team?.origins ?? [], ["shop: file a", "sam: file b"])
+    var rules = RulesConfig()
+    rules.rules = [.init(name: "a", then: .hold), .init(name: "b")]
+    rules.duplicate(rules.rules[0].id)
+    expect("r9e rules: the copy sits below and is its own", rules.rules.map(\.name), ["a", "a", "b"])
+    expect("r9e rules: with its own id", Set(rules.rules.map(\.id)).count, 3)
 }
 
 @MainActor private func r9eCSV() {
