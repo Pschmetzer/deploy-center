@@ -14,9 +14,10 @@ expect "daily" "$(fs "daily after 22")" "daily 22:00 "
 expect "a range of days, German" "$(fs "Freitag bis Montag")" "fri,sat,sun,mon 00:00 "
 expect "a range of days, English" "$(fs "monday until friday")" "mon,tue,wed,thu,fri 00:00 "
 expect "from a day until a day, after a time" "$(fs "from monday until wednesday after 18")" "mon,tue,wed 18:00 "
+expect "von ... bis" "$(fs "von Freitag bis Montag")" "fri,sat,sun,mon 00:00 "
 expect "time first, then days" "$(fs "nach 15 Uhr Freitag und Samstag")" "fri,sat 15:00 "
 for c in "bis 31.12.2026 keine deploys" "ab 24.12.2026 nichts" "24.12.2026 bis 31.12.2026" "bis Montag" "ab Freitag nichts" \
-  "Freitag nach 15 Uhr und am Wochenende" "Freitag 18 Uhr bis Montag" "Freitag bis Montag 8 Uhr"; do
+  "Freitag nach 15 Uhr und am Wochenende" "Wochenende und Freitag ab 15 Uhr" "Freitag 18 Uhr bis Montag" "Freitag bis Montag 8 Uhr"; do
   fs "$c" >/dev/null 2>&1; expect "refused, it would close less than it says: $c" "$?" "1"
 done
 fs "friday after banana" >/dev/null 2>&1; expect "an unknown word is refused" "$?" "1"

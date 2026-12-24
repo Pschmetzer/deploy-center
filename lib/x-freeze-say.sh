@@ -18,7 +18,7 @@ fsay_range() {
 # fsay_parse "<sentence>": prints "<days|date> <from> <to>" (to may be empty), or returns 1 and says why on stderr.
 # A sentence that would close less than it says ("until monday", days on both sides of a time) is refused.
 fsay_parse() {
-  local s w d days="" date="" from="" to="" mode="" t h m rest last="" open="" range="" timed=""
+  local s w d days="" date="" from="" to="" mode="" t h m rest last="" open="" range="" timed="" wkend="" other=""
   s="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[,;!?]/ /g')"
   for w in $s; do
     d=""
@@ -30,7 +30,7 @@ fsay_parse() {
       wochenende|weekend|weekends) d="sat sun" ;;
       werktags|werktag|wochentags|weekdays|weekday) d="mon tue wed thu fri" ;;
       täglich|taeglich|daily|everyday) d="daily" ;;
-      nach|ab|after|from|since) mode=from ;;
+      nach|ab|after|from|since|von) mode=from ;;
       vor|bis|before|until|till) mode=to ;;
       uhr|h|o\'clock|am|on|no|nothing|nichts|kein|keine|deploys|deploy|bitte|please|friday\'s|der|die|das|den|jeden|every|day|tag|at|um|and|und) ;;
       [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|[0-9][0-9].[0-9][0-9].[0-9][0-9][0-9][0-9])
@@ -46,6 +46,7 @@ fsay_parse() {
       *) echo "did not understand: $w" >&2; return 1 ;;
     esac
     [ -n "$d" ] || continue
+    if [ "$d" = "sat sun" ]; then wkend=1; else other=1; fi
     [ -z "$timed" ] || { echo "days before and after a time: say one rule at a time" >&2; return 1; }
     case "$mode" in
       to) # "friday until monday": every day between them, not the two
@@ -56,6 +57,8 @@ fsay_parse() {
     esac
     mode=""; last=day
   done
+  # "weekend and friday after 15" would close the weekend only from 15:00.
+  [ -z "$wkend" ] || [ -z "$other" ] || [ -z "$from$to" ] || { echo "the weekend and other days with a time: say one rule at a time" >&2; return 1; }
   [ -z "$open" ] || { echo "from one day on has no end: name the last day too (friday until monday)" >&2; return 1; }
   if [ -n "$date" ] && [ -n "$days" ]; then echo "days and dates in one sentence: say them one at a time" >&2; return 1; fi
   [ -n "$date" ] || [ -n "$days" ] || { echo "no day or date found" >&2; return 1; }
