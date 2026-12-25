@@ -317,6 +317,10 @@ expect "a follow page that is not a list: page one stays, partial" "$(echo "$out
 rm -f "$fx/GET_v6_deployments_limit_100_target_production_until_1767000000000.json"
 fresh; out="$(lib 'vercel_json')"
 expect "a follow page that fails: the list still comes, partial" "$(echo "$out" | jq -c '[length, ([.[].partial] | unique)]')" '[4,[true]]'
+# A newest build whose commit Vercel does not name: not the commit of the live one (the Action would record the wrong commit).
+printf '%s\n200\n' '{"deployments":[{"uid":"dpl_alpha9","name":"alpha","state":"READY","created":1767200000000,"meta":{}}]}' > "$fx/GET_v6_deployments_limit_100_target_production.json"
+fresh; out="$(lib 'vercel_json')"
+expect "latestSha: a newer build without a commit has none, the live one keeps its own" "$(echo "$out" | jq -c '.[] | select(.name == "alpha") | [.latestId, .latestSha, (.lastSha | type)]')" '["dpl_alpha9",null,"string"]'
 cp tests/fixtures/vercel/GET_v6_deployments_limit_100_target_production.json "$fx/"
 fresh; lib 'vercel_json' >/dev/null
 expect "one page that is not full: no second one" "$(calls 'until=')" "0"

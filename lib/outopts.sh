@@ -3,6 +3,7 @@
 #   --jq <filter>          the JSON answer through jq (text without quotes, as gh --jq prints it)
 #   --fields <a,b>         only these fields of the JSON answer, of each entry when it is a list
 #   --output-file <path>   the JSON answer into a file instead of the screen: complete or not at all, readable for you only
+#                          (a host that could not be read leaves the old file, too: all_json marks it in DEPLOYS_OUT_PARTIAL)
 # They ask for --json by themselves and are applied in this order: fields, jq, file.
 # Sourced by deploys; uses die, die_usage, SELF and VALUE_FLAGS from there, and
 # deploys' own table() calls table_fit.
@@ -10,11 +11,19 @@
 # out_opts <the arguments of deploys>: returns when none of the options is there. Otherwise it runs deploys again
 # without them, prints what is left and ends with that run's exit code.
 out_opts() {
-  local a filter="" fields="" file="" hit="" own="" rest=()
-  # A note is text: `deploys note web "--plain"`.
-  case "${1:-}" in note|ack|lock) return 0 ;; esac
-  # list and changed have a --fields of their own (lib/insights.sh): it goes on to them.
-  for a in "$@"; do case "$a" in -*) ;; *) case "$a" in list|changed) own=1 ;; esac; break ;; esac; done
+  local a filter="" fields="" file="" hit="" own="" skip="" rest=()
+  for a in "$@"; do   # the command: the first word that is no option and no value of one
+    if [ -n "$skip" ]; then skip=""; case "$a" in -*) ;; *) continue ;; esac; fi
+    case "$a" in
+      --force|--jq|--fields|--output-file) skip=1 ;;
+      -*) ;;
+      # A note is text: `deploys note web "--plain"`, also after options (`deploys --json note ...`).
+      note|ack|lock) return 0 ;;
+      # list and changed have a --fields of their own (lib/insights.sh): it goes on to them.
+      list|changed) own=1; break ;;
+      *) break ;;
+    esac
+  done
   while [ $# -gt 0 ]; do
     a="$1"
     if [ -n "$own" ]; then
@@ -56,7 +65,7 @@ out_json() {
   local cmd=() seen="" a
   for a in "$@"; do [ -n "$seen" ] || [ "$a" != -- ] || { cmd+=(--json); seen=1; }; cmd+=("$a"); done
   [ -n "$seen" ] || cmd+=(--json)
-  "$SELF" "${cmd[@]}" > "$d/out" || rc=$?
+  DEPLOYS_OUT_PARTIAL="$d/partial" "$SELF" "${cmd[@]}" > "$d/out" || rc=$?
   # A command that failed before it had an answer has said why; one that answers {"error": ...} too.
   if [ ! -s "$d/out" ]; then
     [ "$rc" != 0 ] || die "deploys $1 printed nothing, so there is nothing to select from"
@@ -66,6 +75,10 @@ out_json() {
   if [ "$rc" != 0 ] && jq -se 'length == 1 and (.[0] | type == "object" and (.error | type) == "object" and (.error | has("code")))' "$d/out" >/dev/null 2>&1; then
     cat "$d/out"; [ -z "$file" ] || echo "$file was not written: the command failed." >&2
     exit "$rc"
+  fi
+  # An exit code alone does not say it: `failing` answers 1 with a whole list. A host that was not read does.
+  if [ "$rc" != 0 ] && [ -n "$file" ] && [ -e "$d/partial" ]; then
+    echo "$file was not written: not everything could be read." >&2; exit "$rc"
   fi
   if [ -n "$fields" ]; then
     local miss
@@ -87,11 +100,12 @@ out_json() {
   exit "$rc"
 }
 
-# table_width: the columns of the terminal the table goes to, or nothing (a pipe, a file: nothing is cut there).
+# table_width [tty]: the columns of the terminal the table goes to, or nothing (a pipe, a file: nothing is cut there). The
+# caller says tty: inside its $( ) the output is a pipe.
 table_width() {
   local w="${COLUMNS:-}"
-  [ -t 1 ] || [ "${DEPLOYS_TABLE_FIT:-}" = 1 ] || return 0
-  [ -n "$w" ] || w="$(tput cols 2>/dev/null)" || w=""
+  [ "${1:-}" = tty ] || [ "${DEPLOYS_TABLE_FIT:-}" = 1 ] || return 0
+  [ -n "$w" ] || { w="$( { stty size </dev/tty; } 2>/dev/null)" && w="${w#* }"; } || w=""
   case "$w" in ''|*[!0-9]*) return 0 ;; esac
   [ "$w" -lt 40 ] || printf '%s' "$w"
 }
@@ -112,13 +126,15 @@ table_fit() {
 
 # day_range <since> <until>: "<now> <days>" for a report over whole UTC days, from --since to the end of --until (today
 # without one). <since> is a date or a number of days back (30d); without it the report starts 7 days before --until.
+# <now> is half a second before the midnight that ends the last day: the reports count up to and including <now>, and the
+# journal has whole seconds, so that midnight is the next day's and the first one is still in.
 day_range() {
   jq -rn --arg s "$1" --arg u "$2" --argjson n "$(date +%s)" '
     def day: if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") then (try ((. + "T00:00:00Z" | fromdateiso8601) as $t | if ($t | todate[0:10]) == . then $t else null end) catch null) else null end;
     ($n / 86400 | floor * 86400) as $today
     | (if $u == "" then $today else ($u | day) end) as $last
     | (if $s == "" then ($last // 0) - 6 * 86400 elif ($s | test("^[1-9][0-9]{0,3}d$")) then ($last // 0) - (($s[:-1] | tonumber) - 1) * 86400 else ($s | day) end) as $first
-    | if $last == null or $first == null then "bad" elif $first > $last then "order" else "\($last + 86400) \(($last - $first) / 86400 + 1)" end' 2>/dev/null || echo bad
+    | if $last == null or $first == null then "bad" elif $first > $last then "order" else "\($last + 86399.5) \(($last - $first) / 86400 + 1)" end' 2>/dev/null || echo bad
 }
 # day_range_v <since> <until>: sets now and days of the caller, or ends with what is wrong.
 day_range_v() {

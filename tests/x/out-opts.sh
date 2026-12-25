@@ -41,10 +41,23 @@ cli failing --json > "$tmp/f1"; r1=$?; cli failing --output-file "$tmp/f2"; r2=$
 expect "the exit code of the command stays" "$r2" "$r1"
 expect "and the file has the same answer" "$(jq -cS . "$tmp/f2")" "$(jq -cS . "$tmp/f1")"
 
+# A host that could not be read: the answer is half of it, so the old file stays. Without a file the rest is still printed.
+( DEPLOYS_LIB=1; . ./deploys 2>/dev/null; set +e; enabled_providers() { echo render; }; render_ready() { :; }; SELF=false
+  DEPLOYS_OUT_PARTIAL="$tmp/mark" all_json ) > "$tmp/half" 2>/dev/null
+expect "a host that was not read leaves its mark" "$([ -e "$tmp/mark" ] && jq -c . "$tmp/half")" "[]"
+printf '#!/bin/sh\n[ -z "$PART" ] || : > "$DEPLOYS_OUT_PARTIAL"\necho "[1]"; exit 1\n' > "$tmp/half.sh"; chmod +x "$tmp/half.sh"
+oj() { ( . lib/outopts.sh; SELF="$tmp/half.sh"; out_json "" "" "$1" changed ) 2>&1; echo "rc=$?"; }
+expect "--output-file: half an answer leaves the old file and says so" "$(PART=1 oj "$tmp/keep.json" | tr '\n' ' ')$(cat "$tmp/keep.json")" "$tmp/keep.json was not written: not everything could be read. rc=1 old"
+expect "without a file it is printed" "$(PART=1 oj "" | tr '\n' ' ')" "[1] rc=1 "
+expect "--output-file: exit 1 with a whole answer is written" "$(PART="" oj "$tmp/whole.json")$(cat "$tmp/whole.json")" "rc=1[1]"
+
 # --- what is text stays text ---
 expect "a command without a JSON answer says so" "$(cli completion zsh --jq . 2>&1 | grep -c 'has no JSON answer')" 1
 cli note web "--plain" >/dev/null 2>&1
 expect "a note may be called --plain" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '.detail')" "--plain"
+cli --json note web "--jq" >/dev/null 2>&1
+expect "also with an option before the command" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '.detail')" "--jq"
+expect "--force with a reason, then list: its own --fields stay" "$( . lib/outopts.sh; out_json() { echo "$*"; }; out_opts --force why list --fields a --jq .)" ".   --force why list --fields a"
 expect "the value of another option is no option" "$( . lib/outopts.sh; VALUE_FLAGS="--grep"; out_opts logs web --grep --plain; echo same)" same
 
 # --- --plain ---
@@ -64,6 +77,26 @@ expect "narrow: a cut cell says so" "$(printf '%s' "$f" | jq -Rr '.[-1:]')" "…
 expect "narrow: umlauts are cut as letters" "$(printf 'web\tÄÖÜäöüßÄÖÜäöüß\n' | table_fit 15 | jq -Rr 'split("\t")[1]')" "ÄÖÜäöüßÄÖ…"
 expect "wide enough: nothing changes" "$(printf '%s\n' "$row" | table_fit 200)" "$row"
 expect "a pipe has no width: nothing is cut" "$(COLUMNS=50 table_width)" ""
+# At a real terminal (a pty of 60 columns), and the same through a pipe.
+tt="$(python3 - "$tmp/pty" <<'PY'
+import fcntl, os, pty, struct, sys, termios
+pid, fd = pty.fork()
+if pid == 0:
+    fcntl.ioctl(1, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 60, 0, 0))
+    os.environ.pop("COLUMNS", None)
+    os.environ["DEPLOYS_PAGER"] = "cat"
+    os.execvp("bash", ["bash", "-c", 'DEPLOYS_LIB=1 . ./deploys 2>/dev/null; printf "name\\t%0100d\\n" 1 | table; printf "name\\t%0100d\\n" 1 | table | cat'])
+out = b""
+while True:
+    try: b = os.read(fd, 4096)
+    except OSError: break
+    if not b: break
+    out += b
+os.waitpid(pid, 0)
+print(" ".join(str(len(l)) for l in out.decode().replace("\r", "").splitlines() if l.startswith("name")))
+PY
+)"
+expect "a terminal cuts to its width, a pipe does not" "$tt" "60 106"
 t="$(COLUMNS=60 DEPLOYS_TABLE_FIT=1 cli providers | awk '{ if (length($0) > m) m = length($0) } END { print (m <= 62) }')"
 expect "a table of a command fits the terminal" "$t" 1
 
