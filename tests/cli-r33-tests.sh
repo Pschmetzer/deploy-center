@@ -121,6 +121,12 @@ case "$*" in *check-runs*) exit 1 ;; *status*) echo '{"state":"success","statuse
 GH
 chmod +x "$tmp/bin/gh"
 expect "ci: check runs unreadable is unknown, not green" "$(cli ci acme/shop abc1234 --json 2>/dev/null | jq -r .state)" "unknown"
+# notes --since: compared from that commit or tag instead of from what is live.
+printf '#!/bin/bash\necho "$*" >> "$GHCALLS"\ncase "$*" in *compare*) echo "{}" ;; *) exit 1 ;; esac\n' > "$tmp/bin/gh"; export GHCALLS="$tmp/ghcalls"; : > "$GHCALLS"
+fake notes shop --since v1.4.0 >/dev/null 2>&1; expect "notes --since: compared from the tag" "$(grep -c 'compare/v1\.4\.0\.\.\.' "$GHCALLS" | sed 's/^[1-9][0-9]*$/yes/')" yes
+fake notes shop >/dev/null 2>&1; fake notes shop --since >/dev/null 2>&1; expect "notes --since without a value is refused" "$?" 2
+: > "$GHCALLS"; fake notes shop --since '../x?y' >/dev/null 2>&1; expect "notes --since: an odd name is refused before anything is asked" "$?,$(wc -l < "$GHCALLS" | tr -d ' ')" "1,0"
+fake diff shop --since v1 >/dev/null 2>&1; expect "diff: --since is notes only" "$?" 2
 rm -f "$tmp/bin/gh"
 # DEPLOYS_NOW counts only in tests: a stray one in a shell is not read.
 expect "DEPLOYS_NOW outside tests is not read" "$(DEPLOYS_TESTING="" DEPLOYS_NOW="fri 15:30 2026-11-13" bash -c '. lib/prs.sh 2>/dev/null; prs_now' | grep -c '^[0-9][0-9]*$')" 1

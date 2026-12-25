@@ -192,7 +192,7 @@ ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
 changed:--watch --every --why --platform --min-age --since --sort --json
-notes:--format --json
+notes:--format --since --json
 diff:--files --stat --only --json
 costs:--json
 scan:--findings --json
