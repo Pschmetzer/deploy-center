@@ -390,7 +390,8 @@ extension SettingsView {
     func counts() -> (waiting: Int, failed: Int, live: Int) {
         let muted = Set(UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? [])
         let mine = store.projects.filter { !muted.contains($0.key) }
-        return (mine.waitingOnly.count, mine.filter(\.failed).count, EveningSummary.liveToday(mine.map(\.liveAt)))
+        let snoozed = Snooze.active()    // as the note counts: hidden until tomorrow does not wait today
+        return (mine.waitingOnly.filter { snoozed[$0.key] == nil }.count, mine.filter(\.failed).count, EveningSummary.liveToday(mine.map(\.liveAt)))
     }
     /// The summary as it would read now, shown here and not sent (IDEEN-74 ui 1226).
     func showExample(evening: Bool) {
