@@ -2739,7 +2739,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [-] [rejected: jeder neue Host je Firma ist ein Risiko, dass Schlüssel abfließen; nur über den Mac] Webhook vom Handy? ⏭ neuer Host je Firma = Schlüsselabfluss-Risiko; nur über Mac. [dc-task:2300566711]
 - [-] [rejected: eine Prüfsumme ohne Signatur beweist nichts, wer den Text ändert, rechnet sie neu] Teilen-Text mit Prüfsumme der Zahlen (Empfänger erkennt Bearbeitung grob)? ⏭ ohne Signatur wertlos; stattdessen Export-Hash im Kopf (266). [dc-task:0038973079]
 - [x] (schon da: `deploys calendar` schreibt die geplanten Läufe samt `deploy-at` als .ics, nur auf Wunsch und ohne Kalenderrecht) Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch). [dc-task:1515120804]
-- Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit).
+- [-] [rejected: eine offene Freigabe meldet sich schon (integrations/notify/watch.sh, Ereignis approval); eine Erinnerung bliebe nach der Freigabe liegen, bräuchte ein neues Recht und wäre hier ohne macOS nicht zu prüfen] Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit). [dc-task:3075213700]
 - [x] (schon da: docs/IPHONE.md, Idee 6 „status in the company chat“) Shortcuts-Beispiele in Doku (Firmen-Automation: jeden Morgen Bericht in Teams teilen). (`docs/IPHONE.md`)
 - [x] (schon da: `deploys_audit_list` in server.mjs) MCP-Server: Audit-Ereignisse lesbar (`audit_list` Tool, nur lesen). (`integrations/mcp`)
 - [x] (schon da: `deploys_approval_status` in server.mjs) MCP-Server: Freigabe-Status-Tool (`approval_status`). (`integrations/mcp`)
