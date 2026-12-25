@@ -3310,7 +3310,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Seite „Security and privacy“. Aus SECURITY.md eine verständliche Fassung: was wohin geht, Schlüssel, Signaturen. [Rest offen]
 - [x] Ein Glossar mit eigenen URLs pro Begriff. „What is Vercel Ignored Build Step“ oder „Render Blueprint auto-sync“ sind Fragen, die KI-Assistenten zitieren. [Rest offen] [jeder Begriff hat seine Adresse im Glossar (#anker) und steht als DefinedTerm im JSON-LD]
 - [x] Der Download-Knopf zeigt keine Eckdaten. „Download for Mac“ führt zur GitHub-Release-Seite. [Rest offen]
-- Die Download-Zahl als Beleg nutzen. Den Zähler einmal am Tag beim Pages-Build aus der GitHub-API holen und statisch einsetzen, ohne Tracking. (Ergänzt die bekannte Idee … [Offen: braucht einen Abruf der GitHub-API beim Veröffentlichen, Entscheidung des Maintainers]
+- [rejected: Stand Dezember 2026 sind es 132 Downloads über 17 Releases, Prüfsummen-Dateien mitgezählt; so klein ist die Zahl kein Beleg, später neu prüfen] Die Download-Zahl als Beleg nutzen. Den Zähler einmal am Tag beim Pages-Build aus der GitHub-API holen und statisch einsetzen, ohne Tracking. (Ergänzt die bekannte Idee … [dc-task:3345983173]
 - [x] „Last updated“ auf der Startseite. Die Guides zeigen ein Datum, die Startseite nicht. [Rest offen]
 - Good first issues als echte, gelabelte Issues anlegen. [Offen: Issues legt der Maintainer an, die Aufgaben stehen in docs/GOOD-FIRST-ISSUES.md]
 - [x] Neue Good first issues aus diesem Audit. Kleine, klare Aufgaben aus dieser Liste: Footer-Markenhinweis vereinheitlichen, Netlify-Guide aktualisieren, Tabellen mit `th` … [Rest offen]
