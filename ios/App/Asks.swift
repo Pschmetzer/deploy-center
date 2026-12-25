@@ -271,7 +271,7 @@ private struct DeploySheet: View {
         // Who is on call today, from the Mac's feed; a name, so not while names are hidden.
         let oncall = store.feed.flatMap { f in f.fresh() && !NameMask.on ? f.oncall?.name : nil }.map { L("On call today: \($0)", "Bereitschaft heute: \($0)") }
         // Who wrote what waits, and what CI says about the newest commit: both only hints.
-        let authors = nothingNew || NameMask.on ? nil : WaitingAuthors.line((p.pendingInfo?.commits ?? []).map(\.author))
+        let authors = nothingNew || NameMask.on ? nil : WaitingAuthors.line((p.pendingInfo?.commits ?? []).map { PrivacyMode.shownAuthor($0.author) })
         let ci = checks.map(WaitingAuthors.checks)
         let question = summary + [authors, ci, own, budget, oncall].compactMap { $0 } + checked
         // The usual reason for building the same commit again on Render: a stale build cache.
