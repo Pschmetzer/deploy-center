@@ -125,4 +125,16 @@ import AppKit
     expect("cache: an explanation is about the build", ClaudeAI.cacheVersion(.explain, item: waiting) ?? "-", "aaa")
     expect("cache: nothing is kept without a head", ClaudeAI.cacheVersion(.ship, item: item(head: nil)) ?? "-", "-")
     expect("cache: your own question also follows the newest build", ClaudeAI.cacheVersion(.question("why?"), item: waiting) ?? "-", "aaa..bbb+aaa")
+
+    expect("markdown: a PR number at the start of a line keeps its #", MarkdownText.plainLine("#42 adds a migration"), "#42 adds a migration")
+    expect("markdown: a heading loses its marks", MarkdownText.plainLine("## Risks"), "Risks")
+    expect("markdown: six marks are a heading", MarkdownText.isHeading("###### a"), true)
+    expect("markdown: seven are not", MarkdownText.isHeading("####### a"), false)
+    expect("markdown: a list line gets a bullet", MarkdownText.plainLine("- #42 merged"), "• #42 merged")
+
+    var attempt = AskAttempt()
+    expect("ask again: the first question uses the kept answer", attempt.takeFresh(), false)
+    attempt.again()
+    expect("ask again: the click asks anew", attempt.takeFresh(), true)
+    expect("ask again: the next language switch does not", attempt.takeFresh(), false)
 }
