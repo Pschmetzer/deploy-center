@@ -112,6 +112,8 @@ picked="$(all_projects | jq -c --argjson cfg "$cfg" '. as $all | [$cfg.projects[
           message: $x.lastMsg, changed: ($x.changed // false), pendingCommits: $x.pendingCommits,
           state: ((($x.lastState // "") | ascii_downcase) as $s
             | if $x.building then "building"
+              # A state that could not be read is neither "never deployed" nor "live".
+              elif $x.fetchError != null then "unknown"
               elif ($x.liveAt // $x.lastAt // 0) == 0 then "never"
               # Render: the newest attempt failed, the one before is still live.
               elif ($x.phase // "") == "failed" or ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then (if $x.liveAt then "live-failed" else "failed" end)
@@ -267,7 +269,7 @@ done < <(jq -r 'to_entries[] | [.key, .value.name, (.value.changed // false), ((
 
 # The journal: one JSON object per line, oldest first (app/Journal.swift). Lines that do not
 # read are skipped. Only live and failed deploys of listed projects; never the `detail` text.
-timeline='[]'; allrows='[]'
+timeline='[]'; allrows='[]'; nohist=''
 if [ ! -f "$journal" ]; then
   # No journal (CI, another machine): the platforms' own history, from a CLI with history --json.
   # live and failed only; a provider without a history, or an older CLI, adds nothing. Production only: a preview is
@@ -275,7 +277,8 @@ if [ ! -f "$journal" ]; then
   # so previews do not crowd out the real deploys.
   : > "$tmp_hist"
   while IFS=$'\t' read -r name plat label; do
-    h="$("$DEPLOYS" history "$plat:$name" 50 --json 2>/dev/null </dev/null)" || continue
+    # An unread history leaves the card without day bars: they would say "no failed deploy".
+    h="$("$DEPLOYS" history "$plat:$name" 50 --json 2>/dev/null </dev/null)" || { nohist="$nohist$plat/$label"$'\n'; continue; }
     jq -c --arg n "$name" --arg p "$plat" --arg l "$label" '.[]? | select(type == "object" and (.at | type) == "number")
       | select((.target // "production") == "production" and ((.env // "") | test("^(preview|pr-[0-9]+)$") | not)
           and .trigger != "deploy-preview" and .trigger != "branch-deploy")
@@ -354,7 +357,7 @@ fi
 stage="$(mktemp -d "$out/.statuspage.XXXXXX")"; trap 'rm -f "$tmp_hist"; rm -rf "$stage" "$checks"' EXIT
 [ "$udays" = 0 ] || jq -c '.[]' <<<"$uhist" > "$stage/checks.jsonl"
 # status.json is the source for the page and the feed.
-jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" --slurpfile uh "$([ "$udays" = 0 ] && echo /dev/null || echo "$stage/checks.jsonl")" --argjson certdays "$certdays" '
+jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" --slurpfile uh "$([ "$udays" = 0 ] && echo /dev/null || echo "$stage/checks.jsonl")" --argjson certdays "$certdays" --arg nohist "$nohist" '
   def updated: $L.updated;
   # A card is a platform and a label: two projects of one name on two platforms never share days or uptime.
   # A row without a platform (checks.jsonl of an older version) is matched by the label alone.
@@ -391,7 +394,7 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
         components: [($e.components // [])[] | {name, check: during($v; .check)}],
         maintenance: any($maint[]; .state == "active" and concerns($v)),
         # The last historyDays days (UTC), oldest first: deploys that went live and failures of each day.
-        history: (if $cfg.historyDays == 0 then null
+        history: (if $cfg.historyDays == 0 or any($nohist | split("\n")[]; . == "\($v.platform)/\($v.label)") then null
           else ((($now / 86400 | floor) - $cfg.historyDays + 1) * 86400) as $from
           | [$all[] | select(.label == $v.label and (.platform | of($v)) and .at >= $from and .at <= $now)] as $mine
           | [range(0; $cfg.historyDays) | ($from + . * 86400) as $d | ($d | strftime("%Y-%m-%d")) as $day
