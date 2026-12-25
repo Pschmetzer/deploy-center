@@ -3312,7 +3312,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Der Download-Knopf zeigt keine Eckdaten. „Download for Mac“ führt zur GitHub-Release-Seite. [Rest offen]
 - [rejected: Stand Dezember 2026 sind es 132 Downloads über 17 Releases, Prüfsummen-Dateien mitgezählt; so klein ist die Zahl kein Beleg, später neu prüfen] Die Download-Zahl als Beleg nutzen. Den Zähler einmal am Tag beim Pages-Build aus der GitHub-API holen und statisch einsetzen, ohne Tracking. (Ergänzt die bekannte Idee … [dc-task:3345983173]
 - [x] „Last updated“ auf der Startseite. Die Guides zeigen ein Datum, die Startseite nicht. [Rest offen]
-- Good first issues als echte, gelabelte Issues anlegen. [Offen: Issues legt der Maintainer an, die Aufgaben stehen in docs/GOOD-FIRST-ISSUES.md]
+- [rejected: öffentliche Issues legt der Maintainer an; die Aufgaben stehen fertig in docs/GOOD-FIRST-ISSUES.md] Good first issues als echte, gelabelte Issues anlegen. [dc-task:3746595540]
 - [x] Neue Good first issues aus diesem Audit. Kleine, klare Aufgaben aus dieser Liste: Footer-Markenhinweis vereinheitlichen, Netlify-Guide aktualisieren, Tabellen mit `th` … [Rest offen]
 - [x] Eine Beitragsvorlage für Gast-Guides. Eine Vorlage `site/guides/_template/` und eine Anleitung in CONTRIBUTING, z. B. „Turn off auto-deploy on <Host>“ von Nutzern … [Rest offen]
 - Den Claude-Code-Plugin-Marktplatz nennen. Wenn es ein offizielles Plugin-Verzeichnis gibt, dort einreichen und auf der Claude-Code-Seite verlinken. (Vermutung zur … [Offen: die Installation steht auf der Claude-Code-Seite; die Einreichung macht der Maintainer]
