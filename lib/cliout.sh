@@ -127,10 +127,15 @@ COSTS_TEXT='def usd: . * 100 | round / 100 | tostring | "$" + .;
   (if .buildsComplete == false then "The number of builds could not be read in full, so none is shown." else empty end),
   "", "As JSON: deploys costs --json"'
 
-# desktop_notify <text>: a notification on this computer. macOS: osascript. Linux with a desktop session:
+# desktop_notify <text>: a notification on this computer. terminal-notifier where it is installed, else macOS:
+# osascript. Linux with a desktop session:
 # notify-send (libnotify), unless DEPLOYS_NOTIFY_CMD is set (that one runs anyway). The text is an argument.
 desktop_notify() {
-  if command -v osascript >/dev/null 2>&1; then
+  if command -v terminal-notifier >/dev/null 2>&1; then
+    # (a message that starts with a [ or - is read as an option or a list, unless it is escaped)
+    local m="$1"; case "$m" in "["*|"-"*) m="\\$m" ;; esac
+    with_timeout 10 terminal-notifier -title "Deploy Center" -message "$m" >/dev/null 2>&1 || true
+  elif command -v osascript >/dev/null 2>&1; then
     local t="${1//\"/}"; t="${t//\\/}"   # no quote or backslash can end the AppleScript string
     osascript -e "display notification \"$t\" with title \"Deploy Center\"" >/dev/null 2>&1 || true
   elif [ -z "${DEPLOYS_NOTIFY_CMD:-}" ] && command -v notify-send >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then

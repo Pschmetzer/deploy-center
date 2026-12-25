@@ -45,6 +45,10 @@ expect "without --json: nothing on stdout" "$(bash deploys costs abc 2>/dev/null
 # 305: piped, github-budget and costs stay JSON (for_people only talks to a terminal).
 expect "for_people: a pipe gets the JSON" "$( (DEPLOYS_LIB=1 . ./deploys; echo '{"a":1}' | for_people '"text"') )" '{"a":1}'
 
+# terminal-notifier where it is installed (a leading [ escaped, or it reads it as a list).
+mkdir -p "$tmp/tn"; printf '#!/bin/bash\nprintf "%%s|" "$@" > "$TN_OUT"\n' > "$tmp/tn/terminal-notifier"; chmod +x "$tmp/tn/terminal-notifier"
+( export PATH="$tmp/tn:$PATH" TN_OUT="$tmp/tnout"; DEPLOYS_LIB=1 . ./deploys; desktop_notify "[web] is live" )
+expect "terminal-notifier gets the message as an argument" "$(cat "$tmp/tnout" 2>/dev/null)" '-title|Deploy Center|-message|\[web] is live|'
 # 377: notify-send on Linux when there is a display and no command of your own.
 cat > "$tmp/bin/notify-send" <<'SH'
 #!/bin/bash
