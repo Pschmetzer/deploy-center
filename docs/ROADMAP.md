@@ -3585,7 +3585,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Option „Nicht mehr fragen" für Vorschau-Deploys. (App-Teil: braucht macOS)
 - [x] Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten. (gebaut: `deploys render blueprints`, `deploys render blueprint-off`; an einem echten Render-Konto noch nicht geprüft) [dc-task:4070930788]
 - [x] Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen. (gebaut: `deploys export-iac --keep-previews`; an einem echten Vercel-Konto noch nicht geprüft) [dc-task:2393605875]
-- GitHub Action, die beim Versions-Tag baut und den Release anlegt. (GitHub Actions sind hier mit Absicht aus)
+- [rejected: GitHub Actions ist für dieses Repo mit Absicht aus, der Workflow liefe nie] GitHub Action, die beim Versions-Tag baut und den Release anlegt. (GitHub Actions sind hier mit Absicht aus) [dc-task:2452562849]
 - Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping. (App-Teil: braucht macOS)
 - Swift-6-Modus mit strikter Nebenläufigkeit, sobald der Code aufgeteilt ist. (App-Teil: braucht macOS)
 - Namen prüfen: Gibt es „Deploy Center" schon als Produkt oder Marke? (Entscheidung eines Menschen)
