@@ -551,9 +551,11 @@ final class PhoneStore: ObservableObject, DeployStage {
     /// How many made-up projects the demo shows: the six, or in a debug build what `-demoProjects` says.
     private static var demoCount: Int {
         #if DEBUG
-        min(1000, UserDefaults.standard.integer(forKey: "demoProjects"))
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-demoProjects"), i + 1 < args.count else { return 0 }
+        return min(1000, Int(args[i + 1]) ?? 0)
         #else
-        0
+        return 0
         #endif
     }
 
