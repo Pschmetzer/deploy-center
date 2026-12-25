@@ -115,7 +115,7 @@ ARGOCD_JQ='
 '
 
 argocd_meta() {
-  printf '{"id":"argocd","label":"Argo CD","noun":"application","defaultOn":false,"keyEnv":["ARGOCD_AUTH_TOKEN"],"urlEnv":"ARGOCD_SERVER","keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":false,"preview":false}}\n' "$ARGOCD_KEYCHAIN"
+  printf '{"id":"argocd","label":"Argo CD","noun":"application","deployMeans":"build","defaultOn":false,"keyEnv":["ARGOCD_AUTH_TOKEN"],"urlEnv":"ARGOCD_SERVER","keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":false,"preview":false}}\n' "$ARGOCD_KEYCHAIN"
 }
 argocd_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && argocd_base >/dev/null 2>&1 && argocd_key >/dev/null 2>&1; }
 argocd_setup_hint() { echo "deploys argocd set-url https://argocd.example.com, then: pbpaste | deploys argocd set-key"; }

@@ -248,7 +248,7 @@ CF_AUTO='def cf_auto: (.source.config // null) as $c
 # doctor). Contract fields: id, label, noun, defaultOn, keyEnv (an array), keychain, caps
 # (docs/PROVIDERS.md). Off by default.
 cloudflare_meta() {
-  printf '%s\n' '{"id":"cloudflare","label":"Cloudflare Pages","noun":"project","defaultOn":false,"onDryRun":true,"caps":{"off":true,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":true},"keyEnv":["CLOUDFLARE_API_TOKEN"],"keychain":"deploy-center-cloudflare","billing":"build count (Free: 500 per month), not price per build"}'
+  printf '%s\n' '{"id":"cloudflare","label":"Cloudflare Pages","noun":"project","deployMeans":"build","defaultOn":false,"onDryRun":true,"caps":{"off":true,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":true},"keyEnv":["CLOUDFLARE_API_TOKEN"],"keychain":"deploy-center-cloudflare","billing":"build count (Free: 500 per month), not price per build"}'
 }
 
 # Ready when there is a token. Says nothing, decides by its exit status.

@@ -354,7 +354,7 @@ hook_cq() {
 # Off by default (defaultOn false). Each hook's URL is its own secret, so there is no keyEnv and
 # no single keychain item: the URLs live under deploy-center-hook-<name> (see below).
 hook_meta() {
-  printf '{"id":"hook","name":"hook","label":"Deploy hook","noun":"hook","defaultOn":false,"keyEnv":[],"keychain":null,"caps":%s,"note":"No status API: a 2xx answer to the hook counts as ready (lastState \\"triggered\\")."}\n' "$HOOK_CAPS"
+  printf '{"id":"hook","name":"hook","label":"Deploy hook","noun":"hook","deployMeans":"build","defaultOn":false,"keyEnv":[],"keychain":null,"caps":%s,"note":"No status API: a 2xx answer to the hook counts as ready (lastState \\"triggered\\")."}\n' "$HOOK_CAPS"
 }
 
 # Set up as soon as one hook is configured.

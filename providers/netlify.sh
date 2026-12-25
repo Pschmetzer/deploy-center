@@ -308,7 +308,7 @@ netlify_rule_in_gitlab() {
 # noun, defaultOn, keyEnv (an array), keychain, caps (docs/PROVIDERS.md). Off by default.
 netlify_meta() {
   # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
-  printf '{"id":"netlify","label":"Netlify","noun":"site","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":true}}\n' "$NETLIFY_KEYCHAIN"
+  printf '{"id":"netlify","label":"Netlify","noun":"site","deployMeans":"build","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":true}}\n' "$NETLIFY_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against Netlify).

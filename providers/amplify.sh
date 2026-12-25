@@ -228,7 +228,7 @@ amp_jobs() { amp_aws amplify list-jobs --app-id "$1" --branch-name "$2" --max-it
 # keyEnv is empty: DEPLOYS_AMPLIFY_PROFILE names an aws CLI profile, not a key (profileEnv).
 # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
 amplify_meta() {
-  printf '%s\n' '{"id":"amplify","name":"amplify","label":"AWS Amplify Hosting","noun":"app","defaultOn":false,"default":false,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"keyEnv":[],"profileEnv":"DEPLOYS_AMPLIFY_PROFILE","keychain":"deploy-center-amplify","needs":"aws CLI","billing":"build minutes ($0.01 per minute on the standard build instance)"}'
+  printf '%s\n' '{"id":"amplify","name":"amplify","label":"AWS Amplify Hosting","noun":"app","deployMeans":"build","defaultOn":false,"default":false,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"keyEnv":[],"profileEnv":"DEPLOYS_AMPLIFY_PROFILE","keychain":"deploy-center-amplify","needs":"aws CLI","billing":"build minutes ($0.01 per minute on the standard build instance)"}'
 }
 
 # Ready when the aws CLI is there and Amplify was chosen: a profile in DEPLOYS_AMPLIFY_PROFILE or

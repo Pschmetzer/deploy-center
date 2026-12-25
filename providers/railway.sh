@@ -115,7 +115,7 @@ RAILWAY_JQ='
 '
 
 railway_meta() {
-  printf '{"id":"railway","label":"Railway","noun":"service","defaultOn":false,"keyEnv":["RAILWAY_API_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$RAILWAY_KEYCHAIN"
+  printf '{"id":"railway","label":"Railway","noun":"service","deployMeans":"build","defaultOn":false,"keyEnv":["RAILWAY_API_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$RAILWAY_KEYCHAIN"
 }
 
 railway_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && railway_key >/dev/null 2>&1; }
@@ -392,6 +392,7 @@ railway_deploy_json() {
       "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" --arg c "$sha" '{s:$s, e:$e, c:$c}')" | jq -er '.serviceInstanceDeployV2 | strings')" \
       || { start_unlock "$lock"; die "Railway did not start the deploy of ${sha:0:7} for $id"; }
   else
+    echo "Railway: redeploying the newest deployment of $id (no new commit is built)" >&2
     start_post railway_gql 'mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }' \
       "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')" | jq -e '.serviceInstanceRedeploy == true' >/dev/null 2>&1 \
       || { start_unlock "$lock"; die "Railway did not start the redeploy of $id"; }

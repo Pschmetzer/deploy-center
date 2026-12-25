@@ -243,7 +243,7 @@ digitalocean_app() { digitalocean_call GET "/v2/apps/$1"; }
 # doctor). Contract fields: id, label, noun, defaultOn, keyEnv (an array), keychain, caps
 # (docs/PROVIDERS.md). Off by default.
 digitalocean_meta() {
-  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","onDryRun":true,"componentLogs":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
+  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","deployMeans":"build","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","onDryRun":true,"componentLogs":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against DigitalOcean).

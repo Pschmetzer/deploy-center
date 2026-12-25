@@ -99,7 +99,7 @@ deno_branches() {
 }
 
 deno_meta() {
-  printf '{"id":"deno","label":"Deno Deploy","noun":"project","defaultOn":false,"keyEnv":["DENO_DEPLOY_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":false}}\n' "$DENO_KEYCHAIN"
+  printf '{"id":"deno","label":"Deno Deploy","noun":"project","deployMeans":"rebuild","defaultOn":false,"keyEnv":["DENO_DEPLOY_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":false}}\n' "$DENO_KEYCHAIN"
 }
 
 deno_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && deno_key >/dev/null 2>&1 && deno_org >/dev/null 2>&1; }
@@ -293,6 +293,7 @@ deno_deploy_json() {
     case "${newer#* }" in failed) newer="${newer%% *} failed" ;; *) newer="${newer%% *} is not finished (${newer#* })" ;; esac
     echo "Deno Deploy: the newer deployment $newer; redeploying the newest successful one, $newest" >&2
   fi
+  echo "Deno Deploy: redeploying the deployment $newest again (no new code is built)" >&2
   if ! out="$(start_post deno_call POST "/deployments/$newest/redeploy" '{"production":true}' 2>&1)"; then
     start_unlock "$lock"; die "Deno Deploy: redeploying $p failed: $out $(start_note "$out")"
   fi

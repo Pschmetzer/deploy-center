@@ -303,7 +303,9 @@ export async function loadHistory(run: Runner, p: { ref: string }, timeoutMs: nu
 }
 
 /** What a platform can do from here, as `deploys providers --json` says it (caps). */
-export interface Caps { preview: boolean; rollback: boolean; cancel: boolean; sha: boolean }
+export interface Caps { preview: boolean; rollback: boolean; cancel: boolean; sha: boolean; means?: DeployMeans }
+/** What a deploy does where it is not a new build (`deployMeans`); left out for "build" and by an older CLI. */
+export type DeployMeans = "rebuild" | "restart" | "release";
 
 const NONE: Caps = { preview: false, rollback: false, cancel: false, sha: false };
 const caps4 = (preview: boolean, rollback: boolean, cancel: boolean, sha: boolean): Caps => ({ preview, rollback, cancel, sha });
@@ -337,10 +339,11 @@ export function parseCaps(stdout: string): Map<string, Caps> | null {
   const out = new Map<string, Caps>();
   for (const row of v) {
     if (!row || typeof row !== "object") continue;
-    const { id, caps } = row as { id?: unknown; caps?: unknown };
+    const { id, caps, deployMeans } = row as { id?: unknown; caps?: unknown; deployMeans?: unknown };
     if (typeof id !== "string" || !caps || typeof caps !== "object") continue;
     const c = caps as Record<string, unknown>;
-    out.set(id, { preview: c.preview === true, rollback: c.rollback === true, cancel: c.cancel === true, sha: c.sha === true });
+    const means = deployMeans === "rebuild" || deployMeans === "restart" || deployMeans === "release" ? { means: deployMeans as DeployMeans } : {};
+    out.set(id, { preview: c.preview === true, rollback: c.rollback === true, cancel: c.cancel === true, sha: c.sha === true, ...means });
   }
   return out.size ? out : null;
 }

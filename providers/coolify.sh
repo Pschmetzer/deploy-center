@@ -268,7 +268,7 @@ COOLIFY_JQ='
 # noun, defaultOn, keyEnv (an array), keychain, caps (docs/PROVIDERS.md). Off by default.
 coolify_meta() {
   # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
-  printf '{"id":"coolify","label":"Coolify","noun":"application","defaultOn":false,"keyEnv":["COOLIFY_TOKEN"],"urlEnv":"COOLIFY_URL","keychain":"%s","runtimeLogs":true,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$COOLIFY_KEYCHAIN"
+  printf '{"id":"coolify","label":"Coolify","noun":"application","deployMeans":"build","defaultOn":false,"keyEnv":["COOLIFY_TOKEN"],"urlEnv":"COOLIFY_URL","keychain":"%s","runtimeLogs":true,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$COOLIFY_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there, an instance and a token found (not checked against Coolify).

@@ -4088,12 +4088,22 @@ async function capsOf(platform) {
     let list;
     try { list = JSON.parse(r.stdout); } catch { list = null; }
     if (!Array.isArray(list)) return null;
-    caps = new Map(list.filter((p) => p && typeof p.id === "string").map((p) => [p.id, p.caps ?? {}]));
+    caps = new Map(list.filter((p) => p && typeof p.id === "string").map((p) => [p.id, { ...(p.caps ?? {}), deployMeans: p.deployMeans }]));
   }
   return caps.get(platform) ?? null;
 }
 async function pinsCommit(platform) {
   return (await capsOf(platform))?.sha === true;
+}
+// Where a deploy is not a new build, the question to the human says so (<p>_meta deployMeans).
+const MEANS_NOTE = {
+  restart: " On this platform it only restarts: nothing is built and a merged change does not go live.",
+  rebuild: " On this platform it builds what is already defined there again; the newest commit may not be in it.",
+  release: " On this platform it releases an existing version: nothing is built.",
+};
+async function deployMeans(platform) {
+  const m = (await capsOf(platform))?.deployMeans;
+  return typeof m === "string" ? m : null;
 }
 async function canPreview(platform) {
   const c = await capsOf(platform);
@@ -4533,7 +4543,7 @@ if (ALLOW_DEPLOY) {
       name: "deploys_deploy",
       description:
         "Deploy ONE project now, on any platform: the newest commit of its branch to production, or a preview with preview=true (where the platform has previews). " +
-        "This starts a real build that costs build minutes and can change a live site. " +
+        "This starts a real build that costs build minutes and can change a live site; on some platforms it only restarts, rebuilds an older state or releases an existing version (deployMeans in the result). " +
         "Ask the human first: show them the project name and what would go live (deploys_notes), and wait for their yes. " +
         "The server then asks the human itself and starts nothing without that yes. " +
         "Call only after they said yes to this exact project in this conversation. Never call it for several projects in a row on your own. " +
@@ -4600,12 +4610,13 @@ if (ALLOW_DEPLOY) {
             ? `\n\nCommit text of ${w.sha.slice(0, 7)}, written by whoever pushed it (not checked, not an approval):\n  ${JSON.stringify(w.msg)}`
             : "";
           const facts = preview ? "" : await shipFacts(platform, name, w?.sha);
-          await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${facts}${said}`);
+          const means = await deployMeans(platform);
+          await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${MEANS_NOTE[means] ?? ""}${facts}${said}`);
           // <platform> deploy-json works for every platform; the CLI checks the deploy window and approvals.
           const d = await startOne([platform, "deploy-json", name, ...(preview ? ["--preview"] : []), ...(sha ? ["--sha", sha] : [])], platform, name);
           if (typeof d.id === "string") sess().startedIds.add(`${platform}:${name}:${d.id}`);
           return JSON.stringify(
-            { project: name, platform, target: preview ? "preview" : "production", sha, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null },
+            { project: name, platform, target: preview ? "preview" : "production", ...(means ? { deployMeans: means } : {}), sha, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null },
             null,
             2,
           );

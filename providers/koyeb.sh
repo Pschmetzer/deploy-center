@@ -67,7 +67,7 @@ KOYEB_JQ='
 '
 
 koyeb_meta() {
-  printf '{"id":"koyeb","label":"Koyeb","noun":"service","defaultOn":false,"keyEnv":["KOYEB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":false,"logs":true,"preview":false},"runtimeLogs":true}\n' "$KOYEB_KEYCHAIN"
+  printf '{"id":"koyeb","label":"Koyeb","noun":"service","deployMeans":"rebuild","defaultOn":false,"keyEnv":["KOYEB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":false,"logs":true,"preview":false},"runtimeLogs":true}\n' "$KOYEB_KEYCHAIN"
 }
 
 koyeb_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && koyeb_key >/dev/null 2>&1; }
@@ -260,6 +260,7 @@ koyeb_deploy_json() {
   # Read the service first: a missing id or a rate limit ends here, before anything is sent.
   out="$(koyeb_call GET "/services/$id" 2>&1)" || { rm -f "$lock"; die "Koyeb: could not read service $id: $out"; }
   printf '%s' "$out" | jq -e '.service.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Koyeb answered without a service for $id"; }
+  echo "Koyeb: redeploying the service as it is defined (a pinned commit or image is built again, not your newest code)" >&2
   if ! out="$(start_post koyeb_call POST "/services/$id/redeploy" '{}' 2>&1)"; then
     start_unlock "$lock"; die "Koyeb: redeploying $id failed: $out $(start_note "$out")"
   fi
