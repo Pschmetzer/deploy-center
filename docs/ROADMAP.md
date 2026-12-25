@@ -3315,7 +3315,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: öffentliche Issues legt der Maintainer an; die Aufgaben stehen fertig in docs/GOOD-FIRST-ISSUES.md] Good first issues als echte, gelabelte Issues anlegen. [dc-task:3746595540]
 - [x] Neue Good first issues aus diesem Audit. Kleine, klare Aufgaben aus dieser Liste: Footer-Markenhinweis vereinheitlichen, Netlify-Guide aktualisieren, Tabellen mit `th` … [Rest offen]
 - [x] Eine Beitragsvorlage für Gast-Guides. Eine Vorlage `site/guides/_template/` und eine Anleitung in CONTRIBUTING, z. B. „Turn off auto-deploy on <Host>“ von Nutzern … [Rest offen]
-- Den Claude-Code-Plugin-Marktplatz nennen. Wenn es ein offizielles Plugin-Verzeichnis gibt, dort einreichen und auf der Claude-Code-Seite verlinken. (Vermutung zur … [Offen: die Installation steht auf der Claude-Code-Seite; die Einreichung macht der Maintainer]
+- [rejected: hier nichts mehr zu bauen, die Claude-Code-Seite nennt den Marktplatz und die Installation; in ein offizielles Verzeichnis reicht nur der Maintainer mit seinem Konto ein] Den Claude-Code-Plugin-Marktplatz nennen. Wenn es ein offizielles Plugin-Verzeichnis gibt, dort einreichen und auf der Claude-Code-Seite verlinken. (Vermutung zur … [dc-task:2466016556]
 - [x] SEO-Wächter nach dem Deploy. Prüft nach dem Deploy `robots.txt`, `noindex`-Meta, Sitemap, Titel und OG-Bild der wichtigsten Seiten und schlägt Alarm, wenn etwa ein … [seo-check, meta-check und sitemap-check, zusammen in site-check]
 
 ## Sonstiges (Tests, CI, Skripte, Produkt)
