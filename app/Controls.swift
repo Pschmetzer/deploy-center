@@ -29,6 +29,15 @@ func uiMoney(_ v: Double, code: String = CostMoney.base, digits: Int? = nil) -> 
     return v.formatted(digits.map { style.precision(.fractionLength($0)) } ?? style)
 }
 
+/// "2026-11-01" and back: a day as the billing data, the ledger and the guard name it (UTC).
+enum UTCDay {
+    /// Made once (a DateFormatter is costly to make).
+    static let formatter: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian)
+        f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC"); return f
+    }()
+}
+
 func uiTime(_ d: Date) -> String { d.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(uiLocale)) }
 /// A date (and optionally a time) in the app's language.
 func uiDate(_ d: Date, date: Date.FormatStyle.DateStyle = .abbreviated, time: Date.FormatStyle.TimeStyle = .omitted) -> String {

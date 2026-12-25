@@ -46,17 +46,13 @@ struct CostsSheet: View {
     private func money(_ usd: Double) -> String { uiMoney(usd * rate, code: CostMoney.code(currency)) }
     /// Settings → Costs; 0 = no budget, then neither the line nor the sentence.
     @AppStorage("monthlyBudget") private var budget = 0.0
-    private static let dayFormat: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian)
-        f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC"); return f
-    }()
     /// Today as the billing data names days (UTC).
-    static func today() -> String { dayFormat.string(from: Date()) }
+    static func today() -> String { UTCDay.formatter.string(from: Date()) }
     private var last7: [Costs.Day] { Array(costs.days.suffix(7)) }
 
     /// "2026-11-01" → "Nov 1" on a month's first day (and for the first bar), else "2".
     static func axisLabel(_ day: String, first: Bool) -> String {
-        guard let d = dayFormat.date(from: day) else { return String(day.suffix(2)) }
+        guard let d = UTCDay.formatter.date(from: day) else { return String(day.suffix(2)) }
         var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
         let n = cal.component(.day, from: d)
         guard first || n == 1 else { return "\(n)" }
@@ -77,7 +73,7 @@ struct CostsSheet: View {
     /// Days in the month of `today` ("yyyy-MM-dd", UTC like the billing data); 30 when unreadable.
     static func daysInMonth(_ today: String) -> Int {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC") ?? .current
-        guard let d = dayFormat.date(from: today), let r = cal.range(of: .day, in: .month, for: d) else { return 30 }
+        guard let d = UTCDay.formatter.date(from: today), let r = cal.range(of: .day, in: .month, for: d) else { return 30 }
         return r.count
     }
 
