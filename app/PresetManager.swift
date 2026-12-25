@@ -263,6 +263,16 @@ enum PresetRules {
         return out
     }
 
+    /// The saved presets; without any, the built-in ones plus the imported ones (same id: the imported one).
+    static func shown(stored: [TaskPreset]?, imported: [TaskPreset], blocks: [TaskBlock]) -> [TaskPreset] {
+        if let stored { return clean(stored, blocks: blocks) }
+        var out = defaults(blocks)
+        for p in clean(imported, blocks: blocks) {
+            if let i = out.firstIndex(where: { $0.id == p.id }) { out[i] = p } else { out.append(p) }
+        }
+        return out
+    }
+
     /// Presets without the blocks that are gone; a preset left with none is dropped.
     static func clean(_ presets: [TaskPreset], blocks: [TaskBlock]) -> [TaskPreset] {
         let ids = Set(blocks.map(\.id))
@@ -323,7 +333,7 @@ struct PresetManagerView: View {
 
     private var blocks: [TaskBlock] { status?.blocks ?? [] }
     private var tasks: [ScheduledTask] { status?.tasks ?? [] }
-    private var presets: [TaskPreset] { stored.map { PresetRules.clean($0, blocks: blocks) } ?? PresetRules.defaults(blocks) }
+    private var presets: [TaskPreset] { PresetRules.shown(stored: stored, imported: SettingsTransfer.savedPresets(), blocks: blocks) }
     private var rows: [String] { PresetRules.filter(PresetRules.rows(tasks: tasks, known: known, query: query), by: rowFilter, tasks: tasks, presets: presets) }
     /// The ticked repos the grid shows: what every bulk action works on. A search or filter hides, it does not include.
     private var shownPicked: [String] { rows.filter { picked.contains($0) } }
@@ -727,7 +737,10 @@ struct PresetManagerView: View {
     private func storePresets(_ list: [TaskPreset]) {
         guard status != nil else { return }
         stored = list
-        if let d = try? JSONEncoder().encode(list) { UserDefaults.standard.set(d, forKey: "taskPresets") }
+        if let d = try? JSONEncoder().encode(list) {
+            UserDefaults.standard.set(d, forKey: "taskPresets")
+            UserDefaults.standard.removeObject(forKey: SettingsTransfer.importedPresetsKey)
+        }
     }
 
     /// The whole file through `deploys tasks save`, which checks it first (as Settings > Tasks does). The change is made
