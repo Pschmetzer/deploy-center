@@ -664,6 +664,7 @@ deploys repo-match my-project | --all [--json]   # which of your GitHub repos (a
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
+deploys bitbucket set-token             # a Bitbucket token (or email:api-token) into the keychain, read from stdin (BITBUCKET.md)
 deploys costs [days]                    # Vercel charges per day (Vercel only); names each service and project far above usual (3 times the median of the 14 days before and $1 more; needs 8 days), as does `deploys morning`
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md
 deploys ledger                          # estimate: builds and money saved since auto-deploy was off

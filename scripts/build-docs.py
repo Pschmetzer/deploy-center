@@ -125,6 +125,8 @@ PAGES = [
      "Copy-paste rule files for Codex (AGENTS.md), Cursor, GitHub Copilot and Windsurf: a push does not go live, deploys only through deploys."),
     ("gitlab", "GitLab as a source", "Using it", "docs/GITLAB.md",
      "Read commits and merge requests waiting to deploy from gitlab.com or a self-managed GitLab, with glab or GITLAB_TOKEN."),
+    ("bitbucket", "Bitbucket as a source", "Using it", "docs/BITBUCKET.md",
+     "Read commits and pull requests waiting to deploy from Bitbucket Cloud repos, with an access token; public repos need none."),
     ("deploy-hooks", "Deploy hooks (any host)", "Hosts", "docs/providers/hook.md",
      "Deploy any host with a build-trigger URL by hand: Cloudflare Pages, Netlify, DigitalOcean, Coolify, Dokploy, Amplify."),
     ("vercel", "Vercel", "Hosts", "docs/providers/vercel.md",

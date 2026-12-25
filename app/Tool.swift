@@ -319,7 +319,7 @@ enum Tool {
         "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "GIT_SSL_CAINFO", "GIT_SSL_CAPATH", "AWS_PROFILE", "DEPLOYS_AMPLIFY_REGIONS", "AWS_REGION", "AWS_DEFAULT_REGION",
         "__CF_USER_TEXT_ENCODING", "XPC_SERVICE_NAME"]
     nonisolated static let envPrefixes = ["DEPLOYS_", "VERCEL_", "RENDER_", "GH_", "LC_", "XDG_", "NETLIFY_", "FLY_", "RAILWAY_", "CLOUDFLARE_", "DIGITALOCEAN_",
-        "COOLIFY_", "HEROKU_", "KOYEB_", "NORTHFLANK_", "FIREBASE_", "DENO_", "GITLAB_", "GITHUB_PAGES_", "GOOGLE_OAUTH_"]
+        "COOLIFY_", "HEROKU_", "KOYEB_", "NORTHFLANK_", "FIREBASE_", "DENO_", "GITLAB_", "BITBUCKET_", "GITHUB_PAGES_", "GOOGLE_OAUTH_"]
     nonisolated static func childEnvironment(_ env: [String: String]) -> [String: String] {
         env.filter { k, _ in envNames.contains(k) || envPrefixes.contains { k.hasPrefix($0) } }
     }

@@ -167,6 +167,7 @@ when:--days --by --json
 savings:--format --json
 ai:explain notes ship ask slow risk set-key forget-key verify model cap status
 gitlab:set-token forget-token
+bitbucket:set-token forget-token
 providers:enable disable
 completion:zsh bash fish
 self-update:--check --json

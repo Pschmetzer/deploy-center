@@ -1,0 +1,1 @@
+- Bitbucket Cloud repos now show waiting commits, pull requests, comparison, risk and build status, as GitHub and GitLab do (`deploys bitbucket set-token`, docs/BITBUCKET.md; not yet tried against a real account).

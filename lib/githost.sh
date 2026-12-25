@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# lib/githost.sh — where a repo lives (GitHub or GitLab), and the GitLab side of "what waits".
+# lib/githost.sh — where a repo lives (GitHub, GitLab or Bitbucket), and the GitLab side of "what waits"
+# (Bitbucket Cloud: lib/bitbucket.sh, sourced at the end).
 #
 # Sourced by `deploys` after its GitHub functions (head_of, pending_of, open_prs_of). GitHub stays
 # exactly as it was: the dispatchers below hand a GitHub repo to those functions unchanged.
@@ -44,11 +45,11 @@ githost_split_v() {
   esac
 }
 
-# github | gitlab | unknown, from a repo URL or the slug in `.repo`.
+# github | gitlab | bitbucket | unknown, from a repo URL or the slug in `.repo`.
 # GitLab: gitlab.com, the host in GITLAB_HOST, a host in DEPLOYS_GITLAB_HOSTS (spaces between),
 # or a host with "gitlab" in its name that glab itself knows (its config.yml lists it): a name alone
 # is not enough, or a shared deploy-center.json could send project paths to any "gitlab.<other>" host
-# that glab holds a token for. Anything else (Bitbucket, Gitea, ...) is unknown.
+# that glab holds a token for. Bitbucket is bitbucket.org only (Cloud). Anything else (Gitea, ...) is unknown.
 glab_knows_host() {  # glab_knows_host <host>
   local c="${GLAB_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/glab-cli}/config.yml"
   [ -f "$c" ] && grep -qE "^[[:space:]]+$(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g'):[[:space:]]*$" "$c" 2>/dev/null
@@ -59,6 +60,7 @@ githost_of() {
   [ -n "$path" ] && [ "$path" != "$host" ] || { echo unknown; return; }
   case "$host" in
     github.com|www.github.com) echo github; return ;;
+    bitbucket.org|www.bitbucket.org) case "$path" in */*/*) echo unknown ;; */*) echo bitbucket ;; *) echo unknown ;; esac; return ;;
     gitlab.com|"$(gitlab_host)") echo gitlab; return ;;
   esac
   for h in ${DEPLOYS_GITLAB_HOSTS:-}; do [ "$host" = "$h" ] && { echo gitlab; return; }; done
@@ -76,7 +78,7 @@ GITHOST_VERCEL_LINK_JQ='(if .type == "gitlab" then
     (if .projectUrl then (.projectUrl | '"$GITHOST_SLUG_JQ"') elif .projectNamespace and .projectName
      then "gitlab.com/\(.projectNamespace)/\(.projectName)" else null end)
   elif (.type == "github" or .type == null) and .org and .repo then "\(.org)/\(.repo)"
-  # Bitbucket (owner/slug) and anything else: not a repo the git-host code can ask, so none.
+  # Bitbucket through Vercel (owner/slug): connecting and deploying it again is not known here, so none.
   else null end)'
 
 # The GitLab token: GITLAB_TOKEN, else the keychain entry `deploys gitlab set-token` saved.
@@ -96,21 +98,21 @@ gitlab_token() {  # gitlab_token [host]
 
 # Whether any git host can be asked at all. Without one, `with_heads` adds no heads.
 githost_available() {
-  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]
+  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ] || [ -n "$(bitbucket_token)" ]
 }
 
 # ---------- dispatch: same arguments and output files as the GitHub functions ----------
 
 githost_head_of() {
-  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; bitbucket) bitbucket_head_of "$@" ;; esac
   return 0
 }
 githost_pending_of() {
-  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; bitbucket) bitbucket_pending_of "$@" ;; esac
   return 0
 }
 githost_open_prs_of() {
-  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; bitbucket) bitbucket_open_prs_of "$@" ;; esac
   return 0
 }
 
@@ -499,3 +501,7 @@ project_repo_url() {
   [ -n "$r" ] || die "$3 has no known repo"
   case "$(githost_of "$r")" in github) echo "https://github.com/$r" ;; *) echo "https://$r" ;; esac
 }
+
+# The Bitbucket readers, next to this file.
+# shellcheck source=lib/bitbucket.sh
+. "${BASH_SOURCE[0]%/*}/bitbucket.sh"

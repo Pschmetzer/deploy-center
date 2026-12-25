@@ -60,8 +60,11 @@ enum Shipped {
 
     /// What VoiceOver says for the link: GitLab calls it a merge request.
     static func openLabel(repo: String?, n: Int) -> String {
-        GitHost(repo: repo) == .github ? L("Open pull request \(n) on GitHub", "Pull Request \(n) auf GitHub öffnen")
-                                       : L("Open merge request \(n) on GitLab", "Merge Request \(n) auf GitLab öffnen")
+        switch GitHost(repo: repo) {
+        case .github: return L("Open pull request \(n) on GitHub", "Pull Request \(n) auf GitHub öffnen")
+        case .gitlab: return L("Open merge request \(n) on GitLab", "Merge Request \(n) auf GitLab öffnen")
+        case .bitbucket: return L("Open pull request \(n) on Bitbucket", "Pull Request \(n) auf Bitbucket öffnen")
+        }
     }
 
     /// Whether the deploy of an entry is known to be live: the app saw it go live, or the project

@@ -16,24 +16,32 @@ extension View {
 
 // MARK: - Where a repo lives
 
-/// GitHub or GitLab, from the script's repo string (lib/githost.sh): GitHub repos are "owner/name",
-/// GitLab ones carry their host ("gitlab.com/group/name", or a self-managed host, which may have
+/// GitHub, GitLab or Bitbucket, from the script's repo string (lib/githost.sh): GitHub repos are "owner/name",
+/// Bitbucket ones "bitbucket.org/workspace/name", GitLab ones carry their host ("gitlab.com/group/name", or a self-managed host, which may have
 /// no dot). A GitHub repo never has three parts, so three or more start with a host.
 enum GitHost: Equatable {
     case github
     case gitlab(host: String)
+    case bitbucket
 
     init(repo: String?) {
         let parts = (repo ?? "").split(separator: "/")
         // "https:" in front is a URL's scheme, not a host.
         if parts.count >= 3, !parts[0].hasSuffix(":"), !["github.com", "www.github.com"].contains(parts[0].lowercased()) {
-            self = .gitlab(host: String(parts[0]))
+            let host = String(parts[0])
+            self = ["bitbucket.org", "www.bitbucket.org"].contains(host.lowercased()) ? .bitbucket : .gitlab(host: host)
         } else { self = .github }
     }
     init(_ item: Item) { self.init(repo: item.repo) }
 
-    /// "GitHub" or "GitLab", for "On GitHub", "Asking GitLab …".
-    var name: String { self == .github ? "GitHub" : "GitLab" }
+    /// "GitHub", "GitLab" or "Bitbucket", for "On GitHub", "Asking GitLab …".
+    var name: String {
+        switch self {
+        case .github: return "GitHub"
+        case .gitlab: return "GitLab"
+        case .bitbucket: return "Bitbucket"
+        }
+    }
 
     /// The repo's web page.
     static func web(_ repo: String) -> String {
@@ -42,15 +50,34 @@ enum GitHost: Equatable {
             var path = repo
             for p in ["github.com/", "www.github.com/"] where path.lowercased().hasPrefix(p) { path.removeFirst(p.count) }
             return "https://github.com/" + path
-        case .gitlab: return "https://" + repo
+        case .gitlab, .bitbucket: return "https://" + repo
         }
     }
     /// A pull request (GitHub) or merge request (GitLab) by its number.
     static func prURL(_ repo: String, _ n: Int) -> URL? {
-        URL(string: web(repo) + (GitHost(repo: repo) == .github ? "/pull/\(n)" : "/-/merge_requests/\(n)"))
+        let path: String
+        switch GitHost(repo: repo) {
+        case .github: path = "/pull/\(n)"
+        case .gitlab: path = "/-/merge_requests/\(n)"
+        case .bitbucket: path = "/pull-requests/\(n)"
+        }
+        return URL(string: web(repo) + path)
     }
-    /// "#12" on GitHub, "!12" on GitLab, as each site writes it.
-    static func prLabel(_ repo: String?, _ n: Int) -> String { GitHost(repo: repo) == .github ? "#\(n)" : "!\(n)" }
+    /// "#12" on GitHub and Bitbucket, "!12" on GitLab, as each site writes it.
+    static func prLabel(_ repo: String?, _ n: Int) -> String { GitHost(repo: repo).prMark + "\(n)" }
+    var prMark: String { if case .gitlab = self { return "!" }; return "#" }
+    /// The paths under `web` each site has for one commit, a file at a commit, and the open pull requests.
+    var commitPath: String { switch self { case .github: return "/commit/"; case .gitlab: return "/-/commit/"; case .bitbucket: return "/commits/" } }
+    var blobPath: String { switch self { case .github: return "/blob/"; case .gitlab: return "/-/blob/"; case .bitbucket: return "/src/" } }
+    var pullsPath: String { switch self { case .github: return "/pulls"; case .gitlab: return "/-/merge_requests"; case .bitbucket: return "/pull-requests" } }
+    /// The comparison from `live` to `head`. Bitbucket writes the newer side first, with %0D between them.
+    func comparePath(_ live: String, _ head: String) -> String {
+        switch self {
+        case .github: return "/compare/\(live)...\(head)"
+        case .gitlab: return "/-/compare/\(live)...\(head)"
+        case .bitbucket: return "/branches/compare/\(head)%0D\(live)"
+        }
+    }
     // The compare link is `Item.compareURL`, built on `web` above.
 }
 
@@ -566,7 +593,7 @@ struct ProjectDetail: View {
             // No address: it names the real repo, and the notes would link to it.
             Details.Commit(sha: $0.sha, full: $0.full, url: nil, msg: Demo.scrub($0.msg, items: all), author: Demo.person($0.author),
                            bot: $0.bot, at: $0.at, pr: $0.pr)
-        } : commits, prMark: GitHost(item) == .github ? "#" : "!")
+        } : commits, prMark: GitHost(item).prMark)
         return notes
     }
 
@@ -1080,7 +1107,7 @@ struct ProjectDetail: View {
 
     private func openPRs(_ d: Details) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            let prList = live.repo.flatMap { URL(string: GitHost.web($0) + (GitHost(repo: $0) == .github ? "/pulls" : "/-/merge_requests")) }
+            let prList = live.repo.flatMap { URL(string: GitHost.web($0) + GitHost(repo: $0).pullsPath) }
             HStack {
                 Text(L("Open pull requests (not merged)", "Offene Pull Requests (nicht gemergt)")).font(.headline)
                 Spacer()

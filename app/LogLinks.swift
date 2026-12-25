@@ -6,7 +6,7 @@ enum LogLinks {
     /// The repo's files at a commit; nil without a repo or a commit.
     static func base(repo: String?, sha: String?) -> URL? {
         guard let repo, let sha, !sha.isEmpty, sha.allSatisfy(\.isHexDigit) else { return nil }
-        return URL(string: GitHost.web(repo) + (GitHost(repo: repo) == .github ? "/blob/" : "/-/blob/") + sha + "/")
+        return URL(string: GitHost.web(repo) + GitHost(repo: repo).blobPath + sha + "/")
     }
 
     /// Where the build machines check the repo out.

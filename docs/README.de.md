@@ -60,6 +60,7 @@ Einstieg nach Ziel:
 | [UPGRADING.de.md](UPGRADING.de.md) | Nach einem Update: was sich seit welchem Release anders verhält, und wie du es zurückstellst |
 | [UNINSTALL.de.md](UNINSTALL.de.md) | Die App, den Schlüssel und alles, was sie gespeichert hat, entfernen |
 | [GITLAB.de.md](GITLAB.de.md) | GitLab als Quelle neben GitHub: `glab` oder `GITLAB_TOKEN`, dein eigenes GitLab |
+| [BITBUCKET.de.md](BITBUCKET.de.md) | Bitbucket Cloud als Quelle: was wartet, Pull Requests, Build-Status, das Access-Token |
 | [providers/README.de.md](providers/README.de.md) | Welcher Hoster was kann: eine Tabelle, dann eine Seite je Hoster, etwa [Vercel](providers/vercel.de.md) und [Render](providers/render.de.md) |
 | [IPHONE.de.md](IPHONE.de.md) | Die iPhone-App: mit dem Mac verbinden, mit Face ID deployen und zurückrollen, Mitteilungen, Widgets |
 | [IPHONE-DATA.de.md](IPHONE-DATA.de.md) | Die iPhone-App für IT und Datenschutz: Datenfluss, jeder API-Aufruf, was auf dem Gerät bleibt, Netze und MDM |

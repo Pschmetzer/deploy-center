@@ -488,8 +488,7 @@ struct Item: Identifiable {
         guard let branch = ref ?? headSha else { return nil }
         let safe = branch.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "#?"))) ?? branch
         // Which host, and how it spells a compare page: the same rule as every other repo link.
-        let path = GitHost(repo: repo) == .github ? "/compare/" : "/-/compare/"
-        return URL(string: GitHost.web(repo) + path + "\(live)...\(safe)")
+        return URL(string: GitHost.web(repo) + GitHost(repo: repo).comparePath(live, safe))
     }
 
     /// A count from the script. Nil for NaN, infinity or an absurd number: `Int(_:)` would trap on those.

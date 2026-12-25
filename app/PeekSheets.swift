@@ -125,7 +125,7 @@ struct TwinAhead: View {
 /// The file of a migration, at the commit that waits.
 enum MigrationFile {
     @MainActor static func url(repo: String, at ref: String, file: String) -> URL? {
-        let blob = GitHost(repo: repo) == .github ? "/blob/" : "/-/blob/"
+        let blob = GitHost(repo: repo).blobPath
         guard let path = (ref + "/" + file).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "#?"))) else { return nil }
         return URL(string: GitHost.web(repo) + blob + path)
     }
