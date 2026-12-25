@@ -20,6 +20,7 @@ extension Store {
         guard !Demo.on else { return nil }
         a.trend = AutopilotSummary.trend(open: a.openPRs, now: now)
         a.risks = RiskShare.risks(allItems.filter { !isHidden($0) })
+        a.autofixing = RiskShare.autofixing(allItems.filter { !isHidden($0) && $0.failed && autofixOnIt($0) == true })
         return a
     }
 }

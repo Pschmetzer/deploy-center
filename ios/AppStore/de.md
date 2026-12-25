@@ -28,6 +28,10 @@ WAS ES KANN
 • Optionale Hinweise, wenn etwas neu wartet, fehlschlägt oder live geht (geprüft im Hintergrund, wenn iOS es erlaubt)
 • Alle wartenden Projekte mit einer Face-ID-Frage deployen
 • Liest den letzten Verlauf auch offline
+• Einblicke: ob heute gut zum Deployen ist, Gesundheitsnote, Deploy-Kalender und Übergabenotiz
+• Listet Pull Requests, die auf deine Freigabe warten; das Review selbst passiert auf GitHub
+• Mehrere Konten und Teams, jedes mit eigenem Schlüssel und Namen
+• Auf dem iPad: Seitenleiste mit deinen Gruppen neben der Liste und Tastenkürzel
 • Von der Mac-App: eine Deploy-Sperre, wer Bereitschaft hat, Zertifikate und Domains, die ablaufen, das Monatsbudget und mögliche Geheimnisse in wartenden Änderungen, in der Liste und in den Einblicken
 
 PRIVAT VON ANFANG AN

@@ -55,6 +55,40 @@ out="$(./deploys agents remove --all mine 2>&1)"; has "remove --all refused" "$o
 # health and sync: main gets a prepush-coach that differs from the template.
 sed 's/You help a session/You help, edited,/' lib/agent-templates/prepush-coach.md > "$tmp/code/shop/.claude/agents/prepush-coach.md"
 git -C "$tmp/code/shop" add -A && git -C "$tmp/code/shop" commit -qm edit && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+# setup: the Claude Code setup of the repo, names and counts only.
+mkdir -p "$tmp/code/shop/.claude/skills/ship" "$tmp/code/shop/.claude/rules"
+echo '# rules' > "$tmp/code/shop/CLAUDE.md"; echo '# r' > "$tmp/code/shop/.claude/rules/a.md"; echo 's' > "$tmp/code/shop/.claude/skills/ship/SKILL.md"
+printf '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo secret-hook"}]}]},"permissions":{"allow":["Bash(*)","Bash(curl -H secret-rule)"],"deny":["Read(.env)"]}}' > "$tmp/code/shop/.claude/settings.json"
+printf '{"mcpServers":{"db":{"command":"x","env":{"K":"secret-env"}}}}' > "$tmp/code/shop/.mcp.json"
+git -C "$tmp/code/shop" add -A && git -C "$tmp/code/shop" commit -qm setup && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+out="$(./deploys agents setup)"
+has "setup: instructions" "$out" "instructions: CLAUDE.md, 1 rule file(s)"
+has "setup: hooks" "$out" "hooks: Stop"
+has "setup: skills" "$out" "skills: ship"
+has "setup: MCP servers" "$out" "MCP servers: db"
+has "setup: counts" "$out" "permissions: 2 allow, 1 deny"
+has "setup: blanket allow marked" "$out" "allows without asking: Bash(*)"
+case "$out" in *secret-*) fail "setup: no commands, rules or env" "$out" ;; *) ok "setup: no commands, rules or env" ;; esac
+[ "$(./deploys agents setup shop --json | jq -r '.[0].permissions.broad[0]')" = "Bash(*)" ] && ok "setup --json" || fail "setup --json" "no broad rule"
+printf 'not json' > "$tmp/code/shop/.claude/settings.json"
+git -C "$tmp/code/shop" commit -qam broken && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+has "setup: damaged settings named" "$(./deploys agents setup shop)" ".claude/settings.json is not readable JSON"
+# A tree that cannot be listed: an unread row with git's reason, never an empty setup.
+tree="$(git -C "$tmp/code/shop" rev-parse 'origin/main^{tree}')"; obj="$tmp/code/shop/.git/objects/${tree:0:2}/${tree:2}"
+if [ -f "$obj" ]; then
+  mv "$obj" "$tmp/tree.bak"
+  out="$(./deploys agents setup shop --json)"
+  [ "$(jq -r '.[0] | "\(.unread) \(.error | length > 0)"' <<<"$out")" = "true true" ] && ok "setup: unread tree with its reason" || fail "setup: unread tree" "$out"
+  has "setup: unread tree in the text" "$(./deploys agents setup shop)" "acme/shop: not read ("
+  mv "$tmp/tree.bak" "$obj"
+else fail "setup: unread tree" "no loose tree object at $obj"; fi
+
+# A settings file too big for a command line argument is still read.
+jq -nc '{permissions: {deny: [range(6000) | "Read(/a/long/path/number-\(.)/file)"]}}' > "$tmp/code/shop/.claude/settings.json"
+git -C "$tmp/code/shop" commit -qam big && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+has "setup: a big settings file" "$(./deploys agents setup shop 2>&1)" "0 allow, 6000 deny"
+out="$(./deploys agents setup nothing-here 2>&1)"; has "setup: unknown repo refused" "$out" "No repo nothing-here"
+
 out="$(./deploys agents health)"
 has "health: differs" "$out" "acme/shop: differ from template: prepush-coach"
 has "health: own" "$out" "own (no template): mine"

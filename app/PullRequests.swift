@@ -882,7 +882,7 @@ struct ClaudeProfilesList: View {
             ForEach(profiles) { p in
                 HStack(spacing: 8) {
                     Image(systemName: p.active == true ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(p.active == true ? Color.good : Color.secondary)
+                        .foregroundStyle(p.active == true ? Color.successText : Color.secondary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(p.name == "default" ? L("Default (CLI login)", "Standard (CLI-Anmeldung)") : p.name).font(.callout)
                         if p.loggedIn == true {
@@ -903,7 +903,7 @@ struct ClaudeProfilesList: View {
                     }
                     Spacer()
                     if p.name == leastUsed {
-                        Text(L("most left", "am meisten frei")).font(.caption2.bold()).foregroundStyle(Color.good)
+                        Text(L("most left", "am meisten frei")).font(.caption2.bold()).foregroundStyle(Color.successText)
                             .help(L("Of the signed-in accounts, this one has used the least of its week. Use switches to it.",
                                     "Von den angemeldeten Konten hat dieses am wenigsten von seiner Woche verbraucht. Verwenden wechselt dorthin."))
                     }
@@ -1074,7 +1074,7 @@ struct CopyableEmail: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
         } label: {
             Text(copied ? L("Copied", "Kopiert") : Demo.mask(email))
-                .foregroundStyle(copied ? AnyShapeStyle(Color.good) :AnyShapeStyle(HierarchicalShapeStyle.primary))
+                .foregroundStyle(copied ? AnyShapeStyle(Color.successText) :AnyShapeStyle(HierarchicalShapeStyle.primary))
         }
         .buttonStyle(.plain)
         .onHover { inside in if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() } }

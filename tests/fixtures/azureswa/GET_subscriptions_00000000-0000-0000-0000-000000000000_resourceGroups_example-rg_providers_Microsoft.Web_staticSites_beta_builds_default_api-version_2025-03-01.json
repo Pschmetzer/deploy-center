@@ -1,0 +1,12 @@
+{
+ "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/example-rg/providers/Microsoft.Web/staticSites/beta/builds/default",
+ "name": "default",
+ "properties": {
+  "buildId": "default",
+  "status": "Deploying",
+  "sourceBranch": "main",
+  "createdTimeUtc": "2026-03-01T09:00:00Z",
+  "lastUpdatedOn": "2026-03-02T10:00:00.1234567Z"
+ }
+}
+200

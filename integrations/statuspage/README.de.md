@@ -27,7 +27,7 @@ Für jedes Projekt aus der Konfiguration:
 - **Als Nächstes**: was gemergt, aber noch nicht live ist, aus `deploys notes <project>`. Wird nur für Projekte mit Änderungen
   gelesen. Autoren werden weggelassen, solange `showAuthors` nicht an ist.
 - **Prüfung der Website** (optional): Mit einer `url` wird die Adresse einmal abgerufen, während die Seite entsteht. 2xx und 3xx
-  zählen als erreichbar, 401/403 auch (eine Anmeldeseite antwortet). Höchstens 5 Weiterleitungen, nur http(s). Es ist das Ergebnis
+  zählen als erreichbar, 401/403 auch (eine Anmeldeseite antwortet). Höchstens 5 Weiterleitungen, nur http(s); eine Weiterleitung in ein privates Netz wird nicht befolgt, auch nicht über einen Namen, der dorthin zeigt (ein Name, der sich nicht auflösen lässt, auch nicht; eine Seite, die selbst im Netz liegt, darf auf Namen dort weiterleiten, eine als Zahlen geschriebene private Adresse wird immer abgelehnt). Es ist das Ergebnis
   in diesem Moment, keine Verfügbarkeit über die Zeit.
 
 - **Die letzten 30 Tage** als Balken: ein Block je Tag (UTC), grün mit einem Deploy, der live ging, rot mit einem

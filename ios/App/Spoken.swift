@@ -27,6 +27,10 @@ enum Spoken {
         if !failed.isEmpty { out += " " + failures(failed, hideNames: hideNames) }
         return out + age(at, now: now)
     }
+    /// The projects behind the counts of "what waits" and "what failed", as a list a Shortcut can walk through.
+    static func listed(_ projects: [PhoneProject], failed: Bool) -> [PhoneProject] {
+        failed ? projects.filter(\.failed) : projects.waitingOnly
+    }
     /// With "Lock the app" on, Siri and Shortcuts say numbers only: the names are behind the app lock.
     static func failures(_ failed: [PhoneProject], hideNames: Bool = false) -> String {
         if hideNames, !failed.isEmpty {

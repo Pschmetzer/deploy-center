@@ -139,7 +139,7 @@ speed_blocker() {
   declare -F job_locked >/dev/null && job_locked "$l" || return 0
   pid="$(cat "$l/pid" 2>/dev/null)"; [[ "$pid" =~ ^[0-9]+$ ]] || return 0
   cmd="$(ps -o command= -p "$pid" 2>/dev/null)"
-  case "$cmd" in *"speed tick"*|"") return 0 ;; esac
+  case "$cmd" in *"speed tick"*|*"disk clear git-share"*|"") return 0 ;; esac  # git-share holds it too: never ended mid-repack
   # GNU first: GNU `stat -f` prints file-system lines before it fails, which broke the JSON below.
   since="$(stat -c %W "$l/pid" 2>/dev/null || stat -f %B "$l/pid" 2>/dev/null || true)"; [[ "$since" =~ ^[0-9]+$ ]] || since=0
   jq -nc --argjson p "$pid" --argjson s "${since:-0}" '{by: "prs", pid: $p, since: $s}'

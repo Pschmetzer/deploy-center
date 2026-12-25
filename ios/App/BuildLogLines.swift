@@ -62,6 +62,30 @@ struct LogLines: Equatable {
         return fallback
     }
 
+    /// What VoiceOver reads in one swipe (55 lines were 55 swipes): lines in a row, at most `size`. An error, a warning,
+    /// a search hit and the last line keep a stop of their own, so the rotor and every jump still land on them.
+    static func spokenBlocks(_ shown: [Int], kinds: [LogLineKind], hits: [Int] = [], size: Int = 10) -> [[Int]] {
+        let marked = Set(hits)
+        var out: [[Int]] = [], open = false
+        for i in shown {
+            let alone = (kinds.indices.contains(i) && kinds[i] != .plain) || marked.contains(i) || i == shown.last
+            if open, !alone, let previous = out.last?.last, previous + 1 == i, out[out.count - 1].count < size {
+                out[out.count - 1].append(i)
+            } else {
+                out.append([i])
+                open = !alone
+            }
+        }
+        return out
+    }
+
+    /// The text of one block: which lines, then the lines themselves without the rules of dashes.
+    func spoken(_ block: [Int]) -> String {
+        guard let a = block.first, let b = block.last else { return "" }
+        let text = block.map { lines[$0] }.filter { !LogLines.decorative($0) }.joined(separator: "\n")
+        return L("Lines \(a + 1) to \(b + 1). ", "Zeilen \(a + 1) bis \(b + 1). ") + text
+    }
+
     /// A commit for VoiceOver, sign by sign: "a 1 b 2 c 3 d" instead of a word it cannot say.
     static func spelled(_ s: String) -> String { s.map(String.init).joined(separator: " ") }
 

@@ -121,7 +121,13 @@ SH
 export DEPLOYS_PHONE_FEED_SELF="$fake"
 echo '{"projects":{"atlas":{"monthlyUsd":10},"api-demo":{"monthlyUsd":20}}}' > "$DEPLOYS_CONFIG/project-budgets.json"
 echo '{"teams":{"team_demo":{"monthlyUsd":30,"name":"Shop team"}}}' > "$DEPLOYS_CONFIG/team-budgets.json"
+expect "slo: null without a goal" "$(cli phone-feed --json | jq -c .slo)" "null"
+cli slo set 99.9 >/dev/null 2>&1
 o="$(DEPLOYS_NOW="fri 15:00 2026-12-18" cli phone-feed --refresh --json)"
+expect "slo: the goal, and each project's deploys and failures of 30 days, the worst first" \
+  "$(jq -c '.slo | [.days, .goalPercent, .below, [.rows[] | [.project, .deploys, .failures, .met]]]' <<<"$o")" \
+  '[30,99.9,2,[["Render/api-demo",0,1,false],["Vercel/atlas",3,1,false]]]'
+has "text: the deploy goal" "$(cli phone-feed)" "Deploy goal 99.9% (30 days):"
 expect "budget: spent, percent, not over" "$(jq -c '.budget | [.configured, .monthlyUsd, .spentUsd, .percent, .over, .asOf]' <<<"$o")" '[true,50,42.5,85,false,"2026-12-18T15:00:00Z"]'
 expect "budget: only the project and team lines near or over, over first" "$(jq -c '.budget | [.linesTotal, [.lines[] | "\(.kind):\(.name):\(.warning):\(.percent)"]]' <<<"$o")" '[3,["project:atlas:over:142","team:Shop team:near:90"]]'
 has "text: the lines near or over" "$(cli phone-feed)" "near or over a line: atlas, Shop team"
