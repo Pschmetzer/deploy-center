@@ -15,7 +15,8 @@ enum SiteHistory {
     static func hours(_ checks: [SiteLog.Check], now: Date = Date()) -> [Hour] {
         (0..<24).map { n in
             let start = now.addingTimeInterval(Double(n - 24) * 3600), end = start.addingTimeInterval(3600)
-            let inside = checks.filter { $0.t > start.timeIntervalSince1970 && $0.t <= end.timeIntervalSince1970 }
+            // A merged check covers every hour from its first answer to its last.
+            let inside = checks.filter { $0.t > start.timeIntervalSince1970 && ($0.from ?? $0.t) <= end.timeIntervalSince1970 }
             let last = inside.last { !$0.ok } ?? inside.last
             let words = [last?.code.map { "HTTP \($0)" }, last?.ms.map { "\($0) ms" }].compactMap { $0 }.joined(separator: ", ")
             return Hour(start: start, up: inside.isEmpty ? nil : inside.allSatisfy(\.ok), detail: words)
