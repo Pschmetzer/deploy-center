@@ -1,0 +1,1 @@
+- All Sessions has folders: drag chats and sessions into them or use the menu of a row. Rows can also be pinned, renamed and archived. A cloud session in a folder stays there after it leaves the cloud list.

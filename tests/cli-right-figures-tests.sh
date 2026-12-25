@@ -26,6 +26,8 @@ case "$*" in
   *check-runs*) echo '{"check_runs":[]}' ;;
   */status*) echo '{"state":"success","statuses":[]}' ;;
   */commits/main*) echo '{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","commit":{"committer":{"date":"2026-01-01T00:00:00Z"},"message":"change"}}' ;;
+  "api repos/acme/"*/*) exit 1 ;;
+  "api repos/acme/"*) echo '{"full_name":"acme/x","default_branch":"main"}' ;;
   *) exit 1 ;;
 esac
 GH
