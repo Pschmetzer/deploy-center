@@ -14,6 +14,7 @@ func check(_ ok: Bool, _ what: String, line: Int = #line) {
     if ok { print("ok   \(what)") } else { failures += 1; print("FAIL \(what) (line \(line))") }
 }
 func L(_ en: String, _ de: String) -> String { en }
+let appLocale = Locale(identifier: "en_US_POSIX")
 runTeamRuleTests(fixtures: CommandLine.arguments[1])
 runManagedConfigTests()
 runManagedMoreTests(fixtures: CommandLine.arguments[1])

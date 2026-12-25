@@ -835,7 +835,7 @@ struct Row: View {
                     Label(L("Rolled back", "Zurückgerollt") + (item.rolledBackNote.map { " " + $0 } ?? ""), systemImage: "arrow.uturn.backward.circle.fill")
                         .foregroundStyle(Color.infoText).font(.caption.weight(.semibold)).lineLimit(1).help(Demo.scrub(item.rolledBackNote ?? "", items: [item]))
                 } else {
-                    Label(RowHints.liveText(since: item.lastAt), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good).font(.caption.weight(.semibold))
+                    Label(RowHints.liveText(since: item.lastAt), systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText).font(.caption.weight(.semibold))
                 }
                 if let url, let u = URL(string: url) {
                     Button { SafeLink.open(u) } label: { Image(systemName: "arrow.up.right.square") }
@@ -1051,7 +1051,7 @@ struct AgentChips: View {
             case .waiting: return ("hourglass", .secondary)
             case .unsupported: return ("nosign", .secondary)
             case .prOpen: return ("arrow.triangle.pull", .blue)
-            case .merged: return ("checkmark.seal.fill", Color.good)
+            case .merged: return ("checkmark.seal.fill", Color.successText)
             case .handedBack: return ("person.fill.questionmark", Color.warningText)
             case .noPR: return ("exclamationmark.bubble", Color.warningText)
             }

@@ -95,7 +95,7 @@ struct LiveErrorsView: View {
                 if let d = i.lastDate { Text(d, format: .relative(presentation: .named)) }
                 if i.regressed == true { Text(L("came back", "wieder da")).foregroundStyle(.red) }
                 if i.status != "open" { Text(Self.status(i.status)) }
-                if i.fixStatus == "pr" { Text(L("fix PR", "Fix-PR")).foregroundStyle(.green) }
+                if i.fixStatus == "pr" { Text(L("fix PR", "Fix-PR")).foregroundStyle(Color.successText) }
             }.font(.caption).foregroundStyle(.secondary)
         }
     }

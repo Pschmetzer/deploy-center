@@ -929,7 +929,7 @@ struct DiskSpaceSection: View {
             if let e = disk.measureError { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if !disk.messageAtMap, let d = disk.done {
                 HStack {
-                    Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText)
                     if let log = disk.lastLog {
                         Button(L("Copy as text", "Als Text kopieren")) {
                             NSPasteboard.general.clearContents(); NSPasteboard.general.setString(log, forType: .string)
