@@ -219,6 +219,9 @@ Alle freiwillig, in **Einstellungen → Deploy**, sofern nicht das Zeilenmenü g
 - **Vor riskanten Schritten nach Touch ID oder dem Passwort fragen:** mehrere Projekte auf einmal deployen, ein
   Rollback von Hand und Auto-Deploy erlauben. Das automatische Rollback nach einem fehlgeschlagenen Check
   wartet nicht darauf.
+  Mit „… und vor jedem einzelnen Live-Deploy“ fragt jeder Live-Deploy aus der App, auch aus Menüleiste,
+  Palette, Kurzbefehlen, bei „Nochmal“ und beim Planen. Links deployen nie, und der MCP-Server fragt
+  dich im Client, bevor ein Agent deployt.
 - **Kritische Projekte** (Zeilenmenü → **Kritisch: zum Live-Schalten Namen tippen**): Zum Live-Gehen musst du den
   Namen des Projekts eingeben.
 - **Ein Budget pro Projekt** (Zeilenmenü → **Monatsbudget …**): USD pro Monat für seine Builds; eine Warnung

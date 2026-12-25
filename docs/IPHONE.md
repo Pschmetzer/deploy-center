@@ -13,7 +13,7 @@ The Mac app hands its keys to the phone. Two ways:
 - **iCloud Keychain.** On the Mac: Settings → iPhone → "Connect the iPhone app (iCloud Keychain)". The keys reach
   your devices with the same Apple Account, end-to-end encrypted. The iPhone app then says "Connected to the Mac
   (iCloud Keychain)". Turning the switch off on the Mac removes them everywhere.
-- **QR code.** On the Mac: Settings → iPhone → "Show a QR code for the iPhone …". On the phone: "Connect to the
+- **QR code.** On the Mac: Settings → iPhone → "Show a QR code for the iPhone …". Under the code you can lock it with a password that you then type on the phone, so a photo of the screen holds no key. On the phone: "Connect to the
   Mac …" → "Scan the code …", check what it holds, then "Connect". The code is shown for 60 seconds, holds the keys
   unencrypted and is refused by the app after 90 seconds. Show it to no one, and not in a shared screen.
 

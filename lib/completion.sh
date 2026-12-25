@@ -217,7 +217,9 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     vals_table="--platform:$pnames
 --sort:age commits name
 --format:markdown text json csv sql md tsv table slack html plain tmux zsh starship
---lang:en de"
+--lang:en de
+--path:/ /health /healthz /api/health
+--expect:200 2xx 301 404"
     # The list of functions is asked for once: thousands of lines, and asking per provider took three of four seconds.
     local fns; fns="$(declare -F | grep _cli_ || true)"
     verbs_of() {
@@ -273,7 +275,11 @@ $zfl    compadd -- --json --jq --fields --output-file --plain --quiet --debug --
     compadd -V waiting -ld wd -a w; compadd -a names
   elif (( pos == 2 )); then compadd $cmds
 ${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish install
-  else compadd -a names; fi
+  else
+    # "vercel:web" (a name two hosts share): after the colon the names go on.
+    [[ \$PREFIX == *:* ]] && compset -P '*:'
+    compadd -a names
+  fi
 }
 # compdef exists only after compinit; load it if ~/.zshrc has not.
 (( \$+functions[compdef] )) || { autoload -Uz compinit && compinit; }

@@ -209,10 +209,13 @@ PROVIDER_NAMES = {  # id -> the name the text must contain; a new provider has t
     "amplify": "Amplify", "digitalocean": "DigitalOcean", "coolify": "Coolify", "fly": "Fly.io",
     "railway": "Railway", "heroku": "Heroku", "firebase": "Firebase", "ghpages": "GitHub Pages",
     "koyeb": "Koyeb", "northflank": "Northflank", "deno": "Deno", "hook": "deploy hook",
+    "argocd": "Argo CD",
+    "workers": "Cloudflare Workers",
 }
 HOST_LISTS = ["site/index.html", "site/llms.txt", "SECURITY.md", "README.md", "README-CLI.md",
               ".claude-plugin/marketplace.json", "integrations/claude-code/skills/deploys-status/SKILL.md",
               "integrations/claude-code/skills/deploys-waiting/SKILL.md"]
+KEYCHAIN_OF = {"workers": "cloudflare"}  # a provider that shares another one's key
 KEYCHAIN_LISTS = ["docs/UNINSTALL.md", "docs/UNINSTALL.de.md"]
 for path in sorted(glob.glob(os.path.join(root, "providers", "*.sh"))):
     pid = os.path.basename(path)[:-3]
@@ -226,12 +229,12 @@ for path in sorted(glob.glob(os.path.join(root, "providers", "*.sh"))):
     if pid in ("vercel", "hook"):
         continue
     for rel in KEYCHAIN_LISTS:
-        if os.path.exists(os.path.join(root, rel)) and "deploy-center-" + pid not in read(rel) and pid not in ("render",):
+        if os.path.exists(os.path.join(root, rel)) and "deploy-center-" + KEYCHAIN_OF.get(pid, pid) not in read(rel) and pid not in ("render",):
             problems.append(f"{rel}: no keychain item deploy-center-{pid}")
 
 # 7. every setting an integration reads is named in its README (or a docs page): DEPLOYS_*, STATUSPAGE_*, ...
 INTEGRATION_INTERNAL = {  # set by the integration itself, or only for its tests
-    "BADGE_NOW", "DEPLOYS_REPORT_NOW", "DEPLOYS_DIGEST_MAX_BODY", "DEPLOYS_MCP_TEST", "DEPLOYS_MCP_SUBSCRIBE_MS", "DEPLOYS_WAIT_S", "DIGEST_BOT", "DIGEST_TZ", "DEPLOYS_FZF_TTY", "DEPLOYS_ROFI_QUIET", "DEPLOYS_FEATURE_PREFIX",
+    "BADGE_NOW", "DEPLOYS_ASK_SHA", "DEPLOYS_REPORT_NOW", "DEPLOYS_DIGEST_MAX_BODY", "DEPLOYS_MCP_TEST", "DEPLOYS_MCP_SUBSCRIBE_MS", "DEPLOYS_WAIT_S", "DIGEST_BOT", "DIGEST_TZ", "DEPLOYS_FZF_TTY", "DEPLOYS_ROFI_QUIET", "DEPLOYS_FEATURE_PREFIX",
     "DEPLOYS_INSTALL_SH",
 }
 SKIP_DIRS = {"node_modules", "out", ".test-out", "test", "tests", "dist"}
