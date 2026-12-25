@@ -134,8 +134,7 @@ deploys cloudflare on <project>
 ```
 
 (Both on, previews "all", if nothing was remembered.) The same is possible in the dashboard:
-**Workers & Pages > project > Settings > Builds & deployments > Configure Production deployments /
-Preview deployments**.
+**Workers & Pages > project > Settings > Build > Branch control**.
 
 Remove the token and what was remembered:
 

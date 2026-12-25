@@ -85,7 +85,8 @@ cat > "$tmp/bin/gh" <<SH
 #!/bin/bash
 echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
-  *"api graphql"*) [ -f "$tmp/gh-broken" ] && { echo "HTTP 502" >&2; exit 1; }; cat "$tmp/answer.json" ;;
+  *"api graphql"*) [ -f "$tmp/gh-broken" ] && { echo "HTTP 502" >&2; exit 1; }
+    [ -f "$tmp/gh-heavy" ] && case "\$*" in *"first=25"*) ;; *) echo "HTTP 502" >&2; exit 1 ;; esac; cat "$tmp/answer.json" ;;
   *"pr merge"*) [ -f "$tmp/merge-hang" ] && sleep 60; exit 0 ;;
   *"update-branch"*) [ -f "$tmp/update-broken" ] && exit 1; exit 0 ;;
   "auth git-credential"*) exit 0 ;;
@@ -149,6 +150,9 @@ cli prs unlist acme/web >/dev/null
 cli prs allow acme/other >/dev/null
 expect "allow limits to the listed repos" "$(cli prs --json | jq '.summary.open')" 0
 cli prs unlist acme/other >/dev/null
+touch "$tmp/gh-heavy"; : > "$tmp/gh.log"
+expect "a page too heavy for GitHub is asked again with fewer pull requests" "$(cli prs --json | jq '[(.errors | length), (.prs | length > 0)] | join(" ")') $(grep -c 'first=25' "$tmp/gh.log")" '"0 true" 1'
+rm -f "$tmp/gh-heavy"
 touch "$tmp/gh-broken"; expect "GitHub not read: an error entry" "$(cli prs --json | jq '.errors | length')" 1; rm -f "$tmp/gh-broken"
 
 # --- run: --yes, opt-in ---

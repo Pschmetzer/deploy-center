@@ -123,7 +123,7 @@ change"). Deploy Center lässt sie weg, wenn es das letzte Deploy zeigt.
 
 1. Entferne die `ignore`-Zeile aus `netlify.toml` oder setz sie auf deine frühere zurück und merge.
    Ab dann baut jeder Push wieder.
-2. Wenn du willst, lösch den Build-Hook `deploy-center` unter Site configuration > Build & deploy >
-   Build hooks und entferne die Site aus `~/.config/deploys/netlify-hooks.json`.
+2. Wenn du willst, lösch den Build-Hook `deploy-center` unter Project configuration > Developer settings >
+   Continuous deployment > Build hooks und entferne die Site aus `~/.config/deploys/netlify-hooks.json`.
 3. Das Token entfernen: `security delete-generic-password -s deploy-center-netlify`.
 4. `deploys providers disable netlify` blendet Netlify wieder aus.
