@@ -13,7 +13,7 @@ Die Mac-App gibt ihre Schlüssel ans Telefon weiter. Zwei Wege:
 - **iCloud-Schlüsselbund.** Am Mac: Einstellungen → iPhone → „Mit der iPhone-App verbinden (iCloud-Schlüsselbund)“.
   Die Schlüssel kommen Ende-zu-Ende-verschlüsselt auf deine Geräte mit demselben Apple Account. Die iPhone-App zeigt
   dann „Mit dem Mac verbunden (iCloud-Schlüsselbund)“. Schaltest du den Schalter am Mac aus, sind sie überall weg.
-- **QR-Code.** Am Mac: Einstellungen → iPhone → „QR-Code fürs iPhone zeigen …“. Am iPhone: „Mit dem Mac verbinden …“
+- **QR-Code.** Am Mac: Einstellungen → iPhone → „QR-Code fürs iPhone zeigen …“. Unter dem Code kannst du ihn mit einem Passwort sperren, das du am Telefon eintippst; ein Foto des Bildschirms enthält dann keinen Schlüssel. Am iPhone: „Mit dem Mac verbinden …“
   → „Code scannen …“, prüfen, was er enthält, dann „Verbinden“. Der Code steht 60 Sekunden da, enthält die Schlüssel
   unverschlüsselt und wird von der App nach 90 Sekunden abgelehnt. Zeig ihn niemandem, auch nicht in einer
   geteilten Bildschirmansicht.

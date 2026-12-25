@@ -91,7 +91,7 @@ cli freeze remove 2 >/dev/null; expect "freeze remove: rule 2 gone, the rest ren
 out="$(cli freeze remove 9 2>&1)"; rc=$?; expect "freeze remove: no such rule" "$rc $(grep -c 'There is no rule 9' <<<"$out")" "1 1"
 out="$(cli freeze remove x 2>&1)"; expect "freeze remove: usage" "$(grep -c 'Usage: deploys freeze remove' <<<"$out")" "1"
 for bad in "add bad 15:00" "add fri 25:00" "add fri 15:00 99" "add fri 15:00 15:00" "add fri" "add fri 15:00 --nope"; do
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   cli freeze $bad >/dev/null 2>&1; rc=$?
   case "$bad" in "add fri"|"add fri 15:00 --nope") want=2 ;; *) want=1 ;; esac   # a wrong call is 2, a bad value 1
   expect "freeze: refuses [$bad]" "$rc" "$want"
@@ -186,7 +186,7 @@ expect "digest --json: the team journal is counted" "$(cli digest --no-savings -
 rm -f "$DEPLOYS_CONFIG/team-journal.jsonl"
 expect "digest --days 30 --json" "$(cli digest --no-savings --days 30 --json | jq .days)" "30"
 for bad in "--days 0" "--days x" "--days" "--days 99999" "--nope"; do
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   cli digest --no-savings $bad >/dev/null 2>&1; rc=$?
   # A wrong value, a number past the limit or an unknown option is a wrong call (2).
   want=2

@@ -114,7 +114,7 @@ Der Prompt der Routine sagt ihr, dass die Daten nicht vertrauenswürdig sind und
 Die iPhone-App hat keine eigene Anmeldung. Sie bekommt Schlüssel auf einem von zwei Wegen vom Mac:
 
 - **iCloud-Schlüsselbund** (Einstellungen → iPhone → *Die iPhone-App verbinden*): Ein synchronisierter Schlüsselbund-Eintrag (Dienst `app.deploycenter.link`) enthält das fürs iPhone erzeugte Vercel-Token, den Render-Key und das GitHub-Token der `gh`-CLI. Er erreicht jedes mit deiner Apple-ID angemeldete Gerät. Den Schalter auszumachen löscht ihn auch dort (`PhoneLink.remove`); die App zu löschen nicht.
-- **QR-Code** (*Einen QR-Code für das iPhone zeigen …*): dieselben Schlüssel als Base64-JSON hinter `deploycenter-link:1:`. Sie sind nicht verschlüsselt: Wer den Code sieht oder fotografiert, hat die Schlüssel. Das Fenster schließt nach 60 Sekunden, und die iPhone-App lehnt einen Code ab, der älter als 90 Sekunden ist, aber die Schlüssel darin laufen nicht ab.
+- **QR-Code** (*Einen QR-Code für das iPhone zeigen …*): dieselben Schlüssel als Base64-JSON hinter `deploycenter-link:1:`. Ohne Passwort sind sie nicht verschlüsselt: Wer den Code sieht oder fotografiert, hat die Schlüssel. Du kannst den Code mit einem Passwort sperren (mindestens 8 Zeichen, AES-GCM, PBKDF2); das iPhone fragt danach, und auf dem Bildschirm steht es nie. Das Fenster schließt nach 60 Sekunden, und die iPhone-App lehnt einen Code ab, der älter als 90 Sekunden ist, aber die Schlüssel darin laufen nicht ab.
 
 Nimm ein Vercel-Token nur fürs Telefon und einen Render-Key, den du widerrufen kannst. Wurde ein Code vielleicht gesehen oder ein Gerät verloren, widerrufe die Schlüssel bei Vercel, Render und GitHub; die Verbindung zu entfernen macht einen kopierten Schlüssel nicht unbrauchbar.
 

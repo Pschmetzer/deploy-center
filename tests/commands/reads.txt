@@ -29,6 +29,7 @@ build-in-public
 build-machines
 build-steps
 buildtimes
+bundles
 bursts
 by-platform
 cab
@@ -158,6 +159,7 @@ leak-check
 leaks
 ledger
 legal-check
+limits
 line-cost
 link-check
 lint
