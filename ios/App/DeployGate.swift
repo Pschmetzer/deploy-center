@@ -82,7 +82,7 @@ enum DeployGate {
         case .found(let data):
             // A build cancel goes ahead with a broken file. A service action does not: a broken "phoneUsers" or "roles" would let everyone through.
             let broken = i.service && Roles.parse(data).problems.contains { p in ["roles", "phoneUsers", "not a JSON object"].contains { p.hasPrefix($0) } }
-            return (TeamRules.rules(for: i.project, in: TeamRules.parse(data)), Policy.extras(data, project: i.project), nil, broken ? ["projects"] : [])
+            return (TeamRules.rules(for: i.project, in: TeamRules.parse(data, now: i.now)), Policy.extras(data, project: i.project), nil, broken ? ["projects"] : [])
         case .none:
             // No team file: no team rules, as on the Mac. Empty rules, so the managed configuration's minimum still counts.
             return (TeamRules.Rules(), Policy.Extras(), nil, [])

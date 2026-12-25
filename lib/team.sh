@@ -18,6 +18,8 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
 # shellcheck source=lib/teampolicy.sh
 . "${BASH_SOURCE[0]%/*}/teampolicy.sh"
+# shellcheck source=lib/x-holidays.sh
+. "${BASH_SOURCE[0]%/*}/x-holidays.sh"   # HOLIDAYS_JQ and HOLIDAY_FREEZE_JQ ("freeze": {"holidays": …})
 # shellcheck source=lib/teamreport.sh
 . "${BASH_SOURCE[0]%/*}/teamreport.sh"  # team_report (deploys config --report)
 
@@ -209,7 +211,10 @@ def window($at): one_or_list | if type != "object" then "\($at): must be an obje
     unknown(["days","from","to","tz","dates"]; "\($at)."),
     (select(has("days")) | .days | list("\($at).days"; select(IN("mon","tue","wed","thu","fri","sat","sun") | not) | "\($at).days: \(.) is not mon, tue, wed, thu, fri, sat or sun")),
     (select(has("from")) | .from | time("\($at).from")), (select(has("to")) | .to | time("\($at).to")) end;
-def freeze($at): one_or_list | if type != "object" then "\($at): must be an object or a list of objects" else
+def freeze($at): one_or_list | if type != "object" then "\($at): must be an object or a list of objects"
+  elif has("holidays") then unknown(["holidays","reason","tz"]; "\($at)."),
+    (.holidays | select((type == "string" and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)$")) | not) | "\($at).holidays: DE, DE-<Land> (BY, NW …), AT, CH or US")
+  else
     unknown(["from","to","reason","tz"]; "\($at)."),
     (("from","to") as $k | .[$k] | select((type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$")) | not)
       | "\($at).\($k): needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM") end;
@@ -362,7 +367,10 @@ def resolve($n):
     reduce ($l.v | to_entries[]) as $e (.;
       # A freeze (a closed span of days) adds up from every layer: no file and no Mac can lift another one.
       if $e.key == "freeze" then
-        .freeze = {value:((.freeze.value // []) + [($e.value | if type == "array" then .[] else . end) | select(type == "object") | . + {source:$l.from}]),
+        # {"holidays": "DE-BY"} becomes its days here, from the day before yesterday to a good year ahead (lib/x-holidays.sh).
+        (($ARGS.named.hnow // now) | tonumber) as $t
+        | .freeze = {value:((.freeze.value // []) + [($e.value | if type == "array" then .[] else . end) | select(type == "object") | . + {source:$l.from}
+                      | holiday_freeze(days_from($t; -2); days_from($t; 400))]),
                    from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
       elif $e.key == "approvalsValidHours" and ($l.from | userfile) and .approvalsValidHours != null then
         # This Mac can only shorten how long an approval counts, never lengthen it.
@@ -541,7 +549,7 @@ team_merge() {
   if [ -n "$me" ] && jq -e 'any(.[]; (.config.roles | type) == "object")' <<< "$files" >/dev/null; then teams="$(identity_teams "$me")"; fi
   jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$mine" --argjson ign "$ign" --argjson win "$win" \
     --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" \
-    --arg shared "${TEAM_SHARED_ONLY:-}" --arg central "$central" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'($repos[0] // {}) as $repos | '"$TEAM_MERGE"
+    --arg shared "${TEAM_SHARED_ONLY:-}" --arg central "$central" --arg hnow "$(team_now)" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ$HOLIDAYS_JQ$HOLIDAY_FREEZE_JQ"'($repos[0] // {}) as $repos | '"$TEAM_MERGE"
 }
 
 # vercel-repos.json as the commands read it: the remembered repos, and below them the projects a

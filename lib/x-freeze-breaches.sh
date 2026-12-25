@@ -19,7 +19,7 @@ fb_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_FREEZE_BREACHES_
 # fb_epoch <YYYY-MM-DD> <HH:MM> <tz>: epoch seconds of that wall clock time in that zone (BSD date -j, or GNU date -d).
 fb_epoch() { TZ="$3" date -j -f '%Y-%m-%d %H:%M:%S' "$1 $2:00" '+%s' 2>/dev/null || TZ="$3" date -d "$1 $2:00" '+%s' 2>/dev/null; }
 
-# fb_freezes <file JSON>: [{project (null: top level), start, stop, reason}] with [start, stop) in epoch seconds.
+# fb_freezes <file JSON> [<days back>]: [{project (null: top level), start, stop, reason}] with [start, stop) in epoch seconds.
 fb_freezes() {
   local out='[]' p s u z r
   while IFS=$'\t' read -r p s u z r; do
@@ -28,14 +28,14 @@ fb_freezes() {
       || die "a freeze names an unknown time zone \"$z\""
     s="$(fb_epoch "${s% *}" "${s#* }" "$z")" && u="$(fb_epoch "${u% *}" "${u#* }" "$z")" || die "a freeze could not be read"
     out="$(jq -c --arg p "$p" --argjson s "$s" --argjson u "$u" --arg r "$r" '. + [{project:(if $p == "-" then null else $p end), start:$s, stop:$u, reason:$r}]' <<<"$out")"
-  done < <(jq -r '
+  done < <(jq -r --argjson now "$(fb_now)" --argjson back "${2:-90}" "${HOLIDAYS_JQ-}${HOLIDAY_FREEZE_JQ-}"'
       def ends($x; $add): ($x | tostring | sub("T"; " ") | .[0:16]) as $v
         | if ($v | length) == 10 then ($v + "T12:00:00Z" | fromdateiso8601 + 86400 * $add | strftime("%Y-%m-%d")) + " 00:00"
           elif $add == 1 then ($v | .[0:10]) as $dd | ($v[11:16] | split(":") | (.[0] | tonumber) * 60 + (.[1] | tonumber) + 1) as $m
             | if $m == 1440 then ($dd + "T12:00:00Z" | fromdateiso8601 + 86400 | strftime("%Y-%m-%d")) + " 00:00"
               else "\($dd) \("0\($m / 60 | floor)" | .[-2:]):\("0\($m % 60)" | .[-2:])" end
           else $v end;
-      def rows($p): if type == "array" then .[] else . end | select(type == "object")
+      def rows($p): if type == "array" then .[] else . end | select(type == "object") | holiday_freeze(days_from($now; -$back - 2); days_from($now; 2))
         | [$p, ends(.from; 0), ends(.to; 1), (.tz // "UTC"), ((.reason // "") | tostring | gsub("[\\x00-\\x1f]"; " ") | .[0:80])] | @tsv;
       (.freeze // [] | rows("-")), (.projects // {} | to_entries[] | .key as $k | .value.freeze // [] | rows($k))' <<<"$1")
   echo "$out"
@@ -74,7 +74,7 @@ x_freeze_breaches_main() {
   probs="$(jq -r "$TEAM_VALIDATE" <<<"$f" 2>/dev/null)" || probs="the file could not be checked"
   [ -z "$probs" ] || die "$file has problems (deploys team validate):
 $probs"
-  fz="$(fb_freezes "$f")" || exit 1
+  fz="$(fb_freezes "$f" "$days")" || exit 1
   now="$(fb_now)"; jf="$(journal_all_file)"
   r="$( { [ -s "$jf" ] && cat "$jf" || true; } | jq -R 'try fromjson catch null' | jq -s -c --argjson fz "$fz" \
         --argjson names "$(jq -c '.projects // {} | keys' <<<"$f")" --argjson since "$((now - days * 86400))" --argjson until "$now" \

@@ -127,7 +127,7 @@ enum TeamRules {
 
     // MARK: Reading the file
 
-    static func parse(_ data: Data) -> File {
+    static func parse(_ data: Data, now: Date = Date()) -> File {
         var f = File()
         guard data.count <= maxBytes else { f.problems.append("the file is larger than \(maxBytes / 1024) KB"); return f }
         var bytes = data
@@ -135,12 +135,12 @@ enum TeamRules {
         guard let any = try? JSONSerialization.jsonObject(with: bytes), let top = any as? [String: Any] else {
             f.problems.append("not a JSON object"); return f
         }
-        f.defaults = entry(top, at: "", problems: &f.problems)
+        f.defaults = entry(top, at: "", now: now, problems: &f.problems)
         if let p = top["projects"] {
             if let projects = p as? [String: Any] {
                 for (name, value) in projects.sorted(by: { $0.key < $1.key }) {   // sorted: the problems come in the same order every time
                     guard let o = value as? [String: Any] else { f.problems.append("projects.\(name): must be an object"); continue }
-                    f.projects[name] = entry(o, at: "projects.\(name).", problems: &f.problems)
+                    f.projects[name] = entry(o, at: "projects.\(name).", now: now, problems: &f.problems)
                 }
             } else { f.problems.append("projects: must be an object") }
         }
@@ -202,7 +202,7 @@ enum TeamRules {
         return nil
     }
 
-    private static func entry(_ o: [String: Any], at: String, problems: inout [String]) -> Entry {
+    private static func entry(_ o: [String: Any], at: String, now: Date, problems: inout [String]) -> Entry {
         var e = Entry()
         e.approvals = int(o["approvals"], 0...10, at + "approvals", problems: &problems)
         e.approvalsValidHours = int(o["approvalsValidHours"], 1...1_000_000, at + "approvalsValidHours", problems: &problems)
@@ -224,6 +224,15 @@ enum TeamRules {
         if let z = o["freeze"] {
             if let list = oneOrList(z) {
                 for (i, d) in list.enumerated() {
+                    // {"holidays": "DE-BY"}: its days, far enough back for FreezeBreach and a good year ahead.
+                    if d["holidays"] != nil {
+                        if let code = d["holidays"] as? String, d["from"] == nil, d["to"] == nil,
+                           let days = holidayFreezes(code, first: Holidays.iso(now.addingTimeInterval(-400 * 86400)),
+                                                     last: Holidays.iso(now.addingTimeInterval(400 * 86400)), reason: d["reason"] as? String, tz: d["tz"] as? String) {
+                            e.freeze += days
+                        } else { problems.append("\(at)freeze[\(i)]: holidays is DE, DE-<Land> (BY, NW …), AT, CH or US, without from and to") }
+                        continue
+                    }
                     guard let from = d["from"] as? String, isStamp(from), let to = d["to"] as? String, isStamp(to) else {
                         problems.append("\(at)freeze[\(i)]: from and to are needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM"); continue
                     }
@@ -304,6 +313,31 @@ enum TeamRules {
             ws.append(Window(days: days, from: from, to: to, tz: d["tz"] as? String, dates: d["dates"] as? [String]))
         }
         return ws
+    }
+
+    /// "freeze": {"holidays": "DE-BY"}: one freeze per holiday between <first> and <last> (YYYY-MM-DD), days next to
+    /// each other joined; nil for a code that is not understood. As HOLIDAY_FREEZE_JQ of the CLI (lib/x-holidays.sh).
+    static func holidayFreezes(_ code: String, first: String, last: String, reason: String?, tz: String?) -> [Freeze]? {
+        let p = code.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard (1...2).contains(p.count), let country = Holidays.Country(rawValue: p[0]), let a = Int(first.prefix(4)), let b = Int(last.prefix(4)), a <= b else { return nil }
+        let region = p.count == 2 ? p[1] : nil
+        if let region, country != .DE || !Holidays.regions.contains(region) { return nil }
+        var spans: [(from: String, to: String, names: [String])] = []
+        for d in (a...b).flatMap({ Holidays.days($0, country, region: region) }) where d.date >= first && d.date <= last {
+            if let s = spans.last, dayAfter(s.to) == d.date {
+                spans[spans.count - 1].to = d.date
+                spans[spans.count - 1].names.append(d.name)
+            } else { spans.append((d.date, d.date, [d.name])) }
+        }
+        return spans.map { s in
+            let names = s.names.joined(separator: ", ")
+            return Freeze(from: s.from, to: s.to, reason: reason.map { "\($0): \(names)" } ?? names, tz: tz)
+        }
+    }
+
+    private static func dayAfter(_ date: String) -> String {
+        let n = date.split(separator: "-").compactMap { Int($0) }
+        return Holidays.iso(Holidays.date(n[0], n[1], n[2]).addingTimeInterval(86_400))
     }
 
     static func isStamp(_ s: String) -> Bool {

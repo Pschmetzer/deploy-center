@@ -769,6 +769,38 @@
       "description": "When production deploys are allowed. ~/.config/deploys/window.json on a Mac replaces it."
     },
     "freezeOne": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/freezeSpan"
+        },
+        {
+          "$ref": "#/$defs/freezeHolidays"
+        }
+      ]
+    },
+    "freezeHolidays": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "holidays"
+      ],
+      "description": "Closed for deploys on every public holiday of a country or German state, read in \"tz\" (default UTC).",
+      "properties": {
+        "holidays": {
+          "type": "string",
+          "pattern": "^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)$"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "tz": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9/_+-]+$"
+        }
+      }
+    },
+    "freezeSpan": {
       "type": "object",
       "additionalProperties": false,
       "required": [

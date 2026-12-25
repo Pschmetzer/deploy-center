@@ -84,6 +84,12 @@ geht durch und landet im Journal, wie bei einem geschlossenen Fenster. `deploys 
 einem `--force` in den 6 Stunden davor gilt als Notfall-Zugang und steht gesondert; die übrigen kamen aus dem Dashboard
 des Anbieters, per git push oder von einem Mac, der die Datei nicht gelesen hat.
 
+**Feiertage.** `"freeze": { "holidays": "DE-BY", "tz": "Europe/Berlin" }` (allein oder in der Liste) sperrt jeden
+gesetzlichen Feiertag eines Landes oder Bundeslands: `DE`, `DE-BY`, `DE-NW` und die anderen Länder, `AT`, `CH` oder `US`,
+dieselben Tage wie `deploys holidays` (das Datum selbst, nicht der in den USA ersatzweise freie Tag). Erlaubt sind `reason`
+und `tz`, nicht `from` oder `to`; ohne `tz` zählt der Tag in UTC. Ein Deploy Center, das `holidays` nicht kennt, lehnt
+Deploys ab, statt es zu übergehen, also erst jeden Mac und jedes iPhone aktualisieren.
+
 `"freezeExempt": true` unter `projects.<name>` hebt den Freeze auf oberster Ebene derselben Datei für dieses Projekt auf,
 etwa für eine Doku-Seite, die auch im Freeze live gehen darf. Ein Freeze im eigenen Eintrag, in einer anderen Datei oder in
 `overrides.json` gilt weiter; auf deinem Mac wird `freezeExempt` nicht beachtet, er kann also keinen Freeze aufheben.

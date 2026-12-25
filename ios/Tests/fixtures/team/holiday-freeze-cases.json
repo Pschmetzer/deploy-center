@@ -1,0 +1,15 @@
+{
+  "$comment": "\"freeze\": {\"holidays\": …} of deploy-center.json. Read by tests/x/team-holidays.sh (HOLIDAY_FREEZE_JQ) and ios/Tests/team-central-tests.swift (TeamRules.holidayFreezes).",
+  "cases": [
+    { "name": "Bavaria over the new year", "holidays": "DE-BY", "first": "2026-12-20", "last": "2027-01-10",
+      "want": [["2026-12-25", "2026-12-26", "Christmas Day, St Stephen's Day"], ["2027-01-01", "2027-01-01", "New Year's Day"], ["2027-01-06", "2027-01-06", "Epiphany"]] },
+    { "name": "Germany without a state", "holidays": "DE", "first": "2027-01-02", "last": "2027-03-29",
+      "want": [["2027-03-26", "2027-03-26", "Good Friday"], ["2027-03-29", "2027-03-29", "Easter Monday"]] },
+    { "name": "Austria in December, with a reason", "holidays": "AT", "reason": "Shop closed", "first": "2026-12-01", "last": "2026-12-25",
+      "want": [["2026-12-08", "2026-12-08", "Shop closed: Immaculate Conception"], ["2026-12-25", "2026-12-25", "Shop closed: Christmas Day"]] },
+    { "name": "Switzerland", "holidays": "CH", "first": "2027-07-01", "last": "2027-08-31", "want": [["2027-08-01", "2027-08-01", "Swiss National Day"]] },
+    { "name": "United States: the dates themselves", "holidays": "US", "first": "2027-07-01", "last": "2027-09-30",
+      "want": [["2027-07-04", "2027-07-04", "Independence Day"], ["2027-09-06", "2027-09-06", "Labor Day"]] }
+  ],
+  "refused": ["DE-XX", "AT-W", "FR", "de-by", "DE-", ""]
+}

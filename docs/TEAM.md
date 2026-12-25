@@ -93,6 +93,12 @@ through and is journaled, like a closed window. `deploys freeze-breaches` (in th
 the 6 hours before counts as break-glass and is listed apart; the others came from the host's dashboard, a git push or a
 Mac that did not read the file.
 
+**Public holidays.** `"freeze": { "holidays": "DE-BY", "tz": "Europe/Berlin" }` (alone or in the list) closes every public
+holiday of a country or German state: `DE`, `DE-BY`, `DE-NW` and the other states, `AT`, `CH` or `US`, the same days as
+`deploys holidays` (legal dates, not the US days observed instead). It takes `reason` and `tz`, not `from` or `to`; without
+`tz` the day is read in UTC. A Deploy Center that does not know `holidays` refuses deploys rather than ignore it, so update
+every Mac and iPhone before you add it.
+
 `"freezeExempt": true` under `projects.<name>` lifts the freeze at the top of the same file for that project, for a page
 of docs that may go live in a freeze. A freeze in its own entry, in another file or in `overrides.json` still holds; on
 your Mac `freezeExempt` is ignored, so it cannot lift a freeze.

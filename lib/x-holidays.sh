@@ -81,6 +81,27 @@ HOLIDAYS_JQ='
       | ($t | plus($n)) as $o | select($o | iso | startswith("\($y)-"))
       | .date = ($o | iso) | .weekday = ($o | strftime("%a")) | .name += " (observed)" | .de += " (Ersatztag)" ];'
 
+# "freeze": {"holidays": "DE-BY"} of deploy-center.json (docs/TEAM.md), jq, needs HOLIDAYS_JQ: one freeze entry gives one
+# entry {from, to, reason} per holiday (days next to each other joined) between $first and $last (YYYY-MM-DD). An entry
+# without "holidays" stays as it is. A code that is not understood, or one next to from or to, becomes a freeze with no
+# start and no end: closed until the file is fixed. The same rules as TeamRules.holidayFreezes of the iPhone app; both are
+# tested against ios/Tests/fixtures/team/holiday-freeze-cases.json.
+HOLIDAY_FREEZE_JQ='
+  def holiday_code: type == "string" and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)$");
+  def holiday_freeze($first; $last):
+    if has("holidays") | not then .
+    elif (.holidays | holiday_code) and (has("from") or has("to") | not) then
+      . as $f | ($f.holidays | split("-")) as $c
+      | reduce (range($first[0:4] | tonumber; ($last[0:4] | tonumber) + 1) as $y
+                | holidays($y; $c[0]; $c[1] // "")[] | select(.date >= $first and .date <= $last)) as $d
+          ([]; if length > 0 and (.[-1].to + "T12:00:00Z" | fromdateiso8601 + 86400 | strftime("%Y-%m-%d")) == $d.date
+               then .[-1].to = $d.date | .[-1].names += [$d.name]
+               else . + [{from:$d.date, to:$d.date, names:[$d.name]}] end)
+      | .[] | ($f | del(.holidays)) + {from:.from, to:.to,
+          reason:((.names | join(", ")) as $n | if $f.reason then "\($f.reason): \($n)" else $n end)}
+    else del(.from, .to) + {reason:"holidays not understood: \(.holidays | tostring)"} end;
+  def days_from($now; $n): $now + $n * 86400 | strftime("%Y-%m-%d");'
+
 x_holidays_main() {
   local year="" country=DE region="" upcoming="" dates="" observed="" r today
   while [ "$#" -gt 0 ]; do

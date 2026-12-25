@@ -1,1 +1,2 @@
 - CLI: DEPLOYS_TEAM_FILE_REPO=owner/name takes the team rules of every project from that one repo, as the iPhone app does with teamFileRepo.
+- Team file: "freeze": {"holidays": "DE-BY"} closes every public holiday of a country or German state (DE, DE-<Land>, AT, CH, US). Update every Mac and iPhone first: older versions refuse all deploys on such a file.
