@@ -26,10 +26,11 @@ perf_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_PERF_NOW:-}" ]
 # The thresholds: defaults, overridden by ~/.config/deploys/perf.json. One JSON object.
 perf_conf() {
   local f='{}'
-  [ -f "$PERF_CONF" ] && f="$(jq -c 'if type == "object" then . else {} end' "$PERF_CONF" 2>/dev/null || echo '{}')"
-  jq -nc --argjson f "$f" '{maxLoadPerCore:1.0, redLoadPerCore:4, maxSwapUsedMB:3072, maxSwapoutMBPerMin:20, redSwapoutMBPerMin:50,
+  [ ! -f "$PERF_CONF" ] || f="$(cat "$PERF_CONF" 2>/dev/null)"
+  # One jq: a file that is no JSON object counts as empty. The gate hook runs this before every heavy command.
+  jq -nc --arg f "$f" '{maxLoadPerCore:1.0, redLoadPerCore:4, maxSwapUsedMB:3072, maxSwapoutMBPerMin:20, redSwapoutMBPerMin:50,
     minSwapFreeMB:2048, redSwapFreeMB:1536, maxChecks:0, maxWait:"10m", stagger:20, pollEvery:10, settle:2, clean:false, lowPriority:"busy",
-    notifyAfterMin:5, notifyEveryMin:30} + $f'
+    notifyAfterMin:5, notifyEveryMin:30} + ($f | ltrimstr("\ufeff") | (try fromjson catch {}) | if type == "object" then . else {} end)'
 }
 
 # perf_raw: one line `epoch level freepct memMB ncpu load1 load5 load15 swapTotalMB swapUsedMB swapouts pagesize`.
@@ -155,7 +156,7 @@ perf_procs() {
       s = ""; for (k = 0; k < 5; k++) { best = ""; for (p in R) if (!(p in used) && (best == "" || R[p] > R[best])) best = p
         if (best == "") break; used[best] = 1
         printf "%s{\"pid\":%d,\"mb\":%d,\"group\":\"%s\",\"name\":\"%s\"}", s, best, R[best] / 1024, G[best], pname(best); s = "," }
-      print "]}" }' | jq -c '.groups |= sort_by(-.mb) | .runs |= sort_by(-.weight)'
+      print "]}" }' | if [ "${PERF_PROCS_UNSORTED:-0}" = 1 ]; then cat; else jq -c '.groups |= sort_by(-.mb) | .runs |= sort_by(-.weight)'; fi
 }
 
 # The newest sample at least <min> seconds older than <now> and not older than 10 minutes: "epoch swapouts" or nothing.
@@ -226,11 +227,13 @@ perf_with_limits() {  # perf_with_limits <status JSON> <conf JSON>: the status w
           disk:{freeGB:($kb / 1048576 * 10 | round / 10)}}' <<<"$1"
 }
 
-# perf_judge <raw line> <procs JSON> <conf JSON> [<prev "epoch swapouts">]: the status JSON with level and admit.
+# perf_judge <raw line> <procs JSON> <conf JSON> [<prev "epoch swapouts">] [<jq filter>]: the status JSON with level and
+# admit; with a filter, what it makes of that JSON (printed raw; $pool is PERF_POOL), in the same jq.
 perf_judge() {
-  local prev="${4:-}" t lvl free mem cpu l1 l5 l15 st su so pg
+  local prev="${4:-}" t lvl free mem cpu l1 l5 l15 st su so pg out=-c
+  [ -z "${5:-}" ] || out=-r
   read -r t lvl free mem cpu l1 l5 l15 st su so pg <<<"$1"
-  jq -nc --argjson t "$t" --argjson lvl "$lvl" --argjson free "$free" --argjson mem "$mem" --argjson cpu "$cpu" \
+  jq -n "$out" --argjson pool "${PERF_POOL:-0}" --argjson t "$t" --argjson lvl "$lvl" --argjson free "$free" --argjson mem "$mem" --argjson cpu "$cpu" \
     --argjson l1 "$l1" --argjson l5 "$l5" --argjson l15 "$l15" --argjson st "$st" --argjson su "$su" --argjson so "$so" \
     --argjson pg "$pg" --argjson p "$2" --argjson c "$3" --arg prev "$prev" '
     ($prev | split(" ") | map(select(length > 0) | tonumber)) as $pv
@@ -262,7 +265,7 @@ perf_judge() {
         memory:{totalMB:$mem, freePct:(if $free < 0 then null else $free end)},
         swap:{totalMB:$st, usedMB:$su, freeMB:$sfree, swapoutMBPerMin:$rate},
         load:{one:$l1, five:$l5, fifteen:$l15, cores:$cpu, perCore:$lpc},
-        checks:{running:$p.checks, weight:$cw, cap:$maxc, runs:($p.runs // [])}, claudeSessions:$p.sessions, groups:$p.groups, top:$p.top }'
+        checks:{running:$p.checks, weight:$cw, cap:$maxc, runs:($p.runs // [])}, claudeSessions:$p.sessions, groups:$p.groups, top:$p.top }'"${5:+ | $5}"
 }
 
 # perf_snapshot [<prev>]: raw + procs + judge. Without <prev>, the newest stored sample ≥ 30 s old is used.
@@ -363,6 +366,15 @@ perf_queue_ahead() {  # perf_queue_ahead <my ticket or nothing>: how many live t
 # oldest first (perf/queue), at least `stagger` seconds apart, and a command that had to wait needs `settle` readings
 # in a row (default 2, `pollEvery` apart) with room before it starts, so a short dip lets none of them through.
 PERF_TICKET=""
+# The three fields a waiting round needs (level, admit, the hold reasons), unit-separated, taken in perf_judge's own jq.
+# --pool: the command starts a worker pool (a full test run, a build), about (cores - 1) / 4: it starts only when that
+# fits under the cap on top of what runs, or nothing heavy runs. Without it, a command counts as 1 and the cap holds.
+PERF_WAIT_PICK='((.checks.weight // .checks.running // 0)) as $w
+  | (if $pool == 1 then ([1, (.load.cores - 1) / 4] | max) else 0 end) as $e
+  | (if .admit == true and $pool == 1 and $w > 0 and ($w + $e) > .checks.cap
+     then {a: false, h: ["a full run (weight \($e * 100 | round / 100)) does not fit next to heavy checks of weight \($w) (cap \(.checks.cap))"]}
+     else {a: (.admit == true), h: (.hold // [])} end) as $r
+  | [(.level // ""), ($r.a | tostring), ($r.h | join("; "))] | join("\u001f")'
 perf_wait_main() {
   local rc
   PERF_TICKET=""
@@ -388,25 +400,18 @@ perf_wait_loop() {
   # Paused by hand (perf brake pause, the app, Shortcuts): let everything start until then.
   [ "$(perf_brake_until)" -le "$(date +%s)" ] || return 0
   conf="$(perf_conf 2>/dev/null)" || return 0
-  [ -n "$maxw" ] || maxw="$(jq -r .maxWait <<<"$conf")"
+  local cmaxw=""
+  IFS=$'\037' read -r stag poll settle cmaxw <<<"$(jq -r '[(.stagger | floor), (.pollEvery | floor), ((.settle // 2) | floor), .maxWait] | map(tostring) | join("\u001f")' <<<"$conf" 2>/dev/null || printf '20\03710\0372\03710m')"
+  [ -n "$maxw" ] || maxw="$cmaxw"
   maxw="$(perf_dur "$maxw")" || maxw=""; case "$maxw" in ''|*[!0-9]*) maxw=600 ;; esac
-  IFS=' ' read -r stag poll settle <<<"$(jq -r '"\(.stagger | floor) \(.pollEvery | floor) \((.settle // 2) | floor)"' <<<"$conf" 2>/dev/null || echo "20 10 2")"
   case "$settle" in ''|*[!0-9]*|0) settle=1 ;; esac
   start="$(date +%s)"
   while :; do
     raw="$(perf_raw 2>/dev/null)" || return 0
     [ -n "$prev" ] || prev="$(perf_prev_sample "${raw%% *}" 30)"
-    snap="$(perf_judge "$raw" "$(perf_procs "$(echo "$raw" | awk '{print $5}')" 2>/dev/null || echo '{"sessions":0,"checks":0,"groups":[],"top":[]}')" "$conf" "$prev" 2>/dev/null)" || return 0
+    snap="$(PERF_POOL="$pool" perf_judge "$raw" "$(PERF_PROCS_UNSORTED=1 perf_procs "$(echo "$raw" | awk '{print $5}')" 2>/dev/null || echo '{"sessions":0,"checks":0,"groups":[],"top":[]}')" "$conf" "$prev" "$PERF_WAIT_PICK" 2>/dev/null)" || return 0
     [ -n "$snap" ] || return 0
-    # One jq for the three fields this round needs (level, admit, the hold reasons), unit-separated.
-    # --pool: the command starts a worker pool (a full test run, a build), about (cores - 1) / 4: it starts only when that
-    # fits under the cap on top of what runs, or nothing heavy runs. Without it, a command counts as 1 and the cap holds.
-    IFS=$'\037' read -r lvl admit hold <<<"$(jq -r --argjson pool "$pool" '((.checks.weight // .checks.running // 0)) as $w
-      | (if $pool == 1 then ([1, (.load.cores - 1) / 4] | max) else 0 end) as $e
-      | (if .admit == true and $pool == 1 and $w > 0 and ($w + $e) > .checks.cap
-         then {a: false, h: ["a full run (weight \($e * 100 | round / 100)) does not fit next to heavy checks of weight \($w) (cap \(.checks.cap))"]}
-         else {a: (.admit == true), h: (.hold // [])} end) as $r
-      | [(.level // ""), ($r.a | tostring), ($r.h | join("; "))] | join("\u001f")' <<<"$snap" 2>/dev/null)"
+    IFS=$'\037' read -r lvl admit hold <<<"$snap"
     PERF_LAST_LEVEL="$lvl"
     # The next reading measures the swap rate against this one (at least 5 s apart).
     prev="${raw%% *} $(echo "$raw" | awk '{print $11}')"

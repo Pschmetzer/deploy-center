@@ -1516,7 +1516,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon gelöst) Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
 - Demo-Daten zum Ausprobieren: `deploys --demo`.
 - [x] (gebaut) Prüfliste „Bevor ich Auto-Deploy ausschalte“ auf der Startseite.
-- `lib/githost.sh`: GitLab-Aufrufe warten fest 2 s und 4 s; ein `Retry-After` wird anders als in `lib/http.sh` nicht gelesen (die `glab`-Variante sieht ihn gar nicht). [Rest offen: `curl` liest `Retry-After`; `glab` zeigt ihn nicht]
+- [x] `lib/githost.sh`: GitLab-Aufrufe warten fest 2 s und 4 s; ein `Retry-After` wird anders als in `lib/http.sh` nicht gelesen (die `glab`-Variante sieht ihn gar nicht). (Status: PR: auch die glab-Variante liest Retry-After, über glab api --include) [dc-task:2177493693]
 - [x] (schon gelöst) `lib/freeze.sh` `freeze_ics_events`: `DTSTART;TZID=Europe/Berlin:...` wird auf `DTSTART` gekürzt, `TZID` verworfen.
 - [x] (gebaut) `lib/risk.sh` `hook_run`: Rechte aus `ls -ld | cut -c1-10` zwischen Prüfung und Ausführung (TOCTOU) und mit ACL-Zeichen in Spalte 11 fehleranfällig.
 - [x] (gebaut) `lib/digest.sh`, `lib/insights.sh`: "Busiest day"/`when --by hour` rechnen in UTC, `freeze`/`window.json` in Ortszeit.
@@ -1541,15 +1541,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Kurzbefehle-Aktion (Apple Shortcuts) „Wartende PRs zählen“ und „Alles deployen“. (gab es schon: WaitingIntent gibt die Zahl der wartenden Projekte zurück, DeployAllChangedIntent fragt vor dem Deploy, in app/AppIntents.swift) [dc-task:1554460635]
 - [x] lib/diskworktrees.sh — Worktree wird per stash geleert und der Stash verworfen, bevor die Prüfung der ignorierten Dateien, das Kopieren oder das Entfernen scheitern … (schon behoben: disk_retire_worktree prüft und kopiert die ignorierten Dateien zuerst, stasht zuletzt und holt die Änderungen zurück, wenn das Entfernen scheitert; tests/disk-worktree-tests.sh) [dc-task:2893009731]
 - [x] lib/disk.sh — Bei Scratch-Ordnern wird nur das oberste .git geprüft; verschachtelte Klone, Stashes und .env darin werden mit gelöscht (schon behoben: disk_scratch_hold prüft jedes .git in der Tiefe samt Stashes und jede .env; tests/disk-archive-safety-tests.sh) [dc-task:0260564538]
-- [x] (schon gelöst) lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks
-- [x] (schon gelöst) lib/stranded.sh — Die generische Regel erkennt nur großgeschriebene `VAR=`; `apiKey: "..."` rutscht durch
-- [x] (schon gelöst) lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt
-- [x] (schon gelöst) lib/diskworktrees.sh — Dieselbe Unterschätzung bei der Größe der ignorierten Dateien
+- [x] (schon gelöst) lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks [dc-task:1652950218]
+- [x] (schon gelöst) lib/stranded.sh — Die generische Regel erkennt nur großgeschriebene `VAR=`; `apiKey: "..."` rutscht durch [dc-task:0695587136]
+- [x] (schon gelöst) lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt [dc-task:1925391391]
+- [x] (schon gelöst) lib/diskworktrees.sh — Dieselbe Unterschätzung bei der Größe der ignorierten Dateien [dc-task:0150517348]
 - [x] (gebaut) lib/diskworktrees.sh — `git stash drop stash@{0}` nutzt den gemeinsamen Stash-Stapel; ein paralleler Stash des Nutzers kann verworfen werden
-- [x] (schon gelöst) lib/diskworktrees.sh — Scheitert lsof, ist die Liste der Arbeitsordner leer und Worktrees gelten als unbenutzt
+- [x] (schon gelöst) lib/diskworktrees.sh — Scheitert lsof, ist die Liste der Arbeitsordner leer und Worktrees gelten als unbenutzt [dc-task:1874648349]
 - [x] (schon gelöst) lib/diskworktrees.sh — Eine kaputte Session-JSON bricht jq für den restlichen xargs-Block ab, deren Worktrees gelten als inaktiv
-- [x] (schon gelöst) lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht
-- [x] (schon gelöst) lib/diskworktrees.sh — Fertige Worktrees ignorieren nicht archivierte Desktop-Sessions und achten nur auf 2 Tage Transkript
+- [x] (schon gelöst) lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht [dc-task:1809406660]
+- [x] (schon gelöst) lib/diskworktrees.sh — Fertige Worktrees ignorieren nicht archivierte Desktop-Sessions und achten nur auf 2 Tage Transkript [dc-task:0136449128]
 - [x] (gebaut) lib/diskworktrees.sh — „Zuletzt benutzt“ schaut nur auf die oberste Ebene, tiefe Änderungen zählen nicht
 - [x] lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server) (schon gelöst: Ordner mit laufendem Prozess bleiben, ohne lsof wird nichts gelöscht) [dc-task:1702483838]
 - [x] lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen (schon gelöst: der Probelauf listet jeden Ordner und Worktree) [dc-task:0926146090]
@@ -1581,8 +1581,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren (schon da: `disk_bundle_own` nimmt jeden Ref außer refs/remotes mit eigenen Commits; Test „bundle: reflog commit and note“) [dc-task:2335179298]
 - [x] lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner (schon da: `disk_bundle_own` legt Reflog-Commits ins Bundle; Test „bundle: reflog commit and note“) [dc-task:0315702663]
 - [x] lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt (schon da: `deploys disk backups` listet sie mit Größe und Alter, `disk backups trash <name> --yes` legt sie in den Papierkorb; tests/disk-trash-tests.sh) [dc-task:3711780063]
-- [x] (schon gelöst) lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/`
-- [x] (schon gelöst) lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
+- [x] (schon gelöst) lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/` [dc-task:4105906461]
+- [x] (schon gelöst) lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m)) [dc-task:1949835915]
 - [x] (schon gelöst) lib/diskdedupe.sh — Gleiches beim Deduplizieren
 - [x] (schon gelöst) lib/diskcompress.sh — Kein Fortschritt und bis 6 h alter Plan ohne erneute Aktivitätsprüfung
 - [x] (schon gelöst) lib/diskdedupe.sh — Ein shasum-Prozess je Datei
@@ -1612,20 +1612,20 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon gelöst) lib/x-settings.sh — SETTINGS_FILES fehlen u. a. slo.json, oncall.json, zones.json, merges.json, prs.json, speed.json und disk.json, ein Umzug verliert sie
 - [x] (schon gelöst) lib/perfclean.sh — „Nutzloser“ Dev-Server wird über den Session-cwd in den Argumenten statt über den Prozess-cwd bestimmt, Fehlmeldungen trotz offener Session
 - [x] (schon gelöst) lib/perfclean.sh — Veralteter „rot seit“-Stand nach Neustart oder Agent-Pause meldet sofort Überlast
-- [x] (schon gelöst) lib/perfclean.sh — Hintergrundmessungen ohne Sperre können sich zu mehreren du-Läufen stapeln
-- [x] (schon gelöst) lib/perfclean.sh — clean.log wird offenbar nie rotiert (Verdacht)
+- [x] lib/perfclean.sh — Hintergrundmessungen ohne Sperre können sich zu mehreren du-Läufen stapeln (Status: PR, [dc-task:1530086454])
+- [x] lib/perfclean.sh — clean.log wird offenbar nie rotiert (Verdacht) (schon gelöst: der Agent benennt clean.log ab 1 MB in clean.log.1 um, perf_upkeep, [dc-task:0255767240])
 - [x] (schon gelöst) lib/perf.sh — Lange xcodebuild-Läufe zählen als Prüflauf und sind nicht geschützt, Abräumen möglich (Verdacht)
-- [x] (schon gelöst: ein jq für alle Felder einer Runde) lib/perf.sh — Der Hook startet je Abfrage viele jq-Prozesse
-- [x] (gebaut) lib/perfshed.sh — shed-stopped.tsv wächst endlos
+- [x] lib/perf.sh — Der Hook startet je Abfrage viele jq-Prozesse (Status: PR, [dc-task:1484771233])
+- [x] lib/perfshed.sh — shed-stopped.tsv wächst endlos (schon gelöst: inzwischen auf main gebaut, [dc-task:3933977673])
 - [x] (schon gelöst) lib/perfdocker.sh — Compose-Portbereiche wie 5000-5001 werden nicht erkannt, genutzte Stacks wirken untätig
 - [x] (schon gelöst) lib/perfdocker.sh — Ein fehlender Container lässt den ganzen docker stop/start-Aufruf scheitern
 - [x] (schon gelöst) lib/perfdocker.sh — docker-Aufrufe ohne Timeout; ein hängender Daemon blockiert den Perf-Tick
-- [x] (schon gelöst) lib/perffinished.sh — Der Zähler wird in einer `$(...)`-Subshell erhöht und wirkt nie
-- [x] (schon gelöst) lib/perffinished.sh — Wiederverwendeter Branchname mit altem gemergtem PR: Dev-Server mit neuer Arbeit wird gestoppt
-- [x] (schon gelöst) lib/perfmcp.sh — Quadratische Suche und vollständiges Neulesen geänderter Transkripte
-- [x] (schon gelöst) lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt
-- [x] (schon gelöst) lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung
-- [x] (schon gelöst) lib/loadguard.sh — Mitteilungen sind zweisprachig statt nach Spracheinstellung
+- [x] lib/perffinished.sh — Der Zähler wird in einer `$(...)`-Subshell erhöht und wirkt nie (schon gelöst: den Zähler gibt es nicht mehr, gh wird ohne Deckel je Durchgang gefragt; die übrigen Zähler laufen in der Shell selbst, [dc-task:1232594894])
+- [x] lib/perffinished.sh — Wiederverwendeter Branchname mit altem gemergtem PR: Dev-Server mit neuer Arbeit wird gestoppt (schon gelöst: perf_branch_pr vergleicht den Stand des PR mit HEAD und meldet sonst NONE, [dc-task:4228914131])
+- [x] lib/perfmcp.sh — Quadratische Suche und vollständiges Neulesen geänderter Transkripte (schon gelöst: ein awk-Abgleich mit dem Zwischenspeicher, gewachsene Transkripte werden ab der letzten Größe gelesen, [dc-task:1438205735])
+- [x] lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt (schon gelöst: perf_mcp_config liest die .mcp.json der Projekte, mit Test, [dc-task:1381677711])
+- [x] lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung (schon gelöst: Meldung „--days takes a number of days“ und Rückgabe 2, [dc-task:2063245487])
+- [x] lib/loadguard.sh — Mitteilungen sind zweisprachig statt nach Spracheinstellung (schon gelöst: lg_check wählt Deutsch oder Englisch über disk_de, [dc-task:2247589868])
 - [x] (schon gelöst) lib/speedfocus.sh — Scheitert lsess_snapshot, gelten alle Sessions als untätig und werden sofort geschlossen
 - [x] (schon gelöst) lib/speedfocus.sh — Der Probelauf zeigt nur Anzahlen
 - [x] (schon gelöst) lib/x-speed.sh — speed_kick beendet einen normalen Lauf womöglich mitten im Merge oder Deploy (Verdacht)
@@ -1723,21 +1723,21 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) Info Center v2: Cache cache/overview.json, overview --cached und refresh in zwei Stufen (lokal, dann PRs) mit Sperre und PR-Index (lib/x-overview.sh)
 - [ ] Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links [Rest offen: Fix-Links und Lesen sind gebaut; der Schreibbefehl `findings set` braucht einen Eintrag in der Claude-Freigabe (`deploys-call.sh`), das entscheidet der Eigentümer]
 - [x] (gebaut) Info Center v2: Verlauf history/overview/*.jsonl, nur bei Änderung, nach 31 Tagen gzip, nie löschen
-- [x] (gebaut) Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity
-- [x] (gebaut) Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo
+- [x] (gebaut) Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity [dc-task:2778774535]
+- [x] (gebaut) Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo [dc-task:3190778508]
 
 ## Anbieter (providers)
 
-- Vertragstest: alle Zustände, die `providers/*.sh` für `status` und `json` ausgeben, müssen in `DeployState.known`/`Row.look`/`Store.ended` vorkommen; sonst endet ein …
-- Approvals (Zwei-Personen-Regel) greifen nur bei Vercel und Render: `team_gate` wird allein in providers/vercel.sh und providers/render.sh aufgerufen.
-- deploys `hook_run`: Die Hooks aus hooks.d erben die ganze Umgebung (`RENDER_API_KEY`, `GITLAB_TOKEN`, `DEPLOYS_ANTHROPIC_API_KEY`, `*_CMD`).
+- [x] Vertragstest: alle Zustände, die `providers/*.sh` für `status` und `json` ausgeben, müssen in `DeployState.known`/`Row.look`/`Store.ended` vorkommen; sonst endet ein … (gebaut: tests/providers/app-states.sh) [dc-task:2856981543]
+- [x] Approvals (Zwei-Personen-Regel) greifen nur bei Vercel und Render: `team_gate` wird allein in providers/vercel.sh und providers/render.sh aufgerufen. (gebaut: team_gate_start, lib/team-approvals.sh) [dc-task:3414211358]
+- [x] deploys `hook_run`: Die Hooks aus hooks.d erben die ganze Umgebung (`RENDER_API_KEY`, `GITLAB_TOKEN`, `DEPLOYS_ANTHROPIC_API_KEY`, `*_CMD`). (gebaut: hook_scrub_env, lib/risk.sh) [dc-task:0584662595]
 - deploys `job_on`: Das launchd-Plist übernimmt nur `DEPLOYS_CONFIG`, `DEPLOYS_NOTIFY_CMD` und `DEPLOYS_DIR` (und PATH).
-- deploys `--when-green --yes`: `ci_of` pro Projekt nacheinander in der Runde (je 2 bis 3 gh-Aufrufe), die Vorschau (`with_ci_preview`, deploys) fragt dagegen vier …
-- deploys `SCAN_TOOLS`: `npm run *`, `npm install*`, `npx …`, `pytest*`, `cargo test*` führen Code aus dem nicht vertrauenswürdigen Repo mit den Rechten des Nutzers aus …
-- deploys `.fires` in autofix.json wächst ohne Grenze (jede Fire-Zeile bleibt; nur 20 werden gezeigt).
+- [x] deploys `--when-green --yes`: `ci_of` pro Projekt nacheinander in der Runde (je 2 bis 3 gh-Aufrufe), die Vorschau (`with_ci_preview`, deploys) fragt dagegen vier … (gebaut: vier gleichzeitig je Runde) [dc-task:1770252900]
+- [x] deploys `SCAN_TOOLS`: `npm run *`, `npm install*`, `npx …`, `pytest*`, `cargo test*` führen Code aus dem nicht vertrauenswürdigen Repo mit den Rechten des Nutzers aus … (gebaut: abschaltbar mit DEPLOYS_SCAN_NO_RUN bzw. Datei scan-no-run; Standard unverändert, Umgebung war schon gekürzt) [dc-task:0228812115]
+- [x] deploys `.fires` in autofix.json wächst ohne Grenze (jede Fire-Zeile bleibt; nur 20 werden gezeigt). (gebaut: die neuesten 500 bleiben) [dc-task:2550410452]
 - [x] deploys `verify`: Prüft nur Statuscodes. `--contains "text"`/`--not-contains`, `--header "k: v"` (Vercel-Bypass `x-vercel-protection-bypass`, Basic-Auth für Vorschauen) … [Rest offen]
-- deploys `journal verify`: Pro Zeile ein `jq` und ein `shasum` (zwei Forks je Zeile); bei 50 000 Zeilen dauert das Minuten.
-- deploys `journal_add`: Das Journal wächst ewig (die App kürzt es, die CLI unter Linux nicht); `journal prune --before 2026-01-01`/Archiv mit Anker-Hash (die Kette bleibt …
+- [x] deploys `journal verify`: Pro Zeile ein `jq` und ein `shasum` (zwei Forks je Zeile); bei 50 000 Zeilen dauert das Minuten. (gebaut: alle Zeilen in einem Durchlauf) [dc-task:0047422213]
+- [x] deploys `journal_add`: Das Journal wächst ewig (die App kürzt es, die CLI unter Linux nicht); `journal prune --before 2026-01-01`/Archiv mit Anker-Hash (die Kette bleibt … (gebaut: deploys journal prune --before) [dc-task:1613973851]
 - deploys `journal_add`: Scheitert `file_lock "$f" 0` (Lock gehalten, 2 s), schreibt die Funktion trotzdem und berechnet `prevHash` ohne Lock: Zwei gleichzeitige Einträge … [Rest offen: ohne Lock: Zwei gleichzeitige Einträge bekommen denselben `prevHash`, `jour]
 - deploys `journal_add` schreibt immer `seconds:null`: Dauer, Commit und Deploy-ID fehlen (die App-Idee 212 kennt das für die App). [Rest offen]
 - [x] deploys `watch --and`: Das Präfix `[<projekt>]` wird per `perl -pe` gesetzt; ohne perl (Alpine, minimale Container) bricht jeder Strang mit "perl: command not found" ab … [Rest offen: ohne perl (Alpine, minimale Container]
@@ -1773,8 +1773,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys serve` (lokaler Empfänger für Webhooks von GitHub, Vercel, Render, Netlify): Statt jede 6 bis 15 s zu pollen (`watch`, deploys) und alle 15 Minuten die Heads zu …
 - [x] deploys `certs`: Hosts nacheinander, je `openssl s_client` (bis 10 s Zeitlimit) und doppelt, wenn `domain` und `url` verschieden sind. [Rest offen]
 - [x] `creds` (deploys): Nur Alter eines Schlüsselbundeintrags.
-- `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel …
-- `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`.
+- [x] `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel … (Status: PR, [dc-task:0578507031])
+- [x] `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`. (Status: PR, [dc-task:2982220419])
 - [x] `server.mjs`: Die Allowlist `FOR_CLI` ist von Hand gepflegt.
 - [x] `/facts/` plus `facts.json` als zitierbare Faktenquelle. (Status: PR, [dc-task:2688398597])
 - [x] Zahlenabgleich zwischen Texten. „17 Guides“, „sieben Hosts“, „sechs Befehle“, „neun Tabs“ stehen als Zahlen oder Wörter in Prosa; `check-docs.py` prüft nur Tabs. (Status: PR, [dc-task:1560886665])
@@ -1787,17 +1787,17 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `deploys` `journal_add`: Die Hash-Kette (`prevHash`) schützt nur gegen Einzelzeilen-Änderung; wer die Datei neu schreibt, schreibt auch die Kette neu. Das Ende der Kette … (Status: PR, [dc-task:1534598194]; `journal head` und `journal verify --expect <hash>`)
 - [x] `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0. (Status: PR, [dc-task:3505237817]; bei `list` und `changed`, die übrigen Befehle haben `jq`)
 - [x] Ein globales `--no-header`/`--plain` für Tabellen (`table`-Funktion): TSV ohne Kopf, ohne Farben, ohne Spaltenpolsterung; heute nur `list --format tsv`. (Status: PR, [dc-task:1536803591]; `--plain`, `--no-header` ist schon bei `hook add` vergeben)
-- `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um.
-- Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR).
-- Eigene CA und Proxy dokumentieren und testen: `SSL_CERT_FILE`/`CURL_CA_BUNDLE` (0 Treffer) und `--cacert` für Coolify-Instanzen mit eigener CA (`providers/coolify.sh`).
+- [x] `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um. (Status: PR, gebaut in #2908, [dc-task:2011491187])
+- [x] Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR). (Status: PR, [dc-task:0371259600])
+- [x] Eigene CA und Proxy dokumentieren und testen: `SSL_CERT_FILE`/`CURL_CA_BUNDLE` (0 Treffer) und `--cacert` für Coolify-Instanzen mit eigener CA (`providers/coolify.sh`). (Status: PR, [dc-task:0047320052])
 - [x] `deploys deploy --at 17:30` (einmalig, per `at`/launchd `StartCalendarInterval` einmalig) statt nur `schedule daily`; `--at` 0 Treffer.
 - [x] `deploys schedule daily` kennt genau einen Eintrag (`schedule.json` `.daily`, `deploys`).
-- `deploy --on-success '<cmd>'`/`--on-failure` direkt am Aufruf (neben `hooks.d`); `on-success` 0 Treffer.
-- `max concurrent` (0 Treffer): globale Obergrenze gleichzeitiger Starts über alle Anbieter (`deploy-changed --max` begrenzt nur die Anzahl, nicht die Parallelität …
+- [x] `deploy --on-success '<cmd>'`/`--on-failure` direkt am Aufruf (neben `hooks.d`); `on-success` 0 Treffer. (Status: PR, [dc-task:1392912819])
+- [x] `max concurrent` (0 Treffer): globale Obergrenze gleichzeitiger Starts über alle Anbieter (`deploy-changed --max` begrenzt nur die Anzahl, nicht die Parallelität … (Status: PR, [dc-task:0958671951])
 - [x] `deploys cache clear|status`: Die Caches (`names`, `team/`, `locks/`, `.ai-usage`, Ratenlimit) gibt es nur als Dateien; ein Befehl zum Leeren und Anzeigen (0 Treffer für …
-- `DEPLOYS_LANG=de`: Das CLI ist englisch, die App zweisprachig.
-- Eine `--output-file <path>` für alle `--json`-Befehle, atomar mit 0600 geschrieben (nur `export` hat `--out`).
-- `--since <date|duration>`/`--until` für `export`, `digest`, `timeline` statt nur `--days` (`--since` kommt in 8 Treffern für andere Befehle vor, nicht für …
+- [rejected: jede Meldung der CLI (rund 70000 Zeilen Shell) doppelt zu schreiben und zu pflegen lohnt nicht; Scripts, App und MCP lesen die englische Ausgabe, und eine halb übersetzte CLI wäre schlechter als eine englische. Deutsch gibt es in der App und gezielt in einzelnen Befehlen] `DEPLOYS_LANG=de`: Das CLI ist englisch, die App zweisprachig. (Status: PR, [dc-task:3756699647])
+- [x] Eine `--output-file <path>` für alle `--json`-Befehle, atomar mit 0600 geschrieben (nur `export` hat `--out`). (Status: PR, gebaut in #2908, [dc-task:2811112928])
+- [x] `--since <date|duration>`/`--until` für `export`, `digest`, `timeline` statt nur `--days` (`--since` kommt in 8 Treffern für andere Befehle vor, nicht für … (Status: PR, gebaut in #2908, [dc-task:0341393115])
 - `export --format sarif` für `deploys check` (Sicherheits-Funde; SARIF 0 Treffer) zum Hochladen in GitHub Code Scanning.
 - [x] `journal` nach syslog/`logger` spiegeln (`DEPLOYS_JOURNAL_SYSLOG=1`); 0 Treffer für syslog.
 - Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt …

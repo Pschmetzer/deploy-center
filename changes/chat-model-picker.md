@@ -1,0 +1,1 @@
+- The chat has a model menu (Haiku, Sonnet, Opus) that also counts for the sessions it starts. A cloud session shows its tasks and what Claude wrote into its pull requests, without a sign-in at claude.ai; finished sessions are folded away. New: `deploys dispatch show <session>`, `dispatch start --model`.

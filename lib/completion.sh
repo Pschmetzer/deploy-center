@@ -125,7 +125,7 @@ rules:check
 price:set unset
 nightly:on off review status
 budget:set off
-journal:verify export report backup restore head
+journal:verify export report prune backup restore head
 audit:verify import imports list summary gaps approvals retention export --from --to --names --json --csv --ecs --days --since --until --by --project --action --source --month --exit-zero
 idle:--days --json
 local-sessions:stop set config --json --yes
@@ -172,8 +172,8 @@ completion:zsh bash fish
 self-update:--check --json
 exit-codes:"
     # The flags of a command or provider verb (third place on): "<verb>:<flags>". Offered after a word that starts with -.
-    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --json
-deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
+    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --on-success --on-failure --json
+deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --max-concurrent --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and --notify --then
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --notify --json
 audit:--from --to --project --days --since --until --by --action --source --json --csv --ecs --names --month --exit-zero --prune --yes
