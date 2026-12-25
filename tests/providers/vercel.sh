@@ -430,6 +430,12 @@ expect "json: no production deploy has lastAt null" "$(lib 'vercel_json' | jq -c
 fresh
 printf '{"id":"team_ok"}\n200\n' > "$tmp/fx/vercel/GET_v2_teams_team_ok.json"
 expect "team: a known team is set" "$(lib 'vercel_cli_team team_ok'):$(cat "$tmp/config/vercel-team")" "Vercel team set to team_ok:team_ok"
+printf '{"teams":[{"id":"t1","slug":"a","name":"Acme"},{"id":"team_ok","slug":"b"}]}\n200\n' > "$tmp/fx/vercel/GET_v2_teams_limit_100.json"
+expect "team --list: every team, the chosen one marked, a missing name falls back to the slug" \
+  "$(DEPLOYS_VERCEL_TEAM="" lib 'vercel_cli_team --list --json' | jq -c 'map([.id, .name, .current])')" '[["t1","Acme",false],["team_ok","b",true]]'
+printf '{"error":{"code":"forbidden"}}\n200\n' > "$tmp/fx/vercel/GET_v2_teams_limit_100.json"
+lib 'vercel_cli_team --list' >/dev/null 2>&1; rc=$?
+expect "team --list: an answer without teams fails and keeps the choice" "$rc:$(cat "$tmp/config/vercel-team")" "1:team_ok"
 lib 'vercel_latest "a&b"' >/dev/null
 expect "latest: a name with & is encoded in the query" "$(grep -c 'app=a%26b&limit=1' "$CALLS")" "1"
 

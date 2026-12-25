@@ -85,7 +85,7 @@ vulns_print() {
         (if .counts.medium > 0 then "\(.counts.medium) medium" else empty end), (if .counts.low > 0 then "\(.counts.low) low" else empty end)] | join(", "))\(if .oldestDays != null then ", oldest \(.oldestDays) day\(if .oldestDays == 1 then "" else "s" end)" else "" end)",
       "    projects: \(.projects | join(", "))",
       (.alerts[0:5][] | "    \(.severity)  \(if .exploited then "BEING EXPLOITED (\(.cve))  " else "" end)\(.package)\(if .fix then " → \(.fix)" else " (no fix yet)" end)  \(.summary)"),
-      (if (.alerts | length) > 5 then "    … \((.alerts | length) - 5) more: https://github.com/\(.repo)/security/dependabot" else empty end)' <<<"$1"
+      (if (.alerts | length) > 5 then "    … \((.alerts | length) - 5) more: https://\(env.GITHUB_WEB_HOST // "github.com")/\(.repo)/security/dependabot" else empty end)' <<<"$1"
   fi
   jq -r 'if (.unreadable | length) > 0 then "Not readable (Dependabot alerts off, or no access): \(.unreadable | join(", "))" else empty end' <<<"$1"
   jq -r 'if .kev.state == "unread" then "CISA\u0027s catalog of exploited vulnerabilities could not be read: the order is by severity only."

@@ -22,7 +22,7 @@
 
 # Run on its own, without deploys: lib/http.sh's helper for how many reads run at once (deploys has the full one).
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "${DEPLOYS_PARALLEL:-$1}"; }
-COOLIFY_KEYCHAIN="deploy-center-coolify"
+COOLIFY_KEYCHAIN="deploy-center-coolify${KC_SUFFIX:-}"
 
 # ---------- small helpers ----------
 

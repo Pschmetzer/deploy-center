@@ -272,7 +272,7 @@ verify_main() {
     bypasshdr=()
     if [ -n "$vbypass" ]; then
       btok="${DEPLOYS_BYPASS_TOKEN:-}"
-      [ -n "$btok" ] || btok="$(security find-generic-password -a "$USER" -s "deploy-center-bypass-$p" -w 2>/dev/null)" || btok=""
+      [ -n "$btok" ] || btok="$(security find-generic-password -a "$USER" -s "deploy-center-bypass-$p${KC_SUFFIX:-}" -w 2>/dev/null)" || btok=""
       [ -n "$btok" ] || die "--bypass needs a token: set DEPLOYS_BYPASS_TOKEN or store one in the keychain (service deploy-center-bypass-$p)"
       case "$btok" in *[!A-Za-z0-9._~-]*) die "The bypass token has characters a header cannot carry" ;; esac
     fi
