@@ -1,3 +1,4 @@
 - Builds per pull request: the same number in two repositories no longer mixes up the rows, and each row names its repository.
 - Build costs: the button asks "Why more expensive?" only when the costs rose, else "Where does the money go?", and the question to Claude matches.
 - DORA figures are written in the app's language ("1,5 Std.", "2.3 days"), and German calls the lead time "Durchlaufzeit" on the Mac too.
+- Daily tasks grid: the block names on top and the repositories on the left stay in view while you scroll.

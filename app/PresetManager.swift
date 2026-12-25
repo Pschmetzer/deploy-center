@@ -315,6 +315,8 @@ struct PresetManagerView: View {
     @State private var sendNow: ScheduledTask?
     @State private var showPrompts: TaskPreset?
     @State private var showBlock: TaskBlock?
+    /// Held, not watched: only the pinned cells of the grid redraw while it scrolls.
+    @State private var gridScroll = GridScroll()
     @State private var previewTask: ScheduledTask?
     @State private var ready: [TaskTemplates.Ready] = []
     @State private var rowFilter: PresetRowFilter = .all
@@ -521,13 +523,15 @@ struct PresetManagerView: View {
 
     private var grid: some View {
         ScrollView([.vertical, .horizontal]) {
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+            // No spacing: the cells pad themselves, so the pinned ones leave no gaps.
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
                     Toggle("", isOn: Binding(get: { !rows.isEmpty && rows.allSatisfy { picked.contains($0) } },
                                              set: { picked = $0 ? Set(rows) : [] }))
                         .labelsHidden().help(L("Pick all shown repos for a preset", "Alle angezeigten Repos für ein Preset wählen"))
                         .accessibilityLabel(L("Select all repos", "Alle Repos auswählen"))
-                    Text(L("Repo", "Repo")).bold()
+                        .pinned(gridScroll, top: true, leading: true)
+                    Text(L("Repo", "Repo")).bold().pinned(gridScroll, top: true, leading: true)
                     ForEach(blocks) { b in
                         Button { showBlock = b } label: {
                             HStack(spacing: 3) { Text(b.name).bold().lineLimit(2); Image(systemName: "info.circle").font(.caption2).foregroundStyle(.secondary) }
@@ -537,15 +541,17 @@ struct PresetManagerView: View {
                         .popover(isPresented: Binding(get: { showBlock?.id == b.id }, set: { if !$0 { showBlock = nil } })) {
                             PromptPreview(title: b.name, subtitle: L("Prompt block · \(b.text.count) characters", "Prompt-Baustein · \(b.text.count) Zeichen"), ids: [b.id], blocks: blocks)
                         }
+                        .pinned(gridScroll, top: true)
                     }
-                    Text(L("Time", "Uhrzeit")).bold()
-                    Text("")
+                    Text(L("Time", "Uhrzeit")).bold().pinned(gridScroll, top: true)
+                    Text("").pinned(gridScroll, top: true)
                 }
-                Divider().gridCellUnsizedAxes(.horizontal)
                 ForEach(rows, id: \.self) { repo in row(repo) }
             }
-            .padding(.vertical, 4)
+            // None on top: rows would show through above the header.
+            .padding(.bottom, 4)
         }
+        .pinsCells(gridScroll)
         .overlay {
             if status != nil && blocks.isEmpty {
                 Text(L("No prompt blocks yet. Add them in Settings > Tasks.", "Noch keine Prompt-Bausteine. Lege sie in Einstellungen › Aufgaben an.")).foregroundStyle(.secondary)
@@ -561,6 +567,7 @@ struct PresetManagerView: View {
             Toggle("", isOn: Binding(get: { picked.contains(repo) },
                                      set: { if $0 { picked.insert(repo) } else { picked.remove(repo) } })).labelsHidden()
                 .accessibilityLabel(L("Select \(Demo.mask(repo))", "\(Demo.mask(repo)) auswählen"))
+                .pinned(gridScroll, leading: true)
             HStack(spacing: 8) {
                 Logo(domain: Demo.on ? nil : PresetRules.domain(for: repo, in: sites),
                      name: Demo.mask(String(repo.split(separator: "/").last ?? Substring(repo))), size: 24)
@@ -585,14 +592,16 @@ struct PresetManagerView: View {
                     if let l = t?.last { Text(TasksSettings.statusText(l)).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
                 }
             }
+            .pinned(gridScroll, leading: true)
             ForEach(blocks) { b in
                 Toggle("", isOn: Binding(get: { PresetRules.isOn(b.id, repo: repo, in: tasks) },
                                          // To what was clicked: a box someone else ticked meanwhile is not toggled back.
                                          set: { v in Task { await save { PresetRules.isOn(b.id, repo: repo, in: $0) == v ? $0 : PresetRules.toggle(b.id, repo: repo, in: $0) } } }))
                     .labelsHidden().disabled(busy).frame(maxWidth: 110)
                     .accessibilityLabel(L("\(b.name) for \(Demo.mask(repo))", "\(b.name) für \(Demo.mask(repo))"))
+                    .padding(.horizontal, 6).padding(.vertical, 3)
             }
-            Text(t.map { TasksSettings.scheduleText($0.schedule) } ?? "–").font(.caption).foregroundStyle(.secondary)
+            Text(t.map { TasksSettings.scheduleText($0.schedule) } ?? "–").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 6)
             if let t {
                 HStack(spacing: 8) {
                     Button { previewTask = t } label: { Image(systemName: "text.magnifyingglass") }
@@ -606,6 +615,7 @@ struct PresetManagerView: View {
                         }
                     Button(L("Send now", "Jetzt senden")) { sendNow = t }.buttonStyle(.link).disabled(busy || t.on == false)
                 }
+                .padding(.horizontal, 6)
             } else { Text("") }
         }
     }
