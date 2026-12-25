@@ -2275,20 +2275,20 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (schon vorhanden: zeitkritisch nur bei einem Prod-Fehler in der Bereitschaft) Zeitkritische Mitteilung nur bei Prod-Fehler.
 - ✅ (schon vorhanden: `FeedNotes`) Hinweis TLS/Domain läuft bald ab.
 - ✅ (schon vorhanden: `FeedNotes` bei 50, 80 und 100 %) Hinweis Kostenbudget überschritten.
-- Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später).
+- [rejected: braucht ein eigenes watchOS-Ziel in Xcode mit Signatur und Uhr-Simulator; als eigener Auftrag auf einem Mac] Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später). [dc-task:3590298665]
 - (braucht iCloud-Berechtigung und Entitlement; die Einstellungsdatei F92 deckt den Umzug ab) iCloud-Sync von Anheften/Stumm/Notizen (optional). Status: offen (braucht iCloud-Entitlement und Signatur; kein Code ohne Berechtigung) [dc-task:3733197331]
-- (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
+- [rejected: die App schickt Schlüssel nur an drei Hosts (check-hosts.py); drei neue Anbieter heißen neue Schlüsselarten, Clients, Rollen, Datenschutztexte und ein Test mit echten Konten; nur als eigener Auftrag je Anbieter] (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst). [dc-task:1552355943]
 - ✅ (schon vorhanden: Feed-Zeilen „wartet“ und „fertig“) (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt „wartet“ und „fertig“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: PR (iPhone zeigt jetzt auch die erledigten Sitzungen) [dc-task:0260878681] [dc-task:2381882564]
 - ✅ (schon vorhanden: TaskGroup in den Abrufen) Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
 - ✅ (schon vorhanden: `ETags` in `Clients.swift`) ETag/If-None-Match-Caching wo die APIs es können.
-- Bildcache für Icons mit Größenlimit.
-- Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten).
+- [rejected: die App lädt keine Icons (Buchstaben-Avatare; ein Favicon-Abruf ginge an fremde Hosts, check-hosts.py), also gibt es nichts zu cachen] Bildcache für Icons mit Größenlimit. [dc-task:0964290713]
+- [x] Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten). (Debug-Start `-demoProjects 200`, Start in `ios/smoke.sh`, Test: gespeicherte Liste 131 KB; „zwei Anbieter?“ wird nicht mehr je Zeile gerechnet. RAM am Gerät nicht gemessen.) [dc-task:2016337799]
 - ✅ (schon vorhanden: `ios/smoke.sh`, hell und dunkel, Vergleich mit `SMOKE_COMPARE`) Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
 - ✅ (schon vorhanden: `check-strings.py` ohne Befund) Lokalisierung: alle Texte in L(en, de), check-strings grün.
-- Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten.
-- Fehlertexte einheitlich über FailureHint.
+- [x] Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten. (Am Code geprüft: rote, grüne und blasse Texte auf die geprüften Farben, kleine Knöpfe 44 pt, Antippen-Zeilen für VoiceOver. Im Simulator nicht angesehen.) [dc-task:4184605058]
+- [x] Fehlertexte einheitlich über FailureHint. (`FailureHint.forMessage`: derselbe Link zur Fehlerhilfe unter Fehlern in Liste, leerer Liste und Detail; GitHub-Fehler laufen durch `explain`.) [dc-task:1616215676]
 - ✅ (schon vorhanden: toleranter `PhoneFeed` mit Zukunfts-Fixture, `DefaultFalse`) Absturzsichere JSON-Decodierung (unbekannte Felder/Zustände).
-- App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py).
+- [x] App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py). (Beschreibung in beiden Sprachen um Einblicke, Freigaben, Konten und iPad ergänzt. Die Screenshots sind nicht neu: dafür braucht es `ios/smoke.sh` auf einem Mac vor der Einreichung.) [dc-task:1176946664]
 - ✅ (schon vorhanden: Feed-Zeile und Deploy-Frage) Bereitschaft (`oncall`) anzeigen.
 - ✅ (Verlauf → Menü „Mit dem Deploy davor vergleichen“ (`DeployCompare.swift`)) Vergleich zweier Deploys (Commits dazwischen).
 - ✅ (Budgetlinien gab es schon; neu: Secrets je Projekt und offene Cloud-Sitzungen; übrig sind nur Zeitstempel und Regeln) Modell und Anzeige für Felder, die die CLI schon sendet (`check-phone-feed.py --unread`): `budget.lines`/`linesTotal` (D77: „atlas: Prognose 142 % der Linie“, `warning` …
@@ -2317,15 +2317,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ⏭ (das iPhone kennt den Freeze nur für alle Projekte (`freeze.closedNow`); `rules[].projects` aus dem Feed liest es noch nicht, ein Filter zeigte alle oder keins) …
 - [x] Swipe-Aktionen abschaltbar (Lehre aus PagerDuty: versehentliches Auslösen).
 - [x] Langer Druck auf die Kopfzeile kopiert die Zusammenfassung als Text.
-- „Seit dem letzten Öffnen neu“-Trenner in der Liste.
+- [x] „Seit dem letzten Öffnen neu“-Trenner in der Liste. (In der Reihenfolge „Wie geladen“ stehen neue Zeilen je Abschnitt oben, darunter eine Trennzeile.) [dc-task:2647994712]
 - [x] Logik „neu seit“: Vergleich zweier Listen-Schnappschüsse (rein).
 - [x] Leerer Zustand „Alles live“ mit Zeit seit dem letzten Fehler.
 - [x] Filter „nur Produktion mit Domain“. Ort: `ListQuery.swift`, Chips.
-- Zeile zeigt „autofix arbeitet“ (Feld `autofix` gibt es im Snapshot schon).
+- [x] Zeile zeigt „autofix arbeitet“ (Feld `autofix` gibt es im Snapshot schon). (Der Mac schickt dem iPhone die Schlüssel als `autopilot.autofixing`; die Zeile eines fehlgeschlagenen Builds zeigt es. Mac-Teil nicht gebaut: kein Mac.) [dc-task:1110633958]
 - [x] Zeile zeigt Risiko-Punkt aus `autopilot.risks`.
 - [x] Projekt-Notiz als Symbol in der Zeile, wenn eine offen ist.
 - [x] Pull-to-refresh nennt, welcher Anbieter langsam war.
-- Reihenfolge „Fehler, dann Freeze, dann wartend“ als reine Sortierregel mit Test.
+- [x] Reihenfolge „Fehler, dann Freeze, dann wartend“ als reine Sortierregel mit Test. (`ListSort.attentionRank`, in „Dringendes zuerst“.) [dc-task:0771930986]
 - Schnellfilter per Wischen über die Chips. Ort: `ListExtras.swift`.
 - [x] VoiceOver-Ansage, wenn ein Fehler neu dazukommt (`AccessibilityNotification.Announcement`).
 - Liste merkt Scroll-Position beim Wechsel ins Detail und zurück (iPhone).

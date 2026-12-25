@@ -105,6 +105,8 @@ for kind in ${SMOKE_DEVICES:-iPhone iPhone-small iPad iPad-large}; do
     launch_check "$size"
   done
   within 60 xcrun simctl ui "$udid" content_size large || true
+  # 200 made-up projects: the list still comes up.
+  launch_check many -demoProjects 200
   # Dark mode with more contrast: the warning text, the toast material and the cover change colour here. Older
   # Xcode versions know no increase_contrast; the run goes on without it.
   within 60 xcrun simctl ui "$udid" appearance dark || true
