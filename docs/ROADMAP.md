@@ -2324,7 +2324,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Zeile zeigt Risiko-Punkt aus `autopilot.risks`.
 - [x] Projekt-Notiz als Symbol in der Zeile, wenn eine offen ist.
 - [x] Pull-to-refresh nennt, welcher Anbieter langsam war.
-- Reihenfolge „Fehler, dann Freeze, dann wartend“ als reine Sortierregel mit Test.
+- [x] Reihenfolge „Fehler, dann Freeze, dann wartend“ als reine Sortierregel mit Test. (`ListSort.attentionRank`, in „Dringendes zuerst“.) [dc-task:0771930986]
 - Schnellfilter per Wischen über die Chips. Ort: `ListExtras.swift`.
 - [x] VoiceOver-Ansage, wenn ein Fehler neu dazukommt (`AccessibilityNotification.Announcement`).
 - Liste merkt Scroll-Position beim Wechsel ins Detail und zurück (iPhone).

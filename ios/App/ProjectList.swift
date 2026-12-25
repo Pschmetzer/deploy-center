@@ -122,17 +122,18 @@ struct ProjectList: View {
         let pinned = Pins.inOrder(visible)
         let rest = visible.filter { !pins.contains($0.key) }
         var byGroup: [PhoneProject.Group: [PhoneProject]] = [:]
+        let frozen = frozenKeys(visible)
         // "New since your last visit" on top of each section, with a line under it: only in the list's own order (a chosen
         // sort stays as chosen) and not while searching.
         var seenFrom: [PhoneProject.Group: String] = [:]
         if !byRepo {
             for g in PhoneProject.Group.allCases {
-                let split = SinceVisit.divided(sort.sorted(rest.filter { $0.group == g }), since: sort == .standard && query.isEmpty ? since : nil)
+                let split = SinceVisit.divided(sort.sorted(rest.filter { $0.group == g }, frozen: frozen), since: sort == .standard && query.isEmpty ? since : nil)
                 byGroup[g] = split.rows; seenFrom[g] = split.divider
             }
         }
         // Pinned ones stay in their group as a line pointing up, so the group counts all its projects (ui 133).
-        let repos: [RepoGroups.Group] = byRepo ? RepoGroups.groups(sort.sorted(visible)) : []
+        let repos: [RepoGroups.Group] = byRepo ? RepoGroups.groups(sort.sorted(visible, frozen: frozen)) : []
         // "Same changes as …" on the order the screen shows, section by section (ui 103, 104).
         let sections: [[PhoneProject]] = [pinned] + PhoneProject.Group.allCases.compactMap { byGroup[$0] } + repos.map { $0.projects.filter { !pins.contains($0.key) } }
         let same = SameChanges.firstOf(sections: sections)
@@ -310,6 +311,20 @@ struct ProjectList: View {
             if phase == .background && store.loadedAt != nil { UserDefaults.standard.set(Date(), forKey: SinceVisit.defaultsKey) }
             else if old == .background { since = UserDefaults.standard.object(forKey: SinceVisit.defaultsKey) as? Date }
         }
+    }
+
+    /// The waiting projects a freeze holds now (the MDM's, the Mac's or their repository's team file), worked out only
+    /// while the list is sorted by what needs attention.
+    private func frozenKeys(_ rows: [PhoneProject]) -> Set<String> {
+        guard sort == .urgent else { return [] }
+        let now = Date(), mdm = ManagedConfig.current.freezeCalendar ?? []
+        var mac: Date?
+        if !store.demo, !store.ignoreLink, let f = store.feed, f.closed(at: now) == true {
+            mac = f.freeze?.changesAt.flatMap { ISO8601DateFormatter().date(from: $0) } ?? .distantFuture
+        }
+        return Set(rows.filter { p in
+            p.waits && Freeze.active(Freeze.timeline(mdm: mdm, team: store.demo ? [] : store.cachedTeamFreezes(p), macUntil: mac, now: now).spans, now: now) != nil
+        }.map(\.key))
     }
 
     // MARK: The first section

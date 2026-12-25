@@ -2,3 +2,4 @@
 - iPhone: an error message with a known cause (a refused key, a spent rate limit) links the troubleshooting guide in the list too, not only on a project's page.
 - iPhone list: in the standard order, each section shows what is new since your last visit first, with a line under it.
 - A failed build an autofix is working on says so in its iPhone list row (needs the iPhone link and an updated Mac app).
+- iPhone: “Needs attention first” puts waiting projects held by a freeze right after the failed ones.

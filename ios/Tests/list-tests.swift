@@ -81,6 +81,12 @@ func runListTests() {
     check(DetailStatus.autofixing(["Vercel/a"], key: "Vercel/a", noteAt: now, now: now)
           && !DetailStatus.autofixing(["Vercel/a"], key: "Vercel/b", noteAt: now, now: now) && !DetailStatus.autofixing(nil, key: "Vercel/a", noteAt: now, now: now)
           && !DetailStatus.autofixing(["Vercel/a"], key: "Vercel/a", noteAt: now.addingTimeInterval(-90_000), now: now), "autofix mark: listed and fresh")
+    // Needs attention first: failures, then what a freeze holds, then waiting.
+    let oldWait = proj("w-old", pending: 1, oldest: now.addingTimeInterval(-9000)), held = proj("w-held", pending: 1, oldest: now.addingTimeInterval(-60))
+    let broken = proj("z-failed", state: "ERROR")
+    check(broken.failed && ListSort.urgent.sorted([proj("calm"), oldWait, held, broken], frozen: [held.key, broken.key, "Vercel/calm"]).map(\.id)
+          == ["z-failed", "w-held", "w-old", "calm"], "attention order: failed, then frozen, then waiting")
+    check(ListSort.urgent.sorted([held, oldWait]).map(\.id) == ["w-old", "w-held"], "attention order: no freeze, the longest wait first")
     // Many projects (-demoProjects 200): every row its own, and what the list and its cache hold stays small.
     let many = DemoData.projects(count: 200, now: now)
     check(many.count == 200 && Set(many.map(\.key)).count == 200 && Set(many.map(\.shownName)).count == 200, "200 projects: each its own key and name")

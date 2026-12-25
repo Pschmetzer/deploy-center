@@ -18,7 +18,8 @@ enum ListSort: String, CaseIterable {
         case .urgent: L("Needs attention first", "Dringendes zuerst")
         }
     }
-    func sorted(_ all: [PhoneProject]) -> [PhoneProject] {
+    /// `frozen`: the keys of waiting projects a freeze holds; only "Needs attention first" looks at them.
+    func sorted(_ all: [PhoneProject], frozen: Set<String> = []) -> [PhoneProject] {
         switch self {
         case .standard: return all
         case .name: return all.sorted(by: PhoneProject.nameOrder)
@@ -36,8 +37,9 @@ enum ListSort: String, CaseIterable {
                 }
             }
         case .urgent:
-            // For the repository view, which has no state sections: failed, then building, then the longest wait; the rest by name.
-            func rank(_ p: PhoneProject) -> Int { p.failed ? 0 : p.building ? 1 : p.oldestPendingAt != nil ? 2 : 3 }
+            // For the repository view, which has no state sections: failed, then held by a freeze, then building, then the
+            // longest wait; the rest by name.
+            func rank(_ p: PhoneProject) -> Int { ListSort.attentionRank(p, frozen: frozen) }
             return all.sorted { a, b in
                 if rank(a) != rank(b) { return rank(a) < rank(b) }
                 if let x = a.oldestPendingAt, let y = b.oldestPendingAt, x != y { return x < y }
@@ -56,6 +58,17 @@ enum ListSort: String, CaseIterable {
                 return x != y ? x > y : PhoneProject.nameOrder(a, b)
             }
         }
+    }
+}
+
+extension ListSort {
+    /// "Needs attention first" as one rule: a failure (0), then a waiting change a freeze holds (1), a running build (2),
+    /// waiting (3), everything else (4).
+    static func attentionRank(_ p: PhoneProject, frozen: Set<String>) -> Int {
+        if p.failed { return 0 }
+        if p.building { return 2 }
+        if frozen.contains(p.key) && p.waits { return 1 }
+        return p.oldestPendingAt != nil ? 3 : 4
     }
 }
 
