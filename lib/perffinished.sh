@@ -87,7 +87,7 @@ perf_finished_main() {
         kill -TERM "$x" 2>/dev/null && ids="$ids$x"$'\t'"$id"$'\n'
       done
       n=$((n + 1)); freed=$((freed + mb))
-      printf '%s\t%s %s\n' "$(perf_now)" "$dir" "$args" >> "$PERF_DIR/shed-stopped.tsv" 2>/dev/null || true
+      perf_shed_remember "$dir" "$args"
       perf_log "finished: stopped $pid dev server ($why for $mins min), $mb MB, in ${dir:-?}: $args"
       perf_shed_journal "${dir##*/}" "Stopped a dev server of finished work: $why, about $mb MB"
       [ "$quiet" = 1 ] || echo "stopped  $pid  $why  $mb MB  $args"

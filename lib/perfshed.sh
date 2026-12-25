@@ -105,6 +105,16 @@ perf_shed_journal() {  # perf_shed_journal <name> <detail>
   journal_add local "$1" shed "$2" 2>/dev/null || true
 }
 
+# perf_shed_remember <folder> <args>: note a stopped server, so one that comes back is left alone. Only the last day is
+# ever read: older entries go.
+perf_shed_remember() {
+  local f="$PERF_DIR/shed-stopped.tsv" now
+  now="$(perf_now)"; mkdir -p "$PERF_DIR" 2>/dev/null
+  printf '%s\t%s %s\n' "$now" "$1" "$2" >> "$f" 2>/dev/null || return 0
+  awk -F'\t' -v t="$((now - 86400))" '$1 >= t' "$f" > "$f.$$" 2>/dev/null && mv -f "$f.$$" "$f"
+  return 0
+}
+
 # perf_shed_main [--dry-run|--yes] [--quiet] [--tsv] [--snap <status JSON>]: list (default) or stop. Stops only while
 # the status says memoryTight, at most shed.maxPerRun. --tsv prints `pid<TAB>why<TAB>age s<TAB>MB<TAB>args` lines.
 perf_shed_main() {
@@ -130,9 +140,7 @@ perf_shed_main() {
         kill -TERM "$x" 2>/dev/null && ids="$ids$x"$'\t'"$id"$'\n'
       done
       n=$((n + 1)); freed=$((freed + mb))
-      mkdir -p "$PERF_DIR" 2>/dev/null; printf '%s\t%s %s\n' "$(perf_now)" "$dir" "$args" >> "$PERF_DIR/shed-stopped.tsv" 2>/dev/null || true
-      # Only the last day is ever read: older entries go.
-      awk -F'\t' -v t="$(( $(perf_now) - 86400 ))" '$1 >= t' "$PERF_DIR/shed-stopped.tsv" > "$PERF_DIR/shed-stopped.tsv.$$" 2>/dev/null && mv -f "$PERF_DIR/shed-stopped.tsv.$$" "$PERF_DIR/shed-stopped.tsv"
+      perf_shed_remember "$dir" "$args"
       perf_log "shed: stopped $pid dev server ($why, level $lvl), $mb MB, $(echo "$pids" | tr ',' '\n' | grep -c .) processes, in ${dir:-?}: $args"
       perf_shed_journal "${dir##*/}" "Stopped a dev server under memory pressure ($lvl): $why, about $mb MB"
       [ "$quiet" = 1 ] || echo "stopped  $pid  rule S  $why  $mb MB  $args"

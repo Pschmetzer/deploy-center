@@ -1,2 +1,3 @@
 - The performance guard measures the size of its caches only once at a time: the lock of the background measurement was free again after a minute, so several du runs could pile up.
 - The gate hook of the performance guard starts about half as many processes for one query.
+- The list of stopped dev servers no longer grows without end when only the servers of finished work are stopped.
