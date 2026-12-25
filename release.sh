@@ -163,6 +163,8 @@ release_tag() {
   # repository on GitHub. The tag is pushed to the address checked here, not to the remote's name.
   remote="$(git config --get remote.origin.pushurl || git config --get remote.origin.url || true)"
   case "$remote" in
+    # A /, ?, # or \ before the @ ends the host name early: the host is then not the one after the @.
+    "https://"*[/?#\\]*"@"*) remote="https://github.com/$REPO.git" ;;
     "https://github.com/$REPO"|"https://github.com/$REPO.git"|"https://"*"@github.com/$REPO"|"https://"*"@github.com/$REPO.git") ;;
     "git@github.com:$REPO"|"git@github.com:$REPO.git"|"ssh://git@github.com/$REPO"|"ssh://git@github.com/$REPO.git") ;;
     *) remote="https://github.com/$REPO.git" ;;

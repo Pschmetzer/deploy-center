@@ -636,6 +636,13 @@ git -C "$rt/w" remote set-url --push origin "https://github.com/xacme/app.git"
 git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null
 rel_tag acme/app >/dev/null
 expect "release_tag: a push address elsewhere gets no tag" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
+for evil in "https://evil.example/path@github.com/acme/app.git" "https://evil.example?@github.com/acme/app.git" "https://evil.example#@github.com/acme/app.git" 'https://evil.example\@github.com/acme/app.git'; do
+  git -C "$rt/w" remote set-url --push origin "$evil"
+  printf '[url "%s"]\n\tinsteadOf = %s\n[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$rt/other.git" "${evil//\\/\\\\}" "$rt/origin.git" > "$rt/gitconfig"
+  git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null 2>&1
+  rel_tag acme/app >/dev/null
+  expect "release_tag: another host before the @ gets no tag ($evil)" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
+done
 rm -rf "$rt"
 
 # release.sh: --open-prs belongs to publishing, a deadline is a number of time, the pre-upload check is verify-app.sh.
