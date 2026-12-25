@@ -219,6 +219,11 @@ fi
 FW="$BUILD/Contents/Frameworks/Sparkle.framework"
 mkdir -p "$BUILD/Contents/Frameworks"
 ditto "$SPARKLE/Sparkle.framework" "$FW"
+# The licenses of the software inside (the packages of the MCP server bring their own files along).
+mkdir -p "$BUILD/Contents/Resources/licenses"
+cp "$SPARKLE/LICENSE" "$BUILD/Contents/Resources/licenses/Sparkle.txt"
+cp LICENSE "$BUILD/Contents/Resources/licenses/Deploy-Center.txt"
+python3 -I scripts/third-party-notices.py > "$BUILD/Contents/Resources/licenses/THIRD-PARTY-NOTICES.md"
 rm -rf "$FW/XPCServices" "$FW/Versions/B/XPCServices" "$FW/Headers" "$FW/Versions/B/Headers" \
        "$FW/PrivateHeaders" "$FW/Versions/B/PrivateHeaders" "$FW/Modules" "$FW/Versions/B/Modules"
 
