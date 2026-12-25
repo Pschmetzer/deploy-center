@@ -157,7 +157,7 @@
 <p>Nur mit dem Hand-Auslöser ist das nie wahr. Entferne die Zeile beim Job für Build und Deploy. Entferne auch den Job zum Schließen von Pull Requests: Ohne den Auslöser <code>pull_request</code> hat er nichts zu schließen.</p>
 
 <h2 id="3-deployen">3. Deployen</h2>
-<p>Klicke im Reiter Actions auf <b>Run workflow</b> oder starte <code>gh workflow run &lt;datei&gt;</code>. Das startet ein echtes Deployment. Die Datei muss im Standard-Branch liegen.</p>
+<p>Klicke im Reiter Actions auf <b>Run workflow</b> oder starte <code>gh workflow run &lt;datei&gt;</code>. Der Job führt dann den Upload-Schritt aus. Die Datei muss im Standard-Branch liegen.</p>
 <div class="note"><p><b>Nachteile.</b> Pull Requests bekommen keine Preview-Umgebung mehr. Willst du Previews behalten, lass den Auslöser <code>pull_request</code> und seinen Job und entferne nur <code>push</code>.</p></div>
 
 <h2 id="undo">Wieder einschalten</h2>

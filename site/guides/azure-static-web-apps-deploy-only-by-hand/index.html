@@ -157,7 +157,7 @@
 <p>With only the manual trigger this is never true. Remove the line from the build and deploy job. Also remove the close pull request job: without the <code>pull_request</code> trigger it has nothing to close.</p>
 
 <h2 id="3-deploy">3. Deploy</h2>
-<p>Click <b>Run workflow</b> on the Actions tab, or run <code>gh workflow run &lt;file&gt;</code>. This starts a real deployment. The file has to be on the default branch.</p>
+<p>Click <b>Run workflow</b> on the Actions tab, or run <code>gh workflow run &lt;file&gt;</code>. The job then runs the upload step. The file has to be on the default branch.</p>
 <div class="note"><p><b>Trade-offs.</b> Pull requests get no preview environment any more. To keep previews, keep the <code>pull_request</code> trigger and its job and remove only <code>push</code>.</p></div>
 
 <h2 id="undo">Turn it back on</h2>
