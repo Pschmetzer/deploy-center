@@ -14,9 +14,9 @@ _sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 RENDER_API="https://api.render.com/v1"
-RENDER_KEYCHAIN_SERVICE="deploy-center-render"
+RENDER_KEYCHAIN_SERVICE="deploy-center-render${KC_SUFFIX:-}"
 # The name the key was stored under before Deploy Center had its own. Still read, and removed by forget-key.
-RENDER_LEGACY_KEYCHAIN_SERVICE="render-api-key"
+RENDER_LEGACY_KEYCHAIN_SERVICE="render-api-key${KC_SUFFIX:-}"
 export RENDER_KEYCHAIN_SERVICE RENDER_LEGACY_KEYCHAIN_SERVICE
 
 render_meta() {

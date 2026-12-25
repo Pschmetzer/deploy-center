@@ -6,6 +6,8 @@
 # Schema (docs/CLI.md, "export"; these columns never change order, new ones are only added at the end):
 #   journal  at, platform, name, result, detail            (UTC, as the journal writes them; detail is masked)
 #   costs    day, total_usd, build_usd                      (Vercel billing, one row per day; needs Vercel on)
+#   deploys export --format sarif --check <id> [--out <file>]   the findings of one `deploys check` as SARIF 2.1.0, for
+#   GitHub code scanning. Secrets (gitleaks, Semgrep's secret rules) are never in it: they do not leave this Mac.
 # Keys and tokens in a detail are masked like a log (af_mask). In CSV a cell that starts with = + - @ gets a ' in
 # front, so a spreadsheet does not read it as a formula. --out writes the file with mode 0600 (a temp file in the
 # same folder, then moved); for --what all with csv, --out is a folder that gets journal.csv and costs.csv.
@@ -82,22 +84,72 @@ export_write() {
   { if [ -n "${3:-}" ] && [ -z "$2" ]; then : ; else printf '%s\n' "$2"; fi; } > "$t" && chmod 600 "$t" && mv -f "$t" "$f" || { rm -f "$t"; die "Could not write $f."; }
 }
 
+# export_sarif <check file>: SARIF 2.1.0 on stdout, one run per tool that checked everything. A tool that failed or is
+# missing gets no run: an empty or partial one would close its open alerts on GitHub.
+export_sarif() {
+  jq '
+    def uri: split("/") | map(@uri) | join("/");
+    def level: ascii_upcase | if . == "ERROR" then "error" elif . == "WARNING" then "warning" else "note" end;
+    def loc($f; $l): [{physicalLocation:{artifactLocation:{uri:($f | uri)}, region:{startLine:([($l // 1), 1] | max)}}}];
+    . as $c
+    | def run($name; $results):
+        {tool:{driver:{name:$name, rules:($results | map({id:.ruleId, shortDescription:{text:.ruleId}}
+              + (if .score then {properties:{"security-severity":(.score | tostring)}} else {} end)) | group_by(.id) | map(max_by(.properties["security-severity"] // "0" | tonumber)))}},
+         automationDetails:{id:"deploys-check/\($name)/"},
+         versionControlProvenance:[{repositoryUri:"https://github.com/\($c.repo)", revisionId:$c.sha, branch:$c.base}],
+         results:($results | map(del(.score)))};
+    {"$schema":"https://json.schemastore.org/sarif-2.1.0.json", version:"2.1.0", runs:[
+      (select($c.osv.status == "clean" or $c.osv.status == "found")
+        | run("OSV-Scanner"; [$c.osv.items[]? | . as $p | ($p.ids[0] // "vulnerable-package") as $id
+            | {ruleId:$id, score:$p.severity,
+               level:(if ($p.severity // 0) >= 7 then "error" elif ($p.severity // 0) >= 4 then "warning" else "note" end),
+               message:{text:"\($p.package) \($p.version) (\($p.ecosystem)) is vulnerable: \($p.ids | join(", "))"},
+               locations:loc($p.file; 1), partialFingerprints:{"package/v1":"\($p.ecosystem)/\($p.package)@\($p.version)"}}])),
+      (select($c.semgrep.status == "clean" or $c.semgrep.status == "found")
+        | run("Semgrep and linters"; [$c.semgrep.items[]? | {ruleId:.rule, level:((.severity // "") | level),
+            message:{text:(if (.message // "") == "" then .rule else .message end)}, locations:loc(.file; .line)}]))
+    ]}' "$1"
+}
+
+export_sarif_main() {  # export_sarif_main <check id> <out>
+  local id="$1" out="$2" f o left t st
+  [ -n "$id" ] || die_usage "--format sarif needs --check <id> (deploys check start <owner/repo> prints it)"
+  case "$id" in *[!A-Za-z0-9._-]*) die_usage "--check: that is not a check id" ;; esac
+  f="$SCAN_DIR/checks/$id.json"
+  [ -f "$f" ] || die "No check $id (it may still be running: deploys scan status)"
+  o="$(export_sarif "$f")" || die "The check $id could not be read."
+  [ "$(jq '.runs | length' <<<"$o")" != 0 ] || die "Neither OSV-Scanner nor Semgrep checked everything in $id, so there is nothing to export (deploys check show $id)."
+  for t in osv semgrep; do
+    st="$(jq -r --arg t "$t" '.[$t].status // "missing"' "$f")"
+    case "$st" in clean|found) ;; *) echo "Note: $t is left out (status: $st): an incomplete run would close its alerts on GitHub." >&2 ;; esac
+  done
+  left="$(jq '(.gitleaks.items // [] | length) + (.semgrep.secrets // [] | length)' "$f")"
+  [ "$left" = 0 ] || echo "Note: $left secret findings are not in the file, they do not leave this Mac (deploys check show $id)." >&2
+  if [ -n "$out" ]; then export_write "$out" "$o"; else printf '%s\n' "$o"; fi
+}
+
 export_main() {
-  local since="" until="" fmt=csv what=journal days=30 project="" platform="" result="" out="" jf now rows costs jcsv ccsv
+  local since="" until="" fmt=csv what=journal days=30 project="" platform="" result="" out="" check="" narrow="" jf now rows costs jcsv ccsv
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --format) case "${2:-}" in csv|json|ndjson|sql|atom) fmt="$2" ;; *) die_usage "--format takes csv, json, ndjson, sql or atom" ;; esac; shift ;;
-      --what) case "${2:-}" in journal|costs|all) what="$2" ;; *) die_usage "--what takes journal, costs or all" ;; esac; shift ;;
-      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --since|--until) [ -n "${2:-}" ] || die_usage "$1 takes a date like 2026-12-01"; if [ "$1" = --since ]; then since="$2"; else until="$2"; fi; shift ;;
-      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
-      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform name (deploys providers)"; platform="$2"; shift ;;
-      --result) [ -n "${2:-}" ] || die_usage "--result takes a result, for example failed or ready"; result="$2"; shift ;;
+      --format) case "${2:-}" in csv|json|ndjson|sql|sarif|atom) fmt="$2" ;; *) die_usage "--format takes csv, json, ndjson, sql or atom (or sarif, with --check)" ;; esac; shift ;;
+      --check) [ -n "${2:-}" ] || die_usage "--check takes a check id (deploys check start prints it)"; check="$2"; shift ;;
+      --what) narrow="$1"; case "${2:-}" in journal|costs|all) what="$2" ;; *) die_usage "--what takes journal, costs or all" ;; esac; shift ;;
+      --days) narrow="$1"; case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --project) narrow="$1"; [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
+      --platform) narrow="$1"; [ -n "${2:-}" ] || die_usage "--platform takes a platform name (deploys providers)"; platform="$2"; shift ;;
+      --result) narrow="$1"; [ -n "${2:-}" ] || die_usage "--result takes a result, for example failed or ready"; result="$2"; shift ;;
+      --since|--until) narrow="$1"; [ -n "${2:-}" ] || die_usage "$1 takes a date like 2026-12-01"; if [ "$1" = --since ]; then since="$2"; else until="$2"; fi; shift ;;
       --out) [ -n "${2:-}" ] || die_usage "--out takes a file (a folder for --what all with csv)"; out="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys export [--format csv|json|ndjson|sql|atom] [--what journal|costs|all] [--days 30 | --since <date|30d> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]" ;;
+      *) die "Unknown option $1. Usage: deploys export [--format csv|json|ndjson|sql|atom|sarif] [--what journal|costs|all] [--days 30 | --since <date|30d> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--check <id>] [--out <file>]" ;;
     esac
     shift
   done
+  if [ "$fmt" = sarif ]; then
+    [ -z "$narrow" ] || die_usage "$narrow narrows the journal; --format sarif takes --check <id> and --out"
+    export_sarif_main "$check" "$out"; return $?
+  fi
+  [ -z "$check" ] || die_usage "--check goes with --format sarif"
   [ -z "$since$until" ] || [ "$what" = journal ] || die_usage "--since and --until are for the journal; costs are read for the last --days"
   now="$(date +%s)"; [ -z "$since$until" ] || day_range_v "$since" "$until"
   [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"

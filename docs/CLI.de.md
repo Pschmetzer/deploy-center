@@ -223,7 +223,8 @@ deploys settings export [--out <file>] | import <file> [--yes] | list   # die Ei
 deploys settings backup [--keep 14] [--dir <folder>]   # der Export als datierte Datei in config/backups (0600), nur wenn sich etwas geändert hat; die ältesten über --keep gehen. `settings backups [--json]` listet sie, `settings import <datei>` holt eine zurück, `settings backup schedule on [03:30] [--dir <folder>] [--keep 14]|off` einmal am Tag (mit --dir in einen synchronisierten Ordner, z. B. in iCloud Drive, damit ein verlorener Mac oder Config-Ordner nicht auch die Sicherungen mitnimmt)
 deploys settings diff <file> [--json]   # Feld für Feld, was ein Import eines Exports oder einer Sicherung hier ändern würde: ~ geändert, + kommt, - geht (ein Import ersetzt eine ganze Datei); Dateien, die der Export nicht hat, bleiben
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # die letzten --days Tage gegen dieselbe Zahl davor: Deploys, Fehlerquote, typische Erholung, offene Fehler (aus dem Journal; nur lesend)
-deploys export [--format csv|json|ndjson|sql|atom] [--what journal|costs|all] [--days 30 | --since <date>] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # Journal und Vercel-Kosten mit festem Schema (unten); ndjson: eine Journalzeile je Zeile; sql: ein Skript für sqlite3; atom: ein Feed der neuesten 100 Zeilen; --platform und --result behalten nur diese Journalzeilen; Geheimnisse in den Details maskiert, Dateien 0600
+deploys export [--format csv|json|ndjson|sql|atom] [--what journal|costs|all] [--days 30 | --since <date> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # Journal und Vercel-Kosten mit festem Schema (unten); ndjson: eine Journalzeile je Zeile; sql: ein Skript für sqlite3; atom: ein Feed der neuesten 100 Zeilen; --platform und --result behalten nur diese Journalzeilen; Geheimnisse in den Details maskiert, Dateien 0600
+deploys export --format sarif --check <id> [--out <file>]   # die Funde eines `deploys check` als SARIF 2.1.0 für GitHub Code Scanning (unten)
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # Speicherplatz in alten Git-Worktrees freigeben: ignorierte Build-Ausgaben, mit --worktrees gemergte Worktrees ohne Änderungen, mit --docker Dockers alter Build-Cache und hängende Images (ohne --yes nur ein Bericht)
 deploys startup [--json]                            # Launch-Agents und -Daemons: was von selbst startet
 deploys startup off|on <label> [--yes] [--force]    # launchctl disable und zurück; Daemons: zeigt den sudo-Befehl
@@ -401,7 +402,7 @@ deploys deploy my-project --ref my-branch   # der neueste Commit dieses GitHub-B
 deploys deploy-changed --between 03:00-05:00 --yes  # außerhalb dieser Ortszeiten startet --yes nichts und endet mit Exit 0
 deploys plan [--when-green] [--status] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]   # dieselbe Liste mit Schätzung je Build und Summe (startet nichts); --since: nur was sich in dieser Zeit geändert hat; --status: fragt die öffentlichen Statusseiten dieser Hosts und von GitHub und nennt eine Störung (incidents in --json), der Plan bleibt gleich
 deploys status                          # was gerade baut und was zuletzt fehlschlug
-deploys status --watch [--interval 10]  # alle 10 s neu zeichnen (oder --interval, oder DEPLOYS_WATCH_EVERY); Strg-C beendet es
+deploys status --watch [--interval 10]  # alle 10 s an Ort und Stelle neu zeichnen (oder --interval, oder DEPLOYS_WATCH_EVERY); GitHub wird etwa alle 100 s gefragt; Strg-C beendet es
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]   # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist (Vercel: "gebaut, nicht live" ist Exit 1 und nennt promote)
 deploys watch my-project --notify --then "open https://example.com"   # eine Mitteilung am Ende; der Befehl läuft, sobald es live ist (DEPLOYS_PROJECT gesetzt)
 deploys watch a --and b --and c   # mehrere zugleich (sechs auf einmal); Strg-C stoppt alle
@@ -772,7 +773,7 @@ deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # vor jedem Push: w
 deploys hooks uninstall | status [<repo>]   # vor jedem Push: welche Builds er starten würde (ein Git-Hook, nicht hooks.d)
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # ein hooks.d-Skript mit Beispielumgebung; ohne --yes zeigt es nur, was liefe
 deploys self-update --check              # gibt es ein neueres Release? (DEPLOYS_UPDATE_BASE: ein anderer Release-Ordner oder Mirror) gibt den Befehl zum Aktualisieren aus und was sich seit deinem geändert hat (der Extra `whatsnew --since`) (`--json`: `command`, `whatsnew`), installiert nichts
-eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` fügt diese Zeile in ~/.zshrc oder ~/.bashrc ein (fish: schreibt seine Completions-Datei; ohne --yes: zeigt sie nur); `deploys completion uninstall [--yes]` nimmt sie wieder heraus
+eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch: bash; fish: deploys completion fish | source), in zsh und fish mit einer Zeile zu jedem Befehl (auf Englisch); `deploys completion install [zsh|bash|fish] [--yes]` fügt diese Zeile in ~/.zshrc oder ~/.bashrc ein (fish: schreibt seine Completions-Datei; ohne --yes: zeigt sie nur); `deploys completion uninstall [--yes]` nimmt sie wieder heraus
 deploys deploy --help   # die Hilfezeilen eines Befehls
 ```
 `DEPLOYS_CLAUDE_HOME` (Standard `~/.claude`): der Claude-Code-Ordner, in den `deploys compact` neben den gespeicherten Konten schreibt.
@@ -1008,7 +1009,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | Variable | Was |
 | --- | --- |
 | `DEPLOYS_CONFIG` | der Konfigordner (Standard `~/.config/deploys`) |
-| `DEPLOYS_PROFILE` | das Profil (`deploys profile`): sein Konfigordner ist `<config>/profiles/<name>` |
+| `DEPLOYS_PROFILE` | ein zweites Konto je Plattform: das Profil (`deploys profile`); sein Konfigordner ist `<config>/profiles/<name>` und es hat eigene Schlüsselbund-Einträge ([Profile](#profile-ein-zweites-konto)) |
 | `DEPLOYS_KEY_STORE` | `file`: Schlüssel in Dateien (0600) ablegen, wo es keinen macOS-Schlüsselbund gibt. Ein vorhandener Schlüsselbund wird immer benutzt |
 | `DEPLOYS_DIR` | wo `providers/` (und, wenn keiner neben dem Skript liegt, `lib/`) liegen |
 | `DEPLOYS_READONLY` | Beobachter-Modus: jeder Wert außer `0`, `false`, `no`, `off` schaltet ihn ein |
@@ -1289,6 +1290,26 @@ von vier Lesevorgängen oder mehr, wartet der Check 20 s (`DEPLOYS_TRIGGERS_RETR
   ohne ihn ist kein Vercel-Projekt deploybar.
 
 Siehe [examples/](../examples/) für ein tägliches Deploy aus GitHub Actions.
+
+## Profile: ein zweites Konto
+
+Zwei Vercel-Teams oder zwei Render-Konten: `DEPLOYS_PROFILE=<name>` (Buchstaben, Ziffern, `-`, `_`) gibt der CLI einen
+zweiten Satz Konten.
+
+```bash
+DEPLOYS_PROFILE=work deploys render set-key < key.txt
+DEPLOYS_PROFILE=work deploys changed
+```
+
+- Konfiguration, Caches, Sperren und Einstellungen liegen in `<config>/profiles/<name>/` (Plattformen an oder aus,
+  `vercel-team`, Fenster ...).
+- Die Schlüssel der Plattformen sind eigene Schlüsselbund-Einträge, `deploy-center-<plattform>@<name>`. Es gibt keinen
+  Rückfall auf den Standard-Schlüssel: Was fehlt, fehlt.
+- Ein Schlüssel in der Umgebung (`RENDER_API_KEY`, `VERCEL_TOKEN` ...) geht weiterhin vor, also entferne die deines anderen Kontos.
+- Logins anderer Werkzeuge werden nicht getrennt: Ohne Token nimmt Vercel das Login der `vercel`-CLI (das Team je Profil
+  setzt `deploys vercel team <id>`). Anthropic-Schlüssel, Routine-Tokens und `gh` bleiben gemeinsam.
+- Hintergrund-Jobs gibt es einmal je Mac: Wer einen mit gesetztem Profil einschaltet, lässt ihn mit diesem Profil laufen.
+- Die Mac- und die iPhone-App nutzen das Standardprofil.
 
 ## Einstellungen
 
