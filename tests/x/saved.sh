@@ -4,7 +4,7 @@
 set +e
 cat > "$tmp/self" <<'SH'
 #!/bin/bash
-case "$1" in ledger) cat "$LEDGER" ;; list) echo '[{"platform":"vercel","name":"web","repo":"acme/shop"},{"platform":"render","name":"api","repo":"acme/shop"},{"platform":"vercel","name":"blog","repo":"acme/blog"}]' ;; esac
+case "$1" in ledger) cat "$LEDGER" ;; list) echo '[{"platform":"vercel","name":"web","repo":"acme/shop"},{"platform":"render","name":"api","repo":"Acme/Shop"},{"platform":"vercel","name":"blog","repo":"acme/blog"}]' ;; esac
 SH
 chmod +x "$tmp/self"; export LEDGER="$tmp/ledger.json"
 run() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json="$2"; shift 2; x_saved_main "$@"' _ "$tmp/self" "$@"; }

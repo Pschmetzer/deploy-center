@@ -24,6 +24,10 @@ struct ConnectMacView: View {
     @State private var pollStopped = false
     @State private var showHelp = false
     @State private var found: LinkedKeys?
+    /// A scanned code that is locked with a password, and what is typed for it.
+    @State private var locked: String?
+    @State private var lockPassword = ""
+    @State private var lockedByPaste = false
     /// The text of the code in `found`, for the check words the Mac shows next to it (IDEEN-74 F478, F480).
     @State private var foundCode = ""
     /// The code came from the clipboard: it is cleared once the keys are taken (a code holds keys).
@@ -44,7 +48,8 @@ struct ConnectMacView: View {
                 Form {
                     problem
                     status
-                    if store.linked == nil && found == nil { choices(proxy) }
+                    if store.linked == nil && found == nil && locked == nil { choices(proxy) }
+                    if locked != nil { unlockSection.id("unlock") }
                     if let k = found { preview(k).id("preview") }
                     if PhoneStore.linkRefusal == nil { icloud.id("icloud") }
                     codeSection
@@ -63,7 +68,7 @@ struct ConnectMacView: View {
             .modifier(PasteCode { handle($0, pasted: true) })
             .onDisappear { if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false } }
             // In the app switcher the preview would sit on screen with keys in memory: drop it.
-            .onChange(of: scenePhase) { _, phase in if phase == .background && found != nil { discard() } }
+            .onChange(of: scenePhase) { _, phase in if phase == .background && (found != nil || locked != nil) { discard() } }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { dismiss() }.keyboardShortcut(found == nil ? .cancelAction : nil) }
             }
@@ -103,6 +108,25 @@ struct ConnectMacView: View {
     }
 
     // MARK: Sections
+
+    private var unlockSection: some View {
+        Section {
+            SecureField(L("Password from the Mac", "Passwort vom Mac"), text: $lockPassword)
+                .textContentType(.password).onSubmit(unlock)
+            Button(L("Unlock", "Entsperren"), action: unlock).disabled(lockPassword.count < PhoneLink.qrMinPassword)
+            Button(L("Discard", "Verwerfen"), role: .cancel) { discard() }
+        } header: { Text(L("Code is locked", "Code ist gesperrt")) } footer: {
+            Text(L("Type the password you set on the Mac under the code.", "Tippe das Passwort ein, das du am Mac unter dem Code gesetzt hast."))
+        }
+    }
+
+    private func unlock() {
+        guard let code = locked, lockPassword.count >= PhoneLink.qrMinPassword else { return }
+        let result = PhoneLink.unlock(qr: code, password: lockPassword)
+        scanError = take(result, code: code)
+        if found != nil { locked = nil; lockPassword = ""; foundByPaste = lockedByPaste }
+        if let e = scanError { failed(e) }
+    }
 
     @ViewBuilder private var problem: some View {
         // The toast lies under this sheet: an error is shown here too (IDEEN-12 C11).
@@ -363,6 +387,7 @@ struct ConnectMacView: View {
     private func discard() {
         if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false }
         found = nil; foundCode = ""
+        locked = nil; lockPassword = ""
     }
 
     /// The success is heard (and felt) before the sheet goes.
@@ -449,8 +474,9 @@ struct ConnectMacView: View {
         }
         scanError = reason(text)
         foundByPaste = pasted && found != nil
+        lockedByPaste = pasted && locked != nil
         // A pasted code that was refused (old, used, empty) still holds keys: do not leave it on the pasteboard.
-        if pasted, found == nil, text.contains("deploycenter-link:") {
+        if pasted, found == nil, locked == nil, text.contains("deploycenter-link:") {
             UIPasteboard.general.items = []
             pasteboardCleared = true
         }
@@ -474,14 +500,23 @@ struct ConnectMacView: View {
         lastRefusal = .none
         // Refused by the company: no preview, the scanned or pasted code says why.
         if let why = PhoneStore.codeRefusal { return why }
-        switch PhoneLink.read(qr: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
+        let code = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return take(PhoneLink.read(qr: code), code: code)
+    }
+
+    private func take(_ result: PhoneLink.QRResult, code: String) -> String? {
+        switch result {
+        case .locked:
+            locked = code; lockPassword = ""; scanError = nil
+            return nil
+        case .wrongPassword: return L("That password does not open the code.", "Dieses Passwort öffnet den Code nicht.")
         case .keys(let k):
             // A code carries a fresh id: one that was used here is refused (a photo of the screen, a second scan).
             if UsedCodes.isUsed(k.once) {
                 return L("This code was already used. Show a new one on the Mac (Settings → iPhone).", "Dieser Code wurde schon benutzt. Zeig auf dem Mac einen neuen (Einstellungen → iPhone).")
             }
             found = k; scanError = nil
-            foundCode = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            foundCode = code
             if Haptics.on { UINotificationFeedbackGenerator().notificationOccurred(.success) }
             return nil
         case .notOurs: return L("That is not a Deploy Center code. Scan the code in the Mac app under Settings → iPhone.", "Das ist kein Deploy-Center-Code. Scanne den Code aus der Mac-App unter Einstellungen → iPhone.")

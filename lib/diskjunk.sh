@@ -93,11 +93,11 @@ disk_junk_open_files() { local l; l="$(disk_lsof -nP -u "$(id -u)" -Fn)" || retu
 disk_junk_in_use() { DISK_P="$1" awk 'BEGIN { p = ENVIRON["DISK_P"] } $0 == p || index($0, p "/") == 1 { f = 1; exit } END { exit !f }'; }
 
 # Whether a file came into its folder more than <days> days ago (Spotlight's "date added"): a download keeps the
-# server's old time. Without that date the file times alone count.
+# server's old time. Without that date its status change (ctime) counts, which no download can carry over from a server.
 disk_junk_added_old() {  # disk_junk_added_old <path> <days>
   local a cut
   a="$(mdls -raw -name kMDItemDateAdded "$1" 2>/dev/null || true)"
-  [[ "$a" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8} ]] || return 0
+  [[ "$a" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8} ]] || { ! disk_found "$1" -maxdepth 0 -ctime "-$2"; return; }
   cut="$(date -u -v-"$2"d '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -u -d "$2 days ago" '+%Y-%m-%d %H:%M:%S')"
   [[ "${a:0:19}" < "$cut" ]]
 }

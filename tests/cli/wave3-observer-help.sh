@@ -24,7 +24,7 @@ fresh; bad=""
 for c in "deploy" "verify" "risk" "watch" "logs" "open" "explain" "diff" "notes" "history" "ai explain" \
          "vercel deploy" "vercel status" "render deploy" "render status" "autofix --only vercel"; do
   for n in 'a/b' 'a?x' 'a%2F' 'vercel:a/b'; do
-    # shellcheck disable=SC2086
+    # shellcheck disable=SC2086  # the words of the command
     rc="$(run "$O" "$E" $c "$n")"
     [ "$rc:$(grep -c 'Invalid name or id' "$E")" = "1:1" ] || bad="$bad [$c $n: rc $rc]"
   done
