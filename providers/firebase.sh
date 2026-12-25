@@ -17,7 +17,7 @@
 # each time, so nothing expires), else the keychain item deploy-center-firebase. It goes to curl on stdin.
 # Project: FIREBASE_PROJECT, else "project" in <config>/firebase.json.
 
-FIREBASE_KEYCHAIN="deploy-center-firebase"
+FIREBASE_KEYCHAIN="deploy-center-firebase${KC_SUFFIX:-}"
 FIREBASE_API="${FIREBASE_API:-https://firebasehosting.googleapis.com/v1beta1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
@@ -129,7 +129,7 @@ firebase_json() {
   p="$(firebase_project)" || die "Firebase: no project"
   sites="$(firebase_sites)" || die "Could not list Firebase Hosting sites"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
-  tmpd="$(mktemp -d)"; lim=4
+  par_tmp tmpd; lim=4
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
@@ -145,7 +145,7 @@ firebase_json() {
   done < <(printf '%s' "$sites" | jq -r "$FIREBASE_JQ"'(.sites // [])[] | sid')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
   jq -n --argjson sites "$sites" --arg p "$p" --slurpfile rows <(printf '%s' "$rows") "$FIREBASE_JQ"'
     ($rows | map({(.site): .}) | add // {}) as $by
     | [($sites.sites // [])[] | . as $s | ($s | sid) as $id | ($by[$id] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new

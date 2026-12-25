@@ -24,7 +24,7 @@ CLOUDFLARE_API="${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$CLOUDFLARE_API" in https://*) ;; *) echo "Cloudflare: CLOUDFLARE_API_BASE must be an https:// address; it is not used" >&2; CLOUDFLARE_API="https://refused.invalid" ;; esac
-CLOUDFLARE_KEYCHAIN="deploy-center-cloudflare"
+CLOUDFLARE_KEYCHAIN="deploy-center-cloudflare${KC_SUFFIX:-}"
 CONFIG_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
 CLOUDFLARE_STATE="$CONFIG_DIR/cloudflare.json"
 USER="${USER:-$(id -un)}"

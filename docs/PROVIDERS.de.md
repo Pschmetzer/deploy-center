@@ -68,6 +68,9 @@ es sie gibt). Wo eine Fähigkeit in `_meta` `false` ist, existiert die Funktion 
 
 Optionales Flag `--no-cache` bei `<p>_deploy_json`: ohne den Cache des Hosts bauen (Render `clearCache`, Netlify `clear_cache=true` am Hook, DigitalOcean `force_build`, Coolify `force=true`). Ein Host, der das nicht kann, lehnt es mit `die` ab, bevor etwas gesendet wird; nie stillschweigend ignorieren.
 
+Optional: `<p>_pin <id>` für einen Anbieter, der ein Projekt erst mit Aufrufen findet (Amplify): die ID, mit der
+`_status` und `_latest` ohne neue Suche auskommen. `deploys watch` fragt einmal danach.
+
 Optional: `<p>_where` (Zeilen für `deploys where`), `<p>_history <id> <n>` (eine Tabelle für
 `deploys history`, Kopfzeile `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` und `-` für das, was der Host nicht sagt; jeder
 Provider außer Fly.io und dem Hook hat eine), `<p>_usage <argc> <verb>` (Hilfezeilen für Verben mit mehr Argumenten) und

@@ -13,7 +13,7 @@
 # Token: NORTHFLANK_TOKEN (an API token), else the keychain item deploy-center-northflank. It goes
 # to curl on stdin (lib/http.sh), never as an argument.
 
-NORTHFLANK_KEYCHAIN="deploy-center-northflank"
+NORTHFLANK_KEYCHAIN="deploy-center-northflank${KC_SUFFIX:-}"
 NORTHFLANK_API="${NORTHFLANK_API:-https://api.northflank.com/v1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
@@ -113,15 +113,25 @@ northflank_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null
 
 # Every project's services as one array: [{project, ...service}].
 northflank_services() {
-  local projects ids p svcs all="" err="" bad=""
+  local projects ids p all="" err="" bad="" sdir n=0 i lim=4 names=() pids=()
   projects="$(northflank_pages "/projects" projects)" || return 1
   ids="$(printf '%s' "$projects" | jq -r '.[].id | strings')"
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
+  par_tmp sdir || return 1
   for p in $ids; do
     northflank_slug "$p" || continue
-    if svcs="$(northflank_pages "/projects/$p/services" services 2>&1)"; then
-      all="$all$(printf '%s' "$svcs" | jq -c --arg p "$p" 'map(. + {project:$p})')"$'\n'
-    else err="$svcs"; bad="${bad:+$bad, }$p"; fi
+    n=$((n + 1)); names[n]="$p"
+    ( northflank_pages "/projects/$p/services" services > "$sdir/$n.out" 2> "$sdir/$n.err" && : > "$sdir/$n.ok" ) &
+    pids+=("$!")
+    par_room "$lim"
   done
+  wait ${pids[@]+"${pids[@]}"} || true
+  for ((i = 1; i <= n; i++)); do
+    if [ -e "$sdir/$i.ok" ]; then
+      all="$all$(jq -c --arg p "${names[i]}" 'map(. + {project:$p})' "$sdir/$i.out")"$'\n'
+    else err="$(cat "$sdir/$i.err")"; bad="${bad:+$bad, }${names[i]}"; fi
+  done
+  par_tmp_rm "$sdir"
   # A project that could not be read is never a silent hole in the list: with nothing read it is
   # the error, otherwise the list comes with a warning that names the projects left out.
   all="$(printf '%s' "$all" | jq -cs 'add // []')"
@@ -183,7 +193,7 @@ northflank_json() {
   local _NORTHFLANK_KEY=""; _NORTHFLANK_KEY="$(northflank_key 2>/dev/null)" || _NORTHFLANK_KEY=""
   svcs="$(northflank_services)" || die "Could not list Northflank services"
   # One call per service, four at a time (DEPLOYS_PARALLEL), as the other providers do: a file each, read once at the end.
-  tmpd="$(mktemp -d)"; lim=4
+  par_tmp tmpd; lim=4
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
@@ -221,7 +231,7 @@ northflank_json() {
   done < <(printf '%s' "$svcs" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
   printf '%s' "$rows" | jq -s -c 'sort_by(.name | ascii_downcase)'
 }
 

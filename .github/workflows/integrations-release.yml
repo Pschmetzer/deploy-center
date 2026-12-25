@@ -1,0 +1,128 @@
+name: Publish integrations
+# Publishes the add-ons that have a registry of their own. Starts only from a version tag of one of them
+# (vscode-v1.2.3, mcp-v1.2.3, raycast-v1.2.3) or by hand. Secrets, set by a maintainer (without one, that
+# registry is skipped with a notice): VSCE_PAT (VS Code Marketplace), OVSX_PAT (Open VSX), NPM_TOKEN (npm).
+# The Raycast Store takes a pull request under your own GitHub login, so its job only builds and attaches the folder
+# (integrations/raycast/PUBLISHING.md). Nothing here builds or deploys a project.
+on:
+  push:
+    tags: ["vscode-v*", "mcp-v*", "raycast-v*"]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to publish
+        type: choice
+        required: true
+        options: [vscode, mcp, raycast]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integrations-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  vscode:
+    if: startsWith(github.ref_name, 'vscode-v') || inputs.target == 'vscode'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: integrations/vscode
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: The tag is the version
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          v="$(node -p 'require("./package.json").version')"
+          [ "$TAG" = "vscode-v$v" ] || { echo "tag $TAG, but package.json says $v" >&2; exit 1; }
+      - run: npm ci
+      - run: npm test
+      - run: npm run package -- --out deploy-center.vsix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vsix
+          path: integrations/vscode/deploy-center.vsix
+      - name: VS Code Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          set -eu
+          if [ -z "$VSCE_PAT" ]; then echo "::notice::VSCE_PAT is not set: the Marketplace is skipped"; exit 0; fi
+          npx --no-install vsce publish --packagePath deploy-center.vsix
+      - name: Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          set -eu
+          if [ -z "$OVSX_PAT" ]; then echo "::notice::OVSX_PAT is not set: Open VSX is skipped"; exit 0; fi
+          npx --no-install ovsx publish deploy-center.vsix
+
+  mcp:
+    if: startsWith(github.ref_name, 'mcp-v') || inputs.target == 'mcp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    defaults:
+      run:
+        working-directory: integrations/mcp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: The tag is the version
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          v="$(node -p 'require("./package.json").version')"
+          [ "$TAG" = "mcp-v$v" ] || { echo "tag $TAG, but package.json says $v" >&2; exit 1; }
+      - run: npm ci
+      - run: bash ../tests/run.sh --only mcp
+      - name: npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "$NODE_AUTH_TOKEN" ]; then echo "::notice::NPM_TOKEN is not set: npm is skipped"; npm pack --dry-run; exit 0; fi
+          npm publish --provenance
+
+  raycast:
+    if: startsWith(github.ref_name, 'raycast-v') || inputs.target == 'raycast'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: integrations/raycast
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: raycast-extension
+          path: |
+            integrations/raycast
+            !integrations/raycast/node_modules
+            !integrations/raycast/.test-out

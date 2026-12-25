@@ -22,7 +22,7 @@
 
 # Run on its own, without deploys: lib/http.sh's helper for how many reads run at once (deploys has the full one).
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "${DEPLOYS_PARALLEL:-$1}"; }
-COOLIFY_KEYCHAIN="deploy-center-coolify"
+COOLIFY_KEYCHAIN="deploy-center-coolify${KC_SUFFIX:-}"
 
 # ---------- small helpers ----------
 
@@ -324,7 +324,7 @@ coolify_json() {
   # The list has no settings (auto-deploy lives there), so each app is read once more: eight at
   # a time (one after another took seconds for many apps), a file each, read once at the end.
   _COOLIFY_KEY="$(coolify_key)" || die "Could not list Coolify applications"
-  tmpd="$(mktemp -d)"
+  par_tmp tmpd
   local lim; lim="$(parallel_limit 8)"   # once, not per app
   while IFS= read -r uuid; do
     [ -n "$uuid" ] || continue
@@ -337,8 +337,8 @@ coolify_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   # (no file at all is an empty list; an answer jq cannot read is an error, not "no deploys")
-  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { rm -rf "$tmpd"; die "Coolify: could not read the answers"; }
-  rm -rf "$tmpd"
+  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { par_tmp_rm "$tmpd"; die "Coolify: could not read the answers"; }
+  par_tmp_rm "$tmpd"
   echo "$out" | jq --arg base "$base" "$COOLIFY_JQ"'
     [ .[] | ((._d.deployments // []) | prod) as $ds
       | ($ds[0] // {}) as $new

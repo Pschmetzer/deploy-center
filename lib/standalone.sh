@@ -57,6 +57,18 @@ start_unlock() {
   rm -f "${1:-}"
 }
 
+# par_tmp <variable>: a temp folder for the answers of parallel reads, its path in the variable. It also goes when
+# the command ends early (an error, Ctrl-C). par_tmp_rm <folder> removes it once the answers are read.
+par_tmp() {
+  local _pt; _pt="$(mktemp -d)" || return 1
+  printf -v "$1" '%s' "$_pt"
+  ! declare -F trap_fn >/dev/null 2>&1 || trap_fn exit_rmrf "$_pt"
+}
+par_tmp_rm() {
+  [ -z "${1:-}" ] || rm -rf "$1"
+  ! declare -F trap_pop >/dev/null 2>&1 || trap_pop
+}
+
 # par_room <limit>: wait until fewer than <limit> of the caller's `pids` run. A sliding window: one slow
 # item holds its own slot only, not the whole next block.
 par_room() {

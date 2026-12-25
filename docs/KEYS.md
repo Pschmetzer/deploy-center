@@ -18,6 +18,9 @@ later version.
 - **Mac**: in the login keychain (`deploys <host> set-key` reads it from the clipboard or standard input, never from
   the command line), or in an environment variable. `deploys keys` lists where each key comes from and how old it is,
   never the value.
+- **Linux, a server**: in an environment variable, or printed by a command of yours (`RENDER_API_KEY_CMD='op read …'`),
+  which is the better way. With `DEPLOYS_KEY_STORE=file` `set-key` keeps them in `~/.config/deploys/keys/`, plain text in
+  files only you can read; `deploys key-store` lists the names.
 - **iPhone**: in the app's own keychain group, "this device only", so a key never leaves the phone, not even in a
   backup. With *Strict protection* it is readable only while the phone is unlocked. Widgets read no key: the App Group
   holds the snapshot of the list only.

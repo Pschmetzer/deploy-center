@@ -52,6 +52,16 @@ selfupdate_how() {
   esac
 }
 
+# selfupdate_doctor: a line for `doctor --text` when the last check found a newer release. Reads latest.json only (what
+# `self-update --check` wrote), so doctor asks no server for it.
+selfupdate_doctor() {
+  local l d cur; cur="$(deploys_version)"
+  IFS=$'\t' read -r l d < <(jq -r 'select((.latest | type) == "string" and (.at | type) == "number") | "\(.latest)\t\(((now - .at) / 86400) | floor)"' "$CONFIG_DIR/latest.json" 2>/dev/null) || return 0
+  case "$l$cur" in ''|*[!0-9.]*) return 0 ;; esac
+  selfupdate_newer "$l" "$cur" || return 0
+  printf 'off  deploys %s is out, this is %s (checked %s day%s ago)   -> %s\n' "$l" "$cur" "$d" "$([ "$d" = 1 ] || echo s)" "$(selfupdate_how)"
+}
+
 selfupdate_main() {
   # --json is a global option of deploys (it is removed from the arguments and sets $json before this runs).
   local check=0 a

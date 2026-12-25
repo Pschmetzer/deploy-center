@@ -1,0 +1,2 @@
+- `deploys deploy <project> --env staging` deploys a Vercel project into one of its custom environments, never into production.
+- `deploys logs --json` and `deploys report --html` (one page that loads nothing from outside).
