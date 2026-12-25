@@ -55,7 +55,7 @@ x_trial_main() {
   done
   # One run at a time from reading the note to writing it: a second one would lose a project's way back.
   if [ "$yes" = 1 ] || [ "$verb" = keep ]; then
-    require_write "trial $verb"
+    case "$verb" in start) require_write "trial start" ;; end) require_write "trial end" ;; *) require_write "trial keep" ;; esac
     mkdir -p "$CONFIG_DIR/locks"; job_lock "$lock" || die "Another deploys trial is switching projects right now. Try again in a moment; nothing was changed."
     trap_fn job_unlock "$lock"
   fi
