@@ -335,13 +335,14 @@ disk_idle_measure() {  # disk_idle_measure <days>
   min=$(( ${DEPLOYS_IDLE_MIN_MB:-100} * 1024 ))
   t="$(mktemp -d "$(tmp_base)/deploys.XXXXXXXX")" || return 1
   trap_fn exit_rmrf "$t"
-  echo "idle: looking for folders" >&2
+  # Each search can take minutes: say which one runs (stderr, the JSON on stdout stays as it is).
+  echo "idle: looking for idle folders" >&2
   disk_idle_scan "$days" > "$t/scan"
   grep "$(printf '^unit\t')" "$t/scan" | cut -f2 | sort -u > "$t/units"
   sed 's#.*/##' "$t/units" | sort -u > "$t/names"
-  echo "idle: listing the model caches" >&2
+  echo "idle: listing weight files for the duplicate check" >&2
   disk_idle_index > "$t/index"
-  echo "idle: looking for code that names them" >&2
+  echo "idle: searching active projects for the folder names" >&2
   disk_idle_refs "$t/scan" "$t/names" > "$t/refs"
   local i=0 total; total="$(grep -c . "$t/units" || true)"
   # the kept answers of the duplicate check: the newest 5000 (a file changed since has a new key anyway)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One text file in, a guide (or blog post) on the website out: the English page, its German twin, the card and the
+"""One text file in, a guide (or blog post or comparison) on the website out: the English page, its German twin, the card and the
 ItemList entry on both index pages, both sitemap entries and the line in llms.txt. Standard library only, no network.
 
     python3 scripts/new-guide.py examples/guide-template.md          write the pages into site/
@@ -30,6 +30,8 @@ SECTIONS = {
                "de": ("de/anleitungen", "render-auto-deploy-abschalten", "Anleitungen")},
     "blog": {"en": ("blog", "agents-push-often-deploy-once", "Blog"),
              "de": ("de/blog", "agenten-pushen-oft-deploye-einmal", "Blog")},
+    "compare": {"en": ("compare", "deploy-center-vs-ignored-build-step", "Compare"),
+                "de": ("de/vergleich", "deploy-center-oder-ignored-build-step", "Vergleich")},
 }
 WORDS = {
     "en": {"home": ("Home", "/"), "updated": "Last updated", "by": "by", "me": "Patrick Schmetzer, author of Deploy Center",
@@ -68,7 +70,7 @@ def parse(text):
 def problems(data):
     out = [f"no line '{k}: …' at the top" for k in ("slug", "slug-de") if not re.fullmatch(r"[a-z0-9-]+", data.get(k, ""))]
     if data.get("section", "guides") not in SECTIONS:
-        out.append("section: guides or blog")
+        out.append("section: guides, blog or compare")
     if data.get("section", "guides") == "guides" and not data.get("topic"):
         out.append("no 'topic: …' (the id of a heading on /guides/, for example stop, cost or ship)")
     for lang in ("en", "de"):
@@ -334,7 +336,7 @@ def add_lists(data, urls, today):
     if f"({urls['en']})" not in text:
         name, _, short = data["en"]["card"].partition(" | ")
         line = f"- [{name}]({urls['en']}): {short or data['en']['description']}\n"
-        heading = "## Guides\n" if data.get("section", "guides") == "guides" else "## Tools and reading\n"
+        heading = {"guides": "## Guides\n", "blog": "## Tools and reading\n", "compare": "## Comparisons\n"}[data.get("section", "guides")]
         at = text.index(heading) + len(heading)
         end = re.compile(r"\n+(?=## |\Z)").search(text, at).start() + 1
         write(path, text[:end] + line + text[end:])

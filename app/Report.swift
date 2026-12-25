@@ -33,6 +33,9 @@ struct PeriodReport {
     var savedUsd: Double?
     /// An older script lists only the newest 20 skipped pushes of a project: the count is then a floor.
     var skippedAtLeast = false
+    /// Failures of the period that were put right (their typical time, the median) and those still open.
+    var recovered = 0, openFailures = 0
+    var recoverySeconds: Double?
 
     var buildMinutes: Double { buildSeconds / 60 }
     var previousBuildMinutes: Double { previousBuildSeconds / 60 }
@@ -51,6 +54,10 @@ struct PeriodReport {
         r.failed = recent.filter { $0.kind == .failed }.count
         r.rollbacks = recent.filter { $0.kind == .rollback }.count
         r.buildSeconds = secs(recent)
+        let restores = JournalStats.restores(recent.sorted { $0.at < $1.at })
+        r.recovered = restores.seconds.count
+        r.openFailures = restores.open
+        r.recoverySeconds = JournalStats.median(restores.seconds)
         r.previousDeploys = before.count
         r.previousFailed = before.filter { $0.kind == .failed }.count
         r.previousBuildSeconds = secs(before)
@@ -124,6 +131,7 @@ struct PeriodReport {
             "days": days, "since": iso.string(from: since), "until": iso.string(from: until),
             "deploys": deploys, "failed": failed, "rollbacks": rollbacks,
             "buildMinutes": Double(Self.one(buildMinutes)) ?? 0,
+            "recovery": ["recovered": recovered, "open": openFailures, "medianSeconds": recoverySeconds.map { Int($0.rounded()) as Any } ?? NSNull()],
             "previous": ["deploys": previousDeploys, "failed": previousFailed, "buildMinutes": Double(Self.one(previousBuildMinutes)) ?? 0],
             "skippedBuilds": skippedBuilds, "savedUsd": savedUsd.map { $0 as Any } ?? NSNull(),
             "projects": projects.map { ["name": mask($0.name), "platform": $0.platform, "deploys": $0.deploys, "failed": $0.failed,
@@ -334,6 +342,10 @@ struct ReportBody: View {
                      report.previousBuildMinutes > 0 ? L("\(Self.mins(report.previousBuildMinutes)) before", "\(Self.mins(report.previousBuildMinutes)) davor") : nil)
                 tile(L("Saved", "Gespart"), savedText,
                      report.skippedBuilds > 0 ? (report.skippedAtLeast ? "≥ " : "") + L("\(plural(report.skippedBuilds, "build", "builds")) skipped", "\(plural(report.skippedBuilds, "Build", "Builds")) übersprungen") : nil)
+                if report.recovered + report.openFailures > 0 {
+                    tile(L("Recovery", "Erholungszeit"), report.recoverySeconds.map(Self.timeText) ?? "–",
+                         Self.recoveryDetail(typical: report.recoverySeconds != nil, open: report.openFailures))
+                }
             }
             if !report.slowest.isEmpty {
                 section(L("Slowest builds", "Langsamste Builds"))
@@ -398,6 +410,21 @@ struct ReportBody: View {
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08)))
         .accessibilityElement(children: .combine)
+    }
+
+    /// "45 s", "12 m", "1 h 20 m", "2 d 4 h", as `deploys recovery` writes a time.
+    nonisolated static func timeText(_ seconds: Double) -> String {
+        let s = max(0, Journal.safeInt(seconds))
+        if s < 60 { return "\(s) s" }
+        if s < 3600 { return "\(s / 60) m" }
+        if s < 86_400 { return "\(s / 3600) h \(s % 3600 / 60) m" }
+        return "\(s / 86_400) d \(s % 86_400 / 3600) h"
+    }
+
+    /// Under the time: "typical · 1 open".
+    nonisolated static func recoveryDetail(typical: Bool, open: Int) -> String? {
+        let parts = [typical ? L("typical", "typisch") : nil, open > 0 ? L("\(open) open", "\(open) offen") : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// Measured build minutes: whole minutes, one decimal below ten.

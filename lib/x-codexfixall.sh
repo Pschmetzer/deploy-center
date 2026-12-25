@@ -76,8 +76,8 @@ codex_all_findings() {
           | sort_by({"high":0,"medium":1,"low":2}[.severity // ""] // 3)),
         error: (if $l.status == "error" then $l.error else null end)}'
 }
-codex_open_findings() {
-  codex_all_findings | jq -c '{name, path, codex: ({at, commit, checked} + {
+codex_open_findings() {  # with `all`: reads the lines of codex_all_findings from stdin instead of the scans
+  if [ "${1:-}" = all ]; then cat; else codex_all_findings; fi | jq -c '{name, path, codex: ({at, commit, checked} + {
       findings: [.all[] | select(.fate == "open") | del(.fate, .pr, .merged)],
       pending: [.all[] | select(.fate == "pending") | del(.fate)], later: [.all[] | select(.fate == "later") | del(.fate)],
       settled: [.all[] | select(.fate == "settled") | del(.fate, .detail)], error})}'

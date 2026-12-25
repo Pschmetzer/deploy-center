@@ -4,7 +4,8 @@
 #   deploys stale-previews [--days 14] [--project <p>]... [--json]
 #
 # A preview counts when its pull request is merged or closed (asked with gh, for a project whose repo is on GitHub)
-# or when its newest deploy is older than --days (14 by default) and its pull request is not open. Only the hosts
+# or when its newest deploy is older than --days (14 by default) and it has no pull request. An old one whose pull
+# request state cannot be read (gh not logged in, rate limit, not GitHub) is listed apart as "unknown". Only the hosts
 # with previews are asked (Vercel, Netlify, Cloudflare Pages, Firebase preview channels; lib/x-preview-links.sh).
 # Reads only: it deletes nothing and names where to tidy up. Sourced by deploys; uses SELF, die_usage, json,
 # githost_of, plinks_projects, plinks_rows, plinks_ago.
@@ -28,32 +29,45 @@ stale_repo_states() {
 }
 
 # stale_from <rows with previews[].prState> <now> <days>: [{project, platform, pr, branch, url, at, why, days}],
-# oldest first. why: merged, closed or old. Pure.
+# oldest first. why: merged, closed, old, or unknown (it has a pull request whose state nobody could say: not to be
+# tidied up). Pure.
 stale_from() {
   jq -c --argjson now "$2" --argjson d "$3" '
     [.[] | .platform as $p | .name as $n | (.previews // [])[]
       | (if .at then (($now - .at) / 86400 | floor) else null end) as $age
       | (if .prState == "merged" then "merged" elif .prState == "closed" then "closed"
-         elif .prState != "open" and $age != null and $age >= $d then "old" else null end) as $why
+         elif .prState != "open" and $age != null and $age >= $d then (if (.pr // "" | tostring) == "" then "old" else "unknown" end)
+         else null end) as $why
       | select($why != null)
       | {project:$n, platform:$p, pr:(if .pr == null then null else (.pr | tostring) end), branch, url, at, why:$why, days:$age}]
     | sort_by(.at // 0)' <<<"$1"
 }
 
 stale_print() {
-  local n now="$2"; n="$(jq length <<<"$1")"
-  if [ "$n" = 0 ]; then echo "No stale preview: every one belongs to an open pull request or is newer than $3 day$([ "$3" = 1 ] || echo s)."; return 0; fi
-  echo "Previews to tidy up ($n):"
+  local now="$2" gone unsure
+  gone="$(jq -c 'map(select(.why != "unknown"))' <<<"$1")"; unsure="$(jq -c 'map(select(.why == "unknown"))' <<<"$1")"
+  if [ "$gone" = "[]" ] && [ "$unsure" = "[]" ]; then echo "No stale preview: every one belongs to an open pull request or is newer than $3 day$([ "$3" = 1 ] || echo s)."; return 0; fi
+  if [ "$gone" != "[]" ]; then
+    echo "Previews to tidy up ($(jq length <<<"$gone")):"
+    stale_lines "$gone" "$now"
+    echo "Nothing was deleted: tidy them up in each host's dashboard (Firebase: firebase hosting:channel:delete)."
+  fi
+  if [ "$unsure" != "[]" ]; then
+    echo "State unknown ($(jq length <<<"$unsure")): the pull request could not be read (gh auth status, rate limit), so it may still be open. Check before you delete:"
+    stale_lines "$unsure" "$now"
+  fi
+}
+
+stale_lines() {  # stale_lines <list> <now>
   local p pl pr br url at why line ago
   while IFS=$'\x1f' read -r p pl pr br url at why; do
     case "$why" in
       merged) line="PR #$pr is merged" ;;
       closed) line="PR #$pr is closed" ;;
-      *) ago="$(plinks_ago "${at:-0}" "$now")"; line="untouched${ago:+ since $ago}" ;;
+      *) ago="$(plinks_ago "${at:-0}" "$2")"; line="untouched${ago:+ since $ago}"; [ "$why" != unknown ] || line="PR #$pr, $line" ;;
     esac
     printf '  %s (%s)%s  %s\n    %s\n' "$p" "$pl" "${br:+  $br}" "$line" "${url:-no address}"
   done < <(jq -r '.[] | [.project, .platform, (.pr // ""), (.branch // ""), (.url // ""), (.at // 0 | tostring), .why] | map(tostring) | join("\u001f")' <<<"$1")
-  echo "Nothing was deleted: tidy them up in each host's dashboard (Firebase: firebase hosting:channel:delete)."
 }
 
 x_stale_previews_main() {

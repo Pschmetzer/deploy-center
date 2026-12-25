@@ -1,0 +1,3 @@
+- VS Code: Copilot's agent mode can ask what waits, how the deploys are doing and for the first error of a build log, without an MCP server (VS Code 1.95 or newer; reads only).
+- VS Code: build logs have colours, a failed build's log opens at its first error, and "Go to First Error" jumps back there.
+- Raycast AI: ask `@deploy-center` what waits or how the deploys are doing; it can deploy one waiting project after you confirm the project and the commit.
