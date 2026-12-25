@@ -127,6 +127,8 @@ deploys creds [--max-age 90] [--json]   # per platform: where its key comes from
 deploys keys [age] [--json]             # per platform that is on: where its key comes from (environment, keychain, the platform's login, missing) and how old a keychain key is; offline, never a value (whether a key is accepted: creds)
 deploys keys review [--every 90] [--max-age 90] [--json] [--exit-zero]   # the access review: that list, when it was last confirmed and by whom, what changed since; exit 1 when a review is due (never confirmed or --every days ago) or a keychain key is older than --max-age
 deploys keys confirm --yes [--note "..."]   # record that you looked at the list and it is right: who, when, which keys and how old, in access-review.json (0600, the last 50) and as a note in the journal. The iPhone app keeps the same rule
+deploys key-store [--json]              # where keys are kept, and the names of keys kept in files (delete the file to remove one). Without a macOS keychain, DEPLOYS_KEY_STORE=file deploys <host> set-key keeps a key in a file only you can read
+deploys profile [list] [--json]         # a second set of accounts, keys, rules and history: deploys profile create work, then DEPLOYS_PROFILE=work deploys ...; observer mode of the main config holds in each one, scheduled jobs run for the main config only
 deploys doctor --text                   # one line each (ok or the problem), with the fix; the settings files too, as the `lint` extra checks them, and the age of the newest journal backup
 deploys doctor --fix [--json]           # what to do about each problem, as commands for you to type (lock files a crashed run left in the settings folder, older than an hour, are named with the `rm` command, never removed); shows only, runs and changes nothing
 deploys demo [list|changed|why] [--json]   # the everyday commands with made-up projects: a look without an account; asks nobody and can start nothing
@@ -217,7 +219,7 @@ deploys journal-check [--limit 50] [--json]   # the journal checked line by line
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
-deploys report [--week | --month | --quarter] [--json | --csv | --md] [--no-savings]   # the last 7 (30 or 90) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, the load of this Mac over the last 7 days when the perf agent runs, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
+deploys report [--week | --month | --quarter] [--json | --csv | --md | --html] [--no-savings]   # the last 7 (30 or 90) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, the load of this Mac over the last 7 days when the perf agent runs, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
 deploys settings export [--out <file>] | import <file> [--yes] | list   # this Mac's settings (rules, window, budget, groups, prices, Vercel repos, notes ...) as one JSON file for another Mac; never keys or webhook URLs; import shows what changes and writes only with --yes, keeping <name>.bak
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30] [--dir <folder>] [--keep 14]|off` once a day (give --dir a synced folder, e.g. in iCloud Drive, so losing the Mac or the config folder does not lose the backups too)
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
@@ -434,6 +436,7 @@ deploys logs my-project                 # the end of the newest build log, keys 
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
 deploys logs my-project 500 --grep error    # only the lines with that text (case does not count; searched after masking); exit 1: none
 deploys logs my-project --errors         # only the part around the first error line (of the last 300 lines); the end of the log when there is none
+deploys logs my-project --json          # the same lines (masked, with --grep, --errors, --id, --runtime as above) as one object: project, platform, deploy, runtime, lines
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address
 deploys open my-project --repo          # the repository it deploys from (GitHub or GitLab)
 deploys ignore my-project               # leave it out of changed / deploy-changed
@@ -645,6 +648,7 @@ deploys control limit xcodebuild 60     # a Bash call whose command contains the
 deploys control count [--json]         # only the numbers: "2 live · 1 stuck · 1 waiting" for a status bar or tmux; --json: live, working, waiting, asking, stuck, pending
 deploys notes my-project                # the same as release notes (Markdown)
 deploys notes my-project --format slack   # slack, markdown or html, grouped by kind (features, fixes, security, docs)
+deploys notes my-project --since v1.4.0  # everything since that commit or tag instead of what is live (for a release)
 deploys history my-project [n]          # the last n deploys
 deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
@@ -761,6 +765,7 @@ deploys nightly history [--limit N]      # the last runs: when, repos, new findi
 deploys nightly schedule on [HH:MM]     # the check on every repo each night, only new findings count; `nightly fix on`: Claude opens fix PRs (SCAN.md)
 deploys nightly-tests on <owner/repo> | --all   # every night one cloud session per repo tests its branch fully (lint, typecheck, test, build), fixes real failures and opens a PR; times spread over 00:00-06:00 (`window`), sent by `deploys tasks` with the Claude account in use (list, sync, off, prompt, status --json; also `deploys nightly tests`)
 deploys check show <id>                 # the findings, secrets redacted
+deploys check-sarif <id> [--out f.sarif] # the same as SARIF 2.1.0 for GitHub code scanning; the places of leaked keys only with --with-secrets. Sends nothing
 deploys overview [--no-prs] [--json]    # what the checks found per repo and the fix pull requests (reads only)
 deploys overview refresh                # saves a new look: first what is on this Mac, then the pull requests; one at a time
 deploys findings owner/repo [--all] [--json]   # every finding of a repo with its fingerprint, since when, and what became of it (SCAN.md)
@@ -1041,6 +1046,8 @@ Certificate checks stay on; there is no switch to turn them off.
 | Variable | What |
 | --- | --- |
 | `DEPLOYS_CONFIG` | the config folder (default `~/.config/deploys`) |
+| `DEPLOYS_PROFILE` | the profile to use (`deploys profile`): its config folder is `<config>/profiles/<name>` |
+| `DEPLOYS_KEY_STORE` | `file`: keep keys in files (0600) where there is no macOS keychain. A keychain that exists is always used |
 | `DEPLOYS_DIR` | where `providers/` (and, without one next to the script, `lib/`) are |
 | `DEPLOYS_READONLY` | observer mode: any value but `0`, `false`, `no`, `off` turns it on |
 | `DEPLOYS_NO_GITHUB` | ask no git host (as `status --no-github`) |

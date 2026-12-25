@@ -5,7 +5,7 @@
 # Priced with your price of a build minute (`deploys price`, DEPLOYS_<P>_USD_PER_MIN) where one is set, and set against all
 # builds that ended in the period (live, forced, failed, cancelled: the same lines count as in `deploys cost-per-pr`), so
 # the share says how much of the build bill went into red builds. A failure without a build time is counted, but adds no
-# minutes. --top shows that many projects (0: all). Reads only. Sourced by deploys; uses journal_file, sv_rate, die_usage,
+# minutes. --top shows that many projects (0: all). Reads only. Sourced by deploys; uses journal_file, sv_rates_by_host, die_usage,
 # json, load_savings, DEPLOYS_NOW (tests).
 # x-command: fail-cost | build minutes and cost of the builds that failed, per project, with their share of all build minutes | deploys fail-cost [--days 30] [--project <p>] [--top 10] [--json]
 
@@ -55,7 +55,7 @@ failcost_print() {
 }
 
 x_fail_cost_main() {
-  local days=30 p="" top=10 jf now rates="{}" pl r w usage="Usage: deploys fail-cost [--days 30] [--project <p>] [--top 10] [--json]"
+  local days=30 p="" top=10 jf now rates="{}" w usage="Usage: deploys fail-cost [--days 30] [--project <p>] [--top 10] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "${#days}" -le 5 ] && [ "$days" -ge 1 ] && [ "$days" -le 3650 ] || die_usage "--days takes a number of days (1 to 3650)"; shift ;;
@@ -66,14 +66,8 @@ x_fail_cost_main() {
     esac
     shift
   done
-  declare -F sv_rate >/dev/null || ! declare -F load_savings >/dev/null || load_savings 2>/dev/null   # lib/savings.sh, loaded on demand
-  if declare -F sv_rate >/dev/null; then
-    for pl in vercel render; do
-      r="$(sv_rate "$pl")"
-      [[ "$r" =~ ^[0-9]+([.][0-9]+)?$ ]] || continue
-      rates="$(jq -c --arg p "$pl" --argjson r "$r" '. + {($p): $r}' <<<"$rates")"
-    done
-  fi
+  declare -F sv_rates_by_host >/dev/null || ! declare -F load_savings >/dev/null || load_savings 2>/dev/null   # lib/savings.sh, loaded on demand
+  ! declare -F sv_rates_by_host >/dev/null || rates="$(sv_rates_by_host)"
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   jf="$(journal_all_file)"
   w="$( { [ ! -s "$jf" ] || cat "$jf"; } | failcost_from "$now" "$days" "$p" "$rates" "$top")" || w=""
