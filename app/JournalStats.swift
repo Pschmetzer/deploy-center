@@ -24,6 +24,14 @@ enum JournalStats {
         return g
     }
 
+    /// The heat map's cells: the weekdays in the calendar's order (its `firstWeekday` first) and for each the
+    /// four blocks of six hours (0–6, 6–12, 12–18, 18–24) as (all, failed), summed from `grid`.
+    nonisolated static func blocks(_ g: [Int: [Int: (all: Int, failed: Int)]], firstWeekday: Int) -> (order: [Int], cells: [[(Int, Int)]]) {
+        let order = (0..<7).map { (firstWeekday - 1 + $0) % 7 + 1 }
+        let cells = order.map { w in (0..<4).map { b in (b * 6..<b * 6 + 6).reduce((0, 0)) { a, h in let v = g[w]?[h] ?? (0, 0); return (a.0 + v.all, a.1 + v.failed) } } }
+        return (order, cells)
+    }
+
     /// A pull request's merge attempt ("github", "owner/repo#12", lib/prsfix.sh): not a build of a project.
     nonisolated static func isPRMerge(_ e: JournalEntry) -> Bool {
         e.platform.lowercased() == "github" && e.name.contains("#")
@@ -338,8 +346,7 @@ struct JournalStatsView: View {
         let cal = Calendar.current
         // Weekday names in the app's language; the order still follows the Mac's first weekday.
         let names: Calendar = { var c = Calendar.current; c.locale = uiLocale; return c }()
-        let order = (0..<7).map { (cal.firstWeekday - 1 + $0) % 7 + 1 }
-        let cells = order.map { w in (0..<4).map { b in (b * 6..<b * 6 + 6).reduce((0, 0)) { a, h in let v = g[w]?[h] ?? (0, 0); return (a.0 + v.all, a.1 + v.failed) } } }
+        let (order, cells) = JournalStats.blocks(g, firstWeekday: cal.firstWeekday)
         let top = max(1, cells.flatMap { $0.map(\.0) }.max() ?? 1)
         Text(L("When deploys happen", "Wann deployt wird")).font(.headline)
         if let hint = DeployAdvice.weekdayLine(list, locale: uiLocale) {
