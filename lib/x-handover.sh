@@ -16,7 +16,7 @@
 # Projects held back now are named too (IDEEN-21-cli-b #1): locked (`deploys lock`), snoozed (`deploys snooze`, left out of
 # changed until a time) and closed by their own `deploys limit`; JSON `held: [{project, kind, why, until}]`.
 # Who is on call now and next, and the open claims (IDEEN-23-cli-b #2); JSON `onCall: {now, next: {name, from}}`, `claims`.
-# x-command: handover | for the next person on duty: what still fails, the notes, the counts, when deploys close next, a budget near its end | deploys handover [--hours 24] [--no-budget] [--json]
+# x-command: handover | for the next person on duty: what still fails, the notes, the counts, when deploys close next, a budget near its end | deploys handover [--hours 24] [--no-budget] [--json] | --issue <owner/repo> [--yes]
 
 # handover_next <window.json> <now parts "fri 08:49 2026-12-11">: the next change of the window after now, as
 # {at:"fri 15:00 2026-12-11", closes:true|false, reason} or null. Only the times where a rule starts or ends are asked,
@@ -148,8 +148,10 @@ handover_held() {
 # sums, or null without a budget or when the spend cannot be read.
 handover_budget() {
   local spent limit
-  [ -f "${BUDGET:-}" ] && declare -F forecast_from >/dev/null && declare -F budget_spent >/dev/null || { echo null; return 0; }
-  limit="$(jq -c '.monthlyUsd | numbers' "$BUDGET" 2>/dev/null)" || limit=""
+  # lib/plan.sh is loaded on demand: without it there was never a budget line.
+  declare -F budget_limit >/dev/null || ! declare -F load_savings >/dev/null || load_savings 2>/dev/null
+  declare -F forecast_from >/dev/null && declare -F budget_spent >/dev/null || { echo null; return 0; }
+  limit="$(DEPLOYS_NO_GITHUB=1 budget_limit 2>/dev/null | jq -c '.monthlyUsd // empty' 2>/dev/null)" || limit=""
   [ -n "$limit" ] || { echo null; return 0; }
   spent="$(budget_spent | jq -c '.spentUsd // null' 2>/dev/null)" || spent=""
   case "$spent" in ''|null) echo null; return 0 ;; esac
@@ -157,16 +159,30 @@ handover_budget() {
 }
 
 x_handover_main() {
-  local hours=24 jf now win tz next bud=1 budget=null held ppl
+  local issue="" yes=0 text hours=24 jf now win tz next bud=1 budget=null held ppl
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --hours) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--hours takes a number of hours, 1 or more" ;; esac; hours="$2"; shift ;;
       --no-budget) bud="" ;;
-      *) die_usage "Unknown option $1. Usage: deploys handover [--hours 24] [--no-budget] [--json]" ;;
+      --issue) [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "--issue takes a repository, owner/name"; issue="$2"; shift ;;
+      --yes) yes=1 ;;
+      *) die_usage "Unknown option $1. Usage: deploys handover [--hours 24] [--no-budget] [--json] | --issue <owner/repo> [--yes]" ;;
     esac
     shift
   done
   [ "${#hours}" -le 4 ] && [ "$hours" -le 2160 ] || die_usage "--hours: 2160 at most"
+  if [ -n "$issue" ]; then
+    # The same text as an issue for the stand-in. A public repository would show project names to everyone: only a private one.
+    [ "${json:-0}" != 1 ] || die_usage "--issue writes text: not with --json"
+    if [ -n "$bud" ]; then text="$(x_handover_main --hours "$hours")" || return 1
+    else text="$(x_handover_main --hours "$hours" --no-budget)" || return 1; fi
+    if [ "$yes" != 1 ]; then printf '%s\n\nWould open this as an issue in %s (private repositories only): deploys handover --issue %s --yes\n' "$text" "$issue" "$issue"; return 0; fi
+    require_write "handover --issue"
+    command -v gh >/dev/null 2>&1 || die "handover --issue needs the GitHub CLI (gh) and its login"
+    [ "$(gh api "repos/$issue" --jq .private 2>/dev/null </dev/null)" = true ] || die "$issue is not a private repository this login can read: nothing was written."
+    gh api -X POST "repos/$issue/issues" -f "title=Handover $(date +%Y-%m-%d)" -f "body=$(printf '```\n%s\n```' "$text" | af_mask)" --jq .html_url 2>/dev/null </dev/null || die "GitHub did not open the issue in $issue."
+    return 0
+  fi
   jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   win="$(window_json 2>/dev/null)"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$win" || win='{}'
   if [ "$(jq -r '.configured // false' <<<"$win")" = true ]; then
