@@ -228,7 +228,7 @@ expect "repos: yours and your organisations', not archived, no odd names" "$(d r
 cp "$tmp/bin/gh" "$tmp/gh.ok"
 printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/gh"
 rc=0; out="$(d repos --json 2>"$tmp/repos.err")" || rc=$?
-expect "repos: GitHub not read: an error, not an empty list" "$rc:$out:$(grep -c 'could not be asked' "$tmp/repos.err")" "1::1"
+expect "repos: GitHub not read: an error, not an empty list" "$rc:$(jq -r 'type' <<<"$out"):$(grep -c 'could not be asked' <<<"$out")" "1:object:1"
 sed 's/"repo list acme /"repo list nobody /' "$tmp/gh.ok" > "$tmp/bin/gh"
 out="$(d repos --json 2>"$tmp/repos.err")"
 expect "repos: an organisation not read: the rest, and it is said" "$out:$(grep -c 'repos of acme: the list is incomplete' "$tmp/repos.err")" '["me/app"]:1'
