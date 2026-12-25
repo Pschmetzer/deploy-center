@@ -128,17 +128,16 @@ budget_spent() {
     || echo '{"spentUsd":null,"why":"Vercel billing could not be read"}'
 }
 
-# The limit that holds: budget.json of this Mac and "budget" of deploy-center.json, the lower one, strict when either is.
-# {monthlyUsd, strict, from}, or null without both. from: budget.json, or the shared file.
+# The limit to compare with: budget.json of this Mac, else "budget" of deploy-center.json, which only informs (budget_check
+# warns and never stops). {monthlyUsd, strict, from}, or null without both. from: budget.json, or the shared file.
 budget_limit() {
   local b=null t=null
   if [ -f "$BUDGET" ]; then
     b="$(jq -c '{monthlyUsd:(.monthlyUsd | numbers), strict:(.strict // false), from:"budget.json"}' "$BUDGET" 2>/dev/null)" && [ -n "$b" ] \
       || die "$BUDGET could not be read (not JSON): it holds {\"monthlyUsd\": 50}; fix it or set the budget again (deploys budget set 50)."
   fi
-  if declare -F team_effective >/dev/null; then t="$(team_effective 2>/dev/null | jq -c '.budget // null | if . then .value + {from} else null end' 2>/dev/null)" && [ -n "$t" ] || t=null; fi
-  jq -nc --argjson b "$b" --argjson t "$t" 'if $b == null then $t elif $t == null then $b
-    else (if $t.monthlyUsd < $b.monthlyUsd then $t else $b end) + {strict:($b.strict or $t.strict)} end'
+  if declare -F team_effective >/dev/null; then t="$(team_effective 2>/dev/null | jq -c '.budget // null | if . then {monthlyUsd:.value.monthlyUsd, strict:false, from} else null end' 2>/dev/null)" && [ -n "$t" ] || t=null; fi
+  if [ "$b" != null ]; then echo "$b"; else echo "$t"; fi
 }
 
 # The budget as plan and deploy-changed see it: null without one (budget_limit).
@@ -190,6 +189,8 @@ budget_check() {  # budget_check <preview rows JSON>
     return 0
   fi
   if [ "$(echo "$b" | jq -r .over)" = true ]; then
+    # The shared number is for information: only this Mac's own budget stops a run.
+    if [ ! -f "$BUDGET" ]; then echo "Warning: over the team's budget: $(echo "$b" | jq -r '"$\(.spentUsd) spent this month + ≈ $\(.addUsd) for this run > $\(.monthlyUsd) (\(.from))"')." >&2; return 0; fi
     budget_over="$(echo "$b" | jq -r '"over budget: $\(.spentUsd) spent + ≈ $\(.addUsd) of $\(.monthlyUsd)"')"
     [ "${forced:-0}" = 1 ] || die "Over budget: $(echo "$b" | jq -r '"$\(.spentUsd) spent this month + ≈ $\(.addUsd) for this run > $\(.monthlyUsd)"'). To deploy anyway: --force \"why\""
   fi

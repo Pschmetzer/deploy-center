@@ -603,9 +603,9 @@ These keys change the approvals instead:
 Two are only for people: `escalation: ["team-web", "platform"]` (who to call, in order) and `sbomUrl` (where the
 software bill of materials is). `deploys changes <project>` shows the escalation chain with the history.
 
-`budget: {"monthlyUsd": 50, "strict": true}` (at the top only) is the monthly limit of Vercel build charges for every Mac that
-reads the file: `deploy-changed --yes` stops before going over it, as with `deploys budget set`. With several files the lowest
-counts, and a Mac can only set a lower one of its own. The app's own budget field shows this Mac's number.
+`budget: {"monthlyUsd": 50}` (at the top only) is the team's monthly amount of Vercel build charges: `deploys budget` and the
+plan compare with it and `deploy-changed` warns over it. It stops nothing. A Mac with a budget of its own (`deploys budget set`)
+uses that one, which does stop `deploy-changed --yes`. With several files the lowest counts.
 
 Before you commit the file: `deploys team validate deploy-center.json`. An unknown key is a problem there; the app and
 `deploys` ignore it, so a newer file does not lock an older copy out, while `version` is the switch for a rule that must

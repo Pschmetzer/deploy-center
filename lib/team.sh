@@ -237,10 +237,9 @@ def common($at):
     pol($at);
 if type != "object" then "the file must be a JSON object" else
   unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities","budget"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
-  # budget: the shared monthly limit of Vercel build charges (lib/plan.sh); the budget.json of a Mac can only be lower.
-  (select(has("budget")) | .budget | if type != "object" then "budget: must be an object" else unknown(["monthlyUsd","strict"]; "budget."),
-     (select((.monthlyUsd | type == "number" and . > 0) | not) | "budget.monthlyUsd: needed, dollars a month above 0"),
-     (select(has("strict")) | select(.strict | type != "boolean") | "budget.strict: true or false") end),
+  # budget: the shared monthly amount of Vercel build charges to compare with (lib/plan.sh); it warns and stops nothing.
+  (select(has("budget")) | .budget | if type != "object" then "budget: must be an object" else unknown(["monthlyUsd"]; "budget."),
+     (select((.monthlyUsd | type == "number" and . > 0) | not) | "budget.monthlyUsd: needed, dollars a month above 0") end),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   # approverGroups: {"dev": ["login", …], "ops": […]}, logins only (a GitHub team is not read here).
   (select(has("approverGroups")) | .approverGroups | if type != "object" then "approverGroups: must be an object" else to_entries[] | .key as $g | .value
@@ -446,9 +445,9 @@ def resolve($n):
               else {value:false, from:"default", source:null} end),
    viewerIn:[$names[] as $n | fileof($n) | select(. != null and viewer_by) | $n],
    observers:{value:($obs | keys), from:$obs},
-   # The lowest limit of the files; strict when one of them is.
+   # The lowest amount of the files.
    budget:([cf[] | {b:.config.budget, from:src} | select((.b | type) == "object" and (.b.monthlyUsd | type) == "number" and .b.monthlyUsd > 0)]
-     | if length == 0 then null else {value:{monthlyUsd:(map(.b.monthlyUsd) | min), strict:any(.[]; .b.strict == true)}, from:(min_by(.b.monthlyUsd).from)} end),
+     | if length == 0 then null else {value:{monthlyUsd:(map(.b.monthlyUsd) | min)}, from:(min_by(.b.monthlyUsd).from)} end),
    groups:(reduce ((cf[] as $f | ($f.config.groups // {}) | to_entries[] | {k:.key, v:.value, from:($f | src)}),
                    (($ov.groups // {}) | to_entries[] | {k:.key, v:.value, from:"overrides.json"})) as $g
              ({}; .[$g.k] = {value:$g.v, from:$g.from})),

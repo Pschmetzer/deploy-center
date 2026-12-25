@@ -619,9 +619,9 @@ Diese Schlüssel ändern stattdessen die Freigaben:
 Zwei sind nur für Menschen: `escalation: ["team-web", "platform"]` (wen man anruft, der Reihe nach) und `sbomUrl` (wo
 die Software-Stückliste liegt). `deploys changes <projekt>` zeigt die Eskalationskette mit dem Verlauf.
 
-`budget: {"monthlyUsd": 50, "strict": true}` (nur oben) ist die Monatsgrenze der Vercel-Build-Kosten für jeden Mac, der die Datei
-liest: `deploy-changed --yes` hält davor an, wie mit `deploys budget set`. Bei mehreren Dateien zählt die niedrigste, und ein Mac
-kann sich nur eine niedrigere geben. Das Budget-Feld der App zeigt die Zahl dieses Macs.
+`budget: {"monthlyUsd": 50}` (nur oben) ist der Monatsbetrag des Teams für Vercel-Build-Kosten: `deploys budget` und der Plan
+vergleichen damit, und `deploy-changed` warnt darüber. Er hält nichts an. Ein Mac mit eigenem Budget (`deploys budget set`)
+nimmt dieses, und das stoppt `deploy-changed --yes`. Bei mehreren Dateien zählt der niedrigste.
 
 Vor dem Commit: `deploys team validate deploy-center.json`. Ein unbekannter Schlüssel ist dort ein Fehler; App und
 `deploys` ignorieren ihn, damit eine neuere Datei eine ältere Kopie nicht aussperrt, während `version` der Schalter für
