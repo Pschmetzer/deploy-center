@@ -89,7 +89,7 @@ costs_builds() {
   printf '%s' "$rows" | jq -sc --argjson c "$complete" '{complete:$c, builds:.}'
 }
 # deploys costs: the days of cost_day, summed. $bc (costs_builds), $from, $off and $want come from the caller.
-COSTS_JQ='sort_by(.day) | {currency:"USD", offDay:(if $off == "" then null else $off end), buildsComplete:$bc.complete,
+COSTS_JQ='sort_by(.day) | {currency:([.[].currency // empty] | unique | if length == 1 then .[0] else "USD" end), offDay:(if $off == "" then null else $off end), buildsComplete:$bc.complete,
   days:map({day, total, build}),
   # Days whose charges could not be read (left out of days and months, not counted as $0).
   missingDays:($want - length),
@@ -117,6 +117,7 @@ COSTS_TEXT='def usd: . * 100 | round / 100 | tostring | "$" + .;
   (.days[] | "\(.day)  \(.total | usd | .[0:9] + (" " * (9 - (.[0:9] | length))))  \(.build | usd)"),
   "",
   (.months[] | "\(.month): \(.total | usd) in all, \(.build | usd) builds (\(.days) days read)"),
+  (if (.currency // "USD") != "USD" then "The amounts are in \(.currency), as Vercel bills them; the $ stands for that." else empty end),
   (if .missingDays > 0 then "\(.missingDays) days could not be read and are left out." else empty end),
   (if (.services // [] | length) > 0 then "", "By kind of service:", (.services[] | "  \(.name): \(.cost | usd)") else empty end),
   (if (.newServices // [] | length) > 0 then "New in these days (not billed earlier): \(.newServices | join(", "))" else empty end),

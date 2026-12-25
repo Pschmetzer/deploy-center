@@ -2072,7 +2072,7 @@ expect "CLI-039: observer mode refuses every write command, nothing written" "${
 m39=""; echo '{"deny":[{"from":"00:00","to":"24:00","reason":"closed for the matrix"}]}' > "$e2e/config/window.json"
 for c in "deploy web" "vercel deploy web" "vercel deploy-json web" "render deploy api" "render deploy-json api" "deploy-changed --yes"; do
   fresh
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   rc="$(run "$O" "$E" $c)"
   if [ "$rc" = 0 ] || [ "$(writes)" != 0 ]; then m39="$m39 [$c: rc=$rc writes=$(writes)]"; fi
 done
@@ -2113,7 +2113,7 @@ expect "CLI-039: a real start is counted as a write" "$(run "$O" "$E" deploy web
 m39=""; echo '{"deny":[{"from":"00:00","to":"24:00","reason":"closed for the matrix"}]}' > "$e2e/config/window.json"
 for c in "deploy web" "vercel deploy web" "render deploy api" "deploy-changed --yes"; do
   fresh
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   run "$O" "$E" $c >/dev/null; grep -q 'closed for the matrix' "$E" || m39="$m39 [$c]"
 done
 expect "CLI-039: each closed-window refusal names the window" "${m39:-none}" "none"

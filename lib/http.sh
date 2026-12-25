@@ -143,7 +143,7 @@ http_call() {
   qf="$(printf '%q ' "$err" ${bodyf:+"$bodyf"} ${own:+"$hdr"})"
   # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f $qf; exit 130" INT
-  # shellcheck disable=SC2064
+  # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f $qf; exit 143" TERM
   t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-120}"
   local trace="${DEPLOYS_HTTP_TRACE:-}" wfmt='\n%{http_code}' ttot=0

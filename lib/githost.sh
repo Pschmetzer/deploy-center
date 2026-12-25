@@ -215,7 +215,7 @@ GITLAB_JQ='def gldate: (. // null) | if . == null then null else sub("\\.[0-9]+"
   def landed($cm; $head; id; up): ($cm | map({key: id, value: .}) | from_entries) as $by
     | def go: ($by[up // ""]) as $p | if $p then ($p | go) else . end;
       if $head == null or ($head | up) == null then null else ($head | go) end;'
-# shellcheck disable=SC2090
+# shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export GITLAB_JQ
 
 # The file name for a key like group/app@ref, the same as deploys' cache_name (used when it

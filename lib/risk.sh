@@ -75,7 +75,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
 # The deploy commands go into the program as a jq string (backslashes and quotes escaped), once at load.
 _risk_re="$(printf '%s' "$WORKFLOW_DEPLOY_RE" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 RISK_DEF="${RISK_DEF%%__DEPLOY_RE__*}${_risk_re}${RISK_DEF#*__DEPLOY_RE__}"; unset _risk_re
-# shellcheck disable=SC2090
+# shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export RISK_DEF
 
 # hooks.d: executable files named pre-deploy*, post-deploy* or on-failure* in $CONFIG_DIR/hooks.d, run around a start with

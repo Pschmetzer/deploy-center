@@ -158,10 +158,10 @@ printf '#!/bin/bash\necho hello\n' > "$tmp/tb/hello"; chmod +x "$tmp/tb/hello"
 # shellcheck disable=SC2123  # a PATH without perl is the point
 expect "with_timeout: no perl, timeout is used" "$( (PATH="$tmp/tb"; with_timeout 5 hello) )" "timeout 5 hello"
 rm "$tmp/tb/timeout"; printf '#!/bin/bash\necho "gtimeout $*"\n' > "$tmp/tb/gtimeout"; chmod +x "$tmp/tb/gtimeout"
-# shellcheck disable=SC2123
+# shellcheck disable=SC2123  # a PATH without perl is the point
 expect "with_timeout: no perl and no timeout, gtimeout is used" "$( (PATH="$tmp/tb"; with_timeout 5 hello) )" "gtimeout 5 hello"
 rm "$tmp/tb/gtimeout"
-# shellcheck disable=SC2123
+# shellcheck disable=SC2123  # a PATH without perl is the point
 expect "with_timeout: none of them, the command runs as it is" "$( (PATH="$tmp/tb"; with_timeout 5 hello) )" "hello"
 
 # --- terminal escapes in a log never reach a terminal ---

@@ -305,6 +305,8 @@ deploys way-back <project> [--offline] [--json]   # after a bad deploy: go back 
 deploys suggest-checks [<dir>] [--max 8] [--save <platform:project>] [--json]   # paths and texts to check after a deploy, read from the routes in the code; --save keeps the health route for `verify`
 deploys off-check [--repo <owner/repo>]... [--exit-zero] [--json]   # before auto-deploy goes off: is the host's own check required on the branch, so that no pull request could be merged any more (exit 1)
 deploys unsigned <project> [--json]   # the waiting commits GitHub does not show as verified (exit 1: some, 3: not all read); a gate for a pre-deploy hook
+deploys site-regress [<project>...] [--accept] [--max 60] [--json]   # what got worse on the production sites since last time: links that broke, security headers that disappeared (exit 1); --accept takes the present state as the one to compare with
+deploys all-clear [--notify] [--json]   # did anything build by itself in the last 7 days? also says when nothing did (and on how many days it looked); --notify: a notice once a week, at once when something did (exit 1)
 deploys rhythm [--days 30] [--at 18] [--project <p>] [--json]   # what deploying daily, every 2 days, Mon and Thu or weekly would have cost with the pushes of the last days, and how long a change would have waited (an estimate, as `simulate`)
 deploys currency set EUR | [--json] | <usd> | costs [days] | off   # dollar amounts in your currency at the ECB's daily rate, the day of the rate shown; `costs` lists build charges per project in both
 deploys build-steps <vercel project> [--id <deployment>] | --file <log>|- [--json]   # how long clone, install, build and upload of a build took, from its log, the longest marked

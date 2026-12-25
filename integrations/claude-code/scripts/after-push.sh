@@ -90,7 +90,7 @@ toks=()
 while IFS= read -r t; do toks+=("$t"); done < <(printf '%s\n' "$words" | xargs -n1 printf '%s\n' 2>/dev/null)
 if [ "${#toks[@]}" -eq 0 ]; then
   set -f   # split the command into words on purpose, without expanding globs
-  # shellcheck disable=SC2206
+  # shellcheck disable=SC2206  # split into words on purpose
   toks=($words)
   set +f
 fi

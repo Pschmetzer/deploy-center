@@ -25,7 +25,7 @@ deploys_call() {
   esac
   for sep in '&&' '||' ';' '|' $'\n'; do words="${words//"$sep"/ ; }"; done
   set -f   # split into words on purpose, without expanding globs
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # split into words on purpose
   set -- $words
   set +f
   # A dry run is the one thing that makes the gate stay quiet, so only a real `--dry-run` or `-n` word counts:

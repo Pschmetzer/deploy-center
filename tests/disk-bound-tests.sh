@@ -89,7 +89,7 @@ expect "hf-old: the old revision and its blob" "$(disk_hf_old_paths "$hf" | sed 
 real_find="$(command -v find)"
 for what in incomplete refs snapshots; do
   mkdir -p "$tmp/part-$what"
-  # shellcheck disable=SC2016
+  # shellcheck disable=SC2016  # the $ belong to the script this writes
   printf '#!/bin/bash\ncase "$*" in *%s*) exec sleep 30 ;; esac\nexec "%s" "$@"\n' "$what" "$real_find" > "$tmp/part-$what/find"; chmod +x "$tmp/part-$what/find"
   expect "hf-old: the search for $what hangs, nothing goes" "$(PATH="$tmp/part-$what:$PATH" disk_hf_old_paths "$hf")" ""
 done
