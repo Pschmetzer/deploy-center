@@ -67,8 +67,15 @@ enum CostExtras {
         return ((d + 1)...daysInMonth).map { today.prefix(8) + String(format: "%02d", $0) }.map(String.init)
     }
 
-    static func whyPrompt(_ projects: [(name: String, build: Double, builds: Int?)]) -> String {
+    /// Did the last week cost more than the one before? The same line as the ↑ beside the sum (above +5 %). Pure.
+    static func costsRose(_ trend: Double?) -> Bool { trend.map { CostInsights.arrow($0) == "↑" } ?? false }
+
+    static func whyPrompt(_ projects: [(name: String, build: Double, builds: Int?)], rose: Bool) -> String {
         let lines = projects.map { "- \($0.name): $\(String(format: "%.2f", $0.build))" + ($0.builds.map { ", \($0) builds" } ?? "") }.joined(separator: "\n")
+        guard rose else {
+            return L("Where does the money of my Vercel builds go? The most expensive projects of the last days:\n\(lines)\nLook at their recent commits (git log in the local checkouts or gh) and tell me what they cost this much for and what to change.",
+                     "Wofür geht das Geld meiner Vercel-Builds drauf? Die teuersten Projekte der letzten Tage:\n\(lines)\nSieh dir ihre letzten Commits an (git log in den lokalen Checkouts oder gh) und sag mir, wofür sie so viel kosten und was zu ändern ist.")
+        }
         return L("My Vercel build costs went up. The most expensive projects of the last days:\n\(lines)\nLook at their recent commits (git log in the local checkouts or gh) and tell me why they cost more and what to change.",
                  "Meine Vercel-Build-Kosten sind gestiegen. Die teuersten Projekte der letzten Tage:\n\(lines)\nSieh dir ihre letzten Commits an (git log in den lokalen Checkouts oder gh) und sag mir, warum sie teurer sind und was zu ändern ist.")
     }
