@@ -722,7 +722,8 @@ Eine Agentur hält mehrere Kunden mit dem auseinander, was schon da ist, und das
   lässt ihn weg). Das ist auch der Bildschirm für einen Kundentermin: nichts von einem anderen Kunden ist zu sehen. Ein
   Kunde kann Face ID verlangen, bevor seine Projekte erscheinen (seine Zeile gedrückt halten). Die Zeile warnt, wenn
   derselbe Projektname bei zwei Kunden vorkommt. Solange Namen verborgen sind, ist auch die Zeile verborgen.
-- **Kosten und Berichte.** `deploys cost-centers` teilt Vercels Build-Kosten nach Kunden (bei Render die Deploys). Der
+- **Kosten und Berichte.** `deploys cost-centers` teilt Vercels Build-Kosten nach Kunden (bei Render die Deploys);
+  [`deploys clients`](SAVINGS.de.md#kunden-einer-agentur) ergänzt Aufschlag, vereinbarte Deploys und einen Monatsbericht. Der
   Code der App kann einen Bericht nur über die Deploys eines Kunden bauen (`ios/App/Tenants.swift`), aber noch bietet
   ihn kein Bildschirm an.
 - **Freeze und Freigaben je Kunde.** Das Repo jedes Kunden hat seine eigene `deploy-center.json`: `freeze`, `window` und
