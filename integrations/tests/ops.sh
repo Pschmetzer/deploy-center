@@ -329,6 +329,17 @@ expect "scheduler: the second every-job follows a minute later" "$(grep -c '^sta
 expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs docker/jobs.example.conf --check >/dev/null 2>&1; echo $?)" 0
 echo 'every 08m report' > "$tmp/zero.conf"
 expect "scheduler: every 08m is eight minutes, not a bad octal number" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check 2>&1 | grep -c 'too great'; DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check >/dev/null 2>&1; echo $?)" $'0\n0'
+# Two jobs at once (the default): a slow one does not hold up the next; with one place it does.
+cat > "$tmp/bin/deploys-slow" <<'D'
+#!/bin/bash
+echo "start $1" >> "$SLOWLOG"; [ "$1" != changed ] || sleep 2; echo "end $1" >> "$SLOWLOG"; [ "$1" != doctor ] || exit 3
+D
+chmod +x "$tmp/bin/deploys-slow"; printf 'every 1h deploys changed --json\nevery 1h deploys plan\nevery 1h deploys doctor\n' > "$tmp/par.conf"
+par() { : > "$tmp/slow$1.log"; SLOWLOG="$tmp/slow$1.log" DEPLOYS="$tmp/bin/deploys-slow" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/par$1.hb" DEPLOYS_SCHEDULER_STAGGER=0 DEPLOYS_SCHEDULER_PARALLEL="$2" docker/scheduler.sh --jobs "$tmp/par.conf" --tick 1 --ticks 1 >/dev/null 2>&1; paste -sd, "$tmp/slow$1.log"; }
+par a "" > "$tmp/pa" & pa=$!; par b 1 > "$tmp/pb" & pb=$!; wait "$pa" "$pb"
+expect "scheduler: the others run while the first still does" "$(tr ',' '\n' < "$tmp/pa" | grep -c '^start'):$(sed 's/.*,//' "$tmp/pa")" "3:end changed"
+expect "scheduler: DEPLOYS_SCHEDULER_PARALLEL=1 runs them one after the other" "$(cat "$tmp/pb")" "start changed,end changed,start plan,end plan,start doctor,end doctor"
+expect "scheduler: jobs next to each other each leave their state" "$(jq -c '[.["1","2","3"].rc]' "$tmp/para.hb.jobs.json")" "[0,0,3]"
 # docker stop: a TERM while the scheduler waits for its next look ends it at once, not after the tick.
 rm -f "$tmp/stop.hb"
 DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/stop.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --tick 37 >"$tmp/stop.out" 2>&1 & sp=$!

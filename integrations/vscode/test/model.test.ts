@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { safeExternalUrl, age, costLine, describe, mergeProjects, parseArray, platformLabel, statusText, summarize, followStep } from "../src/model";
+import { backendsFirst, safeExternalUrl, age, costLine, describe, mergeProjects, parseArray, platformLabel, statusText, summarize, followStep } from "../src/model";
 
 test("parseArray keeps an array, refuses anything else", () => {
   assert.deepEqual(parseArray('[{"a":1}]'), [{ a: 1 }]);
@@ -145,4 +145,11 @@ test("safeExternalUrl: https and local http only", () => {
     assert.equal(safeExternalUrl(bad), null, String(bad));
   }
   assert.equal(safeExternalUrl("https://a.test/" + "x".repeat(3000)), null);
+});
+
+test("backendsFirst: a Vercel project waits for the other hosts of its repo, the rest keeps its order", () => {
+  const p = (platform: string, name: string, repo: string | null) => ({ platform, name, repo });
+  const list = [p("vercel", "web", "me/app"), p("vercel", "blog", "me/blog"), p("render", "api", "me/app"), p("vercel", "loose", null), p("netlify", "docs", "me/docs")];
+  assert.deepEqual(backendsFirst(list).map((x) => x.name), ["blog", "api", "loose", "docs", "web"]);
+  assert.equal(list[0].name, "web");
 });

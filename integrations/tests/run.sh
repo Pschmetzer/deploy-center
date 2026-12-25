@@ -994,6 +994,21 @@ expect "alfred error: a log that cannot be read fails" "$(alfred/deploys-error.s
 expect "alfred error: only a project name" "$(alfred/deploys-error.sh 'error a;b' 2>&1; echo "rc=$?")" $'Not a project: error a;b\nrc=1'
 expect "alfred: an ignored or snoozed project (left out of changed) is not called waiting" "$(FAKE_NOTHING=1 alfred/deploys-filter.sh | jq -c '[.items[] | select(.subtitle | startswith("Changes waiting")) | .title]')" '[]'
 expect "alfred: waiting comes from changed, building and failed without GitHub calls" "$(FAKE_MCP_CALLS="$tmp/af.log" alfred/deploys-filter.sh >/dev/null; sort "$tmp/af.log" | tr '\n' ',')" 'changed --json,status --json --no-github,'
+# The contract of the stand-ins: what they answer to `changed` and `status` has only fields and types the real CLI has
+# (docs/schema, which tests/json-schema-tests.sh holds against the real answers). Fields may be missing.
+contract() {  # contract <name> <stand-in>
+  local c sc out words
+  for c in "changed --json" "status --json --no-github"; do
+    case "$c" in status*) sc=status ;; *) sc=projects ;; esac
+    # The command is two or three words.
+    IFS=" " read -r -a words <<<"$c"; "$2" "${words[@]}" > "$tmp/contract.json" 2>/dev/null
+    out="$(python3 -I ../scripts/check-schema.py --named --partial --schema "../docs/schema/$sc.schema.json" "$tmp/contract.json" 2>&1)" \
+      && ok "contract: the stand-in of $1 answers \"$c\" as the CLI does" || fail "contract: the stand-in of $1 answers \"$c\" as the CLI does" "$out"
+  done
+}
+contract "MCP, Alfred and the scripts" "$tmp/bin/deploys"; contract "VS Code" vscode/test/fixtures/deploys; contract "the terminal picker" "$fz/deploys"
+printf '#!/bin/bash\necho '"'"'[{"platform":"vercel","name":"a","madeUp":1}]'"'"'\n' > "$tmp/odd-deploys"; chmod +x "$tmp/odd-deploys"
+contains "contract: a field the CLI does not have is found" "$(contract odd "$tmp/odd-deploys")" "madeUp"
 ap="$(alfred/deploys-plan.sh)"
 expect "alfred plan: the sum first, then every project" "$(jq -c '[.items[].title]' <<<"$ap")" '["2 builds, about $1.20","app-web","api","site"]'
 expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<<"$ap")" "Would not start · vercel"

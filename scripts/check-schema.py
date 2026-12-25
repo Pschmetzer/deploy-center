@@ -4,6 +4,7 @@
     python3 -I scripts/check-schema.py [--schema docs/deploy-center.schema.json] file.json [file.json ...]
     python3 -I scripts/check-schema.py --examples        every examples/**/deploy-center*.json
     python3 -I scripts/check-schema.py --named --schema docs/schema/status.schema.json out.json   also: every field is in the schema
+    python3 -I scripts/check-schema.py --named --partial --schema … out.json   a stand-in: fields may be missing, none may be made up
 
 Understands the keywords the schema uses: type, enum, const, properties, additionalProperties, required, items, minItems,
 uniqueItems, minLength, maxLength, minimum, maximum, pattern, propertyNames, oneOf and $ref to #/$defs/<name>. A keyword it does not
@@ -18,6 +19,7 @@ from pathlib import Path
 KNOWN = {"$schema", "$id", "$defs", "$ref", "title", "description", "type", "enum", "const", "properties", "additionalProperties", "required",
          "items", "minItems", "uniqueItems", "minLength", "maxLength", "minimum", "maximum", "pattern", "propertyNames", "oneOf", "default",
          "examples", "format"}
+PARTIAL = False  # --partial: a missing field is fine (a stand-in answers with the fields its test needs)
 NAMED = False  # --named: a field the schema does not name is an error (the answers of the CLI, where a reader ignores new ones)
 TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
 
@@ -77,7 +79,7 @@ def check(value, schema, root, path, errors):
                 check(v, schema["items"], root, f"{path}[{i}]", errors)
     if isinstance(value, dict):
         props = schema.get("properties", {})
-        for name in schema.get("required", []):
+        for name in [] if PARTIAL else schema.get("required", []):
             if name not in value:
                 errors.append(f"{path}: \"{name}\" is missing")
         if "propertyNames" in schema:
@@ -105,10 +107,11 @@ def main(argv=None):
     ap.add_argument("--schema", default="docs/deploy-center.schema.json")
     ap.add_argument("--examples", action="store_true", help="every examples/**/deploy-center*.json")
     ap.add_argument("--named", action="store_true", help="a field the schema does not name is an error")
+    ap.add_argument("--partial", action="store_true", help="a missing required field is no error (the stand-ins of the tests)")
     ap.add_argument("files", nargs="*")
     a = ap.parse_args(argv)
-    global NAMED
-    NAMED = a.named
+    global NAMED, PARTIAL
+    NAMED, PARTIAL = a.named, a.partial
     files = list(a.files)
     if a.examples:
         files += sorted(str(p) for p in Path("examples").rglob("deploy-center*.json"))

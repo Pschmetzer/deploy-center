@@ -166,6 +166,15 @@ export function summarize(projects: Project[]): Summary {
 }
 
 /** The status bar text: "⏳ 7 commits waiting" (the project count when a commit count is not known for all), and building / failed when there are any. */
+/**
+ * The order in which several projects are started: a Vercel project whose repo also has a project on another host in
+ * the list comes last, so the backend starts first. The same rule as `deploys deploy-changed`; otherwise as given.
+ */
+export function backendsFirst<T extends Pick<Project, "platform" | "repo">>(list: T[]): T[] {
+  const late = (p: T): number => Number(p.platform === "vercel" && !!p.repo && list.some((o) => o.platform !== "vercel" && o.repo === p.repo));
+  return [...list].sort((a, b) => late(a) - late(b));
+}
+
 export function statusText(s: Summary): string {
   const parts: string[] = [];
   if (s.failed) parts.push(t("$(error) {0} failed", s.failed));

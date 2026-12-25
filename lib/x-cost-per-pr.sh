@@ -1,15 +1,18 @@
 # shellcheck shell=bash
 # lib/x-cost-per-pr.sh — `deploys cost-per-pr`: what the builds behind each pull request cost.
 #
-#   deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--json]
+#   deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]
 #
 # A start that names its pull requests in the journal (`deploys shipped`) is followed by its result line with the
 # build seconds; those seconds (failed builds too: they cost the same) are split evenly over the pull requests it
 # took along, and priced with your price of a build minute (`deploys price`, DEPLOYS_<P>_USD_PER_MIN) where one is
 # set. Builds that name no pull request are counted apart. The dearest pull requests first (by minutes without a
-# price); --top shows that many (0: all). Reads only. Sourced by deploys; uses journal_file, sv_rate, die_usage, json,
+# price); --top shows that many (0: all). --by-author asks GitHub who wrote each of them (kept for a week by gh) and adds
+# the sums for agents and for people: an agent is a bot account, a login, a co-author, a label or a branch of the lists
+# DEPLOYS_AGENT_AUTHORS, DEPLOYS_AGENT_LABELS and DEPLOYS_AGENT_BRANCHES (the rules of integrations/digest/classify.sh,
+# compared by tests/x/cost-per-pr.sh). A pull request GitHub does not show counts as unknown. Reads only. Sourced by deploys; uses journal_file, sv_rate, die_usage, json,
 # load_savings, DEPLOYS_NOW (tests).
-# x-command: cost-per-pr | build minutes and cost behind each pull request, the dearest first, from the journal | deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--json]
+# x-command: cost-per-pr | build minutes and cost behind each pull request, the dearest first, from the journal | deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]
 
 # cpp_from <now> <days> <project> <rates JSON {"vercel": usd/min}> <top>: stdin is the journal. Pure.
 cpp_from() {
@@ -46,6 +49,56 @@ cpp_from() {
        list: (if $top > 0 then $prs[0:$top] else $prs end)}'
 }
 
+# Who counts as an agent: the same defaults as integrations/digest/classify.sh.
+CPP_AGENT_AUTHORS='*[bot] claude claude-code cursor cursoragent cursor-agent devin devin-ai-integration codex chatgpt-codex-connector copilot copilot-swe-agent *@anthropic.com claude?opus* claude?sonnet* claude?haiku* *copilot*@users.noreply.github.com cursoragent@cursor.com aider aider-chat openhands openhands-agent sweep-ai gemini-code-assist google-labs-jules amazon-q-developer amazonq codegen-sh factory-droid'
+CPP_AGENT_LABELS='agent ai-generated ai claude codex cursor devin copilot'
+CPP_AGENT_BRANCHES='claude/ cursor/ codex/ copilot/ devin/'
+cpp_list() { printf '%s' "$1" | tr ',' ' ' | jq -Rsc 'ascii_downcase | [splits("[[:space:]]+") | select(length > 0)]'; }
+
+# cpp_kind <authors> <labels> <branches> (JSON lists): stdin is {pr: <pull request>, commits: [<commit>]} as GitHub
+# answers; prints agent or human. Pure.
+cpp_kind() {
+  jq -r --argjson authors "$1" --argjson labels "$2" --argjson branches "$3" '
+    def glob_re: "^" + (gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; ".*") | gsub("\\?"; ".")) + "$";
+    ($authors | map(select(contains("@") | not) | glob_re)) as $names | ($authors | map(select(contains("@")) | glob_re)) as $emails
+    | def hit($res): (. // "" | ascii_downcase) as $l | $l != "" and any($res[]; . as $r | $l | test($r));
+    .pr as $pr | (.commits // []) as $c
+    | if ($pr.user.type == "Bot") or any($c[]; .author.type? == "Bot") then "agent"
+      elif ($pr.user.login | hit($names)) or any($c[]; .author.login? | hit($names)) then "agent"
+      elif any($c[] | .commit.message // "" | capture("(?im)^co-authored-by:[ \\t]*(?<n>[^<\\n]*?)[ \\t]*<(?<e>[^>\\n]*)>"; "g"); (.n | hit($names)) or (.e | hit($emails))) then "agent"
+      elif any(($pr.labels // [])[]; (.name // "" | ascii_downcase) as $x | $labels | index($x)) then "agent"
+      elif (($pr.head.ref // "" | ascii_downcase) as $b | any($branches[]; . as $x | $b | startswith($x))) then "agent"
+      else "human" end'
+}
+
+# cpp_authors <repo> <n>: "<repo>#<n><tab>agent|human|unknown". Runs in the parallel readers (xargs bash -c).
+cpp_authors() {
+  local pr c k="" repo="$1" n="$2"
+  if [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] && [[ "$n" =~ ^[0-9]+$ ]] \
+     && pr="$(gh api --cache 168h "repos/$repo/pulls/$n" 2>/dev/null </dev/null)" \
+     && c="$(gh api --cache 168h "repos/$repo/pulls/$n/commits?per_page=100" 2>/dev/null </dev/null)"; then
+    k="$(printf '%s\n%s' "$pr" "$c" | jq -cs '{pr: .[0], commits: .[1]}' 2>/dev/null | cpp_kind "$CPP_A" "$CPP_L" "$CPP_B" 2>/dev/null)" || k=""
+  fi
+  printf '%s#%s\t%s\n' "$repo" "$n" "${k:-unknown}"
+}
+
+# cpp_by_author <report with every pull request>: the same with author per pull request and byAuthor, the sums.
+cpp_by_author() {
+  local who
+  CPP_A="$(cpp_list "${DEPLOYS_AGENT_AUTHORS:-$CPP_AGENT_AUTHORS}")"; CPP_L="$(cpp_list "${DEPLOYS_AGENT_LABELS:-$CPP_AGENT_LABELS}")"
+  CPP_B="$(cpp_list "${DEPLOYS_AGENT_BRANCHES:-$CPP_AGENT_BRANCHES}")"
+  export CPP_A CPP_L CPP_B; export -f cpp_authors cpp_kind
+  who="$(jq -r '.list[] | "\(.repo) \(.number)"' <<<"$1" | xargs -P 6 -n 2 bash -c 'cpp_authors "$1" "$2"' _)" || true
+  jq -c --arg who "$who" '
+    def r2: . * 100 | round / 100;
+    ($who | split("\n") | map(split("\t") | select(length == 2) | {key: .[0], value: .[1]}) | from_entries) as $k
+    | .list |= map(. + {author: ($k["\(.repo)#\(.number)"] // "unknown")})
+    | .minutes as $all | .byAuthor = ([("agent", "human", "unknown") as $a | [.list[] | select(.author == $a)] | select(length > 0)
+        | {author: $a, pullRequests: length, minutes: (map(.minutes) | add | r2),
+           share: (if ($all // 0) > 0 then ((map(.minutes) | add) * 100 / $all | round) else null end),
+           usd: (if any(.usd == null) then null else (map(.usd) | add | r2) end)}])' <<<"$1"
+}
+
 cpp_print() {
   local w="$1" n; n="$(jq .pullRequests <<<"$w")"
   if [ "$n" = 0 ]; then
@@ -56,6 +109,7 @@ cpp_print() {
     def money: if . == null then "" else " · $\(. * 100 | round / 100)" end;
     "Builds behind \(.pullRequests) pull request\(if .pullRequests == 1 then "" else "s" end), \(if .days == 1 then "last day" else "last \(.days) days" end): \(.minutes) min\(.usd | money)",
     "  per pull request: \(.perPullRequest.minutes) min\(.perPullRequest.usd | money)",
+    ((.byAuthor // [])[] | "  \({agent: "by agents", human: "by people", unknown: "author unknown"}[.author]): \(.pullRequests) pull request\(if .pullRequests == 1 then "" else "s" end), \(.minutes) min\(if .share == null then "" else " (\(.share)%)" end)\(.usd | money)"),
     (if .withoutPullRequest.builds > 0 then "  builds that name no pull request: \(.withoutPullRequest.builds), \(.withoutPullRequest.minutes) min" else empty end),
     "",
     (.list[] | "  \(.repo)#\(.number)  \(.minutes) min\(.usd | money)  \(.builds) build\(if .builds == 1 then "" else "s" end)\(if .failedBuilds > 0 then " (\(.failedBuilds) failed)" else "" end)  \(.title)"),
@@ -63,12 +117,13 @@ cpp_print() {
 }
 
 x_cost_per_pr_main() {
-  local days=30 p="" top=10 jf now rates="{}" pl r w usage="Usage: deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--json]"
+  local days=30 p="" top=10 by=0 jf now rates="{}" pl r w usage="Usage: deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] || die_usage "--days takes a number of days (1 or more)"; shift ;;
       --project|-p) p="${2:-}"; [ -n "$p" ] || die_usage "--project takes a project name"; shift ;;
       --top) top="${2:-}"; [[ "$top" =~ ^[0-9]+$ ]] || die_usage "--top takes a number (0: all)"; shift ;;
+      --by-author) by=1 ;;
       -h|--help) echo "$usage"; return 0 ;;
       *) die_usage "Unknown option $1. $usage" ;;
     esac
@@ -84,8 +139,13 @@ x_cost_per_pr_main() {
   fi
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   jf="$(journal_all_file)"
-  w="$( { [ ! -s "$jf" ] || cat "$jf"; } | cpp_from "$now" "$days" "$p" "$rates" "$top")" || w=""
+  w="$( { [ ! -s "$jf" ] || cat "$jf"; } | cpp_from "$now" "$days" "$p" "$rates" "$([ "$by" = 1 ] && echo 0 || echo "$top")")" || w=""
   [ -n "$w" ] || die "Could not read the journal $jf."
+  if [ "$by" = 1 ]; then
+    command -v gh >/dev/null 2>&1 || die "--by-author asks GitHub who wrote each pull request: gh is missing (brew install gh)."
+    w="$(cpp_by_author "$w" | jq -c --argjson top "$top" 'if $top > 0 then .list |= .[0:$top] else . end')" || w=""
+    [ -n "$w" ] || die "Could not sum up the authors."
+  fi
   if [ "${json:-0}" = 1 ]; then echo "$w"; return 0; fi
   cpp_print "$w"
 }

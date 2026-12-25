@@ -35,6 +35,8 @@
 #      DEPLOYS_PING_URL       an https URL asked (GET) after each job that worked: a dead man's switch; after a job
 #                             that failed, <url>/fail (the Healthchecks.io convention)
 #      DEPLOYS_JOB_STATE      how each job did last ({rc, at, fails in a row}; default: the heartbeat file + .jobs.json)
+#      DEPLOYS_SCHEDULER_PARALLEL how many jobs may run at the same time (default 2), so a long status page check does not
+#                             hold up the others; 1: one after the other. The same job never runs twice at once.
 #      DEPLOYS_SCHEDULER_STAGGER  seconds between the first runs of the every-jobs after a start (default 60)
 #      SCHEDULER_NOW, SCHEDULER_STEP   a fixed clock and how far it moves per look (tests)
 set -eo pipefail   # no -u: bash 3.2 counts an empty array as unset
@@ -193,7 +195,8 @@ run_job() {  # run_job <index>
     esac
   fi
   if [ "$rc" = 0 ]; then echo "[$(stamp "$now")] job $((i + 1)) done"; else echo "[$(stamp "$now")] job $((i + 1)) failed (exit $rc); it runs again at its next time" >&2; fi
-  note_run "$i" "$rc"
+  # Next to others, the scheduler itself writes the state (reap): two writers would lose a line.
+  [ -n "${worker:-}" ] || note_run "$i" "$rc"
   return "$rc"
 }
 
@@ -202,7 +205,8 @@ run_job() {  # run_job <index>
 state="${DEPLOYS_JOB_STATE:-$hb.jobs.json}"
 note_run() {  # note_run <index> <rc>
   local t="$state.$$" cur
-  cur="$(cat "$state" 2>/dev/null)"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$cur" || cur='{}'
+  cur="$(cat "$state" 2>/dev/null)" || cur=""   # no file yet
+  jq -e 'type == "object"' >/dev/null 2>&1 <<<"$cur" || cur='{}'
   jq -c --arg k "$(($1 + 1))" --arg job "${cmds[$1]}" --argjson rc "$2" --argjson at "$now" \
     '.[$k] = {job: $job, rc: $rc, at: $at, fails: (if $rc == 0 then 0 else ((.[$k].fails // 0) + 1) end)}' <<<"$cur" > "$t" 2>/dev/null \
     && mv -f "$t" "$state" 2>/dev/null || rm -f "$t" 2>/dev/null || true
@@ -230,14 +234,38 @@ due() {  # due <index> <epoch> <hhmm> <weekday> <day>
 beat() { local t="$hb.$$.${2:-main}"; printf '%s\n' "$1" > "$t" 2>/dev/null && mv -f "$t" "$hb" 2>/dev/null || rm -f "$t" 2>/dev/null || true; }  # beat <epoch> [writer]
 
 # TERM or INT: the running job, the heartbeat ticker and a half-written output go; the exit status is the signal's (143, 130).
-cur_job="" cur_tmp="" hb_pid="" nap=""
+cur_job="" cur_tmp="" hb_pid="" nap="" worker=""
+running=()   # per job the pid of its run, while it runs next to others (start_job)
 # Children first: without `timeout` (which signals its group) a job's own child would live on.
 kill_tree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done; kill -TERM "$1" 2>/dev/null || true; }
 cleanup() {
+  local p
+  for p in "${running[@]}"; do [ -z "$p" ] || kill_tree "$p"; done
+  for p in "${running[@]}"; do [ -z "$p" ] || wait "$p" 2>/dev/null || true; done
+  running=()
   [ -z "$cur_job" ] || { kill_tree "$cur_job"; wait "$cur_job" 2>/dev/null || true; }
   [ -z "$cur_tmp" ] || rm -f "$cur_tmp"
   [ -z "$hb_pid" ] || kill "$hb_pid" 2>/dev/null || true
   [ -z "$nap" ] || kill "$nap" 2>/dev/null || true
+}
+# start_job <index>: the job next to the others, in a process of its own that takes its child and its temp file with it.
+start_job() {
+  ( worker=1 running=() hb_pid="" nap="" cur_job="" cur_tmp=""
+    trap 'cleanup; exit 143' TERM INT
+    run_job "$1" ) &
+  running[$1]=$!
+}
+# Jobs that ended: their result goes into the state. Sets busy, the number still running.
+reap() {
+  local i=0 rc
+  busy=0
+  while [ "$i" -lt "$n" ]; do
+    if [ -n "${running[$i]:-}" ]; then
+      if [ "${1:-}" != all ] && kill -0 "${running[$i]}" 2>/dev/null; then busy=$((busy + 1))
+      else rc=0; wait "${running[$i]}" || rc=$?; running[i]=""; note_run "$i" "$rc"; fi
+    fi
+    i=$((i + 1))
+  done
 }
 trap 'cleanup; exit 143' TERM
 trap 'cleanup; exit 130' INT
@@ -285,21 +313,28 @@ done
 if [ -z "$virtual" ]; then
   ( while :; do beat "$(date +%s)" ticker; sleep "$((tick > 30 ? 30 : (tick < 1 ? 1 : tick)))"; done ) & hb_pid=$!
 fi
+# With a fixed clock (tests) the jobs of a look run one after the other unless told otherwise.
+par="${DEPLOYS_SCHEDULER_PARALLEL:-}"; case "$par" in ''|*[!0-9]*) par=2; [ -z "$virtual" ] || par=1 ;; esac
+par=$((10#$par)); [ "$par" -ge 1 ] || par=1
 count=0
 while :; do
   now="$(clock)"
   beat "$now"
+  reap; held=0
   read -r hhmm wd day <<<"$(TZ="$tz" jq -nr --argjson t "$now" '$t | strflocaltime("%H%M %u %Y%m%d")')"
   i=0
   while [ "$i" -lt "$n" ]; do
-    if due "$i" "$now" "$((10#$hhmm))" "$wd" "$day"; then
+    if [ -z "${running[$i]:-}" ] && due "$i" "$now" "$((10#$hhmm))" "$wd" "$day"; then
+      # Every place taken: it stays due and is looked at again in a second.
+      if [ "$par" -gt 1 ] && [ "$busy" -ge "$par" ]; then held=1; i=$((i + 1)); continue; fi
       case "${kinds[$i]}" in every) lasts[i]="$now" ;; *) lasts[i]="$day"; save_lasts ;; esac
-      run_job "$i" || true
+      if [ "$par" -gt 1 ]; then start_job "$i"; busy=$((busy + 1)); else run_job "$i" || true; fi
     fi
     i=$((i + 1))
   done
+  if [ "$held" = 1 ]; then sleep 1 & nap=$!; wait "$nap" || true; nap=""; continue; fi
   count=$((count + 1))
-  [ "$ticks" = 0 ] || [ "$count" -lt "$ticks" ] || break
+  [ "$ticks" = 0 ] || [ "$count" -lt "$ticks" ] || { reap all; break; }
   if [ -n "$virtual" ]; then virtual=$((virtual + ${SCHEDULER_STEP:-$tick})); else
     # Waited for, not in the foreground: bash runs the TERM trap only after a foreground command ends, and a
     # tick of 30 s is longer than the 10 s `docker stop` gives.

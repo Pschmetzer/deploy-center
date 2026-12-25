@@ -1,0 +1,3 @@
+- `deploys cost-per-pr --by-author` sums the build minutes of pull requests written by agents and by people apart.
+- Docker cron image: two jobs may run at the same time, so a long status page check no longer delays the others (`DEPLOYS_SCHEDULER_PARALLEL`).
+- VS Code: "Deploy waiting projects of this repo" starts the backend before its Vercel frontend, like the CLI.
