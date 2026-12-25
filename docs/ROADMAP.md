@@ -1568,7 +1568,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskjunk.sh — Mail-Downloads wirken ohne Zugriffsrecht einfach leer (die CLI sagte es nur auf stderr; jetzt scheitert `disk clear mail-downloads` mit dem Grund, und die App zeigt ihn) [dc-task:1154881387]
 - [x] lib/diskjunk.sh — Per mv in den Papierkorb fehlt „Zurücklegen“ (schon da: jedes Verschieben steht in `trashed.jsonl`, `deploys disk putback` legt zurück; der Finder-Menüpunkt „Zurücklegen“ bleibt ohne Finder-Automation nicht möglich) [dc-task:2245351395]
 - [x] lib/diskidle.sh — Datumsendungen wie _20250101 zählen als Checkpoints, verschiedene Modelle gelten als verzichtbar (schon da: ein Datum wie _20250101 gilt nicht als Schritt; jetzt mit Test) [dc-task:1358513687]
-- lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft
+- [x] lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft (schon da: die Suche nach `.git` hat keine Tiefengrenze, läuft die Zeit ab, bleibt der Ordner; jetzt mit Test) [dc-task:1579377713]
 - lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber
 - lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt
 - lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen
