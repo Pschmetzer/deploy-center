@@ -129,6 +129,7 @@ struct WindowCommands: Commands {
             Button(L("Costs …", "Kosten …")) { actions?.costs?() }.disabled(actions?.costs == nil)
             Button(L("Latest messages …", "Letzte Meldungen …")) { actions?.messages?() }.disabled(actions?.messages == nil)
             Button(L("Check with Codex …", "Mit Codex prüfen …")) { actions?.codex?() }.disabled(actions?.codex == nil)
+            Button(L("Your list …", "Deine Liste …")) { openWindow(id: "todo") }
             Button(L("Info Center …", "Info-Center …")) { openWindow(id: "info") }
             Divider()
             // ⌘A and ⌘R stay with the window (⌘A selects text in the search field); here without a key.
