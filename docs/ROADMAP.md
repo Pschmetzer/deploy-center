@@ -2391,7 +2391,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Live Activity zeigt die Zahl der Commits, die live gehen.
 - [x] ✅ (schon da: `LiveDeploy.content` setzt `staleDate` 90 s nach jeder Aktualisierung, `DeployActivity.staleAfter`) Stale-Date setzen, damit eine hängende Activity nicht …
 - [rejected: Entscheidung steht in der Zeile: das Stale-Date ist 90 s nach der letzten Aktualisierung] ⏭ (absichtlich nicht: das Stale-Date heißt „die App verfolgt nicht mehr“ und kommt 90 s nach der letzten Aktualisierung; aus der Bauzeit × 3 bliebe eine nicht mehr … [dc-task:3338172617]
-- Incident-Activity: ein Fehler in Produktion bleibt als Activity, bis er grün ist (wie Better Stack).
+- [rejected: ohne Push lässt sich eine Activity nur bei offener App beginnen, also nicht für einen Fehler, der im Hintergrund auffällt, und iOS beendet sie nach 8 Stunden: „bis er grün ist“ kann die App nicht halten. Mitteilung, Widget „Offene Ausfälle“ und der Vorfall in der App bleiben] Incident-Activity: ein Fehler in Produktion bleibt als Activity, bis er grün ist (wie Better Stack). [dc-task:3750842800]
 - [x] Smart-Stack-Relevanz der Activity bei Fehler höher.
 - Activity auf dem iPad und Mac (iOS-App auf Apple-Silicon-Mac).
 - [x] Activity zeigt bei „Namen verbergen“ keinen Domain-Link (gibt es) und keinen Commit-Titel.
