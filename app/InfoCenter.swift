@@ -92,7 +92,7 @@ struct OverviewCheckDetails: Decodable, Sendable {
 }
 
 struct InfoCenterView: View {
-    enum Tab: String { case repos, findings, stats }
+    enum Tab: String { case repos, findings, live, stats }
     @ObservedObject var store: Store
     @StateObject private var actions = InfoActions()
     @ObservedObject private var watch = InfoWatch.shared
@@ -183,6 +183,7 @@ struct InfoCenterView: View {
                 detail.frame(minWidth: 440, maxWidth: .infinity, maxHeight: .infinity)
             }
         case .findings: all
+        case .live: LiveErrorsView(query: search)
         case .stats: InfoStatsView()
         }
     }
@@ -228,6 +229,7 @@ struct InfoCenterView: View {
             Picker(L("View", "Ansicht"), selection: $tab) {
                 Text(L("Repos", "Repos")).tag(Tab.repos.rawValue)
                 Text(L("All findings", "Alle Funde")).tag(Tab.findings.rawValue)
+                Text(L("Live errors", "Live-Fehler")).tag(Tab.live.rawValue)
                 Text(L("Numbers", "Zahlen")).tag(Tab.stats.rawValue)
             }.pickerStyle(.segmented).labelsHidden().fixedSize()
             Picker(L("Show", "Zeigen"), selection: $filterName) { ForEach(InfoText.Filter.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) } }.labelsHidden().fixedSize()
