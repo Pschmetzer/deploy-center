@@ -492,50 +492,6 @@ def resolve($n):
                         found:(.config != null), stale, error:(.error // null)}],
    configDir:$dir}'
 
-# The effective config as JSON. Arguments: extra "name=owner/repo@branch@platform" entries for
-# projects this Mac knows only from the platform (a Render service), for one deploy.
-# One merge per process: repos_json, team_ignored, team_group and the rest each asked for the whole merge again. Most of
-# them run in $(...), where a variable set inside is lost, so the first plain call (no extra projects) writes it to
-# team-cache/eff.<pid> ($$ is the same in every subshell, a child process has its own), with the environment it was made
-# in as the first line; a call in another environment merges anew. Writing team or readonly config calls
-# team_eff_forget; deploys removes the file on exit, and leftovers go after an hour.
-# The pid alone is not enough: a later run may get the same pid and find an old file. The token
-# is made once per process (subshells share it, a child process makes its own).
-TEAM_EFF_TOKEN="$$.$RANDOM.${EPOCHSECONDS:-$(date +%s)}"   # EPOCHSECONDS (bash 5): no date process
-team_eff_file() { echo "$TEAM_CACHE/eff.$TEAM_EFF_TOKEN"; }
-team_eff_key() { printf '%s|%s|%s|%s' "${DEPLOYS_NO_GITHUB:-}" "${DEPLOYS_TEAM_REFRESH:-}" "${DEPLOYS_READONLY-unset}" "$CONFIG_DIR"; }
-team_eff_forget() { rm -f "$(team_eff_file)"; }
-team_effective() {
-  local f k out rc=0
-  if [ $# = 0 ]; then
-    f="$(team_eff_file)"; k="$(team_eff_key)"
-    if [ -s "$f" ] && [ "$(head -n 1 "$f")" = "$k" ]; then tail -n +2 "$f"; return 0; fi
-    out="$(team_merge)" || rc=$?
-    if [ "$rc" = 0 ] && [ -n "$out" ] && mkdir -p "$TEAM_CACHE" 2>/dev/null; then
-      find "$TEAM_CACHE" -name 'eff.*' -mmin +60 -exec rm -f {} + 2>/dev/null || true
-      local t="$f.$RANDOM.t"; printf '%s\n%s\n' "$k" "$out" > "$t" 2>/dev/null && mv -f "$t" "$f" 2>/dev/null || rm -f "$t"
-    fi
-    [ -z "$out" ] || printf '%s\n' "$out"
-    return "$rc"
-  fi
-  team_merge "$@"
-}
-# What this Mac sets differently from the shared files: [{project, key, shared, here, from}]. The same merge, once with
-# and once without the files of this Mac; a looser local value that does not count is no difference.
-team_config_diff() {
-  local all shared
-  all="$(team_effective)" && shared="$(TEAM_SHARED_ONLY=1 team_merge)" || return 1
-  jq -n --argjson a "$all" --argjson s "$shared" '[$a.projects | to_entries[] | .key as $p | .value | to_entries[]
-    | ($s.projects[$p][.key].value) as $was | select(.value.value != $was)
-    | {project:$p, key, shared:$was, here:.value.value, from:.value.from}]'
-}
-team_config_diff_show() {   # $1 = 1: JSON
-  local diff; diff="$(team_config_diff)" || die "Could not work out the team config (see above)"
-  if [ "$1" = 1 ]; then echo "$diff"; return 0; fi
-  if [ "$diff" = "[]" ]; then echo "This Mac changes nothing in the shared files."; return 0; fi
-  jq -r 'def v: if . == null then "-" elif type == "string" then . else tojson end; .[] | [.project, .key, (.shared | v), (.here | v), .from] | @tsv' <<< "$diff" \
-    | (printf 'PROJECT\tKEY\tSHARED\tHERE\tFROM\n'; cat) | table
-}
 team_merge() {
   local extra='{}' e n rest repos=()
   for e in "$@"; do
