@@ -1823,24 +1823,24 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer).
 - `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie …
 - `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks
-- RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook.
-- `watch --notify` (#429 nennt es) und zusätzlich `terminal-notifier`/`notify-send`/`ntfy` als automatische Auswahl (terminal-notifier 0 Treffer, ntfy 2).
+- [x] RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook.
+- [x] `watch --notify` (#429 nennt es) und zusätzlich `terminal-notifier`/`notify-send`/`ntfy` als automatische Auswahl (terminal-notifier 0 Treffer, ntfy 2).
 - `deploys bundle-size`-Vergleich im `risk` (Größe des `.next`/`dist` zwischen den Deploys; 0 Treffer "bundle size").
 - GitHub Deployments API: Beim Start `POST /repos/{repo}/deployments` und `statuses` setzen, damit PRs den Stand zeigen (1 Treffer; `commit status` 0 in IDEEN).
 - Git-Tag nach Erfolg (`deploys deploy --tag v1.2.3` oder `release-YYYY-MM-DD`); `git tag` 2 Treffer (nur Release-Skript).
 - Canary/gestaffelt: Anbieter mit Prozent-Traffic (Vercel Rolling Releases) über `deploy --rollout 10,50,100 --every 10m` (canary 2 Treffer, kein Befehl).
 - `deploys redeploy <p>` (gleicher Commit noch einmal, ohne neuen Push; `redeploy` 6 Treffer, aber nur Teil von `rollback`).
 - `deploys promote <p> [<id>]` (Vorschau-Deploy nach Production befördern, Vercel `promote`, Netlify "publish deploy"); `promote` 6 Treffer als Idee, kein Befehl.
-- Token-Ablauf auslesen: GitHub liefert `github-authentication-token-expiration` im Header; `creds` kann so das Datum zeigen (`expiration` 3 Treffer, `creds` kennt nur das …
+- [x] Token-Ablauf auslesen: GitHub liefert `github-authentication-token-expiration` im Header; `creds` kann so das Datum zeigen (`expiration` 3 Treffer, `creds` kennt nur das …
 - Berechtigungen (Scopes) des Schlüssels prüfen: `creds --scopes` fragt `GET /v2/tokens` bei Vercel, `X-OAuth-Scopes` bei GitHub und warnt bei zu weiten Rechten (scope 9 …
 - `deploys changed --since <duration>` und `--watch` (Dauerlauf mit Benachrichtigung bei neuen Änderungen); `status --watch` zeigt nur Builds.
-- `deploys diff <p> --stat|--files` (die Dateien des Vergleichs; `risk` nutzt sie intern, `RISK_DEF`), mit `--only risky`.
-- `deploys who <p>`: wer hat den letzten Deploy gestartet (Journal `cli`/`app`, Anbieter-`creator`); "Wer hat" 0 Treffer.
-- `deploys explain <p>` (MCP hat `deploys_explain`; im CLI nur `ai explain`, benötigt Schlüssel): lokale Regel-Erklärung ("warum ist `changed` gelb") ohne Modell.
+- [x] `deploys diff <p> --stat|--files` (die Dateien des Vergleichs; `risk` nutzt sie intern, `RISK_DEF`), mit `--only risky`.
+- [x] `deploys who <p>`: wer hat den letzten Deploy gestartet (Journal `cli`/`app`, Anbieter-`creator`); "Wer hat" 0 Treffer.
+- [x] `deploys explain <p>` (MCP hat `deploys_explain`; im CLI nur `ai explain`, benötigt Schlüssel): lokale Regel-Erklärung ("warum ist `changed` gelb") ohne Modell.
 - Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä.
-- `deploys groups --graph`: Reihenfolge und Abhängigkeiten als Text-Diagramm (`group list` zeigt nur die Liste).
+- [x] `deploys groups --graph`: Reihenfolge und Abhängigkeiten als Text-Diagramm (`group list` zeigt nur die Liste).
 - `deploys secrets --git-history` (Schlüssel in alten Commits der Projekt-Repos; `secrets` prüft Dateien, `gitleaks` läuft in `check`).
-- `deploys cost <p>` für Netlify/Render/Cloudflare (nur Vercel hat `costs`, `deploys`; Render-/Netlify-Build-Minuten aus `price` schätzen: `savings.sh` kennt schon `price` …
+- [x] `deploys cost <p>` für Netlify/Render/Cloudflare (nur Vercel hat `costs`, `deploys`; Render-/Netlify-Build-Minuten aus `price` schätzen: `savings.sh` kennt schon `price` …
 - OpenTelemetry-Export (OTLP/HTTP-JSON) für Deploy-Ereignisse (OpenTelemetry 2 Treffer; Prometheus-Ausgabe gibt es: `deploys`).
 - Alerting an PagerDuty/Opsgenie bei `verify` rot (PagerDuty 1 Treffer); `DEPLOYS_NOTIFY_CMD` genügt für Eigenbau, aber ein `--notify pagerduty:<routing key>` ohne Shell.
 - `deploys report --month` als PDF/HTML-Seite mit Diagrammen (`journal report` ist Markdown): `--format html`.
@@ -1861,25 +1861,25 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht)
 - providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht)
 - providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`)
-- providers/netlify.sh — `wait` je Achterblock: ein hängender Eintrag bremst alle folgenden (gleiches Muster in coolify, DO, amplify, heroku, fly u. a.)
-- providers/northflank.sh — Builds (und Services je Projekt) werden einzeln nacheinander gelesen
-- providers/netlify.sh — Parallele Leser räumen ihre Temp-Ordner nur im Erfolgsfall auf
+- [x] providers/netlify.sh — `wait` je Achterblock: ein hängender Eintrag bremst alle folgenden (gleiches Muster in coolify, DO, amplify, heroku, fly u. a.)
+- [x] providers/northflank.sh — Builds (und Services je Projekt) werden einzeln nacheinander gelesen
+- [x] providers/netlify.sh — Parallele Leser räumen ihre Temp-Ordner nur im Erfolgsfall auf
 - providers/heroku.sh — `_has` (ebenso fly, deno, firebase) lädt alle Seiten, um einen Namen zu finden
 - providers/vercel.sh — `vercel list` zeigt für GitLab-Projekte "AUTO (/)"
 - providers/render.sh — `cancel`/`rollback` liefern je Provider andere Felder (Render ohne `phase`, Vercel nur `state` bzw. ohne `phase`)
-- providers/ghpages.sh — `set-key` prüft nur `/rate_limit`, das jeder Token darf; fehlende Actions-Rechte fallen erst beim Deploy auf
-- providers/ghpages.sh — `add` prüft weder Workflow noch Branch
+- [x] providers/ghpages.sh — `set-key` prüft nur `/rate_limit`, das jeder Token darf; fehlende Actions-Rechte fallen erst beim Deploy auf
+- [x] providers/ghpages.sh — `add` prüft weder Workflow noch Branch
 - providers/fly.sh — Jeder unbekannte oder `stopped`-Zustand nach Absturz gilt als `ready` (Verdacht) [Rest offen: ein unbekannter Zustand gilt weiter als `ready`; das zu ändern verschiebt, wann `watch` endet]
-- providers/railway.sh — Lese-Abfragen werden bei 429/5xx/Timeout nie wiederholt, weil alles POST ist
-- providers/railway.sh — `services`, `environments`, `serviceInstances` ohne `pageInfo`; große Projekte werden evtl. abgeschnitten (Verdacht)
+- [x] providers/railway.sh — Lese-Abfragen werden bei 429/5xx/Timeout nie wiederholt, weil alles POST ist
+- [x] providers/railway.sh — `services`, `environments`, `serviceInstances` ohne `pageInfo`; große Projekte werden evtl. abgeschnitten (Verdacht)
 - providers/northflank.sh — `dashboardUrl` setzt die Projekt-ID an die Team-Stelle `/t/…` (Verdacht)
-- providers/deno.sh — `auto:false`, obwohl Git-Integration weiter baut (auch heroku, koyeb, ghpages)
+- [x] providers/deno.sh — `auto:false`, obwohl Git-Integration weiter baut (auch heroku, koyeb, ghpages)
 - providers/northflank.sh — `repo:null` bei Northflank/Koyeb/Heroku, daher nie "wartende Commits"
-- providers/netlify.sh — Netlify hat kein `autodeploy-on` (Build-Hook und netlify.toml-Regel bleiben)
-- providers/coolify.sh — `autodeploy-on` ohne `--all`/`--dry-run` (auch digitalocean, amplify, cloudflare), nur vercel/render haben beides
+- [x] providers/netlify.sh — Netlify hat kein `autodeploy-on` (Build-Hook und netlify.toml-Regel bleiben)
+- [x] providers/coolify.sh — `autodeploy-on` ohne `--all`/`--dry-run` (auch digitalocean, amplify, cloudflare), nur vercel/render haben beides
 - providers/amplify.sh — doctor-Felder heißen je Provider `tokenOk`, `keyOk`, `tokenValid`, `credentialsValid`, `key` vs.
-- providers/cloudflare.sh — Meta hat als einzige `name`/`default` neben `defaultOn`
-- providers/hook.sh — `statusUrl` mappt `queued/pending` auf `building` und `canceled` auf `failed`
+- [x] providers/cloudflare.sh — Meta hat als einzige `name`/`default` neben `defaultOn`
+- [x] providers/hook.sh — `statusUrl` mappt `queued/pending` auf `building` und `canceled` auf `failed`
 - providers/fly.sh — Der lange jq-Datumsparser `def t` steht in rund einem Dutzend Dateien kopiert
 - providers/netlify.sh — `die`/`mtime`/`file_lock`/`start_lock`-Ersatz ist in mehreren Providern kopiert
 - Mehrere Konten als Profile (siehe 38): Privat/Firma als Reiter oben, je eigener Vercel-Login, Render-Key, GitHub-Konto.
@@ -1887,7 +1887,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Vercel-Teams: Team-Auswahl als Menü in der App statt `vercel team` (Idee 61 alt, hier konkret: `/v2/teams` liefert alles).
 - Rechteprüfung beim Verbinden: nach Eingabe des Render-Keys prüfen, ob er nur lesen oder auch deployen kann, und das sagen („Dieser Key kann nicht deployen“).
 - Anmeldung per OAuth statt CLI: langfristig die `vercel`-CLI-Abhängigkeit loswerden (Node, Login-Zustand, CLI-Änderungen wie `--dangerously-skip-permissions`) und die … [Rest offen: kein Node-Start pro Aufruf, siehe 21]
-- providers/ghpages.sh — nur die neuesten 5 Läufe; fünf Fehlschläge in Folge machen den Live-Commit unbekannt
+- [x] providers/ghpages.sh — nur die neuesten 5 Läufe; fünf Fehlschläge in Folge machen den Live-Commit unbekannt
 - providers/railway.sh — ein Rollback kann einen älteren Deploy desselben Commits wählen (ändert keinen Code, stellt aber dessen Variablen wieder her); vielleicht gewollt.
 - Übrige Standalone-Teile in den neuen Providern. [Rest offen]
 - `--json` für `history`, `watch`, `costs`-Tabelle, `logs`. [Rest offen]
@@ -1896,7 +1896,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Drei Regeln für „fehlgeschlagener Check“. `CI_RULE` (deploys), `details.checks` (deploys, ohne `action_required`/`startup_failure`) und die … [Rest offen: ohne `action_required`/`startup_failure`]
 - Vercel Custom Environments (z. B. staging). `vercel_start` kennt nur production und preview; `customEnvironmentSlugOrId` in `/v13/deployments` erlauben, `--env staging`. …
 - Render-Preview-Environments und Pull-Request-Previews.
-- Prüfung der ignore-Regel auch für GitLab. `netlify_rule_in_repo` liest nur über `gh`; GitLab-Repos brauchen immer `--rule-added`.
+- [x] Prüfung der ignore-Regel auch für GitLab. `netlify_rule_in_repo` liest nur über `gh`; GitLab-Repos brauchen immer `--rule-added`.
 - Mehrere Coolify-Instanzen. Heute geht nur eine pro Setup (`coolify.json url`); viele betreiben getrennte Server für Staging und Produktion.
 - Ein Hook bleibt nach 2xx für immer „ready“. Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. [Rest offen: bleibt nach 2xx für immer „ready“]
 - Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon.
@@ -1904,10 +1904,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit.
 - Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse]
 - Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) [Rest offen]
-- Linux-Lauf ohne `column`, `security` und mit GNU-xargs. [Rest offen: ohne `column`, `security` und mit GNU-xargs]
+- [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. [Rest offen: ohne `column`, `security` und mit GNU-xargs]
 - Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen.
-- providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn … [Rest offen: `lastSha` stimmt, Phase und `latestId` kommen weiter vom neuesten Lauf nach `created_at`]
-- providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
+- [x] providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn … [Rest offen: `lastSha` stimmt, Phase und `latestId` kommen weiter vom neuesten Lauf nach `created_at`]
+- [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
 - Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig).
 - Mehrere Render-Workspaces nach Inhaber getrennt anzeigen.
 - GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket]
