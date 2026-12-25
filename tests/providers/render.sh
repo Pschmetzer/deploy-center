@@ -218,4 +218,14 @@ out="$(lib 'render_call() { echo "[{\"event\":{\"type\":\"deploy_ended\",\"detai
 render_fail_reasons "{\"srv-a\":{\"lastState\":\"update_failed\",\"latestId\":\"dep-9\"},\"srv-b\":{\"lastState\":\"live\",\"latestId\":\"dep-8\"}}"')"
 expect "list: failReason of the update_failed service only" "$(echo "$out" | jq -c '[.["srv-a"].failReason, .["srv-b"].failReason]')" '["oom (exit 137)",null]'
 echo
+# --- previews: the instances Render makes per pull request ---
+pstub='render_id_of() { echo srv-a; }
+render_services() { echo "[{\"id\":\"srv-a\",\"name\":\"web\"},{\"id\":\"srv-p1\",\"name\":\"web PR #7\",\"branch\":\"feature\",\"createdAt\":\"2026-11-01T10:00:00Z\",\"serviceDetails\":{\"url\":\"https://web-pr-7.example.test\",\"parentServer\":{\"id\":\"srv-a\"}}},{\"id\":\"srv-p2\",\"name\":\"other PR #9\",\"serviceDetails\":{\"parentServer\":{\"id\":\"srv-z\"}}}]"; }
+render_call() { echo "[{\"deploy\":{\"status\":\"live\",\"finishedAt\":\"2026-11-01T10:05:00.5Z\"}}]"; }'
+out="$(lib "$pstub; render_cli_previews web")"
+expect "previews: only this service's instances, with PR, branch, address and phase" \
+  "$(echo "$out" | jq -c 'map([.id, .pr, .branch, .url, .phase])')" '[["srv-p1",7,"feature","https://web-pr-7.example.test","ready"]]'
+out="$(lib "$pstub; render_call() { return 1; }; (render_cli_previews web) >/dev/null 2>&1; echo \$?")"
+expect "previews: a preview that cannot be read is an error, not an empty list" "$out" 1
+
 [ "$fails" = 0 ] && echo "All Render tests passed." || { echo "$fails Render test(s) failed."; exit 1; }

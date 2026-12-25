@@ -11,7 +11,7 @@
 #   deploys preview-links --markdown            as a Markdown list, ready to paste into a pull request
 #   deploys preview-links --project web ...     only these projects (a name, or <platform>:<name>)
 #
-# It asks each project whose host has previews (Vercel, Netlify, Cloudflare Pages, Firebase preview channels) with
+# It asks each project whose host has previews (Vercel, Netlify, Cloudflare Pages, Render, Firebase preview channels) with
 # `deploys <platform> previews <project>`, the read the provider contract names (docs/PROVIDERS.md). Only previews
 # that are ready are listed unless --pr or --branch asks for one. Reads only; starts nothing. Sourced by deploys;
 # uses SELF, probe_par, die, die_usage, json (deploys list names only the platforms that are on). The projects are asked six at a time.

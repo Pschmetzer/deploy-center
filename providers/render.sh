@@ -688,6 +688,31 @@ render_history() {
     | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
 }
 
+# render_cli_previews <service>: the pull request preview instances of one service, the newest first:
+# [{id, pr, branch, url, phase, at}]. Render makes each preview a service of its own whose
+# serviceDetails.parentServer names the base service; the PR number is read from its name ("… PR #7"),
+# null when the name has none. One more read per preview, at most 20. Only reads.
+render_cli_previews() {
+  local id list rows row pid out all="[]"
+  id="$(render_id_of "${1:-}")" || exit 1
+  list="$(render_services)" || die "Render: could not list the services"
+  rows="$(printf '%s' "$list" | jq -c --arg id "$id" '[.[] | select(.serviceDetails.parentServer.id == $id)]
+    | sort_by(.createdAt // "") | reverse | .[]')"
+  [ "$(printf '%s' "$rows" | grep -c .)" -le 20 ] || echo "Render: more than 20 previews of $1; the list stops at the newest 20" >&2
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    pid="$(printf '%s' "$row" | jq -r '.id // ""')"
+    case "$pid" in ''|*[!A-Za-z0-9_-]*) echo "Render: skipped a preview with an odd id" >&2; continue ;; esac
+    out="$(render_call GET "/services/$pid/deploys?limit=1")" || die "Render: could not read the deploys of preview $pid"
+    all="$(jq -c --argjson s "$row" --argjson d "$out" "$RENDER_PHASE"'
+      . + [($d[0].deploy // null) as $l
+        | {id:$s.id, pr:([$s.name // "" | capture("PR #(?<n>[0-9]+)")][0].n // null | if . then tonumber else null end),
+           branch:($s.branch // null), url:($s.serviceDetails.url // null), phase:($l.status // null | rphase),
+           at:(($l.finishedAt // $l.createdAt // $s.updatedAt // null) | if . then (sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null)) else null end)}]' <<<"$all")"
+  done < <(printf '%s\n' "$rows" | head -n 20)
+  printf '%s' "$all" | jq -c 'sort_by(-(.at // 0))'
+}
+
 render_usage() {  # <argc> <verb>
   case "$2" in cancel|status) usage_if_short "$1" 4 "render $2 <service id> <deploy id>" ;; esac
 }
