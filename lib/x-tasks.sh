@@ -76,6 +76,7 @@ tasks_rules() {
 ## Rules (always)
 - Work only in $1. Implement the changes, do not only describe them.
 - When $1 is not checked out: attach it with the add_repo tool if there is one, then \`git clone https://github.com/$1\`. \`gh repo clone\` fails with HTTP 403 in a cloud session; that alone is no reason to stop.
+- When tests need a Postgres and none runs: look in /usr/lib/postgresql/*/bin (a cloud container often has the server there, not on the PATH), start a throwaway one in UTC as a user other than root, and give the tests its address.
 - Before you start: git fetch origin, branch from origin/main, and read \`gh pr list\` so nothing is built twice.
 - Bundle the work into a few pull requests (one per topic), each with what, why and how you verified it. Run the build and tests before each push.
 - Never deploy, never force-push, never touch secrets, .env files or deploy settings. Never paste tokens or environment values anywhere.
@@ -267,7 +268,7 @@ tasks_fire_inner() {
   token_chars_ok "$tok" || { printf '000\tthe routine token holds characters a token never has'; return; }
   body="$(mktemp)"; errf="$(mktemp)"; trap_fn exit_rm "$body" "$errf"
   jq -Rs '{text:.}' < "$2" > "$body"
-  out="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -sS -K - --connect-timeout 10 --max-time 60 -X POST \
+  out="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -sS -K - --proto "=${AUTOFIX_API%%://*}" --connect-timeout 10 --max-time 60 -X POST \
     -H "anthropic-version: 2023-06-01" -H "anthropic-beta: ${DEPLOYS_ROUTINE_BETA:-experimental-cc-routine-2026-04-01}" \
     -H "Content-Type: application/json" --data @"$body" -w '\n%{http_code}' "$AUTOFIX_API/$1/fire" 2>"$errf")" || { rc=$?; out=$'\n000'; }
   code="${out##*$'\n'}"; out="${out%$'\n'*}"

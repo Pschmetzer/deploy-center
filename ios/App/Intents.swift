@@ -24,7 +24,8 @@ struct WaitingIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> & ShowsSnippetView {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let hide = PhoneStore.hideNames
-        return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide)),
+        let feed = PhoneStore.shared.ignoreLink ? nil : PhoneStore.shared.feed
+        return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide) + Spoken.feedNotes(feed, hideNames: hide)),
                        view: SiriCard(rows: Spoken.cardRows(l.projects, hideNames: hide), all: l.projects, hideNames: hide, at: l.at,
                                       more: Spoken.cardOverflowText(l.projects, hideNames: hide)))
     }
@@ -77,7 +78,8 @@ struct MyApprovalsIntent: AppIntent {
 }
 
 /// A project as Shortcuts and Siri know it: from the last state read. With "Lock the app" none is offered (the names stay behind the lock).
-struct ProjectEntity: AppEntity {
+/// Indexed: its Spotlight hit is tied to it (`associateAppEntity`), so Siri and Apple Intelligence know which project it is.
+struct ProjectEntity: IndexedEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Project"
     static let defaultQuery = ProjectQuery()
     var id: String
@@ -129,6 +131,10 @@ struct PrepareDeployIntent: AppIntent {
         if let p = Spoken.last()?.projects.first(where: { $0.key == project.id }), !p.deployable {
             throw IntentRejected(text: L("\(p.shownName) cannot be deployed from this app.", "\(p.shownName) kann von dieser App nicht deployt werden."))
         }
+        // Why the rules refuse it, as the shortcut's error (only what no break-glass lifts; the rest the question says).
+        if let p = PhoneStore.shared.projects.first(where: { $0.key == project.id }), let why = PhoneStore.shared.localRefusal(p) {
+            throw IntentRejected(text: why)
+        }
         PhoneStore.shared.confirmDeployKey = project.id
         return .result()
     }
@@ -161,6 +167,22 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
     }
 }
 
+/// "I am on call" for one shift (12 hours), as the switch in Settings: production failures then come through mutes,
+/// quiet hours and Focus. Only this iPhone's notifications change; no server, nothing is deployed.
+struct TakeOnCallIntent: AppIntent {
+    static let title: LocalizedStringResource = "Take over on call"
+    static let description = IntentDescription("For 12 hours, production failures come through mutes, quiet hours and Focus on this iPhone.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    static let shiftHours = 12.0
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        let end = Date().addingTimeInterval(Self.shiftHours * 3600)
+        OnCallMode.set(until: end)
+        let t = end.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
+        return .result(dialog: "\(L("You are on call until \(t).", "Du hast Bereitschaft bis \(t)."))")
+    }
+}
+
 // MARK: - Spotlight and Handoff
 
 import CoreSpotlight
@@ -179,15 +201,19 @@ enum Spotlight {
     /// Project names in Spotlight, opening the project. Demo projects are not indexed, and neither is anything when
     /// "Keep out of Spotlight" is on (the domain would sit in the system-wide index); only when the list changed.
     /// The new items are written first and only the ones that are gone are removed: no gap where a project is missing.
-    @MainActor static func index(_ projects: [PhoneProject], demo: Bool) {
+    @MainActor static func index(_ all: [PhoneProject], demo: Bool) {
+        // A hidden project is not offered by the system search either; it is removed below.
+        let hidden = Set(Snooze.active().keys)
+        let projects = all.filter { !hidden.contains($0.key) }
         // No key (or "Remove all keys"): nothing of the account may stay in the system-wide index.
         let off = demo || projects.isEmpty || keptOut || PhoneStore.hideNames
-        let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") }
+        let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") + "|" + $0.stateText }
         guard keys != indexed else { return }
+        let firstOfLaunch = indexed == nil
         indexed = keys
         let idx = CSSearchableIndex.default()
         let now = off ? Set<String>() : Set(projects.map(\.key))
-        let gone = Array(indexedIDs.subtracting(now))
+        let gone = Array(indexedIDs.subtracting(now).union(hidden))
         indexedIDs = now
         if PhoneStore.hideNames || keptOut { Donations.forgetProjects() }
         if off {
@@ -198,11 +224,17 @@ enum Spotlight {
         let items = projects.map { p in
             let a = CSSearchableItemAttributeSet(contentType: .text)
             a.title = p.name
-            a.contentDescription = p.provider.rawValue + (p.domain.map { " · " + $0 } ?? "")
+            a.contentDescription = p.stateText + " · " + p.provider.rawValue + (p.domain.map { " · " + $0 } ?? "")
             // Found by "deploy", "vercel" or the like too, not only by the name (IDEEN-12 C36).
-            a.keywords = ["deploy", p.provider.rawValue, "Deploy Center"]
-            return CSSearchableItem(uniqueIdentifier: p.key, domainIdentifier: "projects", attributeSet: a)
+            a.keywords = ["deploy", p.provider.rawValue, "Deploy Center"] + [p.repo, p.domain, p.branch].compactMap { $0 }
+            let item = CSSearchableItem(uniqueIdentifier: p.key, domainIdentifier: "projects", attributeSet: a)
+            item.expirationDate = .distantFuture   // the default is a month: a project stays findable
+            item.associateAppEntity(ProjectEntity(id: p.key, name: p.name, platform: p.provider.rawValue), priority: 1)
+            return item
         }
+        // After a start nothing knows what an earlier run left (deleted or renamed projects): the domain is cleared
+        // first. The index runs its operations in the order they are asked for.
+        if firstOfLaunch { idx.deleteSearchableItems(withDomainIdentifiers: ["projects"]) { _ in } }
         idx.indexSearchableItems(items) { _ in
             if !gone.isEmpty { idx.deleteSearchableItems(withIdentifiers: gone) { _ in } }
         }

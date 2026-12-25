@@ -22,7 +22,10 @@ import SwiftUI
     expect("hub not read yet: nothing locked", l.contains { HubText.silent($0, reporting: nil) }, false)
     var rested = l[1]; rested.status = .idle
     expect("hub a resting job is resumed, so it is not locked", HubText.silent(rested, reporting: []), false)
-    expect("hub search by project", HubText.sorted(l, search: "SHOP").map(\.id).joined(), "a")
+    func s(_ id: String, _ st: HubSession.Status) -> HubSession { HubSession(id: id, name: id, folder: "", status: st, account: "default") }
+    expect("hub unread: finished while not on screen; the open one and gone ones are not marked",
+           HubText.unread(old: [s("x", .working), s("y", .working)], new: [s("x", .idle), s("y", .idle)], marked: ["gone"], open: "y"), Set(["x"]))
+    expect("hub search by project",HubText.sorted(l, search: "SHOP").map(\.id).joined(), "a")
     let wt = HubText.local(Data(#"[{"sessionId":"w","cwd":"/x/shop/.claude/worktrees/calm-owl-1","status":"busy"}]"#.utf8), account: "work") ?? []
     expect("hub: a worktree session belongs to its project", wt.map(\.project), ["shop"])
     expect("hub search finds it by project", HubText.sorted(wt, search: "shop").map(\.id), ["w"])

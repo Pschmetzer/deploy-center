@@ -20,7 +20,14 @@ struct DeployActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.trailing) { elapsed(ctx).font(.title3.monospacedDigit()) }
                 DynamicIslandExpandedRegion(.center) { Text(ctx.attributes.project).font(.headline).lineLimit(1).privacySensitive() }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(line(ctx, w)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(line(ctx, w)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        // The same bar over the usual build time as on the lock screen.
+                        if ctx.state.phase == .running, !ctx.isStale, let t = ctx.state.expected, t >= 10 {
+                            ProgressView(timerInterval: ctx.attributes.started...ctx.attributes.started.addingTimeInterval(t), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                                .accessibilityHidden(true)
+                        }
+                    }
                 }
             } compactLeading: {
                 phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
@@ -31,6 +38,8 @@ struct DeployActivityWidget: Widget {
                 phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
             }
             .widgetURL(activityLink(ctx.attributes))
+            // A rollback is orange all round, not the accent colour of a build.
+            .keylineTint(ctx.attributes.rollback ? .orange : nil)
         }
         // The Apple Watch Smart Stack (and CarPlay) show the small form of the same activity.
         .supplementalActivityFamilies([.small])
@@ -48,7 +57,8 @@ private func activityLink(_ a: DeployActivity) -> URL {
 
 private func phaseIcon(_ p: DeployActivity.ContentState.Phase, _ w: Words, rollback: Bool = false) -> some View {
     let (name, color, label): (String, Color, String) = switch p {
-    case .running where rollback: ("arrow.uturn.backward.circle.fill", .orange, w("Rolling back", "Wird zurückgerollt"))
+    // Running and done differ by shape too, not only by colour.
+    case .running where rollback: ("arrow.uturn.backward", .orange, w("Rolling back", "Wird zurückgerollt"))
     case .running: ("hammer.fill", .orange, w("Building", "Wird gebaut"))
     case .live where rollback: ("arrow.uturn.backward.circle.fill", .green, w("Rolled back", "Zurückgerollt"))
     case .live: ("checkmark.circle.fill", .green, w("Live", "Live"))
@@ -67,6 +77,9 @@ private func phaseIcon(_ p: DeployActivity.ContentState.Phase, _ w: Words, rollb
         Text(timerInterval: ctx.attributes.started...Date.distantFuture, countsDown: false)
             .accessibilityLabel(w("Running for", "Läuft seit"))
             .accessibilityValue(Text(timerInterval: ctx.attributes.started...Date.distantFuture, countsDown: false))
+    } else if ctx.state.phase == .running {
+        // Stale while running: the last update is no end, so no "took".
+        Text("–").accessibilityLabel(w("Duration unknown", "Dauer unbekannt"))
     } else {
         let t = Duration.seconds(max(0, ctx.state.updated.timeIntervalSince(ctx.attributes.started))).formatted(.time(pattern: .minuteSecond))
         Text(t).accessibilityLabel(w("Took \(t)", "Dauerte \(t)"))
@@ -80,6 +93,9 @@ private func line(_ ctx: ActivityViewContext<DeployActivity>, _ w: Words) -> Str
     if ctx.state.phase == .running, let t = ctx.state.expected, t >= 10 {
         let usual = Duration.seconds(t).formatted(.time(pattern: .minuteSecond))
         what += w(" · usually \(usual)", " · meist \(usual)")
+    }
+    if let n = ctx.attributes.commits, n > 0 {
+        what += n == 1 ? w(" · 1 commit", " · 1 Commit") : w(" · \(n) commits", " · \(n) Commits")
     }
     guard ctx.isStale && ctx.state.phase == .running else { return what }
     // Nobody updates it any more: the build may be long over, so it does not claim to be running.
@@ -126,6 +142,18 @@ struct DeployActivityView: View {
             if ctx.state.phase == .running, !ctx.isStale, let t = ctx.state.expected, t >= 10 {
                 ProgressView(timerInterval: ctx.attributes.started...ctx.attributes.started.addingTimeInterval(t), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                     .accessibilityHidden(true)
+                // What is left of the usual time, counting down on its own; gone once the build takes longer.
+                if Date() < ctx.attributes.started.addingTimeInterval(t) {
+                    HStack(spacing: 4) {
+                        Text(w("Time left, about", "Noch etwa"))
+                        Text(timerInterval: ctx.attributes.started...ctx.attributes.started.addingTimeInterval(t), countsDown: true).monospacedDigit()
+                    }
+                    .font(.caption).foregroundStyle(.secondary).accessibilityElement(children: .combine)
+                }
+            }
+            // A failed build: its log, in the app.
+            if ctx.state.phase == .failed, let key = ctx.attributes.key {
+                Button(intent: OpenLogIntent(key: key)) { Label(w("Log", "Log"), systemImage: "doc.text.magnifyingglass") }.font(.subheadline)
             }
             // Opens the app, which asks for Face ID before it cancels.
             if ctx.state.phase == .running, ctx.isStale {
@@ -140,6 +168,7 @@ struct DeployActivityView: View {
                 Link(w("Open \(d)", "\(d) öffnen"), destination: u).font(.subheadline)
             }
         }
+        .tint(ctx.attributes.rollback ? Color.orange : nil)
         }
     }
 }

@@ -84,6 +84,8 @@ struct InfoLeaks: View {
     let changed: () async -> Void
     @State private var hits: [LeakHit]?
     @State private var showDone = false
+    /// The read failed: not the same as no hits.
+    @State private var failed = false
 
     private var groups: [(first: LeakHit, count: Int)] {
         let shown = (hits ?? []).filter { showDone || $0.state == "open" }
@@ -94,7 +96,12 @@ struct InfoLeaks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if hits == nil { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+            if failed {
+                HStack {
+                    Text(L("The secrets could not be read.", "Die Secrets ließen sich nicht lesen.")).font(.caption).foregroundStyle(Color.dangerText)
+                    Button(L("Try again", "Erneut versuchen")) { Task { await load() } }.controlSize(.small)
+                }
+            } else if hits == nil { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             if let hits, hits.isEmpty { Text(L("None found.", "Keine gefunden.")).font(.caption).foregroundStyle(.secondary) }
             LazyVStack(alignment: .leading, spacing: 4) { ForEach(groups, id: \.first.group) { g in row(g.first, g.count) } }
             if let hits, hits.contains(where: { $0.state != "open" }) {
@@ -104,7 +111,11 @@ struct InfoLeaks: View {
         .task(id: repo) { await load() }
     }
 
-    private func load() async { hits = (try? await Tool.json(["leaks", repo, "--all", "--json"], as: [LeakHit].self, timeout: 30)) ?? [] }
+    private func load() async {
+        failed = false
+        do { hits = try await Tool.json(["leaks", repo, "--all", "--json"], as: [LeakHit].self, timeout: 30) }
+        catch { if !Task.isCancelled { hits = nil; failed = true } }
+    }
 
     private func row(_ h: LeakHit, _ n: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {

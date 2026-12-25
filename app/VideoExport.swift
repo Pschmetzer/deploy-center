@@ -144,7 +144,13 @@ extension VideoProject {
         p.directoryURL = url.deletingLastPathComponent()
         p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + (place?.suffix ?? kind.suffix)
         if let n = place?.note(exportLength) { p.message = n }
-        if kind == .video, place == nil { p.accessoryView = NSHostingView(rootView: ExportOptions(project: self)) }
+        let options = kind == .video && place == nil, ranged = kind != .picture && span != nil
+        if options || ranged {
+            p.accessoryView = NSHostingView(rootView: VStack(spacing: 0) {
+                if ranged { RangeNote(p: self) }
+                if options { ExportOptions(project: self) }
+            })
+        }
         // A sheet, not runModal: that one holds the main thread, and the size never arrives.
         Task {
             let answer = if let w = window { await p.beginSheetModal(for: w) } else { await p.begin() }
@@ -195,7 +201,11 @@ extension VideoProject {
         p.directoryURL = url.deletingLastPathComponent()
         p.nameFieldStringValue = url.deletingPathExtension().lastPathComponent + ".mp4"
         p.message = L("One file for each format, with the format added to the name.", "Eine Datei je Format, mit dem Format am Namen.")
-        p.accessoryView = NSHostingView(rootView: ShapeOptions(project: self))
+        let ranged = span != nil
+        p.accessoryView = NSHostingView(rootView: VStack(spacing: 0) {
+            if ranged { RangeNote(p: self) }
+            ShapeOptions(project: self)
+        })
         Task {
             let answer = if let w = window { await p.beginSheetModal(for: w) } else { await p.begin() }
             guard answer == .OK, let base = p.url else { return }
@@ -338,6 +348,22 @@ struct ExportMenu: View {
             }
         }
         .disabled(p.exportTask != nil || p.cuts.isEmpty || !p.ready)
+    }
+}
+
+/// I and O also serve to loop a part: the save panel says when only that part goes into the file.
+private struct RangeNote: View {
+    @ObservedObject var p: VideoProject
+    var body: some View {
+        if let s = p.span {
+            VStack(spacing: 4) {
+                Text(p.range.only ? L("Only the range \(TimelineMath.label(s.lowerBound, digits: 1))–\(TimelineMath.label(s.upperBound, digits: 1)) is exported.",
+                                     "Nur der Bereich \(TimelineMath.label(s.lowerBound, digits: 1))–\(TimelineMath.label(s.upperBound, digits: 1)) wird exportiert.")
+                                  : L("The whole video is exported.", "Das ganze Video wird exportiert."))
+                Toggle(L("Whole video", "Ganzes Video"), isOn: Binding(get: { !p.range.only }, set: { p.range.only = !$0 }))
+            }
+            .font(.callout).padding(.top, 8)
+        }
     }
 }
 

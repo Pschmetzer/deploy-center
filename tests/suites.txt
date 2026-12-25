@@ -30,6 +30,7 @@ tests/cli-damaged-journal-tests.sh tag:cli
 tests/cli-honest-reports-tests.sh tag:cli
 tests/cli-right-figures-tests.sh tag:cli
 tests/cli-deploy-safety-tests.sh tag:cli
+tests/cli-safe-words-tests.sh tag:cli
 tests/sentry-verify-tests.sh tag:cli
 tests/deploy-group-tests.sh tag:cli
 tests/cli-smoke-tests.sh slow tag:cli
@@ -82,6 +83,7 @@ tests/perf-tests.sh tag:cli
 tests/app-tests.sh mac full tag:app
 ios/Tests/run.sh mac full tag:app
 ios/test.sh mac full tag:app
+tests/ios-mutants.sh mac full slow tag:app
 integrations/tests/run.sh full tag:integrations
 integrations/alfred/test.sh tag:integrations
 tests/health-tests.sh tag:cli
@@ -141,6 +143,7 @@ tests/cli-features-tests.sh tag:cli
 tests/cli-dst-tests.sh tag:cli
 tests/hardening-tests.sh tag:cli
 tests/cli-bugs-tests.sh tag:cli
+tests/cli-capabilities-tests.sh tag:cli
 tests/pure-reports-tests.sh tag:cli
 tests/agents-tests.sh tag:cli
 tests/vercel-rest-tests.sh tag:cli

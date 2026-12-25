@@ -295,7 +295,7 @@ struct ContentView: View {
             all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: store.searchMarks($0, journal)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
-        let pins = all.filter { store.isPinned($0) }
+        let pins = PinOrder.sorted(all.filter { store.isPinned($0) }, order: PinOrder.parse(pinOrder), key: Store.key)
         let rest = all.filter { !store.isPinned($0) }
         let byName: (Item, Item) -> Bool = { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         switch sortOrder {
@@ -340,6 +340,7 @@ struct ContentView: View {
 
     /// How the list is sorted, remembered. "waiting" is the usual order.
     @AppStorage("sortOrder") private var sortOrder = "waiting"
+    @AppStorage(PinOrder.key) private var pinOrder = ""
     @AppStorage("showParked") private var showParked = false
 
     @ViewBuilder private var sortChoices: some View {
@@ -460,7 +461,7 @@ struct ContentView: View {
             operatorSuggestions
             Divider()
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
-            ControlRoom(store: store, changedProjects: store.waiting.projects)   // ControlRoom.swift
+            ControlRoom(store: store, changedProjects: store.waiting.projects, openLog: { if store.provider($0.platform)?.caps.logs != false { logItem = $0 } })   // ControlRoom.swift
             noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
@@ -480,6 +481,7 @@ struct ContentView: View {
             if !allItems.isEmpty {
                 ActiveFilterChips(store: store, search: $search, onlyChanged: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }),
                                   platformChip: chipPlatforms.count > 1)
+                SavedSearchBar(search: $search)
             }
             if !nothingConnected { SavingsEntry(store: store) }
             content
@@ -503,7 +505,10 @@ struct ContentView: View {
                 HStack(spacing: 10) {
                     Label(Demo.scrub(t.text, items: allItems), systemImage: t.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
                     if let label = t.undoLabel, let undo = t.undo {
-                        Button(label) { undo(); store.toast = nil }.buttonStyle(.link)
+                        // ⌘Z too, but not while a text field has the keyboard: there it undoes typing.
+                        let typing = searchFocused || SelectAllTarget.isText(NSApp.keyWindow?.firstResponder)
+                        Button(typing ? label : label + " (⌘Z)") { undo(); store.toast = nil }.buttonStyle(.link)
+                            .keyboardShortcut(typing ? nil : KeyboardShortcut("z"))
                     } else if !t.ok {
                         // A failure says where to look next, not only that it failed.
                         Button(L("Details", "Details")) {
@@ -548,11 +553,12 @@ struct ContentView: View {
         .onChange(of: store.toast) { _, t in
             guard let t else { return }
             // Said out loud once, instead of a region that "updates frequently".
-            AccessibilityNotification.Announcement(Demo.scrub(t.text, items: allItems)).post()
-            if !t.ok { stickyError = t }   // only a newer failure replaces it
+            AccessibilityNotification.Announcement(Demo.scrub(t.text, items: allItems) + (t.undo == nil ? "" : ". " + (t.undoLabel ?? "") + ": " + L("Command Z", "Befehl Z"))).post()
+            // Only a newer failure replaces it. A countdown never stays: its "Cancel" would do nothing afterwards.
+            if !t.ok, t.until == nil { stickyError = t }
             // A failure that stays until it is closed is a stale one after a while: it lets go after two minutes
             // (the messages list still has it).
-            if !t.ok {
+            if !t.ok, !UserDefaults.standard.bool(forKey: "longToasts") {
                 Task { try? await Task.sleep(nanoseconds: 120 * 1_000_000_000); if stickyError == t { stickyError = nil } }
             }
         }
@@ -578,7 +584,7 @@ struct ContentView: View {
                                            messages: store.messages.isEmpty ? nil : { showMessages = true },
                                            codex: { store.openSettings(.claude, anchor: "codex") },
                                            selectChanged: waitsForFreshList ? nil : { selectAllCommand() },
-                                           clearSelection: selectedAll.isEmpty ? nil : { scopes.forEach { store.clearSelection($0) } },
+                                           clearSelection: selectedAll.isEmpty ? nil : { store.clearTicks(scopes) },
                                            reload: { reloadNow() }, speak: { Speech.say(store.spokenSummary) },
                                            palette: { PaletteCenter.shared.open(in: NSApp.keyWindow) },
                                            shortcuts: { showShortcuts = true }))
@@ -625,6 +631,8 @@ struct ContentView: View {
             }
             .padding(20).frame(width: 400)
         }
+        .modifier(RepoDrop(unlinked: { store.observer ? [] : store.allItems.filter { !$0.deployable && $0.repo == nil && !store.isHidden($0) } },
+                           link: { i, repo in linkRepoText = repo; linkRepoError = nil; linkRepoItem = i }))
         .nightlyCard()
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
         .whatsNewSheet()
@@ -651,6 +659,7 @@ struct ContentView: View {
     private var withSheets: some View {
         withFirstSheets
         .sheet(item: $detailItem) { item in ProjectDetail(store: store, item: item, deployCommit: store.observer ? nil : { sha in deployOne(item, sha: sha) },
+                                                         previewCommit: store.observer ? nil : { sha in deployOne(item, preview: true, sha: sha) },
                                                          // After the detail sheet is gone, so the log can take its place.
                                                          openLog: { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { logItem = item } })
                 // The open project can be continued on the iPhone (Handoff); not in demo mode, which hides names.
@@ -685,7 +694,7 @@ struct ContentView: View {
         .sheet(item: $askDeployItem, onDismiss: {
             let job = retryJob; retryJob = nil
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
-        }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
+        }) { i in DeployConfirmSheet(items: [i], platforms: false, costNote: store.costNote(for:), marks: store.confirmMarks,
                                      note: MainTexts.confirmNote(sha: retryJob?.sha, clearCache: retryJob?.clearCache ?? false),
                                      onDeploy: { confirmedItem = i }, atHead: retryJob?.sha == nil, onLater: laterAction,
                                      onLastGreen: { item, sha in retryJob = Store.Job(item: item, sha: sha); confirmedItem = item }, critical: { store.isCritical($0) }) }
@@ -695,8 +704,7 @@ struct ContentView: View {
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
         }) {
             DeployConfirmSheet(items: selectedAll, platforms: showsAll,
-                               costNote: { kept in Store.costNote(perBuild: kept.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil },
-                                                                  month: store.monthPace, budget: UserDefaults.standard.double(forKey: "monthlyBudget")) },
+                               costNote: store.costNote(for:),
                                marks: store.confirmMarks,
                                onDeploy: { confirmedKeys = Set(selectedAll.map { Store.key($0) }); confirmedAll = true },
                                onPreview: previewScopes.isEmpty ? nil : { previewAfterConfirm = true },
@@ -736,8 +744,8 @@ struct ContentView: View {
             TextField("/health, /api/ping", text: $pathText)
             TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
-            Button(L("Save", "Speichern")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
-            Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText); Task { await store.checkPathsNow(i) } }; pathItem = nil }
+            Button(L("Save", "Speichern")) { if let i = pathItem { store.saveHealthPaths(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
+            Button(L("Save and check now", "Speichern und jetzt prüfen")) { if let i = pathItem { store.saveHealthPaths(i, pathText); store.setSiteText(i, siteText); Task { await store.checkPathsNow(i) } }; pathItem = nil }
         } message: {
             Text(L("These paths (comma-separated, up to five) are asked once \(shown(pathItem?.name)) is live, instead of the front page. Empty = front page. The text is looked for on the front page; missing, it only warns.",
                    "Diese Pfade (mit Komma getrennt, bis zu fünf) werden abgefragt, sobald \(shown(pathItem?.name)) live ist, statt der Startseite. Leer = Startseite. Der Text wird auf der Startseite gesucht; fehlt er, gibt es nur eine Warnung."))
@@ -1205,7 +1213,7 @@ struct ContentView: View {
                 }
                 Button { closedIssuesRaw = Self.issuesKey(store.providerIssues) } label: { Image(systemName: "xmark") }
                     .buttonStyle(.borderless).help(L("Close until it changes", "Schließen, bis sich etwas ändert"))
-                    .accessibilityLabel(L("Close", "Schließen"))
+                    .accessibilityLabel(L("Close until it changes", "Schließen, bis sich etwas ändert"))
             }
             .modifier(BannerStyle(fill: ground(.orange, 0.08), spoken: L("Warning", "Warnung")))
         }
@@ -1639,7 +1647,7 @@ struct ContentView: View {
             }
             .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if scopes.contains(where: { store.loading.contains($0) }) && scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
-            ProgressView(L("Loading \(scopes.map(\.rawValue).joined(separator: ", ")) …", "Lade \(scopes.map(\.rawValue).joined(separator: ", ")) …")).frame(maxWidth: .infinity, maxHeight: .infinity)
+            SkeletonRows(label: L("Loading \(scopes.map(\.rawValue).joined(separator: ", ")) …", "Lade \(scopes.map(\.rawValue).joined(separator: ", ")) …"))
         } else if visible.isEmpty && (onlyChanged || !appliedSearch.isEmpty) {
             let inScope = scopes.flatMap { store.items[$0] ?? [] }
             // Nothing waits here, but maybe on another tab: say where, instead of "everything is live".
@@ -1729,6 +1737,12 @@ struct ContentView: View {
                 if parked > 0 { ParkedToggle(count: parked, shown: $showParked) }
             }
             .listStyle(.inset)
+            // Right click shows the row's menu, a double click opens its details.
+            .contextMenu(forSelectionType: String.self) { keys in
+                if let i = ListKeys.item(keys.first, in: visible) { rowMenu(i) }
+            } primaryAction: { keys in
+                if let i = ListKeys.item(keys.first, in: visible), ListKeys.canOpen(i) { detailItem = i }
+            }
             .modifier(StateRotors(rows: shownRows))
             .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
@@ -2015,6 +2029,7 @@ struct ContentView: View {
 
     /// Searches kept by the person (one per line), e.g. `is:failed host:render`. Only text; nothing runs.
     @AppStorage("savedSearches") private var savedSearchesRaw = ""
+    @AppStorage(SavedSearches.barKey) private var savedBar = false
     @State private var savedCounts = SavedCounts()
     private var savedSearches: [String] { SavedSearches.parse(savedSearchesRaw) }
 
@@ -2040,6 +2055,7 @@ struct ContentView: View {
         }
         if !savedSearches.isEmpty {
             Divider()
+            Toggle(L("Show as a bar above the list", "Als Leiste über der Liste zeigen"), isOn: $savedBar)
             Menu(L("Remove a saved search", "Gespeicherte Suche entfernen")) {
                 ForEach(savedSearches, id: \.self) { q in
                     Button(q, role: .destructive) { savedSearchesRaw = SavedSearches.removing(q, from: savedSearchesRaw) }
@@ -2224,14 +2240,16 @@ struct ContentView: View {
             mainRedSince: item.platform == .vercel ? store.autofix?.mainRed[item.name] : nil,
             colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),
             slower: store.buildSlowdown(item), slowerTimes: store.buildSlowdownTimes(item)) { tick(item) }
+            .accessibilityActions { spokenRowActions(item) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
-            .contextMenu { rowMenu(item) }
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
             .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
             .tag(Store.key(item))
             // Drag a row onto a group chip above the list to put it in that group (ProjectGroups).
             .draggable(RowDrag.make(item))
+            // Pinned rows are sorted by dragging one onto another.
+            .modifier(PinDrop(key: Store.key(item), pinned: store.isPinned(item)) { shownRows.filter { store.isPinned($0) }.map(Store.key) })
     }
 
     /// The saved copy may be hours old; tick from what is true now. If reading it again failed,
@@ -2258,6 +2276,12 @@ struct ContentView: View {
         return selectedAll.filter { !keys.contains(Store.key($0)) }
     }
 
+    /// " · 2 Vercel, 1 Render" beside the count, when more than one platform is ticked.
+    private var platformSplit: String {
+        let per = scopes.map { (name: $0.rawValue, n: store.selected($0).count) }.filter { $0.n > 0 }
+        return per.count > 1 ? " · " + per.map { "\($0.n) \($0.name)" }.joined(separator: ", ") : ""
+    }
+
     /// "≈ $0.40" and the split per platform, for the deploy button's tooltip.
     private var goLiveSplit: String {
         let per = scopes.map { (name: $0.rawValue, n: store.selected($0).count) }.filter { $0.n > 0 }
@@ -2274,7 +2298,7 @@ struct ContentView: View {
             Text(nothingConnected ? Connection.footerHint
                  : count == 0 && store.observer ? L("Observer mode: nothing is deployed from here", "Beobachter-Modus: von hier wird nichts deployt")
                  : count == 0 ? L("Tick the projects that should go live", "Projekte anhaken, die live gehen sollen")
-                            : L("\(count) ticked", "\(count) angehakt"))
+                            : L("\(count) ticked", "\(count) angehakt") + platformSplit)
                 .foregroundStyle(.secondary).lineLimit(1)
                 .help((count > 0 ? L("\(count) ticked", "\(count) angehakt") + "\n" : "")
                       + L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
@@ -2302,9 +2326,10 @@ struct ContentView: View {
             }
             FreezeNote(reply: $store.freezeReply)
             ThrottleNotice()
-            PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), refresh: reloadNow)
+            if !store.loading.isEmpty { SlowReadNote() }
+            PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), budgetLow: store.githubBudgetLow, refresh: reloadNow)
             // In power-saving mode the line above says it already.
-            if PollPace.now <= 1, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
+            if PollPace.now <= 1, !store.githubBudgetLow, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
                 ReadStamp(at: at, minutes: store.effectiveRefreshMinutes).padding(.leading, 8)
             }
             // What these builds cost, before the button is pressed (an average build of the week each).
@@ -2354,6 +2379,7 @@ struct ContentView: View {
             }
         }
         .padding(12)
+        .onChange(of: count) { _, n in AccessibilityNotification.Announcement(n == 0 ? L("Nothing is ticked", "Nichts ist angehakt") : L("\(n) ticked", "\(n) angehakt")).post() }
         .background { savedSearchKeys }
         // ⌘A works with the menu closed too; the menu item shows the shortcut.
         .background {

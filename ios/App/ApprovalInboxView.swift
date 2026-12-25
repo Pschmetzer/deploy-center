@@ -22,7 +22,7 @@ extension PhoneStore {
 
     /// The waiting pull requests with the login's teams, over the repositories of the listed projects. <files>: also the
     /// change class of each (one more request per pull request); the widget's count needs none.
-    private func readInbox(files: Bool) async -> ApprovalInboxState {
+    func readInbox(files: Bool) async -> ApprovalInboxState {
         var out = ApprovalInboxState()
         let token = token(.github) ?? ""
         guard !token.isEmpty else { out.noToken = true; return out }
@@ -270,7 +270,7 @@ struct ApprovalInboxView: View {
         case .team(let t): parts.append(L("Asks your team \(t)", "Fragt dein Team \(t)"))
         }
         if let d = Approvals.date(e.waiting.pull.createdAt) {
-            parts.append(TeamDaily.ago(Date().timeIntervalSince(d), german: appLanguage == "de"))
+            parts.append(TeamDaily.when(d, now: Date(), team: nil, german: appLanguage == "de", locale: appLocale))
         }
         parts += e.clients
         return parts.joined(separator: " · ")

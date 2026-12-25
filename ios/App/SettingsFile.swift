@@ -40,10 +40,12 @@ struct SettingsFile: Codable, Equatable {
     static func current(_ d: UserDefaults = .standard) -> SettingsFile {
         func flag(_ k: String) -> Bool? { d.object(forKey: k) as? Bool }
         func minute(_ k: String) -> Int? { (d.object(forKey: k) as? Int).flatMap { (0..<1440).contains($0) ? $0 : nil } }
-        func list(_ all: [String]) -> [String] { Array(all.filter { !$0.isEmpty && $0.count <= maxKey }.sorted().prefix(maxEntries)) }
+        func kept(_ all: [String]) -> [String] { Array(all.filter { !$0.isEmpty && $0.count <= maxKey }.prefix(maxEntries)) }
+        func list(_ all: [String]) -> [String] { kept(all.sorted()) }
         let notes = ((d.dictionary(forKey: ProjectNotes.defaultsKey) as? [String: String]) ?? [:])
             .filter { $0.key.count <= maxKey && $0.value.count <= maxNote }
-        return SettingsFile(pins: list(Array(Pins.all(d))),
+        // The pins keep the order the person gave them.
+        return SettingsFile(pins: kept(Pins.ordered(d)),
                             mutedProjects: list(d.stringArray(forKey: NoteChoice.mutedKey) ?? []),
                             projectNotes: Dictionary(uniqueKeysWithValues: notes.sorted { $0.key < $1.key }.prefix(maxEntries).map { ($0.key, $0.value) }),
                             listSort: d.string(forKey: ListSort.defaultsKey).flatMap { ListSort(rawValue: $0)?.rawValue },

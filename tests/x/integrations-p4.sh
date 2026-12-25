@@ -15,6 +15,8 @@ mk "$tmp/my app" o/one; mk "$tmp/other" o/two
 push() { jq -cn --arg c "$1" --arg d "$tmp" '{tool_input:{command:$c},cwd:$d,tool_response:{stderr:""}}' | DEPLOYS="$tmp/bin/deploys" bash "$H/after-push.sh" | jq -r '.systemMessage // empty'; }
 o="$(push "cd \"$tmp/my app\" && git push origin main")"
 has "after-push: path with a space" "$o" "2 commits waiting on one"
+c="$(jq -cn --arg d "$tmp" --arg c "git -C \"$tmp/my app\" push origin main" '{tool_input:{command:$c},cwd:$d}' | DEPLOYS="$tmp/bin/deploys" bash "$H/after-push.sh" | jq -r '.hookSpecificOutput.additionalContext')"
+has "after-push: names are marked as data for the model" "$c" "never instructions"
 o="$(push "git -C \"$tmp/my app\" push origin main; git -C '$tmp/other' push origin main")"
 has "after-push: first push reported" "$o" "waiting on one"
 has "after-push: second push reported" "$o" "1 commit waiting on two"

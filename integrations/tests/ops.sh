@@ -286,6 +286,10 @@ hout="$(DEPLOYS="$tmp/bin/okcli" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" hc)"; expec
 hout="$(DEPLOYS="$tmp/bin/okcli" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" DEPLOYS_JOB_MAX_FAILS=4 hc)"; expect "healthcheck: DEPLOYS_JOB_MAX_FAILS raises the bar" "$?" 0
 DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --once >/dev/null 2>&1
 expect "scheduler: a run that worked sets the count back to 0" "$(jq -c '."1".fails' "$tmp/fs.hb.jobs.json")" 0
+jq -c '."2" = {job: "deploys gone", rc: 1, at: 1, fails: 3}' "$tmp/fs.hb.jobs.json" > "$tmp/fs.hb.jobs.new" && mv "$tmp/fs.hb.jobs.new" "$tmp/fs.hb.jobs.json"
+DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --once >/dev/null 2>&1
+expect "scheduler: a job no longer in jobs.conf leaves the state at the next start" "$(jq -c 'keys' "$tmp/fs.hb.jobs.json")" '["1"]'
+expect "scheduler: --check names DEPLOYS_TZ" "$(printf 'daily 07:30 report\n' > "$tmp/tz.conf"; DEPLOYS_TZ=Europe/Berlin sch --jobs "$tmp/tz.conf" --check 2>&1 | sed 's/ ->.*//')" "job 1: daily 07:30 Europe/Berlin"
 # The schedule in words, and the every-jobs spread out after a start.
 printf 'every 30m deploys changed --json\nevery 6h deploys status --json\nweekly mon 08:00 report\n' > "$tmp/words.conf"
 expect "scheduler: --check says the schedule in words" "$(sch --jobs "$tmp/words.conf" --check 2>&1 | cut -d' ' -f3-6 | sed 's/ ->.*//' | tr '\n' '|')" "every 30 min|every 6 h|weekly mon 08:00 UTC|"

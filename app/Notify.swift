@@ -145,7 +145,8 @@ enum Notify {
             batch = adding(title, to: batch)
             if batch.count > 1 {
                 let n = batchNote(batch.map(\.title))
-                add(n.title, n.body, id: batchId, silent: silent)
+                // From the third on the note only changes: a long run does not ping once per project.
+                add(n.title, n.body, id: batchId, silent: silent || batch.count > 2)
                 return
             }
             add(title, body, id: batchId, category: category, project: project, key: key, silent: silent)
@@ -283,7 +284,9 @@ enum Notify {
     /// A session waits for the person (SessionAsks): shown even with the app in front; a click brings the window forward.
     static func sessionAsk(_ title: String, _ body: String) {
         keep(title, body, ok: true)
-        add(title, body, id: NotifyRouter.askCategory, category: NotifyRouter.askCategory)
+        // Host and account name stay off the lock screen with "Neutral notifications".
+        let n = neutralText(title, body, failed: false, neutral: UserDefaults.standard.bool(forKey: PrefKeys.neutralNotifications))
+        add(n.title, n.body, id: NotifyRouter.askCategory, category: NotifyRouter.askCategory)
     }
     /// A team agent answered (or failed): a click opens its thread in the Agents window. The link only shows, it sends nothing.
     static func agentReply(_ title: String, _ body: String, thread: UUID, failed: Bool) {
@@ -483,6 +486,11 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let f = info["finding"] as? String, let u = URL(string: "deploycenter://info?finding=\(f)") {
             Task { @MainActor in NSWorkspace.shared.open(u) }
+        }
+        // A click on "… failed" opens the build log, like its "Show log" button.
+        else if response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+                response.notification.request.content.categoryIdentifier == Self.failedCategory, let key = info["key"] as? String {
+            Task { @MainActor in self.route(.action(Self.logAction, key)) }
         }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let u = NotifyTarget.url(id: id, info: info) {
             Task { @MainActor in Notify.follow(u) }

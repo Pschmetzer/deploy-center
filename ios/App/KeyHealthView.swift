@@ -14,6 +14,7 @@ struct KeyHealthView: View {
         TimelineView(.periodic(from: .now, by: 10)) { ctx in
             List {
                 limits(now: ctx.date)
+                running
                 keys(now: ctx.date)
                 // Rotation, inventory, end dates, "might be known", handing the device in (IDEEN-74 G, KeyCareView.swift).
                 Section { NavigationLink { KeyCareView(store: store) } label: { Label(L("Key care …", "Schlüsselpflege …"), systemImage: "key.horizontal") } }
@@ -40,6 +41,7 @@ struct KeyHealthView: View {
                             } label: { Text(verbatim: h.name) }
                             ProgressView(value: KeyHealth.fraction(l)).tint(low ? Color.warningText : Color.accentColor).accessibilityHidden(true)
                             Text(KeyHealth.seenText(l, now: now)).font(.caption).foregroundStyle(.secondary)
+                            if let note = KeyHealth.shareNote(host: h.host) { Text(note).font(.caption).foregroundStyle(Color.warningText) }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityValue(low ? L("low", "knapp") : "")
@@ -49,6 +51,16 @@ struct KeyHealthView: View {
                 }
             } header: { Text(L("API calls left", "Übrige API-Aufrufe")) } footer: {
                 Text(L("Updated as the app reads; this page reads nothing itself.", "Aktualisiert sich, während die App liest; diese Seite liest selbst nichts."))
+            }
+        }
+    }
+
+    /// Builds running at once per host, as the list read them: a host queues what is over the plan's concurrency.
+    @ViewBuilder private var running: some View {
+        let counts = [ProviderKind.vercel, .render].map { host in (host, store.projects.filter { $0.provider == host && $0.building }.count) }.filter { $0.1 > 0 }
+        if !counts.isEmpty {
+            Section(L("Builds running now", "Gerade laufende Builds")) {
+                ForEach(counts, id: \.0.rawValue) { LabeledContent($0.0.rawValue, value: "\($0.1)") }
             }
         }
     }
@@ -68,9 +80,26 @@ struct KeyHealthView: View {
                 LabeledContent(L("GitHub token rights", "Rechte des GitHub-Tokens"), value: scopes.isEmpty ? L("none", "keine") : scopes.joined(separator: ", "))
             }
             if let e = KeyHealth.expires(host: "api.github.com") { expiry(e, now: now) }
+            if let e = KeyHealth.expires(host: "api.vercel.com") {
+                Label(L("The Vercel token ", "Das Vercel-Token ") + KeyHealth.expiryLine(e, now: now) + ".", systemImage: "calendar")
+                    .foregroundStyle(KeyHealth.expiry(of: e, now: now) == .over ? Color.errorText : Color.primary)
+            }
+            // Strict protection is on, but a key was written without it (set by the MDM after the key).
+            let loose = kinds.filter { store.ownToken($0) != nil && KeyWritten.needsRewrite($0.rawValue, strict: Keychain.strict) }
+            if !loose.isEmpty {
+                Label(L("Some keys were saved before strict protection was on.", "Manche Schlüssel wurden vor dem strengen Schutz gespeichert."),
+                      systemImage: "lock.open").foregroundStyle(Color.warningText)
+                Button(L("Write them again now", "Jetzt neu schreiben")) { rewrite(loose) }
+            }
         } header: { Text(L("Keys", "Schlüssel")) } footer: {
             Text(L("A key older than \(KeyHealth.rotateAfterDays) days is worth replacing.", "Einen Schlüssel, der älter als \(KeyHealth.rotateAfterDays) Tage ist, erneuerst du besser."))
         }
+    }
+
+    /// The same value written again takes the protection that is on now.
+    private func rewrite(_ keys: [PhoneStore.TokenKey]) {
+        let done = keys.filter { k in store.ownToken(k).map { store.setOwnToken(k, $0) } ?? false }
+        if !done.isEmpty { AuditTrail.record(.init(at: Date(), event: .keysRewritten, platform: "iPhone", name: "", detail: "strict key protection on")) }
     }
 
     @ViewBuilder private func keyRow(_ k: PhoneStore.TokenKey, now: Date) -> some View {

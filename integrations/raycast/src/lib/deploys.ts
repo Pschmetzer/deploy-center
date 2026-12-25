@@ -513,6 +513,7 @@ export interface DeployChangedRow {
   reason?: string | null;
   id?: string | null;
   url?: string | null;
+  sha?: string | null; // the preview's rows: the branch head that would go out
 }
 
 // Several projects at once go through the CLI's own deploy-changed, as the daily job does: one run
@@ -520,14 +521,17 @@ export interface DeployChangedRow {
 // that is not exactly the confirmed list, nothing starts. The start itself names every confirmed project
 // with --only platform:name, so a push between the two calls cannot add one that was never confirmed.
 export async function deployChanged(
-  confirmed: { name: string; platform: string }[],
+  confirmed: { name: string; platform: string; headSha?: string | null }[],
 ): Promise<JsonResult<DeployChangedRow[]>> {
   const key = (p: { name: string; platform: string }) => `${p.platform}/${p.name}`;
   const plan = await runJson<DeployChangedRow[]>(["deploy-changed", "--json"], TIMEOUT.read);
   const want = new Set(confirmed.map(key));
   const got = new Set(plan.data.map(key));
   const same = want.size === got.size && [...want].every((k) => got.has(k));
-  if (!same) {
+  // A push since the list was shown: the confirmed commit is no longer the one that would go out.
+  const head = new Map(plan.data.map((p) => [key(p), p.sha]));
+  const moved = confirmed.some((p) => p.headSha && head.get(key(p)) && head.get(key(p)) !== p.headSha);
+  if (!same || moved) {
     throw new DeploysError(
       "failed",
       "What waits changed since the list was shown (a push or a finished build). Nothing was started; refresh and confirm again.",
@@ -758,5 +762,5 @@ export function freezeStatus(): Promise<Freeze> {
 
 // `deploys timeline --days 7 --json`: what happened, newest first. A local file; no network.
 export function timelineEntries(days = 7): Promise<TimelineEntry[]> {
-  return readParsed(["timeline", "--days", String(days), "--limit", "100", "--json"], parseTimeline, TIMEOUT.quick);
+  return readParsed(["timeline", "--days", String(days), "--limit", "1000", "--json"], parseTimeline, TIMEOUT.quick);
 }

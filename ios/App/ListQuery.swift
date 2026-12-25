@@ -24,7 +24,7 @@ struct ListSearch: Equatable {
     var unknownTerms: [String] = []
 
     static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration", "stale",
-                             "auto", "paused", "never", "pr", "unknown", "vulnerable"] + Approvals.filterWords
+                             "auto", "paused", "never", "pr", "unknown", "vulnerable", "domain"] + Approvals.filterWords
     static let platformWords = ["vercel", "render"]
     /// German keys and values, mapped to the English terms ("ist:fehler" is "is:failed").
     static let germanKeys = ["ist:": "is:", "plattform:": "platform:"]
@@ -119,6 +119,8 @@ struct ListSearch: Equatable {
         case "never": return p.neverDeployed
         case "pr": return (p.pendingPRs ?? 0) > 0
         case "unknown": return p.unknown
+        // Every row is production; with a domain it is one people can visit.
+        case "domain": return p.domain != nil
         default: return true
         }
     }
@@ -153,6 +155,19 @@ struct ListSearch: Equatable {
         // A hidden repository does not exclude: what the screen does not show does not decide either.
         if !masked, let r = p.repo, notRepos.contains(where: { r.localizedCaseInsensitiveContains($0) }) { return false }
         return words.allSatisfy { p.matches($0, masked: masked) }
+    }
+
+    /// Terms this iPhone has no data for, so it does not suggest them: the owners are in the Mac's owners.json,
+    /// and only missing approvals are seen here, never "approved".
+    static let unanswerable = ["owner:", "owner:me", "is:approved"]
+    var missingData: String? {
+        if mine || !owners.isEmpty {
+            return L("This iPhone has no owners: they are in owners.json on the Mac.", "Dieses iPhone kennt keine Besitzer: Sie stehen in der owners.json am Mac.")
+        }
+        if states.contains("approved") {
+            return L("This iPhone only sees missing approvals, not given ones.", "Dieses iPhone sieht nur fehlende Freigaben, keine erteilten.")
+        }
+        return nil
     }
 
     /// Suggestions while typing: the last word, completed to a term; terms already in the text are left out.
@@ -210,6 +225,7 @@ struct ListSearch: Equatable {
         case "vulnerable": return L("critical or high security alerts", "kritische oder hohe Sicherheitswarnungen")
         case "approved": return L("approved, ready to deploy", "freigegeben, bereit zum Deploy")
         case "needs-approval": return L("waiting for approval", "wartet auf Freigabe")
+        case "domain": return L("production with a domain", "Produktion mit Domain")
         default: return nil
         }
     }

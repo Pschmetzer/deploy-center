@@ -96,6 +96,16 @@ func runUI74ListChecks() {
     var theirs = proj("theirs"); theirs.liveAt = t0.addingTimeInterval(5)
     check(SinceVisit.line([mine, theirs], since: t0, own: ["Vercel/mine"]) == L("Since your last visit: 2 newly live (1 by you)", "Seit deinem letzten Besuch: 2 neu live (davon 1 von dir)")
           && SinceVisit.line([mine], since: t0, own: ["Vercel/mine"]) == L("Since your last visit: 1 newly live (by you)", "Seit deinem letzten Besuch: 1 neu live (von dir)"), "ui74 list: own deploys told apart")
+    let wasOk = proj("f")
+    check(ListNews.changes(old: [wasOk], new: [failedNow]).failed.map(\.id) == ["f"], "ui74 list: a new failure is news")
+    check(ListNews.changes(old: [failedNow], new: [failedNow]).failed.isEmpty, "ui74 list: an old failure is no news")
+    check(ListNews.changes(old: [], new: [failedNow]).failed.isEmpty, "ui74 list: a host read for the first time has no news")
+    check(ListNews.changes(old: [failedNow], new: [wasOk]).fixed.map(\.id) == ["f"], "ui74 list: fixed")
+    var named = proj("shop"); named.domain = "shop.example"
+    check(ListSearch("is:domain").matches(named, pinned: false) && !ListSearch("is:domain").matches(wasOk, pinned: false), "ui74 list: is:domain")
+
+    check(SummaryCounts.sinceFailure([0, 2, 0, 0]) == L("Last failure 2 days ago", "Letzter Fehler vor 2 Tagen") && SummaryCounts.sinceFailure(nil) == nil
+          && SummaryCounts.sinceFailure([0, 0]) == L("No failed deploy in 2 days", "Seit 2 Tagen kein fehlgeschlagener Deploy"), "ui74 list: since the last failure")
 
     // MARK: Notes
     ProjectNotes.set("\n  not on Fridays \n\n", for: "k", now: t0, ud)

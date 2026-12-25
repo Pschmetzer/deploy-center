@@ -245,7 +245,9 @@ struct InfoTidyUp: View {
                     if !fix.isEmpty { actions.run(L("Starting …", "Starte …"), ["codex", "fix-all", "--id", fix.joined(separator: ",")], then: changed) }
                     else { Task { await changed() } }
                     dismiss()
-                }.keyboardShortcut(.defaultAction)
+                }
+                    // Return starts fixes only after the last finding, not in the middle of the pass.
+                    .keyboardShortcut(fix.isEmpty || at >= list.count ? .defaultAction : nil)
                     // `run` does nothing while another action runs; the picks would be lost.
                     .disabled(!fix.isEmpty && actions.busy != nil)
             }

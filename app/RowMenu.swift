@@ -61,6 +61,9 @@ extension ContentView {
             Button(L("Copy the waiting commits", "Wartende Commits kopieren")) { Pasteboard.copy(text) }
         }
         Button(L("Copy the name", "Namen kopieren")) { Pasteboard.copy(ListKeys.nameCopy(item, demo: Demo.on)) }
+        if let link = RowDrag.link(item) {
+            Button(L("Copy the link to this project", "Link zu diesem Projekt kopieren")) { Pasteboard.copy(link) }
+        }
         if !Demo.on {   // addresses and ids carry real names
             if let l = item.link { Button(L("Copy the site address", "Seiten-Adresse kopieren")) { Pasteboard.copy(l) } }
             if let repo = item.repo { Button(L("Copy the repo address", "Repo-Adresse kopieren")) { Pasteboard.copy(GitHost.web(repo)) } }
@@ -108,6 +111,7 @@ extension ContentView {
         }
         if !item.auto, caps.off, !store.observer {
             Button(L("Turn auto-deploy on again", "Auto-Deploy wieder einschalten")) { Task { await store.turnOnAutoDeploy(item) } }
+            Button(L("Allow auto-deploy for 1 hour", "Auto-Deploy 1 Stunde erlauben")) { Task { await store.allowAutoDeployForAnHour(item) } }
         }
         if let linked = store.linkedRepo(item), !store.observer {
             Button(L("Change or remove the repo link …", "Repo-Verknüpfung ändern oder entfernen …")) { linkRepoText = linked; linkRepoError = nil; linkRepoItem = item }
@@ -134,6 +138,8 @@ extension ContentView {
             Menu(L("Copy", "Kopieren")) { copyMenu(item) }
             if item.repo != nil {
                 Button(L("Details …", "Details …")) { detailItem = item }
+                // The time is chosen in the details ("Deploy later"); this click only opens them.
+                if canDeploy { Button(L("Deploy later …", "Später deployen …")) { detailItem = item } }
                 Button(L("Open in its own window", "In eigenem Fenster öffnen")) { openWindow(id: "project", value: Store.key(item)) }
             }
             if canDeploy {

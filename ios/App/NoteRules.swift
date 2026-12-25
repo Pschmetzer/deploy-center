@@ -27,13 +27,45 @@ enum QuietHours {
 
 /// What the Focus filter asked for. A Focus that ended while the app could not hear it runs out after a day.
 enum FocusNotes {
-    static let key = "focusFailuresOnlySince"
+    static let key = "focusFailuresOnlySince", muteKey = "focusMuteAllSince"
     static let maxAge: TimeInterval = 24 * 3600
-    static func store(failuresOnly: Bool, now: Date = Date(), _ d: UserDefaults = .standard) {
+    static func store(failuresOnly: Bool, muteAll: Bool = false, now: Date = Date(), _ d: UserDefaults = .standard) {
         if failuresOnly { d.set(now, forKey: key) } else { d.removeObject(forKey: key) }
+        if muteAll { d.set(now, forKey: muteKey) } else { d.removeObject(forKey: muteKey) }
+    }
+    /// "Mute all", for a Focus such as Sleep: nothing is told while it is on, the history keeps it.
+    static func muteAll(now: Date = Date(), _ d: UserDefaults = .standard) -> Bool {
+        (d.object(forKey: muteKey) as? Date).map { now.timeIntervalSince($0) < maxAge } ?? false
     }
     static func failuresOnly(now: Date = Date(), _ d: UserDefaults = .standard) -> Bool {
         (d.object(forKey: key) as? Date).map { now.timeIntervalSince($0) < maxAge } ?? false
+    }
+}
+
+/// Failures that come close together: from the third within five minutes on they are told in one note.
+enum FailureBurst {
+    static let key = "noteFailureTimes", window: TimeInterval = 5 * 60, threshold = 3
+    /// Notes <new> failures and answers how many there were within the window, these included.
+    static func record(_ new: Int, now: Date = Date(), _ d: UserDefaults = .standard) -> Int {
+        let recent = ((d.array(forKey: key) as? [Date]) ?? []).filter { now.timeIntervalSince($0) < window }
+        let all = recent + Array(repeating: now, count: max(new, 0))
+        d.set(Array(all.suffix(50)), forKey: key)
+        return all.count
+    }
+}
+
+/// Why a notification may not show, from the settings iOS reports. Pure: the caller reads UNNotificationSettings.
+enum NoteDiagnosis {
+    static func lines(allowed: Bool, banners: Bool, sound: Bool, lockScreen: Bool, summarized: Bool, timeSensitive: Bool) -> [String] {
+        guard allowed else { return [L("Notifications are not allowed for Deploy Center.", "Mitteilungen sind für Deploy Center nicht erlaubt.")] }
+        var out: [String] = []
+        if !banners { out.append(L("Banners are off: a note only lands in the notification list.", "Banner sind aus: Eine Mitteilung landet nur in der Mitteilungsliste.")) }
+        if !sound { out.append(L("Sound is off.", "Der Ton ist aus.")) }
+        if !lockScreen { out.append(L("Nothing shows on the lock screen.", "Auf dem Sperrbildschirm erscheint nichts.")) }
+        if summarized { out.append(L("Notes arrive in the scheduled summary, not at once.", "Mitteilungen kommen in der geplanten Zusammenfassung an, nicht sofort.")) }
+        if !timeSensitive { out.append(L("Time-sensitive notes are off: an on-call failure waits behind a Focus.", "Zeitkritische Mitteilungen sind aus: Ein Fehler während der Bereitschaft wartet hinter einem Fokus.")) }
+        return out.isEmpty ? [L("iOS shows notes from Deploy Center at once. A Focus can still hold them back.",
+                                "iOS zeigt Mitteilungen von Deploy Center sofort. Ein Fokus kann sie trotzdem zurückhalten.")] : out
     }
 }
 
@@ -134,5 +166,19 @@ enum ActivityWords {
     /// "Deploy all" in one activity: "3 of 5 live", and how many failed when any did. No names.
     static func batch(live: Int, failed: Int, total: Int) -> String {
         L("\(live) of \(total) live", "\(live) von \(total) live") + (failed > 0 ? L(", \(failed) failed", ", \(failed) fehlgeschlagen") : "")
+    }
+}
+
+/// What is behind a "waiting" note: " (3 commits, 2 PRs, since 2 days)"; empty when nothing is known. No names.
+enum WaitingDetail {
+    static func text(commits: Int?, prs: Int?, since: Date?, now: Date = Date()) -> String {
+        var parts: [String] = []
+        if let c = commits, c > 0 { parts.append(plural(c, ("commit", "Commit"), ("commits", "Commits"))) }
+        if let n = prs, n > 0 { parts.append(plural(n, ("PR", "PR"), ("PRs", "PRs"))) }
+        if let s = since, now.timeIntervalSince(s) >= 86_400 {
+            let days = Int(now.timeIntervalSince(s) / 86_400)
+            parts.append(L("for \(plural(days, ("day", "Tag"), ("days", "Tagen")))", "seit \(plural(days, ("day", "Tag"), ("days", "Tagen")))"))
+        }
+        return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
     }
 }

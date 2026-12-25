@@ -48,6 +48,9 @@ if [ -d lib ]; then
   while IFS= read -r f; do want+="deploys-cli-$version/$f/ "; done < <(find lib -mindepth 1 -type d | LC_ALL=C sort)
   # The shortcut list `deploys shortcuts` reads.
   if [ -f app/ShortcutSheet.swift ]; then want+="deploys-cli-$version/app/ deploys-cli-$version/app/ShortcutSheet.swift "; fi
+  # The roles table of `deploys identity whoami` and the webhook code of `deploys notify`.
+  if [ -f docs/roles.json ]; then want+="deploys-cli-$version/docs/ deploys-cli-$version/docs/roles.json "; fi
+  if [ -f integrations/lib/post.sh ]; then want+="deploys-cli-$version/integrations/lib/ deploys-cli-$version/integrations/lib/post.sh "; fi
   want="$(printf '%s' "$want" | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' ')"
 fi
 expect "package: contents" "$listing" "$want"
@@ -265,6 +268,7 @@ f="$(scripts/homebrew-formula.sh "$version" "$(sha256 "$tarball")")"; rc=$?
 expect "formula: exit 0" "$rc" 0
 contains "formula: url" "$f" "releases/download/v$version/deploys-cli-$version.tar.gz"
 contains "formula: depends on jq" "$f" 'depends_on "jq"'
+contains "formula: gh is recommended" "$f" 'depends_on "gh" => :recommended'
 contains "formula: installs lib/" "$f" 'libexec.install "lib" if File.directory?("lib")'
 # Each folder deploys sources from goes into libexec next to it.
 for d in $(printf '%s\n' $sourced providers/x.sh | cut -d/ -f1 | LC_ALL=C sort -u); do
@@ -300,6 +304,12 @@ out="$(DEPLOYS_INSTALL_BASE="file://$cut" inst --prefix "$edge")"; rc=$?
 [ "$rc" != 0 ] && ok "cut tarball: fails" || fail "cut tarball: fails" "exit 0: $out"
 expect "cut tarball: the install before still works" "$("$edge/bin/deploys" --version)" "$version"
 [ ! -e "$edge/lib/deploys.new" ] && ok "cut tarball: no half-copied lib/deploys.new" || fail "cut tarball: lib/deploys.new" "left behind"
+# A download over plain http is refused by curl itself (no connection is tried), and a redirect
+# may only go to https.
+out="$(DEPLOYS_INSTALL_BASE="http://127.0.0.1:9" inst --prefix "$tmp/plain" 2>&1)"; rc=$?
+case "$rc:$out" in 0:*) fail "http base: refused" "exit 0" ;; *[Pp]rotocol*http*) ok "http base: refused" ;; *) fail "http base: refused" "$out" ;; esac
+grep -q -- "--proto-redir '=https'" site/install.sh && ok "redirects: https only" || fail "redirects: https only" "no --proto-redir"
+
 # A system install.sh does not know (Windows shells, an unknown kernel): it installs and only the hints are generic.
 fakeos="$tmp/fakeos"; mkdir -p "$fakeos"
 for os in MINGW64_NT-10.0-19045 FreeBSD; do

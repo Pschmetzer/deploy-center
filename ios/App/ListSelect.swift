@@ -27,7 +27,7 @@ struct SelectProjectsView: View {
         let shown = store.projects.filter {
             let client = store.client($0, labels: labels)
             return !store.clientLocked(client, search) && search.matches($0, pinned: pins.contains($0.key),
-                center: CostLogic.center($0.name, in: store.feed?.costs?.centers), client: client, alerts: store.alerts(of: $0))
+                approval: store.approvalStatus($0), center: CostLogic.center($0.name, in: store.feed?.costs?.centers), client: client, alerts: store.alerts(of: $0))
         }
         // Each repeat with the name of the project it repeats, in the order the sheet shows (IDEEN-74 ui 227).
         let names = Dictionary(store.projects.map { ($0.key, $0.shownName) }, uniquingKeysWith: { a, _ in a })
@@ -36,6 +36,9 @@ struct SelectProjectsView: View {
             Group {
                 if store.projects.isEmpty {
                     ContentUnavailableView(L("No projects to select.", "Keine Projekte zum Auswählen."), systemImage: "checklist")
+                } else if !Roles.current().may(.deploy) {
+                    ContentUnavailableView(L("No projects with the right to deploy", "Keine Projekte mit Deploy-Recht"), systemImage: "eye",
+                                           description: Text(Roles.header(Roles.current())))
                 } else {
                     List(selection: $chosen) {
                         // The main list's groups and order: projects are where one knows them.

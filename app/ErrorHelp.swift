@@ -17,6 +17,16 @@ enum ErrorHelp {
         ("deploy window closed", "deploy-window-closed"),
         ("no anthropic api key", "no-anthropic-api-key-run-pbpaste--deploys-ai-set-key-or-set-anthropic_api_key"),
         ("is being started already", "project-is-being-started-already-wait-a-minute"),
+        ("output directory", "no-output-directory"),
+        ("module not found", "module-not-found"),
+        ("cannot find module", "module-not-found"),
+        ("out of memory", "out-of-memory"),
+        ("enospc", "enospc-no-space-left-on-device"),
+        ("no space left", "enospc-no-space-left-on-device"),
+        ("rate limit exceeded", "rate-limit-exceeded"),
+        // Last: the messages above that hold a 401 or 403 have their own section.
+        ("http 401", "http-401--403"),
+        ("http 403", "http-401--403"),
     ]
 
     static let base = "https://github.com/Pschmetzer/deploy-center/blob/main/docs/"

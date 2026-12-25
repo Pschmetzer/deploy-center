@@ -8,7 +8,7 @@ struct PhoneFeed: Codable, Equatable {
     struct Deploys: Codable, Equatable { var day: String?; var total: Int?; var live: Int?; var failed: Int?; var perDay: [Int]?; var failedPerDay: [Int]? }
     /// Costs of 7 days (and 30), from the journal's build minutes and the price per minute (IDEEN-74 M). A sum over a platform
     /// without a price is nil, never 0; `perDayUsd` has 14 days, oldest first; `top` the five dearest projects of 7 days.
-    struct Costs: Codable, Equatable { var builds: Int?; var minutes: Double?; var usd: Double?; var priced: Bool?; var complete: Bool?; var days: Int?; var currency: String?; var failedMinutes: Double?; var failedUsd: Double?; var perDayUsd: [Double?]?; var days30: Period?; var top: [CostTop]?; var centers: [String: String]? }
+    struct Costs: Codable, Equatable { var builds: Int?; var minutes: Double?; var usd: Double?; var priced: Bool?; var complete: Bool?; var days: Int?; var currency: String?; var failedMinutes: Double?; var failedUsd: Double?; var perDayUsd: [Double?]?; var days30: Period?; var prev30: Period? = nil;var top: [CostTop]?; var centers: [String: String]? }
     struct Period: Codable, Equatable { var builds: Int?; var minutes: Double?; var usd: Double? }
     struct CostTop: Codable, Equatable { var name: String?; var center: String?; var builds: Int?; var failed: Int?; var minutes: Double?; var usd: Double?; var failedUsd: Double? }
     struct Budget: Codable, Equatable { var configured: Bool?; var monthlyUsd: Double?; var spentUsd: Double?; var percent: Double?; var over: Bool?; var asOf: String?; var lines: [BudgetLine]?; var linesTotal: Int? }
@@ -18,10 +18,11 @@ struct PhoneFeed: Codable, Equatable {
     struct Freeze: Codable, Equatable { var configured: Bool?; var closedNow: Bool?; var reason: String?; var changesAt: String?; var nextReason: String? }
     /// `until`: the day (YYYY-MM-DD) the next person takes over; nil when nobody follows or an older Mac.
     struct OnCall: Codable, Equatable { var name: String?; var since: String?; var swap: Bool?; var until: String? = nil }
-    struct Claude: Codable, Equatable { var waiting: Int?; var running: Int?; var open: Int?; var done: Int?; var stopped: Int? }
+    struct Claude: Codable, Equatable { var waiting: Int?; var running: Int?; var open: Int?; var done: Int?; var stopped: Int?; var waiting30: Int? = nil; var cloudOpen: Int? = nil }
     struct Domain: Codable, Equatable { var host: String?; var kind: String?; var daysLeft: Int?; var state: String? }
     struct Domains: Codable, Equatable { var problems: Int?; var total: Int?; var list: [Domain]? }
-    struct Secrets: Codable, Equatable { var found: Int?; var scanned: Int? }
+    struct SecretProject: Codable, Equatable { var platform: String?; var name: String?; var found: Int?; var files: [String]? }
+    struct Secrets: Codable, Equatable { var found: Int?; var scanned: Int?; var projects: [SecretProject]? = nil }
     /// Observer mode on the Mac: `by` is "env", "file" or "team"; the iPhone should not deploy either (IDEEN-73 62, 63).
     struct ReadOnly: Codable, Equatable { var on: Bool?; var by: String? }
     /// `deploys health --no-ci` on the Mac: 0–100 per project from the journal (IDEEN-74 1080). The worst 20 projects.

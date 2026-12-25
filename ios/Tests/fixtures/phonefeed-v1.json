@@ -35,7 +35,8 @@
     "open": 7,
     "running": 2,
     "stopped": 1,
-    "waiting": 1
+    "waiting": 1,
+    "waiting30": 0
   },
   "costs": {
     "builds": 5,
@@ -46,6 +47,11 @@
     "days30": {
       "builds": 7,
       "minutes": 18.5,
+      "usd": null
+    },
+    "prev30": {
+      "builds": 1,
+      "minutes": 1,
       "usd": null
     },
     "failedMinutes": 1,

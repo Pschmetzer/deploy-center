@@ -1,6 +1,6 @@
 // Deploy Center — what `deploys doctor` says, per platform in one place (FEA-078), as a plain
 // checklist with what to do (FEA-107, "why do I see nothing?"). Key expiry and the platforms'
-// own rate limits are not in the doctor's answer yet; GitHub's budget is (Store.githubBudget).
+// own rate limits are not in the doctor's answer (TokenAge counts days in use); GitHub's budget is (Store.githubBudget).
 
 import SwiftUI
 
@@ -31,11 +31,13 @@ enum Health {
             L("jq is missing: no list can be read.", "jq fehlt: keine Liste ist lesbar."), "brew install jq")
         if let perl = d.perl {
             add("perl", tools, perl, L("perl is installed.", "perl ist installiert."),
-                L("perl is missing: no log goes to Claude.", "perl fehlt: kein Log geht an Claude."), "brew install perl")
+                L("perl is missing: no log goes to Claude.", "perl fehlt: kein Log geht an Claude."),
+                L("macOS ships perl in /usr/bin: check that your PATH includes it.", "macOS bringt perl in /usr/bin mit: Prüfe, ob dein PATH es enthält."))
         }
         if let curl = d.curl {
             add("curl", tools, curl, L("curl is installed.", "curl ist installiert."),
-                L("curl is missing: no platform can be asked.", "curl fehlt: keine Plattform ist erreichbar."), "brew install curl")
+                L("curl is missing: no platform can be asked.", "curl fehlt: keine Plattform ist erreichbar."),
+                L("macOS ships curl in /usr/bin: check that your PATH includes it.", "macOS bringt curl in /usr/bin mit: Prüfe, ob dein PATH es enthält."))
         }
         add("gh", "GitHub", d.githubCli, L("The GitHub CLI is installed.", "Die GitHub-CLI ist installiert."),
             L("The GitHub CLI is missing: waiting commits are not counted.", "Die GitHub-CLI fehlt: wartende Commits werden nicht gezählt."), "brew install gh")
@@ -113,7 +115,8 @@ struct HealthCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: c.ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .foregroundStyle(c.ok ? Color.good : Color.warningText)
-                        .accessibilityLabel(c.ok ? L("fine", "in Ordnung") : L("problem", "Problem"))
+                        // The group is said first, with the state; the word at the far right is for the eyes.
+                        .accessibilityLabel(c.group + ", " + (c.ok ? L("fine", "in Ordnung") : L("problem", "Problem")))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.text)
                         if let f = c.fix { Text(f).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled) }
@@ -131,8 +134,11 @@ struct HealthCard: View {
                     } else if c.id == "age-render" {
                         Button(L("Renew now", "Jetzt erneuern")) { store.openSettings(.platforms) }.controlSize(.small)
                             .help(L("\(SettingsTab.platforms.path): enter a new Render API key.", "\(SettingsTab.platforms.path): neuen Render-API-Schlüssel eingeben."))
+                    } else if let f = c.fix, TerminalRun.allowed.contains(f) {
+                        CopyButton(title: L("Copy command", "Befehl kopieren")) { f }.controlSize(.small)
+                        Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open(f) }.controlSize(.small)
                     }
-                    Text(c.group).font(.caption).foregroundStyle(.secondary)
+                    Text(c.group).font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
                 }
                 // One VoiceOver element per row: the state, the text, the fix and the group together.
                 .accessibilityElement(children: .combine)
@@ -145,17 +151,26 @@ struct HealthCard: View {
                         do { store.doctor = try await Tool.json(["doctor"], as: Doctor.self, timeout: 60); store.doctorError = nil }
                         catch { store.doctorError = error.localizedDescription }
                         checking = false
+                        // A failed check is announced by its ErrorText.
+                        if store.doctorError == nil {
+                            let bad = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load()).filter { !$0.ok }.count
+                            AccessibilityNotification.Announcement(bad == 0 ? L("All checks passed.", "Alle Prüfungen bestanden.")
+                                : L(plural(bad, "problem", "problems") + " found.", plural(bad, "Problem", "Probleme") + " gefunden.")).post()
+                        }
                     }
                 }.disabled(checking)
                 CopyButton(title: L("Copy problems", "Probleme kopieren")) { Health.summary(checks) }
             }
             if let e = store.doctorError { ErrorText(e) }
-            Color.clear.frame(height: 0).task(id: store.doctor?.vercelLoggedIn) {
+            // Either login: a Render key added later is counted too.
+            Color.clear.frame(height: 0).task(id: "\(store.doctor?.vercelLoggedIn == true)/\(store.doctor?.renderKey == true)") {
                 guard let d = store.doctor else { return }
-                TokenAge.save(TokenAge.update(TokenAge.load(), signedIn: ["vercel": d.vercelLoggedIn, "render": d.renderKey]))
+                let seen = TokenAge.update(TokenAge.load(), signedIn: ["vercel": d.vercelLoggedIn, "render": d.renderKey])
+                // The keychain knows how old the Render key really is.
+                TokenAge.save(KeychainAge.seeded(seen, render: PhoneLinkModel.renderServices.compactMap(KeychainAge.saved).first))
             }
-            Text(L("Key expiry and the platforms' own request limits are not reported by the script yet.",
-                   "Ablauf der Schlüssel und die Anfragegrenzen der Plattformen meldet das Skript noch nicht."))
+            Text(L("When a key expires and the platforms' own request limits are not known here; after \(TokenAge.limitDays) days in use a login is suggested for renewal.",
+                   "Wann ein Schlüssel abläuft und die Anfragegrenzen der Plattformen sind hier nicht bekannt; nach \(TokenAge.limitDays) Tagen Gebrauch wird eine Anmeldung zum Erneuern vorgeschlagen."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

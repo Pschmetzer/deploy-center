@@ -1168,6 +1168,23 @@ const tools = [
     },
   },
   {
+    name: "deploys_verify",
+    description:
+      "After a deploy: is the live site healthy (deploys verify <project> --no-rollback)? Waits up to a minute for the newest build, then asks the site three times " +
+      "(its saved health path, or `path`). It only reads and never rolls back; on a bad result tell the human, who decides about a rollback.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectProp,
+        path: { type: "string", pattern: "^/[A-Za-z0-9._~/-]{0,100}$", description: "A path on the project's own site, like /health. Without it the saved one." },
+      },
+      required: ["project"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Check the live site", ...READ },
+    run: async (a) => textOf(["verify", checkProject(a.project), "--no-rollback", "--tries", "3", "--watch-timeout", "60s", ...(a.path ? ["--path", a.path] : [])], { mask: true, keep: "tail", timeoutMs: 180_000 }),
+  },
+  {
     name: "deploys_review_queue",
     description:
       "The open pull requests of the projects' repos that have a ready preview, newest first, each with the address of every preview (deploys review-queue --json), " +
@@ -3317,7 +3334,7 @@ const tools = [
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Approval status", ...READ },
     json: true,
-    run: async (a) => JSON.stringify(await jsonOf(["team", "ask", checkProject(a.project), "--json"])),
+    run: async (a) => JSON.stringify(await jsonOf(["team", "ask", checkProject(a.project), "--no-journal", "--json"])),
   },
   {
     name: "deploys_rollback_preview",
@@ -4186,11 +4203,13 @@ async function startOne(args, platform, name) {
   // A start that did not time out and failed started nothing (the CLI says so); one that timed out may have.
   if (r.timedOut || r.code === 0) sess().started++;
   else releaseStart(stamp);
-  if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));
+  // maybeStarted: the platform may have it (a timeout, a cancelled call, exit 3 = started, an answer we cannot read).
+  const failed = (text, maybeStarted) => Object.assign(new ToolError(text), { maybeStarted });
+  if (r.timedOut || r.code !== 0) throw failed(describeFailure(args, r, WRITE_TIMEOUT_MS), r.timedOut || r.code === 3 || r.code === null);
   try {
     return JSON.parse(r.stdout);
   } catch {
-    throw new ToolError(`deploys ${args.join(" ")} did not print JSON: ${trim(maskSecrets(r.stdout), { max: 1000 })}`);
+    throw failed(`deploys ${args.join(" ")} did not print JSON: ${trim(maskSecrets(r.stdout), { max: 1000 })}`, true);
   }
 }
 
@@ -4613,7 +4632,11 @@ if (ALLOW_DEPLOY) {
               : `Roll back ${platform}:${name} now: production goes back to the deploy that was live before.${await recentDeploys(platform, name)}`,
           );
           sess().rolledBack.set(`${platform}:${name}`, Date.now());
-          const d = await startOne([platform, "rollback", name, ...(to ? [to] : [])], platform, name);
+          const d = await startOne([platform, "rollback", name, ...(to ? [to] : [])], platform, name).catch((e) => {
+            // It surely started nothing: the next try is not "a second rollback".
+            if (!e.maybeStarted) sess().rolledBack.delete(`${platform}:${name}`);
+            throw e;
+          });
           return JSON.stringify({ project: name, platform, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null }, null, 2);
         });
       },

@@ -12,6 +12,15 @@
 import Foundation
 
 extension DeploySnapshot {
+    /// iPhone: the certificate that runs out next, as the Mac saw it at `at`.
+    struct TLSNote: Codable, Equatable {
+        var days: Int
+        var host: String?
+        var at: Date
+        /// The days left at <date>, counted on from when the Mac looked.
+        func left(at date: Date) -> Int { days - max(0, Int(date.timeIntervalSince(at) / 86400)) }
+    }
+
     struct Team: Codable, Equatable {
         /// When the Mac read the rules.
         var at: Date
@@ -75,8 +84,9 @@ extension DeploySnapshot {
         if p.hideNames == true {
             s.projects = projects.enumerated().map { i, r in
                 Project(name: Self.localized(language, "Project \(i + 1)", "Projekt \(i + 1)"), platform: r.platform, status: r.status,
-                        commits: r.commits, prs: r.prs, since: r.since, message: nil, key: r.key, autofix: r.autofix, account: nil)
+                        commits: r.commits, prs: r.prs, since: r.since, message: nil, key: r.key, autofix: r.autofix, account: nil, hasDomain: r.hasDomain)
             }
+            s.tls?.host = nil
             s.catalog = nil
             s.team?.owners = nil
             s.team?.onCall = nil
@@ -85,7 +95,7 @@ extension DeploySnapshot {
         if p.hideCommits == true {
             s.projects = s.projects.map { r in
                 Project(name: r.name, platform: r.platform, status: r.status, commits: r.commits, prs: r.prs, since: r.since, message: nil,
-                        key: r.key, autofix: r.autofix, account: r.account)
+                        key: r.key, autofix: r.autofix, account: r.account, hasDomain: r.hasDomain)
             }
         }
         if p.hideCosts == true {
@@ -94,14 +104,11 @@ extension DeploySnapshot {
         return s
     }
 
-    /// `saving` is a constant of the snapshot: it goes by a trip through JSON, as a reader would see the file without it.
     private func withoutCosts() -> DeploySnapshot {
         var t = self
         t.team?.budgets = nil; t.team?.savedMonth = nil; t.team?.spentMonth = nil
-        guard saving != nil, let d = try? Self.encoder.encode(t), var o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return t }
-        o.removeValue(forKey: "saving")
-        guard let back = try? JSONSerialization.data(withJSONObject: o), let s = try? Self.decoder.decode(DeploySnapshot.self, from: back) else { return t }
-        return s
+        t.saving = nil
+        return t
     }
 
     /// The lock screen and StandBy at night: numbers only (no names, no messages, no costs), whatever the policy says.

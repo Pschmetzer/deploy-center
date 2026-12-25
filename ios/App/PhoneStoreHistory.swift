@@ -58,7 +58,8 @@ extension PhoneStore {
                 }
             }
         } catch { return LogCache.load(p.key, deploy: wanted) ?? .init(problem: describe(error, p.provider)) }
-        guard let masked = LogMask.mask(raw) else {
+        // A dozen patterns over thousands of lines: not on the main thread.
+        guard let masked = await Task.detached(priority: .userInitiated, operation: { LogMask.mask(raw) }).value else {
             return .init(problem: L("The log cannot be masked on this device, so it is not shown.",
                                     "Das Log kann auf diesem Gerät nicht maskiert werden, daher wird es nicht gezeigt."))
         }
@@ -81,10 +82,10 @@ extension PhoneStore {
         }
     }
 
-    /// Polls (every 6 s, later 15 s and 30 s, see PollEvery) until the deploy ends, at most 20 minutes. When the app goes to the
+    /// Polls (every 6 s, later 15 s and 30 s, see PollEvery) until the deploy ends, at most an hour. When the app goes to the
     /// background meanwhile, iOS gives it some more time (and on iOS 26 a progress in the system),
     /// and the end comes as a notification.
-    func follow(_ p: PhoneProject, _ id: String, since: Date? = nil, rollback: Bool = false, limit: TimeInterval = 20 * 60,
+    func follow(_ p: PhoneProject, _ id: String, since: Date? = nil, rollback: Bool = false, limit: TimeInterval = FollowedRuns.maxAge,
                         byTarget: Bool = false, sha: String? = nil, check: (() async throws -> String)? = nil) async {
         deployIds[p.key] = rollback ? nil : id
         running[p.key] = rollback ? "rollback" : "queued"
@@ -99,7 +100,8 @@ extension PhoneStore {
         // After a restart the clock goes on where it was: progress and the 20 minutes do not begin again.
         let start = min(since ?? Date(), Date()), end = start.addingTimeInterval(limit)
         // The usual build time of this project, from its history: the progress bar is not a guess of five minutes.
-        let typical = BuildTime.typical(await history(p, quiet: true) ?? [])
+        // Read beside the first wait, so that the first look at the build does not wait for it.
+        async let past = history(p, quiet: true)
         var outcome: String?, ok = false, failed = false, replaced = false, lastError: String?
         var canceledByUser = false, canceledByOthers = false
         // The person may never have been asked: the end of this deploy is reported to them in the background.
@@ -114,6 +116,8 @@ extension PhoneStore {
             while !Keychain.mayRead(inBackground: UIApplication.shared.applicationState == .background) && !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
             }
+            // Offline: nothing to ask until the network is back (or the time is up).
+            while offline && Date() < end && !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
             if Task.isCancelled { break }
             last = last || Date() >= end
             let s: String
@@ -138,6 +142,8 @@ extension PhoneStore {
             }
             lastError = nil
             if !rollback { running[p.key] = s }
+            // The usual build time of this project, from its history: the progress bar is not a guess of five minutes.
+            let typical = BuildTime.typical((await past) ?? [])
             keep.update(PhoneProject.stateWord(s), fraction: BuildTime.fraction(elapsed: Date().timeIntervalSince(start), typical: typical))
             live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s) + ActivityWords.usual(typical), expected: typical)
             if ["ready", "live", "succeeded"].contains(s) {

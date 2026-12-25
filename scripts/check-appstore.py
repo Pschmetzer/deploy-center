@@ -92,7 +92,7 @@ for lang in ("en", "de"):
 BUILT = [
     (r"\bfreeze\b|deploy-sperre|gesperrt", "ios/App/FeedWords.swift", "f.closed(at: now)"),
     (r"\bon call\b|bereitschaft", "ios/App/FeedWords.swift", "f.oncall?.name"),
-    (r"\bcertificates?\b|zertifikat", "ios/App/FeedWords.swift", 'd.kind == "tls"'),
+    (r"\bcertificates?\b|zertifikat", "ios/App/FeedWords.swift", 'kind == "tls" ? L("Certificate", "Zertifikat")'),
     (r"\bbudget\b|monatsbudget", "ios/App/FeedWords.swift", "f.budget?"),
     (r"\bsecrets? in waiting\b|geheimnisse? in wartenden", "ios/App/FeedWords.swift", "f.secrets?.found"),
     (r"\binsights\b|rückblick", "ios/App/InsightsView.swift", "FeedWords.lines"),

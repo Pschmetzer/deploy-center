@@ -33,6 +33,7 @@ struct SettingsView: View {
     @AppStorage(SessionGuard.idleKey) var idleLock = SessionGuard.idleStandard
     @AppStorage(UndoWindow.key) var undoSeconds = 0
     @AppStorage(Haptics.offKey) var hapticsOff = false
+    @AppStorage("swipeOff") var swipeOff = false
     @AppStorage("biometricsOnly") var biometricsOnly = false
     @AppStorage("noSpotlight") var noSpotlight = false
     @AppStorage(LogMask.ipsKey) var maskIPs = false
@@ -41,9 +42,13 @@ struct SettingsView: View {
     @AppStorage(PrivacyShield.key) var alwaysCover = false
     @AppStorage(DetailOpenSection.inAppKey) var linksInApp = false
     @AppStorage(PrivacyMode.hideAuthorsKey) var hideAuthors = false
+    @AppStorage(HistoryCache.noTitlesKey) var noCommitCache = false
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("typeToConfirm") var typeToConfirm = false
+    @AppStorage("holdToConfirm") var holdToConfirm = false
+    @AppStorage(Roles.localKey) var roleLocal = ""
     @AppStorage("showTips") var showTips = true
+    @AppStorage("costLine") var costLine = false
     @AppStorage(QuietHours.onKey) var quietOn = false
     @AppStorage(QuietHours.fromKey) var quietFrom = QuietHours.defaultFrom
     @AppStorage(QuietHours.toKey) var quietTo = QuietHours.defaultTo
@@ -57,6 +62,9 @@ struct SettingsView: View {
     @State var liveErrorDismissed = false
     @State var connect = false
     @State var notesDenied = false
+    /// iOS holds notes back for its scheduled summary; what the last test note found.
+    @State var notesSummarized = false
+    @State var noteCheck: [String] = []
     @State var asking = false
     @AppStorage(NoteChoice.failuresOnlyKey) var failuresOnly = false
     @AppStorage("badgeFailed") var badgeFailed = false
@@ -234,15 +242,27 @@ struct SettingsView: View {
 
     /// Cancel with typed keys: a key pasted into a field must not wait on the clipboard either (IDEEN-74 ui 1193).
     func cancel() {
-        if let c = UIPasteboard.general.string, !c.isEmpty, Key.allCases.contains(where: { fields[$0] == c && saved[$0] != c }) { UIPasteboard.general.items = [] }
+        clearPastedKey(Key.allCases.filter { fields[$0] != saved[$0] })
         dismiss()
+    }
+
+    /// The clipboard is emptied when it holds what one of these fields holds, also with the spaces or newline it was
+    /// copied with (the field has them trimmed).
+    func clearPastedKey(_ keys: [Key]) {
+        guard let c = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !c.isEmpty,
+              keys.contains(where: { fields[$0]?.trimmingCharacters(in: .whitespacesAndNewlines) == c }) else { return }
+        UIPasteboard.general.items = []
     }
 
     /// A switch that protects: turning it ON is free, turning it OFF asks for Face ID, Touch ID or the code first.
     func guarded(_ b: Binding<Bool>, _ reason: String) -> Binding<Bool> {
         Binding(get: { b.wrappedValue }, set: { on in
             if on { b.wrappedValue = true; return }
-            Task { if await store.authenticate(reason) { b.wrappedValue = false } }
+            Task {
+                if await store.authenticate(reason) { b.wrappedValue = false }
+                // Cancelled: the switch jumps back, so say why. A lockout has said it already.
+                else if store.lockout.remaining() == nil { store.say(L("Still on: it was not confirmed.", "Bleibt an: Es wurde nicht bestätigt.")) }
+            }
         })
     }
 
@@ -250,7 +270,8 @@ struct SettingsView: View {
     func rewriteKeys() {
         Keychain.lastFailure = nil
         let ok = Key.allCases.compactMap { k in store.ownToken(k).map { store.setOwnToken(k, $0) } }.allSatisfy { $0 }
-        if !ok { saveFailed = true }
+        if !ok { saveFailed = true; return }
+        AuditTrail.record(.init(at: Date(), event: .keysRewritten, platform: "iPhone", name: "", detail: "strict key protection switched"))
     }
 
     func loadFields() {
@@ -273,11 +294,23 @@ struct SettingsView: View {
         refreshOn = UIApplication.shared.backgroundRefreshStatus == .available
         mutedUntil = Notes.muted ? UserDefaults.standard.object(forKey: Notes.mutedKey) as? Date : nil
         unreadNotes = NoteInbox.unreadIfReadable()
-        cacheBytes = Diagnostics.bytes(of: [Background.lastURL, LogCache.url]) + (UserDefaults.standard.data(forKey: "historyCache.v1")?.count ?? 0)
+        cacheBytes = Diagnostics.bytes(of: [Background.lastURL, LogCache.url]) + HistoryCache.bytes
     }
 
     func checkNotes() async {
-        notesDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+        let s = await UNUserNotificationCenter.current().notificationSettings()
+        notesDenied = s.authorizationStatus == .denied
+        notesSummarized = s.scheduledDeliverySetting == .enabled
+    }
+
+    func testNote() async {
+        await Notes.askOnce()
+        let words = L("Test notification from Deploy Center.", "Test-Mitteilung von Deploy Center.")
+        await Notes.post(words, project: nil, id: "test", inbox: false, hiddenBody: words)
+        let s = await UNUserNotificationCenter.current().notificationSettings()
+        noteCheck = NoteDiagnosis.lines(allowed: s.authorizationStatus == .authorized || s.authorizationStatus == .provisional,
+                                        banners: s.alertSetting == .enabled, sound: s.soundSetting == .enabled, lockScreen: s.lockScreenSetting == .enabled,
+                                        summarized: s.scheduledDeliverySetting == .enabled, timeSensitive: s.timeSensitiveSetting == .enabled)
     }
 
     func openSettings() {
@@ -304,12 +337,17 @@ struct SettingsView: View {
         // Only what was changed: a key that could not be read (locked keychain) shows as an empty field,
         // and writing that field back would delete it.
         Keychain.lastFailure = nil
+        // Keys that replace one: asked at their host after the save, the old one comes back when the new one is refused.
+        let replaced: [(key: Key, old: String, new: String)] = changed.compactMap { k in
+            guard let old = saved[k], !old.isEmpty, let new = fields[k], !new.isEmpty else { return nil }
+            return (key: k, old: old, new: new)
+        }
         let ok = changed.map { store.setOwnToken($0, fields[$0] ?? "") }.allSatisfy { $0 }
         Background.schedule()
-        Task { await store.reload() }
+        Task { await store.reload(); await store.keepOldIfRefused(replaced) }
         if !ok { saveFailed = true; return false }
         // A token pasted into a field must not wait on the clipboard (Universal Clipboard, clipboard managers) (IDEEN-12 C39).
-        if let c = UIPasteboard.general.string, !c.isEmpty, Key.allCases.contains(where: { fields[$0] == c }) { UIPasteboard.general.items = [] }
+        clearPastedKey(Key.allCases)
         saved = fields
         savedThisVisit = true
         store.message = nil    // an old error must not stay at the top (IDEEN-74 ui 1053)

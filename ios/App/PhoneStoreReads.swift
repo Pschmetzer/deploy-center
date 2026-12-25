@@ -31,6 +31,14 @@ extension PhoneStore {
             alertsByRepo[repo] = (a, Date())
         }
     }
+    /// The open security alerts of the project's repository for its detail, read again after 15 minutes. nil: not known.
+    func alerts(reading p: PhoneProject) async -> SupplyChain.Alerts? {
+        guard !demo, !p.foreignRepo, let repo = p.repo, ManagedConfig.current.repoAllowed(repo) else { return nil }
+        if let kept = alertsByRepo[repo], Date().timeIntervalSince(kept.at) < 15 * 60 { return kept.counts }
+        let a = await GitHub(token: token(.github)).alerts(repo: repo)
+        if !Task.isCancelled { alertsByRepo[repo] = (a, Date()) }
+        return a
+    }
     /// Whether the live build's release files are attested, for the detail. nil: nothing to say (also in the demo and
     /// for a repository the MDM does not allow).
     func attested(_ p: PhoneProject) async -> SupplyChain.Attested? {
@@ -49,7 +57,9 @@ extension PhoneStore {
         guard !demo, let repo = p.repo, ManagedConfig.current.repoAllowed(repo) else { return nil }
         let key = repo + "\n" + (p.rootDir ?? "")
         if let f = TeamLinkCache.files[key] { return f.map { ($0.links(for: p.name), $0) } }
-        let data = await GitHub(token: token(.github)).teamFile(repo: repo, rootDirectory: p.rootDir)
+        // Nothing is remembered after a failed read, so the next visit tries again.
+        let data: Data?
+        do { data = try await GitHub(token: token(.github)).teamFile(repo: repo, rootDirectory: p.rootDir) } catch { return nil }
         let f = data.map { TeamLinks.parse($0, allowedHosts: ManagedConfig.current.allowedLinkHosts) }
         TeamLinkCache.files[key] = .some(f)
         return f.map { ($0.links(for: p.name), $0) }

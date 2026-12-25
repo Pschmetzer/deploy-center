@@ -61,6 +61,20 @@ extension SettingsView {
         Label(ManagedRows.note(m), systemImage: "building.2").font(.footnote).foregroundStyle(.secondary)
     }
 
+    /// "Look only": on without a question, off only after Face ID. The role in force and where it comes from under it.
+    @ViewBuilder func observerRows(_ managed: ManagedConfig) -> some View {
+        let role = Roles.current(managed: managed, local: Roles.Role(rawValue: roleLocal))
+        let observer = Binding(get: { roleLocal == Roles.Role.viewer.rawValue || role.role == .viewer },
+                               set: { roleLocal = $0 ? Roles.Role.viewer.rawValue : "" })
+        Toggle(L("Look only (observer)", "Nur ansehen (Beobachter)"), isOn: guarded(observer, L("Allow deploys from this iPhone again", "Deploys von diesem iPhone wieder erlauben")))
+            .disabled(managed.role == .viewer)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Roles.header(role)).accessibilityLabel(Roles.spoken(role, locked: role.role == .viewer ? L("No deploy, rollback or cancel.", "Kein Deploy, Zurückrollen oder Abbrechen.") : nil))
+            Text(Roles.notAccessControl)
+        }
+        .font(.footnote).foregroundStyle(.secondary)
+    }
+
     /// The most important first: the lock and its wait, Face ID, strict protection, then hidden names (IDEEN-74 ui 1240).
     @ViewBuilder var protectionSection: some View {
         // What the company's MDM holds stays visible, greyed, with who set it (IDEEN-74 E383).
@@ -75,6 +89,9 @@ extension SettingsView {
             NavigationLink { SecurityCheckView(store: store) } label: { Label(L("Security check", "Sicherheits-Check"), systemImage: "checkmark.shield") }
             NavigationLink { PolicyView(store: store) } label: { Label(L("Policy in force", "Geltende Regeln"), systemImage: "checklist") }
             NavigationLink { AuditLogView(store: store) } label: { Label(L("Audit log", "Audit-Log"), systemImage: "list.bullet.rectangle") }
+            NavigationLink { OrgHygieneView(store: store) } label: { Label(L("Organisation hygiene", "Org-Hygiene"), systemImage: "building.2") }
+            // Here and not under notifications: it must be switched off again with notifications off too.
+            WallModeToggle()
             Toggle(L("Lock the app", "App sperren"), isOn: held.contains(.lock) ? .constant(true) : lockBinding)
                 .disabled(held.contains(.lock))
                 .id(SettingsSection.protection)
@@ -83,6 +100,12 @@ extension SettingsView {
                     store.writeSnapshot()               // the widget catalog drops the names at once
                 }
             if held.contains(.lock) { heldNote(managed) }
+            // Without a code `unlock()` lets everyone in: said, not silently "on".
+            if (lockOnOpen || held.contains(.lock)) && !LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
+                Label(L("This device has no passcode, so the lock protects nothing. Set one in the iOS Settings.",
+                        "Dieses Gerät hat keinen Code, die Sperre schützt daher nichts. Lege einen in den iOS-Einstellungen fest."),
+                      systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.warningText)
+            }
             if lockOnOpen || held.contains(.lock) {
                 // A longer wait protects less: it asks first, like switching the lock off.
                 Picker(L("Lock after", "Sperren nach"), selection: Binding(get: { lockGrace }, set: { new in
@@ -136,6 +159,8 @@ extension SettingsView {
                    isOn: managed.typeToConfirm == true ? .constant(true) : guarded($typeToConfirm, L("Deploy without typing the name", "Ohne Eintippen deployen")))
                 .disabled(managed.typeToConfirm == true)
             if managed.typeToConfirm == true { heldNote(managed) }
+            observerRows(managed)
+            Toggle(L("Press and hold to deploy", "Zum Deployen gedrückt halten"), isOn: guarded($holdToConfirm, L("Deploy with a single tap", "Mit einem Tipp deployen")))
             // The side effect shows before it surprises (IDEEN-74 ui 1111).
             if Keychain.strict && notify {
                 Label(L("Notifications from the background no longer come.", "Mitteilungen im Hintergrund kommen dann nicht mehr."), systemImage: "bell.slash")
@@ -163,6 +188,8 @@ extension SettingsView {
                         "Deine Organisation wartet vor einem Deploy mindestens \(managed.undoSeconds(user: 0)) Sek."), systemImage: "building.2")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            // A swipe by accident hides or asks to deploy: it can be switched off; the long press keeps every action.
+            Toggle(L("Swipe actions in the list", "Wischaktionen in der Liste"), isOn: Binding(get: { !swipeOff }, set: { swipeOff = !$0 }))
             // An iPad has no Taptic Engine: the switch would do nothing there (IDEEN-74 ui 1119).
             if !isPad {
                 Toggle(L("Vibrate on deploy and rollback", "Vibrieren beim Deployen und Zurückrollen"), isOn: Binding(get: { !hapticsOff }, set: { on in
@@ -179,6 +206,13 @@ extension SettingsView {
             if !managed.spotlight(user: true) { heldNote(managed) }
             // Commit and pull request authors as initials, for showing the phone to others (IDEEN-74 J744).
             Toggle(L("Show authors as initials", "Autoren nur als Initialen zeigen"), isOn: $hideAuthors)
+            // Commit titles often name customers: on screen while read, never in the saved list or histories.
+            Toggle(L("Do not store commit texts", "Commit-Texte nicht speichern"), isOn: $noCommitCache)
+                .onChange(of: noCommitCache) { _, on in
+                    guard on else { return }
+                    HistoryCache.clear()
+                    try? FileManager.default.removeItem(at: Background.lastURL)
+                }
             // The app switcher shows a plain cover, also without the lock (IDEEN-74 J777).
             if !lockOnOpen {
                 Toggle(L("Always hide in the app switcher", "Im App-Umschalter immer verdecken"), isOn: $alwaysCover)
@@ -258,7 +292,7 @@ extension SettingsView {
 
     @ViewBuilder var notificationsSection: some View {
         Section {
-            Toggle(L("Notify when something waits or fails", "Melden, wenn etwas wartet oder fehlschlägt"), isOn: $notify)
+            Toggle(L("Notify about waiting, failed and live deploys", "Bei wartenden, fehlgeschlagenen und live gegangenen Deploys melden"), isOn: $notify)
                 .id(SettingsSection.notifications)
                 .disabled(asking || (nothingToNotify && !notify))    // no double tap while iOS asks (IDEEN-74 ui 1129)
                 .onChange(of: notify) { _, on in
@@ -285,6 +319,15 @@ extension SettingsView {
             if notesDenied {
                 Label(L("Notifications are off for Deploy Center.", "Mitteilungen sind für Deploy Center aus."), systemImage: "bell.slash").foregroundStyle(Color.warningText)
                 Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { openSettings() }
+            }
+            // A note that does not arrive: send one and say what iOS would do with it.
+            if notify {
+                Button(L("Send a test notification", "Test-Mitteilung senden")) { Task { await testNote() } }
+                ForEach(noteCheck, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+                if notesSummarized && noteCheck.isEmpty {
+                    Label(L("Notes arrive in the scheduled summary, not at once.", "Mitteilungen kommen in der geplanten Zusammenfassung an, nicht sofort."), systemImage: "clock.badge")
+                        .foregroundStyle(Color.warningText)
+                }
             }
             if notify {
                 adaptive(Picker(L("Notify about", "Mitteilen bei"), selection: $failuresOnly) {
@@ -353,7 +396,7 @@ extension SettingsView {
     func showExample(evening: Bool) {
         let c = counts(), asOf = (store.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
         let text = evening ? EveningSummary.text(live: c.live, waiting: c.waiting, failed: c.failed, asOf: asOf)
-                           : MorningSummary.text(waiting: c.waiting, failed: c.failed, asOf: asOf)
+                           : MorningSummary.text(waiting: c.waiting, failed: c.failed, asOf: asOf, closed: store.feed?.closed(at: Date()))
         example = text ?? L("Nothing waits and nothing failed: no summary would come now.", "Nichts wartet und nichts ist fehlgeschlagen: Jetzt käme kein Bericht.")
     }
     @ViewBuilder func quietWarning(_ minute: Int) -> some View {
@@ -372,7 +415,6 @@ extension SettingsView {
     @ViewBuilder var quietSection: some View {
         Section {
             OnCallToggle(store: store)
-            WallModeToggle()
             Toggle(L("Quiet hours", "Ruhezeiten"), isOn: $quietOn).id(SettingsSection.quiet)
             if quietOn {
                 clockPicker(L("Quiet from", "Ruhe ab"), $quietFrom)
@@ -409,8 +451,8 @@ extension SettingsView {
                 Text(L("A Focus is on that reports failures only (set in iOS Focus settings).", "Ein Fokus ist an, der nur Fehler meldet (in den iOS-Fokus-Einstellungen)."))
             }
         } header: { Text(L("Quiet hours and summaries", "Ruhezeiten und Berichte")) } footer: {
-            Text(L("In quiet hours the background check reports only failed builds. Both summaries count what waited and failed at the last check.",
-                   "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Morgen- und Abendbericht zählen, was bei der letzten Prüfung wartete und fehlschlug."))
+            Text(L("In quiet hours the background check reports only failed builds. Both summaries count what waited and failed at the last check. With the evening summary, Friday 16:00 also says the weekly report is ready.",
+                   "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Morgen- und Abendbericht zählen, was bei der letzten Prüfung wartete und fehlschlug. Mit dem Abendbericht meldet sich freitags um 16:00 auch der Wochenbericht."))
         }
     }
 
@@ -455,6 +497,8 @@ extension SettingsView {
     @ViewBuilder var helpSection: some View {
         Section {
             Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips).id(SettingsSection.help)
+            // Needs the Mac's feed with a price per build minute; without one the line stays away.
+            Toggle(L("Build costs of 7 days in the list", "Build-Kosten der letzten 7 Tage in der Liste"), isOn: $costLine)
                 // On again: the demo tour starts over too (GuideCards).
                 .onChange(of: showTips) { _, on in if on { DemoTour.reset() } }
             Toggle(L("Show health card", "Gesundheitskarte zeigen"), isOn: $showHealthCard)
@@ -556,9 +600,9 @@ extension SettingsView {
             external(L("Help for the iPhone app", "Hilfe zur iPhone-App"), URL(string: appIsGerman ? "https://deploycenter.app/de/docs/iphone/" : "https://deploycenter.app/docs/iphone/")!)
             external(L("Website", "Website"), URL(string: appIsGerman ? "https://deploycenter.app/de/" : "https://deploycenter.app/")!)
             // MIT, as the App Store expects to find it (IDEEN-74 ui 1188).
-            external(L("Open source license (MIT)", "Open-Source-Lizenz (MIT)"), URL(string: "https://github.com/Pschmetzer/deploy-center/blob/main/LICENSE")!)
+            external(L("Open source license (MIT)", "Open-Source-Lizenz (MIT)"), URL(string: ProjectRepo.url + "/blob/main/LICENSE")!)
             // How to report a security problem, privately (SECURITY.md); company customers look for it here.
-            external(L("Report a security problem", "Sicherheitsproblem melden"), URL(string: "https://github.com/Pschmetzer/deploy-center/blob/main/SECURITY.md")!)
+            external(L("Report a security problem", "Sicherheitsproblem melden"), URL(string: ProjectRepo.url + "/blob/main/SECURITY.md")!)
             LabeledContent(L("Version", "Version"), value: store.versionText).textSelection(.enabled)
             // The report holds the version, the system and what is connected, never a key or a project name (IDEEN-12 C55).
             // A managed phone asks its own IT first, not the project's issues (IDEEN-74 E405).

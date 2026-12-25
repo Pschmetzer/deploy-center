@@ -11,7 +11,7 @@ It is read-only by default. Nothing here turns auto-deploy back on.
 
 ## Install
 
-Needs Node 20 or newer and the `deploys` CLI (it comes with Deploy Center).
+Needs Node 22 or newer and the `deploys` CLI (it comes with Deploy Center).
 
 ```bash
 cd integrations/mcp
@@ -158,6 +158,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | One pull request's way: opened, merged, live on each project, with the waits between. `pr` is `owner/name#42` or `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build minutes and cost behind each pull request, the dearest first, from the journal. |
 | `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Is a commit or pull request (`#42`) live yet, on which projects and since when. |
+| `deploys_verify(project, path?)` | `deploys verify <p> --no-rollback --tries 3 --watch-timeout 60s` | Is the live site healthy after a deploy. It never rolls back. |
 | `deploys_wait(project, timeout_minutes?)` | `deploys watch <project> --json` | Follows the newest deploy until it is live, failed or cancelled and answers once (at most 30 minutes). Starts nothing. |
 | `deploys_follow(since_minutes?, timeout_minutes?)` | `deploys follow --json` | Follows every deploy started in the last minutes (default 15) until each is live or failed and answers once with the counts. Starts nothing. |
 | `deploys_health_paths(project?)` | `deploys health-paths --json` | Which health endpoints (/health, /healthz, /api/health …) each production site answers, and the address to check after a deploy. Read-only. |
@@ -238,7 +239,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_prs()` | `deploys prs --json` | Your open pull requests in every repo and what blocks each. Read-only: nothing is resolved or merged. |
 | `deploys_agents()` | `deploys agents --json` | The Claude Code subagents of every repo and their state, and agents waiting in an open PR. Read-only: adding, updating or removing one is `deploys agents … --yes`, a human's call. |
 | `deploys_audit_list(days?, project?, by?)` | `deploys audit list --days N --json` | Who did what: this Mac's journal, the team journal and imported iPhone audit logs in one list, masked. Read-only. |
-| `deploys_approval_status(project)` | `deploys team ask <p> --json` | What a production deploy still needs under the two-person rule: approvals needed and given, the pull requests, who may approve. Read-only: approving is a human's step on GitHub. |
+| `deploys_approval_status(project)` | `deploys team ask <p> --no-journal --json` | What a production deploy still needs under the two-person rule: approvals needed and given, the pull requests, who may approve. Read-only: approving is a human's step on GitHub. |
 | `deploys_agent_runs(days?)` | `deploys agents runs --json` | The subagent runs recorded on this Mac: per run repo, agent, model, tokens and an estimated cost at API list prices, plus the sum per agent. Read-only. |
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
 | `deploys_secrets(project)` | `deploys secrets <project> --json` | Added lines in what waits to go live that look like a key or token: file and masked line, never the secret. Exit 1 (found) is an answer. Read-only. |

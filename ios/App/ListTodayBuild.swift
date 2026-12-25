@@ -90,7 +90,8 @@ struct TodayCardView: View {
 
 /// The last build-time read, kept for 10 minutes: opening the sheet again does not read a month of deploys again.
 private enum BuildTimeCache {
-    static var value: (at: Date, month: Date, usage: BuildUsage, last: BuildUsage?)?
+    /// `who`: demo or the token's fingerprint, so another account's figures are never shown.
+    static var value: (at: Date, month: Date, who: Int, usage: BuildUsage, last: BuildUsage?)?
 }
 
 /// This month's build time on Vercel, worked out from the deploys, and the Mac's figure for the saving.
@@ -163,6 +164,13 @@ struct BuildTimeView: View {
                     if !store.demo, !store.ignoreLink, let m = store.linked?.savingPerMonth, m > 0 {
                         LabeledContent(L("Saved by auto-deploy off", "Gespart durch Auto-Deploy aus"),
                                        value: m.formatted(.currency(code: "USD").locale(appLocale)) + L(" a month", " im Monat"))
+                        // A year at the same rate, and what the Mac's ledger counted in all.
+                        LabeledContent(L("At this rate", "In diesem Tempo"),
+                                       value: (m * 12).formatted(.currency(code: "USD").locale(appLocale)) + L(" a year", " im Jahr"))
+                        if let s = store.feed?.savings, s.complete == true, let usd = s.usd, usd >= 1, let since = s.since {
+                            LabeledContent(L("Since \(String(since.prefix(10)))", "Seit \(String(since.prefix(10)))"),
+                                           value: usd.formatted(.currency(code: "USD").locale(appLocale)))
+                        }
                     } else if !store.demo, store.linked == nil || store.ignoreLink {
                         Text(L("Connect your Mac to see the saving.", "Verbinde deinen Mac, um die Ersparnis zu sehen.")).foregroundStyle(.secondary)
                     }
@@ -222,7 +230,8 @@ struct BuildTimeView: View {
         guard !loading else { return }
         let calendar = Calendar.current
         let month = calendar.dateInterval(of: .month, for: Date())?.start ?? Date()
-        if !force, let c = BuildTimeCache.value, c.month == month, Date().timeIntervalSince(c.at) < 600 {
+        let who = "\(store.demo) \(store.token(.vercel) ?? "")".hashValue
+        if !force, let c = BuildTimeCache.value, c.month == month, c.who == who,Date().timeIntervalSince(c.at) < 600 {
             usage = c.usage; lastMonth = c.last; problem = nil; return
         }
         loading = true
@@ -234,7 +243,7 @@ struct BuildTimeView: View {
             // Last month for the comparison; without it the sheet still answers.
             let start = calendar.date(byAdding: .month, value: -1, to: month) ?? month
             lastMonth = try? await store.buildTime(since: start, before: month)
-            BuildTimeCache.value = (Date(), month, u, lastMonth)
+            BuildTimeCache.value = (Date(), month, who, u, lastMonth)
         } catch {
             if !isCancellation(error) { problem = explain(error) }
         }

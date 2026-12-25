@@ -93,12 +93,12 @@ struct TodayContent: View {
 
     @ViewBuilder private var lines: some View {
         let s = today?.sessions, d = today?.deploys, p = today?.prs
-        let waiting = s?.waiting ?? 0
+        let waiting = s?.allWaiting ?? 0
         let building = stale ? 0 : snap.building
-        TodayLine(icon: "terminal.fill", tint: .purple, value: num(s?.running), label: w("running", "laufen"),
+        TodayLine(icon: "terminal.fill", tint: .purple, value: num(s?.running), label: runningWord(s?.running),
                   extra: waiting > 1 ? w("\(waiting) wait", "\(waiting) warten") : waiting == 1 ? w("1 waits", "1 wartet") : nil, warn: true)
         TodayLine(icon: "paperplane.fill", tint: .green, value: num(d?.live), label: w("live", "live"),
-                  extra: (d?.failed ?? 0) > 0 ? w("\(d!.failed) failed", "\(d!.failed) fehlg.") : building > 1 ? w("\(building) building", "\(building) bauen") : building == 1 ? w("1 building", "1 baut") : nil,
+                  extra: (d?.failed ?? 0) > 0 ? w("\(d!.failed) failed", "\(d!.failed) Fehler") : building > 1 ? w("\(building) building", "\(building) bauen") : building == 1 ? w("1 building", "1 baut") : nil,
                   bad: (d?.failed ?? 0) > 0)
         TodayLine(icon: "arrow.triangle.merge", tint: .blue, value: num(p?.mergedToday) + (p?.partial == true ? "+" : ""), label: w("merged", "gemergt"),
                   extra: (p?.conflicts ?? 0) > 1 ? w("\(p!.conflicts) conflicts", "\(p!.conflicts) Konflikte") : p?.conflicts == 1 ? w("1 conflict", "1 Konflikt") : nil, warn: true)
@@ -116,7 +116,7 @@ struct TodayContent: View {
         let s = today?.sessions
         var parts: [(String, Color?)] = []
         if let s {
-            if let n = s.waiting { parts.append((n == 1 ? w("1 waits on you", "1 wartet auf dich") : w("\(n) wait on you", "\(n) warten auf dich"), n > 0 ? .orange : nil)) }
+            if let n = s.allWaiting { parts.append((n == 1 ? w("1 waits on you", "1 wartet auf dich") : w("\(n) wait on you", "\(n) warten auf dich"), n > 0 ? .orange : nil)) }
             if full, let n = s.done { parts.append((w("\(n) done, open", "\(n) fertig, offen"), nil)) }
             if full, let n = s.stopped, n > 0 { parts.append((w("\(n) stopped", "\(n) stehen geblieben"), .red)) }
             if full || s.waiting == nil, let c = s.cloudOpen, c > 0 {
@@ -125,7 +125,22 @@ struct TodayContent: View {
             }
         }
         return TodayTile(title: w("Sessions", "Sessions"), icon: "terminal.fill", tint: .purple,
-                         value: num(s?.running), unit: w("running", "laufen"), parts: parts)
+                         value: num(s?.running), unit: runningWord(s?.running), parts: parts)
+    }
+
+    private func runningWord(_ n: Int?) -> String { w("running", n == 1 ? "läuft" : "laufen") }
+
+    /// Where a "Needs you" line leads. A link only shows, it starts nothing.
+    private func link(_ i: DeploySnapshot.Today.Item) -> URL {
+        var c = URLComponents()
+        c.scheme = "deploycenter"
+        switch i.kind {
+        case .failed: c.host = "log"; c.queryItems = [URLQueryItem(name: "project", value: i.title)]
+        case .conflict: c.host = "prs"
+        case .waiting, .stopped, .stuck: c.host = "sessions"
+        case .mac: c.host = "disk"
+        }
+        return c.url ?? URL(string: "deploycenter://")!
     }
 
     private var deploysTile: some View {
@@ -167,11 +182,13 @@ struct TodayContent: View {
                 .font(.callout.weight(.medium)).goodText().widgetAccentable()
         } else {
             ForEach(items.prefix(5)) { i in
-                HStack(spacing: 6) {
-                    Image(systemName: icon(i.kind)).foregroundStyle(tint(i.kind)).font(.caption).frame(width: 14).accessibilityHidden(true)
-                    Text(i.title).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
-                    Text(i.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).privacySensitive()
-                    Spacer(minLength: 0)
+                Link(destination: link(i)) {
+                    HStack(spacing: 6) {
+                        Image(systemName: icon(i.kind)).foregroundStyle(tint(i.kind)).font(.caption).frame(width: 14).accessibilityHidden(true)
+                        Text(i.title).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
+                        Text(i.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).privacySensitive()
+                        Spacer(minLength: 0)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }

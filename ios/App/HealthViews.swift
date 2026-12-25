@@ -17,7 +17,7 @@ import SwiftUI
         let loaded = Dictionary(ps.map { ($0.key, HistoryCache.load($0.key)) }, uniquingKeysWith: { a, _ in a })
         let history: (String) -> [DeployRecord]? = { loaded[$0] ?? nil }
         var v = Value(outages: PhoneHealth.outages(ps, history: history, now: now), avg: PhoneHealth.average(ps, history: history, now: now),
-                      unread: PhoneHealth.unread(ps, history: history, now: now))
+                      unread: PhoneHealth.unread(ps, history: history))
         if let avg = v.avg {
             let before = HealthTrend.load()
             let after = HealthTrend.record(avg.score, now: now, into: before)

@@ -32,6 +32,8 @@ case "$args" in
   *"commits/c3/pulls"*) echo 13 ;;
   # GitHub lists 250 commits of a comparison at most: here 1 of 300.
   *"compare/many...main"*) echo '{"ahead_by":300,"status":"ahead","commits":[{"sha":"c1","commit":{"message":"feat: one (#1)","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
+  # A branch commit of the 2nd, merged on the 8th; a1 reached main on the 5th. Waiting since the 5th.
+  *"compare/live...main"*) echo '{"ahead_by":3,"status":"ahead","base_commit":{"commit":{"committer":{"date":"2026-01-01T00:00:00Z"}}},"commits":[{"sha":"b1","parents":[{"sha":"live"}],"commit":{"message":"on a branch","committer":{"date":"2026-01-02T00:00:00Z"}}},{"sha":"a1","parents":[{"sha":"live"}],"commit":{"message":"on main","committer":{"date":"2026-01-05T00:00:00Z"}}},{"sha":"m1","parents":[{"sha":"a1"},{"sha":"b1"}],"commit":{"message":"Merge pull request #7 from me/b","committer":{"date":"2026-01-08T00:00:00Z"}}}]}' ;;
   *"compare/dead...main"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *"compare/rate...main"*) echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1 ;;
   *"pulls?state=open"*) echo '[{"draft":true,"user":{"type":"User"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"User"}}]' ;;
@@ -153,6 +155,9 @@ pending_of me/app rate main "$pd"
 expect "compare rate limit is not" "$(find "$pd" -name '*rate*' | wc -l | tr -d ' ')" "0"
 pending_of me/app aaaa main "$pd"
 expect "compare status is kept" "$(jq -r .value.status "$pd"/me_app_aaaa_main.json)" "ahead"
+pending_of me/app live main "$pd"
+expect "waiting since: when the oldest change reached the branch, not a branch commit's own date" \
+  "$(jq -r '.value.oldestAt | todate' "$pd"/me_app_live_main.json)" "2026-01-05T00:00:00Z"
 pending_of me/app many main "$pd"
 expect "compare past 250 commits: the count is the whole one, the PRs a floor" \
   "$(jq -c '.value | [.commits, .prs, .partial]' "$pd"/me_app_many_main.json)" '[300,1,true]'
@@ -314,6 +319,7 @@ expect "everything readable: both changed" "$(run "$O" "$E" changed --json; jq -
 expect "changed --platform render --json keeps the filter" "$(run "$O" "$E" changed --platform render --json; jq -c 'map(.name)' "$O")" $'0\n["api"]'
 expect "changed --json --platform vercel too" "$(run "$O" "$E" changed --json --platform vercel; jq -c 'map(.name)' "$O")" $'0\n["web"]'
 expect "changed --min-age 10y leaves out what has not waited that long" "$(run "$O" "$E" changed --json --min-age 3650d; jq -c 'length' "$O")" $'0\n0'
+expect "changed --since keeps only what got a commit in that time" "$(run "$O" "$E" changed --json --since 1m; jq -c 'length' "$O")" $'0\n0'
 expect "changed --sort name keeps every project" "$(run "$O" "$E" changed --json --sort name; jq -c 'map(.name)' "$O")" $'0\n["api","web"]'
 expect "changed --sort bogus is refused" "$(run "$O" "$E" changed --sort bogus; head -c 30 "$E")" $'2\nError: --sort takes age, commi'
 
@@ -363,6 +369,7 @@ fresh
 rc="$(RENDER_API_KEY=rnd_test RIMAGE=1 run "$O" "$E" changed)"
 expect "no repo: changed exits 0 and names nothing unknown" "$rc:$(grep -c 'state unknown' "$E")" "0:0"
 expect "no repo: the real changes are still found" "$(grep -c 'api' "$O"):$(grep -c 'img\|bb ' "$O")" "1:0"
+expect "changed table: open PRs, age and risk columns" "$(grep -c 'PRS  *OPEN  *AGE  *RISK  *NEWEST COMMIT' "$O")" "1"
 RENDER_API_KEY=rnd_test RIMAGE=1 run "$O" "$E" render json >/dev/null
 expect "no repo: render json says why" "$(jq -c 'map({(.name): .noRepo}) | add' "$O")" \
   '{"api":null,"bb":"the git host of bitbucket.org/me/bb is not supported","img":"no git repo"}'
@@ -515,7 +522,7 @@ expect "window: deploys deploy <project> --force \"why\" starts and journals onc
   "$(run "$O" "$E" deploy web --force "hotfix"; started; jq -sc 'map([.platform, .name, .result])' "$DEPLOYS_JOURNAL")" \
   $'0\n1\n[["Vercel","web","forced"]]'
 fresh; : > "$DEPLOYS_JOURNAL"
-expect "window: --force without a reason is refused" "$(run "$O" "$E" deploy-changed --yes --force; started)" $'1\n0'
+expect "window: --force without a reason is refused" "$(run "$O" "$E" deploy-changed --yes --force; started)" $'2\n0'
 expect "window: --force \"why\" starts both and journals each" \
   "$(run "$O" "$E" deploy-changed --yes --force "hotfix for login"; started; jq -sc 'map([.platform, .name, .result]) | sort' "$DEPLOYS_JOURNAL")" \
   $'0\n2\n[["Render","api","forced"],["Vercel","web","forced"]]'
@@ -1023,6 +1030,7 @@ expect "autofix: schedule off removes it" "$([ -f "$af/agents/app.deploycenter.a
 # Dry run writes nothing; a held lock stops a second run.
 af_reset; ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d1","latestSha":"aaaa111"}]'
 expect "autofix: dry run fires and saves nothing" "$(afrun dry | grep -c 'would hand'):$(fired):$([ -f "$AUTOFIX_STATE" ] && echo saved || echo none)" "1:0:none"
+expect "autofix: dry run shows what Claude would receive" "$(afrun dry | grep -c '^Claude would receive:')" "1"
 mkdir -p "$DEPLOYS_CONFIG/locks/autofix"
 expect "autofix: a held lock stops a second run" "$(afrun | grep -c 'running already'):$(fired)" "1:0"
 rmdir "$DEPLOYS_CONFIG/locks/autofix"
@@ -1770,7 +1778,8 @@ expect "check: no findings, no prompt" "$(echo '{"osv":{"items":[]},"semgrep":{"
 # --- check_start / check_run / ck_reap: a whole check on the local stand-in repo (gh clones $sc/remote.git) ---
 gh() { case "$*" in "repo clone"*) git clone -q "$sc/remote.git" "$4";; *) return 1;; esac; }
 export DEPLOYS_SCAN_FOREGROUND=1
-sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1)"
+# The linters of this Mac (oxlint, ruff, fallow ...) stay out: which are installed must not change the count.
+sc_reset; out="$( ( PATH="$ck/bin:$PATH"; ck_lint() { cat; }; check_start me/web main ) 2>&1)"
 cid="$(echo "$out" | tail -n 1)"
 # (a case inside $( ) inside quotes is a syntax error in bash 3.2, so the id is judged first)
 cid_ok="$cid"; case "$cid" in check-*web-[0-9]*) cid_ok=ok ;; esac
@@ -1911,7 +1920,7 @@ expect "CLI-033: an unknown command is named" "$(run "$O" "$E" deplyo; grep -ci 
 expect "CLI-034: vercel map without arguments is a usage line" "$(run "$O" "$E" vercel map; grep -c 'Usage: deploys vercel map' "$E"; grep -c 'unbound' "$E")" $'2\n1\n0'
 fresh
 expect "CLI-048: changed --platform with a typo is refused, nothing read" "$(run "$O" "$E" changed --platform verzel; grep -c 'takes one of' "$E"; wc -l < "$e2e/calls.log" | tr -d ' ')" $'2\n1\n0'
-expect "CLI-050: status --watch --json is refused" "$(run "$O" "$E" status --watch --json; grep -c 'watch draws a table' "$E")" $'1\n1'
+expect "CLI-050: status --watch --json is refused" "$(run "$O" "$E" status --watch --json; grep -c 'watch draws a table' "$E")" $'2\n1'
 
 # CLI-076: deploy-changed --when-green --strict says so when something was skipped.
 fresh

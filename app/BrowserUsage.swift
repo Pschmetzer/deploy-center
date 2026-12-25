@@ -40,7 +40,7 @@ struct BrowserUsageView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 4) {
                             Image(systemName: p.active == true ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(p.active == true ? Color.green : Color.secondary)
+                                .foregroundStyle(p.active == true ? Color.good : Color.secondary)
                             Text(Demo.mask(p.name == "default" ? L("Default", "Standard") : p.name))
                             if let plan = p.plan, !plan.isEmpty { Text(plan).font(.caption).foregroundStyle(.secondary) }
                         }

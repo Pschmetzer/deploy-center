@@ -74,9 +74,10 @@ preview_main() {  # preview_main <project> [--json handled globally]
   # A risk that could not be judged is no "ok": the verdict says unknown, with the reason.
   risk="$("$SELF" risk "$p" --json 2>/dev/null)" && [ -n "$risk" ] || { risk='{"level":"unknown","reasons":[]}'; unk="${unk:+$unk; }the risk could not be judged"; }
   # The rules, asked about this one project only. Output and exit code count apart: a platform that could not be read
-  # ends "rules check" with an error, and what it did say (a hold rule) still counts.
+  # ends "rules check" with an error, and what it did say (a hold rule) still counts. Only this project's platform is
+  # listed: the other hosts have nothing to say about it, and autoship asks once per project.
   local raw rrc=0
-  raw="$(DEPLOYS_ONLY="$name" DEPLOYS_ONLY_ID="$PID" "$SELF" rules check --json 2>/dev/null)" || rrc=$?
+  raw="$(DEPLOYS_ONLY="$name" DEPLOYS_ONLY_ID="$PID" DEPLOYS_ONLY_PLATFORM="$plat" "$SELF" rules check --json 2>/dev/null)" || rrc=$?
   rules="$(jq -c --arg n "$name" --arg pl "$plat" 'if type == "array" then [.[] | select(.name == $n and .platform == $pl)] else error("no list") end' 2>/dev/null <<<"$raw")" || rules=""
   if [ -z "$rules" ] || { [ "$rrc" != 0 ] && [ "$rules" = '[]' ]; }; then rules='[]'; unk="${unk:+$unk; }the rules could not be checked"; fi
   # A damaged window or budget file is no "open" or "none": the verdict says unknown, with the reason.

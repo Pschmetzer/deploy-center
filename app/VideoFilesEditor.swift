@@ -1,5 +1,6 @@
 // Deploy Center — what the editor window of the video editor (VideoEditor.swift) offers around the cut's files.
 
+import AVFoundation
 import SwiftUI
 
 /// The sheets behind "Files".
@@ -37,6 +38,7 @@ private struct VideoUnused: View {
         if let all, !all.isEmpty {
             List(all, id: \.self) { u in
                 HStack {
+                    UnusedClipPicture(url: u)
                     Text(Demo.mask(u.lastPathComponent)).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Button(L("Add", "Hinzufügen")) { Task { await p.add([u], after: selected); read() } }
@@ -53,6 +55,29 @@ private struct VideoUnused: View {
         nonisolated(unsafe) let cut = p.whole
         let url = p.url
         Task { all = await Task.detached { VideoProject.unused(cut, at: url) }.value }
+    }
+}
+
+/// A small picture and the length: camera files are all called much the same. No picture in demo mode.
+private struct UnusedClipPicture: View {
+    let url: URL
+    @State private var picture: CGImage?
+    @State private var length: Double?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ZStack {
+                Color.secondary.opacity(0.15)
+                if let picture { Image(decorative: picture, scale: 1).resizable().scaledToFill() }
+            }
+            .frame(width: 56, height: 36).clipShape(RoundedRectangle(cornerRadius: 4)).accessibilityHidden(true)
+            Text(length.map { Duration.seconds($0).formatted(.time(pattern: .minuteSecond)) } ?? "")
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
+        }
+        .task(id: url) {
+            if !Demo.on { picture = await VideoProject.thumbnail(url, at: 0) }
+            if !VideoProject.isStill(url), let d = try? await AVURLAsset(url: url).load(.duration), d.seconds.isFinite { length = d.seconds }
+        }
     }
 }
 
@@ -79,7 +104,7 @@ private struct VideoVersions: View {
             List(all) { e in
                 HStack(alignment: .top) {
                     VStack(alignment: .leading) {
-                        Text(e.replaced.map { L("replaced ", "ersetzt am ") + $0.formatted(date: .abbreviated, time: .standard) } ?? e.url.lastPathComponent)
+                        Text(e.replaced.map { L("replaced ", "ersetzt am ") + uiDate($0, time: .standard) } ?? e.url.lastPathComponent)
                         if let n = e.length { Text(Duration.seconds(n).formatted(.time(pattern: .minuteSecond))).font(.caption).foregroundStyle(.secondary) }
                         if e.changes.isEmpty {
                             Text(L("Nothing changed in the cut itself", "Am Schnitt selbst nichts geändert")).font(.caption).foregroundStyle(.secondary)

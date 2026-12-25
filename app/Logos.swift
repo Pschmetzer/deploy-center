@@ -99,7 +99,7 @@ actor LogoCache {
         if let attrs = try? FileManager.default.attributesOfItem(atPath: file.path),
            let at = attrs[.modificationDate] as? Date, Date().timeIntervalSince(at) < Self.freshFor(domain),
            let data = try? Data(contentsOf: file) {
-            let img = data.isEmpty ? nil : NSImage(data: data)
+            let img = data.isEmpty ? nil : LogoDecode.image(data)
             cache[domain] = (img, at)
             return img
         }
@@ -128,7 +128,7 @@ actor LogoCache {
     /// The logo on disk, however old.
     private func stale(_ domain: String) -> NSImage? {
         guard let data = try? Data(contentsOf: Self.file(domain)), !data.isEmpty else { return nil }
-        return NSImage(data: data)
+        return LogoDecode.image(data)
     }
 
     /// Only https to a public host: a page's <link> (or a redirect) must not make the app ask
@@ -252,7 +252,7 @@ actor LogoCache {
         for url in candidates.prefix(8) {
             let r = await get(url, limit: Self.iconLimit)
             transient = transient || r.transient
-            if let data = r.data, let img = NSImage(data: data), img.size.width > 0 { return (img, data, false) }
+            if let data = r.data, let img = LogoDecode.image(data), img.size.width > 0 { return (img, data, false) }
         }
         return (nil, nil, transient)
     }
@@ -302,7 +302,7 @@ struct Logo: View {
                     // In dark mode a soft grey instead of a bright white tile.
                     .background(RoundedRectangle(cornerRadius: 8).fill(lightOnClear ? Color(white: 0.18) : (scheme == .dark ? Color(white: 0.88) : Color.white)))
             } else {
-                RoundedRectangle(cornerRadius: 8).fill(color.gradient)
+                RoundedRectangle(cornerRadius: 8).fill(color)
                 Text(Self.initials(name))
                     .font(.system(size: size * (Self.initials(name).count > 1 ? 0.38 : 0.47), weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
@@ -345,8 +345,8 @@ struct Logo: View {
 
     /// Follows the order of the letters too: two names with the same letters get different colors more often.
     private var color: Color {
-        let palette: [Color] = [.blue, .purple, .pink, .orange, .teal, .indigo, .green, .red, .mint, .cyan]
         let sum = name.unicodeScalars.reduce(0) { $0 &* 31 &+ Int($1.value) }
-        return palette[Int(sum.magnitude % UInt(palette.count))]
+        let c = LogoDecode.tiles[Int(sum.magnitude % UInt(LogoDecode.tiles.count))]
+        return Color(.sRGB, red: c.r, green: c.g, blue: c.b)
     }
 }

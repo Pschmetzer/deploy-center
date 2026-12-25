@@ -26,7 +26,8 @@ PROV
 echo '{"enabled":["fake"]}' > "$DEPLOYS_CONFIG/providers.json"
 d() { DEPLOYS_DIR="$tmp/fz" env -u DEPLOYS_LIB bash "$tmp/fz/deploys" "$@"; }
 
-expect "fake deploy shop --yes: started, --yes not passed on" "$(d fake deploy shop --yes 2>&1)" '{"started":true}'
+expect "doctor: a provider whose own check fails does not end it" "$(d doctor --json 2>/dev/null | jq -r 'type' 2>/dev/null)" "object"
+expect "fake deploy shop --yes: started, --yes not passed on" "$(d fake deploy shop --yes 2>&1)" "Fake: deploy started"
 expect "fake rollback shop --yes: --yes is no target id" "$(d fake rollback shop --yes 2>&1)" "to []"
 expect "fake rollback shop abc123 --yes: the id stays" "$(d fake rollback shop abc123 --yes 2>&1)" "to [abc123]"
 # Every start writes one journal line, also `<p> deploy` without --force, in the provider's own wording too.

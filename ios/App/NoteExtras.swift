@@ -24,6 +24,11 @@ struct NoteInbox: Codable, Equatable {
         entries.insert(Entry(id: (noteId ?? "note") + "@" + String(Int(at.timeIntervalSince1970)), kind: kind, text: text, project: project, at: at), at: 0)
         if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
     }
+    /// `add`, unless this news stands in the history of that day already (a silenced one comes with every fetch).
+    mutating func keep(noteId: String, text: String, project: String?, at: Date = Date(), calendar: Calendar = .current) {
+        guard !entries.contains(where: { $0.id.hasPrefix(noteId + "@") && calendar.isDate($0.at, inSameDayAs: at) }) else { return }
+        add(noteId: noteId, text: text, project: project, at: at)
+    }
     /// Entries older than `days` are dropped (the inbox is a short memory, not an archive).
     mutating func prune(now: Date = Date(), days: Int = 30) {
         entries.removeAll { now.timeIntervalSince($0.at) > Double(days) * 86400 }
@@ -37,6 +42,26 @@ struct NoteInbox: Codable, Equatable {
     func byDay(kind: String? = nil, matching text: String = "", calendar: Calendar = .current) -> [(day: Date, entries: [Entry])] {
         let g = Dictionary(grouping: searched(text, kind: kind)) { calendar.startOfDay(for: $0.at) }
         return g.keys.sorted(by: >).map { ($0, g[$0]!) }
+    }
+    /// What the history shows, by the kind of note.
+    enum Shown: CaseIterable {
+        case all, failures, live, waiting
+        var title: String {
+            switch self {
+            case .all: return L("All", "Alle")
+            case .failures: return L("Failures", "Fehler")
+            case .live: return L("Live", "Live")
+            case .waiting: return L("Waiting", "Wartend")
+            }
+        }
+        func holds(_ kind: String) -> Bool {
+            switch self {
+            case .all: return true
+            case .failures: return kind == "failed"
+            case .live: return kind == "live" || kind == "recovered"
+            case .waiting: return kind == "waiting" || kind == "queued"
+            }
+        }
     }
     mutating func markAllRead() { for i in entries.indices { entries[i].read = true } }
     mutating func markRead(_ id: String) { if let i = entries.firstIndex(where: { $0.id == id }) { entries[i].read = true } }
@@ -139,6 +164,10 @@ enum FailureReminder {
 /// "Mute for an hour": a shorter pause than "for today". Held as the time it ends.
 enum MuteHour {
     static func until(from now: Date = Date()) -> Date { now.addingTimeInterval(3600) }
+    /// "Mute for today": until the start of tomorrow, in this device's calendar.
+    static func tomorrow(from now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+    }
     /// The later of the two ends wins, so a short mute never shortens a longer one.
     static func extend(current: Date?, with new: Date) -> Date { max(current ?? .distantPast, new) }
 }

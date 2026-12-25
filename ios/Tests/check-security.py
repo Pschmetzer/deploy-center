@@ -194,7 +194,10 @@ def check(root):
     notes = root / "ios/App/Notes.swift"
     if notes.exists():
         t = notes.read_text(encoding="utf-8")
-        if not ("let hide = await PhoneStore.hideNames" in t and re.search(r"\(hide \?", t)):
+        # Every place that shows or keeps a text: the notification and the history of one that was not shown.
+        hides = re.findall(r"let hide = (.+)", t)
+        if not hides or any(h.strip() != "await PhoneStore.hideNames" for h in hides) or not re.search(r"\(hide \?", t) \
+                or re.search(r"box\.keep\([^\n]*text: (?!hide \?)", t):
             bad.append("lock: ios/App/Notes.swift: notifications must hide names by PhoneStore.hideNames (app lock of the person or the MDM, masked names)")
         if "NoteEnterprise.masked(" not in t:
             bad.append("lock: ios/App/Notes.swift: notifications must follow the MDM's notificationPreview (NoteEnterprise.masked)")
@@ -242,6 +245,13 @@ def check(root):
         for number, line in code_lines(diag):
             if re.search(r"Keychain\.(get|lookup)\(|\btoken\(", line):
                 bad.append(f"share: ios/App/Diagnostics.swift:{number}: the diagnostics text reads a key")
+    # A copy stays on this device and expires: only Clip.swift and the log view (checked above) write. Clearing is fine.
+    for path in files:
+        if rel(path) in ("ios/App/Clip.swift", "ios/App/BuildLogView.swift"):
+            continue
+        for number, line in code_lines(path):
+            if re.search(r"UIPasteboard\.general\.(?:set\w*\(|(?:string|strings|url|urls|image)\s*=[^=])", line):
+                bad.append(f"share: {rel(path)}:{number}: copy through Clip.copy (local to the device, expires)")
     for path in files:
         for number, line in code_lines(path):
             if "UIPasteboard" in line and "=" in line and re.search(r"Keychain\.get\(|\btoken\(", line):

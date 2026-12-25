@@ -397,12 +397,14 @@ final class ClaudeLink: ObservableObject {
 
     /// The major version of `node`, when it could be read.
     @Published var nodeMajor: Int?
-    var canConnect: Bool { node != nil && server != nil && (nodeMajor ?? 18) >= 18 }
+    /// What the MCP server declares (integrations/mcp/package.json, engines.node).
+    static let minNode = 22
+    var canConnect: Bool { node != nil && server != nil && (nodeMajor ?? Self.minNode) >= Self.minNode }
     var missing: String? {
         if let serverProblem { return serverProblem }
-        if node == nil { return L("Node.js 18 or newer is needed (brew install node).", "Node.js 18 oder neuer wird gebraucht (brew install node).") }
-        if let m = nodeMajor, m < 18 {
-            return L("Node.js \(m) is too old: 18 or newer is needed (brew upgrade node).", "Node.js \(m) ist zu alt: 18 oder neuer wird gebraucht (brew upgrade node).")
+        if node == nil { return L("Node.js \(Self.minNode) or newer is needed (brew install node).", "Node.js \(Self.minNode) oder neuer wird gebraucht (brew install node).") }
+        if let m = nodeMajor, m < Self.minNode {
+            return L("Node.js \(m) is too old: \(Self.minNode) or newer is needed (brew upgrade node).", "Node.js \(m) ist zu alt: \(Self.minNode) oder neuer wird gebraucht (brew upgrade node).")
         }
         return nil
     }
@@ -592,6 +594,9 @@ struct ClaudeSettings: View {
             Text(L("Lets Claude see what is waiting to go live and read release notes and build logs. Read only, unless you turn on deploying below.",
                    "Damit sieht Claude, was auf den Livegang wartet, und liest Release Notes und Build-Logs. Nur lesend, außer du schaltest unten das Deployen ein."))
                 .font(.caption).foregroundStyle(.secondary)
+            Link(L("Which tools Claude gets", "Welche Werkzeuge Claude bekommt"),
+                 destination: URL(string: ErrorHelp.base.replacingOccurrences(of: "/docs/", with: "/integrations/mcp/") + (isGerman ? "README.de.md" : "README.md"))!)
+                .font(.caption)
 
             desktopRow
             codeRow
@@ -616,12 +621,14 @@ struct ClaudeSettings: View {
                         "Claude kann ein Produktions-Deploy oder einen Rollback eines Projekts starten. Es fragt vor jedem; ein Deploy kostet Build-Minuten und ändert, was live ist."),
                       systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(Color.warningText)
+                McpWriteLevelPicker()
                 if !link.allowedIn.isEmpty {
                     Text(L("Allowed now in: \(link.allowedIn.joined(separator: ", "))", "Gerade erlaubt in: \(link.allowedIn.joined(separator: ", "))"))
                         .font(.caption).foregroundStyle(Color.warningText)
                 }
             }
 
+            ClaudeBackupButton { await link.refresh() }
             if let m = link.message {
                 if link.failed { ErrorText(m) }
                 else { Text(m).font(.caption).textSelection(.enabled).foregroundStyle(.secondary) }

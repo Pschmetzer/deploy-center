@@ -95,9 +95,12 @@ func runCostTests(fixtures: String) {
     var f = PhoneFeed(format: PhoneFeed.format, at: "2026-12-18T15:00:00Z")
     f.costs = .init(builds: 9, minutes: 20, usd: 9, priced: true, complete: true, days: 7, currency: "USD", failedMinutes: 5, failedUsd: 4.25,
                     perDayUsd: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2.5, 6.5], top: top)
-    check(CostLogic.yesterday(f) == "Builds yesterday: $2.50" || CostLogic.yesterday(f)?.hasPrefix("Builds yesterday:") == true, "costs: yesterday for the morning note")
+    f.deploys = .init(day: "2026-12-18", total: 1)
+    let gmt = TimeZone(secondsFromGMT: 0)!
+    check(CostLogic.yesterday(f, shownAt: at("2026-12-18T20:00:00Z"), timeZone: gmt)?.hasPrefix("Builds yesterday:") == true, "costs: yesterday for the morning note")
+    check(CostLogic.yesterday(f, shownAt: at("2026-12-19T08:00:00Z"), timeZone: gmt) == nil, "costs: a note read the next day names no yesterday")
     var g = f; g.costs?.perDayUsd = [nil, nil]
-    check(CostLogic.yesterday(g) == nil, "costs: yesterday unknown")
+    check(CostLogic.yesterday(g, shownAt: at("2026-12-18T20:00:00Z"), timeZone: gmt) == nil, "costs: yesterday unknown")
     check(CostLogic.monthEnd(at("2026-12-31T10:00:00Z"), calendar: utc) && !CostLogic.monthEnd(at("2026-12-30T10:00:00Z"), calendar: utc)
           && CostLogic.monthEnd(at("2028-02-29T10:00:00Z"), calendar: utc), "costs: month end")
     let tips = CostLogic.tips(f)

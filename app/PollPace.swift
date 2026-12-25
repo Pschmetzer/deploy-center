@@ -53,9 +53,12 @@ extension Store {
     /// The interval, longer while nobody needs the lists that fresh (each refresh starts `deploys` several times and
     /// costs GitHub calls): see `refreshMinutes(base:…)`.
     var effectiveRefreshMinutes: Int {
-        let budgetLow = githubBudget.map { $0.limit > 0 && Double($0.remaining) < Double($0.limit) * 0.1 } ?? false
-        return Self.refreshMinutes(base: refreshMinutes, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
-                                   onBattery: PollPace.onBattery, background: !NSApp.isActive, overloaded: PollPace.overloaded, budgetLow: budgetLow)
+        Self.refreshMinutes(base: refreshMinutes, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                            onBattery: PollPace.onBattery, background: !NSApp.isActive, overloaded: PollPace.overloaded, budgetLow: githubBudgetLow)
+    }
+    /// Less than a tenth of GitHub's hourly budget is left.
+    var githubBudgetLow: Bool {
+        githubBudget.map { $0.limit > 0 && Double($0.remaining) < Double($0.limit) * 0.1 } ?? false
     }
     /// "Saving energy: reload every 30 min (on battery)" while the lists are read less often than set; nil otherwise.
     var saverNote: String? {

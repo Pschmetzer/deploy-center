@@ -326,7 +326,9 @@ struct EditorKeys: NSViewRepresentable {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
                 guard let self, let w = self.window, e.window === w, w.attachedSheet == nil, !(w.firstResponder is NSText),
-                      e.modifierFlags.isDisjoint(with: [.control, .option]) else { return e }
+                      e.modifierFlags.isDisjoint(with: [.control, .option]),
+                      // With keyboard navigation a focused slider takes ← and →, not the playhead.
+                      !([123, 124].contains(e.keyCode) && NSApp.isFullKeyboardAccessEnabled && w.firstResponder is NSSlider) else { return e }
                 return self.act?(e) == true ? nil : e
             }
         }

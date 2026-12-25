@@ -23,8 +23,8 @@ deployen (Input `repo`), nicht für jedes Projekt, das die Tokens sehen.
 Hefte die Action an einen vollständigen Commit-SHA oder einen Release-Tag, nicht an `main`. Tags bis `v0.9.1` haben die Inputs
 `repo`, `only`, `exclude`, `dry-run` und `setup` noch nicht: Dort startet `deploy: true` jedes geänderte Projekt, das die Tokens
 sehen. Die Action bekommt deine Tokens für Vercel und Render, und ein Branch führt aus, was als Nächstes darauf gepusht wird.
-Dependabot oder Renovate können den Tag aktuell halten. Gib dem Job ein `timeout-minutes`: Mit einem falschen Render-Key kommt die
-CLI derzeit nicht zurück.
+Dependabot oder Renovate können den Tag aktuell halten. Gib dem Job ein `timeout-minutes`: Ein falscher Render-Key schlägt nach kurzer
+Zeit mit 401 oder 403 fehl, das Zeitlimit fängt einen Host ab, der nicht antwortet.
 
 | Input | Standard | |
 |---|---|---|
@@ -51,6 +51,7 @@ CLI derzeit nicht zurück.
 | `cost-label-steps` | `1,10` | Die zwei Dollarbeträge, die die Kosten-Labels trennen, der kleinere zuerst: `1,10` ergibt `deploy-cost: <$1`, `deploy-cost: $1-10` und `deploy-cost: >$10`. |
 | `notify-url` | keiner | Ein Chat-Webhook aus einem Secret (`${{ secrets.DEPLOYS_NOTIFY_URL }}`), mehrere durch Kommas getrennt: Nach `deploy: true` eine Nachricht je gestartetem Projekt (live, fehlgeschlagen oder noch im Build, wenn es kein `wait` gab) und je fehlgeschlagenem Start, mit dem Commit, wer den Workflow ausgeführt hat, und einem Link zum Lauf. Dieselben Formate wie [notify](../notify/README.de.md) (Slack, Discord, Teams, ntfy, Telegram …); ihre zusätzlichen Einstellungen (`DEPLOYS_NOTIFY_PRIORITY`, `DEPLOYS_SIGNAL_NUMBER` …) kommen aus dem `env:` des Jobs. Die Adresse wird im Log maskiert und geht über stdin an curl. Eine Nachricht, die sich nicht senden lässt, warnt und lässt den Lauf nicht scheitern. |
 | `notify-format` | geraten | Das Format von `notify-url`, wenn seine Adresse es nicht verrät (setzt `DEPLOYS_NOTIFY_FORMAT`; `slack`, `discord`, `teams`, `ntfy`, `plain` …). |
+| `verify` | `false` | Mit `deploy: true` und `wait`: prüft die Live-Seite jedes Builds, der live ging (`deploys verify --no-rollback`). Eine fehlgeschlagene Prüfung lässt den Schritt scheitern; nichts wird zurückgerollt. |
 | `vercel-cli-version` | `65.12.1` | Wird nur installiert, wenn auf dem Runner kein `vercel` ist, in den Temp-Ordner des Runners (keine globale Installation), und je Version und Runner-Typ im Actions-Cache behalten, also überspringen spätere Läufe die npm-Installation. |
 
 **Setze `deploy: true` nicht unter `pull_request_target` oder einem anderen Ereignis, das jeder auslösen kann: Der Job läuft mit

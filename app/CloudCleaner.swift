@@ -218,6 +218,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         for a in accounts where signedIn(a.id) {
             all += await run(a.id, test: test, cli: cli)
         }
+        if unreadable { lastNow = Self.partlyChecked }
         return all
     }
     /// One signed-in account only (`deploys claude cleanup --account`); nothing of any other account is touched.
@@ -229,8 +230,19 @@ struct CloudCleanerRow: Decodable, Equatable {
         let cli = await cliStates()
         lastNow = prProblem
         if cliFailed && !test { return [] }
-        return await run(id, test: test, cli: cli)
+        let made = await run(id, test: test, cli: cli)
+        if unreadable { lastNow = Self.partlyChecked }
+        return made
     }
+    static var notChecked: String {
+        L("Pull requests could not be checked; nothing was archived.", "Pull Requests ließen sich nicht prüfen; nichts wurde archiviert.")
+    }
+    static var partlyChecked: String {
+        L("Pull requests not checkable (sign in with gh); those sessions were not archived.",
+          "Pull Requests nicht prüfbar (gh anmelden); diese Sitzungen wurden nicht archiviert.")
+    }
+    /// The last lookup could not read every repository.
+    private(set) var unreadable = false
     private var runAllActive = false
     /// A cleanup (all accounts, or one) is under way or reserved.
     var busy: Bool { running != nil || runAllActive }
@@ -248,8 +260,12 @@ struct CloudCleanerRow: Decodable, Equatable {
         let unchecked = Set(o["unchecked"] as? [String] ?? [])
         cliFailed = false; prProblem = CloudCleanerText.prProblem(failed: false, unchecked: unchecked.count)
         var m: [String: String] = [:], done: [String: Int] = [:], nopr: [String: Int] = [:]
+        // Sessions of repositories gh could not read: an open pull request cannot be ruled out, so they count as open.
+        let bad = Set(o["unreadable"] as? [String] ?? [])
+        unreadable = !bad.isEmpty
+        for i in bad { m[i] = "open" }
         for x in s {
-            guard let i = x["id"] as? String, let st = x["state"] as? String else { continue }
+            guard let i = x["id"] as? String, let st = x["state"] as? String, !bad.contains(i) else { continue }
             m[i] = st
             if (x["gone"] as? Bool) == true || unchecked.contains(i) { continue }
             let a = (x["account"] as? String ?? "").lowercased()
@@ -357,14 +373,14 @@ struct CloudCleanerRow: Decodable, Equatable {
         guard !busy else { return "busy" }
         running = id
         defer { running = nil }
-        let res: (String, String)? = await withPage(id) { page, scan in
+        let res: (answer: String, title: String)? = await withPage(id) { page, scan in
             let title = scan.rows.first { $0.id == session }?.title ?? ""
             return (await page.archive(session, title: title), title)
         }
-        if let (answer, title) = res, answer == "archived" {
-            append([.init(at: Date().timeIntervalSince1970, account: id, session: session, title: title, action: "archived")])
+        if let res, res.answer == "archived" {
+            append([.init(at: Date().timeIntervalSince1970, account: id, session: session, title: res.title, action: "archived")])
         }
-        return res?.0 ?? (state.accounts[id]?.lastError ?? "error")
+        return res?.answer ?? (state.accounts[id]?.lastError ?? "error")
     }
 
     /// What the last scan saw, for checking the page rules from the shell: cloud-cleaner-scan.json.

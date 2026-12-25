@@ -79,7 +79,7 @@ The app sends data only to the hosts the person connected. In general (check the
 |---|---|---|
 | Keys | until removed | Settings → "Remove all keys from this device", deleting the app, the MDM removing the app |
 | Project list, widget snapshot | until the next refresh | replaced; "Remove all keys" |
-| Deploy history (metadata) | the last entries of up to 40 projects | oldest dropped; "Remove all keys" |
+| Deploy history (metadata) | the last entries of up to 300 projects | oldest dropped; "Remove all keys" |
 | Last failed build logs (masked) | up to 8 projects | oldest dropped; "Remove all keys" |
 | Notification inbox | 30 days, at most 100 entries | automatically; "Remove all keys" |
 | Notes | until deleted | the person; "Remove all keys" |

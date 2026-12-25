@@ -54,13 +54,20 @@ enum FeedWords {
             out.append(.init(tone: .warning, symbol: "dollarsign.circle", text: L("\(Int(p.rounded())) % of the monthly budget", "\(Int(p.rounded())) % des Monatsbudgets")))
         }
         if let d = f.expiring(within: 14).first, let left = d.daysLeft {
-            let what = d.kind == "tls" ? L("Certificate", "Zertifikat") : L("Domain", "Domain")
             let who = hideNames ? "" : " " + (d.host ?? "")
-            out.append(.init(tone: left <= 3 ? .alert : .warning, symbol: "exclamationmark.shield",
-                             text: L("\(what)\(who) runs out in \(left) days", "\(what)\(who) läuft in \(left) Tagen ab")))
+            out.append(.init(tone: left <= 3 ? .alert : .warning, symbol: "exclamationmark.shield", text: "\(expiryWhat(d.kind))\(who) \(expiryWhen(left))"))
         }
         if let s = f.secrets?.found, s > 0 {
             out.append(.init(tone: .alert, symbol: "key.fill", text: s == 1 ? L("1 possible secret in waiting changes", "1 mögliches Geheimnis in wartenden Änderungen") : L("\(s) possible secrets in waiting changes", "\(s) mögliche Geheimnisse in wartenden Änderungen")))
+        }
+        // GitHub Actions of the Mac's daily audit: workflows that may write everything, and actions not pinned to a commit.
+        if let w = f.actions?.writeAll, w > 0 {
+            out.append(.init(tone: .warning, symbol: "exclamationmark.shield",
+                             text: w == 1 ? L("1 workflow with write-all permissions", "1 Workflow mit write-all-Rechten") : L("\(w) workflows with write-all permissions", "\(w) Workflows mit write-all-Rechten")))
+        }
+        if let u = f.actions?.unpinned, u > 0 {
+            out.append(.init(tone: .info, symbol: "pin.slash",
+                             text: u == 1 ? L("1 action not pinned to a commit", "1 Action nicht an einen Commit gebunden") : L("\(u) actions not pinned to a commit", "\(u) Actions nicht an einen Commit gebunden")))
         }
         if let c = f.claude?.waiting, c > 0 {
             out.append(.init(tone: .info, symbol: "bubble.left", text: c == 1 ? L("1 Claude session waits for you", "1 Claude-Sitzung wartet auf dich") : L("\(c) Claude sessions wait for you", "\(c) Claude-Sitzungen warten auf dich")))
@@ -68,6 +75,9 @@ enum FeedWords {
         // The finished ones, as the Mac's "Claude: 38 done" pill (read only, from the Mac's feed).
         if let d = f.claude?.done, d > 0 {
             out.append(.init(tone: .info, symbol: "checkmark.bubble", text: d == 1 ? L("1 Claude session done", "1 Claude-Sitzung fertig") : L("\(d) Claude sessions done", "\(d) Claude-Sitzungen fertig")))
+        }
+        if let n = f.claude?.cloudOpen, n > 0 {
+            out.append(.init(tone: .info, symbol: "cloud", text: n == 1 ? L("1 cloud session open", "1 Cloud-Sitzung offen") : L("\(n) cloud sessions open", "\(n) Cloud-Sitzungen offen")))
         }
         if showCosts { out += costLines(f, hideNames: hideNames, locale: locale) }
         if showCosts, let u = f.savings?.usd, u >= 1, f.savings?.complete == true {
@@ -102,6 +112,36 @@ enum FeedWords {
         return out
     }
 
+    static func expiryWhat(_ kind: String?) -> String { kind == "tls" ? L("Certificate", "Zertifikat") : L("Domain", "Domain") }
+    static func expiryWhen(_ left: Int) -> String {
+        left <= 0 ? L("has run out", "ist abgelaufen") : left == 1 ? L("runs out tomorrow", "läuft morgen ab") : L("runs out in \(left) days", "läuft in \(left) Tagen ab")
+    }
+
+    /// The warning before a deploy: the Mac's scan found something that looks like a secret in this project's waiting
+    /// changes. Nil without a fresh feed or a find. File names only, and none while names are hidden.
+    static func secretNote(_ f: PhoneFeed, platform: String, name: String, hideNames: Bool, now: Date = Date()) -> String? {
+        guard f.fresh(now: now), let p = f.secrets?.projects?.first(where: { $0.name == name && $0.platform?.lowercased() == platform.lowercased() }),
+              let n = p.found, n > 0 else { return nil }
+        let files = hideNames ? [] : p.files ?? []
+        return (n == 1 ? L("The Mac found 1 possible secret in the waiting changes", "Der Mac hat 1 mögliches Geheimnis in den wartenden Änderungen gefunden")
+                       : L("The Mac found \(n) possible secrets in the waiting changes", "Der Mac hat \(n) mögliche Geheimnisse in den wartenden Änderungen gefunden"))
+            + (files.isEmpty ? "." : ": " + files.joined(separator: ", "))
+    }
+
+    /// When the certificate or the registration behind one of the project's domains runs out, soonest first. The Mac
+    /// sends only the ten that run out next, so nil is "unknown", not "fine".
+    static func domainNote(_ f: PhoneFeed, domains: [String], now: Date = Date()) -> String? {
+        guard f.fresh(now: now) else { return nil }
+        let names = domains.map { d in String((d.components(separatedBy: "://").last ?? d).prefix { $0 != "/" && $0 != ":" }).lowercased() }
+        let match = (f.domains?.list ?? []).filter { e in
+            guard let h = e.host?.lowercased(), !h.isEmpty, e.daysLeft != nil else { return false }
+            // A registration covers its subdomains; a certificate is for its own host.
+            return names.contains { $0 == h || (e.kind == "registration" && $0.hasSuffix("." + h)) }
+        }.min { ($0.daysLeft ?? 0) < ($1.daysLeft ?? 0) }
+        guard let m = match, let left = m.daysLeft else { return nil }
+        return "\(expiryWhat(m.kind)) \(expiryWhen(left))"
+    }
+
     /// Bars for a sparkline, 0...1, oldest first; nil when there is nothing to draw.
     static func bars(_ perDay: [Int]?) -> [Double]? {
         guard let v = perDay, v.count >= 2, let m = v.max(), m > 0 else { return nil }
@@ -120,19 +160,25 @@ enum FeedNotes {
     static func items(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), calendar: Calendar = .current, showCosts: Bool = true, admin: Bool = false) -> [Item] {
         guard f.fresh(now: now) else { return [] }
         var out: [Item] = []
+        // A session that has waited half an hour for an answer: told once a day.
+        if let n = f.claude?.waiting30, n > 0 {
+            let day = calendar.dateComponents([.year, .month, .day], from: now)
+            out.append(Item(id: "claudewait:\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)",
+                            text: n == 1 ? L("A Claude session has waited 30 minutes for you", "Eine Claude-Sitzung wartet seit 30 Minuten auf dich")
+                                         : L("\(n) Claude sessions have waited 30 minutes for you", "\(n) Claude-Sitzungen warten seit 30 Minuten auf dich")))
+        }
         for d in f.domains?.list ?? [] {
             guard let host = d.host, let left = d.daysLeft, let t = thresholds.filter({ left <= $0 }).min() else { continue }
-            let what = d.kind == "tls" ? L("Certificate", "Zertifikat") : L("Domain", "Domain")
             let who = hideNames ? "" : " " + host
-            let when = left <= 0 ? L("has run out", "ist abgelaufen") : left == 1 ? L("runs out tomorrow", "läuft morgen ab") : L("runs out in \(left) days", "läuft in \(left) Tagen ab")
             // The month it runs out is part of the id, so the host's next certificate or renewal is told again.
             let end = calendar.dateComponents([.year, .month], from: (f.atDate ?? now).addingTimeInterval(Double(left) * 86400))
-            out.append(Item(id: "cert:\(host):\(t):\(end.year ?? 0)-\(end.month ?? 0)", text: "\(what)\(who) \(when)"))
+            out.append(Item(id: "cert:\(host):\(t):\(end.year ?? 0)-\(end.month ?? 0)", text: "\(FeedWords.expiryWhat(d.kind))\(who) \(FeedWords.expiryWhen(left))"))
         }
         guard showCosts else { return out }
         let c = calendar.dateComponents([.year, .month], from: now)
         if f.budget?.over == true {
-            out.append(Item(id: "budget:\(c.year ?? 0)-\(c.month ?? 0)", text: L("Over the monthly budget", "Über dem Monatsbudget")))
+            // The 100 % step's id: "used up" and "over" are one step, told once a month.
+            out.append(Item(id: String(format: "budget:%04d-%02d:100", c.year ?? 0, c.month ?? 0), text: L("Over the monthly budget", "Über dem Monatsbudget")))
         } else if let id = CostLogic.budgetNoteId(percent: f.budget?.percent, now: now, calendar: calendar), let t = CostLogic.budgetNote(percent: f.budget?.percent) {
             out.append(Item(id: id, text: t))   // 50 and 80 %, each once a month (IDEEN-74 M 950)
         }

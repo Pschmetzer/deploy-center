@@ -67,6 +67,7 @@ struct SettingsView: View {
     @AppStorage("demoMode") private var demoMode = false
     @AppStorage(Color.colorBlindKey) private var colorBlind = false
     @AppStorage("compactRows") private var compactRows = false
+    @AppStorage("longToasts") private var longToasts = false
     @AppStorage(Tips.key) private var tipOn = true
     @AppStorage(Spotlight.key) private var spotlight = false
     @AppStorage(Notify.soundsKey) private var resultSounds = false
@@ -136,10 +137,10 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: tab) {
             page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings(); StartupItemsCard(); SettingsTransferSection(store: store) }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard(); RuntimesCard(); VulnsCard(); BotPRsCard(); RepoAgentsCard(); ScanAlertsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard(); LoginsCard() }
-            page(.projects) { _ in projectsSection; SiteShotSettings() }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store).id("certs"); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard().id("previews"); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard().id("siteChecks");RuntimesCard(); VulnsCard(); BotPRsCard(); RepoAgentsCard(); ScanAlertsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard(); LoginsCard() }
+            page(.projects) { _ in projectsSection; SiteShotSettings().id("siteShot") }
             page(.deploy) { _ in
-                deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings().id("rules")
+                deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings(items: store.allItems).id("rules")
                 AutoshipSettings(store: store).id("autoship"); GuardSettings(store: store).id("guard"); PRsSettingsSection().id("prs")
                 ConflictPilotCard(); MainCheckCard(); CompanionSyncCard(); SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
             }
@@ -162,7 +163,8 @@ struct SettingsView: View {
             page(.team) { _ in TeamSettings(store: store) }
             page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
         }
-        .frame(minWidth: 560, minHeight: SettingsTab.resolve(tabRaw).height)
+        // Never taller than the screen (screen zoom): the form scrolls.
+        .frame(minWidth: 560, minHeight: min(SettingsTab.resolve(tabRaw).height, Double(NSScreen.main?.visibleFrame.height ?? 900) - 80))
         .safeAreaInset(edge: .bottom, spacing: 0) { SettingsSearchBar() }
         // The window keeps its place (it covered the main window's banners when it always opened on top of it).
         .background(WindowAccessor { $0.setFrameAutosaveName("DeployCenterSettings") })
@@ -284,6 +286,7 @@ struct SettingsView: View {
             Toggle(L("Colour-blind friendly (blue instead of green)", "Farbenblind-freundlich (Blau statt Grün)"), isOn: $colorBlind)
                 .help(L("Live and merged show in blue, failures stay red; the symbols differ as well.",
                         "Live und Gemergt erscheinen blau, Fehler bleiben rot; die Symbole unterscheiden sich ebenfalls."))
+            Toggle(L("Messages stay longer (30 s; errors until closed)", "Meldungen länger anzeigen (30 s; Fehler bis zum Schließen)"), isOn: $longToasts)
             Toggle(L("Load logos from the project sites", "Logos von den Projektseiten laden"), isOn: $loadLogos)
                 .help(L("Off: no request goes to your sites; a letter stands in for the logo.",
                         "Aus: keine Anfrage geht an deine Seiten; ein Buchstabe ersetzt das Logo."))
@@ -343,6 +346,7 @@ struct SettingsView: View {
             SessionMuteList()
             Toggle(L("Say when a deploy ends", "Ansagen, wenn ein Deploy fertig ist"), isOn: $speakResults)
                 .help(L("Spoken by VoiceOver when it is on, else by the Mac's voice.", "Mit VoiceOver von VoiceOver, sonst von der Stimme des Macs."))
+            if speakResults { SpeechSettings() }
             Toggle(L("Week in review on Mondays", "Wochenrückblick am Montag"), isOn: $weeklySummary)
                 .onChange(of: weeklySummary) { _, on in if on { Notify.ask() } }
             // An explicit switch for what the stored hours say (the same hour twice is "off"): off keeps the hours, on gives 22:00 to 07:00 when there were none.
@@ -722,6 +726,7 @@ struct SettingsView: View {
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let m = NSMenu()
         m.addItem(withTitle: L("Reload", "Neu laden"), action: #selector(dockReload), keyEquivalent: "").target = self
+        if let s = store { DockProjects.add(to: m, store: s, target: self, action: #selector(dockShow(_:))) }
         if let s = store, s.waiting.projects > 0, !s.observer {
             m.addItem(withTitle: L("Deploy everything with changes …", "Alles mit Änderungen deployen …"), action: #selector(dockDeployAll), keyEquivalent: "").target = self
         }
@@ -729,6 +734,13 @@ struct SettingsView: View {
     }
     /// Like ⌘R in the window: the lists, then the costs and triggers when they are due.
     @objc private func dockReload() { Task { await store?.autoRefresh(); await store?.loadExtrasIfDue() } }
+    @objc private func dockShow(_ sender: NSMenuItem) {
+        guard let s = store, let key = sender.representedObject as? String, let i = s.allItems.first(where: { Store.key($0) == key }) else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        s.show(i)
+        if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }) { w.makeKeyAndOrderFront(nil) }
+        else { s.windowRequest += 1 }
+    }
     @objc private func dockDeployAll() {
         guard let s = store else { return }
         NSApp.activate(ignoringOtherApps: true)
@@ -750,7 +762,7 @@ struct SettingsView: View {
         // The login shell's PATH takes seconds: read on a thread of its own, not on one of the async pool.
         Thread.detachNewThread { _ = Tool.searchPath }
         FocusRule.scheduleExpiry()
-        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start()
+        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start(); SelfWatch.start()
         ScheduledExports.shared.watch()
         KeepAwake.shared.start()
     }
@@ -763,7 +775,9 @@ struct SettingsView: View {
         badge = s.objectWillChange.receive(on: RunLoop.main).throttle(for: .milliseconds(250), scheduler: RunLoop.main, latest: true).sink { [weak s] _ in
             guard let s else { return }
             let n = s.menuWaitingProjects
-            let label = n > 0 ? "\(n)" : nil
+            // "!" for a failed deploy, so the badge does not look calm while something is broken.
+            let broken = s.hasFailedDeploy && !MenuBarSummary.failed(s.allItems, hidden: { s.menuHidden($0) }).isEmpty
+            let label = broken ? (n > 0 ? "\(n)!" : "!") : (n > 0 ? "\(n)" : nil)
             if NSApp.dockTile.badgeLabel != label { NSApp.dockTile.badgeLabel = label }
         }
     }
@@ -898,6 +912,7 @@ struct DeployCenterApp: App {
             CommandGroup(after: .toolbar) {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
                 Button(L("All Sessions …", "Alle Sitzungen …")) { openWindow(id: "hub") }
+                Button(L("Project Table …", "Projekt-Tabelle …")) { openWindow(id: "projecttable") }
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
                 Button(L("New Cloud Session …", "Neue Cloud-Sitzung …")) { ClaudeBrowser.shared.open(); ClaudeBrowser.shared.composing = true }
                 Button(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT")) { AppBrowser.shared.open() }
@@ -939,7 +954,7 @@ struct DeployCenterApp: App {
         }
         .defaultSize(width: 1200, height: 860)
         // Claude Code cloud sessions on GitHub: done, waiting, stuck (app/Sessions.swift).
-        Window(L("Cloud Sessions", "Cloud-Sessions"), id: "sessions") { SessionsView().panelHelp(.cloudSessions) }
+        Window(L("Cloud Sessions", "Cloud-Sitzungen"), id: "sessions") { SessionsView().panelHelp(.cloudSessions) }
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
         Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
         // The pull requests that need you: review asked, changes requested, new comments, conflicts (app/PRInbox.swift).
@@ -957,6 +972,8 @@ struct DeployCenterApp: App {
         // How full this Mac was: large charts, the week, a table and an export (app/PerfWindow.swift).
         Window(L("Performance", "Leistung"), id: "performance") { PerfWindowView() }
             .defaultSize(width: 980, height: 820)
+        Window(L("Project Table", "Projekt-Tabelle"), id: "projecttable") { ProjectTableView(store: store) }
+            .defaultSize(width: 900, height: 520)
         Window(L("Startup Items", "Startdienste"), id: "startup") { StartupItemsView() }
         Window(L("App Updates", "App-Updates"), id: "updates") { AppUpdatesView() }
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
@@ -985,6 +1002,9 @@ struct DeployCenterApp: App {
             // Over the monthly budget at this pace: a dollar sign, unless something more urgent shows.
             let budget = UserDefaults.standard.double(forKey: "monthlyBudget")
             let overBudget = budget > 0 && (store.monthPace ?? 0) > budget
+            // What the icon shows beyond deploys, for VoiceOver: the dollar sign and the dot for this Mac's load.
+            let spokenBudget: String = overBudget ? ", " + L("over budget", "über Budget") : ""
+            let spokenLoad: String = perfIndicator && (perf.shown != nil || perf.tried) && perf.health != .level(.green) ? ", " + perf.health.text : ""
             // One image: the menu bar shows only the first image of the label, so the performance guard's dot is
             // drawn into the icon (PerfMonitor.icon) instead of standing next to it.
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
@@ -993,10 +1013,10 @@ struct DeployCenterApp: App {
                 .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start(); InfoWatch.shared.start(); GlobalHotKey.nextWaiting.update() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")
-                .accessibilityValue(active ? L("deploying", "deployt gerade")
+                .accessibilityValue((active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
                     : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count)
-                        ?? MenuBarSummary.muted(store.waiting.projects - n) ?? store.liveDoubt() ?? L("everything is live", "alles ist live"))
+                        ?? MenuBarSummary.muted(store.waiting.projects - n) ?? store.liveDoubt() ?? L("everything is live", "alles ist live")) + spokenBudget + spokenLoad)
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
                             failed: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).count,
                             critical: MenuBarSummary.failed(store.allItems, hidden: { store.menuHidden($0) }).filter { store.isCritical($0) }.count,
@@ -1141,6 +1161,7 @@ struct MenuBarContent: View {
             }
             Divider()
         }
+        MenuBarProjectActions(store: store, rows: changed + failedRows.filter { f in !changed.contains { $0.id == f.id && $0.platform == f.platform } }, openMain: openMain)
         if w.openPRs > 0 {
             Text(L("\(plural(w.openPRs, "PR", "PRs")) still open", "\(plural(w.openPRs, "PR", "PRs")) noch offen"))
         }
@@ -1224,9 +1245,10 @@ struct MenuBarContent: View {
         Button(store.loading.isEmpty ? L("Reload", "Neu laden") : L("Loading …", "Lädt …")) { Task { await store.autoRefresh() } }
             .disabled(!store.loading.isEmpty)
             .keyboardShortcut("r")
-        if let at = store.loadedAt.values.min() {
+        // Only the platforms in use: a switched-off one keeps its old list and must not age this line.
+        if let at = connected.compactMap({ store.loadedAt[$0] }).min() {
             Text(L("As of ", "Stand ") + uiTime(at)
-                 + (store.fromCache.isEmpty ? "" : L(" (saved copy)", " (gespeicherte Kopie)")))
+                 + (connected.contains(where: store.fromCache.contains) ? L(" (saved copy)", " (gespeicherte Kopie)") : ""))
         }
         if let n = store.saverNote { Text(n) }
         Button(L("Settings …", "Einstellungen …")) {
@@ -1268,7 +1290,8 @@ struct ProjectWindow: View {
 
     var body: some View {
         if let i = store.item(key: key) {
-            ProjectDetail(store: store, item: i, deployCommit: store.observer ? nil : { sha in store.deployOne(i, preview: false, sha: sha) })
+            ProjectDetail(store: store, item: i, deployCommit: store.observer ? nil : { sha in store.deployOne(i, preview: false, sha: sha) },
+                          previewCommit: store.observer ? nil : { sha in store.deployOne(i, preview: true, sha: sha) })
                 .navigationTitle(Demo.mask(i.name))
         } else {
             Text(L("This project is not in the loaded lists (yet).", "Dieses Projekt ist (noch) nicht in den geladenen Listen."))

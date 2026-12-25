@@ -10,6 +10,8 @@ enum DayLine {
         let position: Double
         let failed: Bool
         let text: String
+        /// The kind's own color: a skipped, cancelled or preview entry is not a green live deploy.
+        let color: Color
     }
 
     static func marks(_ entries: [JournalEntry], calendar: Calendar = .current, mask: (String) -> String = { $0 }) -> [Mark] {
@@ -18,12 +20,12 @@ enum DayLine {
             // The day's real length: 23 or 25 hours on the days the clocks change.
             let length = calendar.dateInterval(of: .day, for: e.at)?.duration ?? 86_400
             return Mark(position: min(1, max(0, since / max(length, 1))), failed: e.kind == .failed || e.kind == .rollback,
-                        text: "\(mask(e.name)) – \(e.kind.title)")
+                        text: "\(mask(e.name)) – \(e.kind.title)", color: e.kind.color)
         }.sorted { $0.position < $1.position }
     }
 }
 
-/// One line per day above its entries: a dot per deploy, red for failed and rolled back.
+/// One line per day above its entries: a dot per entry in the color of what happened.
 struct DayTimeline: View {
     let entries: [JournalEntry]
 
@@ -33,7 +35,7 @@ struct DayTimeline: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.secondary.opacity(0.2)).frame(height: 3)
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, m in
-                    Circle().fill(m.failed ? Color.dangerText : Color.good).frame(width: 8, height: 8)
+                    Circle().fill(m.color).frame(width: 8, height: 8)
                         .offset(x: m.position * max(0, g.size.width - 8))
                         .help(m.text)
                 }

@@ -33,7 +33,7 @@ deploys guard report [--days N] [--json]       # how often the guard stepped in 
 
 In the app: **Settings → Deploy → Auto-deploy guard** has the same: the switch, the last run, running
 allowances with the time left and **Revoke now**, and **Allow auto-deploy …** for one project or
-all, for 1, 4 or 24 hours.
+all, for 1, 2, 4, 8 or 24 hours.
 
 ## How it works
 

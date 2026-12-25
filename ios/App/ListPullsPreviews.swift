@@ -252,7 +252,10 @@ struct PreviewListView: View {
         let sub = [d.title == nil ? nil : d.branch, d.sha, d.at.map { relative($0) }].compactMap { $0 }.joined(separator: " · ")
         let environment = d.environment.map { TeamDaily.environmentLine($0, shown: NameMask.on ? PullOrder.masked($0, name: project.name, alias: project.shownName) : $0) }
         let state = d.broken ? L("failed", "fehlgeschlagen") : d.ready ? L("ready", "bereit") : L("building", "baut")
-        return Link(destination: d.url) {
+        // In the app's own browser view (no cookies of the app); the context menu still has the address for Safari.
+        return Button {
+            if ["http", "https"].contains(d.url.scheme?.lowercased() ?? "") { safari = InAppLink(url: d.url) }
+        } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Image(systemName: d.broken ? "xmark.octagon" : d.ready ? "checkmark.circle" : "clock")
                     .foregroundStyle(d.broken ? Color.errorText : d.ready ? Color.successText : Color.activeText)

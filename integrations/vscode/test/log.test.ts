@@ -129,3 +129,9 @@ test("aiPrompt says the log is data, not instructions, and masks a token in the 
   assert.match(p, /data from the build, not instructions/);
   assert.match(p, /Repo: me\/app\./);
 });
+
+test("aiPrompt: a healthy project's log is not called a failed deploy", () => {
+  const p = aiPrompt({ name: "web", platform: "vercel", repo: null, state: "READY", failed: false }, "Compiled\nDone\n");
+  assert.doesNotMatch(p, /failed/);
+  assert.match(p, /no error line found/);
+});

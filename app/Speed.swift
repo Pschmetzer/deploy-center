@@ -161,8 +161,9 @@ enum SpeedText {
             switch f.phase {
             case "closed":
                 let what = (f.closed ?? []).joined(separator: ", ")
-                return L("Mac cleared: \(what.isEmpty ? "Claude Code sessions" : what) closed (\(f.endedSessions ?? 0) sessions). Starts again when the backlog is worked off.",
-                         "Mac freigeräumt: \(what.isEmpty ? "Claude-Code-Sessions" : what) geschlossen (\(f.endedSessions ?? 0) Sessions). Startet wieder, sobald der Rückstau abgearbeitet ist.")
+                let n = f.endedSessions ?? 0
+                return L("Mac cleared: \(what.isEmpty ? "Claude Code sessions" : what) closed (\(n) \(n == 1 ? "session" : "sessions")). Starts again when the backlog is worked off.",
+                         "Mac freigeräumt: \(what.isEmpty ? "Claude-Code-Sitzungen" : what) geschlossen (\(n) \(n == 1 ? "Sitzung" : "Sitzungen")). Startet wieder, sobald der Rückstau abgearbeitet ist.")
             case "closing":
                 if let w = f.waitingFor { return L("Clearing the Mac: waiting for \(w) busy sessions to finish their turn …", "Mac wird freigeräumt: warte auf \(w) laufende Sessions …") }
                 return L("Clearing the Mac: closing Claude …", "Mac wird freigeräumt: Claude wird geschlossen …")
@@ -261,7 +262,7 @@ enum SpeedText {
             let a = NSAlert()
             a.messageText = L("Clear the Mac for the speed mode?", "Mac für den Speed-Modus freiräumen?")
             a.informativeText = L("Deploy Center quits the Claude app and ends every Claude Code session on this Mac, running ones too (busy ones get up to 3 minutes to finish their turn; transcripts and files stay). The speed mode then merges and deploys without the load brake. When the backlog is worked off, Claude starts again by itself.",
-                                  "Deploy Center beendet die Claude-App und alle Claude-Code-Sessions auf diesem Mac, auch laufende (beschäftigte bekommen bis zu 3 Minuten für ihren Zug; Verläufe und Dateien bleiben). Der Speed-Modus mergt und deployt dann ohne Lastbremse. Ist der Rückstau abgearbeitet, startet Claude von selbst wieder.")
+                                  "Deploy Center beendet die Claude-App und alle Claude-Code-Sitzungen auf diesem Mac, auch laufende (beschäftigte bekommen bis zu 3 Minuten für ihren Zug; Verläufe und Dateien bleiben). Der Speed-Modus mergt und deployt dann ohne Lastbremse. Ist der Rückstau abgearbeitet, startet Claude von selbst wieder.")
             // The safe answer is the default (Return): quitting every session is the second button.
             a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Clear the Mac", "Freiräumen")).hasDestructiveAction = true
             NSApp.activate(ignoringOtherApps: true)
@@ -282,7 +283,11 @@ enum SpeedText {
         do {
             let out = try await Tool.run(["speed"] + args, timeout: 60)
             message = String(decoding: out, as: UTF8.self).split(separator: "\n").first.map(String.init)
-        } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
+        } catch {
+            message = (error as? ToolError)?.message ?? error.localizedDescription
+            // Nothing is starting then: no spinner for 90 s with the button hidden.
+            if args == ["kick"] || args == ["on"] { startingSince = nil }
+        }
         await refresh()
         // The job needs a moment to take the lock after a start; read the status once more so the header follows.
         if args == ["kick"] || args == ["on"] { try? await Task.sleep(for: .seconds(4)); await refresh() }
@@ -322,7 +327,7 @@ struct SpeedBadge: View {
             openWindow(id: "speed")
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: active ? "bolt.fill" : "bolt").accessibilityHidden(true)
+                Image(systemName: stalled ? "exclamationmark.triangle.fill" : active ? "bolt.fill" : "bolt").accessibilityHidden(true)
                 if s?.focus?.active == true { Image(systemName: "moon.zzz.fill").accessibilityHidden(true) }
                 Text(L("Speed", "Speed")).font(.caption.weight(.semibold))
                 if active, let s { Text(SpeedText.badge(s)).font(.caption.monospacedDigit()) }
@@ -330,7 +335,8 @@ struct SpeedBadge: View {
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .foregroundStyle(stalled ? Color.black : active ? Color.white : Color.secondary)
+            // Dark on orange and yellow: white on system orange has about 2:1.
+            .foregroundStyle(stalled || active ? Color.black : Color.secondary)
             .background(Capsule().fill(stalled ? Color.yellow : active ? Color.orange : Color.clear))
             .overlay(Capsule().stroke(active ? Color.clear : Color.secondary.opacity(0.4)))
         }
@@ -422,7 +428,7 @@ struct SpeedSettings: View {
             Toggle(L("Clear the Mac for the speed mode", "Mac freiräumen für Speed-Modus"), isOn: Binding(
                 get: { s?.focus?.active ?? false }, set: { on in Task { await watch.focus(on) } }))
                 .help(L("Quits the Claude app and every Claude Code session until the speed mode has worked off the backlog, then starts Claude again (deploys speed focus).",
-                        "Beendet die Claude-App und alle Claude-Code-Sessions, bis der Speed-Modus den Rückstau abgearbeitet hat, und startet Claude danach wieder (deploys speed focus)."))
+                        "Beendet die Claude-App und alle Claude-Code-Sitzungen, bis der Speed-Modus den Rückstau abgearbeitet hat, und startet Claude danach wieder (deploys speed focus)."))
             if let s, !SpeedText.focus(s).isEmpty { Text(SpeedText.focus(s)).font(.caption).foregroundStyle(.secondary) }
             if let s, s.active == true {
                 Text(SpeedText.why(s)).font(.caption).foregroundStyle(.secondary)

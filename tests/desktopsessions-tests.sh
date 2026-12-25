@@ -306,6 +306,8 @@ expect "archive: the Claude app's files are untouched" "$(sum)" "$b3"
 # once the session's own file says isArchived, the entry says archived
 f="$(find "$base" -name "$ID1.json")"; jq '.isArchived = true' "$f" > "$f.new" && mv "$f.new" "$f"
 expect "archive: archived once the file says so" "$(d archive --status | jq -r '.[0].state')" "archived"
+DEPLOYS_JOURNAL="$tmp/aj.jsonl" bash ./deploys desktop-sessions archive $ID1 >/dev/null 2>&1
+expect "archive: an archived session is noted before it leaves the queue" "$(grep -c "Session $ID1 is archived" "$tmp/aj.jsonl" 2>/dev/null):$(d archive --status | jq length)" "1:0"
 
 # --- the auto-archive warning (off until turned on; once per account and change)
 wb="$tmp/warnbase"; A9=99999999-eeee-4000-8000-000000000009; mkdir -p "$wb/$A9/$O1" "$tmp/wfx" "$tmp/wcfg"
@@ -359,6 +361,7 @@ cloud refresh >/dev/null 2>&1
 expect "cloud: a readable repo gives done" "$(cloud --json 2>/dev/null | jq -r '.sessions[0].state')" "done"
 printf '#!/bin/sh\nexit 1\n' > "$tmp/ghbin/gh"
 cloud refresh >/dev/null 2>&1
+expect "cloud: the sessions of an unreadable repo are named" "$(cloud --json 2>/dev/null | jq -c '.unreadable')" '["session_Done1"]'
 expect "cloud: an unreadable repo keeps done, marked stale" "$(cloud --json 2>/dev/null | jq -r '.sessions[0] | [.state, .stale] | join(" ")')" "done true"
 expect "cloud: and says which sessions and repos it could not check" "$(cloud --json 2>/dev/null | jq -c '[.unchecked, .unreadable]')" '[["session_Done1"],["cloudrepo"]]'
 expect "cloud: the text says it too" "$(cloud 2>/dev/null | grep -c 'could not be checked in 1 repo')" "1"

@@ -57,7 +57,7 @@ Deploy Center is open source (MIT) and has a companion app for the Mac.
 Deploy Center is not affiliated with, endorsed by or sponsored by Vercel, Render or GitHub.
 
 ## Keywords (100)
-deployment,devops,ci,cd,rollback,build,hosting,serverless,developer,release,ship,web,api,widget,siri
+autodeploy,devops,ci,cd,pipeline,build,hosting,serverless,developer,release,ship,web,api,widget,siri
 
 ## Note on names
 Third-party names (Vercel, Render, GitHub) appear only in the promotional text and the description, where they say what the app works with: neither is searched by the App Store. They are kept out of the name, subtitle and keywords (App Review Guideline 2.3.7), and `scripts/check-appstore.py` fails if one gets there. Adding them there is the owner's decision.
@@ -93,7 +93,7 @@ Deploy Center needs a Vercel access token or a Render API key to show real proje
 2. The demo shows six made-up projects: one building, one failed, three waiting, one up to date.
 3. Open a waiting project and tap "Deploy the newest commit …": a confirmation, then Face ID (or the passcode), then the deploy is simulated.
 4. "Roll back …" works the same way in the demo.
-5. Settings → "Notify when something waits or fails" asks for notification permission.
+5. Settings → "Notify about waiting, failed and live deploys" asks for notification permission.
 6. "Connect to the Mac" gets the keys from the companion Mac app, through iCloud Keychain or a QR code shown on the Mac. It needs the Mac app; the demo covers every other screen.
 7. Live Activities: in the demo, deploy a waiting project and lock the phone. A Live Activity on the Lock Screen and in the Dynamic Island shows the build until the simulated deploy is live. No push service is used; it is updated only while the app runs.
 8. Background App Refresh (`UIBackgroundModes: fetch`): iOS wakes the app now and then to read the project list again, so a failed build or a newly waiting project can be reported as a local notification (only when step 5 is on). Nothing is sent to a server. The same background time lets a followed deploy finish after the screen locks.

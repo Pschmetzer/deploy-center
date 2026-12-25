@@ -43,14 +43,31 @@ enum QuietDigest {
     }
 
     /// The note for the held lines: how many, and the first few. `neutral` (lock screen) says only the number.
+    /// Lines with the same title ("shop is live") become one with its number; a single one keeps its
+    /// whole text. In the order each title first came. Pure.
+    static func summed(_ texts: [String]) -> [(line: String, count: Int)] {
+        var order: [String] = [], found: [String: [String]] = [:]
+        for t in texts {
+            let title = t.components(separatedBy: ": ").first ?? t
+            if found[title] == nil { order.append(title) }
+            found[title, default: []].append(t)
+        }
+        return order.map { title in
+            let all = found[title] ?? []
+            return all.count == 1 ? (all[0], 1) : ("\(all.count)× \(title)", all.count)
+        }
+    }
+
     static func note(_ held: [String], neutral: Bool, shown: Int = 4) -> (title: String, body: String) {
         let texts = held.map { l in l.split(separator: "|", maxSplits: 1).dropFirst().first.map(String.init) ?? l }
         let n = texts.count
         let title = n == 1 ? L("1 update while it was quiet", "1 Meldung während der Ruhezeit")
                            : L("\(n) updates while it was quiet", "\(n) Meldungen während der Ruhezeit")
         if neutral { return (title, L("Open Deploy Center for details.", "Details im Deploy Center.")) }
-        var lines = Array(texts.prefix(shown))
-        if n > shown { lines.append(L("and \(n - shown) more", "und \(n - shown) weitere")) }
+        let groups = summed(texts)
+        var lines = groups.prefix(shown).map(\.line)
+        let rest = n - groups.prefix(shown).reduce(0) { $0 + $1.count }
+        if rest > 0 { lines.append(L("and \(rest) more", "und \(rest) weitere")) }
         return (title, lines.joined(separator: "\n"))
     }
 }

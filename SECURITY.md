@@ -168,9 +168,9 @@ headers; `NAME=value`, `NAME: value` and `"name": "value"` where the name ends i
 `password`, `api_key`, `access_key`, `_key`, `auth`, `credentials` or `dsn`; `--token`/`--password`
 arguments; passwords in URLs; private key blocks; and tokens with a known prefix (Anthropic/OpenAI
 `sk-`, Stripe `sk_`/`rk_`/`pk_`/`whsec_`, GitHub `ghp_`…/`github_pat_`, GitLab `glpat-`, Slack
-`xox?-`, AWS `AKIA`/`ASIA`, Google `AIza`, npm `npm_`, Render `rnd_`, and JWTs). A Vercel token has
-no fixed prefix: it is masked only next to a telling name (`VERCEL_TOKEN=`, `--token`). Masking is a
-help, not a guarantee. If a build can print secrets in another shape, do not turn Autofix on.
+`xox?-`, AWS `AKIA`/`ASIA`, Google `AIza`, npm `npm_`, Render `rnd_`, Vercel `vcp_`/`vck_`, others
+(`af_mask` in `deploys` has the full list), and JWTs). A Vercel token without a prefix is masked only
+next to a telling name (`VERCEL_TOKEN=`, `--token`). Masking is a help, not a guarantee. If a build can print secrets in another shape, do not turn Autofix on.
 
 The routine's prompt tells it that the payload is untrusted data and never to merge; a person
 merges the fix PR. A merged fix is deployed once, at its merge commit, only while the build
@@ -303,6 +303,14 @@ keychain; the app holds the public key (`SUPublicEDKey`) and refuses a download 
 does not match, checked before the archive is unpacked (`SUVerifyUpdateBeforeExtraction`).
 Sparkle also checks the new app's code signature against the running one. Nothing is installed
 while deploys are running. A self-built (ad hoc signed) app is still checked against the EdDSA key.
+
+### Extensions and who can release
+
+- The MCP server has one direct dependency, pinned in `integrations/mcp/package.json` with a
+  lockfile; `build.sh` installs it with `npm ci --omit=dev --ignore-scripts`.
+- The VS Code and Raycast extensions have their own lockfiles.
+- A release is made on one Mac by the maintainer: the Developer ID certificate and Sparkle's private
+  key stay in that Mac's keychain.
 
 ## What you can check yourself
 

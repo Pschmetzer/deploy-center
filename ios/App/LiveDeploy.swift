@@ -47,7 +47,7 @@ final class LiveDeploy {
         }
         // With "Lock the app" the lock screen must not show the project name: the title is neutral (the link still opens the project).
         let shown = PhoneStore.hideNames ? L("A deploy", "Ein Deploy") : p.name
-        let attrs = DeployActivity(project: shown, platform: p.provider.rawValue, started: Date(), rollback: rollback, german: appIsGerman, key: p.key, domain: PhoneStore.hideNames ? nil : p.domain)
+        let attrs = DeployActivity(project: shown, platform: p.provider.rawValue, started: Date(), rollback: rollback, german: appIsGerman, key: p.key, domain: PhoneStore.hideNames ? nil : p.domain, commits: rollback ? nil : p.pendingCommits)
         l.activity = request(attrs, PhoneProject.stateWord("queued"))
         return l
     }
@@ -108,7 +108,9 @@ final class LiveDeploy {
     private static func content(_ phase: DeployActivity.ContentState.Phase, _ words: String, final: Bool = false,
                                 expected: TimeInterval? = nil) -> ActivityContent<DeployActivity.ContentState> {
         ActivityContent(state: .init(phase: phase, words: words, updated: Date(), expected: expected),
-                        staleDate: final ? nil : Date().addingTimeInterval(DeployActivity.staleAfter))
+                        staleDate: final ? nil : Date().addingTimeInterval(DeployActivity.staleAfter),
+                        // A failure stays in front in the Smart Stack and among several activities.
+                        relevanceScore: phase == .failed ? 100 : 50)
     }
 
     /// A new state, or the same one again so that it does not go stale while the app follows it.
@@ -118,11 +120,19 @@ final class LiveDeploy {
         let now = Date()
         guard words != last || now.timeIntervalSince(lastUpdate) >= Self.refreshEvery else { return }
         last = words; lastUpdate = now
-        Task { await a.update(Self.content(.running, words, expected: expected)) }
+        inOrder { await a.update(Self.content(.running, words, expected: expected)) }
     }
 
-    /// The end: shown for a quarter of an hour on the lock screen, then gone. With `alert` it lights up and
-    /// sounds.
+    /// The last update or end still on its way: each waits for the one before, so an older state never arrives last.
+    private var pending: Task<Void, Never>?
+
+    private func inOrder(_ work: @escaping @MainActor () async -> Void) {
+        let before = pending
+        pending = Task { await before?.value; await work() }
+    }
+
+    /// The end: shown for a quarter of an hour on the lock screen (a failure for an hour), then gone. With `alert` it
+    /// lights up and sounds.
     func finish(_ phase: DeployActivity.ContentState.Phase, _ words: String, alert: Bool = false, about name: String? = nil) {
         guard let a = activity else { return }
         activity = nil
@@ -131,13 +141,13 @@ final class LiveDeploy {
         let body = PhoneStore.hideNames ? nil : name
         let config = alert ? AlertConfiguration(title: text(L("Build failed", "Build fehlgeschlagen")),
                                                 body: text(body ?? L("Open Deploy Center.", "Deploy Center öffnen.")), sound: .default) : nil
-        Task {
+        inOrder {
             let content = Self.content(phase, words, final: true)
             if let config {
                 await a.update(content, alertConfiguration: config)
                 try? await Task.sleep(for: .seconds(2))    // an ended activity leaves the Dynamic Island: let the alert show
             }
-            await a.end(content, dismissalPolicy: .after(Date().addingTimeInterval(15 * 60)))
+            await a.end(content, dismissalPolicy: .after(Date().addingTimeInterval(phase == .failed ? 3600 : 15 * 60)))
         }
     }
 }

@@ -54,6 +54,8 @@ struct ProjectList: View {
     /// Long repository groups opened in full (ui 51).
     @State private var openRepos: Set<String> = []
     @AppStorage("onlyChanged") private var onlyChanged = false
+    /// The swipes can be switched off in Settings: a swipe by accident does nothing then.
+    @AppStorage("swipeOff") private var swipeOff = false
     @AppStorage(ListSort.defaultsKey) private var sort = ListSort.standard
     /// The "Up to date" section folded away (ui 53).
     @AppStorage("liveSectionCollapsed") private var liveCollapsed = false
@@ -148,7 +150,14 @@ struct ProjectList: View {
         // VoiceOver hears when the first read is done (ui 146).
         .onChange(of: firstRead) { was, now in
             if was && !now && !store.projects.isEmpty {
-                AccessibilityNotification.Announcement(L("\(store.projects.count) projects loaded", "\(store.projects.count) Projekte geladen")).post()
+                AccessibilityNotification.Announcement(plural(store.projects.count, ("project loaded", "Projekt geladen"), ("projects loaded", "Projekte geladen"))).post()
+            }
+        }
+        // VoiceOver hears a failure that comes in while the list is open.
+        .onChange(of: store.projects) { old, new in
+            let added = ListNews.changes(old: old, new: new).failed
+            if !added.isEmpty {
+                AccessibilityNotification.Announcement(L("New failure: ", "Neuer Fehler: ") + added.map(\.shownName).joined(separator: ", ")).post()
             }
         }
         .onChange(of: store.offline) { _, off in
@@ -189,7 +198,7 @@ struct ProjectList: View {
         }
         .searchFocused($searchFocus)
         .searchSuggestions {
-            ForEach(ListSearch.suggestions(for: query), id: \.self) { s in
+            ForEach(ListSearch.suggestions(for: query).filter { !ListSearch.unanswerable.contains($0) }, id: \.self) { s in
                 // The term and what it finds (ui 72).
                 VStack(alignment: .leading, spacing: 2) {
                     Text(s)
@@ -336,7 +345,15 @@ struct ProjectList: View {
         if !(vSize == .compact && AdaptiveLayout.summary(AdaptiveLayout.TextScale(typeSize)) == .row) {
             // The first heading of the screen looks like one (ui 134).
             let feed = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed)
-            Text(ListHeadline.line(store.projects, today: ListHeadline.today(feed), stale: store.stale)).font(.headline).accessibilityAddTraits(.isHeader)
+            let headline = ListHeadline.line(store.projects, today: ListHeadline.today(feed), stale: store.stale)
+            // A long press takes the sentence along, for a chat or a ticket.
+            Text(headline).font(.headline).accessibilityAddTraits(.isHeader)
+                .contextMenu { Button { copy(headline) } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") } }
+                .accessibilityAction(named: L("Copy", "Kopieren")) { copy(headline) }
+            if UserDefaults.standard.bool(forKey: "costLine"), let usd = store.weekCost {
+                Text(L("Builds 7 days: \(CostLogic.money(usd, currency: feed?.costs?.currency))", "Builds 7 Tage: \(CostLogic.money(usd, currency: feed?.costs?.currency))"))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
         }
         // Hidden projects are not counted; the PR number has a filter of its own (IDEEN-74 ui 170, 171, 187).
         Summary(store: store, active: scope, hidden: Set(store.projects.filter(away).map(\.key)), prsActive: query == "is:pr",
@@ -360,6 +377,7 @@ struct ProjectList: View {
             ClientOverview(store: store, query: $query)
             ClientLockRow(store: store, search: search)
             WallModeOffer()
+            ObserverLine()
             AutopilotCard(store: store) { query = "is:pr" }
         }
         deployAll(shown)
@@ -421,6 +439,13 @@ struct ProjectList: View {
             } else if store.offline {
                 Text(L("Offline", "Offline"))
             }
+            // Lists can be incomplete without an error: GitHub leaves out organisations the token is not authorised for.
+            if case .partial(let ids) = KeyHealth.sso, !ids.isEmpty {
+                Text(L("\(ids.count) organisation(s) hidden: authorise the token for their SAML SSO.",
+                       "\(ids.count) Organisation(en) ausgeblendet: das Token für deren SAML-SSO autorisieren.")).foregroundStyle(Color.warningText)
+            } else if case .required(let url?) = KeyHealth.sso {
+                Link(L("Authorise the GitHub token for SAML SSO", "GitHub-Token für SAML-SSO autorisieren"), destination: url)
+            }
             if store.loading && !store.projects.isEmpty { ProgressView().controlSize(.small).accessibilityLabel(L("Reading", "Lese")) }
             // By position: two notes with the same wording are two rows, not one id twice.
             ForEach(Array(store.errors.enumerated()), id: \.offset) { errorLine($0.element) }
@@ -434,6 +459,7 @@ struct ProjectList: View {
     /// An error with a way to copy it into a ticket and to try again (ui 31).
     private func errorLine(_ text: String) -> some View {
         Text(text).foregroundStyle(Color.errorText)
+            .accessibilityLabel(L("Error: \(text)", "Fehler: \(text)"))    // the red alone says nothing to VoiceOver
             .contextMenu {
                 Button { Clip.copy(text, log: true) } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") }
                 Button { Task { await store.refreshByHand() } } label: { Label(L("Try again", "Erneut versuchen"), systemImage: "arrow.clockwise") }
@@ -588,7 +614,8 @@ struct ProjectList: View {
             } description: {
                 // A typo in a term, or repo: while names are hidden, is said (ui 59).
                 Text(L("Nothing matches ", "Nichts passt zu ") + QueryDescription.text(search) + "."
-                     + (QueryDescription.hint(search, masked: NameMask.on).map { "\n" + $0 } ?? ""))
+                     + (QueryDescription.hint(search, masked: NameMask.on).map { "\n" + $0 } ?? "")
+                     + (search.missingData.map { "\n" + $0 } ?? ""))
             } actions: {
                 Button(L("Clear search", "Suche löschen")) { query = "" }
                 if scope != .all { Button(L("Search all projects", "In allen Projekten suchen")) { scope = .all } }
@@ -632,8 +659,8 @@ struct ProjectList: View {
             }
             // The hosts are here, not in the scope bar (ui 69).
             if Set(store.projects.map(\.provider)).count > 1 {
-                Picker(L("Host", "Anbieter"), selection: Binding(get: { scope == .vercel || scope == .render ? scope : .all }, set: { scope = $0 })) {
-                    Text(L("All hosts", "Alle Anbieter")).tag(Scope.all)
+                Picker(L("Platform", "Plattform"), selection: Binding(get: { scope == .vercel || scope == .render ? scope : .all }, set: { scope = $0 })) {
+                    Text(L("All platforms", "Alle Plattformen")).tag(Scope.all)
                     Text("Vercel").tag(Scope.vercel)
                     Text("Render").tag(Scope.render)
                 }
@@ -721,21 +748,30 @@ struct ProjectList: View {
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject, same: [String: String]) -> some View {
         Row(p: p, running: store.running[p.key], sameAs: same[p.key], stale: store.stale.contains(p.provider),
-            hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1, pinned: pins.contains(p.key))
+            hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1, pinned: pins.contains(p.key),
+            approvals: store.gateLocks[p.key].flatMap { $0.lock != nil && $0.need > 0 ? "\($0.have.count)/\($0.need)" : nil },
+            risk: risk(of: p), hasNote: !ProjectNotes.get(p.key).isEmpty)
             .offset(x: nudged == p.key ? -44 : 0).tag(p.key)
             .contextMenu { menu(p) } preview: { ProjectPeek(p: p) }
             .swipeActions(edge: .leading) {
-                Button { swipeUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
-                    .tint(Color.warningText)
-                if hideable(p) {
-                    Button { swipeUsed(); hide(p) } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
-                        .tint(.gray)
+                if !swipeOff {
+                    Button { swipeUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
+                        .tint(Color.warningText)
+                    if hideable(p) {
+                        Button { swipeUsed(); hide(p) } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
+                            .tint(.gray)
+                    }
+                    // Swipe to the right: the domain, after the pin so a full swipe keeps pinning.
+                    if let d = p.shownDomain, let url = DetailStatus.domainURL(d) {
+                        Button { swipeUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
+                            .tint(.accentColor)
+                    }
                 }
             }
             .hoverEffect(.highlight)
-            .modifier(DomainDrag(domain: p.shownDomain))
+            .modifier(ProjectDrag(p: p))
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                if asks.canDeploy(p, store) {
+                if !swipeOff && asks.canDeploy(p, store) {
                     Button { swipeUsed(); asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
                         .tint(.accentColor)
                         // Voice Control: "Tap Deploy Atlas" as well as "Tap Deploy".
@@ -754,6 +790,12 @@ struct ProjectList: View {
                 if let s = p.liveSha { Button(L("Copy live SHA", "Live-SHA kopieren")) { copy(s) } }
                 if let url = p.dashboardURL { Button(L("Open in dashboard", "Im Dashboard öffnen")) { openURL(url) } }
             }
+    }
+
+    /// The Mac's rating of what waits, as the detail shows it (iPhone link); "red" or "yellow".
+    private func risk(of p: PhoneProject) -> String? {
+        guard p.changed, !store.demo, !store.ignoreLink, let s = store.autopilot else { return nil }
+        return DetailStatus.risk(risks: s.autopilot.risks, key: DetailStatus.riskKey(provider: p.provider, name: p.name, id: p.id), noteAt: s.at, staleAfter: AutopilotCard.staleAfter)?.level
     }
 
     /// Waiting and failed projects can be hidden for a while; a failed old test branch need not shout all day (ui 125).
@@ -797,15 +839,19 @@ struct ProjectList: View {
                 .accessibilityInputLabels([L("Roll back", "Zurückrollen")])
             // Greyed out is no answer: say why.
             if !asks.canDeploy(p, store) {
-                Text(store.offline ? L("Offline: deploying is off.", "Offline: Deployen ist aus.") : p.building ? L("A build is running.", "Ein Build läuft.") : L("Nothing to deploy right now.", "Gerade gibt es nichts zu deployen."))
+                Text(p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline) ?? L("Nothing to deploy right now.", "Gerade gibt es nichts zu deployen."))
             }
-            if !asks.canRollBack(p, store) { Text(store.offline ? L("Offline: rolling back is off.", "Offline: Zurückrollen ist aus.") : L("No earlier deploy known.", "Kein früherer Deploy bekannt.")) }
+            if !asks.canRollBack(p, store) {
+                Text(HistoryRows.goBackBlock(offline: store.offline, paused: p.paused, building: p.building, working: store.running[p.key] != nil, neverDeployed: p.neverDeployed)
+                     ?? L("Rolling back is not possible right now.", "Zurückrollen geht gerade nicht."))
+            }
         }
         if let d = p.shownDomain, let url = DetailStatus.domainURL(d) {
             Button { menuUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
             Button { menuUsed(); Clip.copy(d) } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
         }
         Button { menuUsed(); clientFor = p } label: { Label(L("Client …", "Kunde …"), systemImage: "building.2") }
+        ShareLink(item: p.statusLine) { Label(L("Share status", "Status teilen"), systemImage: "square.and.arrow.up") }.managedShare()
         Button { menuUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
         if hideable(p) {
             Menu {
@@ -846,17 +892,18 @@ struct ProjectList: View {
         if onlyChanged && p.group == .live && !pins.contains(p.key) { return false }
         let client = search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels())
         if store.clientLocked(client, search) { return false }
-        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), center: CostLogic.center(p.name, in: store.feed?.costs?.centers),
-                                                client: client, alerts: store.alerts(of: p))
+        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), approval: store.approvalStatus(p),
+                                                center: CostLogic.center(p.name, in: store.feed?.costs?.centers), client: client, alerts: store.alerts(of: p))
     }
 }
 
 
-/// A row can be dragged as the project's address into Notes or Mail beside the app (iPad); nothing without a domain.
-private struct DomainDrag: ViewModifier {
-    let domain: String?
+/// A row can be dragged as text into Notes or Mail beside the app (iPad): the name (the stand-in while names are hidden)
+/// and the address. Not where the organization turned sharing off.
+private struct ProjectDrag: ViewModifier {
+    let p: PhoneProject
     func body(content: Content) -> some View {
-        if let d = domain, let url = DetailStatus.domainURL(d) { content.draggable(url) } else { content }
+        if ManagedConfig.current.refusal(.share) == nil { content.draggable([p.shownName, p.shownDomain.flatMap(DetailStatus.domainURL)?.absoluteString].compactMap { $0 }.joined(separator: "\n")) } else { content }
     }
 }
 

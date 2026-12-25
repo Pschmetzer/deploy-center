@@ -70,14 +70,16 @@ watch_main() {
           while [ "$(jobs -r | wc -l | tr -d ' ')" -ge 6 ]; do sleep 0.2; done
           if [ "$json" = 1 ]; then
             # --json: each watch writes its one JSON line to its own file (no prefix); the lines leave as one array.
-            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} --json > "$wd/$wi.json" 2>/dev/null; echo $? > "$wd/$wi" ) &
+            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} --json > "$wd/$wi.json" 2>"$wd/$wi.err"; echo $? > "$wd/$wi" ) &
           else
-            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} 2>&1; echo $? > "$wd/$wi" ) | WNAME="$wn" perl -pe 'BEGIN { $| = 1 } s/^/[$ENV{WNAME}] /' &
+            ( "$SELF" watch "$wn" ${wshared[@]+"${wshared[@]}"} 2>&1; echo $? > "$wd/$wi" ) | watch_prefix "$wn" &
           fi
         done
         wait
         if [ "$json" = 1 ]; then
           for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do cat "$wd/$wi.json" 2>/dev/null; done | jq -sc '.'
+          # Why one is missing or failed, said per project on stderr (stdout stays the array).
+          for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do [ ! -s "$wd/$wi.err" ] || watch_prefix "${wnames[wi - 1]}" < "$wd/$wi.err" >&2; done
         fi
         wrc=0
         for ((wi = 1; wi <= ${#wnames[@]}; wi++)); do
@@ -165,6 +167,9 @@ watch_main() {
       sleep "$(watch_jitter "$poll")"; waited=$((waited + poll)); [ $((SECONDS - t0)) -le "$waited" ] || waited=$((SECONDS - t0)); [ "$waited" -lt 120 ] || [ "$poll" -ge 15 ] || poll=15
     done
 }
+
+# watch_prefix <name>: each line of stdin as "[<name>] <line>", as it arrives. Plain bash: not every system has perl.
+watch_prefix() { local l; while IFS= read -r l || [ -n "$l" ]; do printf '[%s] %s\n' "$1" "$l"; done; }
 
 verify_main() {
     # verify <project> [--path /health] [--rollback-after 10] [--no-rollback] [--url <address>]
@@ -460,8 +465,18 @@ rollback_args() {
       *) RB_ARGS+=("$1") ;;
     esac; shift
   done
+  local w n=0; for w in ${RB_ARGS[@]+"${RB_ARGS[@]}"}; do [ "$w" = --dry-run ] || n=$((n + 1)); done
+  [ "$n" -le 1 ] || die_usage "One deploy at a time. $use"
 }
 
+# provider_rb_words <verb> <platform> <id> <name> [<words>...]: `deploys <host> rollback|cancel <name> ...` reads its
+# words like the generic form (RB_ARGS): --dry-run only looks and ends here; no other dash word reaches the host as an id.
+provider_rb_words() {
+  local verb="$1" plat="$2" pid="$3" name="$4" w want=""; shift 4
+  rollback_args "$verb" "$@"
+  for w in ${RB_ARGS[@]+"${RB_ARGS[@]}"}; do case "$w" in --dry-run) ;; *) [ -n "$want" ] || want="$w" ;; esac; done
+  case " ${RB_ARGS[*]-} " in *" --dry-run "*) rollback_dry "$plat" "$pid" "$name" "$want"; exit $? ;; esac
+}
 # cancel_pick <name> <platform> <id> <words after the project>: without a deploy id among them, RB_ARGS gets the newest
 # deploy of the project when it is queued or building (the hosts' cancel endpoints take a deploy id, not a project id);
 # a finished one is refused. A host that cannot say leaves the words as they were.
@@ -473,7 +488,9 @@ cancel_pick() {
   lid="${lt%%$'\t'*}"; lph="${lt#*$'\t'}"; lph="${lph%%$'\t'*}"
   case "$lph" in
     queued|building) RB_ARGS=("$lid" ${RB_ARGS[@]+"${RB_ARGS[@]}"}) ;;
-    *) die "$name: no deploy is running (the newest one is ${lph:-none}); nothing was canceled." ;;
+    *) lt="$(watch_line "$("$SELF" "$plat" latest "$pid" --preview 2>/dev/null)")" || lt=""   # a preview is canceled by its id only
+      case "${lt#*$'\t'}" in queued*|building*) die "$name: no production deploy is running, but a preview is; nothing was canceled. To cancel it: deploys cancel $name ${lt%%$'\t'*}" ;; esac
+      die "$name: no deploy is running (the newest one is ${lph:-none}); nothing was canceled." ;;
   esac
 }
 

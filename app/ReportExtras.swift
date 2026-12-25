@@ -20,6 +20,7 @@ enum ReportOwners {
 
 enum ReportAuto {
     static let folderKey = "reportAutoFolder", weeklyKey = "reportAutoWeekly", monthlyKey = "reportAutoMonthly"
+    static let savedKey = "reportAutoSavedAt", errorKey = "reportAutoError"
 
     struct Due: Equatable { let days: Int; let end: Date; let name: String; let key: String; let stamp: String }
 
@@ -82,7 +83,16 @@ enum ReportAuto {
             do {
                 try pdf.write(to: URL(fileURLWithPath: folder).appendingPathComponent(t.name), options: .atomic)
                 d.set(t.stamp, forKey: t.key)
-            } catch { Log.write("report: could not save \(t.name) (\(error.localizedDescription))") }
+                d.set(Date().timeIntervalSince1970, forKey: savedKey)
+                d.removeObject(forKey: errorKey)
+            } catch {
+                Log.write("report: could not save \(t.name) (\(error.localizedDescription))")
+                // Told once; the line under the boxes stays until a report is saved again.
+                if (d.string(forKey: errorKey) ?? "").isEmpty {
+                    Notify.post(L("Report not saved", "Bericht nicht abgelegt"), t.name + ": " + error.localizedDescription, failed: true)
+                }
+                d.set(error.localizedDescription, forKey: errorKey)
+            }
         }
     }
 }
@@ -92,8 +102,22 @@ struct ReportAutoBar: View {
     @AppStorage(ReportAuto.folderKey) private var folder = ""
     @AppStorage(ReportAuto.weeklyKey) private var weekly = false
     @AppStorage(ReportAuto.monthlyKey) private var monthly = false
+    @AppStorage(ReportAuto.savedKey) private var savedAt = 0.0
+    @AppStorage(ReportAuto.errorKey) private var saveError = ""
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            boxes
+            if (weekly || monthly) && !saveError.isEmpty {
+                Text(L("Not saved: ", "Nicht abgelegt: ") + saveError).font(.caption).foregroundStyle(Color.dangerText)
+            } else if (weekly || monthly) && savedAt > 0 {
+                Text(L("Last saved: ", "Zuletzt abgelegt: ") + Date(timeIntervalSince1970: savedAt).formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var boxes: some View {
         HStack(spacing: 12) {
             Toggle(L("Save each week", "Jede Woche ablegen"), isOn: $weekly).disabled(folder.isEmpty)
             Toggle(L("Save each month", "Jeden Monat ablegen"), isOn: $monthly).disabled(folder.isEmpty)

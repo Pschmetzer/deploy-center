@@ -17,8 +17,11 @@ struct DeployHistoryView: View {
     @State private var selected: String?
     @State private var opened: String?
     @State private var records: [DeployRecord]?
+    @State private var approvals: [AuditLog.Row] = []
     /// When the list was read: coming back from a log within a minute reads nothing again (IDEEN-74 689).
     @State private var loadedAt: Date?
+    @State private var rollbacks: [Date] = []
+    @State private var freezes: [Freeze.Span] = []
     @State private var again: DeployRecord?
     /// Filter and period per project, kept for the window (IDEEN-74 681).
     @SceneStorage private var filterRaw: String
@@ -86,6 +89,7 @@ struct DeployHistoryView: View {
                     }
                 }
                 if records.count >= 2 { statsSection(records) }
+                if query.isEmpty, let steps = HistoryOutage.steps(records, rollbacks: rollbacks) { outageSection(steps) }
                 // What is live now stays on top as the point of reference, also when it is older than the rows shown.
                 if let live = records.first(where: \.current), query.isEmpty {
                     Section(L("Live now", "Jetzt live")) { rowLink(live, blocked: blocked, typical: typical) }
@@ -95,9 +99,25 @@ struct DeployHistoryView: View {
                         ForEach(day.items) { r in rowLink(r, blocked: blocked, typical: typical) }
                     }
                 }
+                if !approvals.isEmpty && query.isEmpty && !NameMask.on {
+                    Section(L("Approvals seen on this iPhone", "Auf diesem iPhone gesehene Freigaben")) {
+                        ForEach(Array(approvals.enumerated()), id: \.offset) { _, a in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.detail).font(.callout)
+                                Text([ISO8601DateFormatter().date(from: a.at).map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)) } ?? a.at,
+                                      String(a.sha.prefix(7)), a.by].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
                 if !records.isEmpty && visible(records).isEmpty {
                     if !query.isEmpty { ContentUnavailableView.search(text: query) }
                     else { ContentUnavailableView(HistoryRows.nothingShown(filter), systemImage: "line.3.horizontal.decrease.circle") }
+                    if filter != .all || spanDays > 0 {
+                        Button(L("Reset filter", "Filter zurücksetzen")) { filterRaw = HistoryFilter.all.rawValue; spanDays = 0 }
+                    }
                 }
                 if records.count >= limit && limit < 60 && !store.offline {
                     Button { limit += 15; Task { await load() } } label: { Label(L("Load more", "Mehr laden"), systemImage: "arrow.down.circle") }
@@ -131,12 +151,27 @@ struct DeployHistoryView: View {
         }
         .toolbar { toolbarContent }
         .task { if records == nil || (loadedAt.map { Date().timeIntervalSince($0) > 60 } ?? true) { await load() } }
+        // The approvals this iPhone saw when a deploy went out, from its audit log.
+        .task {
+            let name = project.shownName
+            approvals = await Task.detached { () -> [AuditLog.Row] in
+                let seen = AuditLog.rows(AuditTrail.read()).filter { (r: AuditLog.Row) -> Bool in
+                    r.event == AuditLog.Event.approvalSeen.rawValue && r.name == name
+                }
+                return Array(seen.suffix(10).reversed())
+            }.value
+        }
         .refreshable {
             await load()
             if !loadFailed { Haptics.success() }
         }
         // A rollback or deploy that ended moved "live now": read the list again and show what went live.
-        .onChange(of: store.running[project.key] == nil) { _, done in if done { Task { await load(); markLive() } } }
+        // A canceled Face ID or a refusal ends `running` too: only a new live deploy is marked and said.
+        .onChange(of: store.running[project.key] == nil) { _, done in
+            guard done else { return }
+            let before = records?.first(where: \.current)?.id
+            Task { await load(); if records?.first(where: \.current)?.id != before { markLive() } }
+        }
         .confirmationDialog(again.map(HistoryRows.rollbackTitle) ?? "",
                             isPresented: Binding(get: { again != nil }, set: { if !$0 { again = nil } }), titleVisibility: .visible,
                             presenting: again) { r in
@@ -146,7 +181,7 @@ struct DeployHistoryView: View {
             }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { r in
-            Text(HistoryRows.rollbackText(records: records, target: r, unlock: store.unlockName))
+            Text((DetailActionSection.freezeNote(store.feed).map { $0 + "\n" } ?? "") + HistoryRows.rollbackText(records: records, target: r, unlock: store.unlockName))
         }
     }
 
@@ -239,8 +274,16 @@ struct DeployHistoryView: View {
                     if let blocked { Text(blocked) }
                 }
                 if let s = r.sha { Button(L("Copy commit", "Commit kopieren"), systemImage: "doc.on.doc") { Clip.copy(s) } }
+                // The address holds the project's name: not while names are hidden.
+                if !NameMask.on, let a = r.inspector, let u = URL(string: a), u.scheme == "https" {
+                    Link(destination: u) { Label(L("Open in Vercel", "In Vercel öffnen"), systemImage: "safari") }
+                    Button(L("Copy deploy URL", "Deploy-URL kopieren"), systemImage: "link") { Clip.copy(a) }
+                }
                 if let u = DetailCommits.commitURL(repo: project.foreignRepo ? nil : project.repo, sha: r.sha) {
                     Link(destination: u) { Label(L("Open commit on GitHub", "Commit auf GitHub öffnen"), systemImage: "arrow.up.right.square") }
+                }
+                if let u = DetailCommits.compareURL(repo: project.foreignRepo ? nil : project.repo, live: DeployCompare.before(r, in: records ?? []), head: r.sha) {
+                    Link(destination: u) { Label(L("Compare with the deploy before", "Mit dem Deploy davor vergleichen"), systemImage: "arrow.left.arrow.right") }
                 }
                 if !store.demo, let u = project.dashboardURL { Link(destination: u) { Label(L("Open dashboard", "Dashboard öffnen"), systemImage: "safari") } }
             } preview: {
@@ -278,6 +321,10 @@ struct DeployHistoryView: View {
             else { loadFailed = true; if records == nil { records = [] } }
         }
         loadedAt = Date()
+        // For the timeline and the marks: rollbacks this iPhone recorded, and the freezes it knows about.
+        rollbacks = IncidentStore.all().filter { $0.project == project.key }.flatMap(\.events).filter { $0.kind == .rollback }.map(\.at)
+        freezes = Freeze.timeline(mdm: ManagedConfig.current.freezeCalendar ?? [], team: store.demo ? [] : store.cachedTeamFreezes(project),
+                                  macUntil: nil, now: Date()).spans
     }
 
     /// A number with its label, beside it while it fits and below it at accessibility sizes, with an info button
@@ -408,9 +455,49 @@ struct DeployHistoryView: View {
                 if let s = r.sha { Text(s.prefix(7)).monospaced().font(.caption) }
                 if let t = r.title { Text(t).font(.caption).lineLimit(AdaptiveLayout.titleLines(scale)) }
             }.foregroundStyle(.secondary)
+            marks(r)
+            // Who started it, as the host says it (Vercel; Render does not).
+            if let c = r.creator, !NameMask.on { Text(L("By \(c)", "Von \(c)")).font(.caption).foregroundStyle(.secondary) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken(r, compare: compare))
+    }
+
+    /// What this iPhone knows about a deploy beyond its state.
+    private func markWords(_ r: DeployRecord) -> [String] {
+        var out: [String] = []
+        if HistoryOutage.rolledBack(r, in: records ?? [], rollbacks: rollbacks) { out.append(L("already rolled back", "schon zurückgerollt")) }
+        if let a = r.at, freezes.contains(where: { $0.start <= a && a < $0.end }) { out.append(L("deployed in a freeze", "im Freeze-Fenster deployt")) }
+        return out
+    }
+
+    @ViewBuilder private func marks(_ r: DeployRecord) -> some View {
+        let words = markWords(r)
+        if !words.isEmpty {
+            Label(words.joined(separator: " · "), systemImage: "info.circle").font(.caption).foregroundStyle(Color.warningText)
+        }
+    }
+
+    /// Failed, rolled back, green again: the last outage at a glance.
+    private func outageSection(_ steps: [HistoryOutage.Step]) -> some View {
+        Section(L("Last outage", "Letzter Ausfall")) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { _, s in
+                LabeledContent {
+                    Text(s.at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
+                } label: {
+                    Label(Self.stepWord(s.kind) + (s.sha.map { " " + String($0.prefix(7)) } ?? ""),
+                          systemImage: s.kind == .failed ? "xmark.octagon.fill" : s.kind == .rollback ? "arrow.uturn.backward" : "checkmark.circle.fill")
+                }
+            }
+        }
+    }
+
+    private static func stepWord(_ k: HistoryOutage.Kind) -> String {
+        switch k {
+        case .failed: return L("Failed", "Fehlgeschlagen")
+        case .rollback: return L("Rolled back", "Zurückgerollt")
+        case .green: return L("Green again", "Wieder grün")
+        }
     }
 
     /// The row as a sentence: "Live now, built in 2 minutes, 3 hours ago, commit a 1 b 2 c 3 d: fix login".
@@ -418,7 +505,9 @@ struct DeployHistoryView: View {
         var parts = [r.current ? L("Live now", "Jetzt live") : PhoneProject.stateWord(r.state)]
         if let a = r.at, let b = r.finishedAt, b > a { parts.append(L("built in ", "gebaut in ") + DeployStats.duration(b.timeIntervalSince(a))) }
         if let c = compare, c != .usual { parts.append(c.text) }
+        parts += markWords(r)
         if let a = r.at { parts.append(relative(a)) }
+        if let c = r.creator, !NameMask.on { parts.append(L("by \(c)", "von \(c)")) }
         if let s = r.sha { parts.append(L("commit ", "Commit ") + LogLines.spelled(String(s.prefix(7)))) }
         return parts.joined(separator: ", ") + (r.title.map { ": " + $0 } ?? "")
     }

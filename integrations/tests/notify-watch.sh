@@ -21,6 +21,7 @@ prev=""; for a in "\$@"; do case "\$a" in @*) body="\$(cat "\${a#@}")" ;; esac; 
 printf '%s %s\n' "\$url" "\$body" >> "$tmp/posts"
 SH
 chmod +x "$tmp/bin/curl"
+printf '#!/bin/sh\ncase "$1" in 1|2|4|9) echo "$1" >> "%s/slept" ;; *) exec /bin/sleep "$@" ;; esac\n' "$tmp" > "$tmp/bin/sleep"; chmod +x "$tmp/bin/sleep"   # a retry's pause takes no time here
 export PATH="$tmp/bin:$PATH" DEPLOYS_CONFIG="$tmp/cfg" DEPLOYS_TZ=UTC
 unset DEPLOYS_NOTIFY_URL DEPLOYS_NOTIFY_URLS DEPLOYS_NOTIFY_URL_FILE DEPLOYS_NOTIFY_FORMAT DEPLOYS_NOTIFY_TZ DEPLOYS_NOTIFY_ROUTES DEPLOYS_LANG DEPLOYS_NOTIFY_LINK
 j="$tmp/journal.jsonl"
@@ -400,5 +401,54 @@ w --now $t0 >/dev/null
 add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"fs-web","result":"forced","seconds":100,"detail":"Deployed inside the deploy window: x"}'
 w --now $t0 >/dev/null
 case "$(posts)" in *Usually*) fail "forced: a build of usual time is not called slower for the one before it" "marked" ;; *fs-web*) ok "forced: a build of usual time is not called slower for the one before it" ;; *) fail "forced: a build of usual time is not called slower for the one before it" "nothing posted" ;; esac
+
+# In a burst, the list keeps the pull request an approval waits on.
+(
+  export DEPLOYS_CONFIG="$tmp/burstcfg" DEPLOYS_NOTIFY_URL=https://hooks.example.test/T/burst
+  j="$tmp/burst.jsonl"; : > "$j"; w --now $t0 >/dev/null; : > "$tmp/posts"
+  add '{"at":"2026-12-11T11:00:00Z","platform":"Vercel","name":"b-one","result":"live"}' \
+      '{"at":"2026-12-11T11:00:01Z","platform":"Vercel","name":"b-two","result":"live"}' \
+      '{"at":"2026-12-11T11:00:02Z","platform":"Vercel","name":"b-three","result":"skipped","detail":"Waiting for approval: 0 of 2 for 1234567890abcdef1234567890abcdef12345678 (https://github.com/acme/shop/pull/21)"}'
+  w --now $t0 >/dev/null
+)
+contains "a burst: the approval line has its pull request" "$(posts | cut -d' ' -f2- | jq -r .text | grep b-three)" 'https://github.com/acme/shop/pull/21'
+
+# --only-changes: a dead target does not make the others get the same summary again, and is tried again itself.
+oc() { echo '[{"name":"a","platform":"vercel","changed":true}]' | DEPLOYS_CONFIG="$tmp/occ" DEPLOYS_NOTIFY_URLS=https://ok.example.test/h,https://dead.example.test/h FAKE_DOWN=dead.example notify/notify.sh --only-changes - 2>&1; }
+: > "$tmp/posts"; oc >/dev/null; second="$(oc)"
+expect "only-changes: the target that got it is not posted to again" "$(grep -c '^https://ok.example' "$tmp/posts")" 1
+contains "only-changes: the dead one is still tried" "$second" 'Failed to connect'
+case "$(cat "$tmp/occ/notify-last.json")" in *example*) fail "only-changes: no URL in the state file" found ;; *) ok "only-changes: no URL in the state file" ;; esac
+
+# webhook_send repeats only what surely did not arrive.
+mkdir -p "$tmp/rbin"
+cat > "$tmp/rbin/curl" <<SH
+#!/bin/bash
+case "\$*" in *--help*) exit 0 ;; esac
+cat >/dev/null
+echo x >> "$tmp/tries"
+printf '%s' "\$FAKE_W"; exit "\$FAKE_RC"
+SH
+chmod +x "$tmp/rbin/curl"
+send() { : > "$tmp/tries"; : > "$tmp/slept"; (PATH="$tmp/rbin:$PATH"; webhook_body slack hi; FAKE_W="$1" FAKE_RC="$2" webhook_send https://hooks.example.test/r slack) >/dev/null 2>&1; echo "$? $(wc -l < "$tmp/tries" | tr -d ' ')"; }
+expect "retry: a 503 is tried four times" "$(send '503 10 ' 22)" "22 4"
+expect "retry: no connection is tried again" "$(send '000 0 ' 7)" "7 4"
+expect "retry: a timeout after the message was sent is not" "$(send '000 10 ' 28)" "28 1"
+expect "retry: a timeout with nothing sent is" "$(send '000 0 ' 28)" "28 4"
+expect "retry: a 400 is not" "$(send '400 10 ' 22)" "22 1"
+send '429 10 9' 22 >/dev/null
+expect "retry: the server's Retry-After is kept" "$(tr '\n' ' ' < "$tmp/slept")" "9 9 9 "
+
+# ntfy counts bytes: umlauts stay below its 4096.
+webhook_body ntfy "$(printf 'ü%.0s' $(seq 1 3000))"
+expect "ntfy: cut by bytes" "$(jq -rn --arg t "$WEBHOOK_BODY" '$t | utf8bytelength < 4096 and test("cut")')" true
+
+# `deploys notify`'s webhook file is the fallback, with `plain` as ntfy's bare text and the same permission check.
+mkdir -p "$tmp/hookcfg"; printf 'https://push.example.test/topic\nplain\n' > "$tmp/hookcfg/notify-webhook"; chmod 600 "$tmp/hookcfg/notify-webhook"
+expect "notify-webhook: used when no variable is set" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL='' webhook_urls)" https://push.example.test/topic
+expect "notify-webhook: plain means ntfy" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL='' webhook_format https://push.example.test/topic)" ntfy
+expect "notify-webhook: a variable wins" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x webhook_urls)" https://hooks.example.test/x
+chmod 644 "$tmp/hookcfg/notify-webhook"
+expect "notify-webhook: readable by others is refused" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL='' webhook_urls >/dev/null 2>&1; echo $?)" 1
 
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

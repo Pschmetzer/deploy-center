@@ -41,11 +41,11 @@ dsess_cloud_refresh() {  # writes the cache; prints it
     map="$(jq -c --argjson m "$map" '$m + ([.[] | {n: .number, s: .state, ids: [(.body // "") | scan("claude\\.ai/code/(session_[A-Za-z0-9]+)") | .[0]] | unique}
               | .ids[] as $i | {i: $i, pr: {number: .n, state: .s}}] | group_by(.i) | map({key: .[0].i, value: map(.pr)}) | from_entries)' <<<"$prs" 2>/dev/null)" || true
   done <<<"$dirs"
-  # unchecked: every session of an unreadable repo, also one never read before (not in .sessions): none of them
-  # may be archived, as an open PR cannot be ruled out. unreadable: those repos' folder names.
+  # unchecked and unreadable: every session of an unreadable repo, also one never read before (not in .sessions): none of
+  # them may be archived, as an open PR cannot be ruled out. unreadableRepos: those repos' folder names.
   out="$(jq -c --argjson m "$map" --argjson now "$(dsess_now)" --argjson bad "$bad" --argjson old "$old" --argjson unread "$unread" '{checkedAt: $now,
     unchecked: [.[] | select((.gone | not) and (.dir as $d | $bad | index($d))) | .id],
-    unreadable: $unread,
+    unreadable: [.[] | select((.gone | not) and (.dir as $d | $bad | index($d))) | .id], unreadableRepos: $unread,
     sessions: [.[] | ($m[.id] // []) as $p
       | if (.gone | not) and (.dir as $d | $bad | index($d)) then (.id as $i | $old | map(select(.id == $i)) | .[0] // empty | . + {stale: true}) else
       {account, id, title, gone, prs: $p, url: ("https://claude.ai/code/" + .id),
@@ -86,6 +86,6 @@ dsess_cloud() {
   jq -r '"Cloud sessions: \(.totals.done) done (all PRs merged or closed) · \(.totals.open) with an open PR · \(.totals.nopr) without a PR",
     (.sessions[] | select(.state == "done") | "  done  \(.title) — \(.prs | map("#\(.number)") | join(", ")) — \(.url)\(if .stale then " (old state: GitHub was not reachable)" else "" end)"),
     (.sessions[] | select(.state == "nopr") | "  no PR \(.title) — \(.url)\(if .stale then " (old state: GitHub was not reachable)" else "" end)"),
-    ((.unreadable // []) | length) as $u | (if $u > 0 then "Pull requests could not be checked in \($u) repo\(if $u == 1 then "" else "s" end) (gh auth login?): \(.unreadable | join(", "))" else empty end),
+    ((.unreadableRepos // []) | length) as $u | (if $u > 0 then "Pull requests could not be checked in \($u) repo\(if $u == 1 then "" else "s" end) (gh auth login?): \(.unreadableRepos | join(", "))" else empty end),
     (if .totals.done > 0 then "Archive them in Claude (right-click → Archive), then: deploys desktop-sessions cloud hide <id>" else empty end)' <<<"$v"
 }

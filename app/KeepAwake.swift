@@ -126,14 +126,14 @@ import ServiceManagement
             let t = d.double(forKey: K.since)
             guard t > 0 else { return L("Unlimited", "Unbegrenzt") }
             let since = Date(timeIntervalSince1970: t)
-            let at = since.formatted(date: Calendar.current.isDateInToday(since) ? .omitted : .abbreviated, time: .shortened)
+            let at = uiDate(since, date: Calendar.current.isDateInToday(since) ? .omitted : .abbreviated, time: .shortened)
             return L("Unlimited (on since \(at))", "Unbegrenzt (an seit \(at))")
         case .date(let t):
             let left = max(0, Int(t.timeIntervalSince(now)))
             // Whole minutes, rounded up: `now` moves every 30 s, so a seconds countdown would jump.
             let h = left / 3600, m = (left % 3600 + 59) / 60
             let span = h > 0 ? "\(h) h \(m % 60) min" : "\(max(1, m)) min"
-            let at = t.formatted(date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)
+            let at = uiDate(t, date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)
             return L("\(span) left (until \(at))", "noch \(span) (bis \(at))")
         case .app(_, let n): return L("While \(n) runs", "Solange \(n) läuft")
         case .download(let p):
@@ -460,6 +460,8 @@ struct KeepAwakePill: View {
         VStack(alignment: .leading, spacing: 10) {
             KeepAwakeToggles()
             Menu(L("Start a session", "Sitzung starten")) { KeepAwakeMenuItems() }.fixedSize()
+            Divider()
+            AwakeHoldersView()
         }
         .padding(14).frame(width: 380)
     }
@@ -513,7 +515,7 @@ struct KeepAwakeMenuItems: View {
                 }
                 Menu(L("Until", "Bis")) {
                     ForEach(Self.fullHours(), id: \.self) { t in
-                        Button(t.formatted(date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)) { awake.begin(.date(t)) }
+                        Button(uiDate(t, date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)) { awake.begin(.date(t)) }
                     }
                 }
                 Menu(L("While an app runs", "Während die App läuft")) {

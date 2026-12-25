@@ -9,13 +9,15 @@ enum TeamDaily {
     // MARK: Time
 
     /// "14:02 · 5 min ago", with the zone's abbreviation when the team's zone is not the device's (1361, 1362).
-    static func when(_ at: Date, now: Date, team: TimeZone?, device: TimeZone = .current, german: Bool) -> String {
+    /// `locale`: the app's (its 12 or 24 hour clock); without one, Germany or the US.
+    static func when(_ at: Date, now: Date, team: TimeZone?, device: TimeZone = .current, german: Bool, locale: Locale? = nil) -> String {
         let zone = team ?? device
         let f = DateFormatter()
-        f.locale = Locale(identifier: german ? "de_DE" : "en_US_POSIX")
+        f.locale = locale ?? Locale(identifier: german ? "de_DE" : "en_US")
         f.timeZone = zone
         var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
-        f.dateFormat = cal.isDate(at, inSameDayAs: now) ? "HH:mm" : (german ? "d.M. HH:mm" : "MMM d, HH:mm")
+        let today = cal.isDate(at, inSameDayAs: now)
+        if german { f.dateFormat = today ? "HH:mm" : "d.M. HH:mm" } else { f.setLocalizedDateFormatFromTemplate(today ? "jmm" : "MMMdjmm") }
         var abs = f.string(from: at)
         if zone.secondsFromGMT(for: at) != device.secondsFromGMT(for: at) || zone.identifier != device.identifier {
             abs += " " + (zone.abbreviation(for: at) ?? zone.identifier)

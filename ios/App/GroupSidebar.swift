@@ -40,7 +40,7 @@ struct GroupSidebar: View {
                 if projects.isEmpty { Text(L("Groups appear once projects are loaded.", "Gruppen erscheinen, sobald Projekte geladen sind.")) }
             }
             if hosts.count > 1 {
-                Section(L("Hosts", "Anbieter")) {
+                Section(L("Platforms", "Plattformen")) {
                     ForEach(hosts, id: \.self) { row(.host($0), $0.rawValue, "server.rack") }
                 }
             }

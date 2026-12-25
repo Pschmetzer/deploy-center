@@ -70,7 +70,7 @@ esac
 if [ "$ev" = PreToolUse ] && [ "$tool" = Bash ]; then bash_cmd="$cmd"; bash_since="$now"; fi
 tmp="$hb.$$"
 if jq -n --arg sid "$sid" --arg cwd "$cwd" --arg tp "$tpath" --argjson pid "${pid:-0}" --arg ev "$ev" --arg tool "$tool" \
-     --arg st "$state" --arg bc "$bash_cmd" --argjson bs "$bash_since" --argjson now "$now" \
+     --arg st "$state" --arg bc "$bash_cmd" --arg cmd "$cmd" --argjson bs "$bash_since" --argjson now "$now" \
      --arg ask "$ask" --arg entry "${CLAUDE_CODE_ENTRYPOINT:-}" --slurpfile old <( [ -f "$hb" ] && cat "$hb" || echo '{}' ) '
   ($old[0] // {}) as $o
   | {session: $sid, cwd: (if $cwd == "" then ($o.cwd // "") else $cwd end),
@@ -86,7 +86,9 @@ if jq -n --arg sid "$sid" --arg cwd "$cwd" --arg tp "$tpath" --argjson pid "${pi
      prompts: (($o.prompts // 0) + (if $ev == "UserPromptSubmit" then 1 else 0 end)),
      failures: (($o.failures // 0) + (if $ev == "PostToolUseFailure" then 1 else 0 end)),
      bash: (if $ev == "PreToolUse" and $bc != "" then {command: $bc, since: $bs}
-            elif ($ev | test("^(PostToolUse|PostToolUseFailure|Stop|SessionEnd|UserPromptSubmit)$")) then null
+            elif ($ev | test("^(Stop|SessionEnd|UserPromptSubmit)$")) then null
+            # only the running command itself ends it: a Read or a subagent beside a hung test does not
+            elif ($ev | test("^PostToolUse(Failure)?$")) and $tool == "Bash" and ($cmd == "" or $cmd == $o.bash.command) then null
             else $o.bash end)}' > "$tmp" 2>/dev/null; then
   mv -f "$tmp" "$hb" 2>/dev/null
 else

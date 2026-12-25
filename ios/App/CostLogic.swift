@@ -241,10 +241,18 @@ enum CostLogic {
     // MARK: Routine (961, 974, 981, 987)
 
     /// Yesterday's build cost for the morning note; nil when unknown.
-    static func yesterday(_ f: PhoneFeed) -> String? {
-        guard let d = f.costs?.perDayUsd, d.count >= 2, let v = clean(d[d.count - 2]) else { return nil }
+    /// `shownAt`: when the note is read. Only a feed of that very day knows what its "yesterday" was.
+    static func yesterday(_ f: PhoneFeed, shownAt: Date, timeZone: TimeZone = .current) -> String? {
+        guard f.today(at: shownAt, timeZone: timeZone) != nil, let d = f.costs?.perDayUsd, d.count >= 2, let v = clean(d[d.count - 2]) else { return nil }
         let m = money(v, currency: f.costs?.currency)
         return L("Builds yesterday: \(m)", "Builds gestern: \(m)")
+    }
+
+    /// Today's build cost for the evening note; nil when unknown or the feed is not of the day it is read.
+    static func today(_ f: PhoneFeed, shownAt: Date, timeZone: TimeZone = .current) -> String? {
+        guard f.today(at: shownAt, timeZone: timeZone) != nil, let last = f.costs?.perDayUsd?.last, let v = clean(last) else { return nil }
+        let m = money(v, currency: f.costs?.currency)
+        return L("Builds today: \(m)", "Builds heute: \(m)")
     }
 
     /// The last day of the month: time for the admin to look at the bill.

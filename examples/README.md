@@ -9,6 +9,8 @@ accounts. Run each one by hand once and read the log; please report what you fin
 |---|---|
 | [daily-deploy.yml](daily-deploy.yml) | GitHub Actions: every weekday, deploy everything with commits that are not live (`deploys deploy-changed --yes`). Run by hand, it only shows the list. It downloads the CLI tarball of a pinned release and checks it against `checksums.txt`. |
 | [gitlab/daily-deploy.gitlab-ci.yml](gitlab/daily-deploy.gitlab-ci.yml) | GitLab CI: the same daily deploy as a pipeline schedule. Without the variable `DEPLOY=yes` it only shows the list. |
+| [jenkins/Jenkinsfile](jenkins/Jenkinsfile) | Jenkins: the same, with a `DEPLOY` build parameter. |
+| [circleci/daily-deploy.yml](circleci/daily-deploy.yml) | CircleCI: the same, with a `deploy` pipeline parameter. |
 | [guard-hourly.yml](guard-hourly.yml) | GitHub Actions: `deploys guard` once an hour, where no Mac runs it: auto-deploy goes off again where it came back on. It starts no build. |
 | [post-deploy-github-deployment.sh](post-deploy-github-deployment.sh) | A `hooks.d` script: after a start from deploys, a GitHub deployment for that commit, so the repo and its pull requests show "Deployed". Repos per project in `github-deployments.json`. |
 | [post-deploy-grafana-annotation.sh](post-deploy-grafana-annotation.sh) | A `hooks.d` script: after a start, an annotation in Grafana (`GRAFANA_URL`, `GRAFANA_TOKEN`), so a deploy is a line in every dashboard graph (optional `GRAFANA_DASHBOARD_UID`, and `GRAFANA_REGION_SECONDS` for a region instead of a point). It only reports. |
@@ -26,6 +28,9 @@ accounts. Run each one by hand once and read the log; please report what you fin
 | [scheduled/](scheduled/README.md) | A nightly check, a weekly cleanup proposal and a day report as launchd files (all `Disabled`) and as prompts for a Claude scheduled task, with how to switch each on. They look, write a report and send a notice; they delete and deploy nothing. |
 | [plan-pr-comment.yml](plan-pr-comment.yml) + [plan-comment.sh](plan-comment.sh) | GitHub Actions in your app's repo: when a PR is merged, it comments what the next deploy would start and what it would cost (`deploys plan --json`, an estimate), and updates that comment on later merges. Read-only. `plan-comment.sh` turns the plan JSON into Markdown and escapes project names. |
 | [claude-pr-ship-check.yml](claude-pr-ship-check.yml) | GitHub Actions in your app's repo: on each PR, Claude comments "What this ships" (projects affected, risk, auto-deploy off). See [docs/CLAUDE-IN-APP.md](../docs/CLAUDE-IN-APP.md). |
+| [terraform/](terraform/main.tf) | Terraform or OpenTofu: a `data "external"` source over `deploys changed --json`; an apply stops while commits still wait to go live. Read only |
+| [warp/](warp/deploys-changed.yaml) | Warp workflows for `changed`, `notes` and a `deploy-changed` preview: copy the YAML files to `.warp/workflows/` |
+| [renovate.json](renovate.json) | Renovate waits for the weekend and groups minor and patch updates, so bot commits do not ask for a build every day |
 | [pre-deploy-db-backup.sh](pre-deploy-db-backup.sh) | A pre-deploy hook for `~/.config/deploys/hooks.d`: `pg_dump` before a production deploy of the projects you name; a failed or empty backup stops that start; optional `age` encryption and retention (`BACKUP_AGE_RECIPIENT`, `BACKUP_KEEP_DAYS`). |
 | [pre-deploy-migration-check.sh](pre-deploy-migration-check.sh) | A pre-deploy hook: a production start is refused while Prisma or Rails migrations are pending (`prisma migrate status`, `rails db:migrate:status`). Reads nothing but the status. |
 | [../docs/deploy-on-label.yml](../docs/deploy-on-label.yml) | GitHub Actions in your app's repo: a merged PR with the label `deploy` calls a Render deploy hook. |

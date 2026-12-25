@@ -13,6 +13,8 @@ enum AppLink: Equatable {
     /// The settings, at the top or at one of `SettingsPart.all`.
     case settings(String?)
     case insights, history, recent, reload
+    /// Private mode for a presentation: hides names, authors and commit titles. A link only ever turns it on.
+    case hideNames
     /// The list "Waiting for your approval" (the Approvals widget).
     case approvals
     /// The deploy question of a project; nil when the link names none.
@@ -20,6 +22,8 @@ enum AppLink: Equatable {
     /// The list with this search (`ListQuery`), e.g. "is:failed".
     case search(String)
     case show(key: String)
+    /// The build log of a project (read only).
+    case log(key: String)
     case showName(String, platform: String?)
     /// Only opens the app: deploycenter:// alone, and links the Mac's widgets and setup codes use.
     case home
@@ -51,9 +55,14 @@ enum AppLink: Equatable {
         case "recent": return .recent
         case "approvals": return .approvals
         case "reload": return .reload
+        case "private": return .hideNames
         case "deploy": return .deploy(value("key"))
         case "search": return .search(value("q") ?? "")
-        case "setup", "sessions", "disk", "log", "info": return .home
+        case "log":
+            // Without a key it is a Mac link and only opens the app.
+            guard let k = value("key"), k.count <= 500, !TextSafety.hadTricks(k) else { return .home }
+            return .log(key: k)
+        case "setup", "sessions", "disk", "info": return .home
         case "", "select", "open", "project":
             if let k = value("key") { return .show(key: k) }
             if let n = value("project") { return .showName(n, platform: value("platform")) }
@@ -111,7 +120,7 @@ enum AppPage {
     static let keyNote = "key-refused"
     /// A tapped note about no project: its id says where it goes on.
     static func forNote(_ id: String) -> String {
-        if id == keyNote { return keys }
+        if id == keyNote || id.hasPrefix(keyNote + ".") { return keys }
         if id == "morning-summary" || id == "evening-summary" { return insights }
         return history
     }

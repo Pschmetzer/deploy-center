@@ -76,7 +76,9 @@ struct DeployConfirmSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 300)
+            DeployWindowHint()
             EnvChangedConfirm(items: kept)
+            DeployChecklist(items: kept)
             ConfirmExtras(items: kept, atHead: atHead)
             if atHead, kept.count == 1, let one = kept.first, critical(one), ClaudeAI.enabled, ShipVerdict.auto {
                 ShipVerdictView(item: one)
@@ -111,7 +113,7 @@ struct DeployConfirmSheet: View {
                 // From the list as it opened (items), not what is left: removing a project must not move Return onto "Go live".
                 let careful = DeployConfirm.careful(items, marks: marks(items))
                 Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(careful ? .defaultAction : .cancelAction)
-                Button(Wording.goLive) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onDeploy(); dismiss() }
+                Button(items.count > 1 ? L("Go live: \(kept.count)", "\(kept.count) live schalten") : Wording.goLive) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onDeploy(); dismiss() }
                     .disabled(kept.isEmpty)
                     .keyboardShortcut(careful ? KeyboardShortcut("d", modifiers: .command) : .defaultAction)
                     .accessibilityHint(careful ? L("Shortcut Command D", "Kurzbefehl Befehl D") : "")

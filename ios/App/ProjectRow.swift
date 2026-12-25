@@ -25,7 +25,13 @@ struct Summary: View {
         Group {
             if let good = c.allGood {
                 // Four zeros say nothing: one good line instead (ui 188).
-                Label(good, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.successText)
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(good, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.successText)
+                    let feed = store.demo || store.ignoreLink ? nil : store.feed
+                    if let since = SummaryCounts.sinceFailure(feed?.fresh() == true ? feed?.deploys?.failedPerDay : nil) {
+                        Text(since).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
             } else {
                 numbers(c)
             }
@@ -175,6 +181,12 @@ struct Row: View {
     var opens = true
     /// Pinned to the top: a pin beside the name, also in search results (IDEEN-74 ui 231).
     var pinned = false
+    /// "1/2": approvals given of those needed, while they hold the deploy back (known after the rules were checked).
+    var approvals: String?
+    /// The Mac's rating of what waits: "red" or "yellow".
+    var risk: String?
+    /// An own note is kept for this project; only its symbol, never its text.
+    var hasNote = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
@@ -224,20 +236,31 @@ struct Row: View {
                         Image(systemName: "clock.badge.exclamationmark").font(.caption).foregroundStyle(Color.warningText)
                             .accessibilityLabel(L("last known state", "letzter bekannter Stand"))
                     }
+                    if let risk {
+                        Image(systemName: "circle.fill").font(.caption2).foregroundStyle(risk == "red" ? Color.errorText : Color.warningText)
+                            .accessibilityLabel(risk == "red" ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel"))
+                    }
+                    if hasNote {
+                        Image(systemName: "note.text").font(.caption).foregroundStyle(.secondary).accessibilityLabel(L("has a note", "hat eine Notiz"))
+                    }
+                    if let approvals {
+                        Label(approvals, systemImage: "lock.fill").font(.caption2).foregroundStyle(.secondary)
+                            .accessibilityLabel(L("Approvals \(approvals)", "Freigaben \(approvals)"))
+                    }
                     if let h = hiddenUntil {
                         Image(systemName: "moon.zzz").font(.caption).foregroundStyle(.secondary)
                             .accessibilityLabel(L("hidden until \(Self.until(h))", "ausgeblendet bis \(Self.until(h))"))
                     }
                 }
                 if density == .comfortable {
-                    styledLine.font(.caption).foregroundStyle(.secondary)
+                    styledLine.font(.caption).foregroundStyle(.secondary).help(hover(line))
                     // The first words of the likely cause, from the log saved on this iPhone (ui 212).
                     if let cause = RowWords.cause(p) { Text(cause).font(.caption2).foregroundStyle(Color.errorText).lineLimit(1) }
                 } else if p.building || p.failed {
                     // Compact stays compact: the longer line of a failed or building row in two lines at most.
-                    styledLine.font(.caption).foregroundStyle(.secondary).lineLimit(2).help(line)
+                    styledLine.font(.caption).foregroundStyle(.secondary).lineLimit(2).help(hover(line))
                 } else {
-                    Text(p.stateText).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(p.stateText)
+                    Text(p.stateText).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(hover(p.stateText))
                 }
                 if density == .comfortable, let d = DomainChip.text(p.shownDomain) {
                     // Readable grey, cut in the middle so the ending stays, and no "link" read out that cannot be tapped (ui 223–225).
@@ -284,7 +307,8 @@ struct Row: View {
     private var age: String {
         guard running == nil, !ageColumn else { return "" }
         if p.building || p.failed { return p.latestAt.map { " · " + relative($0) } ?? "" }
-        return p.changed ? p.oldestPendingAt.map { " · " + L("oldest change ", "älteste Änderung ") + relative($0) } ?? "" : ""
+        if p.changed { return p.oldestPendingAt.map { " · " + L("oldest change ", "älteste Änderung ") + relative($0) } ?? "" }
+        return p.liveAt.map { " · " + L("went live ", "live gegangen ") + relative($0) } ?? ""
     }
     /// The line with its parts coloured: a failure in red (ui 222), a change waiting over a week in orange (ui 232);
     /// at accessibility sizes the host and auto-deploy as symbols, not words (ui 235).
@@ -300,6 +324,10 @@ struct Row: View {
     }
     private var hostWords: String {
         " · " + p.provider.rawValue + (p.autoDeploy ? " · " + L("builds on push", "baut bei Push") : "")
+    }
+    /// Under a pointer (iPad) the row's line and, unless names are hidden, the commit message: the waiting one, else the live one.
+    private func hover(_ text: String) -> String {
+        PrivacyMode.shownTitle(p.changed ? p.headMsg : p.liveMsg).map { text + "\n" + $0 } ?? text
     }
     private var line: String {
         let state = running.map(PhoneProject.runningText) ?? p.stateText

@@ -288,9 +288,11 @@ struct ClaudeAISettings: View {
     }
 
     private func reload() async {
-        let had = status?.key
+        let had = status?.key, model = status?.model
         status = await ClaudeAI.status()
         unread = status == nil
+        // A kept answer came from the model before.
+        if status?.model != model { ClaudeAI.forgetAnswers() }
         if status?.key != had { ClaudeAI.forgetAnswers(); ClaudeAI.forgetKeyCheck(); NotificationCenter.default.post(name: ClaudeAI.keyChanged, object: nil) }
     }
 
@@ -299,6 +301,8 @@ struct ClaudeAISettings: View {
         do {
             _ = try await Tool.run(["ai", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
             key = ""; message = L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert."); failed = false
+            // Another key in place of one: "a key is there" does not change, the kept answers go all the same.
+            ClaudeAI.forgetAnswers()
             await PhoneLinkModel.shared.pushIfOn()
         } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
@@ -324,9 +328,10 @@ struct ClaudeAISettings: View {
 struct MarkdownText: View {
     let text: String
 
-    private struct Block: Identifiable { let id: Int; let code: Bool; let text: String }
+    struct Block: Identifiable, Equatable { let id: Int; let code: Bool; let text: String }
 
-    private var blocks: [Block] {
+    /// Code fences (also one never closed) and the text between them. Pure.
+    nonisolated static func blocks(_ text: String) -> [Block] {
         var out: [Block] = [], buf: [String] = [], inCode = false
         func flush() {
             let t = buf.joined(separator: "\n")
@@ -362,7 +367,7 @@ struct MarkdownText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(blocks) { b in
+            ForEach(Self.blocks(text)) { b in
                 if b.code {
                     Text(b.text).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                         .accessibilityLabel(L("Code: ", "Code: ") + b.text)
@@ -494,6 +499,11 @@ struct ClaudeAnswerSheet: View {
                     .accessibilityLabel(L("Language", "Sprache"))
                 }
             }
+            if case .notes = ask {
+                Text(L("Each language is a question of its own and costs tokens; an answer is kept for 30 minutes.",
+                       "Jede Sprache ist eine eigene Frage und kostet Tokens; eine Antwort bleibt 30 Minuten erhalten."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Group {
                 if awaitingQuestion {
                     Text(L("Ask anything about this project, for example: Why was the build slower yesterday? Claude gets the same masked facts, commits and build log as for the fixed questions.",
@@ -564,7 +574,7 @@ struct ClaudeAnswerSheet: View {
             answer = nil; error = nil
             if awaitingQuestion { return }
             // The same question about the same build is answered from the cache (no tokens);
-            // "Ask again" / "Try again" asks anew, once, and keeps the new answer.
+            // "Ask again" / "Try again" asks anew, once, and keeps the new answer; a later language change reads the kept ones.
             let fresh = attempt.takeFresh()
             do {
                 if let version = ClaudeAI.cacheVersion(ask, item: item) {

@@ -74,9 +74,18 @@ struct Vercel: Sendable {
         let u = try await http.get("/v2/user") as? JSON
         let n = ((try? await http.get(t("/v10/projects?limit=100")) as? JSON)?["projects"] as? [JSON])?.count
         let who = u?.str("user.username") ?? u?.str("user.name") ?? "?"   // never the e-mail (1489)
-        return n.map { L("Signed in as \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))",
-                         "Angemeldet als \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))") }
+        var text = n.map { L("Signed in as \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))",
+                             "Angemeldet als \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))") }
             ?? L("Signed in as \(who)", "Angemeldet als \(who)")
+        // The role in the chosen team, and what a Hobby account lacks.
+        if let id = team, !id.isEmpty,
+           let info = Self.teamInfos(try? await http.get("/v2/teams?limit=100") as? JSON).first(where: { $0.id == id }) {
+            if let role = info.role { text += "\n" + L("Role in the team \(info.name): \(role)", "Rolle im Team \(info.name): \(role)") }
+            // A key that can do more than the role on this phone needs: a hint, never a block.
+            if let hint = ProviderRole.excessHint(appRole: Roles.current().role.rawValue, provider: "vercel", providerRole: info.role) { text += "\n" + hint }
+            if let note = Self.hobbyNote(info.plan) { text += "\n" + note }
+        }
+        return text
     }
 
     /// The projects, and notes on what could not be read completely.
@@ -119,7 +128,8 @@ struct Vercel: Sendable {
                 x.repoId = p.int("link.repoId") ?? (meta?.str("githubCommitRepoId")).flatMap(Int.init) ?? meta?.int("githubCommitRepoId")
                 x.branch = p.str("link.productionBranch") ?? meta?.str("githubCommitRef")
             }
-            x.autoDeploy = p[path: "link"] != nil
+            // Still linked, but "create deployments" off: a push builds nothing.
+            x.autoDeploy = p[path: "link"] != nil && p.str("gitProviderOptions.createDeployments") != "disabled"
             x.rootDir = p.str("rootDirectory").flatMap { $0.isEmpty ? nil : $0 }
             x.liveId = prod?.str("id")
             x.liveSha = meta?.str("githubCommitSha")
@@ -149,11 +159,11 @@ struct Vercel: Sendable {
     /// The request body of a production deploy. The commit the person saw (`headSha`) is pinned, so a push that
     /// landed after the confirmation is not deployed unseen. Nil when the repo is not readable here.
     static func deployBody(_ p: PhoneProject) throws -> JSON {
-        guard let repo = p.repo, let branch = p.branch else { throw APIError(status: 0, message: L("No repository is known for \(p.name).", "Für \(p.name) ist kein Repository bekannt.")) }
+        guard let repo = p.repo, let branch = p.branch else { throw APIError(status: 0, message: L("No repository is known for \(p.shownName).", "Für \(p.shownName) ist kein Repository bekannt.")) }
         var git: JSON = ["type": "github", "ref": branch]
         if let id = p.repoId { git["repoId"] = id } else {
             let parts = repo.split(separator: "/")
-            guard parts.count >= 2 else { throw APIError(status: 0, message: L("The repository \"\(repo)\" of \(p.name) is not in the form owner/name.", "Das Repository \"\(repo)\" von \(p.name) hat nicht die Form owner/name.")) }
+            guard parts.count >= 2 else { throw APIError(status: 0, message: L("The repository \"\(repo)\" of \(p.shownName) is not in the form owner/name.", "Das Repository \"\(repo)\" von \(p.shownName) hat nicht die Form owner/name.")) }
             git["org"] = String(parts[0]); git["repo"] = String(parts[1])
         }
         if let sha = p.headSha, !p.foreignRepo, !sha.isEmpty { git["sha"] = sha }
@@ -199,12 +209,12 @@ struct Vercel: Sendable {
     /// Throws when the live deploy is unknown or not among the recent ones: guessing could roll back to the wrong one.
     func rollbackTarget(_ p: PhoneProject) async throws -> RollbackTarget? {
         guard let cur = try await productionId(p) else {
-            throw APIError(status: 0, message: L("Vercel names no live deploy for \(p.name).", "Vercel nennt keinen Live-Deploy für \(p.name)."))
+            throw APIError(status: 0, message: L("Vercel names no live deploy for \(p.shownName).", "Vercel nennt keinen Live-Deploy für \(p.shownName)."))
         }
         let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&target=production&state=READY&limit=100")) as? JSON)?["deployments"] as? [JSON]) ?? []
         guard let i = list.firstIndex(where: { $0.str("uid") == cur }) else {
-            throw APIError(status: 0, message: L("The live deploy of \(p.name) is not among the last \(list.count) ready deploys. Roll back in the Vercel dashboard.",
-                                                 "Der Live-Deploy von \(p.name) ist nicht unter den letzten \(list.count) fertigen Deploys. Bitte im Vercel-Dashboard zurückrollen."))
+            throw APIError(status: 0, message: L("The live deploy of \(p.shownName) is not among the last \(list.count) ready deploys. Roll back in the Vercel dashboard.",
+                                                 "Der Live-Deploy von \(p.shownName) ist nicht unter den letzten \(list.count) fertigen Deploys. Bitte im Vercel-Dashboard zurückrollen."))
         }
         let curSha = list[i].str("meta.githubCommitSha")
         guard let prev = list[(i + 1)...].first(where: { $0.str("meta.githubCommitSha") != curSha && $0["isRollbackCandidate"] as? Bool != false }), let id = prev.str("uid") else { return nil }
@@ -213,14 +223,16 @@ struct Vercel: Sendable {
     }
     /// The newest production deploys, newest first.
     func history(_ p: PhoneProject, limit: Int = 15) async throws -> [DeployRecord] {
-        let cur = try? await productionId(p)
+        // Both at once: which one is live does not depend on the list.
+        async let live = productionId(p)
         let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&target=production&limit=\(limit)")) as? JSON)?["deployments"] as? [JSON]) ?? []
+        let cur = try? await live
         return list.compactMap { d in
             guard let id = d.str("uid") else { return nil }
             func ms(_ k: String) -> Date? { d.int(k).map { Date(timeIntervalSince1970: Double($0) / 1000) } }
             return DeployRecord(id: id, state: d.str("state") ?? d.str("readyState") ?? "UNKNOWN", at: ms("created"), finishedAt: ms("ready"),
                                 sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur,
-                                creator: d.str("creator.username"))
+                                creator: d.str("creator.username"), inspector: d.str("inspectorUrl"))
         }
     }
     /// The newest preview of every branch, newest first, with its state: a broken or building one shows as such (read only).

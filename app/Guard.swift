@@ -103,6 +103,10 @@ struct GuardSettings: View {
                 .onChange(of: job.busy) { _, b in if !b { Task { await reload() } } }
 
             GuardLastRun(status: status, readFailed: readError != nil, builds: store.costs?.projects ?? [])
+            Button(L("Open log", "Protokoll öffnen")) {
+                NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/DeployCenter-guard.log"))
+            }
+            .disabled(status?.lastRun == nil)
             if let n = status?.unreadable, n > 0 {
                 Text(n == 1 ? L("1 entry of the guard status could not be read (see the log).", "1 Eintrag des Wächter-Status ist nicht lesbar (siehe Log).")
                             : L("\(n) entries of the guard status could not be read (see the log).", "\(n) Einträge des Wächter-Status sind nicht lesbar (siehe Log)."))
@@ -123,6 +127,9 @@ struct GuardSettings: View {
             HStack {
                 Button(L("Test (changes nothing)", "Testen (ändert nichts)")) { Task { await run(["guard", "--dry-run"], show: true) } }
                     .disabled(busy)
+                Button(L("Last 30 days", "Letzte 30 Tage")) { Task { await run(["guard", "report", "--days", "30"], show: true) } }
+                    .disabled(busy)
+                    .help(L("How often the guard stepped in, and where.", "Wie oft der Wächter eingegriffen hat, und wo."))
                 if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
@@ -170,7 +177,7 @@ struct GuardSettings: View {
             status = s
             readError = nil
             AllowanceReason.sync(s.allowances)
-        } catch { readError = error.localizedDescription }
+        } catch { readError = LogTools.maskSecrets(error.localizedDescription) }
     }
 
     /// A script call; with `show` its output is shown under the buttons. Auto-deploy may have
@@ -187,8 +194,8 @@ struct GuardSettings: View {
             job.failed = false
         } catch { job.message = LogTools.maskSecrets(error.localizedDescription); job.failed = true }
         await reload()
-        // A test run changes nothing; allow, revoke and the schedule do.
-        guard !args.contains("--dry-run") else { return }
+        // A test run and the report change nothing; allow, revoke and the schedule do.
+        guard !args.contains("--dry-run"), !args.contains("report") else { return }
         // The window's "allowed until" badges at once, not at the next refresh.
         await store.loadAgentStatus()
         await withTaskGroup(of: Void.self) { g in
@@ -237,7 +244,7 @@ private struct GuardLastRun: View {
                         Text(Demo.mask(a.project ?? "–"))
                         Spacer()
                         let bad = a.action == "failed" || a.action == "error"
-                        if bad { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
+                        if bad { Image(systemName: "xmark.octagon.fill").foregroundStyle(Color.dangerText).accessibilityHidden(true) }
                         Text(label(a)).foregroundStyle(bad ? Color.dangerText : Color.secondary)
                     }
                     .font(.caption)
@@ -314,7 +321,7 @@ private struct GuardAllowances: View {
 
     private func line(_ a: GuardStatus.Allowance, now: Date) -> some View {
         HStack {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityLabel(L("Warning", "Warnung"))
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText).accessibilityLabel(L("Warning", "Warnung"))
             Text(scope(a))
             Spacer()
             Text(left(a, now: now)).foregroundStyle(.secondary).monospacedDigit()
@@ -340,7 +347,7 @@ private struct GuardAllowances: View {
     }
 }
 
-/// The emergency switch: auto-deploy on for one project or all, for 1, 4 or 24 hours.
+/// The emergency switch: auto-deploy on for one project or all, for 1 to 24 hours.
 private struct GuardAllowForm: View {
     @ObservedObject var store: Store
     let busy: Bool
@@ -366,15 +373,14 @@ private struct GuardAllowForm: View {
             if target != "all" && !keys.contains(target) { target = "all" }
         }
         Picker(L("For", "Für"), selection: $hours) {
-            Text("1 h").tag(1)
-            Text("4 h").tag(4)
-            Text("24 h").tag(24)
+            ForEach([1, 2, 4, 8, 24], id: \.self) { Text("\($0) h").tag($0) }
         }
         .pickerStyle(.segmented)
         TextField(L("Why (optional, shown with the allowance)", "Warum (optional, steht bei der Erlaubnis)"), text: $reason)
         Button(L("Allow auto-deploy …", "Auto-Deploy erlauben …"), role: .destructive) { confirming = true }
             .disabled(busy)
-            .confirmationDialog(L("Allow auto-deploy for \(hours) h?", "Auto-Deploy für \(hours) h erlauben?"), isPresented: $confirming) {
+            .confirmationDialog(target == "all" ? L("Allow auto-deploy for all projects for \(hours) h?", "Auto-Deploy für alle Projekte \(hours) h erlauben?")
+                                : L("Allow auto-deploy for \(hours) h?", "Auto-Deploy für \(hours) h erlauben?"), isPresented: $confirming) {
                 Button(L("Allow and turn on", "Erlauben und einschalten"), role: .destructive) { submit() }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: {
@@ -428,7 +434,8 @@ struct PathMissingLine: View {
     let renew: () -> Void
     var body: some View {
         HStack {
-            Text(L("The scheduled run no longer finds \(missing.joined(separator: ", ")).", "Der geplante Lauf findet \(missing.joined(separator: ", ")) nicht mehr."))
+            Text(L("The scheduled run no longer finds \(missing.joined(separator: ", ")). Install what is missing, then set it up again.",
+                   "Der geplante Lauf findet \(missing.joined(separator: ", ")) nicht mehr. Installiere, was fehlt, und richte ihn dann neu ein."))
                 .font(.caption).foregroundStyle(Color.warningText)
             Spacer()
             Button(L("Set up again", "Neu einrichten"), action: renew).disabled(busy)

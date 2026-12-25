@@ -10,11 +10,13 @@ enum Notes {
     static let waitingCategory = "deploy-center.waiting"
     static let failedCategory = "deploy-center.failed", failedLockedCategory = "deploy-center.failed-locked", generalCategory = "deploy-center.general"
     static let openAction = "open", muteAction = "mute-today", deployAction = "deploy-now"
-    static let logAction = "view-log", muteProjectAction = "mute-project", muteHourAction = "mute-hour"
+    static let logAction = "view-log", muteProjectAction = "mute-project", muteHourAction = "mute-hour", seenAction = "seen"
     /// Opens the rollback question in the app; the rollback itself still needs its button and Face ID there.
     static let rollbackAction = "roll-back"
     static let mutedKey = "notesMutedUntil"
     static let keyCategory = "deploy-center.key", settingsAction = "open-settings"
+    /// "X is live": the site is one tap away.
+    static let liveCategory = "deploy-center.live", siteAction = "open-site"
 
     static func registerActions() {
         let open = UNNotificationAction(identifier: openAction, title: L("Open", "Öffnen"), options: [.foreground])
@@ -31,18 +33,22 @@ enum Notes {
         let rollback = UNNotificationAction(identifier: rollbackAction, title: L("Roll back …", "Zurückrollen …"), options: [.foreground, .authenticationRequired])
         let muteHour = UNNotificationAction(identifier: muteHourAction, title: L("Mute for an hour", "Eine Stunde stumm"), options: [])
         let muteProject = UNNotificationAction(identifier: muteProjectAction, title: L("Mute this project", "Dieses Projekt stumm"), options: [])
+        // "Seen" needs no screen, so it works from the watch too: the note is read and nothing else happens.
+        let seen = UNNotificationAction(identifier: seenAction, title: L("Seen", "Gesehen"), options: [])
         func category(_ id: String, _ actions: [UNNotificationAction], _ placeholder: String) -> UNNotificationCategory {
             UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: placeholder, options: [])
         }
+        let site = UNNotificationAction(identifier: siteAction, title: L("Open site", "Seite öffnen"), options: [.foreground])
         let news = L("Deploy Center news", "Neuigkeit von Deploy Center")
         UNUserNotificationCenter.current().setNotificationCategories([
-            category(self.category, [open, muteProject, mute], news),
-            category(generalCategory, [open, mute], news),
-            category(failedCategory, [log, rollback, redeploy, open, muteHour, muteProject, mute], news),
+            category(self.category, [open, seen, muteProject, mute], news),
+            category(generalCategory, [open, seen, mute], news),
+            category(failedCategory, [log, rollback, redeploy, open, seen, muteHour, muteProject, mute], news),
             // A rule would refuse the deploy: the same actions without "Deploy again" (the note says why).
-            category(failedLockedCategory, [log, rollback, open, muteHour, muteProject, mute], news),
-            category(waitingCategory, [deploy, open, muteProject, mute], L("A project is waiting", "Ein Projekt wartet")),
-            category(keyCategory, [settings, mute], news)
+            category(failedLockedCategory, [log, rollback, open, seen, muteHour, muteProject, mute], news),
+            category(waitingCategory, [deploy, open, seen, muteProject, mute], L("A project is waiting", "Ein Projekt wartet")),
+            category(keyCategory, [settings, seen, mute], news),
+            category(liveCategory, [site, open, seen, muteProject, mute], news)
         ])
     }
     /// The same switch as "Notify for this project" in the project's detail, where it is undone.
@@ -57,8 +63,7 @@ enum Notes {
     }
     /// Until the start of tomorrow, in this device's calendar.
     static func muteToday(now: Date = Date()) {
-        let cal = Calendar.current
-        UserDefaults.standard.set(cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)), forKey: mutedKey)
+        UserDefaults.standard.set(MuteHour.tomorrow(from: now), forKey: mutedKey)
     }
     static var muted: Bool { (UserDefaults.standard.object(forKey: mutedKey) as? Date).map { Date() < $0 } ?? false }
 
@@ -74,7 +79,7 @@ enum Notes {
 
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
                      detail: String? = nil, category: String? = nil,
-                     sha: String? = nil, refusal: String? = nil) async {
+                     sha: String? = nil, refusal: String? = nil, inbox: Bool = true, hiddenBody: String? = nil) async {
         let onCallFailure = (id ?? "").hasPrefix("failed:") && OnCallMode.active()
         if news && muted && !onCallFailure { return }
         // With "Unlock on open" or the MDM's requireAppLock the lock screen must not name projects either (IDEEN-12 C23).
@@ -84,7 +89,7 @@ enum Notes {
         let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide || masked != nil, refused: refusal != nil)
         let c = UNMutableNotificationContent()
         c.title = masked?.title ?? "Deploy Center"; c.sound = .default
-        c.body = masked?.body ?? (hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : [body, detail, refusal].compactMap { $0 }.joined(separator: "\n"))
+        c.body = masked?.body ?? (hide ? hiddenBody ?? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : [body, detail, refusal].compactMap { $0 }.joined(separator: "\n"))
         // One thread per project groups its history; failures rise in the notification summary, news falls.
         c.threadIdentifier = plan.thread
         c.relevanceScore = plan.relevance
@@ -92,7 +97,7 @@ enum Notes {
         c.interruptionLevel = plan.level == .active ? .active : .passive
         // On call: a production failure breaks through a Focus (needs the time-sensitive entitlement; without it iOS treats it as active).
         if onCallFailure { c.interruptionLevel = .timeSensitive }
-        c.categoryIdentifier = category ?? (project == nil ? generalCategory : plan.waiting ? waitingCategory : plan.level == .active ? (plan.redeploy ? failedCategory : failedLockedCategory) : Self.category)
+        c.categoryIdentifier = category ?? (project == nil ? generalCategory : id?.hasPrefix("live:") == true ? liveCategory : plan.waiting ? waitingCategory : plan.level == .active ? (plan.redeploy ? failedCategory : failedLockedCategory) : Self.category)
         // The stack's summary line: "3 more notifications from <project>".
         if let name = plan.summaryArgument { c.summaryArgument = name }
         // The commit the note was made for: its deploy action must not ship a newer one (TeamDaily.action).
@@ -100,8 +105,19 @@ enum Notes {
         let r = UNNotificationRequest(identifier: NotePlan.identifier(id: id, project: project), content: c, trigger: nil)
         try? await UNUserNotificationCenter.current().add(r)
         // The history of this iPhone: the text without the cause line, and never the masked body.
+        guard inbox else { return }
         var box = NoteInbox.load(); box.add(noteId: id, text: hide ? c.body : body, project: project); box.save()
         // On the main thread: the open history and the settings' number read it again.
+        await MainActor.run { NotificationCenter.default.post(name: .noteInboxChanged, object: nil) }
+    }
+
+    /// News that shows no note of its own (one of a summary, quiet hours, "Mute for today"): into the history only,
+    /// once a day, so it can still be read.
+    static func keep(_ body: String, project: String?, id: String) async {
+        let hide = await PhoneStore.hideNames
+        var box = NoteInbox.load()
+        box.keep(noteId: id, text: hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : body, project: project)
+        box.save()
         await MainActor.run { NotificationCenter.default.post(name: .noteInboxChanged, object: nil) }
     }
 }

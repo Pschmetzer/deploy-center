@@ -196,7 +196,17 @@ final class PhoneStore: ObservableObject, DeployStage {
         if let why = keyLock(k, value) { say(why, error: true); return false }
         let old = ownToken(k)
         let ok = Keychain.set(k.rawValue, value)
-        if ok { KeyHealth.saved(k.rawValue) }
+        if ok { KeyHealth.saved(k.rawValue); KeyWritten.note(k.rawValue, strict: Keychain.strict) }
+        // What the old key's host said about it does not hold for the new one.
+        if ok, value != old {
+            if k == .github {
+                KeyHealth.forgetSSO()
+                KeyHealth.forgetToken(host: "api.github.com")
+                // The old token's reminder would warn about an end that no longer exists.
+                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [KeyReminder.id])
+                UserDefaults.standard.removeObject(forKey: KeyReminder.key)
+            } else if k == .vercel { KeyHealth.noteExpiry(host: "api.vercel.com", nil) }
+        }
         let host = k == .github ? "GitHub" : k == .render ? "Render" : "Vercel"
         if ok, k != .vercelTeam, let e = AuditLog.keyChanged(platform: host, old: old, new: value, at: Date()) { AuditTrail.record(e) }
         // A limit belongs to the token that hit it: a new GitHub token is tried at once.
@@ -243,7 +253,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
         if a != autopilot { autopilot = a; writeMacState() }
         let f = l == nil ? nil : await Task.detached { PhoneLink.readFeed() }.value
-        if f != feed { feed = f }
+        // The widgets take freeze, today and on call from the feed: written again when it changed.
+        if f != feed { feed = f; if loadedAt != nil { writeSnapshot() } }
         booted = true
     }
     /// "Check again" in the connect sheet: the person wants the Mac link back.
@@ -313,6 +324,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         }
         let reason = L("Unlock Deploy Center", "Deploy Center entsperren")
         let ctx = LAContext()
+        if policy == .deviceOwnerAuthenticationWithBiometrics { ctx.localizedFallbackTitle = "" }
         guard ctx.canEvaluatePolicy(policy, error: nil) else { locked = false; return }
         do {
             if try await ctx.evaluatePolicy(policy, localizedReason: reason) { locked = false; askOnLock = true }
@@ -385,7 +397,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     func wipeTraces() {
         teamCache = nil
         ETags.shared.removeAll()
-        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll()
+        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll(); RemoteOutbox.shared.clearLog()
         projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil)
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)
@@ -434,7 +446,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         // run started the load; a background run that joins a foreground load gets its own, shorter pass afterwards.
         // "Strict protection": the keys are for the unlocked, open app only, so nothing is read in the background.
         if inBackground && Keychain.strict { return false }
-        if !inBackground { wantsForeground = true }
+        // A list loaded again reads the team files again too: a changed one is seen without a restart.
+        if !inBackground { wantsForeground = true; TeamLinkCache.files = [:] }
         if loading {
             reloadAgain = true
             while loading && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
@@ -451,6 +464,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         loading = false
         await MorningSummaryNote.schedule(projects, demo: demo)
         await EveningSummaryNote.schedule(projects, demo: demo)
+        await FreezeNote.schedule(feed, demo: demo)
         if !inBackground { followForeignBuilds() }
         return lastLoadComplete
     }
@@ -464,7 +478,12 @@ final class PhoneStore: ObservableObject, DeployStage {
             say(when.map { L("Offline. Showing the state of \($0).", "Offline. Stand von \($0).") } ?? L("Offline.", "Offline."))
             return
         }
+        let began = Date()
         await reload()
+        // A pull that took long says whose fault it was.
+        if let slow = NetLog.slowest(NetLog.shared.calls, since: began) {
+            say(L("\(slow.name) was slow: \(slow.seconds) s", "\(slow.name) war langsam: \(slow.seconds) s"))
+        }
     }
     /// Rows of a provider that cannot be read are shown for a day at most.
     static let rowsExpire: TimeInterval = 24 * 3600
@@ -576,6 +595,7 @@ final class PhoneStore: ObservableObject, DeployStage {
             }
         }
         Background.providerTimes = times
+        noteAutoDeployBackOn(old: previous, new: all.filter(managed.lists))
         projects = Self.sorted(all.filter(managed.lists))    // also the rows kept from before a rule changed
         errors = errs; stale = failed; keyRefused = refused; refusedBy = refusedHosts
         loadedAt = times.values.min() ?? now
@@ -643,6 +663,10 @@ final class PhoneStore: ObservableObject, DeployStage {
             return L("The key from the Mac was refused. Connect again in the Mac app (Settings → iPhone).",
                      "Der Schlüssel vom Mac wurde abgelehnt. Verbinde in der Mac-App neu (Einstellungen → iPhone).")
         }
+        // A refused right says where to look for the missing scope.
+        if let e = error as? APIError, e.status == 403, !e.rateLimited {
+            return explain(error) + " " + ScopeHint.text(provider: provider.rawValue, message: e.message)
+        }
         return explain(error)
     }
 
@@ -662,6 +686,8 @@ final class PhoneStore: ObservableObject, DeployStage {
 
     /// The last refusal of the deploy gate per project key (PhoneStoreGate.swift): the deploy question shows its lock.
     @Published var gateLocks: [String: DeployGate.Outcome] = [:]
+    /// When the gate last checked a project, and who had approved: said in the deploy question.
+    @Published var gateChecks: [String: GateCheck] = [:]
 
     var lockout = AuthLockout()
 
@@ -680,6 +706,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         // No Face ID set up (or locked out): "biometrics only" cannot be met, so the passcode stays the way in
         // instead of a message about a passcode that exists.
         if policy == .deviceOwnerAuthenticationWithBiometrics, !ctx.canEvaluatePolicy(policy, error: nil) { policy = .deviceOwnerAuthentication }
+        // "Biometrics only" offers no passcode button after a failed scan.
+        if policy == .deviceOwnerAuthenticationWithBiometrics { ctx.localizedFallbackTitle = "" }
         guard ctx.canEvaluatePolicy(policy, error: &err) else {
             fail(L("Set a passcode on this device to deploy from it.", "Lege einen Code für dieses Gerät fest, um von hier zu deployen."))
             return false
@@ -935,6 +963,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         // Policy: a cancel only stops something, so only the device, the role and observers can hold it back (no request).
         guard await passGate(p, .cancel, sha: nil) != nil else { return }
         guard await authenticate(L("Cancel the build of \(p.shownName)", "Build von \(p.shownName) abbrechen")) else { return }
+        guard !refusedByRole(.cancel, p) else { return }
         // Marked before the cancel goes out: the followed deploy may see "canceled" before this call returns.
         let followed = running[p.key] != nil
         if followed { userCanceled.insert(p.key) }
@@ -1006,6 +1035,7 @@ final class PhoneStore: ObservableObject, DeployStage {
                 say(L("The rollout changed meanwhile. Nothing was done.", "Der Rollout hat sich inzwischen geändert. Es wurde nichts getan."), error: true)
                 return
             }
+            guard !refusedByRole(.promote, p) else { return }
             Haptics.play(.deploy)
             try await v.advanceRolling(p, canary: canary, to: stage)
             say(L("\(p.shownName): the rollout moves to the next stage.", "\(p.shownName): Der Rollout geht zur nächsten Stufe."), project: p.key, success: true)
@@ -1029,6 +1059,7 @@ final class PhoneStore: ObservableObject, DeployStage {
                 say(L("The rollout changed meanwhile. Nothing was done.", "Der Rollout hat sich inzwischen geändert. Es wurde nichts getan."), error: true)
                 return
             }
+            guard !refusedByRole(.rollback, p) else { return }
             Haptics.play(.rollback)
             do { try await v.rollback(p, to: live) } catch let e where deployMayHaveStarted(e) {
                 runUnclear(p, sha: c.sha, detail: "Rollout abort: the answer got lost")
@@ -1054,6 +1085,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         guard requireOnline() else { return }
         guard await passServiceGate(p) else { return }
         guard await authenticate(L("\(a.verb): \(p.shownName)", "\(a.verb): \(p.shownName)")) else { return }    // verb is translated
+        guard !refusedByRole(.deploy, p) else { return }
         do {
             try await Render(key: token(.render) ?? "").service(p, a)
             say("\(p.shownName): \(a.done).", project: p.key, success: true)
@@ -1073,9 +1105,11 @@ final class PhoneStore: ObservableObject, DeployStage {
         guard await passServiceGate(p) else { return }
         guard await authenticate(on ? L("Turn on auto-deploy: \(p.shownName)", "Auto-Deploy einschalten: \(p.shownName)")
                                     : L("Turn off auto-deploy: \(p.shownName)", "Auto-Deploy abschalten: \(p.shownName)")) else { return }
+        guard !refusedByRole(.deploy, p) else { return }
         do {
             try await Render(key: token(.render) ?? "").setAutoDeploy(p, on: on)
             say(L("\(p.shownName): auto-deploy \(word).", "\(p.shownName): Auto-Deploy \(word)."))
+            if let i = projects.firstIndex(where: { $0.key == p.key }) { projects[i].autoDeploy = on }    // our own change: no notice
             await reload()
         } catch { say(describe(error, p.provider), error: true) }
     }

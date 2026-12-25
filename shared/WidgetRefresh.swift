@@ -33,6 +33,20 @@ enum WidgetRefresh {
         [nextRun, validUntil?.addingTimeInterval(1)].compactMap { $0 }.filter { $0 > now }.sorted()
     }
 
+    /// What a widget's numbers come from; how old they may be before the widget greys them or says so.
+    enum Source { case list, approvals, mac, feed }
+
+    static func staleAfter(_ source: Source) -> TimeInterval {
+        switch source {
+        case .list: return 30 * 60
+        case .approvals: return ApprovalCount.staleAfter
+        case .mac: return 75 * 60
+        case .feed: return 24 * 3600
+        }
+    }
+
+    static func isOld(_ source: Source, readAt: Date, now: Date) -> Bool { now.timeIntervalSince(readAt) >= staleAfter(source) }
+
     /// The moment "out of date" should show without the app: a second entry in the timeline, only while that moment is ahead.
     static func staleEntryDate(snapshotAt: Date?, building: Int = 0, now: Date) -> Date? {
         guard let at = snapshotAt else { return nil }

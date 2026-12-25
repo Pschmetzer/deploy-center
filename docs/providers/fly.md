@@ -1,6 +1,6 @@
 # Fly.io in Deploy Center
 
-Fly.io builds only when you run `fly deploy` or your CI does, so there is no push build to switch off. Deploy Center shows your apps and the state of their machines, and can **restart the running machines** on the image they already have. It never builds or uploads code and never takes a commit.
+A push builds on Fly.io only through a workflow that runs `fly deploy`, or through the dashboard's GitHub connection. Deploy Center cannot switch either off: change the workflow, or turn auto-deploy off in the app's deployment settings in the dashboard. Deploy Center shows your apps and the state of their machines, and can **restart the running machines** on the image they already have. It never builds or uploads code and never takes a commit.
 
 ## What you need
 
@@ -26,7 +26,7 @@ pbpaste | deploys fly set-key
 
 ## Turn push-deploys off
 
-Not applicable. Fly.io does not deploy on push by itself; `deploys fly autodeploy-off` says so and sends nothing.
+Not from Deploy Center. `deploys fly autodeploy-off` says so and sends nothing.
 
 ## Deploy by hand
 

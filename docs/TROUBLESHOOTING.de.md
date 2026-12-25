@@ -465,6 +465,32 @@ Der Checkout hat nicht committete Änderungen, einen laufenden Merge oder Rebase
 
 `deploys settings import` und `settings diff` nehmen nur eine Datei, die `deploys settings export` oder `settings backup` geschrieben hat. Eine Datei aus `deploys config export` gehört zu `deploys config import`. „… holds a name that is not a setting that travels“ heißt, die Datei wurde von Hand bearbeitet; nichts wurde geändert.
 
+## Fehler beim Build
+
+### No Output Directory
+
+Der Build lief, aber der Ordner, den der Hoster ausliefert, ist nicht entstanden. Setze in den Projekteinstellungen beim Hoster das Ausgabeverzeichnis auf den Ordner, den dein Build schreibt (`dist`, `build`, `.next`, `out`), und prüfe, dass der Build-Befehl wirklich baut.
+
+### Module not found
+
+Ein Import zeigt auf ein Paket oder eine Datei, die der Build nicht findet. Trage das Paket unter `dependencies` ein (nicht nur auf deinem Mac installiert), committe das Lockfile und prüfe Groß- und Kleinschreibung im Pfad: Die Build-Maschine unterscheidet sie, dein Mac meist nicht.
+
+### Out of memory
+
+Der Build braucht mehr Speicher, als die Build-Maschine hat. Gib Node mehr (`NODE_OPTIONS=--max-old-space-size=4096` in den Variablen des Projekts), schalte nicht benötigte Source Maps ab oder wähle eine größere Build-Maschine.
+
+### ENOSPC: no space left on device
+
+Die Platte der Build-Maschine (oder deines Macs) ist voll. Leere den Build-Cache beim Hoster und deploye erneut; auf deinem Mac zeigt die Speicher-Ansicht von Deploy Center, was den Platz belegt.
+
+### Rate limit exceeded
+
+Ein Dienst wurde zu oft gefragt. Warte ein paar Minuten und versuche es erneut. Im Build ist es oft die Paket-Registry oder GitHub: Ein Token hebt die Grenze an.
+
+### HTTP 401 / 403
+
+Der Dienst hat die Anmeldung abgelehnt: Der Schlüssel ist falsch, abgelaufen oder darf das nicht. Melde dich neu an (`vercel login`, `gh auth login`) oder erstelle einen neuen Schlüssel und sichere ihn in den Einstellungen.
+
 ## Immer noch nicht gelöst?
 
 Öffne ein [Issue](https://github.com/Pschmetzer/deploy-center/issues) mit der Ausgabe von **Diagnose kopieren** und den passenden Zeilen des Fehlerprotokolls. Issues sind öffentlich: Entferne vorher Projektnamen und Domains. Füge nie einen Schlüssel ein.

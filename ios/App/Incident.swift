@@ -169,6 +169,9 @@ struct Incident: Codable, Equatable, Identifiable {
     /// "shop is down for 25 min, rollback is running." The short text for a chat or a call.
     func escalation(now: Date = Date(), rollbackRunning: Bool = false, hideName: Bool = false) -> String {
         let n = shown(hideName)
+        if !open {
+            return L("\(n) was failing for \(Self.minutes(duration(now: now))), resolved.", "\(n) war \(Self.minutes(duration(now: now))) gestört, behoben.")
+        }
         var out = L("\(n) has been failing for \(Self.minutes(duration(now: now)))", "\(n) ist seit \(Self.minutes(duration(now: now))) gestört")
         if let s = severity { out += " (\(s.label))" }
         if rollbackRunning { out += L(", rollback is running", ", Rollback läuft") }
@@ -190,7 +193,7 @@ struct Incident: Codable, Equatable, Identifiable {
         lines.append("")
         lines.append(L("Timeline", "Zeitachse"))
         for e in events.sorted(by: { $0.at < $1.at }) {
-            lines.append("- " + Self.clock(e.at, timeZone) + " " + e.kind.word + (e.text.isEmpty ? "" : ": " + e.text))
+            lines.append("- " + stamp(e.at, timeZone) + " " + e.kind.word + (e.text.isEmpty ? "" : ": " + e.text))
         }
         return lines.joined(separator: "\n")
     }
@@ -209,7 +212,7 @@ struct Incident: Codable, Equatable, Identifiable {
         out += "## " + L("What happened", "Was ist passiert") + "\n\n"
         out += "## " + L("Impact (who, how long)", "Auswirkung (wer, wie lange)") + "\n\n" + (impact.isEmpty ? "" : impact + "\n\n")
         out += "## " + L("Timeline", "Zeitachse") + "\n\n"
-        for e in events.sorted(by: { $0.at < $1.at }) { out += "- " + Self.clock(e.at, timeZone) + " " + e.kind.word + (e.text.isEmpty ? "" : ": " + e.text) + "\n" }
+        for e in events.sorted(by: { $0.at < $1.at }) { out += "- " + stamp(e.at, timeZone) + " " + e.kind.word + (e.text.isEmpty ? "" : ": " + e.text) + "\n" }
         out += "\n## " + L("Root cause", "Ursache") + "\n\n" + (cause.isEmpty ? "" : cause + "\n\n")
         out += "## " + L("What went well / what did not", "Was lief gut / was nicht") + "\n\n"
         out += "## " + L("Follow-ups (owner, date)", "Folgeaufgaben (wer, bis wann)") + "\n"
@@ -232,6 +235,10 @@ struct Incident: Codable, Equatable, Identifiable {
         }
     }
 
+    /// The time of a timeline entry, with its date when the entries run over more than one day.
+    func stamp(_ d: Date, _ tz: TimeZone = .current) -> String {
+        Set(events.map { Self.day($0.at, tz) }).count > 1 ? Self.day(d, tz) + " " + Self.clock(d, tz) : Self.clock(d, tz)
+    }
     static func clock(_ d: Date, _ tz: TimeZone) -> String {
         var c = Calendar(identifier: .gregorian); c.timeZone = tz
         let p = c.dateComponents([.hour, .minute], from: d)

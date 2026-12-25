@@ -11,6 +11,7 @@ enum CIHealth {
         let repos: [Repo]
         let red: Int
         let flaky: Int
+        var markdown: String? = nil
     }
 
     /// What `deploys ci-health --json` prints; nil for anything else. Pure.
@@ -34,7 +35,7 @@ enum CIHealth {
         return L("\(r.red) red now (\(first)) – copied", "\(r.red) gerade rot (\(first)) – kopiert")
     }
 
-    /// The table of `--json --markdown`; nil when the answer has none. Pure.
+    /// The table of `--json` (its `markdown` key); nil when the answer has none. Pure.
     static func markdown(_ data: Data?) -> String? {
         struct Answer: Decodable { let markdown: String }
         guard let data, let a = try? JSONDecoder().decode(Answer.self, from: data), !a.markdown.isEmpty else { return nil }
@@ -44,14 +45,14 @@ enum CIHealth {
     /// True while a read runs: it takes minutes, a second one would ask GitHub everything again.
     @MainActor private static var reading = false
 
-    /// Runs `deploys ci-health --json --markdown --exit-zero` once, copies the Markdown, says what is red.
+    /// Runs `deploys ci-health --json` once, copies its Markdown, says what is red.
     @MainActor static func copy(_ store: Store) async {
         store.show(Store.Toast(text: L("Reading the CI runs …", "CI-Läufe werden gelesen …"), ok: true))
         guard !reading else { return }
         reading = true
         defer { reading = false }
         // --exit-zero: a red workflow is an answer here, not a failure.
-        let a = await Tool.answer(["ci-health", "--json", "--markdown", "--exit-zero"], timeout: 240)
+        let a = await Tool.answer(["ci-health", "--json", "--exit-zero"], timeout: 240)
         guard let text = markdown(a.data) else {
             store.show(Store.Toast(text: Tool.failure(L("Could not read the CI runs. In the terminal: deploys ci-health", "Die CI-Läufe ließen sich nicht lesen. Im Terminal: deploys ci-health"), a.why), ok: false))
             return

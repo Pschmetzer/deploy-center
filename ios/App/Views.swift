@@ -26,6 +26,8 @@ struct RootView: View {
     @State private var settings = false
     /// A setup link waiting for "Use" (IDEEN-74 E395).
     @State private var setupOffer: SetupLink.Fields?
+    /// A link that arrived while the app was locked.
+    @State private var heldLink: URL?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var insightsPage = false
     @State private var historyPage = false
@@ -51,6 +53,8 @@ struct RootView: View {
     @State private var approvalsPage = false
     /// When the app was last unlocked: a deploy question right after it explains its own Face ID (IDEEN-74 ui 1594).
     @State private var unlockedAt = Date.distantPast
+    /// The log a link asked for: opened once the app is unlocked, never over the lock.
+    @State private var linkedLog: String?
     @AccessibilityFocusState private var barFocus: BarButton?
     private enum BarButton: Hashable { case recent, settings, more }
 
@@ -109,7 +113,8 @@ struct RootView: View {
         return true
     }
     private func blockedText(_ p: PhoneProject) -> String {
-        "\(p.shownName): " + (p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline)
+        "\(p.shownName): " + (Roles.refusal(.deploy, Roles.current(), managed: .current, project: p.name, bulk: nil)
+                              ?? p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline)
                               ?? L("It cannot be deployed from here.", "Es lässt sich hier nicht deployen."))
     }
 
@@ -155,7 +160,7 @@ struct RootView: View {
         let allAction: (() -> Void)? = store.locked || asks.busy || ready.isEmpty ? nil : { asks.deployAll = ready }
         return DeployActions(reload: { Task { await store.reload() } }, settings: openSettingsByKey, deploy: deployAction(),
                              deployAll: allAction, loading: store.loading, deployBlocked: blocked, rollback: rollbackAction(), openDomain: domainAction(),
-                             recent: recentAction, lock: lockAction, shortcuts: shortcutsAction)
+                             copySHA: copySHAAction(), log: logAction(), recent: recentAction, lock: lockAction, shortcuts: shortcutsAction)
     }
 
     /// Three columns (groups, list, project) on a wide window; iPhone and narrow windows keep list and project.
@@ -222,6 +227,11 @@ struct RootView: View {
         .deployQuestions(store: store, asks: asks)
         // The tap after Face ID comes at once (Siri's suggestion is given after the deploy is confirmed, in PhoneStore.deploy).
         .onChange(of: roleLocal) { _, _ in asks.dropRefused(store); store.writeSnapshot() }
+        // An MDM configuration that arrives while the app is in front: an open question the role no longer allows closes too.
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            asks.dropRefused(store); RoleWatch.check(store)
+        }
+        .onAppear { RoleWatch.check(store) }
         .onChange(of: asks.deploy?.key) { _, k in if k != nil { Haptics.prepare(.deploy) } }
         .onChange(of: asks.rollback?.project.key) { _, k in if k != nil { Haptics.prepare(.rollback) } }
         // "View log" from a note: a sheet already open would swallow it, so it closes first and the log follows.
@@ -277,7 +287,10 @@ struct RootView: View {
         }
         // Sheets and questions lie above the cover: close them when locking (the settings sheet takes its own QR sheet along).
         .onChange(of: store.locked) { _, on in
-            if on { closeForLock() } else { unlockedAt = Date(); takeIncoming(); Task { await refreshOnReturn() } }
+            if on { closeForLock() } else {
+                unlockedAt = Date(); takeIncoming(); Task { await refreshOnReturn() }
+                if let link = heldLink { heldLink = nil; openURL(link) }
+            }
         }
         .onChange(of: store.wipeSerial) { _, _ in selection = nil; selectionName = ""; groupRaw = "" }
         .onChange(of: selection, initial: true) { _, k in asks.shownKey = k }
@@ -314,7 +327,8 @@ struct RootView: View {
         .onOpenURL { url in
             // deploycenter://setup?…: shows what it sets and asks; never a key, never without a tap (IDEEN-74 E395).
             if url.scheme == "deploycenter", url.host?.lowercased() == "setup" {
-                guard !store.locked else { return }
+                // Opened again after unlocking, not dropped.
+                guard !store.locked else { heldLink = url; return }
                 switch SetupLink.parse(url.absoluteString) {
                 case .success(let f):
                     let no = SetupLink.refusals(f, managed: .current)
@@ -324,6 +338,13 @@ struct RootView: View {
                 return
             }
             guard let link = AppLink.parse(url) else { return }
+            // Pages do not open over the lock (IDEEN-74 ui 1530): their link waits for the unlock.
+            if store.locked {
+                switch link {
+                case .settings, .insights, .history, .recent: heldLink = url; return
+                default: break
+                }
+            }
             // deploycenter://settings and deploycenter://reload: harmless. deploycenter://deploy?key=…: only opens the question; a tap and Face ID still start it (IDEEN-12 C34).
             switch link {
             case .settings(let part):
@@ -337,6 +358,10 @@ struct RootView: View {
             case .reload:
                 if phase == .active { store.say(L("Reloading …", "Wird neu geladen …")) }
                 Task { await store.reload() }
+            // Showing them again is in Settings, behind Face ID.
+            case .hideNames:
+                UserDefaults.standard.set(true, forKey: NameMaskSwitch.key)
+                NameMaskSwitch.changed(true, store: store)
             case .deploy(let key):
                 // Selected only once it is found: an unknown key would open an empty page.
                 if let key { store.confirmDeployKey = key }
@@ -344,6 +369,7 @@ struct RootView: View {
             case .search(let q): store.searchRequest = q
             // The key is exact; name and platform are the fallback for links from an older widget or the Mac.
             case .show(let key): show(key: key)
+            case .log(let key): linkedLog = key; takeIncoming()
             case .showName(let name, let platform): open(name: name, platform: platform)
             case .home: break
             // A broken shortcut or automation shows up (IDEEN-74 ui 1529).
@@ -504,6 +530,14 @@ struct RootView: View {
         guard !store.locked, !asks.busy, let p = selected, asks.canRollBack(p, store) else { return nil }
         return { asks.askRollback(p, store) }
     }
+    private func logAction() -> (() -> Void)? {
+        guard !store.locked, let p = selected, p.latestId != nil || p.liveId != nil else { return nil }
+        return { store.logKey = p.key }
+    }
+    private func copySHAAction() -> (() -> Void)? {
+        guard !store.locked, let sha = selected?.liveSha else { return nil }
+        return { Clip.copy(sha) }
+    }
     private func domainAction() -> (() -> Void)? {
         guard !store.locked, let d = selected?.shownDomain, let url = DetailStatus.domainURL(d) else { return nil }
         return { openURL(url) }
@@ -580,6 +614,7 @@ struct RootView: View {
         if let k = store.openKey { store.openKey = nil; show(key: k) }
         if !store.locked, let page = store.openPage { store.openPage = nil; openPage(page) }
         guard !store.locked else { return }
+        if let k = linkedLog { linkedLog = nil; store.logKey = k }
         openQuestion(\.rollbackKey, open: openRollback)
         openQuestion(\.confirmDeployKey, open: openDeploy)
     }

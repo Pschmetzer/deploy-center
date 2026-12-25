@@ -1,0 +1,5 @@
+---
+name: "Deploy Center: preview deploying everything that waits"
+command: deploys deploy-changed
+description: Lists what would start. Nothing starts until you add --yes yourself.
+tags: [deploys]

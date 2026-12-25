@@ -299,3 +299,14 @@ Grund für jeden, den es in Ruhe gelassen hat. Die Meldungen sind englisch; hier
 Das Menü zeigt eine Zeile wie „PRs: 2 Konflikte, 1 wird gelöst, 3 heute gemergt“ und einen Eintrag „Jetzt lösen und
 mergen“. Eine Mitteilung geht einmal je `repo#pr:headOid` für einen Konflikt hinaus und einmal für jeden Merge oder
 Fehlschlag. Einstellungen > Deploy hat die Schalter für Lösen, Mergen und den 5-Minuten-Zeitplan.
+
+Der **Review-Eingang** listet die offenen Pull Requests, die dich brauchen: dein Review ist gefragt, Änderungen wurden
+verlangt, jemand hat seit deinem letzten Blick geschrieben, oder es gibt einen Konflikt. Öffnen: „Review-Eingang …“ im
+Pull-Request-Menü oder in der Befehlspalette (⌘K) „Review-Eingang“ suchen. GitHub wird nur beim Öffnen des Fensters und
+bei „Neu laden“ gefragt. „Öffnen“ zeigt den Pull Request, „Als gelesen markieren“ räumt ihn ab, „An eine Sitzung …“
+gibt ihn an eine Claude-Sitzung deiner Wahl. Gemergt wird dort nichts.
+
+**Speed-Modus live** zeigt den laufenden Speed-Modus (siehe oben): was gerade eingesammelt und gemergt wird. Öffnen: ⌘K
+oder die Kachel „Einsammeln“ im Leitstand. Die Schalter wirken echt: Eingeschaltet mergt der Speed-Modus in parallelen
+Runden, und mit „Nach jeder Runde deployen“ deployt er. „Mac freiräumen für Speed-Modus“ fragt erst nach und beendet dann
+die Claude-App und alle Claude-Code-Sitzungen auf diesem Mac.

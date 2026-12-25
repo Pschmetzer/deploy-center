@@ -8,7 +8,12 @@ import AppKit
                                        timeZone: TimeZone(identifier: "UTC")!)
     expect("messages export: oldest first, one line each", exported.split(separator: "\n").count, 2)
     expect("messages export: status words", exported.contains("OK") && exported.contains("FAILED  b failed"), true)
-    expect("menu bar: both", MenuBarSummary.text(waiting: 5, failed: 2) ?? "", L("5 projects waiting, 2 failed", "5 Projekte warten, 2 fehlgeschlagen"))
+    let cleared = Store.Message(date: t0, text: "old", ok: true), since = Store.Message(date: t0.addingTimeInterval(9), text: "new", ok: true)
+    expect("messages undo: newer lines stay", MessagesExport.restored([cleared], into: [since]).map(\.text), ["new", "old"])
+    expect("messages undo: nothing twice", MessagesExport.restored([cleared], into: [cleared]).count, 1)
+    var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!
+    expect("messages: one group per day", MessagesExport.days([since, cleared, Store.Message(date: t0.addingTimeInterval(-86_400), text: "y", ok: true)], calendar: utc).map(\.lines.count), [2, 1])
+    expect("menu bar: both",MenuBarSummary.text(waiting: 5, failed: 2) ?? "", L("5 projects waiting, 2 failed", "5 Projekte warten, 2 fehlgeschlagen"))
     expect("menu bar: only failed", MenuBarSummary.text(waiting: 0, failed: 1) ?? "", L("1 failed", "1 fehlgeschlagen"))
     expect("menu bar: nothing", MenuBarSummary.text(waiting: 0, failed: 0) == nil, true)
     expect("menu bar: running builds come first", MenuBarSummary.text(waiting: 2, failed: 0, building: 1) ?? "", L("1 building, 2 projects waiting", "1 baut, 2 Projekte warten"))

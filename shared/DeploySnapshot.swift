@@ -32,6 +32,7 @@ struct DeploySnapshot: Codable, Equatable {
         var incidentSince: Date? = nil
         /// Who looks after the project (the Mac's owners.json, ideas 74 B107). Last and optional.
         var owner: String? = nil
+        var hasDomain: Bool? = nil    // iPhone: production has a domain (the widget's filter); only the fact, never the name
         var id: String { key ?? (platform + "/" + name) }
     }
 
@@ -60,7 +61,7 @@ struct DeploySnapshot: Codable, Equatable {
     /// The counts of each platform (all rows, not only the ten in `projects`), so a widget can
     /// show one platform. Nil from older apps.
     var byPlatform: [PlatformCount]? = nil
-    let saving: Saving?
+    var saving: Saving?
     /// Building and failed first, then waiting by the number of PRs. The Mac writes at most ten, the iPhone all that fit (capped()).
     var projects: [Project]
     /// "en" or "de": the language the Mac app shows, so its widgets match it. Nil from older apps.
@@ -88,6 +89,8 @@ struct DeploySnapshot: Codable, Equatable {
     /// Every project by name, for the picker of the "Project state" control (iPhone). Nil from the Mac, from older
     /// apps and with "Lock the app". Last and optional.
     var catalog: [Ref]? = nil
+    /// A provider refused a key: widgets show a lock. Nil from the Mac and from older apps.
+    var keyRefused: Bool? = nil
 
     /// Projects whose live deploy is the newest commit and healthy ("12 projects up to date"). Nil from the Mac, from
     /// older apps and when not counted. Last and optional.
@@ -122,6 +125,8 @@ struct DeploySnapshot: Codable, Equatable {
     /// Mac: until when `deploys freeze` (window.json) closes production deploys, so the iPhone keeps the same freeze.
     /// Nil: open, or an older app. Last and optional; the iPhone only shows it and refuses, nothing here starts a deploy.
     var freezeUntil: Date? = nil
+    /// iPhone: build costs of 7 days in USD from the Mac's feed; nil when unknown or hidden. Last and optional.
+    var weekUsd: Double? = nil
     /// iPhone: how busy the paired Mac is, for the "Mac" widget. Nil from the Mac and without the link. Last and optional.
     var macState: MacState? = nil
     /// Every row, also those `projects` does not list. A broken project with new commits is one row but counts as
@@ -130,6 +135,10 @@ struct DeploySnapshot: Codable, Equatable {
     var rowTotal: Int { total ?? waitingProjects + building + failed }
     /// Set by `filtered` for the widget that shows only failed deploys: its waiting numbers are not zero, they are left out.
     var onlyFailed: Bool? = nil
+    /// iPhone, from the Mac's feed (PhoneWidgets.swift): the next certificate to run out, deploys a day of the last week,
+    var tls: TLSNote? = nil
+    var week: [Int]? = nil
+    var frozen: Bool? = nil    // closed or open just now; nil: unknown
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
@@ -233,9 +242,9 @@ struct DeploySnapshot: Codable, Equatable {
             s.building = c?.building ?? projects.filter { $0.platform == platform && $0.status == .building }.count
             s.failed = c?.failed ?? projects.filter { $0.platform == platform && $0.status == .failed }.count
             s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
-            s.total = c?.rows
+            s.total = c?.rows; s.saving = nil; s.weekUsd = nil   // totals over everything, not of this part
         }
-        if onlyFailed { s.onlyFailed = true; s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.unknownOn = nil; s.total = s.failed }
+        if onlyFailed { s.onlyFailed = true; s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.unknownOn = nil; s.total = s.failed; s.saving = nil; s.weekUsd = nil }
         // Judged by the filtered numbers: a platform listed in full is not cut because another one is.
         s.cutShort = s.listsAll ? nil : true
         return s

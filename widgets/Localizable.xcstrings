@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Project" : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Projekt"}}}},
+    "Cancel the build" : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Build abbrechen"}}}},
+    "Cancels a running build after Face ID. Starts nothing." : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Bricht nach Face ID einen laufenden Build ab. Startet nichts."}}}},
+    "Open the build log" : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Build-Log öffnen"}}}},
+    "Opens the log of a failed build. Changes nothing." : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Öffnet das Log eines fehlgeschlagenen Builds. Ändert nichts."}}}},
+    "Check now" : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Jetzt prüfen"}}}},
+    "Reads your projects again without opening the app. Starts nothing." : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Liest deine Projekte neu, ohne die App zu öffnen. Startet nichts."}}}},
+    "Close the activity" : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Aktivität schließen"}}}},
+    "Removes a deploy from the lock screen. Changes nothing at the host." : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Entfernt einen Deploy vom Sperrbildschirm. Ändert beim Anbieter nichts."}}}},
+    "Activity" : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Aktivität"}}}},
     "All" : {
       "localizations" : {
         "de" : {
@@ -31,6 +41,7 @@
         }
       }
     },
+    "Only projects with a domain" : {"localizations" : {"de" : {"stringUnit" : {"state" : "translated", "value" : "Nur Projekte mit Domain"}}}},
     "Only waiting projects" : {
       "localizations" : {
         "de" : {

@@ -7,7 +7,8 @@ import AppKit
 
 /// The part of `deploys config --json` the app shows. A field the script does not send is nil.
 struct TeamConfig: Decodable {
-    struct Flag: Decodable { let value: Bool; let from: String }
+    /// `source`: "env", "file" or "team" (`from` is text for people and may change).
+    struct Flag: Decodable { let value: Bool; let from: String; var source: String? = nil }
     struct Source: Decodable, Identifiable {
         let repo: String
         let path: String?
@@ -24,8 +25,17 @@ struct TeamConfig: Decodable {
     let sources: [Source]
     let projects: [String: Project]?
     let groups: [String: Value]?
-    let observers: Observers?
-    struct Observers: Decodable { let value: [String] }
+    /// Who only looks: the logins of every file, and per login where it is listed.
+    struct Observers: Decodable { let value: [String]; var from: [String: String]? = nil }
+    var observers: Observers? = nil
+
+    /// Where the shared settings shown come from, one line each: "shop: deploy-center.json in acme/shop".
+    var origins: [String] {
+        let rules: [String] = guarded.compactMap { g -> String? in (projects?[g.name]?.approvals).map { "\(g.name): \($0.from)" } }
+        let grouped: [String] = (groups ?? [:]).sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.from)" }
+        let watching: [String] = (observers?.value ?? []).compactMap { who -> String? in (observers?.from?[who]).map { "\(who): \($0)" } }
+        return rules + grouped + watching
+    }
 
     /// Projects that need someone else's approval before they go live.
     var guarded: [(name: String, approvals: Int)] {
@@ -49,9 +59,10 @@ struct TeamSettings: View {
     @State private var failed = false
     @State private var readError = false
     @State private var removing: String?
+    @State private var readAt: Date?
 
     /// The switch is this Mac's file; DEPLOYS_READONLY and the observers list are shown, not switched.
-    private var fromFile: Bool { config?.readonly.from.hasSuffix("/readonly exists") ?? false }
+    private var fromFile: Bool { config?.readonly.source == "file" }
     private var forcedElsewhere: Bool { (config?.readonly.value ?? false) && !fromFile }
 
     var body: some View {
@@ -80,8 +91,10 @@ struct TeamSettings: View {
                 ForEach(found) { s in
                     LabeledContent(Demo.mask(s.repo)) {
                         HStack {
-                            Text((s.path ?? "") + ((s.stale ?? false) ? L(" (saved copy)", " (gespeicherte Kopie)") : ""))
-                                .foregroundStyle(.secondary)
+                            Text(s.path ?? "").foregroundStyle(.secondary)
+                            if s.stale ?? false {
+                                Label(L("saved copy", "gespeicherte Kopie"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
+                            }
                             if added.contains(s.repo) { removeButton(s.repo) }
                         }
                     }
@@ -108,10 +121,14 @@ struct TeamSettings: View {
                 if let g = c.groups, !g.isEmpty {
                     LabeledContent(L("Groups", "Gruppen")) { Text(g.keys.sorted().map { Demo.mask($0) }.joined(separator: ", ")).foregroundStyle(.secondary) }
                 }
+                whoAndWhere(c)
                 if let me = c.me {
                     LabeledContent(L("You on GitHub", "Du auf GitHub")) { Text(Demo.person(me) ?? me).foregroundStyle(.secondary) }
                 }
             }
+
+            PolicyWhatIfButton(projects: (config?.projects?.keys.sorted()).flatMap { $0.isEmpty ? nil : $0 }
+                                   ?? Array(Set(allItems.filter(\.deployable).map(\.name))).sorted(), items: allItems)
 
             HStack {
                 TextField(L("Another repo", "Weiteres Repo"), text: $repo, prompt: Text("owner/repo"))
@@ -121,6 +138,7 @@ struct TeamSettings: View {
                 Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(busy)
                 if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
+            if let readAt { Text(L("Read at \(uiTime(readAt))", "Gelesen um \(uiTime(readAt))")).font(.caption).foregroundStyle(.secondary) }
             if let message {
                 if failed { ErrorText(Demo.scrub(message, items: allItems)) }
                 else { Text(Demo.scrub(message, items: allItems)).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
@@ -129,6 +147,10 @@ struct TeamSettings: View {
             Text(L("Team", "Team"))
         }
         .task { await reload() }
+        // A file changed in Terminal or on GitHub shows when the app is looked at again.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !busy { Task { await reload() } }
+        }
         .confirmationDialog(L("Remove this repo from the team list?", "Dieses Repo aus der Team-Liste entfernen?"),
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { r in
@@ -138,6 +160,20 @@ struct TeamSettings: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { _ in
             Text(L("Only the entry in the list goes; the repo itself is not changed.", "Nur der Eintrag in der Liste verschwindet; das Repo selbst bleibt unverändert."))
+        }
+    }
+
+    @ViewBuilder private func whoAndWhere(_ c: TeamConfig) -> some View {
+        if let o = c.observers, !o.value.isEmpty {
+            LabeledContent(L("Observers", "Beobachter")) {
+                Text(o.value.map { Demo.person($0) ?? $0 }.joined(separator: ", ")).foregroundStyle(.secondary)
+            }
+        }
+        // Not in demo mode: it names repos and projects.
+        if !demoMode, !c.origins.isEmpty {
+            DisclosureGroup(L("Where these settings come from", "Woher diese Einstellungen kommen")) {
+                Text(c.origins.joined(separator: "\n")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            }
         }
     }
 
@@ -174,6 +210,8 @@ struct TeamSettings: View {
         guard let r = Self.ownerRepo(repo) else { return }
         Task {
             await run(["team", "add", r], show: true)
+            // The script adds it and says so when GitHub cannot read the repo: shown as an error, the typo stays editable.
+            if message?.contains("(HTTP 404)") == true { failed = true }
             if !failed { repo = "" }
         }
     }
@@ -182,6 +220,7 @@ struct TeamSettings: View {
         // A failed read keeps the last good config; the reason goes under the buttons.
         do {
             config = try await Tool.json(["config", "--json"], as: TeamConfig.self, timeout: 60)
+            readAt = Date()
             // A read error of earlier stays on screen otherwise (IDEEN-11 180).
             if readError { message = nil; failed = false; readError = false }
         } catch {

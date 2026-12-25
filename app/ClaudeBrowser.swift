@@ -315,6 +315,7 @@ struct ClaudeBrowserView: View {
                 guard let id = account(req), cleaner.signedIn(id) else { return ["ok": false, "error": "no signed-in account: \(want)"] }
                 made = await cleaner.runOne(id, test: test)
             } else { made = await cleaner.runAll(test: test) }
+            if !test && cleaner.cliFailed { return ["ok": false, "error": "pull requests could not be checked (gh); nothing was archived"] }
             let new = made.map { ["session": $0.session, "title": $0.title, "action": $0.action] }
             return Self.cleanupAnswer(new, problem: cleaner.prProblem)
         case "list":

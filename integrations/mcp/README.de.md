@@ -10,7 +10,7 @@ Standardmäßig liest er nur. Nichts hier schaltet Auto-Deploy wieder ein.
 
 ## Installieren
 
-Braucht Node 20 oder neuer und die `deploys`-CLI (sie kommt mit Deploy Center).
+Braucht Node 22 oder neuer und die `deploys`-CLI (sie kommt mit Deploy Center).
 
 ```bash
 cd integrations/mcp
@@ -160,6 +160,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | Der Weg eines Pull Requests: geöffnet, gemergt, live auf jedem Projekt, mit den Wartezeiten dazwischen. `pr` ist `owner/name#42` oder `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, aus dem Journal. |
 | `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Ist ein Commit oder Pull Request (`#42`) schon live, auf welchen Projekten und seit wann. |
+| `deploys_verify(project, path?)` | `deploys verify <p> --no-rollback --tries 3 --watch-timeout 60s` | Ist die Live-Seite nach einem Deploy gesund. Es rollt nie zurück. |
 | `deploys_wait(project, timeout_minutes?)` | `deploys watch <project> --json` | Folgt dem neuesten Deploy, bis er live, fehlgeschlagen oder abgebrochen ist, und antwortet einmal (höchstens 30 Minuten). Startet nichts. |
 | `deploys_follow(since_minutes?, timeout_minutes?)` | `deploys follow --json` | Folgt jedem Deploy, der in den letzten Minuten gestartet wurde (Standard 15), bis jeder live oder gescheitert ist, und antwortet einmal mit den Zahlen. Startet nichts. |
 | `deploys_health_paths(project?)` | `deploys health-paths --json` | Welche Health-Endpunkte (/health, /healthz, /api/health …) jede Produktionsseite beantwortet, und die Adresse für die Prüfung nach einem Deploy. Nur lesend. |
@@ -240,7 +241,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_prs()` | `deploys prs --json` | Deine offenen Pull Requests in allen Repos und was jeden blockiert. Nur lesend: nichts wird aufgelöst oder gemergt. |
 | `deploys_agents()` | `deploys agents --json` | Die Claude-Code-Subagents jedes Repos mit ihrem Stand und Agents, die in einem offenen PR warten. Nur lesend: Hinzufügen, Aktualisieren oder Entfernen ist `deploys agents … --yes`, die Entscheidung eines Menschen. |
 | `deploys_audit_list(days?, project?, by?)` | `deploys audit list --days N --json` | Wer hat was getan: das Journal dieses Macs, das Team-Journal und importierte iPhone-Audit-Logs in einer Liste, maskiert. Nur lesend. |
-| `deploys_approval_status(project)` | `deploys team ask <p> --json` | Was ein Produktions-Deploy nach dem Vier-Augen-Prinzip noch braucht: nötige und erteilte Freigaben, die Pull Requests, wer freigeben darf. Nur lesend: Freigeben ist ein Schritt eines Menschen auf GitHub. |
+| `deploys_approval_status(project)` | `deploys team ask <p> --no-journal --json` | Was ein Produktions-Deploy nach dem Vier-Augen-Prinzip noch braucht: nötige und erteilte Freigaben, die Pull Requests, wer freigeben darf. Nur lesend: Freigeben ist ein Schritt eines Menschen auf GitHub. |
 | `deploys_agent_runs(days?)` | `deploys agents runs --json` | Die auf diesem Mac aufgezeichneten Subagent-Läufe: je Lauf Repo, Agent, Modell, Tokens und geschätzte Kosten zu API-Listenpreisen, dazu die Summe je Agent. Nur lesend. |
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Zwei Projekte nebeneinander (Staging und Produktion): Plattform, Branch, Auto-Deploy, Live-Commit, Zustand, Alter und welche Zeilen sich unterscheiden. Nur lesend. |
 | `deploys_secrets(project)` | `deploys secrets <project> --json` | Hinzugefügte Zeilen in dem, was auf Live wartet, die wie ein Schlüssel oder Token aussehen: Datei und maskierte Zeile, nie das Secret. Exit 1 (gefunden) ist eine Antwort. Nur lesend. |

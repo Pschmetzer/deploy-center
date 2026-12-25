@@ -22,7 +22,7 @@ deploys journal export > journal.csv
 deploys journal export --since 2026-11-01 --project my-shop > my-shop.csv
 ```
 
-The CSV has the columns `at,platform,name,result,detail`. Text that a spreadsheet could read as a formula (starting with `=`, `+`, `-` or `@`) gets a `'` in front, so opening the file never runs anything.
+The CSV has the columns `time,platform,project,result,seconds,detail,note,sha,deploy_id,source,usd_estimate`; where the Mac writes decimals with a comma, the app separates the cells with `;` so that a spreadsheet opens it as it is. Text that a spreadsheet could read as a formula (starting with `=`, `+`, `-` or `@`) gets a `'` in front, so opening the file never runs anything.
 
 ## Back it up
 
@@ -63,7 +63,7 @@ deploys report --json          # for scripts; --csv is one line per project
 
 The report counts deploys and failures (with the rate), the build minutes (the measured seconds of builds that ran), the five slowest builds and the projects, each against the same span before. It adds what auto-deploy off saved: the estimate of `deploys ledger`, which asks GitHub and the hosts (`--no-savings` leaves it out).
 
-In the Mac app the same report is **View → Report …** (⌥⌘R): a week or a month, exported as CSV (one line per project) or PDF. It reads this Mac's journal and the savings ledger the app already keeps; nothing is sent anywhere.
+In the Mac app the same report is **View → Report …** (⌃⌘B): a week or a month, exported as CSV (one line per project) or PDF. It reads this Mac's journal and the savings ledger the app already keeps; nothing is sent anywhere.
 
 ## Reports on the iPhone
 

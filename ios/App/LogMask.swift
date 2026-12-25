@@ -125,10 +125,18 @@ enum LogMask {
 
     private static let errorWord = re(#"(?i)(\berror\b|\bfailed\b|\bfatal\b|\bexception\b|ERR!|\bexit(ed)? (with )?(status|code) [1-9])"#)
 
+    /// A line that is an error for sure; "error.js" or `console.error` are only words.
+    private static let clearError = re(#"(?i)((?<![\w.])(error|fatal):|\berror TS\d|ERR!|\bexit(ed)? (with )?(status|code) [1-9])"#)
+    /// What the excerpt goes by: the clear lines when the log has one, else any line that says error.
+    private static func errorRule(_ lines: [String]) -> NSRegularExpression? {
+        if let c = clearError, lines.contains(where: { has(c, $0) }) { return c }
+        return errorWord
+    }
+
     /// The part worth reading on a phone: from a little before the first error line to a little after it,
     /// or the last lines when no line says error. Cut from lines that are already masked.
     static func excerpt(_ masked: [String], before: Int = 15, after: Int = 40, tail: Int = 60) -> (lines: [String], errorAt: Int?) {
-        if let r = errorWord, let i = masked.firstIndex(where: { has(r, $0) }) {
+        if let r = errorRule(masked), let i = masked.firstIndex(where: { has(r, $0) }) {
             let lo = max(0, i - before), hi = min(masked.count, i + after + 1)
             return (Array(masked[lo..<hi]), i - lo)
         }
@@ -147,7 +155,7 @@ enum LogMask {
     }
 
     static func excerptDetail(_ masked: [String], before: Int = 15, after: Int = 40, tail: Int = 60, lastBefore: Int = 5, lastAfter: Int = 20) -> Excerpt {
-        guard let r = errorWord, let i = masked.firstIndex(where: { has(r, $0) }), let j = masked.lastIndex(where: { has(r, $0) }) else {
+        guard let r = errorRule(masked), let i = masked.firstIndex(where: { has(r, $0) }), let j = masked.lastIndex(where: { has(r, $0) }) else {
             return Excerpt(lines: Array(masked.suffix(tail)), errorAt: nil, fullErrorAt: nil, lastErrorAt: nil, fullLastErrorAt: nil)
         }
         let lo = max(0, i - before), hi = min(masked.count, i + after + 1)

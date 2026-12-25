@@ -61,7 +61,9 @@ ergänzt Face ID auf dem iPhone).
 Art. 9 Abs. 4 lit. e verlangt ein dokumentiertes IKT-Änderungsmanagement mit festgehaltenen Freigaben. Journal und
 Team-Journal halten fest, wer was wann deployt hat, mit welchen Freigaben oder welcher `--force`-Begründung;
 `deploys compliance evidence` legt den Zeitraum, die geltenden Regeln und eine reproduzierbare Stichprobe von
-Produktions-Deploys mit ihren Freigaben in einen Ordner, mit SHA-256-Prüfsummen. Art. 12 (Datensicherung) unterstützt
+Produktions-Deploys mit ihren Freigaben in einen Ordner, mit SHA-256-Prüfsummen. Mit `gh` liegen auch der Branch-Schutz jedes Repos zum Stichtag
+(`branch-protection.json`) und die Commits, die im Zeitraum eine Teamdatei geändert haben (`team-file-changes.json`),
+dabei. Art. 12 (Datensicherung) unterstützt
 `deploys journal backup`.
 
 ## BSI IT-Grundschutz

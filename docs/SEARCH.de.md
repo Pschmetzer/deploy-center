@@ -16,6 +16,7 @@ Operatoren stehen neben gewöhnlichen Wörtern. Alles, was kein Operator ist, wi
 | `is:waiting` | Projekte mit wartenden Commits |
 | `is:running` | Projekte, die gerade bauen oder deployen |
 | `is:stale` | Projekte, deren ältester wartender Commit älter ist als die Tage der Erinnerung in den Einstellungen (ohne Erinnerung 7) |
+| `age:>3d` | dasselbe mit eigener Anzahl Tage |
 | `is:migration` | wartende Projekte, deren Änderungen Datenbank-Migrationen berühren |
 | `is:pinned` | angeheftete Projekte |
 | `is:auto` | Projekte, die der Anbieter bei jedem Push deployt (Auto-Deploy an) |

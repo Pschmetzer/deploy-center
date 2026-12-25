@@ -4,6 +4,15 @@ import SwiftUI
 
 /// The person's own note about a project; repeated in the question before a deploy.
 /// Saved half a second after the last key and when the field is left (IDEEN-74 ui 248–260).
+/// "Observer" above the list while this iPhone only looks, as the Mac's footer says it.
+struct ObserverLine: View {
+    @AppStorage(Roles.localKey) private var local = ""
+    var body: some View {
+        let e = Roles.current(local: Roles.Role(rawValue: local))
+        if e.role == .viewer { Label(Roles.header(e), systemImage: "eye").font(.footnote).foregroundStyle(.secondary) }
+    }
+}
+
 struct NoteSection: View {
     let key: String
     @State private var text: String
@@ -65,6 +74,8 @@ struct NoteSection: View {
                 guard !Task.isCancelled else { return }
                 save()
             }
+            // The end is seen while typing, not cut off silently at saving.
+            .onChange(of: text) { _, t in if t.count > ProjectNotes.limit { text = String(t.prefix(ProjectNotes.limit)) } }
             .onChange(of: focused) { _, now in if !now { save() } }
             .onDisappear { save() }
             // A settings file read while the project is open brings its own notes: shown, not overwritten.

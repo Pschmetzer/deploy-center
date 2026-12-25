@@ -46,7 +46,7 @@ struct ClaudeStateContent: View {
         return w("resets \(f)", "neu ab \(f)")
     }
     private func line(_ a: DeploySnapshot.Today.ClaudeAccount) -> String {
-        var parts = [a.name]
+        var parts = [(a.active ? "● " : "") + a.name]
         if let p = a.weekPercent { parts.append("\(p) %") }
         if !a.ready { parts.append(w("full or signed out", "voll oder abgemeldet")) }
         if let r = reset(a.resetsAt) { parts.append(r) }
@@ -54,13 +54,17 @@ struct ClaudeStateContent: View {
     }
     private var sessionsLine: String {
         let s = today?.sessions
-        let waiting = s.map { String(($0.waiting ?? 0) + ($0.cloudWaiting ?? 0)) } ?? "–"
+        let waiting = s?.allWaiting.map(String.init) ?? "–"
         let running = s?.running.map(String.init) ?? "–"
-        return w("\(waiting) waiting · \(running) running", "\(waiting) warten · \(running) laufen")
+        return w("\(waiting) waiting", s?.allWaiting == 1 ? "\(waiting) wartet" : "\(waiting) warten") + " · "
+            + w("\(running) running", s?.running == 1 ? "\(running) läuft" : "\(running) laufen")
     }
 
     var body: some View {
-        let accounts = today?.claude ?? []
+        let all = today?.claude ?? []
+        // The account in use first: with several it must not be the one cut off.
+        let accounts = all.filter(\.active) + all.filter { !$0.active }
+        let shown = family == .systemSmall ? 2 : 4
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 4) {
                 Image(systemName: "sparkles").accessibilityHidden(true)
@@ -73,10 +77,11 @@ struct ClaudeStateContent: View {
                 Text(stale ? w("Out of date: open the app", "Veraltet: App öffnen") : w("No account reading yet. Open Deploy Center.", "Noch keine Kontowerte. Öffne Deploy Center."))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                ForEach(Array(accounts.prefix(family == .systemSmall ? 2 : 4).enumerated()), id: \.offset) { _, a in
+                ForEach(Array(accounts.prefix(shown).enumerated()), id: \.offset) { _, a in
                     Text(line(a)).font(.caption2).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.7)
                         .foregroundStyle(a.ready ? Color.primary : Color.red)
                 }
+                if accounts.count > shown { Text(w("+\(accounts.count - shown) more", "+\(accounts.count - shown) weitere")).font(.caption2).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)
             Label(sessionsLine, systemImage: "terminal").font(.caption2.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)

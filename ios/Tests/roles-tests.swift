@@ -174,6 +174,12 @@ func runRolesTests(fixtures: String) {
     let d = Roles.parse(fileData)
     check(d.problems.isEmpty && d.identities.count == 2 && d.roles.count == 3, "roles: the fixture's file reads without problems \(d.problems)")
     check(d.requireSignedCommits && d.allowedWebhookHosts == ["hooks.example.com"] && d.breakGlassTeams == ["@acme/oncall"], "roles: the other keys")
+    // docs/roles.json, three folders above the fixtures, is the table the CLI reads: the app's matrix says the same.
+    let shared = URL(fileURLWithPath: fixtures).appendingPathComponent("../../../docs/roles.json").standardized
+    let rows = (try? Data(contentsOf: shared)).flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }?["actions"] as? [[String: Any]] ?? []
+    check(rows.map { $0["action"] as? String ?? "" } == Roles.matrix.map(\.action), "roles: docs/roles.json lists the matrix's actions")
+    check(rows.allSatisfy { r in [Roles.Role.viewer, .deployer, .admin].allSatisfy { Roles.allowed(r["action"] as? String ?? "", $0) == r[$0.rawValue] as? Bool } },
+          "roles: docs/roles.json allows what the matrix allows")
     for c in cases {
         let login = c["login"] as? String ?? ""
         let teams = Set((c["teams"] as? [String]) ?? [])

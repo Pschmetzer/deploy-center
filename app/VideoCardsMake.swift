@@ -101,6 +101,7 @@ private struct VideoMakeSheet: View {
     @State private var projects: [(name: String, changelog: URL?)]?
     @State private var chosen = 0
     @State private var file: URL?
+    @State private var shots: [(name: String, key: String)] = []
     @State private var before = ""
     @State private var after = ""
     @State private var labels = (L("Before", "Vorher"), L("After", "Nachher"))
@@ -154,6 +155,21 @@ private struct VideoMakeSheet: View {
     }
 
     @ViewBuilder private var compare: some View {
+        // The app's own pictures of each site, for both sides at once.
+        if !shots.isEmpty {
+            Picker(L("Project", "Projekt"), selection: Binding(get: { shots.first { SiteShot.file($0.key, before: true).path == before }?.key ?? "" }, set: { k in
+                guard !k.isEmpty else { return }
+                before = SiteShot.file(k, before: true).path; after = SiteShot.file(k, before: false).path
+            })) {
+                Text(L("Own pictures or addresses", "Eigene Bilder oder Adressen")).tag("")
+                ForEach(shots, id: \.key) { Text(Demo.mask($0.name)).tag($0.key) }
+            }
+        }
+        Color.clear.frame(height: 0).task {
+            guard !Demo.on else { return }
+            shots = (Store.current?.allItems ?? []).map { (name: $0.name, key: Store.key($0)) }
+                .filter { SiteShot.exists($0.key, before: true) && SiteShot.exists($0.key, before: false) }
+        }
         side(L("First", "Erstes"), $before, $labels.0)
         side(L("Second", "Zweites"), $after, $labels.1)
         Text(L("A picture file or a public https address, which is opened once to take its picture.", "Eine Bilddatei oder eine öffentliche https-Adresse, die einmal geöffnet wird, um sie zu fotografieren."))

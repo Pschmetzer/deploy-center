@@ -31,11 +31,11 @@ struct SavingsWidgetView: View {
             switch family {
             case .accessoryInline: Label(all, systemImage: "leaf")
             case .accessoryCircular:
-                VStack { Image(systemName: "leaf"); Text(money(s.total ?? s.month, w)).font(.caption2).minimumScaleFactor(0.5) }
+                VStack { Image(systemName: "leaf").widgetAccentable(); Text(money(s.total ?? s.month, w)).font(.caption2).minimumScaleFactor(0.5) }
                     .accessibilityElement(children: .ignore).accessibilityLabel(all)
             default:
                 VStack(alignment: .leading) {
-                    Label(w("Saved", "Gespart"), systemImage: "leaf").font(.caption2)
+                    Label(w("Saved", "Gespart"), systemImage: "leaf").font(.caption2).widgetAccentable()
                     Text(sum).font(.title2.bold()).minimumScaleFactor(0.6).privacySensitive()
                     Text(since).font(.caption2)
                 }

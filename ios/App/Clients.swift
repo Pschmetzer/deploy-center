@@ -1,6 +1,7 @@
 // Deploy Center for iPhone — The three REST APIs, called directly with the person's own tokens.
 // The calls follow the `deploys` CLI of the Mac app, so both decide "waiting" the same way.
 
+import CryptoKit
 import Foundation
 
 typealias JSON = [String: Any]
@@ -169,8 +170,13 @@ struct HTTP {
         try await send(method, path, body: body).json
     }
 
+    /// An id, repository or commit from an API answer goes into paths: none may step out of its segment ("..", "#").
+    static func safePath(_ path: String) -> Bool {
+        !path.contains("#") && !path.prefix(while: { $0 != "?" }).split(separator: "/").contains { $0 == ".." || $0 == "." }
+    }
+
     func send(_ method: String, _ path: String, body: Any? = nil) async throws -> (json: Any, response: HTTPURLResponse?) {
-        guard let url = URL(string: base + path) else { throw APIError(status: 0, message: L("Bad URL.", "Ungültige URL.")) }
+        guard Self.safePath(path), let url = URL(string: base + path) else { throw APIError(status: 0, message: L("Bad URL.", "Ungültige URL.")) }
         var r = URLRequest(url: url, timeoutInterval: Self.timeout)
         r.httpMethod = method
         // No header at all without a token: GitHub answers an empty "Bearer " with 401.
@@ -213,6 +219,7 @@ struct HTTP {
                 throw APIError(status: 0, message: NetGuard.captiveText)
             }
             if let http, let h = url.host { KeyHealth.note(host: h) { http.value(forHTTPHeaderField: $0) } }
+            ServerClock.note(http?.value(forHTTPHeaderField: "Date"))
             var code = http?.statusCode ?? 0
             var data = fresh
             // Unchanged since the last read: the answer kept in memory.
@@ -287,7 +294,10 @@ final class ETags: @unchecked Sendable {
     private let byteLimit = 4_000_000
     private var bytes = 0
 
-    func key(_ url: URL, _ token: String) -> String { String(token.hashValue) + " " + url.absoluteString }
+    /// Two tokens never share an entry, and the token itself is not part of the key: a piece of its SHA-256.
+    func key(_ url: URL, _ token: String) -> String {
+        SHA256.hex(token).prefix(16) + " " + url.absoluteString
+    }
     func get(_ k: String) -> (etag: String, data: Data)? { lock.lock(); defer { lock.unlock() }; return items[k] }
     func set(_ k: String, etag: String, data: Data) {
         lock.lock(); defer { lock.unlock() }
@@ -331,8 +341,8 @@ func firstLine(_ s: String?) -> String? { s.map { TextSafety.clean(String($0.spl
 enum RepoRef {
     static func parse(_ s: String) -> (github: String?, otherHost: String?) {
         var t = s.trimmingCharacters(in: .whitespaces)
-        if t.hasSuffix(".git") { t.removeLast(4) }
         if t.hasSuffix("/") { t.removeLast() }
+        if t.hasSuffix(".git") { t.removeLast(4) }
         // user@host:owner/name (scp style), or scheme://[user[:password]@]host[:port]/owner/name
         let scheme = t.range(of: "://")
         let scp = scheme == nil && t.contains("@") && t.contains(":")
@@ -399,9 +409,11 @@ struct DeployRecord: Identifiable, Equatable, Codable {
     var sha: String? = nil
     var title: String? = nil
     /// What is live now: not offered as "make live again".
-    var current = false
+    @DefaultFalse var current = false
     /// Who started it (Vercel's user name; Render does not say).
     var creator: String? = nil
+    /// Vercel: the dashboard page of this one deploy.
+    var inspector: String? = nil
     var failed: Bool { PhoneProject.failedStates.contains(state.lowercased()) && state.lowercased() != "canceled" }
     var wasLive: Bool { ["ready", "live", "deactivated"].contains(state.lowercased()) }
     /// When production last worked, from a production history (requireRollbackPlan).

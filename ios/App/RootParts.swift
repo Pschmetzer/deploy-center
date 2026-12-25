@@ -65,7 +65,8 @@ final class WindowRef {
 struct PrivacyCovers: ViewModifier {
     @ObservedObject var store: PhoneStore
     @Environment(\.scenePhase) private var phase
-    @State private var captured = UIScreen.main.isCaptured
+    /// What the scenes say at start; the window probe below keeps it current for this window.
+    @State private var captured = UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.traitCollection.sceneCaptureState == .active }
 
     private var lockShown: Bool {
         // Not while Face ID asks: its sheet makes the app inactive too, and the cover would flicker over the question (IDEEN-12 C8).
@@ -90,6 +91,8 @@ struct PrivacyCovers: ViewModifier {
             }
             .background(WindowProbe { w, c in
                 TouchSeen.install(on: w) { [weak s = store] in s?.lastTouch = Date() }
+                // Stage Manager: a window smaller than this cuts the list off.
+                w?.windowScene?.sizeRestrictions?.minimumSize = CGSize(width: 320, height: 480)
                 if captured != c { captured = c; if !c { store.showWhileCaptured = false } }
             }.allowsHitTesting(false))
             // The lock comes back after a time without a touch while the app is in front (IDEEN-74 F451, F452).

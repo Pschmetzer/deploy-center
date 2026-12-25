@@ -92,13 +92,14 @@ plinks_one() {
   [ -n "$pl" ] && [ -n "$nm" ] || return 0
   declare -F "${pl}_cli_previews" >/dev/null || return 0
   prev="$("$SELF" "$pl" previews "$nm" 2>/dev/null)" || prev=""
-  jq -e 'type == "array"' <<<"$prev" >/dev/null 2>&1 || { echo "Could not read the previews of $pl:$nm." >&2; return 0; }
+  jq -e 'type == "array"' <<<"$prev" >/dev/null 2>&1 || { echo "Could not read the previews of $pl:$nm." >&2
+    [ -z "${PLINKS_UNREADABLE:-}" ] || echo "$pl:$nm" >>"$PLINKS_UNREADABLE"; return 0; }
   jq -c --arg p "$pl" --arg n "$nm" --argjson all "$PLINKS_ALL" '{platform:$p, name:$n, repo:(first($all[] | select(.platform == $p and .name == $n) | .repo) // null), previews:.}' <<<"$prev"
 }
 
 x_preview_links_main() {
-  local pr="" br="" repo="" all=0 md=0 only=() ps rows list what usage
-  usage="Usage: deploys preview-links [--pr <n>|<owner/name>#<n> | --branch <b>] [--repo <owner/name>] [--all] [--project <p>]... [--markdown] [--json]"
+  local pr="" br="" repo="" all=0 md=0 only=() ps rows list what usage count=0 PLINKS_UNREADABLE=""
+  usage="Usage: deploys preview-links [--pr <n>|<owner/name>#<n> | --branch <b>] [--repo <owner/name>] [--all] [--project <p>]... [--markdown] [--json [--count-unreadable]]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --pr) pr="${2:-}"; case "$pr" in */*\#*) repo="${pr%%#*}"; pr="${pr##*#}" ;; esac; pr="${pr#\#}"
@@ -107,6 +108,7 @@ x_preview_links_main() {
       --branch) br="${2:-}"; case "$br" in ''|-*|*[!A-Za-z0-9._/-]*) die_usage "--branch takes a branch name" ;; esac; shift ;;
       --all) all=1 ;;
       --markdown|--md) md=1 ;;
+      --count-unreadable) count=1 ;;
       --project|-p) [ -n "${2:-}" ] || die_usage "--project takes a project name"; only+=("$2"); shift ;;
       -h|--help) echo "$usage"; return 0 ;;
       *) die_usage "Unknown option $1. $usage" ;;
@@ -119,11 +121,18 @@ x_preview_links_main() {
     [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die_usage "--repo takes owner/name"
     ps="$(jq -c --arg r "$repo" 'map(select(.repo // "" | ascii_downcase == ($r | ascii_downcase)))' <<<"$ps")"
   fi
+  [ "$count" = 0 ] || PLINKS_UNREADABLE="$(mktemp)" || PLINKS_UNREADABLE=""
   rows="$(plinks_rows "$ps")"
   list="$(plinks_from "$rows" "$pr" "$br" "$all")"
   if [ -n "$pr" ] && [ -z "$repo" ] && [ "$(jq 'map(.repo // "" | ascii_downcase) | unique | length' <<<"$list")" -gt 1 ]; then
     die_usage "Pull request #$pr has previews from several repos ($(jq -r 'map(.repo // "a project without a repo") | unique | join(", ")' <<<"$list")): which one? Give --repo owner/name or owner/name#$pr."
   fi
+  # --json alone stays the plain list (the MCP server reads it); --count-unreadable wraps it for the app.
+  if [ "$count" = 1 ] && [ "${json:-0}" = 1 ]; then
+    count=0; [ -z "$PLINKS_UNREADABLE" ] || { count="$(grep -c . "$PLINKS_UNREADABLE")"; rm -f "$PLINKS_UNREADABLE"; }
+    jq -c --argjson n "${count:-0}" '{links: ., unreadable: $n}' <<<"$list"; return 0
+  fi
+  [ -z "$PLINKS_UNREADABLE" ] || rm -f "$PLINKS_UNREADABLE"
   if [ "${json:-0}" = 1 ]; then echo "$list"; return 0; fi
   if [ -n "$pr" ]; then what="of PR #$pr"; elif [ -n "$br" ]; then what="of branch $br"; else what="ready"; fi
   plinks_print "$list" "$md" "$what"

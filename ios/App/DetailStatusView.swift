@@ -52,6 +52,14 @@ struct DetailStatusSection: View {
                 rolling = nil
                 rolling = await store.rollingRelease(p)
             }
+            // A new deploy or a new state: the cache rarely holds it yet, so the host's history is read again.
+            .onChange(of: "\(p.liveId ?? "") \(p.latestState ?? "")") {
+                Task {
+                    guard let r = await store.history(p, quiet: true) else { return }
+                    records = r
+                    typical = BuildTime.typical(r)
+                }
+            }
             if let rolling { rollingRows(rolling, p) }
             LabeledContent(L("Platform", "Plattform")) {
                 iconText(DetailStatus.platformText(p.provider, kind: p.kind), DetailStatus.platformSymbol(p.provider))
@@ -87,7 +95,7 @@ struct DetailStatusSection: View {
                     if let b = rb.branch { LabeledContent("Branch", value: b) }
                 }
             }
-            if let h = p.otherHost { LabeledContent(L("Host", "Host"), value: L("on \(h): commits are not read (GitHub only)", "auf \(h): Commits werden nicht gelesen (nur GitHub)")) }
+            if let h = p.otherHost { LabeledContent(L("Git host", "Git-Host"), value: L("on \(h): commits are not read (GitHub only)", "auf \(h): Commits werden nicht gelesen (nur GitHub)")) }
             if let d = p.shownDomain {
                 let u = DetailStatus.domainURL(d), more = p.shownMoreDomains
                 LabeledContent(L("Domain", "Domain")) {
@@ -105,6 +113,9 @@ struct DetailStatusSection: View {
                     ForEach(more, id: \.self) { m in
                         if let u = DetailStatus.domainURL(m) { Link(destination: u) { Label(m, systemImage: "globe") } }
                     }
+                }
+                if !store.ignoreLink, let note = (store.demo ? DemoData.feed() : store.feed).flatMap({ FeedWords.domainNote($0, domains: [d] + more) }) {
+                    Label(note, systemImage: "exclamationmark.shield").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             if let n = p.openPRs {
@@ -127,7 +138,9 @@ struct DetailStatusSection: View {
                 } else { row }
             }
             // One clock for the times, so they move together.
-            let finished = p.building || p.failed ? nil : DetailCommits.lastFinished(records)
+            // Not from a history older than the newest attempt: it would name the build before.
+            let stale = p.latestAt.map { at in !records.contains { ($0.at ?? .distantPast) >= at.addingTimeInterval(-1) } } ?? false
+            let finished = p.building || p.failed || stale ? nil : DetailCommits.lastFinished(records)
             if (p.oldestPendingAt != nil && p.changed) || p.liveAt != nil || ((p.building || p.failed) && p.latestAt != nil) || finished != nil {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     if let d = p.oldestPendingAt, p.changed {
@@ -158,6 +171,10 @@ struct DetailStatusSection: View {
             } else {
                 LabeledContent(L("Notifications", "Mitteilungen"), value: L("off (see Settings)", "aus (siehe Einstellungen)"))
             }
+            // Who started the deploy that is live, when the host says so (from the history read here).
+            if !NameMask.on, let by = HistoryCache.load(p.key)?.first(where: { $0.current })?.creator {
+                LabeledContent(L("Last deployed by", "Zuletzt deployt von"), value: PrivacyMode.shownAuthor(by))
+            }
             // Hide and mute for a while, as in the list (B484): it leaves the waiting list, widgets and notes until then.
             Menu {
                 ForEach(SnoozeLength.available(), id: \.self) { l in
@@ -168,7 +185,12 @@ struct DetailStatusSection: View {
                 }
             } label: {
                 LabeledContent(L("Hide and mute", "Ausblenden und stumm")) {
-                    Text(hiddenUntil.map { L("until \($0.formatted(date: .omitted, time: .shortened))", "bis \($0.formatted(date: .omitted, time: .shortened))") } ?? L("off", "aus"))
+                    // Not today: with weekday and date, or a week's hiding reads like a few hours.
+                    Text(hiddenUntil.map { end in
+                        let time = Date.FormatStyle(date: .omitted, time: .shortened)
+                        let when = end.formatted((Calendar.current.isDateInToday(end) ? time : time.weekday(.abbreviated).day().month()).locale(appLocale))
+                        return L("until \(when)", "bis \(when)")
+                    } ?? L("off", "aus"))
                 }
             }
             .sensoryFeedback(.selection, trigger: hiddenUntil)
@@ -190,6 +212,9 @@ struct DetailStatusSection: View {
                 // The same help as under a failed build's log (B490).
                 if let h = FailureHint.hint(for: e), let u = FailureHint.url(for: h, german: appIsGerman) {
                     Link(L("Open the troubleshooting guide", "Fehlerhilfe öffnen"), destination: u).font(.footnote)
+                }
+                if p.githubKeyRejected == true {
+                    Button(L("Set the GitHub token …", "GitHub-Token einrichten …")) { store.openPage = AppPage.keys }.font(.footnote)
                 }
                 Button(L("Try again", "Erneut versuchen")) { Task { await store.refreshByHand() } }.font(.footnote)
             }

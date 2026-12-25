@@ -61,10 +61,28 @@ extension ReliefCenter {
             a.runModal(); return
         }
         a.messageText = L("End of day", "Feierabend")
-        a.informativeText = list.map { "• \($0.action.title.replacingOccurrences(of: " …", with: "")): \(Demo.mask($0.name)) – \($0.detail), \(PerfText.gb($0.mb))" }.joined(separator: "\n")
+        a.informativeText = L("Untick what you still need.", "Was du noch brauchst, abwählen.")
+        // One checkbox per line, all ticked: only those are closed.
+        let boxes = list.map { s -> NSButton in
+            let b = NSButton(checkboxWithTitle: "\(s.action.title.replacingOccurrences(of: " …", with: "")): \(Demo.mask(s.name)) – \(s.detail), \(PerfText.gb(s.mb))", target: nil, action: nil)
+            b.state = .on
+            return b
+        }
+        let stack = NSStackView(views: boxes)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: min(stack.frame.width + 20, 520), height: min(stack.frame.height, 320)))
+        scroll.documentView = stack
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        stack.scroll(NSPoint(x: 0, y: stack.frame.height))
+        a.accessoryView = scroll
         a.addButton(withTitle: L("Cancel", "Abbrechen"))
         a.addButton(withTitle: L("Close these", "Diese schließen"))
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        await measured { for s in list { await perform(s, s.action) } }
+        let chosen = zip(list, boxes).filter { $0.1.state == .on }.map(\.0)
+        guard !chosen.isEmpty else { return }
+        await measured { for s in chosen { await perform(s, s.action) } }
     }
 }

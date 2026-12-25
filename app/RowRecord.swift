@@ -33,7 +33,8 @@ struct RowRecord: Equatable {
     /// One record per "platform/name", from the journal list (any order).
     nonisolated static func table(_ list: [JournalEntry], window: Int = 10) -> [String: RowRecord] {
         var by: [String: [JournalEntry]] = [:]
-        for e in list where e.result == "live" || e.result == "failed" { by["\(e.platform)/\(e.name)", default: []].append(e) }
+        // "forced": went live with a reason given for a closed window, so a success like "live".
+        for e in list where ["live", "forced", "failed"].contains(e.result) { by["\(e.platform)/\(e.name)", default: []].append(e) }
         return by.mapValues { es in
             let s = es.sorted { $0.at < $1.at }
             let w = s.suffix(window)
@@ -44,7 +45,7 @@ struct RowRecord: Equatable {
                               redSince: first?.at, redSha: first?.sha, redCount: streak.count)
             if s.count >= 2 {
                 let last = s[s.count - 1], before = s[s.count - 2]
-                r.afterFailure = last.result == "live" && before.result == "failed"
+                r.afterFailure = last.result != "failed" && before.result == "failed"
                 r.gapDays = Int(last.at.timeIntervalSince(before.at) / 86_400)
             }
             return r

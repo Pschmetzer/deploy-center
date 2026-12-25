@@ -87,7 +87,7 @@ if [ "$typecheck" = 0 ] && [ -f integrations/mcp/server.mjs ] && { [ "$install" 
     echo "build.sh: installing the MCP server's packages ($MCP_STAGE) ..." >&2
     rm -rf "$MCP_STAGE"; mkdir -p "$MCP_STAGE"
     cp integrations/mcp/package.json integrations/mcp/package-lock.json "$MCP_STAGE/"
-    if command -v npm >/dev/null && (cd "$MCP_STAGE" && npm ci --omit=dev --no-audit --no-fund >&2); then
+    if command -v npm >/dev/null && (cd "$MCP_STAGE" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >&2); then
       echo "$want_mcp" > "$MCP_STAGE/.hash"
     else
       rm -rf "$MCP_STAGE"
@@ -250,6 +250,8 @@ copy_tracked providers
 mkdir -p "$BUILD/Contents/Resources/app" && cp app/ShortcutSheet.swift "$BUILD/Contents/Resources/app/"
 # Team mode (lib/team.sh) and GitLab support (lib/githost.sh) are sourced by the script from next to it.
 copy_tracked lib
+# The role table `deploys identity` reads.
+mkdir -p "$BUILD/Contents/Resources/docs" && cp docs/roles.json "$BUILD/Contents/Resources/docs/"
 # `deploys hooks install` copies this hook from next to the script, as in the CLI tarball.
 mkdir -p "$BUILD/Contents/Resources/integrations/hooks" && cp integrations/hooks/pre-push "$BUILD/Contents/Resources/integrations/hooks/"
 # `deploys notify` posts through the shared webhook code (format by host, cut and escaped text), found next to the script.

@@ -65,7 +65,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // "Cancel" on the Live Activity: the same path as the app's button, with its Face ID question.
         CancelBuildIntent.handler = { key in await PhoneStore.shared.cancelFromActivity(key) }
         DismissActivityIntent.handler = { LiveDeploy.end(activityID: $0) }
+        OpenLogIntent.handler = { PhoneStore.shared.logKey = $0 }
         ReloadListIntent.handler = { await Background.run() }
+        // Notes that cannot come in the background: said once at the start, not only deep in Settings.
+        if UserDefaults.standard.bool(forKey: "notify"),
+           let cause = SettingsLogic.backgroundCause(refreshAvailable: application.backgroundRefreshStatus == .available,
+                                                     lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled) {
+            store.say(SettingsLogic.backgroundText(cause))
+        }
         return true
     }
 
@@ -98,12 +105,23 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let id = response.notification.request.identifier
         // Seen: the history's unread count agrees with what was read (IDEEN-74 ui 1581).
         await MainActor.run { var box = NoteInbox.load(); box.markRead(noteIdentifier: id, project: key); box.save() }
-        if response.actionIdentifier == Notes.settingsAction { await MainActor.run { store.openPage = AppPage.keys }; return }
+        if response.actionIdentifier == Notes.seenAction { return }   // marked as read above
+        if response.actionIdentifier == Notes.settingsAction {await MainActor.run { store.openPage = AppPage.keys }; return }
         if response.actionIdentifier == Notes.muteAction { Notes.muteToday(); return }
         if response.actionIdentifier == Notes.muteHourAction { Notes.muteHour(); return }
         if response.actionIdentifier == Notes.muteProjectAction { if let key { Notes.muteProject(key) }; return }
         if response.actionIdentifier == Notes.logAction, let key {
             await MainActor.run { store.logKey = key }
+            return
+        }
+        // The project's own https page; without one (or before the list is read) the project opens instead.
+        if response.actionIdentifier == Notes.siteAction, let key {
+            await MainActor.run {
+                if let d = store.projects.first(where: { $0.key == key })?.domain,
+                   let u = URL(string: d.contains("://") ? d : "https://" + d), case .open = SafeLink.verdict(u, known: [d]) {
+                    UIApplication.shared.open(u)
+                } else { store.openKey = key }
+            }
             return
         }
         // Only opens the rollback question; its button and Face ID start it.
@@ -239,18 +257,13 @@ enum Background {
         UserDefaults.standard.set(Date(), forKey: lastRunKey)
         // Nothing seen yet (first run, or the file is gone): nothing counts as new, no flood of notes.
         let before = readLast()
-        let complete = await withTaskGroup(of: Bool?.self) { g in
-            g.addTask { await store.reload(inBackground: true) }
-            g.addTask { try? await Task.sleep(for: budget); return nil }
-            let first = await g.next() ?? nil
-            g.cancelAll()
-            return first ?? false
-        }
+        let complete = await withBudget(budget) { await store.reload(inBackground: true) } ?? false
         guard !Task.isCancelled else { return }
         // An expired or revoked key makes every run fail quietly: say it, once a day.
         if store.keyRefused { await notifyRefusedKey(by: store.refusedBy) }
         // The keys work again: a new refusal on the same day is told again (IDEEN-74 ui 1591).
         else if complete { UserDefaults.standard.removeObject(forKey: refusedKey) }
+        await notifyKeyExpiry()
         guard complete else { return }
         if let before { await store.notifyChanges(from: before) }
         schedule()      // again, now that it is known whether a build runs
@@ -260,12 +273,27 @@ enum Background {
     static let lastRunKey = "backgroundLastRun"
     static var lastRun: Date? { UserDefaults.standard.object(forKey: lastRunKey) as? Date }
 
+    /// A token whose end the host has said: one note at 14, 7 and 1 days and one when it is over.
+    @MainActor private static func notifyKeyExpiry(now: Date = Date()) async {
+        for (host, name) in [("api.github.com", "GitHub"), ("api.vercel.com", "Vercel")] {
+            guard let end = KeyHealth.expires(host: host), let step = KeyPolicy.warnStep(end, now: now) else { continue }
+            let key = "keyExpiryNoted." + host
+            // What was told: [end of the token, step]. Another end is another token.
+            let told = UserDefaults.standard.array(forKey: key) as? [Double] ?? []
+            let last = told.count == 2 && told[0] == end.timeIntervalSince1970 ? Int(told[1]) : nil
+            guard KeyPolicy.shouldNotify(step: step, lastNotified: last) else { continue }
+            UserDefaults.standard.set([end.timeIntervalSince1970, Double(step)], forKey: key)
+            await Notes.post(L("The \(name) token \(KeyHealth.expiryLine(end, now: now)).", "Das \(name)-Token \(KeyHealth.expiryLine(end, now: now))."),
+                             project: nil, id: AppPage.keyNote + "." + name, category: Notes.keyCategory)
+        }
+    }
+
     private static let refusedKey = "keyRefusedNotedOn"
-    /// One note a day that a provider refused the key; it names no project.
+    /// One note that a provider refused the key, not one per fetch or day; it is told again after the keys worked. It
+    /// names no project.
     @MainActor private static func notifyRefusedKey(by hosts: [String], now: Date = Date()) async {
-        let day = Calendar.current.startOfDay(for: now)
-        if let last = UserDefaults.standard.object(forKey: refusedKey) as? Date, last >= day { return }
-        UserDefaults.standard.set(day, forKey: refusedKey)
+        guard UserDefaults.standard.object(forKey: refusedKey) == nil else { return }
+        UserDefaults.standard.set(now, forKey: refusedKey)
         // Which key to renew: the host is named, no project (IDEEN-74 ui 1592). The note's button opens the key settings (IDEEN-74 ui 1593).
         await Notes.post(QuickWords.refused(by: hosts), project: nil, id: AppPage.keyNote, category: Notes.keyCategory)
     }
@@ -290,10 +318,7 @@ enum Background {
     }
     /// The age of a list: its oldest provider (the file's date for a list written before providers had their own time).
     static func listAge(_ projects: [PhoneProject], fileDate: Date) -> Date {
-        let times = providerTimes
-        let used = Set(projects.map { $0.provider.rawValue })
-        let known = used.compactMap { times[$0] }
-        return known.count == used.count ? (known.min() ?? fileDate) : min(fileDate, known.min() ?? fileDate)
+        ListAge.of(projects, times: providerTimes, fileDate: fileDate)
     }
     /// The last list with the time it was read: for the list at launch, Siri and Spotlight.
     static func loadLast() -> (projects: [PhoneProject], at: Date)? {
@@ -305,7 +330,12 @@ enum Background {
     static func writeLast(_ projects: [PhoneProject]) {
         // Application Support does not exist in a fresh sandbox.
         try? FileManager.default.createDirectory(at: lastURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(projects).write(to: lastURL, options: [.atomic, FileProtect.option()])
+        let kept: [PhoneProject] = HistoryCache.keepsTitles ? projects : projects.map { (p: PhoneProject) -> PhoneProject in
+            var x = p
+            x.liveMsg = nil; x.headMsg = nil; x.pendingTitles = nil; x.pendingInfo = nil
+            return x
+        }
+        try? JSONEncoder().encode(kept).write(to: lastURL, options: [.atomic, FileProtect.option()])
         // Project names, domains and commit titles: not for iCloud or a device backup.
         var url = lastURL, v = URLResourceValues(); v.isExcludedFromBackup = true
         try? url.setResourceValues(v)

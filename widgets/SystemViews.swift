@@ -24,6 +24,8 @@ struct SmallView: View {
                     .lineLimit(1).minimumScaleFactor(0.7)
                 if snap.notListed {
                     Text(w.notListed).font(.caption2).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.7)
+                } else if let end = snap.freezeUntil, end > date {
+                    FreezeLine(end: end)
                 } else { StatusLine(snap: snap) }
             }
         }
@@ -39,6 +41,15 @@ struct ListView: View {
     let date: Date
     let rows: Int
     @Environment(\.words) private var w
+    /// "12 projects up to date · last live 2 hours ago" (the iPhone writes both); nil when neither is known.
+    private var upToDateLine: String? {
+        var parts: [String] = []
+        if let n = snap.upToDate, n > 0 { parts.append(w.n(n, ("project up to date", "Projekt aktuell"), ("projects up to date", "Projekte aktuell"))) }
+        if let at = snap.liveAt, at < date {
+            parts.append(w("last live ", "zuletzt live ") + at.formatted(Date.RelativeFormatStyle(presentation: .numeric, unitsStyle: .abbreviated, locale: w.locale)))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
     @ScaledMetric(relativeTo: .caption) private var columnWidth = 104.0
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -52,6 +63,11 @@ struct ListView: View {
                     Text(snap.waitingPRs == 1 ? w("PR waiting", "PR wartet") : w("PRs waiting", "PRs warten")).font(.caption.weight(.medium))
                         .lineLimit(1).minimumScaleFactor(0.7)
                     Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                if let end = snap.freezeUntil, end > date { FreezeLine(end: end) }
+                if let usd = snap.weekUsd, rows <= 3 {
+                    Text(w("Builds 7 days: \(money(usd, w))", "Builds 7 Tage: \(money(usd, w))")).font(.caption2).foregroundStyle(.secondary)
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 if let s = snap.saving, s.after < s.before {
@@ -72,6 +88,10 @@ struct ListView: View {
                          : snap.failed > 0 ? w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
                          : snap.failureLine(stale: snap.isStale(at: date)))
                         .font(.callout).foregroundStyle(.secondary)
+                    // All done: how many are up to date and when something last went live, as far as known.
+                    if snap.onlyFailed != true, !snap.notListed, snap.unknownCount == 0, !snap.isStale(at: date), let good = upToDateLine {
+                        Text(good).font(.caption2).foregroundStyle(.secondary)
+                    }
                     // Old data (iPhone only, see isStale): the app reads the list again, in the background where its keys
                     // may be read there, else in front.
                     #if os(iOS)
@@ -143,7 +163,7 @@ struct ProjectRow: View {
             Image(systemName: icon).foregroundStyle(tint).font(.caption).frame(width: iconWidth).widgetAccentable().accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 // Names and commit lines are hidden on a locked device's lock screen; the counts are not.
-                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
+                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive().nightPrivate()
                 detailText.font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
         }
@@ -154,6 +174,10 @@ struct ProjectRow: View {
     private var detailText: Text {
         if p.status == .building, let s = p.since, s <= Date(), Date().timeIntervalSince(s) < 6 * 3600 {
             return Text(detail + " · ") + Text(s, style: .timer)
+        }
+        // How long the oldest commit has waited, first so that a narrow row does not cut it off.
+        if p.status == .waiting, let s = p.since, s <= Date() {
+            return Text(w("for ", "seit ")) + Text(s, style: .relative) + Text(" · " + detail)
         }
         return Text(detail)
     }
@@ -194,7 +218,7 @@ struct AccessoryView: View {
                 ZStack {
                     AccessoryWidgetBackground()
                     VStack(spacing: 0) {
-                        Image(systemName: stale ? "clock.badge.exclamationmark" : worst(s)).font(.caption2)
+                        Image(systemName: stale ? "clock.badge.exclamationmark" : worst(s)).font(.caption2).widgetAccentable()
                         Text("\(s.waitingPRs)").font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
                     }
                 }
@@ -212,7 +236,10 @@ struct AccessoryView: View {
                          + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : ""))
                         .font(.caption)
                     // With a failure: the one that has been red longest, and since when. The name stays private on a locked device.
-                    if !stale, let f = s.projects.filter({ $0.status == .failed }).min(by: { ($0.since ?? .distantFuture) < ($1.since ?? .distantFuture) }) {
+                    // A policy that hides details leaves only the numbers above.
+                    if s.widgetPolicy?.redacted == true {
+                        EmptyView()
+                    } else if !stale, let f = s.projects.filter({ $0.status == .failed }).min(by: { ($0.since ?? .distantFuture) < ($1.since ?? .distantFuture) }) {
                         Group {
                             if let since = f.since { Text("\(f.name) · \(w("since", "seit")) ") + Text(since, style: .relative) } else { Text(f.name) }
                         }

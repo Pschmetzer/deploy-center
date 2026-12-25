@@ -165,7 +165,7 @@ fly_json() {
 }
 
 # Fly has no push-build to switch off: an app deploys when `fly deploy` runs.
-fly_off() { die "Fly.io cannot turn auto-deploy off: Fly builds only when you run \`fly deploy\` or your CI does"; }
+fly_off() { die "Fly.io cannot turn auto-deploy off: change the workflow that runs \`fly deploy\`, or turn auto-deploy off in the app's deployment settings in the dashboard"; }
 fly_cancel() { die "Fly.io cannot cancel a restart from here"; }
 fly_rollback() { die "Fly.io cannot roll back from here: use \`fly releases\` and \`fly deploy --image <earlier image>\`"; }
 fly_logs() { die "Fly.io cannot show logs from here: use \`fly logs -a $1\`"; }

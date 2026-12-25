@@ -13,6 +13,7 @@ short version and has to link X.md in its first ten lines, so a reader knows the
 Exits 1 and lists each problem. Standard library only.
 """
 import glob
+import json
 import os
 import re
 import sys
@@ -99,12 +100,30 @@ def check_short_docs(problems):
 
 args = sys.argv[1:]
 show_unparsed = "--unparsed" in args
+def check_phone_intents(problems):
+    """Every title and description of an iPhone action or widget setting has a German entry in the catalog of each
+    target that compiles it (ios/Common is compiled into both; widgets do not see the app's catalog)."""
+    for catalog, dirs in (("ios/App/Localizable.xcstrings", ("ios/App", "ios/Common")),
+                          ("widgets/Localizable.xcstrings", ("widgets", "ios/Common"))):
+        path = os.path.join(ROOT, catalog)
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            known = json.load(f)["strings"]
+        src = "".join(open(p, encoding="utf-8").read() for d in dirs for p in sorted(glob.glob(os.path.join(ROOT, d, "*.swift"))))
+        wanted = re.findall(r'(?:static (?:let|var) title: LocalizedStringResource = |IntentDescription\(|@Parameter\(title: )"([^"\\]+)"', src)
+        for w in dict.fromkeys(wanted):
+            if w not in ("Mac", "Deploy Center") and w not in known:
+                problems.append(f"{catalog}: no German entry for \"{w}\"")
+
+
 args = [a for a in args if a != "--unparsed"]
 files = args or sorted(sum((glob.glob(os.path.join(ROOT, d, "*.swift")) for d in ("app", "shared", "widgets", "ios/App")), []))
 problems, unparsed = [], []
 pairs_n = sum(check(f, problems, unparsed) for f in files)
 if not args:
     check_intents(problems)
+    check_phone_intents(problems)
     check_short_docs(problems)
 for p in problems:
     print(p)
