@@ -161,5 +161,9 @@ expect "pages: a cursor with a space is refused" "$(NFCUR='a b' northflank_pages
 )"
 printf '%s\n' "$res"; fails=$((fails + $(printf '%s\n' "$res" | grep -c '^FAIL')))
 
+expect "json: a custom domain first, else the code.run address; no public web port, no address" \
+  "$(northflank_json 2>/dev/null | jq -c 'map({(.name): .url}) | add | [.alpha, .beta, .gamma]')" '["https://app.example.com","https://p01--beta--demo--abc.code.run",null]'
+expect "json: ports that cannot be read say so" \
+  "$(northflank_json 2>/dev/null | jq -c '.[] | select(.name == "delta") | [.url, .fetchWarn]')" '[null,"public domains could not be read"]'
 echo
 [ "$fails" = 0 ] && echo "All Northflank tests passed." || { echo "$fails failed."; exit 1; }

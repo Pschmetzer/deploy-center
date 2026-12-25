@@ -9,4 +9,7 @@ func suite_vulns() {
     expect("vulns: counts", VulnsReport.counts(r!.repos[0].counts), L("1 critical, 2 high", "1 kritisch, 2 hoch"))
     expect("vulns: the link", VulnsReport.url("acme/api")?.absoluteString ?? "", "https://github.com/acme/api/security/dependabot")
     expect("vulns: the headline", r!.summary, L("3 open security alerts in 1 repo.", "3 offene Sicherheitswarnungen in 1 Repo."))
+    expect("vulns: an older answer has no exploited count", VulnsReport.line(r!.repos[0]), VulnsReport.counts(r!.repos[0].counts))
+    let k = VulnsReport.parse(Data(json.replacingOccurrences(of: #""oldestDays":4"#, with: #""oldestDays":4,"exploited":1"#).utf8))
+    expect("vulns: exploited in front", VulnsReport.line(k!.repos[0]), L("1 being exploited", "1 wird ausgenutzt") + " · " + L("1 critical, 2 high", "1 kritisch, 2 hoch"))
 }

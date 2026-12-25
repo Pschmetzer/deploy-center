@@ -140,6 +140,18 @@ routes "GET /pages/projects/site$ project-upload.json"
 out="$(cf off site 2>&1)"; rc=$?
 [ "$rc" = 1 ] && [[ "$out" == *"direct upload"* ]] && ok "off: direct upload explained" || fail "off: direct upload explained" "$rc $out"
 
+# --all: a direct-upload project has nothing to switch off, so it does not fail the run.
+routes "GET /pages/projects\? projects.json" "GET /pages/projects/site$ project-off.json" "GET /pages/projects/Blog$ project-off.json" \
+  "GET /pages/projects/upload$ project-upload.json"
+out="$(cf off --all 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [[ "$out" == *"upload is not connected to Git (direct upload), skipped"* && "$out" == *"Done."* ]] \
+  && ok "off --all: direct upload is skipped, not a failure" || fail "off --all: direct upload is skipped, not a failure" "$rc $out"
+routes "GET /pages/projects\? projects.json" "GET /pages/projects/site$ unauthorized.json:403" "GET /pages/projects/Blog$ project-off.json" \
+  "GET /pages/projects/upload$ project-upload.json"
+out="$(cf off --all 2>&1)"; rc=$?
+[ "$rc" = 1 ] && [[ "$out" == *"1 Cloudflare project could not be switched off"* ]] \
+  && ok "off --all: a project that cannot be read still counts" || fail "off --all: a project that cannot be read still counts" "$rc $out"
+
 # --- previews: the newest per branch ---
 routes "GET /pages/projects/site/deployments" "never"
 routes "GET /pages/projects/site/deployments.env=preview previews.json"
