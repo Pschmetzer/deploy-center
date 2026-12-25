@@ -224,8 +224,12 @@ enum WeeklyReport {
     /// 40 rather than 40.0, 33.3 stays.
     static func num(_ v: Double) -> String { v == v.rounded() ? String(Int(v)) : String(v) }
 
-    static func dur(_ s: Double) -> String {
-        s >= 172_800 ? String(format: "%.1fd", s / 86_400) : s >= 3570 ? String(format: "%.1fh", s / 3600) : s >= 60 ? "\(Int((s / 60).rounded()))m" : "\(Int(s))s"
+    /// "45 s", "42 min", "1.5 h", "2.3 days" ("42 Min.", "1,5 Std.", "2,3 Tage").
+    static func dur(_ s: Double, locale: Locale = appLocale) -> String {
+        func one(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1)).locale(locale)) }
+        if s >= 172_800 { return one(s / 86_400) + L(" days", " Tage") }
+        if s >= 3570 { return one(s / 3600) + L(" h", " Std.") }
+        return s >= 60 ? "\(Int((s / 60).rounded())) " + L("min", "Min.") : "\(Int(s)) s"
     }
 
     /// The report as Markdown, for a chat, a mail or an issue.

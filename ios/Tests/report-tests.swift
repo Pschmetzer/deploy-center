@@ -75,7 +75,7 @@ func runReportTests(fixtures: String) {
     check(!s.contains("DORA") && !s.contains("Build minutes") && s.contains("**Failures**"), "report: the short template")
     var tech = o; tech.template = .technical; tech.hideNames = true
     let tx = WeeklyReport.text(ds, now: now, zone: utc, options: tech)
-    check(tx.contains("**Build time**: p50 2m, p90 5m") && tx.contains("**Break glass**: 1") && tx.contains("**Error kinds**: build 1, env 1")
+    check(tx.contains("**Build time**: p50 2 min, p90 5 min") && tx.contains("**Break glass**: 1") && tx.contains("**Error kinds**: build 1, env 1")
           && !tx.contains("shop-") && tx.contains("Project"), "report: the technical template, names hidden")
     var month = o; month.kind = .month
     check(WeeklyReport.text(ds, now: now, zone: utc, options: month).contains("Monthly deploy report (2026-11-18"), "report: the month")
