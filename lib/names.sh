@@ -3,7 +3,8 @@
 # lib/names.sh: the names for tab completion and lookups (remember_names), sourced by deploys.
 
 # Names for tab completion and lookups, kept up to date by every list read: `names` (one per
-# line, read by the completion scripts already in people's shell profiles, and by `ignore`) and
+# line, read by the completion scripts already in people's shell profiles, and by `ignore`), names-shared (platform:name of
+# the names two hosts share, for completion) and
 # names.json ([{name, platform, id, repo when known}], read by lookup). A project with a root folder also keeps
 # rootDir and rootAt (when it was read), for roots_cached in lib/risk.sh.
 remember_names() {  # remember_names <p>, the list on stdin
@@ -31,6 +32,11 @@ remember_names() {  # remember_names <p>, the list on stdin
     | (reduce ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:@ +,=-" | explode[]) as $c ($f; .[$c] = true)) as $ok
     | [.[]? | .name | strings | select(length > 0 and all(explode[]; $ok[.] == true) and any(explode[]; ($ok[.] == true) and (. == 46 or . == 95 or . == 45 or . == 58 or . == 64 or . == 32 or . == 43 or . == 44 or . == 61 | not)))] | unique | .[]' \
     "$CONFIG_DIR/names.json" > "$t" 2>/dev/null && mv -f "$t" "$CONFIG_DIR/names" 2>/dev/null
+  # A name two hosts share, also as platform:name. A file of its own, for the completion only: `names` is a list of
+  # projects to `owners`, `snooze` and `ignore`.
+  jq -r 'def plain: strings | select(length > 0 and (explode | all(. < 128)) and test("^[A-Za-z0-9._:@ +,=-]+$") and test("[A-Za-z0-9]"));
+    [[.[]? | select(.name | plain) | {name, platform}] | group_by(.name)[] | select((map(.platform) | unique | length) > 1) | .[] | "\(.platform):\(.name)"] | unique | .[]' \
+    "$CONFIG_DIR/names.json" > "$t" 2>/dev/null && mv -f "$t" "$CONFIG_DIR/names-shared" 2>/dev/null
   [ ! -e "$t" ] || rm -f "$t"
   [ -z "$locked" ] || file_unlock "$nj"
   return 0

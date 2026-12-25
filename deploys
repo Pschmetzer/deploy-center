@@ -1280,8 +1280,9 @@ all_json() {
         : > "$t/$p.failed"; continue
       fi
     fi
-    # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it.
-    ( export DEPLOYS_ROOTS_DIR="$t"; with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
+    # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it. It needs a process to
+    # end, so each one is the script again, run by this bash: `bash deploys` works without the execute bit.
+    ( export DEPLOYS_ROOTS_DIR="$t"; with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "${BASH:-bash}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
   done
   wait
   for p in "${PROVIDERS[@]}"; do

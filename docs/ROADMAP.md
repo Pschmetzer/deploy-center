@@ -1472,15 +1472,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …"). (schon da: der Simulator-Schritt im Erststart zeigt die Pushes am Tag)
 - [x] Logos als Fallback über den GitHub-Avatar der Organisation.
 - [x] Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
-- Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen.
+- [rejected: die Bedingung ist nicht erfüllt: die Texte liegen nicht in einer Tabelle, sondern als Englisch-Deutsch-Paare in L() im Code; jede weitere Sprache hieße, jeden Aufruf zu ändern und danach dauerhaft zu pflegen] Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen. [dc-task:0850720361]
 - Plattform-übergreifende Projekt-ID in der Mac-App, erst nötig wenn ein dritter Anbieter dazukommt (app/)
 - [x] Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh) (doctor trennt es schon über vercelError; neu: deploys where)
-- Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp)
+- [rejected: den Handshake gibt es: der MCP-Server fragt vor jedem Deploy, Rollback und Abbruch selbst den Menschen (MCP elicitation, confirmWithHuman in integrations/mcp/server.mjs); Clients ohne diese Fähigkeit werden abgewiesen (im Standardmodus `ask`; mit `DEPLOYS_MCP_CONFIRM=client` verlässt er sich auf die Rückfrage des Clients). Ein eigenes Protokoll daneben brächte nichts Neues] Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp) [dc-task:0119707360]
 - [x] Logo-Abruf mit DNS-Prüfung über eigene URLSession-Konfiguration absichern (app/) (schon da: eigene ephemere Session, DNS-Prüfung je Anfrage und Redirect)
 - [x] Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/) (schon da: ControlRoom.swift)
 - Eingang „Wartet auf dich“: Rückfragen, PR-Konflikte, rote Builds, wartende Deploys in einer Liste, Antwort auch vom iPhone (app/, ios/)
 - Einrichtung in fünf Minuten: Assistent findet Claude Code, Repos und Hosts, erst nur lesend (app/)
-- Agent-Setup-Zentrale: CLAUDE.md, Hooks, Skills, MCP, Rechte aller Repos sehen und angleichen (x-mcp-policy, x-mcp-shared)
+- [x] Agent-Setup-Zentrale: CLAUDE.md, Hooks, Skills, MCP, Rechte aller Repos sehen und angleichen (x-mcp-policy, x-mcp-shared) (Sehen, Vergleichen und Warnen bei zu offenen Rechten gebaut: `deploys agents setup`; Widersprüche meldet schon `deploys claude-md`. Angleichen bleibt bei den Agents (`agents sync`): CLAUDE.md, Hooks und Rechte von Repo zu Repo zu schreiben, entscheidet der Eigentümer) Status: PR [dc-task:3272312171]
 - Aufgaben-Verteiler: bündeln, lokal/Cloud und Modell wählen, Überschneidungen prüfen, starten (x-overlap, x-tasks, x-dispatch)
 - Bilanz pro Sitzung: PR gemergt/live/zurückgerollt und Kosten je gelieferter Änderung (claude-quality, x-cost-per-pr)
 - Limit-Planer über alle Claude-Konten: Prognose und Modellwechsel-Vorschläge (x-opus-saver)
@@ -1500,7 +1500,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) lib/rules.sh: `paths`-Regeln lösen GitLab-Repos nie auf (`!= gitlab`
 - [x] (gebaut) lib/plan.sh und lib/savings.sh: `plan` und `deploy-changed --yes` mit Budget starten `deploys costs` zwei- bis dreimal (`plan_facts` mit 7 Tagen, `budget_spent` mit bis …
 - lib/plan.sh `budget`: Nur ein Monatsbetrag für Vercel-Build-Dollar; Render und die übrigen Anbieter zählen nicht (Kommentar plan.sh).
-- Fünf Kopien desselben HTTP-Clients: Nur cloudflare (4 Aufrufe), coolify (5) und digitalocean (6) nutzen `http_call` (lib/http.sh); render.sh, netlify.sh, amplify.sh … [Rest offen]
+- [x] Fünf Kopien desselben HTTP-Clients: Nur cloudflare (4 Aufrufe), coolify (5) und digitalocean (6) nutzen `http_call` (lib/http.sh); render.sh, netlify.sh, amplify.sh … [Rest offen] (schon auf main, #2930: render, netlify, cloudflare, heroku, digitalocean und coolify rufen lib/http.sh) [dc-task:1532948064]
 - [x] (gebaut) lib/http.sh: Keine Hilfe für Seiten (`http_paginate`: `page=`, `Link: rel=next`, Cursor) mit den Guards (Zeiger bewegt sich nicht, höchstens 100 Seiten, Seite ist kein … (`http_paginate` in lib/http.sh, von Deno genutzt) Status: PR [dc-task:3787305821]
 - [x] (gebaut) lib/http.sh und render.sh: Bis zu sechs bis acht parallele Jobs (xargs -P 8, `rules_facts` 6) laufen bei 429 jeder für sich in den Backoff; ohne gemeinsame Sperre … [dc-task:2694312410]
 - [x] (gebaut) Kein Test für die Tabellenränder der Journal-Kette bei gleichzeitigen Einträgen (deploys), für Retry-After über 60 s und HTTP-Datum (lib/http.sh), für `hook_run` mit … [dc-task:0155729948]
@@ -1693,20 +1693,20 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/desktopsessions.sh — Archivieren ohne Ergebnisvermerk (gebaut: Journal-Zeile)
 - [x] lib/x-speed.sh — Reihenfolge der Repos in einer Runde ist egal (schon gelöst: speed set priority)
 - [x] lib/sessions.sh — Cloud-Sitzungen ohne Ergebnisbilanz (schon gelöst: sessions --summary)
-- 9 Aufbewahrung je Projekt ansehen und setzen, Speicher als Kostenposten (Ansehen: `deploys retention`; Setzen blockiert: die öffentliche Vercel-OpenAPI-Spec hat dafür …
-- 11 Vercel-Cron-Jobs listen und abschalten (Listen: `deploys crons`; Abschalten blockiert: kein Endpunkt in der öffentlichen OpenAPI-Spec und kein `vercel crons`-Befehl …
+- [x] 9 Aufbewahrung je Projekt ansehen und setzen, Speicher als Kostenposten (Ansehen: `deploys retention`; Setzen blockiert: die öffentliche Vercel-OpenAPI-Spec hat dafür … [rejected: Setzen und Kostenposten: auch @vercel/sdk 1.28.81 hat im Body von updateProject kein deploymentExpiration und keinen anderen Aufruf dafür, und für den Speicher der Deployments gibt es keine Preisangabe zum Rechnen; Ansehen ist gebaut] [dc-task:3596568892]
+- [x] 11 Vercel-Cron-Jobs listen und abschalten (Listen: `deploys crons`; Abschalten blockiert: kein Endpunkt in der öffentlichen OpenAPI-Spec und kein `vercel crons`-Befehl … [rejected: Abschalten: auch @vercel/sdk 1.28.81 hat dafür keinen Aufruf; Listen ist gebaut] [dc-task:1375707281]
 - [x] (schon gelöst) `Tool.run` nutzt `readDataToEndOfFile` im Haupt-Hintergrund-Thread pro Aufruf, bei vielen parallelen Aufrufen (Status-Abfragen alle 6 s × N Deploys) entstehen viele …
 - [x] (gebaut: changed --since) (nur --platform) `deploys changed --since 6h` und `--platform render` als Filter, damit Skripte nicht jq-Gymnastik brauchen. [Rest offen]
 - [x] (schon gelöst: doctor prüft Schlüssel und GitHub-Limit live, ohne Schalter) Selbsttest `deploys doctor --deep`: schreibt nichts, startet nichts, prüft aber einmal Token-Rechte (Vercel `/v2/teams`, Render `/services?limit=1`, GitHub `rate_limit`) …
-- lib/prsfix.sh — das perDay-Fenster liest 300 Ereignisse; mehr würde eine Grenze verschärfen.
+- [x] lib/prsfix.sh — das perDay-Fenster liest 300 Ereignisse; mehr würde eine Grenze verschärfen. (die Liste behält jetzt auch alle Ereignisse der letzten 24 Stunden) Status: PR [dc-task:0187250981]
 - [x] lib/x-merges.sh, app/Shipped.swift — „heute“ ist der UTC-Tag (IDEEN-37); dokumentiert so, der Cache ist nach UTC-Datum geschlüsselt (schon gelöst: lokale Tage)
 - [x] lib/x-slowbuilds.sh — Sekundenbruchteile in `.at` und künftige Einträge; heutige Schreiber erzeugen keine. (schon gelöst: beides wird gefiltert)
 - [x] lib/x-merges.sh — „heute“ ist der UTC-Tag; lokale Tage brauchen Suchbereiche mit Zone und einen neuen Cache-Schlüssel. (schon gelöst: lokale Tage)
 - [x] (gebaut: Exit 2) deploys, lib/verify.sh — einige falsche Aufrufe enden mit 1 statt 2 (`journal export --since`, `ci shop`, `status --watch --json`, `autofix --again`); `--force` ohne …
 - [x] CLI-Tarball und Homebrew-Formel liefern `lib/` nicht mit. [Rest offen: ohne lib/ fehlt noch] (schon gelöst: package-cli.sh und Formel nehmen lib/ mit)
-- Fünf Kopien desselben HTTP-Clients. `render_call`, `netlify_call`, `cf_call`, `coolify_call` und `digitalocean_call` wiederholen Retry, Timeout, `-K -` und … [Rest offen]
-- Vervollständigung für Flags und `p:name`. `--preview`, `--sha`, `--wait`, `--json`, `--platform <p>` und Namen mit Plattformpräfix (aus names.json) fehlen; außerdem … [Rest offen]
-- `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit …
+- [x] Fünf Kopien desselben HTTP-Clients. `render_call`, `netlify_call`, `cf_call`, `coolify_call` und `digitalocean_call` wiederholen Retry, Timeout, `-K -` und … [Rest offen] (schon auf main, #2930; dasselbe wie [dc-task:1532948064]) [dc-task:1251085594]
+- [x] Vervollständigung für Flags und `p:name`. `--preview`, `--sha`, `--wait`, `--json`, `--platform <p>` und Namen mit Plattformpräfix (aus names.json) fehlen; außerdem … [Rest offen] (Flags, `--platform`-Werte und fish gab es schon; neu: ein Name auf zwei Hosts steht auch als `plattform:name` zur Wahl, und bash ergänzt direkt nach dem Doppelpunkt) Status: PR [dc-task:0726538334]
+- [x] `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit … (der Abbruch bei `bash ./deploys` ohne x-Bit ist behoben. Der eigene Prozess je Provider bleibt: die Zeitgrenze braucht einen Prozess, den sie beenden kann) Status: PR [dc-task:1997952078]
 - [x] Das Skript hat 2184 Zeilen. Autofix, ai, guard/allow und Savings in `lib/autofix.sh`, `lib/ai.sh`, `lib/guard.sh` auslagern (wie team/githost), damit Reviews und … (schon gelöst bzw. mit diesem Punkt erledigt: lib/autofix*.sh, lib/ai.sh, lib/guard.sh, lib/savings.sh) 
 - `deploys self-update` für reine CLI-Installationen. [Rest offen]
 - [x] (gebaut: „nur Doku“ in der App und in `deploys changed`; Kommentar-Erkennung bewusst nicht, zu unsicher) Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … (Status: PR: Kennzeichen „nur Doku“ und „Heute nicht“ in den Details, Hinweis beim Überfahren; Kommentare zählen nicht als Doku; die App wurde ohne Mac nicht übersetzt) [dc-task:3302798076] [dc-task:3008809020]
