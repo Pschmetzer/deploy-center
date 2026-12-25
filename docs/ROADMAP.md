@@ -1889,7 +1889,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Anmeldung per OAuth statt CLI: langfristig die `vercel`-CLI-Abhängigkeit loswerden (Node, Login-Zustand, CLI-Änderungen wie `--dangerously-skip-permissions`) und die … [Rest offen: kein Node-Start pro Aufruf, siehe 21]
 - providers/ghpages.sh — nur die neuesten 5 Läufe; fünf Fehlschläge in Folge machen den Live-Commit unbekannt
 - providers/railway.sh — ein Rollback kann einen älteren Deploy desselben Commits wählen (ändert keinen Code, stellt aber dessen Variablen wieder her); vielleicht gewollt.
-- Übrige Standalone-Teile in den neuen Providern. [Rest offen]
+- [x] Übrige Standalone-Teile in den neuen Providern. (gebaut: `table` und `has_call` fehlten einzeln geladenen Providern, `vercel.sh` lud die Stand-ins gar nicht; `tests/providers/guards.sh` prüft es) [dc-task:3223987901]
 - `--json` für `history`, `watch`, `costs`-Tabelle, `logs`. [Rest offen]
 - [x] `*_id_of` liest bei jedem Aufruf die ganze Liste. (Netlify und DigitalOcean: keine Liste bei einer Id auf den abgefragten Wegen; Render: Namen 60 s gemerkt; Coolify `latest` jetzt auch ohne Liste) [dc-task:0161725192]
 - Amplify löst Projekte bei jedem Aufruf auf. `amp_resolve` ruft `list-apps` und `list-branches` auf (je ein Start der Python-CLI, etwa 1 s); `watch` zahlt das alle 6 s. [Rest offen]

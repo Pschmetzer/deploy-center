@@ -7,6 +7,11 @@
 # The contract every provider fulfils is in docs/PROVIDERS.md. A Vercel project's id here is its
 # name: the API takes either, and every command people type uses the name.
 
+# What `deploys` defines; the stand-ins count only when this file is sourced on its own.
+_sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
+
 vercel_meta() {
   printf '%s\n' '{"id":"vercel","label":"Vercel","noun":"project","defaultOn":true,"keyEnv":["VERCEL_TOKEN"],"keychain":null,"auth":"token (VERCEL_TOKEN or keychain), else vercel CLI login","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"runtimeLogs":true}'
 }
