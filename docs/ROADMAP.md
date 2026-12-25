@@ -1698,7 +1698,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon gelöst) `Tool.run` nutzt `readDataToEndOfFile` im Haupt-Hintergrund-Thread pro Aufruf, bei vielen parallelen Aufrufen (Status-Abfragen alle 6 s × N Deploys) entstehen viele …
 - [x] (gebaut: changed --since) (nur --platform) `deploys changed --since 6h` und `--platform render` als Filter, damit Skripte nicht jq-Gymnastik brauchen. [Rest offen]
 - [x] (schon gelöst: doctor prüft Schlüssel und GitHub-Limit live, ohne Schalter) Selbsttest `deploys doctor --deep`: schreibt nichts, startet nichts, prüft aber einmal Token-Rechte (Vercel `/v2/teams`, Render `/services?limit=1`, GitHub `rate_limit`) …
-- lib/prsfix.sh — das perDay-Fenster liest 300 Ereignisse; mehr würde eine Grenze verschärfen.
+- [x] lib/prsfix.sh — das perDay-Fenster liest 300 Ereignisse; mehr würde eine Grenze verschärfen. (die Liste behält jetzt auch alle Ereignisse der letzten 24 Stunden) Status: PR [dc-task:0187250981]
 - [x] lib/x-merges.sh, app/Shipped.swift — „heute“ ist der UTC-Tag (IDEEN-37); dokumentiert so, der Cache ist nach UTC-Datum geschlüsselt (schon gelöst: lokale Tage)
 - [x] lib/x-slowbuilds.sh — Sekundenbruchteile in `.at` und künftige Einträge; heutige Schreiber erzeugen keine. (schon gelöst: beides wird gefiltert)
 - [x] lib/x-merges.sh — „heute“ ist der UTC-Tag; lokale Tage brauchen Suchbereiche mit Zone und einen neuen Cache-Schlüssel. (schon gelöst: lokale Tage)
