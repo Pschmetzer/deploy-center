@@ -114,6 +114,7 @@ nt_rows() {
             elif $f.reason == "no-token" then "the routine \($f.routine) has no token"
             elif $f.status == "needs-setup" then "no Claude account has a routine with a token"
             elif $f.status == "ratelimited" then "rate limited"
+            elif $f.status == "missed" then "missed: the Mac was asleep or off"
             else null end)}]'
 }
 

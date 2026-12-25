@@ -164,6 +164,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_health_paths(project?)` | `deploys health-paths --json` | Which health endpoints (/health, /healthz, /api/health …) each production site answers, and the address to check after a deploy. Read-only. |
 | `deploys_review_queue(all?, no_drafts?)` | `deploys review-queue --json` | Open pull requests with a ready preview, newest first, with every preview address. |
 | `deploys_preview_links(pr?, branch?, repo?, all?)` | `deploys preview-links --json` | The preview address of every project, or of one pull request or branch. |
+| `deploys_siteshot(project)` | `deploys siteshot <project> --json` | The files and times of the before and after pictures the Mac app took of a project's site. Nothing is uploaded. |
 | `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Previews whose pull request is merged or closed, or untouched for days. Deletes nothing. |
 | `deploys_domains_expiry(warn?)` | `deploys domains-expiry --exit-zero --json` | When each custom domain's registration runs out (RDAP; only the domain name is sent). |
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |

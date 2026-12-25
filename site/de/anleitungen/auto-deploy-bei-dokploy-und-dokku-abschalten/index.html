@@ -160,6 +160,14 @@
 <p>Macht das ein CI-Job, stelle seinen Auslöser auf von Hand um, etwa <code>workflow_dispatch</code> bei GitHub. Pushst nur du, ist nichts abzuschalten.</p>
 <div class="note"><p><b>Nachteile.</b> Der Server führt aus, was zuletzt deployt wurde, nicht den Stand des Hauptbranches.</p></div>
 
+<h2 id="caprover">CapRover</h2>
+<p>CapRover baut bei einem Push nur, wenn etwas es aufruft: ein Git-Webhook, den du im Repository angelegt hast, oder ein CI-Job mit dem <a href="https://caprover.com/docs/deployments/ci-cd">Deployment-Token</a> der App. Entferne diesen Aufrufer:</p>
+<ul>
+  <li><b>Webhook:</b> Lösche ihn in den Webhook-Einstellungen des Repositorys bei GitHub oder GitLab.</li>
+  <li><b>CI-Job:</b> Stelle den Auslöser auf von Hand um, etwa <code>workflow_dispatch</code> bei GitHub.</li>
+</ul>
+<p>Soll gar kein CI mehr deployen, schalte das App-Token im Reiter <b>Deployment</b> der App ab. Über das Dashboard kannst du weiter deployen.</p>
+
 <h2 id="undo">Wieder einschalten</h2>
 <p>Schalte <b>Autodeploy</b> in Dokploy wieder ein oder stelle den Auslöser des CI-Jobs wieder her.</p>
 

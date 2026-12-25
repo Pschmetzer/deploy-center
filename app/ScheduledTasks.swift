@@ -540,7 +540,7 @@ struct TasksSettings: View {
     }
 
     private func lastSendRow(_ l: TaskFire) -> some View {
-        let bad: Bool = l.status == "failed" || l.status == "needs-setup"
+        let bad: Bool = l.status == "failed" || l.status == "needs-setup" || l.status == "missed"
         let color: Color = bad ? Color.warningText : Color.secondary
         return HStack(spacing: 6) {
             Text(Self.statusText(l)).font(.caption).foregroundStyle(color)
@@ -650,6 +650,7 @@ struct TasksSettings: View {
             return L("not sent: the routine has no token yet (Get the token … above)", "nicht gesendet: die Routine hat noch keinen Schlüssel (oben „Schlüssel holen …“)") + when
         case "needs-setup": return L("not sent: the Claude account has no routine yet", "nicht gesendet: das Claude-Konto hat noch keine Routine") + when
         case "failed": return L("could not send: ", "Senden fehlgeschlagen: ") + LogTools.maskSecrets(f.error ?? "") + when
+        case "missed": return L("not sent: missed, the Mac was asleep or off (Send now sends it)", "nicht gesendet: verpasst, der Mac schlief oder war aus („Jetzt senden“ holt es nach)") + when
         default: return f.status + when
         }
     }
