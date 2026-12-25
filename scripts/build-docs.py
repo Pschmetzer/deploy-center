@@ -73,6 +73,8 @@ PAGES = [
      "deploys tasks sends prompts of your own to a Claude Code routine for the repos you pick, once, hourly, daily or weekly; it opens pull requests and never deploys."),
     ("scan", "Bug scan and security check", "Using it", "docs/SCAN.md",
      "deploys scan lets Claude Code look through a repo for bugs and open one fix pull request; deploys check runs OSV-Scanner, gitleaks and Semgrep locally."),
+    ("live-errors", "Live errors", "Using it", "docs/LIVE-ERRORS.md",
+     "deploys live-errors lists what breaks on the running sites, from their logs, from visitors' browsers and from a daily walk through every page, and can let Claude fix it."),
     ("iphone", "The iPhone app", "Using it", "docs/IPHONE.md",
      "The iPhone and iPad app: connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri."),
     ("remote", "Control the Mac from the iPhone", "Using it", "docs/REMOTE.md",
