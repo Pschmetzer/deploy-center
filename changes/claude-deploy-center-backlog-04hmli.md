@@ -1,1 +1,2 @@
 - The website has a sample status page with invented projects, made by `scripts/statuspage-sample.sh`: see what `statuspage.sh` writes before you set it up.
+- `examples/autofix-hourly.yml`: autofix from GitHub Actions with your cloud routine, for failed builds while no Mac is awake. It only shows what it would do until you set `AUTOFIX_ON`.

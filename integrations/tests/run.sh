@@ -1432,7 +1432,7 @@ fi
 if part rest; then
 # --- one Vercel CLI version everywhere (the action's default is the source) ---
 pin="$(sed -n '/vercel-cli-version:/,/default:/s/^ *default: "\([0-9.]*\)"/\1/p' action/action.yml)"
-for f in docker/Dockerfile ../examples/daily-deploy.yml ../examples/guard-hourly.yml ../examples/plan-pr-comment.yml ../examples/dependency-updates-weekly.yml; do
+for f in docker/Dockerfile ../examples/daily-deploy.yml ../examples/guard-hourly.yml ../examples/autofix-hourly.yml ../examples/plan-pr-comment.yml ../examples/dependency-updates-weekly.yml; do
   others="$(grep -oE '(vercel@|VERCEL_CLI_VERSION[=:] *"?)[0-9]+\.[0-9]+\.[0-9]+' "$f" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -u | tr '\n' ' ')"
   expect "vercel CLI pin in $f is the action's ($pin)" "$others" "$pin "
 done
