@@ -1224,6 +1224,21 @@ expect "git-share: a missing lender is noticed (the clone is made again)" "$r1 $
 mkdir -p "$DEPLOYS_CONFIG/prscheck/acme-app/node_modules/x"
 dd="$( (export CONFIG_DIR="$DEPLOYS_CONFIG" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; clean_cfg() { :; }; . lib/diskdedupe.sh; disk_dedupe_dirs) | sed 's#.*/prscheck/##' | tr '\n' ' ')"
 expect "dedupe: the check clones' node_modules are looked at, not while a check runs" "$dd" "acme-app/node_modules "
+# A check clone that borrows by itself (prscheck_clone): the lender's gc keeps what a force push left behind.
+pc() {  # <clone folder name>: prscheck_clone against $gs/src
+  ( export CONFIG_DIR="$DEPLOYS_CONFIG" SCAN_DIR="$DEPLOYS_CONFIG/scan" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/prscheck.sh
+    sc_slug() { echo "$pc_slug"; }; prs_remote_url() { echo "file://$gs/src"; }; prs_git() { git "$@"; }; prs_union_attrs() { :; }
+    pc_slug="$1"; prscheck_clone acme/app main >/dev/null )
+}
+git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/scan/repos/acme-new"
+pc acme-new
+L="$DEPLOYS_CONFIG/scan/repos/acme-new"; C="$DEPLOYS_CONFIG/prscheck/acme-new"
+expect "borrowing clone: the lender is told to keep its objects" "$([ -s "$C/.git/objects/info/alternates" ] && git -C "$L" config --get gc.pruneExpire)" never
+git -C "$L" config --unset gc.pruneExpire; pc acme-new
+expect "borrowing clone made before: set on its next use" "$(git -C "$L" config --get gc.pruneExpire)" never
+git -C "$L" reset -q --hard HEAD~1; git -C "$L" update-ref -d refs/remotes/origin/main; git -C "$L" remote remove origin
+git -C "$L" reflog expire --expire=now --all; git -C "$L" gc -q
+expect "borrowing clone: still whole after the lender's gc" "$(git -C "$C" fsck --connectivity-only >/dev/null 2>&1 && echo ok)" ok
 rm -rf "$gs" "$DEPLOYS_CONFIG/scan" "$DEPLOYS_CONFIG/prscheck"
 
 # --- the age check of a folder is bounded; a second --auto run ends at once ---
