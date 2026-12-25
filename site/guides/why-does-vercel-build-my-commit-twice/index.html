@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why does Vercel build my commit twice? Five causes</title>
+<meta name="description" content="Two Vercel builds for one change: a workflow next to the Git integration, a second connected project, a deploy hook, or preview plus production. How to tell.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/why-does-vercel-build-my-commit-twice/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/why-does-vercel-build-my-commit-twice/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/warum-baut-vercel-meinen-commit-zweimal/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/why-does-vercel-build-my-commit-twice/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-25">
+<meta property="article:published_time" content="2026-12-25">
+<meta property="og:title" content="Why does Vercel build my commit twice? Five causes">
+<meta property="og:description" content="Two Vercel builds for one change: a workflow next to the Git integration, a second connected project, a deploy hook, or preview plus production. How to tell.">
+<meta property="og:url" content="https://deploycenter.app/guides/why-does-vercel-build-my-commit-twice/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Why does Vercel build my commit twice? Five causes">
+<meta name="twitter:description" content="Two Vercel builds for one change: a workflow next to the Git integration, a second connected project, a deploy hook, or preview plus production. How to tell.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Why does Vercel build my commit twice?",
+  "description": "Two Vercel builds for one change: a workflow next to the Git integration, a second connected project, a deploy hook, or preview plus production. How to tell.",
+  "url": "https://deploycenter.app/guides/why-does-vercel-build-my-commit-twice/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/why-does-vercel-build-my-commit-twice/",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Are both builds billed?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. Vercel bills build time per deployment, so two builds of the same commit are two builds."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does Vercel cancel the older build?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "For several pushes to one branch, Vercel's GitHub integration can cancel an older build for the most recent commit (github.autoJobCancelation). It does not merge a workflow's deploy with a build from the Git integration."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can I keep both, one for previews and one for production?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. Set \"deploymentEnabled\": { \"main\": false }: branches still get previews from Git, and the workflow deploys production."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Vercel builds a commit twice",
+    "item": "https://deploycenter.app/guides/why-does-vercel-build-my-commit-twice/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Why does Vercel build my commit twice?</h1>
+<p class="answer">Something besides the push starts a build too. The usual causes are a GitHub Actions workflow that runs <code>vercel deploy</code> while the Git integration is still on, a second Vercel project connected to the same repository, a deploy hook, or a pull request that builds once as a preview and once more after the merge.</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/warum-baut-vercel-meinen-commit-zweimal/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+
+<h2 id="see">1. See what started each build</h2>
+<p>Open <b>Deployments</b> in the project and compare the two entries: the project, the environment (Production or Preview), the branch and the commit.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Table: See what started each build"><table>
+<tr><th scope="col">What you see</th><th scope="col">Most likely cause</th></tr>
+<tr><td>same project, same commit, both Production</td><td>a workflow, a deploy hook or a redeploy next to the Git integration</td></tr>
+<tr><td>same commit, two different projects</td><td>two projects are connected to the same repository</td></tr>
+<tr><td>one Preview, one Production, different commits</td><td>the pull request, then its merge</td></tr>
+<tr><td>one Preview per push, many pushes</td><td>nothing is doubled: every push to the branch builds</td></tr>
+</table></div>
+
+<h2 id="workflow">2. A workflow and the Git integration both deploy</h2>
+<p>If a workflow runs <code>vercel deploy</code>, the push that starts the workflow also starts Vercel's own build. Keep one of them. To keep the workflow, turn the Git deployments off in <code>vercel.json</code>:</p>
+<pre tabindex="0" role="region" aria-label="Code example: A workflow and the Git integration both deploy"><code class="language-json">{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": false }
+}</code></pre>
+<p>Vercel then starts no automatic deployment for any branch. To keep the previews and stop only one branch, name it: <code>"deploymentEnabled": { "main": false }</code>.</p>
+
+<h2 id="projects">3. Two projects on one repository</h2>
+<p>Each connected project builds on a push. In a monorepo that is intended; give each project <a href="/guides/monorepo-skip-unchanged-builds/">a rule for its own folder</a>. If the second project is a leftover from a test, disconnect its Git repository under <b>Settings → Git</b>.</p>
+
+<h2 id="merge">4. Preview, then production</h2>
+<p>A pull request builds a preview, and the merge creates a new commit on the production branch, which builds again. That is two builds for one change by design. You save one of them by <a href="/guides/turn-off-vercel-preview-deployments-per-branch/">turning previews off for some branches</a>, or by not building production on every merge.</p>
+
+<h2 id="off">5. Remove the production build per push</h2>
+<p><code>deploys vercel autodeploy-off &lt;project&gt;</code> disconnects the repository and remembers it. After that a build starts only when you or your workflow asks for one. <code>deploys simulate</code> estimates what a build per push costs a month next to one deploy a day.</p>
+<div class="note"><p><b>Trade-offs.</b> With <code>deploymentEnabled: false</code> or the repository disconnected, there are no automatic previews either. Somebody or something has to start the deploy.</p></div>
+
+<h2 id="undo">Undo it</h2>
+<p>Remove the <code>git</code> block from <code>vercel.json</code> and push, or run <code>deploys vercel autodeploy-on &lt;project&gt;</code>. From then on pushes build again.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Are both builds billed?</summary><p>Yes. Vercel bills build time per deployment, so two builds of the same commit are two builds.</p></details>
+  <details><summary>Does Vercel cancel the older build?</summary><p>For several pushes to one branch, Vercel's GitHub integration can cancel an older build for the most recent commit (<code>github.autoJobCancelation</code>). It does not merge a workflow's deploy with a build from the Git integration.</p></details>
+  <details><summary>Can I keep both, one for previews and one for production?</summary><p>Yes. Set <code>"deploymentEnabled": { "main": false }</code>: branches still get previews from Git, and the workflow deploys production.</p></details>
+
+<div class="ctabox">
+  <h2>Do it for every project in one click.</h2>
+  <p>Deploy Center is a free, open-source Mac app. It turns off auto-deploy on Vercel, Render, Netlify, Cloudflare Pages and more, shows the commits and PRs waiting to go live, and deploys what changed when you decide.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="https://vercel.com/docs/project-configuration/git-configuration">Vercel: Git configuration</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/reduce-vercel-costs/">How to reduce Vercel costs: a checklist</a></li>
+  <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions: label or schedule</a></li>
+  <li><a href="/guides/monorepo-skip-unchanged-builds/">Monorepo ignore rules: build only the app that changed</a></li>
+  <li><a href="/guides/disable-vercel-auto-deploy/">How to disable Vercel auto-deploy</a></li>
+  <li><a href="/guides/see-how-many-builds-a-push-starts-before-you-push/">See how many builds a git push starts, before it does</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/tools/">Free tools</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
