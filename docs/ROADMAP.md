@@ -3113,7 +3113,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Teilen-Aufforderung im Rechner nach dem Ergebnis.
 - [x] Zitierkarte „Cite this“. `CITATION.cff` existiert, ist aber in README, Site und Docs nirgends verlinkt (kein Treffer in `README.md`, `CONTRIBUTING.md`, `site/*.html`) …
 - [x] `docs/images/` hält PNG-Originale neben WebP. `app.png` 316 KB, `log-dark.png` 358 KB, `details-dark.png` 285 KB, `main-dark.png` 271 KB, daneben `.webp`; die README … [Rest offen] [[README zeigte zwei PNG, die es nicht mehr gab]]
-- [x] (war schon gelöst: die Alt-Texte im README sind kurz) Alt-Texte der README-Bilder sind 100 bis 190 Zeichen lang. [Rest offen]
+- [x] (Alt-Texte im README auf einen kurzen Satz gekürzt) Alt-Texte der README-Bilder sind 100 bis 190 Zeichen lang. [Rest offen]
 - [x] Alle Befehle mit `--json` als maschinenlesbares Schema veröffentlichen (JSON Schema je Befehl, `docs/schema/*.json`) und `tests/contract-json.sh` dagegen laufen lassen … [[die meistgelesenen Befehle; tests/json-schema-tests.sh prüft echte Antworten]]
 - `docs/CLI.md` hat 37 KB; eine Befehlsübersicht aus dem Kopfblock von `deploys` erzeugen (`scripts/check-cli-docs.py` prüft schon, ob sie übereinstimmt; erzeugen statt …
 - `deploys config --diff` (lokal gegen geteilte Datei, `team_effective`) und `team validate <repo>` (die geteilte `deploy-center.json` gegen …
@@ -3136,7 +3136,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (site/guides/vercel-spend-management-budget-and-pause) Guide "Vercel Spend Management: Limit setzen und was dann passiert" als Ergänzung zum Kostenrechner (1 Erwähnung auf der Site, 0 Treffer in Ideen).
 - [x] (site/guides/commit-messages-that-skip-a-build) Guide "Commit-Nachrichten, die Builds überspringen" ([skip ci], [vercel skip], [skip netlify]) als Tabelle pro Host.
 - [x] (site/guides/turn-off-netlify-deploy-previews-and-branch-deploys) Guide Netlify Branch Deploys und Deploy Previews getrennt abschalten (`netlify-stop-builds` deckt nur Stop Builds und `ignore` ab).
-- [x] (Dokploy und Dokku; CapRover ohne lesbare Quelle ausgelassen) Guide Dokploy/CapRover/Dokku: Auto-Deploy-Webhook (der Hook-Guide nennt sie nicht).
+- Guide Dokploy/CapRover/Dokku: Auto-Deploy-Webhook (der Hook-Guide nennt sie nicht). [teilweise: Dokploy und Dokku stehen in turn-off-auto-deploy-dokploy-and-dokku; CapRover fehlt, keine lesbare Quelle]
 - [x] (site/guides/azure-static-web-apps-deploy-only-by-hand) Guide Azure Static Web Apps: Workflow-Trigger entfernen.
 - [x] (site/guides/bitbucket-pipelines-manual-deploy) Guide Bitbucket Pipelines: Deploy nur manuell (`trigger: manual`).
 - Vergleich "Deploy Center gegen `vercel`-CLI-Skripte": `site/compare/` hat vier Ansatzvergleiche, aber keinen Produktvergleich.
@@ -3324,7 +3324,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Zahlenformat (Tausenderpunkt) folgt der Oberflächensprache.
 - "build 288 % longer": Tooltip mit Vergleichswert (Median der letzten 10 Builds) und langsamstem Schritt. [teilweise: Vergleichswert (Median) und Cache-Hinweis stehen im Tooltip, `Row.swift`; der langsamste Schritt fehlt, das Journal speichert keine Schritt-Zeiten] [dc-task:3385892293]
 - Bei langsamen Builds die wahrscheinliche Ursache nennen: neue Abhängigkeit, größeres Bundle, Cache-Miss.
-- [x] (war schon gelöst: die Zeile hat den Risiko-Chip mit dem stärksten Grund, auch Migration) Chip "Risiko": Migration plus große Warteschlange.
+- Chip "Risiko": Migration plus große Warteschlange. [teilweise: der Risiko-Chip zeigt Migration als Grund, die Größe der Warteschlange fließt nicht ein]
 - [x] (war schon gelöst: Vorschläge beim Tippen, SearchQuery.completions) Suche mit Autovervollständigung für `is:`, `platform:`, `group:`.
 - Eigene Gruppen per Drag & Drop statt nur nach GitHub-Organisation.
 - Klick auf "N open" öffnet die PR-Liste mit Alter, Konflikt-Status und "Jetzt mergen".
@@ -3332,7 +3332,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Opus-Sparmodus mit Ausschalter und Anzeige der bisherigen Ersparnis.
 - Trockenprüfung vor dem Deploy (Typprüfung in der Cloud), Ergebnis als Ampel in der Zeile.
 - Fehlerrate je Projekt als kleiner Balken in der Zeile.
-- [x] (war schon gelöst: Heute-Karte in DayClose.swift; was wartet, zeigt die Hauptliste) Tagesabschluss-Ansicht: heute live, wartet, gescheitert.
+- Tagesabschluss-Ansicht: heute live, wartet, gescheitert. [teilweise: die Heute-Karte (DayClose.swift) zeigt live und gescheitert; sie gehört zur Statistik-Ansicht, an der eine andere Sitzung arbeitet]
 - Rollback in einem Klick aus der Zeile "Live", mit Vorschau der Differenz.
 - iPhone-Hinweis, wenn ein Projekt mit Migration und großer Warteschlange wartet.
 - A "dry week" report: what would have shipped with auto-deploy on in the last 7 days, built from the journal and GitHub merges, to show the savings.
