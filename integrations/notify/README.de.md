@@ -126,7 +126,8 @@ Knopf. Jeder Commit wird einmal am Tag erfragt, egal wie oft es versucht wird. E
 an die Personen, die freigeben. Dadurch wird nichts deployt; nach der Freigabe startet ein Mensch den Deploy.
 
 **Nur wenn sich etwas geändert hat.** `--only-changes` schickt die Zusammenfassung nur, wenn sie sich von der zuletzt
-geschickten unterscheidet (ohne die Datumszeile; ein Hash in `notify-last.json` im Konfigurationsordner), für einen Cron alle
+geschickten unterscheidet (ohne die Datumszeile; ein Hash je Ziel in `notify-last.json` im Konfigurationsordner, ein toter
+Webhook wird also erneut versucht, die anderen bleiben ruhig), für einen Cron alle
 30 Minuten. Ein fehlgeschlagener neuester Build steht `DEPLOYS_NOTIFY_FAILED_DAYS` Tage (Standard 7) unter „Failed“, nicht für immer.
 
 **Der Wochen-Digest.** `--digest` schickt stattdessen `deploys digest`: Deploys und Fehlschläge der letzten Tage, die Projekte, die
@@ -151,7 +152,8 @@ integrations/notify/notify.sh --ask shop-web
 **Mehr als ein Ziel.** `DEPLOYS_NOTIFY_URLS` nimmt mehrere Adressen, durch Kommas getrennt (Slack und ntfy zugleich); scheitert
 eine, hält das die anderen nicht auf, und der Exit-Code ist 1, wenn eine scheiterte.
 **Die Adresse aus einer plist oder crontab heraushalten.** `DEPLOYS_NOTIFY_URL_FILE` nennt eine Datei (`chmod 600`), deren erste
-Zeile die Adresse ist; eine Datei, die Gruppe oder andere lesen können, wird abgelehnt. **Ein Signatur-Geheimnis ohne Ausfall
+Zeile die Adresse ist; eine Datei, die Gruppe oder andere lesen können, wird abgelehnt. Ist keine Adress-Variable gesetzt, gilt
+die Datei von `deploys notify` (`notify-webhook` im Konfigurationsordner, `plain` in der zweiten Zeile für ntfy). **Ein Signatur-Geheimnis ohne Ausfall
 wechseln:** Setze neben `DEPLOYS_NOTIFY_SECRET` auch `DEPLOYS_NOTIFY_SECRET_PREV` (das alte) und `DEPLOYS_NOTIFY_KEY_ID`: Die
 Nachricht trägt dann `X-Deploy-Center-Signature` (neu), `X-Deploy-Center-Signature-Previous` (alt) und `X-Deploy-Center-Key-Id`,
 und der Empfänger nimmt beide an, bis das alte Geheimnis wegfällt.
@@ -199,7 +201,8 @@ seine Befehlszeile. Der Betreff ist die erste Zeile der Nachricht. Adressen sind
 höchstens 20 Empfänger. Kodiere ein `@` oder `:` im Passwort mit Prozentzeichen.
 
 Die Adresse geht über stdin an curl, also erscheint sie nie in der Prozessliste. Sie muss `https://` sein (`http://` nur für
-localhost). curl gibt nach 20 Sekunden auf und versucht ein 429 oder 5xx dreimal; ein Text über der Grenze von Discord oder
+localhost). curl gibt nach 20 Sekunden auf und versucht ein 408, 429 oder 5xx und eine gescheiterte Verbindung noch dreimal (nie nach einem Timeout, wenn die
+Nachricht schon gesendet war, damit nichts doppelt ankommt); ein Text über der Grenze von Discord oder
 Telegram wird mit einem Hinweis gekürzt. „Heute“ ist der UTC-Tag, oder der Tag in `DEPLOYS_NOTIFY_TZ` (zum Beispiel
 `Europe/Berlin`), sonst in `DEPLOYS_TZ`, das auch der Digest nutzt. Ein Zonenname, der keiner ist, wird abgelehnt.
 

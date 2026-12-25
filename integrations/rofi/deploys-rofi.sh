@@ -39,6 +39,7 @@ problem() {   # a line the person sees: rofi's message bar in rofi mode, stderr 
   command -v notify-send >/dev/null 2>&1 && [ -z "${DEPLOYS_ROFI_QUIET:-}" ] && notify-send "Deploy Center" "$1" 2>/dev/null
   return 0
 }
+notifies() { [ -z "${DEPLOYS_ROFI_QUIET:-}" ] && command -v notify-send >/dev/null 2>&1; }
 need() {
   if [ -z "$bin" ] || ! command -v "$bin" >/dev/null 2>&1; then
     problem "$(say "The deploys CLI was not found. Install it, or set DEPLOYS to the CLI." \
@@ -86,6 +87,8 @@ run_logs() {
 # Runs the deploy and tells how it ended. Only reached after the yes row was picked.
 run_deploy() {
   local out rc
+  # At once: the host's answer can take a while.
+  ! notifies || notify-send "Deploy Center" "$(say "$2: starting the deploy …" "$2: Deploy wird gestartet …")" 2>/dev/null
   out="$("$bin" "$1" deploy "$2" ${3:+--sha "$3"} </dev/null 2>&1)"; rc=$?
   if [ $rc -eq 0 ]; then problem "$(say "$2: the deploy was started." "$2: der Deploy wurde gestartet.")"
   else problem "$(say "$2: the deploy did not start. " "$2: der Deploy ist nicht gestartet. ")$(printf '%s' "$out" | tail -n 1)"; fi
@@ -134,8 +137,16 @@ rofi_mode() {
       esac ;;
     confirm)
       split "$ref"
-      # In the background with its output closed, so rofi closes now; a notification tells how it went.
-      if [ "${what%%:*}" = yes ]; then sha="${what#yes}"; run_deploy "$platform" "$name" "${sha#:}" >/dev/null 2>&1 </dev/null & else rofi_actions "$ref"; fi ;;
+      if [ "${what%%:*}" != yes ]; then rofi_actions "$ref"; return; fi
+      sha="${what#yes}"
+      if notifies; then
+        # In the background with its output closed, so rofi closes now; a notification tells how it went.
+        run_deploy "$platform" "$name" "${sha#:}" >/dev/null 2>&1 </dev/null &
+      else
+        # Nothing else would say that it failed: rofi stays open and shows the answer.
+        rest="$(run_deploy "$platform" "$name" "${sha#:}" 2>&1 </dev/null)"
+        opt message "$(esc "${rest#deploys-rofi: }")"; rofi_actions "$ref"
+      fi ;;
     *) rofi_projects ;;
   esac
 }

@@ -78,14 +78,15 @@ segment() {
   if [ "$mode" = genmon ]; then genmon; return 0; fi
   if [ "$mode" = prometheus ]; then prometheus; return 0; fi
   [ -f "$cache" ] || return 0
-  jq -r --arg mode "$mode" '
+  # "?" after counts older than three times the TTL: the reads since then failed.
+  jq -r --arg mode "$mode" --argjson now "$(date +%s)" --argjson ttl "$ttl" '
     . as $c
     | [ (if .failed > 0 then "✗\(.failed)" else empty end),
       (if .building > 0 then "⚙\(.building)" else empty end),
-      (if .waiting > 0 then "⏳\(.waiting)" else empty end) ] | join(" ") as $s
-    | if $s == "" then empty
-      elif $mode == "tmux" then (if $c.failed > 0 then "#[fg=red]\($s)#[default]" else $s end)
-      else $s end' "$cache" 2>/dev/null
+      (if .waiting > 0 then "⏳\(.waiting)" else empty end) ] | join(" ")
+    | if . == "" then empty
+      else . + (if ($now - ($c.at // $now)) > ($ttl * 3) then "?" else "" end)
+      | if $mode == "tmux" and $c.failed > 0 then "#[fg=red]\(.)#[default]" else . end end' "$cache" 2>/dev/null
 }
 
 # Waybar's custom module with "return-type": "json": always one line. An empty text hides the module; the class
@@ -106,7 +107,7 @@ waybar() {
     | [ (if .failed > 0 then "\(.failed) " + w("failed"; "fehlgeschlagen") else empty end),
         (if .building > 0 then "\(.building) " + w("building"; if .building == 1 then "baut" else "bauen" end) else empty end),
         (if .waiting > 0 then "\(.waiting) " + w("waiting"; if .waiting == 1 then "wartet" else "warten" end) else empty end) ] as $t
-    | {text: ($p | join(" ")),
+    | {text: (($p | join(" ")) + (if ($p | length) > 0 and ($now - (.at // $now)) > ($ttl * 3) then "?" else "" end)),
        tooltip: ("Deploy Center: " + (if ($t | length) == 0 then w("everything is live"; "alles ist live") else ($t | join(", ")) end)
                  + (if .known == false then w(" (waiting not read)"; " (Wartendes nicht gelesen)") else "" end)
                  + (if ($now - (.at // $now)) > ($ttl * 3) then w(" (as of \(($now - .at) / 60 | floor) min ago)"; " (Stand vor \(($now - .at) / 60 | floor) Min.)") else "" end)),
@@ -185,12 +186,14 @@ if [ -f "$cache" ]; then
   at="$(jq -r '.at // 0' "$cache" 2>/dev/null)"; case "$at" in ''|*[!0-9]*) at=0 ;; esac
   age=$(( $(date +%s) - at ))
 fi
-if [ "$age" -ge "$ttl" ]; then
+# A failed read is remembered: the next one starts a TTL later, not at every prompt (offline, an expired token).
+tried="$(cat "$dir/prompt.failed" 2>/dev/null)"; case "$tried" in ''|*[!0-9]*) tried=0 ;; esac
+if [ "$age" -ge "$ttl" ] && [ $(( $(date +%s) - tried )) -ge "$ttl" ]; then
   mkdir -p "$dir" 2>/dev/null || exit 0
   lock="$dir/prompt.lock"
   if [ -d "$lock" ] && [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then rmdir "$lock" 2>/dev/null; fi
   if mkdir "$lock" 2>/dev/null; then
-    ( trap 'rmdir "$lock" 2>/dev/null' EXIT; do_refresh ) </dev/null >/dev/null 2>&1 &
+    ( trap 'rmdir "$lock" 2>/dev/null' EXIT; if do_refresh; then rm -f "$dir/prompt.failed"; else date +%s > "$dir/prompt.failed"; fi ) </dev/null >/dev/null 2>&1 &
     disown 2>/dev/null || true
   fi
 fi

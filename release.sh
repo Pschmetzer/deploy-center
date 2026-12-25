@@ -284,21 +284,24 @@ sdk_check() {
   fi
 }
 
+# The two usual reasons for a stop after a long build and an hour of waiting, looked at before (both only read).
+preflight_signing() {
+  builds && [ "$(uname -s)" = Darwin ] || return 0
+  if [ -n "${NOTARY_PROFILE:-}" ]; then
+    xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 \
+      || die "the notarization profile \"$NOTARY_PROFILE\" does not work (xcrun notarytool store-credentials)"
+  fi
+  if [ -n "${DEVELOPER_ID:-}" ] && [ "${DEVELOPER_ID:-}" != "-" ]; then
+    security find-identity -v -p codesigning 2>/dev/null | grep -qF "$DEVELOPER_ID" \
+      || die "no signing certificate \"$DEVELOPER_ID\" in the keychain (security find-identity -v -p codesigning)"
+    cert_days_left "$DEVELOPER_ID"
+  fi
+  sdk_check
+}
+preflight_signing
+
 # --dry-run: the checks above passed (they only read); this is what a real run would do next.
 if [ -n "$dry" ]; then
-  # The two usual reasons for a stop after an hour of waiting, looked at now.
-  if builds && [ "$(uname -s)" = Darwin ]; then
-    if [ -n "${NOTARY_PROFILE:-}" ]; then
-      xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 \
-        || die "the notarization profile \"$NOTARY_PROFILE\" does not work (xcrun notarytool store-credentials)"
-    fi
-    if [ -n "${DEVELOPER_ID:-}" ] && [ "${DEVELOPER_ID:-}" != "-" ]; then
-      security find-identity -v -p codesigning 2>/dev/null | grep -qF "$DEVELOPER_ID" \
-        || die "no signing certificate \"$DEVELOPER_ID\" in the keychain (security find-identity -v -p codesigning)"
-      cert_days_left "$DEVELOPER_ID"
-    fi
-    sdk_check
-  fi
   if builds; then built="built from $COMMIT"; else built="the one in $ZIP"; fi
   echo "Dry run: nothing was built, notarized, tagged, uploaded or written."
   echo "  version     $VERSION (tag $TAG)"

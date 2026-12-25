@@ -1,6 +1,6 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, open } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { siteChecks } from "./lib/deploys";
+import { deployCenterURL, siteChecks } from "./lib/deploys";
 import { siteCheckMarkdown, siteCheckSummary } from "./lib/text";
 import { ErrorView } from "./lib/ui";
 
@@ -53,6 +53,15 @@ export default function SiteChecks() {
                     keywords={[c.title, c.command]}
                     actions={
                       <ActionPanel>
+                        {r.url ? <Action.OpenInBrowser title="Open Site" url={r.url} /> : null}
+                        {r.project ? (
+                          <Action
+                            title="Show in Deploy Center"
+                            icon={Icon.AppWindow}
+                            onAction={() => open(deployCenterURL(r.project as string))}
+                          />
+                        ) : null}
+                        <Action.CopyToClipboard title="Copy This Problem" content={`${c.title}: ${r.title} – ${r.detail}`} />
                         <Action.CopyToClipboard title="Copy as Markdown" content={markdown} />
                         <Action.CopyToClipboard title="Copy Command" content={`deploys ${c.command}`} />
                         <Action title="Check Again" icon={Icon.ArrowClockwise} onAction={revalidate} />

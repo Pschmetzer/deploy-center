@@ -135,10 +135,10 @@ when_text() {  # when_text <index>
       if [ $((sp % 86400)) = 0 ]; then echo "every $((sp / 86400)) d"
       elif [ $((sp % 3600)) = 0 ]; then echo "every $((sp / 3600)) h"
       else echo "every $((sp / 60)) min"; fi ;;
-    daily) echo "daily ${sp:0:2}:${sp:2:2} UTC" ;;
+    daily) echo "daily ${sp:0:2}:${sp:2:2} $tz" ;;
     weekly) hm="${sp#* }"
       case "${sp%% *}" in 1) d=mon ;; 2) d=tue ;; 3) d=wed ;; 4) d=thu ;; 5) d=fri ;; 6) d=sat ;; *) d=sun ;; esac
-      echo "weekly $d ${hm:0:2}:${hm:2:2} UTC" ;;
+      echo "weekly $d ${hm:0:2}:${hm:2:2} $tz" ;;
   esac
 }
 if [ "$check" = 1 ]; then
@@ -207,6 +207,13 @@ note_run() {  # note_run <index> <rc>
     '.[$k] = {job: $job, rc: $rc, at: $at, fails: (if $rc == 0 then 0 else ((.[$k].fails // 0) + 1) end)}' <<<"$cur" > "$t" 2>/dev/null \
     && mv -f "$t" "$state" 2>/dev/null || rm -f "$t" 2>/dev/null || true
 }
+# A job taken out of jobs.conf (or moved) takes its entry with it, or a job that failed there would stay unhealthy.
+if [ -f "$state" ]; then
+  if jq -c --args 'with_entries(select(.value.job == $ARGS.positional[((.key | tonumber?) // 0) - 1]))' "${cmds[@]}" < "$state" > "$state.$$" 2>/dev/null; then
+    mv -f "$state.$$" "$state" 2>/dev/null || true
+  fi
+  rm -f "$state.$$" 2>/dev/null || true
+fi
 
 # Is job i due? every: that long after the last run (the first look runs it). daily/weekly: from the minute on,
 # once per day (DEPLOYS_TZ); `lasts` holds the day (YYYYMMDD) for those.

@@ -29,7 +29,7 @@ export function taskProvider(cli: () => string | null, projects: () => string[])
     const bin = cli(); const args = taskArgs(d);
     if (!bin || !args) return undefined;
     // A process, not a shell: the arguments are never read by one.
-    const task = new vscode.Task(d, scope, taskLabel(d), "deploys", new vscode.ProcessExecution(bin, args, { env: { NO_COLOR: "1", DEPLOYS_SOURCE: "vscode" } }), d.command === "logs" ? ["$deploys-build"] : []);
+    const task = new vscode.Task(d, scope, taskLabel(d), "deploys", new vscode.ProcessExecution(bin, args, { env: { NO_COLOR: "1", DEPLOYS_SOURCE: "vscode" } }), d.command === "logs" ? ["$deploys-build", "$deploys-build-lines"] : []);
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, clear: true };
     return task;
   };

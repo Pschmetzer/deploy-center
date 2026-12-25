@@ -112,7 +112,7 @@ export default function Projects() {
                     <ActionPanel title={r.name}>
                       <ActionPanel.Section>
                         {r.hidden ? <UnhideAction name={r.name} hidden={r.hidden} onDone={refresh} /> : null}
-                        {r.hidden && !r.waiting ? deployAction(r, null, refresh) : null}
+                        {r.hidden && !r.waiting && !r.building ? deployAction(r, null, refresh) : null}
                         {failed ? (
                           <Action
                             title="Copy Build Error"
@@ -167,7 +167,7 @@ export default function Projects() {
                       </ActionPanel.Section>
                       <ProjectActions name={r.name} projectRef={r.projectRef} onRefresh={refresh} />
                       {/* Nothing waits: a deploy only builds the same commit again (a paid build), so it comes last. */}
-                      {r.waiting || r.hidden ? null : (
+                      {r.waiting || (r.hidden && !r.building) ? null : (
                         <ActionPanel.Section>{deployAction(r, null, revalidate)}</ActionPanel.Section>
                       )}
                     </ActionPanel>

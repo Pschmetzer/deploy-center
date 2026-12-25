@@ -120,7 +120,8 @@ approve as the button. Each commit is asked for once a day, however often it is 
 person starts the deploy.
 
 **Only when something changed.** `--only-changes` posts the summary only when it differs from the last one
-posted (the date line aside; a hash in `notify-last.json` in the config folder), for a cron every 30 minutes.
+posted (the date line aside; a hash per target in `notify-last.json` in the config folder, so a dead webhook
+is tried again while the others stay quiet), for a cron every 30 minutes.
 A failed newest build is named under "Failed" for `DEPLOYS_NOTIFY_FAILED_DAYS` days (default 7), not forever.
 
 **The weekly digest.** `--digest` posts `deploys digest` instead: deploys and failures of the last days, the
@@ -145,7 +146,8 @@ integrations/notify/notify.sh --ask shop-web
 **More than one target.** `DEPLOYS_NOTIFY_URLS` takes several URLs separated by commas (Slack and ntfy at
 once); one that fails does not stop the others, and the exit code is 1 if any failed.
 **Keep the URL out of a plist or crontab.** `DEPLOYS_NOTIFY_URL_FILE` names a file (`chmod 600`) whose first
-line is the URL; a file that group or others can read is refused. **Rotate a signing secret without an
+line is the URL; a file that group or others can read is refused. With no URL variable set, the file
+`deploys notify` uses (`notify-webhook` in the config folder, `plain` on its second line for ntfy) is used. **Rotate a signing secret without an
 outage:** besides `DEPLOYS_NOTIFY_SECRET` set `DEPLOYS_NOTIFY_SECRET_PREV` (the old one) and
 `DEPLOYS_NOTIFY_KEY_ID`: the post then carries `X-Deploy-Center-Signature` (new), `X-Deploy-Center-Signature-Previous`
 (old) and `X-Deploy-Center-Key-Id`, and the receiver accepts either until the old secret is dropped.
@@ -193,7 +195,8 @@ stdin, never on its command line. The subject is the first line of the message. 
 (`name@example.com`, no display names), at most 20 recipients. Percent-encode a `@` or `:` in the password.
 
 The URL goes to curl on stdin, so it never appears in the process list. It must be `https://` (`http://` only for localhost).
-curl gives up after 20 seconds and retries a 429 or 5xx three times; a text over Discord's or
+curl gives up after 20 seconds; a 408, 429 or 5xx, or no connection, is tried three more times (never after a
+timeout once the message was sent, so nothing arrives twice); a text over Discord's or
 Telegram's limit is cut with a note. "Today" is the UTC day, or the day in `DEPLOYS_NOTIFY_TZ`
 (for example `Europe/Berlin`), else in `DEPLOYS_TZ`, which the digest uses too. A zone name that
 is not one is refused.

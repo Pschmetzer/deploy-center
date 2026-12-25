@@ -20,6 +20,7 @@ install -m 755 integrations/vercel-shim/vercel ~/.local/bin/vercel
   und führt es mit deinen Argumenten aus, unverändert.
 - Das Token geht über die Umgebung an die CLI (`VERCEL_TOKEN`), nie über ihre Befehlszeile, also zeigt `ps` es nicht.
 - `vercel login`, `vercel logout`, `vercel help` und `vercel --version` laufen durch, ohne den Schlüsselbund zu lesen.
+- `vercel build` und `vercel dev` führen deinen Projektcode aus und bekommen deshalb ebenfalls keinen Token. Fragen sie nach einer Anmeldung, ist das der Grund: mit `vercel login` anmelden.
 - Ein ausdrücklich gesetztes `VERCEL_TOKEN` gewinnt: Der Schlüsselbund wird nicht gelesen.
 - Ohne Eintrag im Schlüsselbund oder unter Linux (kein `security`-Befehl) läuft die CLI, wie sie ist.
 - Er deployt nichts von selbst: Er führt genau den `vercel`-Befehl aus, den du eingegeben hast.
