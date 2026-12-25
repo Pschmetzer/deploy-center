@@ -352,7 +352,8 @@ printf 'every 1m deploys changed\nevery 1m deploys status\nevery 1h deploys doct
 printf 'daily 23:59 deploys changed\ndaily 23:59 deploys status\nweekly mon 23:59 deploys doctor\n' > "$tmp/turnb.conf"
 printf 'every 1h out=%s deploys list\nevery 1h out=%s deploys plan\n' "$tmp/turnc.json" "$tmp/turnc.json" > "$tmp/turnc.conf"
 turn a 1 SCHEDULER_NOW="$t0" SCHEDULER_STEP=60 & pa=$!; turn b 1 SCHEDULER_NOW="$((t0 - t0 % 86400 + 86399))" & pb=$!; turn c 1 SCHEDULER_NOW="$t0" & pc=$!; wait "$pa" "$pb" "$pc"
-expect "scheduler: a job that waits for a place gets the next one" "$(grep -n 'start doctor' "$tmp/turna.log")" "3:start doctor"
+# Third or fourth: the first two may end in the same look, and then two jobs start side by side in either order.
+expect "scheduler: a job that waits for a place gets the next one" "$(grep -n 'start doctor' "$tmp/turna.log" | sed 's/^[34]:/next:/')" "next:start doctor"
 expect "scheduler: a weekly job that found no place before midnight still runs, once, as that day's" "$(grep -c 'start doctor' "$tmp/turnb.log"):$(sed -n 's/^weekly.*\t//p' "$tmp/turnb.last")" "1:$(TZ=UTC jq -nr --argjson t "$t0" '$t | strftime("%Y%m%d")')"
 expect "scheduler: two jobs with one out= file: the later one's result stays" "$(cat "$tmp/turnc.json")" '"quick"'
 # A stop right after a job ended: its result is written down, the one still running is not.
