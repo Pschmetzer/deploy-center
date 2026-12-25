@@ -2,6 +2,15 @@
 # lib/cmd-deploy.sh — `deploys deploy <project>|<group>`: one project, or a group in its order.
 # Sourced by deploys only for this command; it gets the arguments of the command line.
 
+# What `deploy` does on a host (<p>_meta deployMeans), said in --dry-run when it is not a new build.
+deploy_means_note() {
+  case "$1" in
+    rebuild) echo " (rebuilds what is already defined there; your newest commit may not be in it)" ;;
+    restart) echo " (restarts only: nothing is built, your newest commit does not go live)" ;;
+    release) echo " (releases an existing version: nothing is built)" ;;
+  esac
+}
+
 cmd_deploy() {
     # deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--force "reason"]
     # One project on whichever platform it is on, or a group from deploy-center.json in its order:
@@ -71,11 +80,12 @@ cmd_deploy() {
       DEPLOY_TARGET="$([ -n "$pv" ] && echo preview || echo production)"; park_note "$plat" "${p#*:}" "$sha" "$pv" >&2   # a parked commit (lib/x-park.sh)
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then
-        dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
-          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl}')"
+        dm="$(meta_str "$plat" deployMeans)" || dm=""  # optional: a provider of your own need not say
+        dj="$(jq -nc --arg m "$dm" --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
+          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl} + (if $m == "" then {} else {deployMeans:$m} end)')"
         if [ "$json" = 1 ]; then
           if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$dj" | jq -c --argjson a "$GROUP_STARTS" '$a + [.]')"; else echo "$dj"; fi
-        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}. Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
+        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}$(deploy_means_note "$dm"). Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
         continue
       fi
       ! declare -F shafail_gate >/dev/null || shafail_gate "$plat" "${p#*:}" "$sha" "$pv" || group_stop "$p" "$count"; hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
@@ -86,8 +96,8 @@ cmd_deploy() {
       journal_forced "$plat" "${p#*:}"
       did="$(echo "$out" | jq -r '.id // empty')"
       if [ "$json" = 1 ]; then
-        if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$out" | jq -c --arg p "$plat" --argjson a "$GROUP_STARTS" '$a + [. + {platform:$p}]')"
-        else echo "$out" | jq -c --arg p "$plat" '. + {platform:$p}'; fi
+        if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$out" | jq -c --arg p "$plat" --arg m "$(meta_str "$plat" deployMeans)" --argjson a "$GROUP_STARTS" '$a + [. + {platform:$p} + (if $m == "" then {} else {deployMeans:$m} end)]')"
+        else echo "$out" | jq -c --arg p "$plat" --arg m "$(meta_str "$plat" deployMeans)" '. + {platform:$p} + (if $m == "" then {} else {deployMeans:$m} end)'; fi
       else
         echo "$out" | jq -r --arg l "$label" --arg p "${p#*:}" '"\($l): \($p) started " + (if .url then "-> \(.url) " else "" end) + "(\(.id // "no id"), \(.state))"'
         # Without --wait: how to follow it.

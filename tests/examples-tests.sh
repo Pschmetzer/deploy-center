@@ -364,4 +364,13 @@ expect "diary: a line per start, a line break in a name stays in it" "$(cat "$tm
   $'T web- forged started on vercel, abcdef0\nT api started on render'
 expect "diary: without a folder it does nothing" "$(DIARY_DIR="$tmp/none" bash examples/post-deploy-diary.sh >/dev/null 2>&1; echo "$?:$([ -e "$tmp/none" ] && echo made)")" "0:"
 
+# examples/starter/: copies of the examples above, and a workflow of it runs only once its variable is set.
+S=examples/starter
+for w in daily-deploy claude-pr-ship-check; do
+  expect "starter: $w is the example plus its switch" "$(sed -E '/vars\.(DAILY_DEPLOY|SHIP_CHECK)/d' $S/.github/workflows/$w.yml | cmp - examples/$w.yml 2>&1)" ""
+done
+expect "starter: the schedule waits for DAILY_DEPLOY" "$(grep -Fxc "    if: github.event_name == 'workflow_dispatch' || vars.DAILY_DEPLOY == 'true'" $S/.github/workflows/daily-deploy.yml)" 1
+expect "starter: the comment waits for SHIP_CHECK" "$(grep -Fxc "      vars.SHIP_CHECK == 'true' &&" $S/.github/workflows/claude-pr-ship-check.yml)" 1
+expect "starter: renovate.json is the example's" "$(cmp $S/renovate.json examples/renovate.json 2>&1)" ""
+
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }

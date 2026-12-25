@@ -199,7 +199,7 @@
 #   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | explain [<key>] | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
-#   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
+#   deploys hooks install|uninstall|status [<repo>|--global]  the pre-push check (integrations/hooks) in a repo, or new ones,
 #                                             after a pre-push that is there already (core.hooksPath counts)
 #   deploys readonly [on|off]                 observer mode: commands that change something are refused
 #                                             (a guard against slips, not access control: docs/TEAM.md)
@@ -1622,6 +1622,26 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   if [ "${DEPLOYS_JOURNAL_SYSLOG:-}" = 1 ] && [ -n "$jline" ]; then printf '%s\n' "$jline" | logger -t deploys 2>/dev/null || true; fi   # stdin: not in the process list
 }
 
+# What happens beside the deploys (the guard, allowances, autofix hand-overs, settings) is kept in events.jsonl next to
+# the journal. Only `deploys timeline` reads it: every other view of the journal keeps counting deploys alone.
+events_file() { local f; f="$(journal_file)"; echo "$(dirname "$f")/events.jsonl"; }
+event_add() {  # event_add <platform> <name> <guard|allow|revoke|handover|settings> <detail>; never stops the command
+  [ -z "${DEPLOYS_NO_JOURNAL:-}" ] || return 0
+  local f p="$1" name="$2" det="$4" line
+  f="$(events_file)"
+  if is_provider "$1"; then p="$(meta_str "$1" label 2>/dev/null)" || p="$1"; fi
+  if declare -F af_mask >/dev/null; then
+    det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
+    name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
+  fi
+  line="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, detail:$d} + (if $by == "" then {} else {by:$by} end)' 2>/dev/null)" || return 0
+  mkdir -p "$(dirname "$f")" 2>/dev/null && printf '%s\n' "$line" >> "$f" 2>/dev/null || { echo "Warning: could not write $f; the timeline misses this entry" >&2; return 0; }
+  # Kept short: past 4000 lines the newest 2000 stay.
+  if [ "$(wc -l < "$f" 2>/dev/null || echo 0)" -gt 4000 ]; then tail -n 2000 "$f" | atomic_write "$f" || true; fi
+  return 0
+}
+
 # The site of a project: its own domain first, then the platform address.
 site_url_of() {  # site_url_of <project> <platform>
   if [ "$2" = vercel ]; then
@@ -2504,17 +2524,29 @@ case "${1:-} ${2:-}" in
     # The pre-push check of integrations/hooks/ in a git repo (default: this folder), next to its own hook.
     declare -F hooks_install >/dev/null || die "lib/hooks.sh is not next to deploys."
     # hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes]
-    r="."; hk="pre-push"; export HOOKS_YES=""; hsub="${2:-}"
+    r="."; hk="pre-push"; export HOOKS_YES=""; hsub="${2:-}"; hg=""
     [ "$hsub" != test ] || { shift 2; hooks_test "$@"; exit $?; }
     if [ $# -ge 2 ]; then shift 2; else shift $#; fi
     while [ $# -gt 0 ]; do
       case "$1" in
         --hook) hk="${2:-}"; [ $# -ge 2 ] || die_usage "--hook takes pre-push or pre-commit"; shift ;;
         --yes) export HOOKS_YES=1 ;;
-        -*) die_usage "Unknown option $1. Usage: deploys hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
+        --global) hg=1 ;;
+        -*) die_usage "Unknown option $1. Usage: deploys hooks install|uninstall|status [<repo folder>|--global] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
         *) r="$1" ;;
       esac; shift
     done
+    if [ -n "$hg" ]; then
+      [ "$r" = . ] || die_usage "--global takes no repo folder."
+      case "$hsub" in
+        install) hooks_global_install "$hk" ;;
+        uninstall) hooks_global_uninstall "$hk" ;;
+        status) st="$(hooks_global_status_json "$hk")"
+                if [ "$json" = 1 ]; then echo "$st"; else echo "$st" | jq -r '"\(if .installed then "installed" else "not installed" end) for new repos\(if .hooksPath then ", but core.hooksPath \(.hooksPath) is set, so git ignores it" else "" end): \(.templateDir // "no init.templateDir set")"'; fi ;;
+        *) die "Usage: deploys hooks install|uninstall|status --global [--hook pre-push|pre-commit] [--yes] [--json]" ;;
+      esac
+      exit $?
+    fi
     [ -d "$r" ] || die "No folder $r."
     case "$hsub" in
       install) hooks_install "$r" "$hk" ;;
@@ -2522,7 +2554,7 @@ case "${1:-} ${2:-}" in
       status) st="$(hooks_status_json "$r")"
               if [ "$json" = 1 ]; then echo "$st"
               else echo "$st" | jq -r '"\(if .installed then "installed" else "not installed" end)\(if .chained then ", after the pre-push that was there (pre-push.local)" else "" end)\(if .husky then ", Husky manages the hooks here" else "" end)\(if .localExecutable == false then ", WARNING: pre-push.local is not executable and is not run" else "" end)\(if .outdated then ", OUTDATED: run deploys hooks install again" else "" end): \(.hooksDir)"'; fi ;;
-      *) die "Usage: deploys hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
+      *) die "Usage: deploys hooks install|uninstall|status [<repo folder>|--global] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
     esac ;;
 
   "readonly "*)
@@ -3466,8 +3498,8 @@ case "${1:-} ${2:-}" in
 
   "guard schedule")
     case "${3:-}" in
-      on) guard_every_arg "${@:4}"; guard_schedule_on "$GUARD_EVERY"; if command -v launchctl >/dev/null 2>&1; then echo "The guard runs every $(guard_every) minutes (log: ~/Library/Logs/DeployCenter-guard.log). Its first run only reports."; fi ;;
-      off) guard_schedule_off; echo "The guard no longer runs by itself." ;;
+      on) guard_every_arg "${@:4}"; guard_schedule_on "$GUARD_EVERY"; event_add cli guard settings "Guard schedule on, every $(guard_every) minutes"; if command -v launchctl >/dev/null 2>&1; then echo "The guard runs every $(guard_every) minutes (log: ~/Library/Logs/DeployCenter-guard.log). Its first run only reports."; fi ;;
+      off) guard_schedule_off; event_add cli guard settings "Guard schedule off"; echo "The guard no longer runs by itself." ;;
       *) guard_reload; on_json guard_scheduled || if guard_scheduled; then echo on; else echo off; fi ;;
     esac ;;
   "guard status")
@@ -3687,6 +3719,7 @@ case "${1:-} ${2:-}" in
           | split("\n") | map(select(. != "")) | unique | {enabled: sort_by(. as $p | $o | index($p))}' > "$tmp" && mv "$tmp" "$PROVIDERS_FILE" \
           || { rm -f "$tmp"; job_unlock "$pl"; die "Could not write $PROVIDERS_FILE; nothing was changed."; }
         job_unlock "$pl"
+        event_add "$p" "" settings "Provider $(meta_str "$p" label) switched $([ "$2" = enable ] && echo on || echo off)"
         if [ "$2" = enable ]; then
           echo "$(meta_str "$p" label) is on."
           ! declare -F "${p}_notice" >/dev/null || "${p}_notice"   # a host that is ending says so here

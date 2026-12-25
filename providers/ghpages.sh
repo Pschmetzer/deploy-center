@@ -134,7 +134,7 @@ ghpages_live() {
 }
 
 ghpages_meta() {
-  printf '{"id":"ghpages","label":"GitHub Pages","noun":"site","defaultOn":false,"keyEnv":["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$GHPAGES_KEYCHAIN"
+  printf '{"id":"ghpages","label":"GitHub Pages","noun":"site","deployMeans":"build","defaultOn":false,"keyEnv":["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$GHPAGES_KEYCHAIN"
 }
 
 ghpages_ready() {

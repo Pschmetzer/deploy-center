@@ -148,6 +148,9 @@ struct Setup: View {
 struct NothingConnectedView: View {
     @ObservedObject var store: Store
     let platforms: [Platform]
+    /// The enabled providers without a setup screen here (Netlify, Fly.io, …): each has its own tab.
+    var others: [ProviderInfo] = []
+    var show: (String) -> Void = { _ in }
     let connect: (Platform) -> Void
     @Environment(\.openWindow) private var openWindow
 
@@ -170,6 +173,11 @@ struct NothingConnectedView: View {
                     .help(L("Switches this platform off in Deploy Center. You can switch it on again in Settings.",
                             "Schaltet diese Plattform in Deploy Center aus. Du kannst sie in den Einstellungen wieder einschalten."))
                 }
+            }
+            if !others.isEmpty {
+                Text(L("Your other platforms have their own tabs:", "Deine anderen Plattformen haben eigene Tabs:"))
+                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                ForEach(others) { p in Button(L("Show \(p.label)", "\(p.label) anzeigen")) { show(p.id) } }
             }
             Text(ConnectNotes.readOnly).font(.callout).multilineTextAlignment(.center)
             DisclosureGroup(L("What happens when I connect?", "Was passiert beim Verbinden?")) {
