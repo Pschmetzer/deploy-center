@@ -963,6 +963,8 @@ struct DeployCenterApp: App {
         Window(L("All Sessions", "Alle Sitzungen"), id: "hub") { SessionsHubView() }
         // Agents: give a task to a Claude agent and chat with it, and with the running sessions (app/Agents.swift).
         Window(L("Agents", "Agents"), id: "agents") { AgentsView() }
+        // What waits for a person, to tick off (app/Todo.swift).
+        Window(L("Your list", "Deine Liste"), id: "todo") { TodoView() }.defaultSize(width: 620, height: 560)
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
         // What the checks found per repo and which fix pull requests followed (app/InfoCenter.swift).
         Window(L("Info Center", "Info-Center"), id: "info") { InfoCenterView(store: store) }

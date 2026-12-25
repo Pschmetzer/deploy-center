@@ -52,6 +52,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `ci-mac-needed.sh` | Does a pull request need the macOS jobs? |
 | `ci-step-times.py` | The slowest steps of a GitHub Actions run, as a Markdown table for the job summary. |
 | `clean-worktrees.sh` | Lists the stale agent worktrees in .claude/worktrees/ and, only with --remove, removes the safe ones. |
+| `command-versions.py` | Since which release each `deploys` command is there: docs/COMMAND-VERSIONS.md and its German twin. |
 | `coverage.py` | Line and function coverage of the bash code (deploys, lib/, providers/) from xtrace files. |
 | `coverage.sh` | Which lines of deploys, lib/ and providers/ the tests run: the suites run with a bash xtrace into files, and scripts/coverage.py counts the lines and lists the functions no test reaches. |
 | `export-strings.py` | Exports every L("English", "Deutsch") pair of the Swift sources for translators, and finds user-visible texts that are not in a pair. |
