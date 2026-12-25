@@ -244,6 +244,7 @@
 - [Worklog of a pull request](https://deploycenter.app/docs/worklog/): deploys worklog, what sessions checked on a pull request (rebased on origin/main, type check, tests, model, time), next to the pull request in the app; never a gate.
 - [Project memory](https://deploycenter.app/docs/state/): deploys state, one Markdown file per project on your Mac with decisions, known errors and their fix, rules and a short log; Claude Code sessions get it at the start.
 - [MCP server for AI agents](https://deploycenter.app/docs/integrations/mcp/): Claude Code, Cursor, Codex setup.
+- [Facts to quote](https://deploycenter.app/facts/): version, license, price, platforms and hosts, taken from the code; also as https://deploycenter.app/facts.json.
 - [Questions and answers](https://deploycenter.app/faq/): the 13 most common questions, one link each.
 - [Roadmap](https://deploycenter.app/roadmap/): what is built, what is open and what is not planned.
 - [FAQ](https://deploycenter.app/docs/faq/)

@@ -9,6 +9,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `appcast.py` | Adds a release to Sparkle's appcast (site/appcast.xml), newest first. |
 | `bench.sh` | scripts/bench.sh — how fast is the CLI with a large account? |
 | `build-docs.py` | Build site/docs/ from the repo's Markdown. |
+| `build-facts.py` | Writes the facts to quote: site/facts.json and the pages site/facts/ and site/de/fakten/. |
 | `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
 | `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |

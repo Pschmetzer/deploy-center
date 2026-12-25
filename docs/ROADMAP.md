@@ -1776,7 +1776,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel …
 - `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`.
 - [x] `server.mjs`: Die Allowlist `FOR_CLI` ist von Hand gepflegt.
-- `/facts/` plus `facts.json` als zitierbare Faktenquelle.
+- [x] `/facts/` plus `facts.json` als zitierbare Faktenquelle. (Status: PR, [dc-task:2688398597])
 - Zahlenabgleich zwischen Texten. „17 Guides“, „sieben Hosts“, „sechs Befehle“, „neun Tabs“ stehen als Zahlen oder Wörter in Prosa; `check-docs.py` prüft nur Tabs. [Rest offen]
 - [V] verifiziert: im Code gelesen und/oder mit dem Skript beziehungsweise `af_mask` ausgeführt (offline, Test-Config in /tmp).
 - [I] Idee: im Code als Lücke erkennbar oder Feature; die Schlüsselwörter haben 0 bis 1 Treffer in IDEEN/CHANGELOG, nicht ausgeführt.

@@ -1,0 +1,1 @@
+- The website has a page of facts to quote (/facts/, German /de/fakten/) and the same as facts.json: version, license, price, platforms and hosts, read from the code.

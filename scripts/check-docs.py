@@ -127,6 +127,13 @@ if os.path.exists(readme_builder):
     if r.returncode != 0:
         problems.append("scripts/README.md is out of date: run python3 scripts/build-scripts-readme.py")
 
+# 5c. the facts to quote (site/facts.json, site/facts/, site/de/fakten/) come from the code
+facts_builder = os.path.join(root, "scripts", "build-facts.py")
+if os.path.exists(facts_builder) and os.path.exists(os.path.join(root, "site", "facts.json")):
+    r = subprocess.run([sys.executable, "-I", facts_builder, "--check", root], capture_output=True, text=True)
+    if r.returncode != 0:
+        problems.append("site/facts.json or a facts page is out of date: run python3 scripts/build-facts.py")
+
 # 6. a provider in providers/ must not be missing from the places that list hosts by hand
 PROVIDER_NAMES = {  # id -> the name the text must contain; a new provider has to be added here
     "vercel": "Vercel", "render": "Render", "netlify": "Netlify", "cloudflare": "Cloudflare",
