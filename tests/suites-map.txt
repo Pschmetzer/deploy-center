@@ -583,6 +583,8 @@ tests/x-dns-watch-tests.sh lib/x-dns-watch.sh
 tests/x-idea-dice-tests.sh lib/x-idea-dice.sh
 tests/x-launch-check-tests.sh lib/x-launch-check.sh
 tests/x-move-cost-tests.sh lib/x-move-cost.sh
+tests/x-branch-cost-tests.sh lib/x-branch-cost.sh
+tests/x-branch-cost-tests.sh providers/vercel.sh
 tests/x-ignore-step-tests.sh lib/x-ignore-step.sh
 tests/x-ignore-step-tests.sh providers/vercel.sh
 tests/x-render-usage-tests.sh lib/x-render-usage.sh

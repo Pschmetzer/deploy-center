@@ -283,6 +283,7 @@ jobs:
           /bin/bash tests/x-idea-dice-tests.sh
           /bin/bash tests/x-launch-check-tests.sh
           /bin/bash tests/x-move-cost-tests.sh
+          /bin/bash tests/x-branch-cost-tests.sh
           /bin/bash tests/x-ignore-step-tests.sh
           /bin/bash tests/x-render-usage-tests.sh
           /bin/bash tests/x-mute-error-tests.sh
