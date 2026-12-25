@@ -1773,8 +1773,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys serve` (lokaler Empfänger für Webhooks von GitHub, Vercel, Render, Netlify): Statt jede 6 bis 15 s zu pollen (`watch`, deploys) und alle 15 Minuten die Heads zu …
 - [x] deploys `certs`: Hosts nacheinander, je `openssl s_client` (bis 10 s Zeitlimit) und doppelt, wenn `domain` und `url` verschieden sind. [Rest offen]
 - [x] `creds` (deploys): Nur Alter eines Schlüsselbundeintrags.
-- `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel …
-- `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`.
+- [x] `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel … (Status: PR, [dc-task:0578507031])
+- [x] `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`. (Status: PR, [dc-task:2982220419])
 - [x] `server.mjs`: Die Allowlist `FOR_CLI` ist von Hand gepflegt.
 - [x] `/facts/` plus `facts.json` als zitierbare Faktenquelle. (Status: PR, [dc-task:2688398597])
 - [x] Zahlenabgleich zwischen Texten. „17 Guides“, „sieben Hosts“, „sechs Befehle“, „neun Tabs“ stehen als Zahlen oder Wörter in Prosa; `check-docs.py` prüft nur Tabs. (Status: PR, [dc-task:1560886665])
@@ -1787,17 +1787,17 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `deploys` `journal_add`: Die Hash-Kette (`prevHash`) schützt nur gegen Einzelzeilen-Änderung; wer die Datei neu schreibt, schreibt auch die Kette neu. Das Ende der Kette … (Status: PR, [dc-task:1534598194]; `journal head` und `journal verify --expect <hash>`)
 - [x] `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0. (Status: PR, [dc-task:3505237817]; bei `list` und `changed`, die übrigen Befehle haben `jq`)
 - [x] Ein globales `--no-header`/`--plain` für Tabellen (`table`-Funktion): TSV ohne Kopf, ohne Farben, ohne Spaltenpolsterung; heute nur `list --format tsv`. (Status: PR, [dc-task:1536803591]; `--plain`, `--no-header` ist schon bei `hook add` vergeben)
-- `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um.
-- Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR).
-- Eigene CA und Proxy dokumentieren und testen: `SSL_CERT_FILE`/`CURL_CA_BUNDLE` (0 Treffer) und `--cacert` für Coolify-Instanzen mit eigener CA (`providers/coolify.sh`).
+- [x] `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um. (Status: PR, gebaut in #2908, [dc-task:2011491187])
+- [x] Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR). (Status: PR, [dc-task:0371259600])
+- [x] Eigene CA und Proxy dokumentieren und testen: `SSL_CERT_FILE`/`CURL_CA_BUNDLE` (0 Treffer) und `--cacert` für Coolify-Instanzen mit eigener CA (`providers/coolify.sh`). (Status: PR, [dc-task:0047320052])
 - [x] `deploys deploy --at 17:30` (einmalig, per `at`/launchd `StartCalendarInterval` einmalig) statt nur `schedule daily`; `--at` 0 Treffer.
 - [x] `deploys schedule daily` kennt genau einen Eintrag (`schedule.json` `.daily`, `deploys`).
-- `deploy --on-success '<cmd>'`/`--on-failure` direkt am Aufruf (neben `hooks.d`); `on-success` 0 Treffer.
-- `max concurrent` (0 Treffer): globale Obergrenze gleichzeitiger Starts über alle Anbieter (`deploy-changed --max` begrenzt nur die Anzahl, nicht die Parallelität …
+- [x] `deploy --on-success '<cmd>'`/`--on-failure` direkt am Aufruf (neben `hooks.d`); `on-success` 0 Treffer. (Status: PR, [dc-task:1392912819])
+- [x] `max concurrent` (0 Treffer): globale Obergrenze gleichzeitiger Starts über alle Anbieter (`deploy-changed --max` begrenzt nur die Anzahl, nicht die Parallelität … (Status: PR, [dc-task:0958671951])
 - [x] `deploys cache clear|status`: Die Caches (`names`, `team/`, `locks/`, `.ai-usage`, Ratenlimit) gibt es nur als Dateien; ein Befehl zum Leeren und Anzeigen (0 Treffer für …
-- `DEPLOYS_LANG=de`: Das CLI ist englisch, die App zweisprachig.
-- Eine `--output-file <path>` für alle `--json`-Befehle, atomar mit 0600 geschrieben (nur `export` hat `--out`).
-- `--since <date|duration>`/`--until` für `export`, `digest`, `timeline` statt nur `--days` (`--since` kommt in 8 Treffern für andere Befehle vor, nicht für …
+- [rejected: jede Meldung der CLI (rund 70000 Zeilen Shell) doppelt zu schreiben und zu pflegen lohnt nicht; Scripts, App und MCP lesen die englische Ausgabe, und eine halb übersetzte CLI wäre schlechter als eine englische. Deutsch gibt es in der App und gezielt in einzelnen Befehlen] `DEPLOYS_LANG=de`: Das CLI ist englisch, die App zweisprachig. (Status: PR, [dc-task:3756699647])
+- [x] Eine `--output-file <path>` für alle `--json`-Befehle, atomar mit 0600 geschrieben (nur `export` hat `--out`). (Status: PR, gebaut in #2908, [dc-task:2811112928])
+- [x] `--since <date|duration>`/`--until` für `export`, `digest`, `timeline` statt nur `--days` (`--since` kommt in 8 Treffern für andere Befehle vor, nicht für … (Status: PR, gebaut in #2908, [dc-task:0341393115])
 - `export --format sarif` für `deploys check` (Sicherheits-Funde; SARIF 0 Treffer) zum Hochladen in GitHub Code Scanning.
 - [x] `journal` nach syslog/`logger` spiegeln (`DEPLOYS_JOURNAL_SYSLOG=1`); 0 Treffer für syslog.
 - Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt …

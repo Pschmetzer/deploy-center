@@ -114,6 +114,43 @@ githost_open_prs_of() {
   return 0
 }
 
+# ---------- The clone for `deploys check` and `scan` ----------
+
+# A repo `deploys check` can read: GitHub owner/name, or a GitLab project with its host in front.
+githost_checkable() {  # githost_checkable <repo>
+  case "${1:-}" in -*|*..*|*//*|*/-*|*/) return 1 ;; */*) ;; *) return 1 ;; esac
+  local host="${1%%/*}" rest="${1#*/}"
+  case "$rest" in *[!A-Za-z0-9._/-]*) return 1 ;; esac
+  case "$host" in
+    *.*) case "$host" in *[!A-Za-z0-9.:-]*) return 1 ;; esac; [ "$(githost_of "$1")" = gitlab ] ;;
+    *) case "$host" in [!A-Za-z0-9]*|*[!A-Za-z0-9_-]*) return 1 ;; esac; case "$rest" in */*) return 1 ;; esac ;;
+  esac
+}
+
+# Git's login for a GitLab clone and its later fetches: the token as a header for that one host, handed over in the
+# environment (never in argv, never in the clone's config). Without a token git uses its own credential helpers.
+# Call it inside the function or subshell that runs git: the variables are exported there and nowhere else.
+githost_git_env() {  # githost_git_env <repo>; sets the lines `export` takes, on stdout
+  [ "$(githost_of "$1")" = gitlab ] || return 0
+  githost_split_v "$1"
+  local tok basic n="${GIT_CONFIG_COUNT:-0}"; tok="$(gitlab_token "$GITHOST_HOST")"
+  [ -n "$tok" ] || return 0
+  basic="$(printf 'oauth2:%s' "$tok" | base64 | tr -d '\r\n')"
+  printf 'GIT_CONFIG_COUNT=%s\nGIT_CONFIG_KEY_%s=http.https://%s/.extraHeader\nGIT_CONFIG_VALUE_%s=Authorization: Basic %s\n' \
+    "$((n + 1))" "$n" "$GITHOST_HOST" "$n" "$basic"
+}
+
+# A blobless clone. GitHub through gh (its login); without gh, or when gh fails (a cloud session: HTTP 403), plain git.
+githost_clone() {  # githost_clone <repo> <dir>
+  local url
+  if [ "$(githost_of "$1")" = gitlab ]; then githost_split_v "$1"; url="https://$GITHOST_HOST/$GITHOST_PATH.git"
+  else
+    ! gh repo clone "$1" "$2" -- -q --filter=blob:none || return 0
+    rm -rf "$2"; url="https://github.com/$1.git"
+  fi
+  GIT_TERMINAL_PROMPT=0 with_timeout "${DEPLOYS_GIT_CLONE_SECS:-14400}" git clone -q --filter=blob:none "$url" "$2" || { rm -rf "$2"; return 1; }
+}
+
 # ---------- GitLab ----------
 
 # GET one API path (with query) on a GitLab host; the body on stdout. On failure: "HTTP <code>"
