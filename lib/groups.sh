@@ -4,7 +4,7 @@
 # first failure. It never starts without a clear yes: --yes, or an answer "y" on a terminal. Without either it only shows
 # the order and what each member would do, and starts nothing. Team groups of the shared config stay `deploys deploy group:<name>`.
 #
-#   deploys group list [--json]
+#   deploys group list [--graph] [--json]    (--graph: the order as a diagram, the team groups too)
 #   deploys group add <name> <project> <project>...    (replaces a group of that name)
 #   deploys group remove <name>
 #   deploys group run <name> [--preview] [--yes]
@@ -30,7 +30,12 @@ groups_main() {
   local cmd="${1:-list}" name g
   [ "$#" -eq 0 ] || shift
   case "$cmd" in
-    list) groups_read | { if [ "${json:-0}" = 1 ]; then jq .; else groups_print; fi; } ;;
+    list)
+      case "${1:-}" in
+        "") groups_read | { if [ "${json:-0}" = 1 ]; then jq .; else groups_print; fi; } ;;
+        --graph) [ "$#" = 1 ] && [ "${json:-0}" != 1 ] || die_usage "--graph draws for a person, with no other option: deploys group list --graph"; groups_graph ;;
+        *) die_usage "Unknown option $1. Usage: deploys group list [--graph] [--json]" ;;
+      esac ;;
     add)
       json_keep "$GROUPS_FILE"
       name="${1:-}"; [ "$#" -ge 3 ] || die_usage "Usage: deploys group add <name> <project> <project>..."
@@ -46,8 +51,27 @@ groups_main() {
       groups_remove_json "$g" "$name" | atomic_write "$GROUPS_FILE" || die "Could not write $GROUPS_FILE."
       echo "Group $name removed." ;;
     run) groups_run "$@" ;;
-    *) die "Usage: deploys group list [--json] | add <name> <project>... | remove <name> | run <name> [--preview] [--yes]" ;;
+    *) die "Usage: deploys group list [--graph] [--json] | add <name> <project>... | remove <name> | run <name> [--preview] [--yes]" ;;
   esac
+}
+
+# groups_graph: every group as a diagram, top to bottom in its order, each arrow meaning "starts once the one above is
+# live". Your own groups (groups.json) and those of deploy-center.json; a project in several groups is named at each.
+groups_graph() {
+  local team='{}'
+  ! declare -F team_on >/dev/null || ! team_on || team="$(team_effective 2>/dev/null | jq -c '(.groups // {}) | with_entries(.value = .value.value)' 2>/dev/null)" || team='{}'
+  [ -n "$team" ] || team='{}'
+  jq -rn --argjson own "$(groups_read)" --argjson team "$team" '
+    def members: if type == "array" then . else (.order // .projects // []) end;
+    ([$own | to_entries[] | {name:.key, m:(.value | members), how:"yours, deploys group run \(.key)"}]
+     + [$team | to_entries[] | {name:.key, m:(.value | members), how:"deploy-center.json, deploys deploy group:\(.key)"}]) as $g
+    | if $g == [] then "No groups yet: deploys group add <name> <first> <then>..." else
+      $g | to_entries | map(.key as $i | .value as $x
+        | "\($x.name)  (\($x.how))\n" + ($x.m | to_entries | map(.value as $p
+            | "  \(if .key == 0 then "" else "│\n  ▼\n  " end)[\($p)]"
+              + ([$g | to_entries[] | select(.key != $i and (.value.m | index([$p]) != null)) | .value.name] | unique
+                 | if . == [] then "" else "   also in: \(join(", "))" end)) | join("\n")))
+      | join("\n\n") end'
 }
 
 groups_run() {

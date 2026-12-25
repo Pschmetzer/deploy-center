@@ -134,7 +134,7 @@ certs:--days --json
 domains:--warn --json
 forecast:--warn --json
 prepare:on off status show run --weekdays --when-green --no-freeze --yes --only --exclude --platform --max --json
-group:list add remove run --yes --preview --json
+group:list add remove run --yes --preview --graph --json
 env-diff:--json --cached
 perf:status gate wait history export usage commands causes at builds gate-stats balance calibrate metrics advice selftest warn bench battery stacks cloud brake clean reap shed finished maint mcp consumers docker stop wake resume install uninstall hook
 secrets:--stdin --json

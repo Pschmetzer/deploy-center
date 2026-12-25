@@ -152,5 +152,16 @@ before="$(posts)"
 expect "deploy --verify --preview is refused before anything starts" "$(run deploy web --verify --preview >/dev/null; echo $?):$(posts)" "2:$before"
 rm -f "$tmp/bin/curl"
 
+# ---- group list --graph ----
+has "groups: none yet" "$(run groups --graph)" "No groups yet"
+run group add stack api web >/dev/null
+run group add night web docs >/dev/null
+out="$(run group list --graph)"
+expect "group graph: members top to bottom" "$(grep -o '\[[a-z]*\]' <<<"$out" | tr -d '\n')" "[api][web][web][docs]"
+has "group graph: an arrow between them" "$out" "▼"
+has "group graph: a project in two groups is named" "$out" "[web]   also in: night"
+expect "deploys groups --graph is the same" "$(run groups --graph)" "$out"
+expect "group list --bogus exits 2" "$(run group list --bogus >/dev/null; echo $?)" 2
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
