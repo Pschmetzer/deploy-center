@@ -18,6 +18,8 @@ mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin" "$tmp/app"; : > "$CALLS"
 for c in curl gh vercel glab security launchctl; do
   printf '#!/bin/bash\necho "%s $*" >> "$CALLS"\nexit 1\n' "$c" > "$tmp/bin/$c"; chmod +x "$tmp/bin/$c"
 done
+# gh reads the repo and finds no team file in it (what real gh says), so no rule of the team applies.
+printf '#!/bin/bash\necho "gh $*" >> "$CALLS"\ncase "$*" in *contents/*) echo "gh: Not Found (HTTP 404)" >&2 ;; "api repos/acme/shop") echo "{}"; exit 0 ;; esac\nexit 1\n' > "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH"
 cp -R deploys lib providers "$tmp/app/"
 # Only the calls that change something are stand-ins; the functions that read the words stay the real ones.

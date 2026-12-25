@@ -120,6 +120,7 @@ expect "new commit on GitHub is a change" \
   "$(rule '[{"deployable":true,"lastSha":"a","headSha":"b"}]')" '{"changed":true,"building":false}'
 expect "same commit is not" \
   "$(rule '[{"deployable":true,"lastSha":"a","headSha":"a"}]')" '{"changed":false,"building":false}'
+expect "the app handles every state of its providers" "$(bash tests/providers/app-states.sh >/dev/null && echo yes || echo no)" "yes"
 # The rule reads only the shared phase; how each platform's states map to it is checked in
 # tests/providers/contract.sh (from fixtures).
 expect "building is not ticked" \
@@ -697,6 +698,10 @@ expect "list --auto and --manual together are the whole list" \
   "$(run "$O" "$E" list --json; tot="$(jq length "$O")"; run "$O" "$E" list --json --auto >/dev/null; au="$(jq length "$O")"; run "$O" "$E" list --json --manual >/dev/null; ma="$(jq length "$O")"; [ "$tot" = "$((au + ma))" ] && echo same)" $'0\nsame'
 fresh
 expect "list --format tsv: no header, one line per project" "$(run "$O" "$E" list --json >/dev/null; n="$(jq length "$O")"; run "$O" "$E" list --format tsv >/dev/null; echo "$n:$(wc -l < "$O" | tr -d ' '):$(grep -c PLATFORM "$O")")" "2:2:0"
+expect "list --fields: only these fields, in this order, as JSON" "$(run "$O" "$E" list --fields platform,name >/dev/null; jq -c '[.[] | keys_unsorted] | unique' "$O")" '[["platform","name"]]'
+expect "list --fields: a field no project has is null, with a warning" "$(run "$O" "$E" list --fields nmae >/dev/null; jq -c '.[0]' "$O"):$(grep -c 'no project has the field nmae' "$E")" '{"nmae":null}:1'
+expect "list --fields: a broken list of names is a usage error" "$(run "$O" "$E" list --fields 'name,,x')" 2
+expect "list --plain: tabs, no header, no colour, one line per project" "$(run "$O" "$E" list --plain --color=always >/dev/null; echo "$(wc -l < "$O" | tr -d ' '):$(grep -c PLATFORM "$O"):$(awk -F'\t' '{ print NF }' "$O" | sort -u):$(grep -c $'\033' "$O")")" "2:0:4:0"
 expect "list --format xml is refused" "$(run "$O" "$E" list --format xml)" "2"
 expect "idle --json: a list, sorted, nothing paused" "$(run "$O" "$E" idle --days 1 --json; jq -r 'type' "$O")" $'0\narray'
 expect "idle: a bad --days is refused" "$(run "$O" "$E" idle --days 0)" "2"
@@ -2091,7 +2096,7 @@ expect "not found says where the names are" "$(l53 'vercel_has() { return 1; }' 
 # previous one, already live): exit 3, it says so, and a group stops there (IDEEN-55).
 mkdir -p "$tmp/p42/providers" "$tmp/p42/cfg"; cp deploys "$tmp/p42/"; cp -R lib "$tmp/p42/"
 printf '%s\n' 'zz_meta() { echo "{\"id\":\"zz\",\"label\":\"Zed\",\"noun\":\"site\",\"defaultOn\":true,\"caps\":{}}"; }' 'zz_ready() { return 0; }' \
-  'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
+  'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_json() { echo "[]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
 expect "PRV-042: --wait on a start without an id exits 3 and says so" \
   "$(env -u DEPLOYS_LIB DEPLOYS_CONFIG="$tmp/p42/cfg" HOME="$tmp/p42" /bin/bash "$tmp/p42/deploys" deploy zz:web --wait 2>&1 >/dev/null | grep -c 'could not follow zz:web'; echo "rc=${PIPESTATUS[0]}")" $'1\nrc=3'
 # INT-071, INT-076: history and notes as data, for the status page without the app's journal.
