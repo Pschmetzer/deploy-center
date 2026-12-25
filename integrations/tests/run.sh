@@ -196,6 +196,7 @@ case "\$*" in
     exit "\${FAKE_RC:-0}" ;;
   # FAKE_BUILDING=<name>: that one builds; FAKE_FAILED=<name>: its newest build failed.
   "status --json"|"status --json --no-github")
+    [ -z "\${FAKE_STATUS_FILE:-}" ] || { cat "\$FAKE_STATUS_FILE"; exit 0; }
     jq -s --arg b "\${FAKE_BUILDING:-}" --arg f "\${FAKE_FAILED:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"}))
       | map({platform, name, building:(.name == \$b), state:(if .name == \$f then "ERROR" else "READY" end), changed})' "$tmp/vercel.json" "$tmp/render.json" ;;
   "digest --days "*" --json") echo '{"days":14,"deploys":7,"failures":1}' ;;
@@ -1666,6 +1667,28 @@ hk_err() { jq -nc --arg c "git push" --arg d "$tmp/cc" --arg e "$1" '{hook_event
 expect "claude-code hook: a rejected push, silent" "$(hk_err $' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs')" "exit=0"
 expect "claude-code hook: a rejected push piped to stdout, silent" "$(jq -nc --arg d "$tmp/cc" '{tool_input:{command:"git push 2>&1 | tail"},cwd:$d,tool_response:{stdout:" ! [rejected]        main -> main (fetch first)\n",stderr:""}}' | "$hook"; echo "exit=$?")" "exit=0"
 contains "claude-code hook: a normal push's stderr still counts" "$(hk_err $'To github.com:me/app.git\n   abc..def  main -> main' | head -1)" "app-web"
+# One line per turn: a push only notes its repo, the Stop hook prints one line for all, and only once.
+turn() { jq -nc '{hook_event_name:"Stop",session_id:"s-1"}' | DEPLOYS_CONFIG="$tmp/turncfg" "$hook" --turn-end; echo "exit=$?"; }
+tpush() { jq -nc --arg c "$1" --arg d "$tmp/cc" '{session_id:"s-1",cwd:$d,tool_input:{command:$c},tool_response:{stdout:"",stderr:""}}' | DEPLOYS_CONFIG="$tmp/turncfg" DEPLOYS_PUSH_REMINDER=turn "$hook"; echo "exit=$?"; }
+expect "claude-code hook: per turn, a push is silent" "$(tpush "git push"; tpush "git push origin main")" $'exit=0\nexit=0'
+expect "claude-code hook: the turn end is silent without the option" "$(turn)" "exit=0"
+out="$(DEPLOYS_PUSH_REMINDER=turn turn)"
+expect "claude-code hook: the turn end prints one line for all pushes" "$(head -1 <<<"$out" | jq -r .systemMessage)" \
+  "Deploy Center: 4 commits waiting on app-web, changes waiting on api (its last build failed: /deploy-center:deploys-fix api): deploy when ready (deploys changed)"
+expect "claude-code hook: only the user gets it" "$(head -1 <<<"$out" | jq -r 'keys | join(",")')" systemMessage
+expect "claude-code hook: the next turn end is silent" "$(DEPLOYS_PUSH_REMINDER=turn turn)" "exit=0"
+expect "claude-code hook: a session id with a path writes no file" "$(jq -nc --arg d "$tmp/cc" '{session_id:"../x",cwd:$d,tool_input:{command:"git push"}}' | DEPLOYS_CONFIG="$tmp/turncfg" DEPLOYS_PUSH_REMINDER=turn "$hook" | jq -r .systemMessage | cut -c1-9; ls "$tmp/turncfg")" $'4 commits\npush-turn'
+# The monitor after /deploys-ship: only changes, only plain names, and it ends by itself.
+printf '%s' '[{"platform":"vercel","name":"app-web","building":false,"failed":true},{"platform":"render","name":"x; rm","building":true}]' > "$tmp/bw.json"
+( DEPLOYS="$tmp/bin/deploys" FAKE_STATUS_FILE="$tmp/bw.json" DEPLOYS_BUILD_WATCH_EVERY=1 DEPLOYS_BUILD_WATCH_IDLE=5 claude-code/scripts/build-watch.sh > "$tmp/bw.out"; echo "exit=$?" >> "$tmp/bw.out" ) & bw=$!
+bwstep() { printf '%s' "$1" > "$tmp/bw.new"; mv "$tmp/bw.new" "$tmp/bw.json"; }
+bwsees() { local i; for i in $(seq 1 100); do grep -q "$1" "$tmp/bw.out" && return 0; sleep 0.1; done; return 1; }
+sleep 1.5; bwstep '[{"platform":"vercel","name":"app-web","building":true}]'; bwsees building
+bwstep 'cut off'; sleep 1.2; bwstep '[{"platform":"vercel","name":"app-web","building":false,"failed":true}]'; wait "$bw"
+expect "claude-code monitor: a start and a failure, one line each, then it ends" "$(cat "$tmp/bw.out")" \
+  $'Deploy Center: vercel:app-web is building\nDeploy Center: the build of vercel:app-web failed. Read-only analysis: /deploy-center:deploys-diagnose vercel:app-web\nexit=0'
+expect "claude-code monitor: off by env" "$(DEPLOYS_BUILD_WATCH=off claude-code/scripts/build-watch.sh; echo "exit=$?")" "exit=0"
+expect "claude-code monitor: the file is valid and its script and skill exist" "$(jq -r '.[] | [(keys - ["name","command","description","when"] | length), .when] | join(" ")' claude-code/monitors/monitors.json) $([ -x claude-code/scripts/build-watch.sh ] && [ -f claude-code/skills/deploys-ship/SKILL.md ] && echo there)" "0 on-skill-invoke:deploys-ship there"
 expect "claude-code hook: silent without deploys" "$(DEPLOYS=/nonexistent hk "git push")" "exit=0"
 if [ ! -e "/Applications/Deploy Center.app" ] && [ ! -e "$HOME/Applications/Deploy Center.app" ]; then
   nodeploys="$tmp/nodeploys"; mkdir -p "$nodeploys"
