@@ -1,4 +1,4 @@
 - GitHub Action: `github-deployments: true` writes a GitHub deployment for every started project, with success or failure after `wait`.
 - Security: GitHub Action and Docker image install the Vercel CLI without running install scripts, and the Action's cache holds only npm's checked downloads.
 - Docker image with `WITH_VERCEL=0` is built on plain Debian, without Node.
-- Dev container feature (`integrations/devcontainer`) for Codespaces, and `examples/daily-deploy-action.yml`, the daily deploy in one step.
+- `examples/daily-deploy-action.yml`: the daily deploy in one step.

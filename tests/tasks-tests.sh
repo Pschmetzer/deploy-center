@@ -220,6 +220,29 @@ d disable web >/dev/null; d disable api >/dev/null; reset
 DEPLOYS_TASKS_CLOCK="2026-11-30 01:40 1" d tick --yes >/dev/null 2>&1
 expect "tick: tasks that are off are never sent" "$(calls)" "0"
 
+# --- missed: a slot past its window is noted and said once a day, never sent afterwards ---
+M='{"tasks":[{"id":"d","on":true,"schedule":{"kind":"daily","at":"02:00","days":[1,2,3,4,5,6,7]}},{"id":"w","on":true,"schedule":{"kind":"weekly","at":"02:00","days":[1]}},{"id":"o","on":true,"schedule":{"kind":"once","date":"2026-11-29","at":"10:00"}},{"id":"h","on":true,"schedule":{"kind":"hourly","minute":0,"days":[1,2,3,4,5,6,7]}},{"id":"x","on":false,"schedule":{"kind":"daily","at":"02:00","days":[1,2,3,4,5,6,7]}}]}'
+miss() { echo "$M" | tasks_missed "$1" "$2" "$3" 360 "$4" "${5:-$E}" | cut -f1,2 | tr '\t\n' '= '; }
+expect "missed: nothing within the window" "$(miss 2026-11-30 07:00 1 2026-11-30T00:00)" ""
+expect "missed: past it, daily and weekly; no hourly, none that is off" "$(miss 2026-11-30 09:00 1 2026-11-30T00:00)" "d=2026-11-30 w=2026-11-30 "
+expect "missed: days asleep, and a one-time slot" "$(miss 2026-11-30 09:00 1 2026-11-28T00:00)" "d=2026-11-28 d=2026-11-29 d=2026-11-30 w=2026-11-30 o=2026-11-29T10:00 "
+expect "missed: a sent slot and a send by hand afterwards are none" "$(miss 2026-11-30 09:00 1 2026-11-30T00:00 '{"fires":[{"task":"d","slot":"2026-11-30","status":"fired"},{"task":"w","slot":"2026-11-30T08:00-now","status":"fired"}]}')" ""
+reset; : > "$tmp/notices"; d enable web >/dev/null
+DEPLOYS_TASKS_CLOCK="2026-11-30 01:00 1" d tick --yes >/dev/null 2>&1
+jq '.tasks |= map(.onAt = "2026-11-01T00:00")' "$DEPLOYS_CONFIG/tasks.json" > "$tmp/t" && cp "$tmp/t" "$DEPLOYS_CONFIG/tasks.json"
+: > "$CALLS"
+DEPLOYS_TASKS_CLOCK="2026-11-30 09:00 1" d tick --yes >/dev/null 2>&1
+expect "tick: the missed slot is noted, not sent" "$(st '[.fires[] | select(.task == "web") | .status] | join(",")'):$(grep -c 'acme/web' "$CALLS")" "missed:0"
+expect "tick: said once, with the command" "$(grep -c 'missed, the Mac was asleep or off: web (2026-11-30).*deploys tasks run web --yes' "$tmp/notices")" "1"
+DEPLOYS_TASKS_CLOCK="2026-11-30 09:10 1" d tick --yes >/dev/null 2>&1
+expect "tick: not noted or said twice" "$(st '[.fires[] | select(.task == "web")] | length'):$(grep -c 'missed, the Mac' "$tmp/notices")" "1:1"
+o="$(d list 2>/dev/null)"
+expect "list: names the missed one and how to send it" "$(echo "$o" | grep -c 'deploys tasks run web --yes')" "1"
+mkdir -p "$tmp/unl"; printf '#!/bin/bash\n[ "$1" != print ]\n' > "$tmp/unl/launchctl"; chmod +x "$tmp/unl/launchctl"
+PATH="$tmp/unl:$PATH" d schedule off >/dev/null 2>&1; expect "schedule off: nothing is counted as missed any more" "$(st 'has("missedFrom")')" "false"
+DEPLOYS_TASKS_CLOCK="2026-12-01 12:00 2" d schedule on >/dev/null 2>&1; expect "schedule on: counted from now" "$(st .missedFrom)" "2026-12-01T12:00"
+PATH="$tmp/unl:$PATH" d schedule off >/dev/null 2>&1; rm -f "$tmp/agents/app.deploycenter.tasks.plist"; d disable web >/dev/null; reset
+
 # --- list, status, accounts, repos, schedule, observers ---
 expect "status: tasks, accounts, no token values" "$(d status | jq -c '[(.tasks | length), .active, (.accounts | length), (.accounts[0].tokens), (tostring | test("SECRET"))]')" \
   '[4,"acct-one-0001",2,["sonnet","opus"],false]'

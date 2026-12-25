@@ -50,6 +50,10 @@ run 0 --days 0 >/dev/null 2>&1; expect "--days 0 is refused" "$?" "2"
 run 0 --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"
 # gh without an answer (not logged in, offline): only the age counts. Never the real gh.
 mkdir -p "$tmp/nogh"; printf '#!/bin/bash\nexit 4\n' > "$tmp/nogh/gh"; chmod +x "$tmp/nogh/gh"
-expect "gh without an answer: old ones only" "$(PATH="$tmp/nogh:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=1; x_stale_previews_main' _ "$tmp/self" 2>/dev/null | jq -c 'map([.pr // .branch, .why])')" '[["39","old"],["draft","old"],["40","old"]]'
+expect "gh without an answer: an old PR preview is unknown, not removable" "$(PATH="$tmp/nogh:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=1; x_stale_previews_main' _ "$tmp/self" 2>/dev/null | jq -c 'map([.pr // .branch, .why])')" '[["39","unknown"],["draft","old"],["40","unknown"]]'
+o="$(PATH="$tmp/nogh:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=0; x_stale_previews_main' _ "$tmp/self" 2>/dev/null)"
+has "text: only the one without a PR can go" "$o" "Previews to tidy up (1):"
+has "text: unknown apart" "$o" "State unknown (2):"
+has "text: unknown names the PR" "$o" "PR #39, untouched since"
 has "more lists it" "$(cli more)" "stale-previews"
 exit "$fails"
