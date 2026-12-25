@@ -409,7 +409,7 @@ struct DeployRecord: Identifiable, Equatable, Codable {
     var sha: String? = nil
     var title: String? = nil
     /// What is live now: not offered as "make live again".
-    var current = false
+    @DefaultFalse var current = false
     /// Who started it (Vercel's user name; Render does not say).
     var creator: String? = nil
     var failed: Bool { PhoneProject.failedStates.contains(state.lowercased()) && state.lowercased() != "canceled" }

@@ -1975,6 +1975,11 @@ runUI74ListPartAChecks()
 runUI74SettingsC1Checks(); runUI74AppDataC1Checks()
 await runDeployRunChecks()
 
+// A list and a history saved by an older app, without the flags: read, not thrown away.
+let oldList = try? JSONDecoder().decode([PhoneProject].self, from: Data(#"[{"provider":"vercel","id":"prj_1","name":"shop"}]"#.utf8))
+let oldPast = try? JSONDecoder().decode([DeployRecord].self, from: Data(#"[{"id":"1","state":"READY"}]"#.utf8))
+check(oldList?.first?.paused == false && oldList?.first?.autoDeploy == false && oldPast?.first?.current == false, "old saved data: missing flags read as false")
+
 var titled = found
 titled.headSha = "abc1234def"; titled.pendingTitles = ["Fix the checkout button"]
 check(titled.matches("checkout", masked: false) && titled.matches("abc1234", masked: false) && !titled.matches("abc12", masked: false)
