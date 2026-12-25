@@ -39,8 +39,8 @@ Updates carry two signatures: the Developer ID that Apple issues, and an EdDSA k
 - **A certificate is revoked** because its key may be in other hands: macOS refuses to open apps signed with it. A new
   release and an advisory in this repo's Security tab say which versions are affected and how to replace the app by hand
   (download from the releases page, check it, move it over the old one). Your settings stay.
-- **The updater's key is lost or changed**: a release signed with the old key brings the new one along. If the old key is gone, updates
-  stop, and the app has to be replaced by hand once; the release notes say so.
+- **The updater's key is lost or changed**: updates stop, and the app has to be replaced by hand once; the release notes say so.
+  (An update could bring a new key along while the old one still exists, but the release script does not publish such a release yet.)
 
 An update the app refuses is a reason to stop, not to work around: compare the download with VERIFY.md, and report it as above.
 For maintainers, the steps are in [docs/RELEASING.md](docs/RELEASING.md).
