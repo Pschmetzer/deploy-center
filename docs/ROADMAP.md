@@ -2767,7 +2767,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Mac schreibt Besitzer und Kostenstelle je Projekt.
 - [x] (schon da: `deploys phone-feed` schreibt savings, costs und budget) Mac schreibt Ersparnis- und Kostenblock (941).
 - [x] Mac schreibt Hygiene-Punktzahl (1036). Status: PR (Teil `hygiene` im Phone-Feed aus `deploys project-hygiene`; die Zeile in `FeedWords` ist noch nicht mit Xcode gebaut) [dc-task:4116178444]
-- Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
+- [rejected: das Kopplungs-Item trägt mit Absicht nur Schlüssel, und für den Snapshot gibt es keinen iCloud-Container; das iPhone liest die Teamdatei selbst (docs/IPHONE-DATA.md)] Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? [dc-task:0790490810]
 - [x] (im Deploy-Verlauf, Knopf „Mit iPhone-Protokollen“) Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. (`app/`)
 - [x] (schon da: `GitHub.alerts`) (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`) Status: PR (schon vorher vorhanden: `GitHub.alerts`, mit `is:vulnerable` gebaut) [dc-task:4269992077]
 - [x] (schon da: gemeinsame Fixture vulns/cases.json) (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen. Status: PR (`ios/Tests/fixtures/vulns/cases.json`, geprüft von `tests/x/vulns.sh` und `SupplyChain.count`) [dc-task:3839973845]
