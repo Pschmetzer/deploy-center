@@ -2846,7 +2846,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Abbruch eines Builds anderer Personen: Hinweis „gestartet von dev-two“. (`Asks.swift`)
 - (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Rollback anderer Personen-Deploys: gleicher Hinweis. (`Asks.swift`)
-- Kein Deploy während Gespräch (CallKit aktiv)? ⏭ geringer Nutzen.
+- [rejected: wie beim gleichen Punkt weiter unten: jeder Deploy braucht ohnehin Tipp, Frage und Face ID, ein Anruf sagt nicht, dass er nicht gewollt ist, und wer im Vorfall telefoniert, muss gerade dann handeln können] Kein Deploy während Gespräch (CallKit aktiv)? ⏭ geringer Nutzen. [dc-task:2100950059]
 - [x] (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Handoff mit veraltetem Zustand
 - [x] (Schlüsselbund: nur mit Xcode testbar) Schlüsselbund-Zugriff im Hintergrund nur ohne strengen Schutz; mit strengem Schutz Hintergrundabruf aus und erklärt (vorhanden … (`KeepAlive.swift`) Status: PR [dc-task:0862883404]
 - [x] (Schlüsselbund: nur mit Xcode testbar) Prüfung: Hintergrund-Code liest keine Schlüssel, wenn `strict` gesetzt. Status: PR (`check-security.py`, Regel `strict`) [dc-task:3218871692]
