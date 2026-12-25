@@ -80,6 +80,18 @@ import AppKit
         expect("health: what is wrong", c.filter { !$0.ok }.map(\.id), ["ghlogin", "ghbudget", "renderkey"])
         expect("health: vercel only when on", c.contains { $0.group == "Vercel" }, false)
         expect("health: no doctor", Health.checks(nil, budget: nil, on: []).map(\.id), ["script"])
+        expect("health extras: nothing asked, no line", Health.extraChecks(HealthFacts()).map(\.id), [])
+        var facts = HealthFacts()
+        facts.aiKey = true; facts.aiKeyError = "refused"; facts.routineNeeded = true; facts.guardEnabled = true; facts.guardOverdueHours = 5
+        facts.mcp = ["Claude Code": false, "Claude Desktop": true]; facts.freeBytes = 1_000_000
+        let extra = Health.extraChecks(facts)
+        expect("health extras: every point", extra.map(\.id), ["aikey", "autofixtoken", "guard", "mcp-Claude Code", "mcp-Claude Desktop", "disk"])
+        expect("health extras: what is wrong", extra.filter { !$0.ok }.map(\.id), ["aikey", "autofixtoken", "guard", "mcp-Claude Desktop", "disk"])
+        expect("health extras: every problem has a fix", extra.allSatisfy { $0.ok == ($0.fix == nil) }, true)
+        facts = HealthFacts(); facts.routineNeeded = true; facts.routineToken = true; facts.routineTokenDays = TokenAge.limitDays
+        facts.guardEnabled = false; facts.freeBytes = HealthFacts.lowDisk
+        expect("health extras: an old token is a problem, a guard that is off is not",
+               Health.extraChecks(facts).filter { !$0.ok }.map(\.id), ["autofixtoken"])
     }
     expect("first start: once, with something to turn off", "\(FirstStart.due(done: false, autoOn: 2)) \(FirstStart.due(done: true, autoOn: 2)) \(FirstStart.due(done: false, autoOn: 0))", "true false false")
     do {

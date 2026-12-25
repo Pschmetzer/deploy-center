@@ -42,8 +42,11 @@ if ! declare -F perf_wait_unlogged >/dev/null && declare -F perf_wait_main >/dev
       maxw="$(perf_dur "$maxw" 2>/dev/null)" || maxw=600
       [ "$w" -lt "$maxw" ] || r=anyway
     fi
-    ( umask 077; mkdir -p "$PERF_DIR" && jq -nc --argjson t "$t0" --argjson w "$w" --arg k "$k" --arg r "$r" --arg l0 "$l0" --arg l "$PERF_LAST_LEVEL" --argjson q "$q" \
-        '{t: $t, w: $w, k: $k, r: $r, l0: (if $l0 == "" then null else $l0 end), l: (if $l == "" then null else $l end), q: $q}' >> "$PERF_DIR/gate.jsonl" ) 2>/dev/null || true
+    # printf, not jq: numbers, fixed words and one of three levels.
+    local lv="$PERF_LAST_LEVEL"
+    case "$l0" in green|yellow|red) l0="\"$l0\"" ;; *) l0=null ;; esac
+    case "$lv" in green|yellow|red) lv="\"$lv\"" ;; *) lv=null ;; esac
+    ( umask 077; mkdir -p "$PERF_DIR" && printf '{"t":%s,"w":%s,"k":"%s","r":"%s","l0":%s,"l":%s,"q":%s}\n' "$t0" "$w" "$k" "$r" "$l0" "$lv" "$q" >> "$PERF_DIR/gate.jsonl" ) 2>/dev/null || true
     return "$rc"
   }
 fi
