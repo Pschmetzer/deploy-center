@@ -3290,7 +3290,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Deutsche Screenshots. Die deutsche Seite nutzt englische Bilder; mit `-AppleLanguages (de)` und `-demo` erzeugen. (docs/APP-STORE.md) [Rest offen] [Offen: braucht einen Mac und den Simulator]
 - Accessibility-Angaben in App Store Connect. Die neuen Barrierefreiheits-Labels (VoiceOver, größerer Text, Dunkelmodus …) erst nach geprüftem VoiceOver-Durchgang … [Offen: braucht ein iPhone und eine Person]
 - [x] Doku nennt nicht geprüfte Pfade. Echte Deploys, Rollback und iCloud-Verknüpfung sind laut Doku nie gelaufen; vor der nächsten Version eine kurze Testliste mit einem … [Rest offen] [Testliste steht in docs/WIDGETS-IOS.md; der Durchlauf braucht ein Gerät]
-- Die README-Alternativen nennen Status-Apps ohne Namen. [Offen: Aussagen über fremde Apps brauchen Belege, Entscheidung des Maintainers]
+- [rejected: Aussagen über namentlich genannte fremde Apps bräuchten Belege und laufende Pflege; die Kategorie genügt für die Entscheidung] Die README-Alternativen nennen Status-Apps ohne Namen. [dc-task:1585898261]
 - APP-STORE.md enthält einen internen Betriebsstand. [Rest offen: bleibt, Verschieben ist Owner-Entscheidung] [Offen: Entscheidung des Maintainers]
 - [x] Die Datenschutzerklärung erwähnt Anthropic nicht. [Rest offen]
 - [x] Die Datenschutzerklärung nennt nur Vercel, Render und GitHub. [Rest offen]
