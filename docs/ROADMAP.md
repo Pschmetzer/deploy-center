@@ -1006,7 +1006,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kundentext-Changelog via app/ClaudeAI.swift, Statusseite.
 - [x] Notify.swift – Snooze-Aktion „In 1 Stunde erinnern“. (schon gelöst: 15 Min, 1 h, morgen früh)
 - [x] Zeitleiste im Verlauf – dieselbe Sicht wie `deploys timeline` als Seite im Verlaufsfenster, Filter je Projekt. (schon gelöst: Verlaufsliste nach Tagen mit `DayTimeline`, Suche je Projekt)
-- Erholungszeit-Karte im Wochenbericht („typisch 1 h 20 m, 1 offen“).
+- [x] Erholungszeit-Karte im Wochenbericht („typisch 1 h 20 m, 1 offen“). (Status: PR, [dc-task:0175297603])
 - [x] Shortcuts/Intents „Status teilen“ und „Was wartet?“ (nur lesen; ein Deploy bleibt ein Klick mit Bestätigung).
 - [x] DetailViews.swift (Menü „Kopieren") – Mit gehaltener ⌥-Taste wird das Log mit Tokens kopiert; die Option ist nur im Menütext versteckt und lässt sich unbeabsichtigt … (schon gelöst: die ⌥-Kopie gibt es nicht mehr)
 - [x] Store.swift – Fällt eine Statusseite aus, bleibt ihre alte Meldung stehen (`kept`), auch wenn der Ausfall seit Stunden vorbei ist; ohne Zeitstempel kann die Meldung … (schon gelöst: höchstens 30 Minuten, `providerReadAt`)
