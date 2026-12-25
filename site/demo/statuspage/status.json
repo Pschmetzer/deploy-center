@@ -1,0 +1,597 @@
+{
+  "schema": 1,
+  "$schema": "https://deploycenter.app/schema/statuspage-status.schema.json",
+  "title": "Acme status (sample)",
+  "description": "A sample page of Deploy Center with invented projects.",
+  "generatedAt": 1798196400,
+  "lang": "en",
+  "staleHours": 876000,
+  "url": "https://deploycenter.app/demo/statuspage/",
+  "projects": [
+    {
+      "name": "Website",
+      "platform": "vercel",
+      "state": "live",
+      "at": 1798189200,
+      "message": "Updated",
+      "waiting": true,
+      "notice": null,
+      "shipped": [],
+      "next": [],
+      "check": null,
+      "certDays": null,
+      "uptime": null,
+      "components": [],
+      "maintenance": false,
+      "history": {
+        "days": 30,
+        "failedDays": 0,
+        "deployDays": 4,
+        "bars": [
+          {
+            "day": "2026-11-26",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-27",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-28",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-29",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-30",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-01",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-02",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-03",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-04",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-05",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-06",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-07",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-08",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-09",
+            "live": 1,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-10",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-11",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-12",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-13",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-14",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-15",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-16",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-17",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-18",
+            "live": 1,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-19",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-20",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-21",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-22",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-23",
+            "live": 1,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-24",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-25",
+            "live": 1,
+            "failed": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "API",
+      "platform": "render",
+      "state": "live",
+      "at": 1798102800,
+      "message": "Updated",
+      "waiting": false,
+      "notice": null,
+      "shipped": [],
+      "next": [],
+      "check": null,
+      "certDays": null,
+      "uptime": null,
+      "components": [],
+      "maintenance": false,
+      "history": {
+        "days": 30,
+        "failedDays": 1,
+        "deployDays": 2,
+        "bars": [
+          {
+            "day": "2026-11-26",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-27",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-28",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-29",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-30",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-01",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-02",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-03",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-04",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-05",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-06",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-07",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-08",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-09",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-10",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-11",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-12",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-13",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-14",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-15",
+            "live": 1,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-16",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-17",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-18",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-19",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-20",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-21",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-22",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-23",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-24",
+            "live": 1,
+            "failed": 1
+          },
+          {
+            "day": "2026-12-25",
+            "live": 0,
+            "failed": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Documentation",
+      "platform": "netlify",
+      "state": "live",
+      "at": 1797850800,
+      "message": "Updated",
+      "waiting": false,
+      "notice": null,
+      "shipped": [],
+      "next": [],
+      "check": null,
+      "certDays": null,
+      "uptime": null,
+      "components": [],
+      "maintenance": false,
+      "history": {
+        "days": 30,
+        "failedDays": 0,
+        "deployDays": 2,
+        "bars": [
+          {
+            "day": "2026-11-26",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-27",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-28",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-29",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-11-30",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-01",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-02",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-03",
+            "live": 1,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-04",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-05",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-06",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-07",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-08",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-09",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-10",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-11",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-12",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-13",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-14",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-15",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-16",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-17",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-18",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-19",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-20",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-21",
+            "live": 1,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-22",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-23",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-24",
+            "live": 0,
+            "failed": 0
+          },
+          {
+            "day": "2026-12-25",
+            "live": 0,
+            "failed": 0
+          }
+        ]
+      }
+    }
+  ],
+  "maintenance": [],
+  "timeline": [
+    {
+      "name": "Website",
+      "platform": "vercel",
+      "result": "live",
+      "at": 1798189200,
+      "seconds": 84
+    },
+    {
+      "name": "API",
+      "platform": "render",
+      "result": "live",
+      "at": 1798102800,
+      "seconds": 131
+    },
+    {
+      "name": "API",
+      "platform": "render",
+      "result": "failed",
+      "at": 1798099200,
+      "seconds": 52
+    },
+    {
+      "name": "Website",
+      "platform": "vercel",
+      "result": "live",
+      "at": 1798020000,
+      "seconds": 79
+    },
+    {
+      "name": "Documentation",
+      "platform": "netlify",
+      "result": "live",
+      "at": 1797850800,
+      "seconds": 38
+    },
+    {
+      "name": "Website",
+      "platform": "vercel",
+      "result": "live",
+      "at": 1797584400,
+      "seconds": 88
+    },
+    {
+      "name": "API",
+      "platform": "render",
+      "result": "live",
+      "at": 1797328800,
+      "seconds": 127
+    },
+    {
+      "name": "Website",
+      "platform": "vercel",
+      "result": "live",
+      "at": 1796792400,
+      "seconds": 81
+    },
+    {
+      "name": "Documentation",
+      "platform": "netlify",
+      "result": "live",
+      "at": 1796324400,
+      "seconds": 41
+    }
+  ]
+}

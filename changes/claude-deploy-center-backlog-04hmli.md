@@ -1,0 +1,1 @@
+- The website has a sample status page with invented projects, made by `scripts/statuspage-sample.sh`: see what `statuspage.sh` writes before you set it up.
