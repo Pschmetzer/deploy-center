@@ -1230,7 +1230,11 @@ final class SessionControlStore: ObservableObject {
     }
     private var messageTimer: Task<Void, Never>?
     func clearMessage() { message = nil }
+    /// A line under the list, gone after 15 s like every other.
+    func say(_ line: String) { message = line }
     @Published var marked: String?   // the session a notification click asked for (SessionMark.swift)
+    /// When the global key asked for the next waiting session; the window answers it with its next read.
+    @Published var nextWaitingAsked: Date?
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     /// The step count of a session when the last message went to it (IDEEN-28 1).
     @Published private(set) var sentTools: [String: Double] = [:]
@@ -2038,6 +2042,7 @@ struct SessionControlView: View {
             if viewMode == "board" { SessionBoardView(store: store) { viewMode = "list" } } else { listView }
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
+        .modifier(AnswerNextWaiting(store: store, busy: composing != nil || composingAll) { text = drafts[$0.session] ?? ""; composing = $0 })
         .navigationTitle(SessionControlText.windowTitle(store.live, paused: SessionControlText.isPaused(until: pausedUntil, now: Date())))
         .task { store.window("sessions", open: true); store.start(); await store.refresh() }
         .alert(L("Name this session", "Diese Sitzung benennen"), isPresented: Binding(get: { labelFor != nil }, set: { if !$0 { labelFor = nil } })) {

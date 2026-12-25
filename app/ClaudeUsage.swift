@@ -17,11 +17,12 @@ struct ClaudeUsageDay: Decodable, Equatable {
         return "\(Int(max(0, n)))"
     }
 
-    /// The menu line, e.g. "Claude today: 1.2M tokens · about $3.40". Pure.
+    /// The menu line, e.g. "Claude today: 1.2M tokens · about $3.40" ("etwa 3,40 $" in German). Pure.
     var line: String {
         let t = ClaudeUsageDay.short(total.tokens)
         guard let usd = total.usd else { return L("Claude today: \(t) tokens", "Claude heute: \(t) Tokens") }
-        return L("Claude today: \(t) tokens · about \(uiMoney(usd))", "Claude heute: \(t) Tokens · etwa \(uiMoney(usd))")
+        let d = uiMoney(usd)
+        return L("Claude today: \(t) tokens · about \(d)", "Claude heute: \(t) Tokens · etwa \(d)")
     }
 }
 

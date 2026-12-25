@@ -80,7 +80,7 @@ Die Seiten schreiben eine Einstellung als *Einstellungen → Tab → Abschnitt*.
 
 | Tab (Englisch) | Was darin ist |
 |---|---|
-| Allgemein (General) | Neuladeintervall, Menüleiste und Dock, Öffnen beim Anmelden, Demo-Modus, Projekte in Spotlight, Tipp des Tages, kompakte Liste, farbenblindfreundliche Farben, Seiten-Logos, Sprache; Mitteilungen (tägliche Erinnerung, Zusammenfassung des Tages, Töne, gesprochenes Ergebnis, Wochenrückblick, Ruhezeiten, zweite Erinnerung bei einem Fehler); Updates; das globale Tastenkürzel für die Befehlspalette (⌥⌘K) |
+| Allgemein (General) | Neuladeintervall, Menüleiste und Dock, Öffnen beim Anmelden, Demo-Modus, Projekte in Spotlight, Tipp des Tages, kompakte Liste, farbenblindfreundliche Farben, Seiten-Logos, Sprache; Mitteilungen (tägliche Erinnerung, Zusammenfassung des Tages, Töne, gesprochenes Ergebnis, Wochenrückblick, Ruhezeiten, zweite Erinnerung bei einem Fehler); Updates; die globalen Tastenkürzel für die Befehlspalette (⌥⌘K) und für die nächste wartende Claude-Code-Sitzung (⌃⌥⌘J), beide aus, bis du sie einschaltest |
 | Plattformen (Platforms) | welche Plattformen an sind; **Zustand**: was `deploys doctor` je Plattform sagt, mit dem, was zu tun ist |
 | Projekte (Projects) | ausgeblendete Projekte; Markierungen |
 | Deploy | gleichzeitige Builds, Wartezeit vor dem Start eines Deploys, Nachfrage vor einem einzelnen Deploy, Warnung bei lange wartenden Commits, rote CI in der Zeile (die CLI hat `--when-green`), Beobachten der Seite nach dem Live-Gang, Haken vor Migrationen, Touch ID vor riskanten Schritten; der Editor für das Deploy-Fenster; der Regel-Editor; der Auto-Deploy-Wächter ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md), [GUARD.de.md](GUARD.de.md)) |

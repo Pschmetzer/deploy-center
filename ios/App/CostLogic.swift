@@ -96,12 +96,12 @@ enum CostLogic {
     // MARK: Money (958)
 
     /// "$12.50" or "12,50 $" as the device's language writes it, in the feed's currency (USD when it says none).
-    static func money(_ v: Double, currency: String?, locale: Locale = .current) -> String {
+    static func money(_ v: Double, currency: String?, locale: Locale = .current, digits: Int? = nil) -> String {
         let f = NumberFormatter()
         f.numberStyle = .currency; f.locale = locale
         f.currencyCode = (currency?.count == 3 ? currency : nil) ?? "USD"
-        f.maximumFractionDigits = v >= 100 ? 0 : 2
-        f.minimumFractionDigits = v >= 100 ? 0 : 2
+        f.maximumFractionDigits = digits ?? (v >= 100 ? 0 : 2)
+        f.minimumFractionDigits = digits ?? (v >= 100 ? 0 : 2)
         return f.string(from: NSNumber(value: v)) ?? String(format: "%.2f", v)
     }
 
@@ -211,13 +211,13 @@ enum CostLogic {
     // MARK: Spend limit (971)
 
     /// Vercel's spend management as words: paused, or how much is left before it pauses; nil without a limit.
-    static func spendStatus(limit: Double?, spent: Double?, paused: Bool?) -> String? {
+    static func spendStatus(limit: Double?, spent: Double?, paused: Bool?, locale: Locale = .current) -> String? {
         guard let l = clean(limit) else { return nil }
-        let lim = String(format: "%.0f", l)
-        if paused == true { return L("Paused: the spend limit of $\(lim) is reached", "Pausiert: das Ausgabenlimit von $\(lim) ist erreicht") }
-        guard let s = clean(spent) else { return L("Pauses at $\(lim)", "Pausiert ab $\(lim)") }
-        let left = String(format: "%.2f", max(0, l - s))
-        return L("Pauses at $\(lim) ($\(left) left)", "Pausiert ab $\(lim) (noch $\(left))")
+        let lim = money(l, currency: "USD", locale: locale, digits: 0)
+        if paused == true { return L("Paused: the spend limit of \(lim) is reached", "Pausiert: das Ausgabenlimit von \(lim) ist erreicht") }
+        guard let s = clean(spent) else { return L("Pauses at \(lim)", "Pausiert ab \(lim)") }
+        let left = money(max(0, l - s), currency: "USD", locale: locale, digits: 2)
+        return L("Pauses at \(lim) (\(left) left)", "Pausiert ab \(lim) (noch \(left))")
     }
 
     // MARK: A day far above the usual (975, 976)

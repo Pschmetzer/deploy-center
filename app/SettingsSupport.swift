@@ -58,7 +58,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     /// privacy switches either (`SettingsTab.protectedKeys`): a reset must not end the owner check or show real names.
     var defaultsKeys: [String] {
         switch self {
-        case .general: return ["refreshMinutes", "showMenuBar", "hideDock", "notifications", "reminderHour", "checkUpdates", "paletteHotKey",
+        case .general: return ["refreshMinutes", "showMenuBar", "hideDock", "notifications", "reminderHour", "checkUpdates", "paletteHotKey", "nextWaitingShortcut",
                                "spotlightProjects", "tipOfTheDay", "compactRows", "colorBlind", "longToasts", "loadLogos", "quietFrom", "quietTo", "quietHeld",
                                "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "achievements", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key,
                                "reminderWeekdays", "perfIndicator", "perfMenuNumber"]
