@@ -113,6 +113,7 @@ deploys crons [<project>...] [--json]   # Vercel cron jobs (path, schedule, swit
 deploys render-expiry [--days <n>] [--json]   # your free Render Postgres databases with the time left until they expire (deleted 14 days later); no date is "unknown"; exit 1 within 7 days
 deploys render-failures [<service>...] [--days <n>] [--json]   # what crashed at Render in the last 7 days (time and reason), suspended services and used-up build minutes; a cause Render does not give is "not known"
 deploys render-maintenance [--json]   # maintenance Render has planned or running for your services and databases
+deploys team-chat [status] | url [--clear] | test | on [--lang de] | off   # deploys that went live, failed or were rolled back, posted to Slack, Teams or Discord every 5 minutes; off until turned on. url reads the webhook address from standard input (file, chmod 600, never shown). Needs the app or a checkout
 deploys comments <project> [--branch <name>]   # the unresolved Vercel preview comments of a project (vercel comments), to read before shipping; reads only
 deploys comments <project> --repo <owner/repo> --prs 12,13 [--json]   # open threads per pull request branch (at most 10); "not read" (null) when a count cannot be read. The app shows this in the deploy question
 deploys retention [<project>...] [--json]   # how long Vercel keeps each project's deployments, by kind (retention settings); reads only, change them at Vercel

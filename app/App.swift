@@ -163,7 +163,7 @@ struct SettingsView: View {
             }
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings(); RemoteSettings(); AppleSetupSettings().id("apple") }
-            page(.team) { _ in TeamSettings(store: store) }
+            page(.team) { _ in TeamSettings(store: store); TeamChatSettings().id("teamChat") }
             page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
         }
         // Never taller than the screen (screen zoom): the form scrolls.

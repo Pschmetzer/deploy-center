@@ -41,7 +41,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
             return (1, L("Pull requests and fixes", "Pull Requests und Fixes"))
         case "repos", "repos-clean", "rescue", "clean", "clean-worktrees", "disk", "disk-daily", "settings-backup":
             return (2, L("Cleanup and backup", "Aufräumen und Sichern"))
-        case "morning", "evening", "nightly", "tasks", "perf", "warn-archive", "night-queue", "logins-watch", "balances-watch":
+        case "morning", "evening", "nightly", "tasks", "perf", "warn-archive", "night-queue", "logins-watch", "balances-watch", "team-chat":
             return (3, L("Reports and checks", "Berichte und Prüfungen"))
         case "cloud-move", "opus-saver", "claude-auto", "idle-archive", "wake", "codex", "dispatch":
             return (4, "Claude")
@@ -98,6 +98,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "night-queue": return L("Night queue (queued tasks at full load)", "Nacht-Warteschlange (Aufgaben mit voller Last)")
         case "logins-watch": return L("Warn before a sign-in runs out", "Warnen, bevor eine Anmeldung abläuft")
         case "balances-watch": return L("Warn when credit runs low", "Warnen, wenn Guthaben knapp wird")
+        case "team-chat": return L("Post deploys to the team chat", "Deploys in den Team-Chat melden")
         case let n where n.hasPrefix("deploy-daily-"):
             let own = String(n.dropFirst("deploy-daily-".count))
             return L("Daily deploy “\(own)”", "Täglicher Deploy „\(own)“")

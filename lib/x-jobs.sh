@@ -50,6 +50,7 @@ dispatch|app.deploycenter.dispatch||dispatch schedule on|dispatch schedule off|h
 night-queue|app.deploycenter.nightqueue||night-queue schedule on|night-queue schedule off|runs the queued tasks in the night window, at full load
 logins-watch|app.deploycenter.logins||logins schedule on|logins schedule off|checks every 4 hours that your sign-ins still work and warns before one runs out
 balances-watch|app.deploycenter.balances||balances schedule on|balances schedule off|reads the credit of your accounts every hour and warns when one runs low
+team-chat|app.deploycenter.teamchat||team-chat on|team-chat off|posts deploys that went live or failed to your team chat every 5 minutes
 ROWS
   # The named daily deploys (schedule daily --name): one launchd job each, listed while they exist.
   jq -r '(.named // {}) | to_entries[] | (if .value.weekdays then " --weekdays" else "" end) as $w

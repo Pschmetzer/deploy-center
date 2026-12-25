@@ -61,6 +61,7 @@ enum SettingsSearch {
         Entry(en: "Hidden projects", de: "Ausgeblendete Projekte", tab: .projects, words: "hide ausblenden show zeigen archive archiv"),
         Entry(en: "Account tags", de: "Konto-Markierungen", tab: .platforms, words: "label color farbe account konto"),
         Entry(en: "Team", de: "Team", tab: .team, words: "shared repo gemeinsam approval freigabe two-person vier-augen freeze sperrzeit roles rollen policy regeln deploy-center.json"),
+        Entry(en: "Team chat", de: "Team-Chat", tab: .team, anchor: "teamChat", words: "slack teams discord webhook message meldung notify"),
         Entry(en: "Certificates", de: "Zertifikate", tab: .platforms, anchor: "certs", words: "certificate zertifikat ssl tls https expiry ablauf"),
         Entry(en: "Site checks", de: "Seiten-Checks", tab: .platforms, anchor: "siteChecks", words: "dns tls seo sitemap headers links security.txt website seite check"),
         Entry(en: "Previews to clean up", de: "Vorschauen zum Aufräumen", tab: .platforms, anchor: "previews", words: "preview vorschau stale alt cleanup"),

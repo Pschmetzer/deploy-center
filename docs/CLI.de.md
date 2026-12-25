@@ -112,6 +112,7 @@ deploys crons [<project>...] [--json]   # Vercel-Cron-Jobs (Pfad, Zeitplan, abge
 deploys render-expiry [--days <n>] [--json]   # deine kostenlosen Render-Postgres-Datenbanken mit der Restzeit bis zum Ablauf (14 Tage danach gelöscht); ohne Datum „unbekannt“; Exit 1 ab 7 Tagen vorher
 deploys render-failures [<service>...] [--days <n>] [--json]   # was bei Render in den letzten 7 Tagen abgestürzt ist (Zeit und Grund), gesperrte Dienste und verbrauchte Build-Minuten; eine Ursache, die Render nicht nennt, ist „nicht bekannt“
 deploys render-maintenance [--json]   # Wartungen, die Render für deine Dienste und Datenbanken plant oder gerade durchführt
+deploys team-chat [status] | url [--clear] | test | on [--lang de] | off   # live gegangene, fehlgeschlagene und zurückgerollte Deploys alle 5 Minuten an Slack, Teams oder Discord melden; aus, bis eingeschaltet. url liest die Webhook-Adresse von der Standardeingabe (Datei, chmod 600, nie angezeigt). Braucht die App oder einen Checkout
 deploys comments <project> [--branch <name>]   # die offenen Vercel-Vorschaukommentare eines Projekts (vercel comments), zum Lesen vor dem Ausliefern; nur lesend
 deploys comments <project> --repo <owner/repo> --prs 12,13 [--json]   # offene Threads je Pull-Request-Branch (höchstens 10); „nicht gelesen“ (null), wenn eine Zahl nicht lesbar ist. Die App zeigt das in der Deploy-Frage
 deploys retention [<project>...] [--json]   # wie lange Vercel die Deployments jedes Projekts aufhebt, je Art (Retention-Einstellungen); nur lesend, geändert wird bei Vercel

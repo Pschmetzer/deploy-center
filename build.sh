@@ -260,7 +260,9 @@ mkdir -p "$BUILD/Contents/Resources/docs" && cp docs/roles.json "$BUILD/Contents
 # `deploys hooks install` copies this hook from next to the script, as in the CLI tarball.
 mkdir -p "$BUILD/Contents/Resources/integrations/hooks" && cp integrations/hooks/pre-push "$BUILD/Contents/Resources/integrations/hooks/"
 # `deploys notify` posts through the shared webhook code (format by host, cut and escaped text), found next to the script.
-mkdir -p "$BUILD/Contents/Resources/integrations/lib" && cp integrations/lib/post.sh "$BUILD/Contents/Resources/integrations/lib/"
+mkdir -p "$BUILD/Contents/Resources/integrations/lib" && cp integrations/lib/post.sh integrations/lib/projects.sh "$BUILD/Contents/Resources/integrations/lib/"
+# Settings > Team chat (`deploys team-chat`): the scripts that post, next to the script like the rest.
+mkdir -p "$BUILD/Contents/Resources/integrations/notify" && cp integrations/notify/notify.sh integrations/notify/watch.sh "$BUILD/Contents/Resources/integrations/notify/"
 # The changelog: the app's "What's new" sheet after an update, and `deploys whatsnew` from the app's copy.
 cp CHANGELOG.md "$BUILD/Contents/Resources/CHANGELOG.md"
 [ -f app/AppIcon.icns ] && cp app/AppIcon.icns "$BUILD/Contents/Resources/AppIcon.icns"
