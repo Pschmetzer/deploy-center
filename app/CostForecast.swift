@@ -131,10 +131,12 @@ enum PlatformSwitch {
 /// without it. Chosen in the card, kept in the user defaults.
 enum CostMoney {
     static let key = "costCurrency"
-    static let codes = ["USD", "EUR", "GBP", "CHF", "JPY"]
+    /// The currency every price, budget and goal is kept in.
+    static let base = "USD"
+    static let codes = [base, "EUR", "GBP", "CHF", "JPY"]
     private static let fallback = ["EUR": 0.92, "GBP": 0.79, "CHF": 0.88, "JPY": 150.0]
     /// The chosen code when the app knows it, else USD.
-    static func code(_ chosen: String) -> String { codes.contains(chosen) ? chosen : "USD" }
+    static func code(_ chosen: String) -> String { codes.contains(chosen) ? chosen : base }
     static func rate(_ code: String, prices: Data?) -> Double {
         guard let base = fallback[code] else { return 1 }
         return fromPrices(code, prices) ?? base
@@ -169,7 +171,7 @@ struct CostForecastCard: View {
     /// Read by the sheet, which also edits them.
     let budgets: [String: Double]
     @ObservedObject private var savings = SavingsModel.shared
-    @AppStorage(CostMoney.key) private var currency = "USD"
+    @AppStorage(CostMoney.key) private var currency = CostMoney.base
     /// The history is read once, off the main thread, not on every redraw.
     @State private var bundled: (prs: Int, builds: Int)?
     @State private var speedStarted: [(platform: String, name: String)] = []

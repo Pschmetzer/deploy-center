@@ -147,7 +147,7 @@ inputs:
     default: ""
   notify-format:
     description: >-
-      The webhook's format when it cannot be guessed from its address (slack, discord, teams, ntfy, plain, ...).
+      The webhook's format when it cannot be guessed from its address (slack, discord, teams, ntfy, plain, json, ...).
       Empty: guessed.
     required: false
     default: ""

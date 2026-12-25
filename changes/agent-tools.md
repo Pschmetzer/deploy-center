@@ -1,0 +1,4 @@
+- MCP server: `deploys_deploy` takes the `commit` of the plan you saw; if the branch moved since, nothing starts. The box you tick now names the action and the project.
+- MCP server: clients can subscribe to `deploys://changed` and `deploys://status` and hear only of changes; the server no longer blocks while it waits for its start log.
+- Claude Code plugin: after `/deploys-ship`, Claude gets a line when a build starts, finishes or fails (read-only; `DEPLOYS_BUILD_WATCH=off`).
+- Claude Code plugin: the option `push_summary` prints one line at the end of a turn instead of one after every push.

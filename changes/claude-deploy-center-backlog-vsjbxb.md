@@ -1,0 +1,9 @@
+- `settings backup schedule on` takes `--dir <folder>` and `--keep n`: the daily copies can go to a synced folder instead of staying next to the originals.
+- `deploys setup`: every suggested command is now one you can copy and run as it stands; the explanations moved into the step's text.
+- `deploys site-check` and `repo-check` read the project list once and share it with their checks, instead of every check asking all platforms at the same moment.
+- `deploys siteshot <project> [--json]` and the MCP tool `deploys_siteshot` name the before/after pictures of a site, so a Claude session can check them after a deploy.
+- `stale-previews` no longer calls a preview removable when its pull request's state cannot be read: it is listed apart as "State unknown", also in the app.
+- `stuck-checks` marks watch, UI and report-server runs as "watch"; `--yes` no longer ends them (name one with `--pid`).
+- `deploys subs`: a renewal on the 29th to 31st no longer drifts into the next month.
+- Tasks: a daily, weekly or one-time send that was missed (Mac asleep or off) now shows as "missed" and is reported once a day; nothing is sent afterwards by itself.
+- `deploys unreleased` shows the newest commits also when more than 250 landed (their pull requests count as "at least"), and `uptime-badge` says "no data" instead of 100 % for a name the journal does not know.

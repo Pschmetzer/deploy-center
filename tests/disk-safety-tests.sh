@@ -65,6 +65,12 @@ mv "$a" "${a%/*}/transcripts-20200101-000000-1-1.tar.gz"; a="${a%/*}/transcripts
 old "$a"; disk_run_step transcripts >/dev/null 2>&1
 expect "transcripts: an archive older than 7 days goes" "$(there "$a")" gone
 
+# clear caches: the cache of a running app stays, also when its name is longer than what `ps -c` prints.
+mkdir -p "$HOME/Library/Caches/Made Up Studio Pro" "$HOME/Library/Caches/Idle Tool"
+printf '#!/bin/bash\ncase "$*" in *axco*) echo "Made Up Studio P" ;; *) echo "/Applications/Made Up Studio Pro.app/Contents/MacOS/Made Up Studio Pro" ;; esac\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; hash -r
+expect "caches: a running app with a long name keeps its cache" "$(disk_caches_list | grep -c '/Made Up Studio Pro$') $(disk_caches_list | grep -c '/Idle Tool$')" "0 1"
+rm -f "$tmp/bin/ps"; hash -r
+
 # clear caches says when something stayed.
 mkdir -p "$HOME/Library/Caches/locked/inner" "$HOME/Library/Caches/plain"; : > "$HOME/Library/Caches/locked/inner/f"
 chmod 500 "$HOME/Library/Caches/locked/inner"
@@ -74,6 +80,19 @@ if [ "$(id -u)" != 0 ]; then
   expect "caches: the rest still goes" "$(there "$HOME/Library/Caches/plain")" gone
 fi
 chmod 700 "$HOME/Library/Caches/locked/inner"
+
+# `disk clear pip` stopped while it measures leaves no temp folder behind.
+mkdir -p "$HOME/.cache/pip" "$tmp/one"
+printf '#!/bin/bash\nmkdir "%s/one/d" && echo "%s/one/d"\n' "$tmp" "$tmp" > "$tmp/bin/mktemp"
+printf '#!/bin/bash\n: > "%s/measuring"\nexec sleep 30\n' "$tmp" > "$tmp/bin/du"
+chmod +x "$tmp/bin/mktemp" "$tmp/bin/du"; hash -r
+perl -MPOSIX -e 'POSIX::setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV' bash "$repo/deploys" disk clear pip >/dev/null 2>&1 &
+run=$!
+for _ in $(seq 100); do [ -e "$tmp/measuring" ] && break; sleep 0.1; done
+expect "clear pip: the temp folder is there while it measures" "$(there "$tmp/one/d")" kept
+kill -INT -- "-$run" 2>/dev/null; wait "$run" 2>/dev/null
+expect "clear pip: Ctrl-C leaves no temp folder" "$(there "$tmp/one/d")" gone
+rm -f "$tmp/bin/mktemp" "$tmp/bin/du"; hash -r
 
 cd "$repo" || exit 1
 [ "$fails" = 0 ] && echo "disk safety tests: all ok" || echo "disk safety tests: $fails failed"

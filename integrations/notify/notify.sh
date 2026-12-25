@@ -35,6 +35,7 @@
 #                          line (DEPLOYS_LINE_TO, DEPLOYS_NOTIFY_TOKEN) | mattermost | zulip |
 #                          pagerduty (DEPLOYS_PAGERDUTY_KEY: a failed deploy opens an incident, live resolves it) |
 #                          plain ({"text":…} only, for Rocket.Chat and other plain hooks) |
+#                          json (one stable shape for Zapier, Make, n8n: event.schema.json) |
 #                          custom (your own jq program in DEPLOYS_NOTIFY_TEMPLATE). Default: guessed from
 #                          the host, anything unknown is sent Slack-style (with blocks when there is a link).
 #   DEPLOYS                the CLI to call (default: deploys on PATH)

@@ -5,6 +5,7 @@ set +e
 cat > "$tmp/self" <<'S'
 #!/bin/bash
 echo "$*" >> "$SELF_LOG"
+[ -z "$LIST_LOG" ] || cat "${X_ALL_JSON:-/nonexistent}" >> "$LIST_LOG" 2>&1
 case "$1" in
   dns-check) echo '{"domains":[{"host":"moved.example.com","state":"elsewhere"},{"host":"shop.example.com","state":"ok"}],"problems":1}' ;;
   seo-check) echo '{"sites":[{"name":"docs","state":"hidden","hidden":["noindex meta tag"]},{"name":"shop","state":"ok","hidden":[]}],"hidden":1}' ;;
@@ -54,5 +55,17 @@ has "text: cache" "$o" "Caching         1 cache too long: vercel:shop"
 has "text: cookies" "$o" "Cookies         2 cookies, none weak"
 has "text: mixed" "$o" "Mixed content   1 blocked, 0 warned: vercel:shop"
 has "text: failed" "$(SC_FAIL=1 run 0 --exit-zero)" "could not run (deploys redirect-check)"
+# the projects are read once, by site-check itself, and handed to every check
+share() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; all_json() { echo x >> "$COUNT"; echo "[{\"name\":\"shop\"}]"; return "${ALL_RC:-0}"; }; json=1; x_site_check_main --exit-zero >/dev/null 2>&1; echo $?' _ "$tmp/self"; }
+: > "$tmp/count"; : > "$tmp/list.log"; COUNT="$tmp/count" LIST_LOG="$tmp/list.log" share >/dev/null
+expect "the list is read once" "$(wc -l < "$tmp/count" | tr -d ' ')" "1"
+expect "and each of the fifteen checks gets it" "$(grep -c '"name":"shop"' "$tmp/list.log")" "15"
+printf '[{"name":"shared"}]\n' > "$tmp/shared"
+used() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; all_json() { echo "[\"asked\"]"; }; X_PARTIAL="$1.mark"; x_all_json; echo "rc $?"' _ "$1"; }
+expect "a check uses the shared list" "$(X_ALL_JSON="$tmp/shared" used "$tmp/u" | tr '\n' ' ')" '[{"name":"shared"}] rc 0 '
+: > "$tmp/shared.partial"
+expect "a list read in part stays partial" "$(X_ALL_JSON="$tmp/shared" used "$tmp/u" | tail -n 1)" "rc 1"
+expect "and marks the check" "$([ -e "$tmp/u.mark" ] && echo yes)" "yes"
+expect "without one the check asks" "$(used "$tmp/u2" | head -n 1)" '["asked"]'
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
 exit "$fails"

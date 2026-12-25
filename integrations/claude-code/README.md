@@ -89,6 +89,10 @@ user says so".
   or the CLI does not answer. It always exits 0, so it never gets in the way of a push.
 - **Optional.** Turn it off with the plugin option `push_reminder` (`/plugin` > Installed >
   deploy-center > Configure options) or `DEPLOYS_PUSH_REMINDER=off`.
+- **One line per turn, if you want.** With the plugin option `push_summary` (off by default) or
+  `DEPLOYS_PUSH_REMINDER=turn` a push only notes its repo and branch; when Claude's turn ends you get one line for all
+  of them, and the hosts are asked once. Only you see that line, Claude does not. The notes are in
+  `~/.config/deploys/push-turn/` and are deleted when they are read.
 - **At session start too, if you want.** The plugin option `session_hint` (off by default, since it
   asks GitHub at every start) prints the same line when a session opens in a repository with
   waiting commits. `DEPLOYS_SESSION_HINT=off` turns it off for one shell.
@@ -159,6 +163,15 @@ Two more hooks, both read-only, both on by default and each with its own switch.
 The project name from the command goes into those lines only when it is one plain word of letters, digits and `. _ : -`.
 A user who runs a deploy by hand in the terminal is not asked: the hooks see only what Claude runs.
 
+### After the ship command: a line when the build is done
+
+The first time you run `/deploys-ship` in a session, Claude Code starts [`scripts/build-watch.sh`](scripts/build-watch.sh)
+in the background (a plugin monitor, [`monitors/monitors.json`](monitors/monitors.json)). It reads
+`deploys status --json --no-github` every 30 seconds and hands Claude one line when a build starts, finishes or
+fails, so nobody has to ask. It starts and repeats no deploy, and ends 20 minutes after the last build, or after two hours.
+`DEPLOYS_BUILD_WATCH=off` turns it off; `DEPLOYS_BUILD_WATCH_EVERY` and `DEPLOYS_BUILD_WATCH_IDLE` set the seconds.
+Claude Code starts monitors only in interactive sessions.
+
 ## Session control
 
 Option `session_control` (off by default; `DEPLOYS_SESSION_CONTROL=1` in the environment does the same) turns on two things. The first is a heartbeat: each session
@@ -221,7 +234,7 @@ after `npm ci` there. The skill and commands work without it: they call the CLI.
 ```text
 .claude-plugin/marketplace.json        (repo root) the marketplace: deploy-center
 integrations/claude-code/
-├── .claude-plugin/plugin.json         the manifest (name, version, the options push_reminder, session_hint, state_hint, deploy_gate, failure_hint, session_control)
+├── .claude-plugin/plugin.json         the manifest (name, version, the options push_reminder, push_summary, session_hint, state_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      the skill Claude loads by itself
 ├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog, cost)
@@ -233,7 +246,9 @@ integrations/claude-code/
 ├── agents/build-learner.md            the subagent that learns from failed builds
 ├── agents/prepush-coach.md            the subagent that checks a branch before a push
 ├── hooks/hooks.json                   PreToolUse and PostToolUse(Failure), matcher Bash (the scripts find the command); SessionStart
-├── scripts/after-push.sh              the push hook (--session-start for the session hint)
+├── monitors/monitors.json             starts scripts/build-watch.sh with the first /deploys-ship
+├── scripts/after-push.sh              the push hook (--session-start for the session hint, --turn-end for one line per turn)
+├── scripts/build-watch.sh             a line when a build starts, finishes or fails
 ├── scripts/before-deploy.sh           asks before a deploy, with risk and window
 ├── scripts/after-failure.sh           points to the read-only diagnosis after a failed deploy
 ├── scripts/deploys-call.sh            finds a deploy in a Bash command (sourced by the two above)

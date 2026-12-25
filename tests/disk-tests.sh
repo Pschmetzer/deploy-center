@@ -1032,6 +1032,8 @@ expect "idle: the duplicate check keeps its answer (device, inode, size, mtime)"
 sed -i.bak "s/$(printf '\t')1\$/$(printf '\t')0/" "$DEPLOYS_CONFIG/disk/idle-same.tsv"
 expect "idle: the next run uses the kept answer" "$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh | jq -r '.folders[] | select(.name == "base-copy") | .reasons[0].code // "none"')" "models"
 mv -f "$DEPLOYS_CONFIG/disk/idle-same.tsv.bak" "$DEPLOYS_CONFIG/disk/idle-same.tsv"
+# progress on stderr before each long search, then one line per rated folder
+expect "idle: progress for each search and folder" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle --json --refresh 2>&1 >/dev/null | sed -n 's/^idle: \(rating\) .*/\1/p; s/^idle: \([a-z]* [a-z]*\) .*/\1/p' | uniq | tr '\n' '|')" "looking for|listing weight|searching active|rating|"
 # a failed search (no temp folder) keeps the old list with its real age and says it failed; never "fresh"
 failed="$(TMPDIR=/nonexistent-deploys DEPLOYS_IDLE_MIN_MB=0 cli disk idle --json --refresh 2>/dev/null)"
 expect "idle: a failed search shows the old list as failed" "$(echo "$failed" | jq -r '[.searchFailed, .cached, (.folders | length > 0)] | join(" ")')" "true true true"

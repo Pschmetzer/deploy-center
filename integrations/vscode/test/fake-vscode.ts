@@ -50,7 +50,16 @@ function channel(name: string) {
   return { name, text: "", appendLine(s: string) { this.text += s + "\n"; }, info(s: string) { this.text += s + "\n"; }, warn(s: string) { this.text += s + "\n"; }, error(s: string) { this.text += s + "\n"; }, trace(s: string) { this.text += s + "\n"; }, debug(s: string) { this.text += s + "\n"; }, append(s: string) { this.text += s; }, clear() { this.text = ""; }, show() {}, dispose() {} };
 }
 
+export class Range { constructor(readonly line: number, readonly char: number, readonly endLine: number, readonly endChar: number) {} }
+export const languages = { setTextDocumentLanguage(doc: any, languageId: string) { doc.languageId = languageId; return Promise.resolve(doc); } };
+/** vscode.lm as in 1.95: what was registered, by name. */
+export const toolsRegistered: Record<string, any> = {};
+export const lm = { registerTool(name: string, tool: unknown) { toolsRegistered[name] = tool; return { dispose() {} }; } };
+export class LanguageModelTextPart { constructor(readonly value: string) {} }
+export class LanguageModelToolResult { constructor(readonly content: unknown[]) {} }
+
 export const window = {
+  activeTextEditor: undefined as any,
   state: { focused: true },
   channels: [] as ReturnType<typeof channel>[],
   createOutputChannel(name: string) { const c = channel(name); window.channels.push(c); return c; },
@@ -66,7 +75,7 @@ export const window = {
   },
   withProgress(_o: unknown, task: (p: { report(v: unknown): void }) => Promise<unknown>) { return task({ report() {} }); },
   onDidChangeWindowState() { return { dispose() {} }; },
-  showTextDocument(doc: unknown) { calls.push({ kind: "showDoc", args: [doc] }); return Promise.resolve(); },
+  showTextDocument(doc: unknown, opts?: unknown) { calls.push({ kind: "showDoc", args: [doc, opts] }); return Promise.resolve(); },
 };
 
 export const workspace = {
