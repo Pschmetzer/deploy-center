@@ -232,10 +232,11 @@ disk_leftovers_list() {
 # --- mail-downloads, logs -------------------------------------------------------------------------------------------
 
 disk_mail_dir() { printf '%s' "$HOME/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"; }
+disk_mail_noaccess() { local d; d="$(disk_mail_dir)"; [ -d "$d" ] && [ ! -L "$d" ] && ! ls "$d" >/dev/null 2>&1; }
 disk_mail_list() {
   local d e; d="$(disk_mail_dir)"
   [ -d "$d" ] && [ ! -L "$d" ] || return 0
-  if ! ls "$d" >/dev/null 2>&1; then
+  if disk_mail_noaccess; then
     echo "Mail Downloads cannot be read: give the app or the terminal Full Disk Access (System Settings > Privacy & Security)." >&2; return 0
   fi
   while IFS= read -r -d '' e; do

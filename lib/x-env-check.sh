@@ -64,7 +64,7 @@ x_env_check_main() {
   [ -n "$ref" ] || ref="$(default_branch_of "$repo")"
   [ -n "$ref" ] || die "$p has no known branch"
   [ "$(githost_of "$repo")" != gitlab ] || die "env-check reads GitHub compare data; GitLab repos are not covered."
-  cmp="$(gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>/dev/null)" \
+  cmp="$(gh api --cache 5m "repos/$repo/compare/$base...$(ref_enc "$ref")" 2>/dev/null)" \
     || die "GitHub could not compare what is live with $ref (rewritten branch, or gh not logged in?)"
   used="$(envcheck_used <<<"$cmp")" || die "The waiting changes of $p could not be read."
   names="$("${PLAT}_env_names" "$PID")" || die "The environment variable names of $p could not be read."

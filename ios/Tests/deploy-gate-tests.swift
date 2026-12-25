@@ -345,7 +345,8 @@ private func runDeployGateDecisionTests() {
           "gate: rules the iPhone cannot check send the deploy to the Mac (\(o.decision.codes), \(o.lines))")
     check(gate(gh, .rollback).allowed, "gate: and leave the rollback alone")
     for file in [#"{"version": 2}"#, #"{"requireCodeOwner": true}"#,
-                 #"{"cooldownMinutes": 10}"#, #"{"projects": {"shop": {"approvalComment": true}}}"#] {
+                 #"{"cooldownMinutes": 10}"#, #"{"projects": {"shop": {"approvalComment": true}}}"#,
+                 #"{"requireLabel": "client-approved"}"#, #"{"projects": {"shop": {"requirePreviewWhenRed": true}}}"#] {
         gh = github([], now: now, file: file)
         check(gate(gh).decision.codes == ["phone.off"], "gate: \(file) sends the deploy to the Mac")
     }

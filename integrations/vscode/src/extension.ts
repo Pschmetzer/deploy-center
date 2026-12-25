@@ -8,7 +8,8 @@ import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailu
 import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, plain, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
-import { aiPrompt, firstErrorBlock, maskSecrets } from "./log";
+import { aiPrompt, clean, firstErrorBlock, isErrorLine, maskSecrets } from "./log";
+import { lmAnswer, LM_TOOLS } from "./lmtools";
 import { taskProvider } from "./tasks";
 import { costLine, describe, platformLabel, Project, statusText, summarize, followStep, safeExternalUrl } from "./model";
 import { parseRemotes, Scope, scopeProjects } from "./repo";
@@ -26,6 +27,8 @@ const DEPLOY_TIMEOUT_MS = 300_000;
 const alreadyBuilding = () => t("A build is running already. A second one costs again.");
 /** Build logs open as documents of this scheme: read-only, never saved, no "unsaved" prompt. */
 const LOG_SCHEME = "deploy-center-log";
+/** Colours errors, warnings and links in them (syntaxes/build-log.tmLanguage.json). */
+const LOG_LANGUAGE = "deploycenter-log";
 /** The estimate of the next deploy is read again when another commit waits, otherwise at most this often: `plan` reads everything anew. */
 const PLAN_STALE_MS = 30 * 60_000;
 /** The month's costs are read at most this often: the CLI asks the billing API once per day of the month. */
@@ -906,13 +909,34 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const uri = vscode.Uri.from({ scheme: LOG_SCHEME, path: `/${p.platform}/${p.name}.log` });
     this.logs.set(uri.path, head + (log.endsWith("\n") ? log : log + "\n"));
     this.logChanged.fire(uri);
-    const doc = await vscode.workspace.openTextDocument(uri);
-    await vscode.window.showTextDocument(doc, { preview: true, preserveFocus: true });
+    const doc = await vscode.languages.setTextDocumentLanguage(await vscode.workspace.openTextDocument(uri), LOG_LANGUAGE);
+    // A failed build opens at its first error, by the rules of "Copy for AI"; any other log at the top.
+    const at = p.failed || id ? this.firstErrorIn(uri) : -1;
+    await vscode.window.showTextDocument(doc, { preview: true, preserveFocus: true, ...(at >= 0 ? { selection: new vscode.Range(at, 0, at, 0) } : {}) });
     this.output.info(`${t("Opened the build log of {0}.", p.name)}`);
     if (p.failed && !id) {
       const b = await vscode.window.showWarningMessage(t("The newest build of {0} failed.", p.name), t("Copy for AI"));
       if (b) await this.copyForAi(p);
     }
+  }
+
+  /** The line of the first error in an open log, or -1. The first line is our own heading. */
+  private firstErrorIn(uri: vscode.Uri): number {
+    return (this.logs.get(uri.path) ?? "").split("\n").findIndex((l, i) => i > 0 && isErrorLine(clean(l)));
+  }
+
+  /** "Go to first error" in the title of a build log: moves the cursor there. */
+  async goToFirstError(): Promise<void> {
+    const ed = vscode.window.activeTextEditor;
+    if (!ed || ed.document.uri.scheme !== LOG_SCHEME) return;
+    const at = this.firstErrorIn(ed.document.uri);
+    if (at < 0) { void vscode.window.showInformationMessage(t("No error line found in this log.")); return; }
+    await vscode.window.showTextDocument(ed.document, { preview: true, selection: new vscode.Range(at, 0, at, 0) });
+  }
+
+  /** An answer for the editor's agent (lmtools.ts): reads only, no dialog when the CLI is missing. */
+  toolAnswer(tool: (typeof LM_TOOLS)[number], input: unknown): Promise<string> {
+    return lmAnswer(tool, input, this.run, cfg().timeoutMs);
   }
 
   /** What holds one project back (`deploys why <project> --json`): snooze, lock, window, a failed build, a hold rule or
@@ -1047,6 +1071,7 @@ export function activate(context: vscode.ExtensionContext): void {
   reg("deployCenter.openSite", async (a) => { const p = await c.pick(a); if (p) await c.open(p, false); });
   reg("deployCenter.openDashboard", async (a) => { const p = await c.pick(a); if (p) await c.open(p, true); });
   reg("deployCenter.showLog", async (a) => { const p = await c.pick(a, (x) => x.failed || !c.shown.some((y) => y.failed)); if (p) await c.showLog(p); });
+  reg("deployCenter.firstError", () => c.goToFirstError());
   reg("deployCenter.copyForAi", async (a) => { const p = await c.pick(a, (x) => x.failed || !c.shown.some((y) => y.failed)); if (p) await c.copyForAi(p); });
   reg("deployCenter.showChanges", async (a) => { const p = await c.pick(a, (x) => x.waiting); if (p) await c.showChanges(p); });
   reg("deployCenter.snooze", async (a) => { const p = await c.pick(a, (x) => x.waiting); if (p) await c.snooze(p); });
@@ -1071,8 +1096,23 @@ export function activate(context: vscode.ExtensionContext): void {
       if (e.affectsConfiguration("deployCenter.pollMinutes")) c.schedule();
       void c.refresh();
     }));
+  registerTools(context, c);
   c.schedule();
   void c.refresh();
+}
+
+/** The parts of vscode.lm used here: it came with VS Code 1.95, and the extension still runs on 1.85 without it. */
+interface LmApi {
+  lm?: { registerTool?: (name: string, tool: { invoke(o: { input: unknown }): Promise<unknown> }) => vscode.Disposable };
+  LanguageModelToolResult?: new (parts: unknown[]) => unknown;
+  LanguageModelTextPart?: new (text: string) => unknown;
+}
+function registerTools(context: vscode.ExtensionContext, c: Controller): void {
+  const { lm, LanguageModelToolResult: Result, LanguageModelTextPart: Text } = vscode as unknown as LmApi;
+  if (!lm?.registerTool || !Result || !Text) return;
+  for (const name of LM_TOOLS) {
+    context.subscriptions.push(lm.registerTool(name, { invoke: async (o) => new Result([new Text(await c.toolAnswer(name, o.input))]) }));
+  }
 }
 
 export function deactivate(): void {}

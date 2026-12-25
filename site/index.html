@@ -91,7 +91,7 @@
 
 <main id="main">
 <header class="hero"><div class="wrap">
-  <a class="pill" href="/docs/changelog/"><b>●</b> New in 0.17: speed mode for pull requests, saved Claude accounts, a window for your Claude Code sessions →</a>
+  <a class="pill" href="/docs/changelog/"><b>●</b> New in 0.18: a bigger iPhone app, team policies and an audit trail, Claude agents for every repo →</a>
   <h1>Your agents push all day.<br><span class="grad">You decide what ships.</span></h1>
   <p class="lead">Deploy Center turns off auto-deploy on Vercel, Render and 14 more hosts, so a push no longer costs a build. See what waits, go live with one click, keep pull requests merged, and let <b>Claude open a fix PR</b> when a build fails. Pay for what you ship.</p>
   <div class="cta">
@@ -544,6 +544,19 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     </div>
     <p class="caption">Shortened illustration.</p>
   </div>
+</div></section>
+
+<section id="before"><div class="wrap">
+  <h2>Before you turn auto-deploy off</h2>
+  <p class="sub">Six questions that take five minutes. If two of them worry you, start with one project.</p>
+  <ul class="list">
+    <li><b>Who deploys, and when?</b>Name a person and a time, or put it on a <a href="/guides/scheduled-daily-deploy/">schedule</a>. Without auto-deploy nothing goes live by itself.</li>
+    <li><b>Does your team rely on previews?</b>Disconnecting Git on Vercel stops them too. The <a href="/guides/disable-vercel-auto-deploy/">three ways</a> show how to keep them.</li>
+    <li><b>How does a hotfix go out?</b>One click or <code>deploys deploy &lt;project&gt; --wait</code>. Try it once before you need it.</li>
+    <li><b>What else starts deploys?</b>Deploy hooks and workflows can still ship on a push: <code>deploys triggers</code> lists them.</li>
+    <li><b>What do you save?</b>Put your own pushes and price into <a href="/vercel-build-cost-calculator/">the calculator</a>.</li>
+    <li><b>How do you get back?</b>Repo and branch are written down first. <a href="/guides/turn-auto-deploy-back-on/">Turning it back on</a> takes one command.</li>
+  </ul>
 </div></section>
 
 <section><div class="wrap">
