@@ -73,7 +73,7 @@ cat > "$rr" <<'RUNS'
 200
 RUNS
 expect "latest: after a rollback the run started again" "$(ghpages_latest beta)" "$(printf '5000000010\tready\tsuccess')"
-expect "json: and its phase and id" "$(ghpages_json | jq -c '.[] | select(.name == "beta") | [.phase, .latestId]')" '["ready",5000000010]'
+expect "json: and its phase, id and time" "$(ghpages_json | jq -c '.[] | select(.name == "beta") | [.phase, .latestId, (.lastAt | todate)]')" '["ready",5000000010,"2026-03-02T12:00:00Z"]'
 cp "$tmp/rr" "$rr"
 expect "latest: a site with no run is none" "$(ghpages_latest delta)" "$(printf 'none\t\tnone')"
 # history: the runs of the workflow as a table
