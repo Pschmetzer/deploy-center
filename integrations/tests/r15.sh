@@ -436,6 +436,7 @@ trial start|trial start --yes
 trial end|trial end --yes
 trial keep|trial keep
 config-read|config-read app --save
+otel|otel --send --yes
 sentry report|sentry report web --yes
 settings backup schedule on|settings backup schedule on
 settings import|settings import f --yes
@@ -498,6 +499,7 @@ rollback-prs web --revert 12
 trial start
 trial status
 config-read app
+otel --send
 sentry report web
 sentry list
 ticket-status web

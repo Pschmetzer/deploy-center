@@ -703,7 +703,8 @@ An agency keeps several clients apart with what is already there, and the iPhone
   leaves it out). That is also the screen for a meeting with a client: nothing of another client shows. A client can
   ask for Face ID before its projects show (hold its row). The row warns when the same project name is under two
   clients. While names are hidden, the row is hidden too.
-- **Costs and reports.** `deploys cost-centers` splits Vercel's build charges by client (or, for Render, the deploys).
+- **Costs and reports.** `deploys cost-centers` splits Vercel's build charges by client (or, for Render, the deploys);
+  [`deploys clients`](SAVINGS.md#clients-of-an-agency) adds your markup, agreed deploys and a monthly report.
   The app's code can build a report of one client's deploys alone (`ios/App/Tenants.swift`), but no screen offers it yet.
 - **Freeze and approvals per client.** Each client's repo has its own `deploy-center.json`: its `freeze`, `window` and
   `approvals` hold for its projects only, and approvals are reviews by people with access to that client's repo. The

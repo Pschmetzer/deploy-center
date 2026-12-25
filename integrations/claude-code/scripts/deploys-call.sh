@@ -181,6 +181,7 @@ deploys_write_cmd() {
     rollback-prs) case "$all" in *" --revert "*|*" --revert="*) [ "$yes" = 0 ] || text="rollback-prs --revert" ;; esac ;;
     trial) case "$w2" in keep) text="trial keep" ;; start|end) [ "$yes" = 0 ] || text="trial $w2" ;; esac ;;
     config-read) case "$all" in *" --save "*) text="config-read --save" ;; esac ;;
+    otel) [ "$yes" = 0 ] || text="otel" ;;
     sentry) [ "$w2" != report ] || [ "$yes" = 0 ] || text="sentry report" ;;
     ticket-status) case "$w2" in set|off|list|set-token|forget-token) ;; *) [ "$yes" = 0 ] || text="ticket-status" ;; esac ;;
     logins)
