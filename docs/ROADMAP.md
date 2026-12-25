@@ -1634,7 +1634,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/x-waiting.sh — `--out` schreibt nicht atomar, Leser sehen halbe Dateien (schon gelöst: atomic_write) [dc-task:1985817438]
 - [x] lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst (schon gelöst: insights_window filtert vorher) [dc-task:0257151486]
 - [x] lib/x-calendar.sh — TZID ohne VTIMEZONE-Block kann von manchen Kalendern falsch gelesen werden (Verdacht) (schon gelöst: Zeiten stehen in UTC, ohne TZID) [dc-task:0572085694]
-- lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung
+- [x] lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung (schon gelöst: Journal und Mitteilung bei Fehlschlag; bewusst keine Wiederholung, die Zustimmung gilt für einen Start) [dc-task:2030818655]
 - [x] lib/x-deploy-at.sh — Ein übersprungener Termin erzeugt keine Mitteilung (schon gelöst: deployat_tell)
 - [x] lib/x-deploy-at.sh — `cancel <name>` streicht Termine beider Plattformen (schon gelöst: fragt nach platform:name)
 - [x] lib/x-control.sh — control_rows startet je Session-Datei mehrere jq und wird pro Befehl zweimal aufgerufen (schon gelöst: ein jq, einmal gelesen)
