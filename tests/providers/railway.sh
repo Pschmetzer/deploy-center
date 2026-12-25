@@ -128,6 +128,8 @@ expect "deploy: afterwards the row's live commit is the head" "$(railway_json | 
 rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
 
 # cancel and rollback
+# The building deployment is in the service's list, as Railway sends it.
+printf '%s\n200\n' "$(head -n 1 tests/fixtures/railway/POST_graphql_v2.json | jq -c '.data.deployments.edges |= ([{"node":{"id":"dep-worker-2","status":"BUILDING","createdAt":"2026-03-02T11:00:00Z","staticUrl":null,"meta":{}}}] + .)')" > "$tmp/fx/railway/POST_graphql_v2.json"
 : > "$CALLS"
 expect "cancel" "$(railway_cancel "$ID" dep-worker-2 | jq -c '[.id, .phase]')" '["dep-worker-2","canceled"]'
 # A deployment that is already done is refused and nothing is sent.
@@ -136,6 +138,9 @@ for fin in dep-live-3 dep-old-1 dep-old-2; do
   has "cancel: $fin is finished and refused" "$msg" "not running"
   expect "cancel: $fin sends no mutation" "$(grep -c '^body .*deploymentCancel' "$CALLS")" "0"
 done
+: > "$CALLS"; msg="$( (railway_cancel "$ID" dep-other-9) 2>&1 )"; rc=$?
+expect "cancel: a deployment that is not this service's is refused, no mutation" "$rc:$(grep -c '^body .*deploymentCancel' "$CALLS")" "1:0"
+has "cancel: names the service asked for" "$msg" "of the service $ID"
 : > "$CALLS"; railway_cancel "$ID" dep-worker-2 >/dev/null
 expect "cancel: the id is a variable" "$(bodies | jq -r 'select(.query | test("deploymentCancel")) | .variables.d')" "dep-worker-2"
 : > "$CALLS"

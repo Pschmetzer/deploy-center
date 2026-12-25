@@ -103,6 +103,11 @@ expect "cancel: a pending deployment is cancelled" "$(echo "$c" | jq -c '[.id, .
 : > "$CALLS"; msg="$( (koyeb_cancel svc-alpha dep-alpha-3) 2>&1 )"; rc=$?
 expect "cancel: a healthy deployment is refused, nothing posted" "$rc:$(grep -c '^curl POST' "$CALLS")" "1:0"
 has "cancel: says why" "$msg" "HEALTHY"
+: > "$CALLS"; msg="$( (koyeb_cancel svc-beta dep-alpha-4) 2>&1 )"; rc=$?
+expect "cancel: a deployment of another service is refused, nothing posted" "$rc:$(grep -c '^curl POST' "$CALLS")" "1:0"
+has "cancel: names the service asked for" "$msg" "the service svc-beta"
+: > "$CALLS"; (koyeb_cancel svc-alpha dep-unknown) >/dev/null 2>&1; rc=$?
+expect "cancel: a deployment that cannot be read is refused, nothing posted" "$rc:$(grep -c '^curl POST' "$CALLS")" "1:0"
 expect "cancel: odd ids never reach the API" "$( : > "$CALLS"; (koyeb_cancel svc-alpha '../x') >/dev/null 2>&1; echo "$?:$(grep -c '^curl' "$CALLS")")" "1:0"
 # logs: the newest deployment's build log, oldest line first, control characters gone; --runtime for the service's own
 expect "logs: build log, oldest first, no escape characters" "$(koyeb_logs svc-alpha 200 | tr '\n' '|')" "Step 1: clone[2J|Step 2: build|"

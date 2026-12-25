@@ -658,7 +658,13 @@ netlify_history() {
 netlify_cancel() {
   local d="${2:-$1}"
   case "$d" in ''|*[!A-Za-z0-9_-]*) die "Netlify: \"$d\" is not a deploy id" ;; esac
-  local out
+  local out site own
+  # With a site named, only its own build.
+  if [ -n "${2:-}" ]; then
+    site="$(netlify_id_of "$1")" || die "Netlify site $1 not found; nothing was canceled"
+    own="$(netlify_call GET "/deploys/$d" | jq -r '.site_id // empty')" || own=""
+    [ "$own" = "$site" ] || die "Netlify: $d is not a deploy of the site $1, or that could not be checked; nothing was canceled"
+  fi
   out="$(netlify_call POST "/deploys/$d/cancel")" || die "Netlify: could not cancel $d"
   [ "$(printf '%s' "$out" | jq -r '.state // ""' 2>/dev/null)" != ready ] || die "Netlify: deploy $d had already finished, nothing was canceled"
   jq -nc --arg d "$d" '{id:$d, state:"canceled", phase:"canceled", message:"Netlify: deploy \($d) canceled"}'

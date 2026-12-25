@@ -311,6 +311,14 @@ out="$(netlify_cancel shop d-shop-3)"
 expect "cancel: posted" "$(calls 'curl POST .*/deploys/d-shop-3/cancel')" 1
 has "cancel: said" "$out" "canceled"
 posts="$(calls 'curl POST')"
+msg="$( (netlify_cancel blog d-shop-3) 2>&1 )"; rc=$?
+expect "cancel: a deploy of another site is refused, nothing posted" "$rc:$(calls 'curl POST')" "1:$posts"
+has "cancel: names the site asked for" "$msg" "of the site blog"
+msg="$( (netlify_cancel shop d-unknown) 2>&1 )"; rc=$?
+expect "cancel: a deploy that cannot be read is refused, nothing posted" "$rc:$(calls 'curl POST')" "1:$posts"
+netlify_cancel d-shop-3 >/dev/null
+expect "cancel: an id alone names no site and is posted" "$(calls 'curl POST')" "$((posts + 1))"
+posts="$(calls 'curl POST')"
 expect "rollback target: the ready deploy before the live one" "$(netlify_rollback_target shop | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]')" '["d-shop-1","1111111",1793523600,true,"d-shop-2"]'
 expect "rollback target: reads only" "$(calls 'curl POST')" "$posts"
 out="$(netlify_rollback shop)"; rc=$?

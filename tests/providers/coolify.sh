@@ -270,6 +270,14 @@ has "cancel: said" "$out" "canceled"
 out="$(coolify_cancel blog dep-blog-4 2>&1)"; rc=$?
 expect "cancel finished: exit 1" "$rc" 1
 has "cancel finished: Coolify's reason" "$out" "Current status: finished"
+posts="$(calls 'curl POST')"
+msg="$( (coolify_cancel blog dep-shop-3) 2>&1 )"; rc=$?
+expect "cancel: a deployment of another application is refused, nothing posted" "$rc:$(calls 'curl POST')" "1:$posts"
+has "cancel: names the application asked for" "$msg" "of the application blog"
+msg="$( (FAKE_STATUS=500 coolify_cancel shop dep-shop-3) 2>&1 )"; rc=$?
+expect "cancel: nothing posted when the application cannot be read" "$rc:$(calls 'curl POST')" "1:$posts"
+coolify_cancel dep-shop-3 >/dev/null
+expect "cancel: an id alone names no application and is posted" "$(calls 'curl POST')" "$((posts + 1))"
 reset
 expect "rollback target: the finished deployment of the commit before the live one" \
   "$(coolify_rollback_target shop | jq -c '[.id, .sha[0:7], .createdAt, .wasLive, .liveId]')" '["dep-shop-1","1111111",1793354400,true,"dep-shop-2"]'

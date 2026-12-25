@@ -337,6 +337,9 @@ railway_cancel() {
   case "$dep" in ''|*[!A-Za-z0-9-]*) die "Railway: \"$dep\" is not a deployment id" ;; esac
   # A deployment that already finished (live, failed or canceled) is not cancelled: Railway would stop the running one.
   d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
+  # Only one of this service's own (its newest, as listed).
+  printf '%s' "$d" | jq -e --arg d "$dep" 'any(.[]; .id == $d)' >/dev/null 2>&1 \
+    || die "Railway: $dep is not among the newest deployments of the service ${1:-}; nothing was canceled"
   case "$(printf '%s' "$d" | jq -r --arg d "$dep" "$RAILWAY_JQ"'(map(select(.id == $d)) | .[0]) // null | dep_line' | cut -f2)" in
     ready|failed|canceled) die "Railway: deployment $dep is not running; nothing to cancel" ;;
   esac

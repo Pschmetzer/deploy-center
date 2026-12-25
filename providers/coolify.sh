@@ -573,6 +573,14 @@ coolify_history() {
 coolify_cancel() {
   local d="${2:-$1}"
   case "$d" in ''|*[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
+  # With an application named, only its own build: it has to be in that application's list.
+  if [ -n "${2:-}" ]; then
+    local app own=""
+    app="$(coolify_id_of "$1")" || die "Coolify application $1 not found; nothing was canceled"
+    own="$(coolify_deployments "$app")" || own=""
+    printf '%s' "$own" | jq -e --arg d "$d" 'any(.deployments[]; .deployment_uuid == $d)' >/dev/null 2>&1 \
+      || die "Coolify: $d is not a deployment of the application $1, or that could not be checked; nothing was canceled"
+  fi
   coolify_call POST "/deployments/$d/cancel" >/dev/null || die "Coolify: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"cancelled-by-user", phase:"canceled", message:"Coolify: deployment \($d) canceled"}'
 }

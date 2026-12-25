@@ -194,6 +194,8 @@ koyeb_cancel() {
   cur="$(koyeb_call GET "/deployments/$d")" || die "Koyeb: could not read deployment $d"
   st="$(printf '%s' "$cur" | jq -r '.deployment.status // empty')"
   [ -n "$st" ] || die "Koyeb answered without a deployment for $d"
+  [ "$(printf '%s' "$cur" | jq -r '.deployment.service_id // empty')" = "$s" ] \
+    || die "Koyeb: deployment $d is not one of the service $s, or that could not be checked; nothing was canceled"
   case "$st" in
     PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING|HEALTHY_PENDING|RESUMING) ;;
     *) die "Koyeb: deployment $d is $st; only one that is still being made can be cancelled" ;;

@@ -415,6 +415,14 @@ lib 'vercel_cancel alpha dpl_x' >/dev/null; rc=$?
 expect "cancel: an already finished deployment is not reported as canceled" "$rc:$(grep -c 'already READY' "$tmp/err")" "1:1"
 printf '{"id":"dpl_x","readyState":"CANCELED"}\n200\n' > "$tmp/fx/vercel/PATCH_v12_deployments_dpl_x_cancel.json"
 expect "cancel: a canceled one says so" "$(lib 'vercel_cancel alpha dpl_x')" '{"id":"dpl_x","state":"CANCELED","phase":"canceled"}'
+printf '{"id":"dpl_y","projectId":"prj_other","readyState":"BUILDING"}\n200\n' > "$tmp/fx/vercel/GET_v13_deployments_dpl_y.json"
+for id in dpl_y dpl_unknown; do
+  : > "$CALLS"; lib "vercel_cancel alpha $id" >/dev/null; rc=$?
+  expect "cancel: $id (another project's, or unreadable) is refused, no PATCH" "$rc:$(grep -c 'PATCH' "$CALLS")" "1:0"
+  expect "cancel: $id names the project asked for" "$(grep -c 'of the project alpha' "$tmp/err")" "1"
+done
+printf '{"id":"dpl_y","readyState":"CANCELED"}\n200\n' > "$tmp/fx/vercel/PATCH_v12_deployments_dpl_y_cancel.json"
+expect "cancel: 'vercel cancel <id>' names no project and still works" "$(lib 'vercel_cli_cancel dpl_y' | jq -r .state)" CANCELED
 
 # --- a project without any deployment: the contract's none line, and no 1970 date ---
 fresh

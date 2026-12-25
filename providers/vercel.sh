@@ -609,8 +609,12 @@ vercel_cli_previews() {
 }
 
 vercel_cancel() {
-  local out st
+  local out st pid=""
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
+  # With a project named, only its own build. `vercel cancel <id>` names none.
+  [ -z "${1:-}" ] || { valid_project "$1" && pid="$(vercel_call "/v9/projects/$1" | jq -r '.id // empty')" && [ -n "$pid" ] \
+    && [ "$(vercel_call "/v13/deployments/$2" | jq -r '.projectId // empty')" = "$pid" ]; } \
+    || die "Vercel: ${2} is not a build of the project $1, or that could not be checked; nothing was canceled"
   if ! out="$(vercel_call "/v12/deployments/${2}/cancel" --method PATCH)"; then
     st="$( (vercel_status "" "$2") 2>/dev/null | cut -f3)"
     case "$st" in READY*|STAGED*|ERROR|CANCELED|BLOCKED) die "Vercel: ${2} is already $st, there is nothing to cancel" ;; esac
@@ -618,9 +622,7 @@ vercel_cancel() {
   fi
   # The answer is the deployment: one that had already finished was not canceled, whatever the PATCH said.
   st="$(echo "$out" | jq -r '.readyState // .status // empty' 2>/dev/null)"
-  case "$st" in
-    READY|ERROR|BLOCKED) die "Vercel: ${2} is already $st, there is nothing to cancel" ;;
-  esac
+  case "$st" in READY|ERROR|BLOCKED) die "Vercel: ${2} is already $st, there is nothing to cancel" ;; esac
   jq -nc --arg i "$2" --arg s "${st:-CANCELED}" "$VERCEL_PHASE"'{id:$i, state:$s, phase:($s | vphase)}'
 }
 
@@ -812,7 +814,7 @@ vercel_cli_status() {
     | jq "$VERCEL_PHASE$VERCEL_CHECKS"'{id, url:("https://" + .url), state:vraw, error:((if (.readyState // .status) == "BLOCKED" then .readyStateReason else null end) // .errorMessage // null), checks:(vheld | if . == "" then null else . end)}'
 }
 
-vercel_cli_cancel() { vercel_cancel "" "${2:-${1:?deployment id}}"; }   # "cancel <project> <id>" passes both
+vercel_cli_cancel() { vercel_cancel "${2:+$1}" "${2:-${1:?deployment id}}"; }   # "cancel <project> <id>" passes both
 
 # vercel team [<id>] [--no-check]: a new id is asked of Vercel first, so a typo is not kept
 # (--no-check keeps it unasked, e.g. offline).
