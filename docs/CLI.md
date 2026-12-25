@@ -513,6 +513,7 @@ Each platform's own commands, for example:
 ```bash
 deploys vercel map my-project me/my-repo main   # where a project deploys from (--no-check: offline)
 deploys vercel team [<id>]              # show or set the Vercel team (checked with Vercel)
+deploys vercel team --list              # your teams as JSON, the chosen one marked (the app's team menu)
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # the running service again without a build; `resume` a suspended one, `run-cron <cron job>` one run now; without --yes each only says what it would do
 deploys render suspend my-service [--yes]   # the service off the air (Render stops billing it) until `resume`

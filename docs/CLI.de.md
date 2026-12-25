@@ -493,6 +493,7 @@ Die eigenen Befehle jeder Plattform, zum Beispiel:
 ```bash
 deploys vercel map my-project me/my-repo main   # woraus ein Projekt deployt (--no-check: offline)
 deploys vercel team [<id>]              # das Vercel-Team anzeigen oder setzen (bei Vercel geprüft)
+deploys vercel team --list              # deine Teams als JSON, das gewählte markiert (das Team-Menü der App)
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, ohne Build; `resume` einen pausierten fortsetzen, `run-cron <cron job>` einen Lauf jetzt; ohne --yes sagt jeder nur, was er täte
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`

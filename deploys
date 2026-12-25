@@ -168,7 +168,7 @@
 #   deploys repo-match <p>...|--all [--json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
 #   deploys vercel map <p> <owner/repo> [br] [--no-check]   say where a project deploys from
 #                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
-#   deploys vercel team [<id>] [--no-check]   show or set the Vercel team
+#   deploys vercel team [<id>] [--no-check]   show or set the Vercel team; team --list prints your teams as JSON
 #   deploys vercel set-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
 #   deploys render list                       services and their auto-deploy setting
 #   deploys render autodeploy-off <s>|--all

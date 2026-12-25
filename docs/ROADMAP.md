@@ -1885,7 +1885,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: mehrere Konten je Anbieter mit Umschalter gibt es schon (`app/Accounts.swift`); ein Profil-Reiter mit eigenem GitHub-Konto müsste den gh-Login umschalten, der für alle Werkzeuge auf dem Mac gilt] Mehrere Konten als Profile (siehe 38): Privat/Firma als Reiter oben, je eigener Vercel-Login, Render-Key, GitHub-Konto. (kein eigener Profil-Bau) [dc-task:3769306989]
 - [x] GitHub Enterprise Server: `gh` mit Host; Basis-URL einstellbar. (`deploys github host <server>` oder `GH_HOST`, nur CLI; die Links und die eigenen gh-Aufrufe der Apps sind als eigener Punkt offen) [dc-task:2699487466]
 - GitHub Enterprise Server in den Apps: Mac und iPhone verlinken noch auf github.com, und die eigenen gh- und API-Aufrufe der Apps kennen `deploys github host` nicht.
-- Vercel-Teams: Team-Auswahl als Menü in der App statt `vercel team` (Idee 61 alt, hier konkret: `/v2/teams` liefert alles).
+- [x] Vercel-Teams: Team-Auswahl als Menü in der App statt `vercel team` (Idee 61 alt, hier konkret: `/v2/teams` liefert alles). (Menü unter Einstellungen → Plattformen → Konten; `deploys vercel team --list`; die Swift-Seite ist hier nicht übersetzt worden) [dc-task:0740697307]
 - Rechteprüfung beim Verbinden: nach Eingabe des Render-Keys prüfen, ob er nur lesen oder auch deployen kann, und das sagen („Dieser Key kann nicht deployen“).
 - Anmeldung per OAuth statt CLI: langfristig die `vercel`-CLI-Abhängigkeit loswerden (Node, Login-Zustand, CLI-Änderungen wie `--dangerously-skip-permissions`) und die … [Rest offen: kein Node-Start pro Aufruf, siehe 21]
 - providers/ghpages.sh — nur die neuesten 5 Läufe; fünf Fehlschläge in Folge machen den Live-Commit unbekannt
