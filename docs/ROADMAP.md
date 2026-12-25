@@ -3277,7 +3277,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] site/guides/stop-vercel-building-every-push/index.html — Keine deutschen Fassungen für stop-vercel-building, reduce-vercel-costs, auto-fix-builds, mac-hangs …
 - [x] site/index.html — Meta-Description erwähnt die PR-Pflege nicht, die jetzt Aufgabe 2 der Startseite ist
 - [x] site/index.html — og:description nennt ebenfalls keine PR-Pflege
-- Eingebaute Hilfe mit Beispielen: Kleiner Abschnitt „Warum deployen von Hand?“ mit Rechnung, damit neue Nutzer die App verstehen, ohne das README zu lesen. [Offen: Text in der App, braucht einen Mac zum Bauen und Ansehen]
+- [x] Eingebaute Hilfe mit Beispielen: Kleiner Abschnitt „Warum deployen von Hand?“ mit Rechnung, damit neue Nutzer die App verstehen, ohne das README zu lesen. (Einstellungen → Hilfe, `app/WhyByHand.swift`)
 - [x] Beispielkonfigurationen für drei Setups (nur Vercel, nur Render, beides + Monorepo) in `docs/`, jeweils mit erwarteter Ausgabe von `changed`.
 - [x] docs/TROUBLESHOOTING.md — die Überschrift zitiert „(not found: renamed or deleted?)“, der Code sagt „(not found: no <kind> "<id>"; renamed or deleted?)“; die Überschrift …
 - [x] Die Datenschutzerklärung und SECURITY.md sind veraltet. [Rest offen]
