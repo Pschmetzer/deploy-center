@@ -1081,6 +1081,15 @@ expect "idle apply: the list drops the folder" "$(jq -r '[.folders[].name] | ind
 touch -t 202001020304 "$IC/zoo/bench-sort/run.py"; rnd "$IC/zoo/bench-sort/samples/m2.npy" 1000; touch -t 202001020304 "$IC/zoo/bench-sort/samples/m2.npy" "$IC/zoo/bench-sort/samples"
 rm -rf "$IC/zoo/bench-sort/venv"
 expect "idle apply: a changed plan is refused" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply bench-sort --yes 2>&1 | grep -c 'changed since')" 1
+# A date at the end of a name is no training step: two models of different days both stay.
+rnd "$IC/dated/flux_20250101.safetensors" 1100000; rnd "$IC/dated/flux_20250301.safetensors" 1100000
+# A repository far down with a change keeps the whole folder.
+deep="$IC/nested/a/b/c/d/e/repo"; mkdir -p "$deep"; git init -q "$deep"; echo x > "$deep/f"
+git -C "$deep" add f; git -C "$deep" -c user.email=t@t -c user.name=t commit -q -m one; echo more >> "$deep/f"
+find "$IC/dated" "$IC/nested" -exec touch -t 202001020304 {} +
+idle="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh)"
+expect "idle: a date in the name is no checkpoint step" "$(echo "$idle" | jq -c '.folders[] | select(.name == "dated") | [.rating, .goes]')" '["red",[]]'
+expect "idle: uncommitted work six folders down keeps" "$(rating nested) $(echo "$idle" | jq -r '.folders[] | select(.name == "nested") | [.reasons[].code] | index("git-changes") != null')" "red true"
 # `disk large` and `disk apps` (lib/disklarge.sh): a made-up home with big files in every folder group, things that
 # must be left out, and apps (one installed twice, one unused). Nothing may be deleted or changed.
 L="$tmp/large"; mkdir -p "$L"
