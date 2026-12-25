@@ -66,6 +66,7 @@ bitbucket_commit() {  # bitbucket_commit <slug> <branch or sha>
 }
 
 # jq: a Bitbucket commit in the shape the rest reads.
+# (a jq program: its $ names are jq's, not the shell's)
 # shellcheck disable=SC2016
 BITBUCKET_JQ='def bbwho: (.author.user.display_name // ((.author.raw // "") | sub("\\s*<.*$"; "")));
   def bbbot: {username:bbwho, author_email:((.author.raw // "") | (capture("<(?<e>[^>]*)>") | .e) // "")} | glbot;

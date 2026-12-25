@@ -159,7 +159,7 @@ Einstellungen: [docs/CLI.de.md](docs/CLI.de.md), die vollständige englische Ref
 - [x] Menüleiste, Mitteilungen, Englisch und Deutsch
 - [x] `deploys`-CLI, GitHub Action, Badges, tägliche Webhook-Zusammenfassung, Pre-Push-Hook, Docker-Image
 - [x] Autofix für fehlgeschlagene Builds
-- [x] Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Dokploy, Google Cloud Build, Sevalla, Koyeb, Northflank, Deno Deploy (zum Einschalten)
+- [x] Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Dokploy, Google Cloud Build, Sevalla, Koyeb, Northflank, Argo CD, Cloudflare Workers, Deno Deploy (zum Einschalten)
 - [x] Allgemeiner Deploy-Hook (jede Plattform mit einer Deploy-URL)
 - [x] GitLab als Quelle neben GitHub
 - [x] MCP-Server für KI-Agenten, Claude-Code-Plugin, Agent-Digest, VS-Code-Erweiterung
@@ -232,7 +232,7 @@ Die vollständige Liste (Team-, Install- und Integrationstests, die Prüfung auf
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE). Du schreibst darüber? [CITATION.cff](CITATION.cff) sagt, wie du es zitierst. Nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Dokploy, Google Cloud Build, Sevalla, Koyeb, Northflank, Deno, GitHub oder GitLab.
+MIT, siehe [LICENSE](LICENSE). Du schreibst darüber? [CITATION.cff](CITATION.cff) sagt, wie du es zitierst. Nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Dokploy, Google Cloud Build, Sevalla, Koyeb, Northflank, Argo CD, Cloudflare Workers, Deno, GitHub oder GitLab.
 Claude ist eine Marke von Anthropic; keine Verbindung.
 
 [Impressum](https://deploycenter.app/impressum.html) · [Datenschutz](https://deploycenter.app/datenschutz.html)

@@ -28,6 +28,8 @@
     "cloudbuild",
     "sevalla",
     "northflank",
+    "argocd",
+    "workers",
     "deno-deploy",
     "auto-deploy"
   ],

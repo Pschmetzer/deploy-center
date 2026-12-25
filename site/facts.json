@@ -15,7 +15,7 @@
     "macApp": "macOS 15 or later",
     "cli": "bash on macOS, Linux, WSL and in CI"
   },
-  "hostCount": 19,
+  "hostCount": 21,
   "hosts": [
     {
       "id": "render",
@@ -28,6 +28,11 @@
       "onByDefault": true
     },
     {
+      "id": "argocd",
+      "name": "Argo CD",
+      "onByDefault": false
+    },
+    {
       "id": "amplify",
       "name": "AWS Amplify Hosting",
       "onByDefault": false
@@ -35,6 +40,11 @@
     {
       "id": "cloudflare",
       "name": "Cloudflare Pages",
+      "onByDefault": false
+    },
+    {
+      "id": "workers",
+      "name": "Cloudflare Workers",
       "onByDefault": false
     },
     {

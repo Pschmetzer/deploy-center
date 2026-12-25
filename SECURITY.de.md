@@ -25,7 +25,7 @@ Nur die neueste Version bekommt Fixes. Aktualisieren mit **Nach Updates suchen �
 
 Deploy Center läuft als du, auf deinem Mac (oder in deinem CI-Job), mit deinen Anmeldungen bei Vercel, Render und GitHub. Es hat keinen eigenen Server. Was es schützt:
 
-1. **Deine Schlüssel**: den Render-API-Key, das Token der Claude-Routine, den Anthropic-API-Key, die Tokens der zuschaltbaren Hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Dokploy, Google Cloud Build, Sevalla, Koyeb, Northflank, Deno Deploy; für Amplify ein AWS-Profilname), Deploy-Hook-URLs, die CLI-Anmeldungen bei Vercel, GitHub und GitLab und die Schlüssel, die an die iPhone-App gehen.
+1. **Deine Schlüssel**: den Render-API-Key, das Token der Claude-Routine, den Anthropic-API-Key, die Tokens der zuschaltbaren Hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Dokploy, Google Cloud Build, Sevalla, Koyeb, Northflank, Argo CD, Cloudflare Workers, Deno Deploy; für Amplify ein AWS-Profilname), Deploy-Hook-URLs, die CLI-Anmeldungen bei Vercel, GitHub und GitLab und die Schlüssel, die an die iPhone-App gehen.
 2. **Deine Build-Minuten und Live-Seiten**: Nichts darf einen Build, ein Rollback oder einen Abbruch starten, wenn du nicht darum gebeten hast.
 3. **Deinen Mac**: Text, der von woanders kommt, darf nie als Code laufen.
 
