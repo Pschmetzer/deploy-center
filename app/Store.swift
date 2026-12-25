@@ -1023,17 +1023,18 @@ final class Store: ObservableObject {
         guard let s = await status(item, f.deployId).reply, let state = s.state?.lowercased() else { return }
         let result: String
         // Held back by Vercel's Deployment Checks: not live. Still running: nothing to write down yet.
-        let held = state == "ready" && s.checks != nil && !f.preview
+        let word = DeployWord(state)
+        let held = word == .ready && s.checks != nil && !f.preview
         if held, s.checks == "pending" { return }
-        switch state {
-        case "ready" where held: result = "skipped"
-        case "ready", "live", "succeeded": result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
-        case "error", "blocked", "staged", "build_failed", "update_failed", "pre_deploy_failed": result = "failed"
-        case "canceled", "deactivated": result = "cancelled"
+        switch word {
+        case .ready where held: result = "skipped"
+        case .ready, .live, .succeeded: result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
+        case .error, .blocked, .staged, .buildFailed, .updateFailed, .preDeployFailed: result = "failed"
+        case .canceled, .deactivated: result = "cancelled"
         default: return
         }
         Journal.append(JournalEntry(platform: item.platform.rawValue, name: item.name, result: result, seconds: nil,
-                                    detail: state == "deactivated" ? L("Replaced by a newer deploy", "Durch einen neueren Deploy ersetzt") : s.error, sha: f.sha, deployId: f.deployId))
+                                    detail: word == .deactivated ? L("Replaced by a newer deploy", "Durch einen neueren Deploy ersetzt") : s.error, sha: f.sha, deployId: f.deployId))
     }
 
     /// The platform is on and its login is there: the same rule at start and on every refresh.
@@ -2413,11 +2414,12 @@ final class Store: ObservableObject {
     private func ended(_ item: Item, _ s: StatusReply, deployId: String, url: String?, preview: Bool, rolledBack: Bool, sha: String?, resumed: Bool = false, overdue: Bool = false) -> Bool {
         let p = item.platform
         let state = (s.state ?? "").lowercased()
-        if state == "canceled", cancelled.remove(Self.key(item)) != nil {
+        let word = DeployWord(state)
+        if word == .canceled, cancelled.remove(Self.key(item)) != nil {
             set(p, item.id, .failed(L("Cancelled", "Abgebrochen")), cancelled: true); return true
         }
-        switch (p, state) {
-        case (.vercel, "ready") where s.checks != nil && !preview:
+        switch (p, word) {
+        case (.vercel, .ready) where s.checks != nil && !preview:
             // Deployment Checks hold the domain: the site still serves the build before.
             if s.checks == "pending" {
                 if !cancelled.contains(Self.key(item)) { set(p, item.id, .running(L("waiting for checks", "wartet auf Checks"))) }
@@ -2426,7 +2428,7 @@ final class Store: ObservableObject {
             set(p, item.id, .skipped(L("Built, but not live: a deployment check failed", "Gebaut, aber nicht live: ein Deployment Check ist fehlgeschlagen")))
             Task { await load(p, fresh: true) }
             return true
-        case (.vercel, "ready"), (.render, "live"):
+        case (.vercel, .ready), (.render, .live):
             if preview {
                 if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].previewId = deployId }
                 set(p, item.id, .done(s.url ?? url), countsAsLive: false, preview: true)
@@ -2441,26 +2443,26 @@ final class Store: ObservableObject {
                 if let l = item.link { Task { await checkSite(item, Self.checkLinks(l, healthPaths(item)), mayRollBack: !rolledBack && !resumed) } }
             }
             return true
-        case (.render, "succeeded"):
+        case (.render, .succeeded):
             // A cron job or a one-off run ended well: like "live", without a site to ask.
             if rolledBack { set(p, item.id, .done(nil), countsAsLive: false); markBehind(p, item.id) }
             else { if !resumed { recordDuration(item) }; set(p, item.id, .done(nil), deployedSha: sha) }
             return true
-        case (.vercel, "canceled"):
+        case (.vercel, .canceled):
             // Usually the project's "Ignored Build Step" decided nothing changed.
             set(p, item.id, .skipped(L("Skipped or canceled by Vercel (Ignored Build Step?)",
                                       "Von Vercel übersprungen oder abgebrochen (Ignored Build Step?)"))); return true
-        case (.vercel, "staged"):   // built, production still serves the old one: the row offers Promote
+        case (.vercel, .staged):   // built, production still serves the old one: the row offers Promote
             if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].staged = deployId }
             set(p, item.id, .failed(L("Built, not live. Put it live with \"Promote …\".", "Gebaut, nicht live. Mit „Live schalten …“ live stellen."))); return true
-        case (.vercel, "blocked"):
+        case (.vercel, .blocked):
             // Vercel refuses to build it (often: the commit author is not on the team); nothing follows.
             set(p, item.id, .failed(L("Blocked by Vercel. Does the commit email have access to the team?", "Von Vercel blockiert. Hat die Commit-E-Mail Zugang zum Team?") + (s.error.map { " " + $0 } ?? ""))); return true
-        case (.render, "canceled"), (.render, "deactivated"):
+        case (.render, .canceled), (.render, .deactivated):
             // Render replaces a deploy when a newer one comes: no failure (providers/render.sh says the same).
             set(p, item.id, .skipped(L("Replaced by a newer deploy or cancelled on Render",
                                       "Von einem neueren Deploy ersetzt oder auf Render abgebrochen"))); return true
-        case (.vercel, "error"), (.render, "build_failed"), (.render, "update_failed"), (.render, "pre_deploy_failed"):
+        case (.vercel, .error), (.render, .buildFailed), (.render, .updateFailed), (.render, .preDeployFailed):
             set(p, item.id, .failed(s.error ?? Row.stateText(state))); return true
         default:
             if !Self.knownStates.contains(state), Self.loggedStates.insert(state).inserted {

@@ -706,9 +706,12 @@ struct Row: View {
     enum DeployLook: Equatable { case ok, failed, cancelled, other }
     static func look(_ raw: String) -> DeployLook {
         let s = raw.lowercased()
-        if ["ready", "live", "succeeded"].contains(s) { return .ok }
+        switch DeployWord(s) {
+        case .ready, .live, .succeeded: return .ok
         // A cancelled deploy is no failure: grey, and both spellings (Vercel "canceled", others "cancelled").
-        if s == "canceled" || s == "cancelled" { return .cancelled }
+        case .canceled, .cancelled: return .cancelled
+        default: break
+        }
         if Item.isFailureState(s) { return .failed }
         return .other
     }

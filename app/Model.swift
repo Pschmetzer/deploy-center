@@ -556,8 +556,8 @@ extension Item {
     /// newest deploy is build_failed, pre_deploy_failed or update_failed.
     var lastFailed: Bool {
         switch platform {
-        case .vercel: return (latestState ?? lastState ?? "").lowercased() == "error"
-        case .render: return ["build_failed", "pre_deploy_failed", "update_failed"].contains((lastState ?? "").lowercased())
+        case .vercel: return DeployWord(latestState ?? lastState) == .error
+        case .render: return DeployWord(lastState).map(DeployWord.renderFailures.contains) ?? false
         }
     }
     /// Failed, by either source: a deploy started here that failed, or the platform's last build.
