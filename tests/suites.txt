@@ -143,6 +143,7 @@ tests/cli-features-tests.sh tag:cli
 tests/cli-dst-tests.sh tag:cli
 tests/hardening-tests.sh tag:cli
 tests/cli-bugs-tests.sh tag:cli
+tests/cli-capabilities-tests.sh tag:cli
 tests/pure-reports-tests.sh tag:cli
 tests/agents-tests.sh tag:cli
 tests/vercel-rest-tests.sh tag:cli

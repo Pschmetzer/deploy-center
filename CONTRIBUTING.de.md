@@ -103,6 +103,16 @@ mit Attrappen für `gh`, `curl` und `vercel`. `DEPLOYS_NOW="fri 16:00 2026-11-13
 Ein neues oder umbenanntes Feld in einer `--json`-Antwort gehört auch in ihr Schema in `docs/schema/`: `bash tests/json-schema-tests.sh`
 vergleicht beide mit dem, was die Befehle ausgeben.
 
+## Eine Integration hinzufügen
+
+- Ein Ordner `integrations/<name>/` mit `README.md` und `README.de.md`.
+- Tests in `integrations/tests/run.sh` mit dessen Attrappen (kein Netz, keine echten Konten).
+- Eine Zeile in `integrations/README.md` und `integrations/README.de.md`; eine Seite auf der Website braucht
+  außerdem einen Eintrag in `PAGES` in `scripts/build-docs.py`.
+- Sie startet Build, Deploy oder Rollback nur nach einem ausdrücklichen Klick oder mit `--yes`.
+- Mit eigenen Abhängigkeiten (`package.json`): ein Lockfile und ein Eintrag in `.github/dependabot.yml`.
+  Auch `.github/CODEOWNERS` prüfen.
+
 ## Website
 
 `site/` ist die statische Website (deploycenter.app), veröffentlicht vom Workflow „Website“. Die Doku-Seiten unter `site/docs/` werden aus dem Markdown dieses Repos erzeugt und nicht versioniert.
