@@ -287,6 +287,19 @@ expect "back to the defaults" "$(both providers --json | jq -c 'map(select(.enab
 rm -f "$pc/providers.json"; printf 'not json' > "$pc/providers.json"
 expect "a broken providers.json means the defaults" "$(both providers --json | jq -c 'map(select(.enabled) | .id)')" '["render","vercel"]'
 
+# doctor asks the providers side by side: each of these two answers ok only once it has seen the other one start.
+for w in wone:wtwo wtwo:wone; do
+  me="${w%:*}"; other="${w#*:}"
+  cat > "$dd/providers/$me.sh" <<SH
+# shellcheck shell=bash
+${me}_meta() { printf '%s\n' '{"id":"$me","label":"$me","noun":"site","defaultOn":false,"keyEnv":[],"caps":{}}'; }
+${me}_doctor() { : > "$tmp/saw-$me"; for _ in \$(seq 1 50); do [ -e "$tmp/saw-$other" ] && break; /bin/sleep 0.1; done; printf '{"ok":%s}\n' "\$([ -e "$tmp/saw-$other" ] && echo true || echo false)"; }
+SH
+done
+printf '{"enabled":["wone","wtwo"]}\n' > "$pc/providers.json"
+expect "doctor: the providers are asked at once" "$(both doctor | jq -c '[.providers.wone.ok, .providers.wtwo.ok]')" '[true,true]'
+rm -f "$dd/providers/wone.sh" "$dd/providers/wtwo.sh" "$tmp/saw-wone" "$tmp/saw-wtwo"; printf 'not json' > "$pc/providers.json"
+
 # --- names: p:name, the same name on two platforms ---
 rm -f "$pc/providers.json"
 jq -n '[{name:"same",platform:"vercel",id:"same"},{name:"same",platform:"render",id:"srv-a"}]' > "$pc/names.json"

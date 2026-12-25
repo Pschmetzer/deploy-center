@@ -268,7 +268,7 @@ tasks_fire_inner() {
   token_chars_ok "$tok" || { printf '000\tthe routine token holds characters a token never has'; return; }
   body="$(mktemp)"; errf="$(mktemp)"; trap_fn exit_rm "$body" "$errf"
   jq -Rs '{text:.}' < "$2" > "$body"
-  out="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -sS -K - --connect-timeout 10 --max-time 60 -X POST \
+  out="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -sS -K - --proto "=${AUTOFIX_API%%://*}" --connect-timeout 10 --max-time 60 -X POST \
     -H "anthropic-version: 2023-06-01" -H "anthropic-beta: ${DEPLOYS_ROUTINE_BETA:-experimental-cc-routine-2026-04-01}" \
     -H "Content-Type: application/json" --data @"$body" -w '\n%{http_code}' "$AUTOFIX_API/$1/fire" 2>"$errf")" || { rc=$?; out=$'\n000'; }
   code="${out##*$'\n'}"; out="${out%$'\n'*}"

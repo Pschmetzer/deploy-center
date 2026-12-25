@@ -494,6 +494,10 @@ echo acme/gone > "$tmp/cli-badrepo"; : > "$tmp/cli.log"
 expect "a repo GitHub does not hand out: its task waits, with the reason" "$("$D" dispatch waiting --json | jq -r '.[0].why')" "GitHub did not hand out acme/gone"
 j="$("$D" dispatch start --repo acme/shop --yes "Seventh thing" --json)"
 expect "it holds up no task of another repo" "$(jq -r '"\(.started | length) \(.waiting)"' <<<"$j")" "1 0"
+# The README task is on main by now: an open one for the cloud
+git -C "$tmp/code/mac" fetch -q origin; git -C "$tmp/code/mac" checkout -q -B backlog origin/main
+echo "3. Explain the exit codes in the manual page" >> "$tmp/code/mac/docs/BACKLOG.md"; git -C "$tmp/code/mac" commit -qam backlog
+git -C "$tmp/code/mac" push -q origin HEAD:main; git -C "$tmp/code/mac" fetch -q origin
 rm -f "$DEPLOYS_CONFIG/dispatch-own.json" "$DEPLOYS_CONFIG/dispatch-state.json"; echo acme/shop > "$tmp/cli-badrepo"
 printf '{"repos":["%s","%s"],"localMax":0,"cloudMax":9}' "$tmp/code/shop" "$tmp/code/mac" > "$DEPLOYS_CONFIG/dispatch.json"; j="$("$D" dispatch tick --yes --json)"
 expect "the backlog of the other repo goes out all the same" "$(jq -r '[.started[] | "\(.repo)=\(.result)"] | sort | join(" ")' <<<"$j")" "acme/mac=started acme/shop=not started"

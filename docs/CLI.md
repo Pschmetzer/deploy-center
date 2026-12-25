@@ -371,7 +371,7 @@ deploys changed --why                   # per project why it waits (observer, cl
 deploys prs-usage [--days 7] [--json]   # Claude runs, tokens and cost of the conflict fixes of `prs`, per repo
 deploys speed deploy-now [--yes]        # ship what is merged and not live without waiting for a speed round (without --yes only the list)
 deploys sessions --summary              # today's cloud sessions: started, with a pull request, merged, live
-deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # what is merged on GitHub and not live: commits and PRs per project; --since keeps what got a commit in that time, --min-age keeps what has waited that long, --sort age puts the longest wait first
+deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # what is merged on GitHub and not live: commits, PRs, open PRs, age and risk per project; --since keeps what got a commit in that time, --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys star [<project>...] [--off] [--clear] [--json]   # favourites: starred projects come first in changed, plan and deploy-changed (in the order they had otherwise, `"starred": true` in --json); `--starred` on those three looks at only them. The Mac app pins starred projects to the top and stars what you pin there. Kept in stars.json; starts nothing
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
@@ -956,6 +956,13 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | a GitHub or Vercel CLI call | `124` when it gave no answer within `DEPLOYS_CLI_TIMEOUT` seconds (GitLab: `DEPLOYS_GITLAB_TIMEOUT`, asked three times in all, then 1) |
 | `with_timeout` (a hook, a provider call) | `124` when the time ran out |
 
+## Your own certificate authority, a proxy
+
+The CLI talks to hosts with `curl`, so curl's own settings apply. For an instance with a company certificate
+(a Coolify server, for example) set `CURL_CA_BUNDLE=/path/to/ca.pem`; a proxy is `HTTPS_PROXY`. Scheduled jobs do not
+inherit these variables: put `cacert = /path/to/ca.pem` or `proxy = "http://proxy.example:3128"` into `~/.curlrc`.
+Certificate checks stay on; there is no switch to turn them off.
+
 ## Environment variables
 
 | Variable | What |
@@ -978,6 +985,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_PERF_CACHE_SECS` | seconds `perf status --json` reuses its last answer (default 10, 0 in test runs; 0 turns the cache off) |
 | `DEPLOYS_CHROME_DIR` | the Chrome folder `deploys logins` reads cookie names and expiry dates from (default `~/Library/Application Support/Google/Chrome`) |
 | `DEPLOYS_JOURNAL` | the deploy journal file (default: the app's, on Linux in the config folder) |
+| `DEPLOYS_JOURNAL_SYSLOG` | `1`: also send each journal line to the system log (`logger -t deploys`) |
 | `DEPLOYS_NOTIFY` | `0`: no macOS notifications from autofix and guard |
 | `DEPLOYS_TICKET` | the change ticket of a deploy (as `--ticket OPS-123`): written into the team journal, needed when `requireTicket` is set |
 | `DEPLOYS_MASK_IPS` | `1`: masked texts (logs to Claude, evidence, audit lists) also hide IPv4 and IPv6 addresses as `[ip]`; email addresses are always hidden |

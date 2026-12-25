@@ -369,6 +369,7 @@ fresh
 rc="$(RENDER_API_KEY=rnd_test RIMAGE=1 run "$O" "$E" changed)"
 expect "no repo: changed exits 0 and names nothing unknown" "$rc:$(grep -c 'state unknown' "$E")" "0:0"
 expect "no repo: the real changes are still found" "$(grep -c 'api' "$O"):$(grep -c 'img\|bb ' "$O")" "1:0"
+expect "changed table: open PRs, age and risk columns" "$(grep -c 'PRS  *OPEN  *AGE  *RISK  *NEWEST COMMIT' "$O")" "1"
 RENDER_API_KEY=rnd_test RIMAGE=1 run "$O" "$E" render json >/dev/null
 expect "no repo: render json says why" "$(jq -c 'map({(.name): .noRepo}) | add' "$O")" \
   '{"api":null,"bb":"the git host of bitbucket.org/me/bb is not supported","img":"no git repo"}'

@@ -1545,6 +1545,7 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
     ( umask 077; printf '%s\n' "$jline" | $hasher | cut -d' ' -f1 > "$f.head.$$" 2>/dev/null && mv -f "$f.head.$$" "$f.head" 2>/dev/null ) || rm -f "$f.head.$$" 2>/dev/null
   fi
   [ -z "$locked" ] || file_unlock "$f"
+  if [ "${DEPLOYS_JOURNAL_SYSLOG:-}" = 1 ] && [ -n "$jline" ]; then printf '%s\n' "$jline" | logger -t deploys 2>/dev/null || true; fi   # stdin: not in the process list
 }
 
 # The site of a project: its own domain first, then the platform address.
@@ -1864,7 +1865,7 @@ af_fire_inner() {
   local errf; errf="$(mktemp)"
   trap_fn exit_rm "$body" "$errf"
   # curl's own stderr (a warning before the answer) is kept apart: the answer stays JSON.
-  out="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -sS -K - --connect-timeout 10 --max-time 60 -X POST \
+  out="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -sS -K - --proto "=${AUTOFIX_API%%://*}" --connect-timeout 10 --max-time 60 -X POST \
     -H "anthropic-version: 2023-06-01" -H "anthropic-beta: ${DEPLOYS_ROUTINE_BETA:-experimental-cc-routine-2026-04-01}" \
     -H "Content-Type: application/json" --data @"$body" -w '\n%{http_code}' "$AUTOFIX_API/$1/fire" 2>"$errf")" || out=$'\n000'
   code="${out##*$'\n'}"; out="${out%$'\n'*}"
@@ -2976,7 +2977,7 @@ ai_http() {  # ai_http <GET|POST> <path> [body file]
   local extra=(-X "$1"); [ -n "${3:-}" ] && extra+=(-H "Content-Type: application/json" --data @"$3")
   out="$( { printf 'header = "x-api-key: %s"\n' "$key"
             [ -n "${AI_BETA:-}" ] && printf 'header = "anthropic-beta: %s"\n' "$AI_BETA"; [ -n "${AI_WORKSPACE:-}" ] && printf 'header = "anthropic-workspace-id: %s"\n' "$AI_WORKSPACE"; true; } \
-    | curl -sS -K - --connect-timeout 10 --max-time 120 -H "anthropic-version: $AI_VERSION" \
+    | curl -sS -K - --proto "=${AI_API%%://*}" --connect-timeout 10 --max-time 120 -H "anthropic-version: $AI_VERSION" \
       "${extra[@]}" -w '\n%{http_code} %{size_upload}' "$AI_API$2" 2>/dev/null)" || rc=1
   code="${out##*$'\n'}"; out="${out%$'\n'*}"; up=""; case "$code" in *" "*) up="${code#* }"; code="${code%% *}" ;; esac
   # No answer. 000: nothing was sent (no connection), safe to ask again; 001: the request went out
@@ -3816,8 +3817,12 @@ case "${1:-} ${2:-}" in
     # ones share names like "provider" and "tokenOk", and merged they would repeat a key, so a
     # reader kept only the last one.
     pf=""; pn=""
+    # Each one asks its host: all at once, so the wait is the slowest one and not their sum.
+    ddir="$(mktemp -d)"; dpids=()
+    for p in $(enabled_providers); do ( o="$("${p}_doctor" 2>/dev/null | tr -d '\n')" || o=""; printf '%s' "$o" > "$ddir/$p" ) & dpids+=("$!"); done
+    wait ${dpids[@]+"${dpids[@]}"} || true
     for p in $(enabled_providers); do
-      o="$("${p}_doctor" 2>/dev/null | tr -d '\n')" || o=""
+      o="$(cat "$ddir/$p" 2>/dev/null)"
       case "$o" in '{'*'}') ;; *) continue ;; esac
       # A provider whose answer is not valid JSON must not make the whole doctor unreadable.
       # (Only checked with jq: without it every answer would look broken, and the missing jq is the news.)
@@ -3834,6 +3839,7 @@ case "${1:-} ${2:-}" in
       case "$o" in *'"provider":'*) pf="$pf,\"$p\":$o"; continue ;; esac
       o="${o#\{}"; o="${o%\}}"; [ -z "$o" ] || pf="$pf,$o"
     done
+    rm -rf "$ddir"
     pf="$pf,\"providers\":{${pn#,}}"
     glogin=false; gh auth status >/dev/null 2>&1 && glogin=true
     # FEA-078: GitHub's hourly budget (gh shapes it, so no jq is needed here); null when not logged in.
@@ -4293,8 +4299,8 @@ case "${1:-} ${2:-}" in
       echo "Nothing to deploy: every project is on its newest commit."; exit 0
     fi
     if [ -n "$why" ]; then changed_why_print <<<"$list"; park_notes "$list"; exit "$rc"; fi
-    echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (.headMsg // "" | .[0:60])] | @tsv' \
-      | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tNEWEST COMMIT\n'; cat) | table
+    echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (if .openPRs == null then "?" else "\(.openPRs)\(if .openPartial then "+" else "" end)" end), (if .oldestPendingAt == null then "-" else ((now - .oldestPendingAt) | if . >= 86400 then "\(. / 86400 | floor)d" elif . >= 3600 then "\(. / 3600 | floor)h" else "\([. / 60 | floor, 0] | max)m" end) end), (.risk.level // "-"), (.headMsg // "" | .[0:60])] | @tsv' \
+      | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tOPEN\tAGE\tRISK\tNEWEST COMMIT\n'; cat) | table
     echo "$list" | jq -r '(map(.pendingCommits // 0) | add) as $c | (map(.pendingPRs // 0) | add) as $r | "\(length) project\(if length == 1 then "" else "s" end), \($c) commit\(if $c == 1 then "" else "s" end), \($r) pull request\(if $r == 1 then "" else "s" end) waiting."'
     exit "$rc" ;;
 

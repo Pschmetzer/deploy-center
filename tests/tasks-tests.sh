@@ -151,6 +151,7 @@ rc=0; printf 'tok\n' | d set-token >/dev/null 2>&1 || rc=$?
 expect "set-token: a routine must be named (no shared token)" "$rc" "1"
 d run web --yes >/dev/null 2>&1
 expect "run: the signed-in account's sonnet routine" "$(grep -c '^argv .*http://routines.test/trig_01Sonnet/fire' "$CALLS")" "1"
+expect "run: curl may only speak the scheme of the routine address" "$(grep -c '^argv .*--proto =http .*/trig_01Sonnet/fire' "$CALLS")" "1"
 expect "run: the token is never an argument" "$(grep '^argv' "$CALLS" | grep -c SECRET)" "0"
 expect "run: the token goes on stdin" "$(grep -c '^stdin header = "Authorization: Bearer sk-ant-oat01-SECRET"' "$CALLS")" "1"
 expect "run: noted as fired with the session" "$(st '.fires[-1] | "\(.status) \(.session) \(.model) \(.account)"')" "fired https://claude.ai/code/session_x sonnet acct-one-0001"
