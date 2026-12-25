@@ -229,6 +229,19 @@ Die Ausnahmen: Diese Werte lassen sich auf diesem Mac nur **verschärfen**, nie 
 `deploys ignore <p> --undo` bei einem Projekt, das die Team-Datei ignoriert, schreibt `"ignored": false` in
 `overrides.json`, sodass dieser Mac es wieder mitzählt.
 
+### Eine gemeinsame Datei kann nicht still lockerer werden
+
+Wer in ein Repo pushen darf, darf auch dessen `deploy-center.json` ändern. Darum behält jeder Mac das Strengste, das
+er bei `approvals` (auch `approvalsByDay` und `approvalsFromGroups`), `observers`, `ignored` und `window` gesehen hat.
+Ein Commit, der mehr verlangt, zählt sofort. Ein Commit, der weniger verlangt oder die Datei löscht, ändert auf diesem
+Mac nichts: `deploys team refresh`, `team doctor` und ein Deploy nennen, was festgehalten wird, und `deploys team
+accept <owner/repo> --yes` übernimmt es (steht im Team-Journal). Ein geändertes `window` gilt als lockerer, außer es
+öffnet eindeutig nicht mehr als vorher.
+
+Das erste Lesen eines Repos wird so genommen, wie es ist, und das gilt nur für die CLI auf dem Mac: Die iPhone-App
+liest die Datei, wie sie ist. Für eine Regel, die kein Client überspringen kann, schütze die Datei auch auf GitHub
+(eine `CODEOWNERS`-Zeile für `deploy-center.json` und ein Branch-Schutz, der die Freigabe des Owners verlangt).
+
 ### Das Ergebnis ansehen
 
 ```bash

@@ -224,6 +224,18 @@ The exceptions: these can only be **tightened** on this Mac, never loosened.
 
 `freezeExempt`, `hotfixApprovals`, `production` and `approverGroups` in this Mac's files are ignored.
 
+### A shared file cannot quietly get looser
+
+Whoever may push to a repo may edit its `deploy-center.json`. So each Mac keeps the strictest `approvals` (also
+`approvalsByDay` and `approvalsFromGroups`), `observers`, `ignored` and `window` it has seen. A commit that asks for
+more counts at once. A commit that asks for less, or removes the file, changes nothing on that Mac: `deploys team
+refresh`, `team doctor` and a deploy name what is held, and `deploys team accept <owner/repo> --yes` takes it over
+(noted in the team journal). A changed `window` counts as looser unless it plainly opens no more than before.
+
+The first read of a repo is taken as it is, and this covers the CLI on a Mac only: the iPhone app reads the file as it
+is. For a rule no client can skip, protect the file on GitHub too (a `CODEOWNERS` line for `deploy-center.json` and
+branch protection that requires the owner's review).
+
 `deploys ignore <p> --undo` on a project the team file ignores writes `"ignored": false` to
 `overrides.json`, so this Mac counts it again.
 

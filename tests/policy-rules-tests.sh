@@ -45,7 +45,7 @@ nofix() { rm -f "$FIX/api/$(printf '%s' "$1" | tr '/?&=' '____').json"; }
 H=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa
 rules() {  # rules <JSON of the project "web">: the repo file, and a fresh merge
   jq -n --argjson w "$1" '{version:1, projects:{web:({platform:"vercel"} + $w)}}' > "$FIX/files/acme/shop/deploy-center.json"
-  rm -rf "$DEPLOYS_CONFIG/team-cache"
+  rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/team-trust"
 }
 echo acme/shop > "$DEPLOYS_CONFIG/team-repos"
 echo '{"web":{"org":"acme","repo":"shop","ref":"main"}}' > "$DEPLOYS_CONFIG/vercel-repos.json"
@@ -78,7 +78,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   done
 
   # version: a newer file is refused, also with --force (it may hold rules this script cannot check).
-  jq -n '{version:99, projects:{web:{platform:"vercel"}}}' > "$FIX/files/acme/shop/deploy-center.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"
+  jq -n '{version:99, projects:{web:{platform:"vercel"}}}' > "$FIX/files/acme/shop/deploy-center.json"; rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/team-trust"
   out="$(DEPLOYS_FORCE_REASON=x gate)"; rc=$?
   expect "version 99: refused, even forced, and says to update" "$rc:$(echo "$out" | grep -c 'Update deploys')" "1:1"
 
@@ -201,7 +201,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   out="$(gate)"; rc=$?
   expect "broken file: the rules of the last good copy still count" "$rc:$(echo "$out" | grep -c 'needs 1 approval')" "1:1"
   expect "broken file: the error is named beside the copy" "$(team_doctor 2>&1 | grep -c 'not a JSON object (the last good copy still counts)')" "1"
-  rm -rf "$DEPLOYS_CONFIG/team-cache"
+  rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/team-trust"
   out="$(gate)"; rc=$?
   expect "broken file, no good copy: refused, with repo and error" "$rc:$(echo "$out" | grep -c 'no good copy (acme/shop: deploy-center.json is not a JSON object)')" "1:1"
   out="$(DEPLOYS_FORCE_REASON="outage" gate)"; rc=$?
@@ -214,7 +214,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   teams() { api "user/teams?per_page=100" "$1"; rm -f "$DEPLOYS_CONFIG/team-cache/teams-"* "$DEPLOYS_CONFIG/team-cache/eff."*; }
   write() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; (require_write "deploy web") 2>&1; }
   jq -n '{version:1, roles:{"@acme/all":"viewer", "@acme/release":"deployer"}, projects:{web:{platform:"vercel"}}}' > "$FIX/files/acme/shop/deploy-center.json"
-  rm -rf "$DEPLOYS_CONFIG/team-cache"; team_effective >/dev/null
+  rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/team-trust"; team_effective >/dev/null
   teams '[{"slug":"all","organization":{"login":"acme"}}]'
   out="$(DEPLOYS_FORCE_REASON=x gate)"; rc=$?
   expect "roles: the gate refuses a viewer, also with --force" "$rc:$(echo "$out" | grep -c 'Observer mode (viewer by "roles" in acme/shop')" "1:1"
@@ -246,7 +246,7 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   # A window exception of the team file opens the deploy gate, as on the iPhone; it never lifts a freeze.
   excepted() {  # excepted <rule> <until> [<more keys>]
     jq -n --arg r "$1" --arg u "$2" --argjson m "${3:-null}" '{version:1, window:{days:["mon"]}, exceptions:[{project:"web", rule:$r, until:$u, reason:"launch week"}],
-      projects:{web:{platform:"vercel"}}} + ($m // {})' > "$FIX/files/acme/shop/deploy-center.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"; }
+      projects:{web:{platform:"vercel"}}} + ($m // {})' > "$FIX/files/acme/shop/deploy-center.json"; rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/team-trust"; }
   excepted window 2026-11-12; out="$(gate)"; rc=$?
   expect "exception: the deploy goes outside the window" "$rc" "0"
   excepted window 2026-11-09; out="$(gate)"; rc=$?

@@ -1,0 +1,1 @@
+- Team mode: a commit that loosens `approvals`, `observers`, `ignored` or `window` in a shared deploy-center.json no longer counts until you run `deploys team accept <owner/repo> --yes`.

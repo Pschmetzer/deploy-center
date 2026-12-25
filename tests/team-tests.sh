@@ -79,7 +79,7 @@ VC
 chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 D=(bash ./deploys)
-fresh() { rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/locks"; }
+fresh() { rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/team-trust" "$DEPLOYS_CONFIG/locks"; }
 
 # --- the merge order: repo file < this Mac's files ---
 cat > "$DEPLOYS_CONFIG/vercel-repos.json" <<'EOF'
@@ -496,7 +496,7 @@ expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/
 # approvalsFromGroups (IDEEN-74 item 189): approvals from different groups of approverGroups, read from the team's file.
 # ffff666 is approved by dev-two, dev-three, dev-four and dev-five (PR #15).
 ( cp -R "$FIX" "$tmp/fixg"; export FIX="$tmp/fixg"; f="$FIX/files/acme/shop/deploy-center.json"; cp "$f" "$tmp/shop.keep"
-  setg() { jq -c ". + {approverGroups:$1} | .projects.web += {approvalsFromGroups:$2}" "$tmp/shop.keep" > "$f"; rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/locks"; }
+  setg() { jq -c ". + {approverGroups:$1} | .projects.web += {approvalsFromGroups:$2}" "$tmp/shop.keep" > "$f"; rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/team-trust" "$DEPLOYS_CONFIG/locks"; }
   setg '{"dev":["Dev-Two","dev-three"],"ops":["dev-five"]}' 2
   j="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web --json 2>/dev/null)"
   expect "groups: two groups approved it, ready (logins in any case)" "$(jq -c '[.ready, .need, .groups]' <<< "$j")" '[true,2,{"need":2,"have":["dev","ops"],"missing":[]}]'
@@ -520,7 +520,7 @@ expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/
   cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/ov.g" 2>/dev/null || echo '{}' > "$tmp/ov.g"
   jq -c '. + {approvalsFromGroups:2, approverGroups:{"x":["dev-three"],"y":["dev-four"]}}' "$tmp/ov.g" > "$DEPLOYS_CONFIG/overrides.json"
   expect "groups: overrides.json raises it, its own groups are ignored" "$("${D[@]}" config --json | jq -c '.projects.web | [.approvalsFromGroups.value, .approvalsFromGroups.from, (.approverGroups.value | keys)]')" '[2,"overrides.json",["dev","ops"]]'
-  jq -c '. + {approvalsFromGroups:0}' "$tmp/ov.g" > "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"
+  jq -c '. + {approvalsFromGroups:0}' "$tmp/ov.g" > "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/team-trust"
   expect "groups: overrides.json cannot lower it" "$("${D[@]}" config --json | jq -r '.projects.web.approvalsFromGroups.value')" "1"
   cp "$tmp/ov.g" "$DEPLOYS_CONFIG/overrides.json"
   printf '%s\n' '{"version":1,"approverGroups":{"ops":["@acme/ops", 3, "dev-one"],"dev":["Dev-One"]},"projects":{"a":{"approvalsFromGroups":11}}}' > "$tmp/grp-bad.json"

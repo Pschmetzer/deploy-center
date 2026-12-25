@@ -18,6 +18,8 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
 # shellcheck source=lib/teampolicy.sh
 . "${BASH_SOURCE[0]%/*}/teampolicy.sh"
+# shellcheck source=lib/teamtrust.sh
+. "${BASH_SOURCE[0]%/*}/teamtrust.sh"   # team_trust: a shared file never gets looser without `deploys team accept`
 
 # Reads one repo's shared file into the cache. Runs under xargs, so it uses nothing but its
 # arguments: <owner/repo> <cache dir> <ttl seconds> [cache-only].
@@ -136,7 +138,8 @@ team_sources() {
     done <<< "$list"
     team_repo_skipped "$@"
   } | jq -s --argjson now "$(date +%s)" --argjson ttl "$TEAM_TTL" \
-    'map(. + {stale:(((.fetchedAt // 0) + $ttl) < $now)})'
+    'map(. + {stale:(((.fetchedAt // 0) + $ttl) < $now)})' \
+    | { if [ -n "${TEAM_NO_TRUST:-}" ]; then cat; else team_trust; fi; }
 }
 
 # The GitHub login of whoever runs this, kept for an hour. Empty when gh cannot tell.
@@ -303,6 +306,7 @@ team_doctor() {
     elif [ "$(jq -r '(.error // "") | . != "" and (startswith("not a GitHub owner/name") | not)' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
     else jq -r '"\(.repo): \(.note // .error // "no deploy-center.json")"' <<< "$r"; fi
   done < <(jq -c '.[]' <<< "$src")
+  team_held_note "$src"
   return "$bad"
 }
 
@@ -447,7 +451,7 @@ def resolve($n):
              ({}; .[$g.k] = {value:$g.v, from:$g.from})),
    projects:(reduce $names[] as $n ({}; .[$n] = resolve($n))),
    sources:[$files[] | select(.note | not) | {repo, path:(.path // null), sha:(.sha // null), fetchedAt:(.fetchedAt // null),
-                        found:(.config != null), stale, error:(.error // null)}],
+                        found:(.config != null), stale, error:(.error // null)} + (if .held then {held} else {} end)],
    configDir:$dir}'
 
 # The effective config as JSON. Arguments: extra "name=owner/repo@branch@platform" entries for
@@ -686,6 +690,7 @@ team_gate() {
     die "Observer mode (viewer by \"roles\" in the deploy-center.json of $p): $me may look, not deploy. Deploying $p is refused."
   fi
   team_unread_gate "$plat" "$p" "$repo" "$eff"
+  team_held_note "$(jq -c '.sources' <<< "$eff")" >&2
   ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"; ! declare -F change_gate >/dev/null || change_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits; lib/x-change.sh: requireTicket, cooldownMinutes
   # The freeze and the window once more, with the name and repo the platform answered: freeze_check
   # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.
