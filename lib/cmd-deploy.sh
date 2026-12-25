@@ -15,13 +15,13 @@ cmd_deploy() {
     # deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--force "reason"]
     # One project on whichever platform it is on, or a group from deploy-center.json in its order:
     # each member waits until the one before it is live, and a failure stops the rest.
-    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""; yes=""
+    name="$2"; shift 2; pv=""; sha=""; wait_=""; vfy=""; force=""; dry=""; wto=""; ref=""; yes=""
     # --force "reason" was already taken out of the arguments at the top (it also opens a closed
     # window) and checked there: it is never among the arguments here.
     [ "$forced" = 1 ] && force="$(printf '%s' "$force_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     while [ $# -gt 0 ]; do
       case "$1" in
-        --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;; --yes) yes=1 ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
+        --preview) pv=1;; --wait) wait_=1;; --verify) vfy=1; wait_=1;; --dry-run|-n) dry=1;; --yes) yes=1 ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
         --ref) [ -n "${2:-}" ] || die_usage "--ref takes a branch name"; safe_ref "$2"; ref="$2"; shift ;;
         --timeout) [ $# -ge 2 ] || die_usage "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
           case "$2" in -*) die_usage "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
@@ -29,13 +29,14 @@ cmd_deploy() {
         --sha) [ -n "${2:-}" ] || die "Usage: deploys deploy <project> --sha <commit>"; sha="$2"; shift
           case "$sha" in *[!0-9a-fA-F]*|"") die_usage "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";; esac
           [ "${#sha}" -ge 7 ] && [ "${#sha}" -le 40 ] || die_usage "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";;
-        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview] [--sha <commit> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force \"reason\"]";;
+        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview] [--sha <commit> | --ref <branch>] [--wait [--timeout 30m]] [--verify] [--dry-run] [--force \"reason\"]";;
       esac; shift
     done
     # Checked before anything starts: a wrong time used to fail in watch, after the build was paid for.
     [ -z "$wto" ] || duration_s "$wto" >/dev/null || die_usage "--timeout takes a time: 90s, 30m or 2h, not \"$wto\". Nothing was started."
     [ -z "$wto" ] || [ -n "$wait_" ] || echo "Note: --timeout only counts with --wait; ignored." >&2
     [ -z "$sha" ] || [ -z "$ref" ] || die_usage "--sha or --ref, not both. Nothing was started."
+    [ -z "$vfy" ] || [ -z "$pv" ] || die_usage "--verify asks the production site; it does not go with --preview or --env. Nothing was started."
     [ -n "$dry" ] || confirm_live "$(go_question deploy "$name")" "$yes" "deploys deploy $name" || exit 1
     # "group:<name>" is always the group. A bare name that is a group and a project as well is
     # refused: the group used to win, and the project could not be deployed alone any more.
@@ -118,7 +119,8 @@ cmd_deploy() {
       fi
       # FEA-072: a group with "checks": true asks each member's site (deploys verify, never a
       # rollback) once it is live; with "stopOnFail": true a failed check stops the rest.
-      if [ -z "$pv" ] && [ "$(echo "$gopts" | jq -r '.checks')" = true ]; then
+      if [ -n "$vfy" ]; then group_verify "$p" "$count" "$i"
+      elif [ -z "$pv" ] && [ "$(echo "$gopts" | jq -r '.checks')" = true ]; then
         if [ "$json" = 1 ]; then vout=2; else vout=1; fi
         if ! "$SELF" verify "$p" --no-rollback >&"$vout"; then
           if [ "$(echo "$gopts" | jq -r '.stopOnFail')" = true ] && [ "$i" -lt "$count" ]; then

@@ -98,7 +98,7 @@ deploys_write_cmd() {
         "schedule off") kind=weaken; text="switches the scheduled guard off" ;;
         " "*|-*) [ "$dry$n$preview" != 000 ] || text="guard" ;;
       esac ;;
-    autofix) case "$w2" in ''|-*) [ "$dry$n$preview" != 000 ] || text="autofix" ;; esac ;;
+    autofix) case "$w2" in ''|-*) [ "$dry$n$preview" != 000 ] || text="autofix" ;; merge) [ "$dry$n" != 00 ] || text="autofix merge" ;; esac ;;
     readonly) [ "$w2" != off ] || { kind=weaken; text="switches observer mode off"; } ;;
     unlock) [ -z "$w2" ] || { kind=weaken; text="unlocks a project"; } ;;
     limit)

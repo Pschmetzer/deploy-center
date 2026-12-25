@@ -253,7 +253,7 @@ deploys done-check [--hours 72] [--json] [--nudge --yes]   # sessions that claim
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # which deploys and commits went live before a bug was reported
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first. An answer is kept for the session, copied to the clipboard and the session opened: a resting session reads it only once you send something there
 deploys new-errors <project> [--json]               # runtime errors never seen before the live release (exit 1); the first run records
-deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|run|schedule [on|off]|fix [on|off]] [--json]   # errors of the running sites as issues (LIVE-ERRORS.md)
+deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|check <p:name> <path> <status|ok>|run|schedule [on|off]|fix [on|off]] [--json]   # errors of the running sites as issues (LIVE-ERRORS.md)
 deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # what waits for a person, to tick off (LIVE-ERRORS.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # open every page, click everything, list what is broken
 deploys twin-check <web> <api> [--json]             # does the waiting frontend use routes or fields the live backend lacks (exit 1: backend first)
@@ -436,6 +436,7 @@ deploys deploy-changed                  # the daily deploy: shows the list; add 
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
 deploys deploy-changed --yes --max-concurrent 2   # the next start waits while 2 builds of this run are still queued or building
 deploys deploy my-project               # one project to production, on whichever platform it is
+deploys deploy my-project --wait --verify   # once live, ask the site (as deploys verify --no-rollback): exit 1 when it fails, nothing is rolled back
 deploys redeploy my-project             # build the live commit once more, without a new push; --no-cache (Render, Coolify): without the build cache. Asks first (--yes without a terminal); the gates of deploy apply. Hosts that can only build the newest commit are refused
 deploys render deploy my-service --no-cache  # build without the host's cache (Render, Netlify, DigitalOcean, Coolify; other hosts refuse it)
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
@@ -841,6 +842,7 @@ deploys speed set loadguard on          # while `deploys perf` says RED or memor
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
 deploys autofix stats [--days N] [--json]   # the balance from autofix.json: hand-overs per project, how many ended in a merged fix, median time to the merge, how many fixes were deployed and after how long, and the same per kind of error (env, auth, quota, outage, dependency, code)
+deploys autofix merge <platform> <project> [--pr <n>] [--dry-run] [--yes]   # merge the fix PR when its checks are green and it is small (asks first; AUTOFIX.md)
 deploys autofix dismiss <platform> <project>         # no more automatic hand-overs of this project until its build is green
 deploys autofix never add|remove <platform> <project> | list [--json]   # a project that is never handed over automatically; it stays when the build is green, `--only` still works
 deploys autofix main on | off | status [--json]      # preview build of main after merges, a red one goes to autofix (on; costs build minutes, off stops them)
@@ -1072,6 +1074,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 |---|---|
 | every command | `0` done (also "nothing to deploy"); `2` a wrong call (`Usage: …`, a missing argument); `1` an error, something failed to start, or the state of some project could not be read (it is named and left out, never counted as current) |
 | `watch` | `0` live, `1` failed or canceled (`--json` tells which: `phase`), `3` the platform could not be asked (or its answer read) five times in a row, or it refused the key (401/403: no waiting), `4` `--timeout` passed first (it may still go live) |
+| `deploy --verify` | also `1` the site fails its check once live (nothing is rolled back), `3` it could not be checked |
 | `deploy --wait`, `deploy <group>` | as `watch` for the member that stopped: `1` it failed, `3` it could not be followed, also when the platform accepted the start but named no deploy id (a group stops there), `4` `--timeout` passed first (it may still go live) |
 | `verify` | `0` healthy, `1` failed and rolled back, `2` failed and not rolled back, `3` nothing was checked |
 | `ci` | `0` green (or no checks), `1` red, `2` still pending or GitHub not reachable; with `--json` always `0`, unless `--exit-code` is given |

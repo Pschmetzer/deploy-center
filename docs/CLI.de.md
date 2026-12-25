@@ -252,7 +252,7 @@ deploys done-check [--hours 72] [--json] [--nudge --yes]   # Sitzungen, die „f
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # welche Deploys und Commits live gingen, bevor ein Fehler gemeldet wurde
 deploys questions [--json] [--answer <id> "text" --yes]   # jede offene Frage deiner Sitzungen, die längste Wartezeit zuerst. Eine Antwort wird für die Sitzung gespeichert, in die Zwischenablage gelegt und die Sitzung geöffnet: Eine ruhende Sitzung liest sie erst, wenn du dort etwas schickst
 deploys new-errors <project> [--json]               # Laufzeitfehler, die vor dem Live-Release nie gesehen wurden (Exit 1); der erste Lauf zeichnet auf
-deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|run|schedule [on|off]|fix [on|off]] [--json]   # Fehler der laufenden Seiten als Liste (LIVE-ERRORS.de.md)
+deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|check <p:name> <path> <status|ok>|run|schedule [on|off]|fix [on|off]] [--json]   # Fehler der laufenden Seiten als Liste (LIVE-ERRORS.de.md)
 deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # was auf dich wartet, zum Abhaken (LIVE-ERRORS.de.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # jede Seite öffnen, alles anklicken, Kaputtes auflisten
 deploys twin-check <web> <api> [--json]             # nutzt das wartende Frontend Routen oder Felder, die dem Live-Backend fehlen (Exit 1: erst das Backend)
@@ -417,6 +417,7 @@ deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste;
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
 deploys deploy-changed --yes --max-concurrent 2   # der nächste Start wartet, solange 2 Builds dieses Laufs noch warten oder bauen
 deploys deploy my-project   # ein Projekt nach Produktion, auf welcher Plattform auch immer
+deploys deploy my-project --wait --verify   # sobald live, die Seite fragen (wie deploys verify --no-rollback): Exit 1, wenn sie durchfällt, zurückgerollt wird nichts
 deploys redeploy my-project   # den Live-Commit noch einmal bauen, ohne neuen Push; --no-cache (Render, Coolify): ohne Build-Cache. Fragt vorher (ohne Terminal --yes); die Sperren von deploy gelten. Hoster, die nur den neuesten Commit bauen können, werden abgelehnt
 deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
@@ -804,6 +805,7 @@ deploys speed set loadguard on          # solange `deploys perf` ROT sagt oder d
 deploys autofix schedule on 30m   # den Autofix-Job alle 30 Minuten (5m bis 24h; standardmäßig 10 Minuten; in autofix-schedule.json gespeichert)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # die Autofix-Obergrenzen je 24 h, in autofix-limits.json geschrieben (0 = keine Obergrenze)
 deploys autofix stats [--days N] [--json]   # die Bilanz aus autofix.json: Übergaben je Projekt, wie viele in einem gemergten Fix endeten, mittlere Zeit bis zum Merge, wie viele Fixes deployt wurden und nach wie langer Zeit, und dasselbe je Fehlerart (env, auth, quota, outage, dependency, code)
+deploys autofix merge <platform> <project> [--pr <n>] [--dry-run] [--yes]   # den Fix-PR mergen, wenn seine Checks grün sind und er klein ist (fragt vorher; AUTOFIX.de.md)
 deploys autofix dismiss <platform> <project>         # keine automatischen Übergaben dieses Projekts mehr, bis sein Build grün ist
 deploys autofix never add|remove <platform> <project> | list [--json]   # ein Projekt, das nie automatisch übergeben wird; bleibt auch bei grünem Build, `--only` geht weiter
 deploys autofix main on | off | status [--json]   # Preview-Build von main nach Merges, ein roter geht an Autofix (an; kostet Build-Minuten, aus stoppt sie)
