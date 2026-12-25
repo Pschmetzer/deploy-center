@@ -257,13 +257,7 @@ enum Background {
         UserDefaults.standard.set(Date(), forKey: lastRunKey)
         // Nothing seen yet (first run, or the file is gone): nothing counts as new, no flood of notes.
         let before = readLast()
-        let complete = await withTaskGroup(of: Bool?.self) { g in
-            g.addTask { await store.reload(inBackground: true) }
-            g.addTask { try? await Task.sleep(for: budget); return nil }
-            let first = await g.next() ?? nil
-            g.cancelAll()
-            return first ?? false
-        }
+        let complete = await withBudget(budget) { await store.reload(inBackground: true) } ?? false
         guard !Task.isCancelled else { return }
         // An expired or revoked key makes every run fail quietly: say it, once a day.
         if store.keyRefused { await notifyRefusedKey(by: store.refusedBy) }
