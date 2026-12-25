@@ -327,9 +327,6 @@ then needs that many approvals of the exact commit being deployed, from people o
 deployer. The commit checked is pinned in the deploy, so a push that lands during the check does
 not go live unapproved.
 
-This holds on every host (Netlify, Cloudflare Pages, Coolify and the others too). A host that cannot build a given
-commit builds the head of the branch, the commit that was checked a moment before.
-
 Each of these counts once per person:
 
 - **An approving PR review** on a pull request the commit belongs to. Only that person's newest
@@ -358,6 +355,10 @@ Error: shop-web needs 1 approval(s) from someone other than you (a-login) before
 The same check runs wherever production deploys start: `deploys deploy`, `deploy-changed --yes`,
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
+
+It holds on every host, also Netlify, Cloudflare Pages, a deploy hook and the others. Some of them cannot be told
+which commit to build: there the head of the branch is what is checked, and a push that lands between the check
+and the build is built too.
 
 ### From approval to deploy, step by step
 

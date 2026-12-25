@@ -44,6 +44,12 @@ blockiert, während Claude arbeitet; `deploys autofix status --json` sagt, ob se
 fehlendes Geheimnis, ein abgelaufener Schlüssel, ein Ausfall), und nie Workflows, Geheimnisse, `.env`-Dateien oder
 Deploy-Einstellungen anfassen.
 
+**Nichts aus dem Repo ausführen.** Ein Build oder Test ist Code aus einem Repo, dem du vielleicht nicht traust, und läuft
+mit deinen Rechten: Die Umgebung ist auf eine kurze Liste gekürzt, deine Dateien und Logins nicht. `DEPLOYS_SCAN_NO_RUN=1`
+oder eine leere Datei `scan-no-run` in `~/.config/deploys` (die sehen auch die geplanten Jobs) lässt Claude nur lesen,
+ändern und Git ansehen, bei Bug-Scans, lokalem Autofix sowie Check- und Konflikt-Fixes. Die CI des Pull Requests ist
+dann die erste Prüfung.
+
 ```bash
 deploys autofix engine          # welcher an ist: local oder cloud
 deploys autofix engine cloud    # fehlgeschlagene Builds an die Cloud-Routine geben (Einrichtung unten)
