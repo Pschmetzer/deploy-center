@@ -51,6 +51,74 @@
         }
       }
     },
+    "Get failed projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlgeschlagene Projekte abrufen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get failed projects"
+          }
+        }
+      }
+    },
+    "The projects whose last deploy failed, as a list, from the state Deploy Center read last.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Projekte, deren letzter Deploy fehlschlug, als Liste, aus dem zuletzt gelesenen Stand von Deploy Center."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The projects whose last deploy failed, as a list, from the state Deploy Center read last."
+          }
+        }
+      }
+    },
+    "Get waiting projects": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartende Projekte abrufen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get waiting projects"
+          }
+        }
+      }
+    },
+    "The projects with changes that wait to go live, as a list, from the state Deploy Center read last.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Projekte mit Änderungen, die noch nicht live sind, als Liste, aus dem zuletzt gelesenen Stand von Deploy Center."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The projects with changes that wait to go live, as a list, from the state Deploy Center read last."
+          }
+        }
+      }
+    },
     "Failed deploys": {
       "extractionState": "manual",
       "localizations": {

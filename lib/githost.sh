@@ -292,7 +292,7 @@ GITLAB_JQ='def gldate: (. // null) | if . == null then null else sub("\\.[0-9]+"
     or ((.author_email // "") | test("\\[bot\\]|dependabot|renovate|noreply.*bot|bot@"; "i")));
   def glmr: (.message // "" | (capture("See merge request [^!\\s]*!(?<n>[0-9]+)") // capture("\\(!(?<n>[0-9]+)\\)")) | .n | tonumber) // null;
   # A comparison with the .files GitHub gives ({filename, additions, deletions}), for RISK_DEF.
-  def glfiles: .files = [(.diffs // [])[] | {filename:(.new_path // .old_path),
+  def glfiles: .files = [(.diffs // [])[] | {filename:(.new_path // .old_path), previous_filename:(if .new_path and .old_path != .new_path then .old_path else null end),
       additions:((.diff // "") | split("\n") | map(select(startswith("+"))) | length),
       deletions:((.diff // "") | split("\n") | map(select(startswith("-"))) | length)}];
   # For both hosts. The commit that put the oldest waiting change on the branch ("waiting since" comes from it): the

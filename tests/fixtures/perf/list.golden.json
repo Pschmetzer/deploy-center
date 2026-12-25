@@ -41,6 +41,7 @@
     "repo": "acme/app",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,
@@ -90,6 +91,7 @@
     "repo": "acme/my_app",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,
@@ -169,6 +171,7 @@
     "repo": "acme/rebased",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,
@@ -252,6 +255,7 @@
     "repo": "https://GitHub.com/acme/app.git",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,
@@ -369,6 +373,7 @@
     "repo": "git@github.com:acme/app.git",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,

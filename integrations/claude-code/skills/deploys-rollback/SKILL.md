@@ -23,7 +23,7 @@ given, ask which one and stop.
    **Stop and wait for the answer.** Running this command is not the confirmation. Only a clear yes
    in the user's next message is.
 3. On yes, roll back exactly this one project:
-   `deploys <platform> rollback $ARGUMENTS`, with the platform from the history (vercel, render,
+   `deploys <platform> rollback $ARGUMENTS --yes`, with the platform from the history (vercel, render,
    netlify, cloudflare, amplify, digitalocean, coolify, fly, railway, heroku, firebase, ghpages,
    koyeb, northflank, scalingo, azureswa, cloudrun, clevercloud, platformsh, workers, deno). A platform that cannot roll back says so:
    then change nothing and tell the user.
