@@ -1071,7 +1071,7 @@ expect "idle apply: putback knows them" "$(cli disk putback | grep -c "lora-alph
 expect "idle apply: the list drops the folder" "$(jq -r '[.folders[].name] | index("lora-alpha")' "$DEPLOYS_CONFIG/disk/idle.json")" null
 # Sizes in the names are no training steps: neither file is a checkpoint of the other.
 rnd "$IC/tiles/up_512.safetensors" 1100000; rnd "$IC/tiles/up_1024.safetensors" 1100000; find "$IC/tiles" -exec touch -t 202001020304 {} +
-expect "idle: sizes are no checkpoint steps" "$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh | jq -r '[.folders[] | select(.name == "tiles") | .goes[].path] | length')" 0
+expect "idle: sizes are no checkpoint steps" "$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh | jq -c '[.folders[] | select(.name == "tiles") | [(.goes | length), (.stays | length)]]')" '[[0,2]]'
 touch -t 202001020304 "$IC/zoo/bench-sort/run.py"; rnd "$IC/zoo/bench-sort/samples/m2.npy" 1000; touch -t 202001020304 "$IC/zoo/bench-sort/samples/m2.npy" "$IC/zoo/bench-sort/samples"
 rm -rf "$IC/zoo/bench-sort/venv"
 expect "idle apply: a changed plan is refused" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply bench-sort --yes 2>&1 | grep -c 'changed since')" 1
