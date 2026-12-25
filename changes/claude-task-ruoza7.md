@@ -3,3 +3,4 @@
 - Amplify: an app shown as manual now says when other or new branches still build on a push.
 - Amplify: `autodeploy-on --all` now also finds apps that a plain `off` or the guard switched off.
 - Cloudflare: `autodeploy-off --all` skips direct-upload projects instead of ending with an error.
+- Deno Deploy: "Deploy" redeploys the newest successful deployment, never a failed or unfinished one, and says when a newer one was left out.
