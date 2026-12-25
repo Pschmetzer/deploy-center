@@ -1,2 +1,3 @@
 - `deploys ignore` also takes a project that was removed at its host (the journal still knows it), so `deploys failing` stops listing it.
 - A project whose waiting files are all Markdown or under `docs/` is marked "docs only" in the app and in `deploys changed`, so you can let that deploy wait.
+- `deploys maintenance <service> on|off` without `--url` keeps the maintenance page that is set, instead of sending an empty one; `--render-page` goes back to Render's own page.
