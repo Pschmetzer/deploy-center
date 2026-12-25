@@ -290,7 +290,7 @@ struct SettingsView: View {
         refreshOn = UIApplication.shared.backgroundRefreshStatus == .available
         mutedUntil = Notes.muted ? UserDefaults.standard.object(forKey: Notes.mutedKey) as? Date : nil
         unreadNotes = NoteInbox.unreadIfReadable()
-        cacheBytes = Diagnostics.bytes(of: [Background.lastURL, LogCache.url]) + (UserDefaults.standard.data(forKey: "historyCache.v1")?.count ?? 0)
+        cacheBytes = Diagnostics.bytes(of: [Background.lastURL, LogCache.url]) + HistoryCache.bytes
     }
 
     func checkNotes() async {

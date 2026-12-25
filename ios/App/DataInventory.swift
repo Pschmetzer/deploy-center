@@ -28,7 +28,7 @@ enum DataInventory {
         Kind(id: "projects", en: "Project list with states and the last commit (author, message)", de: "Projektliste mit Status und letztem Commit (Autor, Nachricht)",
              personal: true, place: "last-projects.json", pageWord: "project", pageWordDE: "Projekt"),
         Kind(id: "history", en: "Deploy history per project (no log text)", de: "Deploy-Verlauf je Projekt (ohne Log-Text)",
-             personal: true, place: "app preferences (historyCache.v1)", pageWord: "history", pageWordDE: "Verlauf"),
+             personal: true, place: "history-cache.json", pageWord: "history", pageWordDE: "Verlauf"),
         Kind(id: "logs", en: "The last failed build logs, masked", de: "Die letzten fehlgeschlagenen Build-Logs, maskiert",
              personal: true, place: "failed-logs.json", pageWord: "log", pageWordDE: "Log"),
         Kind(id: "widget", en: "Widget snapshot (names and states) and the number of approvals waiting for you", de: "Widget-Schnappschuss (Namen und Status) und die Zahl der Freigaben, die auf dich warten",

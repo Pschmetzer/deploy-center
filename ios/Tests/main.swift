@@ -5,6 +5,8 @@
 import Foundation
 import CryptoKit
 
+// Never the user's Application Support: the history cache writes a file.
+HistoryCache.url = FileManager.default.temporaryDirectory.appendingPathComponent("ios-tests-history-\(UUID().uuidString).json")
 var failures = 0
 func check(_ ok: Bool, _ what: String, line: Int = #line) {
     if ok { print("ok   \(what)") } else { failures += 1; print("FAIL \(what) (line \(line))") }
