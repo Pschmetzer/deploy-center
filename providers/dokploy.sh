@@ -55,12 +55,19 @@ dokploy_key() {
   printf '%s' "$k"
 }
 
+# Whether the key may go to <base>: https, this machine, or plain http allowed on purpose.
+dokploy_http_ok() {
+  case "$1" in https://*|http://localhost|http://localhost[:/]*|http://127.0.0.1|http://127.0.0.1[:/]*) return 0 ;; esac
+  [ "${DEPLOYS_ALLOW_HTTP:-}" = 1 ]
+}
+
 # dokploy_call METHOD PATH [BODY]: the answer on stdout; on failure the reason on stderr, rc 1.
-# A plain http instance is refused by http_call unless DEPLOYS_ALLOW_HTTP=1.
+# A plain http instance is refused unless DEPLOYS_ALLOW_HTTP=1.
 dokploy_call() {
   local base k e rc=0 fix="pbpaste | deploys dokploy set-key"
   declare -F http_call >/dev/null || { echo "Dokploy: lib/http.sh is missing" >&2; return 1; }
   base="$(dokploy_base)" || return 1
+  dokploy_http_ok "$base" || { echo "Dokploy: $base is plain http, so the token would cross the network unencrypted. Use https (or on purpose: DEPLOYS_ALLOW_HTTP=1)" >&2; return 1; }
   k="$(dokploy_key)" || return 1
   [ -z "${DOKPLOY_TOKEN:-}" ] || fix="check DOKPLOY_TOKEN in the environment"
   e="$(mktemp)"
@@ -413,9 +420,7 @@ dokploy_cli_set_url() {
   local u="${1:-}" d f tmp
   [ -n "$u" ] && [ $# = 1 ] || die "Usage: deploys dokploy set-url https://dokploy.example.com"
   u="$(DOKPLOY_URL="$u" dokploy_base)" || die "That is not a URL"
-  case "$u" in https://*) ;; http://localhost*|http://127.0.0.1*) ;;
-    *) [ "${DEPLOYS_ALLOW_HTTP:-}" = 1 ] || die "$u is plain http: the token would cross the network unencrypted. Use https (or on purpose: DEPLOYS_ALLOW_HTTP=1)" ;;
-  esac
+  dokploy_http_ok "$u" || die "$u is plain http: the token would cross the network unencrypted. Use https (or on purpose: DEPLOYS_ALLOW_HTTP=1)"
   curl -sS --connect-timeout 10 --max-time 20 "$u/api/settings.health" >/dev/null 2>&1 \
     || die "Nothing answered at $u/api/settings.health; nothing was saved"
   d="$(dokploy_config_dir)"; f="$d/dokploy.json"; mkdir -p "$d"

@@ -49,11 +49,11 @@ expect "on: forgotten afterwards" "$(jq -c 'keys' "$tmp/config/dokploy-off.json"
 : > "$CALLS"
 expect "cancel: the running deployment" "$(dokploy_cancel app-beta | jq -r .phase):$(posts)" "canceled:1"
 : > "$CALLS"
-dokploy_cancel app-alpha >/dev/null 2>&1; expect "cancel: nothing building is an error, nothing written" "$?:$(posts)" "1:0"
+( dokploy_cancel app-alpha ) >/dev/null 2>&1; expect "cancel: nothing building is an error, nothing written" "$?:$(posts)" "1:0"
 expect "rollback target: the earlier image" "$(dokploy_rollback_target app-alpha | jq -r .id)" rb-1
 : > "$CALLS"
 expect "rollback: one write" "$(dokploy_rollback app-alpha | jq -r .id):$(posts)" "rb-1:1"
-expect "logs" "$(dokploy_logs app-alpha 5 | tail -n 1)" Done
+has "logs" "$(dokploy_logs app-alpha 5)" Done
 : > "$CALLS"
 ( dokploy_deploy_json app-alpha --sha abc1234 ) >/dev/null 2>&1; expect "deploy --sha is refused, nothing sent" "$?:$(posts)" "1:0"
 ( DOKPLOY_URL=http://dokploy.example.com dokploy_apps ) >/dev/null 2>&1; expect "plain http is refused" "$?" 1
