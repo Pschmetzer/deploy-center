@@ -39,9 +39,9 @@ if [ -n "${FAKE_STATUS:-}" ]; then printf '%s\n%s' "$(cat "$FIX/error-$FAKE_STAT
 while read -r rm glob dglob file status when sets; do
   case "$rm" in ''|'#'*) continue ;; esac
   [ "$rm" = "$m" ] || continue
-  # shellcheck disable=SC2053
+  # shellcheck disable=SC2053  # matched as a glob on purpose
   [[ "$url" == $glob ]] || continue
-  # shellcheck disable=SC2053
+  # shellcheck disable=SC2053  # matched as a glob on purpose
   [ "$dglob" = - ] || [[ "$data" == $dglob ]] || continue
   case "$when" in -|'') ;; '!'*) [ -f "$FAKE_STATE/${when#!}" ] && continue ;; *) [ -f "$FAKE_STATE/$when" ] || continue ;; esac
   case "$sets" in -|'') ;; *) touch "$FAKE_STATE/$sets" ;; esac

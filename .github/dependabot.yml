@@ -10,6 +10,9 @@ updates:
       - /integrations/action
     schedule:
       interval: weekly
+    # A new version waits a few days: a bad or hijacked release is usually pulled by then. Security updates do not wait.
+    cooldown:
+      default-days: 5
     # One pull request for all actions together, not one each.
     groups:
       actions:
@@ -18,12 +21,24 @@ updates:
     directory: /integrations/mcp
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 3
+    # The small updates of a week come as one pull request, a major one alone.
+    groups:
+      small:
+        update-types: ["minor", "patch"]
   - package-ecosystem: npm
     directory: /integrations/vscode
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 3
+    # The small updates of a week come as one pull request, a major one alone.
+    groups:
+      small:
+        update-types: ["minor", "patch"]
     # @types/vscode must not be newer than engines.vscode (vsce package refuses it): the types move with the
     # lowest VS Code version the extension supports, by hand.
     ignore:
@@ -32,7 +47,13 @@ updates:
     directory: /integrations/raycast
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 3
+    # The small updates of a week come as one pull request, a major one alone.
+    groups:
+      small:
+        update-types: ["minor", "patch"]
     # @raycast/eslint-config and typescript-eslint accept typescript <6.1 only: a TypeScript major breaks npm ci.
     # Lift this when they support the next major.
     ignore:
@@ -43,11 +64,15 @@ updates:
     directory: /scripts
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 2
   - package-ecosystem: docker
     directory: /integrations/docker
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
     # Node's odd releases (23, 25, …) are never long-term supported: only LTS bases are proposed.
     ignore:
       - dependency-name: node

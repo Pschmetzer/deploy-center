@@ -464,11 +464,19 @@ dispatch_clean() {
 
 # dispatch_look <only>: for dispatch_tick, on its variables: reads the queue (of these repos, "none" for no repo, "" for all),
 # lets finished cloud sessions give their place back and counts the places again.
+# While the repos are read (minutes) and between two hand-outs the lock is free, so `dispatch start` need not wait for the
+# tick; the state is read again afterwards.
+dispatch_yield() {
+  job_unlock "$CONFIG_DIR/locks/dispatch"; "$@"
+  job_lock_wait "$CONFIG_DIR/locks/dispatch" 300 || die "dispatch: another run held the lock for five minutes; the next tick goes on."
+  st="$(dispatch_state)"
+}
+dispatch_look_read() { q="$(dispatch_queue "$1")"; }
 dispatch_look() {
   q='[]'
   # Nothing read is nothing known: no bundle is marked done then.
   if [ "$1" != none ]; then
-    q="$(dispatch_queue "$1")"
+    if [ -n "$dry" ]; then dispatch_look_read "$1"; else dispatch_yield dispatch_look_read "$1"; fi
     st="$(dispatch_settle "$st" "$q")"; [ -n "$dry" ] || printf '%s\n' "$st" | dispatch_state_save
   fi
   run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
@@ -480,7 +488,10 @@ dispatch_tick() {
   local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' only place lock result why badrepos=" "
   conf="$(dispatch_conf)"; now="$(dispatch_now)"
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/dispatch"
-  if [ -z "$dry" ]; then job_lock "$lock" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock"; fi
+  if [ -z "$dry" ]; then job_lock "$lock" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock"
+    # Held for the whole tick: two ticks would hand out the same items.
+    job_lock "$lock-tick" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock-tick"
+  fi
   st="$(dispatch_state)"
   # Judged before the queue is read (it takes the released items from the file) and before a worktree is removed.
   [ -n "$dry" ] || { st="$(dispatch_reap "$st" "$now")"; printf '%s\n' "$st" | dispatch_state_save; dispatch_clean "$st"; }
@@ -528,6 +539,7 @@ dispatch_tick() {
     if [ -n "$dry" ]; then
       out="$(jq -c --argjson b "$b" --arg p "$place" '. + [{place: $p, repo: ($b[0].repo // ""), dir: $b[0].dir, items: [$b[] | {id, text}], result: "would"}]' <<<"$out")"
     else
+      dispatch_yield sleep 0.3
       if [ "$place" = cloud ]; then st="$(dispatch_cloud "$bid" "$repo" "$b" "$st")"; else st="$(dispatch_local "$bid" "$dir" "$repo" "$b" "$st")"; fi
       # Not in $( ): the outcome comes back in the state; a bundle that went out (or may have) is in .bundles.
       case "$(jq -r --arg b "$bid" 'first(.bundles[]? | select(.id == $b) | .status) // ""' <<<"$st")" in
