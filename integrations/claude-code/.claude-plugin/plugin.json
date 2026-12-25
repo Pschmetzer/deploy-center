@@ -39,6 +39,12 @@
       "description": "After Claude runs git push, print one line with what is waiting to go live (read-only).",
       "default": true
     },
+    "push_summary": {
+      "type": "boolean",
+      "title": "One reminder per turn",
+      "description": "Collect the pushes of a turn and print one line when Claude is done, instead of one line after every push.",
+      "default": false
+    },
     "session_hint": {
       "type": "boolean",
       "title": "Hint at session start",

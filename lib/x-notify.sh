@@ -100,6 +100,10 @@ notify_findings() {  # notify_findings <hours>
       | group_by([.platform, .name]) | map(last) | map(select(.result == "failed" and ((.at | fromdateiso8601? // 0) >= $now - $h * 3600)))
       | map({key: "red:\(.platform)/\(.name)@\(.at)", kind: "red-build", text: "Build of \(.name) (\(.platform)) failed at \(.at | sub("T"; " ") | sub("Z"; " UTC")). Look: deploys explain \(.name)"})' 2>/dev/null)" || red='[]'
     [ -n "$red" ] || red='[]'
+    # A project with "none" (`deploys notify-rule`) sends nothing; "failures" lets a red build through.
+    if [ "$red" != '[]' ] && [ -s "$CONFIG_DIR/notify-rules.json" ] && declare -F nrule_load >/dev/null; then
+      red="$(jq -c --argjson r "$(nrule_load)" --arg t "$(nrule_today)" "$NRULE_JQ"'map(select((.key | sub("^red:[^/]*/"; "") | sub("@[^@]*$"; "")) | nrule($r; $t) != "none"))' <<<"$red")"
+    fi
   fi
   # a named Claude account that is signed out
   if [ -n "${DEPLOYS_NOTIFY_FIXTURE:-}" ]; then accounts="$(cat "$DEPLOYS_NOTIFY_FIXTURE/accounts.json" 2>/dev/null || echo '[]')"
@@ -166,7 +170,10 @@ x_notify_main() {
       # New: not told yet. The state keeps what is still true now (so a recovered thing may be told again) and what was told.
       new="$(jq -nc --argjson a "$all" --argjson s "$st" '$a | map(select(.key as $k | ($s.told // []) | index($k) | not))')"
       n="$(jq 'length' <<<"$new")"
-      if [ "$dry" != 1 ] && declare -F control_quiet >/dev/null && control_quiet; then
+      if [ "$dry" != 1 ] && declare -F vacation_now >/dev/null && vacation_now; then
+        # Away (`deploys vacation`): as in quiet hours, nothing is sent and nothing is remembered as told.
+        [ "${json:-0}" = 1 ] || echo "Away until $(jq -r .until "$(vacation_file)") (deploys vacation): nothing sent now."
+      elif [ "$dry" != 1 ] && declare -F control_quiet >/dev/null && control_quiet; then
         # Quiet hours: send nothing and remember nothing as told, so it is told after them.
         [ "${json:-0}" = 1 ] || echo "Quiet hours ($DEPLOYS_CONTROL_QUIET): nothing sent now."
       elif [ "$dry" != 1 ]; then

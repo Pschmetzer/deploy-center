@@ -129,11 +129,22 @@ budget_spent() {
     || echo '{"spentUsd":null,"why":"Vercel billing could not be read"}'
 }
 
-# The budget as plan and deploy-changed see it: null without budget.json.
+# The limit to compare with: budget.json of this Mac, else "budget" of deploy-center.json, which only informs (budget_check
+# warns and never stops). {monthlyUsd, strict, from}, or null without both. from: budget.json, or the shared file.
+budget_limit() {
+  local b=null t=null
+  if [ -f "$BUDGET" ]; then
+    b="$(jq -c '{monthlyUsd:(.monthlyUsd | numbers), strict:(.strict // false), from:"budget.json"}' "$BUDGET" 2>/dev/null)" && [ -n "$b" ] \
+      || die "$BUDGET could not be read (not JSON): it holds {\"monthlyUsd\": 50}; fix it or set the budget again (deploys budget set 50)."
+  fi
+  if declare -F team_effective >/dev/null; then t="$(team_effective 2>/dev/null | jq -c '.budget // null | if . then {monthlyUsd:.value.monthlyUsd, strict:false, from} else null end' 2>/dev/null)" && [ -n "$t" ] || t=null; fi
+  if [ "$b" != null ]; then echo "$b"; else echo "$t"; fi
+}
+
+# The budget as plan and deploy-changed see it: null without one (budget_limit).
 budget_json() {  # budget_json <usd this run would add>
-  [ -f "$BUDGET" ] || { echo null; return 0; }
-  local b s; b="$(jq -c '{monthlyUsd:(.monthlyUsd | numbers), strict:(.strict // false)}' "$BUDGET" 2>/dev/null)" && [ -n "$b" ] \
-    || die "$BUDGET could not be read: it holds {\"monthlyUsd\": 50} (deploys budget set 50)."
+  local b s; b="$(budget_limit)" || exit 1
+  [ "$b" != null ] || { echo null; return 0; }
   s="$(budget_spent)"
   jq -nc --argjson b "$b" --argjson s "$s" --argjson add "${1:-0}" \
     '$b + $s + {addUsd:$add, over:(if $s.spentUsd == null then null else ($s.spentUsd + $add) > $b.monthlyUsd end)}'
@@ -148,12 +159,14 @@ budget_main() {  # budget_main [set <usd> [--strict] | off]
       local strict=false; [ "${3:-}" != --strict ] || strict=true
       jq -n --argjson v "$2" --argjson s "$strict" '{monthlyUsd:$v, strict:$s}' | atomic_write "$BUDGET" || die "Could not write $BUDGET."
       echo "Budget: \$$2 a month of Vercel build charges. deploy-changed --yes stops before going over it$([ "$strict" = true ] && echo ", and when the spending cannot be read")." ;;
-    off) rm -f "$BUDGET"; echo "No budget." ;;
+    off)
+      rm -f "$BUDGET"; local left; left="$(budget_limit)"
+      if [ "$left" = null ]; then echo "No budget."; else echo "No budget of this Mac's own; the shared one stays: $(jq -r '"$\(.monthlyUsd) a month (\(.from))"' <<<"$left")."; fi ;;
     "")
       local out; out="$(budget_json 0)"
       if [ "${json:-0}" = 1 ]; then echo "$out"
       elif [ "$out" = null ]; then echo "No budget (deploys budget set 50)."
-      else echo "$out" | jq -r '"$\(.spentUsd // "?") of $\(.monthlyUsd) spent this month\(if .spentUsd == null then " (\(.why))" else "" end)\(if .strict then "; strict" else "" end)."'; fi ;;
+      else echo "$out" | jq -r '"$\(.spentUsd // "?") of $\(.monthlyUsd) spent this month\(if .spentUsd == null then " (\(.why))" else "" end)\(if .strict then "; strict" else "" end)\(if (.from // "budget.json") == "budget.json" then "" else " (limit from \(.from))" end)."'; fi ;;
     *) die "Usage: deploys budget [set <dollars a month> [--strict] | off]" ;;
   esac
 }
@@ -164,8 +177,8 @@ budget_main() {  # budget_main [set <usd> [--strict] | off]
 budget_over=""
 # shellcheck disable=SC2034
 budget_check() {  # budget_check <preview rows JSON>
-  [ -f "$BUDGET" ] || return 0
-  local add b; add="$(plan_from "$1" "$(plan_facts "$1")" | jq '.total.usd')"
+  local add b; b="$(budget_limit)" || exit 1; [ "$b" != null ] || return 0
+  add="$(plan_from "$1" "$(plan_facts "$1")" | jq '.total.usd')"
   b="$(budget_json "$add")"
   if [ "$(echo "$b" | jq -r '.spentUsd == null')" = true ]; then
     if [ "$(echo "$b" | jq -r .strict)" = true ]; then
@@ -177,6 +190,8 @@ budget_check() {  # budget_check <preview rows JSON>
     return 0
   fi
   if [ "$(echo "$b" | jq -r .over)" = true ]; then
+    # The shared number is for information: only this Mac's own budget stops a run.
+    if [ ! -f "$BUDGET" ]; then echo "Warning: over the team's budget: $(echo "$b" | jq -r '"$\(.spentUsd) spent this month + ≈ $\(.addUsd) for this run > $\(.monthlyUsd) (\(.from))"')." >&2; return 0; fi
     budget_over="$(echo "$b" | jq -r '"over budget: $\(.spentUsd) spent + ≈ $\(.addUsd) of $\(.monthlyUsd)"')"
     [ "${forced:-0}" = 1 ] || die "Over budget: $(echo "$b" | jq -r '"$\(.spentUsd) spent this month + ≈ $\(.addUsd) for this run > $\(.monthlyUsd)"'). To deploy anyway: --force \"why\""
   fi
