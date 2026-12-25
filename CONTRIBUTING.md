@@ -90,7 +90,7 @@ bash tests/install-tests.sh         # install.sh, the release tarball, the Homeb
 bash tests/release-tests.sh         # release gate, bump.sh, site checks, check-public, Homebrew cask
 bash tests/app-tests.sh             # the rules in the app, in English and German
 bash tests/ios-rule-tests.sh        # the "waiting" rule in deploys and in the iPhone app agree
-REQUIRE_ALL=1 bash integrations/tests/run.sh   # needs npm ci in integrations/mcp and integrations/vscode
+REQUIRE_ALL=1 bash integrations/tests/run.sh   # needs npm ci in integrations/mcp and integrations/vscode; --only mcp,action runs single parts
 ./build.sh --widgets                # ad hoc signed, universal, with the widgets
 ```
 
