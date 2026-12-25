@@ -125,6 +125,16 @@ with stand-ins for `gh`, `curl` and `vercel`. `DEPLOYS_NOW="fri 16:00 2026-11-13
 A field added to or renamed in a `--json` answer goes into its schema in `docs/schema/` too: `bash tests/json-schema-tests.sh`
 compares them with what the commands print.
 
+## Adding an integration
+
+- A folder `integrations/<name>/` with `README.md` and `README.de.md`.
+- Tests in `integrations/tests/run.sh` with its stand-ins (no network, no real accounts).
+- A row in `integrations/README.md` and `integrations/README.de.md`; a page on the website also needs an
+  entry in `PAGES` in `scripts/build-docs.py`.
+- It starts a build, deploy or rollback only after an explicit click or with `--yes`.
+- With its own dependencies (a `package.json`): a lockfile and an entry in `.github/dependabot.yml`.
+  Check `.github/CODEOWNERS` too.
+
 ## Website
 
 `site/` is the static website (deploycenter.app), published by the Website workflow. The docs
