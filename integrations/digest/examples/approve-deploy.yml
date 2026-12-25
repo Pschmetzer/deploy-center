@@ -5,7 +5,8 @@
 #   - Run workflow (the digest's button opens this page), projects: the list from the digest.
 #   - Add the label deploy-approved to the digest issue "Deploys waiting – <date>".
 # Only logins in the repository variable DEPLOYS_APPROVERS count. Bots never do.
-# Each project is deployed at its branch head at the moment of approval.
+# With the label, a project whose branch moved after the digest was posted is left out: the approver
+# never saw that commit. By hand (Run workflow) each project goes at its branch head at that moment.
 name: approve deploy
 
 on:
@@ -81,6 +82,12 @@ jobs:
               | add // [] | map(select((.user.login == $b or .user.login == ($b + "[bot]")) and (.body | test("<!-- deploys-approve: "))
                   and ($at == "" or .created_at <= $at))) | last
               | if . == null then "" elif .created_at != .updated_at then "EDITED" else (.body | capture("<!-- deploys-approve: (?<l>[^>]*) -->").l) end')"
+            # The branch heads the digest showed, from the same comment (a digest before this had none: no check).
+            heads="$(printf '%s\n' "$comments" | jq -rs --arg bot "$DIGEST_BOT" --arg at "${LABELED_AT:-}" '
+              ($bot | sub("\\[bot\\]$"; "")) as $b
+              | add // [] | map(select((.user.login == $b or .user.login == ($b + "[bot]")) and (.body | test("<!-- deploys-approve: "))
+                  and ($at == "" or .created_at <= $at))) | last | (.body // "") | (capture("<!-- deploys-approve-heads: (?<l>[A-Za-z0-9._:=,-]*) -->").l? // "")')"
+            echo "heads=$heads" >> "$GITHUB_OUTPUT"
             [ "$list" != EDITED ] || no "The digest's list was edited after it was posted. Nothing is deployed; run the digest again."
           else
             list="$INPUT"
@@ -135,6 +142,7 @@ jobs:
         id: keep
         env:
           PROJECTS: ${{ steps.approved.outputs.projects }}
+          HEADS: ${{ steps.approved.outputs.heads }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           GH_TOKEN: ${{ github.token }}
@@ -158,6 +166,18 @@ jobs:
           [ -z "$bad" ] || echo "::warning::Not found on that platform, so not deployed: $bad"
           want="$(echo "$list" | jq -c --argjson req "$req" '[ $req[] | if contains(":") then (split(":") as [$p, $n]
               | if ([$list[] | select(.name == $n and .platform == $p)] | length) > 0 then $n else empty end) else . end ] | unique' --argjson list "$list")"
+          # The label approved the commits the digest listed. A branch that moved since holds commits nobody saw: left out.
+          if [ -n "${HEADS:-}" ]; then
+            now="$("$DEPLOYS" changed --json </dev/null)"
+            moved="$(echo "$now" | jq -c --arg heads "$HEADS" '
+              ($heads | split(",") | map(select(contains("=")) | split("=") | {key:(.[0] | sub("^[a-z0-9]+:"; "")), full:.[0], sha:.[1]})) as $h
+              | [ .[] | . as $p | $h[] | select(.key == $p.name and (.full == $p.name or .full == "\($p.platform):\($p.name)"))
+                  | select(($p.headSha // "") as $now | .sha as $was | ($now != "" and (($now | startswith($was)) or ($was | startswith($now)))) | not) | $p.name ] | unique')"
+            if [ "$moved" != "[]" ]; then
+              echo "::warning::The branch moved after the digest, so not deployed: $(jq -r 'join(", ")' <<<"$moved"). Run the digest again to approve the new commits."
+              want="$(jq -nc --argjson w "$want" --argjson m "$moved" '$w - $m')"
+            fi
+          fi
           ign="$DEPLOYS_CONFIG/ignored.json"; [ -f "$ign" ] || echo '[]' > "$ign"
           jq --argjson all "$all" --argjson want "$want" '. + ($all - $want) | unique' "$ign" > "$ign.t" && mv "$ign.t" "$ign"
           missing="$(jq -nr --argjson all "$all" --argjson want "$want" '$want - $all | join(", ")')"
