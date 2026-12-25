@@ -1851,7 +1851,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort.
 - [x] Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (Status: PR; Render neu, Firebase war schon da; Koyeb und Northflank verworfen: ihre API kennt keine Vorschau je Pull Request) [dc-task:2987841378]
 - Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh.
-- Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert.
+- [x] Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (Status: PR; Northflank über `GET /v1/auth`; Koyeb verworfen: die API sagt nicht, welche Zugangsdaten der benutzte Token sind) [dc-task:0414822398]
 - Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`).
 - GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket]
 - Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten.

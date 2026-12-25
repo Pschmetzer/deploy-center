@@ -123,6 +123,10 @@ expect "logs: an odd build id is refused" "$( (northflank_logs demo/alpha 10 'x;
 
 doc="$(northflank_doctor)"
 expect "doctor: key works and the count" "$(echo "$doc" | jq -c '[.key, .keyOk, .projects, .expiresAt, .rateLimit]')" '["env",true,2,null,null]'
+expect "doctor: the token's expiry from /v1/auth, Unix seconds" \
+  "$( northflank_call() { case "$2" in /auth) echo '{"data":{"expiresAt":"2027-01-02T00:00:00.000Z"}}' ;; *) echo '{"data":{"projects":[{"id":"demo"}]}}' ;; esac; }; northflank_doctor | jq -c '[.keyOk, .expiresAt]')" '[true,1798848000]'
+expect "doctor: an expiry that cannot be read leaves the key working" \
+  "$( northflank_call() { case "$2" in /auth) return 1 ;; *) echo '{"data":{"projects":[]}}' ;; esac; }; northflank_doctor | jq -c '[.keyOk, .expiresAt]')" '[true,null]'
 expect "doctor: a refused key is reported" "$(CURLSTUB=401 northflank_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 
 # The token stays out of curl's environment (and jq's).
