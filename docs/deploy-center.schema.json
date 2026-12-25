@@ -29,12 +29,12 @@
     },
     "approverGroups": {
       "type": "object",
-      "description": "Groups of people for approvalsFromGroups: a name and the GitHub logins in it, such as {\"dev\": [\"dev-one\"], \"ops\": [\"ops-one\"]}. Read from the team's file only; overrides.json cannot bring its own.",
+      "description": "Groups of people for approvalsFromGroups: a name and the GitHub logins or teams (@org/slug) in it, such as {\"dev\": [\"dev-one\", \"@example/dev\"], \"ops\": [\"ops-one\"]}. Team members are read from GitHub (kept an hour). Read from the team's file only; overrides.json cannot bring its own.",
       "additionalProperties": {
         "type": "array",
         "items": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9-]+$"
+          "pattern": "^([A-Za-z0-9-]+|@[A-Za-z0-9-]+/[A-Za-z0-9_-]+)$"
         }
       }
     },
@@ -151,12 +151,12 @@
     },
     "observers": {
       "type": "array",
-      "description": "GitHub logins that may look but not deploy. Joined across all files and this Mac's overrides; a Mac cannot take a name off.",
+      "description": "GitHub logins or teams (@org/slug, members read from GitHub and kept an hour; not readable counts as observer) that may look but not deploy. Joined across all files and this Mac's overrides; a Mac cannot take a name off.",
       "items": {
         "oneOf": [
           {
             "type": "string",
-            "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+            "pattern": "^([A-Za-z0-9](?:[A-Za-z0-9-]{0,38})|@[A-Za-z0-9-]+/[A-Za-z0-9_-]+)$"
           },
           {
             "type": "object",
@@ -167,7 +167,7 @@
             "properties": {
               "login": {
                 "type": "string",
-                "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+                "pattern": "^([A-Za-z0-9](?:[A-Za-z0-9-]{0,38})|@[A-Za-z0-9-]+/[A-Za-z0-9_-]+)$"
               },
               "until": {
                 "type": "string",

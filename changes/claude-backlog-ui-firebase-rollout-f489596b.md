@@ -3,3 +3,4 @@
 - Firebase: when there is no newer version than the live one, the Mac app no longer offers Deploy. Rollback stays.
 - Vercel Rolling Releases now show in the Mac app, `deploys status` and `deploys is-live`, for example "Rollout 10 %, stage 1/3".
 - `deploys mac awake status` and `off` now also see and end the Mac app's keep-awake.
+- Team file: observers and approver groups may now name GitHub teams (@org/team), in the CLI and the iPhone app. A team that cannot be read stays closed.

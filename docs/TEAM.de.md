@@ -316,7 +316,10 @@ Eines davon macht einen Mac (oder einen CI-Job) zum Beobachter:
 - die Umgebungsvariable `DEPLOYS_READONLY=1`,
 - die Datei `~/.config/deploys/readonly` (`deploys readonly on` / `off`; der Schalter der App unter
   **Einstellungen → Team** macht dasselbe),
-- dein GitHub-Login steht in `observers` in einer gemeinsamen Datei.
+- dein GitHub-Login oder ein Team, in dem du bist (`@org/team`), steht in `observers` in einer gemeinsamen Datei.
+
+Die Mitglieder eines Teams werden von GitHub gelesen (`gh` braucht `read:org`) und eine Stunde behalten. Ist ein Team
+in `observers` nicht lesbar, weiß niemand, wer darin ist: Dieser Mac ist dann Beobachter.
 
 Ein Beobachter darf jeden Befehl nutzen, der nur liest. Befehle, die etwas bei Vercel,
 Render oder GitHub ändern, stoppen, bevor sie irgendetwas aufrufen:
@@ -427,8 +430,10 @@ braucht eine Freigabe, also braucht es auch mindestens so viele Freigaben:
 Vier Freigaben aus `dev` werden trotzdem abgelehnt: „Groups (approvalsFromGroups): approvals from 2 different groups
 of approverGroups count; found 1 (dev). Still open: ops.“ Eine Freigabe von jemandem ohne Gruppe zählt für
 `approvals`, nicht für eine Gruppe. Eine Person gehört nur zu einer Gruppe: ein Login in zwei Gruppen (der beide allein
-abdecken würde) ist ein Fehler in der Datei. Logins passen unabhängig von Groß- und Kleinschreibung; ein GitHub-Team
-(`@org/team`) wird hier nicht gelesen. `overrides.json` auf deinem Mac kann `approvalsFromGroups` erhöhen, nie senken,
+abdecken würde) ist ein Fehler in der Datei. Logins passen unabhängig von Groß- und Kleinschreibung. Eine Gruppe darf
+auch ein GitHub-Team nennen (`@org/team`): Seine Mitglieder werden von GitHub gelesen und eine Stunde behalten. Wen
+Teams in zwei Gruppen bringen, der deckt nur eine davon ab. Ist ein Team nicht lesbar, bleibt das Deploy zu (`--force`
+zählt das Team dann als leer). `overrides.json` auf deinem Mac kann `approvalsFromGroups` erhöhen, nie senken,
 und keine eigenen Gruppen mitbringen. Eine Datei, die mehr Gruppen verlangt, als sie nennt, ist nie erfüllbar: das
 Deploy bleibt zu, bis die Datei behoben ist, und `--force` kommt an einer kaputten Datei nicht vorbei. Sonst geht
 `--force "Grund"` über eine fehlende Gruppe hinweg; das Team-Journal nennt die Gruppen,

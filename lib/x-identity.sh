@@ -96,6 +96,32 @@ identity_teams() {
   echo null
 }
 
+# team_members <@org/slug>: the logins of a GitHub team (child teams included) as a lowercased JSON list, kept an hour,
+# for "observers" and "approverGroups". Fails when gh cannot read them: the caller stays closed, an older list never counts.
+team_members() {
+  local t="$1" f m
+  [[ "$t" =~ ^@[A-Za-z0-9-]+/[A-Za-z0-9_-]+$ ]] || return 1
+  t="$(printf '%s' "${t#@}" | tr '[:upper:]' '[:lower:]')"
+  f="${TEAM_CACHE:-$CONFIG_DIR/team-cache}/members-$(printf '%s' "$t" | tr '/' '.')"
+  if [ -s "$f" ] && [ $(( $(date +%s) - $(mtime "$f" 2>/dev/null || echo 0) )) -lt 3600 ]; then cat "$f"; return 0; fi
+  [ -z "${DEPLOYS_NO_GITHUB:-}" ] && command -v gh >/dev/null 2>&1 || return 1
+  m="$(gh api --paginate "orgs/${t%/*}/teams/${t#*/}/members?per_page=100" --jq '.[].login' 2>/dev/null)" || return 1
+  m="$(printf '%s' "$m" | jq -Rsc 'split("\n") | map(select(. != "") | ascii_downcase)')" || return 1
+  mkdir -p "$(dirname "$f")" 2>/dev/null && printf '%s\n' "$m" > "$f" 2>/dev/null
+  echo "$m"
+}
+
+# team_members_map: team names on stdin, one a line → {"@org/slug": [logins], or null when not readable}.
+team_members_map() {
+  local t m out='{}'
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    m="$(team_members "$t")" || m=null
+    out="$(jq -c --arg t "$t" --argjson m "$m" '.[$t | ascii_downcase] = $m' <<< "$out")"
+  done
+  echo "$out"
+}
+
 # identity_answer <file JSON> <login> <teams JSON or null>: {login, displayName, teams, role, source, phone, breakGlass, projects}. Pure.
 identity_answer() {
   jq -nc --argjson file "$1" --arg login "$2" --argjson teams "$3" "$IDENTITY_ROLE_JQ"'
@@ -104,7 +130,10 @@ identity_answer() {
        teams:$teams, role:$e.role, source:$e.source,
        teamsUnreadable:($teams == null and (($file.roles // {}) | length) > 0),
        phone:phone_ok($file; $login), breakGlass:break_glass($file; $e.role; $teams),
-       projects:(($file.projects // {}) | keys | map({name:., role:(if ([($file.observers // [])[] | if type == "object" then .login else . end | ascii_downcase] | index($login | ascii_downcase)) != null then "viewer" else $e.role end)}))}'
+       projects:(([($file.observers // [])[] | if type == "object" then .login else . end | ascii_downcase]) as $o
+         # A team in "observers": the login is in it, or its teams are not known (closed).
+         | (($o | index($login | ascii_downcase)) != null or any($o[] | select(startswith("@")); . as $t | $teams == null or ([$teams[] | ascii_downcase] | index($t)) != null)) as $obs
+         | ($file.projects // {}) | keys | map({name:., role:(if $obs then "viewer" else $e.role end)}))}'
 }
 
 identity_whoami() {

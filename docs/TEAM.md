@@ -310,7 +310,10 @@ Any one of these makes a Mac (or a CI job) an observer:
 - the environment variable `DEPLOYS_READONLY=1`,
 - the file `~/.config/deploys/readonly` (`deploys readonly on` / `off`; the app's switch in
   **Settings → Team** does the same),
-- your GitHub login is in `observers` in a shared file.
+- your GitHub login, or a team you are in (`@org/team`), is in `observers` in a shared file.
+
+Team members are read from GitHub (`gh` needs `read:org`) and kept for one hour. When a team in `observers` cannot be
+read, nobody can tell who is in it: this Mac is then an observer.
 
 An observer can use every command that only reads. Commands that change something on Vercel,
 Render or GitHub stop before they call anything:
@@ -421,7 +424,9 @@ needs one approval, so it also needs at least that many approvals:
 Four approvals from `dev` are still refused: "Groups (approvalsFromGroups): approvals from 2 different groups of
 approverGroups count; found 1 (dev). Still open: ops." An approval from someone in no group counts towards
 `approvals`, not towards a group. A person belongs to one group only: a login in two groups (which would cover both
-alone) is an error in the file. Logins match in any case; a GitHub team (`@org/team`) is not read here.
+alone) is an error in the file. Logins match in any case. A group may also name a GitHub team (`@org/team`): its
+members are read from GitHub and kept for one hour. Someone whom teams put in two groups covers only one of them. When a
+team cannot be read, the deploy stays shut (`--force` then counts the team as empty).
 `overrides.json` on your Mac can raise `approvalsFromGroups`, never lower it, and cannot bring its own groups. A file
 that asks for more groups than it names can never be met: the deploy stays shut until the file is fixed, and
 `--force` does not get past a broken file. Otherwise `--force "reason"` goes past a missing group; the team journal names the groups that approved. `deploys team ask --json` has
