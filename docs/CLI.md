@@ -521,6 +521,7 @@ deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # lock the published deploy (later builds do not go live) or unlock it; without --yes it only says what it would do
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
+# An https hook is sent only to the public address its name had when checked, also through a proxy (it is asked for that address, not the name). A proxy that only takes names: add the hook with --allow-private, which turns the address check off.
 ```
 
 ## Team ([TEAM.md](TEAM.md))
