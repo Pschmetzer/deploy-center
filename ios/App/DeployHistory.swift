@@ -274,6 +274,11 @@ struct DeployHistoryView: View {
                     if let blocked { Text(blocked) }
                 }
                 if let s = r.sha { Button(L("Copy commit", "Commit kopieren"), systemImage: "doc.on.doc") { Clip.copy(s) } }
+                // The address holds the project's name: not while names are hidden.
+                if !NameMask.on, let a = r.inspector, let u = URL(string: a), u.scheme == "https" {
+                    Link(destination: u) { Label(L("Open in Vercel", "In Vercel öffnen"), systemImage: "safari") }
+                    Button(L("Copy deploy URL", "Deploy-URL kopieren"), systemImage: "link") { Clip.copy(a) }
+                }
                 if let u = DetailCommits.commitURL(repo: project.foreignRepo ? nil : project.repo, sha: r.sha) {
                     Link(destination: u) { Label(L("Open commit on GitHub", "Commit auf GitHub öffnen"), systemImage: "arrow.up.right.square") }
                 }

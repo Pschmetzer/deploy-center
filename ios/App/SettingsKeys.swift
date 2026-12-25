@@ -194,6 +194,12 @@ extension SettingsView {
                 // The warning leads somewhere (IDEEN-74 ui 1080).
                 if let u = SettingsLogic.tokenPage("GitHub") { external(L("Create a read-only token …", "Nur-Lese-Token erstellen …"), u).font(.footnote) }
             }
+            // A fine-grained token sends no scopes: no warning above does not mean it only reads.
+            if KeyPolicy.kind(of: store.token(.github) ?? "") == .githubFineGrained {
+                Text(L("GitHub does not say what a fine-grained token may do. Check on GitHub that it only reads.",
+                       "GitHub sagt nicht, was ein fein granulares Token darf. Prüfe auf GitHub, dass es nur liest."))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Button { testRun += 1 } label: {
                 // A label with the spinner as its icon wraps cleanly at the largest text sizes (IDEEN-74 ui 1215).
                 Label {

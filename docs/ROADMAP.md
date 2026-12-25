@@ -2145,105 +2145,105 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - PhoneStore.swift – `Background.readLast()`/`writeLast` (JSON aller Projekte, Datei, xattr) laufen bei jedem Laden synchron auf dem MainActor.
 - PhoneStore.swift – `writeSnapshot` (Encode, alte Datei lesen, atomar schreiben, xattr) auf dem Main Thread, auch in `simulate` (:808).
 - PhoneStore.swift – `reload()` wartet auf ein laufendes Laden mit einer 200-ms-Schleife.
-- RecentDeploysView.swift – Die Verläufe der 8 Projekte werden nacheinander gelesen (`await` in `for`).
+- ✅ (schon vorhanden: liest parallel) RecentDeploysView.swift – Die Verläufe der 8 Projekte werden nacheinander gelesen (`await` in `for`).
 - Views.swift + PhoneStore.swift – Bei jedem `.active` leert `forgetKeptTokens()` den Cache; der nächste `body` liest bis zu vier Keychain-Items synchron auf dem Main …
-- PhoneStore.swift – `teamCache = nil` bei jedem `loadVercel`: ein zusätzlicher `/v2/teams`-Aufruf bei jedem Laden, auch im 22-s-Hintergrundbudget.
+- ✅ (schon vorhanden: Teams werden je Token gemerkt) PhoneStore.swift – `teamCache = nil` bei jedem `loadVercel`: ein zusätzlicher `/v2/teams`-Aufruf bei jedem Laden, auch im 22-s-Hintergrundbudget.
 - PhoneStore.swift – Jedes Deploy-Ende und jede Render-Aktion liest ALLE Projekte neu (bis ~100 Aufrufe).
-- PhoneStore.swift – `follow` wartet vor dem ersten Poll auf `history(...)` (bei Vercel zwei Aufrufe); mit `async let` parallel starten.
-- Clients.swift – `Vercel.history` ruft `productionId` und die Liste nacheinander; `async let`.
+- ✅ (Verlauf wird neben dem ersten Warten gelesen) PhoneStore.swift – `follow` wartet vor dem ersten Poll auf `history(...)` (bei Vercel zwei Aufrufe); mit `async let` parallel starten.
+- ✅ (`async let`) Clients.swift – `Vercel.history` ruft `productionId` und die Liste nacheinander; `async let`.
 - PhoneStore.swift – `deployMany` startet alle Builds gleichzeitig als lose `Task`s: Vercel/Render-Parallelitätslimits und 429 treffen die letzten.
-- LiveDeploy.swift – Jedes `update`/`end` ist ein loser `Task`; die Reihenfolge ist nicht garantiert.
-- PhoneStore.swift – Der `NWPath` wird nur auf `satisfied` ausgewertet, `isConstrained` (Datensparmodus) und `isExpensive` nicht.
-- DeployCenterApp.swift – `earliestBeginDate` ist immer +20 min.
-- PhoneStore.swift – Offline während `follow` läuft die Schleife mit Fehlern weiter (alle 6-30 s ein Netzversuch).
-- Clients.swift – Pfadsegmente aus API-Antworten (`repo`, `sha`, Projekt-IDs) gehen unkodiert in URLs.
-- Clients.swift – Kein `URLSessionTaskDelegate`: Weiterleitungen werden ungeprüft gefolgt.
+- ✅ (Updates laufen nacheinander) LiveDeploy.swift – Jedes `update`/`end` ist ein loser `Task`; die Reihenfolge ist nicht garantiert.
+- ✅ (schon vorhanden: `NetGuard.backgroundAllowed`) PhoneStore.swift – Der `NWPath` wird nur auf `satisfied` ausgewertet, `isConstrained` (Datensparmodus) und `isExpensive` nicht.
+- ✅ (schon vorhanden: `RefreshPlan.delay`) DeployCenterApp.swift – `earliestBeginDate` ist immer +20 min.
+- ✅ (offline wird nicht gefragt) PhoneStore.swift – Offline während `follow` läuft die Schleife mit Fehlern weiter (alle 6-30 s ein Netzversuch).
+- ✅ (`HTTP.safePath`: kein „..“ und „#“ in Pfaden) Clients.swift – Pfadsegmente aus API-Antworten (`repo`, `sha`, Projekt-IDs) gehen unkodiert in URLs.
+- ✅ (schon vorhanden: `RedirectGuard`) Clients.swift – Kein `URLSessionTaskDelegate`: Weiterleitungen werden ungeprüft gefolgt.
 - Info.plist – Kein `NSAppTransportSecurity`/`NSPinnedDomains`.
-- PhoneStore.swift – `evaluatedPolicyDomainState` wird nie gespeichert.
+- ✅ (schon vorhanden: `BiometryState`) PhoneStore.swift – `evaluatedPolicyDomainState` wird nie gespeichert.
 - Views.swift – `deploycenter://deploy?key=` öffnet die Bestätigung aus jedem Link (Webseite, Nachricht); die Herkunft wird nicht geprüft.
-- SettingsView.swift + Clients.swift – Fein granulare GitHub-Token senden kein `X-OAuth-Scopes`, es gibt also gar keine Schreib-Warnung.
-- Keychain.swift – Tokens liegen mit `AfterFirstUnlock`, also auch bei gesperrtem Gerät lesbar.
-- LogMask.swift – Neuere Vercel-Präfixe `vcp_`/`vci_`/`vca_`/`vcr_` fehlen in der Regel (und in `af_mask`, mit dem die Fixture verglichen wird); #657 nennt nur den …
-- DeployWidget.swift – Die erweiterte Dynamic Island zeigt keinen Fortschritt (nur der Sperrbildschirm, :784-787).
-- SettingsView.swift – `guarded` lässt den Schalter beim Ausschalten bis zum Face ID unverändert; bei Abbruch springt er ohne Ansage zurück.
+- ✅ (Hinweis bei fein granularem Token) SettingsView.swift + Clients.swift – Fein granulare GitHub-Token senden kein `X-OAuth-Scopes`, es gibt also gar keine Schreib-Warnung.
+- ✅ (schon vorhanden: „Strenger Schutz“ = nur entsperrt) Keychain.swift – Tokens liegen mit `AfterFirstUnlock`, also auch bei gesperrtem Gerät lesbar.
+- ✅ (schon vorhanden in beiden Regeln) LogMask.swift – Neuere Vercel-Präfixe `vcp_`/`vci_`/`vca_`/`vcr_` fehlen in der Regel (und in `af_mask`, mit dem die Fixture verglichen wird); #657 nennt nur den …
+- ✅ (Balken auch in der erweiterten Island) DeployWidget.swift – Die erweiterte Dynamic Island zeigt keinen Fortschritt (nur der Sperrbildschirm, :784-787).
+- ✅ (Meldung, wenn der Schutz an bleibt) SettingsView.swift – `guarded` lässt den Schalter beim Ausschalten bis zum Face ID unverändert; bei Abbruch springt er ohne Ansage zurück.
 - Assets.xcassets/AccentColor.colorset/Contents.json – Die Akzentfarbe ist leer (System-Blau) ohne Variante für "Kontrast erhöhen"; eine definierte Farbe mit …
-- RecentDeploysView.swift – Die Zeilen der Zeitleiste sind nicht antippbar.
-- RecentDeploysView.swift + DeployTimeline.swift – Zeitraum (7 Tage), Menge (60) und Projekte (8) sind fest; Filter "nur fehlgeschlagen", Plattform und Projekt fehlen.
-- Views.swift (widgets) – Es gibt kein `deploycenter://log?key=`.
+- ✅ (schon vorhanden: Log und Verlauf je Zeile) RecentDeploysView.swift – Die Zeilen der Zeitleiste sind nicht antippbar.
+- ✅ (schon vorhanden: Zeitraum, Status- und Plattformfilter) RecentDeploysView.swift + DeployTimeline.swift – Zeitraum (7 Tage), Menge (60) und Projekte (8) sind fest; Filter "nur fehlgeschlagen", Plattform und Projekt fehlen.
+- ✅ (Link öffnet das Log, erst entsperrt) Views.swift (widgets) – Es gibt kein `deploycenter://log?key=`.
 - DeployCenterApp.swift, Notes.swift – Beide Anfragen fordern `.alert/.sound/.badge` hart.
-- SettingsView.swift – Es gibt keine "Testmitteilung senden".
-- PhoneStore.swift – Der Text der Mitteilung ist nur "X wartet": Commits, PRs und Alter ("3 Commits, 2 PRs, seit 2 Tagen") stehen in `projects`, fehlen aber im Text. (#544 …
-- ProjectRow.swift – Die Bestätigung nennt Commits und Kosten, aber nicht die übliche Dauer ("dauert meist 3 Min"), obwohl `BuildTime.typical` (Clients.swift) schon da ist …
+- ✅ (schon vorhanden) SettingsView.swift – Es gibt keine "Testmitteilung senden".
+- ✅ (`WaitingDetail`: Commits, PRs, Alter) PhoneStore.swift – Der Text der Mitteilung ist nur "X wartet": Commits, PRs und Alter ("3 Commits, 2 PRs, seit 2 Tagen") stehen in `projects`, fehlen aber im Text. (#544 …
+- ✅ (schon vorhanden: `DeployPlan.usualTime` in der Frage) ProjectRow.swift – Die Bestätigung nennt Commits und Kosten, aber nicht die übliche Dauer ("dauert meist 3 Min"), obwohl `BuildTime.typical` (Clients.swift) schon da ist …
 - PhoneStore.swift – Entsperren (:175) und gleich danach Deploy fragen zweimal nach Face ID.
 - Project.swift – `Group` kennt nur Attention/Waiting/Live: pausierte Render-Dienste und GitLab-Projekte ("nicht geprüft") stehen unter "Aktuell" und wirken gesund.
 - Views.swift – Auf breiten iPads öffnen Build-Log und Verlauf per Push in der Detailspalte.
-- ProjectList.swift – Die Suche trifft Name, Repo, Domain, Plattform; Commit-Titel (`headMsg`, `liveMsg`, `pendingTitles`) und SHA nicht. "In welchem Projekt steckt …
-- QuickActions (DeployCenterApp.swift) – Nur "Projekt öffnen" und "Aktualisieren".
-- RecentDeploysView.swift – Die Zeitleiste lässt sich nicht teilen.
-- widgets/DeployWidget.swift – Die Control-Widgets sind nicht konfigurierbar.
-- Clients.swift/PhoneStore.swift – Die App warnt vor Auto-Deploy (ProjectList.swift), kann es aber nicht abschalten. [Rest offen]
-- LiveDeploy.swift – Am Ende nur `end(...)`, keine `AlertConfiguration`.
-- FailureHint.swift – `topics` sind die Meldungen der Mac-App (Vercel-CLI, `gh auth`, Deploy-Fenster, Anthropic-Schlüssel) und kommen in einem Build-Log nie vor.
-- DeployHistory.swift + Clients.swift – `DeployRecord` kennt keinen Auslöser.
-- Clients.swift – "In Vercel öffnen" je Deploy der Historie über `inspectorUrl` und "Deploy-URL kopieren" fehlen.
-- Project.swift + Clients.swift – `dashboardURL` gibt es nur für Render ("Vercels Adresse braucht den Team-Slug"), `resolveTeam` liest die Teams aber schon: `slug` …
-- Clients.swift – Vercel-Preview-Deploys sind unsichtbar (`target=production` überall).
-- ProjectDetail.swift (neuer Abschnitt) – Aus den gecachten Historien (`HistoryCache`) "Diese Woche: 14 Builds ≈ 46 Min." je Projekt, mit Hinweis auf Auto-Deploy.
+- ✅ (Commit-Titel und SHA, nicht bei verborgenen Namen) ProjectList.swift – Die Suche trifft Name, Repo, Domain, Plattform; Commit-Titel (`headMsg`, `liveMsg`, `pendingTitles`) und SHA nicht. "In welchem Projekt steckt …
+- ✅ (schon vorhanden: auch Ansehen, Zuletzt, Suchen) QuickActions (DeployCenterApp.swift) – Nur "Projekt öffnen" und "Aktualisieren".
+- ✅ (schon vorhanden: „Als Text teilen“) RecentDeploysView.swift – Die Zeitleiste lässt sich nicht teilen.
+- ✅ (schon vorhanden: konfigurierbares Control) widgets/DeployWidget.swift – Die Control-Widgets sind nicht konfigurierbar.
+- ✅ (schon vorhanden: `PhoneStoreAutoDeploy`) Clients.swift/PhoneStore.swift – Die App warnt vor Auto-Deploy (ProjectList.swift), kann es aber nicht abschalten. [Rest offen]
+- ✅ (schon vorhanden: `AlertConfiguration`) LiveDeploy.swift – Am Ende nur `end(...)`, keine `AlertConfiguration`.
+- ✅ (schon vorhanden: Muster für Build-Logs) FailureHint.swift – `topics` sind die Meldungen der Mac-App (Vercel-CLI, `gh auth`, Deploy-Fenster, Anthropic-Schlüssel) und kommen in einem Build-Log nie vor.
+- ✅ (schon vorhanden: `creator`) DeployHistory.swift + Clients.swift – `DeployRecord` kennt keinen Auslöser.
+- ✅ (Menü je Deploy: öffnen, Adresse kopieren) Clients.swift – "In Vercel öffnen" je Deploy der Historie über `inspectorUrl` und "Deploy-URL kopieren" fehlen.
+- ✅ (schon vorhanden: `vercelDashboard`) Project.swift + Clients.swift – `dashboardURL` gibt es nur für Render ("Vercels Adresse braucht den Team-Slug"), `resolveTeam` liest die Teams aber schon: `slug` …
+- ✅ (schon vorhanden: `Vercel.previews`) Clients.swift – Vercel-Preview-Deploys sind unsichtbar (`target=production` überall).
+- ✅ (schon vorhanden: Build-Minuten beim Auto-Deploy) ProjectDetail.swift (neuer Abschnitt) – Aus den gecachten Historien (`HistoryCache`) "Diese Woche: 14 Builds ≈ 46 Min." je Projekt, mit Hinweis auf Auto-Deploy.
 - Notes.swift (Kategorie `waiting`) – Eine lokale Erinnerung "Um 18:00 ans Deployen erinnern" (`UNCalendarNotificationTrigger`, Aktion "Mit Face ID deployen") ersetzt den …
-- DeployCenterApp.swift – Die "live"-Mitteilung (PhoneStore.swift) hat keine Aktion "Seite öffnen" (Domain per `.foreground`-Aktion).
+- ✅ (Aktion „Seite öffnen“) DeployCenterApp.swift – Die "live"-Mitteilung (PhoneStore.swift) hat keine Aktion "Seite öffnen" (Domain per `.foreground`-Aktion).
 - Intents.swift (neu) – `FailureExplainIntent` "Warum ist X fehlgeschlagen?": liest die erste Fehlerzeile und spricht `FailureHint`.
 - PhoneStore.swift – Die Zustandsmaschine von `follow` (ready, STAGED, deactivated, eigener und fremder Abbruch, 401, 404 in den ersten 15 s) steckt in der UIKit-Klasse …
-- Clients.swift – Keine Fixture für Paginierung (`until`, `cursor`), die 1000er-Grenze samt Hinweis und den `latestDeployments`-Rückfall.
-- Clients.swift – `Vercel.resolveTeam` mit 0, 1 und mehr als 1 Teams; `PhoneStore.vercelTeam` ist daran gekoppelt (#405 ✅ ohne Test).
+- ✅ (Test für Seiten, 1000er-Grenze, Rückfall) Clients.swift – Keine Fixture für Paginierung (`until`, `cursor`), die 1000er-Grenze samt Hinweis und den `latestDeployments`-Rückfall.
+- ✅ (Test in main.swift) Clients.swift – `Vercel.resolveTeam` mit 0, 1 und mehr als 1 Teams; `PhoneStore.vercelTeam` ist daran gekoppelt (#405 ✅ ohne Test).
 - widgets/DeployWidget.swift – Ein Test, der für `spoken(w)` jede im Layout sichtbare Zahl (Ersparnis, Gebaut, Fehler) im gesprochenen Satz verlangt, hätte Punkt 46 …
-- ios/Tests – Eine Kontrast-Prüfung rechnet das WCAG-Verhältnis der Farbkonstanten (`warningText` 0.62/0.30/0 auf Weiß/Schwarz) und hält die behaupteten 4,5:1.
-- DeployCenterApp.swift – Das Hintergrund-Rennen (Budget gegen `reload`) ist nur in `run()` verdrahtet; `withBudget(_:body:)` auslagern und mit künstlich langsamer Sitzung …
+- ✅ (schon vorhanden: Kontrast in main.swift) ios/Tests – Eine Kontrast-Prüfung rechnet das WCAG-Verhältnis der Farbkonstanten (`warningText` 0.62/0.30/0 auf Weiß/Schwarz) und hält die behaupteten 4,5:1.
+- ✅ (`withBudget` mit Test) DeployCenterApp.swift – Das Hintergrund-Rennen (Budget gegen `reload`) ist nur in `run()` verdrahtet; `withBudget(_:body:)` auslagern und mit künstlich langsamer Sitzung …
 - PhoneStore.swift – Acht `switch p.provider` mit je einem Vercel- und Render-Aufruf.
 - PhoneStore.swift – `running`, `deployIds`, `userCanceled` sind drei Dictionaries nach Projektschlüssel mit verstreuten `defer`-Aufräumzeilen (:514,550,561,602,632).
 - SettingsView.swift, PhoneStore.swift, Notes.swift – Die UserDefaults-Schlüssel ("notify", "lockOnOpen", "biometricsOnly", "noSpotlight", "demo") stehen als Literale an …
-- FailureHint.swift, PhoneStoreInfo.swift – Die GitHub-URL des Repos steht zweimal im Code (Docs-Basis, Issue-Vorlage); ein Umzug lässt Links in ausgelieferten Versionen …
+- ✅ (`ProjectRepo.url`) FailureHint.swift, PhoneStoreInfo.swift – Die GitHub-URL des Repos steht zweimal im Code (Docs-Basis, Issue-Vorlage); ein Umzug lässt Links in ausgelieferten Versionen …
 - PhoneStore.swift (896 Zeilen) – Schlüssel, Sperre, Laden, Deploy-Fluss, Mitteilungen, Snapshot und Badge in einer `@MainActor`-Klasse, die `ios/test.sh` wegen UIKit …
 - ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json – Nur ein 1024-px-Bild: keine Dunkel- und Getönt-Varianten (iOS 18).
-- ios/App/Clients.swift — offene PRs werden ohne Basis-Branch gezählt, auch PRs gegen andere Branches
-- ios/App/Clients.swift — compare liefert höchstens 250 Commits, die ältesten zuerst; suffix(20) zeigt dann nicht die neuesten, obwohl die Ansicht "Newest first" sagt
-- ios/App/Clients.swift — PR-Nummer wird aus dem ersten "(#n)" der ganzen Commit-Nachricht gelesen, auch Issue-Verweise zählen
-- ios/App/Clients.swift — laufende Builds werden nur unter den neuesten 100 Deployments gesucht (Verdacht)
+- ✅ (schon vorhanden: `base=`) ios/App/Clients.swift — offene PRs werden ohne Basis-Branch gezählt, auch PRs gegen andere Branches
+- ✅ (schon vorhanden: liest die neuesten Seiten) ios/App/Clients.swift — compare liefert höchstens 250 Commits, die ältesten zuerst; suffix(20) zeigt dann nicht die neuesten, obwohl die Ansicht "Newest first" sagt
+- ✅ (schon vorhanden: nur die Betreffzeile) ios/App/Clients.swift — PR-Nummer wird aus dem ersten "(#n)" der ganzen Commit-Nachricht gelesen, auch Issue-Verweise zählen
+- ✅ (schon vorhanden: zweite Abfrage nach Status) ios/App/Clients.swift — laufende Builds werden nur unter den neuesten 100 Deployments gesucht (Verdacht)
 - ios/App/Clients.swift — "Auto-Deploy an" folgt nur aus der Git-Verbindung; vercel.json oder ein Ignore-Schritt bleiben unbeachtet (Verdacht)
-- ios/App/Views.swift — confirmDeployKey wird gelöscht, bevor feststeht, dass das Projekt geladen ist; der Link "Deploy vorbereiten" geht dann wortlos verloren
-- ios/App/DeployCenterApp.swift — deploycenter://deploy mit unbekanntem Projekt setzt eine leere Auswahl ohne Hinweis
-- ios/App/PhoneStore.swift — Rollback-Läufe werden nicht gemerkt; nach App-Ende fehlt jede Verfolgung und Ergebnis-Mitteilung
-- ios/App/PhoneStore.swift — war die App länger angehalten, läuft die Frist ab und meldet "kein Endzustand" ohne letzte Abfrage
-- ios/App/PhoneStore.swift — beim Vergessen eigener Schlüssel bleibt der Verlaufs-Cache, wenn Mac-Schlüssel bleiben (Verdacht)
-- ios/App/SettingsView.swift — "Testen" prüft die Form der Vercel-Team-ID nicht; Tippfehler zeigen sich erst als leere Liste (Verdacht)
-- ios/App/DeployCenterApp.swift — "Heute stumm" aus der Mitteilung ist in den Einstellungen weder sichtbar noch rückgängig zu machen
-- ios/App/PhoneStore.swift — Mitteilungen lassen sich nicht nach Art (nur Fehler / auch "wartet") oder Projekt einstellen
-- ios/App/ConnectMac.swift — lässt sich die Kameraausgabe nicht hinzufügen, bleibt das Bild schwarz ohne Erklärung
-- ios/App/ProjectList.swift — Suchbereiche haben kein "Wartend"
-- ios/App/Project.swift — "Im Dashboard öffnen" gibt es nur für Render, Vercel-Projekte haben keinen Weg ins Dashboard
-- ios/App/ProjectDetail.swift — Release-Notes der wartenden Commits lassen sich nicht teilen (CLI kann es)
-- ios/App/ProjectList.swift — Projekte lassen sich am iPhone nicht zurückstellen wie mit snooze in CLI, VS Code und Raycast
-- ios/App/Views.swift — Kennzahlen der Übersicht sind nicht antippbar (Verdacht)
-- ios/App/DeployHistory.swift — findet der Log-Filter nichts, bleibt die Fläche leer
-- ios/App/DeployHistory.swift — die Log-Ansicht zeigt nur den Ausschnitt um den Fehler
-- ios/App/RecentDeploysView.swift — System-Rot und -Grün für kleinen Text liegen unter 4,5:1, obwohl Contrast.swift passende Farben hat
-- ios/App/RecentDeploysView.swift — Ladefehler der Verläufe werden verschluckt, die Liste wirkt vollständig
-- ios/App/HealthViews.swift — Ausfallzeilen sind nicht antippbar
-- ios/App/Overlays.swift — die Erfolgsmeldung verschwindet nach 5 s und führt nirgendwohin
-- ios/App/Intents.swift — Siri und Kurzbefehle kennen keine Frage nach Ausfällen oder Fehlschlägen
-- ios/App/ProjectList.swift — iPhone zeigt keinen Speed-/PR-Stand
+- ✅ (schon vorhanden: `openQuestion` lädt erst neu) ios/App/Views.swift — confirmDeployKey wird gelöscht, bevor feststeht, dass das Projekt geladen ist; der Link "Deploy vorbereiten" geht dann wortlos verloren
+- ✅ (schon vorhanden: „Projekt nicht gefunden“) ios/App/DeployCenterApp.swift — deploycenter://deploy mit unbekanntem Projekt setzt eine leere Auswahl ohne Hinweis
+- ✅ (schon vorhanden: `FollowedRuns`) ios/App/PhoneStore.swift — Rollback-Läufe werden nicht gemerkt; nach App-Ende fehlt jede Verfolgung und Ergebnis-Mitteilung
+- ✅ (schon vorhanden: letzte Abfrage nach der Frist) ios/App/PhoneStore.swift — war die App länger angehalten, läuft die Frist ab und meldet "kein Endzustand" ohne letzte Abfrage
+- ✅ (schon vorhanden: Cache wird geleert) ios/App/PhoneStore.swift — beim Vergessen eigener Schlüssel bleibt der Verlaufs-Cache, wenn Mac-Schlüssel bleiben (Verdacht)
+- ✅ (schon vorhanden: `TokenShape.teamProblem`) ios/App/SettingsView.swift — "Testen" prüft die Form der Vercel-Team-ID nicht; Tippfehler zeigen sich erst als leere Liste (Verdacht)
+- ✅ (schon vorhanden: „Stumm bis“ mit Aufheben) ios/App/DeployCenterApp.swift — "Heute stumm" aus der Mitteilung ist in den Einstellungen weder sichtbar noch rückgängig zu machen
+- ✅ (schon vorhanden: „Nur Fehler“, je Projekt stumm) ios/App/PhoneStore.swift — Mitteilungen lassen sich nicht nach Art (nur Fehler / auch "wartet") oder Projekt einstellen
+- ✅ (schon vorhanden: Meldung) ios/App/ConnectMac.swift — lässt sich die Kameraausgabe nicht hinzufügen, bleibt das Bild schwarz ohne Erklärung
+- ✅ (schon vorhanden) ios/App/ProjectList.swift — Suchbereiche haben kein "Wartend"
+- ✅ (schon vorhanden: auch Vercel) ios/App/Project.swift — "Im Dashboard öffnen" gibt es nur für Render, Vercel-Projekte haben keinen Weg ins Dashboard
+- ✅ (schon vorhanden: Teilen als Text/Markdown) ios/App/ProjectDetail.swift — Release-Notes der wartenden Commits lassen sich nicht teilen (CLI kann es)
+- ✅ (schon vorhanden: `Snooze`) ios/App/ProjectList.swift — Projekte lassen sich am iPhone nicht zurückstellen wie mit snooze in CLI, VS Code und Raycast
+- ✅ (schon vorhanden: Karte öffnet die Fehlerliste) ios/App/Views.swift — Kennzahlen der Übersicht sind nicht antippbar (Verdacht)
+- ✅ (schon vorhanden: „Keine Treffer“) ios/App/DeployHistory.swift — findet der Log-Filter nichts, bleibt die Fläche leer
+- ✅ (schon vorhanden: „Ganzes Log“) ios/App/DeployHistory.swift — die Log-Ansicht zeigt nur den Ausschnitt um den Fehler
+- ✅ (schon vorhanden: Kontrastfarben) ios/App/RecentDeploysView.swift — System-Rot und -Grün für kleinen Text liegen unter 4,5:1, obwohl Contrast.swift passende Farben hat
+- ✅ (schon vorhanden: Hinweis mit Projekten) ios/App/RecentDeploysView.swift — Ladefehler der Verläufe werden verschluckt, die Liste wirkt vollständig
+- ✅ (schon vorhanden) ios/App/HealthViews.swift — Ausfallzeilen sind nicht antippbar
+- ✅ (schon vorhanden: Tipp öffnet das Projekt) ios/App/Overlays.swift — die Erfolgsmeldung verschwindet nach 5 s und führt nirgendwohin
+- ✅ (schon vorhanden: `FailuresIntent`) ios/App/Intents.swift — Siri und Kurzbefehle kennen keine Frage nach Ausfällen oder Fehlschlägen
+- ✅ (schon vorhanden: Autopilot-Karte) ios/App/ProjectList.swift — iPhone zeigt keinen Speed-/PR-Stand
 - ios/App/ConnectMac.swift — Speed vom Sofa nicht schaltbar
-- ios/App/ProjectDetail.swift — Risiko nur am Mac
+- ✅ (schon vorhanden: `RiskHint`) ios/App/ProjectDetail.swift — Risiko nur am Mac
 - ios/App/ProjectDetail.swift — Fehler unterwegs nicht behebbar
-- ios/App/DeployTimeline.swift — Kein Tagesüberblick
-- ios/App/FailureHint.swift — Hinweis nicht weitergebbar
-- ios/App/LiveDeploy.swift — Live Activity nur je Deploy
-- ios/App/Intents.swift — Siri kennt kein „was ging heute live“
+- ✅ (schon vorhanden: `DeployTimeline.today`) ios/App/DeployTimeline.swift — Kein Tagesüberblick
+- ✅ (schon vorhanden: Teilen und Kopieren) ios/App/FailureHint.swift — Hinweis nicht weitergebbar
+- ✅ (schon vorhanden: eine Activity für mehrere) ios/App/LiveDeploy.swift — Live Activity nur je Deploy
+- ✅ (schon vorhanden: `LiveTodayIntent`) ios/App/Intents.swift — Siri kennt kein „was ging heute live“
 - ios/App/Notes.swift — Idee unterwegs landet nirgends
-- ios/App/SettingsView.swift — Kein Demo-/Maskier-Schalter beim Zeigen
-- shared/DeploySnapshot.swift — Snapshot kennt keinen Autopilot-Zustand
-- ios/App/Views.swift — Log am iPhone ohne Suche
-- ios/App/DeployCenterApp.swift — App-Sperre ohne Karenz
-- ios/App/Project.swift, ios/App/Clients.swift — ein neues Feld nach einem Update verwirft die ganze gespeicherte Liste und Historie (`keyNotFound` bei Feldern mit …
+- ✅ (schon vorhanden: „Projektnamen verbergen“, Demo) ios/App/SettingsView.swift — Kein Demo-/Maskier-Schalter beim Zeigen
+- ✅ (schon vorhanden: `Autopilot`) shared/DeploySnapshot.swift — Snapshot kennt keinen Autopilot-Zustand
+- ✅ (schon vorhanden: Suche im Log) ios/App/Views.swift — Log am iPhone ohne Suche
+- ✅ (schon vorhanden: `LockGrace`) ios/App/DeployCenterApp.swift — App-Sperre ohne Karenz
+- ✅ (`DefaultFalse` mit Test) ios/App/Project.swift, ios/App/Clients.swift — ein neues Feld nach einem Update verwirft die ganze gespeicherte Liste und Historie (`keyNotFound` bei Feldern mit …
 - widgets — der erste Eintrag der Zeitleiste trägt die Zeit des Schnappschusses, nicht die des Laufs, also rechnet „vor x min“ ab dem falschen Punkt
 - ios/App/Project.swift — ein neues Bool-Feld mit Standardwert verwirft nach einem Update die gespeicherte Liste (`keyNotFound`); braucht ein eigenes `init(from:)` über …
 - QR-Code enthält Schlüssel im Klartext. Base64-JSON ist für jede Kamera lesbar; optional mit einem auf dem Mac angezeigten Kurzcode verschlüsseln (z. B. 6 Ziffern, HKDF + …

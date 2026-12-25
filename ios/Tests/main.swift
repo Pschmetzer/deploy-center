@@ -1975,5 +1975,50 @@ runUI74ListPartAChecks()
 runUI74SettingsC1Checks(); runUI74AppDataC1Checks()
 await runDeployRunChecks()
 
+// A list and a history saved by an older app, without the flags: read, not thrown away.
+let oldList = try? JSONDecoder().decode([PhoneProject].self, from: Data(#"[{"provider":"Vercel","id":"prj_1","name":"shop"}]"#.utf8))
+let oldPast = try? JSONDecoder().decode([DeployRecord].self, from: Data(#"[{"id":"1","state":"READY"}]"#.utf8))
+check(oldList?.first?.paused == false && oldList?.first?.autoDeploy == false && oldPast?.first?.current == false, "old saved data: missing flags read as false")
+
+check(AppLink.parse(URL(string: "deploycenter://log?key=vercel:prj_1")!) == .log(key: "vercel:prj_1")
+      && AppLink.parse(URL(string: "deploycenter://log")!) == .home, "links: the build log of a project")
+
+// Vercel: exactly one team is picked by itself; none or several are not.
+for (teams, id) in [(#"[]"#, nil), (#"[{"id":"team_a"}]"#, "team_a"), (#"[{"id":"team_a"},{"id":"team_b"}]"#, nil)] as [(String, String?)] {
+    Stub.reset(); Stub.routes["/v2/teams"] = (200, [:], #"{"teams":"# + teams + "}")
+    let picked = try? await Vercel.resolveTeam(token: "t", session: Stub.session)
+    check(picked?.id == id && picked?.teams == teams.components(separatedBy: "\"id\"").count - 1, "vercel team: \(teams)")
+}
+
+// The project list follows `pagination.next` up to 1000 projects and says when there are more.
+func projectPage(_ from: Int, next: Int) -> String {
+    let rows = (from..<from + 500).map { #"{"id":"prj_\#($0)","name":"p\#($0)","latestDeployments":[{"target":"production","id":"dpl_\#($0)","readyState":"ERROR"}]}"# }
+    return #"{"projects":["# + rows.joined(separator: ",") + #"],"pagination":{"next":\#(next)}}"#
+}
+Stub.reset()
+Stub.routes["/v10/projects?limit=100"] = (200, [:], projectPage(0, next: 5))
+Stub.routes["/v10/projects?limit=100&until=5"] = (200, [:], projectPage(500, next: 9))
+let paged = try? await Vercel(token: "t", team: nil, session: Stub.session).projects()
+check(paged?.list.count == 1000 && paged?.notes.isEmpty == false && !Stub.seen.contains { $0.url?.query?.contains("until=9") == true },
+      "vercel projects: pages are followed, the limit of 1000 is said")
+// A project with no deploy among the newest 100 of the team still shows its own newest one.
+check(paged?.list.first { $0.id == "prj_3" }?.latestId == "dpl_3", "vercel projects: latestDeployments as the fallback")
+
+// The background budget: a quick load answers, a hanging one is cancelled and reads as "not done".
+let quick = await withBudget(.seconds(5)) { true }
+let slow = await withBudget(.milliseconds(50)) { (try? await Task.sleep(for: .seconds(30))) != nil }
+check(quick == true && slow == nil, "background budget")
+
+var titled = found
+titled.headSha = "abc1234def"; titled.pendingTitles = ["Fix the checkout button"]
+check(titled.matches("checkout", masked: false) && titled.matches("abc1234", masked: false) && !titled.matches("abc12", masked: false)
+      && !titled.matches("checkout", masked: true) && !titled.matches("abc1234", masked: true), "search: commit titles and commits, not while names are hidden")
+check(HTTP.safePath("/repos/acme/shop/compare/a...b?per_page=1") && HTTP.safePath("/v1/x?path=..%2F") && !HTTP.safePath("/v13/deployments/../x")
+      && !HTTP.safePath("/services/..") && !HTTP.safePath("/repos/acme/shop#x"), "api paths: no segment leaves its place")
+let noteNow = Date()
+let detail = WaitingDetail.text(commits: 3, prs: 2, since: noteNow.addingTimeInterval(-2 * 86_400), now: noteNow)
+check(detail.hasPrefix(" (3 ") && detail.contains("2 PRs") && detail.hasSuffix(")") && WaitingDetail.text(commits: nil, prs: 0, since: noteNow, now: noteNow) == "",
+      "waiting note: commits, PRs and age; nothing when unknown")
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

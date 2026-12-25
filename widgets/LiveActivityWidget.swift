@@ -20,7 +20,14 @@ struct DeployActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.trailing) { elapsed(ctx).font(.title3.monospacedDigit()) }
                 DynamicIslandExpandedRegion(.center) { Text(ctx.attributes.project).font(.headline).lineLimit(1).privacySensitive() }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(line(ctx, w)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(line(ctx, w)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        // The same bar over the usual build time as on the lock screen.
+                        if ctx.state.phase == .running, !ctx.isStale, let t = ctx.state.expected, t >= 10 {
+                            ProgressView(timerInterval: ctx.attributes.started...ctx.attributes.started.addingTimeInterval(t), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                                .accessibilityHidden(true)
+                        }
+                    }
                 }
             } compactLeading: {
                 phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
