@@ -1409,7 +1409,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Die Einrichtung ist fest auf Vercel und Render verdrahtet. (Status: PR, [dc-task:2810015809]; der Leerzustand nennt jetzt auch die anderen eingeschalteten Plattformen, deren Schlüssel setzt weiter deploys <plattform> set-key)
 - [x] `Platform` mit zwei Fällen blockiert neue Provider. (schon auf main: andere Plattformen erscheinen ohne App-Änderung als Tabs, OtherPlatformList; deployen geht für sie im Terminal) [dc-task:2119364808]
 - [x] Pfade zu den Einstellungen stehen als freier Text. [Rest offen] — tab paths now come from the tab list; other apps' and system settings stay text
-- „Fokus weg“ per `makeFirstResponder(nil)` nach 200 ms.
+- „Fokus weg“ per `makeFirstResponder(nil)` nach 200 ms. [rejected: kein sichtbarer Fehler; ein Ersatz lässt sich nur an der laufenden Mac-App prüfen, und ein falscher gibt dem Suchfeld wieder die Leertaste] [dc-task:1660799890]
 - [x] Dateipfade im Log anklickbar. `src/app/page.tsx:42` erkennen und die Datei beim Live-Commit im Repo öffnen. (DetailViews.swift)
 - [x] Log sichern oder im Editor öffnen. „Als Datei sichern …“ bzw. „In Konsole/Editor öffnen“ für lange Logs, die man durchsuchen oder anhängen will. (DetailViews.swift) — already there: "Save the log as a file"
 - [x] Offene PRs als „merge-bereit“ markieren. CI grün, freigegeben, kein Entwurf: eine kleine Markierung, damit man vor dem Deploy noch mergen kann. (DetailViews.swift)
