@@ -1,6 +1,26 @@
 # shellcheck shell=bash
 # lib/guardreport.sh — the guard's history and `deploys guard report`. Sourced by deploys; uses GUARD_HISTORY, GUARD_ACTIONS, GUARD_NOW, enabled_providers, meta_flag, meta_str, provider_on, ad_list_any, CONFIG_DIR, atomic_write.
 
+# guard_every: the minutes between two runs of the installed job; 30 when there is none or its file says something else.
+guard_every() {
+  local s
+  s="$(sed -n 's|.*<key>StartInterval</key><integer>\([0-9]*\)</integer>.*|\1|p' "$(job_plist "$GUARD_LABEL")" 2>/dev/null | head -n 1)"
+  case "$s" in 600|900|3600) echo $(( s / 60 )) ;; *) echo 30 ;; esac
+}
+
+# guard_every_arg [--every <minutes>]: into GUARD_EVERY (without the option: what the job has now). Longer than an hour is
+# not offered: auto-deploy could then build for hours before the guard looks.
+guard_every_arg() {
+  local use="Usage: deploys guard schedule on [--every 10|15|30|60]"
+  case "$#:${1:-}" in
+    0:) GUARD_EVERY="$(guard_every)" ;;
+    1:--every=*) GUARD_EVERY="${1#*=}" ;;
+    2:--every) GUARD_EVERY="$2" ;;
+    *) die_usage "$use" ;;
+  esac
+  case "$GUARD_EVERY" in 10|15|30|60) ;; *) die_usage "$use" ;; esac
+}
+
 # guard_history_add: the "off" actions of this run (GUARD_ACTIONS) into the history, which keeps 90 days. Never stops the guard.
 guard_history_add() {
   local cur='[]' new
