@@ -329,6 +329,39 @@ expect "scheduler: the second every-job follows a minute later" "$(grep -c '^sta
 expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs docker/jobs.example.conf --check >/dev/null 2>&1; echo $?)" 0
 echo 'every 08m report' > "$tmp/zero.conf"
 expect "scheduler: every 08m is eight minutes, not a bad octal number" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check 2>&1 | grep -c 'too great'; DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check >/dev/null 2>&1; echo $?)" $'0\n0'
+# Two jobs at once (the default): a slow one does not hold up the next; with one place it does.
+cat > "$tmp/bin/deploys-slow" <<'D'
+#!/bin/bash
+echo "start $1" >> "$SLOWLOG"; [ "$1" != changed ] || sleep 2; echo "end $1" >> "$SLOWLOG"; [ "$1" != doctor ] || exit 3
+D
+chmod +x "$tmp/bin/deploys-slow"; printf 'every 1h deploys changed --json\nevery 1h deploys plan\nevery 1h deploys doctor\n' > "$tmp/par.conf"
+par() { : > "$tmp/slow$1.log"; SLOWLOG="$tmp/slow$1.log" DEPLOYS="$tmp/bin/deploys-slow" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/par$1.hb" DEPLOYS_SCHEDULER_STAGGER=0 DEPLOYS_SCHEDULER_PARALLEL="$2" docker/scheduler.sh --jobs "$tmp/par.conf" --tick 1 --ticks 1 >/dev/null 2>&1; paste -sd, "$tmp/slow$1.log"; }
+par a "" > "$tmp/pa" & pa=$!; par b 1 > "$tmp/pb" & pb=$!; wait "$pa" "$pb"
+expect "scheduler: the others run while the first still does" "$(tr ',' '\n' < "$tmp/pa" | grep -c '^start'):$(sed 's/.*,//' "$tmp/pa")" "3:end changed"
+expect "scheduler: DEPLOYS_SCHEDULER_PARALLEL=1 runs them one after the other" "$(cat "$tmp/pb")" "start changed,end changed,start plan,end plan,start doctor,end doctor"
+expect "scheduler: jobs next to each other each leave their state" "$(jq -c '[.["1","2","3"].rc]' "$tmp/para.hb.jobs.json")" "[0,0,3]"
+# Turns: two jobs that are due again whenever they end (each look is a minute later) do not keep the third from its place.
+# The eighth round ends the scheduler, so one that starves the third fails here instead of hanging.
+cat > "$tmp/bin/deploys-turn" <<'D'
+#!/bin/bash
+echo "start $*" >> "$SLOWLOG"; [ "$(grep -c "start $1" "$SLOWLOG")" -lt 8 ] || pkill -f "$TURNCONF"; case "$1" in changed|status) sleep 2 ;; list) sleep 2; echo '"slow"' ;; plan) echo '"quick"' ;; esac
+D
+chmod +x "$tmp/bin/deploys-turn"
+turn() { : > "$tmp/turn$1.log"; rm -f "$tmp/turn$1.last"; env TURNCONF="$tmp/turn$1.conf" SLOWLOG="$tmp/turn$1.log" DEPLOYS="$tmp/bin/deploys-turn" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/turn$1.hb" DEPLOYS_SCHEDULER_STATE="$tmp/turn$1.last" DEPLOYS_SCHEDULER_STAGGER=0 DEPLOYS_SCHEDULER_PARALLEL=2 "${@:3}" docker/scheduler.sh --jobs "$tmp/turn$1.conf" --tick 1 --ticks "$2" >"$tmp/turn$1.out" 2>&1; }
+printf 'every 1m deploys changed\nevery 1m deploys status\nevery 1h deploys doctor\n' > "$tmp/turna.conf"
+printf 'daily 23:59 deploys changed\ndaily 23:59 deploys status\nweekly mon 23:59 deploys doctor\n' > "$tmp/turnb.conf"
+printf 'every 1h out=%s deploys list\nevery 1h out=%s deploys plan\n' "$tmp/turnc.json" "$tmp/turnc.json" > "$tmp/turnc.conf"
+turn a 1 SCHEDULER_NOW="$t0" SCHEDULER_STEP=60 & pa=$!; turn b 1 SCHEDULER_NOW="$((t0 - t0 % 86400 + 86399))" & pb=$!; turn c 1 SCHEDULER_NOW="$t0" & pc=$!; wait "$pa" "$pb" "$pc"
+# Third or fourth: the first two may end in the same look, and then two jobs start side by side in either order.
+expect "scheduler: a job that waits for a place gets the next one" "$(grep -n 'start doctor' "$tmp/turna.log" | sed 's/^[34]:/next:/')" "next:start doctor"
+expect "scheduler: a weekly job that found no place before midnight still runs, once, as that day's" "$(grep -c 'start doctor' "$tmp/turnb.log"):$(sed -n 's/^weekly.*\t//p' "$tmp/turnb.last")" "1:$(TZ=UTC jq -nr --argjson t "$t0" '$t | strftime("%Y%m%d")')"
+expect "scheduler: two jobs with one out= file: the later one's result stays" "$(cat "$tmp/turnc.json")" '"quick"'
+# A stop right after a job ended: its result is written down, the one still running is not.
+printf 'every 1h deploys doctor\nevery 1h deploys changed\n' > "$tmp/turnd.conf"; sed 's/) sleep 2 ;; list/) sleep 20 ;; list/' "$tmp/bin/deploys-turn" > "$tmp/bin/deploys-long"; chmod +x "$tmp/bin/deploys-long"
+TURNCONF="$tmp/turnd.conf" SLOWLOG="$tmp/turnd.log" DEPLOYS="$tmp/bin/deploys-long" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/turnd.hb" DEPLOYS_SCHEDULER_STAGGER=0 docker/scheduler.sh --jobs "$tmp/turnd.conf" --tick 37 >"$tmp/turnd.out" 2>&1 & sp=$!
+for _ in $(seq 1 100); do grep -q 'job 1 done' "$tmp/turnd.out" 2>/dev/null && grep -q 'start changed' "$tmp/turnd.log" 2>/dev/null && break; sleep 0.1; done
+sleep 0.5; kill -TERM "$sp" 2>/dev/null; wait "$sp"; rc=$?
+expect "scheduler: a stop keeps the result of a job that had ended" "$rc:$(jq -c 'map_values(.rc)' "$tmp/turnd.hb.jobs.json" 2>&1)" '143:{"1":0}'
 # docker stop: a TERM while the scheduler waits for its next look ends it at once, not after the tick.
 rm -f "$tmp/stop.hb"
 DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/stop.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --tick 37 >"$tmp/stop.out" 2>&1 & sp=$!

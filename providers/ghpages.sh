@@ -108,6 +108,8 @@ GHPAGES_JQ='
     elif .conclusion == "cancelled" or .conclusion == "skipped" then "canceled"
     else "failed" end;
   def state: if . == null then "?" else (if .status == "completed" then (.conclusion // "completed") else .status end) end;
+  # The run something happened to last: a run started again (a rollback) keeps its created_at, run_started_at is new.
+  def newest: sort_by(-(((.run_started_at // .created_at) | t) // 0))[0] // null;
   def line: if . == null then "none\t\tnone" else "\(.id)\t\(phase // "")\t\(state)" end;
 '
 
@@ -152,7 +154,7 @@ ghpages_json() {
   local sites s repo run more pg dep rows="" row tmpd lim n=0 pids=()
   sites="$(ghpages_sites)" || die "Could not read the GitHub Pages sites"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
-  tmpd="$(mktemp -d)"; lim=4
+  par_tmp tmpd; lim=4
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
@@ -182,9 +184,9 @@ ghpages_json() {
   done < <(printf '%s' "$sites" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
   printf '%s' "$rows" | jq -s "$GHPAGES_JQ"'
-    map(. as $x | $x.site as $s | ($x.runs[0] // null) as $new
+    map(. as $x | $x.site as $s | ($x.runs | newest) as $new
       | ([$x.runs[] | select(.conclusion == "success")][0] // {}) as $okrun
       | (if ($x.live // null) != null and $x.live.state == "success"
            then (([$x.runs[] | select(.head_sha == $x.live.sha)][0]) // {head_sha:$x.live.sha, created_at:$x.live.createdAt})
@@ -194,7 +196,7 @@ ghpages_json() {
          domain:(($x.pages.cname // (($x.pages.html_url // "") | sub("^https?://";"") | sub("/.*$";""))) | if . == "" then null else . end),
          url:($x.pages.html_url // null),
          dashboardUrl:("https://github.com/" + $s.repo + "/actions/workflows/" + $s.workflow),
-         lastAt:($new.created_at | t), lastState:($new | if . then state else null end),
+         lastAt:(($new.run_started_at // $new.created_at) | t), lastState:($new | if . then state else null end),
          lastSha:($live.head_sha // null), lastMsg:(($live.head_commit.message // null) | if . then split("\n")[0] else null end),
          fetchError:($x.err // null),
          fetchWarn:(if $x.err == null and $x.pages == null then "GitHub Pages is not readable for this repository (not enabled, or the token lacks Pages: read)" else null end),
@@ -346,13 +348,13 @@ ghpages_latest() {
   local site runs
   site="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"
   runs="$(ghpages_runs "$site" 5)" || die "GitHub: could not read the runs of $1"
-  printf '%s' "$runs" | jq -r "$GHPAGES_JQ"'.[0] // null | line'
+  printf '%s' "$runs" | jq -r "$GHPAGES_JQ"'newest | line'
 }
 ghpages_cli_latest() {
   local s runs
   s="$(ghpages_site "${1:-}")" || die "GitHub Pages: \"${1:-}\" is not one of your sites"
-  runs="$(ghpages_runs "$s" 1)" || die "GitHub: could not read the runs of $1"
-  printf '%s' "$runs" | jq '.[0] // null'
+  runs="$(ghpages_runs "$s" 5)" || die "GitHub: could not read the runs of $1"
+  printf '%s' "$runs" | jq "$GHPAGES_JQ"'newest'
 }
 
 # ghpages_history <site> [n]: the last n runs of the site's workflow on its branch, as a table for
