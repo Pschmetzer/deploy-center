@@ -2086,7 +2086,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Zustände nur über Farbe in `Stat`. Zahlen tragen Farbe (blau/rot), Label ist grau; bei "Unterschiede ohne Farbe" fehlt nichts (Symbole in der Zeile), in der … (schon erledigt: `Stat` hat ein Symbol)
 - Automatischer VoiceOver-Test. `XCUIApplication().performAccessibilityAudit()` (iOS 17) im Demo-Modus schließt IDEEN-6 #461 teilweise ohne Menschen. (ios/Tests …
 - [x] Kürzel für Rollback, Domain öffnen, SHA kopieren. (erledigt: ⇧⌘R, ⌘O, ⌥⌘C)
-- Projekt in neuem Fenster öffnen. Kontextmenü "In neuem Fenster" (`openWindow`/`WindowGroup(for: String.self)`); `@SceneStorage` je Fenster gibt es schon. …
+- [rejected: Schon weiter unten für das iPad verworfen (Risiko für den Deploy-Ablauf): alle Fenster teilen sich einen PhoneStore, über den Fragen, Hinweise und Sprünge laufen; ohne Simulator ließe sich nicht prüfen, dass eine Deploy-Frage nur in einem Fenster erscheint.] Projekt in neuem Fenster öffnen. Kontextmenü "In neuem Fenster" (`openWindow`/`WindowGroup(for: String.self)`); `@SceneStorage` je Fenster gibt es schon. … … [dc-task:2558681818]
 - [x] Zeigereffekt und Ziehen. Zeilen ohne `.hoverEffect`; Ziehen einer Zeile als Text (Name, Domain, Status) in Notizen/Nachrichten. (ios/App/Views.swift) (schon erledigt: `hoverEffect` und `ProjectDrag`)
 - [x] Seitenleistenbreite und Detail-Standard. `navigationSplitViewColumnWidth` fehlt; auf großen iPads wirkt die Liste 320 pt schmal, Detailansicht zu breit für … (schon erledigt: Spaltenbreiten gesetzt)
 - Toast auf dem iPad mittig an der Detailspalte statt über der Seitenleiste.
@@ -2102,15 +2102,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Mehrere Konten gleichzeitig (zwei Vercel-Token). (schon erledigt: `Accounts`)
 - [x] Zeilen zeigen keine Zeit. "vor 3 Std. live" fehlt; nur `stateText`. (erledigt: ruhende Zeilen sagen, wann sie live gingen)
 - [x] Teilen eines Projekts (nicht nur der Liste). Kontextmenü "Status teilen": "Atlas: 2 Commits (1 PR) warten, live seit 3 T., Vercel". (ios/App/Views.swift) (erledigt: `statusLine` im Kontextmenü und im Detail)
-- `shareText` und `unlockName` werden bei jedem Neuaufbau berechnet.
-- Ein `@Published running` löst Neuaufbau der ganzen Liste aus.
+- [rejected: Kein Gewinn: `unlockName` kommt schon aus `biometryCache`, `shareText` ist ein kurzer Text über die nicht aktuellen Projekte; ein weiterer Cache könnte veralten, und gemessen ist nichts.] `shareText` und `unlockName` werden bei jedem Neuaufbau berechnet. … [dc-task:2602433313]
+- [rejected: Braucht eine Aufteilung von PhoneStore (42 @Published) oder den Umstieg auf @Observable in allen Ansichten; ohne gemessenes Ruckeln steht der Umbau des Deploy-Zustands in keinem Verhältnis.] Ein `@Published running` löst Neuaufbau der ganzen Liste aus. … [dc-task:1927624607]
 - [x] Kein Test für `Retry-After`, `rateLimited`, `limitText`. (schon erledigt: Tests in `ios/Tests`)
 - [x] HTTP-Wiederholung mit `URLProtocol`-Stub. GET zweimal bei 5xx/429/Abbruch, nie bei POST, `longestWait`, 304 aus dem ETag-Cache, Hintergrundsitzung. … [Rest offen] (schon erledigt: Wiederholungs-Tests mit Stub)
 - [x] `RepoRef.parse` ohne Fall. `git@github.com:o/n.git`, `https://www.github.com/o/n/`, GitLab, Bitbucket, `.git` mitten im Namen (IDEEN-6 #401). (ios/App/Clients.swift) [Rest offen: ohne Fall] (erledigt: Fälle ergänzt, "/" hinter ".git" repariert)
 - [x] `Spoken.waiting/failures/age` ungetestet. Einzahl/Mehrzahl, "und 3 weitere", beide Sprachen; die Datei braucht nur Foundation, wenn man `import AppIntents` abtrennt. … [Rest offen] (schon erledigt: `Spoken.swift` wird getestet)
 - [x] `notifyChanges` ist nicht testbar. Die Logik "neu fehlgeschlagen/neu wartet, Anbieter ohne Vorzustand, Stale, 3+ … (erledigt: `ChangeEvents` mit Tests in `ios/Tests/change-events-tests.swift`) [dc-task:3958183612]
 - [x] `UsedCodes`, `Notes.muteToday`, `Background.listAge`. (erledigt: `MuteHour.tomorrow` und `ListAge` getestet, `UsedCodes` schon vorher)
-- XCUITest-Rauchtest mit `-demo`. Welcome → Demo → Liste → Detail → Deploy-Bestätigung → Einstellungen; erzeugt nebenbei die App-Store-Screenshots (`-open`, `-settings` … [Rest offen]
+- [rejected: `ios/smoke.sh` startet schon die Demo im Simulator mit Screenshots, Einstellungen und Deploy-Frage; ein XCUITest braucht ein neues UI-Test-Target und Xcode, wie beim Barrierefreiheits-Audit oben.] XCUITest-Rauchtest mit `-demo`. Welcome → Demo → Liste → Detail → Deploy-Bestätigung → Einstellungen; erzeugt nebenbei die App-Store-Screenshots (`-open`, `-settings` … [Rest offen] … [dc-task:0813292008]
 - [x] `LogMask` gegen reale Log-Formate. Fixture-Logs von Vercel (Next.js, Vite) und Render (Docker) mit Cookie-/Bearer-/URL-Fällen; Maskierung prüft bisher nur `mask-in.txt` … [Rest offen: kein Absturz, nie länger als `maxLine`] (erledigt: Fälle in `u7-tests.swift`)
 - `SWIFT_VERSION = 5.0` ohne strikte Nebenläufigkeit.
 - `L("en","de")` im Code verhindert Übersetzer-Arbeit und weitere Sprachen.
