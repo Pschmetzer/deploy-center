@@ -1612,20 +1612,20 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon gelöst) lib/x-settings.sh — SETTINGS_FILES fehlen u. a. slo.json, oncall.json, zones.json, merges.json, prs.json, speed.json und disk.json, ein Umzug verliert sie
 - [x] (schon gelöst) lib/perfclean.sh — „Nutzloser“ Dev-Server wird über den Session-cwd in den Argumenten statt über den Prozess-cwd bestimmt, Fehlmeldungen trotz offener Session
 - [x] (schon gelöst) lib/perfclean.sh — Veralteter „rot seit“-Stand nach Neustart oder Agent-Pause meldet sofort Überlast
-- [x] (schon gelöst) lib/perfclean.sh — Hintergrundmessungen ohne Sperre können sich zu mehreren du-Läufen stapeln
-- [x] (schon gelöst) lib/perfclean.sh — clean.log wird offenbar nie rotiert (Verdacht)
+- [x] lib/perfclean.sh — Hintergrundmessungen ohne Sperre können sich zu mehreren du-Läufen stapeln (Status: PR, [dc-task:1530086454])
+- [x] lib/perfclean.sh — clean.log wird offenbar nie rotiert (Verdacht) (schon gelöst: der Agent benennt clean.log ab 1 MB in clean.log.1 um, perf_upkeep, [dc-task:0255767240])
 - [x] (schon gelöst) lib/perf.sh — Lange xcodebuild-Läufe zählen als Prüflauf und sind nicht geschützt, Abräumen möglich (Verdacht)
-- [x] (schon gelöst: ein jq für alle Felder einer Runde) lib/perf.sh — Der Hook startet je Abfrage viele jq-Prozesse
-- [x] (gebaut) lib/perfshed.sh — shed-stopped.tsv wächst endlos
+- [x] lib/perf.sh — Der Hook startet je Abfrage viele jq-Prozesse (Status: PR, [dc-task:1484771233])
+- [x] lib/perfshed.sh — shed-stopped.tsv wächst endlos (schon gelöst: inzwischen auf main gebaut, [dc-task:3933977673])
 - [x] (schon gelöst) lib/perfdocker.sh — Compose-Portbereiche wie 5000-5001 werden nicht erkannt, genutzte Stacks wirken untätig
 - [x] (schon gelöst) lib/perfdocker.sh — Ein fehlender Container lässt den ganzen docker stop/start-Aufruf scheitern
 - [x] (schon gelöst) lib/perfdocker.sh — docker-Aufrufe ohne Timeout; ein hängender Daemon blockiert den Perf-Tick
-- [x] (schon gelöst) lib/perffinished.sh — Der Zähler wird in einer `$(...)`-Subshell erhöht und wirkt nie
-- [x] (schon gelöst) lib/perffinished.sh — Wiederverwendeter Branchname mit altem gemergtem PR: Dev-Server mit neuer Arbeit wird gestoppt
-- [x] (schon gelöst) lib/perfmcp.sh — Quadratische Suche und vollständiges Neulesen geänderter Transkripte
-- [x] (schon gelöst) lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt
-- [x] (schon gelöst) lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung
-- [x] (schon gelöst) lib/loadguard.sh — Mitteilungen sind zweisprachig statt nach Spracheinstellung
+- [x] lib/perffinished.sh — Der Zähler wird in einer `$(...)`-Subshell erhöht und wirkt nie (schon gelöst: den Zähler gibt es nicht mehr, gh wird ohne Deckel je Durchgang gefragt; die übrigen Zähler laufen in der Shell selbst, [dc-task:1232594894])
+- [x] lib/perffinished.sh — Wiederverwendeter Branchname mit altem gemergtem PR: Dev-Server mit neuer Arbeit wird gestoppt (schon gelöst: perf_branch_pr vergleicht den Stand des PR mit HEAD und meldet sonst NONE, [dc-task:4228914131])
+- [x] lib/perfmcp.sh — Quadratische Suche und vollständiges Neulesen geänderter Transkripte (schon gelöst: ein awk-Abgleich mit dem Zwischenspeicher, gewachsene Transkripte werden ab der letzten Größe gelesen, [dc-task:1438205735])
+- [x] lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt (schon gelöst: perf_mcp_config liest die .mcp.json der Projekte, mit Test, [dc-task:1381677711])
+- [x] lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung (schon gelöst: Meldung „--days takes a number of days“ und Rückgabe 2, [dc-task:2063245487])
+- [x] lib/loadguard.sh — Mitteilungen sind zweisprachig statt nach Spracheinstellung (schon gelöst: lg_check wählt Deutsch oder Englisch über disk_de, [dc-task:2247589868])
 - [x] (schon gelöst) lib/speedfocus.sh — Scheitert lsess_snapshot, gelten alle Sessions als untätig und werden sofort geschlossen
 - [x] (schon gelöst) lib/speedfocus.sh — Der Probelauf zeigt nur Anzahlen
 - [x] (schon gelöst) lib/x-speed.sh — speed_kick beendet einen normalen Lauf womöglich mitten im Merge oder Deploy (Verdacht)
