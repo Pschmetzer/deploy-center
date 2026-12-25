@@ -8,13 +8,13 @@ autofix
 autoship
 cancel
 check
+check-run
 ci-rerun
 claude
 clients
 codex
 comment-live
 comment-next
-check-run
 commit-status
 config
 config-read
