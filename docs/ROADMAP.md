@@ -2705,7 +2705,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Build-Minuten-Verbrauch (soweit API) je Konto. (`KeyHealth.swift`) (gab es schon: Ansicht „Build-Zeit“ für das Vercel-Konto; Render meldet keine)
 - [rejected: die iPhone-Regel nimmt den Median aller Vortage; bei Builds je Projekt ist er an stillen Tagen 0, dann fiele nie ein Ausreißer auf. Die CLI misst Starts je Projekt, das iPhone Dollar je Tag] CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen. ([dc-task:0052657993])
 - [rejected: Überwachungsrisiko; Kosten nur je Projekt oder Kostenstelle] Kosten je Team-Mitglied? Überwachungsrisiko; nur je Projekt/Kostenstelle. ([dc-task:1618994521])
-- Kosten je PR (`x-cost-per-pr`) im Detail.
+- [x] Kosten je PR (`x-cost-per-pr`) im Detail. (`deploys cost-per-pr --pr <n>`: jeder Build einzeln, Status: PR, [dc-task:2086026178])
 - Kosten seit letztem Deploy (wie viel kosteten die Previews).
 - Budgetüberschreitung sperrt Deploy? ⏭ zu hart; nur Hinweis im Dialog. (`Asks.swift`)
 - [x] Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. (`Asks.swift`)
