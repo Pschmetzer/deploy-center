@@ -1604,7 +1604,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/stranded.sh — Der Hinweisbefehl gibt den Pfad ungequotet aus (schon behoben: der Pfad wird mit printf %q ausgegeben) Status: PR [dc-task:4081881588]
 - [x] lib/stranded.sh — perRun/perDay 0 blockiert alles, anderswo heißt 0 unbegrenzt (schon behoben: 0 heißt keine Grenze, wie bei prs und autofix) Status: PR [dc-task:2940316345]
 - [x] lib/diskhistory.sh — 1) BESTÄTIGT, Fehlalarm: Der Trend rechnet jeden Sprung nach oben über 2 GB als „Aufräumen“ heraus, Rückgänge bleiben drin. (schon behoben: der Trend ist der Median der Änderungen zwischen den Tagesmedianen, ohne 2-GB-Schwelle; tests/disk-tests.sh) Status: PR [dc-task:0435927033]
-- lib/perfclean.sh — Im awk-END wird `a` (letzte Eingabezeile) statt `A[p]` auf --headed/--ui/PWDEBUG geprüft, die Ausnahme für Debug-Browser greift nicht
+- [x] lib/perfclean.sh — Im awk-END wird `a` (letzte Eingabezeile) statt `A[p]` auf --headed/--ui/PWDEBUG geprüft, die Ausnahme für Debug-Browser greift nicht (schon behoben: die Ausnahme für Debug-Browser prüft A[p]) Status: PR [dc-task:3969237352]
 - lib/perfclean.sh — CPU-Fortschritt wird nur am obersten Prozess gemessen; arbeitende vitest/tsc-Läufe mit ausgelasteten Workern gelten als hängend und werden beendet
 - lib/perfclean.sh — Erneutes `perf install --yes` ohne Flags schaltet zuvor aktivierte clean/reap/shed/docker/stopFinished ab
 - lib/perfshed.sh — Der 24-h-Schutz für wiedergestartete Server vergleicht den vollen Befehl mit dem auf 200 Zeichen gekürzten; lange Befehle werden erneut gestoppt
