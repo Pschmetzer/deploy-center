@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-20">
 <meta property="og:title" content="Monorepo: nur die geänderte App bauen · Deploy Center">
 <meta property="og:description" content="Ein Push baut jedes mit einem Monorepo verbundene Projekt. Lass unveränderte bei Vercel, Netlify, Render und Cloudflare Pages aus und meide die üblichen Fallen.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/",
   "datePublished": "2026-11-20",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -200,7 +200,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Monorepo: nur die geänderte App bauen</h1>
 <p class="answer">In einem Monorepo baut ein Push jedes verbundene Projekt, auch wenn sich nur ein Ordner geändert hat. Gib jedem Projekt eine Regel, die seine eigenen Ordner und die geteilten Pakete vergleicht: eine Überspringen-Einstellung oder einen Ignored Build Step bei Vercel, einen <code>ignore</code>-Befehl bei Netlify, Build Filters bei Render, Build Watch Paths bei Cloudflare Pages.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/monorepo-skip-unchanged-builds/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="why">1. Warum ein Push alles baut</h2>
@@ -209,7 +209,7 @@
 <p>Drei Möglichkeiten, vom kleinsten zum größten Aufwand:</p>
 <ul>
   <li>Bei npm-, yarn- oder pnpm-Workspaces schaltest du die Einstellung ein, die ein Deployment überspringt, wenn sich das Root-Verzeichnis des Projekts und seine Abhängigkeiten nicht geändert haben (Build-Einstellungen, unter Root Directory).</li>
-  <li>Bei Turborepo setzt du den Ignored Build Step auf <code>npx turbo-ignore</code>.</li>
+  <li>Bei Turborepo setzt du den <a href="/de/docs/glossary/#ignored-build-step">Ignored Build Step</a> auf <code>turbo query affected</code>: <a href="/de/anleitungen/vercel-ignored-build-step/#turborepo">der Befehl und seine Exit-Codes</a>.</li>
   <li>Sonst vergleichst du die Ordner selbst:</li>
 </ul>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Vercel"><code class="language-bash">git diff --quiet HEAD^ HEAD -- . ../../packages/ui</code></pre>
@@ -228,7 +228,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
 <h2 id="render">4. Render</h2>
 <p>Nutze in <b>Settings → Build &amp; Deploy</b> des Dienstes die <b>Build Filters</b>: Pfade, die einbezogen, und Pfade, die ignoriert werden. Eine Änderung außerhalb der einbezogenen Pfade deployt nicht. Trage die geteilten Pakete, die der Dienst importiert, als einbezogene Pfade ein, sonst verpasst er eine Änderung, die ihn betrifft.</p>
 <h2 id="cloudflare">5. Cloudflare Pages</h2>
-<p>Öffne <b>Settings → Builds &amp; deployments</b> und suche nach Build Watch Paths, wo du die Pfade einträgst, die einen Build starten sollen, und die, die es nicht sollen. Zeigt dein Projekt sie nicht, nimm ein Pages-Projekt pro App und stelle die Production-Deployments wie in <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">der Cloudflare-Pages-Anleitung</a> ein.</p>
+<p>Öffne <b>Settings → Build → Build watch paths</b>, wo du die Pfade einträgst, die einen Build starten sollen, und die, die es nicht sollen. Zeigt dein Projekt sie nicht, nimm ein Pages-Projekt pro App und stelle die Production-Deployments wie in <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">der Cloudflare-Pages-Anleitung</a> ein.</p>
 <h2 id="pitfalls">6. Fallen</h2>
 <ul>
   <li><b>Geteilter Code.</b> Eine Änderung in <code>packages/ui</code> muss jede App bauen, die es importiert. Trage geteilte Ordner in jede Regel ein.</li>
@@ -259,6 +259,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/faq/">FAQ</a> · <a href="/de/docs/glossary/">Glossar</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/ignore-befehl-generator/">Ignore-Befehl-Generator</a></li>
   <li><a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen, bei jedem Hosting-Anbieter</a></li>
   <li><a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">Preview-Builds für Bots bei Netlify, Cloudflare und Render vermeiden</a></li>
   <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
@@ -271,25 +272,14 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
   <div class="cols">
     <div><h2>Anleitungen</h2><ul>
       <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
-      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
       <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
       <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
-      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
-      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
-      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
       <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
-      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
       <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
       <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
       <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
-      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
-      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
-      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
       <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

@@ -279,8 +279,22 @@ end'
 
 # team_validate <file>: the problems of a deploy-center.json, before it is committed. Exit 1 when there are any.
 team_validate() {
-  local f="$1" out
-  [ -f "$f" ] || die "No file $f"
+  local f="$1" out row
+  if [ ! -f "$f" ]; then
+    # owner/name: the file GitHub has on the default branch, read anew.
+    case "$f" in *.json|*/*/*|*[!A-Za-z0-9._/-]*|/*|*/|./*|../*) die "No file $f" ;; */*) ;; *) die "No file $f" ;; esac
+    row="$(DEPLOYS_TEAM_REFRESH=1 team_sources "$f" | jq -c --arg r "$f" '[.[] | select(.repo == $r)][0] // {}')"
+    if ! jq -e .config <<< "$row" >/dev/null; then die "$f: $(jq -r '.error // "no deploy-center.json there"' <<< "$row")"; fi
+    # A copy from an earlier read does not say what is on GitHub now.
+    if [ -s "$TEAM_CACHE/$(cache_name "$f").json.err" ] || jq -e '.stale' <<< "$row" >/dev/null; then
+      die "$f could not be read now: $(cat "$TEAM_CACHE/$(cache_name "$f").json.err" 2>/dev/null || echo "GitHub was not asked")"
+    fi
+    out="$(jq -c .config <<< "$row" | jq -r "$TEAM_VALIDATE" 2>&1)" || die "$f could not be checked: $(printf '%s' "$out" | head -n 1)"
+    f="$f:$(jq -r '.path // "deploy-center.json"' <<< "$row")"
+    if [ -z "$out" ]; then echo "$f: ok"; return 0; fi
+    printf '%s\n' "$out" | sed "s|^|$f: |"
+    return 1
+  fi
   out="$(jq -r "$TEAM_VALIDATE" "$f" 2>&1)" || die "$f is not valid JSON: $(printf '%s' "$out" | head -n 1)"
   if [ -z "$out" ]; then echo "$f: ok"; return 0; fi
   printf '%s\n' "$out" | sed "s|^|$f: |"
@@ -336,7 +350,7 @@ def roles_of: (.config.roles | objects | with_entries(select((.value | type) == 
 def viewer_by: (roles_of | length) > 0 and role_of({roles:roles_of}; $me; $teams).role == "viewer";
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
-  reduce (layers($n)[]) as $l ({approvals:{value:0, from:"default"}, ignored:{value:false, from:"default"}};
+  reduce (layers($n)[] | select(($ARGS.named.shared // "") == "" or (.from | userfile | not))) as $l ({approvals:{value:0, from:"default"}, ignored:{value:false, from:"default"}};
     reduce ($l.v | to_entries[]) as $e (.;
       # A freeze (a closed span of days) adds up from every layer: no file and no Mac can lift another one.
       if $e.key == "freeze" then
@@ -478,6 +492,22 @@ team_effective() {
   fi
   team_merge "$@"
 }
+# What this Mac sets differently from the shared files: [{project, key, shared, here, from}]. The same merge, once with
+# and once without the files of this Mac; a looser local value that does not count is no difference.
+team_config_diff() {
+  local all shared
+  all="$(team_effective)" && shared="$(TEAM_SHARED_ONLY=1 team_merge)" || return 1
+  jq -n --argjson a "$all" --argjson s "$shared" '[$a.projects | to_entries[] | .key as $p | .value | to_entries[]
+    | ($s.projects[$p][.key].value) as $was | select(.value.value != $was)
+    | {project:$p, key, shared:$was, here:.value.value, from:.value.from}]'
+}
+team_config_diff_show() {   # $1 = 1: JSON
+  local diff; diff="$(team_config_diff)" || die "Could not work out the team config (see above)"
+  if [ "$1" = 1 ]; then echo "$diff"; return 0; fi
+  if [ "$diff" = "[]" ]; then echo "This Mac changes nothing in the shared files."; return 0; fi
+  jq -r 'def v: if . == null then "-" elif type == "string" then . else tojson end; .[] | [.project, .key, (.shared | v), (.here | v), .from] | @tsv' <<< "$diff" \
+    | (printf 'PROJECT\tKEY\tSHARED\tHERE\tFROM\n'; cat) | table
+}
 team_merge() {
   local extra='{}' e n rest repos=()
   for e in "$@"; do
@@ -497,7 +527,7 @@ team_merge() {
   if [ -n "$me" ] && jq -e 'any(.[]; (.config.roles | type) == "object")' <<< "$files" >/dev/null; then teams="$(identity_teams "$me")"; fi
   jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$REPOS" --argjson ign "$ign" --argjson win "$win" \
     --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" \
-    --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'$repos[0] as $repos | '"$TEAM_MERGE"
+    --arg shared "${TEAM_SHARED_ONLY:-}" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'$repos[0] as $repos | '"$TEAM_MERGE"
 }
 
 # vercel-repos.json as the commands read it: the remembered repos, and below them the projects a
@@ -605,7 +635,7 @@ team_ask() {
   type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
   [ -n "$repo" ] || die "$p needs $need approval(s), but no GitHub repo is known for it"
   me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
-  sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
+  sha="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq .sha 2>/dev/null | head -n 1)"
   [ -n "$sha" ] || die "The head of $repo $ref could not be read"
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
     "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")" \
@@ -723,7 +753,7 @@ team_gate() {
   [ -n "$repo" ] || die "$p needs $need approval(s) ($from), but no GitHub repo is known for it (approvals are read from GitHub; a GitLab repo cannot have them yet)"
   [ -n "$me" ] || die "$p needs $need approval(s) ($from), but gh cannot tell who you are. Run: gh auth login"
   if [ -z "$sha" ]; then
-    sha="$(gh api "repos/$repo/commits/${ref:-main}" --jq .sha 2>/dev/null | head -n 1)"
+    sha="$(gh api "repos/$repo/commits/$(ref_enc "${ref:-main}")" --jq .sha 2>/dev/null | head -n 1)"
     [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
   fi
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \

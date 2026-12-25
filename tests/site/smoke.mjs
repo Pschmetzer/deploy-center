@@ -19,6 +19,19 @@ const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 
+// The ignore-command generator: it writes a script at once, and a bad folder name takes it away again.
+await page.goto(`${base}/ignore-command-generator/`);
+expect('ignore generator: a script for the first choice', String((await page.textContent('#ig-script')).includes("HEAD -- '.' '../../packages/ui'")), 'true');
+await page.fill('#ig-folders', "x'; id");
+expect('ignore generator: a bad folder is refused', String(await page.isHidden('#ig-out')), 'true');
+// The demo: three builds a push, none with auto-deploy off, one per project for everything that waits.
+await page.goto(`${base}/de/demo/`);
+await page.click('#demo-push');
+expect('demo: one push, three builds', await page.textContent('#demo-builds'), '3');
+await page.uncheck('#demo-auto'); await page.click('#demo-push'); await page.click('#demo-push');
+expect('demo: auto-deploy off, no builds', await page.textContent('#demo-builds'), '3');
+await page.click('#demo-all');
+expect('demo: one deploy, one build per project', await page.textContent('#demo-builds'), '6');
 // The calculator: 10 pushes a day, 5 builds each, 10 cents a build, 1 hand deploy, 20 working days.
 await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20`);
 expect('calculator: auto-deploy cost from the address', await page.textContent('#now'), '$100');
