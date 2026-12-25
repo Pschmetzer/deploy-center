@@ -1,2 +1,3 @@
 - `deploys dispatch plan` says per bundle whether it runs on this Mac or in the cloud and, with `--repo`, which open pull requests may be the same work; cloud bundles come with the command that starts them.
 - `deploys claude-quality --sessions`: per Claude session the pull requests merged, live, rolled back and reverted, and the build time and cost per delivered change.
+- `deploys limit-plan`: for every saved Claude account where its 7-day limit is heading (use at the reset, full when), whether to use Sonnet or Opus, and which account to start new sessions with.

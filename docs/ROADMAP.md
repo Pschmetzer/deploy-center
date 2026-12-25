@@ -1483,7 +1483,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Agent-Setup-Zentrale: CLAUDE.md, Hooks, Skills, MCP, Rechte aller Repos sehen und angleichen (x-mcp-policy, x-mcp-shared)
 - [x] Aufgaben-Verteiler: bündeln, lokal/Cloud und Modell wählen, Überschneidungen prüfen, starten (x-overlap, x-tasks, x-dispatch) (Status: PR: bündeln, Modell und Start gab es; `dispatch plan` sagt jetzt je Bündel lokal/Cloud, die offenen PRs mit möglicher Überschneidung und die Startzeile; eine App-Ansicht dazu gibt es nicht) [dc-task:2788611668]
 - [x] Bilanz pro Sitzung: PR gemergt/live/zurückgerollt und Kosten je gelieferter Änderung (claude-quality, x-cost-per-pr) (Status: PR: `deploys claude-quality --sessions`) [dc-task:2680793323]
-- Limit-Planer über alle Claude-Konten: Prognose und Modellwechsel-Vorschläge (x-opus-saver)
+- [x] Limit-Planer über alle Claude-Konten: Prognose und Modellwechsel-Vorschläge (x-opus-saver) (Status: PR: `deploys limit-plan`) [dc-task:2210839375]
 - [x] Info Center v2: App liest Cache-Datei direkt, frischt nach 5 min auf, „nur Dringendes“ = critical/high (app/InfoCenter.swift) (schon da: overview --cached, Neuladen alle 5 min, Filter Nur Dringendes)
 
 ## CLI
