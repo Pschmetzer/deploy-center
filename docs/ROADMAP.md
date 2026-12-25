@@ -2749,7 +2749,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kunden-Archiv: Konto „beendet“, nur noch Audit, keine Abrufe. (`Accounts.swift`) [Rest offen: fehlt noch]
 - Mandanten-Farben im Widget. (`widgets/`)
 - [-] [rejected: der Mac nutzt die Logins der CLIs; Mac-Konten in der CLI wären ein eigener Umbau ohne klaren Nutzen] CLI: `deploys --account <label>` (Mac-Konten) – Gleichstand? ⏭ Mac nutzt CLI-Logins; eigener Umbau. [dc-task:3650023789]
-- Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20).
+- [-] [rejected: ein Snapshot mit Kontofeld reicht (A20)] Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20). [dc-task:2303400329]
 - [x] (gebaut: Einstellungen → Team, `deploys policy explain`) (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. Status: PR
 - [x] (gebaut: Einstellungen → Team, „Geltende Regeln“ = `deploys config` mit Quellen) (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). Status: PR
 - UI-Tests (Mac) für gesperrte Knöpfe je Rolle.
