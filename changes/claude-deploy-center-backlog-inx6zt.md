@@ -4,3 +4,4 @@
 - A new host from `scripts/new-provider.sh` now says "cannot …" for capabilities that are off, as the contract test asks.
 - `deploys config --report` and Settings → Team show when each shared team file was read and where this Mac differs from the team.
 - Settings → Platforms → Health also checks the Anthropic key, the autofix routine token, the guard's schedule, the MCP entry in Claude and the free disk space.
+- The CSV export also guards a cell that starts with a Windows line break against being read as a formula.

@@ -1,5 +1,5 @@
 // App tests: the figures from the journal (grid across time zones and the clock change, the heat map's
-// blocks, month report, postmortem). All names are made up, instants and zones are fixed. Called from
+// blocks, month report, postmortem), comments beside the journal and the CSV. All names are made up, instants and zones are fixed. Called from
 // tests/app/main.swift.
 
 import Foundation
@@ -19,6 +19,8 @@ private func entry(_ at: Double, _ name: String = "shop", _ result: String = "li
     journalGrid()
     journalMonthReport()
     journalPostmortem()
+    journalComments()
+    journalCSV()
 }
 
 @MainActor private func journalGrid() {
@@ -73,4 +75,54 @@ private func entry(_ at: Double, _ name: String = "shop", _ result: String = "li
     let bare = JournalStats.postmortem(entry(1_800_000_000, "shop", "rollback"))
     expect("postmortem: no empty detail or note line",
            bare.contains("- " + L("Detail", "Detail")) || bare.contains("- " + L("Note", "Notiz")), false)
+}
+
+/// A comment lives in journal-notes.json (it replaced `withNote`): the journal's bytes never change with it,
+/// so keys the app does not know, odd spacing and two lines with one id all stay.
+@MainActor private func journalComments() {
+    let fm = FileManager.default
+    Journal.flush()
+    let before = try? Data(contentsOf: Journal.url), notesBefore = try? Data(contentsOf: Journal.notesURL)
+    defer {
+        Journal.flush()
+        if let before { try? before.write(to: Journal.url) } else { try? fm.removeItem(at: Journal.url) }
+        if let notesBefore { try? notesBefore.write(to: Journal.notesURL) } else { try? fm.removeItem(at: Journal.notesURL) }
+    }
+    let line = #"{"at":"2027-01-15T08:00:00Z",  "platform":"vercel","name":"shop","result":"live","seconds":60,"future":{"a":[1,2]},"prevHash":"abc"}"#
+    let original = Data((line + "\n" + line + "\n").utf8)
+    try? fm.createDirectory(at: Journal.dir, withIntermediateDirectories: true)
+    try? original.write(to: Journal.url)
+    try? fm.removeItem(at: Journal.notesURL)
+
+    let both = Journal.load(limit: 10).filter { $0.name == "shop" && $0.at.timeIntervalSince1970 == 1_800_000_000 }
+    expect("comment: two lines with one id are two entries", "\(both.count) \(Set(both.map(\.id)).count)", "2 1")
+    guard let id = both.first?.id else { return }
+    Journal.setNote(id, "  Hotfix  ")
+    Journal.flush()
+    expect("comment: the journal is byte for byte as before", (try? Data(contentsOf: Journal.url)) == original, true)
+    expect("comment: both lines with that id show it", Journal.load(limit: 10).filter { $0.id == id }.map { $0.note ?? "" }, ["Hotfix", "Hotfix"])
+    Journal.setNote(id, "")
+    Journal.flush()
+    expect("comment: an empty text takes it away", Journal.load(limit: 10).filter { $0.id == id }.compactMap(\.note), [])
+    expect("comment: still the same journal", (try? Data(contentsOf: Journal.url)) == original, true)
+
+    // Moving old lines to the archive keeps them byte for byte too.
+    let dir = fm.temporaryDirectory.appendingPathComponent("dc-trim-\(UUID().uuidString)")
+    defer { try? fm.removeItem(at: dir) }
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    let file = dir.appendingPathComponent("journal.jsonl"), now = Date(timeIntervalSince1970: 1_800_000_000)
+    try? original.write(to: file)
+    Journal.trim(file, keep: 1, now: now)
+    let moved = ((try? Data(contentsOf: Journal.archiveURL(beside: file, now: now))) ?? Data()) + ((try? Data(contentsOf: file)) ?? Data())
+    expect("trim: unknown keys and spacing survive the move", moved == original, true)
+}
+
+@MainActor private func journalCSV() {
+    for start in ["=", "+", "-", "@", "\t", "\r", "\r\n", "=\u{301}"] {
+        let csv = Journal.csv([entry(1_800_000_000, start + "cmd")])
+        expect("csv: a name starting with \(start.unicodeScalars.map { $0.value }) is no formula", csv.contains("\"'" + start + "cmd\""), true)
+    }
+    let csv = Journal.csv([entry(1_800_000_000, "shop", "failed", "first\nsecond, \"third\"")])
+    expect("csv: a line break, a comma and quotes stay inside their cell", csv.contains("\"first\nsecond, \"\"third\"\"\""), true)
+    expect("csv: a harmless text stays as it is", Journal.csv([entry(1_800_000_000, "a=b")]).contains("\"a=b\""), true)
 }
