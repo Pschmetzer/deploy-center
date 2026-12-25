@@ -2,3 +2,4 @@
 - `hooks.d` scripts no longer see deploys' own keys (`DEPLOYS_HOOK_ENV=minimal` passes only the basics), and `deploys hooks pin` stops a changed or new script from running.
 - `hooks.d` has two more events: `on-rollback` after a rollback and `on-freeze` after `deploys freeze add` or `import`.
 - `DEPLOYS_RETRIES` / `--retries` and `DEPLOYS_HTTP_TIMEOUT` / `--http-timeout` set how often and how long a call to a platform is tried.
+- A failed platform call now ends its message with an error code (`E-AUTH-401`, `E-RATE-429`), and `deploys explain-error <code>` says what it means and what to do.

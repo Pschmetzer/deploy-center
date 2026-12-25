@@ -910,6 +910,7 @@ They are also at `https://deploycenter.app/schema/<name>.schema.json`.
 
 Global options, before or after the command: `--json` (the answer as JSON), `--quiet` (progress lines off: only the result),
 `--debug` (the calls to the platforms as a trace, secrets masked), `--force "why"` (a deploy inside a closed window).
+deploys explain-error [E-AUTH-401] [--json]     # what an error code of a platform call means and what to do
 `deploys exit-codes` prints the table below in short; `deploys exit-codes 3` explains one code and the commands that use it; `--json` gives the same as `{general, commands}`.
 
 `deploys config export [<file>]` writes this Mac's settings (prices, rules, budget, window, providers, overrides, Vercel

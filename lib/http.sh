@@ -13,7 +13,7 @@
 #   DEPLOYS_RETRIES (--retries): how often a call is asked again (default 2, 0 to 10; a POST only when it never left).
 #   A body "@<file>" is read from that file as it is (large or binary payloads); a JSON body
 #   never starts with "@".
-# Prints the body on 2xx; otherwise dies with "<label> <method> <path> -> HTTP <code> (<hint>): <body>".
+# Prints the body on 2xx; otherwise dies with "<label> <method> <path> -> HTTP <code> (<hint>) [E-…]: <body>".
 # Sourced by deploys, so the providers it loads have it. A provider run on its own:
 #   . "$(dirname "$0")/../lib/http.sh"
 
@@ -120,6 +120,14 @@ http_timeout() {
   printf '%s' "$((10#$t))"
 }
 
+# The code of a failed call, for scripts and `deploys explain-error`: E-<family>-<status>, 000 when nothing answered.
+http_error_code() {  # http_error_code <status> [<rate limited: 1>]
+  local f
+  case "$1" in 000) f=NET ;; 401|403) f=AUTH ;; 404) f=NOTFOUND ;; 429) f=RATE ;; 5??) f=SERVER ;; *) f=HTTP ;; esac
+  [ -z "${2:-}" ] || f=RATE
+  printf 'E-%s-%s' "$f" "$1"
+}
+
 http_call() {
   local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" limited="" auth q
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.
@@ -224,7 +232,7 @@ http_call() {
     # platform echoes back (a token in an error message) is masked like a log is.
     if declare -F af_mask >/dev/null 2>&1; then out="$(printf '%s' "$out" | af_mask 2>/dev/null)" || out="(the answer is not shown: it could not be masked)"; fi
     out="$(printf '%s' "$out" | tr '\r\n\t' '   ' | cut -c1-300)"
-    die "$label $method $path -> HTTP $code$hint: $out"
+    die "$label $method $path -> HTTP $code$hint [$(http_error_code "$code" "$limited")]: $out"
   fi
   [ -z "$xt" ] || set -x  # secrets-ok: restores a trace the caller had on
   printf '%s' "$out"

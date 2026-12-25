@@ -191,6 +191,7 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
+explain-error:--json
 changed:--why --platform --min-age --since --sort --json
 notes:--format --json
 diff:--json
