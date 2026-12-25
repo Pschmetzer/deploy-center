@@ -400,6 +400,10 @@
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-rolling-releases-skew-protection-oder-rollback/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/turn-off-auto-deploy-dokploy-and-dokku/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/auto-deploy-bei-dokploy-und-dokku-abschalten/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/claude-code-token-usage-per-project/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/claude-code-token-verbrauch-pro-projekt/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/find-leaked-env-files-and-keys/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/oeffentliche-env-dateien-und-keys-finden/</loc><lastmod>2026-12-25</lastmod></url>
   <!-- docs: written by scripts/build-docs.py -->
   <url><loc>https://deploycenter.app/docs/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/</loc><lastmod>2026-12-19</lastmod></url>
