@@ -16,8 +16,7 @@ printf '# x-command: gamma reads things\n' > "$tmp/lib/x-gamma.sh"; g add .; g c
 ok "without pages --check fails" "$(python3 "$tmp/scripts/command-versions.py" --check >/dev/null; echo $?)" 1
 python3 "$tmp/scripts/command-versions.py" >/dev/null
 rows="$(grep '^| 0' "$tmp/docs/COMMAND-VERSIONS.md" | tr '\n' ' ')"
-# shellcheck disable=SC2016
-ok "newest release first, 0.10 after 0.9, lib commands counted" "$rows" '| 0.11.0 | `gamma` | | 0.10.0 | `beta` | | 0.9.0 | `alpha` | '
+ok "newest release first, 0.10 after 0.9, lib commands counted" "$rows" "| 0.11.0 | \`gamma\` | | 0.10.0 | \`beta\` | | 0.9.0 | \`alpha\` | "
 ok "a command no release has is not listed" "$(grep -c newest "$tmp/docs/COMMAND-VERSIONS.md")" 0
 ok "an undocumented word is not listed" "$(grep -c hidden "$tmp/docs/COMMAND-VERSIONS.md")" 0
 ok "the German page has the same rows" "$(grep '^| 0' "$tmp/docs/COMMAND-VERSIONS.de.md" | tr '\n' ' ')" "$rows"

@@ -165,6 +165,12 @@
     "position": 4,
     "name": "Run it where it helps",
     "url": "https://deploycenter.app/guides/check-your-setup-deploys-doctor/#auto"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Check the platforms and the sites",
+    "url": "https://deploycenter.app/guides/check-your-setup-deploys-doctor/#sites"
    }
   ]
  }
@@ -180,12 +186,6 @@
 
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
-   },
-   {
-    "@type": "HowToStep",
-    "position": 5,
-    "name": "Check the platforms and the sites",
-    "url": "https://deploycenter.app/guides/check-your-setup-deploys-doctor/#sites"
 <h1>Check your setup: tools, logins and keys</h1>
 <p class="answer"><code>deploys doctor --text</code> checks the tools and logins Deploy Center needs and prints one line each: <b>ok</b>, <b>off</b> or <b>FIX</b>, with the command that fixes it. <code>deploys creds</code> adds where each platform's key comes from, whether it works and how old it is. Both only read.</p>
 <p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
@@ -229,6 +229,18 @@ Vercel    login     NOT accepted  -</code></pre>
   <li>When a deploy says "unauthorized": run <code>creds</code> first. Most of the time a key expired or moved.</li>
 </ul>
 
+<h2 id="sites">5. Check the platforms and the sites</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Check the platforms and the sites"><code class="language-bash">deploys providers             # every platform: on or off, set up or not
+deploys certs                 # days left of each address's TLS certificate
+deploys domains               # the same for your own domains, with a warning time
+deploys overview              # what the security checks found per repo</code></pre>
+<p>These four only read, too. What a healthy setup shows:</p>
+<ul>
+  <li><code>providers</code>: the platforms you use are on and set up. One that is on but not set up names its next step.</li>
+  <li><code>certs</code> and <code>domains</code>: exit code <code>0</code>. They exit <code>1</code> when a certificate runs out within 14 days (<code>domains</code>: 30). A site that cannot be reached is <i>unknown</i>, not a failure.</li>
+  <li><code>deploys changed</code> afterwards lists projects or says that nothing waits. If it names a project whose repository cannot be read, look at the <code>gh</code> login first.</li>
+</ul>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Does deploys doctor change anything?</summary><p>No. It checks and prints. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>, and <code>--fix</code> only shows commands.</p></details>
   <details><summary>What is the difference between doctor and creds?</summary><p><code>doctor</code> checks tools and logins. <code>creds</code> is about the platform keys: where each comes from, if it is accepted and how old it is.</p></details>
@@ -244,18 +256,6 @@ Vercel    login     NOT accepted  -</code></pre>
   </div>
   <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
 </div>
-<h2 id="sites">5. Check the platforms and the sites</h2>
-<pre tabindex="0" role="region" aria-label="Code example: Check the platforms and the sites"><code class="language-bash">deploys providers             # every platform: on or off, set up or not
-deploys certs                 # days left of each address's TLS certificate
-deploys domains               # the same for your own domains, with a warning time
-deploys overview              # what the security checks found per repo</code></pre>
-<p>These four only read, too. What a healthy setup shows:</p>
-<ul>
-  <li><code>providers</code>: the platforms you use are on and set up. One that is on but not set up names its next step.</li>
-  <li><code>certs</code> and <code>domains</code>: exit code <code>0</code>. They exit <code>1</code> when a certificate runs out within 14 days (<code>domains</code>: 30). A site that cannot be reached is <i>unknown</i>, not a failure.</li>
-  <li><code>deploys changed</code> afterwards lists projects or says that nothing waits. If it names a project whose repository cannot be read, look at the <code>gh</code> login first.</li>
-</ul>
-
 
 <p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a> · <a href="/docs/first-start/">First start</a></p>
 
