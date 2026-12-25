@@ -2166,7 +2166,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (schon vorhanden in beiden Regeln) LogMask.swift – Neuere Vercel-Präfixe `vcp_`/`vci_`/`vca_`/`vcr_` fehlen in der Regel (und in `af_mask`, mit dem die Fixture verglichen wird); #657 nennt nur den …
 - ✅ (Balken auch in der erweiterten Island) DeployWidget.swift – Die erweiterte Dynamic Island zeigt keinen Fortschritt (nur der Sperrbildschirm, :784-787).
 - ✅ (Meldung, wenn der Schutz an bleibt) SettingsView.swift – `guarded` lässt den Schalter beim Ausschalten bis zum Face ID unverändert; bei Abbruch springt er ohne Ansage zurück.
-- Assets.xcassets/AccentColor.colorset/Contents.json – Die Akzentfarbe ist leer (System-Blau) ohne Variante für "Kontrast erhöhen"; eine definierte Farbe mit …
+- [x] Assets.xcassets/AccentColor.colorset/Contents.json – Die Akzentfarbe ist leer (System-Blau) ohne Variante für "Kontrast erhöhen"; eine definierte Farbe mit … (erledigt: eigene Akzentfarbe, hell dunkler als System-Blau (5,8:1 auf Weiß, mit erhöhtem Kontrast 9:1), dunkel wie System-Blau) (Status: PR, [dc-task:4101585551])
 - ✅ (schon vorhanden: Log und Verlauf je Zeile) RecentDeploysView.swift – Die Zeilen der Zeitleiste sind nicht antippbar.
 - ✅ (schon vorhanden: Zeitraum, Status- und Plattformfilter) RecentDeploysView.swift + DeployTimeline.swift – Zeitraum (7 Tage), Menge (60) und Projekte (8) sind fest; Filter "nur fehlgeschlagen", Plattform und Projekt fehlen.
 - ✅ (Link öffnet das Log, erst entsperrt) Views.swift (widgets) – Es gibt kein `deploycenter://log?key=`.

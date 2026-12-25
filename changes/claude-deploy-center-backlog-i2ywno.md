@@ -1,1 +1,2 @@
 - iPhone: when several projects are deployed at once, the note now counts the ones on their way ("3 of 5 started").
+- iPhone: the accent colour keeps better contrast in light mode, with a darker variant for Increase Contrast.
