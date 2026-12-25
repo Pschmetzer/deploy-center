@@ -114,6 +114,9 @@ struct DetailStatusSection: View {
                         if let u = DetailStatus.domainURL(m) { Link(destination: u) { Label(m, systemImage: "globe") } }
                     }
                 }
+                if !store.ignoreLink, let note = (store.demo ? DemoData.feed() : store.feed).flatMap({ FeedWords.domainNote($0, domains: [d] + more) }) {
+                    Label(note, systemImage: "exclamationmark.shield").font(.footnote).foregroundStyle(.secondary)
+                }
             }
             if let n = p.openPRs {
                 if p.repo != nil && p.branch != nil {

@@ -1562,6 +1562,7 @@ runEnterpriseTests(fixtures: fixture("").path)
 runFuzzTests()
 runDemoEnterpriseTests()
 u7Tests()
+u11Tests()
 do {
 
 do {
