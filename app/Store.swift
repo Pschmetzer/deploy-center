@@ -1144,7 +1144,7 @@ final class Store: ObservableObject {
             fromCache.remove(p); loadedAt[p] = Date(); lastLoadError[p] = nil; listAccount[p] = account
             if p == .vercel { EnvChanged.shared.check(items[p] ?? []) }
             recordHistory()
-            writeSnapshot()
+            scheduleSnapshot()   // one write when both platforms answer within a second, not one each
             resumeWatches()
             Spotlight.update(allItems.filter { !isHidden($0) })
             checkStale()

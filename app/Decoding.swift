@@ -7,8 +7,23 @@ import Foundation
 struct Lossy<T: Decodable>: Decodable {
     let value: T?; let error: String?
     init(from decoder: Decoder) throws {
-        do { value = try T(from: decoder); error = nil } catch { value = nil; self.error = "\(error)" }
+        do { value = try T(from: decoder); error = nil } catch { value = nil; self.error = briefDecodingError(error) }
     }
+}
+
+/// What went wrong and where, for the log: not the whole dump with its underlying errors.
+func briefDecodingError(_ error: Error) -> String {
+    guard let e = error as? DecodingError else { return String(describing: type(of: error)) }
+    let what: String, context: DecodingError.Context
+    switch e {
+    case .typeMismatch(let t, let c): what = "not a \(t)"; context = c
+    case .valueNotFound(let t, let c): what = "no \(t)"; context = c
+    case .keyNotFound(let k, let c): what = "missing \(k.stringValue)"; context = c
+    case .dataCorrupted(let c): what = "corrupted"; context = c
+    @unknown default: return "DecodingError"
+    }
+    let path = context.codingPath.map { $0.intValue.map(String.init) ?? $0.stringValue }.joined(separator: ".")
+    return path.isEmpty ? what : "\(what) at \(path)"
 }
 
 struct AnyKey: CodingKey {

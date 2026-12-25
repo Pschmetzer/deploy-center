@@ -171,7 +171,9 @@ import AppKit
     // LOG-014: a list that mostly broke is an error, not a short list.
     let mostlyBroken = Data(#"[{"name":"a","auto":false,"deployable":true},{"x":1},{"y":2},{"z":3}]"#.utf8)
     expect("mostly broken list is an error", (try? decodeLossy(VercelProject.self, from: mostlyBroken, label: "t", maxBadShare: 0.3)) == nil, true)
-    expect("without a limit the rest is kept", (try? decodeLossy(VercelProject.self, from: mostlyBroken, label: "t"))?.count ?? -1, 1)
+    expect("a dropped entry is logged briefly: what and where",
+           briefDecodingError(DecodingError.keyNotFound(AnyKey("name"), .init(codingPath: [AnyKey("rows"), AnyKey("2")], debugDescription: "long dump"))), "missing name at rows.2")
+    expect("without a limit the rest is kept",(try? decodeLossy(VercelProject.self, from: mostlyBroken, label: "t"))?.count ?? -1, 1)
 
     // UI-036: an unknown Render type in words; UI-011: a chip can be waved away.
     expect("unknown service type readable", Store.typeName("key_value_store"), "Key Value Store")
