@@ -210,6 +210,7 @@ PROVIDER_NAMES = {  # id -> the name the text must contain; a new provider has t
     "railway": "Railway", "heroku": "Heroku", "firebase": "Firebase", "ghpages": "GitHub Pages",
     "koyeb": "Koyeb", "northflank": "Northflank", "deno": "Deno", "hook": "deploy hook",
     "argocd": "Argo CD",
+    "dokploy": "Dokploy",
     "workers": "Cloudflare Workers",
 }
 HOST_LISTS = ["site/index.html", "site/llms.txt", "SECURITY.md", "README.md", "README-CLI.md",

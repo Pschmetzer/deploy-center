@@ -1,0 +1,2 @@
+{"applicationId":"app-api","env":"SECRET=secret-value","domains":[],"sourceType":"git","customGitUrl":"git@git.example.test:team/api.git","customGitBranch":"release","autoDeploy":true}
+200

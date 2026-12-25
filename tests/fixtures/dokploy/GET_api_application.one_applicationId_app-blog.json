@@ -1,0 +1,2 @@
+{"applicationId":"app-blog","env":"SECRET=secret-value","domains":[{"host":"blog.example.com","https":false}],"sourceType":"bitbucket","bitbucketOwner":"example-org","bitbucketRepository":"Blog","bitbucketRepositorySlug":"blog","bitbucketBranch":"main","autoDeploy":false}
+200

@@ -263,6 +263,9 @@ hook_key_hosts() {
     COOLIFY_TOKEN)
       u="${COOLIFY_URL:-}"; [ -n "$u" ] || u="$(jq -r '.url // empty' "$CONFIG_DIR/coolify.json" 2>/dev/null)" || u=""
       case "$u" in "") echo - ;; *://*) hook_host "$u"; echo ;; *) hook_host "https://$u"; echo ;; esac ;;
+    DOKPLOY_TOKEN)
+      u="${DOKPLOY_URL:-}"; [ -n "$u" ] || u="$(jq -r '.url // empty' "$CONFIG_DIR/dokploy.json" 2>/dev/null)" || u=""
+      case "$u" in "") echo - ;; *://*) hook_host "$u"; echo ;; *) hook_host "https://$u"; echo ;; esac ;;
     ARGOCD_AUTH_TOKEN)
       u="${ARGOCD_SERVER:-}"; [ -n "$u" ] || u="$(jq -r '.url // empty' "$CONFIG_DIR/argocd.json" 2>/dev/null)" || u=""
       case "$u" in "") echo - ;; *://*) hook_host "$u"; echo ;; *) hook_host "https://$u"; echo ;; esac ;;

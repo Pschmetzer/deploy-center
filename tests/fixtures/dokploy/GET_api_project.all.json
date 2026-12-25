@@ -1,0 +1,2 @@
+[{"projectId":"prj-1","name":"web","environments":[{"environmentId":"env-1","applications":[{"applicationId":"app-shop","name":"shop","applicationStatus":"done"},{"applicationId":"app-api","name":"api","applicationStatus":"done"}]}]},{"projectId":"prj-2","name":"old","applications":[{"applicationId":"app-blog","name":"blog","applicationStatus":"done"},{"applicationId":"app-ui","name":"db-ui","applicationStatus":"done"}]}]
+200

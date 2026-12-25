@@ -52,7 +52,7 @@ logins. It has no server of its own. What it protects:
 
 1. **Your keys**: the Render API key, the Claude routine token, the Anthropic API key, the tokens
    of the opt-in hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku,
-   Firebase Hosting, GitHub Pages, Koyeb, Northflank, Argo CD, Cloudflare Workers, Deno Deploy; an AWS profile name for
+   Firebase Hosting, GitHub Pages, Koyeb, Northflank, Dokploy, Argo CD, Cloudflare Workers, Deno Deploy; an AWS profile name for
    Amplify), deploy hook URLs, the Vercel, GitHub and GitLab CLI logins, and the keys handed to
    the iPhone app.
 2. **Your build minutes and live sites**: nothing may start a build, a rollback or a cancel unless

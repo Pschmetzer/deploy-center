@@ -1,0 +1,2 @@
+{"applicationId":"app-shop","env":"SECRET=secret-value","domains":[{"host":"shop.example.com","https":true,"path":"/"}],"sourceType":"github","owner":"example-org","repository":"shop","branch":"main","autoDeploy":true}
+200

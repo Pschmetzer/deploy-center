@@ -1,0 +1,2 @@
+[{"deploymentId":"dep-shop-1","status":"error","createdAt":"2026-03-01T10:00:00.000Z","title":"broken"},{"deploymentId":"dep-shop-2","status":"done","createdAt":"2026-03-02T10:00:00.000Z","title":"Add cart","description":"Hash: aaaaaaa1111111","finishedAt":"2026-03-02T10:05:00.000Z"}]
+200
