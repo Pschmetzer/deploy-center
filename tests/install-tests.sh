@@ -265,6 +265,7 @@ f="$(scripts/homebrew-formula.sh "$version" "$(sha256 "$tarball")")"; rc=$?
 expect "formula: exit 0" "$rc" 0
 contains "formula: url" "$f" "releases/download/v$version/deploys-cli-$version.tar.gz"
 contains "formula: depends on jq" "$f" 'depends_on "jq"'
+contains "formula: gh is recommended" "$f" 'depends_on "gh" => :recommended'
 contains "formula: installs lib/" "$f" 'libexec.install "lib" if File.directory?("lib")'
 # Each folder deploys sources from goes into libexec next to it.
 for d in $(printf '%s\n' $sourced providers/x.sh | cut -d/ -f1 | LC_ALL=C sort -u); do
