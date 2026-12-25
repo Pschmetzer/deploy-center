@@ -177,17 +177,17 @@ doctor:--text --fix --json
 compact:status set off apply --json
 freeze:status add import remove clear ics --json
 lock:list --json
-digest:--days --json --no-savings --format
+digest:--days --since --until --json --no-savings --format
 morning:--hours --json --no-notify --no-file --offline
 evening:--hours --json --no-notify --no-file --offline
 codex:--only --full --dry-run --json --no-notify
 autoship:--dry-run --yes --json
 preview:--json
-timeline:--days --project --limit --platform --tz --json
+timeline:--days --since --until --project --limit --platform --tz --json
 recovery:--days --project --json
 health:--days --project --no-ci --json
 weeks:--days --project --by-project --json
-export:--format --what --days --project --check --out
+export:--format --what --days --since --until --project --check --out
 streak:--days --project --json
 outages:--days --project --limit --open --csv --json
 quiet-days:--days --project --json
@@ -221,9 +221,9 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
-changed:--why --platform --min-age --since --sort --fields --json
-notes:--format --json
-diff:--json
+changed:--watch --every --why --platform --min-age --since --sort --fields --json
+notes:--format --since --json
+diff:--files --stat --only --json
 costs:--json
 scan:--findings --json
 check:--findings --json
@@ -246,7 +246,7 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     pnames="${PROVIDERS[*]}"
     vals_table="--platform:$pnames
 --sort:age commits name
---format:markdown text json csv sql md tsv table slack html plain tmux zsh starship
+--format:markdown text json csv sql md tsv table slack html plain tmux zsh starship atom
 --lang:en de
 --path:/ /health /healthz /api/health
 --expect:200 2xx 301 404"
@@ -306,7 +306,7 @@ _deploys() {
   local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
   $zpre
 $zvl  if [[ \$PREFIX == -* ]]; then
-$zfl    compadd -- --json --quiet --debug --no-color --plain --force; return
+$zfl    compadd -- --json --jq --fields --output-file --plain --quiet --debug --no-color --force; return
   fi
   if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
     # What waits comes first, with its commit count.
@@ -331,7 +331,7 @@ _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
   $bpre
 $bvl  if [[ \$cur == -* ]]; then
-$bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --plain --force" -- "\$cur")); return
+$bfl    COMPREPLY=(\$(compgen -W "--json --jq --fields --output-file --plain --quiet --debug --no-color --force" -- "\$cur")); return
   fi
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
 ${bv}  else

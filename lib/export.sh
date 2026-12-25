@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/export.sh — `deploys export`: the journal and the Vercel costs as CSV or JSON, with a fixed schema.
 #
-#   deploys export [--format csv|json|ndjson|sql] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file|dir>]
+#   deploys export [--format csv|json|ndjson|sql|atom] [--what journal|costs|all] [--days 30 | --since <date|30d> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--out <file|dir>]
 #
 # Schema (docs/CLI.md, "export"; these columns never change order, new ones are only added at the end):
 #   journal  at, platform, name, result, detail            (UTC, as the journal writes them; detail is masked)
@@ -54,6 +54,19 @@ export_costs_json() {
 export_csv() {
   echo "$1"
   jq -r --argjson cols "$2" '.[] | [.[$cols[]]] | map(. // "" | tostring | if test("^[=+@\t\r-]") then ([39] | implode) + . else . end) | @csv'
+}
+
+# export_atom <now>: stdin is a rows array; an Atom feed of the newest 100, for a chat or a feed reader. The id of an entry is
+# made from its content, so the same line is not shown as new the next time.
+export_atom() {
+  jq -r --argjson now "$1" '
+    def e: tostring | gsub("[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f\\x{fffe}\\x{ffff}]"; " ") | @html;
+    (sort_by(.at) | reverse | .[0:100]) as $r
+    | "<?xml version=\"1.0\" encoding=\"utf-8\"?>", "<feed xmlns=\"http://www.w3.org/2005/Atom\">",
+      "  <title>Deploy Center</title>", "  <id>urn:deploy-center:journal</id>", "  <author><name>Deploy Center</name></author>",
+      "  <updated>\($r[0].at // ($now | todate) | e)</updated>",
+      ($r[] | "  <entry><title>\("\(.name): \(.result)" | e)</title><id>urn:deploy-center:\([.at, .platform, .name, .result, .detail] | tojson | @base64 | gsub("[+/=]"; "") | e)</id><updated>\(.at | e)</updated><category term=\"\(.platform | e)\"/><content type=\"text\">\(.detail | e)</content></entry>"),
+      "</feed>"'
 }
 
 # export_sql <table> <columns as JSON> <column definitions>: stdin is a rows array; the table made anew with its rows, for
@@ -116,18 +129,19 @@ export_sarif_main() {  # export_sarif_main <check id> <out>
 }
 
 export_main() {
-  local fmt=csv what=journal days=30 project="" platform="" result="" out="" check="" narrow="" jf now rows costs jcsv ccsv
+  local since="" until="" fmt=csv what=journal days=30 project="" platform="" result="" out="" check="" narrow="" jf now rows costs jcsv ccsv
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --format) case "${2:-}" in csv|json|ndjson|sql|sarif) fmt="$2" ;; *) die_usage "--format takes csv, json, ndjson or sql (or sarif, with --check)" ;; esac; shift ;;
+      --format) case "${2:-}" in csv|json|ndjson|sql|sarif|atom) fmt="$2" ;; *) die_usage "--format takes csv, json, ndjson, sql or atom (or sarif, with --check)" ;; esac; shift ;;
       --check) [ -n "${2:-}" ] || die_usage "--check takes a check id (deploys check start prints it)"; check="$2"; shift ;;
       --what) narrow="$1"; case "${2:-}" in journal|costs|all) what="$2" ;; *) die_usage "--what takes journal, costs or all" ;; esac; shift ;;
       --days) narrow="$1"; case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --project) narrow="$1"; [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --platform) narrow="$1"; [ -n "${2:-}" ] || die_usage "--platform takes a platform name (deploys providers)"; platform="$2"; shift ;;
       --result) narrow="$1"; [ -n "${2:-}" ] || die_usage "--result takes a result, for example failed or ready"; result="$2"; shift ;;
+      --since|--until) narrow="$1"; [ -n "${2:-}" ] || die_usage "$1 takes a date like 2026-12-01"; if [ "$1" = --since ]; then since="$2"; else until="$2"; fi; shift ;;
       --out) [ -n "${2:-}" ] || die_usage "--out takes a file (a folder for --what all with csv)"; out="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys export [--format csv|json|ndjson|sql|sarif] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--check <id>] [--out <file>]" ;;
+      *) die "Unknown option $1. Usage: deploys export [--format csv|json|ndjson|sql|atom|sarif] [--what journal|costs|all] [--days 30 | --since <date|30d> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--check <id>] [--out <file>]" ;;
     esac
     shift
   done
@@ -136,11 +150,14 @@ export_main() {
     export_sarif_main "$check" "$out"; return $?
   fi
   [ -z "$check" ] || die_usage "--check goes with --format sarif"
+  [ -z "$since$until" ] || [ "$what" = journal ] || die_usage "--since and --until are for the journal; costs are read for the last --days"
+  now="$(date +%s)"; [ -z "$since$until" ] || day_range_v "$since" "$until"
   [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [ "${json:-0}" != 1 ] || fmt=json   # deploys takes --json off the words: it means --format json
+  [ "$fmt" != atom ] || [ "$what" = journal ] || die_usage "--format atom is for the journal (--what journal)"
   [ "$fmt" != ndjson ] || [ "$what" = journal ] || die_usage "--format ndjson is for the journal (--what journal); costs have json or csv"
   [ "$what" != all ] || [ "$fmt" != csv ] || [ -n "$out" ] || die "csv with --what all is two files: give a folder with --out"
-  jf="$(journal_all_file)"; now="$(date +%s)"; rows='[]'; costs='{"rows":[],"reason":null}'
+  jf="$(journal_all_file)"; rows='[]'; costs='{"rows":[],"reason":null}'
   if [ "$what" != costs ]; then
     if [ -s "$jf" ]; then rows="$(export_journal_json "$now" "$days" "$project" < "$jf" | export_mask_details)" || die "perl is missing, so secrets in the journal cannot be masked; nothing is exported."
     else rows="$(export_journal_json "$now" "$days" "$project" </dev/null)"; fi
@@ -152,6 +169,11 @@ export_main() {
   if [ "$fmt" = ndjson ]; then   # one journal row per line, for jq, Loki and the like
     local o; o="$(jq -c '.[]' <<<"$rows")"
     if [ -n "$out" ]; then export_write "$out" "$o" empty-ok; else [ -z "$o" ] || printf '%s\n' "$o"; fi
+    return 0
+  fi
+  if [ "$fmt" = atom ]; then
+    local o; o="$(export_atom "$now" <<<"$rows")"
+    if [ -n "$out" ]; then export_write "$out" "$o"; else printf '%s\n' "$o"; fi
     return 0
   fi
   if [ "$fmt" = json ]; then

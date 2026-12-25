@@ -177,7 +177,7 @@ heroku_json() {
   local apps name rel rows="" row tmpd lim n=0 pids=()
   apps="$(heroku_apps)" || die "Could not list Heroku apps"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
-  tmpd="$(mktemp -d)"; lim=4
+  par_tmp tmpd; lim=4
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     [ -n "$name" ] || continue
@@ -198,7 +198,7 @@ heroku_json() {
   done < <(printf '%s' "$apps" | jq -r '.[].name')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
   # The app list through a file, not --argjson: a large account would pass the argument size limit.
   jq -n --slurpfile appsf <(printf '%s' "$apps") --slurpfile rows <(printf '%s' "$rows") "$HEROKU_JQ"'($appsf[0] // []) as $apps |
     ($rows | map({(.name): .}) | add // {}) as $by
