@@ -272,7 +272,6 @@ deploys answers [suggest] [add "<words>" "<answer>" | remove "<words>"] [--days 
 deploys line-cost [--days 14] [--top 10] [--json]   # tokens per merged line of each session, and the dearest ones with nothing merged (gh)
 deploys claude-md [<folder>] [--days 14] [--json]   # what your CLAUDE.md rules cost in tokens, lines written twice, possible contradictions, sections never used
 deploys ports [--json]   # which dev server of which session listens on which port; conflicts with .claude/launch.json and a free port
-deploys gh-accounts [list] [--json] | set <owner> <login> | remove <owner>   # repos of different GitHub organizations or users asked with different gh logins (gh auth login keeps several; gh 2.40 or newer). The list (github-accounts.json) holds no key: the token is asked from gh for each call. Each account has its own hourly budget; one under 300 calls stops only the comparisons of its own owners (those projects say budgetLow)
 deploys rate-check [--min-percent 10] [--json]   # how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
 deploys webhook-check <domain> [--path /p]... [--save] [--json]   # does each webhook path refuse an unsigned POST (400, 401 or 403)? A 2xx is an alarm (exit 1); the paths can be saved per domain (webhook-check.json)
 deploys route-check <domain> [--save] [--path /p]... [--json]   # status codes of the main routes before (--save) and after a deploy, only what changed (exit 1); GET only, kept in route-check.json
