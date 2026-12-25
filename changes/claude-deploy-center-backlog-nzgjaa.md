@@ -1,0 +1,3 @@
+- Northflank: the dashboard link now opens the service (it put the project where the team belongs).
+- Northflank and Koyeb services now name their repository, so waiting commits show up, and the shared rules in that repository apply: a deploy needs `gh` (or `glab`) to read it.
+- Render: `deploys render previews <service>` lists a service's pull request previews, and `preview-links`, `review-queue` and `stale-previews` now include them.

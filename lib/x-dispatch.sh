@@ -529,6 +529,8 @@ dispatch_tick() {
     | map(. as $g | [range(0; length; $per) as $i | $g[$i:$i + $per]] | [.[range(0; length; 2)], .[range(1; length; 2)]]) | [range(0; (map(length) | max) // 0) as $k | .[] | .[$k] // empty]' <<<"$q")"
   while IFS= read -r b; do
     [ -n "$b" ] || continue
+    # The run is stopped after 900 seconds; stopped in the middle of a hand-out, its items hang as "pending" for hours.
+    [ "$SECONDS" -lt "${DEPLOYS_DISPATCH_SECONDS:-780}" ] || break
     place="$(jq -r '.[0].place' <<<"$b")"
     if [ "$place" = local ] && [ "$lfree" -le 0 ]; then continue; fi
     if [ "$place" = cloud ] && [ "$cfree" -le 0 ]; then continue; fi

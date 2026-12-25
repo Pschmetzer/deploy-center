@@ -47,6 +47,7 @@ struct SettingsView: View {
     @AppStorage("reminderWeekdays") private var reminderWeekdays = false
     @AppStorage("summaryHour") private var summaryHour = 0
     @AppStorage("weeklySummary") private var weeklySummary = false
+    @AppStorage(WeekReportFile.enabledKey) private var weeklyReportFile = false
     @AppStorage(Speech.resultsKey) private var speakResults = false
     @AppStorage("quietFrom") private var quietFrom = 0
     @AppStorage(FocusRule.defaultsKey) private var focusRuleData: Data?
@@ -75,6 +76,7 @@ struct SettingsView: View {
     @AppStorage("undoSeconds") private var undoSeconds = 8
     @AppStorage("staleDays") private var staleDays = 0
     @AppStorage("monthlyBudget") private var monthlyBudget = 0.0
+    @AppStorage("includedCredit") private var includedCredit = 0.0
     /// The checkbox of the deploy confirmation, here too, so the remembered state can be seen.
     @AppStorage(OwnerCheck.key) private var ownerCheck = false
     @AppStorage(OwnerCheck.everyLiveKey) private var ownerCheckEveryLive = false
@@ -350,6 +352,16 @@ struct SettingsView: View {
             if speakResults { SpeechSettings() }
             Toggle(L("Week in review on Mondays", "Wochenrückblick am Montag"), isOn: $weeklySummary)
                 .onChange(of: weeklySummary) { _, on in if on { Notify.ask() } }
+            Toggle(L("Week report as a file on Mondays", "Wochenbericht als Datei am Montag"), isOn: $weeklyReportFile)
+                .help(L("Costs and this month's history as Markdown in ~/.config/deploys/reports. It stays on this Mac.",
+                        "Kosten und Verlauf des Monats als Markdown in ~/.config/deploys/reports. Bleibt auf diesem Mac."))
+                .onChange(of: weeklyReportFile) { _, on in if on { Notify.ask(); store.weekReportFileIfDue() } }
+            if weeklyReportFile {
+                Button(L("Show the report files", "Berichtsdateien zeigen")) {
+                    try? FileManager.default.createDirectory(at: WeekReportFile.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                    NSWorkspace.shared.open(WeekReportFile.folder)
+                }.buttonStyle(.link).font(.caption)
+            }
             // An explicit switch for what the stored hours say (the same hour twice is "off"): off keeps the hours, on gives 22:00 to 07:00 when there were none.
             Toggle(L("Quiet hours", "Ruhezeit"), isOn: Binding(
                 get: { quietFrom != quietTo },
@@ -657,6 +669,17 @@ struct SettingsView: View {
             Text(SettingsText.budgetHint(budget: monthlyBudget, pace: store.costs.flatMap { Store.monthPace($0.days, today: CostsSheet.today()) }))
                 .font(.caption).foregroundStyle(.secondary)
             if let s = store.staleNote("costs") { Text(s).font(.caption).foregroundStyle(Color.warningText) }
+            HStack {
+                Text(L("Usage credit in your plan per month (0 = none)", "Guthaben im Tarif pro Monat (0 = keins)"))
+                Spacer()
+                TextField("0", value: $includedCredit, format: .currency(code: CostMoney.base).precision(.fractionLength(0...2)).locale(uiLocale))
+                    .frame(width: 90).multilineTextAlignment(.trailing)
+                    .accessibilityLabel(L("Included usage credit per month in dollars", "Inklusiv-Guthaben pro Monat in Dollar"))
+                    .onChange(of: includedCredit) { _, v in if v < 0 || !v.isFinite { includedCredit = 0 } }
+            }
+            Text(L("Vercel Pro includes $20. The costs sheet then says what is left to pay after it (an estimate; the invoice counts).",
+                   "Vercel Pro enthält 20 $. Die Kosten-Ansicht sagt dann, was darüber hinaus anfällt (Schätzung; es zählt die Rechnung)."))
+                .font(.caption).foregroundStyle(.secondary)
         }
         GoalsSection(store: store)
         Section(L("Savings", "Ersparnis")) { SavingsLink() }

@@ -51,5 +51,6 @@ wait_for() {
   done
   "$@" >/dev/null 2>&1
 }
+export DEPLOYS_UPDATE_HINT="${DEPLOYS_UPDATE_HINT:-off}"   # no test asks for the newest release by itself
 # free_port: a port nobody listens on, asked from the system (a fixed port is taken the day another run is still going).
 free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }

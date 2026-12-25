@@ -34,6 +34,9 @@ USER="${USER:-$(id -un)}"
 _sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+# has_call (lib/http.sh) for cloudflare_has on its own; only the helpers: without deploys its own call stays.
+# shellcheck source=../lib/http.sh
+declare -F has_call >/dev/null || { _cf_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_cf_h" ] || { . "$_cf_h"; unset -f http_call; }; unset _cf_h; }
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
 # file_lock / file_unlock come from deploys; run alone, this stand-in does the same (noclobber lock file).
 # A second start of the same project within a minute is refused (as in `deploys`).

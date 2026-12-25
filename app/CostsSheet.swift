@@ -46,6 +46,7 @@ struct CostsSheet: View {
     private func money(_ usd: Double) -> String { uiMoney(usd * rate, code: CostMoney.code(currency)) }
     /// Settings → Costs; 0 = no budget, then neither the line nor the sentence.
     @AppStorage("monthlyBudget") private var budget = 0.0
+    @AppStorage("includedCredit") private var includedCredit = 0.0
     /// Today as the billing data names days (UTC).
     static func today() -> String { UTCDay.formatter.string(from: Date()) }
     private var last7: [Costs.Day] { Array(costs.days.suffix(7)) }
@@ -179,6 +180,9 @@ struct CostsSheet: View {
                     .font(.caption).foregroundStyle(Color.warningText)
             }
             if let line = Self.budgetLine(budget: budget, days: costs.days, today: Self.today(), money: money) {
+                Text(line.text).font(.caption.weight(.medium)).foregroundStyle(line.over ? Color.warningText : .secondary)
+            }
+            if let line = CostInsights.creditLine(credit: includedCredit, days: costs.days, today: Self.today(), money: money) {
                 Text(line.text).font(.caption.weight(.medium)).foregroundStyle(line.over ? Color.warningText : .secondary)
             }
             if let top = costs.projects.max(by: { $0.build < $1.build }), top.build > 0 {
@@ -368,30 +372,40 @@ struct SavingShare: View {
     @State private var image: NSImage?
     @State private var saveError: String?
     @AppStorage("savingCardTheme") private var theme = 0
+    /// No dollar amounts in the picture or the sentence, only percent.
+    @AppStorage("savingCardPercent") private var percentOnly = false
+    @State private var textCopied = false
 
-    private func render() -> NSImage? { SavingCard.render(before: before, after: after, theme: theme) }
+    private func render() -> NSImage? { SavingCard.render(before: before, after: after, theme: theme, percentOnly: percentOnly) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SavingCard(before: before, after: after, theme: theme).scaleEffect(0.7).frame(width: 364, height: 200)
+            SavingCard(before: before, after: after, theme: theme, percentOnly: percentOnly).scaleEffect(0.7).frame(width: 364, height: 200)
             Picker(L("Look", "Aussehen"), selection: $theme) {
                 ForEach(SavingCard.themes.indices, id: \.self) { Text(SavingCard.themes[$0].name).tag($0) }
             }
             .pickerStyle(.segmented).frame(width: 364)
             // A new look is a new picture for the share menu and the file.
             .onChange(of: theme) { _, _ in image = render() }
-            Text(SavingCard.text(before: before, after: after)).font(.caption).foregroundStyle(.secondary)
+            Toggle(L("Hide amounts (percent only)", "Zahlen verbergen (nur Prozent)"), isOn: $percentOnly)
+                .onChange(of: percentOnly) { _, _ in image = render() }
+            Text(SavingCard.text(before: before, after: after, percentOnly: percentOnly)).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true).frame(width: 364, alignment: .leading)
             HStack {
                 Button(copied ? L("Copied ✓", "Kopiert ✓") : L("Copy picture and text", "Bild und Text kopieren")) {
-                    SavingCard.copy(before: before, after: after, theme: theme, image: image); copied = true
+                    SavingCard.copy(before: before, after: after, theme: theme, percentOnly: percentOnly, image: image); copied = true
                     // Back to its words after a moment, like the other copy buttons.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                }
+                // For Slack or a mail, where a picture is in the way.
+                Button(textCopied ? L("Copied ✓", "Kopiert ✓") : L("Copy text only", "Nur Text kopieren")) {
+                    Pasteboard.copy(SavingCard.text(before: before, after: after, percentOnly: percentOnly)); textCopied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { textCopied = false }
                 }
                 Button(L("Save as PNG …", "Als PNG sichern …")) { save() }
                 if let img = image {
                     ShareLink(item: Image(nsImage: img), subject: Text("Deploy Center"),
-                              message: Text(SavingCard.text(before: before, after: after)),
+                              message: Text(SavingCard.text(before: before, after: after, percentOnly: percentOnly)),
                               preview: SharePreview(L("Build cost saving", "Build-Ersparnis"), image: Image(nsImage: img)))
                 }
             }
@@ -423,6 +437,13 @@ struct SavingShare: View {
 struct SavingCard: View {
     let before: Double, after: Double
     var theme = 0
+    var percentOnly = false
+    /// What is left of the old cost, in whole percent; 100 without a cost to compare with.
+    nonisolated static func remaining(before: Double, after: Double) -> Int {
+        guard before > 0, before.isFinite, after.isFinite else { return 100 }
+        return Int((min(max(after / before, 0), 1) * 100).rounded())
+    }
+    private var rest: Int { Self.remaining(before: before, after: after) }
     /// The card's looks (FEA-105): white text on the dark ones, dark text on "Daylight".
     static let themes: [(name: String, colors: [Color])] = [
         (L("Night", "Nacht"), [Color(red: 0.07, green: 0.09, blue: 0.16), Color(red: 0.18, green: 0.11, blue: 0.32)]),
@@ -447,17 +468,18 @@ struct SavingCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 24) {
                 VStack(alignment: .leading) {
                     Text(L("before", "vorher")).font(.caption).foregroundStyle(ink.opacity(0.6))
-                    Text(before, format: .currency(code: CostMoney.base).locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(.red.opacity(0.9))
+                    Text(percentOnly ? "100 %" : uiMoney(before)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(.red.opacity(0.9))
                     Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(ink.opacity(0.6))
                 }
                 Image(systemName: "arrow.right").foregroundStyle(ink.opacity(0.5))
                 VStack(alignment: .leading) {
                     Text(L("now", "jetzt")).font(.caption).foregroundStyle(ink.opacity(0.6))
-                    Text(after, format: .currency(code: CostMoney.base).locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
+                    Text(percentOnly ? "\(rest) %" : uiMoney(after)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
                     Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(ink.opacity(0.6))
                 }
             }
-            Text(L("≈ ", "≈ ") + uiMoney(month, digits: 0) + L(" a month saved", " im Monat gespart"))
+            Text(percentOnly ? L("≈ \(100 - rest) % saved", "≈ \(100 - rest) % gespart")
+                             : L("≈ ", "≈ ") + uiMoney(month, digits: 0) + L(" a month saved", " im Monat gespart"))
                 .font(.title2.weight(.bold)).foregroundStyle(ink)
             Text("github.com/\(Updater.repo)").font(.caption).foregroundStyle(ink.opacity(0.6))
         }
@@ -466,22 +488,27 @@ struct SavingCard: View {
     }
 
     /// The sentence that goes with the picture.
-    static func text(before: Double, after: Double) -> String {
+    nonisolated static func text(before: Double, after: Double, percentOnly: Bool = false) -> String {
+        if percentOnly {
+            let less = 100 - remaining(before: before, after: after)
+            return L("I turned off auto-deploy and now deploy by hand: builds cost about \(less) % less. https://github.com/\(Updater.repo)",
+                     "Ich habe Auto-Deploy ausgeschaltet und deploye jetzt von Hand: Builds kosten etwa \(less) % weniger. https://github.com/\(Updater.repo)")
+        }
         let m = uiMoney(max(0, before - after) * 30, digits: 0)
         return L("I turned off auto-deploy and now deploy by hand: builds went from \(uiMoney(before)) to \(uiMoney(after)) a day, about \(m) a month saved. https://github.com/\(Updater.repo)",
                  "Ich habe Auto-Deploy ausgeschaltet und deploye jetzt von Hand: Builds von \(uiMoney(before)) auf \(uiMoney(after)) am Tag, etwa \(m) im Monat gespart. https://github.com/\(Updater.repo)")
     }
 
     /// Picture and sentence on the clipboard at once; a chat or post takes whichever it can.
-    @MainActor static func render(before: Double, after: Double, theme: Int = 0) -> NSImage? {
-        let r = ImageRenderer(content: SavingCard(before: before, after: after, theme: theme)); r.scale = 2
+    @MainActor static func render(before: Double, after: Double, theme: Int = 0, percentOnly: Bool = false) -> NSImage? {
+        let r = ImageRenderer(content: SavingCard(before: before, after: after, theme: theme, percentOnly: percentOnly)); r.scale = 2
         return r.nsImage
     }
 
-    @MainActor static func copy(before: Double, after: Double, theme: Int = 0, image: NSImage? = nil) {
+    @MainActor static func copy(before: Double, after: Double, theme: Int = 0, percentOnly: Bool = false, image: NSImage? = nil) {
         let pb = NSPasteboard.general; pb.clearContents()
-        var items: [NSPasteboardWriting] = [text(before: before, after: after) as NSString]
-        if let img = image ?? render(before: before, after: after, theme: theme) { items.insert(img, at: 0) }
+        var items: [NSPasteboardWriting] = [text(before: before, after: after, percentOnly: percentOnly) as NSString]
+        if let img = image ?? render(before: before, after: after, theme: theme, percentOnly: percentOnly) { items.insert(img, at: 0) }
         pb.writeObjects(items)
     }
 }

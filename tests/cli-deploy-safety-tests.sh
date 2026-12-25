@@ -38,7 +38,7 @@ zfake_json() { echo '[{"id":"p1","name":"shop","repo":"acme/shop","ref":"main","
 zfake_has() { case "$1" in shop) echo p1;; blog) echo p2;; *) return 1;; esac; }
 zfake_deploy_json() { if [ -e "$CALLS.held-$1" ]; then : > "$CONFIG_DIR/team-refused.$$"; exit 1; fi; [ ! -e "$CALLS.broken-$1" ] || exit 1; echo "deploy $1" >> "$CALLS"; echo "{\"id\":\"dpl_$1\",\"state\":\"building\"}"; }
 zfake_cancel() { echo "cancel $*" >> "$CALLS"; echo '{}'; }
-zfake_status() { printf 'dpl_p1\tbuilding\tBUILDING\n'; }
+zfake_status() { printf 'dpl_p1\t%s\t%s\n' "${PHASE:-building}" "${PHASE:-BUILDING}"; }
 zfake_latest() { printf 'dpl_p1\tbuilding\tBUILDING\n'; }
 zfake_cli_latest() { case "${LATEST:-line}" in
   line) echo '{"id":"dpl_9","phase":"building","state":"BUILDING"}' ;;
@@ -105,6 +105,14 @@ expect "cancel without an id: a finished deploy is refused" "$rc:$(calls)" "1:"
 reset; out="$(fake deploy shop --wait --timeout 0s 2>&1)"; rc=$?
 expect "deploy --wait --timeout: exit 4" "$rc" 4
 case "$out" in *"did not go live"*) fail "deploy --wait --timeout: not called a failure" "$out" ;; *) ok "deploy --wait --timeout: not called a failure" ;; esac
+expect "a timed out wait writes no result" "$(jq -s '[.[] | select(.followUp)] | length' "$DEPLOYS_JOURNAL")" 0
+# --- the journal says how a waited deploy ended, how long it took, which deploy and commit ---
+reset; PHASE=ready fake deploy blog --wait --sha abcdef1234567 >/dev/null 2>&1
+expect "deploy --wait: a result line with id, commit and time" \
+  "$(jq -rs '[.[] | select(.followUp)][0] | [.result, .deployId, .sha, (.seconds | type)] | join(" ")' "$DEPLOYS_JOURNAL")" "live dpl_p2 abcdef1234567 number"
+reset; PHASE=failed fake deploy blog --wait >/dev/null 2>&1
+expect "deploy --wait: a failed build" "$(jq -rs '[.[] | select(.followUp) | .result] | join(" ")' "$DEPLOYS_JOURNAL")" "failed"
+expect "the follow-up is no second deploy" "$(fake report --json 2>/dev/null | jq -c '.deploys')" "1"
 
 # --- vercel deploy --timeout takes 30m ---
 printf '\nvercel_start() { echo "{\\"id\\":\\"dpl_v\\",\\"url\\":\\"x\\",\\"state\\":\\"BUILDING\\"}"; }\n' >> "$app/providers/vercel.sh"

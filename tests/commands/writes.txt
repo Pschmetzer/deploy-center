@@ -45,6 +45,7 @@ preflight
 preview-label
 prune
 purge
+redeploy
 render
 render-job
 render-scale
