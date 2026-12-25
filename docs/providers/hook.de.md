@@ -45,6 +45,7 @@ Seite, die den letzten Build als JSON meldet (`{"status": "building"}`, `phase` 
 Wörter, die zählen: `ready` `success` `succeeded` `live` `deployed` (ready), `building` `in_progress` `running` `queued`
 `pending` (building), `failed` `error` `canceled` (failed); alles andere fällt auf die Antwort des Auslösens selbst
 zurück. Für diese Adresse gelten dieselben Regeln.
+Die Liste fragt alle Status-Adressen gleichzeitig und wartet je 5 s (`hook status` und `watch` warten 20 s).
 
 Ein Auslösen, das der Host abgelehnt hat (eine 4xx-Antwort) oder das nie rausging (keine Verbindung, kein solcher Host),
 hält den nächsten Versuch nicht eine Minute auf; nach einem 5xx oder einer Zeitüberschreitung schon, weil ein Build
@@ -167,4 +168,4 @@ surge.sh-Adresse), damit `deploys open` und die Site-Prüfung wissen, wo er wohn
 
 ### Netlify, Dokploy, Amplify und andere
 
-Das Muster ist dasselbe: Hook-URL kopieren, dann `pbpaste | deploys hook add <name> - --repo … --site …`. Die Build-Hooks von Netlify stehen unter Site configuration, dann Build & deploy, dann **Build hooks**. Netlify hört mit **Stop builds** unter Build settings auf, bei Push zu bauen.
+Das Muster ist dasselbe: Hook-URL kopieren, dann `pbpaste | deploys hook add <name> - --repo … --site …`. Die Build-Hooks von Netlify stehen unter Project configuration, dann Developer settings, dann Continuous deployment, dann **Build hooks**. Netlify hört mit **Stop builds** unter Build settings auf, bei Push zu bauen.

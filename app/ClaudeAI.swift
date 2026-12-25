@@ -200,9 +200,8 @@ struct ClaudeAISettings: View {
     init(status: ClaudeAIStatus? = nil, items: [Item] = []) { _status = State(initialValue: status); self.items = items }
     @State private var key = ""
     @State private var cap = ""
-    @State private var busy = false
-    @State private var message: String?
-    @State private var failed = false
+    @StateObject private var job = ScriptJob()
+    private var busy: Bool { job.busy }
 
     var body: some View {
         Section {
@@ -276,8 +275,8 @@ struct ClaudeAISettings: View {
                 if unread {
                     ErrorText(L("The state of the key could not be read (deploys ai status).", "Der Stand des Schlüssels ließ sich nicht lesen (deploys ai status)."))
                 }
-                if let message {
-                    if failed { ErrorText(Demo.scrub(message, items: items)) }
+                if let message = job.message {
+                    if job.failed { ErrorText(Demo.scrub(message, items: items)) }
                     else { Text(Demo.scrub(message, items: items)).font(.caption).textSelection(.enabled).foregroundStyle(.secondary) }
                 }
             }
@@ -297,15 +296,16 @@ struct ClaudeAISettings: View {
     }
 
     private func saveKey() async {
-        busy = true; defer { busy = false }
-        do {
+        await job.run {
             _ = try await Tool.run(["ai", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
-            key = ""; message = L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert."); failed = false
+            key = ""
             // Another key in place of one: "a key is there" does not change, the kept answers go all the same.
             ClaudeAI.forgetAnswers()
             await PhoneLinkModel.shared.pushIfOn()
-        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
-        await reload()
+            return L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert.")
+        } then: {
+            await reload()
+        }
     }
 
     private func saveCap() async {
@@ -314,12 +314,12 @@ struct ClaudeAISettings: View {
     }
 
     private func run(_ args: [String], show: Bool = false) async {
-        busy = true; defer { busy = false }
-        do {
-            let out = String(data: try await Tool.run(args, timeout: 30), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            message = show ? out : nil; failed = false
-        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
-        await reload()
+        await job.run {
+            let out = try await ScriptJob.output(args, timeout: 30)
+            return show ? out : nil
+        } then: {
+            await reload()
+        }
     }
 }
 

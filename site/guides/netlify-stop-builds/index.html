@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-10">
 <meta property="og:title" content="How to stop Netlify builds on every push · Deploy Center">
 <meta property="og:description" content="Two ways to stop Netlify building on every push: Stop builds, or an ignore command that only lets build hook builds through. Code, steps and trade-offs.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/netlify-stop-builds/",
   "mainEntityOfPage": "https://deploycenter.app/guides/netlify-stop-builds/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -170,7 +170,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>How to stop Netlify building on every push</h1>
 <p class="answer">Netlify has two ways: turn on <b>Stop builds</b>, which stops every build including build hooks, or add an <code>ignore</code> command to <code>netlify.toml</code> that skips every build not started by a build hook. Stop builds is simplest if you deploy from your machine; the ignore command keeps Netlify building, but only when you call the hook.</p>
-<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/netlify-builds-stoppen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <div class="tablewrap" role="region" aria-label="Table: How to stop Netlify building on every push" tabindex="0"><table>
@@ -179,14 +179,16 @@
     <tr><th scope="row">Git pushes</th><td>No build</td><td>Cancelled by the ignore command</td></tr>
     <tr><th scope="row">Build hook</th><td>No build</td><td>Builds</td></tr>
     <tr><th scope="row">How you deploy</th><td><code>netlify deploy --prod</code> from your machine or CI</td><td>One POST to the hook URL; Netlify builds</td></tr>
-    <tr><th scope="row">Where it is set</th><td>Site settings (or API)</td><td><code>netlify.toml</code> in the repository</td></tr>
+    <tr><th scope="row">Where it is set</th><td>Project configuration (or API)</td><td><code>netlify.toml</code> in the repository</td></tr>
   </tbody>
 </table></div>
 
+<figure class="flow"><img src="/img/auto-deploy-on-off.svg" width="720" height="250" alt="With auto-deploy every push builds. Without it pushes wait, and one deploy takes them all."></figure>
+
 <h2 id="stop-builds">1. Stop builds</h2>
 <ol>
-  <li>Open the site, then <b>Site configuration → Build &amp; deploy → Continuous deployment</b>.</li>
-  <li>Under <b>Build settings</b>, choose <b>Configure</b>, then <b>Stop builds</b>, and save.</li>
+  <li>Open the site, then <b>Project configuration → Developer settings → Continuous deployment → Build settings</b>.</li>
+  <li>Choose <b>Configure</b>, set <b>Build status</b> to <b>Stopped builds</b>, and save.</li>
   <li>Build locally or in CI and upload the result:</li>
 </ol>
 <pre tabindex="0" role="region" aria-label="Code example: Stop builds"><code class="language-bash">netlify build
@@ -205,7 +207,7 @@ netlify deploy --prod</code></pre>
   ignore = 'test -z "$INCOMING_HOOK_TITLE"'</code></pre>
 <p><code>test -z</code> exits 0 when the variable is empty (a push: skip) and 1 when it is set (a hook: build). Single quotes make it a literal TOML string, so the double quotes reach the shell unchanged.</p>
 <ol>
-  <li>Create a hook: <b>Site configuration → Build &amp; deploy → Continuous deployment → Build hooks → Add build hook</b>. Pick the branch to build.</li>
+  <li>Create a hook: <b>Project configuration → Developer settings → Continuous deployment → Build hooks → Add build hook</b>. Pick the branch to build.</li>
   <li>Commit the <code>netlify.toml</code> above. That push is the last one that builds by itself.</li>
   <li>Deploy when you want:</li>
 </ol>
@@ -222,6 +224,8 @@ netlify deploy --prod</code></pre>
 <p><a href="/">Deploy Center</a> supports Netlify as an opt-in host, built on the build hook approach above. Turn it on with <code>deploys providers enable netlify</code>, store a personal access token with <code>deploys netlify set-key</code>, then run <code>deploys netlify autodeploy-off &lt;site&gt;</code>: it creates a build hook named <code>deploy-center</code> and prints the <code>ignore</code> line for <code>netlify.toml</code>. Deploy Center accepts the rule <code>ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"</code>, which skips every build a build hook did not start, and the production-only rule above. Setup, limits and what it cannot do: <a href="/docs/netlify/">the Netlify provider docs</a>.</p>
 
 <p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
+
+<p><b>Rather run a script?</b> The <a href="/shutdown-script-generator/">shutdown script generator</a> writes one for your host that turns auto-deploy off, and one that turns it back on.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>What is the difference between Stop builds and the ignore command?</summary><p>Stop builds stops every build, build hooks included; you deploy by uploading a build with the CLI. The ignore command cancels the builds it rejects, so you can still let build hook builds through.</p></details>
@@ -242,6 +246,8 @@ netlify deploy --prod</code></pre>
 <p class="reference"><b>Reference:</b> <a href="/docs/auto-deploy/">Auto-deploy off and on</a> · <a href="/docs/cli/#platforms">CLI: platform commands</a></p>
 
 <div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/reduce-build-costs-netlify-render-cloudflare/">Reduce build costs on Netlify, Render and Cloudflare Pages</a></li>
+  <li><a href="/guides/skip-preview-builds-for-bots-netlify-cloudflare-render/">Skip preview builds for bots on Netlify, Cloudflare and Render</a></li>
   <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
   <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
   <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
@@ -255,25 +261,14 @@ netlify deploy --prod</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
