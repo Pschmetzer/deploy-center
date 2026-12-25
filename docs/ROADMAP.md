@@ -1511,7 +1511,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) Versionsmarken in der Doku. Seiten beschreiben die neueste Version; wer 0.9 hat, sucht `deploys certs`/`plan --since` vergeblich. [dc-task:2507627625]
 - [x] (gebaut) Spickzettel `deploys` als Einzelblatt (Druck/PDF). [dc-task:3504860473]
 - [x] (gebaut) Selbsttest-Seite „Does it work?“. Fünf Befehle (`deploys doctor`, `deploys check`, `deploys creds`, `deploys certs`, `deploys providers`) mit erwarteter Ausgabe … [dc-task:2949206717]
-- Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und … [Rest offen: Tabelle steht unter /docs/hosts/; Kosten pro Build brauchen Quellen]
+- [rejected: die Tabelle steht schon unter /docs/hosts/, eine zweite Seite wäre doppelt; Kosten pro Build hängen an Plan, Maschine und Dauer und sind keine belegbare Zahl je Host] Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und … [dc-task:0797544752]
 - [x] (gebaut) `deploys init` für Repos. Schreibt `deploy-center.json`, die Agent-Regeldatei (siehe oben) und optional `vercel.json`-`ignoreCommand`, fragt vorher; das ist der Weg von …
 - [x] (schon gelöst) Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
 - [x] (gebaut) Demo-Daten zum Ausprobieren: `deploys --demo`.
@@ -1721,7 +1721,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) Info Center v2: stabile Fingerprints (fp) je Fund, Konverter ng_migrate_fp für nightly-state.json im selben PR (lib/nightly.sh)
 - [x] (gebaut) Info Center v2: overview --json v2 (nur neue Schlüssel: schemaVersion, urgency, urgencyReasons, Zähler je Tool, fixes) plus Fund-Detailabfrage (lib/x-overview.sh)
 - [x] (gebaut) Info Center v2: Cache cache/overview.json, overview --cached und refresh in zwei Stufen (lokal, dann PRs) mit Sperre und PR-Index (lib/x-overview.sh)
-- [ ] Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links [Rest offen: Fix-Links und Lesen sind gebaut; der Schreibbefehl `findings set` braucht einen Eintrag in der Claude-Freigabe (`deploys-call.sh`), das entscheidet der Eigentümer]
+- [x] Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links (Status: PR, `deploys findings set`; die Claude-Freigabe fragt vorher) [dc-task:0102404082]
 - [x] (gebaut) Info Center v2: Verlauf history/overview/*.jsonl, nur bei Änderung, nach 31 Tagen gzip, nie löschen
 - [x] (gebaut) Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity [dc-task:2778774535]
 - [x] (gebaut) Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo [dc-task:3190778508]
@@ -3593,4 +3593,4 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: daran arbeitet laut Eintrag eine andere Sitzung; hier nicht doppelt gebaut] Später: weitere Agenten (Codex, Gemini CLI u. a.) gleichwertig im Leitstand (daran arbeitet eine andere Sitzung) [dc-task:2186450404]
 - Später: Team-Leitstand mit gemeinsamen Regeln, baut auf dem Team-Modus auf (Oberfläche auf dem Mac: braucht macOS)
 - [rejected: Regeln gehen schon mit `deploys settings export`, Hooks werden mit Absicht nicht importiert; ein eigenes Paketformat lohnt für den Rest nicht] Später: Rezepte (Hooks, Regeln, Routinen) als Paket exportieren und bei anderen einrichten (Regeln gehen schon mit `deploys settings export`; Hooks sind fremder Code und werden mit Absicht nicht importiert) [dc-task:1020275826]
-- Später: Linux- und Windows-Oberfläche (CLI läuft dort schon) (eigenes Projekt, kein kleiner Schritt)
+- [rejected: eine zweite Oberfläche ist ein eigenes Projekt, kein Schritt aus dem Backlog; die CLI läuft unter Linux und WSL] Später: Linux- und Windows-Oberfläche [dc-task:2888781675]
