@@ -132,7 +132,7 @@ enum FeedWords {
     /// sends only the ten that run out next, so nil is "unknown", not "fine".
     static func domainNote(_ f: PhoneFeed, domains: [String], now: Date = Date()) -> String? {
         guard f.fresh(now: now) else { return nil }
-        let names = domains.map { d in String((d.components(separatedBy: "://").last ?? d).prefix { $0 != "/" && $0 != ":" }).lowercased() }
+        let names = domains.map(bareHost)
         let match = (f.domains?.list ?? []).filter { e in
             guard let h = e.host?.lowercased(), !h.isEmpty, e.daysLeft != nil else { return false }
             // A registration covers its subdomains; a certificate is for its own host.
@@ -140,6 +140,27 @@ enum FeedWords {
         }.min { ($0.daysLeft ?? 0) < ($1.daysLeft ?? 0) }
         guard let m = match, let left = m.daysLeft else { return nil }
         return "\(expiryWhat(m.kind)) \(expiryWhen(left))"
+    }
+
+    /// "https://shop.example.com:443/a" → "shop.example.com".
+    private static func bareHost(_ d: String) -> String {
+        String((d.components(separatedBy: "://").last ?? d).prefix { $0 != "/" && $0 != ":" }).lowercased()
+    }
+
+    /// The DNS problem of one of the project's domains, as the Mac's `deploys dns-check` found it. Nil is "no problem
+    /// known", not "fine".
+    static func dnsNote(_ f: PhoneFeed, domains: [String], now: Date = Date()) -> String? {
+        guard f.fresh(now: now) else { return nil }
+        let names = domains.map(bareHost)
+        guard let d = f.dns?.list?.first(where: { names.contains($0.host?.lowercased() ?? "") }), let host = d.host else { return nil }
+        switch d.state {
+        case "none": return L("DNS: \(host) has no record", "DNS: \(host) hat keinen Eintrag")
+        case "elsewhere":
+            guard let to = d.pointsTo, !to.isEmpty else { return nil }
+            let at = to.joined(separator: "/")
+            return L("DNS: \(host) points at \(at), not at its host", "DNS: \(host) zeigt auf \(at), nicht auf seinen Anbieter")
+        default: return nil
+        }
     }
 
     /// Bars for a sparkline, 0...1, oldest first; nil when there is nothing to draw.

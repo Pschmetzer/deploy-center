@@ -21,6 +21,9 @@ struct PhoneFeed: Codable, Equatable {
     struct Claude: Codable, Equatable { var waiting: Int?; var running: Int?; var open: Int?; var done: Int?; var stopped: Int?; var waiting30: Int? = nil; var cloudOpen: Int? = nil }
     struct Domain: Codable, Equatable { var host: String?; var kind: String?; var daysLeft: Int?; var state: String? }
     struct Domains: Codable, Equatable { var problems: Int?; var total: Int?; var list: [Domain]? }
+    /// `deploys dns-check` on the Mac: the custom domains that do not point at their host ("elsewhere" or "none"). Never "ok".
+    struct DNSRow: Codable, Equatable { var host: String?; var platform: String?; var state: String?; var pointsTo: [String]? }
+    struct DNS: Codable, Equatable { var problems: Int?; var total: Int?; var list: [DNSRow]? }
     struct SecretProject: Codable, Equatable { var platform: String?; var name: String?; var found: Int?; var files: [String]? }
     struct Secrets: Codable, Equatable { var found: Int?; var scanned: Int?; var projects: [SecretProject]? = nil }
     /// Observer mode on the Mac: `by` is "env", "file" or "team"; the iPhone should not deploy either (IDEEN-73 62, 63).
@@ -44,6 +47,7 @@ struct PhoneFeed: Codable, Equatable {
     var oncall: OnCall?
     var claude: Claude?
     var domains: Domains?
+    var dns: DNS?
     var secrets: Secrets?
     var readonly: ReadOnly?
     var health: Health?

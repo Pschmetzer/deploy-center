@@ -828,6 +828,8 @@ final class PhoneStore: ObservableObject, DeployStage {
         // One Live Activity for the batch; each project still follows its own build.
         if todo.count > 1 { bundle(Set(todo.map(\.key)), title: L("Deploy all", "Alle deployen")) }
         batchHaptic = false; defer { batchHaptic = nil }
+        if todo.count > 1 { bulkStart = (Set(todo.map(\.key)), 0) }
+        defer { bulkStart = nil }
         let gated = gates
         await withTaskGroup(of: Void.self) { g in
             for p in todo { g.addTask { await self.deploy(p, authenticated: true, gated: gated[p.key]) } }
@@ -843,6 +845,17 @@ final class PhoneStore: ObservableObject, DeployStage {
         @MainActor var words: String { LiveDeploy.batchWords(live: ok, failed: result.count - ok, total: keys.count) }
     }
     var batch: Batch?
+    /// The run of several that is going out now, and how many of its deploys are on their way.
+    private var bulkStart: (keys: Set<String>, started: Int)?
+    func startedNote(_ p: PhoneProject, demo: Bool) -> String {
+        let demoMark = demo ? L(" (demo)", " (Demo)") : ""
+        guard var b = bulkStart, b.keys.contains(p.key) else {
+            return demo ? L("Deploy started (demo).", "Deploy gestartet (Demo).") : L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet.")
+        }
+        b.started += 1
+        bulkStart = b
+        return ActivityWords.startedWords(b.started, of: b.keys.count) + demoMark + "."
+    }
     /// The runs with an activity of their own.
     var solo: [String: LiveDeploy] = [:]
 

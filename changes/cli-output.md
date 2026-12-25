@@ -1,0 +1,5 @@
+- Every command with a JSON answer takes `--jq '<filter>'`, `--fields name,phase` and `--output-file list.json` (written whole or not at all).
+- On a narrow terminal the widest cells of a table are cut, so rows no longer wrap.
+- `deploys digest`, `timeline` and `export` take `--since` and `--until` with dates.
+- `deploys doctor --text` names a newer release when the last `deploys self-update --check` found one.
+- `deploys ai model` takes a newer Claude model too, not only the ones this version knows.

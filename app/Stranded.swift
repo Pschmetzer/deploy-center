@@ -191,6 +191,7 @@ final class StrandedMonitor: ObservableObject {
         var t = L("\(StrandedText.what(i)) go to the new branch \(plan.branch) on origin, with a draft pull request into \(plan.base). The folder itself is not changed. A pull request can start CI.",
                   "\(StrandedText.what(i)) kommen auf den neuen Branch \(plan.branch) auf origin, mit einer Entwurfs-PR nach \(plan.base). Der Ordner selbst bleibt unverändert. Eine PR kann CI starten.")
         if plan.visibility == "PUBLIC" { t += "\n\n" + L("This repository is PUBLIC: pushing publishes this work.", "Dieses Repository ist ÖFFENTLICH: Pushen veröffentlicht diese Arbeit.") }
+        if plan.visibility == "UNKNOWN" { t += "\n\n" + L("The visibility of this repository could not be read (gh): it may be public.", "Die Sichtbarkeit dieses Repositorys ließ sich nicht lesen (gh): Es könnte öffentlich sein.") }
         a.informativeText = t
         a.addButton(withTitle: L("Cancel", "Abbrechen"))
         a.addButton(withTitle: L("Push and open draft PR", "Pushen und Entwurfs-PR öffnen"))

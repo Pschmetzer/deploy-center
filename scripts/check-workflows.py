@@ -11,6 +11,9 @@ updates a SHA pinned outside .github/workflows.
 The example workflows people copy (examples/, integrations/*/examples/, docs/*.yml) follow the same rules for
 pinning, pull_request_target and run: scripts; this repo's own action may be pinned to a release tag (vX.Y.Z,
 which scripts/bump.sh moves), never to a branch such as @main.
+The version comment behind a SHA (`@<sha> # v1.2.3`) is the same wherever that SHA stands, and one version of an action
+has one SHA: a pin swapped by hand under an old comment shows up. (Whether a SHA really is that tag needs the network;
+Dependabot writes both together.)
 Usage: check-workflows.py [repo-root]. Stdlib only (a line scan, not a YAML parser)."""
 import re
 import sys
@@ -116,6 +119,19 @@ for f in sorted(list(root.rglob("action.yml")) + list(root.rglob("action.yaml"))
     folder = "/" + str(rel.parent).replace("\\", "/") if str(rel.parent) != "." else "/"
     if outside and watched is not None and folder not in watched:
         problems.append(f"{rel}: uses {outside[0]}, but .github/dependabot.yml (github-actions) does not watch {folder}: add it under directories")
+# The comment and the SHA say the same everywhere.
+pins = {}  # (action, sha) -> {version: file}, and (action, version) -> {sha: file}
+composites = [f for f in list(root.rglob("action.yml")) + list(root.rglob("action.yaml"))
+              if not any(part in ("node_modules", ".git") for part in f.relative_to(root).parts)]
+for f in files + examples + sorted(composites):
+    for m in re.finditer(r"uses:\s*([^\s@]+)@([0-9a-f]{40})[ \t]*#[ \t]*(v[0-9][^\s]*)", f.read_text(encoding="utf-8")):
+        name = str(f.relative_to(root))
+        pins.setdefault((m.group(1), "the SHA " + m.group(2)[:12]), {}).setdefault(m.group(3), name)
+        pins.setdefault((m.group(1), m.group(3)), {}).setdefault("the SHA " + m.group(2)[:12], name)
+for (action_name, what), said in sorted(pins.items()):
+    if len(said) > 1:
+        problems.append(f"{action_name}: {what} is " + " and ".join(f"{k} ({v})" for k, v in sorted(said.items())) + ": comment and pin do not match")
+
 for f in files:
     text = f.read_text(encoding="utf-8")
     name = f.name
