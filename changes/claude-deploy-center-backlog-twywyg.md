@@ -1,3 +1,4 @@
 - New: `deploys redeploy <project>` builds the live commit once more, without a push (asks first).
 - New: `deploys creds` shows the GitHub token too, with the date it expires.
 - New: `deploys changed --watch` keeps looking and notifies you when new changes wait.
+- New: `deploys diff <project> --files` / `--stat` / `--only risky` shows the files that wait to go live.

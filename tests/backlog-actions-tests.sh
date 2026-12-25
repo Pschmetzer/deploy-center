@@ -102,5 +102,20 @@ expect "changed --watch: one line for the first, one for the newer commit" "$(gr
 has "changed --watch: the newer commit is named" "$out" "newest: second"
 expect "changed --watch: one notification" "$(grep -c 'New changes waiting: web' "$tmp/notes")" 1
 
+# ---- diff --files / --stat ----
+export COMPARE="$tmp/compare.json"
+echo '{"files":[{"filename":"db/migrations/001.sql","status":"added","additions":5,"deletions":0},{"filename":"README.md","status":"modified","additions":2,"deletions":1}]}' > "$COMPARE"
+out="$(run diff web --files)"; rc=$?
+expect "diff --files lists every file" "$rc:$(grep -c 'README.md\|001.sql' <<<"$out")" "0:2"
+has "diff --files marks a migration as risky" "$out" "db/migrations/001.sql  (risky)"
+out="$(run diff web --stat)"
+has "diff --stat sums the lines" "$out" "2 files, +7 -1"
+out="$(run diff web --only risky)"
+expect "diff --only risky keeps only those" "$(grep -c README <<<"$out"):$(grep -c 001.sql <<<"$out")" "0:1"
+expect "diff --files --json" "$(run diff web --files --json | jq -r '[.files[].risky] | tostring')" "[true,false]"
+expect "diff --only something else exits 2" "$(run diff web --only docs >/dev/null; echo $?)" 2
+rm -f "$COMPARE"
+expect "diff --files says when GitHub cannot compare" "$(run diff web --files >/dev/null; echo $?)" 1
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

@@ -193,7 +193,7 @@ autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
 changed:--why --platform --min-age --since --sort --watch --interval --json
 notes:--format --json
-diff:--json
+diff:--files --stat --only --json
 costs:--json
 scan:--findings --json
 check:--findings --json

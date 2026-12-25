@@ -4092,6 +4092,7 @@ case "${1:-} ${2:-}" in
 
   "diff "*|"notes "*)
     # What is merged but not live for one project, from the same data the window shows.
+    [ "$1" != diff ] || case " $* " in *" --files "*|*" --stat "*|*" --only "*) diff_files "$@"; exit $? ;; esac   # lib/githost.sh
     p="${2:?project}"; nfmt=""   # an unknown word is refused, not passed over (notes web --days 7 was ignored)
     for _a in "${@:3}"; do case "$_a" in --format=*) nfmt="${_a#--format=}" ;; --format) nfmt=-;; *) [ "$nfmt" = - ] && nfmt="$_a" || die_usage "Unknown option $_a. Usage: deploys $1 <project>$([ "$1" = notes ] && echo " [--format slack|markdown|html]") [--json]";; esac; done
     [ "$1" = notes ] || [ -z "$nfmt" ] || die_usage "Unknown option --format. Usage: deploys diff <project> [--json]"

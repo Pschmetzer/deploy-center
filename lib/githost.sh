@@ -467,3 +467,43 @@ gh_key_row() {
        keyAgeDays:null, rotate:false, expiresAt:(if $at == null then null else ($at | todate) end),
        expiresInDays:(if $at == null then null else (($at - now) / 86400 | floor) end)}'
 }
+
+# `deploys diff <project> --files|--stat [--only risky]`: the files of the comparison live...branch, one a line; --stat adds
+# the added and removed lines and a total; risky ones (RISK_DEF, as `risk` reads them) are marked, --only risky keeps those.
+diff_files() {  # diff_files diff <project> [options]
+  local usage='Usage: deploys diff <project> [--files | --stat] [--only risky] [--json]' p="" stat="" only="" j repo base ref out
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --files) ;; --stat) stat=1 ;;
+      --only) [ "${2:-}" = risky ] || die_usage "--only takes: risky"; only=1; shift ;;
+      -*) die_usage "Unknown option $1. $usage" ;;
+      *) [ -z "$p" ] || die_usage "$usage"; p="$1" ;;
+    esac
+    shift
+  done
+  [ -n "$p" ] || die_usage "$usage"
+  safe_arg "$p"; resolve "$p"; p="$PNAME"
+  j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
+  [ -n "$j" ] || die "$p not found"
+  repo="$(jq -r '.repo // empty' <<<"$j")"; base="$(jq -r '.lastSha // empty' <<<"$j")"; ref="$(jq -r '.ref // empty' <<<"$j")"
+  [ -n "$repo" ] || die "$p has no known repo"
+  [ -n "$base" ] || die "The live commit of $p is not known, so there is nothing to compare."
+  safe_repo "$repo"; safe_ref "$base"
+  [ -n "$ref" ] || ref="$(default_branch_of "$repo")"; [ -n "$ref" ] || die "$p has no known branch"; safe_ref "$ref"
+  [ "$(githost_of "$repo")" = github ] || die "diff --files and --stat read GitHub compare data; for GitLab: git diff --stat $base..$ref"
+  # .risk is not asked for: the names are enough for risky_files, so no patch is kept.
+  out="$(gh api --cache 5m "repos/$repo/compare/$base...$(ref_enc "$ref")" 2>/dev/null \
+    | jq -c --arg p "$p" --arg only "$only" "$RISK_DEF"'
+        risky_files as $r | (.files // []) as $f
+        | {project:$p, partial:(($f | length) >= 300),
+           files:[$f[] | .filename as $n | {file:$n, status:(.status // "modified"), additions:(.additions // 0), deletions:(.deletions // 0), risky:($r | index($n) != null)}
+                  | select($only == "" or .risky)]}')" && [ -n "$out" ] || die "GitHub could not compare what is live with $ref (rewritten branch, or gh not logged in?)"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
+  jq -r --arg stat "$stat" --arg only "$only" '
+    (if .files == [] then (if $only == "" then "No file differs from what is live." else "No risky file among what waits." end)
+     else (.files[] | if $stat == "" then .file + (if .risky then "  (risky)" else "" end)
+                      else "+\(.additions)\t-\(.deletions)\t\(.file)" + (if .status != "modified" then " [\(.status)]" else "" end) + (if .risky then "  (risky)" else "" end) end),
+          (if $stat == "" then empty else "\(.files | length) file\(if (.files | length) == 1 then "" else "s" end), +\([.files[].additions] | add) -\([.files[].deletions] | add)" end) end),
+    (if .partial then "GitHub lists 300 files at most: there may be more." else empty end)' <<<"$out"
+}
