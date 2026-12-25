@@ -24,6 +24,11 @@ await page.goto(`${base}/ignore-command-generator/`);
 expect('ignore generator: a script for the first choice', String((await page.textContent('#ig-script')).includes("HEAD -- '.' '../../packages/ui'")), 'true');
 await page.fill('#ig-folders', "x'; id");
 expect('ignore generator: a bad folder is refused', String(await page.isHidden('#ig-out')), 'true');
+// The badge generator: Markdown at once, and an empty side takes it away again.
+await page.goto(`${base}/de/badge-generator/`);
+has('badge generator: Markdown for the first values', await page.textContent('#bg-md'), '](https://img.shields.io/badge/');
+await page.fill('#bg-label', '');
+expect('badge generator: an empty side is refused', String(await page.isHidden('#bg-out')), 'true');
 // The demo: three builds a push, none with auto-deploy off, one per project for everything that waits.
 await page.goto(`${base}/de/demo/`);
 await page.click('#demo-push');
