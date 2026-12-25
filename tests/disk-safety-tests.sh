@@ -65,6 +65,12 @@ mv "$a" "${a%/*}/transcripts-20200101-000000-1-1.tar.gz"; a="${a%/*}/transcripts
 old "$a"; disk_run_step transcripts >/dev/null 2>&1
 expect "transcripts: an archive older than 7 days goes" "$(there "$a")" gone
 
+# clear caches: the cache of a running app stays, also when its name is longer than what `ps -c` prints.
+mkdir -p "$HOME/Library/Caches/Made Up Studio Pro" "$HOME/Library/Caches/Idle Tool"
+printf '#!/bin/bash\ncase "$*" in *axco*) echo "Made Up Studio P" ;; *) echo "/Applications/Made Up Studio Pro.app/Contents/MacOS/Made Up Studio Pro" ;; esac\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; hash -r
+expect "caches: a running app with a long name keeps its cache" "$(disk_caches_list | grep -c '/Made Up Studio Pro$') $(disk_caches_list | grep -c '/Idle Tool$')" "0 1"
+rm -f "$tmp/bin/ps"; hash -r
+
 # clear caches says when something stayed.
 mkdir -p "$HOME/Library/Caches/locked/inner" "$HOME/Library/Caches/plain"; : > "$HOME/Library/Caches/locked/inner/f"
 chmod 500 "$HOME/Library/Caches/locked/inner"

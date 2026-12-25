@@ -683,8 +683,8 @@ disk_caches_list() {  # disk_caches_list [all]: with "all" also the folders you 
   fi
   [ "${1:-}" = all ] || keep="$(disk_cfg '.cacheKeep[]?')"
   running="$(lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p' | sort -u)"
-  # Some caches are named after the app, not its bundle id: the names of the running programs count too.
-  names="$(ps -axco comm= 2>/dev/null | sort -u)"
+  # Some caches are named after the app: running programs' names count too (macOS -c cuts at 16 characters, so the paths as well).
+  names="$({ ps -axco comm=; ps -axwwo comm= | sed 's#.*/##'; } 2>/dev/null | sort -u)"
   for e in "$HOME/Library/Caches"/* "$HOME/Library/Caches"/.[!.]*; do
     [ -e "$e" ] && [ ! -L "$e" ] && disk_one_line "$e" || continue
     n="${e##*/}"

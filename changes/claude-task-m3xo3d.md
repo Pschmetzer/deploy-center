@@ -1,0 +1,1 @@
+- `deploys disk clear caches` also keeps the cache of a running app whose name is longer than 16 characters.
