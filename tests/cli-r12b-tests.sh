@@ -170,6 +170,12 @@ bcomp() { bash -c 'eval "$1"; shift; COMP_WORDS=("$@"); COMP_CWORD=$(( $# - 1 ))
 expect "completion: after --json the command word is found" "$(bcomp deploys --json guard '')" "status schedule"
 expect "completion: ai, gitlab, providers and completion come from the one table" "$(bcomp deploys gitlab ''):$(bcomp deploys providers ''):$(bcomp deploys completion '')" "set-token forget-token:enable disable:zsh bash fish install"
 expect "completion: autofix engine" "$(bcomp deploys autofix eng)" "engine"
+# Names safe_arg allows (space, *, +, =, non-ASCII) stay one word and are never globbed: completion and the journal.
+printf '%s\n' 'my api' 'a*b' 'x+y=z' 'müller' > "$DEPLOYS_CONFIG/names"
+expect "odd names: completion offers each as it is" "$(bcomp deploys deploy 'a'; bcomp deploys deploy 'x+'; bcomp deploys deploy 'mü')" $'a*b\nx+y=z\nmüller'
+for n in 'my api' 'a*b' 'x+y=z' 'müller'; do ( safe_arg "$n" && journal_add vercel "$n" ok "odd name" ) >/dev/null 2>&1; done
+expect "odd names: the journal keeps them unchanged" "$(jq -r 'select(.detail == "odd name") | .name' "$DEPLOYS_JOURNAL" | tr '\n' '|')" 'my api|a*b|x+y=z|müller|'
+rm -f "$DEPLOYS_CONFIG/names"
 expect "help lists autofix engine" "$(env -u DEPLOYS_LIB bash ./deploys help | grep -c 'deploys autofix engine')" "1"
 expect "completion: the subcommands of control" "$(bcomp deploys control h)" "history"
 expect "completion: flags of a command after a dash" "$(bcomp deploys watch x --t)" "--timeout --then"
