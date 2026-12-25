@@ -1511,7 +1511,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) Versionsmarken in der Doku. Seiten beschreiben die neueste Version; wer 0.9 hat, sucht `deploys certs`/`plan --since` vergeblich. [dc-task:2507627625]
 - [x] (gebaut) Spickzettel `deploys` als Einzelblatt (Druck/PDF). [dc-task:3504860473]
 - [x] (gebaut) Selbsttest-Seite „Does it work?“. Fünf Befehle (`deploys doctor`, `deploys check`, `deploys creds`, `deploys certs`, `deploys providers`) mit erwarteter Ausgabe … [dc-task:2949206717]
-- Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und … [Rest offen: Tabelle steht unter /docs/hosts/; Kosten pro Build brauchen Quellen]
+- [rejected: die Tabelle steht schon unter /docs/hosts/, eine zweite Seite wäre doppelt; Kosten pro Build hängen an Plan, Maschine und Dauer und sind keine belegbare Zahl je Host] Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und … [dc-task:0797544752]
 - [x] (gebaut) `deploys init` für Repos. Schreibt `deploy-center.json`, die Agent-Regeldatei (siehe oben) und optional `vercel.json`-`ignoreCommand`, fragt vorher; das ist der Weg von …
 - [x] (schon gelöst) Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
 - [x] (gebaut) Demo-Daten zum Ausprobieren: `deploys --demo`.
@@ -3593,4 +3593,4 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Später: weitere Agenten (Codex, Gemini CLI u. a.) gleichwertig im Leitstand (daran arbeitet eine andere Sitzung)
 - Später: Team-Leitstand mit gemeinsamen Regeln, baut auf dem Team-Modus auf (Oberfläche auf dem Mac: braucht macOS)
 - Später: Rezepte (Hooks, Regeln, Routinen) als Paket exportieren und bei anderen einrichten (Regeln gehen schon mit `deploys settings export`; Hooks sind fremder Code und werden mit Absicht nicht importiert)
-- Später: Linux- und Windows-Oberfläche (CLI läuft dort schon) (eigenes Projekt, kein kleiner Schritt)
+- [rejected: eine zweite Oberfläche ist ein eigenes Projekt, kein Schritt aus dem Backlog; die CLI läuft unter Linux und WSL] Später: Linux- und Windows-Oberfläche [dc-task:2888781675]
