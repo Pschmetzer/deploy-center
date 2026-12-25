@@ -180,6 +180,21 @@ do {
     check(empty == ["==> Build successful"], "Render log: an empty app log falls back to the build log")
 } catch { check(false, "Render app log: \(error)") }
 
+// A 403 of GitHub names the right the call needs.
+check(NeededRights.text(fineGrained: "pull_requests=write,contents=read; issues=read", classic: nil)
+      == L("The token needs the permission pull_requests=write + contents=read or issues=read.", "Das Token braucht das Recht pull_requests=write + contents=read oder issues=read."),
+      "rights: all of one set, or another set")
+check(NeededRights.text(fineGrained: nil, classic: "repo, read:org") == L("The token needs the scope repo or read:org.", "Das Token braucht den Scope repo oder read:org."),
+      "rights: a classic token's scopes")
+check(NeededRights.text(fineGrained: nil, classic: "") == nil && NeededRights.text(fineGrained: "<b>x</b>", classic: nil) == nil,
+      "rights: nothing named or a strange header: no sentence")
+Stub.reset()
+Stub.routes["/repos/o/r"] = (403, ["X-Accepted-GitHub-Permissions": "metadata=read"], #"{"message":"Resource not accessible"}"#)
+do {
+    _ = try await HTTP(base: "https://api.github.com", token: "made-up", session: Stub.session).get("/repos/o/r")
+    check(false, "rights: a 403 throws")
+} catch { check((error as? APIError)?.message.contains("metadata=read") == true, "rights: the error names the permission") }
+
 // MARK: GitHub: ETags, private repos, rewritten history
 
 Stub.reset()

@@ -1,2 +1,3 @@
 - `deploys timeline` now also shows the guard switching auto-deploy off, allowances given and withdrawn, failed builds handed to Claude and settings changed with `deploys`.
 - iPhone: after a failed pre-deploy or update on Render, the log shows the service's app log, where the cause is, not the build log.
+- iPhone: a GitHub refusal (403) says which permission or scope the token needs.

@@ -2359,7 +2359,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ⏭ (braucht erst 69: das iPhone schreibt noch kein `source` in die Deploy-Metadaten) CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta).
 - Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv).
 - Rückgängig-Fenster zeigt Countdown in der Dynamic Island.
-- Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. [Rest offen]
+- [x] Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. [Rest offen] (iPhone: GitHub nennt im Kopf der Antwort das nötige Recht, der Fehlertext zeigt es; Vercel- und Render-Schlüssel haben keine Scopes. Auf macOS noch nicht gebaut) (Status: PR, [dc-task:0376049833])
 - [x] ✅ (`docs/IPHONE.md` „What each key is used for“) Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
 - [x] Hinweis, wenn das Gerät keinen Code hat (vor dem ersten Deploy, nicht erst beim Tipp). (schon da: `device.passcode` in `Policy`, im Detail und in der Frage vor dem Tipp)
 - Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID).
