@@ -1102,6 +1102,11 @@ if command -v node >/dev/null 2>&1; then
   while IFS= read -r l; do case "$l" in "ok "*) echo "$l" ;; "FAIL "*) echo "$l"; fails=$((fails+1)) ;; esac; done < <(node tests/worker.test.mjs 2>&1 || echo "FAIL worker.test.mjs: ended with an error")
 else skip "worker: node is not installed"; fi
 
+# --- examples/slack-home: the read-only App Home tab, against a stand-in Slack and deploys ---
+if command -v node >/dev/null 2>&1; then
+  while IFS= read -r l; do case "$l" in "ok "*) echo "$l" ;; "FAIL "*) echo "$l"; fails=$((fails+1)) ;; esac; done < <(node tests/slack-home.test.mjs 2>&1 || echo "FAIL slack-home.test.mjs: ended with an error")
+else skip "slack home: node is not installed"; fi
+
 # --- pre-push ---
 z=0000000000000000000000000000000000000000; s1=1111111111111111111111111111111111111111
 git init -q "$tmp/repo"
@@ -1917,6 +1922,19 @@ expect "claude-code hook: never deploys" "$(cat "$tmp/deploy.log" 2>/dev/null | 
 expect "mcp: package-lock.json matches package.json" "$(jq -cS '.packages[""] | [.version, .dependencies]' mcp/package-lock.json)" "$(jq -cS '[.version, .dependencies]' mcp/package.json)"
 fi
 if part mcp; then
+# --- the Slack slash command: signature, words, answer address ---
+if command -v node >/dev/null; then
+  node --test tests/chat-command.test.mjs >"$tmp/slash.log" 2>&1 && ok "chat-command: signature, words and answer address" || fail "chat-command" "$(grep -m 3 -E 'not ok|Error' "$tmp/slash.log")"
+fi
+# --- the Claude Desktop extension: read-only, the version of the server, the same bytes twice ---
+if command -v zip >/dev/null && command -v unzip >/dev/null; then
+  mkdir -p "$tmp/mods/x"; echo '{}' > "$tmp/mods/x/package.json"
+  ../scripts/build-mcpb.sh --modules "$tmp/mods" --out "$tmp/a.mcpb" >/dev/null; ../scripts/build-mcpb.sh --modules "$tmp/mods" --out "$tmp/b.mcpb" >/dev/null
+  expect "mcpb: the version of the server" "$(unzip -p "$tmp/a.mcpb" manifest.json | jq -r .version)" "$(jq -r .version mcp/package.json)"
+  expect "mcpb: it turns no deploy tool on" "$(unzip -p "$tmp/a.mcpb" manifest.json | grep -c DEPLOYS_MCP_ALLOW)" 0
+  expect "mcpb: server and packages are in it" "$(unzip -l "$tmp/a.mcpb" | grep -cE ' (server.mjs|http.mjs|node_modules/x/package.json)$')" 3
+  cmp -s "$tmp/a.mcpb" "$tmp/b.mcpb" && ok "mcpb: the same bytes twice" || fail "mcpb: the same bytes twice" "they differ"
+fi
 # --- the MCP server (needs node and `npm ci` in mcp/) ---
 if command -v node >/dev/null && [ -d mcp/node_modules/@modelcontextprotocol/sdk ]; then
   DEPLOYS_BIN="$tmp/bin/deploys" FAKE_MCP_CALLS="$tmp/mcp-calls.log" node tests/mcp.test.mjs || fails=$((fails+1))

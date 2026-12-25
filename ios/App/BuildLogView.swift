@@ -249,7 +249,11 @@ struct BuildLogView: View {
                 } else {
                     header(v)
                     LazyVStack(alignment: .leading, spacing: 1) {
-                        ForEach(shownIndices, id: \.self) { i in lineRow(v, i) }
+                        if voiceOver {
+                            ForEach(LogLines.spokenBlocks(shownIndices, kinds: v.kinds, hits: hits), id: \.[0]) { block in blockRows(v, block) }
+                        } else {
+                            ForEach(shownIndices, id: \.self) { i in lineRow(v, i) }
+                        }
                     }
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -296,13 +300,37 @@ struct BuildLogView: View {
         if let hint, !hintClosed { HintCard(hint: hint, store: store, project: current, onClose: { hintClosed = true }) }
     }
 
+    /// With VoiceOver: a block of plain lines is one element, with the error line one action away.
+    @ViewBuilder private func blockRows(_ v: LogLines, _ block: [Int]) -> some View {
+        if block.count == 1 {
+            lineRow(v, block[0]).accessibilityActions { errorLineAction(v) }
+        } else {
+            VStack(alignment: .leading, spacing: 1) {
+                ForEach(block, id: \.self) { i in lineRow(v, i) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(v.spoken(block))
+            .accessibilityHidden(block.allSatisfy { LogLines.decorative(v.lines[$0]) })
+            .accessibilityActions {
+                errorLineAction(v)
+                Button(L("Copy these lines", "Diese Zeilen kopieren")) { copyLocal(block.map { v.lines[$0] }.joined(separator: "\n")) }
+            }
+        }
+    }
+
+    @ViewBuilder private func errorLineAction(_ v: LogLines) -> some View {
+        if let e = v.errorAt {
+            Button(L("Read error line", "Fehlerzeile vorlesen")) { AccessibilityNotification.Announcement(v.lines[e]).post() }
+        }
+    }
+
     private func lineRow(_ v: LogLines, _ i: Int) -> some View {
         let l = v.lines[i]
         let kind = v.kinds[i]
         let first = i == v.errorAt
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             if lineNumbers {
-                Text(verbatim: String(i + 1)).foregroundStyle(.tertiary).frame(minWidth: 36, alignment: .trailing)
+                Text(verbatim: String(i + 1)).foregroundStyle(.secondary).frame(minWidth: 36, alignment: .trailing)
             }
             Text(styled(l))
                 .foregroundStyle(first ? Color.errorText : Color.primary)

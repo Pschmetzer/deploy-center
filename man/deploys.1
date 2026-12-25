@@ -161,7 +161,7 @@ No key is ever printed.
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
   deploys export [\-\-format csv|json|ndjson|sql|atom|sarif] [\-\-what journal|costs|all] [\-\-days 30|\-\-since D [\-\-until D]] [\-\-project <p>] [\-\-platform <p>] [\-\-result <r>] [\-\-out <file>]   journal and costs, fixed columns, secrets masked; \-\-format sarif \-\-check <id>: a check's findings for code scanning
-  deploys doctor \-\-fix [\-\-json]             what to do about each problem (shown only, nothing is run)
+  deploys doctor \-\-fix [\-\-json] [\-\-yes]    what to do about each problem; \-\-yes runs the harmless ones (chmod go\-w, hooks install)
   \-\-force "why"                             deploy inside a closed window; the reason goes to the journal
 
   deploys providers [\-\-json]                the platforms (providers/*.sh): on or off, set up or not
@@ -199,7 +199,7 @@ No key is ever printed.
 
   deploys config [\-\-json] [\-\-refresh | \-\-diff]   the effective config and where each value came from; \-\-diff: only what this Mac changes
   deploys config \-\-report [\-\-json]          which shared files were read and when, and where this Mac differs from the team
-  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow\-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
+  deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|\-\-remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow\-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks test <name> [\-\-project P \-\-sha S \-\-target T \-\-yes]  one hooks.d script with a sample environment (shows it; \-\-yes runs it)
   deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
@@ -255,6 +255,7 @@ No key is ever printed.
   deploys self\-update \-\-check|\-\-install [\-\-json]  is a newer release out? (\-\-check exits 10); \-\-install updates a copy made by install.sh, SHA\-256 checked
   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
                                             fish: deploys completion fish | source; completion install|uninstall [\-\-yes]: into or out of ~/.zshrc)
+  deploys \-\-retries <n> \-\-http\-timeout <s> <command>   calls to a platform: how often asked again (2) and seconds per try (60)
   deploys <command> \-\-help                  the help lines of one command
   deploys exit\-codes [<code>] [\-\-json]   what the exit codes mean (the table of docs/CLI.md); with a number: that code only
   deploys <command> \-\-jq <filter> | \-\-fields <a,b> [\-\-output\-file <path>]   the JSON answer filtered, cut to fields or into a file; also \-\-plain: tables without header and padding
@@ -691,11 +692,20 @@ minutes a linked worktree must be unused before deploys repos sync removes it (d
 .B DEPLOYS_REPOS_NO_GH, DEPLOYS_REPOS_NO_LSOF
 1: deploys repos asks no gh for merged pull requests / no lsof for processes inside a worktree
 .TP
+.B DEPLOYS_COMPLETION_REFRESH
+hours after which Tab completion reads the project names again in the background (default 24; 0 never)
+.TP
+.B DEPLOYS_HOOK_ENV
+minimal: a hooks.d script gets only the basics of your environment (see "Hooks" below)
+.TP
+.B DEPLOYS_HOOK_KEEP
+names of variables a hooks.d script gets anyway, space or comma separated
+.TP
 .B DEPLOYS_HTTP_TIMEOUT
-seconds one try of a platform call may take (default 60)
+seconds one try of a platform call may take (default 60); \-\-http\-timeout sets it
 .TP
 .B DEPLOYS_RETRIES
-how often a platform call is asked again after a rate limit, a 5xx or no answer (0 to 5, default 2); a start that may have arrived is never sent again
+how often a platform call is asked again after a rate limit, a 5xx or no answer (0 to 5, default 2); a start that may have arrived is never sent again; \-\-retries sets it
 .TP
 .B HTTP_DEADLINE
 seconds one platform call may take in all, tries and waits included (default 120)

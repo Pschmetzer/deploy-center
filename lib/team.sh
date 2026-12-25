@@ -39,36 +39,45 @@ team_keep_good() {  # team_keep_good <cached file> <the new answer>
 team_fetch_one() {
   local repo="$1" dir="$2" ttl="$3" only="${4:-}" f now age p out err raw
   f="$dir/$(cache_name "$repo").json"; now="$(date +%s)"
+  local pin q=""; if ! pin="$(team_pin_of "${dir%/*}" "$repo")"; then
+    printf '{"repo":"%s","error":"team-pins is unreadable or damaged; run: deploys team pin %s","fetchedAt":%s}\n' "$repo" "$repo" "$now" > "$f.$$"
+    team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f"; rm -f "$f.$$"; return 0
+  fi
   if [ -f "$f" ]; then
     age=$(( now - $(mtime "$f") ))
-    [ "$age" -lt "$ttl" ] && return 0
+    # A copy read at another pin (a refresh that was on its way when the pin moved) is not fresh, however young.
+    if [ "$age" -lt "$ttl" ]; then
+      if [ -n "$pin" ]; then ! grep -q "\"pinned\":\"$pin\"" "$f" || return 0
+      else grep -q '"pinned":"' "$f" || return 0; fi
+    fi
   fi
   [ -z "$only" ] || return 0
   type -P gh >/dev/null 2>&1 || return 0
   err="$(mktemp)"
+  [ -z "$pin" ] || q="?ref=$pin"
   for p in deploy-center.json .deploy-center.json; do
-    if out="$(team_get "$dir" "repos/$repo/contents/$p" 2>"$err")"; then
+    if out="$(team_get "$dir" "repos/$repo/contents/$p$q" 2>"$err")"; then
       # Over 1 MB the contents API sends no "content" (encoding "none"): the file is asked again as raw text
       # (the raw media type goes up to 100 MB) and put in as base64, so the parse below stays the same.
       if [ "$(printf '%s' "$out" | jq -r '((.content // "") == "") and ((.size // 0) > 0)' 2>/dev/null)" = true ]; then
-        if raw="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/$p" 2>"$err")"; then
+        if raw="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/$p$q" 2>"$err")"; then
           out="$(printf '%s' "$out" | jq -c --arg c "$(printf '%s' "$raw" | base64 | tr -d '\n')" '.content = $c')"
         fi
       fi
-      printf '%s' "$out" | jq -c --arg r "$repo" --arg p "$p" --argjson now "$now" '
-          {repo:$r, path:$p, sha:(.sha // null), fetchedAt:$now}
+      printf '%s' "$out" | jq -c --arg r "$repo" --arg p "$p" --arg pin "$pin" --argjson now "$now" '
+          {repo:$r, path:$p, sha:(.sha // null), fetchedAt:$now} + (if $pin == "" then {} else {pinned:$pin} end)
           + ((try (.content // "" | gsub("\\s"; "") | @base64d | fromjson) catch null) as $c
              | if ($c | type) == "object" then {config:$c} else {error:"\($p) is not a JSON object"} end)' \
-        > "$f.$$" 2>/dev/null && team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f" && rm -f "$f.err"
+        > "$f.$$" 2>/dev/null && [ "$(team_pin_of "${dir%/*}" "$repo")" = "$pin" ] && team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f" && rm -f "$f.err"
       rm -f "$f.$$" "$err"; return 0
     fi
     grep -q 'HTTP 404' "$err" || break
     : > "$err"
     # One listing of the root says whether the other name is there, and proves the repo can be read:
     # two requests for a repo without the file instead of three.
-    if [ "$p" = deploy-center.json ] && out="$(team_get "$dir" "repos/$repo/contents" 2>/dev/null)" \
+    if [ "$p" = deploy-center.json ] && out="$(team_get "$dir" "repos/$repo/contents$q" 2>/dev/null)" \
        && printf '%s' "$out" | jq -e 'type == "array" and (any(.[]; .name == ".deploy-center.json") | not)' >/dev/null 2>&1; then
-      printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err" "$err"; return 0
+      printf '{"repo":"%s","none":true,"fetchedAt":%s%s}\n' "$repo" "$now" "${pin:+,\"pinned\":\"$pin\"}" > "$f"; rm -f "$f.err" "$err"; return 0
     fi
   done
   if [ -s "$err" ]; then
@@ -82,12 +91,19 @@ team_fetch_one() {
     # GitHub answers 404 for a private repo the token cannot see, too: that is no proof the file is absent, and
     # "none" would drop approvals and the observer list without a word. Not cached: the next read asks again.
     echo "the repo cannot be read (HTTP 404): wrong name, or no access with this token" > "$f.err"
+  elif [ -n "$pin" ] && ! gh api "repos/$repo/commits/$pin" >/dev/null 2>&1; then
+    # A commit that is gone (a rewritten history) answers 404 too: "no file" would drop every rule.
+    echo "the pinned commit ${pin:0:12} cannot be read: deploys team pin $repo (or --remove)" > "$f.err"
   else
     printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err"
   fi
   rm -f "$err"
 }
-par_fn team_fetch_one team_keep_good team_get cache_name cache_name_v
+par_fn team_fetch_one team_keep_good team_get team_pin_of cache_name cache_name_v
+
+# team_pin_of and `deploys team pin`.
+# shellcheck source=lib/teampin.sh
+. "${BASH_SOURCE[0]%/*}/teampin.sh"
 
 # The repos whose shared file counts here: every remembered Vercel repo, the repos added with
 # `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).

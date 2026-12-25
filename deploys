@@ -155,7 +155,7 @@
 #   deploys prs [--json] | run --yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt-in)
 #   deploys weeks [--days 7] [--project <p>|--by-project] the last days against the same number before: deploys, failure rate, recovery
 #   deploys export [--format csv|json|ndjson|sql|atom|sarif] [--what journal|costs|all] [--days 30|--since D [--until D]] [--project <p>] [--platform <p>] [--result <r>] [--out <file>]   journal and costs, fixed columns, secrets masked; --format sarif --check <id>: a check's findings for code scanning
-#   deploys doctor --fix [--json]             what to do about each problem (shown only, nothing is run)
+#   deploys doctor --fix [--json] [--yes]     what to do about each problem; --yes runs the harmless ones (chmod go-w, hooks install)
 #   --force "why"                             deploy inside a closed window; the reason goes to the journal
 #
 #   deploys providers [--json]                the platforms (providers/*.sh): on or off, set up or not
@@ -193,7 +193,7 @@
 #
 #   deploys config [--json] [--refresh | --diff]   the effective config and where each value came from; --diff: only what this Mac changes
 #   deploys config --report [--json]          which shared files were read and when, and where this Mac differs from the team
-#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
+#   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
@@ -249,6 +249,7 @@
 #   deploys self-update --check|--install [--json]  is a newer release out? (--check exits 10); --install updates a copy made by install.sh, SHA-256 checked
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
 #                                             fish: deploys completion fish | source; completion install|uninstall [--yes]: into or out of ~/.zshrc)
+#   deploys --retries <n> --http-timeout <s> <command>   calls to a platform: how often asked again (2) and seconds per try (60)
 #   deploys <command> --help                  the help lines of one command
 #   deploys exit-codes [<code>] [--json]   what the exit codes mean (the table of docs/CLI.md); with a number: that code only
 #   deploys <command> --jq <filter> | --fields <a,b> [--output-file <path>]   the JSON answer filtered, cut to fields or into a file; also --plain: tables without header and padding
@@ -756,6 +757,7 @@ while [ $# -gt 0 ]; do
     --one) [ -n "${2:-}" ] && case "$2" in -*) false ;; *) true ;; esac || die_usage "--one takes a project name"; export DEPLOYS_ONLY="$2"; shift ;;
     # --quiet: only the result, no progress. --debug: each platform call (DEPLOYS_HTTP_TRACE) and decision, secrets masked.
     --quiet) export DEPLOYS_QUIET=1 ;;
+    --retries|--http-timeout) http_flag "$1" "${2:-}"; [ $# -lt 2 ] || shift ;; --retries=*|--http-timeout=*) http_flag "${1%%=*}" "${1#*=}" ;;
     --debug) export DEPLOYS_DEBUG=1 DEPLOYS_HTTP_TRACE=1; exec 7>&2 ;;
     --force=*) forced=1; force_reason="${1#--force=}" ;; --ticket) [ -n "${2:-}" ] || die_usage "--ticket takes a ticket, like OPS-123"; export DEPLOYS_TICKET="$2"; shift ;;   # lib/x-change.sh
     # Options with a value: that value is never a flag (VALUE_FLAGS, one list for this loop and for args_has).
@@ -2063,7 +2065,9 @@ if args_has "--help -h" "${@:2}"; then
   # An extra command without a line in the help above: the usage of its x-command comment (any lib/x-*.sh: x-gittune.sh is git-tune).
   if [ -z "$h" ] && [[ "$1" =~ ^[a-z][a-z0-9-]*$ ]]; then h="$(sed -n "s/^# x-command: $1 | [^|]* | /  /p" "$LIB_DIR"/x-*.sh 2>/dev/null | head -n 1)"; fi
   [ -n "$h" ] || die_usage "No help for \"$1\". All commands: deploys --help"
-  echo "$h"; exit 0
+  echo "$h"
+  ! declare -F completion_options >/dev/null || completion_options "$1"
+  exit 0
 fi
 [ ! -f "$LIB_DIR/words.sh" ] || { . "$LIB_DIR/words.sh"; words_guard "$@"; }   # a typo or a leftover word changes nothing
 
@@ -2469,8 +2473,9 @@ case "${1:-} ${2:-}" in
         rm -f "$TEAM_CACHE/$(cache_name "$r").json"*
         ! declare -F rule_trace >/dev/null || rule_trace "team remove" "$r listed" "$r not listed"
         echo "$r removed" ;;
-      list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
-      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(.error // if .config then .path else .note // "no file" end)"' ;;
+      pin) team_pin_cmd "${3:-}" "${4:-}" ;;
+      list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list | while IFS= read -r r; do if pin="$(team_pin_of "$CONFIG_DIR" "$r")"; then echo "$r${pin:+ (pinned to ${pin:0:12})}"; else echo "$r (team-pins is damaged)"; fi; done; fi ;;
+      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(.error // if .config then .path + (if .pinned then " (pinned to \(.pinned[0:12]))" else "" end) else .note // "no file" end)"' ;;
       journal) if [ "$json" = 1 ]; then jq -Rs '[split("\n")[] | fromjson? | objects]' "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
                else jq -rR 'fromjson? | objects | [(.at | try strftime("%Y-%m-%d %H:%M") catch "?"), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // .note // .rule // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
                  | (printf 'WHEN (UTC)\tKIND\tPROJECT\tCOMMIT\tBY\tAPPROVED BY\tREASON\n'; cat) | table; fi ;;
@@ -2482,7 +2487,7 @@ case "${1:-} ${2:-}" in
         team_init_json "$r" ;;
       propose) [ -n "${3:-}" ] || die "Usage: deploys team propose <owner/repo> [--yes]  (checks the file "team init" prints; --yes opens a draft pull request that adds it)"
                case "${4:-}" in ""|--yes) team_propose "$3" "$([ "${4:-}" = --yes ] && echo 1)" ;; *) die_usage "Unknown option $4. Usage: deploys team propose <owner/repo> [--yes]" ;; esac ;;
-      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file|owner/repo>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" "${4:-}" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file|owner/repo> | doctor | whoami | ack <at|last> \"note\"" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file|owner/repo>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" "${4:-}" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | init <owner/repo> | propose <owner/repo> [--yes] | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file|owner/repo> | doctor | whoami | ack <at|last> \"note\"" ;;
     esac ;;
 
   "hooks "*)
@@ -2594,12 +2599,13 @@ case "${1:-} ${2:-}" in
       "$(has jq)" "$pf" "$(has gh)" "$glogin" "$(has glab)" "$gllogin" "$jqv" "${BASH_VERSION%%(*}" "$ro" "$(has perl)" "$(has curl)" "$(has npm)" "$(job_missing_json)" "$grl" "$cfgw")"
     # doctor --text: one line per thing, "ok" or "FIX" with the command that fixes it (the JSON stays the default:
     # the app reads it). Without jq there is nothing to render with, so the JSON is printed.
-    dtext=""; dstrict=""; dfix=""
-    for a in "${@:2}"; do case "$a" in --text) dtext=1;; --strict) dstrict=1; dtext=1;; --fix) dfix=1;; *) die "Unknown option $a. Usage: deploys doctor [--text [--strict]] [--fix]";; esac; done
+    dtext=""; dstrict=""; dfix=""; dyes=""
+    for a in "${@:2}"; do case "$a" in --text) dtext=1;; --strict) dstrict=1; dtext=1;; --fix) dfix=1;; --yes) dyes=1;; *) die "Unknown option $a. Usage: deploys doctor [--text [--strict]] [--fix [--yes]]";; esac; done
+    [ -z "$dyes" ] || [ -n "$dfix" ] || die_usage "--yes goes with --fix: deploys doctor --fix --yes"
     if [ -n "$dfix" ]; then
       [ "$(has jq)" = true ] || die "doctor --fix needs jq to read its own answer: $(install_hint jq)"
       declare -F fixes_main >/dev/null || die "lib/fixes.sh is not next to deploys."
-      fixes_main "$dj"
+      fixes_main "$dj" "$dyes"
     elif [ -n "$dtext" ] && [ "$(has jq)" = false ]; then
       # No jq: nothing to render the JSON with, and most commands need it. Say that first, in plain lines.
       dout="FIX  jq   -> $(install_hint jq)"
