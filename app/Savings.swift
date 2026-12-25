@@ -691,11 +691,11 @@ struct SimulatorView: View {
             HStack(alignment: .firstTextBaseline, spacing: 28) {
                 headline(L("Auto-deploy would cost", "Auto-Deploy würde kosten"), s.autoMonth, color: .red)
                 Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
-                headline(L("Deploying once a day", "Einmal am Tag deployen"), s.dailyMonth, color: Color.good)
+                headline(L("Deploying once a day", "Einmal am Tag deployen"), s.dailyMonth, color: Color.successText)
             }
             if let d = s.savingMonth.usd, d > 0 {
                 Text(L("\(SavingsFormat.usdShort(d)) a month less", "\(SavingsFormat.usdShort(d)) im Monat weniger"))
-                    .font(.title3.weight(.semibold)).foregroundStyle(Color.good)
+                    .font(.title3.weight(.semibold)).foregroundStyle(Color.successText)
             }
             whatIf(s)
             if !s.usdComplete {
@@ -722,7 +722,7 @@ struct SimulatorView: View {
                         HStack(spacing: 4) {
                             Text(SavingsFormat.name(r.name)).lineLimit(1)
                             Text(providerLabel(r.platform)).font(.caption2).foregroundStyle(.secondary)
-                            if !r.auto { Text(L("off", "aus")).font(.caption2).foregroundStyle(Color.good) }
+                            if !r.auto { Text(L("off", "aus")).font(.caption2).foregroundStyle(Color.successText) }
                         }
                         if let p = r.problem { Text(SavingsFormat.problem(p)).font(.caption2).foregroundStyle(Color.warningText) }
                         else if let b = SavingsFormat.basis(r.basis) { Text(b).font(.caption2).foregroundStyle(.secondary) }
@@ -867,7 +867,7 @@ struct LedgerView: View {
                 Text(bigNumber(l)).font(.title2.weight(.semibold))
             } else {
                 Text(bigNumber(l))
-                    .font(.system(size: 40, weight: .bold).monospacedDigit()).foregroundStyle(Color.good)
+                    .font(.system(size: 40, weight: .bold).monospacedDigit()).foregroundStyle(Color.successText)
             }
             Text(L("since \(SavingsFormat.day(l.since))", "seit \(SavingsFormat.day(l.since))")).font(.title3).foregroundStyle(.secondary)
             Text(totalsLine(l)).font(.callout).foregroundStyle(.secondary)

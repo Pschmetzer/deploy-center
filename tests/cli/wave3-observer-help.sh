@@ -8,7 +8,7 @@
 fresh; bad=""
 for c in "deploy web" "deploy web --wait" "deploy-changed --yes" "deploy-changed --when-green --yes" "deploy-changed --yes --when-green" \
          "vercel deploy web" "vercel deploy-json web" "vercel rollback web" "vercel cancel web x" "vercel map web me/app" \
-         "vercel autodeploy-off web" "vercel autodeploy-on web" "render deploy api" "render rollback api" "render autodeploy-off --all" \
+         "vercel autodeploy-off web" "vercel autodeploy-on web" "render deploy api" "render rollback api" "render autodeploy-off --all" "render blueprint-off web" "render blueprint_off web" \
          "render autodeploy-on api" "autodeploy allow vercel web 2" "autodeploy revoke vercel web" "verify web" "guard" "autofix" \
          "autofix --only vercel web" "scan start me/app" "cloudflare selftest x --yes" "hook deploy x" "amplify on a"; do
   # shellcheck disable=SC2086  # the words of the command
