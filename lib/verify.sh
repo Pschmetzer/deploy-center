@@ -544,6 +544,19 @@ cron_step() {
   echo "$best"
 }
 
+# deploy_check <project> <place> <count>: `deploy --verify`, after a member is live: asks its site (never a rollback). A
+# check that fails, or that had nothing to ask, ends the command with verify's exit code (2, or 3); a group stops there.
+deploy_check() {
+  local rc=0 out=1 rest=""
+  [ "${json:-0}" != 1 ] || out=2   # stdout stays the JSON of the starts
+  "$SELF" verify "$1" --no-rollback >&"$out" || rc=$?
+  [ "$rc" != 0 ] || return 0
+  group_json_out "$3"
+  [ "$2" -ge "$3" ] || rest="; the rest of the group was not started"
+  echo "${ERED}Error:${EPLAIN} $1 is live, but $([ "$rc" = 3 ] && echo "there was nothing to check" || echo "its check failed")$rest (deploys verify $1)" >&2
+  exit "$rc"
+}
+
 # follow_stopped <watch's exit code> <project> <what follows>: the end of `deploy --wait` when watch did not end live.
 # 3 is "the platform could not be asked" (the deploy may be fine), 4 is --timeout (it may still go live).
 follow_stopped() {

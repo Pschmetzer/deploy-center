@@ -24,7 +24,7 @@ echo "$*" >> "$CALLS"
 live='{"id":"dpl_live","readyState":"READY","createdAt":1765000000000,"readyAt":1765000060000,"source":"git","creator":{"username":"ada"},"meta":{"githubCommitSha":"1111111111111111111111111111111111111111"}}'
 case "$*" in
   *"/v10/projects?"*) echo "{\"projects\":[{\"name\":\"web\",\"id\":\"p1\",\"targets\":{\"production\":$live}}],\"pagination\":{}}" ;;
-  *"/v6/deployments?app="*) echo '{"deployments":[]}' ;;
+  *"/v6/deployments?app="*) echo '{"deployments":[{"uid":"dpl_2","state":"READY","created":1765000000000}]}' ;;
   *"/v6/deployments?"*) echo '{"deployments":[],"pagination":{}}' ;;
   *"--method POST"*) echo '{"id":"dpl_2","url":"x.vercel.app","readyState":"QUEUED"}' ;;
   *"/v13/deployments/"*) echo '{"id":"dpl_2","url":"x.vercel.app","readyState":"READY"}' ;;
@@ -129,6 +129,28 @@ expect "who --json" "$(run who web --json | jq -r '"\(.history.by) \(.host.by)"'
 : > "$DEPLOYS_JOURNAL"
 has "who: an empty history is said so" "$(run who web)" "no start of web"
 expect "who without a project exits 2" "$(run who >/dev/null; echo $?)" 2
+
+# ---- deploy --verify ----
+cat > "$tmp/bin/curl" <<'CURL'
+#!/bin/bash
+echo "$*" >> "$CALLS"
+code="${SITE_CODE:-200}"; out=""; w=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -w) w="$2"; shift ;; esac; shift; done
+[ -z "$out" ] || [ "$out" = /dev/null ] || echo ok > "$out"
+printf '%s' "$code"
+CURL
+chmod +x "$tmp/bin/curl"
+rm -rf "$DEPLOYS_CONFIG"/locks
+out="$(run deploy web --verify)"; rc=$?
+expect "deploy --verify on a healthy site exits 0" "$rc" 0
+has "deploy --verify waits and checks the site" "$out" "vercel.app"
+rm -rf "$DEPLOYS_CONFIG"/locks
+out="$(SITE_CODE=500 run deploy web --verify)"; rc=$?
+expect "deploy --verify on a failing site exits 2" "$rc" 2
+has "deploy --verify names the failure" "$out" "is live, but its check failed"
+before="$(posts)"
+expect "deploy --verify --preview is refused before anything starts" "$(run deploy web --verify --preview >/dev/null; echo $?):$(posts)" "2:$before"
+rm -f "$tmp/bin/curl"
 
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

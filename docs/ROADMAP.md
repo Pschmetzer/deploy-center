@@ -1837,7 +1837,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `deploys diff <p> --stat|--files` (die Dateien des Vergleichs; `risk` nutzt sie intern, `RISK_DEF`), mit `--only risky`. Status: PR. [dc-task:3875865133]
 - [x] `deploys who <p>`: wer hat den letzten Deploy gestartet (Journal `cli`/`app`, Anbieter-`creator`); "Wer hat" 0 Treffer. Status: PR. [dc-task:3386110125]
 - [x] `deploys explain <p>` (MCP hat `deploys_explain`; im CLI nur `ai explain`, benötigt Schlüssel): lokale Regel-Erklärung ("warum ist `changed` gelb") ohne Modell. (schon da: `deploys explain <p>` und `deploys why <p>` erklären ohne Modell und ohne Schlüssel) [dc-task:0658179789]
-- Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä.
+- [x] Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä. Status: PR (deploy --verify). [dc-task:1956733419]
 - `deploys groups --graph`: Reihenfolge und Abhängigkeiten als Text-Diagramm (`group list` zeigt nur die Liste).
 - `deploys secrets --git-history` (Schlüssel in alten Commits der Projekt-Repos; `secrets` prüft Dateien, `gitleaks` läuft in `check`).
 - `deploys cost <p>` für Netlify/Render/Cloudflare (nur Vercel hat `costs`, `deploys`; Render-/Netlify-Build-Minuten aus `price` schätzen: `savings.sh` kennt schon `price` …

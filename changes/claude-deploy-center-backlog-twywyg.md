@@ -3,3 +3,4 @@
 - New: `deploys changed --watch` keeps looking and notifies you when new changes wait.
 - New: `deploys diff <project> --files` / `--stat` / `--only risky` shows the files that wait to go live.
 - New: `deploys who <project>` says who started the last deploy.
+- New: `deploys deploy <project> --verify` checks the site once the deploy is live and fails if it does not answer well.
