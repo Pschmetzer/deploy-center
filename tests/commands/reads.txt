@@ -78,6 +78,7 @@ cpuhog
 creds
 crons
 decisions
+demo
 deploy-diff
 depmap
 deps-drift
@@ -141,6 +142,7 @@ idle
 idle-archive
 ignore
 image-check
+init
 is-live
 issue-report
 journal
