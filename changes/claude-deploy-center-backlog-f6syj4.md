@@ -4,3 +4,4 @@
 - Railway: `deploys railway autodeploy-off` turns push deploys off (deletes the deployment trigger and notes it), `autodeploy-on` makes it again.
 - `deploys env pull` writes a project's environment variables to a `.env` file (0600); `deploys env push` sets them on Vercel, only with `--yes`.
 - `deploys prune <project>` deletes old preview deployments on Vercel, Netlify and Cloudflare Pages; it only lists them without `--yes`.
+- The Claude Code plugin asks before `deploys env push --yes` and `deploys prune --yes`.
