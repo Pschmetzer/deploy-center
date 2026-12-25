@@ -1980,6 +1980,9 @@ let oldList = try? JSONDecoder().decode([PhoneProject].self, from: Data(#"[{"pro
 let oldPast = try? JSONDecoder().decode([DeployRecord].self, from: Data(#"[{"id":"1","state":"READY"}]"#.utf8))
 check(oldList?.first?.paused == false && oldList?.first?.autoDeploy == false && oldPast?.first?.current == false, "old saved data: missing flags read as false")
 
+check(AppLink.parse(URL(string: "deploycenter://log?key=vercel:prj_1")!) == .log(key: "vercel:prj_1")
+      && AppLink.parse(URL(string: "deploycenter://log")!) == .home, "links: the build log of a project")
+
 var titled = found
 titled.headSha = "abc1234def"; titled.pendingTitles = ["Fix the checkout button"]
 check(titled.matches("checkout", masked: false) && titled.matches("abc1234", masked: false) && !titled.matches("abc12", masked: false)

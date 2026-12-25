@@ -53,6 +53,8 @@ struct RootView: View {
     @State private var approvalsPage = false
     /// When the app was last unlocked: a deploy question right after it explains its own Face ID (IDEEN-74 ui 1594).
     @State private var unlockedAt = Date.distantPast
+    /// The log a link asked for: opened once the app is unlocked, never over the lock.
+    @State private var linkedLog: String?
     @AccessibilityFocusState private var barFocus: BarButton?
     private enum BarButton: Hashable { case recent, settings, more }
 
@@ -367,6 +369,7 @@ struct RootView: View {
             case .search(let q): store.searchRequest = q
             // The key is exact; name and platform are the fallback for links from an older widget or the Mac.
             case .show(let key): show(key: key)
+            case .log(let key): linkedLog = key; takeIncoming()
             case .showName(let name, let platform): open(name: name, platform: platform)
             case .home: break
             // A broken shortcut or automation shows up (IDEEN-74 ui 1529).
@@ -611,6 +614,7 @@ struct RootView: View {
         if let k = store.openKey { store.openKey = nil; show(key: k) }
         if !store.locked, let page = store.openPage { store.openPage = nil; openPage(page) }
         guard !store.locked else { return }
+        if let k = linkedLog { linkedLog = nil; store.logKey = k }
         openQuestion(\.rollbackKey, open: openRollback)
         openQuestion(\.confirmDeployKey, open: openDeploy)
     }
