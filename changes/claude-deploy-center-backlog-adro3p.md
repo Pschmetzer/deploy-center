@@ -1,0 +1,1 @@
+- New: `deploys release-page <project> --shots --out <file>` puts before-and-after pictures from `deploys shot-diff` into the page, so clients see a change instead of only reading it.

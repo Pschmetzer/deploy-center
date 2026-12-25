@@ -9,7 +9,7 @@
 # live. Without one, live is compared with the picture saved by the last such run, which this run then replaces
 # (--no-save keeps it). The comparison counts differing pixels with sips and perl, both part of macOS. A page that did
 # not load, asks for a sign-in, is blank or has another picture size is said to be so, never "no difference". The
-# pictures stay on this Mac in shots/ of the config folder. It only informs.
+# pictures stay on this Mac in shots/ of the config folder (release-page --shots copies two into its page). It only informs.
 # Sourced by deploys; uses probe_sites, x_all_json, with_timeout, trap_fn, CONFIG_DIR, SELF, die, die_usage, json.
 # x-command: shot-diff | pictures of the live page and a preview (or the last picture), and how much differs | deploys shot-diff <project|url> [<other url>|--preview] [--no-save] [--json]
 
