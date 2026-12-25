@@ -2265,7 +2265,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (phone-feed `savings`, `FeedWords.lines`: „Saved about $X since auto-deploy went off“, nur bei vollständigem Stand) „Ersparnis seit …“-Zeile wie Mac (Ledger). Status: PR [dc-task:2241284736]
 - ✅ (phone-feed `costs`, `FeedWords.costLines`: „Builds, 7 days: $X“ mit Trend, nur bei vollständigem Stand) Kosten-Zeile „Builds 7 Tage $X“. Status: PR [dc-task:0775594570]
 - [x] Domains, TLS-Ablauf, DNS-Status des Projekts. (erledigt: Domains und Ablauf gab es schon; neu: der Feed-Teil `dns` aus `deploys dns-check`, das Projekt nennt eine Domain, deren DNS nicht auf den Anbieter zeigt) (Status: PR, [dc-task:0147504982])
-- Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf.
+- [rejected: die iPhone-App spricht nur mit den Anbieter-Hosts (ios/Tests/check-hosts.py), ein Abruf der Live-URL ginge an jede Projekt-Domain, und im Hintergrund gäbe es keinen verlässlichen Verlauf; wie schon unter „72-B45 ⏭“ entschieden] Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf. [dc-task:1992859262]
 - ✅ (schon vorhanden: Feed-Zeile, Hinweis im Detail, `DeployGate`) Freeze-Fenster anzeigen und vor Deploy warnen.
 - ✅ (die Deploy-Frage nennt Funde des Mac-Scans für das Projekt (`FeedWords.secretNote`)) Secrets-Scan der wartenden Commits vor Deploy anzeigen.
 - ✅ (schon vorhanden: Mitteilung 14/7/1 Tage vorher, Hinweis zu Rechten) Token-Ablauf/Rechte prüfen und vorwarnen.
