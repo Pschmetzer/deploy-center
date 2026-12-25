@@ -1878,7 +1878,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/netlify.sh — Netlify hat kein `autodeploy-on` (Build-Hook und netlify.toml-Regel bleiben) (geprüft: schon gelöst, `netlify_on`) [dc-task:2345439604]
 - providers/coolify.sh — `autodeploy-on` ohne `--all`/`--dry-run` (auch digitalocean, amplify, cloudflare), nur vercel/render haben beides
 - [x] providers/amplify.sh — doctor-Felder heißen je Provider `tokenOk`, `keyOk`, `tokenValid`, `credentialsValid`, `key` vs. (geprüft: schon gelöst, `deploys doctor` gibt je Anbieter unter `providers` `keyOk` aus) [dc-task:1439005256]
-- providers/cloudflare.sh — Meta hat als einzige `name`/`default` neben `defaultOn`
+- [x] providers/cloudflare.sh — Meta hat als einzige `name`/`default` neben `defaultOn` (geprüft: schon gelöst, die Meta hat nur noch `defaultOn`) [dc-task:1915900876]
 - providers/hook.sh — `statusUrl` mappt `queued/pending` auf `building` und `canceled` auf `failed`
 - providers/fly.sh — Der lange jq-Datumsparser `def t` steht in rund einem Dutzend Dateien kopiert
 - providers/netlify.sh — `die`/`mtime`/`file_lock`/`start_lock`-Ersatz ist in mehreren Providern kopiert
