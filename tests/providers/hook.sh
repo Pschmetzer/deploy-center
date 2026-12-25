@@ -269,5 +269,24 @@ hook_cli add st "https://hooks.example.com/st/s3cr3t-4" --status-url "https://st
 out="$(hook_cli add st "https://hooks.example.com/st/s3cr3t-4" 2>&1)"
 expect "add again: the kept status URL is masked" "$out" "Hook st updated (https://hooks.example.com/•••); kept: statusUrl https://status.example.com/•••; method POST."
 
+# The list asks the status addresses side by side and briefly. The stand-in answers only once both requests are in.
+rm -f "$DEPLOYS_CONFIG/hooks.json" "$DEPLOYS_CONFIG/hook-state.json"
+for h in one two; do hook_cli add "$h" "https://hooks.example.com/$h/x" --status-url "https://status.example.com/$h" >/dev/null 2>&1; done
+printf '{"one":{"ok":true,"at":1,"http":204},"two":{"ok":true,"at":1,"http":204}}' > "$DEPLOYS_CONFIG/hook-state.json"
+cat > "$tmp/bin/curl" <<'CURL'
+#!/bin/bash
+cfg="$(cat)"; printf '%s\n' "$cfg" >> "$CURLCFG.all"
+n="$(printf '%s' "$cfg" | sed -n 's/^url = "https:\/\/status.example.com\/\(.*\)"$/\1/p')"
+: > "$CALLS.seen.$n"
+i=0; until [ -e "$CALLS.seen.one" ] && [ -e "$CALLS.seen.two" ]; do i=$((i + 1)); [ "$i" -lt 100 ] || exit 28; sleep 0.1; done
+[ "$n" = one ] && echo '{"status":"building"}' || echo '{"status":"failed"}'
+CURL
+: > "$CURLCFG.all"
+expect "status addresses: asked side by side, each answer on its own row" "$(DEPLOYS_NO_GITHUB=1 hook_json | jq -c 'map([.name, .phase])')" '[["one","building"],["two","failed"]]'
+expect "status addresses: 5 s in the list" "$(grep -c '^max-time = 5$' "$CURLCFG.all")" "2"
+rm -f "$CALLS.seen."*; : > "$CURLCFG.all"; : > "$CALLS.seen.two"
+hook_status one >/dev/null
+expect "status of one hook: 20 s" "$(grep -c '^max-time = 20$' "$CURLCFG.all")" "1"
+
 echo
 if [ "$fails" = 0 ]; then echo "All hook provider tests passed."; else echo "$fails failed."; exit 1; fi

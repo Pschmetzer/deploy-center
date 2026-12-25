@@ -42,6 +42,7 @@ Everything that comes from outside (project names, commit messages, build logs, 
 | your Claude routine, for a red preview build after a conflict | the same facts and the end of the build log, masked | only with `cloudResolve` on; `deploys prs set cloudTypecheck off` stops the preview builds ([PRS.md](PRS.md)) |
 | OpenAI, through your Codex CLI | the code of your repos that Codex reads | only `deploys codex`: run, scheduled or started in the app |
 | `rdap.org` (forwards to the domain's registry) | the names of your own domains | `deploys domains-expiry` when you run it; once a day with the iPhone link on |
+| `www.cisa.gov` | a plain GET of the public catalog of exploited vulnerabilities, nothing of yours | `deploys vulns` (also the app's "Security alerts"), at most once a day, only when an alert has a CVE |
 | `registry.npmjs.org` | the names of newly added npm packages | only `deploys new-deps` |
 | Supabase or Render | a project ref or database id | only `deploys backup-check` |
 | OSV and Semgrep | package names and versions; the rule set is downloaded | only for the security check ([SCAN.md](SCAN.md)) |

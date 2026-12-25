@@ -2,7 +2,7 @@
 
 Each platform `deploys` can deploy to is one file: `providers/<p>.sh`. Today these are
 `vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
-`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy, a redeploy of the newest deployment), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch) and `hook.sh` (a generic deploy hook), each off until turned on
+`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy, a redeploy of the newest successful deployment), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch) and `hook.sh` (a generic deploy hook), each off until turned on
 (`ls providers` is the list). `deploys` sources every `providers/*.sh` at start. There is no
 list to edit: adding the file adds the provider, and its id is the file name without `.sh`.
 The shared commands (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
@@ -260,7 +260,7 @@ Not every platform lets an API start a build from a commit. The providers for su
 | `firebase` | releasing the newest finished version that is newer than the live one and was live before | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | a redeploy of the service with its current definition | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` stops a deployment that is still being made; `logs` reads the build log, `--runtime` the service log) |
 | `northflank` | a build of the service's branch (or `--sha`); an image-only service has no build | `--preview`, `--no-cache`, `off`, `rollback` (`cancel` aborts a build that is still running; `logs` reads the build log) |
-| `deno` | a redeploy of the newest deployment of the production branch as production | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` (`rollback` promotes the earlier successful deployment of the production branch; `logs` reads the build log) |
+| `deno` | a redeploy of the newest successful deployment of the production branch as production (a newer failed or unfinished one is named, not started) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` (`rollback` promotes the earlier successful deployment of the production branch; `logs` reads the build log) |
 | `ghpages` | a `workflow_dispatch` of the site's workflow on its branch | `--sha`, `--preview`, `--no-cache`, `off`, `rollback`, `logs` |
 
 A GraphQL API (Railway) has one URL for every call, so `tests/fixtures/railway/POST_graphql_v2.json`
