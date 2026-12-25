@@ -343,7 +343,7 @@ echo "curl $m $url" >> "$E2E/calls.log"
 case "$m $url" in
   "GET https://api.render.com/v1/services?limit=100"*)
     # RIMAGE adds a service built from an image (no repo) and one from Bitbucket.
-    more=""; [ -n "${RIMAGE:-}" ] && more=',{"cursor":"c2","service":{"id":"srv-2","name":"img","type":"web_service","suspended":"not_suspended","repo":null,"branch":null,"autoDeployTrigger":"off"}},{"cursor":"c3","service":{"id":"srv-3","name":"bb","type":"web_service","suspended":"not_suspended","repo":"https://bitbucket.org/me/bb","branch":"main","autoDeployTrigger":"off"}}'
+    more=""; [ -n "${RIMAGE:-}" ] && more=',{"cursor":"c2","service":{"id":"srv-2","name":"img","type":"web_service","suspended":"not_suspended","repo":null,"branch":null,"autoDeployTrigger":"off"}},{"cursor":"c3","service":{"id":"srv-3","name":"bb","type":"web_service","suspended":"not_suspended","repo":"https://git.example.test/me/bb","branch":"main","autoDeployTrigger":"off"}}'
     printf '%s\n200' '[{"cursor":"c1","service":{"id":"srv-1","name":"api","type":"web_service","suspended":"not_suspended","repo":"https://github.com/me/app","branch":"main","autoDeployTrigger":"off"}}'"$more"']' ;;
   "GET https://api.render.com/v1/services/srv-"[23]"/deploys?limit=10")
     printf '%s\n200' '[{"deploy":{"id":"dep-x","status":"live","commit":{"id":"cccc","message":"old"},"createdAt":"2026-01-01T00:00:00Z","finishedAt":"2026-01-01T00:01:00Z"}}]' ;;
@@ -452,7 +452,7 @@ expect "no repo: the real changes are still found" "$(grep -c 'api' "$O"):$(grep
 expect "changed table: open PRs, age and risk columns" "$(grep -c 'PRS  *OPEN  *AGE  *RISK  *NEWEST COMMIT' "$O")" "1"
 RENDER_API_KEY=rnd_test RIMAGE=1 run "$O" "$E" render json >/dev/null
 expect "no repo: render json says why" "$(jq -c 'map({(.name): .noRepo}) | add' "$O")" \
-  '{"api":null,"bb":"the git host of bitbucket.org/me/bb is not supported","img":"no git repo"}'
+  '{"api":null,"bb":"the git host of git.example.test/me/bb is not supported","img":"no git repo"}'
 
 # A locked keychain (launchd, SSH: security exits 36) is not "no Render key": an error, not
 # "Nothing to deploy" with exit 0. Linux (no security at all) and "no such item" (44) stay silent.
@@ -1687,7 +1687,7 @@ glabcfg="$(mktemp -d)"; printf 'hosts:\n  gitlab.corp.io:\n    token: x\n' > "$g
 expect "githost_of: or DEPLOYS_GITLAB_HOSTS, or a gitlab host that glab knows (a name alone is not enough)" \
   "$(DEPLOYS_GITLAB_HOSTS="a.io code.b.io" githost_of code.b.io/g/app):$(GLAB_CONFIG_DIR="$glabcfg" githost_of gitlab.corp.io/g/app):$(GLAB_CONFIG_DIR="$glabcfg" githost_of gitlab.attacker.example/g/app)" "gitlab:gitlab:unknown"
 rm -rf "$glabcfg"
-expect "githost_of: Bitbucket is neither" "$(githost_of https://bitbucket.org/me/app)" "unknown"
+expect "githost_of: Bitbucket is its own host, Gitea none" "$(githost_of https://bitbucket.org/me/app):$(githost_of https://git.example.test/me/app)" "bitbucket:unknown"
 expect "slug: GitHub stays owner/name, GitLab keeps its host" \
   "$(jq -nc "[\"https://github.com/me/app.git\", \"https://gitlab.com/g/s/app.git\"] | map($GITHOST_SLUG_JQ)")" '["me/app","gitlab.com/g/s/app"]'
 # GitHub Enterprise Server: one GitHub at a time, so github.com is not asked in its place.

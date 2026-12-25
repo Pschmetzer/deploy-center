@@ -91,7 +91,7 @@ why the project counts (or does not). `deploys diff <project>` lists the commits
 ## Deploying, when the user said yes
 
 One command for every platform (Vercel, Render, Netlify, Cloudflare, Amplify, DigitalOcean,
-Coolify, Fly.io, Railway, Heroku, Firebase, GitHub Pages, Koyeb, Northflank, Deno Deploy, a deploy hook): `deploys deploy <project> --wait --yes`, or `deploys deploy <platform>:<name>
+Coolify, Fly.io, Railway, Heroku, Firebase, GitHub Pages, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno Deploy, a deploy hook): `deploys deploy <project> --wait --yes`, or `deploys deploy <platform>:<name>
 --wait --yes` when the name is on two platforms. It checks the deploy window and approvals; if it
 refuses, report why and stop (no `--force`).
 

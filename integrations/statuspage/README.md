@@ -31,7 +31,7 @@ For each project in the config:
 - **Coming next**: what is merged but not live yet, from `deploys notes <project>`. Read only for
   projects with changes. Authors are left out unless `showAuthors` is on.
 - **Site check** (optional): with a `url`, the address is fetched once while the page is made.
-  2xx and 3xx count as up, and 401/403 too (a login wall answers). At most 5 redirects, http(s) only. It is the result at that moment, not uptime over time.
+  2xx and 3xx count as up, and 401/403 too (a login wall answers). At most 5 redirects, http(s) only; a redirect into a private network is not followed, also not through a name that resolves there (a name that cannot be looked up is not followed either; a page that is itself inside may redirect to names inside, while a private address written as numbers is always refused). It is the result at that moment, not uptime over time.
 
 - **The last 30 days** as a bar: one block per day (UTC), green with a deploy that went live, red with a failed
   one, grey without any, and a line such as "2 of 30 days with a failed deploy". Hover a block for the counts.

@@ -17,7 +17,8 @@ skip_failed() {  # skip_failed [all]
   f="(($AUTOFIX_FAILED or $AUTOFIX_REPORT_ONLY) and ($known or (.latestSha != null and .latestSha == .headSha)))"
   local hit='false' back='false' rb='{}'
   if declare -F shafail_skip_jq >/dev/null; then hit="$(shafail_skip_jq)"; rb="$(SHAFAIL_FILE="$(rolledback_file)" shafail_load)"; back="(\$rb as \$fs | $hit)"; fi
-  f="($f or $hit or $back)"
+  # A hook's failed build whose commit was never read (buildFailed, no sha): nothing could be remembered, so it is held here.
+  f="($f or $hit or $back or (.buildFailed == true and (.latestSha // null) == null))"
   failskip="$(echo "$list" | jq -c --argjson fs "$fs" --argjson rb "$rb" "[.[] | select($f)] | map(.latestSha // null) as \$ls | map(.headSha // null) as \$hs | map($hit) as \$hit | map($back) as \$back | ($PREVIEW_ROWS)"' | [to_entries[] | .key as $k
       | .value + {action:"would-skip", reason:(if $back[$k] then "\($hs[$k][0:7]) was rolled back; a new commit, or deploying it on its own, starts it"
                                                elif $ls[$k] and $ls[$k] == $hs[$k] then "its last build failed at \($ls[$k][0:7]) and nothing is new since"
