@@ -371,4 +371,14 @@ printf '#!/bin/sh\necho "[]"\n' > "$tmp/ghbin/gh"
 cloud refresh >/dev/null 2>&1
 expect "cloud: a readable repo leaves nothing unchecked" "$(cloud --json 2>/dev/null | jq -c '[.unchecked, .unreadable]')" '[[],[]]'
 
+# More session data than one argument list holds (about 1 MB on macOS): 16 sessions with titles of 90 000 characters.
+lb="$tmp/largebase"; long="$(head -c 90000 /dev/zero | command tr '\0' a)"   # tr is a helper of this file
+old=$(( (now - 30 * 3600) * 1000 ))   # numbers from 101: no live process of the tests above belongs to them
+for n in 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116; do base="$lb" desk "$A1" "$O1" "$n" "{\"title\":\"$long\",\"prs\":[$M],\"lastActivityAt\":$old}"; done
+large() { DEPLOYS_DESKTOP_SESSIONS_BASE="$lb" DEPLOYS_CONFIG="$tmp/largecfg" d "$@"; }
+expect "large: the list comes through" "$(large --json 2>&1 | jq -r '.totals.done' 2>&1)" 16
+expect "large: close lists them" "$(large close 2>&1 | tail -n 1)" "Would end 0 of 16. Add --yes. Archiving stays with the Claude app."
+expect "large: archive queues them" "$(large archive --finished 2>&1 | grep -c '^Queued 16\.')" 1
+expect "large: and tells their state" "$(large archive --status 2>&1 | jq -r '[.[] | select(.state == "pending")] | length' 2>&1)" 16
+
 [ "$fails" = 0 ] && echo "all desktop-sessions tests passed" || { echo "$fails failed"; exit 1; }
