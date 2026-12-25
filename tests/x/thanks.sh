@@ -8,6 +8,7 @@ out="$( export DEPLOYS_LIB=1; . ./deploys; set +e; . lib/x-thanks.sh
       *POST*) echo "$*" >> "$tmp/posted" ;;
       *pulls/12/*) echo '[{"state":"CHANGES_REQUESTED","submitted_at":"2026-01-01T00:00:00Z","user":{"login":"dev-two","type":"User"}},{"state":"APPROVED","submitted_at":"2026-01-02T00:00:00Z","user":{"login":"dev-two","type":"User"}}]' ;;
       *pulls/13/*) echo '[{"state":"APPROVED","submitted_at":"2026-01-01T00:00:00Z","user":{"login":"dev-two","type":"User"}},{"state":"DISMISSED","submitted_at":"2026-01-02T00:00:00Z","user":{"login":"dev-two","type":"User"}},{"state":"APPROVED","submitted_at":"2026-01-02T00:00:00Z","user":{"login":"helper[bot]","type":"Bot"}}]' ;;
+      *--paginate*pulls/14/*) echo '[{"state":"APPROVED","submitted_at":"2026-01-01T00:00:00Z","user":{"login":"dev-three","type":"User"}}]'; echo '[{"state":"CHANGES_REQUESTED","submitted_at":"2026-01-03T00:00:00Z","user":{"login":"dev-three","type":"User"}}]' ;;
       *) echo '[]' ;; esac; }
   x_thanks_main web; [ -f "$tmp/posted" ] && echo "posted without --yes"
   x_thanks_main web --yes; (x_thanks_main api) 2>&1; x_thanks_main web x 2>&1 )"

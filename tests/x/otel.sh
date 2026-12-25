@@ -34,6 +34,8 @@ CURL_CODE=400 cli otel --send --yes >/dev/null 2>&1; expect "a refusal is an err
 expect "--yes sends" "$(cli otel --send --yes)" "Sent 2 deploy(s) to http://localhost:4318/v1/traces."
 expect "the header is on stdin, not an argument" "$(grep -c 'Bearer tok-fixture' "$CURL_LOG.stdin" | sed 's/^[1-9].*/yes/'):$(grep -c tok-fixture "$CURL_LOG")" yes:0
 expect "each deploy goes once" "$(cli otel --send --yes)" "No finished deploy to send."
+x="$(bash -x ./deploys otel --send --again --yes 2>&1)"
+expect "bash -x: the trace has no credential and goes on afterwards" "$(grep -c 'tok-fixture' <<<"$x"):$(grep -c '^+* *echo .Sent 2' <<<"$x")" 0:1
 has "--again" "$(cli otel --send --again --yes)" "Sent 2"
 OTEL_EXPORTER_OTLP_HEADERS="a=1,b=2" cli otel --send --again --yes >/dev/null 2>&1; expect "two headers are refused" "$?" 1
 OTEL_EXPORTER_OTLP_ENDPOINT='https://x.test/?a=b' cli otel --send >/dev/null 2>&1; expect "an address with a query is refused" "$?" 1

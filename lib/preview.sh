@@ -14,7 +14,8 @@ preview_from() {
     ($notes.commits // []) as $c
     | ($rules | map(select(.matched)) | sort_by(.index) | .[0]) as $rule
     | ($win.denied == true) as $frozen
-    | ($budget != null and $budget.over == true) as $over
+    # The number of the team (budget of deploy-center.json) only informs: only a budget set on this Mac blocks (lib/plan.sh).
+    | ($budget != null and $budget.over == true and ($budget.from // "budget.json") == "budget.json") as $over
     | ($rule != null and $rule.action == "hold") as $held
     | (if $unk != "" then $unk
        elif ($c | length) == 0 and ($risk.level // "unknown") == "unknown" then "the waiting commits could not be read" else "" end) as $why
