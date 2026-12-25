@@ -3045,7 +3045,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (site/guides/dependabot-and-renovate-fewer-preview-builds) Guide „Dependabot und Renovate ohne Build-Rechnung“ fehlt trotz Guide zu Bot-Branches.
 - [x] Interne Verlinkung der Glossar-Begriffe. Beim ersten Vorkommen von „Ignored Build Step“, „Blueprint“, „deploy hook“, „preview deployment“ in jedem Guide ein Link auf … [Rest offen]
 - [x] Bild-Sitemap und `ImageObject` für die Screenshots.
-- Google-Business-ähnlicher Entitätsabgleich: Wikidata-Eintrag, `sameAs` auf Homebrew-Cask-Seite, GitHub, Raycast-Store, VS-Marketplace, Product Hunt. [Offen: braucht Konten und Einträge bei Dritten] [Offen: braucht Konten und Einträge bei Dritten] [Offen: braucht Konten und Einträge bei Dritten]
+- [rejected: braucht Konten und Einträge bei Dritten (Wikidata, Raycast-Store, VS-Marketplace, Product Hunt); im Repo ist daran nichts zu bauen, sameAs folgt, wenn es die Einträge gibt] Google-Business-ähnlicher Entitätsabgleich: Wikidata-Eintrag, `sameAs` auf Homebrew-Cask-Seite, GitHub, Raycast-Store, VS-Marketplace, Product Hunt. [dc-task:0345902662]
 - [x] Vergleichstabelle als echtes `<table>` mit Datum und Quellen für Wettbewerber-Aussagen. [[alle neun Vergleiche haben Tabelle, Datum und Quellen]]
 - [x] Suchindex lädt 211 KB für 423 Einträge. `site/docs/search-index.json` enthält den ganzen Text (`t`, 168 000 Zeichen), die Oberfläche zeigt nur 120. Index in …
 - Service Worker für Rechner und Guides. Beide sind reine Lesekost und ohne Server; ein winziger Offline-Cache macht den Rechner im Zug nutzbar und bringt Lighthouse … [Offen: ein Offline-Cache kann alte Preise und Anleitungen zeigen; Entscheidung des Maintainers]
