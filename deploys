@@ -189,6 +189,7 @@
 #   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|--remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
+#   deploys hooks pin [--remove]             checksums of hooks.d: a changed or new script no longer runs
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
 #                                             after a pre-push that is there already (core.hooksPath counts)
 #   deploys readonly [on|off]                 observer mode: commands that change something are refused
@@ -3410,6 +3411,7 @@ provider_cmd() {
       else "$fn" "$@" || prc=$?; fi
       if [ "$prc" = 0 ]; then journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "$jr" "$jd from the terminal${2:+ ($2)}"
       else journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" failed "$verb failed from the terminal"; fi
+      if [ "$verb" = rollback ] && [[ " $* " != *" --dry-run "* ]]; then hook_run on-rollback "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "" "$([ "$prc" = 0 ] && echo rolled_back || echo failed)" "${2:-}" || true; fi
       return "$prc" ;;
     logs) # the terminal filter of `deploys logs`: a build log must not send escape codes
       local lf lrc=0; lf="$(mktemp)"; "$fn" "$@" > "$lf" || lrc=$?; log_clean "$lf"; cat "$lf"; rm -f "$lf"; return "$lrc" ;;
@@ -3763,6 +3765,7 @@ case "${1:-} ${2:-}" in
     # hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes]
     r="."; hk="pre-push"; export HOOKS_YES=""; hsub="${2:-}"
     [ "$hsub" != test ] || { shift 2; hooks_test "$@"; exit $?; }
+    [ "$hsub" != pin ] || { shift 2; hooks_pin "$@"; exit $?; }
     if [ $# -ge 2 ]; then shift 2; else shift $#; fi
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -3779,7 +3782,7 @@ case "${1:-} ${2:-}" in
       status) st="$(hooks_status_json "$r")"
               if [ "$json" = 1 ]; then echo "$st"
               else echo "$st" | jq -r '"\(if .installed then "installed" else "not installed" end)\(if .chained then ", after the pre-push that was there (pre-push.local)" else "" end)\(if .husky then ", Husky manages the hooks here" else "" end)\(if .localExecutable == false then ", WARNING: pre-push.local is not executable and is not run" else "" end)\(if .outdated then ", OUTDATED: run deploys hooks install again" else "" end): \(.hooksDir)"'; fi ;;
-      *) die "Usage: deploys hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes] [--json]" ;;
+      *) die "Usage: deploys hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes] [--json] | test <name> | pin [--remove]" ;;
     esac ;;
 
   "readonly "*)

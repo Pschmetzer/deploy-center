@@ -78,13 +78,40 @@ RISK_DEF="${RISK_DEF%%__DEPLOY_RE__*}${_risk_re}${RISK_DEF#*__DEPLOY_RE__}"; uns
 # shellcheck disable=SC2090
 export RISK_DEF
 
-# hooks.d: executable files named pre-deploy*, post-deploy* or on-failure* in $CONFIG_DIR/hooks.d, run around a start with
+# hooks.d: executable files named pre-deploy*, post-deploy*, on-failure*, on-rollback* or on-freeze* in $CONFIG_DIR/hooks.d, run around a start with
 # DEPLOYS_PLATFORM, DEPLOYS_PROJECT, DEPLOYS_SHA, DEPLOYS_TARGET (production or preview) (and DEPLOYS_STATE and
-# DEPLOYS_DEPLOY_ID after; on-failure runs when the start itself failed, with DEPLOYS_STATE=failed). A pre-deploy hook that exits non-zero
+# DEPLOYS_DEPLOY_ID after; on-failure runs when the start itself failed, with DEPLOYS_STATE=failed). on-rollback runs
+# after a rollback (DEPLOYS_STATE rolled_back or failed, DEPLOYS_DEPLOY_ID the one asked for); on-freeze after `freeze add` or
+# `import` closed a time (DEPLOYS_STATE add or import, DEPLOYS_FREEZE the rule for add; no project). A pre-deploy hook that exits non-zero
 # stops that start; a post-deploy hook cannot. A file that others or the group can write to, or that another account owns
 # (root excepted), is never run. A hook that runs longer than DEPLOYS_HOOK_TIMEOUT seconds (default 300, 0 = no limit)
 # is stopped and counts as failed. Their output goes to stderr.
-hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [<sha>] [<state>] [<deploy id>]
+# Environment: deploys' own keys (DEPLOYS_*_TOKEN, _KEY) are not passed on. DEPLOYS_HOOK_ENV=minimal passes only the basics
+# (PATH, HOME, locale, proxy, DEPLOYS_*) and the names in DEPLOYS_HOOK_KEEP.
+# Pinning: with hooks.d/sha256sums (`deploys hooks pin`), a script runs only when its checksum is listed; a pre-deploy
+# script that is not stops the start.
+hook_env_trim() {  # in the subshell that runs a hook
+  local v mode="${DEPLOYS_HOOK_ENV:-}" keep=" ${DEPLOYS_HOOK_KEEP:-} "
+  keep="${keep//,/ }"
+  for v in $(compgen -e); do
+    case "$keep" in *" $v "*) continue ;; esac
+    case "$v" in
+      DEPLOYS_*_TOKEN|DEPLOYS_*_KEY|DEPLOYS_*_SECRET) unset "$v" ;;
+      PATH|HOME|USER|LOGNAME|SHELL|TERM|TMPDIR|TZ|PWD|LANG|LC_*|XDG_*|DEPLOYS_*|SSH_AUTH_SOCK|[Hh][Tt][Tt][Pp]_[Pp][Rr][Oo][Xx][Yy]|[Hh][Tt][Tt][Pp][Ss]_[Pp][Rr][Oo][Xx][Yy]|[Nn][Oo]_[Pp][Rr][Oo][Xx][Yy]) ;;
+      *) [ "$mode" != minimal ] || unset "$v" 2>/dev/null || true ;;
+    esac
+  done
+}
+hook_sha256() {  # hook_sha256 <file>: the hex digest, nothing when no tool can tell
+  { if command -v shasum >/dev/null 2>&1; then shasum -a 256 < "$1"; else sha256sum < "$1"; fi; } 2>/dev/null | cut -d' ' -f1
+}
+hook_pinned_ok() {  # hook_pinned_ok <hooks.d> <file>: no sha256sums, or the file is listed with this content
+  local sums="$1/sha256sums" have
+  [ -e "$sums" ] || return 0
+  have="$(hook_sha256 "$2")"
+  [ "${#have}" = 64 ] && awk -v h="$have" -v n="${2##*/}" '{ f = $2; sub(/^\*/, "", f) } tolower($1) == h && f == n { ok = 1 } END { exit !ok }' "$sums" 2>/dev/null
+}
+hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freeze> <platform> <name> [<sha>] [<state>] [<deploy id>]
   local d="$CONFIG_DIR/hooks.d" h perm rc owner me hto="${DEPLOYS_HOOK_TIMEOUT:-300}"
   # A production start from the terminal: one line in the project's memory (lib/x-state.sh); not for `deploys hooks test`.
   [ "$1" != post-deploy ] || [ -n "${HOOK_ONLY:-}" ] || [ "${DEPLOY_TARGET:-production}" = preview ] || ! declare -F state_note_deploy >/dev/null || state_note_deploy "$2" "$3" "${4:-}" "${6:-}"
@@ -103,8 +130,13 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [
     if [ "${perm:5:1}" = w ]; then echo "hooks.d: $(basename "$h") is writable by its group and was not run (chmod g-w)" >&2; continue; fi
     owner="$(ls -ld "$h" | awk '{print $3}')"
     if [ -n "$me" ] && [ "$owner" != "$me" ] && [ "$owner" != root ]; then echo "hooks.d: $(basename "$h") belongs to $owner, not to you, and was not run" >&2; continue; fi
+    if ! hook_pinned_ok "$d" "$h"; then
+      echo "hooks.d: $(basename "$h") is new or changed since it was pinned (sha256sums) and was not run; after reading it: deploys hooks pin" >&2
+      [ "$1" != pre-deploy ] || return 1
+      continue
+    fi
     rc=0
-    DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 || rc=$?
+    ( hook_env_trim; DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 ) || rc=$?
     if [ "$rc" != 0 ]; then
       case "$rc" in 124|142) echo "hooks.d: $(basename "$h") ran longer than ${hto}s (DEPLOYS_HOOK_TIMEOUT) and was stopped" >&2 ;; *) echo "hooks.d: $(basename "$h") exited $rc" >&2 ;; esac
       [ "$1" != pre-deploy ] || return 1

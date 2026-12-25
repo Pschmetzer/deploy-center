@@ -2133,6 +2133,24 @@ mkdir -p "$tmp/nolc"; for b in sed dirname basename; do ln -sf "$(command -v "$b
 # shellcheck disable=SC2123  # a PATH without launchctl is the point
 expect "CLI-030: no launchd: a cron line, no job file" "$( (PATH="$tmp/nolc"; DEPLOYS_LAUNCH_DIR="$tmp/j30"; job_on app.deploycenter.autofix 600 DeployCenter-autofix autofix) | grep -c "^\*/10 \* \* \* \* mkdir -p .* && PATH=.* /bin/bash '.*deploys' 'autofix' >>"; [ -e "$tmp/j30" ] && echo file || echo none)" $'1\nnone'
 # ===== CLI features track =====
+# hooks.d: deploys' own keys are not passed on, minimal keeps the basics, and a pinned folder runs only what is listed.
+hp="$(mktemp -d)"; mkdir -p "$hp/hooks.d"
+printf '#!/bin/sh\necho "own=${DEPLOYS_ROUTINE_TOKEN:-none} host=${VERCEL_TOKEN:-none} mine=${MY_HOOK_VAR:-none}"\n' > "$hp/hooks.d/pre-deploy-env"; chmod 700 "$hp/hooks.d" "$hp/hooks.d/pre-deploy-env"
+hrun() { DEPLOYS_CONFIG="$hp" DEPLOYS_ROUTINE_TOKEN=r1 VERCEL_TOKEN=v1 MY_HOOK_VAR=m1 DEPLOYS_LIB=1 bash -c '. ./deploys; hook_run pre-deploy vercel web abc' 2>&1; }
+expect "hooks.d: deploys' own keys are not passed on" "$(hrun)" "own=none host=v1 mine=m1"
+expect "hooks.d: DEPLOYS_HOOK_ENV=minimal drops the rest" "$(DEPLOYS_HOOK_ENV=minimal hrun)" "own=none host=none mine=none"
+expect "hooks.d: DEPLOYS_HOOK_KEEP keeps a name" "$(DEPLOYS_HOOK_ENV=minimal DEPLOYS_HOOK_KEEP=MY_HOOK_VAR hrun)" "own=none host=none mine=m1"
+expect "hooks pin: writes sha256sums" "$(DEPLOYS_CONFIG="$hp" bash ./deploys hooks pin 2>&1; grep -c '  pre-deploy-env$' "$hp/hooks.d/sha256sums")" $'pinned: pre-deploy-env\n1'
+expect "hooks.d pinned: the listed script runs" "$(hrun)" "own=none host=v1 mine=m1"
+echo "# changed" >> "$hp/hooks.d/pre-deploy-env"
+out="$(hrun)"; rc=$?
+expect "hooks.d pinned: a changed pre-deploy script stops the start and does not run" "$rc:$(echo "$out" | grep -c 'own=')" "1:0"
+expect "hooks pin --remove: runs again" "$(DEPLOYS_CONFIG="$hp" bash ./deploys hooks pin --remove >/dev/null 2>&1; hrun)" "own=none host=v1 mine=m1"
+printf '#!/bin/sh\necho "$DEPLOYS_HOOK $DEPLOYS_STATE ${DEPLOYS_FREEZE:-}" >> "%s/fired"\n' "$hp" > "$hp/hooks.d/on-freeze-note"; chmod 700 "$hp/hooks.d/on-freeze-note"
+DEPLOYS_CONFIG="$hp" bash ./deploys freeze add fri 15:00 >/dev/null 2>&1; DEPLOYS_CONFIG="$hp" bash ./deploys freeze add fri 15:00 >/dev/null 2>&1
+expect "on-freeze: once for a new closed time, not for one that is there" "$(cat "$hp/fired")" "on-freeze add 15:00-24:00 fri"
+rm -rf "$hp"
+
 # INT-082: deploys hooks install chains an existing pre-push, uninstall puts it back.
 hk="$tmp/hk"; mkdir -p "$hk"; git -C "$hk" init -q
 printf '#!/bin/bash\ncat > "%s/got"; exit "${LOCAL_RC:-0}"\n' "$hk" > "$hk/.git/hooks/pre-push"; chmod +x "$hk/.git/hooks/pre-push"

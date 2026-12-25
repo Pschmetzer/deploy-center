@@ -713,6 +713,7 @@ deploys autofix never add|remove <platform> <project> | list [--json]   # ein Pr
 deploys autofix main on | off | status [--json]   # Preview-Build von main nach Merges, ein roter geht an Autofix (an; kostet Build-Minuten, aus stoppt sie)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # vor jedem Push: welche Builds er starten würde (integrations/hooks); --hook pre-commit stoppt einen Commit, der einen Schlüssel hinzufügt
 deploys hooks uninstall | status [<repo>]   # vor jedem Push: welche Builds er starten würde (ein Git-Hook, nicht hooks.d)
+deploys hooks pin [--remove]                                        # Prüfsummen von hooks.d: ein geändertes oder neues Skript läuft nicht mehr
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # ein hooks.d-Skript mit Beispielumgebung; ohne --yes zeigt es nur, was liefe
 deploys self-update --check              # gibt es ein neueres Release? (DEPLOYS_UPDATE_BASE: ein anderer Release-Ordner oder Mirror) gibt den Befehl zum Aktualisieren aus und was sich seit deinem geändert hat (der Extra `whatsnew --since`) (`--json`: `command`, `whatsnew`), installiert nichts
 eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` fügt diese Zeile in ~/.zshrc oder ~/.bashrc ein (fish: schreibt seine Completions-Datei; ohne --yes: zeigt sie nur); `deploys completion uninstall [--yes]` nimmt sie wieder heraus
@@ -783,11 +784,15 @@ in dessen Branch pushen kann, gehört dazu.
 
 ## Hooks: Skripte rund um einen Start (`hooks.d`)
 
-Ausführbare Dateien namens `pre-deploy*`, `post-deploy*` oder `on-failure*` in `~/.config/deploys/hooks.d` (der Konfigordner,
+Ausführbare Dateien namens `pre-deploy*`, `post-deploy*`, `on-failure*`, `on-rollback*` oder `on-freeze*` in `~/.config/deploys/hooks.d` (der Konfigordner,
 siehe `DEPLOYS_CONFIG`) laufen um jeden Start aus dem Terminal, `deploy-changed` und den
 geplanten Job herum. Sie bekommen `DEPLOYS_HOOK` (`pre-deploy`, `post-deploy` oder `on-failure`), `DEPLOYS_PLATFORM`,
 `DEPLOYS_PROJECT`, `DEPLOYS_SHA` und, nach dem Start, `DEPLOYS_STATE` und `DEPLOYS_DEPLOY_ID` (die Id des Deploys
 beim Host). `on-failure` läuft, wenn ein Start von `deploy-changed` selbst fehlschlug, mit `DEPLOYS_STATE=failed`. Ihre Ausgabe geht nach stderr.
+`on-rollback` läuft nach einem hier gestarteten Rollback (`DEPLOYS_STATE` `rolled_back` oder `failed`,
+`DEPLOYS_DEPLOY_ID` der verlangte Deploy, falls genannt). `on-freeze` läuft, nachdem `deploys freeze add` oder `import`
+eine Zeit gesperrt hat (`DEPLOYS_STATE` `add` oder `import`, `DEPLOYS_FREEZE` die neue Regel bei `add`; ohne Projekt).
+Beide können nichts stoppen.
 
 ```bash
 mkdir -p ~/.config/deploys/hooks.d
@@ -808,6 +813,15 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - Eine Datei, die Gruppe oder andere beschreiben dürfen oder die einem anderen Konto gehört (root ausgenommen), läuft nie; die Zeile sagt, was zu `chmod`en ist.
 - Symlinks sowie Sicherungs- oder Restdateien (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) laufen ebenfalls nicht, und kein Hook läuft, solange der Ordner `hooks.d` für die Gruppe oder alle beschreibbar ist.
 - Hooks gehören dir: Sie werden nur aus deinem Konfigordner gelesen, nie aus einem Repo oder einer geteilten `deploy-center.json`.
+
+**Was ein Skript sieht.** Deine Umgebung, ohne die eigenen Schlüssel von deploys (`DEPLOYS_*_TOKEN`, `DEPLOYS_*_KEY`,
+`DEPLOYS_*_SECRET`). Schlüssel der Hoster (`VERCEL_TOKEN` und Ähnliche) werden weitergegeben, weil Skripte sie nutzen. Mit
+`DEPLOYS_HOOK_ENV=minimal` bekommt ein Skript nur `PATH`, `HOME`, die Sprache, Proxy-Einstellungen, `DEPLOYS_*` und die
+Variablen aus `DEPLOYS_HOOK_KEEP="SLACK_WEBHOOK_URL GH_TOKEN"`.
+
+**Festhalten.** `deploys hooks pin` schreibt `hooks.d/sha256sums`. Solange die Datei da ist, läuft ein Skript nur, wenn es
+mit seinem jetzigen Inhalt darin steht. Ein neues oder geändertes `pre-deploy`-Skript stoppt den Start; andere Arten
+werden mit einer Zeile auf stderr ausgelassen. Lies die Änderung, dann halte neu fest (`--remove` beendet das Festhalten).
 
 **Nicht dasselbe wie `deploys hooks install`.** Das legt einen Git-`pre-push`-Hook in ein Repo (er zeigt, welche Builds ein Push starten würde). `hooks.d` hat nichts mit Git zu tun: Es enthält Skripte, die um einen hier gestarteten Deploy herum laufen.
 
@@ -1073,6 +1087,8 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_CALLER` | `app`: von der Mac-App gesetzt, wenn sie `deploys` ausführt; die Journal-Zeile des Terminals entfällt, weil die App ihre eigene schreibt (in Skripten nicht setzen: du verlierst den Journal-Eintrag) |
 | `DEPLOYS_LIB` | `1`: `source deploys` lädt nur die Funktionen und führt nichts aus (so arbeiten `providers/hook.sh` und die Tests) |
 | `DEPLOYS_TARGET` | für `hooks.d`-Skripte gesetzt: `production` oder `preview` |
+| `DEPLOYS_HOOK_ENV` | `minimal`: ein `hooks.d`-Skript bekommt nur das Nötigste deiner Umgebung (siehe „Hooks“ unten) |
+| `DEPLOYS_HOOK_KEEP` | Namen der Variablen, die ein `hooks.d`-Skript trotzdem bekommt, mit Leerzeichen oder Komma getrennt |
 | `DEPLOYS_HOOK_TIMEOUT` | Sekunden, die ein `hooks.d`-Skript laufen darf (Standard 300; `0` kein Limit; siehe „Hooks“ unten) |
 | `DEPLOYS_STATE_AUTO` | `off`: ein Deploy aus dem Terminal und ein gemergter Autofix-Pull-Request fügen dem Projektgedächtnis keine Zeile hinzu (`deploys state`, [STATE.md](STATE.md)) |
 | `DEPLOYS_ACCOUNTS_HINT` | `off`: das Claude-Code-Plugin gibt einer Sitzung zu Beginn keine Kontenliste mit (wie die Plugin-Option `accounts_hint`) |

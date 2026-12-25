@@ -751,6 +751,7 @@ deploys autofix never add|remove <platform> <project> | list [--json]   # a proj
 deploys autofix main on | off | status [--json]      # preview build of main after merges, a red one goes to autofix (on; costs build minutes, off stops them)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
+deploys hooks pin [--remove]                                        # checksums of hooks.d: a changed or new script no longer runs
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # one hooks.d script with a sample environment; without --yes it only shows what would run
 deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing
 eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` adds that line to ~/.zshrc or ~/.bashrc (fish: writes its completions file; without --yes: only shows it); `deploys completion uninstall [--yes]` takes it out again
@@ -821,11 +822,14 @@ every waiting commit, and a wrong value is never ignored: a bad `authors` list d
 
 ## Hooks: scripts around a start (`hooks.d`)
 
-Executable files named `pre-deploy*`, `post-deploy*` or `on-failure*` in `~/.config/deploys/hooks.d` (the config
+Executable files named `pre-deploy*`, `post-deploy*`, `on-failure*`, `on-rollback*` or `on-freeze*` in `~/.config/deploys/hooks.d` (the config
 folder, see `DEPLOYS_CONFIG`) run around every start from the terminal, `deploy-changed` and the
 scheduled job. They get `DEPLOYS_HOOK` (`pre-deploy`, `post-deploy` or `on-failure`), `DEPLOYS_PLATFORM`,
 `DEPLOYS_PROJECT`, `DEPLOYS_SHA` and, after the start, `DEPLOYS_STATE` and `DEPLOYS_DEPLOY_ID` (the host's id of
-the deploy). `on-failure` runs when a start of `deploy-changed` itself failed, with `DEPLOYS_STATE=failed`. Their output goes to stderr.
+the deploy). `on-failure` runs when a start of `deploy-changed` itself failed, with `DEPLOYS_STATE=failed`. `on-rollback` runs after a
+rollback started here (`DEPLOYS_STATE` `rolled_back` or `failed`, `DEPLOYS_DEPLOY_ID` the deploy asked for, if any).
+`on-freeze` runs after `deploys freeze add` or `import` closed a time (`DEPLOYS_STATE` `add` or `import`, `DEPLOYS_FREEZE`
+the new rule after `add`; no project). Neither can stop anything. Their output goes to stderr.
 
 ```bash
 mkdir -p ~/.config/deploys/hooks.d
@@ -846,6 +850,15 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - A file that the group or others can write to, or that belongs to another account (root excepted), is never run; the line says what to `chmod`.
 - Symlinks and backup or leftover files (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) are not run either, and no hook runs while the `hooks.d` folder is group- or world-writable.
 - Hooks are yours: they are read from your config folder only, never from a repo or a shared `deploy-center.json`.
+
+**What a script sees.** Your environment, without deploys' own keys (`DEPLOYS_*_TOKEN`, `DEPLOYS_*_KEY`,
+`DEPLOYS_*_SECRET`). Keys of the hosts (`VERCEL_TOKEN` and the like) are passed on, because scripts use them. With
+`DEPLOYS_HOOK_ENV=minimal` a script gets only `PATH`, `HOME`, the locale, proxy settings, `DEPLOYS_*` and the variables
+named in `DEPLOYS_HOOK_KEEP="SLACK_WEBHOOK_URL GH_TOKEN"`.
+
+**Pinning.** `deploys hooks pin` writes `hooks.d/sha256sums`. While that file is there, a script runs only when it is
+listed with the content it has now. A new or changed `pre-deploy` script stops the start; other kinds are left out with a
+line on stderr. Read the change, then pin again (`--remove` ends the pinning).
 
 **Not the same as `deploys hooks install`.** That puts a Git `pre-push` hook into one repo (it shows which builds a push would start). `hooks.d` has nothing to do with Git: it holds scripts that run around a deploy started here.
 
@@ -1111,6 +1124,8 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_CALLER` | `app`: set by the Mac app when it runs `deploys`; the terminal journal line is skipped because the app writes its own (do not set it in scripts: you would lose the journal entry) |
 | `DEPLOYS_LIB` | `1`: `source deploys` only loads the functions and runs nothing (what `providers/hook.sh` and the tests do) |
 | `DEPLOYS_TARGET` | set for `hooks.d` scripts: `production` or `preview` |
+| `DEPLOYS_HOOK_ENV` | `minimal`: a `hooks.d` script gets only the basics of your environment (see "Hooks" below) |
+| `DEPLOYS_HOOK_KEEP` | names of variables a `hooks.d` script gets anyway, space or comma separated |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |
 | `DEPLOYS_STATE_AUTO` | `off`: a deploy from the terminal and a merged autofix PR add no line to the project's memory (`deploys state`, [STATE.md](STATE.md)) |
 | `DEPLOYS_ACCOUNTS_HINT` | `off`: the Claude Code plugin hands no account list to a session at its start (as the plugin option `accounts_hint`) |

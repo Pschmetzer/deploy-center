@@ -195,6 +195,7 @@ No key is ever printed.
   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|\-\-remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow\-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks test <name> [\-\-project P \-\-sha S \-\-target T \-\-yes]  one hooks.d script with a sample environment (shows it; \-\-yes runs it)
+  deploys hooks pin [\-\-remove]             checksums of hooks.d: a changed or new script no longer runs
   deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
                                             after a pre\-push that is there already (core.hooksPath counts)
   deploys readonly [on|off]                 observer mode: commands that change something are refused
@@ -758,6 +759,12 @@ app: set by the Mac app when it runs deploys; the terminal journal line is skipp
 .TP
 .B DEPLOYS_TARGET
 set for hooks.d scripts: production or preview
+.TP
+.B DEPLOYS_HOOK_ENV
+minimal: a hooks.d script gets only the basics of your environment (see "Hooks" below)
+.TP
+.B DEPLOYS_HOOK_KEEP
+names of variables a hooks.d script gets anyway, space or comma separated
 .TP
 .B DEPLOYS_HOOK_TIMEOUT
 seconds one hooks.d script may run (default 300; 0 no limit; see "Hooks" below)
