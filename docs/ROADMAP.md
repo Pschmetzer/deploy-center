@@ -2063,7 +2063,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Vor Face ID den Head-Commit neu lesen. Die Bestätigung zeigt einen bis zu 5 Minuten alten Stand; kam inzwischen ein Push, deployt die App den älteren, gepinnten Commit. (erledigt: `headMoved`, ein neuerer Commit startet nichts)
 - [x] CI-Status des Head-Commits in der Bestätigung. (erledigt: `headChecks` in der Deploy-Frage)
 - [x] Bestätigung: Autor und letzte Deploy-Zeit. "Letzter Deploy vor 3 Minuten" (Mac-Idee IDEEN-10 #14 existiert nur für den Mac) und Autoren der wartenden Commits. … [Rest offen] (erledigt: die Zeit stand schon da, die Autoren nennt `WaitingAuthors`)
-- Vercel: Preview-Deploy zur Production befördern (Promote).
+- [rejected: Vercels Promote nimmt nur fertige Production-Builds und lehnt Vorschauen ab; eine Vorschau braucht einen neuen Production-Build, und genau den startet „Deploy“ am iPhone schon für den angezeigten Commit mit Face ID. Fertige, noch nicht aktive Production-Builds befördert `deploys vercel promote`] Vercel: Preview-Deploy zur Production befördern (Promote). [dc-task:3639133427]
 - [x] Verlauf: mehr als 15 Einträge nachladen und Dauer anzeigen. (schon erledigt: "Mehr laden" und die Dauer je Zeile)
 - [x] Durchschnittliche Build-Dauer pro Projekt im Detail. (schon erledigt: typische Bauzeit)
 - Laufzeit-Log eines fehlgeschlagenen Render-Dienstes.
