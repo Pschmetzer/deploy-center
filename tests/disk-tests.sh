@@ -826,12 +826,17 @@ pl() { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<d
 printf '#!/bin/bash\n[ "$1" = info ] && printf "image-path      : %%s\\n" "%s/Desktop/mounted.dmg"\nexit 0\n' "$HOME" > "$tmp/bin/hdiutil"; chmod +x "$tmp/bin/hdiutil"
 
 # installers: older than 14 days, at most 3 levels deep, not mounted; they go to the Trash.
+# Spotlight's "date added": old for every file here but "unindexed.dmg", for which it has none.
+printf '#!/bin/bash\nfor a in "$@"; do f="$a"; done\ncase "$f" in *unindexed*) printf "(null)" ;; *) printf "2020-01-01 00:00:00 +0000" ;; esac\n' > "$tmp/bin/mdls"; chmod +x "$tmp/bin/mdls"
 mkdir -p "$HOME/Downloads/a/b/c" "$HOME/Desktop" "$HOME/Documents"
 for f in Downloads/old-tool.dmg Downloads/fresh.dmg Downloads/a/b/deep.pkg Downloads/a/b/c/too-deep.xip Desktop/mounted.dmg Documents/Phone.ipsw Downloads/notes.txt; do echo x > "$HOME/$f"; done
 old "$HOME/Downloads/old-tool.dmg" "$HOME/Downloads/a/b/deep.pkg" "$HOME/Downloads/a/b/c/too-deep.xip" "$HOME/Desktop/mounted.dmg" "$HOME/Documents/Phone.ipsw" "$HOME/Downloads/notes.txt"
 plan="$(json=1 cli disk clear installers --json)"
 tl='~'
 expect "installers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "$tl/Documents/Phone.ipsw,$tl/Downloads/a/b/deep.pkg,$tl/Downloads/old-tool.dmg"
+echo x > "$HOME/Downloads/unindexed.dmg"; old "$HOME/Downloads/unindexed.dmg"   # arrived now, with a server's old time
+expect "installers: without a date added, a file that just arrived stays" "$(json=1 cli disk clear installers --json | jq '[.items[] | select(.name | endswith("unindexed.dmg"))] | length')" 0
+rm -f "$HOME/Downloads/unindexed.dmg"
 expect "installers: the plan moves nothing" "$([ -f "$HOME/Downloads/old-tool.dmg" ] && echo kept)" kept
 mkdir -p "$HOME/.Trash"; echo y > "$HOME/.Trash/old-tool.dmg"
 res="$(json=1 cli disk clear installers --yes --json)"
