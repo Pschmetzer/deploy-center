@@ -2808,7 +2808,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (Schreib-Aufruf mit Face ID: Xcode) Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. (`ClientVercel.swift`) Status: PR (Knöpfe in den Projektdetails) [dc-task:1131190802]
 - (solange es nur Version 1 gibt, bringt eine Höchstversion per MDM nichts) MDM `policyVersionMax` für kontrollierte Einführung. (`ManagedConfig.swift`)
 - [rejected: Editoren zeigen die Beschreibung je Feld schon aus dem Schema (`$schema`), docs/TEAM.md erklärt die Felder, und `check-team-schema.py` hält sie beisammen] Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt). [dc-task:2930712833]
-- (das Schema hat englische Beschreibungen; deutsche Texte stehen in docs/TEAM.de.md) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`)
+- [rejected: JSON Schema hat eine `description` je Feld, die Editoren zeigen; Deutsch steht in docs/TEAM.de.md, wo `check-team-schema.py` schon jeden Schlüssel der Datei verlangt] Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`) [dc-task:2182797471]
 - (eigenes Paket für `team lint`) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende).
 - [x] (gebaut als `deploys compliance check --profile`) (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. (`team doctor --profile regulated`)
 - [x] (schon da) (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`) Status: PR (`docs/policy-profiles.json`, Voraussetzung für die Profil-Erfüllung)
