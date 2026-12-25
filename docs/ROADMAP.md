@@ -1632,7 +1632,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/x-speed.sh — mktemp -d ohne trap; bei Abbruch bleiben Reste und Versuchszähler gehen verloren
 - [x] lib/x-speed.sh — Deploy-Anzahl wird aus dem Text „N started“ geparst (schon gelöst: deploy-changed --json, gezählt aus den Einträgen) [dc-task:4277527088]
 - [x] lib/x-waiting.sh — `--out` schreibt nicht atomar, Leser sehen halbe Dateien (schon gelöst: atomic_write) [dc-task:1985817438]
-- lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst
+- [x] lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst (schon gelöst: insights_window filtert vorher) [dc-task:0257151486]
 - lib/x-calendar.sh — TZID ohne VTIMEZONE-Block kann von manchen Kalendern falsch gelesen werden (Verdacht)
 - lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung
 - [x] lib/x-deploy-at.sh — Ein übersprungener Termin erzeugt keine Mitteilung (schon gelöst: deployat_tell)
