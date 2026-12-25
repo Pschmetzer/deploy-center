@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hand your backlog to Claude Code sessions · Deploy Center</title>
+<meta name="description" content="deploys dispatch reads the idea lists and backlogs of your repos and starts bundled Claude Code sessions when there is room. See what it starts first.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/backlog-an-claude-code-sessions-verteilen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-25">
+<meta property="article:published_time" content="2026-12-25">
+<meta property="og:title" content="Hand your backlog to Claude Code sessions · Deploy Center">
+<meta property="og:description" content="deploys dispatch reads the idea lists and backlogs of your repos and starts bundled Claude Code sessions when there is room. See what it starts first.">
+<meta property="og:url" content="https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hand your backlog to Claude Code sessions · Deploy Center">
+<meta name="twitter:description" content="deploys dispatch reads the idea lists and backlogs of your repos and starts bundled Claude Code sessions when there is room. See what it starts first.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Hand your backlog to Claude Code sessions",
+  "description": "deploys dispatch reads the idea lists and backlogs of your repos and starts bundled Claude Code sessions when there is room. See what it starts first.",
+  "url": "https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Can it deploy or merge by itself?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. A session opens a pull request. deploys dispatch never merges or deploys, and tells each session not to."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does looking at the queue cost anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. list, plan, status and --dry-run start no Claude session."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "How does it know an item is finished?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "A session puts the item's [dc-task:…] marker into its commits and pull request and ticks the item in the backlog file. Deploy Center checks the default branch and the open pull requests before anything goes out."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Where are the settings?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "In dispatch.json in the config folder, only readable by your user. What went out is in dispatch-state.json next to it."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Backlog to Claude sessions",
+    "item": "https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Hand your backlog to Claude Code sessions",
+  "description": "deploys dispatch reads the idea lists and backlogs of your repos and starts bundled Claude Code sessions when there is room. See what it starts first.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "See the queue",
+    "url": "https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/#list"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Plan a task list",
+    "url": "https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/#plan"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Start, once or on a schedule",
+    "url": "https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/#start"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Check where sessions run",
+    "url": "https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/#where"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Hand your backlog to Claude Code sessions, a bundle at a time</h1>
+<p class="answer"><code>deploys dispatch</code> reads the idea lists and backlogs of your repos, turns the open items into one queue and hands them to Claude Code sessions, 1 to 3 items of one repo each. Looking costs nothing and starts nothing. Sessions only start with <code>tick --yes</code>, <code>start --yes</code> or after you turned the schedule on. Nothing is merged or deployed.</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/backlog-an-claude-code-sessions-verteilen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="list">1. See the queue</h2>
+<p>Deploy Center looks in every repo of <code>deploys repos</code> for <code>IDEEN*.md</code>, <code>IDEAS*.md</code>, <code>BACKLOG*.md</code>, <code>TODO*.md</code> and <code>ROADMAP*.md</code>, at the top and in <code>docs/</code>, as they are on origin's default branch. An item is a list line that is not done.</p><pre tabindex="0" role="region" aria-label="Code example: See the queue"><code class="language-bash">deploys dispatch                      # the queue: every open item and where it would run
+deploys dispatch list --repo acme/shop</code></pre><p>For a repo with three open items and one ticked off it prints:</p><pre tabindex="0" role="region" aria-label="Code example: See the queue (output)"><code class="language-bash">3 queued (1 on this Mac, 2 in the cloud), 0 left out
+acme/shop
+  cloud  0426598819  Fix the footer links on small screens
+  cloud  3056732948  Add a sitemap for the blog pages
+  mac    3954911578  Widget for the iOS app shows stale data</code></pre>
+<h2 id="plan">2. Plan a task list without starting anything</h2>
+<p>Have a list that is not in a backlog yet? <code>plan</code> sorts it into 1 to 3 bundles of related tasks, suggests a model for each and writes a ready session brief. It only writes text: nothing is started, sent or saved as state.</p><pre tabindex="0" role="region" aria-label="Code example: Plan a task list without starting anything"><code class="language-bash">deploys dispatch plan tasks.md --repo acme/shop --out briefs
+deploys dispatch plan --task "Fix the footer" --task "Add a sitemap"</code></pre>
+<h2 id="start">3. Start, once or on a schedule</h2>
+<p><code>--dry-run</code> shows what would go out now. <code>tick --yes</code> starts as many bundles as there is room for. <code>schedule on</code> does that every 10 minutes; turning it on is your consent.</p><pre tabindex="0" role="region" aria-label="Code example: Start, once or on a schedule"><code class="language-bash">deploys dispatch tick --yes --dry-run    # what would start
+deploys dispatch tick --yes              # start it
+deploys dispatch schedule on             # every 10 minutes (schedule off stops it)
+deploys dispatch status                  # what runs, and the room left</code></pre><p>Your own tasks, outside any backlog, go out right away and before the backlog:</p><pre tabindex="0" role="region" aria-label="Code example: Start, once or on a schedule 2"><code class="language-bash">deploys dispatch start --repo acme/shop --yes "Fix the footer" "Add a sitemap"</code></pre>
+<h2 id="where">4. Where a session runs</h2>
+<p>In the cloud by default, on each of your saved Claude accounts by the quota it has left, or through a routine of <code>deploys tasks</code>. Run <code>deploys dispatch approve</code> once in a terminal so Claude may work in the start folder.</p><p>Only what needs your Mac runs on it: an item that names Xcode, a simulator, Swift, a Mac app or a local database, a repo without a GitHub remote, or an app file in a repo that needs the Mac. Local sessions run headless in a new worktree, only while the load guard is green, at most 2 at once. A cloud session clones from GitHub and sees only what is pushed.</p><p>Limits you can change with <code>deploys dispatch set</code>: 3 items per session (<code>perSession</code>, at most 10), 25 cloud sessions at once (<code>cloudMax</code>), 2 on the Mac (<code>localMax</code>), 6 hours until an unfinished item may go out again (<code>ttlHours</code>), model Sonnet.</p>
+<h2 id="skipped">What is not started</h2>
+<ul><li>Lines the list calls done or turned down: <code>[x]</code>, ✅, struck through, <code>[rejected]</code>, a section "Done" or "Erledigt", archive files.</li><li>Items whose <code>[dc-task:…]</code> marker is in a commit on the default branch, or that an open pull request has.</li><li>Items already handed out. One whose session failed waits an hour.</li><li>Everything of a repo while GitHub does not answer for its pull requests, so nothing is built twice.</li><li>Local items while the load guard is not green.</li></ul><p>What stands first in a list goes out first, and the repos take turns. So put what matters at the top.</p>
+<h2 id="bundle">Why bundles, not one session per task</h2>
+<p>Each session first has to clone and understand the repo. Three items in one session pay that once, end in one pull request you review once, and take one of your places instead of three. Items of one bundle always belong to one repo. If your account allows only a few sessions at once, raise <code>perSession</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Can it deploy or merge by itself?</summary><p>No. A session opens a pull request. deploys dispatch never merges or deploys, and tells each session not to.</p></details>
+  <details><summary>Does looking at the queue cost anything?</summary><p>No. list, plan, status and --dry-run start no Claude session.</p></details>
+  <details><summary>How does it know an item is finished?</summary><p>A session puts the item&#x27;s [dc-task:…] marker into its commits and pull request and ticks the item in the backlog file. Deploy Center checks the default branch and the open pull requests before anything goes out.</p></details>
+  <details><summary>Where are the settings?</summary><p>In dispatch.json in the config folder, only readable by your user. What went out is in dispatch-state.json next to it.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/tasks/">Tasks</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/schedule-claude-code-to-work-on-your-repos/">Schedule Claude Code to work on your repos</a></li>
+  <li><a href="/guides/keep-an-eye-on-claude-code-sessions/">Keep an eye on Claude Code sessions</a></li>
+  <li><a href="/guides/keep-pull-requests-free-of-conflicts-and-merged/">Keep pull requests conflict-free</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
