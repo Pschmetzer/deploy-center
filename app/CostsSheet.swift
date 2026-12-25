@@ -488,7 +488,7 @@ struct SavingCard: View {
     }
 
     /// The sentence that goes with the picture.
-    static func text(before: Double, after: Double, percentOnly: Bool = false) -> String {
+    nonisolated static func text(before: Double, after: Double, percentOnly: Bool = false) -> String {
         if percentOnly {
             let less = 100 - remaining(before: before, after: after)
             return L("I turned off auto-deploy and now deploy by hand: builds cost about \(less) % less. https://github.com/\(Updater.repo)",
