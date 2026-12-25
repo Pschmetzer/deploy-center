@@ -8,7 +8,7 @@ body:
       value: |
         Today Deploy Center supports Vercel and Render, and as opt-in hosts Netlify, Cloudflare Pages,
         AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting,
-        GitHub Pages, Koyeb, Northflank, Cloudflare Workers, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno Deploy and any deploy hook. Tell us which platform you want next.
+        GitHub Pages, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno Deploy and any deploy hook. Tell us which platform you want next.
         If an issue for your platform exists already, add a 👍 to it instead.
   - type: dropdown
     id: platform
@@ -17,7 +17,6 @@ body:
       options:
         - Azure Static Web Apps
         - Kamal
-        - Cloudflare Workers
         - Cloud Run
         - AWS App Runner
         - Dokploy

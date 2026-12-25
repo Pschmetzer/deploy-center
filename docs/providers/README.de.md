@@ -23,7 +23,6 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [Northflank](northflank.de.md) | nein | ja | ja | nein | ja | nein |
 | [Cloudflare[Azure Static Web Apps](azureswa.de.md)[Clever Cloud](clevercloud.de.md) | nein | nein | neinja | ja | nein | nein | nein |
 | [Cloud Run](cloudrun.de.md)[Platform.sh](platformsh.de.md) | nein | nein | nein | ja | neinja | nein | ja | nein |
-| [Deno Workers](cfworkers.de.md) | nein | ja | ja | ja | ja | nein |
 | [Scalingo](scalingo.de.md) | ja | nein | nein | nein | ja | nein |
 | [Deno Deploy](deno.de.md) | nein | nein | ja | nein | ja | nein |
 | [Deploy-Hook](hook.de.md) | nein | nein | nein | nein | nein | nein |

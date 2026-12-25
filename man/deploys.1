@@ -174,7 +174,7 @@ No key is ever printed.
   deploys repo\-match <p>...|\-\-all [\-\-json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
   deploys vercel map <p> <owner/repo> [br] [\-\-no\-check]   say where a project deploys from
                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
-  deploys vercel team [<id>] [\-\-no\-check]   show or set the Vercel team; team add|remove <id>: further teams in the same list
+  deploys vercel team [<id>] [\-\-no\-check]   show or set the Vercel team
   deploys vercel set\-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
   deploys render list                       services and their auto\-deploy setting
   deploys render autodeploy\-off <s>|\-\-all
@@ -291,7 +291,6 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .nf
   amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
   azureswa     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  cfworkers    list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor account
   clevercloud  list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   cloudflare   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on account previews selftest
   cloudrun     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
@@ -310,7 +309,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on blueprint\-sync\-off blueprint\-sync\-on blueprints env\-groups forget\-key previews restart resume run\-cron suspend
   scalingo     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team team\-more unpause
+  vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
 .fi
 .SH AUDIT
 Who did what, from this Mac's journal, the team journal and imported iPhone audit logs (docs/AUDIT.md):

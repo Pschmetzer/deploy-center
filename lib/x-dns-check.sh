@@ -30,7 +30,6 @@ DNSC_HOSTS='{
   "koyeb": {"cname": ["koyeb.app"], "a": []},
   "digitalocean": {"cname": ["ondigitalocean.app"], "a": []},
   "northflank": {"cname": ["code.run", "northflank.app"], "a": []},
-  "cfworkers": {"cname": ["workers.dev"], "a": []},
   "scalingo": {"cname": ["scalingo.io"], "a": []}
 }'
 

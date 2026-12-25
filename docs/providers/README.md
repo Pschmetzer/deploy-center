@@ -21,7 +21,6 @@ Vercel and Render are on by default; the others are opt-in (`deploys providers e
 | [Northflank](northflank.md) | no | yes | yes | no | yes | no |
 | [Cloudflare[Azure Static Web Apps](azureswa.md)[Clever Cloud](clevercloud.md) | no | no | noyes | yes | no | no | no |
 | [Cloud Run](cloudrun.md)[Platform.sh](platformsh.md) | no | no | no | yes | noyes | no | yes | no |
-| [Deno Workers](cfworkers.md) | no | yes | yes | yes | yes | no |
 | [Scalingo](scalingo.md) | yes | no | no | no | yes | no |
 | [Deno Deploy](deno.md) | no | no | yes | no | yes | no |
 | [Deploy hook](hook.md) | no | no | no | no | no | no |

@@ -132,7 +132,7 @@ PROVIDER_NAMES = {  # id -> the name the text must contain; a new provider has t
     "vercel": "Vercel", "render": "Render", "netlify": "Netlify", "cloudflare": "Cloudflare",
     "amplify": "Amplify", "digitalocean": "DigitalOcean", "coolify": "Coolify", "fly": "Fly.io",
     "railway": "Railway", "heroku": "Heroku", "firebase": "Firebase", "ghpages": "GitHub Pages",
-    "koyeb": "Koyeb", "northflank": "Northflank", "cfworkers": "Cloudflare Workers", "scalingo": "Scalingo",
+    "koyeb": "Koyeb", "northflank": "Northflank", "scalingo": "Scalingo",
     "clevercloud": "Clever Cloud", "platformsh": "Platform.sh", "deno": "Deno", "azureswa": "Azure Static Web Apps", "cloudrun": "Cloud Run", "hook": "deploy hook",
 }
 HOST_LISTS = ["site/index.html", "site/llms.txt", "SECURITY.md", "README.md", "README-CLI.md",

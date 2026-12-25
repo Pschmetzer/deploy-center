@@ -321,7 +321,6 @@ export const KNOWN_CAPS: Readonly<Record<string, Caps>> = {
   firebase: caps4(false, true, false, false),
   ghpages: caps4(false, false, true, false),
   northflank: caps4(false, false, false, true),
-  cfworkers: caps4(false, true, true, true),
   clevercloud: caps4(false, false, true, true),
   platformsh: caps4(false, false, true, false),
 };

@@ -2,7 +2,7 @@
 
 Each platform `deploys` can deploy to is one file: `providers/<p>.sh`. Today these are
 `vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
-`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy: apps, revisions, logs and cancel; it starts nothing), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch), `cfworkers.sh` (Cloudflare Workers, a Workers Build), `scalingo.sh` (Scalingo, a deployment of the linked branch), `azureswa.sh` (Azure Static Web Apps, read-only), `cloudrun.sh` (Cloud Run, a redeploy of the latest revision), `clevercloud.sh` (Clever Cloud, a deployment of the application), `platformsh.sh` (Platform.sh / Upsun, a redeploy of the production environment) and `hook.sh` (a generic deploy hook), each off until turned on
+`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy: apps, revisions, logs and cancel; it starts nothing), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch), `scalingo.sh` (Scalingo, a deployment of the linked branch), `azureswa.sh` (Azure Static Web Apps, read-only), `cloudrun.sh` (Cloud Run, a redeploy of the latest revision), `clevercloud.sh` (Clever Cloud, a deployment of the application), `platformsh.sh` (Platform.sh / Upsun, a redeploy of the production environment) and `hook.sh` (a generic deploy hook), each off until turned on
 (`ls providers` is the list). `deploys` sources every `providers/*.sh` at start. There is no
 list to edit: adding the file adds the provider, and its id is the file name without `.sh`.
 The shared commands (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
@@ -95,8 +95,7 @@ Platform extras that are not part of the contract stay where they are: `vercel u
 | DigitalOcean | null | `ratelimit-remaining`, `ratelimit-reset` of `GET /v2/account` (per hour) |
 | Coolify | null | `X-RateLimit-Remaining`; `resetAt` null (Laravel sends a reset only with a 429) |
 | Amplify | null (an SSO session end would need the credentials read out) | null |
-| Fly.io, Railway, Firebase Hosting, Deno Deploy, Koyeb, Northflank, Cloudflare Workers, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh | null | null (the API sends neither in a form read here) |
-| Cloudflare Workers | `expires_on` of `GET /user/tokens/verify` (only a token with an end date) | `Ratelimit: "default";r=…;t=…` |
+| Fly.io, Railway, Firebase Hosting, Deno Deploy, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh | null | null (the API sends neither in a form read here) |
 | Scalingo | null | null |
 | Heroku | null | `RateLimit-Remaining` (`resetAt` null: Heroku sends no reset) |
 | GitHub Pages | null | `resources.core` of `GET /rate_limit` (`remaining`, `reset`) |
@@ -118,7 +117,7 @@ A provider that talks to an HTTP API with a bearer key uses `http_call` from `li
 `deploys` has loaded it (`declare -F http_call`), with `HTTP_AUTH` and `HTTP_FIX` as locals,
 and its own curl code otherwise (the file run on its own). The key goes to curl on stdin either
 way. Today Coolify, DigitalOcean (calls without a body), Cloudflare (JSON calls), Fly.io, Deno Deploy, Koyeb,
-Northflank, Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh (its token exchange has its own curl code), Firebase Hosting and GitHub Pages do this. Heroku, Railway, Netlify and Render have their own curl code
+Northflank, Scalingo, Clever Cloud, Platform.sh (its token exchange has its own curl code), Firebase Hosting and GitHub Pages do this. Heroku, Railway, Netlify and Render have their own curl code
 for every call, and DigitalOcean (calls with a body) and Cloudflare (form uploads) for those (below). All of it asks
 for `https` only (`--proto =https --proto-redir =https`; Coolify, which may run on plain http on purpose, excepted), sends `deploy-center-cli` as its name, and removes its
 temporary files when Ctrl-C or `kill` ends a call.
@@ -240,7 +239,7 @@ For tests and unusual setups; none is needed in normal use.
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify apps read at once in a list (4) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | Bytes read from the end of each Amplify log step (262144) |
 | `DEPLOYS_HOOK_STORE` | `keychain` or `file`: where hook URLs are kept (file: tests, Linux) |
-| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API`, `CFWORKERS_API`, `SCALINGO_API`, `SCALINGO_AUTH`, `AZURESWA_API`, `CLOUDRUN_API`, `CLEVERCLOUD_API`, `PLATFORMSH_API`, `PLATFORMSH_AUTH` | Another API address (test servers); `https://` only, like the three above |
+| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API`, `SCALINGO_API`, `SCALINGO_AUTH`, `AZURESWA_API`, `CLOUDRUN_API`, `CLEVERCLOUD_API`, `PLATFORMSH_API`, `PLATFORMSH_AUTH` | Another API address (test servers); `https://` only, like the three above |
 | `DENO_DEPLOY_ORG` | The Deno Deploy organization id (or `{"org":"<id>"}` in `deno.json` in the config folder) |
 | `FLY_ORG`, `FIREBASE_PROJECT` | The Fly.io organization (default `personal`) and the Firebase project whose sites are listed |
 | `AZURE_SUBSCRIPTION_ID` | The Azure subscription whose static web apps are listed (or `{"subscription":"<id>"}` in `azureswa.json` in the config folder) |
@@ -266,7 +265,6 @@ Not every platform lets an API start a build from a commit. The providers for su
 | `platformsh` | a redeploy of the production environment with the code it has | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` and `logs` work on activities) |
 | `cloudrun` | a new revision from the template with the images pinned to the latest revision's digests | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` (`rollback` moves all traffic to an earlier ready revision) |
 | `azureswa` | not available (`caps.deploy` is false: the provider only reads) | `deploy`, `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
-| `cfworkers` | a Workers Build of the production trigger's branch (or `--sha`); a Worker without such a trigger has none | `--preview`, `--no-cache`, `off` (`rollback` deploys the version that served before at 100 %; `cancel` stops a queued or running build; `logs` reads the build log) |
 | `scalingo` | a manual deployment of the linked repository's branch; an app without one is deployed with `git push` | `--sha`, `--preview`, `--no-cache`, `cancel`, `rollback` (`off` switches the link's auto-deploy off; `logs` reads the deployment's output) |
 | `deno` | nothing (its API has no redeploy) | `deploy`, `rollback`, `--sha`, `--preview`, `off` (`cancel` stops a build; `logs` reads the build log) |
 | `ghpages` | a `workflow_dispatch` of the site's workflow on its branch | `--sha`, `--preview`, `--no-cache`, `off`, `rollback`, `logs` |

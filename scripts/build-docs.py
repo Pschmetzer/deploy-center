@@ -155,8 +155,6 @@ PAGES = [
      "Google Cloud Run in Deploy Center: your services and their revisions, redeploying the latest revision and rolling traffic back."),
     ("northflank", "Northflank", "Hosts", "docs/providers/northflank.md",
      "Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand."),
-    ("cloudflare-workers", "Cloudflare Workers", "Hosts", "docs/providers/cfworkers.md",
-     "Cloudflare Workers in Deploy Center: your Workers, their live deployment, starting a Workers Build by hand and rolling back."),
     ("scalingo", "Scalingo", "Hosts", "docs/providers/scalingo.md",
      "Scalingo in Deploy Center: your apps and deployments, deploying the linked branch by hand and switching auto-deploy off."),
     ("clevercloud", "Clever Cloud", "Hosts", "docs/providers/clevercloud.md",
