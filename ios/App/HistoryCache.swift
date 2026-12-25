@@ -60,7 +60,7 @@ enum HistoryCache {
         lock.lock(); defer { lock.unlock() }
         var a = all()
         guard memory != nil else { return }
-        a[project] =Entry(at: Date(), records: keepsTitles ? r : r.map { (d: DeployRecord) -> DeployRecord in var x = d; x.title = nil; return x })
+        a[project] = Entry(at: Date(), records: keepsTitles ? r : r.map { (d: DeployRecord) -> DeployRecord in var x = d; x.title = nil; return x })
         if a.count > limit { for k in a.sorted(by: { $0.value.at < $1.value.at }).prefix(a.count - limit).map(\.key) { a[k] = nil } }
         memory = a
         write(a)
