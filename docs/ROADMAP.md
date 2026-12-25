@@ -1807,7 +1807,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions"). (zsh und fish)
 - [x] `zsh -n`, `bash -n` auf der Completion-Ausgabe läuft (geprüft: beide gültig); `fish --no-execute` fehlt in den Tests (fish nicht installiert, Test mit `command -v fish` …
 - [rejected: das offizielle SDK `cloudflare` 7.5.0 kennt für Pages-Deployments keine Abbrechen-Anfrage, nur create, list, get, delete, retry und rollback] `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel. (geprüft) [dc-task:2698436449]
-- `providers/koyeb.sh`: Alle `caps` sind `false`. (offen: braucht ein echtes Konto zum Prüfen)
+- [x] `providers/koyeb.sh`: Alle `caps` sind `false`. (geprüft: überholt, `cancel` und `logs` gibt es schon; `off`, `sha`, `rollback` und `preview` bleiben aus, ohne echtes Koyeb-Konto nicht zu prüfen) [dc-task:3005644528]
 - `providers/northflank.sh`: `rollback` `false` (die API kennt dafür nur das veraltete `POST /deployment` oder ein PATCH am Dienst). (offen: braucht ein echtes Konto zum Prüfen)
 - `providers/fly.sh`: `logs`/`rollback` fehlen; `fly releases` und Machines-API kennen frühere Image-Versionen (API prüfen). (offen: braucht ein echtes Konto zum Prüfen)
 - `providers/heroku.sh`: `cancel:false`, obwohl Builds sich abbrechen lassen (API prüfen); `sha:false` (Heroku baut aus dem Slug-Quell-URL, daher nur mit GitHub-Quelle … (offen: braucht ein echtes Konto zum Prüfen)
