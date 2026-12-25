@@ -14,7 +14,7 @@ cmd_details() {
       [ -n "$ref" ] || die "The default branch of $repo could not be read. Give the branch: deploys details $repo ${base:-<live sha>} <branch>"
     fi
     safe_ref "$ref"
-    if [ "$(githost_of "$repo")" = gitlab ]; then gitlab_details "$repo" "$base" "$ref"; exit 0; fi
+    case "$(githost_of "$repo")" in gitlab) gitlab_details "$repo" "$base" "$ref"; exit 0 ;; bitbucket) bitbucket_details "$repo" "$base" "$ref"; exit 0 ;; esac
     # The comparison goes through a file, not an argument: with its patches it can be megabytes,
     # more than one argument may hold ("Argument list too long"). The patches are not needed.
     dt="$(mktemp -d)"; echo null > "$dt/cmp"; cmperr=""; openerr=""

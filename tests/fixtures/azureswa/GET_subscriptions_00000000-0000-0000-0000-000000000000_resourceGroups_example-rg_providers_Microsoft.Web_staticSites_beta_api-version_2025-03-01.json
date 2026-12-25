@@ -1,0 +1,11 @@
+{
+ "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/example-rg/providers/Microsoft.Web/staticSites/beta",
+ "name": "beta",
+ "properties": {
+  "defaultHostname": "beta-example.azurestaticapps.net",
+  "customDomains": [],
+  "repositoryUrl": "https://github.com/example-org/beta",
+  "branch": "main"
+ }
+}
+200

@@ -99,18 +99,24 @@ struct Toast: View {
         reduceTransparency || contrast == .increased ? AnyShapeStyle(Color(.secondarySystemBackground)) : AnyShapeStyle(.regularMaterial)
     }
 
+    /// With the bordered style's padding the button is 44 pt high.
+    private static func toastLabel(_ text: String) -> some View { Text(text).frame(minWidth: 44, minHeight: 30) }
+
     /// The step that helps after an error: the build log of a failed build, a new read after a failed one (IDEEN-74 ui 1604).
     @ViewBuilder private var action: some View {
-        if store.messageOffersReload {
-            Button(L("Reload", "Neu laden")) { store.clearMessage(); Task { await store.reload() } }.buttonStyle(.bordered).controlSize(.small)
+        if let key = store.messageRetryKey {
+            // Opens the question again (gate, then Face ID): the button itself starts nothing.
+            Button(L("Try again", "Erneut versuchen")) { store.clearMessage(); store.confirmDeployKey = key }.buttonStyle(.bordered).controlSize(.small)
+        } else if store.messageOffersReload {
+            Button { store.clearMessage(); Task { await store.reload() } } label: { Self.toastLabel(L("Reload", "Neu laden")) }.buttonStyle(.bordered)
         } else if store.messageIsError, let key = store.messageProject, store.projects.contains(where: { $0.key == key && $0.failed }) {
-            Button(L("Log", "Log")) { store.logKey = key; store.clearMessage() }.buttonStyle(.bordered).controlSize(.small)
+            Button { store.logKey = key; store.clearMessage() } label: { Self.toastLabel(L("Log", "Log")) }.buttonStyle(.bordered)
         } else if store.messageIsError, store.messageProject == nil, !store.errors.isEmpty {
-            Button(L("Try again", "Erneut versuchen")) { store.clearMessage(); Task { await store.reload() } }.buttonStyle(.bordered).controlSize(.small)
+            Button { store.clearMessage(); Task { await store.reload() } } label: { Self.toastLabel(L("Try again", "Erneut versuchen")) }.buttonStyle(.bordered)
         } else if store.messageIsSuccess, let p = project, p.provider == .render, p.paused {
             // The way back from "Pause": the same action as in the detail, with its own Face ID question.
-            Button(L("Resume", "Fortsetzen")) { store.clearMessage(); Task { await store.serviceAction(p, .resume) } }
-                .buttonStyle(.bordered).controlSize(.small).disabled(store.running[p.key] != nil)
+            Button { store.clearMessage(); Task { await store.serviceAction(p, .resume) } } label: { Self.toastLabel(L("Resume", "Fortsetzen")) }
+                .buttonStyle(.bordered).disabled(store.running[p.key] != nil)
         }
     }
 

@@ -28,6 +28,8 @@ import AppKit
     }
     expect("settings dot: routine without token, token without routine", [half("r", false), half(nil, true)], [true, true])
     expect("settings dot: none when complete or not started", [half("r", true), half(nil, false)], [false, false])
+    func general(_ denied: Bool) -> Bool { SettingsText.needsLook(.general, platforms: [], doctor: nil, autofix: nil, notificationsDenied: denied) }
+    expect("settings dot: General when notifications are blocked", [general(true), general(false)], [true, false])
 
     // Platform tabs, dragged into another order.
     expect("tab order: dropped further left", TabOrder.moved(["a", "b", "c"], "c", onto: "a"), ["c", "a", "b"])

@@ -192,6 +192,8 @@ test("parseCaps reads providers --json; junk is null", () => {
   const m = parseCaps('[{"id":"x","caps":{"rollback":true,"cancel":"yes"}},{"id":7},{"caps":{}},null]');
   assert.deepEqual(m?.get("x"), { preview: false, rollback: true, cancel: false, sha: false });
   assert.equal(m?.size, 1);
+  assert.equal(parseCaps('[{"id":"fly","deployMeans":"restart","caps":{}}]')?.get("fly")?.means, "restart");
+  assert.equal(parseCaps('[{"id":"vercel","deployMeans":"build","caps":{}}]')?.get("vercel")?.means, undefined);
   for (const bad of ["", "{}", "[]", "not json", '[{"id":"x"}]']) assert.equal(parseCaps(bad), null, bad);
 });
 
@@ -207,7 +209,7 @@ test("caps: what the CLI said wins over the built-in list; an unknown platform c
     // a platform the CLI did not list falls back to the built-in list
     assert.equal(canRollback({ platform: "render" }), true);
   } finally { setCaps(null); }
-  assert.deepEqual(cancelArgs({ platform: "render", name: "api" }), ["render", "cancel", "api"]);
+  assert.deepEqual(cancelArgs({ platform: "render", name: "api" }), ["render", "cancel", "api", "--yes"]);
   assert.ok(Object.keys(KNOWN_CAPS).length >= 10);
 });
 

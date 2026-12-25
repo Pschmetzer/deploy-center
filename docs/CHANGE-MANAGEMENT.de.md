@@ -15,11 +15,15 @@ der Nachweis ist das Journal auf jedem Mac. Nichts hier startet einen Deploy von
 | Klasse | Wann |
 |---|---|
 | Notfall (Emergency) | ein wartender Titel sagt hotfix, emergency, urgent, incident, SEV-1/2 oder P0 |
-| Normal | das Risiko ist unbekannt, der Diff berührt mehr als Abhängigkeiten (Migrationen, Konfiguration, Env-Dateien, Workflows, ein Revert) oder mehr als 50 Dateien |
+| Normal | das Risiko ist unbekannt, der Diff berührt mehr als Abhängigkeiten (Migrationen, Konfiguration, Env-Dateien, Workflows, ein Revert) oder der Diff ist groß (mehr als 30 Dateien oder 500 Zeilen) |
 | Standard | alles andere: geringes Risiko oder nur Abhängigkeiten mit ihrem Manifest |
 
 `deploys cab --markdown` ist die Liste für das wöchentliche CAB-Treffen, mit den Freigaben, die jedes Projekt braucht. Die
 iPhone-App nutzt dieselben Regeln (`ios/App/ChangeClass.swift`, gegen dieselben Fälle getestet).
+
+Dein Team kann in `deploy-center.json` eigene Größengrenzen setzen, oben oder je Projekt:
+`"changeClasses": {"maxFiles": 80, "maxLines": 2000}` (siehe [Team-Modus](TEAM.de.md)). Migrationen und Konfiguration
+bleiben normale Changes, egal was die Grenzen sagen.
 
 ## 2. Freigeben
 

@@ -7,7 +7,8 @@
 # Writes <out>/deploys-cli-<version>.tar.gz, holding one folder deploys-cli-<version>/ with
 # deploys, VERSION, LICENSE, README-CLI.md, providers/, lib/, integrations/hooks/pre-push and integrations/lib/post.sh (for
 # `deploys hooks install`; each when the repo has it), and
-# <out>/checksums.txt ("<sha256>  <file name>", one per line, the format of sha256sum -c).
+# <out>/deploys-cli-<version>.spdx.json (an SBOM, SPDX 2.3: every file of the tarball with its SHA-256, and the programs it
+# calls but does not ship) and <out>/checksums.txt ("<sha256>  <file name>", one per line, the format of sha256sum -c).
 set -euo pipefail
 caller="$PWD"
 cd "$(dirname "$0")/.."
@@ -99,10 +100,17 @@ else
     && COPYFILE_DISABLE=1 tar -cf - --no-recursion -T "$stage/.list") | gzip -n -9 > "$tarball"
 fi
 
+# The SBOM is made from the finished tarball, so it cannot name something else than what ships.
+sbom="$out/$name.spdx.json"
+mkdir -p "$stage/sbom"; tar -xzf "$tarball" -C "$stage/sbom"
+python3 -I scripts/sbom.py "$stage/sbom/$name" "$version" "$(sha256 "$tarball")" > "$sbom" || { rm -f "$sbom"; die "the SBOM could not be written"; }
+
 {
   printf '%s  %s\n' "$(sha256 "$tarball")" "$name.tar.gz"
+  printf '%s  %s\n' "$(sha256 "$sbom")" "$name.spdx.json"
   for f in ${extra[@]+"${extra[@]}"}; do printf '%s  %s\n' "$(sha256 "$f")" "$(basename "$f")"; done
 } > "$out/checksums.txt"
 
 echo "Wrote $tarball"
+echo "Wrote $sbom"
 echo "Wrote $out/checksums.txt"

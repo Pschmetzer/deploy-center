@@ -23,7 +23,7 @@ Git-Auto-Deploy ist bei den Hostern dieses Projekts aus. Ein Push geht nicht liv
 - Nach einem Push `deploys changed --json` ausführen und in einer Zeile sagen, was wartet.
 - Fehlgeschlagener Build: `deploys status --json`, dann `deploys logs <projekt>`, den ersten Fehler finden. Liegt die Ursache im
   Code, beheben. Fehlende Variable, Secret, Kontingent oder Ausfall: nichts ändern, sagen was zu setzen ist. Nie Secrets einfügen.
-- Heißt es „deploye“: `deploys deploy <projekt> --wait`, ein Projekt, dann berichten.
+- Heißt es „deploye“: `deploys deploy <projekt> --wait --yes`, ein Projekt, dann berichten.
 ```
 
 ## Cursor: `.cursor/rules/deploy-center.mdc`

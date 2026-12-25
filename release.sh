@@ -138,7 +138,41 @@ APP="build/Deploy Center.app"
 DIST="dist"
 ZIP="$DIST/DeployCenter-${VERSION}-universal.zip"
 MARK="$ZIP.release"   # what was built: commit and zip SHA-256, one "key value" per line
+DMG="$DIST/DeployCenter-${VERSION}-universal.dmg"
 TAG="v$VERSION"
+
+# release_tag: $TAG on $COMMIT on GitHub, as an annotated tag, signed when git has a signing key (user.signingkey).
+# A tag that is there already is left as it is (its commit was compared before the build).
+release_tag() {
+  local kind=-a remote
+  ! gh api "repos/$REPO/git/ref/tags/$TAG" >/dev/null 2>&1 || return 0
+  if [ -n "$(git config --get user.signingkey || true)" ]; then kind=-s
+  else echo "release.sh: git has no signing key (user.signingkey), so $TAG is annotated but not signed" >&2; fi
+  if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+    # From an attempt whose push failed.
+    [ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$COMMIT" ] && [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] \
+      || die "a local tag $TAG exists and is not an annotated tag of $COMMIT (git tag -d $TAG); $TAG stays a draft"
+    [ "$kind" = -a ] || git cat-file tag "refs/tags/$TAG" | grep -q -- '-----BEGIN [A-Z ]*SIGN' \
+      || die "the local tag $TAG is not signed, but git has a signing key (git tag -d $TAG, then run again); $TAG stays a draft"
+  else
+    git tag "$kind" -m "Deploy Center $VERSION" "$TAG" "$COMMIT" || die "could not create the tag $TAG; it stays a draft"
+  fi
+  # The tagger's address is public for good, like a commit's.
+  scripts/check-public.sh --tag "$(git rev-parse "refs/tags/$TAG")" \
+    || { git tag -d "$TAG" >/dev/null; die "the tag $TAG holds personal data (above); nothing was pushed, $TAG stays a draft"; }
+  # Where origin pushes to (pushurl, else url; as configured, before any insteadOf), only when that is exactly this
+  # repository on GitHub. The tag is pushed to the address checked here, not to the remote's name.
+  remote="$(git config --get remote.origin.pushurl || git config --get remote.origin.url || true)"
+  case "$remote" in
+    # A /, ?, # or \ before the @ ends the host name early: the host is then not the one after the @.
+    "https://"*[/?#\\]*"@"*) remote="https://github.com/$REPO.git" ;;
+    "https://github.com/$REPO"|"https://github.com/$REPO.git"|"https://"*"@github.com/$REPO"|"https://"*"@github.com/$REPO.git") ;;
+    "git@github.com:$REPO"|"git@github.com:$REPO.git"|"ssh://git@github.com/$REPO"|"ssh://git@github.com/$REPO.git") ;;
+    *) remote="https://github.com/$REPO.git" ;;
+  esac
+  # (precheck ran for this commit before the build)
+  DEPLOYS_SKIP_PRECHECK=1 git push "$remote" "refs/tags/$TAG" || die "could not push the tag $TAG; it stays a draft (run ./release.sh --publish-only)"
+}
 
 # The release notes: the "## VERSION" section of CHANGELOG.md. Accepts "## 0.7.0",
 # "## [0.7.0]" and "## 0.7.0 - 2026-01-01".
@@ -158,7 +192,7 @@ notes_cap() {  # notes_cap <max bytes> <link>; stdin: the notes
 
 publishing() { [ "$mode" != build ]; }
 
-# NOTARY_DEADLINE: the longest the whole wait for Apple may take (the loop below is 30 rounds of up to 30 minutes).
+# NOTARY_DEADLINE: the longest the whole wait for Apple may take (the loop below ends only there).
 deadline_secs() {  # 3h, 90m, 7200s or plain seconds
   [[ "${1:-6h}" =~ ^[1-9][0-9]*[hms]?$ ]] || return 0   # empty: refused below, before any arithmetic
   case "${1:-6h}" in
@@ -252,6 +286,12 @@ if publishing; then
   tag_sha="$(gh api "repos/$REPO/commits/$TAG" -q .sha 2>/dev/null || true)"
   [[ "$tag_sha" =~ ^[0-9a-f]{40}$ ]] || tag_sha=""
   [ -z "$tag_sha" ] || [ "$tag_sha" = "$COMMIT" ] || die "$TAG exists already on another commit ($tag_sha): raise VERSION"
+  # A version that is public already is not built and notarized again only to be refused at the upload. Only a clear
+  # "not a draft" stops here; no release and an unreadable answer go on (the check before the upload stays strict).
+  if [ "$mode" != finish ] && [ -z "$republish" ] \
+    && [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft -q .isDraft 2>/dev/null || true)" = false ]; then
+    die "$TAG is published already; its files are not replaced. Appcast and tap only: ./release.sh --finish. Replace on purpose: --force-republish"
+  fi
   # The CLI tarball is packed from this commit after the slow part; fail now if it cannot be.
   git cat-file -e "$COMMIT:README-CLI.md" 2>/dev/null || die "$COMMIT has no README-CLI.md, which the CLI tarball needs"
   check_addons "$COMMIT"
@@ -312,14 +352,15 @@ if [ -n "$dry" ]; then
     else echo "  release     $TAG is new: created at $COMMIT"; fi
     echo "  Sparkle key ${key_note:-}"
   fi
-  [ "$mode" != publish ] || echo "would run   scripts/check-public.sh and the four test suites"
+  [ "$mode" != publish ] || echo "would run   scripts/check-public.sh, scripts/precheck.sh and every test suite (tests/all.sh)"
   if builds; then
     echo "would build ./build.sh --widgets, signed as ${DEVELOPER_ID:-<DEVELOPER_ID is not set>}"
-    echo "would send  build/notarize.zip to Apple (profile ${NOTARY_PROFILE:-<NOTARY_PROFILE is not set>}), staple, zip to $ZIP"
+    echo "would send  build/notarize.zip to Apple (profile ${NOTARY_PROFILE:-<NOTARY_PROFILE is not set>}), staple, zip to $ZIP and make $DMG"
   fi
   if publishing && [ "$mode" != finish ]; then
     echo "would pack  the CLI tarball and checksums.txt from $COMMIT"
-    echo "would upload $ZIP ($built), the CLI tarball and checksums.txt to the GitHub release $TAG"
+    echo "would tag   $TAG annotated (signed when git has a signing key) and push it before the release is made public"
+    echo "would upload $ZIP ($built), its .dmg, the CLI tarball and checksums.txt to the GitHub release $TAG"
     echo "would sign  the zip for Sparkle and add $VERSION to site/appcast.xml"
     echo "would write the Homebrew cask and formula in ${TAP_DIR:-a fresh clone in $DIST} (nothing pushed)"
   fi
@@ -343,9 +384,9 @@ if [ "$mode" = publish ]; then
       [ ! -f "$x" ] || xmllint --noout "$x" 2>"$pre_log" || { tail -n 20 "$pre_log" >&2; die "$x is not well-formed XML (xmllint). Nothing was built"; }
     done
   fi
-  for t in tests/script-tests.sh tests/team-tests.sh tests/savings-tests.sh tests/install-tests.sh; do
-    if ! bash "$t" > "$pre_log" 2>&1; then tail -n 20 "$pre_log" >&2; die "$t fails (the last lines are above). Nothing was built"; fi
-  done
+  # Every suite, not a picked few (tests/suites.txt: CLI, integrations, and the app tests on a Mac). The summary at the end names what failed.
+  echo "release.sh: running every test suite (tests/all.sh); this takes a while"
+  if ! bash tests/all.sh > "$pre_log" 2>&1; then tail -n 40 "$pre_log" >&2; die "tests/all.sh fails (the last lines are above). Nothing was built"; fi
   # scripts/ci-local.sh leaves the commit it passed for in .git/ci-local-ok: a release of another commit is said (not refused).
   if [ "$(cat "$(git rev-parse --git-dir)/ci-local-ok" 2>/dev/null)" != "$(git rev-parse HEAD)" ]; then
     echo "release.sh: scripts/ci-local.sh has not passed for $(git rev-parse --short HEAD) on this clone (.git/ci-local-ok); going on" >&2
@@ -378,6 +419,9 @@ if builds; then
     # (App Group <TEAMID>.app.deploycenter, no profile needed on macOS).
     rm -rf build/mcp
     DEVELOPER_ID="$DEVELOPER_ID" NOTARY_PROFILE="" DEPLOYS_REQUIRE_MCP=1 DEPLOYS_REQUIRE_INTENTS=app ./build.sh --widgets
+    # Kept in dist/ (build.sh never touches it), before the wait for Apple: a resumed run has it already. Not uploaded.
+    scripts/dsym.sh zip build/dSYM "$DIST/DeployCenter-${VERSION}-dSYM.zip" \
+      || echo "release.sh: the debug symbols of $VERSION were not archived (above); going on" >&2
   fi
   # What the built app trusts for updates must be the built-in key and feed (see above).
   [ "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$plist" 2>/dev/null)" = "$want_key" ] \
@@ -413,12 +457,15 @@ if builds; then
     die "Apple refused the app ($1). The log is above."
   }
   wait_t0=$SECONDS
-  for try in $(seq 1 30); do
+  # Only NOTARY_DEADLINE ends this: without a network "wait" fails at once, so a count of rounds would give up early.
+  try=0
+  while :; do
+    try=$((try + 1))
     [ $((SECONDS - wait_t0)) -lt "$NOTARY_DEADLINE_S" ] \
       || die "NOTARY_DEADLINE (${NOTARY_DEADLINE:-6h}) is over and Apple has not answered; the submission $id keeps going. Run ./release.sh again to wait for it (or: xcrun notarytool info $id --keychain-profile $NOTARY_PROFILE)"
     wait_for_s=$((NOTARY_DEADLINE_S - (SECONDS - wait_t0))); [ "$wait_for_s" -le 1800 ] || wait_for_s=1800
     if xcrun notarytool wait "$id" --keychain-profile "$NOTARY_PROFILE" --timeout "${wait_for_s}s" >/dev/null 2>&1; then break; fi
-    status="$(xcrun notarytool info "$id" --keychain-profile "$NOTARY_PROFILE" --output-format json 2>/dev/null | jq -r '.status // "unknown"')"
+    status="$(xcrun notarytool info "$id" --keychain-profile "$NOTARY_PROFILE" --output-format json 2>/dev/null | jq -r '.status // "unknown"')" || status=unknown
     case "$status" in
       Accepted) break ;;
       Invalid|Rejected) refused "$status" ;;
@@ -449,11 +496,18 @@ if builds; then
   fi
   rm -f build/notarize.zip "$STATE" "$SENT"
   mkdir -p "$DIST"
-  rm -f "$ZIP" "$ZIP.sha256" "$MARK"
+  rm -f "$ZIP" "$ZIP.sha256" "$MARK" "$DMG"
   ditto -c -k --keepParent "$APP" "$ZIP"
   SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
   printf 'commit %s\nsha256 %s\n' "$COMMIT" "$SHA" > "$MARK"
   [ -z "${DIRTY:-}" ] || echo "dirty 1" >> "$MARK"
+  # The same app as a disk image with a link to Applications. The zip stays what Sparkle, Homebrew and the website use,
+  # so a failure here is said and the release goes on without the image.
+  if scripts/make-dmg.sh "$APP" "$DMG" "$DEVELOPER_ID" "$NOTARY_PROFILE" >/dev/null; then
+    printf 'dmg %s\n' "$(shasum -a 256 "$DMG" | cut -d' ' -f1)" >> "$MARK"
+  else
+    echo "release.sh: could not make $(basename "$DMG") (above); going on with the zip only" >&2
+  fi
   # The tool chain of this build, next to the zip: the start of any attempt to build the same app again.
   # Only said, never a reason to stop.
   _sparkle="$(sed -n 's/^SPARKLE_VERSION=//p' scripts/sparkle.sh | head -n 1)"
@@ -490,8 +544,13 @@ cp -f "$ZIP" "$STABLE_ZIP"
 git show "$COMMIT:site/install.sh" > "$DIST/install.sh" || die "$COMMIT has no site/install.sh"
 (cd "$DIST" && shasum -a 256 install.sh > install.sh.sha256)
 ASSETS=("$ZIP" "$ZIP.sha256" "$STABLE_ZIP" "$CLI" "$DIST/checksums.txt" "$DIST/install.sh" "$DIST/install.sh.sha256")
+# The disk image of this build (its hash is in $MARK: a leftover of another build is not uploaded), also without the version.
+if [ -f "$DMG" ] && [ "$(shasum -a 256 "$DMG" | cut -d' ' -f1)" = "$(awk '$1=="dmg"{print $2}' "$MARK")" ]; then
+  cp -f "$DMG" "$DIST/DeployCenter-universal.dmg"
+  ASSETS+=("$DMG" "$DIST/DeployCenter-universal.dmg")
+fi
 # What was built with: the tool chain and Apple's answer, next to the zip, for anyone who has to build the same app again.
-for extra in "$DIST/build-info-$VERSION.json" "$DIST/notarization-$VERSION.json"; do
+for extra in "${CLI%.tar.gz}.spdx.json" "$DIST/build-info-$VERSION.json" "$DIST/notarization-$VERSION.json"; do
   [ ! -f "$extra" ] || ASSETS+=("$extra")
 done
 # The zip grew by more than a fifth since the last release in the feed? Said, not refused: a new framework is a reason, a stray folder is not.
@@ -561,7 +620,9 @@ rm -rf "$got_dir"
 [ "$got" = "$SHA" ] || die "the uploaded zip has SHA-256 $got, expected $SHA; $TAG stays a draft (or as it was)"
 [ "$cgot" = "$CLI_SHA" ] || die "the uploaded CLI tarball has SHA-256 $cgot, expected $CLI_SHA; $TAG stays a draft (or as it was)"
 [ "$sums_same" = 1 ] || die "the uploaded checksums.txt differs from $DIST/checksums.txt; $TAG stays a draft (or as it was)"
-# Only now public (a release that was public already stays so).
+# Only now public (a release that was public already stays so). The tag goes up first, annotated: left to GitHub,
+# publishing would make a lightweight, unsigned one.
+release_tag
 gh release edit "$TAG" --repo "$REPO" --draft=false >/dev/null
 fi
 url="https://github.com/$REPO/releases/download/$TAG/$(basename "$ZIP")"

@@ -9,7 +9,30 @@
 # Other hosts are named with "no file setting known". Projects with auto-deploy ON are listed but get no lines (this
 # never turns it off; that is `deploys guard`). Nothing is written: copy the lines yourself, review, commit. Reads only
 # (one list of the projects). Sourced by deploys; uses all_json, die_usage, json.
-# x-command: export-iac | the lines for vercel.json / render.yaml that keep auto-deploy off in the repo, for the projects where it is off now (prints only) | deploys export-iac [<project>...] [--json]
+# --keep-previews (Vercel only) is the second mode: instead of disconnecting Git, the project stays connected and
+# vercel.json switches off only the production branch, so other branches and pull requests still get previews.
+# x-command: export-iac | the lines for vercel.json / render.yaml that keep auto-deploy off in the repo, for the projects where it is off now (prints only) | deploys export-iac [<project>...] [--keep-previews] [--json]
+
+# stdin: the project list JSON; $1..: names. Vercel projects only, whatever their state now.
+iac_preview_rows() {
+  jq -c --argjson n "$(printf '%s\n' "$@" | jq -Rnc '[inputs | select(length > 0)]')" '
+    [ .[] | select(.platform == "vercel")
+      | select(($n | length) == 0 or (.name as $x | $n | index($x) or index("vercel:\($x)")))
+      | (.ref // "") as $r | (if $r == "" then "main" else $r end) as $b
+      | {platform, name, auto: .auto, file: "vercel.json", branch: $b, branchGuessed: ($r == ""),
+         lines: ["{", "  \"git\": { \"deploymentEnabled\": { \($b | tojson): false } }", "}"]} ]'
+}
+
+iac_preview_text() {  # stdin: iac_preview_rows
+  jq -r '.[] |
+    "# vercel/\(.name): a push to \(.branch) builds nothing, other branches and pull requests still get previews.",
+    (if .branchGuessed then "# The production branch is not known here; \"main\" is assumed: check it in the project settings." else empty end),
+    "# Put this in vercel.json and commit it to \(.branch):", (.lines[]),
+    (if .auto == false then "# Git is disconnected now. After that commit: deploys autodeploy allow vercel \(.name) forever"
+     else "# Keep the guard from disconnecting Git: deploys autodeploy allow vercel \(.name) forever" end), ""'
+  echo "# Deploy Center cannot see the file: it still shows these projects as deploying on every push."
+  echo "# Nothing was written or changed."
+}
 
 iac_rows() {  # stdin: the project list JSON; $1..: names. {platform, name, auto, file, lines}
   jq -c --argjson n "$(printf '%s\n' "$@" | jq -Rnc '[inputs | select(length > 0)]')" '
@@ -22,10 +45,11 @@ iac_rows() {  # stdin: the project list JSON; $1..: names. {platform, name, auto
 }
 
 x_export_iac_main() {
-  local names=() all rows usage="Usage: deploys export-iac [<project>...] [--json]"
+  local names=() all rows previews="" usage="Usage: deploys export-iac [<project>...] [--keep-previews] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       -h|--help) echo "$usage"; return 0 ;;
+      --keep-previews) previews=1 ;;
       -*) die_usage "Unknown option $1. $usage" ;;
       *) names+=("$1") ;;
     esac
@@ -33,6 +57,13 @@ x_export_iac_main() {
   done
   all="$(x_all_json)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
+  if [ -n "$previews" ]; then
+    rows="$(iac_preview_rows "${names[@]+"${names[@]}"}" <<<"$all")"
+    if [ "${#names[@]}" -gt 0 ] && [ "$(jq length <<<"$rows")" = 0 ]; then die "No such Vercel project: ${names[*]} (--keep-previews is for Vercel only)"; fi
+    if [ "${json:-0}" = 1 ]; then jq -c '{projects: .}' <<<"$rows"; return 0; fi
+    [ "$(jq length <<<"$rows")" -gt 0 ] || { echo "No Vercel projects."; return 0; }
+    iac_preview_text <<<"$rows"; return 0
+  fi
   rows="$(iac_rows "${names[@]+"${names[@]}"}" <<<"$all")"
   if [ "${#names[@]}" -gt 0 ] && [ "$(jq length <<<"$rows")" = 0 ]; then die "No such project: ${names[*]}. The projects: deploys list"; fi
   if [ "${json:-0}" = 1 ]; then jq -c '{projects: .}' <<<"$rows"; return 0; fi

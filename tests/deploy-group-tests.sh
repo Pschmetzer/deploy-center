@@ -50,7 +50,7 @@ for locked in docs web; do
   rm -rf "$DEPLOYS_CONFIG"/*locks*
   bash ./deploys lock "$locked" "migration running" >/dev/null 2>&1
   : > "$DEPLOYS_JOURNAL"
-  out="$(bash ./deploys deploy group:pair --force hotfix 2>&1)"; expect "$locked locked: the forced group starts both" "$?:$(grep -c ' started ' <<<"$out")" "0:2"
+  out="$(bash ./deploys deploy group:pair --force hotfix --yes 2>&1)"; expect "$locked locked: the forced group starts both" "$?:$(grep -c ' started ' <<<"$out")" "0:2"
   expect "$locked locked: $locked is journaled as forced, with its lock" "$(of "$locked" | grep -c '^forced|.*migration running.*hotfix')" "1"
   expect "$locked locked: $other is not journaled as forced" "$(of "$other" | grep -c '^forced|')" "0"
   expect "$locked locked: $other has its own start line, without that lock" "$(of "$other" | grep -c '^other|Started from the terminal'):$(of "$other" | grep -c 'migration running')" "1:0"
@@ -61,7 +61,7 @@ done
 rm -rf "$DEPLOYS_CONFIG"/*locks*
 : > "$DEPLOYS_JOURNAL"
 echo '{"deny":[{"days":["tue"],"from":"00:00","to":"23:59","reason":"release week"}]}' > "$DEPLOYS_CONFIG/window.json"
-bash ./deploys deploy group:pair --force hotfix >/dev/null 2>&1
+bash ./deploys deploy group:pair --force hotfix --yes >/dev/null 2>&1
 expect "closed window: both journaled as forced" "$(of docs | grep -c '^forced|.*release week'):$(of web | grep -c '^forced|.*release week')" "1:1"
 
 echo

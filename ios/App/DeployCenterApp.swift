@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Self.current = self
         StartTimer.begin()
+        CrashReports.shared.start()
         UNUserNotificationCenter.current().delegate = self
         Notes.registerActions()
         LiveDeploy.endOrphans()

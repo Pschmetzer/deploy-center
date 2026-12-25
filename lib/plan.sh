@@ -114,9 +114,43 @@ plan_print() {  # stdin: plan JSON
 
 # ---------- budget ----------
 
-# Build dollars spent this calendar month (UTC), from Vercel billing ("deploys costs"). Render has
-# no billing API: it is not in here. Prints {spentUsd} or {spentUsd:null, why}.
+# Build dollars spent this calendar month (UTC): Vercel from its billing ("deploys costs"), Render (which has no
+# billing API) from its build minutes times your price (`deploys price set render <usd>`), without a price not counted.
+# The other hosts have no build times to read. Prints {spentUsd, renderUsd?} or {spentUsd:null, why}.
 budget_spent() {
+  local v r rate
+  r="$(budget_render_spent)"
+  # Only Render in use, with a price: no Vercel token is no unknown Vercel bill.
+  if [ -n "$r" ] && declare -F vercel_ready >/dev/null && ! ( vercel_ready ) >/dev/null 2>&1 && ! keychain_broken vercel; then
+    v='{"spentUsd":0}'
+  else v="$(budget_vercel_spent)"; fi
+  [ -n "$r" ] || { echo "$v"; return 0; }
+  jq -nc --argjson v "$v" --argjson r "$r" 'if $v.spentUsd == null then $v elif $r.usd == null then {spentUsd:null, why:$r.why}
+    else {spentUsd:(($v.spentUsd + $r.usd) * 100 | round / 100), renderUsd:$r.usd} end'
+}
+
+# Render's part, {usd} or {usd:null, why}; nothing without a price for a Render minute or without Render.
+budget_render_spent() {
+  local rate today list id name b one sum=0
+  rate="$(sv_rate render)"
+  [ -n "$rate" ] && declare -F render_ready >/dev/null && ( render_ready ) >/dev/null 2>&1 || return 0
+  today="$(utc_today)"
+  list="$(render_services 2>/dev/null | jq -r '.[] | [.id, .name] | @tsv')" || { echo '{"usd":null,"why":"the Render services could not be read"}'; return 0; }
+  while IFS="$(printf '\t')" read -r id name; do
+    [ -n "$id" ] || continue
+    b="$(sv_builds render "$name" "$id" </dev/null)"
+    # A full page whose oldest build is of this month: older ones of the month may be missing.
+    one="$(printf '%s' "$b" | jq -c --arg m "${today%-*}" 'if .error then {why:.error}
+      elif (.full | not) and ((.oldestAt // 0 | strftime("%Y-%m")) == $m) then {why:"a Render service has over 100 builds this month"}
+      else {min:([.built[] | select(.at | strftime("%Y-%m") == $m) | .min // 0] | add // 0)} end' 2>/dev/null)" || one=""
+    [ -n "$one" ] || one='{"why":"Render deploys could not be read"}'
+    if [ "$(jq 'has("min")' <<<"$one")" != true ]; then jq -c '{usd:null, why}' <<<"$one"; return 0; fi
+    sum="$(jq -n --argjson a "$sum" --argjson m "$one" '$a + $m.min')"
+  done <<<"$list"
+  jq -nc --argjson m "$sum" --arg r "$rate" '{usd:($m * ($r | tonumber) * 100 | round / 100)}'
+}
+
+budget_vercel_spent() {
   local today dom c; today="$(utc_today)"; dom="${today##*-}"; dom="$((10#$dom))"
   c="$("$SELF" costs "$dom" 2>/dev/null)" || c=""
   # No answer at all: jq on empty input prints nothing and succeeds, so the fallback below would never run and the
@@ -157,7 +191,7 @@ budget_main() {  # budget_main [set <usd> [--strict] | off]
       case "$2" in 0|0.*[!1-9]|0.0*|00*) [[ "$2" =~ [1-9] ]] || die "Usage: deploys budget set <dollars a month> [--strict] (0 would stop every deploy-changed --yes: use deploys budget off to remove the budget)" ;; esac
       local strict=false; [ "${3:-}" != --strict ] || strict=true
       jq -n --argjson v "$2" --argjson s "$strict" '{monthlyUsd:$v, strict:$s}' | atomic_write "$BUDGET" || die "Could not write $BUDGET."
-      echo "Budget: \$$2 a month of Vercel build charges. deploy-changed --yes stops before going over it$([ "$strict" = true ] && echo ", and when the spending cannot be read")." ;;
+      echo "Budget: \$$2 a month of build charges (Vercel; Render at your price). deploy-changed --yes stops before going over it$([ "$strict" = true ] && echo ", and when the spending cannot be read")." ;;
     off)
       rm -f "$BUDGET"; local left; left="$(budget_limit)"
       if [ "$left" = null ]; then echo "No budget."; else echo "No budget of this Mac's own; the shared one stays: $(jq -r '"$\(.monthlyUsd) a month (\(.from))"' <<<"$left")."; fi ;;
@@ -165,7 +199,7 @@ budget_main() {  # budget_main [set <usd> [--strict] | off]
       local out; out="$(budget_json 0)"
       if [ "${json:-0}" = 1 ]; then echo "$out"
       elif [ "$out" = null ]; then echo "No budget (deploys budget set 50)."
-      else echo "$out" | jq -r '"$\(.spentUsd // "?") of $\(.monthlyUsd) spent this month\(if .spentUsd == null then " (\(.why))" else "" end)\(if .strict then "; strict" else "" end)\(if (.from // "budget.json") == "budget.json" then "" else " (limit from \(.from))" end)."'; fi ;;
+      else echo "$out" | jq -r '"$\(.spentUsd // "?") of $\(.monthlyUsd) spent this month\(if .renderUsd then " (Render ≈ $\(.renderUsd) of it)" else "" end)\(if .spentUsd == null then " (\(.why))" else "" end)\(if .strict then "; strict" else "" end)\(if (.from // "budget.json") == "budget.json" then "" else " (limit from \(.from))" end)."'; fi ;;
     *) die "Usage: deploys budget [set <dollars a month> [--strict] | off]" ;;
   esac
 }

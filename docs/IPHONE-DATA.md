@@ -7,7 +7,7 @@ whole product is [SECURITY-MODEL.md](SECURITY-MODEL.md); a template for the GDPR
 
 Short version: the app talks to three API hosts with the keys you typed in, and, only with the optional
 [Mac remote control](REMOTE.md), to your own Mac (iCloud Keychain and your own network or Tailscale). There is no server of
-ours, no account, no analytics, no crash reporter and no push service. `ios/Tests/check-hosts.py` and
+ours, no account, no analytics, no crash reporting service and no push service. `ios/Tests/check-hosts.py` and
 `ios/Tests/check-gates.py` hold that in the code: a new host or an API call missing from the tables below fails the checks.
 
 ## Data flow
@@ -55,6 +55,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.render.com | `/services/{}/env-vars` | names of env variables (values are not shown or kept) | - |
 | `GET` | api.render.com | `/services/{}/deploys` | deploys and history | - |
 | `GET` | api.render.com | `/services/{}/deploys/{}` | one deploy's state | - |
+| `GET` | api.render.com | `/logs` | build and app log of one deploy | - |
 | `POST` | api.render.com | `/services/{}/deploys` | start a deploy | tap, confirmation and Face ID |
 | `POST` | api.render.com | `/services/{}/deploys/{}/cancel` | cancel a running deploy | tap, confirmation and Face ID |
 | `POST` | api.render.com | `/services/{}/rollback` | roll back | tap, confirmation and Face ID |
@@ -130,6 +131,7 @@ How the app talks to them:
 | The Mac's link (keys and snapshot handed over) | iCloud Keychain item of the Mac | end-to-end encrypted by Apple | on the Mac (turn the iPhone link off) |
 | Last project list for a start without network | `last-projects.json` (Application Support) | until first unlock, left out of backups | replaced at each refresh; "Remove all keys" |
 | Last failed build log of up to 8 projects, masked | `failed-logs.json` (Application Support) | until first unlock, left out of backups | oldest dropped; "Remove all keys" |
+| Crash and hang reports iOS hands the app (kind, versions, stack; no free text), at most 10 | `crash-reports.json` (Application Support) | until first unlock, left out of backups | after 30 days; "Remove all keys"; leave the phone only with "Share reports" |
 | Widget snapshot | `snapshot.json` (App Group) | until first unlock, left out of backups | replaced at each refresh |
 | Number of pull requests waiting for your approval, and when it was read (no names) | `approvals.json` (App Group) | until first unlock | replaced at the next read; without a GitHub token; "Remove all keys" |
 | Approvals list: the filter "only mine" and the clients you picked | `approvalsOnlyMine`, `approvalsMyClients` | app preferences | by you; "Remove all keys" |

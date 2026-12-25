@@ -12,6 +12,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `build-examples.py` | Writes the example outputs in docs/*.md that the deploys CLI can print itself, from tests/fixtures/examples. |
 | `build-facts.py` | Writes the facts to quote: site/facts.json and the pages site/facts/ and site/de/fakten/. |
 | `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
+| `build-mcpb.sh` | Builds the Claude Desktop extension (.mcpb) of the MCP server: manifest, server and its locked packages in one file. |
 | `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
 | `bump-vercel-cli.sh` | bump-vercel-cli.sh [<version>\|latest] [--check] — the pinned version of the Vercel CLI, moved in one go: the Action's default (the source), its README, the Dockerfile and the CI examples. |
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
@@ -57,6 +58,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `command-versions.py` | Since which release each `deploys` command is there: docs/COMMAND-VERSIONS.md and its German twin. |
 | `coverage.py` | Line and function coverage of the bash code (deploys, lib/, providers/) from xtrace files. |
 | `coverage.sh` | Which lines of deploys, lib/ and providers/ the tests run: the suites run with a bash xtrace into files, and scripts/coverage.py counts the lines and lists the functions no test reaches. |
+| `dsym.sh` | Debug symbols of the app, so a crash report can still be read after build/ is gone. |
 | `export-strings.py` | Exports every L("English", "Deutsch") pair of the Swift sources for translators, and finds user-visible texts that are not in a pair. |
 | `flaky-check.sh` | Finds flaky tests: runs the suites twice (or --runs N times) and reports every test line that came out differently. |
 | `homebrew-cask.sh` | Prints the Homebrew cask for a release, or writes it into a clone of the tap repo (github.com/Pschmetzer/homebrew-tap, file Casks/deploy-center.rb). |
@@ -67,6 +69,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `install-hooks.sh` | Turns on the hooks in .githooks/ for this clone and its worktrees (git config core.hooksPath). |
 | `intents-metadata.sh` | Writes Metadata.appintents into a bundle's Resources. |
 | `lint.sh` | The lint steps of CI in one command: shellcheck, actionlint, the checks for personal data and file sizes, and plutil on the example LaunchAgents. |
+| `make-dmg.sh` | The .dmg of a release: the app next to a link to Programme/Applications, so it is dragged there and not run from Downloads (where Sparkle cannot update it). |
 | `make-icon.swift` | Draws the app icon: a paper plane on a blue gradient, and writes app/AppIcon.icns. |
 | `new-guide.py` | One text file in, a guide (or blog post or comparison) on the website out: the English page, its German twin, the card and the ItemList entry on both index pages, both sitemap entries and the line in llms.txt. |
 | `new-provider.sh` | Scaffolds a new host: providers/<host>.sh with every function of the contract (docs/PROVIDERS.md) as a stub that says "not implemented", its own test tests/providers/<host>.sh and the fixture folder the contract test reads... |
@@ -74,6 +77,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `precheck.sh` | The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a pull request. |
 | `publish-site.sh` | Publishes the website from this Mac, for when GitHub Actions is off (docs/RELEASING.md). |
 | `record-fixture.py` | Records one read-only answer of a host as a test fixture, with the names, ids and domains made up. |
+| `sbom.py` | Prints the SBOM (SPDX 2.3, JSON) of the unpacked CLI tarball: every file with its SHA-256 (scripts/package-cli.sh calls it). |
 | `sparkle.sh` | Fetches Sparkle's prebuilt release into vendor/ (not tracked) and prints the folder. |
 | `stamp-host-checked.py` | Adds "Checked against <host> docs on <date>" under the "Last updated" line of the English host guides. |
 | `swiftstrings.py` | The L("English", "Deutsch") pairs of a Swift source, for scripts/check-strings.py and scripts/export-strings.py. |
