@@ -139,8 +139,9 @@ The phase the CLI gives decides; else the raw state (CRASHED, UNHEALTHY, ABANDON
       (let ((st (downcase (format "%s" (or (alist-get 'state s) "")))))
         (string-match-p "fail\\|error\\|crash\\|unhealthy\\|degraded\\|abandon\\|reject" st)))))
 
-(defun deploy-center--merge (status changed)
-  "Rows from STATUS and CHANGED: failed, building, waiting, live; each by name."
+(defun deploy-center--merge (status changed known)
+  "Rows from STATUS and CHANGED: failed, building, waiting, live; each by name.
+KNOWN is nil when CHANGED could not be read."
   (let ((waiting (make-hash-table :test 'equal)) (names (make-hash-table :test 'equal)) rows)
     (dolist (c changed)
       (when (and (listp c) (alist-get 'platform c) (alist-get 'name c))
@@ -156,7 +157,7 @@ The phase the CLI gives decides; else the raw state (CRASHED, UNHEALTHY, ABANDON
           (puthash name (1+ (gethash name names 0)) names)
           (push (list :name name :platform plat :ref name :kind kind
                       :commits (let ((n (and w (alist-get 'pendingCommits w)))) (and (numberp n) n))
-                      :known (and changed t)
+                      :known known
                       :sha (let ((s (and w (alist-get 'headSha w))))
                              (and (stringp s) (string-match-p "\\`[0-9a-fA-F]\\{7,40\\}\\'" s) s)))
                 rows))))
@@ -203,11 +204,12 @@ A second call while one runs only adds its CALLBACK."
                               '("changed" "--json")
                               (lambda (ccode cout _cerr)
                                 (let ((changed (and (= ccode 0) (deploy-center--json cout))))
-                                  (setq deploy-center--projects
-                                        (deploy-center--merge status (and (= ccode 0) (or changed '()))))
                                   ;; A failed `changed' reads as nothing waiting, and the rows say so.
-                                  (when (/= ccode 0)
-                                    (dolist (r deploy-center--projects) (plist-put r :known nil)))
+                                  ;; An empty list is nil too, but it was read.
+                                  (setq deploy-center--projects
+                                        (deploy-center--merge
+                                         status changed
+                                         (and (= ccode 0) (or changed (equal (string-trim cout) "[]")) t)))
                                   (setq deploy-center--counts (deploy-center--count deploy-center--projects)
                                         deploy-center--error nil)
                                   (funcall finish t))))
@@ -332,13 +334,12 @@ Empty: HEAD of the repo in `default-directory'."
                                 (or last (format (deploy-center--L "did not start (exit %d)" "nicht gestartet (Exit %d)") code))))))
                    (deploy-center-refresh #'deploy-center--redraw))
                  300))))))
-    (let ((p (deploy-center--find ref)))
-      (if p (funcall go p)
-        (deploy-center-refresh
-         (lambda (ok)
-           (let ((q (and ok (deploy-center--find ref))))
-             (if q (funcall go q)
-               (message "%s%s" (deploy-center--L "No project named " "Kein Projekt namens ") ref)))))))))
+    ;; Always read again: the commit that is asked about must be the one waiting now.
+    (deploy-center-refresh
+     (lambda (ok)
+       (let ((q (and ok (deploy-center--find ref))))
+         (if q (funcall go q)
+           (message "%s%s" (deploy-center--L "No project named " "Kein Projekt namens ") ref)))))))
 
 (defun deploy-center--label (r)
   "Icon and text of row R."

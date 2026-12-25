@@ -19,6 +19,7 @@ case "$*" in
            {"platform":"netlify","name":"site","building":false,"state":"ready"}]' ;;
   "changed --json")
     [ -n "${FAKE_NO_CHANGED:-}" ] && exit 1
+    [ -n "${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
     echo '[{"platform":"vercel","name":"app-web","pendingCommits":4},{"platform":"render","name":"api","pendingCommits":1}]' ;;
   "why app-web") echo "app-web: 4 commits wait. Nothing holds it back: deploys deploy app-web" ;;
   "logs api") echo "Build failed: missing module" ;;
@@ -79,13 +80,17 @@ cat > "$tmp/test.el" <<'EL'
   (dc-read) (dc-clear)
   (let (asked)
     (cl-letf (((symbol-function 'yes-or-no-p) (lambda (q) (setq asked q) nil)))
-      (deploy-center-deploy "app-web"))
+      (deploy-center-deploy "app-web")
+      (should (dc-wait (lambda () asked))))
     (should (string-match-p "app-web (vercel)" asked))
-    (should (equal (dc-log) ""))
+    ;; The list is read again before the question, never taken from the last read.
+    (should (equal (dc-log) "status --json --no-github\nchanged --json\n"))
+    (dc-clear)
     (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
-      (deploy-center-deploy "app-web"))
-    (should (dc-wait (lambda () (string-match-p "changed --json" (dc-log)))))
-    (should (equal (dc-log) "vercel deploy app-web\nstatus --json --no-github\nchanged --json\n"))))
+      (deploy-center-deploy "app-web")
+      (should (dc-wait (lambda () (and (string-match-p "deploy app-web\nstatus --json --no-github\nchanged --json" (dc-log))
+                                       (not deploy-center--loading))))))
+    (should (equal (dc-log) "status --json --no-github\nchanged --json\nvercel deploy app-web\nstatus --json --no-github\nchanged --json\n"))))
 
 (ert-deftest dc-unknown-project ()
   (dc-read) (dc-clear)
@@ -100,8 +105,15 @@ cat > "$tmp/test.el" <<'EL'
   (dc-read) (dc-clear)
   (let ((deploy-center-lang "de") asked)
     (cl-letf (((symbol-function 'yes-or-no-p) (lambda (q) (setq asked q) nil)))
-      (deploy-center-deploy "app-web"))
+      (deploy-center-deploy "app-web")
+      (should (dc-wait (lambda () asked))))
     (should (string-match-p "jetzt in Produktion deployen" asked))))
+
+(ert-deftest dc-nothing-waiting-was-read ()
+  (setenv "FAKE_NOTHING" "1")
+  (should (dc-read))
+  (should (plist-get (car (last deploy-center--projects)) :known))
+  (setenv "FAKE_NOTHING" nil))
 
 (ert-deftest dc-failures ()
   (setenv "FAKE_BROKEN" "1")
