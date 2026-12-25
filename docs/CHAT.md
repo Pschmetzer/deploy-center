@@ -14,7 +14,7 @@ The **Model** menu under the chat offers Haiku, Sonnet (the default) and Opus. Y
 
 ## Several Claude accounts
 
-The chat hands work out with `deploys dispatch start`. Each session goes to the account with the fewest sessions out for the quota it has left. Before an account can get sessions, allow it once: **Hand out tasks > Allow accounts …** (`deploys dispatch approve`). Accounts with a routine work too.
+The chat hands work out with `deploys dispatch start`. Each session goes to the account with the fewest sessions out for the quota it has left. A saved account starts sessions itself once you have allowed it: **Hand out tasks > Allow accounts …** (`deploys dispatch approve`). An account with a [Claude routine](TASKS.md) gets sessions through the routine, without this step.
 
 The chat itself is not tied to one account: when its account is full or signed out, the next one goes on with the newest part of the conversation.
 

@@ -14,7 +14,7 @@ Das Menü **Modell** unter dem Chat bietet Haiku, Sonnet (Standard) und Opus. De
 
 ## Mehrere Claude-Konten
 
-Der Chat verteilt die Arbeit mit `deploys dispatch start`. Jede Sitzung geht an das Konto mit den wenigsten vergebenen Sitzungen im Verhältnis zum freien Kontingent. Bevor ein Konto Sitzungen bekommt, gibst du es einmal frei: **Aufgaben verteilen > Konten freigeben …** (`deploys dispatch approve`). Konten mit einer Routine gehen auch.
+Der Chat verteilt die Arbeit mit `deploys dispatch start`. Jede Sitzung geht an das Konto mit den wenigsten vergebenen Sitzungen im Verhältnis zum freien Kontingent. Ein gespeichertes Konto startet selbst Sitzungen, sobald du es einmal freigegeben hast: **Aufgaben verteilen > Konten freigeben …** (`deploys dispatch approve`). Ein Konto mit einer [Claude-Routine](TASKS.de.md) bekommt Sitzungen über die Routine, ohne diesen Schritt.
 
 Der Chat selbst hängt nicht an einem Konto: Ist sein Konto voll oder abgemeldet, macht das nächste mit dem neuesten Teil des Gesprächs weiter.
 
