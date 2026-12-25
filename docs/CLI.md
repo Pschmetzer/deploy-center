@@ -626,7 +626,7 @@ deploys ledger                          # estimate: builds and money saved since
 deploys ledger --project web            # one project only (simulate and ledger; also --platform vercel)
 deploys ledger --card saved.svg         # the totals as a card to share (SVG, 1200×630, no project names)
 deploys price set vercel 0.008          # your price of one build minute, where no billing says it (prices.json)
-deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month; a lower `budget` in deploy-center.json holds on every Mac
+deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month; without one, `budget` in deploy-center.json only warns
 deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit per Vercel team next to the shared budget; `deploys team-budget` shows each team's spend and forecast, warns near (--warn 80) and over it, exit 1 when over (a warning: it stops nothing)
 deploys project-budget set shop 10       # a monthly warning line per project, from the forecast of `deploys forecast`; `deploys project-budget [--warn 80] [--json]` shows each one, exit 1 when one is over (a warning: it stops nothing); `set group:acme 15` is one line for all members of that `deploys group` (a client)
 deploys share [--project shop] [--demo]  # what is red and what waits as one masked Markdown block for a chat or a ticket; --demo puts made-up names in place of the projects, --offline reads only the journal

@@ -302,12 +302,14 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   out="$(gate)"; rc=$?; expect "requirePreviewWhenRed: with one: allowed" "$rc" 0
 
   load_savings
-  # budget: the lower of the shared one and this Mac's own; strict when either is.
-  rules '{}'; jq '. + {budget:{monthlyUsd:40, strict:true}}' "$FIX/files/acme/shop/deploy-center.json" > "$tmp/b" && cp "$tmp/b" "$FIX/files/acme/shop/deploy-center.json"
+  # budget: the shared amount informs; a budget of this Mac takes its place and is the only one that stops a run.
+  rules '{}'; jq '. + {budget:{monthlyUsd:40}}' "$FIX/files/acme/shop/deploy-center.json" > "$tmp/b" && cp "$tmp/b" "$FIX/files/acme/shop/deploy-center.json"
   lim() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; budget_limit | jq -c '[.monthlyUsd, .strict, .from]'; }
-  expect "budget: the shared one holds" "$(lim)" '[40,true,"acme/shop:deploy-center.json"]'
-  echo '{"monthlyUsd":90,"strict":false}' > "$DEPLOYS_CONFIG/budget.json"; expect "budget: a higher one of this Mac does not count" "$(lim)" '[40,true,"acme/shop:deploy-center.json"]'
-  echo '{"monthlyUsd":10}' > "$DEPLOYS_CONFIG/budget.json"; expect "budget: a lower one does, and strict stays" "$(lim)" '[10,true,"budget.json"]'
+  expect "budget: the shared one" "$(lim)" '[40,false,"acme/shop:deploy-center.json"]'
+  bc() { ( plan_facts() { echo '{}'; }; plan_from() { echo '{"total":{"usd":5}}'; }; budget_spent() { echo '{"spentUsd":39}'; }; budget_check '[]' 2>&1; echo "rc=$?" ); }
+  out="$(bc)"; case "$out" in *"Warning: over the team's budget"*"rc=0") expect "budget: over the shared one warns only" 1 1 ;; *) expect "budget: over the shared one warns only" "$out" "a warning, rc=0" ;; esac
+  echo '{"monthlyUsd":90}' > "$DEPLOYS_CONFIG/budget.json"; expect "budget: this Mac's own takes its place" "$(lim)" '[90,false,"budget.json"]'; expect "budget: under it nothing is said" "$(bc)" "rc=0"
+  echo '{"monthlyUsd":10}' > "$DEPLOYS_CONFIG/budget.json"; case "$(bc)" in *"Over budget"*) expect "budget: over its own it stops" 1 1 ;; *) expect "budget: over its own it stops" "$(bc)" "Over budget" ;; esac
   rm -f "$DEPLOYS_CONFIG/budget.json"; rules '{}'; expect "budget: none" "$(rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; budget_limit)" null
 
   # quietDays: a freeze of that day, from the merge.

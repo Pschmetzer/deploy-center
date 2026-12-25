@@ -481,12 +481,9 @@
         "monthlyUsd": {
           "type": "number",
           "minimum": 0.01
-        },
-        "strict": {
-          "type": "boolean"
         }
       },
-      "description": "The monthly limit of Vercel build charges for every Mac that reads this file, as `deploys budget set`. A Mac can set a lower one of its own, never a higher one."
+      "description": "The monthly amount of Vercel build charges to compare with on every Mac that reads this file: a warning over it, nothing is stopped. A Mac's own `deploys budget set` counts there instead."
     }
   },
   "$defs": {
