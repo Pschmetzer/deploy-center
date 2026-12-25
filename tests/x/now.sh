@@ -15,6 +15,8 @@ out="$(ROWS="$rows" lib 'list="$ROWS"; failskip="[]"; only_green; echo "$list" |
 expect "only green: kept and left out" "$out" "$(printf '["shop"]\n[["api","would-skip"],["web","would-skip"]]')"
 ROWS="$rows" lib 'waiting_remember <<<"$ROWS"'
 expect "waiting list for completion" "$(cut -f1 "$DEPLOYS_CONFIG/waiting" | paste -sd ' ' -)" "shop api web"
+ROWS='[{"name":"other","pendingCommits":1}]' DEPLOYS_ONLY=other lib 'waiting_remember <<<"$ROWS"'
+expect "a read of one project leaves the waiting list alone" "$(cut -f1 "$DEPLOYS_CONFIG/waiting" | paste -sd ' ' -)" "shop api web"
 has "zsh completion offers what waits" "$(cli completion zsh)" "commits waiting"
 plan='{"projects":[{"platform":"vercel","name":"api","action":"would-skip","reason":"its last build failed and its commit is not known","usd":null}],"total":{"builds":0,"usd":0,"unpriced":0},"window":{},"method":""}'
 out="$(P="$plan" lib 'load_savings; plan_print <<<"$P"')"

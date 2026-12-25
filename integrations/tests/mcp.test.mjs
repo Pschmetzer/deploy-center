@@ -1302,7 +1302,7 @@ writeFileSync(calls, "");
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("a hidden project with new commits: the question says so, with the count and the commit",
   !r.error && /4 commits waiting \(hidden from the waiting list: ignored or snoozed\), commit cccc333/.test(s.asked.at(-1)?.message ?? "") &&
-  callLog().includes("vercel json --one app-web") && callLog().includes("vercel deploy-json app-web --sha cccc333333333333333333333333333333333333"),
+  callLog().includes("changed --json --one app-web") && callLog().includes("vercel json --one app-web") && callLog().includes("vercel deploy-json app-web --sha cccc333333333333333333333333333333333333"),
   r.text + " | " + JSON.stringify(s.asked.at(-1)) + " | " + callLog());
 s.stop();
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_NOTHING: "1", FAKE_ONE: '[{"name":"app-web","deployable":true,"changed":false,"fetchError":"timeout"}]' }, { elicit: yes });

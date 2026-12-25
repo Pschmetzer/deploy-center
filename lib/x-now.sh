@@ -33,6 +33,7 @@ changed_why_print() {  # stdin: the rows of changed_why
 # waiting_remember: stdin is the changed list; "name<TAB>commits" per line for `deploys deploy <TAB>`. Only plain
 # names (the completion scripts read the file, see remember_names).
 waiting_remember() {
+  [ -z "${DEPLOYS_ONLY:-}" ] || return 0   # a read of one project (--one) is not the whole waiting list
   local t="$CONFIG_DIR/waiting.$$"
   jq -r '.[] | select(.name | test("^[A-Za-z0-9._@+=-]+$")) | "\(.name)\t\(.pendingCommits // "?")"' > "$t" 2>/dev/null \
     && mv -f "$t" "$CONFIG_DIR/waiting" 2>/dev/null || rm -f "$t"

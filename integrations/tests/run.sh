@@ -207,7 +207,7 @@ case "\$*" in
   "agents runs --days "*" --json") printf '{"args":"%s"}\n' "\$*" ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
-  "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
+  "changed --json"|"changed --json --one "*) [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
     [ -z "\${FAKE_UNREAD:-}" ] || echo "Warning: Netlify is on but not set up, so it was not read. See: deploys providers" >&2
     jq -s --arg lv "\${FAKE_LEVEL:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"})) | map(select(.changed and .name != env.FAKE_HIDDEN))
       | if env.FAKE_GITLAB == "1" then map(if .repo == "me/app" then .repo = "gitlab.com/grp/sub/app" else . end) else . end

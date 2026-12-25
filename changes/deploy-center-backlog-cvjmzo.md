@@ -1,0 +1,1 @@
+- MCP server: before a deploy it now asks the git host about that one project only, not about every project.

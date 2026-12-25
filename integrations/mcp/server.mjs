@@ -255,7 +255,7 @@ function endTurn() {
   else active--;
 }
 
-async function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head", queue = true } = {}) {
+async function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head", queue = true, env = {} } = {}) {
   const bin = findDeploys();
   if (!bin) {
     if (process.env.DEPLOYS_BIN) {
@@ -265,20 +265,20 @@ async function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head", queue =
       "The deploys CLI was not found. Set DEPLOYS_BIN (DEPLOYS is not read here), put deploys on PATH, or install Deploy Center in /Applications or ~/Applications.",
     );
   }
-  if (!queue) return spawnDeploys(bin, args, timeoutMs, keep);
+  if (!queue) return spawnDeploys(bin, args, timeoutMs, keep, env);
   if (!(await takeTurn(callSignal.getStore()))) return { code: null, timedOut: true, aborted: true, stdout: "", stderr: "", cut: 0 };
   try {
-    return await spawnDeploys(bin, args, timeoutMs, keep);
+    return await spawnDeploys(bin, args, timeoutMs, keep, env);
   } finally {
     endTurn();
   }
 }
 
-function spawnDeploys(bin, args, timeoutMs, keep) {
+function spawnDeploys(bin, args, timeoutMs, keep, env) {
   return new Promise((resolve) => {
     // An argument array, no shell. Its own process group, so a timeout also stops the vercel,
     // gh or curl it started, which would otherwise keep the pipes open.
-    const child = spawn(bin, args, { detached: true, stdio: ["ignore", "pipe", "pipe"], env: childEnv() });
+    const child = spawn(bin, args, { detached: true, stdio: ["ignore", "pipe", "pipe"], env: { ...childEnv(), ...env } });
     if (child.pid) running.add(child.pid);
     const cap = 4 * MAX_OUTPUT + 65536;
     let stdout = "", stderr = "", timedOut = false, done = false, cut = 0, aborted = false;
@@ -4045,7 +4045,8 @@ async function notRunning(platform, name) {
 // that could not be read in full (then the human decides without the count). `changed` leaves out ignored and
 // snoozed projects, new commits and all: one it does not list is read by itself (hidden: true when it waits).
 async function waitingOf(name, platform) {
-  const r = await runDeploys(["changed", "--json"]);
+  // Narrowed to this one project on its platform: the git host is not asked about all the others.
+  const r = await runDeploys(["changed", "--json", "--one", name], { env: { DEPLOYS_ONLY_PLATFORM: platform } });
   let list;
   try {
     list = JSON.parse(r.stdout);
