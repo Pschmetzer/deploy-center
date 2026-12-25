@@ -1162,7 +1162,8 @@ CHANGED_RULE='map(. + {building: (.phase == "queued" or .phase == "building")})
   and (.compareStatus != "behind")
   # Without commits to compare, the time of what is live (liveAt), not of the newest attempt: a failed later attempt
   # must not make the head look deployed.
-  and (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.liveAt // .lastAt // 0) end))})'
+  # A hook whose status address says the triggered build failed (buildFailed): the trigger is not what is live.
+  and (.buildFailed == true or (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.liveAt // .lastAt // 0) end)))})'
 
 # Projects without a git repo to compare with: a service built from an image, or a repo on a host
 # deploys cannot read (Bitbucket). noRepo says why; null for every other project. Such a project
