@@ -3021,17 +3021,17 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 
 ## Website und Doku
 
-- Guard.swift: Der Abschnitt hat keinen Knopf „Protokoll öffnen“ (der Guard führt eine Logdatei, laut docs/GUARD.md), und `pathMissing` erklärt nicht, wie man das neue …
+- [x] (Knopf „Protokoll öffnen“ und Hinweis in app/Guard.swift) Guard.swift: Der Abschnitt hat keinen Knopf „Protokoll öffnen“ (der Guard führt eine Logdatei, laut docs/GUARD.md), und `pathMissing` erklärt nicht, wie man das neue …
 - Prüfintervall des Wächters wählbar (10/15/30/60 Minuten); heute fest 30 Minuten (Guard.swift, docs/GUARD.md).
 - [x] Ein Schema für die JSON-Ausgaben: `changed`, `list`, `history`, `status`, `ci`, `window`, `verify`, `plan`, `metrics` liefern unterschiedlich benannte Felder (camelCase … [[Schemas für changed, list, status, deploy, deploy-changed, history, ci, window; Felder nicht umbenannt]]
 - Optionales Relay für echte Pushs (selbst gehostet).
-- `Dockerfile:15-20`: Der GitHub-CLI-Schlüssel wird per `curl` geladen und nicht gegen einen Fingerabdruck geprüft (STATUS-round-7 nennt es als offen, weil kein Netz; der …
+- [x] (Fingerabdruck-Prüfung mit gpg in integrations/docker/Dockerfile) `Dockerfile:15-20`: Der GitHub-CLI-Schlüssel wird per `curl` geladen und nicht gegen einen Fingerabdruck geprüft (STATUS-round-7 nennt es als offen, weil kein Netz; der …
 - Kein `CHANGELOG`-Eintrag und keine Versionsnummer für das Docker-Image und die Action getrennt von der App; `SECURITY.md` verlangt "das neueste Release".
 - `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen … [Offen: Offen: wer als Eigentümer genannt wird, entscheidet der Inhaber]
 - [x] Teilübersetzungen sind nicht als solche markiert. [Rest offen] [[REPOS.de.md ist als gekürzte Fassung markiert, andere Teilübersetzungen gibt es nicht]]
 - „Related“ auf den Guides ist fest verdrahtet. `site/guides/cloudflare-pages-stop-builds/index.html` verlinkt nur Vercel/Render-Guides (gleiches bei Amplify …
 - Der Footer bringt 17 Guide-Links auf jede Seite.
-- CTA-Kasten „Use Vercel or Render too?“ steht in 10 Guides.
+- [x] (Cloudflare-, Amplify-, DigitalOcean- und Coolify-Guides nennen ihren Host und verlinken die Doku) CTA-Kasten „Use Vercel or Render too?“ steht in 10 Guides.
 - Hosts-Matrix gibt es nur in `docs/providers/README.md`. [Rest offen: ohne zu sagen welche (laut Matrix: Previews nur Vercel, Cloudflare, Amplify]
 - [x] Markdown-Zwilling jeder Seite für KI-Crawler. `/guides/<slug>/index.md` (Antwortsatz, Schritte, FAQ ohne Chrome) plus `<link rel="alternate" type="text/markdown">` und …
 - [x] `robots.txt` mit Content-Signal. Eine Zeile `Content-Signal: search=yes, ai-input=yes, ai-train=no` (oder bewusst `yes`) macht die Haltung zu KI-Training …
@@ -3040,8 +3040,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `site.webmanifest` kann mehr. `categories`, `screenshots`, `shortcuts` (Rechner, Guides, Download) und `display: standalone`, dann lässt sich der Rechner als …
 - [x] JSON-LD `SoftwareApplication` ist händisch gepflegt. [Rest offen: ohne `check-release]
 - Guide-Titel tragen „· Deploy Center“ (11 Zeichen) fest.
-- Neue Suchintentionen, die kein Guide beantwortet: „Render pull request previews ausschalten“, „Vercel preview deployments pro Branch ausschalten“, „Netlify deploy …
-- Guide „Dependabot und Renovate ohne Build-Rechnung“ fehlt trotz Guide zu Bot-Branches.
+- Neue Suchintentionen, die kein Guide beantwortet: „Render pull request previews ausschalten“, „Vercel preview deployments pro Branch ausschalten“, „Netlify deploy … [teilweise: die drei genannten Guides gibt es jetzt; „baut zweimal“ und „Deployment-Limit erreicht“ fehlen]
+- [x] (site/guides/dependabot-and-renovate-fewer-preview-builds) Guide „Dependabot und Renovate ohne Build-Rechnung“ fehlt trotz Guide zu Bot-Branches.
 - Interne Verlinkung der Glossar-Begriffe. Beim ersten Vorkommen von „Ignored Build Step“, „Blueprint“, „deploy hook“, „preview deployment“ in jedem Guide ein Link auf … [Rest offen]
 - [x] Bild-Sitemap und `ImageObject` für die Screenshots.
 - Google-Business-ähnlicher Entitätsabgleich: Wikidata-Eintrag, `sameAs` auf Homebrew-Cask-Seite, GitHub, Raycast-Store, VS-Marketplace, Product Hunt.
@@ -3050,7 +3050,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Service Worker für Rechner und Guides. Beide sind reine Lesekost und ohne Server; ein winziger Offline-Cache macht den Rechner im Zug nutzbar und bringt Lighthouse … [Offen: ein Offline-Cache kann alte Preise und Anleitungen zeigen; Entscheidung des Maintainers]
 - `og.png` 144 KB, `icon-512.png` 87 KB. Social-Karten dürfen JPEG sein (rund 40 KB bei Qualität 82); Manifest-Icon mit `oxipng` (771) und zusätzlich als `purpose:` …
 - Lighthouse-CI gegen die gebaute Seite. `check-site.py` prüft Titel und Links, nicht Gewicht und Layout-Sprünge.
-- Jeder Codeblock ist ein gleichnamiges Landmark. [Rest offen]
+- [x] (war schon gelöst: jeder Block heißt „Code example: <Überschrift>“; role="region" bleibt, damit der fokussierbare Block einen Namen hat) Jeder Codeblock ist ein gleichnamiges Landmark. [Rest offen]
 - [x] Fehlertext-Finder auf der Troubleshooting-Seite.
 - [x] Glossar der Fachwörter EN ↔ DE. `docs/i18n/TERMS.md` („waiting = wartend“, „guard = Wächter“, „ledger = Ersparnis-Konto“ …), damit Beitragende die Begriffe in App …
 - [rejected: jede Version hat schon eine Seite bei GitHub Releases und einen Abschnitt im Changelog; eigene Seiten wären doppelter Inhalt] Sparkle/Release-Notes als Seite pro Version. `/changelog/0.11.0/` mit „Was neu ist“ (3 bis 5 Zeilen), „Alle Änderungen“ und Download-Link; Sparkle `fullReleaseNotesLink` … [Rest offen]
@@ -3113,7 +3113,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Teilen-Aufforderung im Rechner nach dem Ergebnis.
 - [x] Zitierkarte „Cite this“. `CITATION.cff` existiert, ist aber in README, Site und Docs nirgends verlinkt (kein Treffer in `README.md`, `CONTRIBUTING.md`, `site/*.html`) …
 - [x] `docs/images/` hält PNG-Originale neben WebP. `app.png` 316 KB, `log-dark.png` 358 KB, `details-dark.png` 285 KB, `main-dark.png` 271 KB, daneben `.webp`; die README … [Rest offen] [[README zeigte zwei PNG, die es nicht mehr gab]]
-- Alt-Texte der README-Bilder sind 100 bis 190 Zeichen lang. [Rest offen]
+- [x] (war schon gelöst: die Alt-Texte im README sind kurz) Alt-Texte der README-Bilder sind 100 bis 190 Zeichen lang. [Rest offen]
 - [x] Alle Befehle mit `--json` als maschinenlesbares Schema veröffentlichen (JSON Schema je Befehl, `docs/schema/*.json`) und `tests/contract-json.sh` dagegen laufen lassen … [[die meistgelesenen Befehle; tests/json-schema-tests.sh prüft echte Antworten]]
 - `docs/CLI.md` hat 37 KB; eine Befehlsübersicht aus dem Kopfblock von `deploys` erzeugen (`scripts/check-cli-docs.py` prüft schon, ob sie übereinstimmt; erzeugen statt …
 - `deploys config --diff` (lokal gegen geteilte Datei, `team_effective`) und `team validate <repo>` (die geteilte `deploy-center.json` gegen …
@@ -3123,22 +3123,22 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Guide "Mehrere Konten pro Host" (0.13: Agentur mit zwei Vercel-Teams); fehlt als Suchthema.
 - [x] Guide "Fehlermuster-Hinweise" (0.13 "error-pattern hints"): welche Meldungen die App erkennt und was sie vorschlägt; gute Long-Tail-Seite pro Meldung.
 - [x] Seite zur iPhone-App mit Live Activity, Shortcuts und Dynamic Type (0.12/0.13): Die Startseite hat nur ein Bild, kein Guide beschreibt Live Activity oder …
-- Guide Railway: Auto-Deploy / Watch Paths abschalten, per CLI deployen (Provider seit 0.12, `docs/providers/railway.md` vorhanden, in `site/guides/` nichts).
-- Guide Fly.io: Deploy nur von Hand statt `fly deploy` im Push-Workflow.
-- Guide Heroku: Automatic Deploys aus, Review Apps und Pipelines.
-- Guide Firebase Hosting / App Hosting: Rollout bei Push abschalten.
-- Guide GitHub Pages: Workflow nur per `workflow_dispatch`.
-- Vercel-Guide um `github.autoJobCancelation` und `github.silent` in `vercel.json` ergänzen (nur `git.deploymentEnabled` ist abgedeckt, 0 Treffer in Ideen).
-- Guide "Welche Vercel-Build-Maschine kostet wie viel?" (Standard, Enhanced, Turbo); der Rechner nimmt einen Preis pro Build an, die Maschinenstufe fehlt.
-- Guide Vercel "On-Demand Concurrent Builds": wann sie sich lohnen und wann die Warteschlange billiger ist; ergänzt `vercel-build-minutes-and-build-queue`.
-- Guide Rolling Releases und Skew Protection gegenüber dem Rollback-Knopf; Abgrenzung zu `roll-back-vercel-render-deployment`.
+- [x] (site/guides/turn-off-railway-autodeploy) Guide Railway: Auto-Deploy / Watch Paths abschalten, per CLI deployen (Provider seit 0.12, `docs/providers/railway.md` vorhanden, in `site/guides/` nichts).
+- [x] (site/guides/fly-io-deploy-only-by-hand) Guide Fly.io: Deploy nur von Hand statt `fly deploy` im Push-Workflow.
+- [x] (site/guides/turn-off-heroku-automatic-deploys) Guide Heroku: Automatic Deploys aus, Review Apps und Pipelines.
+- [x] (site/guides/turn-off-firebase-app-hosting-automatic-rollouts) Guide Firebase Hosting / App Hosting: Rollout bei Push abschalten.
+- [x] (site/guides/publish-github-pages-only-by-hand) Guide GitHub Pages: Workflow nur per `workflow_dispatch`.
+- [x] (im Guide disable-vercel-auto-deploy) Vercel-Guide um `github.autoJobCancelation` und `github.silent` in `vercel.json` ergänzen (nur `git.deploymentEnabled` ist abgedeckt, 0 Treffer in Ideen).
+- [x] (site/guides/vercel-build-machines-and-what-they-cost) Guide "Welche Vercel-Build-Maschine kostet wie viel?" (Standard, Enhanced, Turbo); der Rechner nimmt einen Preis pro Build an, die Maschinenstufe fehlt.
+- [x] (site/guides/vercel-on-demand-concurrent-builds-or-queue) Guide Vercel "On-Demand Concurrent Builds": wann sie sich lohnen und wann die Warteschlange billiger ist; ergänzt `vercel-build-minutes-and-build-queue`.
+- [x] (site/guides/vercel-rolling-releases-skew-protection-or-rollback) Guide Rolling Releases und Skew Protection gegenüber dem Rollback-Knopf; Abgrenzung zu `roll-back-vercel-render-deployment`.
 - Guide "Turborepo Remote Cache senkt Build-Minuten, bevor man Builds abschaltet"; ergänzt `monorepo-skip-unchanged-builds`.
-- Guide "Vercel Spend Management: Limit setzen und was dann passiert" als Ergänzung zum Kostenrechner (1 Erwähnung auf der Site, 0 Treffer in Ideen).
-- Guide "Commit-Nachrichten, die Builds überspringen" ([skip ci], [vercel skip], [skip netlify]) als Tabelle pro Host.
-- Guide Netlify Branch Deploys und Deploy Previews getrennt abschalten (`netlify-stop-builds` deckt nur Stop Builds und `ignore` ab).
-- Guide Dokploy/CapRover/Dokku: Auto-Deploy-Webhook (der Hook-Guide nennt sie nicht).
-- Guide Azure Static Web Apps: Workflow-Trigger entfernen.
-- Guide Bitbucket Pipelines: Deploy nur manuell (`trigger: manual`).
+- [x] (site/guides/vercel-spend-management-budget-and-pause) Guide "Vercel Spend Management: Limit setzen und was dann passiert" als Ergänzung zum Kostenrechner (1 Erwähnung auf der Site, 0 Treffer in Ideen).
+- [x] (site/guides/commit-messages-that-skip-a-build) Guide "Commit-Nachrichten, die Builds überspringen" ([skip ci], [vercel skip], [skip netlify]) als Tabelle pro Host.
+- [x] (site/guides/turn-off-netlify-deploy-previews-and-branch-deploys) Guide Netlify Branch Deploys und Deploy Previews getrennt abschalten (`netlify-stop-builds` deckt nur Stop Builds und `ignore` ab).
+- [x] (Dokploy und Dokku; CapRover ohne lesbare Quelle ausgelassen) Guide Dokploy/CapRover/Dokku: Auto-Deploy-Webhook (der Hook-Guide nennt sie nicht).
+- [x] (site/guides/azure-static-web-apps-deploy-only-by-hand) Guide Azure Static Web Apps: Workflow-Trigger entfernen.
+- [x] (site/guides/bitbucket-pipelines-manual-deploy) Guide Bitbucket Pipelines: Deploy nur manuell (`trigger: manual`).
 - Vergleich "Deploy Center gegen `vercel`-CLI-Skripte": `site/compare/` hat vier Ansatzvergleiche, aber keinen Produktvergleich.
 - Vergleich "Selbst hosten (Coolify, Dokploy) gegen Managed Hosting: Build-Kosten".
 - Vergleich "Deploy per GitHub Actions gegen Git-Integration des Hosts" (Kosten, Cache, Secrets, Rollback).
@@ -3152,7 +3152,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Blog "Netlify Build-Credits statt Minuten: was ein Preview-Build kostet" (Rechner und Guide sprechen nur Minuten).
 - [x] `site/blog/feed.xml:1-20`: Einträge haben nur `<summary>`, kein `<content type="html">`; Reader zeigen einen Satz und nichts vom Beitrag.
 - 17 Seiten haben Titel über 65 Zeichen (Spitze 70, u. a.
-- Google zeigt seit 2023 FAQ-Rich-Results nur noch für Behörden und Gesundheitsseiten und hat HowTo-Rich-Results entfernt, die Site liefert aber 76 FAQPage- und 39 …
+- [x] (nichts zu bauen: check-site prüft schon, dass FAQ-Texte und Markup gleich sind) Google zeigt seit 2023 FAQ-Rich-Results nur noch für Behörden und Gesundheitsseiten und hat HowTo-Rich-Results entfernt, die Site liefert aber 76 FAQPage- und 39 …
 - [x] Guides haben kein Inhaltsverzeichnis und keine anklickbaren Überschriften-Anker, obwohl jede `h2` eine `id` trägt (z. B. `disable-vercel-auto-deploy`, 11 `h2`, 931 …
 - Die Guides enthalten außer dem 24-px-Logo kein Bild, keinen SVG-Ablauf und keinen Screenshot der Host-Oberfläche; Konkurrenzseiten haben Screenshots, die Bildersuche und …
 - [x] `inLanguage`, `isPartOf` (Guide gehört zur Guides-Sammlung) und `about` fehlen in den TechArticle-Blöcken; DE-Seiten tragen kein `inLanguage: de`.
@@ -3177,7 +3177,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kein dSYM-Archiv pro Release (`release.sh`, 0 Treffer "dSYM"): Absturzberichte von Nutzern lassen sich nach Löschen von `build/` nicht symbolisieren.
 - Release läuft nur lokal; ein `workflow_dispatch`-Release-Workflow auf `macos-26` mit App-Store-Connect-API-Key (statt Schlüsselbund-Profil) und `environment: release` …
 - [x] Kein HTML-Validator (`html-validate`/`vnu.jar`) auf `site/`; doppelte IDs, falsch verschachtelte Elemente oder kaputte `<details>` fängt weder `check-site.py` noch … [Rest offen: bleibt offen]
-- `check-links.py` prüft `#anchor` in Seiten; nicht, ob `id`-Anker nach einer Überschriften-Umbenennung für ausgehende Fremdlinks (README, Marketing-Texte …
+- [x] (war schon gelöst: README- und docs-Anker prüfen check-links.py und check-docs.py; marketing/ liegt nicht im Repo) `check-links.py` prüft `#anchor` in Seiten; nicht, ob `id`-Anker nach einer Überschriften-Umbenennung für ausgehende Fremdlinks (README, Marketing-Texte …
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/reddit.md` hat r/vercel, r/nextjs, r/macapps, r/SwiftUI, r/SideProject, r/selfhosted; es fehlen r/ClaudeAI und r/ClaudeCode (Autofix und Cloud Sessions passen …
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/answer-templates.md` hat 8 Vorlagen, nur zu Vercel und Render.
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] Antwortvorlagen für die offiziellen Foren (Vercel Community, Render Community, Netlify Forums) mit Hinweis auf deren Regeln; 0 Treffer in Ideen.
@@ -3320,24 +3320,24 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 ## Sonstiges (Tests, CI, Skripte, Produkt)
 
 - Fußzeile (Wochenlimit, Opus-Sparmodus, Anzahl Rückfragen) auf zwei Zeilen verteilen oder in ein Detail-Popover legen.
-- Zwei Spar-Zahlen mit unterschiedlicher Definition untereinander (oben gesamt, unten "seit 9. Nov."): eine Definition, ein Ort.
+- [x] (war schon gelöst: „gespart“ steht nur noch in der Ersparnis-Zeile, MainWindow.swift) Zwei Spar-Zahlen mit unterschiedlicher Definition untereinander (oben gesamt, unten "seit 9. Nov."): eine Definition, ein Ort.
 - Zahlenformat (Tausenderpunkt) folgt der Oberflächensprache.
 - "build 288 % longer": Tooltip mit Vergleichswert (Median der letzten 10 Builds) und langsamstem Schritt. [teilweise: Vergleichswert (Median) und Cache-Hinweis stehen im Tooltip, `Row.swift`; der langsamste Schritt fehlt, das Journal speichert keine Schritt-Zeiten] [dc-task:3385892293]
 - Bei langsamen Builds die wahrscheinliche Ursache nennen: neue Abhängigkeit, größeres Bundle, Cache-Miss.
-- Chip "Risiko": Migration plus große Warteschlange.
-- Suche mit Autovervollständigung für `is:`, `platform:`, `group:`.
+- [x] (war schon gelöst: die Zeile hat den Risiko-Chip mit dem stärksten Grund, auch Migration) Chip "Risiko": Migration plus große Warteschlange.
+- [x] (war schon gelöst: Vorschläge beim Tippen, SearchQuery.completions) Suche mit Autovervollständigung für `is:`, `platform:`, `group:`.
 - Eigene Gruppen per Drag & Drop statt nur nach GitHub-Organisation.
 - Klick auf "N open" öffnet die PR-Liste mit Alter, Konflikt-Status und "Jetzt mergen".
 - Merge-Rate je Stunde als Sparkline, Warnung unter 3/h.
 - Opus-Sparmodus mit Ausschalter und Anzeige der bisherigen Ersparnis.
 - Trockenprüfung vor dem Deploy (Typprüfung in der Cloud), Ergebnis als Ampel in der Zeile.
 - Fehlerrate je Projekt als kleiner Balken in der Zeile.
-- Tagesabschluss-Ansicht: heute live, wartet, gescheitert.
+- [x] (war schon gelöst: Heute-Karte in DayClose.swift; was wartet, zeigt die Hauptliste) Tagesabschluss-Ansicht: heute live, wartet, gescheitert.
 - Rollback in einem Klick aus der Zeile "Live", mit Vorschau der Differenz.
 - iPhone-Hinweis, wenn ein Projekt mit Migration und großer Warteschlange wartet.
 - A "dry week" report: what would have shipped with auto-deploy on in the last 7 days, built from the journal and GitHub merges, to show the savings.
 - Menu bar: a small "next window opens in 2 h" line when a deploy window is closed.
-- iPhone: a lock-screen widget with only the count of commits waiting.
+- [x] (war schon gelöst: das runde Deploy-Widget zeigt nur die Zahl der wartenden PRs) iPhone: a lock-screen widget with only the count of commits waiting.
 - Bestätigung nennt die Zahl der Dateien der wartenden Commits.
 - Bestätigung zeigt, wer den neuesten Commit geschrieben hat (nur Vorname, abschaltbar).
 - Kosten der Auswahl in der Bestätigung mit Bandbreite (min/max der letzten 7 Tage).
@@ -3345,20 +3345,20 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - tests/script-tests.sh (1796 Zeilen) bleibt eine Datei mit `expect`-Zeilen ohne Namensräume; ein Fehlschlag nennt nur die Zeilennummer des Falls.
 - `PhoneStore.sorted`, `waitingPRCount`, `stateWord`, `plural` in beiden Sprachen. [Rest offen]
 - `tests/welle10-tests.sh` lässt `tests/fixtures/mask/secrets-new.txt` nur durch `af_mask` laufen. [Rest offen: kein Secret überlebt" (`mcp]
-- `scripts/after-push.sh`: Projektnamen aus `deploys changed` gehen ungefiltert in `additionalContext` für das Modell. [Rest offen]
-- `.claude-plugin/marketplace.json`: Kein `version` am Plugin-Eintrag und kein `metadata`; Claude Code kann Updates des Plugins daher nur über `plugin.json` erkennen.
+- [x] (Namen sind gesäubert und jetzt als Daten gekennzeichnet) `scripts/after-push.sh`: Projektnamen aus `deploys changed` gehen ungefiltert in `additionalContext` für das Modell. [Rest offen]
+- [x] (nichts zu tun: die Version in plugin.json geht laut Claude-Code-Doku vor) `.claude-plugin/marketplace.json`: Kein `version` am Plugin-Eintrag und kein `metadata`; Claude Code kann Updates des Plugins daher nur über `plugin.json` erkennen.
 - `release.sh`, `scripts/package-cli.sh`: `checksums.txt` und `.sha256` liegen im selben Release wie die Dateien und sind nur Integrität.
 - `scripts/appcast.py`: Keine Delta-Updates (`BinaryDelta`); die App ist mit `node_modules` groß, jedes Update lädt das ganze Zip.
 - `ci.yml`: Der unsignierte Build läuft ohne `-warnings-as-errors` (Runde 7 nennt bestehende Warnungen).
 - `scripts/sparkle.sh`: Die Sparkle-Version ist von Hand gepinnt; nichts meldet eine neue Version oder Sicherheitswarnung des Updaters (Sparkle hatte 2025 mit CVE-2025 ein …
-- `scripts/homebrew-formula.sh`: `depends_on "jq"` aber `gh` und `vercel` nur im Hinweistext; `depends_on "gh" => :recommended` und Shell-Vervollständigung mit …
+- [x] (gh ist jetzt empfohlen; Vervollständigung bewusst nicht, siehe Kommentar im Skript) `scripts/homebrew-formula.sh`: `depends_on "jq"` aber `gh` und `vercel` nur im Hinweistext; `depends_on "gh" => :recommended` und Shell-Vervollständigung mit …
 - `ci.yml`: Die App-Tests sind eine einzige Swift-Datei (`tests/app-tests.swift`, 160 KB) ohne Abdeckung.
 - `.github/dependabot.yml`: Keine `groups` (alle npm-Updates einer Woche in einen PR), kein `cooldown` (neue Versionen erst nach 3 bis 7 Tagen vorschlagen, gegen … [Rest offen: kein `cooldown` (neue Versionen erst nach 3 bis 7 Tagen vorschlagen, gegen]
 - `.github/CODEOWNERS`: `/build.sh`, `/site/appcast.xml`, `/integrations/mcp/`, `/integrations/claude-code/`, `/SECURITY.md`, `/LICENSE`, `/.claude-plugin/` …
 - Kein Workflow für `stale`-Issues und kein Label-Sync; `.github/ISSUE_TEMPLATE/bug.yml` hat die Auswahl "Where" mit 21 Punkten, aber kein Feld "Version" (die Hinweise im … [Rest offen: kein Label-Sync]
 - `ci.yml`: Der `ios`-Job meldet keine Kennzahlen (Build-Zeit, `.app`-Größe); `scripts/check-size.sh` kennt nur Dateien im Repo.
 - `tests/app-tests.swift`: Keine Snapshot-Tests der englischen und deutschen Texte pro Ansicht (nur `check-strings.py` für Paare); lange deutsche Wörter in Zeilen mit …
-- `tests/install-tests.sh`: Kein Test für einen abgebrochenen Download (kurzer Tarball, `curl --fail` mit 0 Byte) und für eine Umleitung auf `http://` bei `install.sh` … [Rest offen: ohne `--proto '=https'` auf (die SHA-256-Prüfung fängt es ab, aber ein Test]
+- [x] (abgeschnittener Download war getestet; neu: http wird abgelehnt, sparkle.sh lädt nur https) `tests/install-tests.sh`: Kein Test für einen abgebrochenen Download (kurzer Tarball, `curl --fail` mit 0 Byte) und für eine Umleitung auf `http://` bei `install.sh` … [Rest offen: ohne `--proto '=https'` auf (die SHA-256-Prüfung fängt es ab, aber ein Test]
 - `marketing/` nennt überall Version 0.7.0. `blog-post.md`, `reddit.md`, `newsletters.md`, `show-hn.md`, `video-scripts.md`, `launch-plan.md` (für 0.7.0 geschrieben) …
 - Support-Paket-Knopf in der App/CLI. `deploys support-bundle` schreibt `doctor`, Version, Providerliste, Logtail (maskiert, ohne Projektnamen) in eine Datei zum Anhängen …
 - Sponsoren-Knopf aktivieren oder die Datei entfernen.
