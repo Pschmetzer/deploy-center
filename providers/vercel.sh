@@ -57,6 +57,37 @@ vercel_team() {
   fi
 }
 
+# More teams side by side (`deploys vercel team add <id>`): vercel-teams holds the extra ids, one a
+# line; the list shows their projects too, and vercel-project-teams.json {name: team id} says which
+# extra team a project belongs to, so that a command on it asks that team. Without extra teams
+# nothing below does anything.
+vercel_extra_teams() {
+  local f="$CONFIG_DIR/vercel-teams" main t
+  [ -s "$f" ] || return 0
+  main="$(cat "$CONFIG_DIR/vercel-team" 2>/dev/null)" || main=""
+  while IFS= read -r t || [ -n "$t" ]; do
+    { [ -n "$t" ] && valid_team "$t" && [ "$t" != "$main" ]; } || continue
+    echo "$t"
+  done < "$f"
+}
+# vercel_team_of <project>: the extra team it was last seen in, or nothing (the chosen team).
+vercel_team_of() {
+  local t f="$CONFIG_DIR/vercel-project-teams.json"
+  [ -n "${1:-}" ] && [ -s "$f" ] || return 0
+  t="$(jq -r --arg p "$1" '.[$p] // empty' "$f" 2>/dev/null)" || return 0
+  [ -n "$t" ] || return 0
+  # A team that was removed since counts no more.
+  if vercel_extra_teams | grep -qxF -- "$t"; then echo "$t"; fi
+}
+# vercel_teams_note <{name: team id}> [<team whose entries it replaces>]
+vercel_teams_note() {
+  local f="$CONFIG_DIR/vercel-project-teams.json" tmp old
+  old="$(jq -c 'objects' "$f" 2>/dev/null)" || old=""; [ -n "$old" ] || old='{}'
+  tmp="$(mktemp "$f.XXXXXX")" || return 0
+  { jq -n --argjson o "$old" --slurpfile n <(printf '%s' "$1") --arg gone "${2:-}" \
+      '($o | with_entries(select(.value != $gone))) + $n[0]' > "$tmp" && mv "$tmp" "$f"; } || rm -f "$tmp"
+}
+
 # Query string for the team, empty for a personal account. A failure (several teams, not logged
 # in) is the caller's failure: never quietly ask the personal account instead.
 team_q() { local t; t="$(vercel_team)" || return 1; if [ -n "$t" ]; then echo "teamId=$t"; else echo ""; fi; }
@@ -191,6 +222,7 @@ vercel_call() {
   shift; vercel_api_raw "$u" "$@"
 }
 
+# Every project of the chosen team.
 vercel_projects() {
   local all="[]" page next="" prev="" url pages=0
   while :; do
@@ -208,6 +240,24 @@ vercel_projects() {
   done
   [ -z "$next" ] || echo "Vercel: the project list was cut off after $pages pages; some projects are missing" >&2
   echo "$all"
+}
+
+# Every project of the chosen team and of the extra ones. A name two teams have is listed once, for the
+# chosen team (else the first): names are how this tool knows a project.
+vercel_all_projects() {
+  local all t more dup
+  all="$(vercel_projects)" || return 1
+  [ -n "$(vercel_extra_teams)" ] || { printf '%s\n' "$all"; return 0; }
+  for t in $(vercel_extra_teams); do
+    if ! more="$(DEPLOYS_VERCEL_TEAM="$t" vercel_projects)"; then
+      echo "Vercel: could not read the projects of team $t (left out of the list)" >&2; continue
+    fi
+    dup="$(jq -n -r --slurpfile a <(printf '%s' "$all") --slurpfile b <(printf '%s' "$more") '[$b[0][].name] - ([$b[0][].name] - [$a[0][].name]) | join(", ")')"
+    [ -z "$dup" ] || echo "Vercel: team $t also has $dup; only the first one is listed (DEPLOYS_VERCEL_TEAM=$t for the other)" >&2
+    all="$(jq -n --slurpfile a <(printf '%s' "$all") --slurpfile b <(printf '%s' "$more") '[$a[0][].name] as $have | $a[0] + [$b[0][] | select(.name as $n | $have | index($n) | not) | . + {dcTeam:"'"$t"'"}]')"
+  done
+  vercel_teams_note "$(printf '%s' "$all" | jq -c 'map(select(.dcTeam) | {key:.name, value:.dcTeam}) | from_entries')"
+  printf '%s\n' "$all"
 }
 
 # Write down where a project deploys from. The first time auto-deploy was turned off (offAt)
@@ -235,6 +285,7 @@ vercel_repos_edit() {
 }
 
 vercel_off_one() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "$1")}"
   local p="$1" info e why
   valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   e="$(mktemp)"
@@ -266,7 +317,7 @@ vercel_off() {
   if [ "$target" = "--all" ]; then
     # One that fails does not stop the rest; they are counted and the exit code says so.
     # The list first, on its own line: a failed read must stop here (set -e), not look like "none left".
-    bad=0; names="$(vercel_projects | jq -r '.[] | select(.link) | .name')"
+    bad=0; names="$(vercel_all_projects | jq -r '.[] | select(.link) | .name')"
     for p in $names; do ( vercel_off_one "$p" ) || bad=$((bad + 1)); done
     [ "$bad" = 0 ] || die "$bad Vercel project$([ "$bad" = 1 ] || echo s) could not be disconnected (see above); the others are done"
     echo "Done. No Vercel project deploys on push any more."
@@ -277,6 +328,7 @@ vercel_off() {
 
 # Auto-deploy back on: Git connected again from the remembered repo. Every push builds (and costs) again.
 vercel_on_one() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "$1")}"
   local p="$1" r t=github body err e u
   valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   # A GitLab link is connected again in Vercel's dashboard: the body for it is not known here.
@@ -321,7 +373,7 @@ vercel_on() {
   local target="${args[0]:-}" bad=0 skipped=0 names p
   [ -n "$target" ] || die "Give a project name or --all"
   if [ "$target" = "--all" ]; then
-    names="$(vercel_projects | jq -r '.[] | select(.link | not) | .name')"
+    names="$(vercel_all_projects | jq -r '.[] | select(.link | not) | .name')"
     for p in $names; do
       if ! jq -e --arg n "$p" '.[$n].repo != null' "$REPOS" >/dev/null; then skipped=$((skipped + 1)); echo "Vercel: $p skipped, its repo is not known (deploys vercel map)"; continue; fi
       jq -e --arg n "$p" '.[$n].offAt != null' "$REPOS" >/dev/null || { echo "Vercel: $p stays off (not switched off here); switch it on by its name: deploys vercel autodeploy-on $p"; continue; }
@@ -342,9 +394,10 @@ vercel_on_repo() {
 }
 vercel_on_dry() {  # <project>|--all [--json]
   local target="$1" list p
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "$target")}"
   [ -n "$target" ] || die "Give a project name or --all"
   if [ "$target" = --all ]; then
-    list="$(vercel_projects | jq -c '[.[] | {name, link:(.link != null)}]')" || exit 1
+    list="$(vercel_all_projects | jq -c '[.[] | {name, link:(.link != null)}]')" || exit 1
   else
     vercel_project_ok "$target"
     list="$(vercel_call "/v9/projects/$target" | jq -c '[{name, link:(.link != null)}]')" || die "Vercel: could not read project $target (the reason is above)"
@@ -397,6 +450,7 @@ vercel_newest_id() {
 }
 
 vercel_start() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "$1")}"
   local target="$1" preview="${2:-}" sha="${3:-}" body out lock
   local repos; repos="$(repos_json)"
   # Only a repo written down is built from, never one read from the live link alone: stop
@@ -458,7 +512,7 @@ vercel_deploy_json() {
 
 # Every project, the newest production attempt per project from one call: a build started in the
 # dashboard or the terminal is BUILDING here while targets.production still shows the finished one.
-vercel_json() {
+vercel_json_team() {
   local raw recent="" partial=false projects all next page=1 missing
   projects="$(vercel_projects)" || exit 1
   # The newest attempts are extra: when they cannot be read (a network blip, an odd answer), the
@@ -545,13 +599,44 @@ vercel_json() {
   printf '%s\n' "$rows"
 }
 
+# The list: of the chosen team, and with extra teams theirs too, every row with its `team`.
+vercel_json() {
+  local extras rows more t main
+  rows="$(vercel_json_team)" || return 1
+  extras="$(vercel_extra_teams)"
+  [ -n "$extras" ] || { printf '%s\n' "$rows"; return 0; }
+  main="$(vercel_team)" || return 1
+  rows="$(jq --arg t "$main" 'map(. + {team:(if $t == "" then null else $t end)})' <<<"$rows")"
+  for t in $extras; do
+    if ! more="$(DEPLOYS_VERCEL_TEAM="$t" vercel_json_team)"; then
+      echo "Vercel: could not read team $t (its projects are left out of the list)" >&2; continue
+    fi
+    vercel_teams_note "$(jq -c --arg t "$t" --slurpfile a <(printf '%s' "$rows") '[$a[0][].name] as $have
+      | map(select(.name as $n | $have | index($n) | not) | {key:.name, value:$t}) | from_entries' <<<"$more")" "$t"
+    local dup; dup="$(jq -r --slurpfile a <(printf '%s' "$rows") '[.[].name] - ([.[].name] - [$a[0][].name]) | join(", ")' <<<"$more")"
+    [ -z "$dup" ] || echo "Vercel: team $t also has $dup; only the first one is listed (DEPLOYS_VERCEL_TEAM=$t for the other)" >&2
+    rows="$(jq -n --arg t "$t" --slurpfile a <(printf '%s' "$rows") --slurpfile b <(printf '%s' "$more") '[$a[0][].name] as $have
+      | $a[0] + [$b[0][] | select(.name as $n | $have | index($n) | not) | . + {team:$t}] | sort_by((.name // "") | ascii_downcase)')"
+  done
+  printf '%s\n' "$rows"
+}
+
 # Exit 1: no such project. Exit 2: Vercel could not be asked (the reason on stderr), which is not
 # "not found".
 vercel_has() {
   valid_project "${1:-}" || return 1
-  local e rc=0; e="$(mktemp)"
+  local e rc=0 t; e="$(mktemp)"
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "$1")}"
   vercel_call "/v9/projects/$1" >/dev/null 2>"$e" || rc=$?
   if [ "$rc" = 0 ]; then rm -f "$e"; echo "$1"; return 0; fi
+  # Not in that team: one of the extra ones may have it (never listed yet).
+  if grep -qiE 'not found|\(404\)' "$e"; then
+    for t in $(vercel_extra_teams); do
+      if DEPLOYS_VERCEL_TEAM="$t" vercel_call "/v9/projects/$1" >/dev/null 2>&1; then
+        vercel_teams_note "$(jq -nc --arg p "$1" --arg t "$t" '{($p):$t}')"; rm -f "$e"; echo "$1"; return 0
+      fi
+    done
+  fi
   if grep -qiE 'not found|\(404\)' "$e"; then rm -f "$e"; return 1; fi
   cat "$e" >&2; rm -f "$e"; return 2
 }
@@ -561,6 +646,7 @@ vercel_project_ok() { case "${1:-}" in ''|*[!A-Za-z0-9._-]*) die "Vercel: \"${1:
 # vercel_env_names <project id>: [{key, targets}] of the project's variables. The answer may carry values: only key and
 # target are taken, in the same pipe, so nothing else is kept (lib/envdiff.sh). Optional function of the provider contract.
 vercel_env_names() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   vercel_project_ok "${1:-}"
   vercel_call "/v10/projects/$1/env" | jq -ce '(.envs | if type == "array" then . else error("no envs") end) | [.[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end)}]' \
     || return 1
@@ -569,6 +655,7 @@ vercel_env_names() {
 # vercel_env_ages <project id>: [{key, targets, type, updatedAt, createdAt}] (Unix seconds) of the project's variables,
 # for `deploys env-age`. Like vercel_env_names, only these fields are taken in the same pipe: a value is never kept.
 vercel_env_ages() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   vercel_project_ok "${1:-}"
   vercel_call "/v10/projects/$1/env" | jq -ce '(.envs | if type == "array" then . else error("no envs") end) | [.[] | {key:.key, targets:((.target // []) | if type == "array" then . else [.] end),
       type:(.type // null), updatedAt:(((.updatedAt // .createdAt // 0) / 1000) | floor), createdAt:(((.createdAt // 0) / 1000) | floor)}]' \
@@ -577,6 +664,7 @@ vercel_env_ages() {
 
 # deployId<TAB>phase<TAB>raw state of one deployment. A blocked one also says why, on stderr.
 vercel_status() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
   local d; d="$(vercel_call "/v13/deployments/${2:?deployment id}")" || return
   printf '%s' "$d" | jq -r "$VERCEL_PHASE$VERCEL_CHECKS"'if (.id // .uid) == null then error("Vercel: no deployment in the answer") else
@@ -586,6 +674,7 @@ vercel_status() {
 
 # The newest deployment of a project: production, or any target with --preview. "none" if there is none.
 vercel_latest() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   local tgt="&target=production"; [ "${2:-}" = --preview ] && tgt=""
   local line; line="$(vercel_call "/v6/deployments?app=$(vuri "$1")&limit=1$tgt" \
     | jq -r "$VERCEL_PHASE"'if (.deployments | type) != "array" then error("Vercel: no deployment list in the answer") else . end
@@ -599,6 +688,7 @@ vercel_latest() {
 # no PR is named): [{id, pr, branch, url, state, phase, at}]. Vercel does not say whether the PR is
 # still open; the list is what the newest 50 deployments hold.
 vercel_cli_previews() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   vercel_call "/v6/deployments?app=$(vuri "${1:?project}")&limit=50" | jq "$VERCEL_PHASE$VERCEL_META"'if (.deployments | type) != "array" then error("Vercel: no deployment list in the answer") else . end
     | (if (.deployments | length) >= 50 then ("Vercel: only the newest 50 deployments were read\n" | stderr) else empty end), .
     | objects | [.deployments[]
@@ -609,6 +699,7 @@ vercel_cli_previews() {
 }
 
 vercel_cancel() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   local out st
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
   if ! out="$(vercel_call "/v12/deployments/${2}/cancel" --method PATCH)"; then
@@ -628,6 +719,7 @@ vercel_cancel() {
 # vercel_rollback_target <project>: the deployment a rollback would go back to, as JSON {id, sha, createdAt (epoch s),
 # wasLive, liveId, projectId}; reads only. vercel_rollback uses it, so `deploys rollback <p> --dry-run` names the same one.
 vercel_rollback_target() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   local p="${1:?project}" cur proj list t
   valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   # "Before" means before the deployment that is live now, which after an earlier rollback or a
@@ -654,6 +746,7 @@ vercel_rollback_target() {
 }
 
 vercel_rollback() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   local p="${1:?project}" t prev pid err lock=""
   valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   # The same lock as a deploy: a rollback must not run next to one.
@@ -698,6 +791,7 @@ vercel_slug() {
 
 # The site, or with --dashboard the project's page at Vercel.
 vercel_url() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   local p="$1" slug
   valid_project "$p" || die "Vercel: \"$p\" is not a project name"
   if [ "${2:-}" = "--dashboard" ]; then
@@ -721,7 +815,7 @@ vercel_set_key() {
   printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$VERCEL_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   # The remembered team belongs to the old token's account: it is looked up again on the next call.
-  rm -f "$CONFIG_DIR/vercel-team" "$CONFIG_DIR/vercel-slug"
+  rm -f "$CONFIG_DIR/vercel-team" "$CONFIG_DIR/vercel-slug" "$CONFIG_DIR/vercel-teams" "$CONFIG_DIR/vercel-project-teams.json"
   echo "Saved. Vercel commands now use this token instead of the CLI login."
 }
 
@@ -758,6 +852,7 @@ vercel_where() {
 
 # The last n deploys: when, target, state, commit, source, build time.
 vercel_history() {
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "${1:-}")}"
   vercel_call "/v6/deployments?app=$(vuri "$1")&limit=$2" | jq -r "$VERCEL_META"'.deployments[]
     | [(if .created then .created/1000 | strftime("%Y-%m-%d %H:%M") else null end), (.target // "preview"), .state,
        (((.meta // {} | vsha) // "")[0:7]), (.source // ""),
@@ -780,7 +875,7 @@ vercel_usage() {  # <argc> <verb>
 # ---------- Commands people type (deploys vercel <verb>), kept as they always were ----------
 
 vercel_cli_list() {
-  vercel_projects | jq -r '.[] | [.name, (if .link then "AUTO (\(.link | '"$GITHOST_VERCEL_LINK_JQ"'))" else "manual" end)] | @tsv' \
+  vercel_all_projects | jq -r '.[] | [.name, (if .link then "AUTO (\(.link | '"$GITHOST_VERCEL_LINK_JQ"'))" else "manual" end)] | @tsv' \
     | table
 }
 
@@ -812,18 +907,39 @@ vercel_cli_status() {
     | jq "$VERCEL_PHASE$VERCEL_CHECKS"'{id, url:("https://" + .url), state:vraw, error:((if (.readyState // .status) == "BLOCKED" then .readyStateReason else null end) // .errorMessage // null), checks:(vheld | if . == "" then null else . end)}'
 }
 
-vercel_cli_cancel() { vercel_cancel "" "${2:-${1:?deployment id}}"; }   # "cancel <project> <id>" passes both
+vercel_cli_cancel() { vercel_cancel "${2:+$1}" "${2:-${1:?deployment id}}"; }   # "cancel <project> <id>" passes both
+
+# vercel team add|remove <id>: a further team shown side by side with the chosen one.
+vercel_cli_team_more() {  # add|remove <id> [check: 1|""]
+  local verb="$1" id="${2:-}" f="$CONFIG_DIR/vercel-teams"
+  { [ -n "$id" ] && valid_team "$id"; } || die "Usage: deploys vercel team add|remove <team id> [--no-check] (letters, digits, _ and -)"
+  if [ "$verb" = add ]; then
+    [ "$id" != "$(cat "$CONFIG_DIR/vercel-team" 2>/dev/null)" ] || die "Vercel: $id is the chosen team already"
+    ! grep -qxF -- "$id" "$f" 2>/dev/null || { echo "Vercel team $id is shown already"; return 0; }
+    if [ -n "${3:-}" ]; then vercel_api_raw "/v2/teams/$id" >/dev/null 2>&1 || die "Vercel does not know team $id here (or could not be asked). Check the id (vercel teams ls), or keep it unchecked: deploys vercel team add $id --no-check"; fi
+    [ "$(cat "$f" 2>/dev/null | grep -c .)" -lt 9 ] || die "Vercel: at most 9 extra teams"
+    echo "$id" >> "$f"; echo "Vercel team $id is shown too"
+  else
+    grep -qxF -- "$id" "$f" 2>/dev/null || die "Vercel: $id is not one of the extra teams"
+    grep -vxF -- "$id" "$f" > "$f.tmp" || true
+    mv "$f.tmp" "$f"; vercel_teams_note '{}' "$id"; echo "Vercel team $id is no longer shown"
+  fi
+}
 
 # vercel team [<id>] [--no-check]: a new id is asked of Vercel first, so a typo is not kept
 # (--no-check keeps it unasked, e.g. offline).
 vercel_cli_team() {
-  local id="" chk=1 a
-  for a in "$@"; do case "$a" in --no-check) chk="" ;; *) id="$a" ;; esac; done
+  local id="" chk=1 a sub="" t
+  for a in "$@"; do case "$a" in --no-check) chk="" ;; add|remove) if [ -z "$sub$id" ]; then sub="$a"; else id="$a"; fi ;; *) id="$a" ;; esac; done
+  [ -z "$sub" ] || { vercel_cli_team_more "$sub" "$id" "$chk"; return; }
   if [ -n "$id" ]; then
     valid_team "$id" || die "A team id has letters, digits, _ and - only"
     if [ -n "$chk" ]; then vercel_api_raw "/v2/teams/$id" >/dev/null 2>&1 || die "Vercel does not know team $id here (or could not be asked). Check the id (vercel teams ls), or keep it unchecked: deploys vercel team $id --no-check"; fi
     printf '%s' "$id" > "$CONFIG_DIR/vercel-team"; echo "Vercel team set to $id"
-  else vercel_team; echo; fi
+  else
+    vercel_team; echo
+    for t in $(vercel_extra_teams); do echo "also: $t"; done
+  fi
 }
 
 # Say by hand where a project deploys from, for one disconnected before this tool knew it.
@@ -834,6 +950,7 @@ vercel_cli_map() {
   set -- ${rest[@]+"${rest[@]}"}
   local p="${1:?project}" r="${2:?owner/repo}" ref="${3:-main}" rid=""
   vercel_project_ok "$p"
+  local DEPLOYS_VERCEL_TEAM="${DEPLOYS_VERCEL_TEAM:-$(vercel_team_of "$p")}"
   if [ -n "$chk" ]; then vercel_call "/v9/projects/$p" >/dev/null 2>&1 || die "Vercel has no project $p in this team (or could not be asked). Check the name (deploys vercel list), or keep it unchecked: deploys vercel map $p $r $ref --no-check"; fi
   case "$r" in */*) ;; *) die "Give the repo as owner/name";; esac
   if [ "$(githost_of "$r")" = gitlab ]; then

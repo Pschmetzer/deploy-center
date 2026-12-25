@@ -1852,9 +1852,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (Status: PR; Render neu, Firebase war schon da; Koyeb und Northflank verworfen: ihre API kennt keine Vorschau je Pull Request) [dc-task:2987841378]
 - Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh.
 - [x] Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (Status: PR; Northflank über `GET /v1/auth`; Koyeb verworfen: die API sagt nicht, welche Zugangsdaten der benutzte Token sind) [dc-task:0414822398]
-- Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`).
+- [x] Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (Status: PR, `deploys vercel team add <id>`) [dc-task:2055980632]
 - GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket]
-- Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten.
+- [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (Status: PR, wie oben) [dc-task:3442417699]
 - Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto.
 - GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket]
 - Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten.

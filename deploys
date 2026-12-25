@@ -168,7 +168,7 @@
 #   deploys repo-match <p>...|--all [--json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
 #   deploys vercel map <p> <owner/repo> [br] [--no-check]   say where a project deploys from
 #                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
-#   deploys vercel team [<id>] [--no-check]   show or set the Vercel team
+#   deploys vercel team [<id>] [--no-check]   show or set the Vercel team; team add|remove <id>: further teams in the same list
 #   deploys vercel set-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
 #   deploys render list                       services and their auto-deploy setting
 #   deploys render autodeploy-off <s>|--all
@@ -267,6 +267,7 @@
 # Config lives in ${DEPLOYS_CONFIG:-~/.config/deploys}:
 #   vercel-repos.json  which repo/branch each Vercel project deploys from
 #   vercel-team        team id (auto-detected; empty for a personal account)
+#   vercel-teams       extra team ids shown in the same list (deploys vercel team add)
 #   vercel-slug        the team's or user's name in dashboard addresses, with the team it belongs to
 #   providers.json     which providers are on, when changed with `deploys providers`
 #   prices.json        your price of one build minute, where no billing says it (deploys price)
@@ -2695,7 +2696,7 @@ ad_lock() {
 ad_unlock() { local d="$CONFIG_DIR/locks/autodeploy"; case "$(cat "$d/owner" 2>/dev/null || true)" in "$$"|"") rm -f "$d/owner"; rmdir "$d" 2>/dev/null || true ;; esac; return 0; }   # only its own lock (or one without an owner, from an older version)
 
 # Seams the tests replace: what each platform has ([{name, id, auto}]) and the switches.
-ad_list_vercel() { vercel_projects | jq '[.[] | {name, id:.name, auto:(.link != null)}]'; }
+ad_list_vercel() { vercel_all_projects | jq '[.[] | {name, id:.name, auto:(.link != null)}]'; }
 ad_list_render() { render_services | jq '[.[] | {name, id, auto:('"$(render_auto)"' != "off")}]'; }
 # Every other provider with caps.off: its contract list (`auto` in <p>_json) and its own switches.
 ad_list_any() { ( "${1}_json" ) | jq '[.[] | {name, id:(.id // .name), auto:(.auto == true)}]'; }

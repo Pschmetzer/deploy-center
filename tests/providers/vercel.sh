@@ -447,5 +447,18 @@ expect "env names: a real list still reads" "$out" '["production"]'
 out="$(lib 'vercel_cli_map "x/link" o/r --no-check; echo reached')"
 expect "map: a name with a slash is refused" "$out:$(grep -c 'not a project name' "$tmp/err")" ":1"
 
+# --- several teams side by side ---
+fresh
+tstub='vercel_projects() { case "$DEPLOYS_VERCEL_TEAM" in team_b) echo "[{\"name\":\"other\"},{\"name\":\"alpha\"}]" ;; *) echo "[{\"name\":\"alpha\"}]" ;; esac; }
+vercel_json_team() { vercel_projects | jq -c "map({name})"; }'
+out="$(lib "vercel_team() { echo \"\${DEPLOYS_VERCEL_TEAM:-team_fixture}\"; }; $tstub; unset DEPLOYS_VERCEL_TEAM; vercel_cli_team add team_b --no-check >/dev/null; export DEPLOYS_VERCEL_TEAM=; vercel_json; printf '\n'; echo \"of=\$(vercel_team_of other):\$(vercel_team_of alpha)\"")"
+expect "teams: the list has both, each row with its team" "$(echo "$out" | sed -n 1,/^of=/p | grep -v '^of=' | jq -c 'map([.name, .team])')" '[["alpha","team_fixture"],["other","team_b"]]'
+expect "teams: a project of an extra team is asked of that team" "$(echo "$out" | grep '^of=')" "of=team_b:"
+expect "teams: a name two teams have is said" "$(grep -c 'also has alpha' "$tmp/err")" 1
+out="$(lib "vercel_cli_team remove team_b >/dev/null; echo \"\$(vercel_team_of other).\"")"
+expect "teams: a removed team counts no more" "$out" "."
+out="$(lib '(vercel_cli_team add "a/b" --no-check) >/dev/null 2>&1; echo $?; (vercel_cli_team remove team_zz) >/dev/null 2>&1; echo $?')"
+expect "teams: an odd id and an unknown one are refused" "$(echo $out)" "2 1"
+
 : "$root"
 echo; [ "$fails" = 0 ] && echo "All vercel tests passed." || { echo "$fails vercel tests failed."; exit 1; }

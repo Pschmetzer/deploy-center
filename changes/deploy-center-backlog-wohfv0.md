@@ -1,2 +1,3 @@
 - `deploys render previews <service>` lists the pull request previews of a Render service; `preview-links`, `review-queue` and `stale-previews` include them.
 - `deploys northflank doctor` says when the token expires.
+- `deploys vercel team add <id>` shows the projects of further Vercel teams in the same list.

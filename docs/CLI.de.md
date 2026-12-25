@@ -493,6 +493,7 @@ Die eigenen Befehle jeder Plattform, zum Beispiel:
 ```bash
 deploys vercel map my-project me/my-repo main   # woraus ein Projekt deployt (--no-check: offline)
 deploys vercel team [<id>]              # das Vercel-Team anzeigen oder setzen (bei Vercel geprüft)
+deploys vercel team add|remove <id>     # weitere Teams nebeneinander in derselben Liste (jede Zeile nennt ihr Team)
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, ohne Build; `resume` einen pausierten fortsetzen, `run-cron <cron job>` einen Lauf jetzt; ohne --yes sagt jeder nur, was er täte
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
@@ -1218,6 +1219,8 @@ Einstellungen liegen in `~/.config/deploys/` (oder `$DEPLOYS_CONFIG`):
 - `vercel-repos.json`: aus welchem Repo und Branch jedes Vercel-Projekt deployt. Wird geschrieben, wenn
   Auto-Deploy ausgeschaltet wird. Behalte sie: sie ist die einzige Aufzeichnung, woher ein getrenntes Projekt kam.
 - `vercel-team`: die Team-Id, automatisch erkannt (leer bei einem persönlichen Konto).
+- `vercel-teams`: weitere Team-Ids in derselben Liste, eine je Zeile.
+- `vercel-project-teams.json`: zu welchem weiteren Team ein Projekt gehört.
 - `vercel-slug`: der Name des Teams (oder deines Nutzers) in Dashboard-Adressen, einmal gelesen und mit der Team-Id behalten, zu der er gehört.
 - `providers.json`: welche Provider an sind, sobald mit `deploys providers` geändert.
 - `window.json`: wann Deploys geschlossen sind ([SAFE-DEPLOY.md](SAFE-DEPLOY.md)).
