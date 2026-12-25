@@ -1570,7 +1570,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskidle.sh — Datumsendungen wie _20250101 zählen als Checkpoints, verschiedene Modelle gelten als verzichtbar (schon da: ein Datum wie _20250101 gilt nicht als Schritt; jetzt mit Test) [dc-task:1358513687]
 - [x] lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft (schon da: die Suche nach `.git` hat keine Tiefengrenze, läuft die Zeit ab, bleibt der Ordner; jetzt mit Test) [dc-task:1579377713]
 - [x] lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber (ein Fehler von git status zählte schon als Änderung; jetzt halten auch ein Fehler von git rev-list und ein kaputtes .git in einem anderen Checkout den Ordner) [dc-task:1868952248]
-- lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt
+- [x] lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt (Hardlinks auf Dateien außerhalb des Ordners gehen nicht mehr und zählen nicht; APFS-Klone bleiben unerkannt (ginge nur über einen macOS-Aufruf, der hier nicht prüfbar ist): ihr Löschen verliert nichts, die GB-Zahl kann aber zu hoch sein, steht so in docs/CLI) [dc-task:3865212681]
 - lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen
 - lib/diskidle.sh — Lange Suche ohne Fortschritt
 - lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet

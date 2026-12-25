@@ -186,16 +186,23 @@ my $same = sub {
 };
 my ($dupof, %samec);
 if (defined $samef && open my $sh, "<", $samef) { while (<$sh>) { chomp; my ($k, $v) = split /\t/; $samec{$k} = $v if defined $v && $v =~ /^[01]$/ } close $sh }
+# Hard links: how many names of a file lie in this folder. Its size counts once.
+my %inside;
+for my $w (@weights) {
+  my @s = stat("$unit/$w->[0]") or next; $w->[5] = "$s[0]:$s[1]"; $w->[6] = $s[3];
+  $w->[1] = 0 if $inside{$w->[5]}++;
+}
 for my $w (@weights) {
   my $c = $class{$w->[0]};
   if (($w->[3] // "") eq "dir") { my $d = $inck->($w->[0]); $c = (defined $d && $ckgo{$d}) ? "ckpt" : "cand" }
   $c //= "cand";
+  # A name outside this folder holds the same file: dropping these frees nothing, whatever other copies there are.
+  if ($c eq "cand" && defined $w->[5] && $w->[6] > $inside{$w->[5]}) { $c = "linked" }
   if ($c eq "cand") {
     $c = "model";
     for my $o (@{ $idx{$w->[2]} || [] }) {
       next if index($o, "$unit/") == 0;
       my @x = stat("$unit/$w->[0]"); my @y = stat($o);
-      next if @x && @y && $x[0] == $y[0] && $x[1] == $y[1];   # a hard link: dropping it frees nothing
       # The byte-by-byte answer is kept by device, inode, size and mtime of both files: the next run reads no bytes.
       my $key = join(":", @x[0, 1, 7, 9]) . "|" . join(":", @y[0, 1, 7, 9]);
       my $eq = $samec{$key};
@@ -210,7 +217,7 @@ for my $w (@weights) {
 }
 # Everything else in a checkpoint folder goes with it, or stays with the last one.
 for my $e (@ent) {
-  next if $e->[2] eq "ckpt" || $e->[2] eq "dup" || $e->[2] eq "model";
+  next if $e->[2] eq "ckpt" || $e->[2] eq "dup" || $e->[2] eq "model" || $e->[2] eq "linked";
   for my $d (keys %ckgo) { next unless index($e->[0], "$d/") == 0; $e->[2] = $ckgo{$d} ? "ckpt" : "ckptlast"; last }
 }
 
@@ -255,6 +262,7 @@ print JSON::PP->new->canonical->encode({
   duplicates => { n => ($t{n_dup} // 0), kb => $kb->($t{dup}), of => $dupof },
   caches => { kb => $kb->($t{cache}), names => [sort keys %cn] },
   models => { n => ($t{n_model} // 0), kb => $kb->($t{model}) },
+  linked => { n => ($t{n_linked} // 0), kb => $kb->($t{linked}) },
   bench => (defined $bench ? { doc => $bench, kb => $kb->($benchkb) } : undef),
   mediaKB => $kb->($t{mediaout}), dataKB => $kb->(defined $bench ? 0 : $t{data}),
   otherKB => $kb->(defined $bench ? 0 : ($t{media} // 0) + ($t{other} // 0)),
@@ -298,6 +306,7 @@ disk_idle_rate() {  # disk_idle_rate <folder> <index file> <refs file>
        (if $a.caches.kb > 0 then [{code:"caches", kb:$a.caches.kb, arg:($a.caches.names | join(", "))}] else [] end) +
        (if $a.bench != null then [{code:"bench", kb:$a.bench.kb, arg:$a.bench.doc}] else [] end) +
        (if $a.models.n > 0 then [{code:"keeps-models", n:$a.models.n, kb:$a.models.kb}] else [] end) +
+       (if $a.linked.n > 0 then [{code:"linked", n:$a.linked.n, kb:$a.linked.kb}] else [] end) +
        (if $a.level == "yellow" then
           (if $a.mediaKB > 0 then [{code:"media", kb:$a.mediaKB}] else [] end) +
           (if $a.dataKB > 0 then [{code:"data", kb:$a.dataKB}] else [] end) +
@@ -325,6 +334,7 @@ def disk_idle_text: if .code == "marker" then "marker file \(.arg)"
   elif .code == "caches" then "caches and build output (\(.kb | gb)): \(.arg)"
   elif .code == "bench" then "result written in \(.arg); its data (\(.kb | gb)) can go, docs and small scripts stay"
   elif .code == "keeps-models" then "\(.n) trained weights (\(.kb | gb)) with no other copy stay"
+  elif .code == "linked" then "\(.n) weights (\(.kb | gb)) are hard links to files elsewhere: removing them would free nothing"
   elif .code == "media" then "finished media in out/ (\(.kb | gb)) stays"
   elif .code == "data" then "measurement data (\(.kb | gb))"
   elif .code == "unmatched" then "\(.kb | gb) no rule recognizes"

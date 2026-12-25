@@ -1102,6 +1102,13 @@ unreadable() { echo "$idle" | jq -r --arg n "$1" '.folders[] | select(.name == $
 expect "idle: a history git cannot walk keeps" "$(rating torn) $(unreadable torn)" "red ."
 expect "idle: a broken repository inside a checkout keeps" "$(rating outer) $(unreadable outer)" "red inner"
 
+# A hard link to weights outside the folder frees nothing, also when a real copy of them exists.
+rnd "$IC/linked/w.safetensors" 1100000; mkdir -p "$tmp/elsewhere"; ln "$IC/linked/w.safetensors" "$tmp/elsewhere/w.safetensors"
+cp "$IC/linked/w.safetensors" "$HOME/.cache/huggingface/hub/models--made-up--base/blobs/2c3d"
+find "$IC/linked" -exec touch -t 202001020304 {} +
+idle="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh)"
+expect "idle: a hard link frees nothing" "$(echo "$idle" | jq -c '.folders[] | select(.name == "linked") | [.goes, .freesKB, [.reasons[].code]]')" '[[],0,["linked","nothing"]]'
+
 # `disk large` and `disk apps` (lib/disklarge.sh): a made-up home with big files in every folder group, things that
 # must be left out, and apps (one installed twice, one unused). Nothing may be deleted or changed.
 L="$tmp/large"; mkdir -p "$L"

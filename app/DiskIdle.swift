@@ -78,6 +78,8 @@ enum DiskIdleText {
         case "caches": return L("Caches and build output (\(s)): \(a)", "Caches und Build-Reste (\(s)): \(a)")
         case "bench": return L("Result written in \(a); the data (\(s)) can go, docs and small scripts stay", "Ergebnis steht in \(a); die Daten (\(s)) dürfen weg, Doku und kleine Skripte bleiben")
         case "keeps-models": return L("\(n) trained weights (\(s)) with no other copy stay", "\(n) trainierte Gewichte (\(s)) ohne andere Kopie bleiben")
+        case "linked": return L("\(n) weights (\(s)) are hard links to files elsewhere: removing them would free nothing",
+                                "\(n) Gewichte (\(s)) sind Hardlinks auf Dateien anderswo: Sie zu entfernen, würde nichts freigeben")
         case "media": return L("Finished media in out/ (\(s)) stays", "Fertige Medien in out/ (\(s)) bleiben")
         case "data": return L("Measurement data (\(s))", "Messdaten (\(s))")
         case "unmatched": return L("\(s) that no rule recognizes", "\(s), die keine Regel erkennt")
