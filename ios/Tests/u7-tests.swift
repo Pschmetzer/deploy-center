@@ -41,6 +41,20 @@ import Foundation
     check(WaitingAuthors.line([]) == nil && WaitingAuthors.line(["ada", "ada", "bo"])?.hasSuffix("ada, bo") == true
               && WaitingAuthors.line(["ada", "bo", "cy", "di"])?.contains("1") == true, "deploy question: each author once, the rest counted")
 
+    // A file that is there but cannot be read (here: a folder in its place) must not be overwritten with less.
+    let kept = HistoryCache.url
+    let unreadable = FileManager.default.temporaryDirectory.appendingPathComponent("ios-tests-unreadable-\(UUID().uuidString)")
+    HistoryCache.clear()
+    _ = HistoryCache.bytes    // the removal is done before the address changes
+    try? FileManager.default.createDirectory(at: unreadable, withIntermediateDirectories: true)
+    HistoryCache.url = unreadable
+    HistoryCache.forget()
+    HistoryCache.save([], for: "one")
+    check(HistoryCache.load("one") == nil, "history cache: an unreadable file is left alone")
+    HistoryCache.url = kept
+    HistoryCache.forget()
+    try? FileManager.default.removeItem(at: unreadable)
+
     // Next.js, Vite and Docker lines with what must not be shown, and one endless line.
     let raw = ["[ 12:00:01 ] ▲ Next.js 15 build", "> cookie: session=abc123secretvalue; path=/", "Authorization: Bearer abcdefghijklmnop123456",
                "#8 [deps 3/4] RUN git clone https://user:hunter2pass@git.example.test/a.git", "vite v6 building for production…",

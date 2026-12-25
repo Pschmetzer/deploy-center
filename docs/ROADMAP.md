@@ -2054,7 +2054,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Erste Fehlerzeile in der Mitteilung "… fehlgeschlagen". (schon erledigt: `noteCause`/`CauseMemo`)
 - [x] Ruhezeiten für Hinweise. Es gibt nur "Heute stumm"; ein Zeitfenster (22–7 Uhr) und Wochenende im Hintergrundlauf unterdrücken. (ios/App/PhoneStore.swift) (schon erledigt: `QuietHours`)
 - [x] Fokus-Filter (`SetFocusFilterIntent`). Im Fokus "Arbeit" Hinweise zeigen, im Fokus "Frei" Badge und Mitteilungen aus. (iOS-App; die Mac-Idee IDEEN-4 #106 meint macOS) (schon erledigt: `NotesFocusFilter`)
-- [x] `interruptionLevel` pro Ereignis. Fehlgeschlagene Produktion `.timeSensitive`, "wartet" `.passive`, zusammengefasste `.passive` plus `relevanceScore`. … [Rest offen] (schon erledigt: `NotePlan`; zeitkritisch nur in der Bereitschaft)
+- `interruptionLevel` pro Ereignis. Fehlgeschlagene Produktion `.timeSensitive`, "wartet" `.passive`, zusammengefasste `.passive` plus `relevanceScore`. … [Rest offen]
 - [x] Hinweis nach Stromsparmodus/Hintergrund aus beim App-Start. (erledigt: ein Hinweis beim Start, wenn Mitteilungen an sind)
 - Hintergrundlauf als `BGProcessingTask` zusätzlich.
 - [x] Offline: Verlauf und Logs zuletzt gesehener Projekte lokal halten. [Rest offen: ohne Backup] (erledigt: der Verlauf liegt in `history-cache.json`, nicht im Backup)
@@ -2069,15 +2069,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Log: Suche, Zeilenumbruch umschalten, "Zur Fehlerzeile springen". [Rest offen] (schon erledigt: alle drei in `BuildLogView`)
 - [x] `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen … (erledigt: klare Fehlerzeilen gehen vor)
 - Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
-- [x] PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen] (schon erledigt: wartende Commits mit Titel und Link, "Pull Requests …" je Projekt)
-- [x] Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … [Rest offen] (schon erledigt: "Alle deployen" mit einer Abfrage und gemeinsamem Stand)
+- PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen]
+- Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … [Rest offen]
 - Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen.
 - [x] Der iCloud-Eintrag hat keine Schemaversion. `LinkedKeys` wird ohne `version` geschrieben (der QR-Text hat `:1:`); ein späteres inkompatibles Format kann nur über "neue … (erledigt: `LinkedKeys.version`)
 - Kopplungs-Assistent statt Textblock. Der Dialog erklärt 3 Schritte als Fließtext; ein Schritt-für-Schritt-Bildschirm mit Statuspunkten (Mac an, iCloud-Keychain an …
 - [x] Live Activity auch für laufende Fremd-Builds. `Activity.request` beim Öffnen der App, wenn `building` aus dem Git-Push stammt (siehe 40). (ios/App/LiveDeploy.swift) [Rest offen] (schon erledigt: `followForeignBuilds`)
 - Widget-Gruppe "Heute": Verlauf der eigenen Deploys.
 - [x] `AppEntity` für Projekte. Siri/Kurzbefehle kennen nur Fragen ohne Parameter; `ProjectEntity` + `ProjectStatusIntent` ("Wie steht Atlas?") und `OpenProjectIntent` … [Rest offen: ohne Parameter] (schon erledigt: `ProjectEntity`, `OpenProjectIntent`, `IsLiveIntent`)
-- [x] Intents geben Werte zurück. `ReturnsValue<Int>` (PR-Zahl, Fehlerzahl) und `[ProjectEntity]` machen Automationen möglich ("Wenn Fehler > 0, Licht rot"); heute nur ein … [Rest offen] (schon erledigt: Zahlen als Werte; keine Projektliste als Wert)
+- Intents geben Werte zurück. `ReturnsValue<Int>` (PR-Zahl, Fehlerzahl) und `[ProjectEntity]` machen Automationen möglich ("Wenn Fehler > 0, Licht rot"); heute nur ein … [Rest offen]
 - [x] Intent "Jetzt aktualisieren". Liest die Konten (`openAppWhenRun = false`, `requiresAuthentication`) und antwortet mit dem frischen Stand; heute immer "Stand vor X Std.". … (schon erledigt: `RefreshAndAskIntent`)
 - [x] Siri-Snippet statt nur Text. `ShowsSnippetView` mit den ersten drei Zeilen der Liste. (ios/App/Intents.swift) (schon erledigt: `SiriCard`)
 - [x] Spotlight: Status in der Beschreibung und `keywords`. [Rest offen] (erledigt: auch Repo, Domain und Branch sind Stichwörter)
@@ -2096,7 +2096,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `MetricKit`-Abonnent für Abstürze. Ohne Dritt-SDK und ohne Server: `MXMetricManager` liefert Absturz-/Hang-Berichte, die in den Einstellungen "Berichte teilen" kopierbar …
 - [x] Projekte ausblenden/anheften auf dem iPhone selbst. [Rest offen: fehlt, die Liste wächst mit jedem Test-Projekt] (schon erledigt: Anheften und Ausblenden)
 - [x] Liste: Sortierung wählbar. Feste Reihenfolge Attention (schon erledigt: `ListSort`)
-- [x] Filter "Nur Plattform / nur Auto-Deploy an". Suche trifft Namen/Repo; ein Filter-Menü neben dem Suchfeld fehlt. (ios/App/Views.swift) [Rest offen: fehlt] (schon erledigt: Suche versteht `platform:` und `is:auto`, mit Vorschlägen)
+- Filter "Nur Plattform / nur Auto-Deploy an". Suche trifft Namen/Repo; ein Filter-Menü neben dem Suchfeld fehlt. (ios/App/Views.swift) [Rest offen: fehlt]
 - [x] Welcome: "Token eingeben" führt in die Einstellungen ohne Fokus. (schon erledigt: Fokus im ersten Token-Feld)
 - [x] Vercel mit mehreren Teams: Auswahlmenü statt Freitextfeld. (schon erledigt: Team-Auswahl)
 - [x] Mehrere Konten gleichzeitig (zwei Vercel-Token). (schon erledigt: `Accounts`)
@@ -2140,7 +2140,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Views.swift + pbxproj:226 – `openKey`/`confirmDeployKey` liegen im geteilten Store; bei mehreren Stage-Manager-Fenstern springen alle Fenster auf dasselbe Projekt und …
 - [x] LiveDeploy.swift – `try? Activity.request` verschluckt Fehler. (schon erledigt)
 - [x] DeploySnapshot.swift + DeployWidget.swift – `filtered(...)` lässt `saving` unverändert: das gefilterte Widget zeigt bei "nur Vercel"/"nur Fehler" die Gesamt-Ersparnis … (erledigt: gefiltert ohne Gesamtzahlen)
-- [x] PhoneStore.swift – Es gibt genau einen Meldungsplatz. Bei "Alle deployen" überschreibt jedes Ergebnis das vorige; nur das letzte Projekt wird gemeldet. (schon erledigt: gemeinsamer Stand des Sammel-Deploys)
+- PhoneStore.swift – Es gibt genau einen Meldungsplatz. Bei "Alle deployen" überschreibt jedes Ergebnis das vorige; nur das letzte Projekt wird gemeldet.
 - [x] PhoneStore.swift – `LogMask.mask` (13 Regex × bis 2000 Zeilen) läuft synchron im `@MainActor`-`buildLog`. (erledigt: abseits des Hauptthreads)
 - PhoneStore.swift – `Background.readLast()`/`writeLast` (JSON aller Projekte, Datei, xattr) laufen bei jedem Laden synchron auf dem MainActor.
 - PhoneStore.swift – `writeSnapshot` (Encode, alte Datei lesen, atomar schreiben, xattr) auf dem Main Thread, auch in `simulate` (:808).

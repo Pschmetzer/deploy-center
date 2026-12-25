@@ -1919,6 +1919,16 @@ do {
     check(r?.count == 6 && Stub.seen.count == 5, "calls: 6 Render services, 2 paused, take 5 calls")
 }
 
+// Linked to Git but "create deployments" off: a push builds nothing, so auto-deploy is off.
+do {
+    Stub.reset()
+    Stub.routes["/v10/projects?limit=100"] = (200, [:], #"{"projects":[{"id":"prj_on","name":"a","link":{"type":"github"}},{"id":"prj_off","name":"b","link":{"type":"github"},"gitProviderOptions":{"createDeployments":"disabled"}}]}"#)
+    Stub.routes["/v6/deployments?limit=100&target=production"] = (200, [:], #"{"deployments":[]}"#)
+    let v = (try? await Vercel(token: "t", team: nil, session: Stub.session).projects().list) ?? []
+    check(v.first { $0.id == "prj_on" }?.autoDeploy == true && v.first { $0.id == "prj_off" }?.autoDeploy == false,
+          "Vercel: switched-off deployments are not auto-deploy")
+}
+
 // A monorepo project's folder, and Vercel Rolling Releases.
 Stub.reset()
 Stub.routes["/v10/projects?limit=100"] = (200, [:], #"{"projects":[{"id":"prj_1","name":"web","rootDirectory":"apps/web"},{"id":"prj_2","name":"top","rootDirectory":null}]}"#)

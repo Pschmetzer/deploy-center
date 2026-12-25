@@ -24,10 +24,13 @@ enum HistoryCache {
 
     private static func all() -> [String: Entry] {
         if let m = memory { return m }
+        let file = try? Data(contentsOf: url)
+        // There but not readable (a locked phone with strict protection): nothing is remembered, so nothing overwrites it.
+        if file == nil && FileManager.default.fileExists(atPath: url.path) { return [:] }
         decodeCount += 1
         let m: [String: Entry]
         let old = UserDefaults.standard.data(forKey: key)
-        if let d = (try? Data(contentsOf: url)) ?? old { m = (try? JSONDecoder().decode([String: Entry].self, from: d)) ?? [:] } else { m = [:] }
+        if let d = file ?? old { m = (try? JSONDecoder().decode([String: Entry].self, from: d)) ?? [:] } else { m = [:] }
         memory = m
         if old != nil { write(m) }
         return m
@@ -56,11 +59,14 @@ enum HistoryCache {
     static func save(_ r: [DeployRecord], for project: String) {
         lock.lock(); defer { lock.unlock() }
         var a = all()
-        a[project] = Entry(at: Date(), records: keepsTitles ? r : r.map { (d: DeployRecord) -> DeployRecord in var x = d; x.title = nil; return x })
+        guard memory != nil else { return }
+        a[project] =Entry(at: Date(), records: keepsTitles ? r : r.map { (d: DeployRecord) -> DeployRecord in var x = d; x.title = nil; return x })
         if a.count > limit { for k in a.sorted(by: { $0.value.at < $1.value.at }).prefix(a.count - limit).map(\.key) { a[k] = nil } }
         memory = a
         write(a)
     }
+    /// The next read comes from the file again (tests).
+    static func forget() { lock.lock(); defer { lock.unlock() }; memory = nil }
     static func load(_ project: String) -> [DeployRecord]? { lock.lock(); defer { lock.unlock() }; return all()[project]?.records }
     /// How many projects have a cached history, for "Data of this app".
     static var count: Int { lock.lock(); defer { lock.unlock() }; return all().count }
