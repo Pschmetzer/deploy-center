@@ -15,7 +15,7 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
-import { aiPrompt } from "./log";
+import { aiPrompt, firstErrorBlock } from "./log";
 import { Hidden, deployPreviewLines, followStep, plural, snoozeUntil, waitingSentence } from "./text";
 import {
   ChangedProject,
@@ -174,7 +174,7 @@ export async function copyBuildError(p: {
       aiPrompt({ name: p.name, platform: p.platform, repo: p.repo ?? null, state: p.state ?? null }, log),
     );
     toast.style = Toast.Style.Success;
-    toast.title = "Build error copied";
+    toast.title = firstErrorBlock(log).found ? "Build error copied" : "No error line found: last 40 lines copied";
     toast.message = "Ready to paste into Claude Code, Cursor or a chat";
   } catch (e) {
     toast.style = Toast.Style.Failure;
@@ -206,6 +206,7 @@ async function once(p: { name: string; platform: string }, action: () => Promise
 // After a start: look every 15 s (at most 15 minutes, while the command stays loaded) and say how the build ended.
 async function followBuild(p: { name: string; platform: string }, toast: Toast, onDone?: () => void) {
   let seen = false;
+  let missing = 0;
   for (let looks = 1; looks <= 60; looks++) {
     await new Promise((resolve) => setTimeout(resolve, 15_000));
     let now;
@@ -214,6 +215,10 @@ async function followBuild(p: { name: string; platform: string }, toast: Toast, 
     } catch {
       continue;
     }
+    // A platform that could not be read this once (a rate limit) leaves its projects out of the list:
+    // only four looks in a row without it end the watch.
+    missing = now ? 0 : missing + 1;
+    if (!now && missing < 4) continue;
     if (now?.building) seen = true;
     const step = followStep(now, seen, looks);
     if (step === "wait") continue;
@@ -268,7 +273,7 @@ export async function deployOne(
 }
 
 export function confirmAndDeploy(
-  p: { name: string; platform: string; headSha?: string | null; projectRef?: string },
+  p: { name: string; platform: string; headSha?: string | null; projectRef?: string; building?: boolean },
   detail: string,
   onDone?: () => void,
 ) {
@@ -284,12 +289,12 @@ export async function confirmAndDeployUnlisted(p: StatusProject, otherwise: stri
   );
   const row = rows.find((x) => x.name === p.name && x.changed === true);
   if (!row) return confirmAndDeploy(p, otherwise, onDone);
-  const hidden = { ...row, platform: p.platform, projectRef: p.projectRef };
+  const hidden = { ...row, platform: p.platform, projectRef: p.projectRef, building: p.building };
   return confirmAndDeploy(hidden, `Not in Waiting Deploys (ignored, snoozed or new since it was read). ${waitingSentence(hidden)}`, onDone);
 }
 
 async function askAndDeploy(
-  p: { name: string; platform: string; headSha?: string | null; projectRef?: string },
+  p: { name: string; platform: string; headSha?: string | null; projectRef?: string; building?: boolean },
   detail: string,
   onDone?: () => void,
 ) {
@@ -306,7 +311,7 @@ async function askAndDeploy(
     title: `Deploy ${p.name}?`,
     message:
       `${platformLabel(p.platform)} builds ${sha ? `commit ${sha}` : "the newest commit"} to production.` +
-      [detail, ...extra]
+      [p.building ? "A build is already running. Starting again costs a second build." : "", detail, ...extra]
         .filter(Boolean)
         .map((l) => `\n\n${l}`)
         .join(""),

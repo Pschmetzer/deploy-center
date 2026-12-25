@@ -19,6 +19,9 @@ while IFS= read -r line; do
   [[ "$until_day" > "$today" ]] || { echo "audit-allow.txt: the allowance for $id ended on $until_day. Update the dependency, or look at it again and set a new date." >&2; exit 1; }
 done < <(grep -v '^[[:space:]]*#' audit-allow.txt 2>/dev/null || true)
 report="$(npm audit --omit=dev --json 2>/dev/null || true)"
+# A registry that did not answer gives an error object or nothing: that is no clean bill of health.
+jq -es 'length == 1 and (.[0] | type == "object" and (has("vulnerabilities") or has("metadata")))' >/dev/null 2>&1 <<<"$report" \
+  || { echo "npm audit did not run (no report from the registry); nothing was checked." >&2; exit 1; }
 bad="$(jq -r --arg allow "$allow" '
   ($allow | split("\n") | map(select(. != ""))) as $ok
   | [ .vulnerabilities // {} | to_entries[] | .value

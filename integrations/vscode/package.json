@@ -555,13 +555,35 @@
           "${workspaceFolder}"
         ],
         "pattern": {
-          "regexp": "^.*?((?:[\\w@.-]+/)*[\\w@.-]+\\.(?:ts|tsx|js|jsx|mjs|cjs|vue|svelte|astro|css|scss|py|go|rs|rb|php|java|kt))[:(](\\d+)[:,](\\d+)\\)?:?\\s*(?:-\\s*)?(?:(error|warning)\\b[^:]*:\\s*)?(.*)$",
+          "regexp": "^.*?((?=[\\w@.$/-])(?:[\\w@.$\\[\\]()-]+/)*[\\w@.$\\[\\]()-]+\\.(?:ts|tsx|js|jsx|mjs|cjs|vue|svelte|astro|css|scss|py|go|rs|rb|php|java|kt))[:(](\\d+)[:,](\\d+)(?!\\d)\\)?:?\\s*(?:-\\s*)?(?:(error|warning)\\b[^:]*:\\s*)?([^\\s)].*)$",
           "file": 1,
           "line": 2,
           "column": 3,
           "severity": 4,
           "message": 5
         }
+      },
+      {
+        "name": "deploys-build-lines",
+        "owner": "deploys",
+        "source": "build",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ],
+        "pattern": [
+          {
+            "regexp": "^.*?((?=[\\w@.$/-])(?:[\\w@.$\\[\\]()-]+/)*[\\w@.$\\[\\]()-]+\\.(?:ts|tsx|js|jsx|mjs|cjs|vue|svelte|astro|css|scss|py|go|rs|rb|php|java|kt))[:(](\\d+)[:,](\\d+)\\)?:?\\s*$",
+            "file": 1,
+            "line": 2,
+            "column": 3
+          },
+          {
+            "regexp": "^\\s*(?:(?:Type |Syntax )?([Ee]rror|[Ww]arning)\\b[^:]*:\\s*)?(\\S.*)$",
+            "severity": 1,
+            "message": 2
+          }
+        ]
       }
     ]
   },

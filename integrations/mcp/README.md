@@ -158,6 +158,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | One pull request's way: opened, merged, live on each project, with the waits between. `pr` is `owner/name#42` or `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build minutes and cost behind each pull request, the dearest first, from the journal. |
 | `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Is a commit or pull request (`#42`) live yet, on which projects and since when. |
+| `deploys_verify(project, path?)` | `deploys verify <p> --no-rollback --tries 3 --watch-timeout 60s` | Is the live site healthy after a deploy. It never rolls back. |
 | `deploys_wait(project, timeout_minutes?)` | `deploys watch <project> --json` | Follows the newest deploy until it is live, failed or cancelled and answers once (at most 30 minutes). Starts nothing. |
 | `deploys_follow(since_minutes?, timeout_minutes?)` | `deploys follow --json` | Follows every deploy started in the last minutes (default 15) until each is live or failed and answers once with the counts. Starts nothing. |
 | `deploys_health_paths(project?)` | `deploys health-paths --json` | Which health endpoints (/health, /healthz, /api/health …) each production site answers, and the address to check after a deploy. Read-only. |

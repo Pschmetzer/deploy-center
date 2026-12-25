@@ -51,7 +51,7 @@ test("pendingRows: most commits first, unknown last; details are plain text", ()
   assert.deepEqual(rows.map((r) => r.project.name), ["b", "a", "c"]);
   assert.equal(pendingLabel(rows[0]), "5 commits");
   assert.equal(pendingLabel(rows[2]), "commits waiting (count unknown)");
-  assert.deepEqual(pendingDetails(rows[1]), ["abcdef1 Fix [31m login", "1 pull request waiting", "waiting for 3 d", "vercel · me/a"]);
+  assert.deepEqual(pendingDetails(rows[1]), ["abcdef1 Fix [31m login", "1 pull request waiting", "waiting for 3 d", "Vercel · me/a"]);
   assert.equal(pendingSummary(rows), "7+ commits in 3 projects");
   assert.equal(pendingSummary(rows.slice(0, 1)), "5 commits in 1 project");
   assert.equal(pendingSummary([]), "");
@@ -76,7 +76,8 @@ test("rollbackPreview: skips previews, failures and a redeploy of the same commi
   assert.equal(p.target.commit, "aaaa111");
   const t = rollbackPreviewText("web", p);
   assert.equal(t.message, "Rolling back web would put aaaa111 live again.");
-  assert.match(t.detail, /Live now: cccc333 · 2026-11-18 14:05 UTC · cli\nWould go back to: aaaa111/);
+  // The history says UTC; shown in local time.
+  assert.ok(t.detail.includes(`Live now: cccc333 · ${localTime(Date.parse("2026-11-18T14:05:00Z"))} · cli\nWould go back to: aaaa111`), t.detail);
   assert.match(t.detail, /Nothing was changed\.$/);
 });
 
@@ -95,7 +96,7 @@ test("rollbackPreview: Render rows (no target, trigger instead of source); nothi
 test("parseOutages: only the open ones, a text that is not the answer is refused", () => {
   const out = JSON.stringify({ projects: [{ name: "api", open: 1, openSince: "2026-11-19T08:00:00Z" }, { name: "web", open: 0, openSince: null }] });
   const list = parseOutages(out);
-  assert.deepEqual(list, [{ name: "api", since: "2026-11-19T08:00:00Z" }]);
+  assert.deepEqual(list, [{ name: "api", platform: "", since: "2026-11-19T08:00:00Z" }]);
   assert.equal(outageStatusText(list), "$(error) 1 open outage");
   assert.equal(outageStatusText([]), null);
   assert.match(outageTooltip(list ?? []), /api · 2026-11-19 \d\d:00/);
@@ -106,6 +107,7 @@ test("deployPreviewLines: nothing for no preview; an unknown risk is left out", 
   assert.deepEqual(deployPreviewLines(null), []);
   const base = { verdict: "ok", risk: { level: "unknown", reasons: [] }, freeze: { denied: false, reason: null }, rule: null, budget: null, checklist: [] };
   assert.deepEqual(deployPreviewLines(base), []);
+  assert.deepEqual(deployPreviewLines({ ...base, verdict: "unknown", blockers: ["waiting commits not readable"] }), ["Risk not checked: waiting commits not readable"]);
   assert.deepEqual(deployPreviewLines({ ...base, risk: { level: "green", reasons: [] }, rule: { name: "r", action: "deploy" } }), ["Risk: low"]);
   assert.deepEqual(deployPreviewLines({ ...base, freeze: { denied: true, reason: null } }), ["The deploy window is closed (closed time): the start will be refused."]);
 });

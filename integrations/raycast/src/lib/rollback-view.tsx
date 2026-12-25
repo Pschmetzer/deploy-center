@@ -21,9 +21,11 @@ export function Preview(props: { name: string; platform: string; projectRef: str
     dry.revalidate();
   };
 
+  // Until both answers are in there is no target to name: nothing to roll back to is offered before that.
+  const reading = hist.isLoading || dry.isLoading;
   const actions = (
     <ActionPanel>
-      {caps?.rollback ? (
+      {caps?.rollback && !reading ? (
         <Action
           title="Roll Back Production…"
           icon={{ source: Icon.ArrowCounterClockwise, tintColor: Color.Red }}
@@ -53,8 +55,10 @@ export function Preview(props: { name: string; platform: string; projectRef: str
   );
 
   return (
-    <List isLoading={hist.isLoading || dry.isLoading} navigationTitle={`Rollback preview: ${props.name}`}>
-      {hist.error && !named ? (
+    <List isLoading={reading} navigationTitle={`Rollback preview: ${props.name}`}>
+      {reading ? (
+        <List.EmptyView icon={{ source: Icon.Tray }} title="Reading …" actions={actions} />
+      ) : hist.error && !named ? (
         <ErrorView error={hist.error} onRetry={refresh} />
       ) : (
         <>

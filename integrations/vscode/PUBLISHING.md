@@ -19,7 +19,8 @@ no workflow for it, and the steps below are done by hand by a maintainer.
    `npm run package` runs `vsce package`, which runs `vscode:prepublish` first (type check and a
    minified bundle). The result is `deploy-center-<version>.vsix`.
 3. Look inside: `npx vsce ls` should list only `package.json`, `README.md`, `CHANGELOG.md`,
-   `LICENSE`, `media/icon.png` and `dist/extension.js`.
+   `LICENSE`, `media/icon.png`, `media/walkthrough/`, `l10n/`, `package.nls.json`,
+   `package.nls.de.json` and `dist/extension.js` (the list in `.vscodeignore`).
 4. Install the `.vsix` in VS Code and in Cursor (**Extensions: Install from VSIX…**) and check the
    status bar, the tree, a deploy (on a test project), a failed log and "Copy for AI".
 5. Check the repo stays clean: `scripts/check-public.sh` (no real project names or IDs in the

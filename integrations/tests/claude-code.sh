@@ -117,7 +117,7 @@ if grep -hE '^allowed-tools:' "$plug"/skills/*/SKILL.md | grep -qiE 'deploy-chan
 else ok "skills: no deploy command is pre-approved"; fi
 # Pre-approved is only what reads (`freeze *` or `providers *` would let `freeze clear` or `providers disable` run
 # unasked). The one exception: `state`, where Claude notes what it learned into the project's memory.
-reads=" changed_* ci_* control_list_* costs_* diff_* doctor_* explain_* flaky_* forecast_* freeze_status_* history_* logs_* notes_* oncall oncall_now_* outages_* plan_* providers_--json recurring_* repo-check_* report_* risk_* secrets_* shipped_* site-check_* slowbuilds_* state_* status_* window_* "
+reads=" changed_* checklist_*_--json ci_* control_list_* costs_* diff_* doctor_* explain_* flaky_* forecast_* freeze_status_* history_* logs_* notes_* oncall oncall_now_* outages_* plan_* providers_--json recurring_* repo-check_* report_* risk_* secrets_* shipped_* site-check_* slowbuilds_* state_* status_* window_* "
 extra=""
 while IFS= read -r c; do
   case "$reads" in *" ${c// /_} "*) ;; *) extra="$extra [$c]" ;; esac
