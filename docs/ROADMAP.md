@@ -1596,7 +1596,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskgitshare.sh — Die Sperre gilt nicht während des Repack, ein paralleler Lauf kann starten (Status: PR) [dc-task:0964023024]
 - [x] lib/diskgitshare.sh — gc im Geber-Repo kann geliehene Objekte entfernen (Verdacht) (Status: PR) [dc-task:2508114593]
 - [x] lib/diskgitshare.sh — freedKB kann negativ werden (schon behoben: disk_gitshare_main setzt einen negativen Wert auf 0) [dc-task:2691925798]
-- lib/disklarge.sh — Große Dateien und Apps lassen sich aus der CLI nicht entsorgen
+- [x] lib/disklarge.sh — Große Dateien und Apps lassen sich aus der CLI nicht entsorgen (schon behoben: `disk large trash` und `disk apps trash`; tests/disk-trash-tests.sh) [dc-task:0228157672]
 - lib/stranded.sh — Nur HEAD wird betrachtet; Stashes und andere Branches mit ungepushten Commits fehlen
 - lib/stranded.sh — Repos ohne Remote verbergen ungepushte Commits
 - lib/stranded.sh — Repos werden nacheinander gescannt
