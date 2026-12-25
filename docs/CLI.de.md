@@ -1102,6 +1102,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_HOOK_STORE` | `keychain` oder `file`: wo Deploy-Hook-URLs aufbewahrt werden (Standard: Schlüsselbund auf einem Mac) |
 | `DEPLOYS_GITLAB_TIMEOUT` | Sekunden, die ein `glab`-Aufruf dauern darf, bevor neu gefragt wird (Standard 60) |
 | `DEPLOYS_GITLAB_CURL` | `1` benutzt curl für GitLab, auch wenn `glab` installiert ist |
+| `DEPLOYS_GITLAB_CACHE_SECS` | Sekunden, die GitLab-Vergleiche und Listen offener MRs gemerkt werden (Standard 300; `0` fragt jedes Mal) |
 | `DEPLOYS_VERCEL_NO_KEYCHAIN` | jeder Wert: das Vercel-Token des Schlüsselbunds kommt nicht in die Umgebung der CLI |
 | `DEPLOYS_VERCEL_ANY_SHA` | `1` lässt `vercel deploy --sha` einen Commit nehmen, der nicht auf dem Branch des Projekts liegt |
 | `DEPLOYS_CHANGELOG_URL` | wo der Extra `whatsnew` den Changelog liest, wenn neben `deploys` keine CHANGELOG.md liegt (Standard: die des Tags dieser Version auf GitHub) |
