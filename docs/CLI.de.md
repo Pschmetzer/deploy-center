@@ -215,7 +215,7 @@ deploys settings export [--out <file>] | import <file> [--yes] | list   # die Ei
 deploys settings backup [--keep 14] [--dir <folder>]   # der Export als datierte Datei in config/backups (0600), nur wenn sich etwas geändert hat; die ältesten über --keep gehen. `settings backups [--json]` listet sie, `settings import <datei>` holt eine zurück, `settings backup schedule on [03:30]|off` einmal am Tag
 deploys settings diff <file> [--json]   # Feld für Feld, was ein Import eines Exports oder einer Sicherung hier ändern würde: ~ geändert, + kommt, - geht (ein Import ersetzt eine ganze Datei); Dateien, die der Export nicht hat, bleiben
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # die letzten --days Tage gegen dieselbe Zahl davor: Deploys, Fehlerquote, typische Erholung, offene Fehler (aus dem Journal; nur lesend)
-deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30 | --since <date>] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # Journal und Vercel-Kosten mit festem Schema (unten); ndjson: eine Journalzeile je Zeile; --platform und --result behalten nur diese Journalzeilen; Geheimnisse in den Details maskiert, Dateien 0600
+deploys export [--format csv|json|ndjson|atom] [--what journal|costs|all] [--days 30 | --since <date>] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # Journal und Vercel-Kosten mit festem Schema (unten); ndjson: eine Journalzeile je Zeile; --platform und --result behalten nur diese Journalzeilen; Geheimnisse in den Details maskiert, Dateien 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # Speicherplatz in alten Git-Worktrees freigeben: ignorierte Build-Ausgaben, mit --worktrees gemergte Worktrees ohne Änderungen, mit --docker Dockers alter Build-Cache und hängende Images (ohne --yes nur ein Bericht)
 deploys startup [--json]                            # Launch-Agents und -Daemons: was von selbst startet
 deploys startup off|on <label> [--yes] [--force]    # launchctl disable und zurück; Daemons: zeigt den sudo-Befehl
@@ -384,6 +384,10 @@ deploys open my-project --repo   # das Repository, aus dem es deployt (GitHub od
 deploys ignore my-project   # aus changed / deploy-changed herauslassen
 deploys snooze my-project 2d   # für 30m, 6h, 2d (höchstens 30 Tage) aus changed / deploy-changed herauslassen; kommt allein zurück (--undo, --list, --json)
 deploys snooze my-project --until 2026-12-14T07:30   # dasselbe bis zu einer festen Ortszeit (nur ein Tag: 00:00)
+deploys changed --watch [--every 5m]     # schaut immer wieder und meldet, wenn ein Projekt neue Commits bekommt, die nicht live sind; startet nichts
+deploys diff my-project --files          # nur die Namen der geänderten Dateien (GitHub); --stat mit hinzugefügten und entfernten Zeilen, --only risky Konfiguration, CI und Migrationen
+deploys gh-token [--warn 14] [--json]    # wann das verwendete GitHub-Token endet und welche seiner Rechte Deploy Center nicht braucht; Exit 1, wenn es bald endet
+deploys timers [--json]                  # Linux: die geplanten Jobs, die als systemd-Timer laufen, und wann jeder als Nächstes läuft. `DEPLOYS_SYSTEMD=1 deploys schedule daily 09:00` installiert einen, statt eine Cron-Zeile zu zeigen
 deploys list   # jedes Projekt bei jedem eingeschalteten Anbieter
 ```
 `login-items` listet die Launch-Agents und -Daemons, die Agents in Apps und die Anmeldeobjekte der Apps, mit Speicher und CPU, solange sie laufen. `off` führt `launchctl disable` und `bootout` für deinen Benutzer aus und merkt sich den Eintrag in `login-items.json`; `on` macht es rückgängig. Systemdaemons und Anmeldeobjekte von Apps schaltet man in Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen. Apples eigene Jobs bleiben außen vor, und `sudo` wird nie benutzt.
@@ -1087,6 +1091,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_LIB` | `1`: `source deploys` lädt nur die Funktionen und führt nichts aus (so arbeiten `providers/hook.sh` und die Tests) |
 | `DEPLOYS_TARGET` | für `hooks.d`-Skripte gesetzt: `production` oder `preview` |
 | `DEPLOYS_HOOK_TIMEOUT` | Sekunden, die ein `hooks.d`-Skript laufen darf (Standard 300; `0` kein Limit; siehe „Hooks“ unten) |
+| `DEPLOYS_SYSTEMD` | `1`: unter Linux werden die geplanten Jobs zu systemd-Timern des Benutzers (nur beim ersten nötig) |
 | `DEPLOYS_STATE_AUTO` | `off`: ein Deploy aus dem Terminal und ein gemergter Autofix-Pull-Request fügen dem Projektgedächtnis keine Zeile hinzu (`deploys state`, [STATE.md](STATE.md)) |
 | `DEPLOYS_ACCOUNTS_HINT` | `off`: das Claude-Code-Plugin gibt einer Sitzung zu Beginn keine Kontenliste mit (wie die Plugin-Option `accounts_hint`) |
 | `DEPLOYS_STATE_HINT` | `off`: das Claude-Code-Plugin gibt einer Sitzung zu Beginn kein Projektgedächtnis mit (wie die Plugin-Option `state_hint`) |

@@ -1760,7 +1760,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Argo CD / Flux (Kubernetes-GitOps): `argocd app list/get/sync`, `automated`-Sync-Policy ist der Auto-Deploy-Schalter (`syncPolicy.automated` entfernen), `rollback` auf …
 - Vercel über die REST-API mit `VERCEL_TOKEN` statt der `vercel`-CLI: providers/vercel.sh braucht Node und startet je Aufruf einen Node-Prozess (1 s, deploys Kommentar) …
 - providers/amplify.sh: Nur eine Region (`AWS_REGION`).
-- `schedule` auf Linux: Ohne launchd druckt `job_on` nur eine Cron-Zeile (deploys) und installiert nichts; ein `systemd --user`-Timer (`deploys-daily.timer` …
+- [x] `schedule` auf Linux: Ohne launchd druckt `job_on` nur eine Cron-Zeile (deploys) und installiert nichts; ein `systemd --user`-Timer (`deploys-daily.timer` … (`DEPLOYS_SYSTEMD=1`, `deploys timers`)
 - [x] `ignore` ohne Grund und ohne Ablauf (deploys): `ignore <p> --for 7d "Grund"`/`--until 2026-12-24` und `ignore --list` mit Datum, Grund, Rest; heute bleibt ein Projekt … (geprüft: schon gelöst mit `deploys snooze <p> 7d` oder `--until`; ein Grund steht in `deploys note`)
 - [x] `deploys deploy` mit Verzögerung: `--at 18:00`/`--in 2h` und `--wait-for-window` (nur `deploy-changed` hat es, deploys). (`deploys deploy-at <p> 18:00` oder `+2h`; auf das Fenster wartet `deploy-changed --only <p> --wait-for-window 3h`)
 - [x] deploys `changed` (Tabelle): Nur PLATFORM, PROJECT, WAITING, PRS, NEWEST COMMIT, obwohl Alter (`oldestPendingAt`), Risiko (`risk.level`) und `openPRs` im JSON sind. [Rest offen]
@@ -1803,8 +1803,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt …
 - `deploys alias add api vercel:my-long-api-name` für kurze eigene Namen (0 Treffer für "deploys alias"), nützlich mit Completion. (bewusst offen: ein zweiter Name könnte Sperren, Limits und Rückfragen, die am Namen hängen, umgehen)
 - [x] `deploys prompt` (Starship/PS1): eine Zeile, aus dem Cache, ohne Netz (`starship` 1 Treffer, kein Befehl).
-- `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh).
-- Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions").
+- `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh). (bewusst offen: das CLI ist bash und läuft unter macOS und Linux; `completion install` gibt es für zsh, bash und fish)
+- [x] Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions"). (zsh und fish)
 - [x] `zsh -n`, `bash -n` auf der Completion-Ausgabe läuft (geprüft: beide gültig); `fish --no-execute` fehlt in den Tests (fish nicht installiert, Test mit `command -v fish` …
 - `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel.
 - `providers/koyeb.sh`: Alle `caps` sind `false`.
@@ -1823,7 +1823,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer).
 - `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie …
 - `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks
-- RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook.
+- [x] RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook.
 - `watch --notify` (#429 nennt es) und zusätzlich `terminal-notifier`/`notify-send`/`ntfy` als automatische Auswahl (terminal-notifier 0 Treffer, ntfy 2).
 - `deploys bundle-size`-Vergleich im `risk` (Größe des `.next`/`dist` zwischen den Deploys; 0 Treffer "bundle size").
 - GitHub Deployments API: Beim Start `POST /repos/{repo}/deployments` und `statuses` setzen, damit PRs den Stand zeigen (1 Treffer; `commit status` 0 in IDEEN).
@@ -1831,10 +1831,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Canary/gestaffelt: Anbieter mit Prozent-Traffic (Vercel Rolling Releases) über `deploy --rollout 10,50,100 --every 10m` (canary 2 Treffer, kein Befehl).
 - `deploys redeploy <p>` (gleicher Commit noch einmal, ohne neuen Push; `redeploy` 6 Treffer, aber nur Teil von `rollback`).
 - `deploys promote <p> [<id>]` (Vorschau-Deploy nach Production befördern, Vercel `promote`, Netlify "publish deploy"); `promote` 6 Treffer als Idee, kein Befehl.
-- Token-Ablauf auslesen: GitHub liefert `github-authentication-token-expiration` im Header; `creds` kann so das Datum zeigen (`expiration` 3 Treffer, `creds` kennt nur das …
-- Berechtigungen (Scopes) des Schlüssels prüfen: `creds --scopes` fragt `GET /v2/tokens` bei Vercel, `X-OAuth-Scopes` bei GitHub und warnt bei zu weiten Rechten (scope 9 …
-- `deploys changed --since <duration>` und `--watch` (Dauerlauf mit Benachrichtigung bei neuen Änderungen); `status --watch` zeigt nur Builds.
-- `deploys diff <p> --stat|--files` (die Dateien des Vergleichs; `risk` nutzt sie intern, `RISK_DEF`), mit `--only risky`.
+- [x] Token-Ablauf auslesen: GitHub liefert `github-authentication-token-expiration` im Header; `creds` kann so das Datum zeigen (`expiration` 3 Treffer, `creds` kennt nur das … (`deploys gh-token`, `doctor --text`)
+- [x] Berechtigungen (Scopes) des Schlüssels prüfen: `creds --scopes` fragt `GET /v2/tokens` bei Vercel, `X-OAuth-Scopes` bei GitHub und warnt bei zu weiten Rechten (scope 9 … (für GitHub: `deploys gh-token`; für Vercel braucht es ein echtes Konto)
+- [x] `deploys changed --since <duration>` und `--watch` (Dauerlauf mit Benachrichtigung bei neuen Änderungen); `status --watch` zeigt nur Builds.
+- [x] `deploys diff <p> --stat|--files` (die Dateien des Vergleichs; `risk` nutzt sie intern, `RISK_DEF`), mit `--only risky`.
 - `deploys who <p>`: wer hat den letzten Deploy gestartet (Journal `cli`/`app`, Anbieter-`creator`); "Wer hat" 0 Treffer.
 - [x] `deploys explain <p>` (MCP hat `deploys_explain`; im CLI nur `ai explain`, benötigt Schlüssel): lokale Regel-Erklärung ("warum ist `changed` gelb") ohne Modell. (geprüft: schon gelöst, `explain`, `why`, `changed --why`)
 - Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä.
@@ -1903,7 +1903,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Google Cloud Build/Cloud Run. Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro …
 - Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit.
 - Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse]
-- Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) [Rest offen]
+- [x] Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) (jeder Job von `job_on`, mit `DEPLOYS_SYSTEMD=1`)
 - [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. (geprüft: schon gelöst)
 - Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen.
 - [x] providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn …

@@ -772,6 +772,9 @@ set for hooks.d scripts: production or preview
 .B DEPLOYS_HOOK_TIMEOUT
 seconds one hooks.d script may run (default 300; 0 no limit; see "Hooks" below)
 .TP
+.B DEPLOYS_SYSTEMD
+1: on Linux the scheduled jobs become systemd user timers (needed only for the first one)
+.TP
 .B DEPLOYS_STATE_AUTO
 off: a deploy from the terminal and a merged autofix PR add no line to the project's memory (deploys state, STATE.md)
 .TP

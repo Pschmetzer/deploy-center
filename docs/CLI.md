@@ -216,7 +216,7 @@ deploys settings export [--out <file>] | import <file> [--yes] | list   # this M
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30]|off` once a day
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # the last --days days against the same number before: deploys, failure rate, typical recovery, open failures (from the journal; reads only)
-deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30 | --since <date>] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); ndjson: one journal row per line; --platform and --result keep only those journal rows; secrets in details masked, files 0600
+deploys export [--format csv|json|ndjson|atom] [--what journal|costs|all] [--days 30 | --since <date>] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); ndjson: one journal row per line; --platform and --result keep only those journal rows; secrets in details masked, files 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
 deploys startup [--json]                            # launch agents and daemons: what starts by itself
 deploys startup off|on <label> [--yes] [--force]    # launchctl disable and back; daemons: shows the sudo command
@@ -404,6 +404,10 @@ deploys open my-project --repo          # the repository it deploys from (GitHub
 deploys ignore my-project               # leave it out of changed / deploy-changed
 deploys snooze my-project 2d            # leave it out of changed / deploy-changed for 30m, 6h, 2d (at most 30 days); back by itself (--undo, --list, --json)
 deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed local time (a day alone: 00:00)
+deploys changed --watch [--every 5m]     # looks again and again and notifies when a project gets new commits that are not live; starts nothing
+deploys diff my-project --files          # only the names of the changed files (GitHub); --stat with added and removed lines, --only risky config, CI and migrations
+deploys gh-token [--warn 14] [--json]    # when the GitHub token in use ends, and which of its rights Deploy Center does not need; exit 1 when it ends soon
+deploys timers [--json]                  # Linux: the scheduled jobs that run as systemd timers, and when each runs next. `DEPLOYS_SYSTEMD=1 deploys schedule daily 09:00` installs one instead of printing a cron line
 deploys list                            # every project on every provider that is on
 ```
 `login-items` lists the launch agents and daemons, the agents inside apps and the app login items, with memory and CPU while they run. `off` runs `launchctl disable` and `bootout` for your user and remembers the entry in `login-items.json`; `on` undoes it. System daemons and app login items are switched in System Settings → General → Login Items & Extensions. Apple's own jobs are left out, and `sudo` is never used.
@@ -1125,6 +1129,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_LIB` | `1`: `source deploys` only loads the functions and runs nothing (what `providers/hook.sh` and the tests do) |
 | `DEPLOYS_TARGET` | set for `hooks.d` scripts: `production` or `preview` |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |
+| `DEPLOYS_SYSTEMD` | `1`: on Linux the scheduled jobs become systemd user timers (needed only for the first one) |
 | `DEPLOYS_STATE_AUTO` | `off`: a deploy from the terminal and a merged autofix PR add no line to the project's memory (`deploys state`, [STATE.md](STATE.md)) |
 | `DEPLOYS_ACCOUNTS_HINT` | `off`: the Claude Code plugin hands no account list to a session at its start (as the plugin option `accounts_hint`) |
 | `DEPLOYS_STATE_HINT` | `off`: the Claude Code plugin hands no project memory to a session at its start (as the plugin option `state_hint`) |
