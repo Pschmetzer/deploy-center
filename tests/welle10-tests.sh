@@ -62,6 +62,7 @@ docs_only() { jq -c "$RISK_DEF"' risk | .docsOnly' <<<"$1"; }
 expect "risk: Markdown and docs/ are docs only" "$(docs_only '{"files":[{"filename":"README.md"},{"filename":"docs/a.png"}]}')" "true"
 expect "risk: one code file is not docs only" "$(docs_only '{"files":[{"filename":"README.md"},{"filename":"src/a.js"}]}')" "false"
 expect "risk: a file renamed into docs/ is not docs only" "$(docs_only '{"files":[{"filename":"docs/a.md","previous_filename":"src/a.js"}]}')" "false"
+expect "risk: the same on GitLab, whose comparison names both paths" "$(jq -c "$RISK_DEF$GITLAB_JQ"' glfiles | risk | .docsOnly' <<<'{"diffs":[{"old_path":"src/a.js","new_path":"docs/a.md"}]}')" "false"
 expect "risk: nothing changed is not docs only" "$(docs_only '{"files":[]}')" "false"
 expect "risk: 20 files is not partial" "$(echo '{"files":[{"filename":"a"}]}' | jq -c "$RISK_DEF"' risk | .partial')" "false"
 cmp300="$(jq -nc '{files:[range(0;300) | {filename:"f\(.).txt", additions:1, deletions:0, patch:"@@ -0,0 +1 @@\n+hello"}]}')"
