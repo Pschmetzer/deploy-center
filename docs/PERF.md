@@ -207,7 +207,7 @@ worktrees without changes, Docker's build cache older than 3 days, dangling imag
 Xcode's test devices in `~/Library/Developer/XCTestDevices` (`xcrun simctl --set testing delete all`, not while Xcode
 or xcodebuild runs), entries in your own `$TMPDIR` older than 3 days that no running process has open (`lsof`; never
 `com.apple.*`), Deploy Center's own leftovers and Node's compile cache, and finished Claude worktrees (pull request
-merged, no changes). Run by hand it also takes `node_modules` and build output of projects unchanged for 14 days
+merged, no changes). Run by hand it also takes `node_modules` and build output (also Rust `target` and SwiftPM `.build`) of projects unchanged for 14 days
 (`DEPLOYS_DEPS_DAYS`), Claude worktrees and `scratchDirs` folders unused for the transcript days, and Claude Code
 transcripts older than that (`disk transcript-days`, else `cleanupPeriodDays` in `~/.claude/settings.json`, else 30, Claude Code's default; an invalid value deletes none),
 packed into `disk/backup/transcripts` for 7 days. It never touches the Trash, Docker volumes or containers, the Claude
