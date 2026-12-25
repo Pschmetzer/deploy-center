@@ -134,6 +134,11 @@ Das Versprechen von `<p>_call` bleibt gleich: Coolify und DigitalOcean geben 1 z
 stderr (ohne `Error:`), Cloudflare beendet den Befehl. `tests/fixtures/http/stub.sh` gibt den
 Provider-Tests ein `http_call` (das echte, wenn `lib/http.sh` da ist).
 
+Eine Liste in Seiten liest `http_paginate <page|link|cursor> <Pfad> <Aufruf…>` (`lib/http.sh`): Es führt für jede Seite
+`<Aufruf…> GET <Pfad>` aus und gibt ein Array aus. Es bricht ab, wenn sich der Zeiger nicht bewegt, bei mehr als
+100 Seiten und wenn eine Antwort keine Liste ist; im Modus `link` folgt es nie einer Adresse auf einem anderen Host.
+Die Einstellungen stehen im Kommentar über der Funktion; `deno_projects` ist ein Beispiel.
+
 ### Fähigkeiten und Ratenlimits
 
 Eine Fähigkeit, die `_meta.caps` als `false` meldet, muss in `die "<host> cannot <thing>"` enden, **ohne
