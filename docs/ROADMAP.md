@@ -1580,7 +1580,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskcopies.sh — Derselbe Namensvergleich für Tags (schon da: repo-copies nutzt dasselbe `disk_tags_on_remote`) [dc-task:2084821791]
 - [x] lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren (schon da: `disk_bundle_own` nimmt jeden Ref außer refs/remotes mit eigenen Commits; Test „bundle: reflog commit and note“) [dc-task:2335179298]
 - [x] lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner (schon da: `disk_bundle_own` legt Reflog-Commits ins Bundle; Test „bundle: reflog commit and note“) [dc-task:0315702663]
-- lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt
+- [x] lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt (schon da: `deploys disk backups` listet sie mit Größe und Alter, `disk backups trash <name> --yes` legt sie in den Papierkorb; tests/disk-trash-tests.sh) [dc-task:3711780063]
 - lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/`
 - lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
 - lib/diskdedupe.sh — Gleiches beim Deduplizieren
