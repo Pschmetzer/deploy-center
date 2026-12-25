@@ -100,10 +100,14 @@ bitbucket_commit() {  # bitbucket_commit <repo> <branch or sha>
 BITBUCKET_JQ_FILES='def bbfiles: {files:[.values[]? | {filename:(.new.path // .old.path), additions:(.lines_added // 0), deletions:(.lines_removed // 0)}]};'
 # jq, after GITLAB_JQ: the author's name of a commit ("Name <mail>" when no account is linked),
 # and the pull request a merge commit names.
-BITBUCKET_JQ='def bbname: (.author.user.display_name // ((.author.raw // "") | sub(" *<[^>]*>$"; ""))) | if . == "" then null else . end;
+# (read from a here-document: a quoted string with quotes in it, exported, is what shellcheck warns about)
+IFS= read -r -d '' BITBUCKET_JQ <<'JQ' || true
+def bbname: (.author.user.display_name // ((.author.raw // "") | sub(" *<[^>]*>$"; ""))) | if . == "" then null else . end;
   def bbbot: {author_name:bbname, author_email:((.author.raw // "") | (capture("<(?<m>[^>]*)>").m) // ""), bot:(.author.user.type == "app_user")} | glbot;
   def bbpr: (.message // "" | capture("\\(pull request #(?<n>[0-9]+)\\)") | .n | tonumber) // null;
-  def bbat: (.date // null) | gldate;'"$BITBUCKET_JQ_FILES"
+  def bbat: (.date // null) | gldate;
+JQ
+BITBUCKET_JQ="$BITBUCKET_JQ$BITBUCKET_JQ_FILES"
 
 bitbucket_head_of() {
   local repo="$1" ref="$2" out="$3" f ans
