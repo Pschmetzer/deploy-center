@@ -1,2 +1,3 @@
 - Website: new guide (English and German) on `deploys dispatch`, handing your backlog to Claude Code sessions.
 - Website: the "Mac hangs" guide shows `deploys cloud-fit` and `cloud-move`.
+- Netlify and Cloudflare menu paths in the guides, provider docs and the shutdown script generator match the current dashboards.

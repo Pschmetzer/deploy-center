@@ -167,4 +167,4 @@ surge.sh-Adresse), damit `deploys open` und die Site-Prüfung wissen, wo er wohn
 
 ### Netlify, Dokploy, Amplify und andere
 
-Das Muster ist dasselbe: Hook-URL kopieren, dann `pbpaste | deploys hook add <name> - --repo … --site …`. Die Build-Hooks von Netlify stehen unter Site configuration, dann Build & deploy, dann **Build hooks**. Netlify hört mit **Stop builds** unter Build settings auf, bei Push zu bauen.
+Das Muster ist dasselbe: Hook-URL kopieren, dann `pbpaste | deploys hook add <name> - --repo … --site …`. Die Build-Hooks von Netlify stehen unter Project configuration, dann Developer settings, dann Continuous deployment, dann **Build hooks**. Netlify hört mit **Stop builds** unter Build settings auf, bei Push zu bauen.

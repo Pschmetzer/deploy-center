@@ -11,16 +11,16 @@
   <url><loc>https://deploycenter.app/guides/vercel-ignored-build-step/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/render-auto-deploy-off/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/render-auto-deploy-abschalten/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/netlify-stop-builds/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/netlify-builds-stoppen/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/netlify-stop-builds/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/netlify-builds-stoppen/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/reduce-vercel-costs/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/auto-fix-failed-vercel-builds-with-claude/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/deploy-hooks/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-hooks/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/vercel-build-minutes-and-build-queue/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-to-vercel-from-github-actions/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/skip-vercel-previews-for-bots-and-agents/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/ignored-build-step-or-auto-deploy-off/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/cloudflare-pages-stop-builds/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/cloudflare-pages-stop-builds/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/aws-amplify-disable-auto-build/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/digitalocean-app-platform-deploy-on-push/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/coolify-auto-deploy-off/</loc><lastmod>2026-12-18</lastmod></url>
@@ -39,10 +39,10 @@
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-warteschlange/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/automatic-rollback-after-deploy/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/automatischer-rollback-nach-deploy/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/skip-preview-builds-for-bots-netlify-cloudflare-render/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/preview-builds-fuer-bots-vermeiden/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/monorepo-skip-unchanged-builds/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/skip-preview-builds-for-bots-netlify-cloudflare-render/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/preview-builds-fuer-bots-vermeiden/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/monorepo-skip-unchanged-builds/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-freeze-friday/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-freeze-freitag/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-status-page/</loc><lastmod>2026-12-18</lastmod></url>
@@ -339,10 +339,10 @@
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-kosten-senken/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-aus-github-actions-deployen/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-build-minuten-und-build-warteschlange/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/cloudflare-pages-builds-stoppen/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/cloudflare-pages-builds-stoppen/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/coolify-auto-deploy-aus/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/digitalocean-app-platform-builds-stoppen/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/aws-amplify-auto-build-abschalten/</loc><lastmod>2026-12-18</lastmod></url>

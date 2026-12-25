@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-20">
 <meta property="og:title" content="Monorepo ignore rules: build only the app that changed · Deploy Center">
 <meta property="og:description" content="One push builds every project connected to a monorepo. Skip the unchanged ones on Vercel, Netlify, Render and Cloudflare Pages, and avoid the usual pitfalls.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/monorepo-skip-unchanged-builds/",
   "mainEntityOfPage": "https://deploycenter.app/guides/monorepo-skip-unchanged-builds/",
   "datePublished": "2026-11-20",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -200,7 +200,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Monorepo ignore rules: build only the app that changed</h1>
 <p class="answer">In a monorepo one push builds every connected project, even if only one folder changed. Give each project a rule that compares its own folders and the shared packages it uses: a skip setting or Ignored Build Step on Vercel, an <code>ignore</code> command on Netlify, Build Filters on Render, build watch paths on Cloudflare Pages.</p>
-<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="why">1. Why one push builds everything</h2>
@@ -228,7 +228,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
 <h2 id="render">4. Render</h2>
 <p>In the service's <b>Settings → Build &amp; Deploy</b> use <b>Build Filters</b>: paths to include and paths to ignore. A change outside the included paths does not deploy. List the shared packages the service imports as included paths, or it will miss a change that affects it.</p>
 <h2 id="cloudflare">5. Cloudflare Pages</h2>
-<p>Open <b>Settings → Builds &amp; deployments</b> and look for build watch paths, where you list the paths that should start a build and the ones that should not. If your project does not show them, use one Pages project per app with production deployments set as in <a href="/guides/cloudflare-pages-stop-builds/">the Cloudflare Pages guide</a>.</p>
+<p>Open <b>Settings → Build → Build watch paths</b>, where you list the paths that should start a build and the ones that should not. If your project does not show them, use one Pages project per app with production deployments set as in <a href="/guides/cloudflare-pages-stop-builds/">the Cloudflare Pages guide</a>.</p>
 <h2 id="pitfalls">6. Pitfalls</h2>
 <ul>
   <li><b>Shared code.</b> A change in <code>packages/ui</code> must build every app that imports it. List shared folders in each rule.</li>

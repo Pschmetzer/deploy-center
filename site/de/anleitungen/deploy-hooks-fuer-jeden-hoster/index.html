@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-10">
 <meta property="og:title" content="Deploy-Hooks: jeder Hoster mit einer URL · Deploy Center">
 <meta property="og:description" content="Was ein Deploy-Hook ist, wo Vercel, Netlify, Cloudflare Pages, Coolify und DigitalOcean ihn haben, wie du ihn mit curl aufrufst und geheim hältst.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -183,14 +183,14 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deploy-Hooks: jeden Hoster mit einer URL deployen</h1>
 <p class="answer">Ein Deploy-Hook ist eine geheime URL deines Hosters: Eine Anfrage darauf startet einen Build eines Branches, den du gewählt hast. Leg ihn in den Einstellungen des Hosters an, rufe ihn mit <code>curl</code> auf, wenn du deployen willst, und schalte den Build bei jedem Push ab. Dann baut nur noch der Hook.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time></p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time></p>
 <p class="langnote"><a href="/guides/deploy-hooks/" hreflang="en" lang="en">English version</a></p>
 
 <div class="tablewrap" role="region" aria-label="Tabelle: Deploy-Hooks: jeden Hoster mit einer URL deployen" tabindex="0"><table>
   <thead><tr><th scope="col">Hoster</th><th scope="col">Wo der Hook liegt</th><th scope="col">Builds bei Push stoppen</th></tr></thead>
   <tbody>
     <tr><th scope="row">Vercel</th><td>Project → Settings → Git → <b>Deploy Hooks</b></td><td>Braucht die Git-Verbindung, siehe <a href="#vercel">unten</a></td></tr>
-    <tr><th scope="row">Netlify</th><td>Site configuration → Build &amp; deploy → <b>Build hooks</b></td><td>Ein <code>ignore</code>-Befehl oder <b>Stop builds</b> (das stoppt auch die Hooks)</td></tr>
+    <tr><th scope="row">Netlify</th><td>Project configuration → Developer settings → Continuous deployment → <b>Build hooks</b></td><td>Ein <code>ignore</code>-Befehl oder <b>Stop builds</b> (das stoppt auch die Hooks)</td></tr>
     <tr><th scope="row">Cloudflare Pages</th><td>Workers &amp; Pages → Projekt → Settings → Builds → <b>Deploy hooks</b></td><td>Settings → Builds → <b>Branch control</b></td></tr>
     <tr><th scope="row">Coolify</th><td>Die Ressource → <b>Webhooks</b> (braucht einen API-Token)</td><td><b>Auto Deploy</b> in den Einstellungen der Ressource aus</td></tr>
     <tr><th scope="row">DigitalOcean App Platform</th><td>Kein anonymer Hook: der API-Endpunkt für neue Deployments dient als solcher</td><td>Die Komponente → Source → <b>Autodeploy</b> abwählen</td></tr>

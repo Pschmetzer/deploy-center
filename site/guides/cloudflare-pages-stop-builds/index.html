@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-16">
 <meta property="og:title" content="How to stop Cloudflare Pages building on every push · Deploy Center">
 <meta property="og:description" content="Turn off production and preview deployments for a Cloudflare Pages project so a push no longer uses a build, then deploy when you decide.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/cloudflare-pages-stop-builds/",
   "mainEntityOfPage": "https://deploycenter.app/guides/cloudflare-pages-stop-builds/",
   "datePublished": "2026-11-16",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -91,7 +91,7 @@
     "name": "Which settings stop push builds?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Production deployments and Preview deployments under Settings, Builds and deployments. Both have to be off for a push to build nothing."
+     "text": "Automatic production branch deployments and the preview branch, under Settings, Build, Branch control. Both have to be off for a push to build nothing."
     }
    },
    {
@@ -169,16 +169,16 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>How to stop Cloudflare Pages building on every push</h1>
-<p class="answer">In the Pages project open <b>Settings → Builds &amp; deployments</b> and set <b>Production deployments</b> and <b>Preview deployments</b> to off (none). A push then builds nothing and no longer uses one of your monthly builds. Deploy by hand when you want to ship.</p>
-<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="answer">In the Pages project open <b>Settings → Build → Branch control</b>, turn off <b>automatic production branch deployments</b> and set <b>Preview branch</b> to <b>None</b>. A push then builds nothing and no longer uses one of your monthly builds. Deploy by hand when you want to ship.</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>Cloudflare does not charge per build. Pages plans have a <b>build count limit</b>, and every push to a connected repository, and every push to a preview branch, uses one build. Pushing often does not cost more money, but it uses up the quota and builds queue behind each other.</p>
 <h2 id="dashboard">1. In the dashboard</h2>
 <ol>
-  <li>Open <b>Workers &amp; Pages</b>, then your project, then <b>Settings → Builds &amp; deployments</b>.</li>
-  <li>Choose <b>Configure Production deployments</b> and turn automatic production deployments off.</li>
-  <li>Choose <b>Configure Preview deployments</b> and set them to none.</li>
+  <li>Open <b>Workers &amp; Pages</b>, then your project, then <b>Settings → Build → Branch control</b>.</li>
+  <li>Turn off <b>Enable automatic production branch deployments</b>.</li>
+  <li>Under <b>Preview branch</b>, choose <b>None</b>, and save.</li>
 </ol>
 <div class="note"><p><b>Trade-offs.</b> No push builds anything, preview deployments per pull request included. A project made by direct upload (wrangler) has no Git connection, so pushes never build it and there is nothing to turn off.</p></div>
 <h2 id="deploy">2. Deploying afterwards</h2>
@@ -190,7 +190,7 @@
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does Cloudflare charge for each build?</summary><p>No. Pages plans have a build count limit per month instead. Every push to a connected repository uses one build, and so does each preview branch push.</p></details>
-  <details><summary>Which settings stop push builds?</summary><p>Production deployments and Preview deployments under Settings, Builds and deployments. Both have to be off for a push to build nothing.</p></details>
+  <details><summary>Which settings stop push builds?</summary><p>Automatic production branch deployments and the preview branch, under Settings, Build, Branch control. Both have to be off for a push to build nothing.</p></details>
   <details><summary>Do direct upload projects build on push?</summary><p>No. A project made by direct upload with wrangler has no Git connection, so pushes never build it.</p></details>
   <details><summary>Does Deploy Center support Cloudflare Pages?</summary><p>Yes, as an opt-in host: deploys providers enable cloudflare. It turns both switches off, remembers their old values, and can turn them back on.</p></details>
 
