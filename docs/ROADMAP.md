@@ -2108,7 +2108,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] HTTP-Wiederholung mit `URLProtocol`-Stub. GET zweimal bei 5xx/429/Abbruch, nie bei POST, `longestWait`, 304 aus dem ETag-Cache, Hintergrundsitzung. … [Rest offen] (schon erledigt: Wiederholungs-Tests mit Stub)
 - [x] `RepoRef.parse` ohne Fall. `git@github.com:o/n.git`, `https://www.github.com/o/n/`, GitLab, Bitbucket, `.git` mitten im Namen (IDEEN-6 #401). (ios/App/Clients.swift) [Rest offen: ohne Fall] (erledigt: Fälle ergänzt, "/" hinter ".git" repariert)
 - [x] `Spoken.waiting/failures/age` ungetestet. Einzahl/Mehrzahl, "und 3 weitere", beide Sprachen; die Datei braucht nur Foundation, wenn man `import AppIntents` abtrennt. … [Rest offen] (schon erledigt: `Spoken.swift` wird getestet)
-- `notifyChanges` ist nicht testbar. Die Logik "neu fehlgeschlagen/neu wartet, Anbieter ohne Vorzustand, Stale, 3+
+- [x] `notifyChanges` ist nicht testbar. Die Logik "neu fehlgeschlagen/neu wartet, Anbieter ohne Vorzustand, Stale, 3+ … (erledigt: `ChangeEvents` mit Tests in `ios/Tests/change-events-tests.swift`) [dc-task:3958183612]
 - [x] `UsedCodes`, `Notes.muteToday`, `Background.listAge`. (erledigt: `MuteHour.tomorrow` und `ListAge` getestet, `UsedCodes` schon vorher)
 - XCUITest-Rauchtest mit `-demo`. Welcome → Demo → Liste → Detail → Deploy-Bestätigung → Einstellungen; erzeugt nebenbei die App-Store-Screenshots (`-open`, `-settings` … [Rest offen]
 - [x] `LogMask` gegen reale Log-Formate. Fixture-Logs von Vercel (Next.js, Vite) und Render (Docker) mit Cookie-/Bearer-/URL-Fällen; Maskierung prüft bisher nur `mask-in.txt` … [Rest offen: kein Absturz, nie länger als `maxLine`] (erledigt: Fälle in `u7-tests.swift`)

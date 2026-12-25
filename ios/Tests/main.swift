@@ -1988,6 +1988,7 @@ do {
     check(!Spoken.listed(demo, failed: false).isEmpty && Spoken.listed(demo, failed: false).allSatisfy(\.waits), "intent list: the waiting projects")
     check(Spoken.listed([], failed: true).isEmpty, "intent list: nothing read gives nothing")
 }
+runChangeEventsChecks()
 await runDeployRunChecks()
 
 // A list and a history saved by an older app, without the flags: read, not thrown away.
