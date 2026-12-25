@@ -1,0 +1,1 @@
+- The performance guard measures the size of its caches only once at a time: the lock of the background measurement was free again after a minute, so several du runs could pile up.
