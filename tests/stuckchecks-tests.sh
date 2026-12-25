@@ -35,5 +35,31 @@ $S --yes --pid 999 >/dev/null 2>&1; [ $? = 1 ] && [ ! -e "$T/fx/calls" ] && ok "
 $S --yes >/dev/null
 grep -q '^TERM 202$' "$T/fx/calls" && grep -q '^TERM 201$' "$T/fx/calls" && ok "--yes: TERM to the run and its child" || bad "calls: $(cat "$T/fx/calls" 2>/dev/null)"
 ! grep -qE ' (100|300|400|410|310|420)$' "$T/fx/calls" && ok "no other process was touched" || bad "touched: $(cat "$T/fx/calls")"
+# runs that are meant to stay: listed as watch, left alone by --yes
+cp "$T/fx/ps" "$T/ps.saved"
+cat > "$T/fx/ps" <<'P'
+ 100     1 501    05:00:00     0:10.00  50000 /h/.local/share/claude/versions/2.1.5 --resume
+ 500   100 501    02:00:00     0:10.00  50000 node /p/node_modules/typescript/lib/tsc.js --watch
+ 501   100 501    02:00:00     0:10.00  50000 vitest -w
+ 502   100 501    02:00:00     0:10.00  50000 npx playwright show-report
+ 503   100 501    02:00:00     0:10.00  50000 node /p/node_modules/.bin/playwright test --ui
+ 504   100 501    02:00:00     0:10.00  50000 playwright test-server
+ 505   100 501    02:00:00     0:10.00  50000 npm exec -w web vitest run
+ 506   100 501    02:00:00     0:10.00  50000 jest -w 4
+ 507   100 501    02:00:00     0:10.00  50000 tsc --watch=false
+ 508   100 501    02:00:00     0:10.00  50000 npm exec vitest
+ 509   508 501    02:00:00     0:10.00  50000 node /p/node_modules/vitest/vitest.mjs --watch
+P
+rm -f "$T/fx/calls"
+j="$($S --json)"
+[ "$(jq -c '[.stuck[] | select(.watch) | .pid]' <<<"$j")" = '[500,501,502,503,504,508]' ] && ok "watch, ui, show-report and test-server are marked, also from a child" || bad "watch: $j"
+[ "$(jq -c '[.stuck[] | select(.watch | not) | .pid]' <<<"$j")" = '[505,506,507]' ] && ok "npm -w, jest -w and --watch=false are no watch" || bad "no watch: $j"
+$S | grep -q '500  tsc (watch)' && ok "the text says watch" || bad "text"
+o="$($S --yes)"
+[ "$(awk '$1 == "TERM" {print $2}' "$T/fx/calls" | sort | tr '\n' ' ')" = '505 506 507 ' ] && ok "--yes leaves the watch runs" || bad "watch calls: $(cat "$T/fx/calls")"
+case "$o" in *"Ended: 3 run(s)"*) ok "and counts only what it ended" ;; *) bad "count: $o" ;; esac
+rm -f "$T/fx/calls"; $S --yes --pid 500 >/dev/null
+grep -q '^TERM 500$' "$T/fx/calls" && ok "--pid ends a watch run" || bad "--pid watch"
+cp "$T/ps.saved" "$T/fx/ps"
 $S --min 0 >/dev/null 2>&1; [ $? = 2 ] && ok "--min 0 is a usage error" || bad "--min 0"
 exit "$fail"

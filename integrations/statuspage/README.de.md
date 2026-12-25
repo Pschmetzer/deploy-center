@@ -87,6 +87,19 @@ als Ausfall. Die Seite entsteht, wenn der Job läuft, also lass ihn zu Beginn un
 damit sich der Zustand pünktlich ändert. `status.json` hat `maintenance` (die Fenster) und je Projekt `maintenance` (wahr, solange
 ein Fenster es betrifft) und `components`; `schema` bleibt 1, da das Ergänzungen sind.
 
+**Einen geplanten Deploy ankündigen.** `maintenance.sh` bearbeitet diese Fenster, du musst das JSON nicht von Hand schreiben:
+
+```bash
+integrations/statuspage/maintenance.sh planned --config statuspage.json --for 15m
+integrations/statuspage/maintenance.sh add --title "Datenbank-Update" --start 2027-01-10T22:00:00Z --for 2h --project API
+integrations/statuspage/maintenance.sh end window-20270110-2200
+```
+
+`planned` legt ein Fenster für jeden Deploy an, den du mit `deploys deploy-at` geplant hast, nur für Projekte auf dieser
+Seite. Führ es vor jedem `statuspage.sh` aus: Ein neuer Plan erscheint, ein abgesagter verschwindet, und das Fenster endet
+von selbst. Deine eigenen Fenster fasst es nie an, es deployt nichts und veröffentlicht nichts, bis die Seite neu gebaut
+wird. `end` beendet ein laufendes Fenster oder entfernt eins, das noch nicht begonnen hat; `list` zeigt alle.
+
 ## Die Feeds und ihre IDs
 
 `feed.xml` und `feed.json` entstehen aus einer Liste, also sieht ein Leser jeden Eintrag einmal, egal in welchem Format:
