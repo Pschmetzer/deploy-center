@@ -49,5 +49,12 @@
   "walkthrough.failed.title": "When a build fails",
   "walkthrough.failed.description": "Open the build log and copy its errors for an AI.\n[Show build log](command:deployCenter.showLog)",
   "task.command": "The read-only deploys command the task runs: changed, status, logs, site-check or doctor.",
-  "task.project": "A project (platform:name). Needed for logs."
+  "task.project": "A project (platform:name). Needed for logs.",
+  "command.firstError": "Go to First Error",
+  "tool.deploysWaiting.name": "Waiting deploys",
+  "tool.deploysWaiting.description": "Which projects have merged commits that are not live",
+  "tool.deploysStatus.name": "Deploy status",
+  "tool.deploysStatus.description": "The newest deploy of every project",
+  "tool.deploysLog.name": "Build log error",
+  "tool.deploysLog.description": "The first error of a project's newest build log"
 }

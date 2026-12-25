@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-12-12">
 <meta property="og:title" content="Netlify-Builds bei jedem Push stoppen · Deploy Center">
 <meta property="og:description" content="Netlify soll nicht bei jedem Push bauen: Stop builds einschalten oder ein ignore-Befehl in netlify.toml, nur für Build-Hooks. Schritte, Code und Abwägungen.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/netlify-builds-stoppen/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/netlify-builds-stoppen/",
   "datePublished": "2026-12-12",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -170,7 +170,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Netlify-Builds bei jedem Push stoppen</h1>
 <p class="answer">Netlify hat zwei Wege: <b>Stop builds</b> einschalten, das jeden Build stoppt, Build-Hooks eingeschlossen, oder einen <code>ignore</code>-Befehl in <code>netlify.toml</code>, der jeden Build überspringt, den kein Build-Hook gestartet hat. Stop builds ist am einfachsten, wenn du von deinem Rechner deployst; mit dem ignore-Befehl baut Netlify weiter, aber nur, wenn du den Hook aufrufst.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/netlify-stop-builds/" hreflang="en" lang="en">English version</a></p>
 
 <div class="tablewrap" role="region" aria-label="Tabelle: Netlify-Builds bei jedem Push stoppen" tabindex="0"><table>
@@ -179,7 +179,7 @@
     <tr><th scope="row">Git-Pushes</th><td>Kein Build</td><td>Vom ignore-Befehl abgebrochen</td></tr>
     <tr><th scope="row">Build-Hook</th><td>Kein Build</td><td>Baut</td></tr>
     <tr><th scope="row">Wie du deployst</th><td><code>netlify deploy --prod</code> von deinem Rechner oder aus CI</td><td>Ein POST an die Hook-URL; Netlify baut</td></tr>
-    <tr><th scope="row">Wo es steht</th><td>Site-Einstellungen (oder API)</td><td><code>netlify.toml</code> im Repo</td></tr>
+    <tr><th scope="row">Wo es steht</th><td>Project configuration (oder API)</td><td><code>netlify.toml</code> im Repo</td></tr>
   </tbody>
 </table></div>
 
@@ -187,8 +187,8 @@
 
 <h2 id="stop-builds">1. Stop builds</h2>
 <ol>
-  <li>Öffne die Site, dann <b>Site configuration → Build &amp; deploy → Continuous deployment</b>.</li>
-  <li>Wähle unter <b>Build settings</b> erst <b>Configure</b>, dann <b>Stop builds</b>, und speichere.</li>
+  <li>Öffne die Site, dann <b>Project configuration → Developer settings → Continuous deployment → Build settings</b>.</li>
+  <li>Wähle <b>Configure</b>, stell <b>Build status</b> auf <b>Stopped builds</b> und speichere.</li>
   <li>Bau lokal oder in CI und lade das Ergebnis hoch:</li>
 </ol>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Stop builds"><code class="language-bash">netlify build
@@ -207,7 +207,7 @@ netlify deploy --prod</code></pre>
   ignore = 'test -z "$INCOMING_HOOK_TITLE"'</code></pre>
 <p><code>test -z</code> endet mit 0, wenn die Variable leer ist (ein Push: überspringen), und mit 1, wenn sie gesetzt ist (ein Hook: bauen). Die einfachen Anführungszeichen machen daraus einen wörtlichen TOML-String, so kommen die doppelten unverändert in der Shell an.</p>
 <ol>
-  <li>Leg einen Hook an: <b>Site configuration → Build &amp; deploy → Continuous deployment → Build hooks → Add build hook</b>. Wähle den Branch, der gebaut werden soll.</li>
+  <li>Leg einen Hook an: <b>Project configuration → Developer settings → Continuous deployment → Build hooks → Add build hook</b>. Wähle den Branch, der gebaut werden soll.</li>
   <li>Committe die <code>netlify.toml</code> oben. Dieser Push ist der letzte, der von selbst baut.</li>
   <li>Deploye, wann du willst:</li>
 </ol>
@@ -224,6 +224,8 @@ netlify deploy --prod</code></pre>
 <p><a href="/de/">Deploy Center</a> unterstützt Netlify als zuschaltbaren Host, aufgebaut auf dem Build-Hook-Weg oben. Schalte ihn mit <code>deploys providers enable netlify</code> ein, speichere ein Personal Access Token mit <code>deploys netlify set-key</code> und führe dann <code>deploys netlify autodeploy-off &lt;site&gt;</code> aus: Es legt einen Build-Hook namens <code>deploy-center</code> an und gibt die <code>ignore</code>-Zeile für <code>netlify.toml</code> aus. Deploy Center akzeptiert die Regel <code>ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"</code>, die jeden Build überspringt, den kein Build-Hook gestartet hat, und die Nur-Produktions-Regel oben. Einrichtung, Grenzen und was es nicht kann: <a href="/de/docs/netlify/">die Doku zum Netlify-Provider</a>.</p>
 
 <p>Ein Beispiel: 3 Projekte × 30 Pushes am Tag sind 90 Builds am Tag, rund 1.980 in einem Monat mit 22 Arbeitstagen. Ein Deploy pro Projekt und Tag macht daraus 66. Rechnet dein Tarif Builds ab, nimm das mal deinen eigenen Preis pro Build: <a href="/de/vercel-build-kosten-rechner/?p=3&amp;u=30&amp;d=1&amp;w=22">der Rechner mit diesen Zahlen</a>.</p>
+
+<p><b>Lieber per Skript?</b> Der <a href="/de/abschalt-skript-generator/">Abschalt-Skript-Generator</a> schreibt für deinen Hoster eines, das Auto-Deploy abschaltet, und eines, das ihn wieder einschaltet.</p>
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Was ist der Unterschied zwischen Stop builds und dem ignore-Befehl?</summary><p>Stop builds stoppt jeden Build, Build-Hooks eingeschlossen; du deployst, indem du einen Build mit der CLI hochlädst. Der ignore-Befehl bricht die Builds ab, die er ablehnt, so kannst du Builds aus Build-Hooks weiter durchlassen.</p></details>

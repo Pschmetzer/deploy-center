@@ -194,6 +194,8 @@
 
 <p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
 
+<p><b>Rather run a script?</b> The <a href="/shutdown-script-generator/">shutdown script generator</a> writes one for your host that turns auto-deploy off, and one that turns it back on.</p>
+
 <h2 id="faq">Questions</h2>
   <details><summary>What turns off autodeploy on DigitalOcean App Platform?</summary><p>deploy_on_push set to false on the component source in the app spec, or the Autodeploy switch of the component in the control panel.</p></details>
   <details><summary>Can the API change just one component?</summary><p>No. PUT /v2/apps/{id} takes the whole spec, so read it first and send it back with only the flags changed.</p></details>

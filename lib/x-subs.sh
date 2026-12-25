@@ -34,10 +34,16 @@ x_subs_main() {
   if [ -n "$new" ]; then printf '%s\n' "$new" | atomic_write "$f" || die "$f could not be written"; all="$new"; fi
   out="$(jq -c --arg today "$(date +%Y-%m-%d)" '
     def day: . + "T00:00:00Z" | fromdateiso8601;
-    # a date gone by rolls forward one period; a day the month does not have lands on the next one
-    def next($per): until(. >= $today; (split("-") | map(tonumber)) as [$y,$m,$d]
-        | (if $per == "year" then [$y+1, $m, $d] elif $m == 12 then [$y+1, 1, $d] else [$y, $m+1, $d] end)
-        | [.[0], .[1]-1, .[2], 0, 0, 0, 0, 0] | mktime | strftime("%Y-%m-%d"));
+    # A date gone by rolls forward whole periods, always counted from the date typed in, so that the 31st stays the
+    # 31st; a month that does not have the day gets its last one (31 January: 28 February, then 31 March).
+    def next($per): (split("-") | map(tonumber)) as [$y,$m,$d] | (if $per == "year" then 12 else 1 end) as $step
+      | def at($k): ($y * 12 + $m - 1 + $k * $step) as $t | (($t / 12) | floor) as $ny | ($t - $ny * 12 + 1) as $nm
+          | (if $nm == 2 then (if $ny % 4 == 0 and ($ny % 100 != 0 or $ny % 400 == 0) then 29 else 28 end)
+             elif $nm == 4 or $nm == 6 or $nm == 9 or $nm == 11 then 30 else 31 end) as $last
+          | [$ny, $nm - 1, ([$d, $last] | min), 0, 0, 0, 0, 0] | mktime | strftime("%Y-%m-%d");
+        ($today | split("-") | map(tonumber)) as [$ty,$tm,$td]
+      | [((($ty * 12 + $tm - $y * 12 - $m) / $step) | floor), 0] | max
+      | until(at(.) >= $today; . + 1) | at(.);
     [to_entries[] | {name: .key} + .value
       | if (.renews // "") != "" then .per as $p | .renews |= next($p) | .inDays = (((.renews | day) - ($today | day)) / 86400) else .inDays = null end]
     | {subscriptions: sort_by(.inDays // 1e9, .name),

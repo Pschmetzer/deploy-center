@@ -20,6 +20,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
   def re_gen: "(^|/)(package-lock\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?|Pipfile\\.lock|poetry\\.lock|uv\\.lock|Gemfile\\.lock|Cargo\\.lock|go\\.sum|composer\\.lock|pdm\\.lock|mix\\.lock|pubspec\\.lock|Package\\.resolved|deno\\.lock)$|\\.snap$|(^|/)__generated__/|\\.min\\.[a-z]+$";
   def re_env: "(^|/)\\.env($|\\.(?!(example|sample|template|dist)$))";
   def re_cfg: "^(?!(?:.*/)?[0-9]+[_-][^/]*\\.sql$)(?!.*(?:migrations?|migrate|prisma|drizzle|alembic|flyway|liquibase)/).*\\.sql$|(^|/)(vercel\\.json|render\\.yaml|Dockerfile|docker-compose\\.ya?ml|Procfile|(next|vite|nuxt|astro|svelte|remix)\\.config\\.[a-z]+|netlify\\.toml|_redirects|_headers|wrangler\\.(toml|jsonc?)|amplify\\.yml|nixpacks\\.toml|fly\\.toml|railway\\.(json|toml)|firebase\\.json|app\\.yaml|serverless\\.yml|Makefile|\\.gitlab-ci\\.yml)$|^\\.do/app\\.yaml$|^\\.github/(workflows|actions)/";
+  def only_docs: (.files // []) | length > 0 and length < 300 and all(.[] | .filename, (.previous_filename // empty); test("\\.(md|rst|adoc)$|(^|/)docs/"; "i"));
   def risky_files: [(.files // [])[] | .filename | select(test(re_mig) or test(re_lock) or test(re_runtime) or test(re_env) or test(re_cfg))];
   def risk:
   [(.files // [])[] | .filename] as $f
@@ -81,32 +82,64 @@ export RISK_DEF
 # hooks.d: executable files named pre-deploy*, post-deploy* or on-failure* in $CONFIG_DIR/hooks.d, run around a start with
 # DEPLOYS_PLATFORM, DEPLOYS_PROJECT, DEPLOYS_SHA, DEPLOYS_TARGET (production or preview) (and DEPLOYS_STATE and
 # DEPLOYS_DEPLOY_ID after; on-failure runs when the start itself failed, with DEPLOYS_STATE=failed). A pre-deploy hook that exits non-zero
-# stops that start; a post-deploy hook cannot. A file that others or the group can write to, or that another account owns
-# (root excepted), is never run. A hook that runs longer than DEPLOYS_HOOK_TIMEOUT seconds (default 300, 0 = no limit)
-# is stopped and counts as failed. Their output goes to stderr.
-hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [<sha>] [<state>] [<deploy id>]
-  local d="$CONFIG_DIR/hooks.d" h perm rc owner me hto="${DEPLOYS_HOOK_TIMEOUT:-300}"
+# stops that start; a post-deploy hook cannot. on-rollback* runs after a rollback went through, on-freeze* after the closed
+# times changed (DEPLOYS_STATE: add, remove, match, clear or import). A file that others or the group can write to, or that another
+# account owns (root excepted), is never run. With a hooks.d/sha256sums (the output of shasum -a 256) only a file listed
+# there with its hash runs, and a pre-deploy hook that does not match stops the start: a check that was changed or added
+# behind your back must not pass for yours. A hook that runs longer than DEPLOYS_HOOK_TIMEOUT seconds (default 300, 0 =
+# no limit) is stopped and counts as failed. Their output goes to stderr.
+
+# hook_file_no <path>: why this file or folder must not be trusted, or nothing. Rights and owner come from one ls, so they
+# belong to the same moment; after it only the owner (you or root) can change the file. A "+" behind the rights is an ACL:
+# Linux shows its mask as the group's rights (covered above), macOS lists the entries with ls -e.
+hook_file_no() {
+  local perm _ owner me; read -r perm _ owner _ < <(LC_ALL=C ls -ldH "$1" 2>/dev/null)
+  [ -n "$perm" ] || { echo "cannot be looked at"; return 0; }
+  if [ "${perm:8:1}" = w ]; then echo "is writable by everyone (chmod o-w)"; return 0; fi
+  if [ "${perm:5:1}" = w ]; then echo "is writable by its group (chmod g-w)"; return 0; fi
+  case "$perm" in *+) if LC_ALL=C ls -ldeH "$1" 2>/dev/null | sed 1d | grep -qE ' allow .*(write|append|delete|chown|add_file|add_subdirectory)'; then
+    echo "can be changed by others through an access control list (chmod -N)"; return 0; fi ;; esac
+  me="$(id -un 2>/dev/null)"
+  if [ -n "$me" ] && [ "$owner" != "$me" ] && [ "$owner" != root ]; then echo "belongs to $owner, not to you"; fi
+}
+
+# hook_pinned <hooks.d> <file name>: true when there is no sha256sums, or when it lists this file with the hash it has now.
+hook_pinned() {
+  local now
+  [ -e "$1/sha256sums" ] || [ -L "$1/sha256sums" ] || return 0
+  [ -f "$1/sha256sums" ] && [ ! -L "$1/sha256sums" ] && [ -z "$(hook_file_no "$1/sha256sums")" ] || return 1
+  now="$(sha256_stdin < "$1/$2")" && [ -n "$now" ] || return 1
+  awk -v h="$now" -v n="$2" '{ f = $0; sub(/^[^ ]+ [ *]/, "", f); sub(/^\.\//, "", f); if (tolower($1) == h && f == n) ok = 1 } END { exit !ok }' "$1/sha256sums"
+}
+
+hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freeze> <platform> <name> [<sha>] [<state>] [<deploy id>]
+  local d="$CONFIG_DIR/hooks.d" h n no rc hto="${DEPLOYS_HOOK_TIMEOUT:-300}"
   # A production start from the terminal: one line in the project's memory (lib/x-state.sh); not for `deploys hooks test`.
   [ "$1" != post-deploy ] || [ -n "${HOOK_ONLY:-}" ] || [ "${DEPLOY_TARGET:-production}" = preview ] || ! declare -F state_note_deploy >/dev/null || state_note_deploy "$2" "$3" "${4:-}" "${6:-}"
   [ -d "$d" ] || return 0
-  me="$(id -un 2>/dev/null)"
-  local dperm; dperm="$(ls -ldH "$d" | cut -c1-10)"
-  if [ "${dperm:5:1}" = w ] || [ "${dperm:8:1}" = w ]; then echo "hooks.d: the folder is writable by its group or by everyone; no hook was run (chmod go-w $d)" >&2; return 0; fi
+  no="$(hook_file_no "$d")"
+  case "$no" in
+    "is writable"*) echo "hooks.d: the folder is writable by its group or by everyone; no hook was run (chmod go-w $d)" >&2; return 0 ;;
+    *"access control list"*) echo "hooks.d: the folder $no; no hook was run" >&2; return 0 ;;
+  esac
   for h in "$d/$1"*; do
+    n="${h##*/}"
     # Backups and editor files are no hooks (pre-deploy.bak, pre-deploy.sh~), and a link may point anywhere.
     case "$h" in *'~'|*.bak|*.orig|*.swp|*.disabled|*.dpkg-*|*.rpmsave|*.rpmnew) continue ;; esac
-    [ -z "${HOOK_ONLY:-}" ] || [ "${h##*/}" = "$HOOK_ONLY" ] || continue   # `deploys hooks test <name>`: just that one
-    if [ -L "$h" ]; then echo "hooks.d: $(basename "$h") is a symbolic link and was not run" >&2; continue; fi
+    [ -z "${HOOK_ONLY:-}" ] || [ "$n" = "$HOOK_ONLY" ] || continue   # `deploys hooks test <name>`: just that one
+    if [ -L "$h" ]; then echo "hooks.d: $n is a symbolic link and was not run" >&2; continue; fi
     [ -f "$h" ] && [ -x "$h" ] || continue
-    perm="$(ls -ld "$h" | cut -c1-10)"
-    if [ "${perm:8:1}" = w ]; then echo "hooks.d: $(basename "$h") is writable by everyone and was not run (chmod o-w)" >&2; continue; fi
-    if [ "${perm:5:1}" = w ]; then echo "hooks.d: $(basename "$h") is writable by its group and was not run (chmod g-w)" >&2; continue; fi
-    owner="$(ls -ld "$h" | awk '{print $3}')"
-    if [ -n "$me" ] && [ "$owner" != "$me" ] && [ "$owner" != root ]; then echo "hooks.d: $(basename "$h") belongs to $owner, not to you, and was not run" >&2; continue; fi
+    no="$(hook_file_no "$h")"
+    if [ -n "$no" ]; then echo "hooks.d: $n $no and was not run" >&2; continue; fi
+    if ! hook_pinned "$d" "$n"; then
+      echo "hooks.d: $n does not match hooks.d/sha256sums and was not run" >&2
+      [ "$1" != pre-deploy ] || return 1
+      continue
+    fi
     rc=0
     DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 || rc=$?
     if [ "$rc" != 0 ]; then
-      case "$rc" in 124|142) echo "hooks.d: $(basename "$h") ran longer than ${hto}s (DEPLOYS_HOOK_TIMEOUT) and was stopped" >&2 ;; *) echo "hooks.d: $(basename "$h") exited $rc" >&2 ;; esac
+      case "$rc" in 124|142) echo "hooks.d: $n ran longer than ${hto}s (DEPLOYS_HOOK_TIMEOUT) and was stopped" >&2 ;; *) echo "hooks.d: $n exited $rc" >&2 ;; esac
       [ "$1" != pre-deploy ] || return 1
     fi
   done
@@ -119,16 +152,40 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [
 #   rootpaths        the changed paths of a compare (a rename at both); GitHub lists 300 files at most, so pathsAll says
 #                    whether the list is complete: an incomplete one leaves nobody out
 #   rootnorm         a root folder as a path prefix ("apps/web"), null for the top of the repo
-#   rootsof          over the project list: {repo: [root folders]}
+#   rootsof          over a list of {repo, rootDir}: {repo in lower case: [root folders]} (hosts spell a repo differently)
+#   rootsfor(r)      the root folders of this project's repo in what rootsof gave
 #   rootmark(x; r)   for one project and its compare record: {rootUntouched: true|false}, or {} when it cannot be told
+#   rootask(x; r)    after rootmark, for a project that waits only because of shared code: {rootPaths: [the paths]}, so
+#                    all_json can ask again with the folders of every host; {} for every other one
+#   rootagain(r)     that second look, over the whole list; takes rootPaths away again
+# A folder that is missing in the list only makes a project wait that need not (its paths count as shared). A folder that
+# is no longer one would hide a change, so what is remembered of another host counts for a day only (roots_cached).
 # shellcheck disable=SC2016,SC2089  # jq text, not shell
 ROOT_DEF='def rootpaths: {paths:([(.files // [])[] | .filename, (.previous_filename // empty)] | unique | .[0:1000]),
     pathsAll:(((.files // []) | length) < 300)};
   def rootnorm: if type == "string" then sub("^(\\./|/)+"; "") | sub("/+$"; "") | if . == "" or . == "." then null else . end else null end;
-  def rootsof: [.[] | select(.repo and (.rootDir | rootnorm))] | group_by(.repo) | map({key:.[0].repo, value:map(.rootDir | rootnorm)}) | from_entries;
+  def rootsof: [.[] | select(.repo and (.rootDir | rootnorm))] | group_by(.repo | ascii_downcase) | map({key:(.[0].repo | ascii_downcase), value:(map(.rootDir | rootnorm) | unique)}) | from_entries;
+  def rootsfor($roots): $roots[.repo // "" | ascii_downcase] // [];
   def rooted($paths; $r; $roots): any($paths[]; . as $f | ($f | startswith($r + "/")) or all($roots[]; . as $o | ($f | startswith($o + "/")) | not));
   def rootmark($x; $roots): (.rootDir | rootnorm) as $r
     | if $r and ($x.pathsAll == true) and (($x.paths // []) | length) > 0 and ($x.commits // 0) > 0
-      then {rootUntouched: (rooted($x.paths; $r; $roots[.repo] // []) | not)} else {} end;'
+      then {rootUntouched: (rooted($x.paths; $r; rootsfor($roots)) | not)} else {} end;
+  def rootask($x; $roots): (.rootDir | rootnorm) as $r
+    | if rootmark($x; $roots).rootUntouched == false and (any($x.paths[]; startswith($r + "/")) | not)
+      then rootsfor($roots) as $o | {rootPaths:[$x.paths[] | . as $f | select(all($o[]; . as $d | ($f | startswith($d + "/")) | not))]} else {} end;
+  def rootagain($roots): map(if .rootPaths then (if rooted(.rootPaths; .rootDir | rootnorm; rootsfor($roots)) then . else . + {rootUntouched:true, changed:false} end) | del(.rootPaths) else . end);'
 # shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export ROOT_DEF   # read by pending_of in the parallel readers (xargs)
+# roots_cached [<providers to leave out>]: the root folders the last list reads saw (names.json, written by remember_names),
+# as [{platform, repo, rootDir}]. Only of providers that are on, and not older than a day.
+roots_cached() {
+  local f="$CONFIG_DIR/names.json" on out=""
+  if grep -q '"rootDir"' "$f" 2>/dev/null; then
+    on="$(enabled_providers 2>/dev/null)" || on=""
+    out="$(jq -c --arg on "$on" --arg skip "${1:-}" '($on | split("\n")) as $on | ($skip | split(" ")) as $skip
+      | map(select(type == "object" and (.repo | type) == "string" and (.rootDir | type) == "string" and (.rootAt | type) == "number")
+          | select((now - .rootAt) as $age | $age > -60 and $age < 86400)
+          | select(.platform as $p | ($on | index([$p])) and ($skip | index([$p]) | not)) | {platform, repo, rootDir})' "$f" 2>/dev/null)" || out=""
+  fi
+  printf '%s\n' "${out:-[]}"
+}
