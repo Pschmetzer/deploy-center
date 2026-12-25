@@ -129,7 +129,7 @@ struct FirstStartView: View {
                 }
             }
         } else {
-            Label(L("Connected.", "Verbunden."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
+            Label(L("Connected.", "Verbunden."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText)
         }
         Text(ConnectNotes.whatHappens).font(.caption).foregroundStyle(.secondary)
         Button(L("Try with sample projects first", "Erst mit Beispielprojekten ausprobieren")) { openWindow(id: "sample") }.buttonStyle(.link)
@@ -143,7 +143,7 @@ struct FirstStartView: View {
                                 : L("\(autoOn.count) projects still build on every push.", "\(autoOn.count) Projekte bauen noch bei jedem Push."))
         let bad = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id))).filter { !$0.ok }
         if bad.isEmpty {
-            Label(L("Everything needed is connected.", "Alles Nötige ist verbunden."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
+            Label(L("Everything needed is connected.", "Alles Nötige ist verbunden."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText)
         } else {
             ForEach(bad) { c in
                 Label(c.text + (c.fix.map { " → " + $0 } ?? ""), systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
@@ -159,7 +159,7 @@ struct FirstStartView: View {
         Text(L("Tick one or a few that can afford to wait a little. Auto-deploy goes off for them alone; the rest stays as it is.",
                "Hake eins oder ein paar an, die ruhig etwas warten dürfen. Auto-Deploy geht nur dort aus; der Rest bleibt, wie er ist."))
         if let turnedOff {
-            Label(turnedOff, systemImage: offFailed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundStyle(offFailed ? Color.warningText : Color.good)
+            Label(turnedOff, systemImage: offFailed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundStyle(offFailed ? Color.warningText : Color.successText)
             // Switched back on somewhere else, it builds again: the guard is what notices (off until set up).
             Text(L("The auto-deploy guard can keep it off: it looks every 30 minutes and turns it off again. It runs only once you switch it on.",
                    "Der Auto-Deploy-Wächter kann es aus halten: Er sieht alle 30 Minuten nach und schaltet wieder ab. Er läuft erst, wenn du ihn einschaltest."))
@@ -167,7 +167,7 @@ struct FirstStartView: View {
             Button(L("Set up the guard …", "Wächter einrichten …")) { finish(); SettingsNav.prepare(.deploy, anchor: "guard"); openSettings() }.buttonStyle(.link)
         }
         if autoOn.isEmpty {
-            Label(L("No project builds on every push any more.", "Kein Projekt baut mehr bei jedem Push."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
+            Label(L("No project builds on every push any more.", "Kein Projekt baut mehr bei jedem Push."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText)
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(autoOn, id: \.id) { i in
