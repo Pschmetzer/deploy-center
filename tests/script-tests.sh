@@ -120,6 +120,7 @@ expect "new commit on GitHub is a change" \
   "$(rule '[{"deployable":true,"lastSha":"a","headSha":"b"}]')" '{"changed":true,"building":false}'
 expect "same commit is not" \
   "$(rule '[{"deployable":true,"lastSha":"a","headSha":"a"}]')" '{"changed":false,"building":false}'
+expect "the app handles every state of its providers" "$(bash tests/providers/app-states.sh >/dev/null && echo yes || echo no)" "yes"
 # The rule reads only the shared phase; how each platform's states map to it is checked in
 # tests/providers/contract.sh (from fixtures).
 expect "building is not ticked" \
@@ -2083,7 +2084,7 @@ expect "not found says where the names are" "$(l53 'vercel_has() { return 1; }' 
 # previous one, already live): exit 3, it says so, and a group stops there (IDEEN-55).
 mkdir -p "$tmp/p42/providers" "$tmp/p42/cfg"; cp deploys "$tmp/p42/"; cp -R lib "$tmp/p42/"
 printf '%s\n' 'zz_meta() { echo "{\"id\":\"zz\",\"label\":\"Zed\",\"noun\":\"site\",\"defaultOn\":true,\"caps\":{}}"; }' 'zz_ready() { return 0; }' \
-  'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
+  'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_json() { echo "[]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
 expect "PRV-042: --wait on a start without an id exits 3 and says so" \
   "$(env -u DEPLOYS_LIB DEPLOYS_CONFIG="$tmp/p42/cfg" HOME="$tmp/p42" /bin/bash "$tmp/p42/deploys" deploy zz:web --wait 2>&1 >/dev/null | grep -c 'could not follow zz:web'; echo "rc=${PIPESTATUS[0]}")" $'1\nrc=3'
 # INT-071, INT-076: history and notes as data, for the status page without the app's journal.

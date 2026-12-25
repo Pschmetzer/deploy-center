@@ -317,10 +317,9 @@ af_ask_prs() {
   return 1
 }
 
-# af_save: stdin is the new state of autofix.json (AUTOFIX_STATE).
-af_save() {  # the newest 1000 fires and the newest one of each project; older ones go
-  local s; s="$(jq 'if (.fires | type) == "array" and (.fires | length) > 1000 then ((.fires | length) - 1000) as $cut
-    | ([.fires | to_entries[] | {k:"\(.value.platform):\(.value.project)", i:.key}] | group_by(.k) | map(map(.i) | max | {key:tostring, value:true}) | from_entries) as $last
-    | .fires |= [to_entries[] | select(.key >= $cut or $last[.key | tostring]) | .value] else . end')" || return 1
-  printf '%s\n' "$s" | atomic_write "$AUTOFIX_STATE"
+# autofix.json, on its way to the file (af_save): the newest 500 hand-overs stay, and older ones that still pause a
+# project; the list grew for ever. A jq that fails writes nothing, which atomic_write refuses for a .json file.
+af_trim() {
+  jq 'if (.fires | type) == "array" and (.fires | length) > 500
+      then .fires |= ((.[:-500] | map(select(.paused == true))) + .[-500:]) else . end'
 }
