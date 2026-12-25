@@ -337,7 +337,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_providers` | `deploys providers --json` | The platforms `deploys` knows with what each can do: off, sha, cancel, rollback, logs, preview. Read it before suggesting a preview or a rollback on a platform. |
 | `deploys_simulate(days?)` | `deploys simulate --days <n> --json` | Estimate: what auto-deploy would cost per month (builds, minutes, USD) vs. deploying once a day. `days` 1–90, default 30. |
 | `deploys_ledger` | `deploys ledger --json` | Estimate: builds skipped and minutes and USD saved since auto-deploy was turned off. |
-| `deploys_deploy(project, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Any platform `deploys` knows; the CLI checks the deploy window and approvals. Returns `id`, `url`, `state`. No preview on Render. A production deploy of a project with nothing waiting needs `force: true`. |
+| `deploys_deploy(project, commit?, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Any platform `deploys` knows; the CLI checks the deploy window and approvals. Returns `id`, `url`, `state`. No preview on Render. A production deploy of a project with nothing waiting needs `force: true`. |
 | `deploys_rollback(project, id?)` | `deploys <platform> rollback <p> [<id>]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Production back to the deploy that was live before, or to the deploy `id` names (the question to the human names it). |
 | `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Stops one build that is queued or building, by the `id` `deploys_deploy` returned; what is live stays live. Asks the human like a deploy; not counted against the limits (it starts nothing). Refused on a platform whose `caps.cancel` is false. With `preview`, only a build this server started itself. |
 
@@ -378,7 +378,9 @@ every project, so they can take a minute or two, and have their own timeout
   complete from `deploys list` (names that start with what was typed first, then those that contain
   it; a name on two platforms as `platform:name`).
 - Resources **`deploys://changed`** and **`deploys://status`**: the JSON of `deploys changed --json`
-  and `deploys status --json`, for clients that attach resources without a tool call.
+  and `deploys status --json`, for clients that attach resources without a tool call. A client can subscribe to
+  both: while it does, the server reads them again (`changed` every 5 minutes, `status` every 30 seconds without
+  GitHub) and reports only a change. Without a subscription nothing is read.
 - Resource templates **`deploys://project/{name}/status|notes|history|risk|logs`**: one project's
   build state (JSON), release notes, newest deploys, risk and the last 80 lines of its newest build
   log. All but `status` are masked and framed as untrusted data, as in the tools.
@@ -426,11 +428,14 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   server is started with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (exactly `1`). A call to them without it is
   refused.
 - **The server asks you itself.** Before a deploy or rollback starts, the server sends an MCP
-  elicitation (a question with one "Yes, do it" box) to your client, naming the project, the
+  elicitation (a question with one box, such as "Yes: Deploy vercel:app-web") to your client, naming the project, the
   platform and how many commits wait, and before a production deploy also the risk check, the deploy
   window and the CI state of the commit, as far as they can be read. Decline, cancel or no tick, and nothing starts. This holds
   even when the agent's tool calls are auto-approved or a build log tries to talk the agent into
   a deploy. An agent talked into it cannot answer for you.
+- **The plan you saw is what goes live.** An agent can pass `commit` (from `deploys_plan`) to `deploys_deploy`. If the
+  branch has another newest commit by then, nothing starts and the agent has to show you the new plan. On a platform
+  that cannot deploy a given commit, the question says that the newest one is built.
 - **A client that cannot ask is refused.** Claude Code supports elicitation (since 2.1.76). A client
   without it gets a refusal by default, and nothing starts. Whether Claude Desktop supports it is
   not confirmed; if a deploy there answers "This client cannot ask the human to confirm", and the
