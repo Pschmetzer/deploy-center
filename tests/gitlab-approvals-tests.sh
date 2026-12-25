@@ -81,5 +81,15 @@ overrides '"approvals":1,"repo":"gitlab.com/g/app"'
 j="$(team_ask web 1 --no-journal 2>&1)"
 expect "team ask reads GitLab too" "$(jq -c '[.ready, .sha == "'$S'"]' <<< "$j")" '[true,true]'
 
+# What waits is kept five minutes (gitlab_cached), a failed answer is not.
+put cached_thing '{"n":1}'
+c() { gitlab_cached 5 gitlab.com "cached/thing" 2>/dev/null; }
+first="$(c)"; put cached_thing '{"n":2}'
+expect "a second ask within the time is answered from the cache" "$first $(c)" '{"n":1} {"n":1}'
+find "$DEPLOYS_CONFIG/cache/gitlab-api" -type f -exec touch -t 202001010000 {} +
+expect "after it, GitLab is asked again" "$(c)" '{"n":2}'
+rm "$API/cached_thing.json"; rm -rf "$DEPLOYS_CONFIG/cache/gitlab-api"
+expect "a failed answer is not kept" "$(c)$(ls "$DEPLOYS_CONFIG/cache/gitlab-api" 2>/dev/null | wc -l | tr -d ' ')" "0"
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

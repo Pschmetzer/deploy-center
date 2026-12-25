@@ -1638,7 +1638,7 @@ expect "curl: every call goes to that host's API" \
   "$(grep '^argv ' "$CALLS" | grep -vc 'https://git.example.com/api/v4/projects/grp%2Fapp/')" "0"
 expect "curl: the token is never in argv" "$(grep '^argv ' "$CALLS" | grep -c SECRET)" "0"
 expect "curl: the token goes in on stdin" "$(grep -c '^stdin header = "PRIVATE-TOKEN: glpat-SECRET"' "$CALLS")" "$(grep -c '^argv ' "$CALLS")"
-: > "$CALLS"
+: > "$CALLS"; rm -rf "${CONFIG_DIR:-$DEPLOYS_CONFIG}/cache/gitlab-api"   # open MRs are kept five minutes
 PATH="$gl/curl:$PATH" DEPLOYS_GITLAB_CURL=1 GITLAB_HOST=git.example.com GITLAB_TOKEN=glpat-SECRET \
   gitlab_open_prs_of gitlab.com/me/app "$gpd"
 expect "curl: the token is not sent to another host" "$(grep -c 'https://gitlab.com/api/v4/' "$CALLS"):$(grep -c SECRET "$CALLS")" "1:0"

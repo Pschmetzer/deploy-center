@@ -97,9 +97,9 @@ or curl.
 
 ## Differences from GitHub
 
-- **No cache.** gh caches comparisons for five minutes; glab and the API calls do not. A reload
-  asks GitLab again. GitLab limits requests per minute, not per hour; a reload of a few dozen
-  projects stays well below that.
+- **Cache.** What waits (comparisons, merge base, open MRs) is kept for five minutes, as gh does for GitHub, and the
+  date of the live commit for a day (`cache/gitlab-api` in the config folder, yours only). Branch heads, CI and
+  approvals are asked every time. There is no ETag. GitLab limits requests per minute, not per hour.
 - **No budget of its own.** GitLab has no hourly budget like GitHub's. The one check that exists
   is GitHub's: when fewer than 300 GitHub requests are left in the hour, a reload reads only the
   branch heads, for GitLab repos too.
