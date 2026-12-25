@@ -132,9 +132,8 @@ render    shop-api  1 commit  0 PRs  Add the order page
 
 ```text
 PLATFORM  PROJECT   WAITING   PRS    NEWEST COMMIT
-render    shop-api  1 commit  0 PRs  Add the order page
 vercel    shop-web  1 commit  0 PRs  Add the order page
-2 projects, 2 commits, 0 pull requests waiting.
+1 project, 1 commit, 0 pull requests waiting.
 ```
 
-`shop-docs` is not in the list: the commit changes nothing under its root folder. `shop-api` is, although nothing in `apps/api` changed: each host's projects are compared among themselves, so for Render a change in `apps/web` counts as shared code. To leave it out this time: `deploys deploy-changed --exclude shop-api`.
+`shop-docs` and `shop-api` are not in the list: the commit changes nothing under their root folders. The folders of all projects of a repo count, on every host that is on. A path under none of them is shared code (a package, the lockfile), and every project of the repo waits for it. `deploys explain shop-api` says why a project does not wait. A command about one project or one host takes the folders of the other hosts from their last read, if that is less than a day old; without one, a project is listed rather than left out.

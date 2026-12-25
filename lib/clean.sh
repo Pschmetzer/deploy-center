@@ -49,7 +49,7 @@ clean_recent() {  # clean_recent <worktree> <days>
   # -z: names come as they are (without -z, git quotes and escapes non-ASCII names).
   while IFS= read -r -d '' f; do
     case "$f" in [RC]*|?[RC]*) IFS= read -r -d '' _ || true ;; esac   # a rename: the old name follows
-    n=$((n + 1)); [ "$n" -le 200 ] || break
+    n=$((n + 1)); [ "$n" -le 200 ] || return 0   # so much open work is not looked through: in use
     ! disk_found "$wt/${f:3}" -maxdepth 0 -mtime "-$days" || return 0
   done < <(git -C "$wt" status --porcelain -z --untracked-files=all 2>/dev/null)
   return 1
