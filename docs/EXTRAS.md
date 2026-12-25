@@ -246,6 +246,11 @@ ui and docs; build fixes; small tasks), 1 to 3 bundles (`--bundles`, default 3):
 smallest bundle, then the two smallest bundles merge. The model is a suggestion: `opus` when a task names architecture or a hard
 bug (a race, a deadlock, a leak, data loss, an unclear cause), `haiku` when every task is small, else `sonnet`.
 
+Each bundle also says where it would run: `local` when a task names something only the Mac has (as in `dispatch list`),
+else `cloud`, with the `dispatch start` line that starts it. With `--repo`, the open pull requests of that repo are
+compared: one that carries the task's marker, changes a file the task names or has a matching title is listed at the
+bundle and in its brief, so the work is not done twice. When GitHub does not answer, `plan` says so.
+
 Each brief has the tasks with their markers; the rules "start from the newest origin/main", "merge it again and run the full type
 check before each push, push only when green", "push the branch and open a pull request with the markers", "never merge, deploy
 or force-push"; and the checklist of each kind in the bundle. `dispatch plan` only writes text: nothing is started, sent or
