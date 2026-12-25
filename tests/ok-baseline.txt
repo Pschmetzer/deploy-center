@@ -116,6 +116,7 @@ tests/prscheck-tests.sh 40
 tests/pure-reports-tests.sh 17
 tests/recurring-tests.sh 26
 tests/release-tests.sh 224
+tests/render-blueprints-tests.sh 10
 tests/render-workspaces-tests.sh 5
 tests/repos-cleanup-tests.sh 25
 tests/repos-tests.sh 36
