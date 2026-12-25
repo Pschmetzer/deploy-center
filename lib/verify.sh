@@ -171,6 +171,27 @@ watch_main() {
 # watch_prefix <name>: each line of stdin as "[<name>] <line>", as it arrives. Plain bash: not every system has perl.
 watch_prefix() { local l; while IFS= read -r l || [ -n "$l" ]; do printf '[%s] %s\n' "$1" "$l"; done; }
 
+# verify_shape <project> <url>: a page can answer 200 and be nearly empty. The visible text is counted and kept in
+# verify-shape.json; under a fifth of the count of the last check is said on stderr (the check stays healthy, nothing is
+# rolled back) and the count before stays the one to compare with.
+verify_shape() {
+  local f="$CONFIG_DIR/verify-shape.json" b n was old
+  command -v perl >/dev/null 2>&1 || return 0
+  b="$(mktemp)" || return 0
+  curl -sSL -o "$b" --proto =http,https --proto-redir =https --max-redirs 5 --max-time 20 --max-filesize 10485760 -A "DeployCenter (verify)" "$2" >/dev/null 2>&1 </dev/null || { rm -f "$b"; return 0; }
+  n="$(perl -0777 -pe 's/<(script|style)\b.*?<\/\1\s*>//gis; s/<!--.*?-->//gs; s/<[^>]*>//g; s/\s+//g' "$b" 2>/dev/null | wc -c | tr -d ' ')" || n=""
+  rm -f "$b"
+  [ -n "$n" ] || return 0
+  old="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || old=""
+  [ -n "$old" ] || old="{}"
+  was="$(jq -r --arg k "$1 $2" '.[$k] // 0' <<<"$old")"
+  if [ "$was" -ge 200 ] && [ "$((n * 5))" -lt "$was" ]; then
+    echo "Warning: $1 answers, but its page is almost empty: $n characters of text, $was at the last check ($2)." >&2
+    return 0
+  fi
+  if jq -c --arg k "$1 $2" --argjson n "$n" '. + {($k): $n}' <<<"$old" > "$f.$$" 2>/dev/null; then mv -f "$f.$$" "$f" || rm -f "$f.$$"; else rm -f "$f.$$"; fi
+}
+
 verify_main() {
     # verify <project> [--path /health] [--rollback-after 10] [--no-rollback] [--url <address>]
     # Once the newest deploy is ready: ask the site three times, 5 s apart. When every answer is
@@ -389,6 +410,7 @@ verify_main() {
     sentry_note() { [ -z "${plat:-}" ] || ! declare -F sentry_new >/dev/null || sentry_new "$plat" "$p" || true; }
     if [ "$failed" = 0 ]; then
       [ "$json" = 1 ] || echo "${GREEN}ok${PLAIN}: $p answers ($codes)."
+      verify_shape "$p" "$url"
       sentry_note
       report true false false 0
     fi

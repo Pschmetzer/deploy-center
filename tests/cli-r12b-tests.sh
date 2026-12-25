@@ -232,6 +232,10 @@ C
 chmod +x "$tmp/bin/curl"
 vm() { ( verify_main verify x --tries 1 --every 0 --no-rollback "$@" ) 2>"$tmp/vm.err" >"$tmp/vm.out"; echo "rc=$?"; }
 expect "verify: --match finds the text" "$(vm --match hello)" "rc=0"
+k="$(jq -r 'keys[0]' "$CONFIG_DIR/verify-shape.json")"; jq -n --arg k "$k" '{($k): 900}' > "$CONFIG_DIR/verify-shape.json"
+expect "verify: a page with far less text than before is warned about, still healthy" "$(vm; grep -c 'almost empty: 10 characters of text, 900' "$tmp/vm.err")" $'rc=0\n1'
+expect "verify: the count before the empty page stays" "$(jq -c '[.[]]' "$CONFIG_DIR/verify-shape.json")" "[900]"
+rm -f "$CONFIG_DIR/verify-shape.json"
 expect "verify: --match with text that is not there fails (exit 2, no rollback)" "$(vm --match nothere; grep -c 'does not contain' "$tmp/vm.err")" $'rc=2\n1'
 expect "verify: --header with a value that is there" "$(vm --header 'X-Test: ab')" "rc=0"
 printf '{"vercel:x":"/healthz"}\n' > "$CONFIG_DIR/health-paths.json"
