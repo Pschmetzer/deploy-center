@@ -28,5 +28,8 @@ t="$(cli repo-access --repo acme/shop --file "$tmp/deploy-center.json" --exit-ze
 expect "--exit-zero" "$rc" "0"
 has "text" "$t" "acme/shop: 2 deploy key(s) (1 older than a year, 1 can write); webhooks to collector.example.net, hooks.example.com  NOT ALLOWED: collector.example.net"
 cli repo-access --repo "bad name" >/dev/null 2>&1; expect "a bad repo: exit 2" "$?" "2"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/gh.fail"; chmod +x "$tmp/bin/gh.fail"; cp "$tmp/bin/gh" "$tmp/bin/gh.ok"; cp "$tmp/bin/gh.fail" "$tmp/bin/gh"
+cli repo-access --repo acme/shop >/dev/null 2>&1; expect "nothing readable: exit 1" "$?" "1"
+cp "$tmp/bin/gh.ok" "$tmp/bin/gh"
 has "listed in more" "$(cli more)" "repo-access"
 exit "$fails"

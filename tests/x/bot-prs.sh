@@ -22,7 +22,7 @@ J
   repos/acme/shop/commits/bbbbbbb2/*) printf 'success\nfailure\n' ;;
   repos/acme/shop/commits/ccccccc3/*) printf 'in_progress\n' ;;
   repos/acme/api/commits/ddddddd4/check-runs*) : ;;
-  repos/acme/api/commits/ddddddd4/status) [ -n "$BP_STATUS" ] && echo "$BP_STATUS" ;;
+  repos/acme/api/commits/ddddddd4/status) [ -z "$BP_STATUS" ] || echo "$BP_STATUS" ;;
   *) echo 'Not Found' >&2; exit 1 ;;
 esac
 G
@@ -48,6 +48,11 @@ expect "unreadable and without a repo" "$(jq -c '[.unreadable, .noRepo]' <<<"$j"
 expect "always exit 0" "$rc" "0"
 expect "each repo's pull requests read once" "$(grep -c '^repos/acme/shop/pulls' "$GH_LOG")" "1"
 expect "a failing commit status counts" "$(BP_STATUS=error run 1 | jq -r '.repos[1].prs[0].ci')" "failing"
+cp "$tmp/bin/gh" "$tmp/gh.ok"
+sed 's|^  repos/acme/shop/commits/aaaaaaa1/\*).*|  repos/acme/shop/commits/aaaaaaa1/check-runs*) exit 1 ;;\
+  repos/acme/shop/commits/aaaaaaa1/status) echo success ;;|' "$tmp/gh.ok" > "$tmp/bin/gh"
+expect "check runs that cannot be read are not green" "$(run 1 | jq -r '.repos[0].prs[0].ci')" "pending"
+cp "$tmp/gh.ok" "$tmp/bin/gh"
 expect "--stale 0" "$(run 1 --stale 0 | jq .stale)" "3"
 expect "bp_ci" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; bp_ci "$(printf "success\nneutral\n")"; bp_ci ""; bp_ci "$(printf "SUCCESS\ncancelled\n")"; bp_ci error' | tr '\n' ' ')" "green none failing failing "
 o="$(run 0)"

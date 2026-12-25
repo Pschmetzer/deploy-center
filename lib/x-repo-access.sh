@@ -62,5 +62,9 @@ x_repo_access_main() {
     echo "Counts and host names only. Reads only: nothing was changed."
   fi
   [ -z "$exit_zero" ] || return 0
+  # Neither the keys nor the webhooks of any repo could be read: nothing was checked, so it did not pass.
+  if jq -e 'all(.repos[]; .deployKeys == null and .webhookHosts == null)' <<<"$out" >/dev/null; then
+    echo "repo-access: no repository could be read" >&2; return 1
+  fi
   [ "$(jq '[.repos[] | (.foreignHosts | length) + (.writeKeys // 0)] | add // 0' <<<"$out")" -eq 0 ]
 }

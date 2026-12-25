@@ -100,6 +100,11 @@ has "remove: unknown id" "$(d remove q1)" "No queued run"
 d clear --done >/dev/null
 expect "clear --done" "$(q '.jobs | length')" "0"
 
+# A damaged queue file is refused, not read as empty and written over.
+printf '{"window":"23:00-05:00","jobs":[{"id":"q1"},]}' > "$DEPLOYS_CONFIG/night-queue.json"
+has "damaged queue: refused" "$(d add -- true)" "could not be read"
+has "damaged queue: kept" "$(cat "$DEPLOYS_CONFIG/night-queue.json")" '"23:00-05:00"'
+
 echo
 [ "$fails" = 0 ] && echo "nightqueue: all passed" || echo "nightqueue: $fails failed"
 [ "$fails" = 0 ]

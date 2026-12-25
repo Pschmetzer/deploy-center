@@ -269,6 +269,7 @@ nq_run() {
 
 x_night_queue_main() {
   local cmd="${1:-list}"; [ "$#" -eq 0 ] || shift
+  json_keep "$NQ_FILE"   # a damaged queue reads as an empty one, and the next write would drop every job
   case "$cmd" in
     add) nq_add "$@" ;;
     list) [ "$#" -eq 0 ] || die "Usage: deploys night-queue list [--json]"; nq_list ;;
