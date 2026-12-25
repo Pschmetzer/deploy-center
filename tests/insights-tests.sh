@@ -117,7 +117,8 @@ for i in 1 2 3 4 5 6; do many="$many{\"at\":\"$(iso $((now - 86400 * 7 * i - 864
 "; done
 w2="$(when_from "$now" 90 weekday <<<"$many")"
 expect "when: Wednesdays fail half the time, Tuesdays never" "$(jq -c '{worst, best}' <<<"$w2")" '{"worst":{"slot":"Wed","deploys":3,"failures":3,"tries":6,"rate":50},"best":{"slot":"Tue","deploys":6,"failures":0,"tries":6,"rate":0}}'
-expect "when: by hour, one slot at 12:00" "$(when_from "$now" 90 hour <<<"$many" | jq -c '[.slots[] | select(.tries > 0) | .slot] | unique')" '["12:00"]'
+expect "when: by hour, one slot at 12:00" "$(TZ=UTC when_from "$now" 90 hour <<<"$many" | jq -c '[.slots[] | select(.tries > 0) | .slot] | unique')" '["12:00"]'
+expect "when: by hour in local time, as the deploy window" "$(TZ=XST-2 when_from "$now" 90 hour <<<"$many" | jq -c '[.slots[] | select(.tries > 0) | .slot] | unique')" '["14:00"]'
 expect "when: the text says it is a hint" "$(when_print <<<"$w2" | grep -c 'not a rule')" "1"
 
 # --- the commands ---

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How to disable AWS Amplify auto-build for a branch · Deploy Center</title>
+<title>How to disable AWS Amplify auto-build for a branch</title>
 <meta name="description" content="Turn off auto-build on an AWS Amplify Hosting branch with the AWS CLI, start a build when you decide, and what else can still build.">
 <meta name="author" content="Deploy Center">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -21,7 +21,7 @@
 <meta property="article:author" content="https://deploycenter.app/">
 <meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-11-16">
-<meta property="og:title" content="How to disable AWS Amplify auto-build for a branch · Deploy Center">
+<meta property="og:title" content="How to disable AWS Amplify auto-build for a branch">
 <meta property="og:description" content="Turn off auto-build on an AWS Amplify Hosting branch with the AWS CLI, start a build when you decide, and what else can still build.">
 <meta property="og:url" content="https://deploycenter.app/guides/aws-amplify-disable-auto-build/">
 <meta property="og:image" content="https://deploycenter.app/img/og.png">
@@ -30,7 +30,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="How to disable AWS Amplify auto-build for a branch · Deploy Center">
+<meta name="twitter:title" content="How to disable AWS Amplify auto-build for a branch">
 <meta name="twitter:description" content="Turn off auto-build on an AWS Amplify Hosting branch with the AWS CLI, start a build when you decide, and what else can still build.">
 <meta name="twitter:image" content="https://deploycenter.app/img/og.png">
 <meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
@@ -174,6 +174,9 @@
 <p class="langnote"><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>Amplify Hosting bills build minutes. On a Git-connected branch with auto-build on, every push builds. Check the current price per build minute on the AWS Amplify pricing page; what matters is that a branch pushed twenty times a day builds twenty times.</p>
+
+<figure class="flow"><img src="/img/auto-deploy-on-off.svg" width="720" height="250" alt="With auto-deploy every push builds. Without it pushes wait, and one deploy takes them all."></figure>
+
 <h2 id="off">1. Turn auto-build off for a branch</h2>
 <pre tabindex="0" role="region" aria-label="Code example: Turn auto-build off for a branch"><code class="language-bash">aws amplify update-branch --app-id APP_ID --branch-name main --no-enable-auto-build</code></pre>
 <p>Do the same for each branch that builds on push. The app also has a setting that auto-builds branches Amplify creates later:</p>
@@ -186,6 +189,8 @@
 <p><a href="/">Deploy Center</a> supports Amplify as an opt-in host. It calls the <code>aws</code> CLI, so it never holds an AWS key: <code>echo my-profile | deploys amplify set-key</code> stores a profile name, <code>deploys amplify off &lt;app&gt;</code> runs the command above for the production branch (<code>--all</code> for the other branches and the new-branch setting), and <code>deploys amplify deploy &lt;app&gt;</code> starts the RELEASE job. <code>deploys amplify on &lt;app&gt;</code> turns it back on. Only apps in one region are listed at a time. Details: <a href="/docs/aws-amplify/">the AWS Amplify provider docs</a>.</p>
 
 <p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
+
+<p><b>Rather run a script?</b> The <a href="/shutdown-script-generator/">shutdown script generator</a> writes one for your host that turns auto-deploy off, and one that turns it back on.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Which command turns off Amplify auto-build?</summary><p>aws amplify update-branch with --no-enable-auto-build, once per branch. update-app with --no-enable-branch-auto-build covers branches created later.</p></details>
@@ -206,6 +211,7 @@
 <p class="reference"><b>Reference:</b> <a href="/docs/cli/#platforms">CLI: platform commands</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
 
 <div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/roll-back-netlify-cloudflare-digitalocean-coolify-amplify/">Roll back on Netlify, Cloudflare Pages, DigitalOcean, Coolify or Amplify</a></li>
   <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
   <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
   <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
@@ -218,25 +224,14 @@
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

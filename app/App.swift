@@ -635,7 +635,7 @@ struct SettingsView: View {
             HStack {
                 Text(L("Monthly build budget (0 = off)", "Monatliches Build-Budget (0 = aus)"))
                 Spacer()
-                TextField("0", value: $monthlyBudget, format: .currency(code: "USD").precision(.fractionLength(0...2)).locale(uiLocale))
+                TextField("0", value: $monthlyBudget, format: .currency(code: CostMoney.base).precision(.fractionLength(0...2)).locale(uiLocale))
                     .frame(width: 90).multilineTextAlignment(.trailing)
                     .accessibilityLabel(L("Monthly build budget in dollars", "Monatliches Build-Budget in Dollar"))
                     // A budget below zero means nothing; it becomes "off".
@@ -673,7 +673,7 @@ struct SettingsView: View {
         ]
         // Never the group's id: it holds the team id.
         let widgets = DeploySnapshot.appGroup == nil ? "no app group" : DeploySnapshot.groupURL == nil ? "no container" : "ok"
-        return base + "\n" + (extra + ["widgets: " + widgets]).joined(separator: "\n")
+        return base + "\n" + (extra + ["widgets: " + widgets, BuildStamp.current]).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     // MARK: Help

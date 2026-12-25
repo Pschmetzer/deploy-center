@@ -35,6 +35,7 @@ report() {
 step "lint (shellcheck, actionlint, personal data, sizes, bash 3.2, disables)" bash scripts/lint.sh
 step "docs/CLI.md and deploys help agree, every setting documented" python3 -I scripts/check-cli-docs.py
 step "docs and man page up to date" python3 -I scripts/check-docs.py
+step "example outputs in the docs are what the CLI prints" python3 -I scripts/build-examples.py --check
 step "English and German texts" python3 -I scripts/check-strings.py
 step "iPhone defaults in the docs" python3 -I scripts/check-defaults.py
 step "the phone feed's Swift model reads only fields the CLI sends" python3 -I scripts/check-phone-feed.py
