@@ -1913,7 +1913,7 @@ job_tools() {  # job_tools <job>
 }
 job_missing_json() {  # ["autofix:gh", "guard:vercel"], without jq (doctor)
   local l t out=""
-  for l in "autofix:$AUTOFIX_LABEL" "guard:$GUARD_LABEL" "nightly:${NIGHTLY_LABEL:-app.deploycenter.nightly}" "codex:${CODEX_LABEL:-app.deploycenter.codex}"; do
+  for l in "autofix:$AUTOFIX_LABEL" "guard:${GUARD_LABEL:-app.deploycenter.guard}" "nightly:${NIGHTLY_LABEL:-app.deploycenter.nightly}" "codex:${CODEX_LABEL:-app.deploycenter.codex}"; do
     for t in $(job_missing "${l#*:}" "$(job_tools "${l%%:*}")"); do out="$out,\"${l%%:*}:$t\""; done
   done
   echo "[${out#,}]"
