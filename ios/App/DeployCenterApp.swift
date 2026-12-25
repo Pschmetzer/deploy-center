@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         OpenLogIntent.handler = { PhoneStore.shared.logKey = $0 }
         ReloadListIntent.handler = { await Background.run() }
         // Notes that cannot come in the background: said once at the start, not only deep in Settings.
-        if application.applicationState != .background, UserDefaults.standard.bool(forKey: "notify"),
+        if UserDefaults.standard.bool(forKey: "notify"),
            let cause = SettingsLogic.backgroundCause(refreshAvailable: application.backgroundRefreshStatus == .available,
                                                      lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled) {
             store.say(SettingsLogic.backgroundText(cause))
