@@ -549,10 +549,18 @@ coolify_status_json() {
 
 # The newest production deployment (not a PR preview).
 coolify_latest_json() {
-  local id out base
+  local id out="" base
   base="$(coolify_base)" || die "Coolify: no instance configured"
-  id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
-  out="$(coolify_deployments "$id")" || die "Coolify: could not read the deployments of $1"
+  # What watch asks every few seconds is the uuid (24 characters): its deployments are read without listing every
+  # application first. Nothing under it (a name of that shape, or no deployment yet): looked up as before.
+  if [[ "$1" =~ ^[a-z0-9]{24}$ ]]; then
+    out="$(coolify_deployments "$1" 2>/dev/null)" || out=""
+    [ -n "$out" ] && printf '%s' "$out" | jq -e '.deployments | length > 0' >/dev/null 2>&1 || out=""
+  fi
+  if [ -z "$out" ]; then
+    id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
+    out="$(coolify_deployments "$id")" || die "Coolify: could not read the deployments of $1"
+  fi
   echo "$out" | jq --arg base "$base" "$COOLIFY_JQ"'(.deployments // []) | prod | .[0] // null | if . then deploy_out else null end'
 }
 

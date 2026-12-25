@@ -1,6 +1,6 @@
 # Koyeb in Deploy Center
 
-Koyeb builds from its Git integration (or a container image). Deploy Center shows your services with the state of their newest deployment and can **redeploy a service** with its current definition. It never builds another commit and never uploads code.
+Koyeb builds from its Git integration (or a container image). Deploy Center shows your services with the state of their newest deployment and can **redeploy a service** with its current definition. It cannot pick a commit and never uploads code.
 
 ## What you need
 
@@ -21,6 +21,10 @@ pbpaste | deploys koyeb set-key
 ## Site address
 
 A web service with a route gets the address of its app: the first active custom domain, else the `koyeb.app` one, plus the route's path. `verify`, the certificate, DNS and site checks then cover it. A worker has no address.
+
+## Waiting commits and shared rules
+
+A service built from Git that pins no commit names its repository and branch, so `deploys changed` compares the branch with the commit that is live (a redeploy then builds the branch as it is now). A pinned commit or an image gives no repository. The repository's shared rules (`deploy-center.json`: approvals, observers, freezes) apply to such a service, and a deploy is refused when that repository cannot be read (`gh` or `glab` set up; `--force "why"` goes past it).
 
 ## Turn push-deploys off
 
