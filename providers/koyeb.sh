@@ -57,7 +57,7 @@ koyeb_call() {
 koyeb_valid() { case "$1" in ''|-*|*[!A-Za-z0-9-]*) return 1 ;; esac; }
 
 KOYEB_JQ='
-  '"${JQ_T-}"'
+  '"${JQ_T-}${JQ_REPO-}"'
   def phase: if . == null then null
     elif test("^(PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING|HEALTHY_PENDING|RESUMING)$") then "building"
     elif . == "ERRORING" or . == "ERROR" or . == "UNHEALTHY" or . == "DEGRADED" then "failed"
@@ -167,11 +167,15 @@ koyeb_json() {
       | (if ($paths | length) == 0 then null else
            [($dom[$s.app_id // ""] // [])[] | select(.status == "ACTIVE" and ((.name // "") | test("^[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$")))]
            | sort_by(if .type == "CUSTOM" then 0 else 1 end) | (.[0].name // null) end) as $host
+      # The repository a redeploy builds from. A definition that pins a commit builds that one again, so newer
+      # commits would wait for ever: such a service names no repository.
+      | (if [($d.definition.git.sha), ($def.git.sha)] | any(. != null and . != "") then null else $def.git end) as $git
+      | ($git.repository | repo_slug) as $repo
       # A redeploy repeats a deployment: a service that never had one cannot be deployed from here.
       | {name:$s.name, id:$s.id, auto:null,
          deployable:((($s.latest_deployment_id // $s.active_deployment_id // "") | tostring) != ""),
          paused:(($s.status // "") | test("^(PAUSED|PAUSING)$")),
-         repo:null, ref:null, domain:$host,
+         repo:$repo, ref:(if $repo then $git.branch // null else null end), domain:$host,
          url:(if $host == null then null else "https://\($host)\(if ($paths | index("/")) then "" else $paths[0] end)" end),
          fetchWarn:(if $al == null then "public domains could not be read" else null end),
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),

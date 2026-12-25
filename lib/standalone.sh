@@ -22,6 +22,12 @@ declare -F b64d >/dev/null || b64d() { base64 -D 2>/dev/null || base64 -d; }
 JQ_T='def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;'
 : "$JQ_T"  # read by the providers
 
+# jq: `repo_slug`, a git address as the rest of deploys names a repository: "owner/repo" on GitHub, else
+# "host/path". Null for anything else, and for an address with a user or token in it.
+JQ_REPO='def repo_slug: if type == "string" then (sub("^https?://";"") | sub("/$";"") | sub("\\.git$";"") | sub("^github\\.com/";"")
+  | if test("^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$") then . else null end) else null end;'
+: "$JQ_REPO"  # read by the providers
+
 # start_post <call...>: a start, rollback or restart request. When it fails without a definite "no" (no answer,
 # a time-out, a server error), say that it may have gone through: a second try would start it twice.
 start_note() {

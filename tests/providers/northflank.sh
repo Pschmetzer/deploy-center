@@ -135,6 +135,9 @@ expect "the token is not in curl's environment" "$(grep -c '^HTTP_AUTH=' "$tmp/c
 cp "$tmp/curl.fake" "$tmp/bin/curl"
 
 # Through the CLI, as the integrations call it: a name is looked up, an unknown one never reaches a change.
+# A service now names its repository, so the CLI reads that repository's shared rules (deploy-center.json) before a
+# deploy: this gh says there is no such file. One that cannot be asked refuses the deploy (fail closed).
+printf '#!/bin/bash\ncase "$*" in *contents/*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;; *) echo "{}" ;; esac\n' > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
 cli() { : > "$CALLS"; rm -rf "$tmp/cli/locks"; DEPLOYS_CONFIG="$tmp/cli" bash ./deploys northflank "$@" 2>&1; }
 DEPLOYS_CONFIG="$tmp/cli" bash ./deploys providers enable northflank >/dev/null 2>&1
 for n in alpha demo/alpha; do
@@ -163,6 +166,8 @@ expect "pages: a cursor with a space is refused" "$(NFCUR='a b' northflank_pages
 )"
 printf '%s\n' "$res"; fails=$((fails + $(printf '%s\n' "$res" | grep -c '^FAIL')))
 
+expect "json: the repository and branch a build comes from; none for an address with a login, a warning when unread" \
+  "$(northflank_json 2>/dev/null | jq -c 'map({(.name): [.repo, .ref, .fetchWarn]}) | add | [.alpha, .beta[0], .gamma[0], .gamma[2]]')" '[["example/alpha","main",null],null,null,"could not read the repository"]'
 expect "json: a custom domain first, else the code.run address; no public web port, no address" \
   "$(northflank_json 2>/dev/null | jq -c 'map({(.name): .url}) | add | [.alpha, .beta, .gamma]')" '["https://app.example.com","https://p01--beta--demo--abc.code.run",null]'
 expect "json: ports that cannot be read say so" \

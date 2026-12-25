@@ -22,6 +22,10 @@ pbpaste | deploys koyeb set-key
 
 Ein Web-Dienst mit Route bekommt die Adresse seiner App: die erste aktive eigene Domain, sonst die `koyeb.app`-Adresse, dazu der Pfad der Route. Damit greifen `verify`, Zertifikats-, DNS- und Seiten-Checks. Ein Worker hat keine Adresse.
 
+## Wartende Commits und gemeinsame Regeln
+
+Ein aus Git gebauter Dienst ohne festen Commit nennt Repository und Branch, damit `deploys changed` den Branch mit dem laufenden Commit vergleicht (ein Redeploy baut dann den Branch, wie er jetzt ist). Ein fester Commit oder ein Image liefert kein Repository. Die gemeinsamen Regeln des Repositorys (`deploy-center.json`: Freigaben, Beobachter, Sperrzeiten) gelten für einen solchen Dienst, und ein Deploy wird abgelehnt, wenn das Repository nicht gelesen werden kann (`gh` oder `glab` einrichten; `--force "warum"` geht daran vorbei).
+
 ## Push-Deploys abschalten
 
 Nicht möglich. Die Git-Integration änderst du in der Koyeb-Konsole; `deploys koyeb autodeploy-off` sagt das und schickt nichts.

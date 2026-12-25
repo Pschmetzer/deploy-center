@@ -81,7 +81,7 @@ northflank_proj() { printf '%s' "${1%%/*}"; }
 northflank_svc() { printf '%s' "${1#*/}"; }
 
 NORTHFLANK_JQ='
-  '"${JQ_T-}"'
+  '"${JQ_T-}${JQ_REPO-}"'
   def phase: if . == null then null
     elif test("^(PENDING|QUEUED|WAITING|UNSCHEDULABLE)$"; "i") then "queued"
     elif test("^(IN_PROGRESS|RUNNING|BUILDING|STARTING|CLONING|UPLOADING)$"; "i") then "building"
@@ -128,6 +128,14 @@ northflank_services() {
   [ -z "$err" ] || [ "$all" != "[]" ] || { echo "$err" >&2; return 1; }
   [ -z "$bad" ] || echo "Northflank: could not read the services of $bad (left out of the list): $err" >&2
   printf '%s' "$all"
+}
+
+# northflank_git <project/service>: the Git source of the service (.data.vcsData: projectUrl, projectBranch), {} for a
+# service without one. The list of services does not carry it, so it is one read per combined service.
+northflank_git() {
+  local out
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")")" || return 1
+  printf '%s' "$out" | jq -ce '.data | objects | .vcsData // {}' 2>/dev/null
 }
 
 # One service's newest build (the full object), or null.
@@ -191,14 +199,16 @@ northflank_json() {
           repo:null, ref:null, dashboardUrl:dash,
           lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null, phase:null, latestId:null} | address($p)'
       elif b="$(northflank_newest_build "$id" 2>&1)"; then
+        # The repository and branch a deploy builds from, for the waiting commits.
+        ge=""; git="$(northflank_git "$id" 2>/dev/null)" || { git='{}'; ge="could not read the repository"; }
         # What is live: the newest build if it succeeded, else the newest that did (one more read).
         lv="$b"; le=""
         [ "$b" = null ] || [ "$(printf '%s' "$b" | jq -r '.status // ""' 2>/dev/null)" = SUCCESS ] || lv="$(northflank_live_build "$id" 2>/dev/null)" || { lv=null; le="could not read which build is live"; }
-        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" --argjson p "$ports" "$NORTHFLANK_JQ"'
+        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" --argjson p "$ports" --argjson g "$git" --arg ge "$ge" "$NORTHFLANK_JQ"'
           {name:(.name // .id), id:$id, auto:(if has("disabledCI") then .disabledCI == false else null end), deployable:true, paused:(.status.deployment.status == "PAUSED"),
-           repo:null, ref:($b.branch // null), dashboardUrl:dash,
+           repo:($g.projectUrl | repo_slug), ref:($g.projectBranch // $b.branch // null), dashboardUrl:dash,
            lastAt:(($b.buildConcludedAt // $b.createdAt // null) | at), lastState:($b.status // null), lastSha:($lv.sha // null), lastMsg:($lv.message // null),
-           fetchError:(if $le == "" then null else $le end), phase:(($b.status // null) | phase), latestId:($b.id // null)} | address($p)'
+           fetchError:(if $le == "" then null else $le end), phase:(($b.status // null) | phase), latestId:($b.id // null)} | address($p) | .fetchWarn //= (if $ge == "" then null else $ge end)'
       else
         printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" --argjson p "$ports" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
           repo:null, ref:null, dashboardUrl:dash,
