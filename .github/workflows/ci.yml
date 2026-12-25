@@ -192,6 +192,8 @@ jobs:
         run: /bin/bash tests/cli-r53-tests.sh
       - name: CLI round 54 tests
         run: /bin/bash tests/cli-r54-tests.sh
+      - name: Backlog actions tests
+        run: /bin/bash tests/backlog-actions-tests.sh
       - name: Rebuilds tests
         run: /bin/bash tests/x-rebuilds-tests.sh
       - name: Project memory tests
@@ -695,6 +697,8 @@ jobs:
         run: bash tests/cli-r53-tests.sh
       - name: CLI round 54 tests
         run: bash tests/cli-r54-tests.sh
+      - name: Backlog actions tests
+        run: bash tests/backlog-actions-tests.sh
       - name: Rebuilds tests
         run: bash tests/x-rebuilds-tests.sh
       - name: Project memory tests
