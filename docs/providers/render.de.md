@@ -50,6 +50,10 @@ Render hat hier keine Vorschau-Deploys, deshalb gibt es kein `--preview`.
 | `deploys render resume <dienst> [--yes]` | einen pausierten Dienst wieder an; Render berechnet ihn ab dann wieder |
 | `deploys render run-cron <cron job> [--yes]` | einen Lauf eines Cron-Jobs jetzt, außerhalb seines Plans |
 
+## Mehrere Workspaces
+
+Reicht der Schlüssel in mehr als einen Render-Workspace, ist die Liste nach Workspace geordnet, und jeder Dienst sagt, zu welchem er gehört (`owner` im JSON).
+
 ## Rückgängig machen
 
 ```bash

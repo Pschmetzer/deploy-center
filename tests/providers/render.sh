@@ -217,5 +217,18 @@ expect "forget-key: nothing in the keychain" "$(RENDER_API_KEY='' lib 'render_cl
 out="$(lib 'render_call() { echo "[{\"event\":{\"type\":\"deploy_ended\",\"details\":{\"deployId\":\"dep-9\",\"reason\":{\"failure\":{\"nonZeroExit\":137}}}}}]"; }
 render_fail_reasons "{\"srv-a\":{\"lastState\":\"update_failed\",\"latestId\":\"dep-9\"},\"srv-b\":{\"lastState\":\"live\",\"latestId\":\"dep-8\"}}"')"
 expect "list: failReason of the update_failed service only" "$(echo "$out" | jq -c '[.["srv-a"].failReason, .["srv-b"].failReason]')" '["oom (exit 137)",null]'
+# Two workspaces: rows carry the owner's name and are grouped by it; one workspace asks /owners not at all.
+two='render_call() { case "$2" in /owners*) echo "[{\"owner\":{\"id\":\"tea-b\",\"name\":\"Beta Team\"}},{\"owner\":{\"id\":\"tea-a\",\"name\":\"Acme\"}}]" ;;
+  *) echo "[{\"service\":{\"id\":\"srv-1\",\"name\":\"zed\",\"type\":\"web_service\",\"ownerId\":\"tea-a\"}},{\"service\":{\"id\":\"srv-2\",\"name\":\"api\",\"type\":\"web_service\",\"ownerId\":\"tea-b\"}}]" ;; esac; }'
+out="$(lib "$two
+render_cli_list")"
+expect "list: a workspace column, sorted by workspace" "$(echo "$out" | awk 'NR > 1 {print $1}' | tr '\n' ' ')" "zed api "
+case "$out" in *WORKSPACE*Acme*"Beta Team"*) ok "list: names the workspaces" ;; *) fail "list: names the workspaces" "$out" ;; esac
+out="$(lib "$two"'
+render_owner_names "$(render_services)"')"
+expect "owners: ids to names" "$(echo "$out" | jq -c .)" '{"tea-a":"Acme","tea-b":"Beta Team"}'
+: > "$CALLS"; out="$(lib 'render_cli_list')"
+case "$out" in *WORKSPACE*) fail "one workspace: no column" "$out" ;; *) ok "one workspace: no column" ;; esac
+expect "one workspace: /owners is not asked" "$(grep -c '/owners' "$CALLS")" 0
 echo
 [ "$fails" = 0 ] && echo "All Render tests passed." || { echo "$fails Render test(s) failed."; exit 1; }

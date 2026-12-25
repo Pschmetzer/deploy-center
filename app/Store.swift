@@ -1300,7 +1300,7 @@ final class Store: ObservableObject {
             return try decodeLossy(RenderService.self, from: data, label: "render json", maxBadShare: 0.3).map { r in
                 // Render's lastState is its newest attempt already.
                 var i = r.item(id: r.id, platform: .render,
-                               detail: Self.typeName(r.type) + (r.repo.map { " · \($0) · \(r.ref ?? "main")" + (r.rootDir.map { " · \($0)/" } ?? "") } ?? ""),
+                               detail: (r.owner.map { "\($0) · " } ?? "") + Self.typeName(r.type) + (r.repo.map { " · \($0) · \(r.ref ?? "main")" + (r.rootDir.map { " · \($0)/" } ?? "") } ?? ""),
                                note: r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil,
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type

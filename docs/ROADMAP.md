@@ -1909,7 +1909,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn … [Rest offen: `lastSha` stimmt, Phase und `latestId` kommen weiter vom neuesten Lauf nach `created_at`]
 - [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit. (schon gebaut in PR #2907, [dc-task:1251058516])
 - [x] Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig). (schon gebaut in PR #2933: Team-Menü in den Einstellungen, [dc-task:3862568353])
-- Mehrere Render-Workspaces nach Inhaber getrennt anzeigen.
+- [x] Mehrere Render-Workspaces nach Inhaber getrennt anzeigen. (Status: PR, [dc-task:2038775783])
 - GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket]
 
 ## Integrationen

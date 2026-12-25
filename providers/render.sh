@@ -124,6 +124,17 @@ render_services() {
   echo "$all" | jq '[.[].service]'
 }
 
+# render_owner_names <services JSON>: {ownerId: workspace name}, {} while all belong to one workspace
+# (then nobody needs to tell them apart, and /owners is not asked). A name that cannot be read is its id.
+render_owner_names() {
+  local ids out
+  ids="$(printf '%s' "$1" | jq -c '[.[].ownerId // empty] | unique')" || ids='[]'
+  [ "$(printf '%s' "$ids" | jq length)" -gt 1 ] || { echo '{}'; return 0; }
+  out="$(render_call GET "/owners?limit=100" 2>/dev/null)" && printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || out='[]'
+  jq -nc --argjson i "$ids" --argjson o "$out" '[$o[].owner] as $l
+    | $i | map(. as $id | {key:$id, value:((first($l[] | select(.id == $id) | .name) // $id) | gsub("[[:cntrl:]]"; " "))}) | from_entries'
+}
+
 # The services' ids and names for render_id_of, kept DEPLOYS_RENDER_NAME_TTL seconds (default 60,
 # 0 = never kept): deploy, logs, url and watch (every 6 s) then do not page through every service
 # each time. Lists (render_json) always ask Render. A name not in the kept list is asked for again.
@@ -371,15 +382,18 @@ render_fail_reasons() {
 }
 
 render_json() {
-  local list tmp kf lasts
-  list="$(render_services | jq '[.[] | {id, name, type, paused:(.suspended=="suspended"),
+  local list tmp kf lasts all owners
+  all="$(render_services)" || exit 1
+  owners="$(render_owner_names "$all")"
+  list="$(printf '%s' "$all" | jq --argjson o "$owners" '[.[] | ($o[.ownerId // ""]) as $w | {id, name, type, paused:(.suspended=="suspended"),
     auto:('"$(render_auto)"' != "off"), deployable:(.suspended!="suspended" and .type!="cron_job"),
     url:(.serviceDetails.url // null),
     dashboardUrl:(.dashboardUrl // null),
     domain:((.serviceDetails.url // "") | sub("^https?://";"") | if . == "" then null else . end),
     repo:((.repo // "") | '"$GITHOST_SLUG_JQ"' | if . == "" then null else . end),
     rootDir:(.rootDir // "" | if . == "" then null else . end),
-    ref:(.branch // null)}] | sort_by((.name // "") | ascii_downcase)')" || exit 1
+    ref:(.branch // null)} + (if $w then {owner:$w} else {} end)]
+    | sort_by([((.owner // "") | ascii_downcase), ((.name // "") | ascii_downcase)])')" || exit 1
   tmp="$(mktemp -d)"; kf="$tmp/key"
   # Also on Ctrl-C or kill: the folder holds the key.
   if declare -F trap_fn >/dev/null 2>&1; then trap_fn exit_rmrf "$tmp"
@@ -710,8 +724,15 @@ render_usage() {  # <argc> <verb>
 # ---------- Commands people type (deploys render <verb>), kept as they always were ----------
 
 render_cli_list() {
-  render_services | jq -r '.[] | [.name, .type, '"$(render_auto)"', (if .suspended=="suspended" then "suspended" else "active" end)] | @tsv' \
-    | (printf 'NAME\tTYPE\tAUTO-DEPLOY\tSTATE\n'; cat) | table
+  local all owners
+  all="$(render_services)" || exit 1
+  owners="$(render_owner_names "$all")"
+  printf '%s' "$all" | jq -r --argjson o "$owners" '($o | length > 0) as $many
+    | (["NAME","TYPE","AUTO-DEPLOY","STATE"] + if $many then ["WORKSPACE"] else [] end),
+      (sort_by([($o[.ownerId // ""] // "" | ascii_downcase), ((.name // "") | ascii_downcase)])[]
+       | [.name, .type, '"$(render_auto)"', (if .suspended=="suspended" then "suspended" else "active" end)]
+         + if $many then [$o[.ownerId // ""] // "-"] else [] end)
+    | @tsv' | table
 }
 
 # Through deploy-json, so the same one-minute start lock as the app and deploy-changed applies.
