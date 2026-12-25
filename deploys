@@ -151,7 +151,7 @@
 #   deploys prs [--json] | run --yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt-in)
 #   deploys weeks [--days 7] [--project <p>|--by-project] the last days against the same number before: deploys, failure rate, recovery
 #   deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30] [--project <p>] [--platform <p>] [--result <r>] [--out <file>]   journal and costs, fixed columns, secrets masked
-#   deploys doctor --fix [--json]             what to do about each problem (shown only, nothing is run)
+#   deploys doctor --fix [--yes]              what to do about each problem; --yes runs the harmless ones (chmod go-w, hooks install)
 #   --force "why"                             deploy inside a closed window; the reason goes to the journal
 #
 #   deploys providers [--json]                the platforms (providers/*.sh): on or off, set up or not
@@ -3875,12 +3875,13 @@ case "${1:-} ${2:-}" in
       "$(has jq)" "$pf" "$(has gh)" "$glogin" "$(has glab)" "$gllogin" "$jqv" "${BASH_VERSION%%(*}" "$ro" "$(has perl)" "$(has curl)" "$(has npm)" "$(job_missing_json)" "$grl" "$cfgw")"
     # doctor --text: one line per thing, "ok" or "FIX" with the command that fixes it (the JSON stays the default:
     # the app reads it). Without jq there is nothing to render with, so the JSON is printed.
-    dtext=""; dstrict=""; dfix=""
-    for a in "${@:2}"; do case "$a" in --text) dtext=1;; --strict) dstrict=1; dtext=1;; --fix) dfix=1;; *) die "Unknown option $a. Usage: deploys doctor [--text [--strict]] [--fix]";; esac; done
+    dtext=""; dstrict=""; dfix=""; dyes=""
+    for a in "${@:2}"; do case "$a" in --text) dtext=1;; --strict) dstrict=1; dtext=1;; --fix) dfix=1;; --yes) dyes=1;; *) die "Unknown option $a. Usage: deploys doctor [--text [--strict]] [--fix [--yes]]";; esac; done
+    [ -z "$dyes" ] || [ -n "$dfix" ] || die_usage "--yes goes with --fix: deploys doctor --fix --yes"
     if [ -n "$dfix" ]; then
       [ "$(has jq)" = true ] || die "doctor --fix needs jq to read its own answer: $(install_hint jq)"
       declare -F fixes_main >/dev/null || die "lib/fixes.sh is not next to deploys."
-      fixes_main "$dj"
+      fixes_main "$dj" "$dyes"
     elif [ -n "$dtext" ] && [ "$(has jq)" = false ]; then
       # No jq: nothing to render the JSON with, and most commands need it. Say that first, in plain lines.
       dout="FIX  jq   -> $(install_hint jq)"

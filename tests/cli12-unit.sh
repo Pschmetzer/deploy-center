@@ -206,6 +206,14 @@ expect "fixes_from: no network is no key problem" "$(hosts '{"render":{"keyOk":f
 expect "fixes_from: milliseconds are no status code" "$(hosts '{"render":{"keyOk":false,"error":"HTTP 000 (no answer: network or timeout): curl: (28) Connection timed out after 10403 milliseconds"}}')" "deploys doctor"
 expect "fixes_from: offline, though the path names a token" "$(hosts '{"cloudflare":{"keyOk":false,"error":"Cloudflare GET /user/tokens/verify -> HTTP 000 (no answer: network or timeout): curl: (6)"}}')" "deploys doctor"
 expect "fixes_from: not accepted without a word why (no key, or offline) asks for nothing" "$(hosts '{"cloudflare":{"keyOk":false},"amplify":{"keyOk":false}}')" ""
+# --fix --yes: only chmod go-w and hooks install; a printed command is never evaluated.
+fxd="$(mktemp -d)"; mkdir -p "$fxd/hooks.d"; : > "$fxd/hooks.d/pre-deploy-x"; : > "$fxd/elsewhere"; ln -s "$fxd/elsewhere" "$fxd/hooks.d/link"
+chmod 700 "$fxd" "$fxd/hooks.d"; chmod 722 "$fxd/hooks.d/pre-deploy-x"; chmod 666 "$fxd/elsewhere"
+pf="$(CONFIG_DIR="$fxd" fixes_perms)"
+expect "fixes_perms: the writable script, no link" "$(jq -c '[.[].run.path | split("/") | last]' <<<"$pf")" '["pre-deploy-x"]'
+after="$(CONFIG_DIR="$fxd" fixes_run "$(jq -c '. + [{problem:"other", command:"touch \($d)/ran", run:null}]' --arg d "$fxd" <<<"$pf")" 2>/dev/null)"
+expect "fixes_run: chmod go-w done, nothing else run" "$(ls -l "$fxd/hooks.d/pre-deploy-x" | cut -c1-10):$(jq -c '[.[].done]' <<<"$after"):$([ -e "$fxd/ran" ] && echo ran)" "-rwx------:[true,null]:"
+rm -rf "$fxd"
 # The same through doctor itself, with a Vercel CLI and a curl that answer for the hosts.
 printf '{"enabled":["vercel","render"]}' > "$DEPLOYS_CONFIG/providers.json"
 printf '#!/bin/bash\necho "Error: The specified token is not valid." >&2\nexit 1\n' > "$tmp/bin/vercel"
