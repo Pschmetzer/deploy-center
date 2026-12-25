@@ -1745,7 +1745,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Umgebungsvariablen: `deploys env <p> list|diff|set|rm` (Vercel/Render/Netlify/Coolify/DO) fehlt. "Variable fehlt in Production" ist die häufigste Build-Fehlerursache … [Rest offen: fehlt]
 - `deploys redeploy <p>`: den letzten Stand ohne neuen Commit (und mit `--no-cache`/`--clear-cache`) neu bauen; Render und Vercel haben die Wege, `deploy` nimmt aber immer …
 - `deploys domains <p>`: Domains, Zuordnung, Verifizierungs- und DNS-Zustand (Vercel `/v9/projects/:id/domains` `verified`, Render `custom-domains`, Netlify … [Rest offen]
-- Update-Hinweis in der CLI: `deploys --version` und `doctor` sagen nie, dass es eine neuere Version gibt (Brew/curl-Installationen); einmal am Tag `releases/latest` lesen … [Rest offen]
+- [x] Update-Hinweis in der CLI: `deploys --version` und `doctor` sagen nie, dass es eine neuere Version gibt (Brew/curl-Installationen); einmal am Tag `releases/latest` lesen … (`doctor --text`, aus dem Ergebnis des letzten `self-update --check`; von selbst fragt nichts das Netz)
 - deploys `active_providers`/`provider_on`/`key_of`/`key_of_env`: Jeder Aufruf liest `<p>_meta` mit grep|sed|grep und fragt den Schlüsselbund (`security`, 50 bis 100 ms) …
 - Schlüsselablage ohne macOS-Schlüsselbund: `key_of` (deploys) endet auf Linux mit `security: command not found`; nur hook.sh hat `DEPLOYS_HOOK_STORE=file` (hook.sh). [Rest offen: ohne macOS-Schlüsselbund: `key_of` (deploys]
 - deploys `AI_DEFAULT_MODEL`/`AI_MODELS`: Modell-IDs sind fest im Skript; `ai model <id>` lehnt jede andere ab, neue Modelle brauchen ein CLI-Update.
@@ -1754,7 +1754,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Listen-Refresh ist N+1: `render_json` (render.sh, ein Aufruf je Dienst, 8 parallel), `netlify_json` (Deploys je Site, netlify.sh) und `cloudflare`/`vercel` fragen jeden …
 - deploys `costs`: Ein Billing-Aufruf je Tag (bis 90, vier parallel) plus zwei `date`-Forks je Tag.
 - providers/hook.sh `hook_expand`: `--header 'X: $NAME'` löst jede Umgebungsvariable auf, auch `$RENDER_API_KEY` oder `$GITLAB_TOKEN`; wer `hooks.json` ändert (oder einen … [Rest offen]
-- providers/hook.sh: Hooks kennen keinen Status. [Rest offen]
+- [x] providers/hook.sh: Hooks kennen keinen Status. (geprüft: schon gelöst, `--status-url`)
 - Cloudflare Workers (Workers Builds, Git-Integration, `workers/scripts`, `builds` API): Pages ist für neue Projekte durch Workers ersetzt worden; der Provider …
 - AWS App Runner (Auto-Deployment je Dienst `AutoDeploymentsEnabled`, `start-deployment`, `list-operations`): derselbe aws-CLI-Weg wie providers/amplify.sh …
 - Argo CD / Flux (Kubernetes-GitOps): `argocd app list/get/sync`, `automated`-Sync-Policy ist der Auto-Deploy-Schalter (`syncPolicy.automated` entfernen), `rollback` auf …
@@ -1764,10 +1764,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `ignore` ohne Grund und ohne Ablauf (deploys): `ignore <p> --for 7d "Grund"`/`--until 2026-12-24` und `ignore --list` mit Datum, Grund, Rest; heute bleibt ein Projekt … [Rest offen: ohne Grund und ohne Ablauf (deploys]
 - `deploys deploy` mit Verzögerung: `--at 18:00`/`--in 2h` und `--wait-for-window` (nur `deploy-changed` hat es, deploys). [Rest offen]
 - [x] deploys `changed` (Tabelle): Nur PLATFORM, PROJECT, WAITING, PRS, NEWEST COMMIT, obwohl Alter (`oldestPendingAt`), Risiko (`risk.level`) und `openPRs` im JSON sind. [Rest offen]
-- `--jq '<Filter>'` für Ausgaben (jq ist ohnehin Pflicht): `deploys list --jq '.[].name'`, `changed --jq`; spart `| jq` und die Frage, ob stdout reines JSON ist.
+- [x] `--jq '<Filter>'` für Ausgaben (jq ist ohnehin Pflicht): `deploys list --jq '.[].name'`, `changed --jq`; spart `| jq` und die Frage, ob stdout reines JSON ist.
 - `notes` (deploys): Flache Liste. `--format slack|markdown|html`, Gruppierung nach Conventional-Commit-Typ (`feat:`, `fix:`) oder PR-Label, Autor-Namen/PR-Links, `--since` … [Rest offen]
 - deploys `deploy-changed`: Reihenfolge nur nach "Frontend nach Backend im selben Repo" (Vercel ans Ende).
-- `deploys approve <p> [<sha>]` / `deploys approvals <p>`: Die Zwei-Personen-Regel zeigt den Stand erst, wenn `deploy` scheitert (team.sh). [Rest offen: fehlt, welche PRs/Labels zählen]
+- [x] `deploys approve <p> [<sha>]` / `deploys approvals <p>`: Die Zwei-Personen-Regel zeigt den Stand erst, wenn `deploy` scheitert (team.sh). (geprüft: schon gelöst, `deploys team ask <p>` nennt gefundene und fehlende Freigaben)
 - team.sh `team_gate` + deploys `start`: Ein Projekt, dem Approvals fehlen, endet in `deploy-changed --yes` als "failed to start" (Exit 1 für den ganzen Lauf, auch bei … [Rest offen: kein Fehler]
 - `status --watch` (deploys): Fest 10 s, `clear` bei jedem Bild (Flackern), GitHub nur jede zehnte Runde. [Rest offen]
 - `deploys serve` (lokaler Empfänger für Webhooks von GitHub, Vercel, Render, Netlify): Statt jede 6 bis 15 s zu pollen (`watch`, deploys) und alle 15 Minuten die Heads zu …
@@ -1785,10 +1785,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `providers/hook.sh` `hook_pin`: Ist `HTTPS_PROXY`/`ALL_PROXY` gesetzt, löst der Proxy den Namen selbst auf; die `resolve =`-Zeile und die Prüfung gegen private Adressen …
 - [x] `deploys` und `:2631-2645`: Die Aufrufe an die Routine-API und Anthropic setzen `--proto`/`--max-redirs` ebenfalls nicht; Aufruf mit `-K -` aber ohne `--proto =https`.
 - `deploys` `journal_add`: Die Hash-Kette (`prevHash`) schützt nur gegen Einzelzeilen-Änderung; wer die Datei neu schreibt, schreibt auch die Kette neu. Das Ende der Kette …
-- `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0.
-- Ein globales `--no-header`/`--plain` für Tabellen (`table`-Funktion): TSV ohne Kopf, ohne Farben, ohne Spaltenpolsterung; heute nur `list --format tsv`.
-- `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um.
-- Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR).
+- [x] `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0.
+- [x] Ein globales `--no-header`/`--plain` für Tabellen (`table`-Funktion): TSV ohne Kopf, ohne Farben, ohne Spaltenpolsterung; heute nur `list --format tsv`.
+- [x] `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um.
+- Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR). (bewusst offen: hinter einer Pipe geben viele Befehle JSON statt Text aus; `deploys … | less` geht für Tabellen)
 - Eigene CA und Proxy dokumentieren und testen: `SSL_CERT_FILE`/`CURL_CA_BUNDLE` (0 Treffer) und `--cacert` für Coolify-Instanzen mit eigener CA (`providers/coolify.sh`).
 - [x] `deploys deploy --at 17:30` (einmalig, per `at`/launchd `StartCalendarInterval` einmalig) statt nur `schedule daily`; `--at` 0 Treffer.
 - [x] `deploys schedule daily` kennt genau einen Eintrag (`schedule.json` `.daily`, `deploys`).
@@ -1796,12 +1796,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `max concurrent` (0 Treffer): globale Obergrenze gleichzeitiger Starts über alle Anbieter (`deploy-changed --max` begrenzt nur die Anzahl, nicht die Parallelität …
 - [x] `deploys cache clear|status`: Die Caches (`names`, `team/`, `locks/`, `.ai-usage`, Ratenlimit) gibt es nur als Dateien; ein Befehl zum Leeren und Anzeigen (0 Treffer für …
 - `DEPLOYS_LANG=de`: Das CLI ist englisch, die App zweisprachig.
-- Eine `--output-file <path>` für alle `--json`-Befehle, atomar mit 0600 geschrieben (nur `export` hat `--out`).
-- `--since <date|duration>`/`--until` für `export`, `digest`, `timeline` statt nur `--days` (`--since` kommt in 8 Treffern für andere Befehle vor, nicht für …
+- [x] Eine `--output-file <path>` für alle `--json`-Befehle, atomar mit 0600 geschrieben (nur `export` hat `--out`).
+- [x] `--since <date|duration>`/`--until` für `export`, `digest`, `timeline` statt nur `--days` (`--since` kommt in 8 Treffern für andere Befehle vor, nicht für …
 - `export --format sarif` für `deploys check` (Sicherheits-Funde; SARIF 0 Treffer) zum Hochladen in GitHub Code Scanning.
 - [x] `journal` nach syslog/`logger` spiegeln (`DEPLOYS_JOURNAL_SYSLOG=1`); 0 Treffer für syslog.
 - Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt …
-- `deploys alias add api vercel:my-long-api-name` für kurze eigene Namen (0 Treffer für "deploys alias"), nützlich mit Completion.
+- `deploys alias add api vercel:my-long-api-name` für kurze eigene Namen (0 Treffer für "deploys alias"), nützlich mit Completion. (bewusst offen: ein zweiter Name könnte Sperren, Limits und Rückfragen, die am Namen hängen, umgehen)
 - [x] `deploys prompt` (Starship/PS1): eine Zeile, aus dem Cache, ohne Netz (`starship` 1 Treffer, kein Befehl).
 - `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh).
 - Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions").
@@ -1812,14 +1812,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `providers/fly.sh`: `logs`/`rollback` fehlen; `fly releases` und Machines-API kennen frühere Image-Versionen (API prüfen).
 - `providers/heroku.sh`: `cancel:false`, obwohl Builds sich abbrechen lassen (API prüfen); `sha:false` (Heroku baut aus dem Slug-Quell-URL, daher nur mit GitHub-Quelle …
 - `providers/railway.sh`: `off:false`; Railway kann Auto-Deploy-Trigger über die GraphQL-API ausschalten (API prüfen).
-- `providers/netlify.sh`: `logs:false`, obwohl `netlify.sh` Deploys kennt; der Build-Log eines Deploys ist über die API lesbar (API prüfen).
-- `providers/deno.sh`: nur Lesen/Starten; `logs:false`.
+- [x] `providers/netlify.sh`: `logs:false`, obwohl `netlify.sh` Deploys kennt; der Build-Log eines Deploys ist über die API lesbar (API prüfen). (geprüft: schon gelöst, die API hat keinen Build-Log; `logs` nennt Zustand und Link)
+- [x] `providers/deno.sh`: nur Lesen/Starten; `logs:false`. (geprüft: schon gelöst)
 - [x] Render: Cron-Jobs und Background-Worker als eigene Art von Dienst (`noun`); `deploys render list` zeigt nur Web-Dienste/Static Sites (`render.sh`; prüfen).
 - Statusseite des Anbieters vor dem Deploy prüfen ("Vercel meldet eine Störung", `plan`): `status page` 8 Treffer im CHANGELOG, aber nicht für Provider-Störungen …
 - [x] Test mit Projektnamen, die ein Leerzeichen, `*`, `+`, `=` oder Nicht-ASCII enthalten (`safe_arg` erlaubt sie, `deploys`): Gruppen (`:3074`), Completion-`names`, Journal …
 - `deploys self-update --install` mit Prüfsumme (aktuell "only checks, never installs"): lädt das Tarball, prüft SHA-256 und ersetzt per `mv`; für Brew-Installationen …
 - Nix-Flake/`mise`-Plugin/`asdf` für das CLI (nix/mise je 2 Treffer, sonst nichts), `oh-my-zsh`-Plugin (0 Treffer).
-- GitHub-Action `deploy-center/cli` (wrapper, `action.yml` hat 20 Treffer: meist `digest/examples`); eine Composite-Action, die das CLI installiert und `deploys` …
+- [x] GitHub-Action `deploy-center/cli` (wrapper, `action.yml` hat 20 Treffer: meist `digest/examples`); eine Composite-Action, die das CLI installiert und `deploys` … (geprüft: schon gelöst, `integrations/action` mit `deploy: setup`)
 - `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer).
 - `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie …
 - `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks
@@ -1836,10 +1836,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys changed --since <duration>` und `--watch` (Dauerlauf mit Benachrichtigung bei neuen Änderungen); `status --watch` zeigt nur Builds.
 - `deploys diff <p> --stat|--files` (die Dateien des Vergleichs; `risk` nutzt sie intern, `RISK_DEF`), mit `--only risky`.
 - `deploys who <p>`: wer hat den letzten Deploy gestartet (Journal `cli`/`app`, Anbieter-`creator`); "Wer hat" 0 Treffer.
-- `deploys explain <p>` (MCP hat `deploys_explain`; im CLI nur `ai explain`, benötigt Schlüssel): lokale Regel-Erklärung ("warum ist `changed` gelb") ohne Modell.
+- [x] `deploys explain <p>` (MCP hat `deploys_explain`; im CLI nur `ai explain`, benötigt Schlüssel): lokale Regel-Erklärung ("warum ist `changed` gelb") ohne Modell. (geprüft: schon gelöst, `explain`, `why`, `changed --why`)
 - Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä.
 - `deploys groups --graph`: Reihenfolge und Abhängigkeiten als Text-Diagramm (`group list` zeigt nur die Liste).
-- `deploys secrets --git-history` (Schlüssel in alten Commits der Projekt-Repos; `secrets` prüft Dateien, `gitleaks` läuft in `check`).
+- [x] `deploys secrets --git-history` (Schlüssel in alten Commits der Projekt-Repos; `secrets` prüft Dateien, `gitleaks` läuft in `check`). (geprüft: schon gelöst, `deploys check` prüft die ganze Geschichte)
 - `deploys cost <p>` für Netlify/Render/Cloudflare (nur Vercel hat `costs`, `deploys`; Render-/Netlify-Build-Minuten aus `price` schätzen: `savings.sh` kennt schon `price` …
 - OpenTelemetry-Export (OTLP/HTTP-JSON) für Deploy-Ereignisse (OpenTelemetry 2 Treffer; Prometheus-Ausgabe gibt es: `deploys`).
 - Alerting an PagerDuty/Opsgenie bei `verify` rot (PagerDuty 1 Treffer); `DEPLOYS_NOTIFY_CMD` genügt für Eigenbau, aber ein `--notify pagerduty:<routing key>` ohne Shell.
@@ -1847,7 +1847,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Beim ersten Start ohne Schlüssel: `deploys init` (Assistent: Anbieter wählen, Schlüssel per Pipe, `guard schedule on`).
 - `deploys status --json` und `changed --json` mit einem Feld `stale:true`, wenn Daten aus dem Cache stammen (Offline-Betrieb, `DEPLOYS_NO_GITHUB`).
 - Seite "Alle Hosts" mit Vergleichstabelle (Schalter, Rollback, Logs, Kosten, getestet seit Version) aus `providers/*.sh`; `site/docs/hosts/index.html` ist nur Liste, die …
-- `marketing/FACTS.md` nennt 0.11.0 (Idee 826 kennt das), neu: Zahlen "16 Hosts" und "Performance-Guard" fehlen ebenso in der Tabelle "What the app does" (für 0.7 …
+- `marketing/FACTS.md` nennt 0.11.0 (Idee 826 kennt das), neu: Zahlen "16 Hosts" und "Performance-Guard" fehlen ebenso in der Tabelle "What the app does" (für 0.7 … (der Ordner ist nicht mehr in diesem Repo)
 - Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort.
 - Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle).
 - Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh.
@@ -1869,7 +1869,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/render.sh — `cancel`/`rollback` liefern je Provider andere Felder (Render ohne `phase`, Vercel nur `state` bzw. ohne `phase`) (geprüft: schon gelöst, alle nennen `id`, `state`, `phase`)
 - [x] providers/ghpages.sh — `set-key` prüft nur `/rate_limit`, das jeder Token darf; fehlende Actions-Rechte fallen erst beim Deploy auf (geprüft: schon gelöst, es liest die Läufe der ersten Seite; ein Schreibrecht lässt sich ohne Schreiben nicht prüfen)
 - [x] providers/ghpages.sh — `add` prüft weder Workflow noch Branch (geprüft: schon gelöst, mit einem Schlüssel warnt es sofort)
-- providers/fly.sh — Jeder unbekannte oder `stopped`-Zustand nach Absturz gilt als `ready` (Verdacht) [Rest offen: ein unbekannter Zustand gilt weiter als `ready`; das zu ändern verschiebt, wann `watch` endet]
+- [x] providers/fly.sh — Jeder unbekannte oder `stopped`-Zustand nach Absturz gilt als `ready` (Verdacht) (geprüft: schon gelöst, ein unbekannter Zustand hat keine Phase)
 - [x] providers/railway.sh — Lese-Abfragen werden bei 429/5xx/Timeout nie wiederholt, weil alles POST ist (geprüft: schon gelöst)
 - [x] providers/railway.sh — `services`, `environments`, `serviceInstances` ohne `pageInfo`; große Projekte werden evtl. abgeschnitten (Verdacht) (geprüft: schon gelöst)
 - providers/northflank.sh — `dashboardUrl` setzt die Projekt-ID an die Team-Stelle `/t/…` (Verdacht) (offen: ohne Konto nicht prüfbar)
@@ -1878,7 +1878,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/netlify.sh — Netlify hat kein `autodeploy-on` (Build-Hook und netlify.toml-Regel bleiben) (geprüft: schon gelöst)
 - [x] providers/coolify.sh — `autodeploy-on` ohne `--all`/`--dry-run` (auch digitalocean, amplify, cloudflare), nur vercel/render haben beides (geprüft: schon gelöst, `on_many`)
 - [x] providers/amplify.sh — doctor-Felder heißen je Provider `tokenOk`, `keyOk`, `tokenValid`, `credentialsValid`, `key` vs. (geprüft: schon gelöst, `deploys doctor` gibt je Anbieter `keyOk` aus)
-- providers/cloudflare.sh — Meta hat als einzige `name`/`default` neben `defaultOn`
+- [x] providers/cloudflare.sh — Meta hat als einzige `name`/`default` neben `defaultOn` (geprüft: schon gelöst)
 - [x] providers/hook.sh — `statusUrl` mappt `queued/pending` auf `building` und `canceled` auf `failed` (geprüft: schon gelöst)
 - [x] providers/fly.sh — Der lange jq-Datumsparser `def t` steht in rund einem Dutzend Dateien kopiert (`JQ_T`; eine Kopie bleibt in render.sh, weil sie in Kindprozessen ohne die Variable läuft)
 - [x] providers/netlify.sh — `die`/`mtime`/`file_lock`/`start_lock`-Ersatz ist in mehreren Providern kopiert (geprüft: schon gelöst, `lib/standalone.sh`)
@@ -1886,7 +1886,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - GitHub Enterprise Server: `gh` mit Host; Basis-URL einstellbar.
 - Vercel-Teams: Team-Auswahl als Menü in der App statt `vercel team` (Idee 61 alt, hier konkret: `/v2/teams` liefert alles).
 - Rechteprüfung beim Verbinden: nach Eingabe des Render-Keys prüfen, ob er nur lesen oder auch deployen kann, und das sagen („Dieser Key kann nicht deployen“).
-- Anmeldung per OAuth statt CLI: langfristig die `vercel`-CLI-Abhängigkeit loswerden (Node, Login-Zustand, CLI-Änderungen wie `--dangerously-skip-permissions`) und die … [Rest offen: kein Node-Start pro Aufruf, siehe 21]
+- [x] Anmeldung per OAuth statt CLI: langfristig die `vercel`-CLI-Abhängigkeit loswerden (Node, Login-Zustand, CLI-Änderungen wie `--dangerously-skip-permissions`) und die … (geprüft: schon gelöst, `DEPLOYS_VERCEL_REST=1`)
 - [x] providers/ghpages.sh — nur die neuesten 5 Läufe; fünf Fehlschläge in Folge machen den Live-Commit unbekannt (geprüft: schon gelöst, danach werden 30 gelesen)
 - [x] providers/railway.sh — ein Rollback kann einen älteren Deploy desselben Commits wählen (ändert keinen Code, stellt aber dessen Variablen wieder her); vielleicht gewollt. (geprüft: schon gelöst, nur ein anderer Commit zählt)
 - Übrige Standalone-Teile in den neuen Providern. [Rest offen]
@@ -1904,7 +1904,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit.
 - Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse]
 - Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) [Rest offen]
-- Linux-Lauf ohne `column`, `security` und mit GNU-xargs. [Rest offen: ohne `column`, `security` und mit GNU-xargs]
+- [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. (geprüft: schon gelöst)
 - Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen.
 - [x] providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn …
 - [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.

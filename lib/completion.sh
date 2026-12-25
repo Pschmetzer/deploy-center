@@ -147,17 +147,17 @@ doctor:--text --fix --json
 compact:status set off apply --json
 freeze:status add import remove clear ics --json
 lock:list --json
-digest:--days --json --no-savings --format
+digest:--days --since --until --json --no-savings --format
 morning:--hours --json --no-notify --no-file --offline
 evening:--hours --json --no-notify --no-file --offline
 codex:--only --full --dry-run --json --no-notify
 autoship:--dry-run --yes --json
 preview:--json
-timeline:--days --project --limit --platform --tz --json
+timeline:--days --since --until --project --limit --platform --tz --json
 recovery:--days --project --json
 health:--days --project --no-ci --json
 weeks:--days --project --by-project --json
-export:--format --what --days --project --out
+export:--format --what --days --since --until --project --out
 streak:--days --project --json
 outages:--days --project --limit --open --csv --json
 quiet-days:--days --project --json
@@ -264,7 +264,7 @@ _deploys() {
   local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
   $zpre
 $zvl  if [[ \$PREFIX == -* ]]; then
-$zfl    compadd -- --json --quiet --debug --no-color --force; return
+$zfl    compadd -- --json --jq --fields --output-file --plain --quiet --debug --no-color --force; return
   fi
   if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
     # What waits comes first, with its commit count.
@@ -285,7 +285,7 @@ _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
   $bpre
 $bvl  if [[ \$cur == -* ]]; then
-$bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --force" -- "\$cur")); return
+$bfl    COMPREPLY=(\$(compgen -W "--json --jq --fields --output-file --plain --quiet --debug --no-color --force" -- "\$cur")); return
   fi
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
 ${bv}  else

@@ -124,10 +124,11 @@ timeline_print() {  # timeline_print [zone]: stdin is timeline JSON; times in th
 }
 
 timeline_main() {
-  local days=3 project="" limit=50 jf now kind="" text="" cost=0 tz="" TIMELINE_PLATFORM=""
+  local since="" until="" days=3 project="" limit=50 jf now kind="" text="" cost=0 tz="" TIMELINE_PLATFORM=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --since|--until) [ -n "${2:-}" ] || die_usage "$1 takes a date like 2026-12-01"; if [ "$1" = --since ]; then since="$2"; else until="$2"; fi; shift ;;
       --limit) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--limit takes a number, 1 or more" ;; esac; limit="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --result) case "${2:-}" in ''|*[!a-z]*) die_usage "--result takes a kind such as deploy, failed, rollback, forced or note" ;; *) kind="$2" ;; esac; shift ;;
@@ -138,13 +139,14 @@ timeline_main() {
         case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die_usage "--tz takes a time zone like Europe/Berlin" ;; esac
         if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die_usage "--tz: the time zone \"$2\" is not known on this machine"; fi
         tz="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json]" ;;
+      *) die "Unknown option $1. Usage: deploys timeline [--days 3 | --since <date|30d> [--until <date>]] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json]" ;;
     esac
     shift
   done
+  now="$(date +%s)"; [ -z "$since$until" ] || day_range_v "$since" "$until"
   [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [ "$limit" -le 10000 ] || die_usage "--limit: 10000 at most"
-  jf="$(journal_all_file)"; now="$(date +%s)"
+  jf="$(journal_all_file)"
   local out
   [ -s "$jf" ] || jf=/dev/null
   if [ "$cost" = 1 ]; then
