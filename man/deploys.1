@@ -182,12 +182,14 @@ No key is ever printed.
   deploys vercel set\-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
   deploys render list                       services and their auto\-deploy setting
   deploys render workspaces [\-\-json]        the services grouped by the workspace that owns them
+  deploys render blueprints [\-\-json]        Blueprints and whether a push still syncs them (auto\-sync)
+  deploys render blueprint\-off <name> [\-\-dry\-run]   auto\-sync off for one Blueprint (on again: the dashboard)
   deploys render autodeploy\-off <s>|\-\-all
   deploys render autodeploy\-on <s>|\-\-all    auto\-deploy "On Commit" again
   deploys render deploy <service>           deploy the newest commit
   deploys render rollback <service>         back to the deploy that was live before
   deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
-  deploys render blueprints | env\-groups | blueprint\-sync\-off|on <blueprint> [\-\-yes]
+  deploys render env\-groups [\-\-json]        environment groups and their services
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
   deploys github host [<host>|\-\-clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
@@ -317,7 +319,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   platformsh   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
-  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on blueprint\-sync\-off blueprint\-sync\-on blueprints env\-groups forget\-key previews restart resume run\-cron suspend workspaces
+  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on blueprint\-off blueprints env\-groups forget\-key previews restart resume run\-cron suspend workspaces
   scalingo     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
   workers      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on

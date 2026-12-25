@@ -1857,7 +1857,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (`deploys profile`: je Profil ein eigenes Team, zwei Terminals nebeneinander) [dc-task:3442417699]
 - [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (`deploys profile` mit `GH_CONFIG_DIR` je Konto; das Limit ist dann das des Kontos) [dc-task:0136753815]
 - [x] GitLab/Bitbucket (alte #64). (GitLab war da; Bitbucket Cloud neu; offen: mit echtem Konto prüfen) [dc-task:1559402904]
-- [x] Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (`deploys render blueprints|env-groups|blueprint-sync-off`; offen: mit echtem Konto prüfen) [dc-task:0318422878]
+- [x] Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (Blueprints: `deploys render blueprints|blueprint-off`; Umgebungsgruppen: `deploys render env-groups`; offen: mit echtem Konto prüfen) [dc-task:0318422878]
 - [x] providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht) (geprüft: schon gelöst, die Suche beginnt hinter dem geklonten Deploy)
 - [x] providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht) (auf die v2-API umgestellt: Lesen, Logs, Abbrechen; Deploy/Rollback gibt es dort nicht; offen: mit echtem Konto prüfen) [dc-task:1873838057]
 - [x] providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`) (geprüft: schon gelöst, einmal je Liste, [dc-task:4275762716])
@@ -3555,11 +3555,11 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Gehostete Autofix-Routine. Autofix ohne eigene Routine-Einrichtung: ein Klick, ein Kontingent an Fix-Versuchen pro Monat. (bräuchte einen bezahlten gehosteten Dienst)
 - Zahle, was du sparst. Freiwilliges Modell: ein kleiner Anteil der gemessenen Ersparnis als Vorschlag für eine Unterstützung, nie mehr als die Ersparnis selbst. (Entscheidung eines Menschen)
 - Sponsoren zuerst. Neue Funktionen erscheinen für GitHub-Sponsoren einige Wochen früher und danach für alle unter MIT. (Entscheidung eines Menschen)
-- Team-Lizenz über die GitHub-Organisation. Plätze werden über die Mitgliedschaft in einer GitHub-Organisation vergeben, ohne eigenes Konto. (Entscheidung eines Menschen)
+- [rejected: Geschäftsmodell, entscheidet der Maintainer; Deploy Center ist MIT und hat weder Plätze noch eine Lizenzprüfung] Team-Lizenz über die GitHub-Organisation. Plätze werden über die Mitgliedschaft in einer GitHub-Organisation vergeben, ohne eigenes Konto. (Entscheidung eines Menschen) [dc-task:2710922557]
 - iOS Pro. Mehrere Konten, Watch-Freigabe und Kundenberichte in der iPhone-App als einmaliger Kauf. (Entscheidung eines Menschen)
-- Einrichtungsservice. Bezahlter Termin, bei dem Konten, Team-Konfiguration, Prüfpfade und Autofix gemeinsam eingerichtet werden. (Dienstleistung, kein Code)
+- [rejected: eine bezahlte Dienstleistung, kein Code; ob es sie gibt, entscheidet der Maintainer] Einrichtungsservice. Bezahlter Termin, bei dem Konten, Team-Konfiguration, Prüfpfade und Autofix gemeinsam eingerichtet werden. (Dienstleistung, kein Code) [dc-task:2278941777]
 - Mobile Builds als Anbieter. Expo EAS, Xcode Cloud und Codemagic als Anbieter, weil gerade Mobil-Builds teuer sind und von Agenten-Pushes genauso ausgelöst werden. (braucht echte Konten bei EAS, Xcode Cloud oder Codemagic)
-- Datenbank-Branch zur Vorschau. Bei einer Vorschau legt die App optional einen Neon- oder Supabase-Branch an und räumt ihn danach wieder ab. (braucht ein echtes Konto bei Neon oder Supabase)
+- [rejected: die Vercel-Integrationen von Neon und Supabase legen schon je Vorschau einen Datenbank-Branch an; in der App bräuchte es deren Schlüssel und das Schreiben von Vorschau-Variablen, ohne echtes Konto nicht zu prüfen] Datenbank-Branch zur Vorschau. Bei einer Vorschau legt die App optional einen Neon- oder Supabase-Branch an und räumt ihn danach wieder ab. (braucht ein echtes Konto bei Neon oder Supabase) [dc-task:2139167012]
 - [x] Deploy-Markierung in Monitoring-Tools. Setzt nach jedem Deploy eine Markierung bzw. einen Release in Sentry, Grafana oder Datadog, damit Kurven den Deploy zeigen. (schon da: `deploys sentry`, examples/post-deploy-grafana-annotation.sh, -datadog-event.sh, -honeycomb-marker.sh)
 - [x] Changelog nach Notion oder Confluence. Die Release-Notes jedes Deploys landen auf Wunsch als neuer Eintrag in einer gewählten Seite oder Datenbank. (gebaut: examples/post-deploy-notion.sh und post-deploy-confluence.sh)
 - [x] Zeiterfassung. Deploys und Fehlerbehebungen je Kunde als Einträge für Toggl oder Harvest, damit Agenturen den Aufwand abrechnen können. (gebaut: `deploys clients time --format toggl|harvest`)
@@ -3583,14 +3583,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Logos mit transparentem dunklem Motiv sind auf dem weißen Hintergrund manchmal schlecht zu sehen. (App-Teil: braucht macOS)
 - [x] `--dangerously-skip-permissions` beim Trennen hängt an einem CLI-Schalter, den Vercel ändern kann. (schon da: mit DEPLOYS_VERCEL_REST=1 geht der Aufruf ohne das Vercel-CLI und seinen Schalter)
 - Option „Nicht mehr fragen" für Vorschau-Deploys. (App-Teil: braucht macOS)
-- [x] Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten. (`deploys triggers` erkennt sie, `deploys render blueprint-sync-off` schaltet ab) [dc-task:0318422878]
-- Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen. (braucht ein echtes Vercel-Konto zum Prüfen)
-- GitHub Action, die beim Versions-Tag baut und den Release anlegt. (GitHub Actions sind hier mit Absicht aus)
+- [x] Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten. (gebaut: `deploys render blueprints`, `deploys render blueprint-off`; an einem echten Render-Konto noch nicht geprüft) [dc-task:4070930788]
+- [x] Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen. (gebaut: `deploys export-iac --keep-previews`; an einem echten Vercel-Konto noch nicht geprüft) [dc-task:2393605875]
+- [rejected: GitHub Actions ist für dieses Repo mit Absicht aus, der Workflow liefe nie] GitHub Action, die beim Versions-Tag baut und den Release anlegt. (GitHub Actions sind hier mit Absicht aus) [dc-task:2452562849]
 - Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping. (App-Teil: braucht macOS)
 - Swift-6-Modus mit strikter Nebenläufigkeit, sobald der Code aufgeteilt ist. (App-Teil: braucht macOS)
-- Namen prüfen: Gibt es „Deploy Center" schon als Produkt oder Marke? (Entscheidung eines Menschen)
-- Launch: Show HN, Product Hunt, Posts in der Vercel- und Render-Community. (Entscheidung eines Menschen)
-- Später: weitere Agenten (Codex, Gemini CLI u. a.) gleichwertig im Leitstand (daran arbeitet eine andere Sitzung)
+- [rejected: Namens- und Markenprüfung ist eine Entscheidung des Maintainers, kein Code] Namen prüfen: Gibt es „Deploy Center" schon als Produkt oder Marke? (Entscheidung eines Menschen) [dc-task:4187267374]
+- [rejected: die Posts schreibt und veröffentlicht der Maintainer selbst, kein Code] Launch: Show HN, Product Hunt, Posts in der Vercel- und Render-Community. (Entscheidung eines Menschen) [dc-task:2785174431]
+- [rejected: daran arbeitet laut Eintrag eine andere Sitzung; hier nicht doppelt gebaut] Später: weitere Agenten (Codex, Gemini CLI u. a.) gleichwertig im Leitstand (daran arbeitet eine andere Sitzung) [dc-task:2186450404]
 - Später: Team-Leitstand mit gemeinsamen Regeln, baut auf dem Team-Modus auf (Oberfläche auf dem Mac: braucht macOS)
-- Später: Rezepte (Hooks, Regeln, Routinen) als Paket exportieren und bei anderen einrichten (Regeln gehen schon mit `deploys settings export`; Hooks sind fremder Code und werden mit Absicht nicht importiert)
+- [rejected: Regeln gehen schon mit `deploys settings export`, Hooks werden mit Absicht nicht importiert; ein eigenes Paketformat lohnt für den Rest nicht] Später: Rezepte (Hooks, Regeln, Routinen) als Paket exportieren und bei anderen einrichten (Regeln gehen schon mit `deploys settings export`; Hooks sind fremder Code und werden mit Absicht nicht importiert) [dc-task:1020275826]
 - Später: Linux- und Windows-Oberfläche (CLI läuft dort schon) (eigenes Projekt, kein kleiner Schritt)

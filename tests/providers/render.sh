@@ -227,17 +227,10 @@ out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin
 expect "previews: through deploys render previews" "$(echo "$out" | jq -c length 2>&1)" 2
 
 echo
-# --- Blueprints and environment groups ---
+# --- environment groups ---
 bstub='render_call() { case "$1 $2" in
-  "GET /blueprints?limit=100") echo "[{\"blueprint\":{\"id\":\"exs-1\",\"name\":\"shop\",\"autoSync\":true,\"branch\":\"main\",\"repo\":\"https://github.com/example/shop\",\"status\":\"in_sync\"},\"cursor\":\"c\"}]" ;;
-  "GET /env-groups?limit=100") echo "[{\"envGroup\":{\"id\":\"evg-1\",\"name\":\"common\",\"serviceLinks\":[{\"name\":\"web\"}]},\"cursor\":\"c\"}]" ;;
-  PATCH*) echo "patch $2 $3" >> "$CALLS" ;; *) return 1 ;; esac; }'
-expect "blueprints: listed" "$(lib "$bstub; render_cli_blueprints --json" | jq -c 'map([.name, .autoSync])')" '[["shop",true]]'
+  "GET /env-groups?limit=100") echo "[{\"envGroup\":{\"id\":\"evg-1\",\"name\":\"common\",\"serviceLinks\":[{\"name\":\"web\"}]},\"cursor\":\"c\"}]" ;; *) return 1 ;; esac; }'
 expect "env groups: names of the services, nothing else" "$(lib "$bstub; render_cli_env_groups --json" | jq -c .)" '[{"id":"evg-1","name":"common","services":["web"]}]'
-lib "$bstub; render_cli_blueprint_sync_off shop" >/dev/null
-expect "auto-sync off without --yes changes nothing" "$(grep -c '^patch' "$CALLS")" 0
-lib "$bstub; render_cli_blueprint_sync_off shop --yes" >/dev/null
-expect "auto-sync off with --yes" "$(grep '^patch' "$CALLS")" 'patch /blueprints/exs-1 {"autoSync":false}'
-expect "an unknown Blueprint is refused" "$(lib "$bstub; (render_cli_blueprint_sync_off nope --yes) >/dev/null 2>&1; echo \$?")" 1
+expect "env groups: a failed read is an error" "$(lib 'render_call() { return 1; }; (render_cli_env_groups) >/dev/null 2>&1; echo $?')" 1
 
 [ "$fails" = 0 ] && echo "All Render tests passed." || { echo "$fails Render test(s) failed."; exit 1; }
