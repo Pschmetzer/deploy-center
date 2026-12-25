@@ -530,3 +530,14 @@ project_repo_url() {
   [ -n "$r" ] || die "$3 has no known repo"
   case "$(githost_of "$r")" in github) echo "https://${GITHUB_WEB_HOST:-github.com}/$r" ;; *) echo "https://$r" ;; esac
 }
+
+# ref_behind_note <owner/repo> <sha> <what was typed>: a line when that commit lacks commits of the default branch (a stale
+# branch puts old code live). Says nothing when GitHub gives no answer; it never stops a deploy.
+ref_behind_note() {
+  local main n
+  main="$(gh api "repos/$1" --jq .default_branch 2>/dev/null)" || return 0
+  [[ "$main" =~ ^[A-Za-z0-9._/-]+$ ]] && [ "$main" != "$3" ] || return 0
+  n="$(gh api "repos/$1/compare/$(ref_enc "$main")...$2" --jq .behind_by 2>/dev/null)" || return 0
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] || return 0
+  echo "Note: $3 is $n commit(s) behind $main; they are not in what goes live."
+}

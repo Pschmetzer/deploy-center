@@ -65,17 +65,24 @@ for f in $sourced; do
 done
 for f in providers/*.sh; do contains "package: $f goes in" "$listing" "deploys-cli-$version/$f"; done
 expect "package: checksums.txt" "$(cat "$tmp/pkg/checksums.txt")" "$(sha256 "$tarball")  deploys-cli-$version.tar.gz
+$(sha256 "$tmp/pkg/deploys-cli-$version.spdx.json")  deploys-cli-$version.spdx.json
 $(sha256 LICENSE)  LICENSE"
 cp LICENSE "$tmp/pkg/"
 (cd "$tmp/pkg" && sha256sum -c checksums.txt >/dev/null 2>&1 || shasum -a 256 -c checksums.txt >/dev/null 2>&1) \
   && ok "package: checksums.txt checks with sha256sum -c" || fail "package: checksums.txt checks" "sha256sum -c failed"
+
+# The SBOM: every file of the tarball with the checksum it really has.
+expect "package: the SBOM names every file" "$(jq -r '.files[].fileName | ltrimstr("./")' "$tmp/pkg/deploys-cli-$version.spdx.json" | LC_ALL=C sort)" \
+  "$(tar -tzf "$tarball" | grep -v '/$' | sed "s#^deploys-cli-$version/##" | LC_ALL=C sort)"
+expect "package: the SBOM's SHA-256 of deploys" "$(jq -r '.files[] | select(.fileName == "./deploys") | .checksums[1].checksumValue' "$tmp/pkg/deploys-cli-$version.spdx.json")" \
+  "$(python3 -c 'import hashlib; print(hashlib.sha256(open("deploys","rb").read()).hexdigest())')"
 
 # The later layout: providers/ next to deploys. A copy of the repo with one, as a git repo,
 # so --ref is tested too.
 lay="$tmp/layout"
 mkdir -p "$lay/scripts" "$lay/providers"
 cp deploys VERSION LICENSE README-CLI.md "$lay/"
-cp scripts/package-cli.sh "$lay/scripts/"
+cp scripts/package-cli.sh scripts/sbom.py "$lay/scripts/"
 printf '#!/bin/bash\necho vercel provider\n' > "$lay/providers/vercel.sh"
 (cd "$lay" && git init -q && git add -A && git -c user.name=t -c user.email=t@example.invalid commit -qm t) \
   || fail "layout: git repo" "could not commit"

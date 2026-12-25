@@ -342,6 +342,7 @@
 - [Status badges](https://deploycenter.app/docs/integrations/badge/): SVG status badges per project, such as deployed 3 d ago, 4 commits waiting. No server needed.
 - [Status page](https://deploycenter.app/docs/integrations/statuspage/): A static what-shipped-when page with an Atom feed and status.json, for any static host.
 - [Daily summary](https://deploycenter.app/docs/integrations/notify/): A daily live today / waiting summary to Discord, Slack, ntfy or Telegram.
+- [Slack slash command](https://deploycenter.app/docs/integrations/chat-command/): An example for your own server: /deploy status in Slack says what builds, failed and waits. It only reads and starts nothing.
 - [pre-push hook](https://deploycenter.app/docs/integrations/hooks/): A git pre-push hook that warns how many Vercel and Render builds a push would start.
 - [Claude Code plugin](https://deploycenter.app/docs/integrations/claude-code/): A Claude Code plugin: the MCP server, a skill, commands and a push hook, so Claude knows how deploys work.
 - [Agent digest](https://deploycenter.app/docs/integrations/digest/): Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow.
