@@ -2352,7 +2352,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] ✅ (`pf_readonly` in `lib/x-phone-feed.sh`: `readonly: {on, by}`; `PhoneFeed.ReadOnly`; das Sperren auf dem iPhone ist 62 (Mac)) Feed-Feld `readonly` (Mac im …
 - [x] Face ID mit `LAContext.localizedFallbackTitle` leer bei „Nur Biometrie“.
 - [x] (schon da: `BiometryState.swift`, genutzt in `PhoneStore.authenticate`) `LAContext.evaluatedPolicyDomainState` merken: neue Gesichter/Finger
-- Schlüssel mit `SecAccessControl(.biometryCurrentSet)` als Option „Schlüssel nur mit Face ID“.
+- [rejected: Hintergrund-Abruf, Mitteilungen, Widgets und Siri lesen den Schlüssel ohne Person und würden scheitern; neu angelernte Gesichter löschten ihn stillschweigend. App-Sperre, Face ID vor jedem Schreiben, strenger Schutz und die Erkennung neuer Gesichter gibt es schon] Schlüssel mit `SecAccessControl(.biometryCurrentSet)` als Option „Schlüssel nur mit Face ID“. [dc-task:3839332612]
 - [x] Rollback-Frage zeigt „im Freeze-Fenster“ deutlich rot. (der Freeze steht als erste Zeile; die Systemfrage kann Text nicht färben, ihr Knopf ist rot)
 - [x] Abbrechen-Frage nennt die bisherige Bauzeit. Ort: `Asks.swift`.
 - Protokoll „vom iPhone gestartet“ in den Mac-Journal (über Deploy-Metadaten, kein Server).
@@ -2596,7 +2596,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - MDM-Schlüssel für Sprache erzwingen? ⏭ iOS-Sprache je App reicht.
 - AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen.
 - [x] Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). (`BuildLogView`)
-- Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). (`Keychain.swift`)
+- [rejected: derselbe Punkt wie oben, siehe 3839332612] Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). (`Keychain.swift`)
 - Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet.
 - Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager.
 - [x] Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)
