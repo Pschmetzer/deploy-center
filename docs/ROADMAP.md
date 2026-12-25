@@ -2669,7 +2669,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Ziel „höchstens N Aufrufe pro Abruf bei M Projekten“ als Test mit Fake-Backend.
 - [x] Option „Commit-Texte nicht speichern“ (nur anzeigen, kein Cache). (`HistoryCache.swift`)
 - [x] Löschung (Art. 17): „Alles löschen“ (vorhanden teilweise) vollständig mit Bericht. (`Wipe.swift`)
-- Kinder-/Jugendschutz? ⏭ nicht relevant (Entwickler-Werkzeug).
+- [rejected: nicht relevant, ein Entwickler-Werkzeug] Kinder-/Jugendschutz. [dc-task:3420623837]
 - Einwilligung für Hintergrundabruf? ⏭ keine Datenübertragung an uns; iOS-Berechtigungen reichen.
 - [x] Anonymisierter Demo-Export für Support (Projektnamen ersetzt). (`DemoExtras.swift`)
 - [x] Test: Demo-Export enthält keinen echten Namen aus Fixture. (gab es schon: Status-Export mit verborgenen Namen, `integration-tests.swift`)
