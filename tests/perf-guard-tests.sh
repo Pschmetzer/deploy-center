@@ -409,10 +409,11 @@ expect "hook: npx tsc is heavy" "$(hk 'npx tsc --noEmit')" "2"
 expect "hook: a shell suite is heavy" "$(hk 'cd /w && bash tests/all.sh --changed')" "2"
 expect "hook: the precheck is heavy" "$(hk 'scripts/precheck.sh')" "2"
 for c in 'pnpm -r test' 'pnpm --filter web build' 'npm --prefix web -w api run build' 'yarn workspace web build' 'uv run pytest' \
-         'python3 -m pytest -q' 'cargo nextest run' './mvnw test' 'npm i' 'for d in a b; do npm test; done' '(npm test)' 'corepack pnpm test'; do
+         'python3 -m pytest -q' 'cargo nextest run' './mvnw test' 'npm i' 'if true; then CI=1 npm test; fi' 'pnpm -w test' 'pnpm --filter test build' 'for d in a b; do npm test; done' '(npm test)' 'corepack pnpm test'; do
   expect "hook: $c is heavy" "$(hk "$c")" "2"
 done
-for c in 'pnpm --filter web dev' 'pnpm add -D vitest' 'npm view test' 'python -m http.server' 'echo "then npm test"'; do
+for c in 'pnpm --filter web dev' 'pnpm add -D vitest' 'npm view test' 'python -m http.server' 'echo "then npm test"' \
+         'pnpm --filter test dev' 'npm --prefix build run dev' 'npm -w e2e run dev' 'yarn --cwd test dev'; do
   expect "hook: $c is not heavy" "$(hk "$c")" "0"
 done
 expect "hook: reading a suite is not" "$(hk 'cat tests/all.sh; grep -n x scripts/precheck.sh')" "0"
@@ -438,6 +439,10 @@ expect "hook: npm test starts a worker pool" "$(hp 'cd app && npm test')" "1"
 expect "hook: a full vitest run starts a worker pool" "$(hp 'npx vitest run')" "1"
 expect "hook: npm run verify starts a worker pool" "$(hp 'npm run verify')" "1"
 expect "hook: a workspace build starts a worker pool" "$(hp 'pnpm --filter web build')" "1"
+expect "hook: a full vitest run after then starts a worker pool" "$(hp 'if true; then vitest run; fi')" "1"
+expect "hook: one test file after then is light" "$(hl 'if true; then vitest run a.test.ts; fi')" "1"
+expect "hook: your own pattern sees the command as written" "$(DEPLOYS_PERF_HEAVY_EXTRA='pnpm --filter api deploy' hl 'pnpm --filter api deploy')" "0"
+expect "hook: and it is held when red" "$(setsys 4 40 3.10 1024.00M; DEPLOYS_PERF_HEAVY_EXTRA='pnpm --filter api deploy' hk 'pnpm --filter api deploy'; setsys 1 61 3.10 1024.00M)" "2"
 expect "hook: tsc does not" "$(hp 'npx tsc --noEmit')" "0"
 expect "hook: one test file does not (light)" "$(hp 'npx vitest run src/a.test.ts')" "0"
 setsys 1 61 3.10 1024.00M

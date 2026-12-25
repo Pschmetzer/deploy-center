@@ -18,15 +18,16 @@ printf '%s' "$one" | grep -Eq '^[[:space:]]*(env[[:space:]]+([A-Za-z_][A-Za-z0-9
 # Heavy only as a command of its own: at the start, or after && || ; | ( or a newline, past VAR=value, wrappers
 # (env, time, nohup, sudo, caffeinate, xargs, corepack, npx -y, bash -c), shell words (then, do, !, {) and cd … &&.
 # `grep tsc file` or `echo vitest` is not heavy.
-wrap='((if|then|elif|else|while|until|do|!|[{])[[:space:]]+)*((env|time|nohup|sudo|caffeinate|nice|xargs|exec|command|setsid|stdbuf|timeout|corepack)([[:space:]]+(-[A-Za-z-]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|[0-9]+[smh]?))*[[:space:]]+)*'
+wrap='((if|then|elif|else|while|until|do|!|[{])[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((env|time|nohup|sudo|caffeinate|nice|xargs|exec|command|setsid|stdbuf|timeout|corepack)([[:space:]]+(-[A-Za-z-]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|[0-9]+[smh]?))*[[:space:]]+)*'
 heavy='(^|[;&|(]|bash[[:space:]]+-[a-z]*c[[:space:]]+["'"'"']?|sh[[:space:]]+-[a-z]*c[[:space:]]+["'"'"']?)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'"$wrap"
-# A package manager's options before the script name: workspaces and folders (pnpm -r, --filter web, npm --prefix web -w
-# api, yarn workspace web), so a monorepo's runs are recognised too.
-pm='(npm|pnpm|yarn|bun)[[:space:]]+((workspace[[:space:]]+[^[:space:];&|]+|workspaces[[:space:]]+(foreach|run)|(--filter|--prefix|--workspace|--dir|--cwd|-C|-F|-w)[[:space:]]+[^-[:space:];&|][^[:space:];&|]*|-[^[:space:];&|]+)[[:space:]]+)*'
-pm="$pm"'(run[[:space:]]+((--filter|--workspace|-F|-w)[[:space:]]+[^-[:space:];&|][^[:space:];&|]*[[:space:]]+|-[^[:space:];&|]+[[:space:]]+)*)?'
+# A package manager's options before the script name (pnpm -r, yarn workspace web), so a monorepo's runs are recognised
+# too. Options with a value (--filter web, --prefix web) are dropped with it further down.
+pm='(npm|pnpm|yarn|bun)[[:space:]]+((workspace[[:space:]]+[^[:space:];&|]+|workspaces[[:space:]]+(foreach|run)|-[^[:space:];&|]+)[[:space:]]+)*'
+pm="$pm"'(run[[:space:]]+(-[^[:space:];&|]+[[:space:]]+)*)?'
 end='([[:space:]:;&|)}"'"'"']|$)'   # what may follow a script name
 heavy="$heavy"'((uv|poetry|pipenv|pdm|hatch|rye)[[:space:]]+run[[:space:]]+|bundle[[:space:]]+exec[[:space:]]+|xcrun[[:space:]]+)?'
 heavy="$heavy"'((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|pnpm[[:space:]]+dlx|bunx|yarn)[[:space:]]+|(\./)?node_modules/\.bin/)?'
+pre="$heavy"
 heavy="$heavy"'(tsc|tsgo|vue-tsc|vitest|jest|eslint|playwright|vite[[:space:]]+build|turbo[[:space:]]+(run[[:space:]]+)?(build|test|lint|typecheck|type-check)|(astro|nuxt|ng)[[:space:]]+build|nx[[:space:]]+run-many|next[[:space:]]+build|xcodebuild|swift[[:space:]]+build|swift[[:space:]]+test|docker-compose[[:space:]]+build|docker[[:space:]]+(build|compose[[:space:]]+build|compose[[:space:]]+up[[:space:]]+.*--build)|\./build\.sh'
 heavy="$heavy"'|cargo[[:space:]]+(build|test|check|clippy|nextest)|deno[[:space:]]+test|dotnet[[:space:]]+(build|test|publish)|mix[[:space:]]+test|rspec|python[0-9.]*[[:space:]]+-m[[:space:]]+(pytest|unittest)|flutter[[:space:]]+(build|test)|go[[:space:]]+(build|test|vet)|pytest|make([[:space:]]|$)|\./mvnw|\./gradlew|gradle[[:space:]]+(build|test)|mvn[[:space:]]+(package|test|install|verify)|npm[[:space:]]+(ci|i|install)([[:space:];&|)}]|$)|pnpm[[:space:]]+i([[:space:];&|)}]|$)|(pnpm|yarn|bun)[[:space:]]+install([[:space:];&|)}]|$)'
 heavy="$heavy|$pm"'(verify|test|build|typecheck|type-check|lint|e2e)'"$end"'|npm[[:space:]]+t([[:space:];&|)}]|$)'
@@ -37,14 +38,23 @@ extra="${DEPLOYS_PERF_HEAVY_EXTRA:-}"
 hf="${DEPLOYS_CONFIG:-$HOME/.config/deploys}/heavy.txt"
 if [ -r "$hf" ]; then extra="$extra|$(grep -Ev '^[[:space:]]*(#|$)' "$hf" 2>/dev/null | paste -sd'|' -)"; fi
 extra="${extra#|}"; extra="${extra%|}"
-[ -z "$extra" ] || heavy="$heavy|$extra"
 heavy="$heavy)"
+xheavy=""; [ -z "$extra" ] || xheavy="$pre($extra)"
 # Text in quotes is no command ('git commit -m "x; make it"'), except where a shell runs it (sh -c "…"). Quotes that
 # hold $( ) or backticks stay: what is in them runs.
 match="$one"
 printf '%s' "$one" | grep -Eq '(^|[^A-Za-z0-9_])(ba|z|da)?sh[[:space:]]+-[a-z]*c([[:space:]]|$)|(^|[[:space:];&|(])eval[[:space:]]' \
   || match="$(printf '%s' "$one" | sed -E "s/\"([^\"\\\$\`]|\\\\.)*\"|'[^']*'/Q/g")"
-printf '%s' "$match" | grep -Eq "$heavy" || exit 0
+# `pnpm --filter test dev` is `pnpm dev`: an option's value is no script name. -w takes one in npm only (in pnpm it means the
+# workspace root). Your own patterns see the command as written.
+drop_values() {  # drop_values <package managers> <options that take a value>
+  sed -E -e ':a' -e "s/((^|[^A-Za-z0-9_-])($1)([[:space:]]+(run|-[^[:space:];&|]+))*)[[:space:]]+($2)[[:space:]]+[^-[:space:];&|][^[:space:];&|]*/\\1/" -e 'ta'
+}
+norm="$(printf '%s' "$match" | drop_values 'npm|pnpm|yarn|bun' '--filter|--prefix|--workspace|--dir|--cwd|-C|-F' | drop_values npm '-w')"
+is_heavy() {  # is_heavy <command without option values> <command as written>
+  printf '%s' "$1" | grep -Eq "$heavy" || { [ -n "$xheavy" ] && printf '%s' "$2" | grep -Eq "$xheavy"; }
+}
+is_heavy "$norm" "$match" || exit 0
 
 # lib/perf.sh: DEPLOYS_PERF_LIB, else next to the deploys on PATH (symlinks followed), else the app's copy.
 lib="${DEPLOYS_PERF_LIB:-}"
@@ -62,17 +72,17 @@ fi
 # (-t, --testNamePattern, --grep), eslint on named source files, and nothing else heavy in the same command. It waits
 # only while the Mac is red (perf wait --light): a single file costs about one core for seconds.
 light=""
-tgt='(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|bunx|yarn)[[:space:]]+|(\./)?node_modules/\.bin/)?'
-if printf '%s' "$match" | grep -Eq "$tgt"'(vitest([[:space:]]+run)?|jest|playwright[[:space:]]+test)[[:space:]]+([^;&|]*[[:space:]])?([^[:space:];&|]+\.(test|spec)\.[cm]?[jt]sx?|-t[[:space:]]|--testNamePattern|--grep)' \
-   || printf '%s' "$match" | grep -Eq "$tgt"'eslint[[:space:]]+(-[^[:space:]]+[[:space:]]+)*[^[:space:];&|-][^[:space:];&|]*\.[cm]?[jt]sx?([[:space:]]+[^[:space:];&|]+\.[cm]?[jt]sx?)*[[:space:]]*($|[;&|])'; then
+tgt='(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'"$wrap"'((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|bunx|yarn)[[:space:]]+|(\./)?node_modules/\.bin/)?'
+if printf '%s' "$norm" | grep -Eq "$tgt"'(vitest([[:space:]]+run)?|jest|playwright[[:space:]]+test)[[:space:]]+([^;&|]*[[:space:]])?([^[:space:];&|]+\.(test|spec)\.[cm]?[jt]sx?|-t[[:space:]]|--testNamePattern|--grep)' \
+   || printf '%s' "$norm" | grep -Eq "$tgt"'eslint[[:space:]]+(-[^[:space:]]+[[:space:]]+)*[^[:space:];&|-][^[:space:];&|]*\.[cm]?[jt]sx?([[:space:]]+[^[:space:];&|]+\.[cm]?[jt]sx?)*[[:space:]]*($|[;&|])'; then
   # only when the command has no other heavy part: drop the targeted run and look again
-  rest="$(printf '%s' "$match" | sed -E 's/(vitest|jest|playwright|eslint)[^;&|]*//g')"
-  printf '%s' "$rest" | grep -Eq "$heavy" || light="--light"
+  rest="$(printf '%s' "$norm" | sed -E 's/(vitest|jest|playwright|eslint)[^;&|]*//g')"
+  is_heavy "$rest" "$rest" || light="--light"
 fi
 
 # A full test run or a build starts a worker pool (about cores - 1 workers): perf wait --pool lets it start only when
 # it fits under the cap on top of what runs, so two of them do not start side by side and overload the Mac.
-if [ -z "$light" ] && printf '%s' "$match" | grep -Eq "$tgt"'(vitest|jest|playwright[[:space:]]+test|next[[:space:]]+build|turbo([[:space:]]|$)|vite[[:space:]]+build)|'"$pm"'(verify|test|build|e2e)'"$end"'|npm[[:space:]]+t([[:space:];&|)}]|$)'; then
+if [ -z "$light" ] && printf '%s' "$norm" | grep -Eq "$tgt"'(vitest|jest|playwright[[:space:]]+test|next[[:space:]]+build|turbo([[:space:]]|$)|vite[[:space:]]+build)|'"$pm"'(verify|test|build|e2e)'"$end"'|npm[[:space:]]+t([[:space:];&|)}]|$)'; then
   light="--pool"
 fi
 
