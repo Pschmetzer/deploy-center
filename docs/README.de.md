@@ -48,6 +48,7 @@ Einstieg nach Ziel:
 | [PRS.de.md](PRS.de.md) | Pull Requests pflegen: frei von Merge-Konflikten halten und mergen, sobald die Checks grün sind (`deploys prs`) |
 | [REPOS.de.md](REPOS.de.md) | Repos pflegen: lokale Checkouts auf dem Stand von origin/main, gemergte Branches zurück auf main |
 | [CLAUDE-IN-APP.de.md](CLAUDE-IN-APP.de.md) | Claude in der App mit deinem eigenen Schlüssel: Fehler erklären, Release Notes, Ship-Check |
+| [CHAT.de.md](CHAT.de.md) | Der Chat in der Mac-App: Modell, mehrere Claude-Konten, Cloud-Sitzungen ohne Anmeldung; er kann nicht deployen |
 | [SCAN.de.md](SCAN.de.md) | Bug-Scan: Claude Code sieht ein Repo durch und öffnet einen Fix-PR; die Sicherheitsprüfung |
 | [LIVE-ERRORS.de.md](LIVE-ERRORS.de.md) | Live-Fehler: was auf den laufenden Seiten kaputt ist, aus Logs, Browsern und einem täglichen Durchlauf jeder Seite |
 | [AUTOFIX.de.md](AUTOFIX.de.md) | Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, der Fix wird nach deinem Merge deployt |

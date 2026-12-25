@@ -39,7 +39,7 @@ asec_print() {
     else (if .old > 0 then "Actions secrets unchanged for \(.days) day\(if .days == 1 then "" else "s" end) or more: \(.old)" else "Actions secrets:" end),
       (.repos[] | "  \(.repo)",
         (.secrets[] | "    \(.name)  \(if .days == null then "date unknown" else "\(.days) day\(if .days == 1 then "" else "s" end) (\(.updatedAt[0:10]))" end)"),
-        "    https://github.com/\(.repo)/settings/secrets/actions")
+        "    https://\(env.GITHUB_WEB_HOST // "github.com")/\(.repo)/settings/secrets/actions")
     end,
     (if (.unreadable | length) > 0 then (.errors // {}) as $e | "Not readable: \(.unreadable | map(. + (if $e[.] then " (" + $e[.] + ")" else "" end)) | join(", "))" else empty end),
     (if .old > 0 then "Names and dates only. Rotate the key where it was made, then set the secret again; nothing was changed here." else empty end)' <<<"$1"

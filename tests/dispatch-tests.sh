@@ -509,6 +509,17 @@ SH
 expect "show: the task, its state and only its own pull request" "$("$D" dispatch show "$ses" --json | jq -r '"\(.tasks[0].text) \(.tasks[0].state) \(.prs | map(.number) | join(","))"')" "Eighth thing merged 7"
 "$D" dispatch show session_unknown >/dev/null 2>&1; expect "show: a session of someone else is refused" "$?" 1
 cp "$tmp/gh.small" "$tmp/bin/gh"
+# A tick that reads the backlogs does not hold up an order from the chat
+cp "$tmp/bin/gh" "$tmp/gh.small"; printf '#!/bin/bash\ntouch "%s/reading"; for i in $(seq 200); do [ -e "%s/go" ] && break; sleep 0.1; done; echo "[]"\n' "$tmp" "$tmp" > "$tmp/bin/gh"
+printf '{"repos":["%s"],"localMax":0,"cloudMax":9}' "$tmp/code/shop" > "$DEPLOYS_CONFIG/dispatch.json"; rm -f "$tmp/reading" "$tmp/go"
+"$D" dispatch tick --yes --json > "$tmp/tick.json" 2>/dev/null & tick=$!
+for i in $(seq 200); do [ -e "$tmp/reading" ] && break; sleep 0.1; done
+expect "a second tick does not start next to it" "$(DEPLOYS_SINGLE_KEY="dispatch:dispatch tick --yes --json" "$D" dispatch tick --yes --json | jq -r .note)" "a tick is running already"
+expect "an order goes out while the tick reads" "$("$D" dispatch start --repo acme/shop --yes "Ninth thing" --json | jq -r '"\(.started | length) \(.waiting)"') $([ -e "$tmp/go" ] && echo late || echo now)" "1 0 now"
+touch "$tmp/go"; wait "$tick"
+expect "a run that is out of time hands out nothing more and still ends well" "$(DEPLOYS_DISPATCH_SECONDS=0 "$D" dispatch tick --yes --json | jq -c '[.started, (.queued > 0)]')" "[[],true]"
+expect "the tick keeps the order in the state" "$(jq '[.bundles[] | select(.texts == ["Ninth thing"])] | length' "$DEPLOYS_CONFIG/dispatch-state.json")" 1
+cp "$tmp/gh.small" "$tmp/bin/gh"
 # The README task is on main by now: an open one for the cloud
 git -C "$tmp/code/mac" fetch -q origin; git -C "$tmp/code/mac" checkout -q -B backlog origin/main
 echo "3. Explain the exit codes in the manual page" >> "$tmp/code/mac/docs/BACKLOG.md"; git -C "$tmp/code/mac" commit -qam backlog

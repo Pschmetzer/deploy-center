@@ -21,11 +21,21 @@ Nur die neueste Version bekommt Fixes. Aktualisieren mit **Nach Updates suchen �
 | neueste Version (siehe [Releases](https://github.com/Pschmetzer/deploy-center/releases/latest)) | ja |
 | alles Ältere | nein, erst aktualisieren |
 
+## Wenn ein Signaturschlüssel verloren geht oder widerrufen wird
+
+Updates tragen zwei Signaturen: die Developer ID, die Apple ausstellt, und einen EdDSA-Schlüssel des Updaters der App. Was du dann siehst:
+
+- **Das Developer-ID-Zertifikat wird ersetzt** (abgelaufen, oder sein Schlüssel ist verloren): Das nächste Release ist mit einem neuen Zertifikat desselben Apple-Teams signiert. Die App aktualisiert wie gewohnt, und die Prüfungen in [integrations/VERIFY.md](integrations/VERIFY.md) zeigen dieselbe Team-ID.
+- **Ein Zertifikat wird widerrufen**, weil sein Schlüssel in fremden Händen sein könnte: macOS öffnet damit signierte Apps nicht mehr. Ein neues Release und ein Hinweis im Security-Tab dieses Repos sagen, welche Versionen betroffen sind und wie du die App von Hand ersetzt (von der Release-Seite laden, prüfen, über die alte legen). Deine Einstellungen bleiben.
+- **Der Schlüssel des Updaters geht verloren oder wechselt**: Es kommen keine Updates mehr, und die App muss einmal von Hand ersetzt werden; die Release-Notes sagen das. (Solange es den alten Schlüssel noch gibt, könnte ein Update den neuen mitbringen, aber das Release-Skript veröffentlicht so ein Release noch nicht.)
+
+Lehnt die App ein Update ab, umgehe das nicht: Vergleiche den Download mit VERIFY.md und melde es wie oben. Die Schritte für Maintainer stehen in [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Bedrohungsmodell
 
 Deploy Center läuft als du, auf deinem Mac (oder in deinem CI-Job), mit deinen Anmeldungen bei Vercel, Render und GitHub. Es hat keinen eigenen Server. Was es schützt:
 
-1. **Deine Schlüssel**: den Render-API-Key, das Token der Claude-Routine, den Anthropic-API-Key, die Tokens der zuschaltbaren Hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy; für Amplify ein AWS-Profilname), Deploy-Hook-URLs, die CLI-Anmeldungen bei Vercel, GitHub und GitLab und die Schlüssel, die an die iPhone-App gehen.
+1. **Deine Schlüssel**: den Render-API-Key, das Token der Claude-Routine, den Anthropic-API-Key, die Tokens der zuschaltbaren Hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Argo CD, Cloudflare Workers, Deno Deploy; für Amplify ein AWS-Profilname), Deploy-Hook-URLs, die CLI-Anmeldungen bei Vercel, GitHub und GitLab und die Schlüssel, die an die iPhone-App gehen.
 2. **Deine Build-Minuten und Live-Seiten**: Nichts darf einen Build, ein Rollback oder einen Abbruch starten, wenn du nicht darum gebeten hast.
 3. **Deinen Mac**: Text, der von woanders kommt, darf nie als Code laufen.
 

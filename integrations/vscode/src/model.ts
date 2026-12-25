@@ -1,4 +1,5 @@
 import { count, t } from "./i18n";
+import { repoKey } from "./repo";
 // What the deploys CLI prints, read into one list of projects. No vscode here, so it is tested
 // with plain node.
 
@@ -12,7 +13,7 @@ export function safeExternalUrl(u: unknown): string | null {
 export type Platform = string;
 
 const LABELS: Record<string, string> = {
-  vercel: "Vercel", render: "Render", netlify: "Netlify", cloudflare: "Cloudflare", amplify: "AWS Amplify",
+  vercel: "Vercel", render: "Render", netlify: "Netlify", cloudflare: "Cloudflare", amplify: "AWS Amplify", workers: "Cloudflare Workers", argocd: "Argo CD",
   digitalocean: "DigitalOcean", coolify: "Coolify", hook: "Deploy hook",
 };
 /** "Vercel", "AWS Amplify"; an unknown provider id as it is, first letter upper case. */
@@ -166,6 +167,16 @@ export function summarize(projects: Project[]): Summary {
 }
 
 /** The status bar text: "⏳ 7 commits waiting" (the project count when a commit count is not known for all), and building / failed when there are any. */
+/**
+ * The order in which several projects are started: a Vercel project whose repo also has a project on another host in
+ * the list comes last, so the backend starts first. The same rule as `deploys deploy-changed`; otherwise as given.
+ */
+export function backendsFirst<T extends Pick<Project, "platform" | "repo">>(list: T[]): T[] {
+  const key = (repo: string): string => repoKey(repo) ?? repo;   // "Me/App" and "github.com/me/app" are one repo
+  const late = (p: T): number => Number(p.platform === "vercel" && !!p.repo && list.some((o) => o.platform !== "vercel" && !!o.repo && key(o.repo) === key(p.repo!)));
+  return [...list].sort((a, b) => late(a) - late(b));
+}
+
 export function statusText(s: Summary): string {
   const parts: string[] = [];
   if (s.failed) parts.push(t("$(error) {0} failed", s.failed));

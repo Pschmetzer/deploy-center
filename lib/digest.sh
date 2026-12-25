@@ -21,13 +21,13 @@ digest_from() {
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
     def prmerge: .platform == "github" and ((.name // "") | tostring | contains("#"));
-    def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+    def started: .followUp != true and ((.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started"))));
     ($now - $days * 86400) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now and ((.result == "failed" and prmerge) | not)) ] as $l
     | ($l | map(select(started))) as $d
     | ($l | map(select(.result == "failed"))) as $f
     | def n($r): $l | map(select(.result == $r)) | length;
-      {days:$days, since:($since | todate), until:($now | todate), entries:($l | length),
+      {days:$days, since:($since | round | todate), until:($now | round | todate), entries:($l | length),
        deploys:($d | length), failures:($f | length), rollbacks:n("rollback"), forced:n("forced"),
        previews:n("preview"), skipped:n("skipped"), cancelled:n("cancelled"),
        failureRate:(if ($d | length) + ($f | length) == 0 then null else (($f | length) * 1000 / (($d | length) + ($f | length)) | round / 10) end),
@@ -136,52 +136,57 @@ digest_markdown() {
 digest_highlights() {
   jq -cRs --argjson now "$1" --argjson days "$2" '
     [ split("\n")[] | fromjson? | objects | select((.prs | type) == "array" and .result != "failed" and .result != "cancelled" and .result != "skipped")
-      | select(((.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0)) >= $now - $days * 86400) ]
+      | select((.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0) | . >= $now - $days * 86400 and . <= $now) ]
     | group_by(.name) | map({name: (.[0].name // "" | tostring), t: ([.[].prs[] | {n, title: ((.title // "") | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80])}] | unique_by(.n))})
     | map(select(.t | length > 0)) | sort_by(-(.t | length)) | .[0:5]
     | map({name, titles: [.t | sort_by(-.n) | .[0:3][].title], more: ((.t | length) - 3 | if . < 0 then 0 else . end)})'
 }
 
 digest_main() {
-  local days=7 savings=1 jf now out sv="null" fmt="" byowner=0 kmin="${DEPLOYS_MIN_GROUP:-}"
+  local since="" until="" days=7 savings=1 jf now out sv="null" fmt="" byowner=0 kmin="${DEPLOYS_MIN_GROUP:-}"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --since|--until) [ -n "${2:-}" ] || die_usage "$1 takes a date like 2026-12-01"; if [ "$1" = --since ]; then since="$2"; else until="$2"; fi; shift ;;
       --no-savings) savings=0 ;;
       --by-owner) byowner=1 ;;
       --min-group) case "${2:-}" in ''|*[!0-9]*) die_usage "--min-group takes a number of owners, like 5" ;; esac; kmin="$2"; shift ;;
       --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json|sentences) ;; *) die_usage "--format is markdown, text, sentences or json" ;; esac ;;
-      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown|sentences] [--no-savings] [--by-owner [--min-group 5]]" ;;
+      *) die "Unknown option $1. Usage: deploys digest [--days 7 | --since <date|30d> [--until <date>]] [--json | --format markdown|sentences] [--no-savings] [--by-owner [--min-group 5]]" ;;
     esac
     shift
   done
+  now="$(date +%s)"; [ -z "$since$until" ] || day_range_v "$since" "$until"
   [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   if [ "$byowner" = 1 ]; then
+    [ -z "$since$until" ] || die_usage "--by-owner counts the last --days; it does not take --since or --until"
     declare -F owners_digest >/dev/null || die "--by-owner needs lib/x-owners.sh next to deploys."
     [ -z "$fmt" ] || [ "$fmt" = json ] || die_usage "--by-owner is text or --json"
     [ "$fmt" != json ] || json=1
     OWNERS_MIN_GROUP="$kmin" owners_digest "$days"; return $?
   fi
-  jf="$(journal_all_file)"; now="$(date +%s)"
+  jf="$(journal_all_file)"
   if [ -s "$jf" ]; then out="$(digest_from "$now" "$days" < "$jf")"; else out="$(digest_from "$now" "$days" < /dev/null)"; fi
   # The approvals of the team (lib/team.sh writes team-journal.jsonl): approved, forced, asked, and by whom.
   if [ -n "${TEAM_JOURNAL:-}" ] && [ -s "$TEAM_JOURNAL" ]; then
     out="$(jq -c --argjson t "$(digest_team "$now" "$days" < "$TEAM_JOURNAL" 2>/dev/null || echo null)" '. + {team:$t}' <<<"$out")"
   fi
+  # Savings, today's agent builds and the tokens are about now, not about days in the past.
+  [ -z "$until" ] || savings=0
   if [ "$savings" = 1 ]; then
     # The ledger asks GitHub and the platforms; when it cannot, the digest still comes, without it.
     sv="$(digest_savings "$("$SELF" ledger --json 2>/dev/null || echo null)")"
   fi
   out="$(jq -c --argjson s "${sv:-null}" --argjson a "$([ "$savings" = 1 ] && echo true || echo false)" '. + {savings:$s, savingsAsked:$a}' <<<"$out")"
   # Who is on call now (lib/x-oncall.sh), when someone is.
-  if declare -F oncall_now_name >/dev/null; then out="$(jq -c --arg o "$(oncall_now_name 2>/dev/null)" '. + {onCall:(if $o == "" then null else $o end)}' <<<"$out")"; fi
+  if declare -F oncall_now_name >/dev/null; then [ -n "$until" ] || out="$(jq -c --arg o "$(oncall_now_name 2>/dev/null)" '. + {onCall:(if $o == "" then null else $o end)}' <<<"$out")"; fi
   # The builds that pushes of agent branches started today (the pre-push hook's budget, agent-builds.json): only when counted today.
-  if [ -s "$CONFIG_DIR/agent-builds.json" ]; then
+  if [ -z "$until" ] && [ -s "$CONFIG_DIR/agent-builds.json" ]; then
     out="$(jq -c --slurpfile a "$CONFIG_DIR/agent-builds.json" --arg t "$(date +%Y-%m-%d)" \
       '. + (($a[0] // {}) | if type == "object" and .day == $t and (.builds | type) == "number" then {agentBuildsToday:.builds} else {} end)' <<<"$out" 2>/dev/null || printf '%s' "$out")"
   fi
   # The Claude Code tokens of those days (lib/x-claude-usage.sh), when there are transcripts.
-  if declare -F cu_records >/dev/null && [ -d "$(cu_projects)" ]; then
+  if [ -z "$until" ] && declare -F cu_records >/dev/null && [ -d "$(cu_projects)" ]; then
     local cl; cl="$(cu_records "$days" | cu_report "$days" 0 "" "" 2>/dev/null | jq -c 'if .answers > 0 then {days, tokens: .total.tokens, usd: .total.usd} else null end' 2>/dev/null)" || cl=null
     out="$(jq -c --argjson c "${cl:-null}" '. + {claude: $c}' <<<"$out")"
   fi

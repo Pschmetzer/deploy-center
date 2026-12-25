@@ -19,24 +19,27 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-24">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-12-24">
 <meta property="og:title" content="Check every repo for vulnerabilities each night">
 <meta property="og:description" content="Run OSV-Scanner, gitleaks and Semgrep on all your repos once a night, on your own Mac. Only new findings count, and leaked keys never leave the machine.">
 <meta property="og:url" content="https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/">
-<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image" content="https://deploycenter.app/img/og-guides.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta property="og:image:alt" content="Deploy Center guides: stop builds nobody asked for. Vercel, Render, Netlify, Cloudflare and more.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Check every repo for vulnerabilities each night">
 <meta name="twitter:description" content="Run OSV-Scanner, gitleaks and Semgrep on all your repos once a night, on your own Mac. Only new findings count, and leaked keys never leave the machine.">
-<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
-<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og-guides.png">
+<meta name="twitter:image:alt" content="Deploy Center guides: stop builds nobody asked for. Vercel, Render, Netlify, Cloudflare and more.">
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml">
 <link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="alternate" type="text/markdown" href="/guides/nightly-security-check-for-all-your-repos/index.md">
+<link rel="search" type="application/opensearchdescription+xml" title="Deploy Center" href="/opensearch.xml">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="stylesheet" href="/css/tokens.css">
@@ -51,9 +54,9 @@
   "url": "https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/",
   "mainEntityOfPage": "https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/",
   "datePublished": "2026-12-24",
-  "dateModified": "2026-12-24",
+  "dateModified": "2026-12-25",
   "inLanguage": "en",
-  "image": "https://deploycenter.app/img/og.png",
+  "image": "https://deploycenter.app/img/og-guides.png",
   "author": {
    "@type": "Person",
    "name": "Patrick Schmetzer",
@@ -72,6 +75,18 @@
    "@type": "SoftwareApplication",
    "name": "Deploy Center",
    "url": "https://deploycenter.app/"
+  },
+  "isPartOf": {
+   "@type": "CollectionPage",
+   "name": "Deploy Center: Guides",
+   "url": "https://deploycenter.app/guides/"
+  },
+  "speakable": {
+   "@type": "SpeakableSpecification",
+   "cssSelector": [
+    "h1",
+    ".answer"
+   ]
   }
  },
  {
@@ -127,6 +142,32 @@
     "item": "https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/"
    }
   ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Check every repo for vulnerable packages and leaked keys each night",
+  "description": "Run OSV-Scanner, gitleaks and Semgrep on all your repos once a night, on your own Mac. Only new findings count, and leaked keys never leave the machine.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Install the three tools",
+    "url": "https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/#1-install-the-three-tools"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Try one repo first",
+    "url": "https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/#2-try-one-repo-first"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Switch the night run on",
+    "url": "https://deploycenter.app/guides/nightly-security-check-for-all-your-repos/#3-switch-the-night-run-on"
+   }
+  ]
  }
 ]
 </script>
@@ -142,7 +183,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Check every repo for vulnerable packages and leaked keys each night</h1>
 <p class="answer"><code>deploys nightly schedule on</code> runs OSV-Scanner (vulnerable packages), gitleaks (leaked keys) and Semgrep (risky code) on the repo of each of your projects once a night, on your Mac. The first check is the starting point; after that only new findings are reported.</p>
-<p class="meta">Last updated <time datetime="2026-12-24">24 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/naechtlicher-sicherheitscheck-fuer-alle-repos/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>There is no server and no CI minutes involved. The check runs no code of the repo, so it is safe on a repo you did not write.</p>
@@ -208,14 +249,25 @@ deploys nightly schedule off</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/tools/">Free tools</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
