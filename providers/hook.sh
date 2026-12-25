@@ -26,6 +26,8 @@
 # Sourced by deploys (which brings die, with_heads, CONFIG_DIR). Run directly, it loads
 # deploys as a library itself.
 
+# Run on its own, without deploys: how many status addresses are asked at once (deploys has the full parallel_limit).
+declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "${DEPLOYS_PARALLEL:-$1}"; }
 HOOK_CAPS='{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}'
 HOOK_KEYCHAIN_PREFIX="deploy-center-hook-"
 
@@ -328,13 +330,24 @@ hook_json() {
       # is likely still running, so the list says queued, then ready (PRV-125).
       phase:(if $s.at == null then null elif $s.ok then (if ($now - $s.at) < $qs then "queued" else "ready" end) else "failed" end)}]
     | sort_by((.name // "") | ascii_downcase)')"
-  # With a status address, its answer is what the list says (ph empty: no answer, the guess above stays).
-  local su ph
+  # With a status address, its answer is what the list says (ph empty: no answer, the guess above stays). Asked side
+  # by side and for 5 s only: one slow server must not hold up the whole list (`hook status` waits longer).
+  local ph tmpd lim i=0 names=() pids=() HOOK_STATUS_MAXTIME=5
+  tmpd="$(mktemp -d)"; lim="$(parallel_limit 8)"
   for n in $(hook_list_raw | jq -r '.[] | select(.statusUrl) | .name'); do
     [ "$(echo "$list" | jq -r --arg n "$n" '.[] | select(.name == $n) | .phase // ""')" != "" ] || continue
-    ph="$(hook_status "$n" 2>/dev/null | cut -f2,3)"
+    ( hook_status "$n" 2>/dev/null | cut -f2,3 > "$tmpd/$i" ) &
+    pids+=("$!"); names+=("$n"); i=$((i + 1))
+    par_room "$lim"
+  done
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  i=0
+  for n in ${names[@]+"${names[@]}"}; do
+    ph="$(cat "$tmpd/$i" 2>/dev/null)"; i=$((i + 1))
     case "$ph" in *"status address"*) list="$(echo "$list" | jq --arg n "$n" --arg p "${ph%%$'\t'*}" 'map(if .name == $n and .lastState == "triggered" then .phase = $p else . end)')" ;; esac
   done
+  rm -rf "$tmpd"
   # No GitHub calls here: `deploys hook json` adds the branch heads (provider_json).
   echo "$list"
 }
@@ -456,7 +469,7 @@ hook_remote_phase() {  # hook_remote_phase <statusUrl>
   local u="$1" pin body v
   pin="$(hook_pin "$u" 2>/dev/null)" || return 0
   body="$({ printf 'url = %s\n' "$(hook_cq "$u")"; [ -z "$pin" ] || printf '%s\n' "$pin"
-    printf 'silent\nfail\nmax-time = 20\nproto = "=https,http"\nheader = "Accept: application/json"\n'; } | curl -K - 2>/dev/null)" || return 0
+    printf 'silent\nfail\nmax-time = %s\nproto = "=https,http"\nheader = "Accept: application/json"\n' "${HOOK_STATUS_MAXTIME:-20}"; } | curl -K - 2>/dev/null)" || return 0
   v="$(printf '%s' "$body" | jq -r '(.phase // .status // .state // .deployment.status // "") | tostring | ascii_downcase' 2>/dev/null)" || return 0
   case "$v" in
     ready|success|succeeded|live|deployed|completed|passed) echo ready ;;

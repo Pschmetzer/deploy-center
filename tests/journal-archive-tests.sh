@@ -37,4 +37,20 @@ rm "$tmp"/data/journal-archive-*.jsonl
 expect "archives gone: the journal alone again" "$(names)" "now-web"
 expect "archives gone: the copy goes too" "$([ -e "$tmp/data/.journal-all.jsonl" ] && echo yes || echo no)" no
 
+# [dc-task:3028164887] several writers at once (the script; the app holds "<journal>.lock" as a folder).
+rm -f "$DEPLOYS_JOURNAL" "$DEPLOYS_JOURNAL.head"
+add() { ( DEPLOYS_LIB=1 . ./deploys; journal_add vercel "$1" started "n" ); }
+for i in 1 2 3 4 5 6; do ( add "w$i-a"; add "w$i-b" ) >/dev/null 2>&1 & done
+wait
+expect "at once: every line is there" "$(jq -r .name "$DEPLOYS_JOURNAL" 2>/dev/null | sort -u | wc -l | tr -d ' ')" 12
+expect "at once: the chain holds" "$(./deploys journal verify >/dev/null 2>&1; echo $?)" 0
+expect "at once: no lock is left" "$([ -e "$DEPLOYS_JOURNAL.lock" ] && echo yes || echo no)" no
+# A fresh folder lock is the app's: waited for, never taken; the line is written anyway and the run says so.
+mkdir "$DEPLOYS_JOURNAL.lock"
+said="$(add while-app-holds 2>&1)"
+expect "app's lock: not stolen" "$([ -d "$DEPLOYS_JOURNAL.lock" ] && echo kept || echo gone)" kept
+expect "app's lock: the line is written anyway" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r .name)" while-app-holds
+case "$said" in *"history is locked"*) ok "app's lock: said" ;; *) fail "app's lock: said" "$said" ;; esac
+rmdir "$DEPLOYS_JOURNAL.lock"
+
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

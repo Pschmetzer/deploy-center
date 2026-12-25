@@ -1,0 +1,1 @@
+- Mac app: the disk pill in the main window no longer grows into a huge blob when the bar is full; it shows a short version instead.

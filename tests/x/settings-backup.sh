@@ -33,6 +33,14 @@ expect "import of a backup" "$(jq -c . "$DEPLOYS_CONFIG/budget.json")" '{"budget
 cli settings backup --dir "$tmp/elsewhere" >/dev/null 2>&1
 expect "--dir" "$(ls "$tmp/elsewhere" | awk '/^settings-/{n++} END{print n+0}')" "1"
 has "the schedule" "$(cli settings backup schedule on 02:15 2>&1)" "every day at 02:15"
+out="$(DEPLOYS_LAUNCH_DIR="$tmp/la" cli settings backup schedule on --dir "$tmp/cloud drive" --keep 30 2>&1)"
+has "schedule --dir: said" "$out" "every day at 03:30 to $tmp/cloud drive"
+plist="$(cat "$tmp/la/app.deploycenter.settings-backup.plist")"
+has "schedule --dir: the job gets the folder and --keep" "$plist" "<string>backup</string><string>--dir</string><string>$tmp/cloud drive</string><string>--keep</string><string>30</string>"
+root="$PWD"; ( cd "$tmp" && DEPLOYS_LAUNCH_DIR="$tmp/la" bash "$root/deploys" settings backup schedule on 04:00 --dir rel >/dev/null 2>&1 )
+has "schedule --dir: a relative folder is made absolute" "$(cat "$tmp/la/app.deploycenter.settings-backup.plist")" "/rel</string>"
+cli settings backup schedule on --keep 0 >/dev/null 2>&1; expect "schedule --keep 0: exit 2" "$?" "2"
+cli settings backup schedule on 02:00 03:00 >/dev/null 2>&1; expect "two times: exit 2" "$?" "2"
 cli settings backup --keep 0 >/dev/null 2>&1; expect "--keep 0: exit 2" "$?" "2"
 cli settings backup schedule on 25:00 >/dev/null 2>&1; expect "a bad time: exit 2" "$?" "2"
 exit "$fails"
