@@ -1,2 +1,4 @@
 - `deploys vulns` lists alerts that are being exploited (CISA's KEV catalog) first and marks them, in the terminal and in the app's "Security alerts".
 - `deploys why` says "is up to date: nothing new to deploy" when everything is live, and no longer counts that as something holding the project back.
+- Amplify: an app shown as manual now says when other or new branches still build on a push.
+- Amplify: `autodeploy-on --all` now also finds apps that a plain `off` or the guard switched off.

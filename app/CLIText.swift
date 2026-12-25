@@ -31,6 +31,11 @@ enum CLIText {
         // fetchWarn of a provider (Amplify).
         (#"custom domains could not be read; the address shown may be the default one"#,
          "Eigene Domains waren nicht lesbar; die gezeigte Adresse ist vielleicht die Standardadresse"),
+        (#"1 other branch still builds on push (\(.+\))"#, "1 weiterer Branch baut noch bei jedem Push $1"),
+        (#"(\d+) other branches still build on push (\(.+\))"#, "$1 weitere Branches bauen noch bei jedem Push $2"),
+        (#"new branches still build on push (\(.+\))"#, "Neue Branches bauen noch bei jedem Push $1"),
+        (#"1 other branch and new branches still build on push (\(.+\))"#, "1 weiterer Branch und neue Branches bauen noch bei jedem Push $1"),
+        (#"(\d+) other branches and new branches still build on push (\(.+\))"#, "$1 weitere Branches und neue Branches bauen noch bei jedem Push $2"),
     ]
     private static let compiled: [(NSRegularExpression, String)] = table.compactMap { p, de in
         (try? NSRegularExpression(pattern: "^" + p + "$")).map { ($0, de) }
