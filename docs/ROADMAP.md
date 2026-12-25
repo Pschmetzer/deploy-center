@@ -1943,7 +1943,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `release.sh`: Nur `--publish-only` entpackt das Zip und prüft `stapler validate`. [Rest offen] (schon gelöst: `scripts/verify-app.sh` prüft jedes veröffentlichte Zip)
 - [x] `release.sh`: Keine Vorabprüfung vor dem langen Bau: Läuft das Zertifikat bald ab (`security find-identity -v -p codesigning`, Ablaufdatum), antwortet `xcrun notarytool` … [Rest offen]
 - [x] `release.sh`: `ADDON_VERSION_FILES` kennt Raycast und `.claude-plugin/marketplace.json` nicht; `check_addons` sagt für Raycast, das eigene Versionen hat, nie "geändert … (falsch: diese beiden Dateien tragen keine Version)
-- `release.sh`: `gh release create` erzeugt ein leichtgewichtiges, unsigniertes Tag. (offen: das Release läuft nur auf dem Mac mit den Schlüsseln und ist hier nicht prüfbar)
+- [x] `release.sh`: `gh release create` erzeugt ein leichtgewichtiges, unsigniertes Tag. (offen: das Release läuft nur auf dem Mac mit den Schlüsseln und ist hier nicht prüfbar) (schon in offenem Pull Request #2959) [dc-task:3454480377]
 - `release.sh`: Die Tap-Änderung wird nur ausgedruckt (Branch, Commit, PR von Hand). (offen: das Release läuft nur auf dem Mac mit den Schlüsseln und ist hier nicht prüfbar)
 - [x] `build.sh`: `CFBundleVersion` ist `x.y.z` ohne Build-Nummer. (kein Fehler: jedes Release hat eine neue Version, nach der Sparkle ordnet)
 - [x] `build.sh`: `YEAR="$(date +%Y)"` und die Zip-Zeitstempel machen zwei Builds desselben Commits unterschiedlich. (nicht sinnvoll: signierte Builds sind durch den Zeitstempel nie bytegleich)
