@@ -25,7 +25,7 @@ Nur die neueste Version bekommt Fixes. Aktualisieren mit **Nach Updates suchen �
 
 Deploy Center läuft als du, auf deinem Mac (oder in deinem CI-Job), mit deinen Anmeldungen bei Vercel, Render und GitHub. Es hat keinen eigenen Server. Was es schützt:
 
-1. **Deine Schlüssel**: den Render-API-Key, das Token der Claude-Routine, den Anthropic-API-Key, die Tokens der zuschaltbaren Hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy; für Amplify ein AWS-Profilname), Deploy-Hook-URLs, die CLI-Anmeldungen bei Vercel, GitHub und GitLab und die Schlüssel, die an die iPhone-App gehen.
+1. **Deine Schlüssel**: den Render-API-Key, das Token der Claude-Routine, den Anthropic-API-Key, die Tokens der zuschaltbaren Hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Argo CD, Cloudflare Workers, Deno Deploy; für Amplify ein AWS-Profilname), Deploy-Hook-URLs, die CLI-Anmeldungen bei Vercel, GitHub und GitLab und die Schlüssel, die an die iPhone-App gehen.
 2. **Deine Build-Minuten und Live-Seiten**: Nichts darf einen Build, ein Rollback oder einen Abbruch starten, wenn du nicht darum gebeten hast.
 3. **Deinen Mac**: Text, der von woanders kommt, darf nie als Code laufen.
 
@@ -114,7 +114,7 @@ Der Prompt der Routine sagt ihr, dass die Daten nicht vertrauenswürdig sind und
 Die iPhone-App hat keine eigene Anmeldung. Sie bekommt Schlüssel auf einem von zwei Wegen vom Mac:
 
 - **iCloud-Schlüsselbund** (Einstellungen → iPhone → *Die iPhone-App verbinden*): Ein synchronisierter Schlüsselbund-Eintrag (Dienst `app.deploycenter.link`) enthält das fürs iPhone erzeugte Vercel-Token, den Render-Key und das GitHub-Token der `gh`-CLI. Er erreicht jedes mit deiner Apple-ID angemeldete Gerät. Den Schalter auszumachen löscht ihn auch dort (`PhoneLink.remove`); die App zu löschen nicht.
-- **QR-Code** (*Einen QR-Code für das iPhone zeigen …*): dieselben Schlüssel als Base64-JSON hinter `deploycenter-link:1:`. Sie sind nicht verschlüsselt: Wer den Code sieht oder fotografiert, hat die Schlüssel. Das Fenster schließt nach 60 Sekunden, und die iPhone-App lehnt einen Code ab, der älter als 90 Sekunden ist, aber die Schlüssel darin laufen nicht ab.
+- **QR-Code** (*Einen QR-Code für das iPhone zeigen …*): dieselben Schlüssel als Base64-JSON hinter `deploycenter-link:1:`. Ohne Passwort sind sie nicht verschlüsselt: Wer den Code sieht oder fotografiert, hat die Schlüssel. Du kannst den Code mit einem Passwort sperren (mindestens 8 Zeichen, AES-GCM, PBKDF2); das iPhone fragt danach, und auf dem Bildschirm steht es nie. Das Fenster schließt nach 60 Sekunden, und die iPhone-App lehnt einen Code ab, der älter als 90 Sekunden ist, aber die Schlüssel darin laufen nicht ab.
 
 Nimm ein Vercel-Token nur fürs Telefon und einen Render-Key, den du widerrufen kannst. Wurde ein Code vielleicht gesehen oder ein Gerät verloren, widerrufe die Schlüssel bei Vercel, Render und GitHub; die Verbindung zu entfernen macht einen kopierten Schlüssel nicht unbrauchbar.
 

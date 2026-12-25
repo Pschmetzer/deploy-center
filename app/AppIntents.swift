@@ -241,6 +241,7 @@ struct DeployProjectIntent: AppIntent {
             throw IntentMessage(text: L("\(project.name) is not in Deploy Center's list any more.", "\(project.name) ist nicht mehr in der Liste von Deploy Center."))
         }
         if let why = IntentText.deployRefusal(now, observer: s.observer) { throw IntentMessage(text: why) }
+        s.arm(now, .shortcut)
         s.pendingDeploy = now
         return .result(dialog: IntentDialog(stringLiteral: L("Handed to Deploy Center: \(Demo.mask(i.name)) starts after the usual checks.",
                                                              "An Deploy Center übergeben: \(Demo.mask(i.name)) startet nach den üblichen Prüfungen.")))

@@ -76,18 +76,18 @@ YEAR="$(date +%Y)"
 # built app by release.sh) the appcast's minimumSystemVersion. Change it here only.
 MIN_OS="15.0"
 
-# The MCP server inside the app carries production packages only, installed into a copy of its own
-# (build/mcp): the working tree's node_modules (with the development packages) is neither copied nor
-# cleared. The copy is made again when package.json or the lockfile changed. Fetched for --install, for a
-# release (DEPLOYS_REQUIRE_MCP=1) and where the repo's packages are installed already.
+# The MCP server inside the app is one file (integrations/mcp/bundle.mjs, esbuild), no node_modules. Its packages
+# are installed into a copy of its own (build/mcp): the working tree's node_modules is neither used nor cleared.
+# The copy is made again when package.json or the lockfile changed; the bundle on every build. Fetched for
+# --install, for a release (DEPLOYS_REQUIRE_MCP=1) and where the repo's packages are installed already.
 MCP_STAGE="build/mcp"
 if [ "$typecheck" = 0 ] && [ -f integrations/mcp/server.mjs ] && { [ "$install" = 1 ] || [ "${DEPLOYS_REQUIRE_MCP:-}" = 1 ] || [ -d integrations/mcp/node_modules/@modelcontextprotocol ]; }; then
   want_mcp="$(cat integrations/mcp/package.json integrations/mcp/package-lock.json 2>/dev/null | shasum -a 256 | cut -d' ' -f1)"
-  if [ "$(cat "$MCP_STAGE/.hash" 2>/dev/null || true)" != "$want_mcp" ] || [ ! -d "$MCP_STAGE/node_modules/@modelcontextprotocol" ]; then
+  if [ "$(cat "$MCP_STAGE/.hash" 2>/dev/null || true)" != "$want_mcp" ] || [ ! -d "$MCP_STAGE/node_modules/@modelcontextprotocol" ] || [ ! -d "$MCP_STAGE/node_modules/esbuild" ]; then
     echo "build.sh: installing the MCP server's packages ($MCP_STAGE) ..." >&2
     rm -rf "$MCP_STAGE"; mkdir -p "$MCP_STAGE"
     cp integrations/mcp/package.json integrations/mcp/package-lock.json "$MCP_STAGE/"
-    if command -v npm >/dev/null && (cd "$MCP_STAGE" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >&2); then
+    if command -v npm >/dev/null && (cd "$MCP_STAGE" && npm ci --ignore-scripts --no-audit --no-fund >&2); then
       echo "$want_mcp" > "$MCP_STAGE/.hash"
     else
       rm -rf "$MCP_STAGE"
@@ -263,10 +263,12 @@ cp CHANGELOG.md "$BUILD/Contents/Resources/CHANGELOG.md"
 # Without them the app points to the repo's copy, or says what is missing. A release
 # (DEPLOYS_REQUIRE_MCP=1, set by release.sh after its own npm ci) refuses to build without them,
 # so two builds of one commit do not ship different apps.
-if [ -f integrations/mcp/server.mjs ] && [ -d "$MCP_STAGE/node_modules/@modelcontextprotocol" ]; then
-  mkdir -p "$BUILD/Contents/Resources/mcp"
-  cp integrations/mcp/server.mjs integrations/mcp/http.mjs integrations/mcp/package.json "$BUILD/Contents/Resources/mcp/"
-  ditto "$MCP_STAGE/node_modules" "$BUILD/Contents/Resources/mcp/node_modules"
+if [ -f integrations/mcp/server.mjs ] && [ -d "$MCP_STAGE/node_modules/esbuild" ]; then
+  # Bundled inside the stage, where the packages are.
+  cp integrations/mcp/server.mjs integrations/mcp/http.mjs integrations/mcp/bundle.mjs integrations/mcp/package.json "$MCP_STAGE/"
+  rm -rf "$MCP_STAGE/dist"
+  (cd "$MCP_STAGE" && node bundle.mjs dist) >&2 || die "the MCP server could not be bundled (integrations/mcp/bundle.mjs)"
+  ditto "$MCP_STAGE/dist" "$BUILD/Contents/Resources/mcp"
 elif [ "${DEPLOYS_REQUIRE_MCP:-}" = 1 ]; then
   die "the MCP server's packages could not be installed into $MCP_STAGE (npm)"
 fi

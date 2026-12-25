@@ -123,6 +123,23 @@ has "profile: from the keychain" "$(grep '^aws' "$CALLS" | head -n 1)" "--profil
 : > "$CALLS"; DEPLOYS_AMPLIFY_PROFILE=default amp json >/dev/null 2>&1
 hasnt "profile: default means the default chain" "$(head -n 1 "$CALLS")" "--profile"
 
+# --- several regions ---
+export DEPLOYS_AMPLIFY_REGIONS="eu-central-1, us-east-1"
+routes "amplify list-apps us-east-1 apps-dupe.json" "${STD[@]}"
+out="$(amp json)"
+expect "regions: each one is listed" "$(calls 'list-apps .*--region eu-central-1'):$(calls 'list-apps .*--region us-east-1')" 1:1
+expect "regions: the apps of both, in one list" "$(jq 'length' <<<"$out")" "$(( $(jq '.apps | length' "$FIX/apps.json") + $(jq '.apps | length' "$FIX/apps-dupe.json") ))"
+routes "amplify list-apps us-east-1 err-creds.txt:253" "${STD[@]}"
+amp json >/dev/null 2>&1; expect "regions: one that cannot be read fails the list" "$?" 1
+routes "amplify get-app eu-central-1 err-notfound.txt:254" "amplify get-app us-east-1 get-app-shop.json" "${STD[@]}"
+amp latest d1shop0001/main >/dev/null; expect "regions: an id is found in its region" "$?:$(calls 'list-jobs .*--region us-east-1')" 0:1
+routes "${STD[@]}"
+bad="$(DEPLOYS_AMPLIFY_REGIONS='eu-central-1;x' amp json 2>&1)"; expect "regions: nonsense is refused without a call" "$?:$(calls aws)" 1:0
+has "regions: and says why" "$bad" "is not an AWS region"
+unset DEPLOYS_AMPLIFY_REGIONS
+expect "regions: the command keeps them" "$(amplify_cli_regions eu-central-1,us-east-1 >/dev/null; amp_regions | paste -sd, -)" "eu-central-1,us-east-1"
+expect "regions: none goes back to one" "$(amplify_cli_regions none >/dev/null; amp_regions | wc -l | tr -d ' ')" 0
+
 # --- errors say what to fix ---
 routes "amplify list-apps . err-creds.txt:253"
 out="$(amp json 2>&1)"; rc=$?

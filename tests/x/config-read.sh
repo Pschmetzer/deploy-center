@@ -40,5 +40,9 @@ echo '{"vercel:web":"/up"}' > "$DEPLOYS_CONFIG/health-paths.json"
 cli config-read "$d" --save >/dev/null 2>&1; expect "--save adds the path" "$(jq -c . "$DEPLOYS_CONFIG/health-paths.json" | jq -cS .)" '{"render:shop-api":"/healthz","vercel:web":"/up"}'
 sed 's#/healthz#/other#' "$d/render.yaml" > "$d/r" && mv "$d/r" "$d/render.yaml"; cli config-read "$d" --save >/dev/null 2>&1
 expect "a path that is there stays" "$(jq -r '."render:shop-api"' "$DEPLOYS_CONFIG/health-paths.json")" "/healthz"
+mkdir "$d/crlf"; printf 'services:\r\n\r\n  - type: web\r\n    name: "shop #1"   # the API\r\n    healthCheckPath: "/healthz"\r\n    branch: main\r\n' > "$d/crlf/render.yaml"
+expect "render: Windows line ends, quotes and a # inside them" "$(cli config-read "$d/crlf" --json | jq -c '[.render[] | [.name, .branch, .healthPath]]')" '[["shop #1","main","/healthz"]]'
+printf '[build]\n  ignore = "bash -c \\"echo #1\\"" # skip unchanged builds\n' > "$d/crlf/netlify.toml"
+expect "netlify: a comment behind the rule is not part of it" "$(cli config-read "$d/crlf" --json | jq -r .netlify.ignore)" 'bash -c "echo #1"'
 echo '{' > "$d/vercel.json"; cli config-read "$d" >/dev/null 2>&1; expect "a broken vercel.json is an error" "$?" 1
 [ "$fails" = 0 ]
