@@ -1,1 +1,3 @@
 - Mac app: after a long break a card at the top says since when you were away and how much went live, failed and waits, each one click from its list.
+- iPhone link: the QR code can be locked with a password (at least 8 characters) that the iPhone asks for, so a photo of the screen holds no key. It needs the current iPhone app.
+- Mac app: rows with waiting commits show the initials of who wrote them; `deploys changed --json` lists them as `pendingAuthors`.

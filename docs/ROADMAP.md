@@ -1423,14 +1423,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Hotkey frei wählbar. ⌥⌘K kollidiert mit anderen Apps; ein Rekorder-Feld im Tab „Erweitert“. (CommandPalette.swift) — solved by a choice of keys instead of a recorder
 - [x] „Bereit-Ansicht“ beim Öffnen. Kommt man nach Stunden zurück, oben eine Karte „Seit gestern 18 Uhr: 3 live, 1 Fehler, 5 neu wartend“ mit einem Klick zu jeder Gruppe. … (Karte oben im Fenster, SinceDigest.swift; ersetzt den Toast) (Status: PR, [dc-task:3232867385])
 - [x] Leerer Zustand „Alles ist live“ mit Bilanz. Statt nur Häkchen: „Letzter Deploy vor 2 Std · heute 0 Builds außer deinen · Ersparnis diese Woche …“. (MainWindow.swift) — without the savings figure
-- Zeile zeigt, wer wartet. Ein kleines Avatar-Paar der Autoren wartender Commits (mit Demo-Platzhaltern), damit man sieht, wessen Arbeit noch nicht live ist. …
+- [x] Zeile zeigt, wer wartet. Ein kleines Avatar-Paar der Autoren wartender Commits (mit Demo-Platzhaltern), damit man sieht, wessen Arbeit noch nicht live ist. … (Initialen in der Zeile, AuthorAvatars.swift, pendingAuthors) (Status: PR, [dc-task:1055123991])
 - [x] „Seit dem letzten Öffnen neu“-Markierung. Ein Punkt an Zeilen, deren wartende Commits seit dem letzten Fensterbesuch dazukamen, wie ungelesen in Mail. (MainWindow.swift) — already there: the unread dot (SeenHeads)
 - [x] Schnellvorschau beim Drüberfahren über die Zahl.
 - [x] Fortschritt der Sammelauswahl in der Fußzeile.
 - [x] Notiz mit Ablaufdatum direkt im Notiz-Dialog. „Gilt bis …“-Datum im bestehenden Alert, danach verschwindet die Notiz von selbst. (MainWindow.swift)
 - [x] Prüfseite testen. Im Dialog „Seite für die Prüfung nach dem Deploy“ ein Knopf „Jetzt prüfen“, der die Seite einmal abruft und Status und Zeit zeigt. (MainWindow.swift) — as "Save and check now"
 - [x] Teilen-Karte mit Zeitraum und hellem Design. Wahl zwischen dunkler und heller Karte sowie „letzte 30 Tage“, für Posts mit hellem Hintergrund. (MainWindow.swift) — light look added; the card is a per-day figure, so no 30-day choice
-- QR-Code enthält die Schlüssel im Klartext. Wer den Code 60 s sieht oder fotografiert, hat Render-Key und GitHub-Token.
+- [x] QR-Code enthält die Schlüssel im Klartext. Wer den Code 60 s sieht oder fotografiert, hat Render-Key und GitHub-Token. (optionales Passwort für den Code, AES-GCM, PhoneLink.swift) (Status: PR, [dc-task:1272796489])
 - [x] Statusseiten auch für die eingeschalteten Anbieter. — already there
 - [x] Refresh mit `NSBackgroundActivityScheduler`. Die 15-Minuten-Schleife weckt die App punktgenau; der Scheduler bündelt mit anderen Aufgaben, pausiert bei Last und spart … — already solved: 60 s tick with tolerance, pauses when screens sleep
 - [x] Log- und Journal-Schreiben auf dem Hauptthread. [Rest offen] — already on serial queues

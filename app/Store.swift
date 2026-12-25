@@ -1264,7 +1264,7 @@ final class Store: ObservableObject {
                     // The host's list still shows what was live before this run: "N commits waiting" must not come back.
                     if case .done = o.state, o.previewId == nil, !o.rolledBack, let start = o.startedAt, let at = n.lastAt, at < start {
                         n.lastSha = o.lastSha; n.lastAt = o.lastAt; n.lastState = o.lastState; n.changed = o.changed
-                        n.pendingCommits = o.pendingCommits; n.pendingPRs = o.pendingPRs; n.pendingList = o.pendingList
+                        n.pendingCommits = o.pendingCommits; n.pendingPRs = o.pendingPRs; n.pendingList = o.pendingList; n.pendingAuthors = o.pendingAuthors
                     }
                 }
             }
@@ -1311,7 +1311,7 @@ final class Store: ObservableObject {
                                note: r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil,
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type
-                if r.type == "cron_job" { i.changed = false; i.pendingCommits = nil; i.pendingPRs = nil; i.pendingList = nil }   // runs the newest commit by itself
+                if r.type == "cron_job" { i.changed = false; i.pendingCommits = nil; i.pendingPRs = nil; i.pendingList = nil; i.pendingAuthors = nil }   // runs the newest commit by itself
                 i.paused = r.paused
                 i.failReason = DeployState.startFailure(r.failReason)
                 return i
@@ -1563,7 +1563,7 @@ final class Store: ObservableObject {
             row.latestState = row.lastState; row.latestSha = live
             row.latestId = row.deployId ?? row.latestId
             if behind { row.changed = true }
-            else { shipped = row.pendingList; row.changed = false; row.pendingCommits = 0; row.pendingPRs = 0; row.pendingList = nil }
+            else { shipped = row.pendingList; row.changed = false; row.pendingCommits = 0; row.pendingPRs = 0; row.pendingList = nil; row.pendingAuthors = nil }
         }
         items[p]![i] = row
         if was.isActive != s.isActive { scheduleSnapshot() }

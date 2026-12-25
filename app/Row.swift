@@ -482,6 +482,7 @@ struct Row: View {
                 // One loud value: the age once it is a week, else the count.
                 opensDetails(Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
                     .font(.caption.weight(Self.waitingDays(item) == nil ? .semibold : .regular)))
+                AuthorAvatars(names: item.pendingAuthors ?? [])
                 // A backlog of a week or more should not look like this morning's merge.
                 if let days = Self.waitingDays(item) {
                     Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
@@ -594,6 +595,7 @@ struct Row: View {
         if let colorTag { parts.append(L("marked: ", "markiert: ") + Self.tagName(colorTag)) }
         parts += Self.stateTexts(item, unread: unread, slower: slower, mainRedSince: mainRedSince, waitWhy: waitWhy)
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
+        if item.hasNewCommits, let by = AuthorAvatars.spoken(item.pendingAuthors ?? []) { parts.append(by) }
         if item.headUnknown { parts.append(item.unknownText) }
         if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
         if let o = item.openPRs, o > 0 { parts.append(Self.openText(item, o)) }
