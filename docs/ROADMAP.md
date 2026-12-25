@@ -730,7 +730,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Teilen: neben dem PNG eine Textfassung für Slack/Mail und die Wahl „Zahlen verbergen, nur Prozent“ (`SavingCard` zeigt immer Dollarbeträge).
 - [x] Guard-Verlauf der letzten 30 Tage („was hat der Wächter wann getan“): `GuardStatus` kennt nur `lastActions` des letzten Laufs (Guard.swift).
 - [x] Einmal-Erlaubnis: „Auto-Deploy für genau einen Build“ (läuft ab, sobald ein Build startete). (CLI: `deploys autodeploy allow <vercel|render> <projekt> once`; Knopf in der App folgt) [dc-task:1157428135]
-- Guard für Vorschau-Deployments: Vercel baut Preview-Builds jedes Branches/jeder PR.
+- [x] Guard für Vorschau-Deployments: Vercel baut Preview-Builds jedes Branches/jeder PR. (schon gelöst: bei Vercel trennt „Auto-Deploy aus“ die Git-Verbindung (`vercel_off_one`), ohne sie baut auch kein Branch und kein PR eine Vorschau; der Wächter trennt eine neu verbundene wieder; Vorschauen entstehen nur, solange du Auto-Deploy erlaubt hast) [dc-task:2891589143]
 - [x] Menüleiste: „Auto-Deploy für <Projekt> 1 Stunde erlauben“ als Schnellbefehl im Kontextmenü der Zeile, ohne Einstellungen zu öffnen; die Erlaubnis-Liste dort mit Restzeit.
 - [x] Guard-Bericht pro Woche: „Der Wächter hat 3-mal eingegriffen, das hat ≈ 12 $ gekostet, weil jemand Auto-Deploy wieder eingeschaltet hatte“ (Verknüpfung mit … (Status: PR, `deploys guard report`: Zähler und Gründe; die Kostenverknüpfung bleibt offen) [dc-task:4260566762]
 - [x] (Kosten je Fix nicht: ein Routine-Lauf hat keinen Preis) Autofix-Statistik: Quote „Fix-PR gemergt“, „wieder grün“, Median bis grün, Kosten je Fix (aus `fires` mit `prState`, `mergedSha`, `redeployedSha`; Autofix.swift).
