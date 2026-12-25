@@ -43,6 +43,7 @@ struct BuildLogView: View {
     @State private var reloadProblem: String?
     /// The whole masked log instead of the part around the error.
     @State private var showAll = false
+    @State private var foldInstall = false
     @State private var retrying = false
     @State private var slow = false
     @State private var barHidden = false
@@ -104,6 +105,8 @@ struct BuildLogView: View {
         lines = v
         hits = applied.hits(v.lines)
         shownIndices = applied.shown(v.lines, hits: hits)
+        // The dependency install folded to its first line; a search and the first error are never hidden.
+        if foldInstall && applied.isEmpty { shownIndices = LogSections.folded(shownIndices, v.lines, keep: v.errorAt) }
         if !keepPlace || (hitAt ?? 0) >= hits.count { hitAt = nil }
         if !keepPlace { errorCursor = nil }
     }
@@ -170,6 +173,7 @@ struct BuildLogView: View {
             }
             .onChange(of: applied) { rebuild() }
             .onChange(of: showAll) { rebuild() }
+            .onChange(of: foldInstall) { rebuild(keepPlace: true) }
             // "Copied" is said once and goes back to "Copy" (IDEEN-12 C44).
             .task(id: copied) {
                 guard copied else { return }
@@ -532,6 +536,7 @@ struct BuildLogView: View {
         Toggle(L("Line numbers", "Zeilennummern"), isOn: $lineNumbers)
         Toggle(L("Wrap lines", "Zeilen umbrechen"), isOn: $wrap)
         Toggle(L("Open at the error", "Beim Fehler öffnen"), isOn: $jumpOnOpen)
+        Toggle(L("Fold the dependency install", "Installation der Abhängigkeiten einklappen"), isOn: $foldInstall)
         Button { fontStep = min(fontStep + 1, 4) } label: { Label(L("Larger text", "Größere Schrift"), systemImage: "plus.magnifyingglass") }
             .keyboardShortcut("+").disabled(fontStep >= 4)
         Button { fontStep = max(fontStep - 1, 0) } label: { Label(L("Smaller text", "Kleinere Schrift"), systemImage: "minus.magnifyingglass") }

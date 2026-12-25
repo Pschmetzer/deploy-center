@@ -18,7 +18,7 @@ struct PhoneFeed: Codable, Equatable {
     struct Freeze: Codable, Equatable { var configured: Bool?; var closedNow: Bool?; var reason: String?; var changesAt: String?; var nextReason: String? }
     /// `until`: the day (YYYY-MM-DD) the next person takes over; nil when nobody follows or an older Mac.
     struct OnCall: Codable, Equatable { var name: String?; var since: String?; var swap: Bool?; var until: String? = nil }
-    struct Claude: Codable, Equatable { var waiting: Int?; var running: Int?; var open: Int?; var done: Int?; var stopped: Int? }
+    struct Claude: Codable, Equatable { var waiting: Int?; var running: Int?; var open: Int?; var done: Int?; var stopped: Int?; var waiting30: Int? = nil }
     struct Domain: Codable, Equatable { var host: String?; var kind: String?; var daysLeft: Int?; var state: String? }
     struct Domains: Codable, Equatable { var problems: Int?; var total: Int?; var list: [Domain]? }
     struct Secrets: Codable, Equatable { var found: Int?; var scanned: Int? }

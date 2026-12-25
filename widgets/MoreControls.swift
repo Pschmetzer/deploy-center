@@ -38,6 +38,34 @@ struct FailedControl: ControlWidget {
     }
 }
 
+/// Whether deploys are closed just now; only shows, a tap opens the app.
+struct FreezeControl: ControlWidget {
+    struct Value: ControlValueProvider {
+        var previewValue: Int { 0 }
+        /// 1 closed, 0 open, -1 not known.
+        func currentValue() async throws -> Int {
+            guard let s = DeploySnapshot.read() else { return -1 }
+            if let end = s.freezeUntil, end > Date() { return 1 }
+            guard !WidgetRefresh.isOld(.feed, readAt: s.at, now: Date()), let frozen = s.frozen else { return -1 }
+            // Closed with no known end; a passed end says nothing about now.
+            return !frozen ? 0 : s.freezeUntil == nil ? 1 : -1
+        }
+    }
+    var body: some ControlWidgetConfiguration {
+        let w = galleryWords
+        return StaticControlConfiguration(kind: "app.deploycenter.ios.control.freeze", provider: Value()) { state in
+            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
+                if state == 1 { Label(w("Deploys closed", "Deploys gesperrt"), systemImage: "snowflake") }
+                else if state == 0 { Label(w("Deploys open", "Deploys offen"), systemImage: "checkmark.circle") }
+                else { Label(w("Freeze unknown", "Freeze unbekannt"), systemImage: "questionmark.circle") }
+            }
+            .tint(state == 1 ? .red : state == 0 ? .green : nil)
+        }
+        .displayName(LocalizedStringResource(String.LocalizationValue(w("Freeze status", "Freeze-Status"))))
+        .description(LocalizedStringResource(String.LocalizationValue(w("Whether deploys are closed. Only shows.", "Ob Deploys gesperrt sind. Nur Anzeige."))))
+    }
+}
+
 /// A project as the control's picker knows it: from the snapshot the app wrote.
 struct ControlProject: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Project"
@@ -83,7 +111,9 @@ struct ProjectControl: ControlWidget {
             let unread = s?.catalog?.contains { $0.key == p.id && $0.unknown == true } ?? false
             let host = s?.unread?.contains(p.platform) == true
             let complete = current && !unread && !host && (s?.listsAll ?? false)
-            return State(key: p.id, name: p.name, status: current ? row?.status : nil, known: current && (row != nil || complete))
+            // The app leaves the catalog out while names are hidden: the name chosen earlier is not shown either.
+            let hidden = s != nil && s?.catalog == nil
+            return State(key: p.id, name: hidden ? nil : p.name, status: current ? row?.status : nil, known: current && (row != nil || complete))
         }
     }
     var body: some ControlWidgetConfiguration {
@@ -91,13 +121,14 @@ struct ProjectControl: ControlWidget {
         return AppIntentControlConfiguration(kind: "app.deploycenter.ios.control.project", provider: Value()) { s in
             ControlWidgetButton(action: OpenURLIntent(url(s.key))) {
                 Label {
-                    Text(s.name ?? w("Choose a project", "Projekt wählen"))
+                    Text(s.name ?? (s.key == nil ? w("Choose a project", "Projekt wählen") : w("Project", "Projekt")))
                     if s.key != nil { Text(text(s, w)) }
                 } icon: {
                     Image(systemName: s.status == .failed ? "xmark.octagon.fill" : s.status == .building ? "hammer.fill"
-                          : s.status == .waiting ? "arrow.up.circle.fill" : "paperplane")
+                          : s.status == .waiting ? "arrow.up.circle.fill" : s.known ? "checkmark.circle" : "paperplane")
                 }
             }
+            .tint(s.status == .failed ? .red : s.status == nil && s.known ? .green : nil)
         }
         .displayName(LocalizedStringResource(String.LocalizationValue(w("Project state", "Projektstand"))))
         .description(LocalizedStringResource(String.LocalizationValue(w("The state of one project. Opens Deploy Center.", "Der Stand eines Projekts. Öffnet Deploy Center."))))

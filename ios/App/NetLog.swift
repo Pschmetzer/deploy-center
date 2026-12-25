@@ -68,6 +68,14 @@ final class NetLog {
     }
 
     var calls: [NetCall] { lock.lock(); defer { lock.unlock() }; return items }
+
+    /// The host behind the longest call since <since>, when that call took five seconds or more.
+    static func slowest(_ calls: [NetCall], since: Date) -> (name: String, seconds: Int)? {
+        let names = ["api.vercel.com": "Vercel", "api.render.com": "Render", "api.github.com": "GitHub"]
+        guard let c = calls.filter({ $0.at >= since && names[$0.host] != nil }).max(by: { $0.ms < $1.ms }), c.ms >= 5000,
+              let name = names[c.host] else { return nil }
+        return (name, c.ms / 1000)
+    }
     func removeAll() { lock.lock(); items = []; refreshNo = 0; lock.unlock() }
 
     // MARK: Summaries

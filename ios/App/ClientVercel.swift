@@ -81,6 +81,8 @@ struct Vercel: Sendable {
         if let id = team, !id.isEmpty,
            let info = Self.teamInfos(try? await http.get("/v2/teams?limit=100") as? JSON).first(where: { $0.id == id }) {
             if let role = info.role { text += "\n" + L("Role in the team \(info.name): \(role)", "Rolle im Team \(info.name): \(role)") }
+            // A key that can do more than the role on this phone needs: a hint, never a block.
+            if let hint = ProviderRole.excessHint(appRole: Roles.current().role.rawValue, provider: "vercel", providerRole: info.role) { text += "\n" + hint }
             if let note = Self.hobbyNote(info.plan) { text += "\n" + note }
         }
         return text

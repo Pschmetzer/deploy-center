@@ -24,6 +24,25 @@ struct CancelBuildIntent: LiveActivityIntent {
     }
 }
 
+/// "Log" on the Live Activity of a failed deploy: opens the app at that project's build log. Reads only.
+struct OpenLogIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Open the build log"
+    static let description = IntentDescription("Opens the log of a failed build. Changes nothing.")
+    static let openAppWhenRun = true
+    static let isDiscoverable = false
+    @Parameter(title: "Project") var key: String
+
+    init() {}
+    init(key: String) { self.key = key }
+
+    @MainActor static var handler: ((String) -> Void)?
+
+    @MainActor func perform() async throws -> some IntentResult {
+        Self.handler?(key)
+        return .result()
+    }
+}
+
 /// "Check now" on the widget and in Control Center: the app reads the lists again in the background and writes
 /// the widget's snapshot. A LiveActivityIntent only because that runs in the app's process without opening it; the
 /// widget extension holds no keys.

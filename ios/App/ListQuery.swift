@@ -24,7 +24,7 @@ struct ListSearch: Equatable {
     var unknownTerms: [String] = []
 
     static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration", "stale",
-                             "auto", "paused", "never", "pr", "unknown", "vulnerable"] + Approvals.filterWords
+                             "auto", "paused", "never", "pr", "unknown", "vulnerable", "domain"] + Approvals.filterWords
     static let platformWords = ["vercel", "render"]
     /// German keys and values, mapped to the English terms ("ist:fehler" is "is:failed").
     static let germanKeys = ["ist:": "is:", "plattform:": "platform:"]
@@ -119,6 +119,8 @@ struct ListSearch: Equatable {
         case "never": return p.neverDeployed
         case "pr": return (p.pendingPRs ?? 0) > 0
         case "unknown": return p.unknown
+        // Every row is production; with a domain it is one people can visit.
+        case "domain": return p.domain != nil
         default: return true
         }
     }
@@ -223,6 +225,7 @@ struct ListSearch: Equatable {
         case "vulnerable": return L("critical or high security alerts", "kritische oder hohe Sicherheitswarnungen")
         case "approved": return L("approved, ready to deploy", "freigegeben, bereit zum Deploy")
         case "needs-approval": return L("waiting for approval", "wartet auf Freigabe")
+        case "domain": return L("production with a domain", "Produktion mit Domain")
         default: return nil
         }
     }

@@ -181,7 +181,9 @@ pf_shape() {
       | {problems: ([.[] | select(.state == "warn" or .state == "expired")] | length), total: length, list: .[0:10]}' ;;
     claude) jq -c 'if (.totals | type) == "object" then
         {running: .totals.running, waiting: .totals.waiting, done: .totals.done, stopped: .totals.stopped, open: .totals.open,
-         cloudOpen: (.cloud.totals.open // null), cloudDone: (.cloud.totals.done // null)} else error("no sessions") end' ;;
+         cloudOpen: (.cloud.totals.open // null), cloudDone: (.cloud.totals.done // null),
+         waiting30: ([.accounts[]?.sessions[]? | select(.state == "waiting" and (.idleMin // 0) >= 30)] | length)}
+        else error("no sessions") end' ;;
     # One document per waiting project: {platform, name, id, scan: <deploys secrets --json> or null}. Only the count and the
     # file names go on: the masked line itself stays on the Mac.
     secrets) jq -cs '

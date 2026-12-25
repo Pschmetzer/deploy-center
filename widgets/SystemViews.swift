@@ -218,7 +218,7 @@ struct AccessoryView: View {
                 ZStack {
                     AccessoryWidgetBackground()
                     VStack(spacing: 0) {
-                        Image(systemName: stale ? "clock.badge.exclamationmark" : worst(s)).font(.caption2)
+                        Image(systemName: stale ? "clock.badge.exclamationmark" : worst(s)).font(.caption2).widgetAccentable()
                         Text("\(s.waitingPRs)").font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
                     }
                 }
