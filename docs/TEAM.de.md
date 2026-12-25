@@ -278,7 +278,9 @@ deploy-center.json    @your-org/deploy-admins
 .deploy-center.json   @your-org/deploy-admins
 ```
 
-Mit „Require review from Code Owners“ im Branch-Schutz ändert sich keine Regel ohne Admin. `deploys team doctor` sagt,
+Mit „Require review from Code Owners“ im Branch-Schutz ändert sich keine Regel ohne Admin. `deploys team doctor` weist
+auch auf riskante Einstellungen hin: ein Projekt, das ohne Freigabe nach Production geht, während andere eine brauchen,
+und eine Datei mit Freezes, von denen keiner das kommende Jahresende (24. Dezember bis 1. Januar) abdeckt. Er sagt,
 wenn der Default-Branch nicht geschützt ist oder keine CODEOWNERS-Zeile die Datei abdeckt (`--json` für Skripte). Ein Pull Request, der die Datei ändert, lässt sich in CI mit `deploys team validate` prüfen
 ([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
 zeigt, was die Änderung für welches Projekt bedeutet.

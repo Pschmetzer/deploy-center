@@ -1,1 +1,2 @@
 - `deploys team explain [<key>]` says what a key of `deploy-center.json` means and what it takes, offline, from the schema.
+- `deploys team doctor` notes a project that goes to production without an approval while others need one, and a team file whose freezes miss the coming year end.

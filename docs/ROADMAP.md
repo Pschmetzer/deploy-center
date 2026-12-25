@@ -2809,7 +2809,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - (solange es nur Version 1 gibt, bringt eine Höchstversion per MDM nichts) MDM `policyVersionMax` für kontrollierte Einführung. (`ManagedConfig.swift`)
 - [x] (gebaut: `deploys team explain [<Schlüssel>]`, englisch) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt). [dc-task:2930712833]
 - [x] (gebaut: `check-team-schema.py` verlangt je Schlüssel eine englische Beschreibung; die deutsche Seite ist docs/TEAM.de.md, das jeden Schlüssel nennen muss) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`) [dc-task:2182797471]
-- (eigenes Paket für `team lint`) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende).
+- [x] (gebaut: Hinweise von `deploys team doctor`: Projekt ohne Freigabe, während andere eine brauchen; Freezes, von denen keiner das kommende Jahresende abdeckt) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende). [dc-task:0906843640]
 - [x] (gebaut als `deploys compliance check --profile`) (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. (`team doctor --profile regulated`)
 - [x] (schon da) (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`) Status: PR (`docs/policy-profiles.json`, Voraussetzung für die Profil-Erfüllung)
 - [x] (schon da: PolicyViews) (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`) Status: PR [dc-task:3249999825]
