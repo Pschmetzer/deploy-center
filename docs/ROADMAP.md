@@ -2016,7 +2016,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] MCP-Pfad zeigt aus dem Plugin heraus. `deploys.mcp.json` nennt `/path/to/...`, und `server.mjs` liegt außerhalb von `integrations/claude-code`. [Rest offen] (gebaut: `claude mcp add deploys -- deploys mcp` findet den Server selbst; die Beispielkonfiguration nennt weiter die App in /Applications) (Status: PR, [dc-task:3214961175])
 - Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … [Rest offen: ohne Reihenfolge]
 - [x] MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … (als `commit` an `deploys_deploy`: der Commit aus dem Plan, sonst startet nichts)
-- VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. …
+- [x] VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. … (gebaut: `npm run test:host` in `integrations/vscode`, mit VS Code 1.151 unter xvfb gelaufen) (Status: PR, [dc-task:2264240012])
 - Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä]
 - `daily-deploy.yml` nutzt die eigene Action nicht.
 - [x] MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … (schon gelöst: Ressourcen und ship-check) [Rest offen: Abonnieren]

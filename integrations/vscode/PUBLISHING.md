@@ -16,6 +16,10 @@ no workflow for it, and the steps below are done by hand by a maintainer.
    npm run package
    ```
 
+   Then once in a real VS Code (`npm run test:host`; it downloads VS Code, or takes `VSCODE_PATH=/usr/share/code/code`; on
+   Linux without a screen put `xvfb-run -a` before it): activation, the status bar text, the tree's context values, and
+   that it stays off in an untrusted folder, with a stand-in `deploys`.
+
    `npm run package` runs `vsce package`, which runs `vscode:prepublish` first (type check and a
    minified bundle). The result is `deploy-center-<version>.vsix`.
 3. Look inside: `npx vsce ls` should list only `package.json`, `README.md`, `CHANGELOG.md`,
