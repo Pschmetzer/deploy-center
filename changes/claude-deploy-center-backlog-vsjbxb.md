@@ -1,2 +1,3 @@
 - `settings backup schedule on` takes `--dir <folder>` and `--keep n`: the daily copies can go to a synced folder instead of staying next to the originals.
 - `deploys setup`: every suggested command is now one you can copy and run as it stands; the explanations moved into the step's text.
+- `deploys site-check` and `repo-check` read the project list once and share it with their checks, instead of every check asking all platforms at the same moment.
