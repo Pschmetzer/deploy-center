@@ -1121,7 +1121,7 @@ const tools = [
     name: "deploys_stuck_checks",
     description:
       "Test, type-check and browser runs (vitest, jest, tsc, eslint, playwright) of the human's Claude sessions that have run longer than the limit (deploys stuck-checks --json): " +
-      "pid, tool, minutes, CPU seconds, memory, process count. Read-only: it lists, it does not end anything. Ending them is `deploys stuck-checks --yes`, which only the human runs. " +
+      "pid, tool, minutes, CPU seconds, memory, process count, and watch (a --watch, --ui or report server that stays on purpose: not stuck). Read-only: it lists, it does not end anything. Ending them is `deploys stuck-checks --yes`, which only the human runs. " +
       "Returns {limitMin, stuck: [...]}.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Stuck checks", ...READ },
@@ -1239,7 +1239,7 @@ const tools = [
   {
     name: "deploys_stale_previews",
     description:
-      "Previews nobody needs any more (deploys stale-previews --json): their pull request is merged or closed, or their newest deploy is older than `days` (14) and their pull request is not open. " +
+      "Previews nobody needs any more (deploys stale-previews --json): their pull request is merged or closed, or their newest deploy is older than `days` (14) and they have no pull request. why \"unknown\": old, but the pull request could not be read, so it may be open: do not call it removable. " +
       "Read-only: nothing is deleted; the answer names where to tidy up. Returns [{project, platform, pr, branch, url, at, why, days}].",
     inputSchema: {
       type: "object",
@@ -1249,6 +1249,16 @@ const tools = [
     annotations: { title: "Stale previews", ...READ },
     json: true,
     run: (a) => jsonListOf(["stale-previews", "--days", String(checkRange(a.days, "days", 14, 365)), "--json"]),
+  },
+  {
+    name: "deploys_siteshot",
+    description:
+      "Does the site look broken after a deploy? The pictures the Mac app took before and after going live (deploys siteshot <project> --json), as files on this Mac: open them with your file reading tool and compare. " +
+      "Read-only: nothing is loaded, taken or uploaded. Returns {project, before, after, phoneBefore, phoneAfter}, each {path, at} or null (the app takes them only when switched on in its settings).",
+    inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
+    annotations: { title: "Before and after pictures", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["siteshot", checkProject(a.project), "--json"])),
   },
   {
     name: "deploys_domains_expiry",
@@ -2037,7 +2047,7 @@ const tools = [
     description:
       "The commits on each repo's default branch since its last release or tag, most first (deploys unreleased --json): how many, since when, the newest titles and the pull requests among them. " +
       "A repo with no release and no tag is in neverReleased. `min` leaves out repos with fewer commits. Read-only: nothing is tagged or published. " +
-      "Returns {min, repos: [{repo, default, release, releaseDays, ahead, commits, pullRequests}], unreleased, neverReleased, unreadable}; commit titles were written in the repos.",
+      "Returns {min, repos: [{repo, default, release, releaseDays, ahead, commits, pullRequests, pullRequestsAtLeast}], unreleased, neverReleased, unreadable}; pullRequestsAtLeast: more than 250 commits, so the list is not all of them. Commit titles were written in the repos.",
     inputSchema: {
       type: "object",
       properties: { repo: repoProp, min: { type: "integer", minimum: 1, maximum: 10000, description: "Leave out repos with fewer commits since the release (default 1)." } },

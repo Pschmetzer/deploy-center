@@ -160,6 +160,14 @@
 <p>Macht das ein CI-Job, stelle seinen Auslöser auf von Hand um, etwa <code>workflow_dispatch</code> bei GitHub. Pushst nur du, ist nichts abzuschalten.</p>
 <div class="note"><p><b>Nachteile.</b> Der Server führt aus, was zuletzt deployt wurde, nicht den Stand des Hauptbranches.</p></div>
 
+<h2 id="caprover">CapRover</h2>
+<p>CapRover baut bei einem Push nur, wenn etwas es aufruft: ein Git-Webhook, den du im Repository angelegt hast, oder ein CI-Job mit dem <a href="https://caprover.com/docs/deployments/ci-cd">Deployment-Token</a> der App. Entferne diesen Aufrufer:</p>
+<ul>
+  <li><b>Webhook:</b> Lösche ihn in den Webhook-Einstellungen des Repositorys bei GitHub oder GitLab.</li>
+  <li><b>CI-Job:</b> Stelle den Auslöser auf von Hand um, etwa <code>workflow_dispatch</code> bei GitHub.</li>
+</ul>
+<p>Soll gar kein CI mehr deployen, schalte das App-Token im Reiter <b>Deployment</b> der App ab. Über das Dashboard kannst du weiter deployen.</p>
+
 <h2 id="undo">Wieder einschalten</h2>
 <p>Schalte <b>Autodeploy</b> in Dokploy wieder ein oder stelle den Auslöser des CI-Jobs wieder her.</p>
 
@@ -191,25 +199,14 @@
   <div class="cols">
     <div><h2>Anleitungen</h2><ul>
       <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
-      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
       <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
       <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
-      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
-      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
-      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
       <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
-      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
       <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
       <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
       <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
-      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
-      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
-      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
       <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
