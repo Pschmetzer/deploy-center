@@ -5,3 +5,4 @@
 - `stale-previews` no longer calls a preview removable when its pull request's state cannot be read: it is listed apart as "State unknown", also in the app.
 - `stuck-checks` marks watch, UI and report-server runs as "watch"; `--yes` no longer ends them (name one with `--pid`).
 - `deploys subs`: a renewal on the 29th to 31st no longer drifts into the next month.
+- Tasks: a daily, weekly or one-time send that was missed (Mac asleep or off) now shows as "missed" and is reported once a day; nothing is sent afterwards by itself.
