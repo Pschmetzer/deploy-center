@@ -202,10 +202,34 @@ enum Notify {
         if set.remove(key) == nil { set.insert(key) }
         d.set(set.sorted(), forKey: mutedKey)
     }
+    nonisolated static let failuresOnlyKey = "failuresOnlyProjects"
+    static func isFailuresOnly(_ key: String, _ d: UserDefaults = .standard) -> Bool { (d.stringArray(forKey: failuresOnlyKey) ?? []).contains(key) }
+    static func toggleFailuresOnly(_ key: String, _ d: UserDefaults = .standard) {
+        var set = Set(d.stringArray(forKey: failuresOnlyKey) ?? [])
+        if set.remove(key) == nil { set.insert(key) }
+        d.set(set.sorted(), forKey: failuresOnlyKey)
+    }
+    nonisolated static let mutedUntilKey = "mutedProjectsUntil"
+    /// The end of a mute for some days, nil when there is none or it has passed.
+    static func mutedUntil(_ key: String, _ d: UserDefaults = .standard, now: Date = Date()) -> Date? {
+        guard let end = (d.dictionary(forKey: mutedUntilKey) as? [String: Double])?[key], end > now.timeIntervalSince1970 else { return nil }
+        return Date(timeIntervalSince1970: end)
+    }
+    /// Mutes the project for `days` days; nil ends the mute.
+    static func mute(_ key: String, days: Int?, _ d: UserDefaults = .standard, now: Date = Date()) {
+        var ends = (d.dictionary(forKey: mutedUntilKey) as? [String: Double]) ?? [:]
+        ends = ends.filter { $0.value > now.timeIntervalSince1970 }
+        ends[key] = days.map { now.timeIntervalSince1970 + Double($0) * 86400 }
+        d.set(ends, forKey: mutedUntilKey)
+    }
     static func allowed(key: String?, failed: Bool, urgent: Bool = false, _ d: UserDefaults = .standard, now: Date = Date()) -> Bool {
         guard d.object(forKey: "notifications") as? Bool ?? true else { return false }
-        // Muted from the row's menu: nothing about this project, except a broken live site or a rollback countdown.
-        if !urgent, let key, (d.stringArray(forKey: mutedKey) ?? []).contains(key) { return false }
+        // The project's own rule from the row's menu: muted (for good or until a date), or failures only.
+        // A broken live site and a rollback countdown get through both.
+        if !urgent, let key {
+            if isMuted(key, d) || mutedUntil(key, d, now: now) != nil { return false }
+            if !failed && isFailuresOnly(key, d) { return false }
+        }
         return FocusRule.current(d, now: now)?.allows(key: key, failed: failed, urgent: urgent) ?? true
     }
     /// Whether a `post` that is not a failure and not about one project would show now (the window in

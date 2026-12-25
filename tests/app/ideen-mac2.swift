@@ -51,6 +51,15 @@ import Foundation
     expect("ideen: urgent gets through", Notify.allowed(key: "vercel/atlas", failed: true, urgent: true, d), true)
     Notify.toggleMuted("vercel/atlas", d)
     expect("ideen: unmuted", Notify.allowed(key: "vercel/atlas", failed: true, d), true)
+    Notify.toggleFailuresOnly("vercel/atlas", d)
+    expect("ideen: failures only", [Notify.allowed(key: "vercel/atlas", failed: false, d), Notify.allowed(key: "vercel/atlas", failed: true, d)], [false, true])
+    Notify.toggleFailuresOnly("vercel/atlas", d)
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    Notify.mute("vercel/atlas", days: 1, d, now: now)
+    expect("ideen: muted until the date", Notify.allowed(key: "vercel/atlas", failed: true, d, now: now), false)
+    expect("ideen: back after it", Notify.allowed(key: "vercel/atlas", failed: true, d, now: now.addingTimeInterval(2 * 86400)), true)
+    Notify.mute("vercel/atlas", days: nil, d, now: now)
+    expect("ideen: mute ended by hand", Notify.allowed(key: "vercel/atlas", failed: true, d, now: now), true)
 }
 
 func suite_settings_transfer_patterns() {

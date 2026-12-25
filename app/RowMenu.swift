@@ -191,6 +191,18 @@ extension ContentView {
                    isOn: Binding(get: { store.isCritical(item) }, set: { _ in store.toggleCritical(item) }))
             Toggle(L("No notifications for this project", "Keine Mitteilungen für dieses Projekt"),
                    isOn: Binding(get: { Notify.isMuted(Store.key(item)) }, set: { _ in Notify.toggleMuted(Store.key(item)) }))
+            Toggle(L("Notify about failures only", "Nur bei Fehlern melden"),
+                   isOn: Binding(get: { Notify.isFailuresOnly(Store.key(item)) }, set: { _ in Notify.toggleFailuresOnly(Store.key(item)) }))
+            if let end = Notify.mutedUntil(Store.key(item)) {
+                Button(L("End the mute (until \(end.formatted(date: .abbreviated, time: .shortened)))",
+                         "Stumm beenden (bis \(end.formatted(date: .abbreviated, time: .shortened)))")) { Notify.mute(Store.key(item), days: nil) }
+            } else {
+                Menu(L("No notifications for …", "Keine Mitteilungen für …")) {
+                    Button(L("1 day", "1 Tag")) { Notify.mute(Store.key(item), days: 1) }
+                    Button(L("1 week", "1 Woche")) { Notify.mute(Store.key(item), days: 7) }
+                    Button(L("30 days", "30 Tage")) { Notify.mute(Store.key(item), days: 30) }
+                }
+            }
             Toggle(L("Mute in the menu bar and Dock badge", "In Menüleiste und Dock-Badge stummschalten"),
                    isOn: Binding(get: { store.isMenuMuted(item) }, set: { _ in store.toggleMenuMuted(item) }))
             Button(L("Not today", "Heute nicht")) {
