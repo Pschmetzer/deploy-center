@@ -168,6 +168,7 @@ tests/cli-audit-batch-tests.sh tag:cli
 tests/x-mail-check-tests.sh tag:cli
 tests/x-memo-tests.sh tag:cli
 tests/x-incident-timeline-tests.sh tag:cli
+tests/dryrun-tests.sh tag:cli
 tests/x-new-deps-tests.sh tag:cli
 tests/x-new-errors-tests.sh tag:cli
 tests/x-on-this-day-tests.sh tag:cli

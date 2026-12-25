@@ -21,6 +21,7 @@ No key is ever printed.
   deploys setup [\-\-offline] [\-\-json]        a first\-run checklist: tools, a platform, auto\-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
   deploys star [<project>...] [\-\-off] [\-\-json]   favourites: first in changed, plan and deploy\-changed (\-\-starred: only them), pinned in the app
   deploys changed [\-\-why] [\-\-min\-age 1d] [\-\-since 6h] [\-\-sort age|commits|name] [\-\-fields a,b] [\-\-json]  what has commits on GitHub that are not live
+  deploys \-\-dry\-run <command>             run it, but show every call that would change something instead of sending it
   deploys deploy\-changed [\-\-yes]            deploy all of those (shows the list without \-\-yes; \-\-dry\-run says so too)
     [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at (\-\-max\-concurrent <n>: at most n of its builds at once)
     [\-\-by\-rules]                            only what a "deploy" rule matches; "hold" rules always count

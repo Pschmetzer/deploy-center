@@ -576,6 +576,7 @@ team_observer_from() {
 team_group() { team_effective | jq -r --arg g "$1" '.groups[$g].value // empty | if type == "array" then .[] else (.order // .projects // [])[] end'; }
 
 team_journal() {  # team_journal <json object>
+  [ -z "${DEPLOYS_DRY_RUN:-}" ] || return 0   # --dry-run: nothing happened, nothing to record
   mkdir -p "$CONFIG_DIR"
   if declare -F change_seal >/dev/null; then change_seal "$1"; else jq -c --argjson at "$(date +%s)" '{at:$at} + .' <<< "$1" >> "$TEAM_JOURNAL"; fi   # lib/x-change.sh: prevHash, ticket
 }

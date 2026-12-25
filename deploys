@@ -15,6 +15,7 @@
 #   deploys setup [--offline] [--json]        a first-run checklist: tools, a platform, auto-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
 #   deploys star [<project>...] [--off] [--json]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
 #   deploys changed [--why] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--fields a,b] [--json]  what has commits on GitHub that are not live
+#   deploys --dry-run <command>             run it, but show every call that would change something instead of sending it
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at (--max-concurrent <n>: at most n of its builds at once)
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
@@ -612,6 +613,9 @@ LIB_DIR="$SELF_DIR/lib"
 if [ ! -d "$LIB_DIR" ] && [ -n "${DEPLOYS_DIR:-}" ] && [[ "$(declare -p DEPLOYS_DIR 2>/dev/null)" == "declare -x"* ]]; then
   LIB_DIR="$DEPLOYS_DIR/lib"
 fi
+# --dry-run before the command (lib/dryrun.sh): a call that would change something on a host is shown, not sent.
+if [ "${1:-}" = --dry-run ]; then shift; . "$LIB_DIR/dryrun.sh" && dryrun_setup || { echo "Error: the dry run could not be set up; nothing was done" >&2; exit 1; }
+  case " $* " in *" --on-success "*|*" --on-failure "*) echo "Error: --dry-run does not go with --on-success or --on-failure" >&2; exit 1 ;; esac; fi
 if [ "$*" = "perf status --json" ] && [ -f "$LIB_DIR/perffast.sh" ]; then . "$LIB_DIR/perffast.sh"; fi   # a fresh answer needs nothing below
 # Shared config and two-person rule: lib/team.sh. Files are read thrice: macOS may break off a read ("Interrupted system call").
 TEAM_LIB="$LIB_DIR/team.sh"; [ "${DEPLOYS_TESTING:-}" != 1 ] || TEAM_LIB="${DEPLOYS_TEAM_LIB:-$TEAM_LIB}"   # the override only in tests
@@ -1554,6 +1558,7 @@ journal_file() {
   else echo "$CONFIG_DIR/journal.jsonl"; fi
 }
 journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON object: repo, sha, prs (lib/x-shipped.sh)>]
+  [ -z "${DEPLOYS_DRY_RUN:-}" ] || return 0   # a dry run did nothing, so the history gets nothing
   local f p r="$3"; f="$(journal_file)"; [ "$1:$r" != cli:live ] || r=other  # work on this Mac (disk, repos …) is no deploy
   # The provider's own label (Netlify, Cloudflare Pages …), as the app writes it.
   p=""; if is_provider "$1"; then p="$(meta_str "$1" label 2>/dev/null)"; fi; [ -n "$p" ] || p="$1"

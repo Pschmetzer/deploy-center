@@ -618,3 +618,6 @@ tests/cli-backlog-b-tests.sh lib/x-session-actions.sh
 tests/cli-backlog-b-tests.sh lib/x-settings.sh
 tests/cli-backlog-b-tests.sh lib/x-redirect-check.sh
 tests/cli-backlog-b-tests.sh lib/x-preview-links.sh
+tests/dryrun-tests.sh deploys
+tests/dryrun-tests.sh lib/dryrun.sh
+tests/dryrun-tests.sh lib/team.sh
