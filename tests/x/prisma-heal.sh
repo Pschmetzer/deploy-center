@@ -34,7 +34,7 @@ G
 chmod +x "$b"/*
 heal() {
   GH_TOKEN=fake VERCEL_TOKEN=fake CLAUDE_CODE_OAUTH_TOKEN=fake PATH="$b:$PATH" DEPLOYS_CONFIG="$DEPLOYS_CONFIG" bash -c 'CONFIG_DIR="$DEPLOYS_CONFIG"; . ./lib/prismaheal.sh
-    . ./lib/prscheck.sh; eval "$(sed -n "/^sc_secret_env_names()/,/^}/p" deploys)"
+    . ./lib/prscheck.sh; eval "$(sed -n "/^sc_secret_env_names()/,/^}/p" lib/scan.sh)"
     vercel_call() { echo "{\"id\":\"prj_1\",\"accountId\":\"team_1\"}"; }; af_notify() { echo "notify $1" >> "$LOG"; }; journal_add() { :; }; af_deploy() { echo "deploy $*" >> "$LOG"; }
     prisma_heal vercel web acme/web abc1234 "$1"; echo "rc=$? ${PRISMA_HEAL_WHY}"' _ "$tmp/build.log"
 }
