@@ -157,7 +157,7 @@ timeline:--days --project --limit --platform --tz --json
 recovery:--days --project --json
 health:--days --project --no-ci --json
 weeks:--days --project --by-project --json
-export:--format --what --days --project --out
+export:--format --what --days --project --check --out
 streak:--days --project --json
 outages:--days --project --limit --open --csv --json
 quiet-days:--days --project --json
