@@ -67,6 +67,7 @@ expect "latest: in progress is building" "$(ghpages_latest beta | cut -f2,3)" "$
 expect "latest: a site with no run is none" "$(ghpages_latest delta)" "$(printf 'none\t\tnone')"
 # A rerun of an older run (rollback) is the newest attempt, though GitHub lists it by created_at.
 expect "runs: a rerun of an older run comes first" "$(ghpages_call() { printf '%s' '{"workflow_runs":[{"id":2,"created_at":"2026-03-02T10:00:00Z"},{"id":1,"created_at":"2026-03-01T10:00:00Z","run_started_at":"2026-03-03T10:00:00Z"}]}'; }; ghpages_runs '{"repo":"example/alpha","workflow":"pages.yml","ref":"main"}' 1 | jq -c '[.[].id]')" '[1]'
+expect "doctor: the token's end date from GitHub's header" "$(ghpages_call() { printf 'github-authentication-token-expiration: 2026-03-01 12:00:00 +0100\r\n' > "$HTTP_HEADERS"; echo '{}'; }; GH_TOKEN=x ghpages_doctor | jq -c .expiresAt)" '1772362800'
 # history: the runs of the workflow as a table
 h="$(table() { cat; }; ghpages_history alpha 5)"
 expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK')"

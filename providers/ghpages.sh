@@ -443,20 +443,24 @@ ghpages_set_key() {
 }
 
 ghpages_doctor() {
-  local src="missing" ok=false err="" n=0 e rl=null out
+  local src="missing" ok=false err="" n=0 e rl=null out h exp=""
   if [ -n "${GITHUB_PAGES_TOKEN:-}" ] || [ -n "${GH_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then src="env"
   # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
   elif [ -n "${GITHUB_PAGES_TOKEN_CMD:-}${GH_TOKEN_CMD:-}${GITHUB_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$GHPAGES_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   n="$(ghpages_sites 2>/dev/null | jq 'length' 2>/dev/null)" || n=0
   if [ "$src" != missing ]; then
-    e="$(mktemp)"
-    if out="$(ghpages_call GET /rate_limit 2>"$e")"; then
+    e="$(mktemp)"; h="$(mktemp)"
+    if out="$(HTTP_HEADERS="$h" ghpages_call GET /rate_limit 2>"$e")"; then
       ok=true
+      # GitHub names the day a token ends ("2026-03-01 12:00:00 UTC" or "... +0100"); none for a token without one.
+      exp="$(sed -n 's/^[Gg]ithub-[Aa]uthentication-[Tt]oken-[Ee]xpiration:[[:space:]]*//p' "$h" | tr -d '\r' | tail -n 1)"
       rl="$(printf '%s' "$out" | jq -c '.resources.core | if (.remaining | type) == "number" then {remaining, resetAt:(.reset // null)} else null end' 2>/dev/null)" || rl=null
     else err="$(tail -n 1 "$e")"; fi
-    rm -f "$e"
+    rm -f "$e" "$h"
   fi
-  jq -n --arg src "$src" --argjson ok "$ok" --arg err "$err" --argjson n "${n:-0}" --argjson rl "${rl:-null}" \
-    '{provider:"ghpages", key:$src, keyOk:$ok, error:(if $err == "" then null else $err end), sites:$n, expiresAt:null, rateLimit:$rl}'
+  jq -n --arg src "$src" --argjson ok "$ok" --arg err "$err" --argjson n "${n:-0}" --argjson rl "${rl:-null}" --arg exp "$exp" \
+    '{provider:"ghpages", key:$src, keyOk:$ok, error:(if $err == "" then null else $err end), sites:$n,
+      expiresAt:($exp | try (capture("^(?<d>[0-9-]{10} [0-9:]{8}) (UTC|(?<s>[+-])(?<h>[0-9]{2})(?<m>[0-9]{2}))")
+        | (.d | strptime("%Y-%m-%d %H:%M:%S") | mktime) - (if .s then (if .s == "-" then -1 else 1 end) * ((.h | tonumber) * 3600 + (.m | tonumber) * 60) else 0 end)) catch null // null), rateLimit:$rl}'
 }

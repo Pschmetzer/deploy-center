@@ -90,6 +90,7 @@ cat > "$tmp/fakebin/security" <<'SEC'
 printf '    "cdat"<timedate>=0x32303230303130313132303030305A00  "20200101120000Z\\000"\n'
 SEC
 expect "creds --json: a list with a rotate flag" "$(PATH="$tmp/fakebin:$PATH" cli creds --json 2>/dev/null | jq -r 'map(has("rotate")) | all')" "true"
+expect "creds --json: every entry says when the host ends the key" "$(PATH="$tmp/fakebin:$PATH" cli creds --json 2>/dev/null | jq -r 'length > 0 and (map(has("expiresAt")) | all)')" "true"
 expect "creds: a bad --max-age is refused" "$(cli creds --max-age 0 >/dev/null 2>&1; echo $?)" "2"
 # creds asks the host: a key that is there but refused is not "ok".
 mkdir -p "$tmp/c401" "$tmp/c401cfg"; echo '{"enabled":["render"]}' > "$tmp/c401cfg/providers.json"

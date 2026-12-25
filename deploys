@@ -5087,12 +5087,12 @@ case "${1:-} ${2:-}" in
       cs="$(creds_state "$src" "$ready" <<<"$doc")" || cs='{"accepted":false,"state":"incomplete"}'
       # A provider without any key is not set up, not rejected: only a key that could not be confirmed sets exit 1.
       [ "$(jq -r '.accepted or .state == "missing"' <<<"$cs")" = true ] || crc=1
-      cj="$(echo "$cj" | jq -c --arg p "$p" --arg l "$(meta_str "$p" label)" --arg s "$src" --arg a "$age" --argjson cs "$cs" --argjson old "$old" \
-        '. + [{platform:$p, label:$l, source:$s} + $cs + {keyAgeDays:(if $a == "" then null else ($a | tonumber) end), rotate:$old}]')"
+      cj="$(echo "$cj" | jq -c --arg p "$p" --arg l "$(meta_str "$p" label)" --arg s "$src" --arg a "$age" --argjson cs "$cs" --argjson old "$old" --argjson exp "$(jq '.expiresAt | numbers' <<<"$doc" | grep . || echo null)" \
+        '. + [{platform:$p, label:$l, source:$s} + $cs + {keyAgeDays:(if $a == "" then null else ($a | tonumber) end), rotate:$old, expiresAt:$exp}]')"
     done
     rm -rf "$cdir"
     if [ "$json" = 1 ]; then echo "$cj"; exit "$crc"; fi
-    echo "$cj" | jq -r --argjson m "$cmax" '.[] | [.label, .source, ({ok:"ok", missing:"not set up", rejected:"NOT accepted", unreachable:"not reachable", incomplete:"setup incomplete"}[.state]), (if .keyAgeDays == null then "-" else "\(.keyAgeDays) day\(if .keyAgeDays == 1 then "" else "s" end)" end), (if .rotate then "older than \($m) days: rotate it" else "" end)] | @tsv' \
+    echo "$cj" | jq -r --argjson m "$cmax" '.[] | [.label, .source, ({ok:"ok", missing:"not set up", rejected:"NOT accepted", unreachable:"not reachable", incomplete:"setup incomplete"}[.state]), (if .keyAgeDays == null then "-" else "\(.keyAgeDays) day\(if .keyAgeDays == 1 then "" else "s" end)" end), ([(if .rotate then "older than \($m) days: rotate it" else empty end), (if .expiresAt then "the host ends it on \(.expiresAt | strftime("%Y-%m-%d"))" else empty end)] | join("; "))] | @tsv' \
       | (printf 'PLATFORM\tKEY FROM\tSTATE\tKEY AGE\tNOTE\n'; cat) | table
     exit "$crc" ;;
 
