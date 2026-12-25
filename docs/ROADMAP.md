@@ -1963,7 +1963,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `ci.yml`: `public-commits` prüft nur Commit-Nachrichten, nicht Titel und Beschreibung des PR (`github.event.pull_request.title/body`), die beim Squash-Merge zur … (Status: PR #2906) [dc-task:1165464856]
 - [x] Kein Geheimnis-Scanner über die Git-Historie (`gitleaks detect` oder `trufflehog git file://.`); `check-public.sh` liest nur den Arbeitsbaum und Commit-Nachrichten eines … (schon gelöst: `scripts/check-public.sh --history` prüft jeden Commit und Tag)
 - `ci.yml` u. a.: Es gibt keinen Check, dass jede Action-Version im Workflow denselben Kommentar `# vX.Y.Z` trägt, den der Hash hat; ein manuell eingefügter SHA mit …
-- Kein Veröffentlichungs-Workflow für Erweiterungen: VS Code (`vsce`, `ovsx`), Raycast (`ray publish`), MCP (`npm`?) laufen laut `PUBLISHING.md` von Hand mit persönlichen …
+- [rejected: Veröffentlichen braucht Konten und Schlüssel des Maintainers, und GitHub Actions ist für dieses Repo aus] Kein Veröffentlichungs-Workflow für Erweiterungen: VS Code (`vsce`, `ovsx`), Raycast (`ray publish`), MCP (`npm`?) laufen laut `PUBLISHING.md` von Hand mit persönlichen … (es bleibt bei `PUBLISHING.md`) [dc-task:1346988479]
 - `Dockerfile:9`: Die Basis ist `node`, auch bei `WITH_VERCEL=0` (`:12`).
 - [x] `Dockerfile:36-37`: `HEALTHCHECK` fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "startet"), und `ENTRYPOINT ["deploys"]` mit `CMD ["doctor"]` … [Rest offen: fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "sta] (schon gelöst: beide Dockerfiles haben HEALTHCHECK)
 - `Dockerfile:18-19`: `npm install -g vercel@…` ohne Lockfile und `--ignore-scripts`; Pakete laufen als root im Build.
