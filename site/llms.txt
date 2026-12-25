@@ -172,6 +172,8 @@
 - [Common build errors and their fix](https://deploycenter.app/guides/common-build-errors-and-what-fixes-them/): Lockfile, memory, Node version, missing variable: the line in the log, what it means and the command.
 - [Live Activity, Siri and Shortcuts for deploys](https://deploycenter.app/guides/iphone-live-activity-shortcuts-and-focus-for-deploys/): Follow a deploy on the lock screen, ask Siri what waits, and stay quiet unless something failed.
 - [Turn off Render PR previews](https://deploycenter.app/guides/turn-off-render-pull-request-previews/): Manual mode, the render.yaml field and the title phrases that skip one preview.
+- [Vercel builds a commit twice](https://deploycenter.app/guides/vercel-builds-my-commit-twice/): The usual causes of a second build for one change, how to tell them apart and which one to switch off.
+- [Vercel deployment limit reached](https://deploycenter.app/guides/vercel-deployment-limit-reached/): What the daily and hourly limits count, how long to wait and how to create fewer deployments.
 - [Vercel previews per branch](https://deploycenter.app/guides/turn-off-vercel-preview-deployments-per-branch/): git.deploymentEnabled in vercel.json, with patterns for whole groups of branches.
 - [Netlify previews and branch deploys](https://deploycenter.app/guides/turn-off-netlify-deploy-previews-and-branch-deploys/): Two switches on one page, plus the commit phrases that skip one deploy.
 - [Commit messages that skip a build](https://deploycenter.app/guides/commit-messages-that-skip-a-build/): The phrase for Netlify, Render, Cloudflare Pages and GitHub Actions, and what Vercel does instead.
