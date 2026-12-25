@@ -35,6 +35,10 @@ final class PhoneStore: ObservableObject, DeployStage {
     @Published var messageIsError = false
     /// The note offers "Reload": an answer got lost, so the list may be behind.
     @Published var messageOffersReload = false
+    /// The note offers "Try again" for a deploy whose Face ID was canceled: the project whose question opens again.
+    @Published var messageRetryKey: String?
+    /// The last `authenticate` ended with a cancel, and its note is the one shown.
+    var authCanceled = false
     /// The project whose deploy waits out the undo window (IDEEN-72 C61); clearing it takes the deploy back.
     /// The deploys waiting out the undo window, oldest first; each starts unless its key is taken out.
     @Published var undoKeys: [String] = []
@@ -399,7 +403,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     func wipeTraces() {
         teamCache = nil
         ETags.shared.removeAll()
-        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll(); RemoteOutbox.shared.clearLog()
+        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll(); RemoteOutbox.shared.clearLog(); CrashLog.clear()
         projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil)
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)
@@ -426,6 +430,7 @@ final class PhoneStore: ObservableObject, DeployStage {
         if !error, messageIsError, message != nil { queued = (text, project, success, Date()); return }
         messageProject = project
         messageOffersReload = reload
+        messageRetryKey = nil
         messageIsSuccess = success && !error
         message = text; messageIsError = error; messageSerial += 1    // the toast shows it and VoiceOver hears it there
     }
@@ -705,6 +710,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     var lockout = AuthLockout()
 
     func authenticate(_ reason: String) async -> Bool {
+        authCanceled = false
         if let s = lockout.remaining() {
             say(L("Too many tries. Deploying is paused for \(s) s.", "Zu viele Versuche. Deployen ist noch \(s) s pausiert."), error: true)
             return false
@@ -740,6 +746,7 @@ final class PhoneStore: ObservableObject, DeployStage {
             switch e.code {
             case .userCancel, .systemCancel, .appCancel, .userFallback:
                 say(L("Canceled. Nothing was started.", "Abgebrochen. Es wurde nichts gestartet."))
+                authCanceled = !messageIsError    // behind a standing error the note waits: no button on that one
             case .biometryLockout:
                 say(L("Face ID is locked after too many tries. Unlock the device with its code, then try again.",
                       "Face ID ist nach zu vielen Versuchen gesperrt. Entsperre das Gerät mit dem Code und versuch es dann noch einmal."), error: true)
@@ -926,6 +933,11 @@ final class PhoneStore: ObservableObject, DeployStage {
         }
     }
 
+    func offerRetry(_ p: PhoneProject) {
+        guard authCanceled else { return }
+        authCanceled = false
+        messageRetryKey = p.key
+    }
     func deployConfirmed(_ p: PhoneProject) {
         // "Deploy all" vibrates once for the batch, not once per project.
         if batchHaptic != true { Haptics.play(.deploy); if batchHaptic == false { batchHaptic = true } }

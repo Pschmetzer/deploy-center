@@ -675,7 +675,7 @@ struct ClaudeSettings: View {
         let (text, color): (String, Color) = {
             switch s {
             case .checking: return (L("checking …", "wird geprüft …"), .secondary)
-            case .connected: return (L("connected", "verbunden"), Color.good)
+            case .connected: return (L("connected", "verbunden"), Color.successText)
             case .notConnected: return (L("not connected", "nicht verbunden"), .secondary)
             case .notFound: return (L("not found", "nicht gefunden"), .secondary)
             case .problem: return (L("problem", "Problem"), Color.warningText)
@@ -777,7 +777,7 @@ struct ClaudeSettings: View {
                          : link.autofixRead == nil ? L("checking …", "wird geprüft …")
                          : link.autofixRead == false ? L("not readable", "nicht lesbar") : L("not set up", "nicht eingerichtet"))
                 }
-                .font(.caption).foregroundStyle(ready ? Color.good : .secondary)
+                .font(.caption).foregroundStyle(ready ? Color.successText : .secondary)
                 Button(ready ? L("Show", "Zeigen") : L("Set up …", "Einrichten …"), action: showAutofix)
             }
         } label: {

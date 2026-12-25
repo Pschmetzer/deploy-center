@@ -253,7 +253,9 @@ expect "roots: a broken names.json leaves nobody out" "$( (CONFIG_DIR="$shop/con
 expect "roots: no build was started" "$(grep -c 'POST' "$shop/calls.log")" "0"
 
 # --- commands for a person: usage lines, help, version, ignore, costs, completion ---
-cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }
+# deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
+yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" $(yes_for "$@") 2>&1; }
 expect "a missing name is a usage line" "$(cli logs; echo "rc=$?")" $'Error: Usage: deploys logs <project> [lines] [--id <deploy>] [--follow] [--errors]\nrc=2'
 expect "--help lists history and exits 0" "$(cli --help | grep -c 'deploys history'; cli --help >/dev/null; echo $?)" $'1\n0'
 expect "--version is the VERSION file" "$(cli --version)" "$(cat VERSION)"
@@ -341,7 +343,7 @@ echo "curl $m $url" >> "$E2E/calls.log"
 case "$m $url" in
   "GET https://api.render.com/v1/services?limit=100"*)
     # RIMAGE adds a service built from an image (no repo) and one from Bitbucket.
-    more=""; [ -n "${RIMAGE:-}" ] && more=',{"cursor":"c2","service":{"id":"srv-2","name":"img","type":"web_service","suspended":"not_suspended","repo":null,"branch":null,"autoDeployTrigger":"off"}},{"cursor":"c3","service":{"id":"srv-3","name":"bb","type":"web_service","suspended":"not_suspended","repo":"https://bitbucket.org/me/bb","branch":"main","autoDeployTrigger":"off"}}'
+    more=""; [ -n "${RIMAGE:-}" ] && more=',{"cursor":"c2","service":{"id":"srv-2","name":"img","type":"web_service","suspended":"not_suspended","repo":null,"branch":null,"autoDeployTrigger":"off"}},{"cursor":"c3","service":{"id":"srv-3","name":"bb","type":"web_service","suspended":"not_suspended","repo":"https://git.example.test/me/bb","branch":"main","autoDeployTrigger":"off"}}'
     printf '%s\n200' '[{"cursor":"c1","service":{"id":"srv-1","name":"api","type":"web_service","suspended":"not_suspended","repo":"https://github.com/me/app","branch":"main","autoDeployTrigger":"off"}}'"$more"']' ;;
   "GET https://api.render.com/v1/services/srv-"[23]"/deploys?limit=10")
     printf '%s\n200' '[{"deploy":{"id":"dep-x","status":"live","commit":{"id":"cccc","message":"old"},"createdAt":"2026-01-01T00:00:00Z","finishedAt":"2026-01-01T00:01:00Z"}}]' ;;
@@ -384,7 +386,7 @@ run() {  # run <stdout file> <stderr file> deploys args... ; prints the exit cod
   # signal ignored on entry cannot be trapped: perl resets it first, so the Ctrl-C test means the same everywhere.
   local reset=(); [ -x /usr/bin/perl ] && reset=(/usr/bin/perl -e '$SIG{INT}="DEFAULT"; exec @ARGV')
   env -u DEPLOYS_LIB PATH="$e2e/bin:/usr/bin:/bin" E2E="$e2e" DEPLOYS_CONFIG="$e2e/config" DEPLOYS_VERCEL_TEAM=team_test \
-    HOME="$e2e" NO_COLOR=1 ${reset[@]+"${reset[@]}"} /bin/bash ./deploys "$@" > "$o" 2> "$e" </dev/null
+    HOME="$e2e" NO_COLOR=1 ${reset[@]+"${reset[@]}"} /bin/bash ./deploys "$@" $(yes_for "$@") > "$o" 2> "$e" </dev/null
   echo $?
 }
 fresh() { : > "$e2e/calls.log"; : > "$e2e/bodies.log"; : > "$e2e/sleeps.log"; rm -rf "$e2e/config/locks" "$e2e/ci" "$e2e/site" "$e2e/head.n"; }
@@ -450,7 +452,7 @@ expect "no repo: the real changes are still found" "$(grep -c 'api' "$O"):$(grep
 expect "changed table: open PRs, age and risk columns" "$(grep -c 'PRS  *OPEN  *AGE  *RISK  *NEWEST COMMIT' "$O")" "1"
 RENDER_API_KEY=rnd_test RIMAGE=1 run "$O" "$E" render json >/dev/null
 expect "no repo: render json says why" "$(jq -c 'map({(.name): .noRepo}) | add' "$O")" \
-  '{"api":null,"bb":"the git host of bitbucket.org/me/bb is not supported","img":"no git repo"}'
+  '{"api":null,"bb":"the git host of git.example.test/me/bb is not supported","img":"no git repo"}'
 
 # A locked keychain (launchd, SSH: security exits 36) is not "no Render key": an error, not
 # "Nothing to deploy" with exit 0. Linux (no security at all) and "no such item" (44) stay silent.
@@ -1685,7 +1687,7 @@ glabcfg="$(mktemp -d)"; printf 'hosts:\n  gitlab.corp.io:\n    token: x\n' > "$g
 expect "githost_of: or DEPLOYS_GITLAB_HOSTS, or a gitlab host that glab knows (a name alone is not enough)" \
   "$(DEPLOYS_GITLAB_HOSTS="a.io code.b.io" githost_of code.b.io/g/app):$(GLAB_CONFIG_DIR="$glabcfg" githost_of gitlab.corp.io/g/app):$(GLAB_CONFIG_DIR="$glabcfg" githost_of gitlab.attacker.example/g/app)" "gitlab:gitlab:unknown"
 rm -rf "$glabcfg"
-expect "githost_of: Bitbucket is neither" "$(githost_of https://bitbucket.org/me/app)" "unknown"
+expect "githost_of: Bitbucket is its own host, Gitea none" "$(githost_of https://bitbucket.org/me/app):$(githost_of https://git.example.test/me/app)" "bitbucket:unknown"
 expect "slug: GitHub stays owner/name, GitLab keeps its host" \
   "$(jq -nc "[\"https://github.com/me/app.git\", \"https://gitlab.com/g/s/app.git\"] | map($GITHOST_SLUG_JQ)")" '["me/app","gitlab.com/g/s/app"]'
 # GitHub Enterprise Server: one GitHub at a time, so github.com is not asked in its place.
@@ -2116,7 +2118,7 @@ mkdir -p "$tmp/p42/providers" "$tmp/p42/cfg"; cp deploys "$tmp/p42/"; cp -R lib 
 printf '%s\n' 'zz_meta() { echo "{\"id\":\"zz\",\"label\":\"Zed\",\"noun\":\"site\",\"defaultOn\":true,\"caps\":{}}"; }' 'zz_ready() { return 0; }' \
   'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_json() { echo "[]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
 expect "PRV-042: --wait on a start without an id exits 3 and says so" \
-  "$(env -u DEPLOYS_LIB DEPLOYS_CONFIG="$tmp/p42/cfg" HOME="$tmp/p42" /bin/bash "$tmp/p42/deploys" deploy zz:web --wait 2>&1 >/dev/null | grep -c 'could not follow zz:web'; echo "rc=${PIPESTATUS[0]}")" $'1\nrc=3'
+  "$(env -u DEPLOYS_LIB DEPLOYS_CONFIG="$tmp/p42/cfg" HOME="$tmp/p42" /bin/bash "$tmp/p42/deploys" deploy zz:web --wait --yes 2>&1 >/dev/null | grep -c 'could not follow zz:web'; echo "rc=${PIPESTATUS[0]}")" $'1\nrc=3'
 # INT-071, INT-076: history and notes as data, for the status page without the app's journal.
 export RENDER_API_KEY=rnd_test; fresh
 expect "INT-071: history --json reads any provider's table as rows" \
@@ -2161,7 +2163,15 @@ chmod +x "$rd/bin"/*
 expect "CLI-107: --publish --dry-run prints the plan and exits 0" \
   "$(cd "$rd/repo" && PATH="$rd/bin:$PATH" env -u DEVELOPER_ID -u NOTARY_PROFILE -u RELEASE_REPO -u TAP_DIR ./release.sh --publish --dry-run 2>&1 | grep -c -e '^Dry run' -e 'is new: created' -e 'would upload' -e 'not checked'; echo "rc=${PIPESTATUS[0]}")" $'4\nrc=0'
 expect "CLI-107: only reads were made: no release, tag, build, notarization or upload" \
-  "$(grep -v -e '^gh repo view' -e '^gh api' -e '^xcrun --show-sdk-version' "$rd/calls" | wc -l | tr -d ' '; git -C "$rd/repo" tag | wc -l | tr -d ' '; [ -e "$rd/repo/dist" ] && echo dist || echo no-dist)" $'0\n0\nno-dist'
+  "$(grep -v -e '^gh repo view' -e '^gh api' -e '^gh release view' -e '^xcrun --show-sdk-version' "$rd/calls" | wc -l | tr -d ' '; git -C "$rd/repo" tag | wc -l | tr -d ' '; [ -e "$rd/repo/dist" ] && echo dist || echo no-dist)" $'0\n0\nno-dist'
+# A version that is public already is refused before anything slow, and --finish is named.
+sed 's#^case "$\*" in #case "$*" in *"release view"*) echo "${PUBLIC_DRAFT:-false}" ;; #' "$rd/bin/gh" > "$rd/bin/gh.public"
+mkdir -p "$rd/bin-public"; mv "$rd/bin/gh.public" "$rd/bin-public/gh"; chmod +x "$rd/bin-public/gh"
+public_run() { (cd "$rd/repo" && PATH="$rd/bin-public:$rd/bin:$PATH" env -u DEVELOPER_ID -u NOTARY_PROFILE -u RELEASE_REPO -u TAP_DIR ./release.sh --publish --dry-run "$@" 2>&1; echo "rc=$?"); }
+out="$(public_run)"
+expect "release: a public version stops before the build and names --finish" "$(grep -c -e 'is published already.*--finish' -e '^rc=1' -e '^Dry run' <<<"$out")" "2"
+expect "release: --force-republish goes on" "$(public_run --force-republish | grep -c -e '^Dry run' -e '^rc=0')" "2"
+expect "release: a draft goes on" "$(PUBLIC_DRAFT=true public_run | grep -c -e '^Dry run' -e '^rc=0')" "2"
 # A release never takes the Sparkle feed or key from the environment (local update tests only).
 expect "release: SPARKLE_FEED_URL and SPARKLE_PUBLIC_KEY from the environment are ignored" \
   "$(cd "$rd/repo" && PATH="$rd/bin:$PATH" SPARKLE_FEED_URL=https://evil.test/appcast.xml SPARKLE_PUBLIC_KEY=AAAA ./release.sh --publish --dry-run 2>&1 | grep -c -e 'ignoring SPARKLE_FEED_URL' -e 'ignoring SPARKLE_PUBLIC_KEY')" "2"

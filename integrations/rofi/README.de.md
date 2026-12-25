@@ -59,7 +59,7 @@ Mit `DEPLOYS_LANG=de` sind die Menüs deutsch.
 | Warum ist es nicht live? | Zeigt `deploys why` über der Liste: was es aufhält und der Befehl, der es löst. |
 | Seite öffnen | `deploys open`, dann schließt sich das Menü. |
 | Neuestes Build-Log (im Terminal) | `deploys logs` in deinem Pager, in einem neuen Terminalfenster. Schlüssel maskiert die CLI. |
-| In Produktion deployen … | Ein zweites Menü: „Nein, nicht deployen“ (oben) oder „Ja, shop-web (vercel) jetzt in Produktion deployen“. Nur die Ja-Zeile führt `deploys vercel deploy shop-web` aus; eine Mitteilung (`notify-send`) sagt, ob er gestartet ist. |
+| In Produktion deployen … | Ein zweites Menü: „Nein, nicht deployen“ (oben) oder „Ja, shop-web (vercel) jetzt in Produktion deployen“. Nur die Ja-Zeile führt `deploys vercel deploy shop-web --yes` aus; eine Mitteilung (`notify-send`) sagt, ob er gestartet ist. |
 
 ## Einstellungen
 

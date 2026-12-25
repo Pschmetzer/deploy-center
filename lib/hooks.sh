@@ -10,6 +10,7 @@
 #   pre-push.local    the hook that was there before, moved aside (uninstall puts it back)
 # `--hook pre-commit` does the same for the commit: pre-commit.deploys runs `deploys secrets --stdin` on the staged changes
 # and stops a commit that adds something that looks like a key or token (git config deploys.precommit.skip true: off).
+# `--global` installs into git's init.templateDir instead, for every repo cloned or created from then on.
 # Husky keeps its hooks in .husky/ and writes git's hooks folder itself: there install only says
 # which line to add. Sourced by deploys; uses die and SELF from there.
 
@@ -118,6 +119,15 @@ hooks_install() {  # hooks_install <repo> [pre-push|pre-commit]; HOOKS_YES=1 for
     esac
     return 0
   fi
+  hooks_write "$d" "$kind" "$src"
+  if [ "$kind" = pre-push ]; then echo "Installed: before each push, $repo says which builds the push would start ($d/pre-push)."
+  else echo "Installed: before each commit, $repo checks the staged changes for keys and tokens ($d/pre-commit)."; fi
+}
+
+# hooks_write <hooks folder> <pre-push|pre-commit> <check script>: the wrapper and the check into that folder, a hook that
+# was there kept as <kind>.local.
+hooks_write() {
+  local d="$1" kind="$2" src="$3"
   mkdir -p "$d" || die "Could not make $d."
   if [ -e "$d/$kind" ] && ! hooks_ours "$d/$kind"; then
     [ ! -e "$d/$kind.local" ] || die "$d has a $kind and a $kind.local already: nothing was changed. Move one of them away first."
@@ -166,8 +176,55 @@ HOOK
   mv "$d/$kind.deploys.new" "$d/$kind.deploys" || die "Could not install the hook in $d."
   # The second move failing must not leave the wrapper's half behind: put the first one back.
   mv "$d/$kind.new" "$d/$kind" || { rm -f "$d/$kind.deploys"; die "Could not install the hook in $d."; }
-  if [ "$kind" = pre-push ]; then echo "Installed: before each push, $repo says which builds the push would start ($d/pre-push)."
-  else echo "Installed: before each commit, $repo checks the staged changes for keys and tokens ($d/pre-commit)."; fi
+}
+
+# --global: git's init.templateDir, whose hooks git copies into every repo it makes from then on (clone and init). Not a
+# global core.hooksPath: that one replaces the hooks of every repo, so their own would stop running without a word.
+# A repo that is already there gets it with `git init` in it (which keeps a hook it has) or `hooks install <repo>`.
+hooks_template_own() { echo "$CONFIG_DIR/git-template"; }
+hooks_template_dir() {  # the template folder in the global config, ~ written out; nothing when none is set
+  git config --global --path --get init.templateDir 2>/dev/null || true
+}
+hooks_global_status_json() {  # hooks_global_status_json [pre-push|pre-commit]
+  local t kind="${1:-pre-push}" on=false hp
+  t="$(hooks_template_dir)"; hp="$(git config --global --get core.hooksPath 2>/dev/null || true)"
+  [ -z "$t" ] || { hooks_ours "$t/hooks/$kind" && on=true; }
+  jq -nc --arg t "$t" --arg hp "$hp" --argjson on "$on" '{installed: $on, templateDir: (if $t == "" then null else $t end), hooksPath: (if $hp == "" then null else $hp end)}'
+}
+hooks_global_install() {  # hooks_global_install [pre-push|pre-commit]; needs HOOKS_YES=1: it changes your git config
+  local kind="${1:-pre-push}" src t hp set=0
+  case "$kind" in pre-push|pre-commit) ;; *) die_usage "--hook is pre-push or pre-commit" ;; esac
+  command -v git >/dev/null 2>&1 || die "git is missing."
+  hp="$(git config --global --get core.hooksPath 2>/dev/null || true)"
+  [ -z "$hp" ] || die "core.hooksPath is set in your git config ($hp): git then ignores the hooks of a template. Install into that folder instead: deploys hooks install <one of your repos> --yes"
+  t="$(hooks_template_dir)"
+  if [ -z "$t" ]; then t="$(hooks_template_own)"; set=1; fi
+  case "$t" in /*) ;; *) die "init.templateDir in your git config is \"$t\", not an absolute path: nothing was changed." ;; esac
+  if [ -z "${HOOKS_YES:-}" ]; then
+    echo "This changes your git setup for every repo cloned or created from now on: a $kind hook goes into $t/hooks$([ "$set" = 0 ] || echo ", and init.templateDir is set to $t")."
+    echo "Repos that are already there stay as they are. Add --yes to do it."
+    return 1
+  fi
+  if [ "$kind" = pre-commit ]; then src="$(mktemp)"; hooks_precommit_script > "$src"; trap_fn exit_rm "$src"
+  else src="$(hooks_source)" || die "integrations/hooks/pre-push is not next to deploys. Install from a checkout or the CLI tarball, or set DEPLOYS_DIR."; fi
+  hooks_write "$t/hooks" "$kind" "$src"
+  [ "$set" = 0 ] || git config --global init.templateDir "$t" || die "Could not set init.templateDir: the hook is in $t/hooks but git does not use it yet."
+  echo "Installed: every repo cloned or created from now on gets the $kind check ($t/hooks)."
+  echo "A repo that is already there: run git init in it (a $kind it has stays; then use deploys hooks install <repo>)."
+}
+hooks_global_uninstall() {  # hooks_global_uninstall [pre-push|pre-commit]
+  local kind="${1:-pre-push}" t
+  case "$kind" in pre-push|pre-commit) ;; *) die_usage "--hook is pre-push or pre-commit" ;; esac
+  t="$(hooks_template_dir)"
+  if [ -z "$t" ] || ! hooks_ours "$t/hooks/$kind"; then echo "No $kind from deploys hooks install --global: nothing to remove."; return 0; fi
+  rm -f "$t/hooks/$kind" "$t/hooks/$kind.deploys"
+  [ ! -e "$t/hooks/$kind.local" ] || mv "$t/hooks/$kind.local" "$t/hooks/$kind"
+  # Our own folder goes out of the git config once nothing of ours is in it any more.
+  if [ "$t" = "$(hooks_template_own)" ] && [ -z "$(ls -A "$t/hooks" 2>/dev/null)" ]; then
+    git config --global --unset init.templateDir || true
+    rmdir "$t/hooks" "$t" 2>/dev/null || true
+  fi
+  echo "Removed for new repos. Repos that got it keep it: deploys hooks uninstall <repo>."
 }
 
 hooks_uninstall() {  # hooks_uninstall <repo> [pre-push|pre-commit]

@@ -1360,6 +1360,12 @@ printf '{"roots":["%s"]}' "$P" > "$DEPLOYS_CONFIG/clean.json"
 deps() { (CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh; . lib/clean.sh; disk_deps_old) | grep -c '/shop/node_modules$'; }
 expect "deps: old node_modules are listed" "$(deps)" 1
 long_ps "node $P/shop/server.js"; expect "deps: kept for a process early in a long list" "$(deps)" 0
+# Rust and Swift build folders of an idle project go too, only next to their manifest.
+calm_ps; printf 'target/\n.build/\n' >> "$P/shop/.gitignore"; mkdir -p "$P/shop/cli/target/debug" "$P/shop/mac/.build/release" "$P/shop/data/target"
+echo '[package]' > "$P/shop/cli/Cargo.toml"; echo '// swift' > "$P/shop/mac/Package.swift"; echo x > "$P/shop/data/target/keep"
+find "$P/shop" -exec touch -t 202001020304 {} +
+builds() { (CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh; . lib/clean.sh; disk_deps_old) | grep -E '/(target|\.build)$' | sed 's#.*/shop/##' | sort | tr '\n' ' '; }
+expect "deps: target next to Cargo.toml and .build next to Package.swift, no other target" "$(builds)" "cli/target mac/.build "
 # scratchDirs: the same for the process list and the open files (variables, so set without export).
 calm_ps; mkdir -p "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"; touch -t 202001010000 "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"
 echo '{"scratchDirs":["~/.cache/acme-*"]}' > "$DEPLOYS_CONFIG/disk.json"

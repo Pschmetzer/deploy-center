@@ -39,7 +39,7 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
   env var, secret, quota or outage, change nothing and tell me what to set. Never paste secrets.
 - Why auto-deploy is off: every push would start a paid build; I deploy the batch once instead.
 - Numbers look odd (a project counted as changed or not): run `deploys explain <project>`.
-- When I say deploy: `deploys deploy <project> --wait` (any platform; it checks deploy windows,
+- When I say deploy: `deploys deploy <project> --wait --yes` (any platform; it checks deploy windows,
   CI and team approvals, and follows the build until live or failed). One project, then report.
 ```
 
@@ -187,6 +187,7 @@ repos `deploys sessions` watches, and sums them up by model and by kind of task:
 deploys claude-quality                          # by model and by kind of task
 deploys claude-quality --days 7 --repo acme/web # another window, another repo (also one that is not watched)
 deploys claude-quality --prs                    # and each pull request with its marks
+deploys claude-quality --sessions               # by session: merged, live, rolled back, cost per delivered change
 deploys claude-quality --json                   # {days, repos, total, models, tasks, modelTasks, prs, errors}
 ```
 
@@ -199,6 +200,11 @@ deploys claude-quality --json                   # {days, repos, total, models, t
 | reverted | a commit on the default branch says `This reverts commit <its merge commit>`, or a pull request is titled `Revert "<its title>"` or says `Reverts <repo>#<n>` |
 | Autofix | Deploy Center's Autofix was handed a failed build of its merge commit or of a deploy that took it live |
 | follow-up commits | commits pushed more than two minutes after the pull request was opened: fixes after red checks or a review |
+
+`--sessions` sums up by session instead, from the `Claude-Session: <url>` line of the commits: how many pull requests,
+merged, live, rolled back and reverted, the build minutes (and cost, with `deploys price`) of all of them, and that per
+delivered change (merged, not reverted, not rolled back). Live, rolled back and build time come from the journal, so they
+cover the builds Deploy Center started on this Mac.
 
 The model of a closed pull request and the result of checks that ended are kept in `claude-quality-cache.json` in the
 config folder, so a second run asks GitHub only about what can still change. It reads only: nothing is merged, reverted

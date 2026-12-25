@@ -1,0 +1,41 @@
+{
+ "name": "projects/example/locations/europe-west1/services/beta",
+ "etag": "\"etag-beta\"",
+ "uri": "https://beta-example-uc.a.run.app",
+ "updateTime": "2026-03-03T10:00:00.123456Z",
+ "latestCreatedRevision": "projects/example/locations/europe-west1/services/beta/revisions/beta-00002-bbb",
+ "latestReadyRevision": "projects/example/locations/europe-west1/services/beta/revisions/beta-00001-aaa",
+ "reconciling": true,
+ "terminalCondition": {
+  "type": "Ready",
+  "state": "CONDITION_RECONCILING"
+ },
+ "template": {
+  "revision": "beta-00002-bbb",
+  "containers": [
+   {
+    "image": "europe-docker.pkg.dev/example/images/app:latest",
+    "env": [
+     {
+      "name": "GREETING",
+      "value": "hello-from-env"
+     }
+    ]
+   }
+  ]
+ },
+ "traffic": [
+  {
+   "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST",
+   "percent": 100
+  }
+ ],
+ "trafficStatuses": [
+  {
+   "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST",
+   "revision": "beta-00001-aaa",
+   "percent": 100
+  }
+ ]
+}
+200

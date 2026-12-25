@@ -238,7 +238,7 @@ exit-codes:"
     flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --on-success --on-failure --json
 deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --max-concurrent --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and --notify --then
-verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --notify --json
+verify:--blank-check --console --accept-page --script --path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --notify --json
 audit:--from --to --project --days --since --until --by --action --source --json --csv --ecs --names --month --exit-zero --prune --yes
 logs:--id --runtime --follow --grep --errors --component --json
 env:--target --out --force --yes --json
@@ -351,6 +351,8 @@ _deploys_fresh() {
 _deploys() {
   _deploys_fresh
   local -a names; names=(\${(f)"\$(cat "\$_deploys_names" 2>/dev/null)"})
+  # A name two hosts share, as "platform:name": offered only as long as no colon is typed.
+  local -a shared; shared=(\${(f)"\$(cat "\$_deploys_names-shared" 2>/dev/null)"})
   $zpre
   local pj=\$words[sub+1]; [[ \$cmd == (rollback|logs|watch|verify) ]] || pj=\$cmd:\$words[sub+2]
   if [[ ( \$words[CURRENT-1] == --to && ( \$cmd == rollback || \$words[sub+1] == rollback ) ) || ( \$words[CURRENT-1] == --id && ( \$cmd == logs || \$words[sub+1] == logs ) ) || ( \$cmd == watch && \$pos == 4 && \$PREFIX != -* ) ]]; then
@@ -365,12 +367,12 @@ $zfl    compadd -- --json --jq --fields --output-file --plain --quiet --debug --
     # What waits comes first, with its commit count.
     local -a w wd; local l
     for l in \${(f)"\$(cat $wq 2>/dev/null)"}; do w+=("\${l%%\$'\\t'*}"); wd+=("\${l%%\$'\\t'*} (\${l##*\$'\\t'} commits waiting)"); done
-    compadd -V waiting -ld wd -a w; compadd -a names
+    compadd -V waiting -ld wd -a w; compadd -a names; compadd -a shared
   elif (( pos == 2 )); then local -a dcmds; dcmds=($zdesc); _describe -t commands 'deploys command' dcmds
 ${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish install
   else
     # "vercel:web" (a name two hosts share): after the colon the names go on.
-    [[ \$PREFIX == *:* ]] && compset -P '*:'
+    if [[ \$PREFIX == *:* ]]; then compset -P '*:'; else compadd -a shared; fi
     compadd -a names
   fi
 }
@@ -390,7 +392,10 @@ _deploys_fresh() {
   ( command deploys list --json </dev/null >/dev/null 2>&1 & )
 }
 _deploys() {
-  local cur=\${COMP_WORDS[COMP_CWORD]} prev=\${COMP_WORDS[COMP_CWORD-1]}
+  local cur=\${COMP_WORDS[COMP_CWORD]} prev=\${COMP_WORDS[COMP_CWORD-1]} colon=
+  # bash splits "platform:name" at the colon: after it only the name is completed, and right after it every name fits.
+  [ "\$prev" = : ] && colon=1
+  [ "\$cur" = : ] && { cur=""; colon=1; }
   _deploys_fresh
   $bpre
   local pj=\${COMP_WORDS[sub+1]}; case \$cmd in rollback|logs|watch|verify) ;; *) pj=\$cmd:\${COMP_WORDS[sub+2]} ;; esac
@@ -405,8 +410,11 @@ $bfl    COMPREPLY=(\$(compgen -W "--json --jq --fields --output-file --plain --q
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
 ${bv}  else
     # Matched by hand, not with compgen -W: that expands each word, and a name is data.
-    local n; COMPREPLY=()
-    while IFS= read -r n; do [[ \$n == "\$cur"* ]] && COMPREPLY+=("\$n"); done 2>/dev/null < "\$_deploys_names"
+    local n f; COMPREPLY=()
+    for f in "\$_deploys_names" "\$_deploys_names-shared"; do
+      [ -z "\$colon" ] || [ "\$f" = "\$_deploys_names" ] || continue
+      while IFS= read -r n; do [[ \$n == "\$cur"* ]] && COMPREPLY+=("\$n"); done 2>/dev/null < "\$f"
+    done
   fi
 }
 complete -F _deploys deploys
@@ -441,7 +449,7 @@ BASH
         done <<< "$flags_table"
         echo "complete -c deploys -n '__fish_seen_subcommand_from ${PROVIDERS[*]}; and __fish_seen_subcommand_from deploy' -l no-cache"
         printf "complete -c deploys -n '__fish_seen_subcommand_from deploy' -k -a '(cat %s 2>/dev/null)'\n" "$wq"
-        printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(__deploys_fresh; cat %s 2>/dev/null)'\n" "$nq" ;;
+        printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(__deploys_fresh; cat %s %s-shared 2>/dev/null)'\n" "$nq" "$nq" ;;
       *) die_usage "zsh, bash or fish" ;;
     esac
 }

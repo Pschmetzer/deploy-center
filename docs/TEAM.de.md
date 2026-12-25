@@ -58,6 +58,7 @@ prüft dein Editor die Datei beim Tippen.
 | `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
 | `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | Wie lange eine Freigabe gilt und was eine Bitte um Änderungen bewirkt (Teil 3) |
 | `projects.<name>.checks` | Pfade, die nach einem Deploy abgefragt werden (`deploys verify`) |
+| `changeClasses` | Eigene Größengrenzen für einen Standard-Change: `{"maxFiles": 80, "maxLines": 2000}`, oben oder je Projekt. Ein größerer Change ist ein normaler. Ohne Angabe gilt `maxFiles` 30 und `maxLines` 500; Lockfiles und erzeugte Dateien zählen nicht als Zeilen. Gelesen von `deploys cab` und den Freigaben am iPhone; nichts wird gestoppt, und `overrides.json` zählt hier nicht |
 | `cooldownMinutes` | Ein Produktions-Deploy wartet, bis der neueste Commit so viele Minuten alt ist; `--force` mit Grund geht daran vorbei (`deploys change`) |
 | `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | Was Previews, Rollbacks und viele Projekte auf einmal brauchen, ein Ticket in der Änderung und Ausnahmen mit Ende ([POLICY.de.md](POLICY.de.md)) |
 
@@ -195,7 +196,7 @@ ein Produktions-Deploy abgelehnt, wenn die Datei im Repo des Projekts liegt oder
 
 Die Deploy-Gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) lesen nur diese geteilten Dateien, nie eine `deploy-center.json` aus dem Ordner, in dem du `deploys` startest: Sonst könnte ein Checkout des zu deployenden Codes seine eigenen Regeln abschalten. `deploys team whoami` und die übrigen Identity-Befehle nehmen weiter eine Datei im aktuellen Ordner. Bei mehreren geteilten Dateien kann eine nicht abschalten, was eine andere verlangt: Jede Datei kann signierte Commits oder ein Ticket fordern, der längste Cooldown zählt, und `--force` nimmt `breakGlassTeams` aus der Datei des deployten Repos, sonst musst du jede Datei mit dieser Liste erfüllen.
 
-`deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt.
+`deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt. Kennt der Computer zwei Projekte mit einem Namen (Vercel und Render oder zwei Render-Workspaces), weist `validate` außerdem darauf hin, dass der Eintrag der Datei für beide gilt.
 
 **Die Datei festhalten.** `deploys team pin owner/repo` liest die `deploy-center.json` dieses Repos aus einem Commit (dem
 gerade neuesten auf dem Default-Branch oder dem Hash, den du angibst) statt vom Kopf des Branches. Ein späterer Push ändert
@@ -281,6 +282,11 @@ Mit „Require review from Code Owners“ im Branch-Schutz ändert sich keine Re
 wenn der Default-Branch nicht geschützt ist oder keine CODEOWNERS-Zeile die Datei abdeckt (`--json` für Skripte). Ein Pull Request, der die Datei ändert, lässt sich in CI mit `deploys team validate` prüfen
 ([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
 zeigt, was die Änderung für welches Projekt bedeutet.
+
+Jeder Mac sagt außerdem einmal, wenn eine neuere Fassung der Datei weniger verlangt als die zuvor gelesene (weniger
+Freigaben, ein Beobachter oder das Deploy-Fenster weg oder geändert, ein Projekt neu ignoriert, die Datei entfernt);
+`deploys team doctor` behält die letzten zehn davon. Es ist nur ein Hinweis, damit niemand überrascht wird: es gelten die
+Regeln der neuen Datei.
 
 ### iPhone und Mac: wer liest was
 

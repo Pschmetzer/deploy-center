@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# lib/githost.sh — where a repo lives (GitHub or GitLab), and the GitLab side of "what waits".
+# lib/githost.sh — where a repo lives (GitHub, GitLab or Bitbucket), and the GitLab side of "what waits"
+# (Bitbucket's is lib/bitbucket.sh).
 #
 # Sourced by `deploys` after its GitHub functions (head_of, pending_of, open_prs_of). GitHub stays
 # exactly as it was: the dispatchers below hand a GitHub repo to those functions unchanged.
@@ -8,6 +9,7 @@
 #   owner/name                    GitHub, as before
 #   gitlab.com/group/sub/name     GitLab: the host first, then the full project path
 #   git.example.com/group/name    a self-managed GitLab (see githost_of for when it counts as one)
+#   bitbucket.org/workspace/name  Bitbucket Cloud
 #
 # GitLab is read with `glab api` when glab is installed, else with curl against
 # https://${GITLAB_HOST:-gitlab.com}/api/v4. GITLAB_TOKEN goes to curl on stdin, never in argv,
@@ -72,11 +74,11 @@ githost_split_v() {
   esac
 }
 
-# github | gitlab | unknown, from a repo URL or the slug in `.repo`.
+# github | gitlab | bitbucket | unknown, from a repo URL or the slug in `.repo`.
 # GitLab: gitlab.com, the host in GITLAB_HOST, a host in DEPLOYS_GITLAB_HOSTS (spaces between),
 # or a host with "gitlab" in its name that glab itself knows (its config.yml lists it): a name alone
 # is not enough, or a shared deploy-center.json could send project paths to any "gitlab.<other>" host
-# that glab holds a token for. Anything else (Bitbucket, Gitea, ...) is unknown.
+# that glab holds a token for. Anything else (Gitea, Bitbucket Data Center, ...) is unknown.
 glab_knows_host() {  # glab_knows_host <host>
   local c="${GLAB_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/glab-cli}/config.yml"
   [ -f "$c" ] && grep -qE "^[[:space:]]+$(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g'):[[:space:]]*$" "$c" 2>/dev/null
@@ -88,6 +90,7 @@ githost_of() {
   h="${GITHUB_WEB_HOST:-github.com}"
   case "$host" in
     "$h") echo github; return ;;
+    bitbucket.org|www.bitbucket.org) echo bitbucket; return ;;
     www.github.com) [ "$h" != github.com ] || { echo github; return; } ;;
     gitlab.com|"$(gitlab_host)") echo gitlab; return ;;
   esac
@@ -107,7 +110,8 @@ GITHOST_VERCEL_LINK_JQ='(if .type == "gitlab" then
     (if .projectUrl then (.projectUrl | '"$GITHOST_SLUG_JQ"') elif .projectNamespace and .projectName
      then "gitlab.com/\(.projectNamespace)/\(.projectName)" else null end)
   elif (.type == "github" or .type == null) and .org and .repo then "\(.org)/\(.repo)"
-  # Bitbucket (owner/slug) and anything else: not a repo the git-host code can ask, so none.
+  elif .type == "bitbucket" and .owner and .slug then "bitbucket.org/\(.owner)/\(.slug)"
+  # Anything else: not a repo the git-host code can ask, so none.
   else null end)'
 
 # The GitLab token: GITLAB_TOKEN, else the keychain entry `deploys gitlab set-token` saved.
@@ -127,21 +131,21 @@ gitlab_token() {  # gitlab_token [host]
 
 # Whether any git host can be asked at all. Without one, `with_heads` adds no heads.
 githost_available() {
-  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]
+  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ] || [ -n "${BITBUCKET_TOKEN:-}" ]
 }
 
 # ---------- dispatch: same arguments and output files as the GitHub functions ----------
 
 githost_head_of() {
-  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; bitbucket) bitbucket_head_of "$@" ;; esac
   return 0
 }
 githost_pending_of() {
-  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; bitbucket) bitbucket_pending_of "$@" ;; esac
   return 0
 }
 githost_open_prs_of() {
-  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; bitbucket) bitbucket_open_prs_of "$@" ;; esac
   return 0
 }
 
@@ -259,6 +263,25 @@ gitlab_api() {
   printf '%s' "$out"
 }
 
+# gitlab_cached <host> <path>: gitlab_api, with the answer kept (only this user can read it) and used again: for five
+# minutes (DEPLOYS_GITLAB_CACHE_SECS; 0: never), like `gh api --cache 5m` for GitHub; for a day for a commit named by its
+# full sha, which never changes. A failed or unreadable answer is not kept.
+gitlab_cached() {
+  local ttl="${DEPLOYS_GITLAB_CACHE_SECS:-300}" d f out
+  case "$ttl" in ''|*[!0-9]*) ttl=300 ;; esac
+  [ "$ttl" -gt 0 ] || { gitlab_api "$1" "$2"; return; }
+  [[ ! "$2" =~ /repository/commits/[0-9a-f]{40}$ ]] || ttl=86400
+  d="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/cache/gitlab-api"
+  f="$d/$(printf '%s' "$2" | tr -c 'A-Za-z0-9._-' '_' | tail -c 80)-$(printf '%s %s' "$1" "$2" | cksum | tr ' ' '-')"
+  if [ -s "$f" ] && [ $(( $(date +%s) - $(mtime "$f") )) -lt "$ttl" ]; then cat "$f"; return 0; fi
+  out="$(gitlab_api "$1" "$2")" || return 1
+  if printf '%s' "$out" | jq -e . >/dev/null 2>&1 && (umask 077; mkdir -p "$d") 2>/dev/null; then
+    (umask 077; printf '%s\n' "$out" > "$f.$$") 2>/dev/null && mv -f "$f.$$" "$f" 2>/dev/null || rm -f "$f.$$"
+    [ $((RANDOM % 50)) != 0 ] || find "$d" -type f -mmin +1440 -exec rm -f {} + 2>/dev/null || true
+  fi
+  printf '%s\n' "$out"
+}
+
 # A path or ref for a URL: group/name -> group%2Fname. Byte by byte in the C locale, without a jq per call.
 gitlab_enc() {
   local LC_ALL=C s="$1" out="" i c n h
@@ -288,7 +311,7 @@ GITLAB_JQ='def gldate: (. // null) | if . == null then null else sub("\\.[0-9]+"
     or ((.author_email // "") | test("\\[bot\\]|dependabot|renovate|noreply.*bot|bot@"; "i")));
   def glmr: (.message // "" | (capture("See merge request [^!\\s]*!(?<n>[0-9]+)") // capture("\\(!(?<n>[0-9]+)\\)")) | .n | tonumber) // null;
   # A comparison with the .files GitHub gives ({filename, additions, deletions}), for RISK_DEF.
-  def glfiles: .files = [(.diffs // [])[] | {filename:(.new_path // .old_path),
+  def glfiles: .files = [(.diffs // [])[] | {filename:(.new_path // .old_path), previous_filename:(if .new_path and .old_path != .new_path then .old_path else null end),
       additions:((.diff // "") | split("\n") | map(select(startswith("+"))) | length),
       deletions:((.diff // "") | split("\n") | map(select(startswith("-"))) | length)}];
   # For both hosts. The commit that put the oldest waiting change on the branch ("waiting since" comes from it): the
@@ -332,7 +355,7 @@ gitlab_pending_of() {
   local repo="$1" base="$2" ref="$3" out="$4" key f host id cmp mb status behind="null" n
   key="$repo@$base@$ref"; f="$out/$(githost_cache_name "$key").json"
   read -r host id < <(gitlab_project "$repo")
-  if ! cmp="$(gitlab_api "$host" "projects/$id/repository/compare?from=$(gitlab_enc "$base")&to=$(gitlab_enc "$ref")" 2>"$f.err")"; then
+  if ! cmp="$(gitlab_cached "$host" "projects/$id/repository/compare?from=$(gitlab_enc "$base")&to=$(gitlab_enc "$ref")" 2>"$f.err")"; then
     # As on GitHub, only a 404 (the live commit is gone: branch rewritten) is a record. GitLab
     # also answers 404 for a private project it will not show: rewritten only when the branch
     # itself can be read, else no record (not known), not "history rewritten" for every such repo.
@@ -344,17 +367,17 @@ gitlab_pending_of() {
   fi
   rm -f "$f.err"
   n="$(echo "$cmp" | jq '.commits | length' 2>/dev/null)" || return 0
-  mb="$(gitlab_api "$host" "projects/$id/repository/merge_base?refs%5B%5D=$(gitlab_enc "$base")&refs%5B%5D=$(gitlab_enc "$ref")" 2>/dev/null | jq -r '.id // empty' 2>/dev/null)"
+  mb="$(gitlab_cached "$host" "projects/$id/repository/merge_base?refs%5B%5D=$(gitlab_enc "$base")&refs%5B%5D=$(gitlab_enc "$ref")" 2>/dev/null | jq -r '.id // empty' 2>/dev/null)"
   if [ -z "$mb" ]; then status=null
   elif [ "${mb#"$base"}" != "$mb" ]; then  # live (full or short sha) is the merge base
     [ "$n" -gt 0 ] && status='"ahead"' || status='"identical"'; behind=0
   else
-    behind="$(gitlab_api "$host" "projects/$id/repository/compare?from=$(gitlab_enc "$ref")&to=$(gitlab_enc "$base")" 2>/dev/null | jq '.commits | length' 2>/dev/null)" || behind=null
+    behind="$(gitlab_cached "$host" "projects/$id/repository/compare?from=$(gitlab_enc "$ref")&to=$(gitlab_enc "$base")" 2>/dev/null | jq '.commits | length' 2>/dev/null)" || behind=null
     [ -n "$behind" ] || behind=null
     [ "$n" -gt 0 ] && status='"diverged"' || status='"behind"'
   fi
   # Waiting since: never before the live commit (see pending_of).
-  local lv; lv="$(gitlab_api "$host" "projects/$id/repository/commits/$(gitlab_enc "$base")" 2>/dev/null | jq -r '.committed_date // empty' 2>/dev/null)" || lv=""
+  local lv; lv="$(gitlab_cached "$host" "projects/$id/repository/commits/$(gitlab_enc "$base")" 2>/dev/null | jq -r '.committed_date // empty' 2>/dev/null)" || lv=""
   # The risk of the diff, as on GitHub, from the diffs of the same answer: no extra call.
   echo "$cmp" | jq -c --arg k "$key" --argjson st "$status" --argjson bb "$behind" --arg lv "$lv" "${RISK_DEF:-def risk: null;}$GITLAB_JQ"'
       (glfiles | risk) as $risk
@@ -404,7 +427,7 @@ gitlab_open_prs_of() {
   local repo="$1" out="$2" host id page=1 chunk all=""
   read -r host id < <(gitlab_project "$repo")
   while [ "$page" -le 5 ]; do
-    chunk="$(gitlab_api "$host" "projects/$id/merge_requests?state=opened&per_page=100&page=$page" 2>/dev/null)" || return 0
+    chunk="$(gitlab_cached "$host" "projects/$id/merge_requests?state=opened&per_page=100&page=$page" 2>/dev/null)" || return 0
     printf '%s' "$chunk" | jq -e 'type == "array"' >/dev/null 2>&1 || return 0
     # The pages are kept one to a line and added once at the end (jq -s add): adding page by page read the whole list again each time.
     all="$all"$'\n'"$(printf '%s' "$chunk" | jq -c .)"
@@ -513,8 +536,12 @@ gitlab_logged_in() {
 gitlab_user() { gitlab_api "$(gitlab_host)" user 2>/dev/null | jq -r '.username // empty' 2>/dev/null; }
 
 par_fn gitlab_host githost_cache_name githost_split githost_split_v githost_of githost_head_of githost_pending_of githost_open_prs_of \
-  gitlab_api gitlab_enc gitlab_project gitlab_head_of gitlab_pending_of gitlab_open_prs_of gitlab_mrs_of gitlab_token
+  gitlab_api gitlab_cached gitlab_enc gitlab_project gitlab_head_of gitlab_pending_of gitlab_open_prs_of gitlab_mrs_of gitlab_token
 export GITLAB_KEYCHAIN
+
+# The Bitbucket side of the same three reads.
+# shellcheck source=lib/bitbucket.sh
+. "${BASH_SOURCE[0]%/*}/bitbucket.sh"
 
 # diff_link <repo> <project row JSON>: the last line of `deploys diff`, the same comparison on GitHub (GitHub repos only).
 diff_link() {

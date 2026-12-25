@@ -17,6 +17,14 @@ has "other host" "$o" "# netlify/docs: auto-deploy is off; no file setting known
 has "unknown state" "$o" "# fly/x: auto-deploy state unknown"
 expect "a named project" "$(run 0 api | grep -c deploymentEnabled)" "0"
 expect "json" "$(run 1 shop | jq -c '[.projects[0].file, (.projects | length)]')" '["vercel.json",1]'
+o="$(run 0 --keep-previews)"
+has "previews: only production off" "$o" '"git": { "deploymentEnabled": { "main": false } }'
+has "previews: a disconnected project" "$o" "After that commit: deploys autodeploy allow vercel shop forever"
+has "previews: a connected project" "$o" "disconnecting Git: deploys autodeploy allow vercel blog forever"
+has "previews: a guessed branch is said" "$o" '"main" is assumed'
+expect "previews: Vercel only" "$(grep -c '^# render\|^# netlify' <<<"$o")" "0"
+expect "previews: json" "$(run 1 blog --keep-previews | jq -c '[.projects[] | [.name, .branch]]')" '[["blog","main"]]'
+run 0 api --keep-previews >/dev/null 2>&1; expect "previews: a Render name is refused" "$?" "1"
 run 0 nosuch >/dev/null 2>&1; expect "an unknown project" "$?" "1"
 run 0 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
 exit "$fails"
