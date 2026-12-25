@@ -45,6 +45,7 @@ change-log
 changed
 changelog
 changes
+check-sarif
 checklist
 checkpoint
 ci
@@ -124,6 +125,7 @@ follow
 footprint
 forecast
 freeze-breaches
+gh-token
 git-tune
 github-budget
 gitlab
@@ -154,6 +156,7 @@ journal
 journal-ask
 journal-check
 journal-tail
+key-store
 launch-check
 leak-check
 leaks
@@ -225,6 +228,7 @@ preview
 preview-links
 price
 price-radar
+profile
 project-budget
 project-hygiene
 promise
@@ -322,6 +326,7 @@ tasks
 team
 team-budget
 timeline
+timers
 tips
 tls-check
 traffic
@@ -351,6 +356,7 @@ weeks
 whatsnew
 when
 where
+who
 whose
 why
 why-expensive

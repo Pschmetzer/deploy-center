@@ -14,7 +14,7 @@
 # else the keychain item deploy-center-railway. It goes to curl on stdin, never as an argument.
 # Queries and mutations are made here; variables go in the JSON body, never into the query text.
 
-RAILWAY_KEYCHAIN="deploy-center-railway"
+RAILWAY_KEYCHAIN="deploy-center-railway${KC_SUFFIX:-}"
 RAILWAY_API="${RAILWAY_API:-https://backboard.railway.com/graphql/v2}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.

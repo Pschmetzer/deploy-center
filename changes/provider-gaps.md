@@ -1,0 +1,5 @@
+- Netlify projects whose repo is on GitLab: `deploys netlify autodeploy-off` reads the ignore rule through `glab` or `GITLAB_TOKEN`, so `--rule-added` is no longer needed there.
+- GitHub Pages: after a rollback the list and `deploys watch` follow the run that was started again, not the broken one created later.
+- Amplify: `deploys watch` looks the project up once instead of every few seconds, and a build number of seven digits is no longer taken for a commit when such a build exists.
+- Northflank: the services of several projects are read side by side.
+- A list that ends early (Ctrl-C, an error) no longer leaves its temp folder behind.

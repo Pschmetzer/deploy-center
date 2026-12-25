@@ -361,6 +361,29 @@ has "R36: a job id is a job, not a commit that starts with its digits" "$(grep s
 routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify list-jobs . jobs-done.json" "amplify start-job . start-job.json"
 out="$(amp rollback Shop 2>&1)"; rc=$?
 expect "rollback: only one good commit, nothing to go back to" "$rc/$(calls start-job)" "1/0"
+# Digits only: a job past the 50 read, a commit, or not known.
+rm -rf "$DEPLOYS_CONFIG/locks"
+routes "${STD[@]}" "amplify get-job --job-id.1234567 get-job.json" "amplify start-job d1shop0001 start-job-sha.json"
+amp rollback Shop 1234567 >/dev/null 2>&1
+has "rollback: seven digits are the job of that number when there is one" "$(grep start-job "$CALLS")" "--commit-id cccc333"
+rm -rf "$DEPLOYS_CONFIG/locks"
+routes "${STD[@]}" "amplify get-job --job-id.1234567 err-notfound.txt:254" "amplify start-job d1shop0001 start-job-sha.json"
+amp rollback Shop 1234567 >/dev/null 2>&1
+has "rollback: and a commit when there is no such job" "$(grep start-job "$CALLS")" "--commit-id 1234567"
+rm -rf "$DEPLOYS_CONFIG/locks"
+routes "${STD[@]}" "amplify get-job --job-id.1234567 err-offline.txt:255" "amplify start-job d1shop0001 start-job-sha.json"
+out="$(amp rollback Shop 1234567 2>&1)"; rc=$?
+expect "rollback: not checkable, nothing is started" "$rc/$(calls start-job)/$(printf '%s' "$out" | grep -c 'could not check whether 1234567')" "1/0/1"
+
+# --- watch: the project is found once ---
+routes "${STD[@]}" "amplify get-job --job-id.12 get-job.json"
+expect "pin: app and branch" "$(bash -c '. providers/amplify.sh; amplify_pin "$1"' _ Shop)" "d1shop0001/main"
+routes "${STD[@]}" "amplify get-job --job-id.12 get-job.json"
+expect "status: a pinned project" "$(bash -c '. providers/amplify.sh; amplify_status d1shop0001/main 12')" "$(printf '12\tfailed\tFAILED')"
+expect "status: costs one call, no list of apps or branches" "$(grep -c '^aws ' "$CALLS")/$(calls list-apps)/$(calls get-app)" "1/0/0"
+routes "${STD[@]}"
+bash -c '. providers/amplify.sh; amplify_latest d1shop0001/main' >/dev/null
+expect "latest: a pinned project costs one call" "$(grep -c '^aws ' "$CALLS")" 1
 
 # --- logs ---
 routes "${STD[@]}" "amplify get-job --job-id.12 get-job.json"

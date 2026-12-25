@@ -11,7 +11,7 @@ import { coalesce } from "./coalesce";
 import { aiPrompt, clean, firstErrorBlock, isErrorLine, maskSecrets } from "./log";
 import { lmAnswer, LM_TOOLS } from "./lmtools";
 import { taskProvider } from "./tasks";
-import { costLine, describe, platformLabel, Project, statusText, summarize, followStep, safeExternalUrl } from "./model";
+import { backendsFirst, costLine, describe, platformLabel, Project, statusText, summarize, followStep, safeExternalUrl } from "./model";
 import { parseRemotes, Scope, scopeProjects } from "./repo";
 
 // Every text for people in the editor's language (l10n/bundle.l10n.<lang>.json), English otherwise.
@@ -857,7 +857,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   async deployRepo(): Promise<void> {
     const run = this.need(); if (!run) return;
     if (this.state === "loading") await this.refresh();
-    const waiting = this.matched ? this.shown.filter((p) => p.waiting) : [];
+    const waiting = this.matched ? backendsFirst(this.shown.filter((p) => p.waiting)) : [];
     if (!waiting.length) {
       void vscode.window.showInformationMessage(!this.matched ? t("No project deploys from this folder's repo.")
         : this.shown.some((p) => p.waitingUnknown) ? t("What waits could not be read: {0}", this.warning ?? t("unknown error")) : t("Nothing of this repo is waiting."));
