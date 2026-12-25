@@ -121,7 +121,9 @@ team_incidents() {
 # status of the branch head. Exit 1 when GitHub cannot be read.
 team_main_state() {
   local cr st
-  cr="$(gh api "repos/$1/commits/$2/check-runs?per_page=100" 2>/dev/null)" || return 1
+  # Every page (one object each); one that cannot be read leaves the state unknown, never green.
+  cr="$(gh api --paginate "repos/$1/commits/$2/check-runs?per_page=100" 2>/dev/null)" || return 1
+  cr="$(jq -sc 'if length == 0 then error("no answer") else {check_runs:(map(.check_runs // error("no list")) | add)} end' <<< "$cr" 2>/dev/null)" || return 1
   st="$(gh api "repos/$1/commits/$2/status" 2>/dev/null)" || return 1
   jq -rn --argjson cr "$cr" --argjson st "$st" '
     [($cr.check_runs // [])[] | if .status != "completed" then "pending"

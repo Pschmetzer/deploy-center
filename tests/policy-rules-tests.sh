@@ -101,6 +101,13 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"check_runs":[{"status":"completed","conclusion":"success"},{"status":"completed","conclusion":"failure"}]}'
   out="$(gate)"; rc=$?
   expect "requireGreenMain: a failed check: refused" "$rc:$(echo "$out" | grep -c 'checks of acme/shop main failed')" "1:1"
+  # More than one page: gh --paginate writes one object after the other.
+  api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"check_runs":[{"status":"completed","conclusion":"success"}]}{"check_runs":[{"status":"completed","conclusion":"failure"}]}'
+  out="$(gate)"; rc=$?
+  expect "requireGreenMain: a failed check on page 2: refused" "$rc:$(echo "$out" | grep -c 'checks of acme/shop main failed')" "1:1"
+  api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"check_runs":[{"status":"completed","conclusion":"success"}]}{"message":"Server Error"}'
+  out="$(gate)"; rc=$?
+  expect "requireGreenMain: a page that cannot be read is not green" "$rc:$(echo "$out" | grep -c 'could not be read')" "1:1"
   api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"check_runs":[{"status":"in_progress"}]}'
   out="$(gate)"; rc=$?
   expect "requireGreenMain: still running: refused" "$rc:$(echo "$out" | grep -c 'still running')" "1:1"
