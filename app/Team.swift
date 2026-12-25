@@ -134,12 +134,12 @@ struct TeamSettings: View {
                     .onSubmit { if canAdd { add() } }
                 Button(L("Add", "Hinzufügen")) { add() }
                     .disabled(!canAdd)
-                Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(busy)
-                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(job.busy)
+                if job.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readAt { Text(L("Read at \(uiTime(readAt))", "Gelesen um \(uiTime(readAt))")).font(.caption).foregroundStyle(.secondary) }
-            if let message {
-                if failed { ErrorText(Demo.scrub(message, items: allItems)) }
+            if let message = job.message {
+                if job.failed { ErrorText(Demo.scrub(message, items: allItems)) }
                 else { Text(Demo.scrub(message, items: allItems)).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
             }
         } header: {
@@ -181,7 +181,7 @@ struct TeamSettings: View {
 
     private func removeButton(_ r: String) -> some View {
         Button { removing = r } label: { Image(systemName: "minus.circle") }
-            .buttonStyle(.borderless).disabled(busy)
+            .buttonStyle(.borderless).disabled(job.busy)
             .help(L("Remove from the list; the repo itself is not changed", "Aus der Liste entfernen; das Repo selbst bleibt unverändert"))
             .accessibilityLabel(L("Remove \(Demo.mask(r))", "\(Demo.mask(r)) entfernen"))
     }

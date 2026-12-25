@@ -132,9 +132,8 @@ render    shop-api  1 commit  0 PRs  Add the order page
 
 ```text
 PLATFORM  PROJECT   WAITING   PRS    NEWEST COMMIT
-render    shop-api  1 commit  0 PRs  Add the order page
 vercel    shop-web  1 commit  0 PRs  Add the order page
-2 projects, 2 commits, 0 pull requests waiting.
+1 project, 1 commit, 0 pull requests waiting.
 ```
 
-`shop-docs` fehlt in der Liste: Der Commit ändert nichts unter seinem Root-Ordner. `shop-api` steht darin, obwohl sich in `apps/api` nichts geändert hat: Verglichen werden nur die Projekte desselben Hosts, für Render zählt eine Änderung in `apps/web` deshalb als gemeinsamer Code. Diesmal auslassen: `deploys deploy-changed --exclude shop-api`.
+`shop-docs` und `shop-api` fehlen in der Liste: Der Commit ändert nichts unter ihren Root-Ordnern. Es zählen die Ordner aller Projekte eines Repos, bei jedem eingeschalteten Host. Ein Pfad unter keinem davon ist gemeinsamer Code (ein Paket, die Lockdatei), darauf wartet jedes Projekt des Repos. `deploys explain shop-api` sagt, warum ein Projekt nicht wartet. Ein Befehl zu einem Projekt oder einem Host nimmt die Ordner der anderen Hosts aus deren letztem Lesen, wenn das weniger als einen Tag her ist; fehlt es, steht ein Projekt eher in der Liste, als dass es fehlt.

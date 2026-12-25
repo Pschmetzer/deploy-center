@@ -177,6 +177,17 @@ expect "sentry: a deploy on the sha, in the environment" "$(grep -c 'sentry-cli 
 : > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr DEPLOYS_SHA='x; rm -rf /'
 expect "sentry: a sha that is not hex makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
 
+# 9b2. notion and confluence: the notes as a page, the token only on curl's stdin, a preview makes none
+printf '#!/bin/bash\nprintf "## Changes\\n- Faster <search>\\n- Fix login (#12)\\n"\n' > "$tmp/grbin/deploys"; chmod +x "$tmp/grbin/deploys"
+nt() { : > "$tmp/gr.log"; EX=examples/post-deploy-notion.sh gr NOTION_TOKEN=ntn_fixture NOTION_DATABASE=01234567-89ab-cdef-0123-456789abcdef "$@" 2>/dev/null; }
+nt; expect "notion: one page, a bullet per change after the commit" "$(grep '^{' "$tmp/gr.log" | jq -c '[(.children | length), .children[1].bulleted_list_item.rich_text[0].text.content, .parent.database_id]')" '[3,"Faster <search>","0123456789abcdef0123456789abcdef"]'
+expect "notion: the token is not on the command line" "$(grep '^curl ' "$tmp/gr.log" | grep -c ntn_fixture)" 0
+nt DEPLOYS_TARGET=preview; expect "notion: a preview makes no page" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+nt NOTION_DATABASE=../x; expect "notion: an odd database id makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+cf() { : > "$tmp/gr.log"; EX=examples/post-deploy-confluence.sh gr CONFLUENCE_URL=https://acme.example.test CONFLUENCE_USER=me@example.test CONFLUENCE_TOKEN=cf_fixture CONFLUENCE_SPACE=42 "$@" 2>/dev/null; }
+cf CONFLUENCE_PARENT=7; expect "confluence: a page below the parent, text escaped" "$(grep '^{' "$tmp/gr.log" | jq -c '[.spaceId, .parentId, .body.value]')" '["42","7","<ul><li>Faster &lt;search&gt;</li><li>Fix login (#12)</li></ul>"]'
+expect "confluence: the token is not on the command line" "$(grep '^curl ' "$tmp/gr.log" | grep -c cf_fixture)" 0
+cf CONFLUENCE_URL=http://acme.example.test; expect "confluence: http is refused" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
 # 9c. grafana: a long name is cut to 200 characters; pre-deploy-db-backup: an empty dump stops the deploy, age, keep days
 : > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr DEPLOYS_PROJECT="$(printf 'p%.0s' $(seq 1 400))" GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture
 expect "grafana: the text is at most 200 characters" "$(grep '^{' "$tmp/gr.log" | jq -r '.text | length')" 200

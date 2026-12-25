@@ -87,7 +87,9 @@ perf_finished_main() {
         kill -TERM "$x" 2>/dev/null && ids="$ids$x"$'\t'"$id"$'\n'
       done
       n=$((n + 1)); freed=$((freed + mb))
-      perf_shed_remember "$dir" "$args"
+      printf '%s\t%s %s\n' "$(perf_now)" "$dir" "$args" >> "$PERF_DIR/shed-stopped.tsv" 2>/dev/null || true
+      # Only the last day is ever read (lib/perfshed.sh, which may be off): older entries go.
+      awk -F'\t' -v t="$(( $(perf_now) - 86400 ))" '$1 >= t' "$PERF_DIR/shed-stopped.tsv" > "$PERF_DIR/shed-stopped.tsv.$$" 2>/dev/null && mv -f "$PERF_DIR/shed-stopped.tsv.$$" "$PERF_DIR/shed-stopped.tsv"
       perf_log "finished: stopped $pid dev server ($why for $mins min), $mb MB, in ${dir:-?}: $args"
       perf_shed_journal "${dir##*/}" "Stopped a dev server of finished work: $why, about $mb MB"
       [ "$quiet" = 1 ] || echo "stopped  $pid  $why  $mb MB  $args"

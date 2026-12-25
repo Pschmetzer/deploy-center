@@ -306,6 +306,20 @@ watches is not reported by itself: run `deploys sentry report` afterwards. Obser
 (`sentry` in `--json`). That needs a token with the scope event:read; if the issues cannot be read it says so, never
 "0". It only informs: the check, its exit code and a rollback are decided by the site alone.
 
+## otel: deploys as OpenTelemetry spans
+
+```bash
+deploys otel                                                    # the last day as OTLP JSON; sends nothing
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318        # your collector (OTLP over HTTP)
+deploys otel --send                                             # how many would go
+deploys otel --send --yes                                       # send them; from cron, say every 10 minutes
+```
+
+One span per deploy that ended: start, end, project, platform, result and commit. A failed one has the status "error".
+The journal's detail texts are not sent. Each deploy goes once per collector and project; `--again` sends the days asked
+for once more, with the same ids. `OTEL_EXPORTER_OTLP_HEADERS` may hold one header (`Authorization=Bearer%20...`).
+Plain http works for this machine only, unless `DEPLOYS_ALLOW_HTTP=1` is set. Observer mode sends nothing.
+
 ## vitals: before and after a deploy
 
 ```bash

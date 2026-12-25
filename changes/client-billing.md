@@ -1,0 +1,2 @@
+- `deploys clients`: for agencies, terms per client (markup, included deploys, contact, language), the hosting cost with your markup as CSV, deploys against the agreed number and a monthly report as Markdown.
+- `deploys clients time` writes deploys and fixes as time entries for Toggl or Harvest; `deploys clients mail` opens a draft of the month's changes in your mail program (you send it).
