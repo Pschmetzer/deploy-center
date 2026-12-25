@@ -1,0 +1,1 @@
+- `deploys github host <server>` points Deploy Center at a GitHub Enterprise Server: the CLI asks it for waiting commits, CI and pull requests (the app's links still go to github.com).

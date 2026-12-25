@@ -615,6 +615,7 @@ deploys since [--peek] [--hours N] [--json]   # what happened since you last loo
 deploys repo-match my-project | --all [--json]   # which of your GitHub repos (and your organisations', from gh) a project without a Git source most likely deploys from, the best three by name with a score; --all takes every project the platforms list without a repo. Links nothing: it names `deploys vercel map`, and the app's "Link repo" sheet shows the same as buttons
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
+deploys github host [<host>|--clear]    # the GitHub Enterprise Server every gh call asks; without an argument, the one in use (GITHOSTS.md)
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
 deploys costs [days]                    # Vercel charges per day (Vercel only); names each service and project far above usual (3 times the median of the 14 days before and $1 more; needs 8 days), as does `deploys morning`
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md
@@ -1080,6 +1081,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_PRS_FORCE` | `1`: `deploys prs run` runs even while speed mode is on (its rounds otherwise do this work, and a plain run stops with a note) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | self-managed GitLab hosts (docs/GITLAB.md) |
+| `GH_HOST` | `gh`'s own variable: a GitHub Enterprise Server instead of github.com; wins over `deploys github host` |
 | `DEPLOYS_HTTP_TRACE` | `1`: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); `--debug` sets it |
 | `DEPLOYS_QUIET`, `DEPLOYS_DEBUG` | what the global `--quiet` and `--debug` set: only the result; the trace of the calls |
 | `DEPLOYS_PARALLEL` | how many platform or git host reads run at once in a list (default 8, at most 32; 3 while GitHub's budget is under 1000) |

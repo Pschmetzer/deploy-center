@@ -183,6 +183,7 @@ No key is ever printed.
   deploys render rollback <service>         back to the deploy that was live before
   deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
+  deploys github host [<host>|\-\-clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 
   deploys autodeploy allow <platform|all> <p>|\-\-all <hours|once|forever>   auto\-deploy on for a while (1\-168 h), for one build, or until revoked
@@ -644,6 +645,9 @@ deploys prs: seconds between scheduled runs (default 300) and the most a conflic
 .TP
 .B DEPLOYS_GITLAB_HOSTS
 self\-managed GitLab hosts (docs/GITLAB.md)
+.TP
+.B GH_HOST
+gh's own variable: a GitHub Enterprise Server instead of github.com; wins over deploys github host
 .TP
 .B DEPLOYS_HTTP_TRACE
 1: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); \-\-debug sets it

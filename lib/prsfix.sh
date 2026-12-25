@@ -29,7 +29,7 @@ PRS_TIMEOUT="${DEPLOYS_PRS_TIMEOUT:-1800}"
 # Seams: the address of a repo (only tests point it elsewhere), git with the gh login, the load brake.
 prs_remote_url() {
   if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_PRS_REMOTE:-}" ]; then echo "$DEPLOYS_PRS_REMOTE/$1.git"
-  else echo "https://github.com/$1.git"; fi
+  else echo "https://${GITHUB_WEB_HOST:-github.com}/$1.git"; fi
 }
 declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 prs_git() { git_net -c credential.helper= -c 'credential.helper=!gh auth git-credential' -c core.hooksPath=/dev/null "$@"; }

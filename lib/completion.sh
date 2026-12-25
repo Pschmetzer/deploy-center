@@ -91,7 +91,7 @@ completion_gen() {
     cmds="$( { grep -E '^  "[a-z][a-z -]*"\*?(\|"[a-z][a-z -]*"\*?)*\)' "$SELF" 2>/dev/null | sed 's/).*//' | tr '|' '\n' | sed -n 's/^ *"\([a-z][a-z-]*\)[ "].*/\1/p'; printf '%s\n' "${PROVIDERS[@]}" completion --help --version; if declare -F more_rows >/dev/null; then more_rows | cut -f1; fi; } | sort -u | paste -sd' ' -)"
     # The case labels cannot be read when this script is not a readable file (a pipe, a different layout): then the
     # built-in list is what is completed, so a completion is never empty.
-    [ "$(printf '%s\n' $cmds | wc -l | tr -d ' ')" -ge 30 ] || cmds="$cmds $(printf '%s ' list deploy deploy-changed rollback status cancel logs watch verify risk history diff notes open details doctor config guard freeze digest journal idle certs creds secrets plan rules team scan check autofix autodeploy autoship schedule readonly price budget hooks hook ignore metrics explain simulate triggers where window providers ai gitlab completion | tr ' ' '\n' | sort -u | paste -sd' ' -)"
+    [ "$(printf '%s\n' $cmds | wc -l | tr -d ' ')" -ge 30 ] || cmds="$cmds $(printf '%s ' list deploy deploy-changed rollback status cancel logs watch verify risk history diff notes open details doctor config guard freeze digest journal idle certs creds secrets plan rules team scan check autofix autodeploy autoship schedule readonly price budget hooks hook ignore metrics explain simulate triggers where window providers ai github gitlab completion | tr ' ' '\n' | sort -u | paste -sd' ' -)"
     # The words that follow a command (second place), one line per command: "<command>:<words>". The one place for
     # them: zsh, bash and fish read this table (a word listed three times drifts apart).
     subs_table="autodeploy:allow allowed revoke
@@ -167,6 +167,7 @@ when:--days --by --json
 savings:--format --json
 ai:explain notes ship ask slow risk set-key forget-key verify model cap status
 gitlab:set-token forget-token
+github:host
 providers:enable disable
 completion:zsh bash fish
 self-update:--check --json
