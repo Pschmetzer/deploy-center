@@ -1,0 +1,1 @@
+- The certificate guide (English and German) now also explains `deploys domains`: your own domains and the hosts' addresses with the days each certificate has left.
