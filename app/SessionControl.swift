@@ -1193,6 +1193,21 @@ enum SessionControlText {
         return (stuck.filter { !seen.contains(stuckKey($0)) }, Set(stuck.map(stuckKey)))
     }
 
+    /// The ids under which the sessions as they are now would be announced as hanging, asking or waiting. Pure.
+    static func noteIds(_ all: [ControlSession]) -> Set<String> {
+        Set(all.filter(\.live).flatMap { s -> [String] in
+            var ids: [String] = []
+            if s.stuck { ids.append("control-stuck-" + stuckKey(s)) }
+            if s.asking?.kind == "permission" { ids.append("control-asking-" + s.session) }
+            else if s.state == "waiting" && !s.stuck { ids.append("control-wait-" + s.session) }
+            return ids
+        })
+    }
+    /// Of the delivered ids, the session notes that no longer hold; every other notification is left alone. Pure.
+    static func staleNoteIds(_ delivered: [String], current: Set<String>) -> [String] {
+        delivered.filter { id in ["control-stuck-", "control-asking-", "control-wait-"].contains { id.hasPrefix($0) } && !current.contains(id) }
+    }
+
     /// The calls "End calls" ends: those running 60 s or more (as `control abort` without --min-age), listed in its
     /// question and then named with --pid, so a call that starts while the question is open is never ended.
     static func abortCalls(_ s: ControlSession) -> [ControlCall] { s.calls.filter { $0.ageS >= 60 } }
@@ -1415,6 +1430,7 @@ final class SessionControlStore: ObservableObject {
             readFacts(SessionControlText.live(s))
             readPorts()
             failed = nil; loaded = true; loadedAt = Date()
+            Notify.clearAnsweredSessionNotes(keeping: SessionControlText.noteIds(s))
             if lineOn {
                 tellEnded(s, muted: muted)
                 tellLongWaiting(s, muted: muted)
