@@ -1,0 +1,2 @@
+- `lib/http.sh`: `http_paginate` reads a paged list (page number, `Link: rel=next` or cursor) with guards against a stuck pointer, endless pages and foreign hosts.
+- After a rate limit (429), the other requests to that host, parallel ones included, wait it out instead of each running into it.

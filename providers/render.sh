@@ -67,7 +67,7 @@ render_call() {
   local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # The body through a file (0600), not --data on the command line: it can hold an environment
   # variable's value, and `ps` shows every argument to every account on this Mac.
-  local try err hdr w bodyf=""; err="$(mktemp)"; hdr="$(mktemp)"
+  local try err hdr w bodyf="" HTTP_COOLDOWN_OWN=""; err="$(mktemp)"; hdr="$(mktemp)"
   if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
   args+=(-D "$hdr")
   # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
@@ -77,13 +77,17 @@ render_call() {
   trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
   for try in 1 2 3; do
     : > "$hdr"
+    ! declare -F http_cooldown_wait >/dev/null || http_cooldown_wait "$RENDER_API"
     # A curl failure (no network, timeout) is code 000 here, not a silent stop under set -e.
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$RENDER_API$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     # 429 (rate limit), 5xx and network errors: wait and ask again. Only reads are repeated:
     # a POST that timed out may have started a build already.
     case "$code" in
-      429) if [ "$try" -lt 3 ]; then w="$(render_wait "$try" "$hdr")"; [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;
+      429) w="$(render_wait "$try" "$hdr")"
+           # The other parallel reads wait it out too (lib/http.sh).
+           if [ "$w" != stop ] && declare -F http_cooldown_set >/dev/null; then http_cooldown_set "$RENDER_API" "$w"; fi
+           if [ "$try" -lt 3 ]; then [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;
       5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
