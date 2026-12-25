@@ -11,6 +11,12 @@
 # Sourced by deploys; uses all_json, die, die_usage, json, DEPLOYS_NOW (tests).
 # x-command: unreleased | the commits on each repo's default branch since its last release or tag, most first | deploys unreleased [--repo <owner/repo>]... [--min 1] [--markdown] [--json]
 
+# unrel_compare <owner/repo> <base...head> [<query>]: {ahead, base, commits} with the commits oldest first, as GitHub sends them.
+unrel_compare() {
+  gh api "repos/$1/compare/$2${3:-}" --jq '{ahead: .ahead_by, base: (.merge_base_commit.commit.committer.date // null),
+      commits: [.commits[] | {sha: .sha[0:7], title: (.commit.message | split("\n")[0] | .[0:120]), date: .commit.committer.date}]}' 2>/dev/null
+}
+
 # unrel_repo <owner/repo>: {repo, default, release:{tag, date, kind}|null, ahead, commits:[{sha, title, date}]}; nothing
 # when the repo cannot be read.
 unrel_repo() {
@@ -27,10 +33,21 @@ unrel_repo() {
     return 0
   fi
   e="$(jq -rn --arg a "$tag" --arg b "$def" '"\($a | @uri)...\($b | @uri)"')"
-  cmp="$(gh api "repos/$r/compare/$e" --jq '{ahead: .ahead_by, base: (.merge_base_commit.commit.committer.date // null),
-      commits: [.commits[] | {sha: .sha[0:7], title: (.commit.message | split("\n")[0] | .[0:120]), date: .commit.committer.date}] | reverse}' 2>/dev/null)" || return 0
+  cmp="$(unrel_compare "$r" "$e")" || return 0
+  # One answer holds at most 250 commits, the OLDEST first. With more, the last two pages of 100 are the newest; the
+  # pull requests among them are then only some of them.
+  local ahead got partial=false last one two
+  read -r ahead got <<<"$(jq -r '"\(.ahead) \(.commits | length)"' <<<"$cmp")"
+  if [ "$ahead" -gt "$got" ]; then
+    last=$(( (ahead + 99) / 100 ))
+    one="$(unrel_compare "$r" "$e" "?per_page=100&page=$((last - 1))")" || return 0
+    two="$(unrel_compare "$r" "$e" "?per_page=100&page=$last")" || return 0
+    cmp="$(jq -c --argjson a "$one" --argjson b "$two" '.commits = $a.commits + $b.commits' <<<"$cmp")" || return 0
+    partial=true
+  fi
+  cmp="$(jq -c --argjson p "$partial" '.commits |= reverse | .pullRequestsAtLeast = $p' <<<"$cmp")"
   jq -c --arg r "$r" --arg d "$def" --arg t "$tag" --arg k "$kind" --arg dt "$date" \
-    '{repo: $r, default: $d, release: {tag: $t, kind: $k, date: (if $dt == "" then .base else $dt end)}, ahead, commits}' <<<"$cmp"
+    '{repo: $r, default: $d, release: {tag: $t, kind: $k, date: (if $dt == "" then .base else $dt end)}, ahead, commits, pullRequestsAtLeast}' <<<"$cmp"
 }
 
 # unrel_from <rows> <now> <min>: the report. Pure.
@@ -52,7 +69,7 @@ unrel_from() {
 unrel_print() {
   jq -r 'if (.repos | length) == 0 then "Nothing unreleased: every repo'"'"'s default branch is at its last release."
     else "Since the last release, most commits first:",
-      (.repos[] | select(.release != null) | "  \(.repo)  \(.ahead) commit\(if .ahead == 1 then "" else "s" end) on \(.default) since \(.release.tag)\(if .releaseDays != null then " (\(.releaseDays) day\(if .releaseDays == 1 then "" else "s" end) ago)" else "" end)\(if (.pullRequests | length) > 0 then ", \(.pullRequests | length) pull request\(if (.pullRequests | length) == 1 then "" else "s" end)" else "" end)",
+      (.repos[] | select(.release != null) | "  \(.repo)  \(.ahead) commit\(if .ahead == 1 then "" else "s" end) on \(.default) since \(.release.tag)\(if .releaseDays != null then " (\(.releaseDays) day\(if .releaseDays == 1 then "" else "s" end) ago)" else "" end)\(if (.pullRequests | length) > 0 then ", \(if .pullRequestsAtLeast then "at least " else "" end)\(.pullRequests | length) pull request\(if (.pullRequests | length) == 1 then "" else "s" end)" else "" end)",
         (.commits[0:5][] | "    \(.sha)  \(.title)"),
         (if .ahead > 5 then "    … https://github.com/\(.repo)/compare/\(.release.tag)...\(.default)" else empty end)),
       (if (.neverReleased | length) > 0 then "Never released (no release, no tag): \(.neverReleased | join(", "))" else empty end)
@@ -64,7 +81,7 @@ unrel_markdown() {
   jq -r '"## Unreleased", "",
     if (.repos | map(select(.release != null)) | length) == 0 then "Every repo is at its last release." else
     "| Repo | Since | Commits | Pull requests |", "| --- | --- | --- | --- |",
-    (.repos[] | select(.release != null) | "| \(.repo) | \(.release.tag)\(if .releaseDays != null then " (\(.releaseDays) days)" else "" end) | \(.ahead) | \(.pullRequests | map("#\(.)") | join(", ") | if . == "" then "–" else . end) |") end' <<<"$1"
+    (.repos[] | select(.release != null) | "| \(.repo) | \(.release.tag)\(if .releaseDays != null then " (\(.releaseDays) days)" else "" end) | \(.ahead) | \(if .pullRequestsAtLeast then "at least: " else "" end)\(.pullRequests | map("#\(.)") | join(", ") | if . == "" then "–" else . end) |") end' <<<"$1"
 }
 
 x_unreleased_main() {

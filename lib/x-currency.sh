@@ -41,6 +41,7 @@ currency_now() {
 x_currency_main() {
   local usage="Usage: deploys currency [--json] | set <code>|off | <usd> | costs [days] [--json]" r c days
   case "${1:-}" in
+    -*) die_usage "$usage" ;;
     set|off)
       c="${2:-off}"; [ "$1" = set ] && [ "$#" = 2 ] || { [ "$1" = off ] && [ "$#" = 1 ]; } || die_usage "$usage"
       c="$(tr '[:lower:]' '[:upper:]' <<<"$c")"
