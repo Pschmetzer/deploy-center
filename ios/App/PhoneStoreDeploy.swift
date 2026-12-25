@@ -42,6 +42,8 @@ extension Render: DeployClient {
     /// Confirmed: the call goes out now.
     func deployConfirmed(_ p: PhoneProject)
     func rollbackConfirmed(_ p: PhoneProject, to target: RollbackTarget)
+    /// What the note says once a deploy is on its way. A run of several counts them instead ("3 of 5 started").
+    func startedNote(_ p: PhoneProject, demo: Bool) -> String
     /// The host took the deploy; `p.headSha` is the commit that was sent.
     func deploySent(_ p: PhoneProject)
     func rollbackSent(_ p: PhoneProject, to target: RollbackTarget)
@@ -55,6 +57,10 @@ extension Render: DeployClient {
 }
 
 extension DeployStage {
+    func startedNote(_ p: PhoneProject, demo: Bool) -> String {
+        demo ? L("Deploy started (demo).", "Deploy gestartet (Demo).") : L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet.")
+    }
+
     /// `clearCache` (Render only): the build skips the build cache. `gated`: the gate's outcome when a bulk deploy already
     /// asked it for this project (else it is asked here, before Face ID).
     func deploy(_ p: PhoneProject, authenticated: Bool = false, clearCache: Bool = false, gated: DeployGate.Outcome? = nil) async {
@@ -67,7 +73,7 @@ extension DeployStage {
         // It waits out the undo window too, so "Undo" can be tried without risk.
         if demo {
             guard await waitOutUndo(p) else { return }
-            await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
+            await simulate(p, startedNote(p, demo: true), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
         }
         guard requireOnline(missed: [p.shownName]) else { return }
         // Not for a bulk deploy: it was asked once for all of them.
@@ -91,13 +97,14 @@ extension DeployStage {
         let started = Date()
         do {
             let id = try await client.deploy(target, clearCache: clearCache)
-            say(L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet."), error: false, project: nil, success: false, reload: false)
+            say(startedNote(p, demo: false), error: false, project: nil, success: false, reload: false)
             deploySent(target)
             await followRun(p, id, rollback: false, sha: nil)
         } catch let e where deployMayHaveStarted(e) {
             // The request may have arrived although its answer did not (a lost connection, a 502 or 504 from a gateway):
             // look before calling it failed, so a second tap does not start a second build.
             if let id = try? await client.recentDeploy(p, since: ServerClock.server(started)) {
+                _ = startedNote(p, demo: false)   // counted in a run of several; this note says more than the count
                 say(L("The answer got lost, but a deploy of \(p.shownName) runs. Following it.",
                       "Die Antwort ging verloren, aber ein Deploy von \(p.shownName) läuft. Er wird verfolgt."), error: false, project: nil, success: false, reload: false)
                 deploySent(target)

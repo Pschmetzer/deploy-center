@@ -21,8 +21,9 @@ saved_from() {
 
 # saved_repos_from <[{platform, name, repo}]>: stdin is the ledger; the projects of one repo together, most skipped builds first.
 saved_repos_from() {
-  jq -c --argjson l "$1" '($l | map({key: "\(.platform)/\(.name)", value: .repo}) | from_entries) as $r
-    | {since, repos: ([.projects[] | . + {repo: ($r["\(.platform)/\(.name)"] // "(repo unknown)")}] | group_by(.repo)
+  jq -c --argjson l "$1" 'def repokey: ascii_downcase | sub("^(https://)?(http://)?(git@github\\.com:)?(github\\.com/)?"; "") | sub("/+$"; "") | sub("\\.git$"; "");   # as in lib/x-now.sh
+    ($l | map({key: "\(.platform)/\(.name)", value: .repo}) | from_entries) as $r
+    | {since, repos: ([.projects[] | . + {repo: ($r["\(.platform)/\(.name)"] // "(repo unknown)")}] | group_by(.repo | repokey)
         | map({repo: .[0].repo, projects: (map(.name) | sort), skipped: (map(.skipped) | add), pushes: (map(.pushes) | add),
                usd: (if any(.[]; .skipped > 0 and .savedUsd == null) then null else (map(.savedUsd // 0) | add * 100 | round / 100) end)})
         | sort_by(-.skipped, .repo))}'

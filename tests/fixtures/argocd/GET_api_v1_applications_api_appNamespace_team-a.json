@@ -1,0 +1,2 @@
+{"metadata":{"name":"api","namespace":"team-a"},"spec":{"source":{"repoURL":"git@github.com:example/api.git","targetRevision":"HEAD"}},"status":{"sync":{"status":"OutOfSync"},"health":{"status":"Progressing"},"operationState":{"phase":"Running","startedAt":"2026-01-02T11:00:00Z"}}}
+200

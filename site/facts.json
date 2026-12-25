@@ -1,0 +1,117 @@
+{
+  "name": "Deploy Center",
+  "description": {
+    "en": "Free, open-source Mac app and command-line tool that turns off Git auto-deploy and deploys what changed when you decide.",
+    "de": "Kostenlose, quelloffene Mac-App und Kommandozeilen-Werkzeug, das Git-Auto-Deploy abschaltet und Geändertes dann deployt, wenn du es entscheidest."
+  },
+  "version": "0.18.0",
+  "website": "https://deploycenter.app/",
+  "repository": "https://github.com/Pschmetzer/deploy-center",
+  "latestRelease": "https://github.com/Pschmetzer/deploy-center/releases/latest",
+  "license": "MIT",
+  "price": "free",
+  "author": "Patrick Schmetzer",
+  "platforms": {
+    "macApp": "macOS 15 or later",
+    "cli": "bash on macOS, Linux, WSL and in CI"
+  },
+  "hostCount": 16,
+  "hosts": [
+    {
+      "id": "render",
+      "name": "Render",
+      "onByDefault": true
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "onByDefault": true
+    },
+    {
+      "id": "amplify",
+      "name": "AWS Amplify Hosting",
+      "onByDefault": false
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare Pages",
+      "onByDefault": false
+    },
+    {
+      "id": "coolify",
+      "name": "Coolify",
+      "onByDefault": false
+    },
+    {
+      "id": "deno",
+      "name": "Deno Deploy",
+      "onByDefault": false
+    },
+    {
+      "id": "digitalocean",
+      "name": "DigitalOcean App Platform",
+      "onByDefault": false
+    },
+    {
+      "id": "firebase",
+      "name": "Firebase Hosting",
+      "onByDefault": false
+    },
+    {
+      "id": "fly",
+      "name": "Fly.io",
+      "onByDefault": false
+    },
+    {
+      "id": "ghpages",
+      "name": "GitHub Pages",
+      "onByDefault": false
+    },
+    {
+      "id": "heroku",
+      "name": "Heroku",
+      "onByDefault": false
+    },
+    {
+      "id": "koyeb",
+      "name": "Koyeb",
+      "onByDefault": false
+    },
+    {
+      "id": "netlify",
+      "name": "Netlify",
+      "onByDefault": false
+    },
+    {
+      "id": "northflank",
+      "name": "Northflank",
+      "onByDefault": false
+    },
+    {
+      "id": "railway",
+      "name": "Railway",
+      "onByDefault": false
+    },
+    {
+      "id": "hook",
+      "name": "Deploy hook",
+      "onByDefault": false
+    }
+  ],
+  "gitHosts": [
+    "GitHub",
+    "GitLab"
+  ],
+  "languages": {
+    "app": [
+      "en",
+      "de"
+    ],
+    "cli": [
+      "en"
+    ]
+  },
+  "account": false,
+  "telemetry": false,
+  "ownServer": false
+}

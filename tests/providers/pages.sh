@@ -44,6 +44,21 @@ expect "netlify: DEPLOYS_NETLIFY_ACCOUNT lists one team's sites" "$(cat "$tmp/nl
 has "netlify: a bad account slug is refused" "$out" "not an account slug"
 expect "netlify: a bad account slug makes no call" "$(wc -c < "$tmp/nlcalls" | tr -d ' ')" "0"
 
+# --- DigitalOcean: page ignored, more than 50 pages, an answer that is no list ---
+# shellcheck source=../../providers/digitalocean.sh
+. ./providers/digitalocean.sh
+digitalocean_call() { jq -nc '{apps:[{id:"a"},{id:"b"}], links:{pages:{next:"x"}}}'; }
+out="$(digitalocean_apps 2>&1 >/dev/null)"; rc=$?
+has "digitalocean: a repeated page is a reason" "$rc $out" "1 DigitalOcean: the list of apps repeats page 1"
+digitalocean_call() { local pg="${2#*page=}"; pg="${pg%%&*}"; jq -nc --argjson p "$pg" '{apps:[{id:"a\($p)"}], links:{pages:(if $p < 60 then {next:"x"} else {} end)}}'; }
+expect "digitalocean: 60 pages are read to the end" "$(digitalocean_apps 2>&1 | jq 'length')" "60"
+digitalocean_call() { echo '[1]'; }
+has "digitalocean: an answer without apps is a reason" "$(digitalocean_apps 2>&1)" "page 1 of the apps is not a list"
+digitalocean_call() { echo '{}'; }
+expect "digitalocean: no apps is an empty list" "$(digitalocean_apps 2>&1)" "[]"
+digitalocean_call() { echo "HTTP 500" >&2; return 1; }
+expect "digitalocean: a failed page fails the list" "$(digitalocean_apps 2>/dev/null; echo "rc $?")" "rc 1"
+
 # --- Render: cursor repeated ---
 # shellcheck source=../../providers/render.sh
 . ./providers/render.sh

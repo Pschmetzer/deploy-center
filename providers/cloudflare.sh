@@ -24,7 +24,7 @@ CLOUDFLARE_API="${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$CLOUDFLARE_API" in https://*) ;; *) echo "Cloudflare: CLOUDFLARE_API_BASE must be an https:// address; it is not used" >&2; CLOUDFLARE_API="https://refused.invalid" ;; esac
-CLOUDFLARE_KEYCHAIN="deploy-center-cloudflare"
+CLOUDFLARE_KEYCHAIN="deploy-center-cloudflare${KC_SUFFIX:-}"
 CONFIG_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
 CLOUDFLARE_STATE="$CONFIG_DIR/cloudflare.json"
 USER="${USER:-$(id -un)}"
@@ -122,9 +122,9 @@ cf_call() {
   # command, as cf_call's own does; .success and .result are read the same way after it.
   if [ -z "${CLOUDFLARE_HEADERS:-}" ] && declare -F http_call >/dev/null && [ "${1:-}" != -F ] && [ "${1:-}" != --form-string ]; then
     # shellcheck disable=SC2034  # read by http_call
-    local HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys cloudflare set-key; the token needs Pages: Edit"
-    # shellcheck disable=SC2034
-    [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || HTTP_FIX="check CLOUDFLARE_API_TOKEN in the environment; it needs Pages: Edit"
+    local HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys cloudflare set-key; the token needs ${CF_NEEDS:-Pages: Edit}"
+    # shellcheck disable=SC2034  # read by http_call
+    [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || HTTP_FIX="check CLOUDFLARE_API_TOKEN in the environment; it needs ${CF_NEEDS:-Pages: Edit}"
     out="$( ( http_call Cloudflare "$method" "$CLOUDFLARE_API$path" "${1:-}" ) )" || exit 1
     if [ "$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" != true ]; then
       # No errors[] (only messages, or no JSON): the start of the answer is the cause, never an empty line.
@@ -175,7 +175,7 @@ cf_call() {
     msg="$(printf '%s' "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")' 2>/dev/null)" || msg=""
     case "$code" in
       000) hint=" (no answer: network or timeout)";;
-      401|403) hint=" (the Cloudflare token is wrong, expired or lacks Pages: Edit: $fix)";;
+      401|403) hint=" (the Cloudflare token is wrong, expired or lacks ${CF_NEEDS:-Pages: Edit}: $fix)";;
       404) hint=" (not found: renamed or deleted?)";;
       429) hint=" (rate limit: try again in a minute)";;
       5*) hint=" (Cloudflare had a problem: try again later)";;

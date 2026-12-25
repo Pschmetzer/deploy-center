@@ -150,6 +150,22 @@ echo '{"approvals":3,"projects":{"docs":{"approvals":1}}}' > "$DEPLOYS_CONFIG/ov
 cfg="$("${D[@]}" config --json)"
 expect "window.json wins over the repo file's window" "$(q '.projects.web.window | "\(.value.days[0]) \(.from)"')" "fri window.json"
 expect "a higher local approvals number tightens" "$(q '.projects.web.approvals | "\(.value) \(.from)"')" "3 overrides.json"
+# --- config --report: the files read and when, and where this Mac differs from the team ---
+rep="$("${D[@]}" config --report --json)"; rc=$?
+r() { echo "$rep" | jq -r "$1"; }
+expect "config --report answers" "$rc" "0"
+expect "config --report: a read file has its time" "$(r '.sources[] | select(.repo=="acme/shop") | "\(.found) \(.fetchedAt > 0)"')" "true true"
+expect "config --report: window.json over the team window" "$(r '.differences[] | select(.project=="web" and .key=="window") | "\(.mac.days[0]) \(.team.days[0]) \(.files[0])"')" "fri mon window.json"
+expect "config --report: a tighter number is named with the team's" "$(r '.differences[] | select(.project=="web" and .key=="approvals") | "\(.mac) \(.team) \(.files[0])"')" "3 1 overrides.json"
+expect "config --report: a looser number does not count, so it is no difference" "$(r '[.differences[] | select(.project=="api" and .key=="approvals" and .mac < .team)] | length')" "0"
+out="$("${D[@]}" config --report)"
+has "config --report: says which file" "$out" "web  approvals: 3 (team: 1)  [overrides.json]"
+has "config --report: lists the files read" "$out" "acme/shop  deploy-center.json  read 20"
+cp "$DEPLOYS_CONFIG/window.json" "$tmp/window.keep"
+echo '{"deny":[{"days":["sat"]}]}' > "$DEPLOYS_CONFIG/window.json"
+has "config --report: closed times in window.json are named" "$("${D[@]}" config --report)" "every project  window: adds its own closed times  [window.json]"
+cp "$tmp/window.keep" "$DEPLOYS_CONFIG/window.json"
+expect "config: an unknown option is a usage error" "$("${D[@]}" config --nope >/dev/null 2>&1; echo $?)" "2"
 expect "a higher local number for one project tightens it" "$(q '.projects.docs.approvals | "\(.value) \(.from)"')" "3 overrides.json"
 # A local freeze (a deny list, also an emptied one) leaves the shared window in place.
 for w in '{"deny":[]}' '{"deny":[{"days":["sun"]}]}' '{}' '{"tz":"UTC"}'; do
@@ -302,6 +318,21 @@ fresh
   out="$(team_gate render api acme/shop main aaaa111aaaa111aaaa111aaaa111aaaa111aaaa 2>&1)"; rc=$?
   expect "two needed, one there: refused" "$rc:$(echo "$out" | grep -c 'needs 2 approval')" "1:1"
   # 290: GitHub not readable is not "no approvals" (there is no fixture for this commit: a 404).
+  # The issues are asked by approval label, not all of them; the answer is the same. Labels not listed: every open issue.
+  (
+    all="$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one)"
+    lf="$tmp/label-fix"; cp -R "$FIX" "$lf"; FIX="$lf"; export FIX
+    echo '[{"name":"bug"},{"name":"deploy-approved-by:dev-two"},{"name":"deploy-approved-by:a,b"}]' > "$lf/api/repos_acme_shop_labels_per_page_100.json"
+    mv "$lf/api/repos_acme_shop_issues_state_open_per_page_100.json" "$lf/api/repos_acme_shop_issues_state_open_per_page_100_labels_deploy-approved-by%3Adev-two.json"
+    : > "$CALLS"
+    expect "approval labels: asked by label, the same answer" "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one)" "$all"
+    expect "approval labels: the approval is in it" "$(jq -r '.have[0].via' <<< "$all")" "label on #20"
+    expect "approval labels: one question for issues, by label" "$(grep -c 'issues?state=open' "$CALLS"):$(grep -c 'labels=deploy-approved-by%3Adev-two$' "$CALLS")" "1:1"
+    echo '[{"name":"bug"}]' > "$lf/api/repos_acme_shop_labels_per_page_100.json"; : > "$CALLS"
+    expect "approval labels: a repo without any asks for no issues, and nobody approved" \
+      "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one | jq -c .have):$(grep -c 'issues?state=open' "$CALLS")" "[]:0"
+    exit "$fails"
+  ); fails=$?
   expect "290: a GitHub error is an error, not an empty list" "$(team_approvals acme/shop eeee555 dev-one | jq -r '.error')" "gh: Not Found (HTTP 404)"
   out="$(team_gate render api acme/shop main eeee555 2>&1)"; rc=$?
   expect "290: team_gate says GitHub could not be read" "$rc:$(echo "$out" | grep -c 'could not be read to check them'):$(echo "$out" | grep -c 'Found none')" "1:1:0"
@@ -567,6 +598,18 @@ expect "a project with approvals 0 deploys as before (no pin)" "$rc:$(grep -c 'v
 fresh
 out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" vercel deploy-json web 2>&1)"; rc=$?
 expect "the app's path (vercel deploy-json) is checked too" "$rc:$(echo "$out" | grep -c 'needs 1 approval')" "1:1"
+
+# The other hosts have no team_gate of their own: the same rule holds for a deploy hook (team_gate_start).
+printf '#!/bin/bash\ncat >/dev/null\necho "curl hook" >> "$CALLS"\n' > "$tmp/bin/curl"; chmod +x "$tmp/bin/curl"
+echo '[{"name":"site","method":"POST","headers":{},"repo":"acme/shop","ref":"main"}]' > "$DEPLOYS_CONFIG/hooks.json"
+"${D[@]}" providers enable hook >/dev/null
+for how in "deploy hook:site" "hook deploy site" "hook deploy-json site"; do
+  read -ra words <<< "$how"
+  fresh; : > "$CALLS"
+  out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb DEPLOYS_HOOK_STORE=file "${D[@]}" "${words[@]}" 2>&1)"; rc=$?
+  expect "approvals hold for another host: $how" "$([ "$rc" != 0 ] && echo refused):$(echo "$out" | grep -c 'needs 1 approval'):$(grep -c 'curl hook' "$CALLS")" "refused:1:0"
+done
+"${D[@]}" providers disable hook >/dev/null; rm -f "$tmp/bin/curl" "$DEPLOYS_CONFIG/hooks.json" "$DEPLOYS_CONFIG/names.json"
 
 # A copy of the script without lib/team.sh: observer mode still holds.
 # providers/ comes along (without it deploys stops at once); lib/ does not.

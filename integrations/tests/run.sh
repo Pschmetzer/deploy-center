@@ -583,6 +583,9 @@ contains "notify ask: says a person deploys" "$(jq -r .text <<<"$out")" "A perso
 expect "notify ask: without a PR, the commit page and the label route" "$(notify/notify.sh --dry-run --ask solo | sed -n 2p | jq -r '[(.text | test("label deploy-approved-by:your-login on an open issue that names cccc333cccc3")), ([.blocks[] | .elements? // [] | .[] | .url // empty][0])] | map(tostring) | join(" ")')" "true https://github.com/acme/shop/commit/cccc333cccc333cccc333cccc333cccc333cccc"
 contains "notify ask: changes requested are named" "$(notify/notify.sh --dry-run --ask held | sed -n 2p | jq -r .text)" "Changes requested by dev-three: resolve them first"
 expect "notify ask: approved already, nothing posted" "$(notify/notify.sh --dry-run --ask docs)" "docs needs no more approvals (dev-two); nothing posted."
+expect "notify ask: for one commit: approved meanwhile or moved on is exit 3" "$(DEPLOYS_ASK_SHA=aaaa111 notify/notify.sh --dry-run --ask docs >/dev/null; echo $?):$(DEPLOYS_ASK_SHA=aaaa111 notify/notify.sh --dry-run --ask web; echo $?)" "3:web does not wait for an approval of aaaa111 any more; nothing posted.
+3"
+expect "notify ask: for the commit that waits it posts" "$(DEPLOYS_ASK_SHA="$(deploys team ask web --json | jq -r .sha)" notify/notify.sh --dry-run --ask web | sed -n 2p)" "$out"
 expect "notify ask: a link that is no GitHub pull request is not used" "$(notify/notify.sh --dry-run --ask odd | grep -c javascript)" 0
 contains "notify ask: German" "$(DEPLOYS_LANG=de notify/notify.sh --dry-run --ask web | sed -n 2p | jq -r .text)" "Freigabe gesucht für web"
 # The iPhone app shares the same text (ios/App/Approvals.swift): each case of the shared fixture, in English and German.
@@ -688,6 +691,21 @@ contains "notify: the Feishu refusal is shown" "$out" "Key Words Not Found"
 FAKE_CURL_RESP='{"errcode":310000,"errmsg":"sign not match"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a DingTalk refusal in a 200 fails" "$?" 1
 FAKE_CURL_RESP='{"errcode":0,"errmsg":"ok"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: DingTalk errcode 0 is sent" "$?" 0
 expect "notify event: Webex gets the facts as text" "$(DEPLOYS_NOTIFY_FORMAT=webex DEPLOYS_NOTIFY_URL=https://webexapis.com/v1/webhooks/incoming/abc notify/notify.sh --event "$tmp/event-by.json" --dry-run | sed -n 2p | jq -r '.text | split("\n")[0]')" "app-web is Live"
+# WeCom, LINE, Mattermost, Zulip.
+expect "notify: WeCom by host" "$(webhook_format 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc')" wecom
+expect "notify: LINE by host" "$(webhook_format 'https://api.line.me/v2/bot/message/push')" line
+expect "notify: Zulip by its Slack-compatible path" "$(webhook_format 'https://chat.example.test/api/v1/external/slack_incoming?api_key=abc')" zulip
+webhook_body wecom "hi" "https://example.test/x" "Open"; expect "post: WeCom text" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"msgtype":"text","text":{"content":"hi\nOpen: https://example.test/x"}}'
+expect "post: WeCom counts bytes" "$(webhook_body wecom "$(printf 'ä%.0s' $(seq 1 1500))"; jq -r '.text.content | utf8bytelength < 2048' <<<"$WEBHOOK_BODY")" true
+webhook_body mattermost "@channel hi me@all.example" "https://example.test/x" "Open"
+expect "post: Mattermost attachment with a link, nobody called" "$(jq -c '[.attachments[0].title_link, (.attachments[0].text | test("@channel"))]' <<<"$WEBHOOK_BODY")" '["https://example.test/x",false]'
+webhook_body zulip "@**all** hi"; expect "post: Zulip text, nobody called" "$(jq -c '[(.text | test("@\\*\\*all")), (.text | endswith(" hi"))]' <<<"$WEBHOOK_BODY")" '[false,true]'
+FAKE_CURL_RESP='{"errcode":93000,"errmsg":"invalid webhook url"}' DEPLOYS_NOTIFY_URL='https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a WeCom refusal in a 200 fails" "$?" 1
+lineid="U$(printf '0%.0s' $(seq 1 32))"
+DEPLOYS_LINE_TO="$lineid" DEPLOYS_NOTIFY_TOKEN='aB+/cd=' DEPLOYS_NOTIFY_URL='https://api.line.me/v2/bot/message/push' notify/notify.sh >/dev/null
+expect "notify: LINE body with the receiver" "$(jq -c '[.to, .messages[0].type]' "$tmp/curl.body")" "[\"$lineid\",\"text\"]"
+expect "notify: the LINE token goes on stdin" "$(sed -n 2p "$tmp/curl.stdin"):$(grep -c 'aB+/cd' "$tmp/curl.args")" 'header = "Authorization: Bearer aB+/cd=":0'
+DEPLOYS_LINE_TO=me DEPLOYS_NOTIFY_TOKEN=x DEPLOYS_NOTIFY_URL='https://api.line.me/v2/bot/message/push' notify/notify.sh >/dev/null 2>&1; expect "notify: LINE without a receiver id is refused" "$?" 1
 # Signal (signal-cli-rest-api) and Bark: guessed, bodies, numbers only at send time, priority as Bark's level.
 expect "notify: Signal by its /v2/send path" "$(webhook_format 'https://signal.example.test/v2/send')" signal
 expect "notify: Bark by host" "$(webhook_format 'https://api.day.app/devkey1')" bark
@@ -796,6 +814,21 @@ expect "plan comment: not a plan is refused" "$(../examples/plan-comment.sh <<<'
 # --- Alfred script filter ---
 # find-cli.sh: one search for every Alfred script (IDEEN-12 E #8): DEPLOYS first, then the app in ~/Applications, then PATH.
 mkdir -p "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources"; printf '#!/bin/bash\n' > "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"; chmod +x "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
+# build-workflow.sh: a zip with a readable info.plist whose every script is in it and every connection leads to an object.
+if command -v zip >/dev/null && command -v python3 >/dev/null; then
+  awf="$(alfred/build-workflow.sh "$tmp/alfred-wf")"
+  expect "alfred workflow: built, plist and connections hold" "$(python3 -I -c '
+import plistlib, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); p = plistlib.loads(z.read("info.plist"))
+ids = {o["uid"] for o in p["objects"]}
+assert all(s in ids and c["destinationuid"] in ids for s, l in p["connections"].items() for c in l), "connection"
+scripts = [o["config"]["script"].split()[0][2:] for o in p["objects"] if "script" in o["config"]]
+assert all(n in z.namelist() for n in scripts + ["find-cli.sh"]), "script"
+keys = sorted(o["config"]["keyword"] for o in p["objects"] if "keyword" in o["config"])
+print(len(scripts), " ".join(keys))' "$awf" 2>&1)" "11 dc dcc dcg dcj dcp dcr dcs dct"
+else
+  skip "alfred workflow: needs zip and python3"
+fi
 expect "alfred find-cli: DEPLOYS wins" "$(DEPLOYS=/x/deploys bash -c '. alfred/find-cli.sh; alfred_cli')" "/x/deploys"
 expect "alfred find-cli: then the app in ~/Applications" "$(DEPLOYS='' HOME="$tmp/afhome" bash -c '. alfred/find-cli.sh; alfred_cli')" "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
 expect "alfred: no script searches on its own" "$(grep -l 'Contents/Resources/deploys' alfred/deploys-*.sh | wc -l | tr -d ' ')" 0
@@ -994,6 +1027,21 @@ expect "alfred error: a log that cannot be read fails" "$(alfred/deploys-error.s
 expect "alfred error: only a project name" "$(alfred/deploys-error.sh 'error a;b' 2>&1; echo "rc=$?")" $'Not a project: error a;b\nrc=1'
 expect "alfred: an ignored or snoozed project (left out of changed) is not called waiting" "$(FAKE_NOTHING=1 alfred/deploys-filter.sh | jq -c '[.items[] | select(.subtitle | startswith("Changes waiting")) | .title]')" '[]'
 expect "alfred: waiting comes from changed, building and failed without GitHub calls" "$(FAKE_MCP_CALLS="$tmp/af.log" alfred/deploys-filter.sh >/dev/null; sort "$tmp/af.log" | tr '\n' ',')" 'changed --json,status --json --no-github,'
+# The contract of the stand-ins: what they answer to `changed` and `status` has only fields and types the real CLI has
+# (docs/schema, which tests/json-schema-tests.sh holds against the real answers). Fields may be missing.
+contract() {  # contract <name> <stand-in>
+  local c sc out words
+  for c in "changed --json" "status --json --no-github"; do
+    case "$c" in status*) sc=status ;; *) sc=projects ;; esac
+    # The command is two or three words.
+    IFS=" " read -r -a words <<<"$c"; "$2" "${words[@]}" > "$tmp/contract.json" 2>/dev/null
+    out="$(python3 -I ../scripts/check-schema.py --named --partial --schema "../docs/schema/$sc.schema.json" "$tmp/contract.json" 2>&1)" \
+      && ok "contract: the stand-in of $1 answers \"$c\" as the CLI does" || fail "contract: the stand-in of $1 answers \"$c\" as the CLI does" "$out"
+  done
+}
+contract "MCP, Alfred and the scripts" "$tmp/bin/deploys"; contract "VS Code" vscode/test/fixtures/deploys; contract "the terminal picker" "$fz/deploys"
+printf '#!/bin/bash\necho '"'"'[{"platform":"vercel","name":"a","madeUp":1}]'"'"'\n' > "$tmp/odd-deploys"; chmod +x "$tmp/odd-deploys"
+contains "contract: a field the CLI does not have is found" "$(contract odd "$tmp/odd-deploys")" "madeUp"
 ap="$(alfred/deploys-plan.sh)"
 expect "alfred plan: the sum first, then every project" "$(jq -c '[.items[].title]' <<<"$ap")" '["2 builds, about $1.20","app-web","api","site"]'
 expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<<"$ap")" "Would not start · vercel"
@@ -1034,6 +1082,11 @@ DEPLOYS_NOTIFY_URL='http://localhost:8080/topic' notify/notify.sh >/dev/null 2>&
 
 fi
 if part hooks; then
+# --- worker/: the webhook receiver, as a Worker and on 127.0.0.1 ---
+if command -v node >/dev/null 2>&1; then
+  while IFS= read -r l; do case "$l" in "ok "*) echo "$l" ;; "FAIL "*) echo "$l"; fails=$((fails+1)) ;; esac; done < <(node tests/worker.test.mjs 2>&1 || echo "FAIL worker.test.mjs: ended with an error")
+else skip "worker: node is not installed"; fi
+
 # --- pre-push ---
 z=0000000000000000000000000000000000000000; s1=1111111111111111111111111111111111111111
 git init -q "$tmp/repo"
@@ -1359,10 +1412,24 @@ fi
 if part rest; then
 # --- one Vercel CLI version everywhere (the action's default is the source) ---
 pin="$(sed -n '/vercel-cli-version:/,/default:/s/^ *default: "\([0-9.]*\)"/\1/p' action/action.yml)"
-for f in docker/Dockerfile ../examples/daily-deploy.yml ../examples/dependency-updates-weekly.yml; do
+for f in docker/Dockerfile ../examples/daily-deploy.yml ../examples/guard-hourly.yml ../examples/plan-pr-comment.yml ../examples/dependency-updates-weekly.yml; do
   others="$(grep -oE '(vercel@|VERCEL_CLI_VERSION[=:] *"?)[0-9]+\.[0-9]+\.[0-9]+' "$f" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -u | tr '\n' ' ')"
   expect "vercel CLI pin in $f is the action's ($pin)" "$others" "$pin "
 done
+# scripts/bump-vercel-cli.sh moves the pin everywhere, in a copy; a newer one is only named with --check.
+bvc="$tmp/bvc"; mkdir -p "$bvc/integrations/tests"; cp -R action docker "$bvc/integrations/"; cp tests/run.sh "$bvc/integrations/tests/"; cp -R ../examples "$bvc/"
+printf 'x 1%s y\n' "$pin" > "$bvc/examples/other.txt"
+bump_vc() { DEPLOYS_REPO_ROOT="$bvc" ../scripts/bump-vercel-cli.sh "$@"; }
+expect "bump-vercel-cli: the pinned one is left alone" "$(bump_vc "$pin")" "The Vercel CLI is pinned to $pin already."
+expect "bump-vercel-cli: --check names a newer one and changes nothing" "$(bump_vc 999.1.2 --check >/dev/null; echo $?):$(grep -rlF 'ARG VERCEL_CLI_VERSION=999.1.2' "$bvc/integrations/docker" | wc -l | tr -d ' ')" "1:0"
+bump_vc 999.1.2 >/dev/null
+expect "bump-vercel-cli: the old version is gone everywhere" "$(grep -rlE "(^|[^0-9.])${pin//./\\.}([^0-9.]|\$)" "$bvc" | sed "s#$bvc/##")" ""
+expect "bump-vercel-cli: a longer number that holds it stays" "$(cat "$bvc/examples/other.txt")" "x 1$pin y"
+contains "bump-vercel-cli: the Dockerfile has the new one" "$(cat "$bvc/integrations/docker/Dockerfile")" "ARG VERCEL_CLI_VERSION=999.1.2"
+mkdir -p "$tmp/bvcbin"
+printf '#!/bin/bash\ncase "$*" in -i*Dockerfile*) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v sed)" > "$tmp/bvcbin/sed"; chmod +x "$tmp/bvcbin/sed"
+expect "bump-vercel-cli: a file that cannot be changed stops it, and the pin in action.yml stays" "$(PATH="$tmp/bvcbin:$PATH" bump_vc 999.1.3 >/dev/null 2>&1; echo $?):$(grep -c '999.1.3' "$bvc/integrations/action/action.yml")" "1:0"
+expect "bump-vercel-cli: a word that is no version is refused" "$(bump_vc '1; ls' >/dev/null 2>&1; echo $?)" 2
 # --- the MCP server's READMEs name the Node version its package.json asks for ---
 node_min="$(jq -r '.engines.node | ltrimstr(">=")' mcp/package.json)"
 contains "mcp README names Node $node_min" "$(cat mcp/README.md)" "Needs Node $node_min or newer"
@@ -1479,6 +1546,8 @@ if command -v ruby >/dev/null; then
   expect "action verify: not asked without verify" "$?" 0
   FAKE_WATCH_API=1 DEPLOYS_WAIT_S=60 RUNNER_TEMP="$tmp/rt" run_step wait.sh
   expect "action wait: a failed build fails the step and is named" "$?:$(grep '^failed-builds=' "$tmp/out")" "1:failed-builds=api"
+  : > "$tmp/out"; rc=0; GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY="$tmp/sum" FAKE_WATCH_API=1 DEPLOYS_WAIT_S=60 RUNNER_TEMP="$tmp/rt" bash --noprofile --norc -eo pipefail "$tmp/wait.sh" >/dev/null 2>&1 || rc=$?
+  expect "action wait: under the runner's bash -e a failed build still writes the states" "$rc:$(grep -c '^states=.*"api":"failed"' "$tmp/out")" "1:1"
   FAKE_WATCH_API=3 DEPLOYS_WAIT_S=60 RUNNER_TEMP="$tmp/rt" run_step wait.sh
   expect "action wait: a platform that cannot be asked is unknown, not failed" "$?:$(grep -c '"api":"unknown"' "$tmp/out")" "0:1"
   mkdir -p "$tmp/rt2"; echo '[{"platform":"vercel","name":"app-web","id":"dpl_1"},{"platform":"render","name":"app-web","id":"dep-9"}]' > "$tmp/rt2/deploys-started.json"
@@ -1612,6 +1681,28 @@ CURL
   rm -f "$tmp/nfrt/deploys-result.json"; NOTIFY_URL='https://ntfy.sh/topic-nf' nf
   expect "action notify: no result, no message, no failure" "$?:$(grep -c '^url = ' "$tmp/nf.log")" "0:0"
   expect "action notify: only after the deploy step ran" "$(step notify if)" "\${{ !cancelled() && inputs.notify-url != '' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure') }}"
+  # github-deployments: one record per started project of a GitHub repo, with the state after wait; never a failed step.
+  step ghdeploy > "$tmp/ghd.sh"; mkdir -p "$tmp/ghdbin"
+  printf '#!/bin/bash\necho "$*" >> "%s/ghd.log"\ncat >> "%s/ghd.log"; echo >> "%s/ghd.log"\n[ -z "${GHD_FAIL:-}" ] || exit 1\ncase "$*" in *statuses*) ;; *) echo 77 ;; esac\n' "$tmp" "$tmp" "$tmp" > "$tmp/ghdbin/gh"; chmod +x "$tmp/ghdbin/gh"
+  ghd() { : > "$tmp/ghd.log"; PATH="$tmp/ghdbin:$PATH" DEPLOYS="$tmp/ghdbin/deploys" RUN_URL=https://github.com/me/ops/actions/runs/1 bash "$tmp/ghd.sh" > "$tmp/ghd.out" 2>&1; echo "$?"; }
+  h40="$(printf 'a%.0s' $(seq 40))"
+  # What the host names for each deploy id. The head moved on after the start: it must not be the one recorded.
+  export GHD_LIST='[{"platform":"vercel","name":"app-web","repo":"me/app","headSha":"'"${h40//a/b}"'","latestId":"dpl_1","latestSha":"'"$h40"'"},{"platform":"render","name":"api","repo":"github.com/me/app","latestId":"dep-1","latestSha":"'"$h40"'"},{"platform":"render","name":"lab","repo":"gitlab.com/grp/lab","latestId":"dep-2","latestSha":"'"$h40"'"},{"platform":"vercel","name":"idle","repo":"me/idle","latestId":"dpl_7","latestSha":"'"$h40"'"}]'
+  printf '#!/bin/bash\n[ "$*" = "list --json" ] || exit 9\ncat <<<"$GHD_LIST"\n' > "$tmp/ghdbin/deploys"; chmod +x "$tmp/ghdbin/deploys"
+  export STARTED='[{"platform":"vercel","name":"app-web","id":"dpl_1","url":"https://app.example.test"},{"platform":"render","name":"api","id":"dep-1","url":null},{"platform":"render","name":"lab","id":"dep-2","url":null}]'
+  expect "action github-deployments: one record per started GitHub project" "$(STATES='{"app-web":"ready","api":"failed"}' ghd):$(grep -c 'repos/me/app/deployments --input' "$tmp/ghd.log"):$(grep -c 'lab\|idle' "$tmp/ghd.log")" "0:2:0"
+  contains "action github-deployments: the commit, and no gate" "$(cat "$tmp/ghd.log")" '{"ref":"'"$h40"'","environment":"Production – app-web","auto_merge":false,"required_contexts":[]'
+  expect "action github-deployments: live is success with its address, failed is failure" "$(grep '^{"state"' "$tmp/ghd.log" | jq -r '[.state, .environment_url // "-"] | join(" ")' | tr '\n' ';')" "success https://app.example.test;failure -;"
+  expect "action github-deployments: without wait it is in progress" "$(ghd):$(grep -c '"state":"in_progress"' "$tmp/ghd.log")" "0:2"
+  expect "action github-deployments: a refused write warns, does not fail" "$(GHD_FAIL=1 ghd):$(grep -c '^::warning::github-deployments: no deployment written' "$tmp/ghd.out")" "0:2"
+  expect "action github-deployments: a newer deploy than ours gets no record, and it is said" "$(GHD_LIST="${GHD_LIST/dpl_1/dpl_2}" ghd):$(grep -c 'repos/me/app/deployments --input' "$tmp/ghd.log"):$(grep -c '2 started project(s) without a record' "$tmp/ghd.out")" "0:1:1"
+  expect "action github-deployments: a deploy whose commit the host does not name gets no record, and it is said" "$(GHD_LIST="$(jq -c 'map(if .latestId == "dpl_1" then .latestSha = null else . end)' <<<"$GHD_LIST")" ghd):$(grep -c 'repos/me/app/deployments --input' "$tmp/ghd.log"):$(grep -c '2 started project(s) without a record' "$tmp/ghd.out")" "0:1:1"
+  expect "action github-deployments: a list that cannot be read writes nothing" "$(GHD_LIST='no' ghd):$(grep -c . "$tmp/ghd.log")" "0:0"
+  unset GHD_LIST STARTED
+  contains "action github-deployments: only when asked and something started" "$(step ghdeploy if)" "inputs.github-deployments == 'true' && steps.deploy.outputs.started != ''"
+  # The vercel CLI: only npm's packed downloads are cached, and no package runs code while it is installed.
+  expect "action setup: the cache holds downloads, not a program" "$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["runs"]["steps"].map { |s| (s["with"] || {})["path"] }.compact' action/action.yml)" '${{ runner.temp }}/vercel-npm-cache/_cacache'
+  contains "action setup: npm install runs no scripts" "$(cat "$tmp/setup.sh")" '--ignore-scripts'
   setup() { : > "$tmp/out"; : > "$tmp/genv"; env GITHUB_ENV="$tmp/genv" GITHUB_PATH="$tmp/gpath" RUNNER_TEMP="$tmp/rt" ACTION_PATH="$here/action" \
       VERCEL_TOKEN="${VT:-}" VERCEL_TEAM="${TEAM:-}" REPOS_JSON="${RJ:-}" CLI_VERSION="${CV:-65.12.1}" WAIT="${WT:-}" PATH="$PATH" bash "$tmp/setup.sh" >/dev/null 2>&1; echo $?; }
   mkdir -p "$tmp/rt"
@@ -1814,16 +1905,32 @@ if part mcp; then
 # --- the MCP server (needs node and `npm ci` in mcp/) ---
 if command -v node >/dev/null && [ -d mcp/node_modules/@modelcontextprotocol/sdk ]; then
   DEPLOYS_BIN="$tmp/bin/deploys" FAKE_MCP_CALLS="$tmp/mcp-calls.log" node tests/mcp.test.mjs || fails=$((fails+1))
+  # The bundle the Mac app ships (mcp/bundle.mjs) passes the same tests.
+  if [ -d mcp/node_modules/esbuild ]; then
+    expect "mcp bundle: built" "$(node mcp/bundle.mjs "$tmp/mcp-bundle" >/dev/null 2>&1 && ls -A "$tmp/mcp-bundle" | sort | tr '\n' ' ')" ".bundled THIRD-PARTY-NOTICES.txt package.json server.mjs "
+    : > "$tmp/mcp-calls.log"
+    MCP_SERVER="$tmp/mcp-bundle/server.mjs" DEPLOYS_BIN="$tmp/bin/deploys" FAKE_MCP_CALLS="$tmp/mcp-calls.log" node tests/mcp.test.mjs > "$tmp/mcp-bundle.log" 2>&1 \
+      && ok "mcp bundle: the server tests pass on the one file" || { grep -m5 FAIL "$tmp/mcp-bundle.log"; fail "mcp bundle: the server tests pass on the one file" "$(tail -n 3 "$tmp/mcp-bundle.log")"; }
+  fi
   # 20.7: a length no other test sleeps, so only this test's child can match.
   [ -n "$(stray_sleep 20.7)" ] && fail "mcp: a timed-out CLI is stopped with its children" "still running" || ok "mcp: a timed-out CLI is stopped with its children"
 else
   skip "mcp: needs node and (cd integrations/mcp && npm ci)"
 fi
+# The npm package (deploys-mcp): publishable, and every file server.mjs imports from this folder is in it.
+expect "mcp package: publishable, with its bin and what it imports" "$(jq -r '[(.private // false), .bin["deploys-mcp"], .publishConfig.access] | join(" ")' mcp/package.json)" "false server.mjs public"
+missing=""
+for f in $( { echo server.mjs; grep -ho 'from "\./[^"]*"\|import("\./[^"]*")' mcp/server.mjs mcp/http.mjs | grep -o '\./[^"]*' | sed 's|^\./||'; } | sort -u); do
+  jq -e --arg f "$f" '.files | index($f)' mcp/package.json >/dev/null || missing="$missing $f"
+done
+expect "mcp package: nothing it needs is left out" "$missing" ""
+expect "mcp package: the licence is the repository's" "$(cmp -s mcp/LICENSE ../LICENSE && echo same)" "same"
 
 fi
 if part digest; then
 # --- the Backstage card: the pure part (needs node) ---
 if command -v node >/dev/null; then
+  node tests/protection-rule.test.mjs > "$tmp/protection-rule.log" 2>&1 && ok "protection rule: signature, input, decisions, comments only without --yes" || { cat "$tmp/protection-rule.log"; fail "protection rule" "node tests/protection-rule.test.mjs failed"; }
   node backstage/status.test.mjs >/dev/null && ok "backstage: card summary (waiting, last live, risk)" || fail "backstage: card summary" "node backstage/status.test.mjs failed"
 else
   skip "backstage: needs node"

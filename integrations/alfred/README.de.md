@@ -53,6 +53,15 @@ Schlüsselwort und einer Aktion **Open URL** mit `{query}` für ↵ (die Einträ
 
 ## Einrichten
 
+Baue den ganzen Workflow und öffne ihn per Doppelklick (alle acht Stichwörter, `dc`, `dcp`, `dcr`, `dcc`, `dct`,
+`dcj`, `dcg`, `dcs`, mit den Aktionen für ⌘, ⌥ und ⌃):
+
+```bash
+integrations/alfred/build-workflow.sh     # schreibt build/alfred/DeployCenter.alfredworkflow
+```
+
+Oder baue ihn von Hand:
+
 1. Alfred Preferences → Workflows → **+** → Blank Workflow, Name „Deploy Center“.
 2. Füge **Inputs → Script Filter** hinzu: Schlüsselwort `dc`, Language `/bin/bash`, „with input as argv“, und als Skript
    `"/path/to/deploy-center/integrations/alfred/deploys-filter.sh" "$1"`.

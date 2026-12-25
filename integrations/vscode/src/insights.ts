@@ -307,7 +307,7 @@ export function timelineFor(entries: TimelineEntry[], shown: { name: string; pla
 }
 
 /** The project an entry is about: the only one of that name, or the one on the entry's platform. */
-export function projectOf<P extends { name: string; platform: string }>(e: TimelineEntry, list: P[], label: (id: string) => string): P | undefined {
+export function projectOf<P extends { name: string; platform: string }>(e: { name: string; platform: string }, list: P[], label: (id: string) => string): P | undefined {
   const named = list.filter((p) => p.name === e.name);
   return named.length === 1 ? named[0] : named.find((p) => e.platform !== "" && samePlatform(e.platform, p.platform, label(p.platform)));
 }
