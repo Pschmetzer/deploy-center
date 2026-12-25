@@ -697,6 +697,9 @@ do {
     check(zip(S.allCases, S.allCases.dropFirst()).allSatisfy { AdaptiveLayout.summary($0) <= AdaptiveLayout.summary($1) },
           "layout: a larger text never gets the tighter summary")
     check(S.allCases.count == 12 && S.allCases.first == .xSmall && S.allCases.last == .accessibility5, "layout: twelve sizes, in order")
+    check(AdaptiveLayout.allColumns(width: 1194, scale: .large) && !AdaptiveLayout.allColumns(width: 834, scale: .large)
+          && !AdaptiveLayout.allColumns(width: 0, scale: .large), "layout: all three columns from 1100 pt, two below and before the width is known")
+    check(!AdaptiveLayout.allColumns(width: 1366, scale: .accessibility1), "layout: an accessibility size never starts with three columns")
     check(AdaptiveLayout.timeBesideName(.xxxLarge) && !AdaptiveLayout.timeBesideName(.accessibility1), "layout: the time goes under the name from the first accessibility size")
     check(AdaptiveLayout.titleLines(.large) == 1 && AdaptiveLayout.titleLines(.xxxLarge) == 2 && AdaptiveLayout.titleLines(.accessibility3) == nil,
           "layout: titles get more lines as the text grows, none cut at accessibility sizes")

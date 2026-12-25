@@ -1,0 +1,6 @@
+- iPhone: while the linked Mac says it is in observer mode (its word counts for a day), the iPhone refuses deploys, rollbacks and cancels.
+- iPad: a wide window (from 1100 points) now starts with groups, list and project side by side, until you choose the columns yourself.
+- iPad: the group sidebar redraws much faster with many projects and repositories.
+- iPhone: Spotlight finds a project by its client label too; the label of a client that asks for Face ID is left out.
+- iPhone: a new page Settings, Who am I where, shows login, team and role for each key, to share with an admin.
+- iPhone, company phones: when your IT lists exactly one Vercel team, you only type your key.
