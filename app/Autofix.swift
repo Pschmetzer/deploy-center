@@ -6,7 +6,6 @@ import SwiftUI
 import AppKit
 
 struct AutofixSettings: View {
-    @StateObject private var job = SectionJob()
     @State private var showAllFires = false
     /// The rows read the same status: after a run here they are brought up to date at once.
     @ObservedObject var store: Store
@@ -20,6 +19,8 @@ struct AutofixSettings: View {
     @State private var readError: String?
     @State private var routineId = ""
     @State private var token = ""
+    @StateObject private var job = ScriptJob()
+    private var busy: Bool { job.busy }
 
     private var ready: Bool { status?.ready == true }
 
@@ -50,8 +51,8 @@ struct AutofixSettings: View {
             HStack {
                 TextField(L("Routine ID", "Routinen-ID"), text: $routineId, prompt: Text("trig_…"))
                 Button(L("Save", "Speichern")) { Task { await saveRoutine() } }
-                    .disabled(!Self.looksLikeRoutine(routineId) || job.busy)
-                    .help(job.busy ? L("Wait for the running step.", "Auf den laufenden Schritt warten.")
+                    .disabled(!Self.looksLikeRoutine(routineId) || busy)
+                    .help(busy ? L("Wait for the running step.", "Auf den laufenden Schritt warten.")
                                : L("A routine ID starts with trig_ and has no spaces.", "Eine Routinen-ID beginnt mit trig_ und hat keine Leerzeichen."))
                 check(status?.routine != nil)
             }
@@ -61,8 +62,8 @@ struct AutofixSettings: View {
             HStack {
                 SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
                 Button(L("Save", "Speichern")) { Task { await saveToken() } }
-                    .disabled(!Self.looksLikeToken(token) || job.busy)
-                    .help(job.busy ? L("Wait for the running step.", "Auf den laufenden Schritt warten.")
+                    .disabled(!Self.looksLikeToken(token) || busy)
+                    .help(busy ? L("Wait for the running step.", "Auf den laufenden Schritt warten.")
                                : L("An API token starts with sk-ant- and has no spaces.", "Ein API-Token beginnt mit sk-ant- und hat keine Leerzeichen."))
                 check(status?.token == true)
             }
@@ -80,9 +81,9 @@ struct AutofixSettings: View {
                     let m = status?.everyMinutes ?? 10   // the interval picked below, not always 10
                     if on, !(await OwnerCheck.confirm(L("send build logs to your Claude routine every \(m) minutes", "Build-Logs alle \(m) Minuten an deine Claude-Routine senden"))) { return }
                     await run(["autofix", "schedule", on ? "on" : "off"]) } }))
-                .disabled(!ready || job.busy)
+                .disabled(!ready || busy)
             if let s = status, s.scheduled, !s.pathMissing.isEmpty {
-                PathMissingLine(missing: s.pathMissing, busy: job.busy) { Task { await run(["autofix", "schedule", "on"]) } }
+                PathMissingLine(missing: s.pathMissing, busy: busy) { Task { await run(["autofix", "schedule", "on"]) } }
             }
             // How often, and the caps per 24 h: `deploys autofix schedule on <interval>` and `deploys autofix limits`.
             Picker(L("Check every", "Prüfen alle"), selection: Binding(
@@ -92,25 +93,25 @@ struct AutofixSettings: View {
                     Text(m % 60 == 0 ? L("\(m / 60) h", "\(m / 60) Std.") : L("\(m) minutes", "\(m) Minuten")).tag(m)
                 }
             }
-            .disabled(job.busy || status?.scheduled != true)
+            .disabled(busy || status?.scheduled != true)
             .help(L("Switch the check on first; the interval is kept in autofix-schedule.json.",
                     "Zuerst die Prüfung einschalten; das Intervall steht in autofix-schedule.json."))
             CapRow(title: L("Hand-overs per project and 24 h", "Übergaben pro Projekt und 24 h"), value: status?.limits?.perProject,
-                   fromEnv: status?.limits?.perProjectFromEnv == true, busy: job.busy) { n in
+                   fromEnv: status?.limits?.perProjectFromEnv == true, busy: busy) { n in
                 Task { await run(["autofix", "limits", "perProject", String(n)]) }
             }
             CapRow(title: L("Hand-overs per account and 24 h", "Übergaben pro Konto und 24 h"), value: status?.limits?.perDay,
-                   fromEnv: status?.limits?.perDayFromEnv == true, busy: job.busy) { n in
+                   fromEnv: status?.limits?.perDayFromEnv == true, busy: busy) { n in
                 Task { await run(["autofix", "limits", "perDay", String(n)]) }
             }
 
             HStack {
                 Button(L("Test (sends nothing)", "Testen (sendet nichts)")) { Task { await run(["autofix", "--dry-run"], show: true) } }
-                    .disabled(job.busy)
+                    .disabled(busy)
                 // One hand-over at a time: a row's "Fix with Claude" holds the script's lock too.
                 Button(L("Run now", "Jetzt ausführen")) { confirmRun = true }
-                    .disabled(!ready || job.busy || !store.autofixRunning.isEmpty)
-                if job.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                    .disabled(!ready || busy || !store.autofixRunning.isEmpty)
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the autofix status: ", "Autofix-Status nicht lesbar: ") + Demo.scrub(readError, items: items))
@@ -158,7 +159,7 @@ struct AutofixSettings: View {
         .task {
             // While the settings are open: hand-overs that happen in the background show up without closing and opening again.
             while !Task.isCancelled {
-                if !job.busy { await reload() }
+                if !busy { await reload() }
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
             }
         }
@@ -229,14 +230,14 @@ struct AutofixSettings: View {
         let text: String
         do {
             guard let t = String(data: try await Tool.run(["autofix", "prompt"], timeout: 10), encoding: .utf8), !t.isEmpty else {
-                job.message = L("The prompt came back empty.", "Der Prompt kam leer zurück."); job.failed = true; return
+                job.say(L("The prompt came back empty.", "Der Prompt kam leer zurück."), failed: true); return
             }
             text = t
         } catch {
-            job.message = L("Could not copy the prompt: ", "Prompt ließ sich nicht kopieren: ") + error.localizedDescription; job.failed = true; return
+            job.say(L("Could not copy the prompt: ", "Prompt ließ sich nicht kopieren: ") + error.localizedDescription, failed: true); return
         }
         Pasteboard.copy(text)
-        job.message = L("Prompt copied. Paste it into the new routine.", "Prompt kopiert. Füge ihn in die neue Routine ein."); job.failed = false
+        job.say(L("Prompt copied. Paste it into the new routine.", "Prompt kopiert. Füge ihn in die neue Routine ein."))
     }
 
     private func saveRoutine() async { await run(["autofix", "routine", routineId.trimmingCharacters(in: .whitespaces)]) }
@@ -250,22 +251,26 @@ struct AutofixSettings: View {
     }
 
     private func saveToken() async {
-        job.busy = true; defer { job.busy = false }
-        do {
+        await job.run {
             _ = try await Tool.run(["autofix", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
-            token = ""; job.message = L("Token saved in the keychain.", "Token im Schlüsselbund gespeichert."); job.failed = false
-        } catch { job.message = LogTools.maskSecrets(error.localizedDescription); job.failed = true }
-        await reload()
+            token = ""
+            return L("Token saved in the keychain.", "Token im Schlüsselbund gespeichert.")
+        } then: {
+            await reload()
+        }
     }
 
-    /// A script call; its output is shown under the buttons, with `show` also when there is none.
+    /// A script call; with `show` its output is shown under the buttons.
     private func run(_ args: [String], show: Bool = false) async {
         // A real hand-over takes the script's lock: the rows wait for it (Store.autofixBusy).
         let handsOver = args == ["autofix"]
         if handsOver { store.autofixRunning.insert(Store.autofixAllKey) }
         defer { if handsOver { store.autofixRunning.remove(Store.autofixAllKey) } }
-        // A platform error may carry a token: masked before it is shown (IDEEN-11 213).
-        await job.run(args, timeout: 300, show: true, empty: show ? L("Nothing to do: no failed build.", "Nichts zu tun: kein fehlgeschlagener Build.") : nil) {
+        await job.run {
+            // A platform error may carry a token: masked before it is shown (IDEEN-11 213).
+            let out = try await ScriptJob.output(args, timeout: 300)
+            return show ? (out.isEmpty ? L("Nothing to do: no failed build.", "Nichts zu tun: kein fehlgeschlagener Build.") : out) : (out.isEmpty ? nil : out)
+        } then: {
             await reload()
             // The rows show the new hand-over now, not at the next refresh (a dry run changes nothing).
             if !args.contains("--dry-run") { await store.loadAgentStatus() }

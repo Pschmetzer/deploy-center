@@ -47,7 +47,6 @@ struct TeamConfig: Decodable {
 }
 
 struct TeamSettings: View {
-    @StateObject private var job = SectionJob()
     @ObservedObject var store: Store
     /// Read so the output redraws at once when demo mode is switched (⇧⌘D).
     @AppStorage("demoMode") private var demoMode = false
@@ -55,6 +54,8 @@ struct TeamSettings: View {
     /// The repos added here (`deploys team list`): these can be removed again.
     @State private var added: [String] = []
     @State private var repo = ""
+    @StateObject private var job = ScriptJob()
+    private var busy: Bool { job.busy }
     @State private var readError = false
     @State private var removing: String?
     @State private var readAt: Date?
@@ -75,7 +76,7 @@ struct TeamSettings: View {
                     if !on, !(await OwnerCheck.confirm(L("leave observer mode", "den Beobachter-Modus verlassen"))) { return }
                     await run(["readonly", on ? "on" : "off"])
                 } }))
-                .disabled(job.busy || forcedElsewhere || config == nil)
+                .disabled(busy || forcedElsewhere || config == nil)
             if forcedElsewhere, let from = config?.readonly.from {
                 Text(L("Set by \(from).", "Gesetzt durch \(from).")).font(.caption).foregroundStyle(.secondary)
             }
@@ -133,12 +134,12 @@ struct TeamSettings: View {
                     .onSubmit { if canAdd { add() } }
                 Button(L("Add", "Hinzufügen")) { add() }
                     .disabled(!canAdd)
-                Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(job.busy)
-                if job.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(busy)
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readAt { Text(L("Read at \(uiTime(readAt))", "Gelesen um \(uiTime(readAt))")).font(.caption).foregroundStyle(.secondary) }
-            if let message = job.message {
-                if job.failed { ErrorText(Demo.scrub(message, items: allItems)) }
+            if let message {
+                if failed { ErrorText(Demo.scrub(message, items: allItems)) }
                 else { Text(Demo.scrub(message, items: allItems)).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
             }
         } header: {
@@ -147,7 +148,7 @@ struct TeamSettings: View {
         .task { await reload() }
         // A file changed in Terminal or on GitHub shows when the app is looked at again.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            if !job.busy { Task { await reload() } }
+            if !busy { Task { await reload() } }
         }
         .confirmationDialog(L("Remove this repo from the team list?", "Dieses Repo aus der Team-Liste entfernen?"),
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -176,11 +177,11 @@ struct TeamSettings: View {
     }
 
     private var allItems: [Item] { store.allItems }
-    private var canAdd: Bool { Self.ownerRepo(repo) != nil && !job.busy }
+    private var canAdd: Bool { Self.ownerRepo(repo) != nil && !busy }
 
     private func removeButton(_ r: String) -> some View {
         Button { removing = r } label: { Image(systemName: "minus.circle") }
-            .buttonStyle(.borderless).disabled(job.busy)
+            .buttonStyle(.borderless).disabled(busy)
             .help(L("Remove from the list; the repo itself is not changed", "Aus der Liste entfernen; das Repo selbst bleibt unverändert"))
             .accessibilityLabel(L("Remove \(Demo.mask(r))", "\(Demo.mask(r)) entfernen"))
     }
@@ -220,21 +221,28 @@ struct TeamSettings: View {
             config = try await Tool.json(["config", "--json"], as: TeamConfig.self, timeout: 60)
             readAt = Date()
             // A read error of earlier stays on screen otherwise (IDEEN-11 180).
-            if readError { job.message = nil; job.failed = false; readError = false }
+            if readError { job.say(nil); readError = false }
         } catch {
-            if job.message == nil { job.message = L("Could not read the team config: ", "Team-Konfiguration nicht lesbar: ") + error.localizedDescription; job.failed = true; readError = true }
+            if job.message == nil { job.say(L("Could not read the team config: ", "Team-Konfiguration nicht lesbar: ") + error.localizedDescription, failed: true); readError = true }
         }
         if let list = try? await Tool.json(["team", "list", "--json"], as: [String].self, timeout: 30) { added = list }
         if let c = config { store.teamObserver = c.readonly.value; store.teamApprovals = Dictionary(c.guarded.map { ($0.name, $0.approvals) }, uniquingKeysWith: { a, _ in a }) }
     }
 
     private func run(_ args: [String], show: Bool = false) async {
-        await job.run(args, timeout: 60, show: show) {
-            await reload()
-            // `reload` took the observer flag from `config --json`. The doctor (it starts jq, vercel, gh …) is only
-            // read again when its own flag no longer agrees, as `Store.observer` counts either one.
-            if readError || (store.doctor != nil && store.doctor?.readonly != config?.readonly.value),
-               let d = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { store.doctor = d }
+        await job.run {
+            let out = try await ScriptJob.output(args, timeout: 60)
+            return show && !out.isEmpty ? out : nil
+        } then: {
+            await afterRun()
         }
+    }
+
+    private func afterRun() async {
+        await reload()
+        // `reload` took the observer flag from `config --json`. The doctor (it starts jq, vercel, gh …) is only
+        // read again when its own flag no longer agrees, as `Store.observer` counts either one.
+        if readError || (store.doctor != nil && store.doctor?.readonly != config?.readonly.value),
+           let d = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { store.doctor = d }
     }
 }

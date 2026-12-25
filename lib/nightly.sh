@@ -71,11 +71,17 @@ ng_repos() {
 ng_longest_first() {
   { echo "$st"; jq -R .; } | jq -rs --arg f "$1" '.[0] as $s | .[1:] | map(select(. != "")) | sort_by(split("\t")[0] as $r | $s.repos[$r][$f] // 0) | .[]'
 }
-# ng_prints <check file>: the findings with their fingerprints. No line numbers in them: lines move.
+# ng_prints <check file>: the findings by fingerprint (FI_JQ in lib/x-findings.sh): {fp, keys, items}. No line numbers or
+# messages in it: they change. keys: what has to be known for the finding to be old news. For a package that is each
+# advisory too (adv|...), so a new advisory for a version that was vulnerable before is still news.
+NG_JQ='def osv_keys: fp_osv as $f | [$f] + [(.ids // [])[] | "adv" + $f[3:] + "|\(.)"];
+  def urgent: (.severity // "") | IN("ERROR", "CRITICAL", "HIGH");
+  def known($s): all(.keys[]; . as $k | $s | has($k));
+  def set: map({key: ., value: true}) | from_entries;'
 ng_prints() {
-  jq -c '{osv:[.osv.items[]? | {fp:"osv|\(.file)|\(.package)|\(.version)|\(.ids | join(","))", item:.}],
-          code:[.semgrep.items[]? | select((.severity // "") | IN("ERROR", "CRITICAL", "HIGH")) | {fp:"sg|\(.rule)|\(.file)|\(.message)", item:.}],
-          leaks:([(.gitleaks.items[]?, .semgrep.secrets[]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"] | unique), lint:(.semgrep.lint // []), sg:(.semgrep.status | IN("error", "missing") | not)}' "$1"
+  jq -c "$FI_JQ$NG_JQ"'{osv:([.osv.items[]? | {fp: fp_osv, keys: osv_keys, item: .}] | group_by(.fp) | map({fp: .[0].fp, keys: (map(.keys) | add | unique), items: map(.item)})),
+          code:([.semgrep.items[]? | select(urgent) | {fp: fp_sg, item: .}] | group_by(.fp) | map({fp: .[0].fp, keys: [.[0].fp], items: map(.item)})),
+          leaks:([(.gitleaks.items[]?, .semgrep.secrets[]?) | fp_lk + "|\(.commit // "")"] | unique), lint:(.semgrep.lint // []), sg:(.semgrep.status | IN("error", "missing") | not)}' "$1"
 }
 # ck_save <id> <owner/repo> <branch> <sha> <osv> <gitleaks> <semgrep>: the results of a check into checks/<id>.json. The
 # lists can be long (every hit, not the first 100), so they go through files, never as an argument. A secret both tools
@@ -91,9 +97,23 @@ ck_save() {
 # ng_beyond <check file>: the fingerprints past the first 100 of each list. Checks used to keep only those 100, so on a
 # repo with a baseline from then the rest is old news, not new findings.
 ng_beyond() {
-  jq -c '{seen:([.osv.items[100:][]? | "osv|\(.file)|\(.package)|\(.version)|\(.ids | join(","))"]
-      + [.semgrep.items[100:][]? | select((.severity // "") | IN("ERROR", "CRITICAL", "HIGH")) | "sg|\(.rule)|\(.file)|\(.message)"]),
-    leaks:[(.gitleaks.items[100:][]?, .semgrep.secrets[100:][]?) | "lk|\(.rule)|\(.file)|\(.commit // "")"]}' "$1"
+  jq -c "$FI_JQ$NG_JQ"'{seen:([.osv.items[100:][]? | osv_keys[]] + [.semgrep.items[100:][]? | select(urgent) | fp_sg]),
+    leaks:[(.gitleaks.items[100:][]?, .semgrep.secrets[100:][]?) | fp_lk + "|\(.commit // "")"]}' "$1"
+}
+# ng_migrate_fp <repo> <check file>: the state (stdin) with the repo's fingerprints of before in today's form, so the first
+# run after the change reports nothing twice. sg|rule|file|message loses the message; osv|file|package|version|ids gets the
+# ecosystem from the check. Five ids were the most that was kept: then the ones there today count as known. A package the
+# check does not name (gone, or OSV failed) stays as it is and is tried again. Changes nothing the second time.
+ng_migrate_fp() {
+  jq -c --arg r "$1" --slurpfile c "$2" "$FI_JQ$NG_JQ"'
+    ([$c[0].osv.items[]? | {key: "osv|\(.file)|\(.package)|\(.version)", value: .}] | group_by(.key) | map({key: .[0].key, value: map(.value)}) | from_entries) as $osv
+    | ([$c[0].semgrep.items[]? | fp_sg] | set) as $sg
+    | def one: . as $s | split("|") as $p
+        | if startswith("sg|") and ($sg[$s] | not) then ($p[0:3] | join("|"))
+          elif startswith("osv|") and $osv[$p[:-1] | join("|")] != null then ($p[-1] | split(",") | map(select(. != ""))) as $ids
+            | $osv[$p[:-1] | join("|")][] | (fp_osv as $f | $f, ($ids[] | "adv" + $f[3:] + "|\(.)")), (if ($ids | length) >= 5 then osv_keys[] else empty end)
+          else . end;
+      if .repos[$r] == null then . else .repos[$r] |= (reduce ("seen", "reported", "tried") as $k (.; if (.[$k] | type) == "array" then .[$k] = ([.[$k][] | one] | unique) else . end)) end'
 }
 # ng_checkpoint: saves the run's state so far. Uses the caller's st, total, tleak and tpr.
 ng_checkpoint() {
@@ -105,7 +125,7 @@ ng_checkpoint() {
 ng_check() {
   local id now; now="$(date +%s)"; id="check-$(sc_slug "$1")-$now"
   [ "$(sc_state | jq --arg r "$1" '[(.checks // [])[] | select(.repo == $r and .status == "running")] | length')" = 0 ] || { echo "a check of it is running already"; return 1; }
-  sc_edit '.checks = ([{id:$i, repo:$r, base:$b, at:$t, status:"running", source:"nightly"}] + (.checks // []))[0:100]' --arg i "$id" --arg r "$1" --arg b "$2" --argjson t "$now"
+  sc_edit '.checks = ([{id:$i, repo:$r, base:$b, at:$t, status:"running", source:"nightly"}] + (.checks // []))' --arg i "$id" --arg r "$1" --arg b "$2" --argjson t "$now"; sc_trim
   ( af_notify() { :; }; check_run "$id" "$1" "$2" ) >/dev/null 2>&1 || true
   if [ "$(sc_state | jq -r --arg i "$id" '[(.checks // [])[] | select(.id == $i) | .status][0] // ""')" != "done" ] || [ ! -s "$SCAN_DIR/checks/$id.json" ]; then
     sc_state | jq -r --arg i "$id" '[(.checks // [])[] | select(.id == $i) | .error // empty][0] // "it did not finish" | gsub("[\n\r]"; " ") | .[0:200]'
@@ -231,11 +251,12 @@ nightly_run() {
     base="$(echo "$st" | jq -r --arg r "$repo" 'if (.repos[$r].seen // null) == null then "yes" else "no" end')"
     if [ "$base" = yes ]; then
       st="$(echo "$st" | jq --arg r "$repo" --arg b "$br" --argjson t "$now" --arg c "$cid" --argjson p "$prints" \
-        '.repos[$r] = (.repos[$r] // {}) + {at:$t, branch:$b, checkId:$c, seen:([$p.osv[].fp, $p.code[].fp] | unique), reported:([$p.osv[].fp, $p.code[].fp] | unique), leaks:$p.leaks,
+        '.repos[$r] = (.repos[$r] // {}) + {at:$t, branch:$b, checkId:$c, seen:([$p.osv[].keys[], $p.code[].fp] | unique), reported:([$p.osv[].keys[], $p.code[].fp] | unique), leaks:$p.leaks,
           allItems:true, lint:$p.lint, sgOk:$p.sg, newFindings:0, newLeaks:0, scanId:null, code:"baseline", note:null, known:(($p.osv | length) + ($p.code | length)), knownLeaks:($p.leaks | length)}')"
       echo "nightly: $repo: baseline ($(echo "$prints" | jq '(.osv | length) + (.code | length)') finding(s) known)"
       ng_checkpoint; continue
     fi
+    st="$(echo "$st" | ng_migrate_fp "$repo" "$SCAN_DIR/checks/$cid.json")"
     if [ "$(echo "$st" | jq -r --arg r "$repo" '.repos[$r].allItems // false')" != true ]; then
       st="$({ echo "$st"; ng_beyond "$SCAN_DIR/checks/$cid.json"; } | jq -sc --arg r "$repo" '.[1] as $b | .[0] | .repos[$r] |= (.allItems = true
         | .reported = (((.reported // .seen) + $b.seen) | unique) | .seen = ((.seen + $b.seen) | unique) | .leaks = (((.leaks // []) + $b.leaks) | unique))')"
@@ -250,8 +271,8 @@ nightly_run() {
     seen="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].seen // []')"
     rep="$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].reported // .repos[$r].seen // []')"
     # newfix: not yet given to Claude (or reported, with fix off). fresh: not yet in a notification.
-    newfix="$(echo "$prints" | jq -c --argjson s "$seen" '[(.osv[], .code[]) | select(.fp as $f | $s | index($f) | not)]')"
-    fresh="$(echo "$newfix" | jq -c --argjson s "$rep" '[.[] | select(.fp as $f | $s | index($f) | not)]')"
+    newfix="$(echo "$prints" | jq -c --argjson s "$seen" "$NG_JQ"'($s | set) as $k | [(.osv[], .code[]) | select(known($k) | not)]')"
+    fresh="$(echo "$newfix" | jq -c --argjson s "$rep" "$NG_JQ"'($s | set) as $k | [.[] | select(known($k) | not)]')"
     newleaks="$(echo "$prints" | jq -c --argjson s "$(echo "$st" | jq -c --arg r "$repo" '.repos[$r].leaks // []')" '[.leaks[] | select(. as $f | $s | index($f) | not)]')"
     nfix="$(echo "$newfix" | jq length)"; nnew="$(echo "$fresh" | jq length)"; nleak="$(echo "$newleaks" | jq length)"
     total=$((total + nnew)); tleak=$((tleak + nleak))
@@ -266,7 +287,7 @@ nightly_run() {
       if [ "$scans" -ge "$NIGHTLY_MAX_SCANS" ]; then code="limit"
       else
         # Claude gets the new findings only: a file of the same shape as a check, for --findings.
-        jq -n --arg r "$repo" --argjson n "$give" '{repo:$r, osv:{items:[$n[] | select(.fp | startswith("osv|")) | .item]}, semgrep:{items:[$n[] | select(.fp | startswith("sg|")) | .item]}}' \
+        jq -n --arg r "$repo" --argjson n "$give" '{repo:$r, osv:{items:[$n[] | select(.fp | startswith("osv|")) | .items[]]}, semgrep:{items:[$n[] | select(.fp | startswith("sg|")) | .items[]]}}' \
           > "$SCAN_DIR/checks/$cid-new.json"
         if sid="$(ng_scan "$repo" "$br" "$cid-new")"; then
           scans=$((scans + 1))
@@ -281,8 +302,8 @@ nightly_run() {
     fi
     # Seen: everything a scan ran on, or everything when Claude does not fix. A refused scan, or
     # one over the limit, keeps its findings for the next night (but they are notified only once).
-    if [ -z "$code" ]; then seen="$(echo "$seen" "$newfix" | jq -sc '(.[0] + [.[1][].fp]) | unique')"; fi
-    rep="$(echo "$rep" "$newfix" | jq -sc '(.[0] + [.[1][].fp]) | unique')"
+    if [ -z "$code" ]; then seen="$(echo "$seen" "$newfix" | jq -sc '(.[0] + [.[1][].keys[]]) | unique')"; fi
+    rep="$(echo "$rep" "$newfix" | jq -sc '(.[0] + [.[1][].keys[]]) | unique')"
     st="$(echo "$st" | jq --arg r "$repo" --arg b "$br" --argjson t "$now" --arg c "$cid" --argjson s "$seen" --argjson rp "$rep" --argjson nl "$newleaks" \
       --argjson nf "$nfix" --arg sid "$sid" --arg why "$reason" --arg code "$code" \
       '.repos[$r] = (.repos[$r] // {}) + {fixFails:(if $why == "the scan failed; tried again next night" then 1 elif $sid == "" then (.repos[$r].fixFails // 0) else 0 end)}
@@ -303,7 +324,7 @@ nightly_run() {
   local notified=0; { [ "$total" -gt 0 ] || [ "$tleak" -gt 0 ] || [ "$failing" != "$was" ]; } && notified=1
   ng_history_add "$st" "$started" "$summary" "$notified" "$ran"
   # Old check files go after 30 days (the nightly run makes one per repo and night).
-  find "$SCAN_DIR/checks" -name '*.json' -mtime +30 -delete 2>/dev/null || true
+  fi_prune_checks || true
   echo "$summary"
   if [ "$notified" = 1 ]; then
     af_notify "$summary$([ "$tleak" = 0 ] || echo " A leaked key must be rotated.")" >/dev/null

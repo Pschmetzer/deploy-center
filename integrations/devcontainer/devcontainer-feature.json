@@ -1,0 +1,22 @@
+{
+  "id": "deploys",
+  "version": "1.0.0",
+  "name": "deploys (Deploy Center CLI)",
+  "description": "Installs the deploys command line tool: what is merged but not live, on Vercel, Render, Netlify and other hosts.",
+  "documentationURL": "https://deploycenter.app/docs/integrations/devcontainer/",
+  "licenseURL": "https://github.com/Pschmetzer/deploy-center/blob/main/LICENSE",
+  "options": {
+    "version": {
+      "type": "string",
+      "proposals": ["latest"],
+      "default": "latest",
+      "description": "A release of the CLI, for example 0.18.0, or latest"
+    },
+    "sha256": {
+      "type": "string",
+      "default": "",
+      "description": "The SHA-256 the release's tarball must have; pins the download (use it with a version)"
+    }
+  },
+  "installsAfter": ["ghcr.io/devcontainers/features/common-utils", "ghcr.io/devcontainers/features/github-cli"]
+}

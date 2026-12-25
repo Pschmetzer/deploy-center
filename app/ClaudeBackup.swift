@@ -25,10 +25,11 @@ extension ClaudeConfig {
 }
 
 struct ClaudeBackupButton: View {
-    @StateObject private var job = SectionJob()
     /// Called after a restore: the settings read the configuration again.
     let restored: @MainActor () async -> Void
     @State private var backup: String?
+    @State private var message: String?
+    @State private var failed = false
 
     var body: some View {
         Group {
@@ -36,8 +37,8 @@ struct ClaudeBackupButton: View {
                 Button(L("Restore the last backup of Claude's configuration …", "Letzte Sicherung der Claude-Konfiguration wiederherstellen …")) { restore() }
                     .buttonStyle(.link).font(.caption)
             }
-            if let message = job.message {
-                if job.failed { ErrorText(message) } else { Text(message).font(.caption).foregroundStyle(.secondary) }
+            if let message {
+                if failed { ErrorText(message) } else { Text(message).font(.caption).foregroundStyle(.secondary) }
             }
         }
         .task { backup = ClaudeConfig.latestBackup(of: ClaudeEnv.desktopConfig) }
@@ -53,11 +54,13 @@ struct ClaudeBackupButton: View {
             guard await OwnerCheck.confirm(L("restore Claude's configuration", "die Claude-Konfiguration wiederherstellen")) else { return }
             do {
                 try ClaudeConfig.restore(backup, to: ClaudeEnv.desktopConfig)
-                job.say(L("Restored. Restart Claude Desktop to apply it.", "Wiederhergestellt. Starte Claude Desktop neu, damit es wirkt."))
+                failed = false
+                message = L("Restored. Restart Claude Desktop to apply it.", "Wiederhergestellt. Starte Claude Desktop neu, damit es wirkt.")
                 self.backup = ClaudeConfig.latestBackup(of: ClaudeEnv.desktopConfig)
                 await restored()
             } catch let failure {
-                job.fail(L("Could not restore: \(failure.localizedDescription)", "Konnte nicht wiederherstellen: \(failure.localizedDescription)"))
+                failed = true
+                message = L("Could not restore: \(failure.localizedDescription)", "Konnte nicht wiederherstellen: \(failure.localizedDescription)")
             }
         }
     }

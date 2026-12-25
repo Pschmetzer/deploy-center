@@ -4,7 +4,7 @@
 import SwiftUI
 
 struct PracticeSection: View {
-    @StateObject private var job = SectionJob()
+    @StateObject private var job = ScriptJob()
     @ObservedObject var store: Store
     @State private var name = "deploy-practice"
     @State private var asking = false
@@ -42,6 +42,12 @@ struct PracticeSection: View {
     }
 
     private func create() {
-        Task { await job.run(["practice", name, "--yes"], timeout: 180, show: true) { await store.load(.vercel, fresh: true) } }
+        Task {
+            await job.run {
+                try await ScriptJob.output(["practice", name, "--yes"], timeout: 180)
+            } then: {
+                await store.load(.vercel, fresh: true)
+            }
+        }
     }
 }

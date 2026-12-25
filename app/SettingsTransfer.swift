@@ -151,25 +151,27 @@ enum SettingsTransfer {
 }
 
 struct SettingsTransferSection: View {
-    @StateObject private var job = SectionJob()
     @ObservedObject var store: Store
+    @State private var message: String?
+    @State private var failed = false
+    @State private var busy = false
     @State private var pending: Pending?
     struct Pending { let url: URL; let data: Data; let preview: String }
 
     var body: some View {
         Section(L("Move to another Mac", "Auf einen anderen Mac umziehen")) {
             HStack {
-                Button(L("Export settings …", "Einstellungen exportieren …")) { export() }.disabled(job.busy)
+                Button(L("Export settings …", "Einstellungen exportieren …")) { export() }.disabled(busy)
                 if !store.observer {
-                    Button(L("Import settings …", "Einstellungen importieren …")) { choose() }.disabled(job.busy)
+                    Button(L("Import settings …", "Einstellungen importieren …")) { choose() }.disabled(busy)
                 }
-                if job.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             Text(L("One file with rules, deploy window, budget and the options of this window. No keys or tokens.",
                    "Eine Datei mit Regeln, Deploy-Fenster, Budget und den Optionen dieses Fensters. Keine Schlüssel oder Tokens."))
                 .font(.caption).foregroundStyle(.secondary)
-            if let m = job.message {
-                if job.failed { ErrorText(m) } else { Text(m).font(.caption).foregroundStyle(.secondary) }
+            if let m = message {
+                if failed { ErrorText(m) } else { Text(m).font(.caption).foregroundStyle(.secondary) }
             }
         }
         .confirmationDialog(L("Import these settings?", "Diese Einstellungen importieren?"),
@@ -182,22 +184,24 @@ struct SettingsTransferSection: View {
         }
     }
 
+    private func fail(_ s: String) { message = LogTools.maskSecrets(s); failed = true }
+
     private func export() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "deploy-center-settings.json"
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        job.busy = true
+        busy = true
         Task {
-            defer { job.busy = false }
+            defer { busy = false }
             do {
                 let out = try await Tool.run(["settings", "export"], timeout: 60)
                 guard let data = SettingsTransfer.merged(out, preferences: SettingsTransfer.preferences(), patterns: ErrorPatterns.saved(), marks: CarriedMarks.saved(), presets: SettingsTransfer.savedPresets())else {
-                    job.fail(L("The script's export could not be read.", "Der Export des Skripts ist nicht lesbar.")); return
+                    fail(L("The script's export could not be read.", "Der Export des Skripts ist nicht lesbar.")); return
                 }
                 try PrivateFile.write(data, to: url)
-                job.say(L("Exported.", "Exportiert."))
-            } catch { job.fail(error.localizedDescription) }
+                message = L("Exported.", "Exportiert."); failed = false
+            } catch { fail(error.localizedDescription) }
         }
     }
 
@@ -208,32 +212,32 @@ struct SettingsTransferSection: View {
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = try? Data(contentsOf: url), SettingsTransfer.document(data) != nil else {
-            job.fail(L("This is not a Deploy Center settings file.", "Das ist keine Einstellungsdatei von Deploy Center.")); return
+            fail(L("This is not a Deploy Center settings file.", "Das ist keine Einstellungsdatei von Deploy Center.")); return
         }
-        job.busy = true
+        busy = true
         Task {
-            defer { job.busy = false }
+            defer { busy = false }
             do {
                 // Without --yes the script only says what would change.
                 let out = String(decoding: try await Tool.run(["settings", "import", url.path], timeout: 60), as: UTF8.self)
                 let app = SettingsTransfer.previewLines(data)
                 pending = Pending(url: url, data: data, preview: Demo.scrub(LogTools.maskSecrets(out), items: store.allItems) + (app.isEmpty ? "" : "\n\n" + app))
-            } catch { job.fail(error.localizedDescription) }
+            } catch { fail(error.localizedDescription) }
         }
     }
 
     private func apply(_ p: Pending) {
-        job.busy = true
+        busy = true
         Task {
-            defer { job.busy = false }
+            defer { busy = false }
             // Rules and the deploy window may change: the same check as before other risky steps.
             guard await OwnerCheck.confirm(L("import settings", "Einstellungen importieren")) else { return }
             do {
                 _ = try await Tool.run(["settings", "import", p.url.path, "--yes"], timeout: 60)
                 let n = SettingsTransfer.apply(p.data)
                 store.loadMarks()
-                job.say(L("Imported (\(n) app options).", "Importiert (\(n) App-Optionen)."))
-            } catch { job.fail(error.localizedDescription) }
+                message = L("Imported (\(n) app options).", "Importiert (\(n) App-Optionen)."); failed = false
+            } catch { fail(error.localizedDescription) }
         }
     }
 }
