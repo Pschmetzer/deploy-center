@@ -529,6 +529,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
+deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys config --diff [--json]          # nur, was dieser Mac anders einstellt als die geteilten Dateien: geteilter Wert, Wert hier, welche Datei
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # welche Freigaben ein Deploy noch braucht, zum Schicken an die, die sie geben können; --no-journal schaut nur nach, ins Team-Journal kommt nichts
@@ -703,6 +704,7 @@ deploys overview [--no-prs] [--json]  # je Repo die Funde aller Prüfungen und d
 deploys overview refresh              # speichert einen neuen Blick: erst was auf diesem Mac liegt, dann die Pull Requests; nur einer gleichzeitig
 deploys findings owner/repo [--all] [--json]   # jeder Fund eines Repos mit Fingerabdruck, seit wann und was daraus wurde (SCAN.md)
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
+deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys ai ask my-project --question "will this run a migration?"   # deine eigene Frage; ihre Commits und das Log gehen mit
 deploys ai slow my-project   # warum seine Builds lange dauern (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # was eine Übergabe senden würde; sendet nichts

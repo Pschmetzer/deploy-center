@@ -190,6 +190,12 @@ expect "new-provider: scaffolds a host" "$(cd "$np" && bash scripts/new-provider
 expect "new-provider: the files are there" "$(cd "$np" && ls providers/acme.sh tests/providers/acme.sh tests/fixtures/acme/env tests/fixtures/acme/expect.json 2>&1 | wc -l | tr -d ' ')" 4
 expect "new-provider: the scaffold's own test passes" "$(cd "$np" && bash tests/providers/acme.sh 2>&1 | tail -1)" "All acme tests passed."
 expect "new-provider: the scaffold's test sources tests/isolate.sh" "$(grep -c '^\. "$(dirname "${BASH_SOURCE\[0\]}")/../isolate.sh"$' "$np/tests/providers/acme.sh")" 1
+# Every capability is off on a fresh scaffold, so each stub says "<Label> cannot ..." (tests/providers/contract.sh).
+npout="$(cd "$np" && . providers/acme.sh && for c in off:"acme_off x" cancel:"acme_cancel x y" rollback:"acme_rollback x" \
+  logs:"acme_logs x 5" sha:"acme_deploy_json x --sha abc1234" preview:"acme_deploy_json x --preview"; do
+    said="$( (${c#*:}) 2>&1 )"; printf '%s' "$said" | grep -q "Acme cannot" || echo "${c%%:*}"; done)"
+expect "new-provider: a capability that is off says \"cannot\"" "$npout" ""
+expect "new-provider: a plain deploy says it is not implemented" "$(cd "$np" && . providers/acme.sh; (acme_deploy_json x) 2>&1 | grep -c 'deploy_json is not implemented')" 1
 expect "new-provider: the stub's meta is valid, off by default" "$(cd "$np" && . providers/acme.sh && acme_meta | jq -c '[.id, .defaultOn, .keyEnv[0]]')" '["acme",false,"ACME_TOKEN"]'
 
 # --- scripts/clean-worktrees.sh: lists first, keeps dirty, unpushed, busy and young worktrees ---

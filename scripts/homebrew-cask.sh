@@ -80,12 +80,11 @@ ${livecheck}
 
   app "Deploy Center.app"
 
-  # The launchd jobs of guard, autofix and the daily deploy would call a deleted program otherwise.
+  # Every launchd job of the app and the script (guard, autofix, perf, mcp ...) would call a deleted program
+  # otherwise, and one with KeepAlive would be started again and again. The wildcards cover new jobs too.
   uninstall launchctl: [
-              "app.deploycenter.guard",
-              "app.deploycenter.autofix",
-              "app.deploycenter.daily",
-              "app.deploycenter.daily.*",
+              "app.deploycenter.*",
+              "com.deploycenter.*",
             ],
             quit:      "app.deploycenter.mac"
 
