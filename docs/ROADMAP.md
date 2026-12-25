@@ -2648,7 +2648,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: zu viele Fehlalarme; wo es zählt, prüft requireVerified mit authors den Committer] Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? [dc-task:4012315086]
 - [rejected: Face ID und Gerätecode reichen; Passkeys gehören zu Websites] Passkeys für App-Sperre? [dc-task:1885065954]
 - [x] Erkennen, dass iCloud Keychain nicht verfügbar ist, und QR anbieten. (`ConnectMac.swift`) (schon da, soweit möglich: iOS sagt den Zustand nicht; QR wird immer angeboten, nach zwei Minuten mit den Ursachen)
-- Org-Avatar? ⏭ Bildabruf von fremden Hosts (avatars.githubusercontent.com) verboten.
+- [rejected: Bildabruf von avatars.githubusercontent.com ist ein fremder Host; die App spricht nur mit den geprüften] Org-Avatar? [dc-task:3267139906]
 - [x] Rollen-Matrix als JSON (`docs/roles.json`) als gemeinsame Quelle für CLI, App und Doku.
 - [x] Swift-Test liest `docs/roles.json` und vergleicht mit `Roles.swift`. (`ios/Tests`)
 - [x] Bash liest `docs/roles.json` mit jq für `deploys team whoami`. (`lib/team.sh`)
