@@ -94,7 +94,7 @@ change_gate() {
   need="$(jq -r '.requireTicket' <<< "$rules")"
   cool="$(jq -r '.cooldownMinutes' <<< "$rules")"
   [ "$need" = true ] || [ "$cool" -gt 0 ] || return 0
-  c=""; [ -z "$repo" ] || c="$(gh api "repos/$repo/commits/$ref" --jq '{message:.commit.message, at:(.commit.committer.date // .commit.author.date)}' 2>/dev/null | head -n 1)"
+  c=""; [ -z "$repo" ] || c="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq '{message:.commit.message, at:(.commit.committer.date // .commit.author.date)}' 2>/dev/null | head -n 1)"
   if [ "$cool" -gt 0 ] && [ -n "$repo" ] && [ -z "$c" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
     die "$p: the newest commit could not be read (gh), so the $cool min cooldown (cooldownMinutes) cannot be checked. Try again, or deliberately: --force \"reason\". Nothing was started."
   fi
