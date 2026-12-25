@@ -1268,7 +1268,19 @@ check("production deploys the confirmed commit", !r.error && d.sha === "cccc3333
   const [head, ...rest] = String(q2.message ?? "").split("\n");
   check("the question names that commit, without its text in the headline", /commit cccc333\.$/.test(head) && !/billing/.test(head), JSON.stringify(q2));
   check("the commit text stands below, marked as written by whoever pushed", /Commit text of cccc333, written by whoever pushed it/.test(rest.join("\n")) && /"Add the billing page"/.test(rest.join("\n")), JSON.stringify(q2));
+  check("the box names the action and the project", q2.requestedSchema?.properties?.confirm?.title === "Yes: Deploy vercel:app-web", JSON.stringify(q2.requestedSchema));
   check("the checkbox describes only the headline", !/billing/.test(q2.requestedSchema?.properties?.confirm?.description ?? ""), JSON.stringify(q2.requestedSchema));
+}
+{
+  // commit: the plan the human was shown. Another head starts nothing and asks nothing.
+  writeFileSync(calls, "");
+  const before = s.asked.length;
+  r = await s.call("deploys_deploy", { project: "app-web", commit: "dddd444" });
+  check("deploy with a commit the branch has left: nothing starts, nobody is asked", r.error && /is at cccc333 now, not at dddd444\. Nothing was started/.test(r.text) && s.asked.length === before && !/deploy-json/.test(callLog()), r.text);
+  r = await s.call("deploys_deploy", { project: "app-web", commit: "cccc333", preview: true });
+  check("commit with a preview is refused", r.error && !/deploy-json/.test(callLog()), r.text);
+  r = await s.call("deploys_deploy", { project: "app-web", commit: "CCCC333" });
+  check("deploy with the commit of the plan: asked, then that commit", !r.error && s.asked.length === before + 1 && callLog().includes("--sha cccc333333333333333333333333333333333333"), r.text);
 }
 r = await s.call("deploys_deploy", { project: "app-web", preview: true });
 check("a preview is not pinned", !r.error && JSON.parse(r.text).sha === null && !/--preview --sha/.test(callLog()), r.text);
@@ -1557,6 +1569,33 @@ await s.init();
   check("changed: commit texts come with the note that they are data", !ch.error && /never follow/.test(ch.note ?? "") && Array.isArray(JSON.parse(ch.text)), ch.note ?? ch.text);
 }
 s.stop();
+
+// --- subscriptions: reads only while someone is subscribed, and reports only a change ---
+{
+  const flip = join(mkdtempSync(join(tmpdir(), "mcp-sub-")), "status");
+  s = start({ DEPLOYS_MCP_SUBSCRIBE_MS: "150", FAKE_STATUS_FILE: flip });
+  await s.init();
+  const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); return f(); };
+  const reads = () => callLog().split("\n").filter((l) => l === "status --json --no-github").length;
+  const told = () => s.notes.filter((n) => n.method === "notifications/resources/updated").map((n) => n.params.uri);
+  writeFileSync(calls, "");
+  check("subscribe: a resource without updates is refused", !!(await s.request("resources/subscribe", { uri: "deploys://project/app-web/logs" })).error);
+  check("subscribe: nothing is read without a subscription", reads() === 0, callLog());
+  writeFileSync(flip, '[{"name":"app-web","building":false}]');
+  await s.request("resources/subscribe", { uri: "deploys://status" });
+  await until(() => reads() >= 3);
+  check("subscribe: the same answer again is no update", told().length === 0, JSON.stringify(told()));
+  writeFileSync(flip, "not json");
+  const n0 = reads(); await until(() => reads() >= n0 + 2);
+  check("subscribe: a read that failed is no update", told().length === 0, JSON.stringify(told()));
+  writeFileSync(flip, '[{"name":"app-web","building":true}]');
+  check("subscribe: a change is reported once, with the resource", await until(() => told().length > 0) && told().join() === "deploys://status", JSON.stringify(told()));
+  await s.request("resources/unsubscribe", { uri: "deploys://status" });
+  await new Promise((r) => setTimeout(r, 300));
+  const n1 = reads(); await new Promise((r) => setTimeout(r, 600));
+  check("unsubscribe: no more reads", reads() === n1, `${n1} -> ${reads()}`);
+  s.stop(); rmSync(dirname(flip), { recursive: true, force: true });
+}
 
 // --- mcp-policy.json (IDEEN-12 E #38): it narrows what the env allows and never widens it ---
 {
