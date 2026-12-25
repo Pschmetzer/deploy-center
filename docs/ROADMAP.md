@@ -2592,12 +2592,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Suchfeld im Audit-Log (Projekt, SHA).
 - [x] Kopieren einer Zeile (maskiert).
 - Schlüssel `githubHost` (GHES), nur hier. (`ManagedConfig.swift`)
-- Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? [Rest offen]
+- [rejected: nein, absichtlich: jeder MDM-Admin kann verwaltete Werte lesen, viele Konsolen speichern sie unverschlüsselt (docs/MDM.md); Schlüssel werden am Gerät eingegeben, ios/Tests/check-managed-config.py lehnt Schlüssel-Felder ab] Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? [dc-task:2703832508]
 - MDM-Schlüssel für Sprache erzwingen? ⏭ iOS-Sprache je App reicht.
 - AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen.
 - [x] Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). (`BuildLogView`)
 - Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). (`Keychain.swift`)
-- Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet.
+- [rejected: die Hosts wechseln Zertifikate ohne Ankündigung, eine App mit Pinning fiele dann aus; begründet in docs/IPHONE-DATA.md und docs/MDM.md] Zertifikats-Pinning? [dc-task:1048954927]
 - Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager.
 - [x] Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)
 - App-Integrität: App Attest? ⏭ braucht Server.
