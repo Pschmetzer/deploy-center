@@ -44,15 +44,10 @@ export CALLS="$tmp/calls"; : > "$CALLS"
 a40="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 # --- redeploy ---
-expect "redeploy: without --yes nothing starts, it names the live commit" "$(fake redeploy shop 2>&1 | grep -c 'Would build aaaaaaa of shop'),$(wc -l < "$CALLS" | tr -d ' ')" "1,0"
-fake redeploy shop --yes >/dev/null 2>&1
-expect "redeploy --yes: exactly the live commit" "$(cat "$CALLS")" "deploy p1 --sha $a40"
-: > "$CALLS"; echo '{"deny":[{"days":["mon","tue","wed","thu","fri","sat","sun"],"reason":"closed"}]}' > "$DEPLOYS_CONFIG/window.json"
-expect "redeploy: a closed window holds" "$(fake redeploy shop --yes >/dev/null 2>&1; echo "$?"),$(cat "$CALLS")" "1,"
-fake redeploy shop --yes --force "hotfix" >/dev/null 2>&1
-expect "redeploy --force: the reason is handed on" "$(wc -l < "$CALLS" | tr -d ' '),$(grep -c hotfix "$DEPLOYS_JOURNAL")" "1,1"
-rm "$DEPLOYS_CONFIG/window.json"; : > "$CALLS"
-expect "redeploy: an observer is refused" "$(DEPLOYS_READONLY=1 fake redeploy shop --yes >/dev/null 2>&1; echo "$?"),$(cat "$CALLS")" "1,"
+expect "redeploy: names the live commit and the command, starts nothing" "$(fake redeploy shop --json | jq -c '[.sha, .command]'),$(writes 2>/dev/null; cat "$CALLS")" "[\"$a40\",\"deploys deploy zfake:shop --sha $a40\"],"
+expect "redeploy: there is no --yes" "$(fake redeploy shop --yes >/dev/null 2>&1; echo $?),$(cat "$CALLS")" "2,"
+. integrations/claude-code/scripts/deploys-call.sh; deploys_call "$(fake redeploy shop --json | jq -r .command)"
+expect "redeploy: the permission gate knows the command it prints" "$DC_SUB" "deploy"
 
 # --- who ---
 { printf '%s\n' '{"at":"2026-03-01T10:00:00Z","platform":"Fake","name":"shop","result":"other","detail":"Started from the terminal at abc1234 (dpl_1)","by":"tom","source":"codex"}' \

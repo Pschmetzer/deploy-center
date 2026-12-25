@@ -242,6 +242,7 @@ rebuilds
 recall
 recovery
 recurring
+redeploy
 redirect-check
 release-name
 release-page
@@ -348,6 +349,7 @@ weeks
 whatsnew
 when
 where
+who
 whose
 why
 why-expensive
