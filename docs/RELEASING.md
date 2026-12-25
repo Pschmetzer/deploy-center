@@ -92,6 +92,13 @@ replaced by hand. So, once and again after every change of Mac:
 window offers to download in the background) into `Info.plist`; both were Sparkle's defaults and are now set where the behaviour can
 be read and tested. Whether the app checks at all is the user's setting (Settings → General).
 
+## The disk image
+
+Next to the zip, `release.sh` builds `DeployCenter-<version>-universal.dmg` (`scripts/make-dmg.sh`): the app beside a link
+to Applications, so it is not started from Downloads, where Sparkle cannot update it. It is signed, notarized and stapled,
+and attached to the release also as `DeployCenter-universal.dmg`. The zip stays what Sparkle, Homebrew and the website use.
+If the image fails, the release goes on without it.
+
 ## Download addresses without a version
 
 Every release carries the same zip a second time as `DeployCenter-universal.zip`: for scripts and for provisioning (MDM)

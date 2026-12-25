@@ -1,0 +1,1 @@
+- Releases also come as a .dmg with a link to Applications, so the app is not started from Downloads, where it cannot update itself.

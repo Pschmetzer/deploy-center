@@ -138,6 +138,7 @@ APP="build/Deploy Center.app"
 DIST="dist"
 ZIP="$DIST/DeployCenter-${VERSION}-universal.zip"
 MARK="$ZIP.release"   # what was built: commit and zip SHA-256, one "key value" per line
+DMG="$DIST/DeployCenter-${VERSION}-universal.dmg"
 TAG="v$VERSION"
 
 # The release notes: the "## VERSION" section of CHANGELOG.md. Accepts "## 0.7.0",
@@ -315,11 +316,11 @@ if [ -n "$dry" ]; then
   [ "$mode" != publish ] || echo "would run   scripts/check-public.sh and the four test suites"
   if builds; then
     echo "would build ./build.sh --widgets, signed as ${DEVELOPER_ID:-<DEVELOPER_ID is not set>}"
-    echo "would send  build/notarize.zip to Apple (profile ${NOTARY_PROFILE:-<NOTARY_PROFILE is not set>}), staple, zip to $ZIP"
+    echo "would send  build/notarize.zip to Apple (profile ${NOTARY_PROFILE:-<NOTARY_PROFILE is not set>}), staple, zip to $ZIP and make $DMG"
   fi
   if publishing && [ "$mode" != finish ]; then
     echo "would pack  the CLI tarball and checksums.txt from $COMMIT"
-    echo "would upload $ZIP ($built), the CLI tarball and checksums.txt to the GitHub release $TAG"
+    echo "would upload $ZIP ($built), its .dmg, the CLI tarball and checksums.txt to the GitHub release $TAG"
     echo "would sign  the zip for Sparkle and add $VERSION to site/appcast.xml"
     echo "would write the Homebrew cask and formula in ${TAP_DIR:-a fresh clone in $DIST} (nothing pushed)"
   fi
@@ -449,11 +450,18 @@ if builds; then
   fi
   rm -f build/notarize.zip "$STATE" "$SENT"
   mkdir -p "$DIST"
-  rm -f "$ZIP" "$ZIP.sha256" "$MARK"
+  rm -f "$ZIP" "$ZIP.sha256" "$MARK" "$DMG"
   ditto -c -k --keepParent "$APP" "$ZIP"
   SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
   printf 'commit %s\nsha256 %s\n' "$COMMIT" "$SHA" > "$MARK"
   [ -z "${DIRTY:-}" ] || echo "dirty 1" >> "$MARK"
+  # The same app as a disk image with a link to Applications. The zip stays what Sparkle, Homebrew and the website use,
+  # so a failure here is said and the release goes on without the image.
+  if scripts/make-dmg.sh "$APP" "$DMG" "$DEVELOPER_ID" "$NOTARY_PROFILE" >/dev/null; then
+    printf 'dmg %s\n' "$(shasum -a 256 "$DMG" | cut -d' ' -f1)" >> "$MARK"
+  else
+    echo "release.sh: could not make $(basename "$DMG") (above); going on with the zip only" >&2
+  fi
   # The tool chain of this build, next to the zip: the start of any attempt to build the same app again.
   # Only said, never a reason to stop.
   _sparkle="$(sed -n 's/^SPARKLE_VERSION=//p' scripts/sparkle.sh | head -n 1)"
@@ -490,6 +498,11 @@ cp -f "$ZIP" "$STABLE_ZIP"
 git show "$COMMIT:site/install.sh" > "$DIST/install.sh" || die "$COMMIT has no site/install.sh"
 (cd "$DIST" && shasum -a 256 install.sh > install.sh.sha256)
 ASSETS=("$ZIP" "$ZIP.sha256" "$STABLE_ZIP" "$CLI" "$DIST/checksums.txt" "$DIST/install.sh" "$DIST/install.sh.sha256")
+# The disk image of this build (its hash is in $MARK: a leftover of another build is not uploaded), also without the version.
+if [ -f "$DMG" ] && [ "$(shasum -a 256 "$DMG" | cut -d' ' -f1)" = "$(awk '$1=="dmg"{print $2}' "$MARK")" ]; then
+  cp -f "$DMG" "$DIST/DeployCenter-universal.dmg"
+  ASSETS+=("$DMG" "$DIST/DeployCenter-universal.dmg")
+fi
 # What was built with: the tool chain and Apple's answer, next to the zip, for anyone who has to build the same app again.
 for extra in "$DIST/build-info-$VERSION.json" "$DIST/notarization-$VERSION.json"; do
   [ ! -f "$extra" ] || ASSETS+=("$extra")

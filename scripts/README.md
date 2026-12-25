@@ -67,6 +67,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `install-hooks.sh` | Turns on the hooks in .githooks/ for this clone and its worktrees (git config core.hooksPath). |
 | `intents-metadata.sh` | Writes Metadata.appintents into a bundle's Resources. |
 | `lint.sh` | The lint steps of CI in one command: shellcheck, actionlint, the checks for personal data and file sizes, and plutil on the example LaunchAgents. |
+| `make-dmg.sh` | The .dmg of a release: the app next to a link to Programme/Applications, so it is dragged there and not run from Downloads (where Sparkle cannot update it). |
 | `make-icon.swift` | Draws the app icon: a paper plane on a blue gradient, and writes app/AppIcon.icns. |
 | `new-guide.py` | One text file in, a guide (or blog post or comparison) on the website out: the English page, its German twin, the card and the ItemList entry on both index pages, both sitemap entries and the line in llms.txt. |
 | `new-provider.sh` | Scaffolds a new host: providers/<host>.sh with every function of the contract (docs/PROVIDERS.md) as a stub that says "not implemented", its own test tests/providers/<host>.sh and the fixture folder the contract test reads... |
