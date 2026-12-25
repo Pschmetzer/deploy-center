@@ -3584,7 +3584,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `--dangerously-skip-permissions` beim Trennen hängt an einem CLI-Schalter, den Vercel ändern kann. (schon da: mit DEPLOYS_VERCEL_REST=1 geht der Aufruf ohne das Vercel-CLI und seinen Schalter)
 - Option „Nicht mehr fragen" für Vorschau-Deploys. (App-Teil: braucht macOS)
 - [x] Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten. (gebaut: `deploys render blueprints`, `deploys render blueprint-off`; an einem echten Render-Konto noch nicht geprüft) [dc-task:4070930788]
-- Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen. (braucht ein echtes Vercel-Konto zum Prüfen)
+- [x] Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen. (gebaut: `deploys export-iac --keep-previews`; an einem echten Vercel-Konto noch nicht geprüft) [dc-task:2393605875]
 - GitHub Action, die beim Versions-Tag baut und den Release anlegt. (GitHub Actions sind hier mit Absicht aus)
 - Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping. (App-Teil: braucht macOS)
 - Swift-6-Modus mit strikter Nebenläufigkeit, sobald der Code aufgeteilt ist. (App-Teil: braucht macOS)
