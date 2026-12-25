@@ -2610,7 +2610,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Einfüge-Erkennung: Zwischenablage nach Einfügen eines Schlüssels leeren (Angebot). (`SettingsView.swift`)
 - Schlüssel-Anzeige nur maskiert mit „Zeigen“ hinter Face ID, 10 s. (`SettingsView.swift`)
 - [rejected: ohne Server weiß kein Gerät von den anderen; Fingerabdruck und Inventar in der Schlüsselpflege erlauben den Vergleich von Hand] Hinweis bei gleichem Schlüssel auf vielen Geräten? [dc-task:1710947394]
-- GitHub-App-Installation statt Token (kurzlebige Tokens)? ⏭ braucht Server für JWT; Doku begründet. [Rest offen]
+- [rejected: Installations-Tokens brauchen den privaten Schlüssel der App, also einen Server; in docs/KEYS.md begründet] GitHub-App-Installation statt Token (kurzlebige Tokens)? [dc-task:2515423202]
 - [x] OAuth-Device-Flow für GitHub (kein Kopieren von Tokens). (`GitHubDeviceFlow.swift`)
 - [x] Token-Widerruf beim Abmelden über API (GitHub OAuth `DELETE /applications/<id>/token` braucht Secret [Rest offen] (nicht gebaut: das Client-Secret darf nicht in die App; Löschen mit Widerrufsseite ist da)
 - Vercel-OAuth („Sign in with Vercel“) für Integrationen? ⏭ braucht Integration mit Server-Redirect.
