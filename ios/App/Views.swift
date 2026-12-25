@@ -158,7 +158,7 @@ struct RootView: View {
         let allAction: (() -> Void)? = store.locked || asks.busy || ready.isEmpty ? nil : { asks.deployAll = ready }
         return DeployActions(reload: { Task { await store.reload() } }, settings: openSettingsByKey, deploy: deployAction(),
                              deployAll: allAction, loading: store.loading, deployBlocked: blocked, rollback: rollbackAction(), openDomain: domainAction(),
-                             log: logAction(), recent: recentAction, lock: lockAction, shortcuts: shortcutsAction)
+                             copySHA: copySHAAction(), log: logAction(), recent: recentAction, lock: lockAction, shortcuts: shortcutsAction)
     }
 
     /// Three columns (groups, list, project) on a wide window; iPhone and narrow windows keep list and project.
@@ -530,6 +530,10 @@ struct RootView: View {
     private func logAction() -> (() -> Void)? {
         guard !store.locked, let p = selected, p.latestId != nil || p.liveId != nil else { return nil }
         return { store.logKey = p.key }
+    }
+    private func copySHAAction() -> (() -> Void)? {
+        guard !store.locked, let sha = selected?.liveSha else { return nil }
+        return { Clip.copy(sha) }
     }
     private func domainAction() -> (() -> Void)? {
         guard !store.locked, let d = selected?.shownDomain, let url = DetailStatus.domainURL(d) else { return nil }

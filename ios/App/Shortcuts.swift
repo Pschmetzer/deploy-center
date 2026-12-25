@@ -107,7 +107,9 @@ struct ShortcutsView: View {
             Row(keys: "⌥⌘H", text: L("Hide or show project names", "Projektnamen verbergen oder zeigen")),
             Row(keys: "⌘D", text: L("Deploy the selected project (asks first, then Face ID, Touch ID or code)", "Ausgewähltes Projekt deployen (fragt vorher, dann Face ID, Touch ID oder Code)")),
             Row(keys: "⌘O", text: L("Open the selected project's domain", "Domain des gewählten Projekts öffnen")),
-            Row(keys: "⌘L", text: L("Build log of the selected project", "Build-Log des gewählten Projekts")),
+            Row(keys: "⇧⌘R", text: L("Roll back the selected project (asks first, then Face ID, Touch ID or code)", "Ausgewähltes Projekt zurückrollen (fragt vorher, dann Face ID, Touch ID oder Code)")),
+            Row(keys: "⌥⌘C", text: L("Copy the live SHA of the selected project", "Live-SHA des gewählten Projekts kopieren")),
+            Row(keys: "⌘L", text: L("Build log of the selected project","Build-Log des gewählten Projekts")),
             Row(keys: "⌘Y", text: L("Recent deploys", "Letzte Deploys")),
             Row(keys: "⎋ / ⌘Z", text: L("Cancel a deploy that is about to start", "Einen gleich startenden Deploy abbrechen"))])]
     }

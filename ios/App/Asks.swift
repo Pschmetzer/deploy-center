@@ -89,6 +89,8 @@ struct DeployActions {
     /// Opens the rollback question; Face ID stays (IDEEN-74 ui 1506).
     var rollback: (() -> Void)? = nil
     var openDomain: (() -> Void)? = nil
+    /// The selected project's live commit; nil without one.
+    var copySHA: (() -> Void)? = nil
     /// Opens the selected project's newest build log; nil without one.
     var log: (() -> Void)? = nil
     var recent: (() -> Void)? = nil
@@ -118,7 +120,9 @@ struct DeployCommands: Commands {
             Button(L("Deploy all waiting …", "Alle wartenden deployen …")) { actions?.deployAll?() }
                 .keyboardShortcut("d", modifiers: [.command, .option]).disabled(actions?.deployAll == nil)
             Button(L("Roll back …", "Zurückrollen …")) { actions?.rollback?() }
-                .disabled(actions?.rollback == nil)
+                .keyboardShortcut("r", modifiers: [.command, .shift]).disabled(actions?.rollback == nil)
+            Button(L("Copy live SHA", "Live-SHA kopieren")) { actions?.copySHA?() }
+                .keyboardShortcut("c", modifiers: [.command, .option]).disabled(actions?.copySHA == nil)
             Button(L("Open the domain", "Domain öffnen")) { actions?.openDomain?() }
                 .keyboardShortcut("o").disabled(actions?.openDomain == nil)
             Button(L("Build log", "Build-Log")) { actions?.log?() }
