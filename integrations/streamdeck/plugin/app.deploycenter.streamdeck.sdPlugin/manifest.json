@@ -1,0 +1,74 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "app.deploycenter.streamdeck",
+  "Name": "Deploy Center",
+  "Version": "0.1.0.0",
+  "Author": "Deploy Center contributors",
+  "Description": "What waits and what failed; a deploy only on a second press.",
+  "Category": "Deploy Center",
+  "CategoryIcon": "imgs/plugin",
+  "Icon": "imgs/plugin",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    }
+  ],
+  "Nodejs": {
+    "Version": "24"
+  },
+  "URL": "https://deploycenter.app",
+  "Actions": [
+    {
+      "UUID": "app.deploycenter.streamdeck.waiting",
+      "Name": "Waiting (n)",
+      "Tooltip": "Projects with commits that are not live. A press opens Deploy Center.",
+      "Icon": "imgs/waiting",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/waiting"
+        }
+      ]
+    },
+    {
+      "UUID": "app.deploycenter.streamdeck.failed",
+      "Name": "Failed (n)",
+      "Tooltip": "Projects whose last deploy failed. A press opens Deploy Center.",
+      "Icon": "imgs/failed",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/failed"
+        }
+      ]
+    },
+    {
+      "UUID": "app.deploycenter.streamdeck.deploy",
+      "Name": "Deploy …",
+      "Tooltip": "Press once to see what waits, again within 10 seconds to deploy it.",
+      "Icon": "imgs/deploy",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "States": [
+        {
+          "Image": "imgs/deploy"
+        }
+      ],
+      "PropertyInspectorPath": "ui/deploy.html"
+    }
+  ]
+}

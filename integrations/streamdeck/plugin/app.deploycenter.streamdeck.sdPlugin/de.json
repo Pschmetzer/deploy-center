@@ -1,0 +1,8 @@
+{
+  "Name": "Deploy Center",
+  "Description": "Was wartet und was fehlschlug; ein Deploy nur beim zweiten Druck.",
+  "Category": "Deploy Center",
+  "app.deploycenter.streamdeck.waiting": { "Name": "Wartet (n)", "Tooltip": "Projekte mit Commits, die nicht live sind. Ein Druck öffnet Deploy Center." },
+  "app.deploycenter.streamdeck.failed": { "Name": "Fehler (n)", "Tooltip": "Projekte, deren letzter Deploy fehlschlug. Ein Druck öffnet Deploy Center." },
+  "app.deploycenter.streamdeck.deploy": { "Name": "Deploy …", "Tooltip": "Einmal drücken zeigt, was wartet; erneut innerhalb von 10 Sekunden deployt es." }
+}

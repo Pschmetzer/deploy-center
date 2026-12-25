@@ -2,7 +2,29 @@
 
 [English](README.md)
 
-Tasten für ein Elgato Stream Deck, die die Deploy-Zahlen zeigen und Deploy Center öffnen. Nur lesend: **Eine Taste deployt nie**.
+Tasten für ein Elgato Stream Deck, auf zwei Arten: das [Plugin](plugin/) mit "Wartet (n)", "Fehler (n)" und einer
+Deploy-Taste, die zwei Drücke braucht, oder das Skript darunter, das nur liest und **nie deployt**.
+
+## Plugin
+
+| Taste | Was sie tut |
+|---|---|
+| Wartet (n) | Wie viele Projekte Commits haben, die nicht live sind (`deploys changed --json`; `?`, wenn nicht alle lesbar waren). Druck: öffnet Deploy Center. |
+| Fehler (n) | Wie viele fehlgeschlagen sind (`deploys failing --json`). Druck: öffnet Deploy Center. |
+| Deploy … | In den Einstellungen das Projekt setzen (`vercel:app-web`). Der erste Druck liest nur und zeigt "Nochmal: Deploy 3". Ein zweiter Druck innerhalb von 10 Sekunden startet, mit dem beim ersten Druck gesehenen Commit, wo die Plattform einen annimmt. Wartet nichts oder ist es nicht lesbar, wird nichts scharf. |
+
+Für diesen Start gelten die Regeln der CLI (Deploy-Fenster, Freigaben, Beobachter-Modus). Bauen und verknüpfen (Stream
+Deck 7.1 oder neuer, zum Bauen Node 22 oder neuer):
+
+```bash
+cd integrations/streamdeck/plugin && npm ci && npm run build
+npx @elgato/cli link app.deploycenter.streamdeck.sdPlugin
+```
+
+Hier geprüft: die Tastenlogik (`npm test`) und das gebaute Plugin gegen Attrappen von Stream Deck und CLI. Nicht geprüft:
+auf einem Gerät mit der Stream-Deck-App.
+
+## Skript
 
 `deploys-key.sh` gibt je Taste einen kurzen Text aus, aus dem Cache von [`prompt/deploys-prompt.sh`](../prompt/); eine Taste
 wartet also nie aufs Netz:

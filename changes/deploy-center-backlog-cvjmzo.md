@@ -2,3 +2,4 @@
 - Alfred: `integrations/alfred/build-workflow.sh` builds a ready `.alfredworkflow` with every keyword set up.
 - Website: a sample status page with made-up projects at `/status-demo/`.
 - Example `examples/slack-app-home`: a read-only Slack App Home tab that lists what waits to go live.
+- Stream Deck plugin (`integrations/streamdeck/plugin`): keys for waiting and failed, and a deploy key that starts only on a second press.

@@ -2,7 +2,29 @@
 
 [Deutsch](README.de.md)
 
-Keys for an Elgato Stream Deck that show the deploy counts and open Deploy Center. Read-only: **a key never deploys**.
+Keys for an Elgato Stream Deck, in two ways: the [plugin](plugin/) with "Waiting (n)", "Failed (n)" and a deploy key that
+needs two presses, or the read-only script below, which **never deploys**.
+
+## Plugin
+
+| Key | What it does |
+|---|---|
+| Waiting (n) | How many projects have commits that are not live (`deploys changed --json`; `?` when not all could be read). Press: opens Deploy Center. |
+| Failed (n) | How many failed (`deploys failing --json`). Press: opens Deploy Center. |
+| Deploy … | Set the project (`vercel:app-web`) in its settings. The first press only reads and shows "Again to deploy 3". A second press within 10 seconds starts it, with the commit seen at the first press where the platform takes one. Nothing waiting or unreadable: nothing is armed. |
+
+The CLI's own rules (deploy window, approvals, observer mode) apply to that start. Build and link it (Stream Deck 7.1
+or newer, Node 22 or newer to build):
+
+```bash
+cd integrations/streamdeck/plugin && npm ci && npm run build
+npx @elgato/cli link app.deploycenter.streamdeck.sdPlugin
+```
+
+Tested here: the key logic (`npm test`) and the built plugin against a stand-in Stream Deck and CLI. Not tested: on a
+device with the Stream Deck app.
+
+## Script
 
 `deploys-key.sh` prints one short text per key, from the cache of [`prompt/deploys-prompt.sh`](../prompt/), so a key never
 waits for the network:

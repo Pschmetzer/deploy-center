@@ -1,0 +1,24 @@
+{
+  "name": "deploy-center-streamdeck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stream Deck keys for Deploy Center: waiting, failed, deploy with a second press",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "build": "esbuild src/plugin.ts --bundle --platform=node --format=esm --target=node22 --outfile=app.deploycenter.streamdeck.sdPlugin/bin/plugin.js --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.9"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

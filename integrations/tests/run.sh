@@ -1684,6 +1684,11 @@ else
 fi
 
 # --- VS Code extension: its own unit tests (node), when its dev dependencies are installed ---
+if command -v npm >/dev/null && [ -d streamdeck/plugin/node_modules ]; then
+  (cd streamdeck/plugin && npm run -s typecheck && npm test --silent) >"$tmp/streamdeck.log" 2>&1 && ok "streamdeck plugin: types and key logic" || { fail "streamdeck plugin" "see below"; cat "$tmp/streamdeck.log"; }
+else
+  echo "skip streamdeck plugin: run npm ci in integrations/streamdeck/plugin first"
+fi
 if command -v npm >/dev/null && [ -d vscode/node_modules ]; then
   (cd vscode && npm test --silent >"$tmp/vscode.log" 2>&1) && ok "vscode: unit tests" || { fail "vscode: unit tests" "see below"; cat "$tmp/vscode.log"; }
   # A timed-out CLI is stopped with its process group: the stand-in's sleep does not outlive the tests.
