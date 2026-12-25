@@ -2,3 +2,4 @@
 - Docker cron image: two jobs may run at the same time, so a long status page check no longer delays the others (`DEPLOYS_SCHEDULER_PARALLEL`).
 - VS Code: "Deploy waiting projects of this repo" starts the backend before its Vercel frontend, like the CLI.
 - Docker scheduler: with several jobs at once, a waiting job keeps its turn (also past midnight), two jobs with one `out=` file no longer overwrite each other out of order, and a stop keeps the result of a job that had ended.
+- The MCP server and the VS Code and Raycast extensions pass the Argo CD settings (`ARGOCD_...`) on to `deploys`.
