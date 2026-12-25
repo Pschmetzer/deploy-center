@@ -1675,7 +1675,7 @@ final class SessionControlStore: ObservableObject {
     func abort(_ s: ControlSession) async {
         guard !SessionControlText.abortCalls(s).isEmpty else { return }
         let a = NSAlert()
-        a.messageText = L("End the running test of “\(Demo.mask(s.folder))”?", "Laufenden Test von „\(Demo.mask(s.folder))“ abbrechen?")
+        a.messageText = L("End the running commands of “\(Demo.mask(s.folder))”?", "Laufende Befehle von „\(Demo.mask(s.folder))“ beenden?")
         a.informativeText = L("These Bash calls are ended (those running over 60 s) and the session is told why:\n\(SessionControlText.abortList(s))",
                               "Diese Bash-Aufrufe werden beendet (die länger als 60 s laufen) und die Sitzung erfährt den Grund:\n\(SessionControlText.abortList(s))")
         a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
@@ -2493,7 +2493,7 @@ struct SessionControlView: View {
                     Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s.session, folder: s.folder) } }
                         .help(L("Take back the messages this session has not read yet", "Die Nachrichten zurücknehmen, die diese Sitzung noch nicht gelesen hat"))
                 }
-                if !SessionControlText.abortCalls(s).isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
+                if !SessionControlText.abortCalls(s).isEmpty { Button(L("End command …", "Befehl beenden …")) { Task { await store.abort(s) } } }
                 Spacer()
                 if let u = SessionControlText.folderURL(s) {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }

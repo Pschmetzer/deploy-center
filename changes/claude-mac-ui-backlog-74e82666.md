@@ -5,3 +5,4 @@
 - Green text (signed in, most left, done notes, added lines) is darker and readable in light mode, and blue with the colour-blind friendly setting.
 - Sessions: each row shows the dev-server ports of its folder (":3000", click opens localhost); a port two sessions want is orange and names a free one.
 - Notifications about sessions that wait or hang are removed from the Notification Center once the session goes on.
+- Sessions: "Abort test …" is now "End command …", because it ends any command running over 60 s, not only tests.
