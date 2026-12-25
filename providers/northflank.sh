@@ -98,6 +98,10 @@ NORTHFLANK_JQ='
     | . + {domain:$h, url:(if $h == null then null else "https://\($h)" end),
            fetchWarn:(if $ports == null then "public domains could not be read" else null end)};
   # "concluded" is only true/false; the time is buildConcludedAt, a Unix number (createdAt is text).
+  # The console page: …/t/<team>/project/<project>/services/<service>. The team is in no field of its own, only in
+  # the service's appId ("/<team>/<project>/<service>"); without one the console'"'"'s start page, never a wrong team.
+  def dash: ([(.appId // "") | strings | capture("^/(?<t>[A-Za-z0-9_-]+)/(?<p>[A-Za-z0-9_-]+)/(?<s>[A-Za-z0-9_-]+)$")][0]) as $a
+    | if $a == null then "https://app.northflank.com/" else "https://app.northflank.com/t/\($a.t)/project/\($a.p)/services/\($a.s)" end;
   def at: if type == "number" then (if . > 100000000000 then . / 1000 else . end | floor) else t end;
 '
 
@@ -184,7 +188,7 @@ northflank_json() {
         || ports="$(northflank_ports "$id" 2>/dev/null)" || ports=null
       if [ "$(printf '%s' "$s" | jq -r '.serviceType // "combined"')" != combined ]; then
         printf '%s' "$s" | jq -c --arg id "$id" --argjson p "$ports" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:false, paused:(.status.deployment.status == "PAUSED"),
-          repo:null, ref:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+          repo:null, ref:null, dashboardUrl:dash,
           lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null, phase:null, latestId:null} | address($p)'
       elif b="$(northflank_newest_build "$id" 2>&1)"; then
         # What is live: the newest build if it succeeded, else the newest that did (one more read).
@@ -192,12 +196,12 @@ northflank_json() {
         [ "$b" = null ] || [ "$(printf '%s' "$b" | jq -r '.status // ""' 2>/dev/null)" = SUCCESS ] || lv="$(northflank_live_build "$id" 2>/dev/null)" || { lv=null; le="could not read which build is live"; }
         printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" --argjson p "$ports" "$NORTHFLANK_JQ"'
           {name:(.name // .id), id:$id, auto:(if has("disabledCI") then .disabledCI == false else null end), deployable:true, paused:(.status.deployment.status == "PAUSED"),
-           repo:null, ref:($b.branch // null), dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+           repo:null, ref:($b.branch // null), dashboardUrl:dash,
            lastAt:(($b.buildConcludedAt // $b.createdAt // null) | at), lastState:($b.status // null), lastSha:($lv.sha // null), lastMsg:($lv.message // null),
            fetchError:(if $le == "" then null else $le end), phase:(($b.status // null) | phase), latestId:($b.id // null)} | address($p)'
       else
         printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" --argjson p "$ports" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
-          repo:null, ref:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+          repo:null, ref:null, dashboardUrl:dash,
           lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:$e, phase:null, latestId:null} | address($p)'
       fi > "$tmpd/$n"
     ) &
@@ -332,7 +336,9 @@ northflank_history() {
 
 northflank_url() {
   northflank_valid "${1:-}" || die "Northflank: \"${1:-}\" is not a service id (project/service)"
-  echo "https://app.northflank.com/t/$(northflank_proj "$1")/services"
+  local out
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")")" || die "Northflank: could not read service $1"
+  printf '%s' "$out" | jq -r "$NORTHFLANK_JQ"'.data // {} | dash'
 }
 
 northflank_setup_hint() { echo "create an API token in the Northflank team settings, then: pbpaste | deploys northflank set-key   (or set NORTHFLANK_TOKEN)"; }

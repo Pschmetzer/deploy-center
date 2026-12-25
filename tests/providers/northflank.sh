@@ -86,7 +86,9 @@ case "$h" in *change*) fail "history: no commit message" "$h" ;; *) ok "history:
 expect "history: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_history 'demo' 3) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 ( northflank_history demo/alpha -2 ) >/dev/null 2>&1; expect "history: a negative number is refused" "$?" 1
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_status demo/alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "2:0"
-expect "url" "$(northflank_url demo/alpha)" "https://app.northflank.com/t/demo/services"
+expect "url: the team from appId, not the project in its place" "$(northflank_url demo/alpha)" "https://app.northflank.com/t/example-team/project/demo/services/alpha"
+expect "url: a service that cannot be read is an error" "$( (northflank_url demo/nope) >/dev/null 2>&1; echo $?)" "1"
+expect "json: dashboardUrl has the team; without an appId the start page" "$(northflank_json 2>/dev/null | jq -c 'map({(.name): .dashboardUrl}) | add | [.alpha, .beta]')" '["https://app.northflank.com/t/example-team/project/demo/services/alpha","https://app.northflank.com/"]'
 expect "the token is not in any logged call" "$(grep -c 'nf_secret_token_123' "$CALLS")" "0"
 expect "a 429 on a list ends with the reason" "$(CURLSTUB=429 northflank_json 2>&1 | grep -c 'Could not list')" "1"
 

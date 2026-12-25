@@ -1,0 +1,1 @@
+- Northflank: the dashboard link now opens the service (it put the project where the team belongs).
