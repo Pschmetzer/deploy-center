@@ -1623,7 +1623,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/perffinished.sh — Der Zähler wird in einer `$(...)`-Subshell erhöht und wirkt nie (schon gelöst: den Zähler gibt es nicht mehr, gh wird ohne Deckel je Durchgang gefragt; die übrigen Zähler laufen in der Shell selbst, [dc-task:1232594894])
 - [x] lib/perffinished.sh — Wiederverwendeter Branchname mit altem gemergtem PR: Dev-Server mit neuer Arbeit wird gestoppt (schon gelöst: perf_branch_pr vergleicht den Stand des PR mit HEAD und meldet sonst NONE, [dc-task:4228914131])
 - [x] lib/perfmcp.sh — Quadratische Suche und vollständiges Neulesen geänderter Transkripte (schon gelöst: ein awk-Abgleich mit dem Zwischenspeicher, gewachsene Transkripte werden ab der letzten Größe gelesen, [dc-task:1438205735])
-- lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt
+- [x] lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt (schon gelöst: perf_mcp_config liest die .mcp.json der Projekte, mit Test, [dc-task:1381677711])
 - lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung
 - lib/loadguard.sh — Mitteilungen sind zweisprachig statt nach Spracheinstellung
 - lib/speedfocus.sh — Scheitert lsess_snapshot, gelten alle Sessions als untätig und werden sofort geschlossen
