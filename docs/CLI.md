@@ -1120,7 +1120,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_COMPLETION_REFRESH` | hours after which Tab completion reads the project names again in the background (default 24; `0` never) |
 | `DEPLOYS_HOOK_ENV` | `minimal`: a `hooks.d` script gets only the basics of your environment (see "Hooks" below) |
 | `DEPLOYS_HOOK_KEEP` | names of variables a `hooks.d` script gets anyway, space or comma separated |
-| `DEPLOYS_HTTP_TIMEOUT` | seconds one try of a platform call may take (default 60); `--retries` sets it |
+| `DEPLOYS_HTTP_TIMEOUT` | seconds one try of a platform call may take (default 60); `--http-timeout` sets it |
 | `DEPLOYS_RETRIES` | how often a platform call is asked again after a rate limit, a 5xx or no answer (0 to 5, default 2); a start that may have arrived is never sent again; `--retries` sets it |
 | `HTTP_DEADLINE` | seconds one platform call may take in all, tries and waits included (default 120) |
 | `DEPLOYS_CLOUDFLARE_PER_PAGE` | page size of the Cloudflare project list (default 10) |

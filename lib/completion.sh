@@ -85,12 +85,14 @@ completion_main() {
 # `verify --path`. Local files only, so Tab never waits for a platform: the deploy ids of the history (newest first), and
 # the health paths this Mac knows.
 completion_values() {
-  local kind="${1:-}" p="${2:-}" f
-  p="${p#*:}"; [ -n "$p" ] || return 0
+  local kind="${1:-}" p="${2:-}" f pl=""
+  # "vercel:web": the history names the platform by its label. A word that is no provider filters nothing.
+  case "$p" in *:*) ! is_provider "${p%%:*}" 2>/dev/null || pl="$(meta_str "${p%%:*}" label 2>/dev/null)"; p="${p#*:}" ;; esac
+  [ -n "$p" ] || return 0
   case "$kind" in
     ids)
       f="$(journal_file)"; [ -f "$f" ] || return 0
-      tail -n 2000 "$f" | jq -R -r --arg n "$p" 'fromjson? | select(type == "object" and .name == $n)
+      tail -n 2000 "$f" | jq -R -r --arg n "$p" --arg pl "$pl" 'fromjson? | select(type == "object" and .name == $n and ($pl == "" or .platform == $pl))
         | (.deployId // (.detail // "" | capture("\\((?<i>[A-Za-z0-9_.-]{4,})\\)").i) // empty) | select(type == "string" and test("^[A-Za-z0-9_.-]+$"))' 2>/dev/null \
         | awk '{ a[NR] = $0 } END { for (i = NR; i > 0; i--) if (!seen[a[i]]++ && ++n <= 15) print a[i] }' ;;
     paths)
@@ -304,7 +306,7 @@ _deploys() {
   _deploys_fresh
   local -a names; names=(\${(f)"\$(cat "\$_deploys_names" 2>/dev/null)"})
   $zpre
-  local pj=\$words[sub+1]; [[ \$pj == (rollback|logs|watch|verify) ]] && pj=\$words[sub+2]
+  local pj=\$words[sub+1]; [[ \$cmd == (rollback|logs|watch|verify) ]] || pj=\$cmd:\$words[sub+2]
   if [[ ( \$words[CURRENT-1] == --to && ( \$cmd == rollback || \$words[sub+1] == rollback ) ) || ( \$words[CURRENT-1] == --id && ( \$cmd == logs || \$words[sub+1] == logs ) ) || ( \$cmd == watch && \$pos == 4 && \$PREFIX != -* ) ]]; then
     compadd -V ids -- \${(f)"\$(command deploys completion values ids \$pj 2>/dev/null)"}; return
   elif [[ \$words[CURRENT-1] == --path && \$cmd == verify ]]; then
@@ -341,7 +343,7 @@ _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]} prev=\${COMP_WORDS[COMP_CWORD-1]}
   _deploys_fresh
   $bpre
-  local pj=\${COMP_WORDS[sub+1]}; case \$pj in rollback|logs|watch|verify) pj=\${COMP_WORDS[sub+2]} ;; esac
+  local pj=\${COMP_WORDS[sub+1]}; case \$cmd in rollback|logs|watch|verify) ;; *) pj=\$cmd:\${COMP_WORDS[sub+2]} ;; esac
   if { [ "\$prev" = --to ] && { [ "\$cmd" = rollback ] || [ "\${COMP_WORDS[sub+1]}" = rollback ]; }; } || { [ "\$prev" = --id ] && { [ "\$cmd" = logs ] || [ "\${COMP_WORDS[sub+1]}" = logs ]; }; } || { [ "\$cmd" = watch ] && [ \$pos -eq 3 ] && [[ \$cur != -* ]]; }; then
     COMPREPLY=(\$(compgen -W "\$(command deploys completion values ids "\$pj" 2>/dev/null)" -- "\$cur")); return
   elif [ "\$prev" = --path ] && [ "\$cmd" = verify ]; then
@@ -367,7 +369,7 @@ BASH
         # As in zsh and bash: the names are read again in the background when older than a day.
         printf 'function __deploys_fresh\n  set -q DEPLOYS_COMPLETION_REFRESH; or set -l DEPLOYS_COMPLETION_REFRESH 24\n  string match -qr "^[1-9][0-9]*$" -- $DEPLOYS_COMPLETION_REFRESH; or return 0\n  test -e %s; and test -z (find %s -mmin +(math "$DEPLOYS_COMPLETION_REFRESH * 60") 2>/dev/null | string collect); and return 0\n  touch %s 2>/dev/null; and command sh -c "deploys list --json </dev/null >/dev/null 2>&1 &"\nend\n' "$nq" "$nq" "$nq"
         # The word after the command (and after rollback|logs|watch|verify): the project the values are for.
-        printf 'function __deploys_values\n  set -l w (commandline -opc)\n  for i in (seq 2 (count $w))\n    contains -- $w[$i] rollback logs watch verify; and command deploys completion values $argv[1] $w[(math $i + 1)] 2>/dev/null; and return\n  end\nend\n'
+        printf 'function __deploys_values\n  set -l w (commandline -opc)\n  for i in (seq 2 (count $w))\n    contains -- $w[$i] rollback logs watch verify; and command deploys completion values $argv[1] $w[(math $i - 1)]:$w[(math $i + 1)] 2>/dev/null; and return\n  end\nend\n'
         echo "complete -c deploys -n '__fish_seen_subcommand_from rollback' -l to -r -a '(__deploys_values ids)'"
         echo "complete -c deploys -n '__fish_seen_subcommand_from logs' -l id -r -a '(__deploys_values ids)'"
         echo "complete -c deploys -n '__fish_seen_subcommand_from watch' -a '(__deploys_values ids)'"

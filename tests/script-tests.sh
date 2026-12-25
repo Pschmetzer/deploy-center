@@ -2217,6 +2217,8 @@ hrun() { DEPLOYS_CONFIG="$hp" DEPLOYS_ROUTINE_TOKEN=r1 VERCEL_TOKEN=v1 MY_HOOK_V
 expect "hooks.d: deploys' own keys are not passed on" "$(hrun)" "own=none host=v1 mine=m1"
 expect "hooks.d: DEPLOYS_HOOK_ENV=minimal drops the rest" "$(DEPLOYS_HOOK_ENV=minimal hrun)" "own=none host=none mine=none"
 expect "hooks.d: DEPLOYS_HOOK_KEEP keeps a name" "$(DEPLOYS_HOOK_ENV=minimal DEPLOYS_HOOK_KEEP=MY_HOOK_VAR hrun)" "own=none host=none mine=m1"
+printf '#!/bin/sh\nexit 1\n' > "$hp/hooks.d/pre-deploy-env"
+expect "hooks.d: exported names like its own locals cannot skip a failing hook" "$(h=true n=x hto=x mode=x keep=x v=x DEPLOYS_HOOK_ENV=minimal hrun >/dev/null; echo $?)" "1"
 rm -rf "$hp"
 
 # INT-082: deploys hooks install chains an existing pre-push, uninstall puts it back.

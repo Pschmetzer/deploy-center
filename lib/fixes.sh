@@ -56,7 +56,7 @@ fixes_locks() {
 fixes_perms() {
   [ -d "${CONFIG_DIR:-}" ] || { echo '[]'; return 0; }
   { find -H "$CONFIG_DIR" -maxdepth 0 \( -perm -0020 -o -perm -0002 \)
-    [ ! -d "$CONFIG_DIR/hooks.d" ] || find -H "$CONFIG_DIR/hooks.d" -maxdepth 1 ! -type l \( -perm -0020 -o -perm -0002 \); } 2>/dev/null \
+    [ ! -d "$CONFIG_DIR/hooks.d" ] || [ -L "$CONFIG_DIR/hooks.d" ] || find -H "$CONFIG_DIR/hooks.d" -maxdepth 1 ! -type l \( -perm -0020 -o -perm -0002 \); } 2>/dev/null \
     | jq -R -s -c 'split("\n") | map(select(. != "")) | map({problem:("others can write to " + .), command:("chmod go-w " + ("\u0027" + (gsub("\u0027"; "\u0027\\\u0027\u0027")) + "\u0027")), run:{kind:"chmod", path:.}})' 2>/dev/null || echo '[]'
 }
 
@@ -73,7 +73,8 @@ fixes_hooks() {
   scope="$(hooks_path_scope "$top")"
   if [ -e "$d/pre-push" ] && hooks_ours "$d/pre-push"; then echo '[]'
   elif hooks_husky "$top" "$d" || [ -n "$(hooks_manager "$top")" ] || { [ -n "$scope" ] && [ "$scope" != local ]; }; then echo '[]'
-  else jq -nc --arg r "$top" '[{problem:("no check before a push in " + $r), command:("deploys hooks install " + ("\u0027" + ($r | gsub("\u0027"; "\u0027\\\u0027\u0027")) + "\u0027")), run:{kind:"hooks", path:$r}}]'
+  # A core.hooksPath of the repo may point at a folder other repos share: suggested, never run by --yes.
+  else jq -nc --arg r "$top" --arg s "$scope" '[{problem:("no check before a push in " + $r), command:("deploys hooks install " + ("\u0027" + ($r | gsub("\u0027"; "\u0027\\\u0027\u0027")) + "\u0027")), run:{kind:"hooks", path:$r}} | if $s == "" then . else del(.run) end]'
   fi
 }
 

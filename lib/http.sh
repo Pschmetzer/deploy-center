@@ -19,6 +19,7 @@
 #     HTTP_HINT_FN  <fn> <code> <message> <limited> <try>: prints its own " (…)" hint, or nothing for the one here
 #     HTTP_MSG_JQ   picks the message out of an error body (else the start of the body)
 #     HTTP_WAIT_FN  <fn> <try> <header file>: the seconds to wait after a 429
+#     HTTP_GET_ONLY=1: after a 5xx or no answer only a GET is asked again (a DELETE or PUT of this host may act twice)
 # Prints the body on 2xx; otherwise dies with "<label> <method> <path> -> HTTP <code> (<hint>) [E-…]: <body>".
 # Sourced by deploys, so the providers it loads have it. A provider run on its own:
 #   . "$(dirname "$0")/../lib/http.sh"
@@ -145,7 +146,7 @@ http_flag() {
   if [ "$1" = --retries ]; then
     case "$2" in [0-5]) ;; *) die_usage "--retries takes a number from 0 to 5" ;; esac; export DEPLOYS_RETRIES="$2"
   else
-    case "$2" in ''|*[!0-9]*|0) die_usage "--http-timeout takes seconds, 1 or more" ;; esac; export DEPLOYS_HTTP_TIMEOUT="$2"
+    case "$2" in ''|0*|*[!0-9]*|?????*) die_usage "--http-timeout takes seconds, 1 to 9999" ;; esac; export DEPLOYS_HTTP_TIMEOUT="$2"
   fi
 }
 
@@ -196,6 +197,7 @@ http_call() {
   trap "rm -f $qf; exit 143" TERM
   # The budget of all tries: 120 s, or two full tries when one try alone may take longer than a minute.
   t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-$(( maxt > 60 ? maxt * 2 : 120 ))}"
+  local turl="$url"; [ -z "${HTTP_SECRET_URL:-}" ] || turl="https://hidden${HTTP_SHOW:-/(hidden)}"
   local trace="${DEPLOYS_HTTP_TRACE:-}" wfmt='\n%{http_code}' ttot=0
   [ -z "$trace" ] || wfmt='\n%{http_code}|%{time_total}'
   # Another call to this host met the rate limit a moment ago: wait its rest first, when the budget has room for it.
@@ -210,7 +212,7 @@ http_call() {
     out="$({ [ -z "$q" ] || printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
       | curl "${args[@]}" --max-time "$mt" -w "$wfmt" ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$url" "$code" "$ttot" "$try"; fi
+    if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$turl" "$code" "$ttot" "$try"; fi
     # How long to wait before the next try, and whether the whole budget allows another one.
     wait=""
     # GitHub answers its rate limit with 403: nothing left, or a Retry-After, is a limit and not a bad key.
@@ -225,7 +227,7 @@ http_call() {
       5*|000)
         if [ "$try" -lt "$tries" ]; then
           case "$method" in
-            GET|PUT|PATCH|DELETE) wait="$(http_retry_after "$hdr")"; wait="${wait:-$((try * 2 + RANDOM % 2))}" ;;
+            GET|PUT|PATCH|DELETE) [ -n "${HTTP_GET_ONLY:-}" ] && [ "$method" != GET ] && [ "$rc" != 6 ] && [ "$rc" != 7 ] || wait="$(http_retry_after "$hdr")"; [ -n "${HTTP_GET_ONLY:-}" ] && [ "$method" != GET ] && [ "$rc" != 6 ] && [ "$rc" != 7 ] || wait="${wait:-$((try * 2 + RANDOM % 2))}" ;;
             # A POST is asked again only when nothing can have arrived: curl 6 (host not found) or 7 (no connection).
             *) case "$rc" in 6|7) wait=$((try * 2)) ;; esac ;;
           esac
@@ -252,7 +254,7 @@ http_call() {
       403) if [ -n "$limited" ]; then hint=" (rate limit: ${limit_hit:+the server asks to wait ${limit_hit} s; }try again later)"
            else hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})"; fi ;;
       401) hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})" ;;
-      404) hint="$(http_notfound_hint "$path")" ;;
+      404) hint="$(http_notfound_hint "${HTTP_SHOW:-$path}")" ;;
       429) if [ -n "$limit_hit" ]; then hint=" (rate limit: the server asks to wait ${limit_hit} s; try again later)"
            else hint=" (rate limit: try again in a minute)"; fi ;;
       5*) hint=" ($label had a problem: try again later)" ;;

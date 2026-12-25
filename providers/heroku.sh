@@ -52,7 +52,7 @@ heroku_call() {
   local method="$1" path="$2" body="${3:-}" range="${4:-}" key
   key="$(heroku_key)" || return 1
   # shellcheck disable=SC2034  # read by http_call
-  local HTTP_AUTH="Authorization: Bearer $key" HTTP_ACCEPT="application/vnd.heroku+json; version=3" \
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_ACCEPT="application/vnd.heroku+json; version=3" \
     HTTP_HEADERS="${HEROKU_HEADERS:-}" HTTP_FIX="deploys heroku set-key" HTTP_HINT_FN=heroku_hint HTTP_MSG_JQ='.message // empty' HTTP_SHOW="${path%%\?*}"
   local HTTP_ARGS=()
   [ -z "$range" ] || HTTP_ARGS=(-H "Range: $range")

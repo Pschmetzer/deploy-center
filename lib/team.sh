@@ -37,14 +37,22 @@ team_keep_good() {  # team_keep_good <cached file> <the new answer>
 team_fetch_one() {
   local repo="$1" dir="$2" ttl="$3" only="${4:-}" f now age p out err raw
   f="$dir/$(cache_name "$repo").json"; now="$(date +%s)"
+  local pin q=""; if ! pin="$(team_pin_of "${dir%/*}" "$repo")"; then
+    printf '{"repo":"%s","error":"team-pins is unreadable or damaged; run: deploys team pin %s","fetchedAt":%s}\n' "$repo" "$repo" "$now" > "$f.$$"
+    team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f"; rm -f "$f.$$"; return 0
+  fi
   if [ -f "$f" ]; then
     age=$(( now - $(mtime "$f") ))
-    [ "$age" -lt "$ttl" ] && return 0
+    # A copy read at another pin (a refresh that was on its way when the pin moved) is not fresh, however young.
+    if [ "$age" -lt "$ttl" ]; then
+      if [ -n "$pin" ]; then ! grep -q "\"pinned\":\"$pin\"" "$f" || return 0
+      else grep -q '"pinned":"' "$f" || return 0; fi
+    fi
   fi
   [ -z "$only" ] || return 0
   type -P gh >/dev/null 2>&1 || return 0
   err="$(mktemp)"
-  local pin q=""; pin="$(team_pin_of "${dir%/*}" "$repo")"; [ -z "$pin" ] || q="?ref=$pin"
+  [ -z "$pin" ] || q="?ref=$pin"
   for p in deploy-center.json .deploy-center.json; do
     if out="$(team_get "$dir" "repos/$repo/contents/$p$q" 2>"$err")"; then
       # Over 1 MB the contents API sends no "content" (encoding "none"): the file is asked again as raw text
@@ -58,7 +66,7 @@ team_fetch_one() {
           {repo:$r, path:$p, sha:(.sha // null), fetchedAt:$now} + (if $pin == "" then {} else {pinned:$pin} end)
           + ((try (.content // "" | gsub("\\s"; "") | @base64d | fromjson) catch null) as $c
              | if ($c | type) == "object" then {config:$c} else {error:"\($p) is not a JSON object"} end)' \
-        > "$f.$$" 2>/dev/null && team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f" && rm -f "$f.err"
+        > "$f.$$" 2>/dev/null && [ "$(team_pin_of "${dir%/*}" "$repo")" = "$pin" ] && team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f" && rm -f "$f.err"
       rm -f "$f.$$" "$err"; return 0
     fi
     grep -q 'HTTP 404' "$err" || break
@@ -67,7 +75,7 @@ team_fetch_one() {
     # two requests for a repo without the file instead of three.
     if [ "$p" = deploy-center.json ] && out="$(team_get "$dir" "repos/$repo/contents$q" 2>/dev/null)" \
        && printf '%s' "$out" | jq -e 'type == "array" and (any(.[]; .name == ".deploy-center.json") | not)' >/dev/null 2>&1; then
-      printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err" "$err"; return 0
+      printf '{"repo":"%s","none":true,"fetchedAt":%s%s}\n' "$repo" "$now" "${pin:+,\"pinned\":\"$pin\"}" > "$f"; rm -f "$f.err" "$err"; return 0
     fi
   done
   if [ -s "$err" ]; then

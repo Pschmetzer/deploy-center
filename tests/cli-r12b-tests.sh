@@ -56,6 +56,11 @@ expect "http_call: Retry-After as a number is waited for and asked again" "$(hca
 expect "http_call: a POST is asked again when the host was not found (curl 6)" "$(hcall exit6then POST '' '{"a":1}' | head -n 1):$(wc -l < "$hlog" | tr -d ' ')" '{"ok":true}|rc=0:2'
 expect "http_call: a POST after a timeout (curl 28 or a 5xx) is not asked again" "$(hcall html POST >/dev/null; wc -l < "$hlog" | tr -d ' ')" "1"
 expect "http_call: a deadline of 0 allows no second try" "$(HTTP_DEADLINE=0 hcall exit6 GET >/dev/null; wc -l < "$hlog" | tr -d ' ')" "1"
+expect "HTTP_GET_ONLY: a DELETE after a 5xx is not asked again, a GET is" "$(HTTP_GET_ONLY=1 hcall html DELETE >/dev/null; wc -l < "$hlog" | tr -d ' '):$(HTTP_GET_ONLY=1 hcall html GET >/dev/null; wc -l < "$hlog" | tr -d ' ')" "1:3"
+secret=https://a.test/build_hooks/s3cretid
+expect "a secret URL stays out of the trace and the 404 text" "$(HTTP_SECRET_URL=1 HTTP_SHOW=/build_hooks/- DEPLOYS_HTTP_TRACE=1 hcall nf POST "$secret" | grep -c s3cretid)" "0"
+expect "--http-timeout: a value the client would not take is refused" "$(bash ./deploys --http-timeout 030 list >/dev/null 2>&1; echo $?):$(bash ./deploys --http-timeout 10000 list >/dev/null 2>&1; echo $?)" "2:2"
+expect "explain-error: E-RATE-403 inside a whole message is a limit" "$(env -u DEPLOYS_LIB bash ./deploys explain-error 'Render GET /x -> HTTP 403 (the key is wrong) [E-RATE-403]: no' --json | jq -r '.[].code')" "limit"
 expect "DEPLOYS_RETRIES=0: one try" "$(DEPLOYS_RETRIES=0 hcall num429 GET >/dev/null; wc -l < "$hlog" | tr -d ' ')" "1"
 expect "DEPLOYS_RETRIES=1: two tries" "$(DEPLOYS_RETRIES=1 hcall num429 GET >/dev/null; wc -l < "$hlog" | tr -d ' ')" "2"
 expect "--retries and --http-timeout: a word that is no number or too big is a usage error" "$(bash ./deploys --retries lots list >/dev/null 2>&1; echo $?):$(bash ./deploys --http-timeout 0 list >/dev/null 2>&1; echo $?):$(bash ./deploys --retries 9 list >/dev/null 2>&1; echo $?)" "2:2:2"

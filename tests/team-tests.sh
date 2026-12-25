@@ -804,6 +804,14 @@ GH3
   expect "pin: a branch name is refused" "$rc:$(cat "$DEPLOYS_CONFIG/team-pins")" "1:acme/pinned $PINNED"
   "${D[@]}" team pin acme/pinned --remove >/dev/null 2>&1; "${D[@]}" team refresh >/dev/null 2>&1
   expect "pin --remove: the default branch again" "$(seen):$(cat "$DEPLOYS_CONFIG/team-pins")" "0 -:"
+  # A copy read at another pin is not fresh, however young (a refresh that was on its way when the pin moved).
+  printf 'acme/pinned %s\n' "$PINNED" > "$DEPLOYS_CONFIG/team-pins"
+  "${D[@]}" config --json >/dev/null 2>&1
+  expect "pin: a young copy of another pin is read again" "$(seen)" "2 $PINNED"
+  echo "acme/pinned 1111111" > "$DEPLOYS_CONFIG/team-pins"
+  out="$("${D[@]}" team refresh 2>&1)"
+  has "pin: a damaged line is an error, not the default branch" "$out" "team-pins is unreadable or damaged"
+  expect "pin: the good copy stays" "$(seen)" "2 $PINNED"
   exit "$fails"
 ); fails=$?
 

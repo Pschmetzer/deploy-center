@@ -2,10 +2,12 @@
 # lib/teampin.sh — `deploys team pin`: one repo's deploy-center.json is read from one commit (team-pins, "owner/repo <sha>"),
 # so a push to the default branch changes no rule on this Mac until the pin is moved. Sourced by lib/team.sh.
 
-# The commit this Mac pinned <owner/repo> to, or nothing.
+# The commit this Mac pinned <owner/repo> to, or nothing. 1: team-pins cannot be read or this repo's line is damaged, which
+# must never count as "not pinned".
 team_pin_of() {  # team_pin_of <config dir> <owner/repo>
-  [ -f "$1/team-pins" ] || return 0
-  awk -v r="$2" '$1 == r && $2 ~ /^[0-9a-f]+$/ && length($2) == 40 { s = $2 } END { print s }' "$1/team-pins" 2>/dev/null || true
+  [ -e "$1/team-pins" ] || return 0
+  [ -f "$1/team-pins" ] && [ -r "$1/team-pins" ] || return 1
+  awk -v r="$2" '$1 == r { if (NF == 2 && $2 ~ /^[0-9a-f]+$/ && length($2) == 40) s = $2; else bad = 1 } END { if (bad) exit 1; print s }' "$1/team-pins" 2>/dev/null
 }
 
 # team_pin <owner/repo> <commit|""|--remove>: write or drop the pin, and drop the cached copy so the next read asks again.
@@ -37,9 +39,9 @@ team_pin_cmd() {
   [ -n "$r" ] || die_usage "$use"
   case "$r" in */*/*|*[!A-Za-z0-9._/-]*) die "Give the repo as owner/name";; */*) ;; *) die "Give the repo as owner/name";; esac
   # As with "team remove": an older commit must not shed the list that makes this Mac an observer.
-  if declare -F team_observer_from >/dev/null && [ "$(team_observer_from)" = "observers in $r" ]; then
-    die "Observer mode (observers in $r): \"deploys team pin\" could change that list, and is refused."
-  fi
+  # Any team file that makes this Mac read-only (observers, roles) counts, whatever repo is named.
+  local o=""; ! declare -F team_observer_from >/dev/null || o="$(team_observer_from)"
+  [ -z "$o" ] || die "Observer mode ($o): \"deploys team pin\" could change what makes it so, and is refused."
   case "$c" in -*) [ "$c" = --remove ] || die_usage "Unknown option $c. $use" ;; esac
   team_pin "$r" "$c"
 }

@@ -91,15 +91,17 @@ export RISK_DEF
 
 # Environment: deploys' own keys (DEPLOYS_*_TOKEN, _KEY) are not passed on. DEPLOYS_HOOK_ENV=minimal passes only the basics
 # (PATH, HOME, locale, proxy, DEPLOYS_*) and the names in DEPLOYS_HOOK_KEEP.
+# Only the export is taken away, never the variable: compgen also lists a local of hook_run that shares its name with an
+# exported variable, and unsetting that would change which file runs.
 hook_env_trim() {  # in the subshell that runs a hook
   local v mode="${DEPLOYS_HOOK_ENV:-}" keep=" ${DEPLOYS_HOOK_KEEP:-} "
   keep="${keep//,/ }"
   for v in $(compgen -e); do
     case "$keep" in *" $v "*) continue ;; esac
     case "$v" in
-      DEPLOYS_*_TOKEN|DEPLOYS_*_KEY|DEPLOYS_*_SECRET) unset "$v" ;;
+      DEPLOYS_*_TOKEN|DEPLOYS_*_KEY|DEPLOYS_*_SECRET) export -n "${v?}" ;;  # bash32-ok: export -n, no nameref
       PATH|HOME|USER|LOGNAME|SHELL|TERM|TMPDIR|TZ|PWD|LANG|LC_*|XDG_*|DEPLOYS_*|SSH_AUTH_SOCK|[Hh][Tt][Tt][Pp]_[Pp][Rr][Oo][Xx][Yy]|[Hh][Tt][Tt][Pp][Ss]_[Pp][Rr][Oo][Xx][Yy]|[Nn][Oo]_[Pp][Rr][Oo][Xx][Yy]) ;;
-      *) [ "$mode" != minimal ] || unset "$v" 2>/dev/null || true ;;
+      *) [ "$mode" != minimal ] || export -n "${v?}" 2>/dev/null || true ;;  # bash32-ok
     esac
   done
 }

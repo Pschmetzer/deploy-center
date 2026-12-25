@@ -84,7 +84,7 @@ digitalocean_call() {
   # The request is http_call's (lib/http.sh, PRV-130): a body goes through a 0600 file (a spec can hold plain env
   # values). The doctor asks for the headers (rate limit) with DIGITALOCEAN_HEADERS=<file>.
   # shellcheck disable=SC2034  # read by http_call
-  local HTTP_AUTH="Authorization: Bearer $key" HTTP_HEADERS="${DIGITALOCEAN_HEADERS:-}" HTTP_FIX="deploys digitalocean set-key" HTTP_HINT_FN=digitalocean_hint \
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_HEADERS="${DIGITALOCEAN_HEADERS:-}" HTTP_FIX="deploys digitalocean set-key" HTTP_HINT_FN=digitalocean_hint \
     HTTP_MSG_JQ='.message // .id // empty' HTTP_SHOW="${path%%\?*}"
   http_soft DigitalOcean "$method" "$DIGITALOCEAN_API$path" "$body"
 }

@@ -67,7 +67,7 @@ render_call() {
   key="$(render_key_safe)" || exit 1
   # Retries, time limits, temp files and Ctrl-C: http_call (lib/http.sh, PRV-130); only the wording is Render's.
   # shellcheck disable=SC2034  # read by http_call
-  local HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys render set-key" HTTP_HINT_FN=render_hint HTTP_MSG_JQ='.message // .error // empty' HTTP_SHOW="${path%%\?*}"
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys render set-key" HTTP_HINT_FN=render_hint HTTP_MSG_JQ='.message // .error // empty' HTTP_SHOW="${path%%\?*}"
   http_call Render "$method" "$RENDER_API$path" "${3:-}"
 }
 render_hint() {  # render_hint <code> <message> <limited> <tries>

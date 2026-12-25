@@ -122,7 +122,7 @@ cf_call() {
   # The request is http_call's (lib/http.sh, PRV-130); a form goes along as curl arguments. The doctor asks for the
   # headers (rate limit) with CLOUDFLARE_HEADERS=<file>.
   # shellcheck disable=SC2034  # read by http_call
-  local HTTP_AUTH="Authorization: Bearer $key" HTTP_HEADERS="${CLOUDFLARE_HEADERS:-}" HTTP_FIX="deploys cloudflare set-key" HTTP_HINT_FN=cf_hint HTTP_SHOW="$path" \
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_HEADERS="${CLOUDFLARE_HEADERS:-}" HTTP_FIX="deploys cloudflare set-key" HTTP_HINT_FN=cf_hint HTTP_SHOW="$path" \
     HTTP_MSG_JQ='[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")'
   local HTTP_ARGS=() body="${1:-}"
   if [ "${1:-}" = -F ] || [ "${1:-}" = --form-string ]; then HTTP_ARGS=("$@"); body=""; fi
