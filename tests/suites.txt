@@ -196,6 +196,7 @@ tests/x-dns-watch-tests.sh tag:cli
 tests/x-idea-dice-tests.sh tag:cli
 tests/x-launch-check-tests.sh tag:cli
 tests/x-move-cost-tests.sh tag:cli
+tests/x-ignore-step-tests.sh tag:cli
 tests/x-render-usage-tests.sh tag:cli
 tests/x-mute-error-tests.sh tag:cli
 tests/x-rate-check-tests.sh tag:cli

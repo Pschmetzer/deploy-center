@@ -3392,7 +3392,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Tags/Releases: „Deploy dieses Tags“ statt Branch-Kopf. (schon da: `deploys deploy <projekt> --ref <tag>`)
 - Vergleich Live ↔ Vorschau (Diff-Größe, Dateien) vor dem Promote. (App-Teil: braucht macOS; im CLI gibt es `deploys compare` und `diff-check`)
 - [x] (gebaut im CLI mit [dc-task:3134415203]: `deploys render-usage` zeigt Plan, geschätzte Minuten und Bandbreite) Kostenübersicht auch für Render (Dienstpläne, Bandbreite, Build-Minuten soweit die API es liefert). (mehr als die Schätzung braucht ein echtes Render-Konto) [dc-task:0832977268]
-- Ignored-Build-Step-Vorschlag direkt anwenden (IDEEN-2 #50 nennt nur den Vorschlag). (das Schreiben in Vercels Einstellungen braucht ein echtes Konto zum Prüfen)
+- [x] (gebaut im CLI: `deploys ignore-step <projekt> --yes`, gegen ein nachgestelltes Vercel geprüft, nicht gegen ein echtes Konto) Ignored-Build-Step-Vorschlag direkt anwenden (IDEEN-2 #50 nennt nur den Vorschlag). (das Schreiben in Vercels Einstellungen braucht ein echtes Konto zum Prüfen) [dc-task:3639424056]
 - Kosten je Branch/Vorschau trennen, soweit Vercels Daten es hergeben (heute ✗, evtl. über Deployment-Liste schätzen). (Vercels Abrechnung trennt das nicht)
 - [x] (vorhanden: follow() wird mit falschem deploys-Skript und pollNanos getestet) Tests für Zustandsmaschine: `follow()` mit gefälschtem `Tool` (Protokoll `ToolRunning` einführen, damit testbar).
 - Tool-Aufruf abstrahieren (`Tool` ist ein `enum` mit statischen Funktionen; schwer zu mocken). (App-Teil: braucht macOS)
