@@ -527,6 +527,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 
 ```bash
 deploys config [--json] [--refresh]     # the effective config, and where each value came from
+deploys config --report [--json]        # which shared files were read and when, and where this Mac differs from the team
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # what a deploy still needs in approvals, to send to who can give them; --no-journal only looks, nothing is written to the team journal
 deploys team validate deploy-center.json    # unknown keys and wrong types, before you commit the file
@@ -713,6 +714,7 @@ deploys nightly-tests on <owner/repo> | --all   # every night one cloud session 
 deploys check show <id>                 # the findings, secrets redacted
 deploys overview [--no-prs] [--json]    # what the checks found per repo and the fix pull requests (reads only)
 deploys config [--json] [--refresh]     # every setting in effect (shared files, this Mac) and where each came from
+deploys config --report [--json]        # which shared files were read and when, and where this Mac differs from the team
 deploys ai ask my-project --question "will this run a migration?"   # your own question; its commits and log go along
 deploys ai slow my-project              # why its builds take long (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # what a hand-over would send; sends nothing

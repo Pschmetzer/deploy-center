@@ -242,6 +242,15 @@ Every value is shown as `{"value": …, "from": …}`. `from` is `owner/repo:dep
 The JSON also lists the files found (`sources`, with `stale` and `error`), the groups, the
 observers, who you are on GitHub (`me`) and whether this Mac is an observer (`readonly`).
 
+```bash
+deploys config --report
+```
+
+The report names the shared files that were read and when, and every setting where this Mac differs from
+the team, with the file it comes from (`overrides.json`, `window.json`, `ignored.json`, `vercel-repos.json`).
+A looser value this Mac sets for a rule it can only tighten does not count and is not listed. Settings →
+Team in the app shows the same.
+
 ### Protect the file: CODEOWNERS
 
 Whoever can change `deploy-center.json` can change the rules. Protect the default branch (the file is read from there,

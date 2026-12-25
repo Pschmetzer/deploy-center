@@ -507,6 +507,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
+deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # welche Freigaben ein Deploy noch braucht, zum Schicken an die, die sie geben können; --no-journal schaut nur nach, ins Team-Journal kommt nichts
 deploys team validate deploy-center.json    # unbekannte Schlüssel und falsche Typen, bevor du die Datei committest
@@ -675,6 +676,7 @@ deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-
 deploys check show <id>   # die Funde, Geheimnisse geschwärzt
 deploys overview [--no-prs] [--json]  # je Repo die Funde aller Prüfungen und die Fix-Pull-Requests (nur lesend)
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
+deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys ai ask my-project --question "will this run a migration?"   # deine eigene Frage; ihre Commits und das Log gehen mit
 deploys ai slow my-project   # warum seine Builds lange dauern (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # was eine Übergabe senden würde; sendet nichts

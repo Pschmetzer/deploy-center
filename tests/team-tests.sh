@@ -138,6 +138,22 @@ echo '{"approvals":3,"projects":{"docs":{"approvals":1}}}' > "$DEPLOYS_CONFIG/ov
 cfg="$("${D[@]}" config --json)"
 expect "window.json wins over the repo file's window" "$(q '.projects.web.window | "\(.value.days[0]) \(.from)"')" "fri window.json"
 expect "a higher local approvals number tightens" "$(q '.projects.web.approvals | "\(.value) \(.from)"')" "3 overrides.json"
+# --- config --report: the files read and when, and where this Mac differs from the team ---
+rep="$("${D[@]}" config --report --json)"; rc=$?
+r() { echo "$rep" | jq -r "$1"; }
+expect "config --report answers" "$rc" "0"
+expect "config --report: a read file has its time" "$(r '.sources[] | select(.repo=="acme/shop") | "\(.found) \(.fetchedAt > 0)"')" "true true"
+expect "config --report: window.json over the team window" "$(r '.differences[] | select(.project=="web" and .key=="window") | "\(.mac.days[0]) \(.team.days[0]) \(.files[0])"')" "fri mon window.json"
+expect "config --report: a tighter number is named with the team's" "$(r '.differences[] | select(.project=="web" and .key=="approvals") | "\(.mac) \(.team) \(.files[0])"')" "3 1 overrides.json"
+expect "config --report: a looser number does not count, so it is no difference" "$(r '[.differences[] | select(.project=="api" and .key=="approvals" and .mac < .team)] | length')" "0"
+out="$("${D[@]}" config --report)"
+has "config --report: says which file" "$out" "web  approvals: 3 (team: 1)  [overrides.json]"
+has "config --report: lists the files read" "$out" "acme/shop  deploy-center.json  read 20"
+cp "$DEPLOYS_CONFIG/window.json" "$tmp/window.keep"
+echo '{"deny":[{"days":["sat"]}]}' > "$DEPLOYS_CONFIG/window.json"
+has "config --report: closed times in window.json are named" "$("${D[@]}" config --report)" "every project  window: adds its own closed times  [window.json]"
+cp "$tmp/window.keep" "$DEPLOYS_CONFIG/window.json"
+expect "config: an unknown option is a usage error" "$("${D[@]}" config --nope >/dev/null 2>&1; echo $?)" "2"
 expect "a higher local number for one project tightens it" "$(q '.projects.docs.approvals | "\(.value) \(.from)"')" "3 overrides.json"
 # A local freeze (a deny list, also an emptied one) leaves the shared window in place.
 for w in '{"deny":[]}' '{"deny":[{"days":["sun"]}]}' '{}' '{"tz":"UTC"}'; do
