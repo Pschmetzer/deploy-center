@@ -2,3 +2,4 @@
 - iPhone link: the QR code can be locked with a password (at least 8 characters) that the iPhone asks for, so a photo of the screen holds no key. It needs the current iPhone app.
 - Mac app: rows with waiting commits show the initials of who wrote them; `deploys changed --json` lists them as `pendingAuthors`.
 - Mac app: a journal line also says what started the deploy (click, menu bar, palette, Shortcuts), beside the commit and deploy id.
+- Mac app: the tab of a platform without its own loader (Netlify, Cloudflare Pages and the others) now lists its projects, read-only, from `deploys list --platform`; that command reads only the platform asked for.

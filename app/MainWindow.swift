@@ -1606,19 +1606,8 @@ struct ContentView: View {
         } else if showsAll && nothingConnected {
             NothingConnectedView(store: store, platforms: providers.compactMap(\.platform)) { select(.provider($0.cli)) }
         } else if !showsAll && platform == nil {
-            // Switched on in Settings, but this version of the app cannot list it yet.
-            VStack(spacing: 8) {
-                Image(systemName: "hourglass").font(.system(size: 34)).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(L("\(currentLabel) is coming soon", "\(currentLabel) kommt bald")).font(.headline)
-                Text(L("This version of Deploy Center cannot list \(currentLabel) projects yet.",
-                       "Diese Version von Deploy Center kann \(currentLabel)-Projekte noch nicht anzeigen."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Button(L("Switch \(currentLabel) off again", "\(currentLabel) wieder abschalten")) {
-                    let id = currentId
-                    Task { await store.switchProvider(id, on: false) }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A platform the app has no own loader for: its list from the script, to read.
+            OtherPlatformList(id: currentId, label: currentLabel)
         } else if !showsAll, platform == .vercel, let d = store.doctor, d.vercelCli, !d.vercelApi {
             Setup(title: L("Update the Vercel CLI", "Vercel-CLI aktualisieren"),
                   text: L("Your Vercel CLI is too old (it has no `vercel api`).", "Deine Vercel-CLI ist zu alt (ihr fehlt `vercel api`)."),

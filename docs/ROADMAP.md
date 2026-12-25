@@ -1437,7 +1437,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Nach einem Ladefehler den Doctor neu fragen. Läuft eine Anmeldung ab, die beim Start gültig war, kommt nur „HTTP 401“ in der Zeile; die Einrichtungsansicht erscheint … [Rest offen] — already there: a 401/403 asks the doctor again
 - [x] Laufende Deploys nach Neustart weiter verfolgen. — already there: followed deploys resume
 - [x] Journal mit Commit, Deploy-ID und Auslöser. Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette … (Feld trigger neben sha und deployId, DeployTrigger.swift) (Status: PR, [dc-task:1268870843])
-- Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum.
+- [x] Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum. (nur-Lese-Liste für die übrigen Plattformen, OtherPlatformList.swift; Vercel und Render behalten ihren Lader) (Status: PR, [dc-task:3280711654])
 - Settings-Bereiche wiederholen `busy/message/failed/run()`.
 - Magische Statuswörter. `"READY"`, `"live"`, `"canceled"`, `"build_failed"` stehen verstreut als Strings; ein Enum pro Plattform (oder das `phase` des Skripts) verhindert …
 - [x] Feste Plattformliste in Guard, Savings und Diagnose. [Rest offen] — already uses all platforms

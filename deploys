@@ -5003,6 +5003,8 @@ case "${1:-} ${2:-}" in
       esac
       shift
     done
+    # One platform asked for: only that one is read, so another one that fails does not fail the list.
+    [ -z "$lplat" ] || export DEPLOYS_ONLY_PLATFORM="$lplat"
     rc=0; all="$(all_json)" || rc=$?
     all="$(echo "$all" | jq -c --arg p "$lplat" --arg a "$lauto" --arg r "$lrepo" 'map(select(($p == "" or .platform == $p) and ($a == "" or (($a == "auto") == (.auto == true))) and ($r == "" or ((.repo // "") | ascii_downcase) == ($r | ascii_downcase))))')"
     # --state reads the newest deploy; --sort age: the newest deploy first, never deployed last. --limit cuts last.
