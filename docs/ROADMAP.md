@@ -3588,7 +3588,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: GitHub Actions ist für dieses Repo mit Absicht aus, der Workflow liefe nie] GitHub Action, die beim Versions-Tag baut und den Release anlegt. (GitHub Actions sind hier mit Absicht aus) [dc-task:2452562849]
 - Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping. (App-Teil: braucht macOS)
 - Swift-6-Modus mit strikter Nebenläufigkeit, sobald der Code aufgeteilt ist. (App-Teil: braucht macOS)
-- Namen prüfen: Gibt es „Deploy Center" schon als Produkt oder Marke? (Entscheidung eines Menschen)
+- [rejected: Namens- und Markenprüfung ist eine Entscheidung des Maintainers, kein Code] Namen prüfen: Gibt es „Deploy Center" schon als Produkt oder Marke? (Entscheidung eines Menschen) [dc-task:4187267374]
 - Launch: Show HN, Product Hunt, Posts in der Vercel- und Render-Community. (Entscheidung eines Menschen)
 - Später: weitere Agenten (Codex, Gemini CLI u. a.) gleichwertig im Leitstand (daran arbeitet eine andere Sitzung)
 - Später: Team-Leitstand mit gemeinsamen Regeln, baut auf dem Team-Modus auf (Oberfläche auf dem Mac: braucht macOS)
