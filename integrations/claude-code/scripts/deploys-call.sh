@@ -179,6 +179,11 @@ deploys_write_cmd() {
     keys) [ "$w2" != confirm ] || [ "$yes" = 0 ] || text="keys confirm" ;;
     leaks) [ "$w2" != mark ] || text="leaks mark" ;;
     rollback-prs) case "$all" in *" --revert "*|*" --revert="*) [ "$yes" = 0 ] || text="rollback-prs --revert" ;; esac ;;
+    approval-wait) [ "$yes" = 0 ] || text="approval-wait" ;;
+    thanks) [ "$yes" = 0 ] || text="thanks" ;;
+    trial) case "$w2" in keep) text="trial keep" ;; start|end) [ "$yes" = 0 ] || text="trial $w2" ;; esac ;;
+    config-read) case "$all" in *" --save "*) text="config-read --save" ;; esac ;;
+    otel) [ "$yes" = 0 ] || text="otel" ;;
     sentry) [ "$w2" != report ] || [ "$yes" = 0 ] || text="sentry report" ;;
     ticket-status) case "$w2" in set|off|list|set-token|forget-token) ;; *) [ "$yes" = 0 ] || text="ticket-status" ;; esac ;;
     logins)
