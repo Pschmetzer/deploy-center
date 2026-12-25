@@ -1949,30 +1949,30 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `build.sh`: `YEAR="$(date +%Y)"` und die Zip-Zeitstempel machen zwei Builds desselben Commits unterschiedlich. (nicht sinnvoll: signierte Builds sind durch den Zeitstempel nie bytegleich)
 - [x] Kein `THIRD-PARTY-NOTICES.md` und kein Lizenz-Ordner im App-Bundle: Sparkle (MIT mit eingebetteten Fremdlizenzen), `@modelcontextprotocol/sdk` und alle `node_modules` … (`scripts/third-party-notices.py`; `build.sh` legt die Liste und die Lizenz von Sparkle in die App)
 - [x] `ci.yml`: `npm audit --audit-level=high` bricht nur bei hoch/kritisch, das Ergebnis geht nicht in einen Bericht. (alle Stufen stehen jetzt in der Zusammenfassung des Laufs)
-- Ein Homebrew-Core-Antrag (`brew create`, `brew audit --new --formula`) für die Formel `deploys`; heute nur der eigene Tap und `brew trust` (Homebrew 6) als Hürde für … (offen: braucht ein Konto zum Veröffentlichen)
-- Winget/Scoop/Nix: Die CLI läuft auf Linux/WSL, aber es gibt weder `flake.nix` (`nix run github:…/deploy-center#deploys`), noch einen AUR-Eintrag, noch ein Scoop-Manifest. (offen: Nix, AUR und Scoop lassen sich hier nicht bauen, und jeder Eintrag braucht jemanden, der ihn bei jedem Release pflegt)
-- Es gibt keinen Workflow für Release-Artefakte: `release.sh` läuft nur lokal. (bewusst offen: Signatur und Notarisierung brauchen die Schlüssel des Mac, auf dem veröffentlicht wird)
+- [rejected: den Antrag stellt nur der Maintainer, und homebrew-core verlangt eine gewisse Bekanntheit; so auch im offenen PR #2948] Ein Homebrew-Core-Antrag (`brew create`, `brew audit --new --formula`) für die Formel `deploys`; heute nur der eigene Tap und `brew trust` (Homebrew 6) als Hürde für … (bis dahin bleibt der eigene Tap) [dc-task:2226288714]
+- [x] Winget/Scoop/Nix: Die CLI läuft auf Linux/WSL, aber es gibt weder `flake.nix` (`nix run github:…/deploy-center#deploys`), noch einen AUR-Eintrag, noch ein Scoop-Manifest. (Status: PR, flake.nix im offenen PR #2938; AUR, Scoop und Winget verworfen: jede Quelle braucht ein Konto und Pflege je Release, und die CLI braucht bash) [dc-task:3977214293]
+- [rejected: Signatur und Notarisierung brauchen die Schlüssel des Mac, auf dem veröffentlicht wird, und GitHub Actions ist für dieses Repo aus] Es gibt keinen Workflow für Release-Artefakte: `release.sh` läuft nur lokal. (release.sh bleibt lokal) [dc-task:0932535723]
 - [x] `ci.yml`: Kein `merge_group`-Trigger und kein Sammel-Job ("all-green"), der alle Jobs bündelt. (Sammel-Job: `ci-ok`)
 - [x] `ci.yml`: `brew install jq shellcheck actionlint` ohne Versionen; auf dem Linux-Läufer kommt `jq` aus dem Läufer-Image, auf macOS aus Homebrew, mit zwei Versionen von … (brew kann keine Version festhalten; die Versionen stehen jetzt im Protokoll)
 - [x] `ci.yml`: `hadolint/hadolint:v2.12.0` per Tag, nicht per Digest; `--failure-threshold error` lässt Warnungen (DL3008 nicht gepinnte apt-Pakete, DL3016) durch. (per Digest; Warnungen bleiben Warnungen: apt-Versionen festzunageln bricht den Build, sobald Debian ein Paket ersetzt)
 - `ci.yml`: Der Docker-Job baut nur `linux/amd64`; kein `--platform linux/arm64` (QEMU), kein Schwachstellen-Scan (`trivy image --severity HIGH,CRITICAL --exit-code 1`) … (offen: braucht laufende GitHub Actions; das Image wird nicht veröffentlicht)
-- `ci.yml`: Kein Format-/Stil-Prüfer für Swift (`swift-format lint` oder SwiftLint mit kleiner Regelmenge) und für Shell (`shfmt -d -i 2`); `shellcheck` allein sieht … [Rest offen] (offen: `shfmt` würde fast jede Zeile anfassen, während viele Pull Requests offen sind)
-- `ci.yml`: `npm ci --no-audit` zweimal (im `test`- und im `integrations`-Job) plus `vscode`- und `raycast`-Jobs; `cache: npm` hilft, aber die Jobs `test` und … (GitHub Actions ist für dieses Repo aus)
+- [rejected: `shfmt` und `swift-format` würden große Teile des Codes umformatieren und mit offenen Pull Requests kollidieren; so auch im offenen PR #2948] `ci.yml`: Kein Format-/Stil-Prüfer für Swift (`swift-format lint` oder SwiftLint mit kleiner Regelmenge) und für Shell (`shfmt -d -i 2`); `shellcheck` allein sieht … [Rest offen] (shellcheck bleibt) [dc-task:0261976593]
+- [rejected: `test` läuft auf macOS, `integrations` auf Linux, jeder braucht seine eigene Installation; GitHub Actions ist für dieses Repo aus] `ci.yml`: `npm ci --no-audit` zweimal (im `test`- und im `integrations`-Job) plus `vscode`- und `raycast`-Jobs; `cache: npm` hilft, aber die Jobs `test` und … (kein Umbau) [dc-task:3896123486]
 - [x] `pages.yml`: `cancel-in-progress: true` bricht einen laufenden `deploy-pages` ab, wenn ein neuer Lauf startet; GitHub rät davon ab (halb veröffentlichte Seite).
 - [x] `pages.yml`: Der IndexNow-Schlüssel steht im Workflow (`INDEXNOW_KEY`), ist nach IndexNow-Regeln öffentlich (liegt als Datei auf der Seite), aber `check-public.sh` hat … (so gewollt: der Schlüssel ist nach den IndexNow-Regeln öffentlich)
-- Kein `dependency-review-action` auf Pull Requests (Idee 59 nennt es nur zusammen mit CodeQL/zizmor und wartet auf SHAs). (offen: GitHub Actions ist für dieses Repo aus)
+- [rejected: GitHub Actions ist für dieses Repo aus, die Prüfung liefe nie] Kein `dependency-review-action` auf Pull Requests (Idee 59 nennt es nur zusammen mit CodeQL/zizmor und wartet auf SHAs). (nicht gebaut) [dc-task:2775997615]
 - [x] `ci.yml`: `public-commits` prüft nur Commit-Nachrichten, nicht Titel und Beschreibung des PR (`github.event.pull_request.title/body`), die beim Squash-Merge zur …
 - [x] Kein Geheimnis-Scanner über die Git-Historie (`gitleaks detect` oder `trufflehog git file://.`); `check-public.sh` liest nur den Arbeitsbaum und Commit-Nachrichten eines … (schon gelöst: `scripts/check-public.sh --history` prüft jeden Commit und Tag)
 - [x] `ci.yml` u. a.: Es gibt keinen Check, dass jede Action-Version im Workflow denselben Kommentar `# vX.Y.Z` trägt, den der Hash hat; ein manuell eingefügter SHA mit … (`scripts/check-workflows.py`, ohne Netz: derselbe SHA trägt überall denselben Kommentar)
-- Kein Veröffentlichungs-Workflow für Erweiterungen: VS Code (`vsce`, `ovsx`), Raycast (`ray publish`), MCP (`npm`?) laufen laut `PUBLISHING.md` von Hand mit persönlichen … (offen: braucht ein Konto zum Veröffentlichen)
+- [x] Kein Veröffentlichungs-Workflow für Erweiterungen: VS Code (`vsce`, `ovsx`), Raycast (`ray publish`), MCP (`npm`?) laufen laut `PUBLISHING.md` von Hand mit persönlichen … (Status: PR, `integrations-release.yml` im offenen PR #2952; zum Veröffentlichen fehlen noch die Secrets) [dc-task:4210472139]
 - [x] `Dockerfile:9`: Die Basis ist `node`, auch bei `WITH_VERCEL=0` (`:12`).
 - [x] `Dockerfile:36-37`: `HEALTHCHECK` fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "startet"), und `ENTRYPOINT ["deploys"]` mit `CMD ["doctor"]` … [Rest offen: fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "sta] (schon gelöst: beide Dockerfiles haben HEALTHCHECK)
 - [x] `Dockerfile:18-19`: `npm install -g vercel@…` ohne Lockfile und `--ignore-scripts`; Pakete laufen als root im Build. (`--ignore-scripts`: kein Paket führt beim Bauen Code aus)
 - [x] `integrations/tests/run.sh` (973 Zeilen, ein Skript): Keine Zeitmessung je Abschnitt und keine Parallelisierung; ein Abschnittsfilter (`run.sh --only mcp,action`) …
 - [x] Kein Fuzz-Test für die Maskierer (zufällige Zeilen, lange Wiederholungen von `a.a.a.`, Unicode): Der Fall der quadratischen Laufzeit (`server.mjs`) wurde von Hand … (gebaut: Fuzz-Test für af_mask) [Rest offen: server.mjs, log.ts]
-- `integrations/vscode/test/fake-vscode.ts`: Der Test läuft gegen eine eigene VS-Code-Attrappe; kein Test mit `@vscode/test-electron` (Aktivierung, Baum, Statusleiste). (offen: `@vscode/test-electron` lädt VS Code herunter, das geht hier nicht)
+- [x] `integrations/vscode/test/fake-vscode.ts`: Der Test läuft gegen eine eigene VS-Code-Attrappe; kein Test mit `@vscode/test-electron` (Aktivierung, Baum, Statusleiste). (Status: PR, `npm run test:host` im offenen PR #2952) [dc-task:2822790675]
 - [x] `integrations/tests/run.sh`: Prüft eine Version der Vercel-CLI an drei Stellen, aber keine Mindestversion von Node für den MCP-Server (`package.json:"engines":">=22"`) … (gebaut: Test, dass die READMEs die Version aus package.json nennen)
-- Stream Deck: Plugin (`@elgato/streamdeck`, TypeScript) mit Tasten "Waiting (n)", "Failed (n)" und "Deploy …" (mit Doppeldruck-Bestätigung); ruft `deploys changed --json` … (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`)
+- [rejected: eine Taste, die deployt, widerspricht der Regel in integrations/streamdeck (nie ein Deploy per Taste); die Zähler gibt es dort schon, und ein Plugin ließe sich ohne Gerät nicht prüfen] Stream Deck: Plugin (`@elgato/streamdeck`, TypeScript) mit Tasten "Waiting (n)", "Failed (n)" und "Deploy …" (mit Doppeldruck-Bestätigung); ruft `deploys changed --json` … (es bleibt bei `integrations/streamdeck`) [dc-task:2138149894]
 - [x] Warp: Eine Warp-Workflow-Datei (`.warp/workflows/deploys-*.yaml`) und eine Warp-Drive-Sammlung für `deploys changed`, `deploys notes`, `deploys deploy-changed`; ohne … (gebaut: examples/warp)
 - [x] Terraform/OpenTofu: Ein Datenquellen-Provider ("deploycenter_projects", nur Lesen) oder ein `external`-Datenquellen-Beispiel; Infrastruktur-Pipelines können Deploys nur … (gebaut: examples/terraform)
 - [x] GitHub CLI-Erweiterung `gh deploys`: Ein Repo `gh-deploys` (Bash-Skript, das den Treffer im aktuellen Repo zeigt: "3 Commits warten auf app-web") installiert mit `gh` … (schon gelöst: integrations/gh-extension) [Rest offen: eigenes Repo veröffentlichen]
@@ -1980,7 +1980,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] OpenTelemetry-Ereignis: `deploys deploy-json` (oder die Action) sendet einen OTLP-HTTP-Span/Event `deployment` mit `deployment.environment`, `vcs.revision` … (geprüft: schon gebaut, `deploys otel --send --yes`)
 - [x] IFTTT/Zapier/n8n-Auslöser: Ein eigenes Webhook-Format `generic-json` mit festem, dokumentiertem Schema (`{"event":"waiting","projects":[…],"at":…}`) und … [Rest offen]
 - [x] Raycast-AI-Erweiterung / Alfred-Workflow-Datei: Raycast hat `ai`-Werkzeuge für Erweiterungen (`tools` im Manifest); `waiting-deploys` als KI-Werkzeug ("Was wartet auf … (Raycast gebaut; die Alfred-Datei steht unter „Alfred: `integrations/alfred/build-workflow.sh`“)
-- Slack-Bot mit "App Home" (nur Lesen) als Cloudflare Worker oder `bolt`-Beispiel unter `examples/`; abgegrenzt von Idee 130 (Slash-Befehl): Der Home-Tab zeigt die Liste … (offen: braucht eine Slack-App mit Token zum Prüfen)
+- [x] Slack-Bot mit "App Home" (nur Lesen) als Cloudflare Worker oder `bolt`-Beispiel unter `examples/`; abgegrenzt von Idee 130 (Slash-Befehl): Der Home-Tab zeigt die Liste … (Status: PR, `examples/slack-home`; in einem echten Slack-Workspace noch nicht ausprobiert) [dc-task:4237410013]
 - [x] Dependabot-/Renovate-Konfiguration zum Ausliefern: `examples/renovate.json` mit Zeitplan "Wochenende" und Gruppen, damit die Bot-Commits (Idee 832) gar nicht erst … (gebaut: examples/renovate.json)
 - [x] `SECURITY.md` ("Autofix log masking"): "A Vercel token has no fixed prefix" ist (laut neuer Präfixe `vcp_`…) vermutlich überholt; die Liste der maskierten Muster und die … (gebaut: vcp_/vck_ genannt)
 - [x] `SECURITY.md`: Kein Abschnitt zur Lieferkette der Erweiterungen (npm-Pakete des MCP-Servers, Abhängigkeiten im `.vsix`, Raycast-Store-Prüfung) und zu "wer kann ein … (gebaut) [Rest offen: Raycast-Store-Prüfung, Schlüsselverlust]
@@ -2275,20 +2275,20 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (schon vorhanden: zeitkritisch nur bei einem Prod-Fehler in der Bereitschaft) Zeitkritische Mitteilung nur bei Prod-Fehler.
 - ✅ (schon vorhanden: `FeedNotes`) Hinweis TLS/Domain läuft bald ab.
 - ✅ (schon vorhanden: `FeedNotes` bei 50, 80 und 100 %) Hinweis Kostenbudget überschritten.
-- Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später).
+- [rejected: braucht ein eigenes watchOS-Ziel in Xcode mit Signatur und Uhr-Simulator; als eigener Auftrag auf einem Mac] Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später). [dc-task:3590298665]
 - (braucht iCloud-Berechtigung und Entitlement; die Einstellungsdatei F92 deckt den Umzug ab) iCloud-Sync von Anheften/Stumm/Notizen (optional). Status: offen (braucht iCloud-Entitlement und Signatur; kein Code ohne Berechtigung) [dc-task:3733197331]
-- (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
+- [rejected: die App schickt Schlüssel nur an drei Hosts (check-hosts.py); drei neue Anbieter heißen neue Schlüsselarten, Clients, Rollen, Datenschutztexte und ein Test mit echten Konten; nur als eigener Auftrag je Anbieter] (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst). [dc-task:1552355943]
 - ✅ (schon vorhanden: Feed-Zeilen „wartet“ und „fertig“) (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt „wartet“ und „fertig“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: PR (iPhone zeigt jetzt auch die erledigten Sitzungen) [dc-task:0260878681] [dc-task:2381882564]
 - ✅ (schon vorhanden: TaskGroup in den Abrufen) Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
 - ✅ (schon vorhanden: `ETags` in `Clients.swift`) ETag/If-None-Match-Caching wo die APIs es können.
-- Bildcache für Icons mit Größenlimit.
-- Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten).
+- [rejected: die App lädt keine Icons (Buchstaben-Avatare; ein Favicon-Abruf ginge an fremde Hosts, check-hosts.py), also gibt es nichts zu cachen] Bildcache für Icons mit Größenlimit. [dc-task:0964290713]
+- [x] Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten). (Debug-Start `-demoProjects 200`, Start in `ios/smoke.sh`, Test: gespeicherte Liste 131 KB; „zwei Anbieter?“ wird nicht mehr je Zeile gerechnet. RAM am Gerät nicht gemessen.) [dc-task:2016337799]
 - ✅ (schon vorhanden: `ios/smoke.sh`, hell und dunkel, Vergleich mit `SMOKE_COMPARE`) Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
 - ✅ (schon vorhanden: `check-strings.py` ohne Befund) Lokalisierung: alle Texte in L(en, de), check-strings grün.
-- Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten.
-- Fehlertexte einheitlich über FailureHint.
+- [x] Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten. (Am Code geprüft: rote, grüne und blasse Texte auf die geprüften Farben, kleine Knöpfe 44 pt, Antippen-Zeilen für VoiceOver. Im Simulator nicht angesehen.) [dc-task:4184605058]
+- [x] Fehlertexte einheitlich über FailureHint. (`FailureHint.forMessage`: derselbe Link zur Fehlerhilfe unter Fehlern in Liste, leerer Liste und Detail; GitHub-Fehler laufen durch `explain`.) [dc-task:1616215676]
 - ✅ (schon vorhanden: toleranter `PhoneFeed` mit Zukunfts-Fixture, `DefaultFalse`) Absturzsichere JSON-Decodierung (unbekannte Felder/Zustände).
-- App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py).
+- [x] App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py). (Beschreibung in beiden Sprachen um Einblicke, Freigaben, Konten und iPad ergänzt. Die Screenshots sind nicht neu: dafür braucht es `ios/smoke.sh` auf einem Mac vor der Einreichung.) [dc-task:1176946664]
 - ✅ (schon vorhanden: Feed-Zeile und Deploy-Frage) Bereitschaft (`oncall`) anzeigen.
 - ✅ (Verlauf → Menü „Mit dem Deploy davor vergleichen“ (`DeployCompare.swift`)) Vergleich zweier Deploys (Commits dazwischen).
 - ✅ (Budgetlinien gab es schon; neu: Secrets je Projekt und offene Cloud-Sitzungen; übrig sind nur Zeitstempel und Regeln) Modell und Anzeige für Felder, die die CLI schon sendet (`check-phone-feed.py --unread`): `budget.lines`/`linesTotal` (D77: „atlas: Prognose 142 % der Linie“, `warning` …
@@ -2317,15 +2317,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ⏭ (das iPhone kennt den Freeze nur für alle Projekte (`freeze.closedNow`); `rules[].projects` aus dem Feed liest es noch nicht, ein Filter zeigte alle oder keins) …
 - [x] Swipe-Aktionen abschaltbar (Lehre aus PagerDuty: versehentliches Auslösen).
 - [x] Langer Druck auf die Kopfzeile kopiert die Zusammenfassung als Text.
-- „Seit dem letzten Öffnen neu“-Trenner in der Liste.
+- [x] „Seit dem letzten Öffnen neu“-Trenner in der Liste. (In der Reihenfolge „Wie geladen“ stehen neue Zeilen je Abschnitt oben, darunter eine Trennzeile.) [dc-task:2647994712]
 - [x] Logik „neu seit“: Vergleich zweier Listen-Schnappschüsse (rein).
 - [x] Leerer Zustand „Alles live“ mit Zeit seit dem letzten Fehler.
 - [x] Filter „nur Produktion mit Domain“. Ort: `ListQuery.swift`, Chips.
-- Zeile zeigt „autofix arbeitet“ (Feld `autofix` gibt es im Snapshot schon).
+- [x] Zeile zeigt „autofix arbeitet“ (Feld `autofix` gibt es im Snapshot schon). (Der Mac schickt dem iPhone die Schlüssel als `autopilot.autofixing`; die Zeile eines fehlgeschlagenen Builds zeigt es. Mac-Teil nicht gebaut: kein Mac.) [dc-task:1110633958]
 - [x] Zeile zeigt Risiko-Punkt aus `autopilot.risks`.
 - [x] Projekt-Notiz als Symbol in der Zeile, wenn eine offen ist.
 - [x] Pull-to-refresh nennt, welcher Anbieter langsam war.
-- Reihenfolge „Fehler, dann Freeze, dann wartend“ als reine Sortierregel mit Test.
+- [x] Reihenfolge „Fehler, dann Freeze, dann wartend“ als reine Sortierregel mit Test. (`ListSort.attentionRank`, in „Dringendes zuerst“.) [dc-task:0771930986]
 - Schnellfilter per Wischen über die Chips. Ort: `ListExtras.swift`.
 - [x] VoiceOver-Ansage, wenn ein Fehler neu dazukommt (`AccessibilityNotification.Announcement`).
 - Liste merkt Scroll-Position beim Wechsel ins Detail und zurück (iPhone).

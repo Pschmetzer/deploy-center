@@ -1102,6 +1102,11 @@ if command -v node >/dev/null 2>&1; then
   while IFS= read -r l; do case "$l" in "ok "*) echo "$l" ;; "FAIL "*) echo "$l"; fails=$((fails+1)) ;; esac; done < <(node tests/worker.test.mjs 2>&1 || echo "FAIL worker.test.mjs: ended with an error")
 else skip "worker: node is not installed"; fi
 
+# --- examples/slack-home: the read-only App Home tab, against a stand-in Slack and deploys ---
+if command -v node >/dev/null 2>&1; then
+  while IFS= read -r l; do case "$l" in "ok "*) echo "$l" ;; "FAIL "*) echo "$l"; fails=$((fails+1)) ;; esac; done < <(node tests/slack-home.test.mjs 2>&1 || echo "FAIL slack-home.test.mjs: ended with an error")
+else skip "slack home: node is not installed"; fi
+
 # --- pre-push ---
 z=0000000000000000000000000000000000000000; s1=1111111111111111111111111111111111111111
 git init -q "$tmp/repo"
