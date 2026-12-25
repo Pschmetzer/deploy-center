@@ -3342,12 +3342,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Bestätigung zeigt, wer den neuesten Commit geschrieben hat (nur Vorname, abschaltbar). (App-Teil: braucht macOS)
 - Kosten der Auswahl in der Bestätigung mit Bandbreite (min/max der letzten 7 Tage). (App-Teil: braucht macOS)
 - tests/app-tests.swift: `CertificateProbe` hat keinen Test. (App-Teil: braucht macOS)
-- tests/script-tests.sh (1796 Zeilen) bleibt eine Datei mit `expect`-Zeilen ohne Namensräume; ein Fehlschlag nennt nur die Zeilennummer des Falls.
+- tests/script-tests.sh (1796 Zeilen) bleibt eine Datei mit `expect`-Zeilen ohne Namensräume; ein Fehlschlag nennt nur die Zeilennummer des Falls. (jede Prüfung nennt schon ihren Namen; das Aufteilen der Datei ist ein eigener Umbau)
 - `PhoneStore.sorted`, `waitingPRCount`, `stateWord`, `plural` in beiden Sprachen. [Rest offen] (App-Teil: braucht macOS)
 - [x] `tests/welle10-tests.sh` lässt `tests/fixtures/mask/secrets-new.txt` nur durch `af_mask` laufen. (gebaut: tests/x/mask-parity.sh prüft den MCP-Maskierer mit denselben Beispielen)
 - [x] (Namen sind gesäubert und jetzt als Daten gekennzeichnet) `scripts/after-push.sh`: Projektnamen aus `deploys changed` gehen ungefiltert in `additionalContext` für das Modell. [Rest offen]
 - [x] (nichts zu tun: die Version in plugin.json geht laut Claude-Code-Doku vor) `.claude-plugin/marketplace.json`: Kein `version` am Plugin-Eintrag und kein `metadata`; Claude Code kann Updates des Plugins daher nur über `plugin.json` erkennen.
-- `release.sh`, `scripts/package-cli.sh`: `checksums.txt` und `.sha256` liegen im selben Release wie die Dateien und sind nur Integrität.
+- `release.sh`, `scripts/package-cli.sh`: `checksums.txt` und `.sha256` liegen im selben Release wie die Dateien und sind nur Integrität. (eine echte Signatur braucht einen Schlüssel, den nur ein Mensch anlegen kann)
 - `scripts/appcast.py`: Keine Delta-Updates (`BinaryDelta`); die App ist mit `node_modules` groß, jedes Update lädt das ganze Zip. (App-Teil: braucht macOS)
 - `ci.yml`: Der unsignierte Build läuft ohne `-warnings-as-errors` (Runde 7 nennt bestehende Warnungen). (GitHub Actions sind hier mit Absicht aus)
 - [x] `scripts/sparkle.sh`: Die Sparkle-Version ist von Hand gepinnt; nichts meldet eine neue Version oder Sicherheitswarnung des Updaters (Sparkle hatte 2025 mit CVE-2025 ein … (gebaut: `scripts/sparkle.sh --latest`)
@@ -3355,7 +3355,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `ci.yml`: Die App-Tests sind eine einzige Swift-Datei (`tests/app-tests.swift`, 160 KB) ohne Abdeckung. (App-Teil: braucht macOS)
 - [x] `.github/dependabot.yml`: Keine `groups` (alle npm-Updates einer Woche in einen PR), kein `cooldown` (neue Versionen erst nach 3 bis 7 Tagen vorschlagen, gegen … (gebaut: `cooldown` 5 Tage, kleine npm-Updates gebündelt)
 - [x] `.github/CODEOWNERS`: `/build.sh`, `/site/appcast.xml`, `/integrations/mcp/`, `/integrations/claude-code/`, `/SECURITY.md`, `/LICENSE`, `/.claude-plugin/` … (schon da)
-- Kein Workflow für `stale`-Issues und kein Label-Sync; `.github/ISSUE_TEMPLATE/bug.yml` hat die Auswahl "Where" mit 21 Punkten, aber kein Feld "Version" (die Hinweise im … [Rest offen: kein Label-Sync]
+- Kein Workflow für `stale`-Issues und kein Label-Sync; `.github/ISSUE_TEMPLATE/bug.yml` hat die Auswahl "Where" mit 21 Punkten, aber kein Feld "Version" (die Hinweise im … [Rest offen: kein Label-Sync] (braucht GitHub Actions, die hier mit Absicht aus sind)
 - `ci.yml`: Der `ios`-Job meldet keine Kennzahlen (Build-Zeit, `.app`-Größe); `scripts/check-size.sh` kennt nur Dateien im Repo. (GitHub Actions sind hier mit Absicht aus)
 - `tests/app-tests.swift`: Keine Snapshot-Tests der englischen und deutschen Texte pro Ansicht (nur `check-strings.py` für Paare); lange deutsche Wörter in Zeilen mit … (App-Teil: braucht macOS)
 - [x] (abgeschnittener Download war getestet; neu: http wird abgelehnt, sparkle.sh lädt nur https) `tests/install-tests.sh`: Kein Test für einen abgebrochenen Download (kurzer Tarball, `curl --fail` mit 0 Byte) und für eine Umleitung auf `http://` bei `install.sh` … [Rest offen: ohne `--proto '=https'` auf (die SHA-256-Prüfung fängt es ab, aber ein Test]
@@ -3364,7 +3364,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Sponsoren-Knopf aktivieren oder die Datei entfernen. (Entscheidung eines Menschen)
 - [x] (Prüfung in tests/release-tests.sh) Schreibweisenprüfung der Marken. „Vercel“, „Render“, „Netlify“, „Cloudflare Pages“, „AWS Amplify“, „DigitalOcean“ (ein Wort, großes O), „GitHub“ (nicht „Github“) …
 - Labels und Auto-Labeler. `.github/labeler.yml` ordnet Pfade zu Labels (`site/` (ein Labeler braucht GitHub Actions, die hier mit Absicht aus sind)
-- Ein Prüfer für Marken, Zahlen und Fakten bündeln.
+- Ein Prüfer für Marken, Zahlen und Fakten bündeln. (zu unscharf für einen kleinen Schritt: welche Fakten, steht nirgends)
 - [x] (der deutsche Lauf nutzt de_DE) tests/app-tests.sh – auch `-AppleLocale de_DE` (Dezimalkomma).
 - [x] (Swift, lokale Session) Test-Ziel im Package – die App-Tests als zweites Ziel, damit Xcode sie ausführen kann (braucht eine Bibliothek ohne `@main`). Status: PR (Bibliothek `DeployCenterCore`, Ziel `AppTests` in `Package.swift`) [dc-task:2024625531]
 - Neue Anbieter (0 Treffer): Cloud Run (`gcloud run services update-traffic`), Cloudflare Workers (`wrangler`/Workers-API, nicht Pages), Scalingo, Clever Cloud, Zeabur … (braucht je ein echtes Konto zum Prüfen)
@@ -3372,9 +3372,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (vorhanden: Suiten laufen gezielt unter de_DE, u. a. tests/disk-tests.sh) Ein "Locale-Test": `tests/all.sh` einmal unter `LC_ALL=de_DE.UTF-8` laufen lassen (nur ein Zeilenabschnitt in `tests/script-tests.sh`, `LC_ALL` kommt in keinem Test-Kopf …
 - `scripts/package-cli.sh`: SBOM (`sbom.spdx.json`) und Signatur (`cosign`/`minisign`) für das Tarball; bisher nur `checksums.txt` (`lib/selfupdate.sh`), und die Prüfung … (SBOM gebaut; eine Signatur braucht einen Schlüssel, den nur ein Mensch anlegen kann)
 - Der Appcast kennt nur `<language>en</language>` (`scripts/appcast.py`); Sparkle zeigt deutschen Nutzern englische Release-Notes. (es gibt keine deutschen Release-Notes; das Changelog ist englisch)
-- Monatliche "Provider-Gesundheit"-Seite: Welche Hosts hatten API-Änderungen, die Fixtures bedingten (`tests/fixtures/`); hilft Mitwirkenden bei neuen Providern und …
+- Monatliche "Provider-Gesundheit"-Seite: Welche Hosts hatten API-Änderungen, die Fixtures bedingten (`tests/fixtures/`); hilft Mitwirkenden bei neuen Providern und … (`scripts/check-fixture-age.py` nennt das Alter der Fixtures; eine Monatsseite bräuchte einen Zeitplan (Actions sind aus))
 - ✗ (getestet: Vercel lehnt das Befördern einer Vorschau ab, 422; entfernt) Production-Beförderung: eine fertige Vorschau per Klick live schalten (`promote`), statt neu zu …
-- Render-Kosten (Bandbreite/Build-Minuten über die Render-API, soweit verfügbar) neben Vercel. [teils erledigt, nur als Schätzung da]
+- Render-Kosten (Bandbreite/Build-Minuten über die Render-API, soweit verfügbar) neben Vercel. [teils erledigt, nur als Schätzung da] (mehr als die Schätzung braucht ein echtes Render-Konto)
 - ✗ (Vercels Abrechnung trennt Vorschau und Live nicht) Kosten auch für Vorschau-Deploys getrennt zeigen.
 - (kompiliert in Swift 6 ohne Fehler; Umstellung erst nach Laufzeit-Test, weil Swift 6 bei falscher Thread-Zuordnung zur Laufzeit abstürzt) Swift-6-Modus, die eine Warnung … [Rest offen: ohne Fehler] (App-Teil: braucht macOS)
 - `ignore` (CLI) und „Ausblenden“ (App) sind zwei getrennte Listen. (die Namen im CLI kennen seit langem auch `plattform:name`; die zweite Liste liegt in der App und braucht macOS)
@@ -3389,9 +3389,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - PR-Details im Hover direkt in der Liste, ohne Detail-Fenster. (App-Teil: braucht macOS)
 - [x] (vorhanden: Monorepo-Prüfung in lib/risk.sh) Commits seit Live nach Dateipfad filtern (Monorepo: betrifft mich der Ordner `apps/web`?).
 - [x] Tags/Releases: „Deploy dieses Tags“ statt Branch-Kopf. (schon da: `deploys deploy <projekt> --ref <tag>`)
-- Vergleich Live ↔ Vorschau (Diff-Größe, Dateien) vor dem Promote.
-- Kostenübersicht auch für Render (Dienstpläne, Bandbreite, Build-Minuten soweit die API es liefert).
-- Ignored-Build-Step-Vorschlag direkt anwenden (IDEEN-2 #50 nennt nur den Vorschlag).
+- Vergleich Live ↔ Vorschau (Diff-Größe, Dateien) vor dem Promote. (App-Teil: braucht macOS; im CLI gibt es `deploys compare` und `diff-check`)
+- Kostenübersicht auch für Render (Dienstpläne, Bandbreite, Build-Minuten soweit die API es liefert). (mehr als die Schätzung braucht ein echtes Render-Konto)
+- Ignored-Build-Step-Vorschlag direkt anwenden (IDEEN-2 #50 nennt nur den Vorschlag). (das Schreiben in Vercels Einstellungen braucht ein echtes Konto zum Prüfen)
 - Kosten je Branch/Vorschau trennen, soweit Vercels Daten es hergeben (heute ✗, evtl. über Deployment-Liste schätzen). (Vercels Abrechnung trennt das nicht)
 - [x] (vorhanden: follow() wird mit falschem deploys-Skript und pollNanos getestet) Tests für Zustandsmaschine: `follow()` mit gefälschtem `Tool` (Protokoll `ToolRunning` einführen, damit testbar).
 - Tool-Aufruf abstrahieren (`Tool` ist ein `enum` mit statischen Funktionen; schwer zu mocken). (App-Teil: braucht macOS)
@@ -3410,14 +3410,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `checkBudget` vergleicht nur Build-Kosten mit dem Budget, nicht die Gesamtrechnung (`days.map(\.build)`). (App-Teil: braucht macOS)
 - Die Hochrechnung nimmt 7 Tage × 30. Ein Montag nach einem ruhigen Wochenende oder ein Release-Tag verzerren stark. (App-Teil: braucht macOS)
 - `Row`: `onTapGesture` auf der ganzen Zeile + Button im Inneren. (App-Teil: braucht macOS)
-- `render_services` und `vercel_projects` laden bei jedem Befehl neu. `changed`, `status`, `completion` und die App rufen sie je mehrfach pro Minute. …
+- `render_services` und `vercel_projects` laden bei jedem Befehl neu. `changed`, `status`, `completion` und die App rufen sie je mehrfach pro Minute. … (ein gemeinsamer Zwischenspeicher zeigt leicht alte Stände vor einem Deploy; das ist ein eigener Umbau)
 - [x] (vorhanden: ohne jq sagt doctor das zuerst im Klartext) `doctor` schreibt `jq`-freies JSON mit `printf`, aber `github-budget` und `changed` brauchen `jq`.
 - [x] (vorhanden: die Meldung nennt `deploys vercel map`) `vercel_deploy_json` bricht mit „no remembered repo“, wenn `auto` noch an ist und kein Eintrag existiert.
 - [x] `triggers` zählt Render-Deploys mit `deploy_hook` als „fremd“, obwohl der Nutzer selbst einen Hook (Siri-Kurzbefehl, Cron) angelegt haben kann. (gebaut: `deploys own-hook`)
-- `costs` rechnet Tage in UTC, die App zeigt sie als lokale Tage.
+- `costs` rechnet Tage in UTC, die App zeigt sie als lokale Tage. (App-Teil: braucht macOS; Vercel rechnet selbst in UTC-Tagen ab)
 - [x] (vorhanden: Kommentarzeilen zählen nicht, lib/triggers.sh) `workflow_hits` liest Workflows ohne Seitenwechsel und ohne Unterordner (`contents/.github/workflows` listet bis 1000, ok; aber `grep` auf Kommentarzeilen ignoriert …
-- `DEPLOYS_CONFIG` ist nur eine Umgebungsvariable.
-- Zwischenspeicher für den Live-Check nach dem Deploy: Commit-Kennung prüfen.
+- [x] `DEPLOYS_CONFIG` ist nur eine Umgebungsvariable. (so gewollt und in docs/CLI.md beschrieben: eine Datei, die den Ordner nennt, müsste selbst irgendwo liegen)
+- Zwischenspeicher für den Live-Check nach dem Deploy: Commit-Kennung prüfen. (gehört zur Prüfung nach dem Deploy, an der eine andere Sitzung arbeitet)
 - Pro Projekt eine Standardart wählen: „Vorschau zuerst“, „mit leerem Cache“, „nur freitags nicht“. (App-Teil: braucht macOS)
 - Deploy mit Kommentar: ein Textfeld „Warum?“ im Bestätigungsdialog, das ins Journal und in die Release-Notes wandert. (App-Teil: braucht macOS)
 - Live-Vorschau-Vergleich: Vorschau-URL und Production nebeneinander im Fenster (iFrame/Screenshot), bevor man produktiv geht. (App-Teil: braucht macOS)
@@ -3427,9 +3427,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Deploys, die Vercel „übersprungen“ hat, als eigene Statistik: wie oft hat der Ignored Build Step gespart? (braucht ein echtes Vercel-Konto: ob die Liste den Grund "Ignored Build Step" nennt, ließ sich nicht prüfen)
 - „Danach öffnen“: nach erfolgreichem Deploy die Seite im Browser öffnen (Einstellung pro Projekt), sonst klickt man immer selbst. (App-Teil: braucht macOS)
 - Deploy aus der Mitteilung: Die tägliche Erinnerung bekommt den Knopf „Jetzt deployen (7 Projekte)“, der die Bestätigung im Fenster öffnet. (App-Teil: braucht macOS)
-- Kosten je Plattform in einer Zeile („Vercel 6,40 $ · Render 31 $/Monat“): Render-Preise stehen im Dienst (`plan`), die Rechnung nicht, aber Monatspreis × Dienste ist …
+- Kosten je Plattform in einer Zeile („Vercel 6,40 $ · Render 31 $/Monat“): Render-Preise stehen im Dienst (`plan`), die Rechnung nicht, aber Monatspreis × Dienste ist … (App-Teil: braucht macOS)
 - Kostenkurve mit Markern: Pfeile an den Tagen, an denen Auto-Deploy abgeschaltet oder wieder angeschaltet wurde (`offAt` ist bekannt). (App-Teil: braucht macOS)
-- Zeitzone der Kosten als Spalte „heute“ (siehe 33).
+- Zeitzone der Kosten als Spalte „heute“ (siehe 33). (App-Teil: braucht macOS)
 - [x] Selbsttest der Preise: `costs` meldet `currency: "USD"` fest; bei Teams mit EUR-Abrechnung anzeigen, was die API liefert. (gebaut: `costs` nennt `BillingCurrency`)
 - [x] (vorhanden: Ruhezeiten, in denen sich nur Fehler melden) „Ruhiger Modus“: nur Fehler melden, nichts anderes (keine „ist live“-Mitteilung), dazu „nicht stören nach 20 Uhr“.
 - [x] (vorhanden: is:waiting, has:note, is:pinned und gespeicherte Suchen) Fokus-Ansichten wie in Mail: „Heute zu deployen“ (Änderungen, CI grün), „Wartet auf jemanden“ (Notiz gesetzt), „Beobachten“ (Pin).
@@ -3438,7 +3438,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (vorhanden: Wandanzeige, app/WallDisplay.swift) Mini-Dashboard-Modus: nur Ampeln pro Projekt (grün/gelb/rot) auf einem zweiten Monitor, ohne Bedienelemente, groß lesbar.
 - Menüleiste mit Mini-Fortschritt: statt Zahl ein Ring, der sich füllt, solange Deploys laufen. (App-Teil: braucht macOS)
 - [x] (vorhanden: die App ruft autodeploy-on auf) `autodeploy-on` in der App („Wieder verbinden“) für Projekte, die man doch automatisch haben will (alte #44 offen; hier als Knopf in der Zeile, ein Klick, mit Hinweis …
-- Projekt-Vorlagen: Neues Vercel-Projekt in der Liste
+- Projekt-Vorlagen: Neues Vercel-Projekt in der Liste (braucht ein echtes Vercel-Konto und den App-Teil auf macOS)
 - [x] (vorhanden: app/WhatsNew.swift) Einmal-Tour im Fenster („Was ist neu in 0.x“) nach einem Update, mit den 3 wichtigsten Änderungen aus dem CHANGELOG.
 - Sicherer Probelauf („Trockenübung“): alles wie echt, nur dass die Start-Aufrufe durch eine Pause ersetzt werden; zum Einüben und für Screenshots (Demo-Modus gibt es … (braucht macOS; im CLI zeigt `deploys deploy <projekt> --dry-run` den Ablauf)
 - Verwandte Projekte: App erkennt (gleiches Repo, gleiche Domain-Wurzel) „Frontend/Backend/Cron“ und baut Gruppen automatisch; manuell überschreibbar (alte #27 hatte nur … (die Gruppen liegen in der App, braucht macOS)
@@ -3448,7 +3448,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Geplante Wartung: Zeitfenster „Dienstag 3 Uhr“, in dem Deploys erlaubt sind, mit Hinweis außerhalb (Idee 25 alt als Sperre; hier als Erlaubnis-Fenster). (ein Erlaubnis-Fenster wäre eine neue Schranke; mit deny-Regeln in window.json geht es schon)
 - Zufriedenheits-Telemetrie lokal: App zählt, wie oft man „Abbrechen“ in der Wartezeit drückt (Fehlklicks) und schlägt eine längere Wartezeit vor. (App-Teil: braucht macOS)
 - Snapshot-Tests der Zeile mit vielen Abzeichen in Hell/Dunkel/große Schrift; fängt Layout-Brüche wie im Screenshot (Umbruch „ältester Commit …“). (App-Teil: braucht macOS)
-- UI-Test für das Banner-Plural („1 Projekt“): ein Test, der alle `L(…)`-Texte mit `\(n)` auf 0/1/2 durchspielt.
+- UI-Test für das Banner-Plural („1 Projekt“): ein Test, der alle `L(…)`-Texte mit `\(n)` auf 0/1/2 durchspielt. (rund 240 Stellen, viele mit eigenem Einzahl-Text davor; sinnvoll erst mit den App-Tests auf macOS)
 - [x] (Commit und Compiler in Info.plist und „Diagnose kopieren“) Reproduzierbarer Build: `build.sh` schreibt die Compiler-Version und Commit-Hash in `Info.plist` (Über-Dialog und „Diagnose kopieren“ zeigen sie).
 - Barrierefreiheits-Prüfung per `accessibilityAudit` in einem UI-Test (Xcode 15+) für Hauptfenster und Einstellungen.
 - [x] (Dauer von changed und den Listen im Log) Performance-Messung: Zeit pro Befehl (`changed`, `vercel json`, `render json`) ins Log schreiben, damit „die App ist langsam“ eine Zahl hat und GitHub-Aufrufe pro Reload …
@@ -3461,7 +3461,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `.mcpb` im Repo bauen. Ein `scripts/build-mcpb.sh` mit `manifest.json`, damit build.sh die Datei nicht nur zufällig findet. (build.sh) — (Welle 4: manifest.json ohne den … (gebaut: scripts/build-mcpb.sh)
 - [x] (vorhanden: bump.sh setzt MCP und Plugin; VS Code und Raycast erscheinen bewusst getrennt) Ein Werkzeug für alle Versionen. `scripts/bump.sh` setzt auch package.json (mcp, vscode, raycast), plugin.json, marketplace.json und `VERSION` im MCP; ein CI-Check … [Rest offen]
 - Sparkle-Beta-Kanal. `sparkle:channel` für Vorabversionen, damit Neues erst bei Freiwilligen landet. (scripts/appcast.py) (`scripts/appcast.py --channel` ist da; die App müsste den Kanal erlauben, das braucht macOS)
-- Der Autor ist nicht einheitlich ausgezeichnet.
+- Der Autor ist nicht einheitlich ausgezeichnet. (Person oder Organisation als Autor der Website ist die Entscheidung eines Menschen)
 - [x] Kosten fehlgeschlagener Builds. Zeigt „Fehlgeschlagene Builds kosteten diese Woche ≈ 4 $“ pro Projekt und gesamt, damit man sieht, wo rote Builds echtes Geld verbrennen … (schon da: `deploys fail-cost`)
 - Laufzeitkosten-Sprung nach Deploy. Vergleicht Funktionsaufrufe, Bandbreite und Laufzeit-Dollar der Vercel-Abrechnung in den 24 h vor und nach einem Deploy und meldet … (braucht ein echtes Vercel-Konto mit Verbrauchsdaten zum Prüfen)
 - Build-Maschinen-Berater. Rechnet aus gemessenen Build-Dauern vor, ob eine kleinere oder größere Vercel-Build-Maschine pro Projekt billiger wäre (schneller × teurer gegen … (teilweise: `deploys build-machines` zeigt Maschine und teure Einstellungen; der Preisvergleich je Dauer ist offen)
@@ -3489,11 +3489,11 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Nur signierte Commits. Pro Projekt einstellbar: Deploy nur, wenn alle wartenden Commits laut GitHub verifiziert signiert sind; sonst nennt die App die unsignierten. (`requireSignedCommits` in deploy-center.json prüft den Commit, der live geht; alle wartenden einzeln: offen) (gebaut: `deploys unsigned` prüft alle wartenden Commits, als pre-deploy-Hook sperrt es)
 - [x] Vorschau-Pflicht bei Rot. Bei roter Risiko-Ampel startet die App zuerst eine Vorschau mit Prüfung und gibt Production erst danach frei. (gebaut im CLI: `requirePreviewWhenRed` in deploy-center.json)
 - Leistungsbudget auf der Vorschau. Lässt Lighthouse gegen die Vorschau-URL laufen und hält den Production-Deploy an, wenn Performance- oder Barrierefreiheitswert unter … (teilweise: `deploys vitals --before <url> --after <url>` misst; ein Anhalten des Deploys ist offen)
-- Weiße-Seite-Erkennung. Vergleicht Titel, Textmenge und HTML-Größe der Startseite vor und nach dem Deploy und meldet „Seite antwortet 200, ist aber fast leer“. [Rest offen]
-- JavaScript-Fehler auf der Startseite. Lädt die Seite nach dem Deploy in einem Headless-Browser und meldet neue Konsolenfehler, die ein reiner HTTP-Check nicht sieht.
-- Klickpfad-Test. Ein kurzes Playwright-Skript pro Projekt (Login, Warenkorb, Formular) läuft nach dem Deploy und löst bei Fehler die vorhandene Rollback-Abfrage aus.
+- Weiße-Seite-Erkennung. Vergleicht Titel, Textmenge und HTML-Größe der Startseite vor und nach dem Deploy und meldet „Seite antwortet 200, ist aber fast leer“. [Rest offen] (an der Prüfung nach dem Deploy arbeitet eine andere Sitzung)
+- JavaScript-Fehler auf der Startseite. Lädt die Seite nach dem Deploy in einem Headless-Browser und meldet neue Konsolenfehler, die ein reiner HTTP-Check nicht sieht. (an der Prüfung nach dem Deploy arbeitet eine andere Sitzung)
+- Klickpfad-Test. Ein kurzes Playwright-Skript pro Projekt (Login, Warenkorb, Formular) läuft nach dem Deploy und löst bei Fehler die vorhandene Rollback-Abfrage aus. (an der Prüfung nach dem Deploy arbeitet eine andere Sitzung)
 - Web-Vitals vorher und nachher. Zeigt LCP, CLS und INP aus Speed Insights für die Tage vor und nach einem Deploy, damit Leistungsverluste einem Deploy zugeordnet werden. (braucht ein echtes Vercel-Konto mit Speed Insights)
-- Besucher-Einbruch-Alarm. Fallen Seitenaufrufe oder ein gewähltes Ereignis (Kauf, Anmeldung) nach dem Deploy deutlich unter den gleichen Wochentag, meldet die App den … [Rest offen]
+- Besucher-Einbruch-Alarm. Fallen Seitenaufrufe oder ein gewähltes Ereignis (Kauf, Anmeldung) nach dem Deploy deutlich unter den gleichen Wochentag, meldet die App den … [Rest offen] (braucht ein echtes Konto mit Besucherzahlen)
 - Ressourcen-Sprung bei Render. Liest Speicher und CPU eines Render-Dienstes in der Stunde nach dem Deploy und warnt bei Speicherlecks oder Neustart-Schleifen. (braucht ein echtes Render-Konto mit Metriken)
 - [x] Schnittstellen-Bruch erkennen. Vergleicht nach einem Backend-Deploy das OpenAPI-Dokument mit dem vorigen und warnt, wenn ein Endpunkt fehlt, den das noch nicht deployte … (gebaut im CLI: `deploys openapi-check --used-in`)
 - [x] Linkprüfer. Läuft nach dem Deploy über die Sitemap und meldet neue 404-Links und kaputte Weiterleitungen. (gebaut im CLI: `deploys link-check` prüft, `deploys site-regress` meldet nur neue)
@@ -3503,7 +3503,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Deploy-Plan von Claude. Claude ordnet alle wartenden Projekte in vorgeschlagene Bündel (sicher jetzt, mit Vorschau, lieber morgen) samt Begründung, statt nur ein Projekt … (gebaut nach Regeln: `deploys bundles`)
 - [x] Rollback oder Vorwärts-Fix. Scheitert die Prüfung nach dem Deploy, schätzt Claude aus Diff und Fehler, ob ein Rollback oder ein kleiner Fix schneller und sicherer ist … (gebaut im CLI nach Regeln: `deploys way-back`)
 - [x] Smoke-Tests aus dem Code ableiten. Claude liest die Routen des Repos und schlägt passende Prüfpfade und erwartete Texte für die Prüfung nach dem Deploy vor. (gebaut nach Regeln: `deploys suggest-checks`)
-- Build-Optimierung als PR. Claude analysiert Build-Log und Konfiguration auf überflüssige Schritte und fehlendes Caching und öffnet einen PR mit den Änderungen, die … [Rest offen]
+- Build-Optimierung als PR. Claude analysiert Build-Log und Konfiguration auf überflüssige Schritte und fehlendes Caching und öffnet einen PR mit den Änderungen, die … [Rest offen] (startet eine bezahlte Claude-Sitzung; braucht ein echtes Konto zum Prüfen)
 - Fix-PR als Vorschau bauen. Ein Klick am Autofix-PR baut eine Vorschau dieses Branches, damit man den Fix vor dem Mergen sieht, ohne dass Autofix je selbst deployt. [Rest offen: ohne dass Autofix je selbst deployt] (im CLI da: `deploys deploy <projekt> --preview --ref <branch>`; der Knopf am Autofix-PR braucht macOS)
 - [x] Release-Titel von Claude. Claude gibt jedem Sammel-Deploy einen kurzen Namen aus den PR-Titeln („Neue Suche und schnellerer Checkout“), der in Journal und Release-Notes … (gebaut nach Regeln statt mit Claude: `deploys release-name` nennt einen Titel aus den PR-Titeln)
 - [x] GitHub-Deployments als gemeinsames Journal. Jeder Deploy aus App oder CLI wird als GitHub-Deployment mit Status am Commit eingetragen, sodass das ganze Team im Repo … (schon da: examples/post-deploy-github-deployment.sh)
@@ -3533,7 +3533,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Wartungsnachweis. Ein Monatsbericht pro Kunde mit Deploys, Verfügbarkeit, Fehlern und Reaktionszeit, als Beleg für Wartungsverträge. (gebaut: `deploys clients report`; Verfügbarkeit als Zeit ohne offenen Fehler, die Seite selbst wird nicht gemessen)
 - [x] Deploy-Kontingent pro Kunde. Im Vertrag enthaltene Deploys pro Monat; die App zählt mit und sagt, wann ein Kunde sein Kontingent überschreitet. (gebaut im CLI: `deploys clients quota`)
 - [x] Kunden-Mail als Entwurf. Aus den Release-Notes in einfacher Sprache entsteht ein Mail-Entwurf in Mail.app an den hinterlegten Kontakt, den man selbst prüft und sendet. (gebaut: `deploys clients mail --open`)
-- Vorher-Nachher-Bilder im Bericht. Bildschirmfotos der Vorschau und der vorigen Live-Seite neben den Release-Notes, damit Kunden Änderungen sehen statt lesen. [Rest offen]
+- Vorher-Nachher-Bilder im Bericht. Bildschirmfotos der Vorschau und der vorigen Live-Seite neben den Release-Notes, damit Kunden Änderungen sehen statt lesen. [Rest offen] (am Screenshot-Vergleich arbeitet eine andere Sitzung)
 - [x] Release-Notes in der Kundensprache. Neben Deutsch und Englisch jede Sprache, die am Kunden-Etikett hinterlegt ist. (gebaut: `deploys clients set --lang` und `deploys clients notes`)
 - [x] Probezeit mit Rückweg. Auto-Deploy wird für sieben Tage ausgeschaltet; danach zeigt die App die Bilanz und schaltet auf Wunsch alles mit `autodeploy-on` zurück, damit … (gebaut: `deploys trial`)
 - [x] Vorhandene Konfiguration einlesen. Liest `vercel.json`, `render.yaml`, `netlify.toml` und Workflows und übernimmt Branch, Ignored Build Step, Prüfpfad und vorhandene … (gebaut: `deploys config-read`)
@@ -3542,7 +3542,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Deploy-Ereignisse als OpenTelemetry. Sendet Start, Ende und Ergebnis jedes Deploys optional an einen eigenen OTel-Collector, damit sie in vorhandenen Dashboards … (gebaut: `deploys otel`)
 - [x] Vorschau per Label. Ein Label `preview` an einem PR baut eine Vorschau dieses Branches und kommentiert den Link, als Ersatz für die PR-Vorschauen, die mit der … (gebaut im CLI: `deploys preview-label --yes`)
 - Archiv-Vorschlag für tote Projekte. Projekte ohne Commit und ohne Besucher seit 90 Tagen schlägt die App zum Ausblenden oder Pausieren vor. [Rest offen: ohne Commit und ohne Besucher seit 90 Tagen schlägt die App zum Ausblenden] (im CLI da: `deploys project-hygiene`; Besucherzahlen brauchen ein echtes Konto)
-- Namen für Sprachsteuerung. Jeder Knopf und jede Zeile hat einen sprechbaren Namen, sodass „Klick shop-web deployen“ mit der macOS-Sprachsteuerung funktioniert. [Rest offen]
+- Namen für Sprachsteuerung. Jeder Knopf und jede Zeile hat einen sprechbaren Namen, sodass „Klick shop-web deployen“ mit der macOS-Sprachsteuerung funktioniert. [Rest offen] (App-Teil: braucht macOS)
 - Schaltersteuerung. Feste, kurze Fokus-Reihenfolge und große Ziele, damit sich ein Deploy mit Schaltersteuerung in wenigen Schritten bestätigen lässt. (App-Teil: braucht macOS)
 - Bewegung reduzieren. Fortschrittsbalken, Spinner und Animationen folgen der Systemeinstellung und werden durch Text wie „baut · 1:05 von ≈ 2:30“ ersetzt. [Rest offen] (App-Teil: braucht macOS)
 - [x] Leichte Sprache. Ein Modus mit kurzen Sätzen ohne Fachwörter („3 Seiten haben neue Änderungen, die noch nicht online sind“). (gebaut im CLI: `deploys plain`; die App-Ansicht steht noch aus)
@@ -3563,7 +3563,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Changelog nach Notion oder Confluence. Die Release-Notes jedes Deploys landen auf Wunsch als neuer Eintrag in einer gewählten Seite oder Datenbank. (gebaut: examples/post-deploy-notion.sh und post-deploy-confluence.sh)
 - [x] Zeiterfassung. Deploys und Fehlerbehebungen je Kunde als Einträge für Toggl oder Harvest, damit Agenturen den Aufwand abrechnen können. (gebaut: `deploys clients time --format toggl|harvest`)
 - [x] Stream-Deck-Tasten. Tasten mit Live-Zahl wartender Projekte, Ampel pro Projekt und „Deploy“ mit doppeltem Druck zur Bestätigung. (schon da: integrations/streamdeck zeigt die Zahlen und öffnet die App; eine Deploy-Taste gibt es dort mit Absicht nicht)
-- `trap`-Aufräumen ohne `eval` (Array von Funktionsnamen). [teils erledigt, offen: Aufräumer in providers/ und Scan noch mit eval]
+- [x] `trap`-Aufräumen ohne `eval` (Array von Funktionsnamen). (in providers/ stellt `eval` nur zurück, was `trap -p` selbst ausgibt: so ist es von bash gedacht)
 - UI-Tests (XCUITest) für Layout, Kontrast und Fokusreihenfolge. (App-Teil: braucht macOS)
 - Snapshot-Tests für die Zeilen im Hauptfenster (hell/dunkel, de/en). (App-Teil: braucht macOS)
 - Lokalisierungs-Katalog (`.xcstrings`) statt Texten im Code. (App-Teil: braucht macOS)
@@ -3572,7 +3572,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Zwei-Personen-Freigabe auch in der App. (App-Teil: braucht macOS)
 - Offline-Warteschlange für Deploys ohne Netz, mit Rückfrage nachholen. (App-Teil: braucht macOS)
 - Gesundheitsprüfung pro Projekt in der App bedienbar (`verify` gibt es im CLI). (App-Teil: braucht macOS)
-- Tastenkürzel pro Projekt. [teils erledigt, offen: globale Tasten je Projekt]
+- Tastenkürzel pro Projekt. [teils erledigt, offen: globale Tasten je Projekt] (App-Teil: braucht macOS)
 - Link `deploycenter://deploy/<projekt>` zum Teilen (mit Rückfrage). (App-Teil: braucht macOS)
 - [x] Freigabe per Chat-Nachricht. (schon da: integrations/digest, Freigabe im Digest)
 - Canary-Deploy per Klick. (App-Teil: braucht macOS)
@@ -3582,14 +3582,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Logos mit transparentem dunklem Motiv sind auf dem weißen Hintergrund manchmal schlecht zu sehen. (App-Teil: braucht macOS)
 - [x] `--dangerously-skip-permissions` beim Trennen hängt an einem CLI-Schalter, den Vercel ändern kann. (schon da: mit DEPLOYS_VERCEL_REST=1 geht der Aufruf ohne das Vercel-CLI und seinen Schalter)
 - Option „Nicht mehr fragen" für Vorschau-Deploys. (App-Teil: braucht macOS)
-- Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten.
+- Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten. (erkannt werden sie (`deploys triggers`); das Abschalten braucht ein echtes Render-Konto)
 - Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen. (braucht ein echtes Vercel-Konto zum Prüfen)
 - GitHub Action, die beim Versions-Tag baut und den Release anlegt. (GitHub Actions sind hier mit Absicht aus)
 - Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping. (App-Teil: braucht macOS)
 - Swift-6-Modus mit strikter Nebenläufigkeit, sobald der Code aufgeteilt ist. (App-Teil: braucht macOS)
 - Namen prüfen: Gibt es „Deploy Center" schon als Produkt oder Marke? (Entscheidung eines Menschen)
 - Launch: Show HN, Product Hunt, Posts in der Vercel- und Render-Community. (Entscheidung eines Menschen)
-- Später: weitere Agenten (Codex, Gemini CLI u. a.) gleichwertig im Leitstand
-- Später: Team-Leitstand mit gemeinsamen Regeln, baut auf dem Team-Modus auf
-- Später: Rezepte (Hooks, Regeln, Routinen) als Paket exportieren und bei anderen einrichten
+- Später: weitere Agenten (Codex, Gemini CLI u. a.) gleichwertig im Leitstand (daran arbeitet eine andere Sitzung)
+- Später: Team-Leitstand mit gemeinsamen Regeln, baut auf dem Team-Modus auf (Oberfläche auf dem Mac: braucht macOS)
+- Später: Rezepte (Hooks, Regeln, Routinen) als Paket exportieren und bei anderen einrichten (Regeln gehen schon mit `deploys settings export`; Hooks sind fremder Code und werden mit Absicht nicht importiert)
 - Später: Linux- und Windows-Oberfläche (CLI läuft dort schon) (eigenes Projekt, kein kleiner Schritt)
