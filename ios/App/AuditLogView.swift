@@ -74,6 +74,7 @@ struct AuditLogView: View {
                             Task {
                                 guard await store.authenticate(L("Export the audit log", "Audit-Log exportieren")) else { return }
                                 exported = Self.export()
+                                if exported.isEmpty { store.say(L("The export could not be written. Nothing was shared.", "Der Export ließ sich nicht schreiben. Es wurde nichts geteilt."), error: true) }
                             }
                         } label: { Label(L("Export", "Export"), systemImage: "square.and.arrow.up") }
                             .disabled(ManagedConfig.current.refusal(.share) != nil)

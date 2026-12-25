@@ -135,6 +135,7 @@ func runPrivacyNetTests() {
           && !NetGuard.backgroundAllowed(expensive: false, constrained: true, wifiOnly: false), "background: not in Low Data Mode, Wi-Fi only when asked")
     check(DataInventory.deletedText(counts: ["keys": 2, "history": 0, "inbox": 5], german: false) == "Removed: 2 keys, 5 notifications. Settings stay.", "deletion report")
     check(DataInventory.deletedText(counts: [:], german: true).hasPrefix("Entfernt."), "deletion report: nothing stored")
+    check(DataInventory.deletedText(counts: ["keys": 1, "history": 1], german: false) == "Removed: 1 key, 1 deploy history. Settings stay.", "deletion report: one of each")
     check(DataInventory.shortInfo.contains("Vercel") && !DataInventory.shortInfo.contains("Deploy Center server"), "short info: one central text")
     var g = f; g.errors = ["GitHub: dev-one has no access to acme/shop"]; g.proxy = true
     let gd = Diagnostics.report(g)

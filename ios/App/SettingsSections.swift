@@ -567,7 +567,8 @@ extension SettingsView {
             if allowed {
                 // What went, said afterwards (Art. 17, IDEEN-74 J750).
                 let d = UserDefaults.standard
-                let counts = ["keys": PhoneStore.TokenKey.allCases.filter { store.ownToken($0) != nil }.count, "history": HistoryCache.count, "logs": LogCache.count,
+                // The team id is no key: the same count as the question before (removeScope).
+                let counts = ["keys": PhoneStore.TokenKey.allCases.filter { $0 != .vercelTeam && store.ownToken($0) != nil }.count, "history": HistoryCache.count, "logs": LogCache.count,
                               "notes": ((d.dictionary(forKey: ProjectNotes.defaultsKey) as? [String: String]) ?? [:]).filter { !$0.value.isEmpty }.count,
                               "inbox": NoteInbox.load().entries.count]
                 store.removeAllKeys(); loadFields(); testResults = []
