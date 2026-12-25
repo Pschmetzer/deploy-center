@@ -2723,7 +2723,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. (`Intents.swift`)
 - [x] Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). (`Spoken.swift`) (Kurzbefehle-Aktion ohne eigenen Siri-Satz: iOS erlaubt zehn)
 - Live Activity für offenen Vorfall (Dauer läuft). (`DeployActivity.swift`)
-- Health-Check der Live-URL (72-B45 ⏭) bleibt ⏭; stattdessen Mac-Ergebnis `deploys health` im Snapshot. [Rest offen: bleibt ⏭]
+- [-] [rejected: die iPhone-App spricht nur mit den Anbieter-Hosts; der Stand kommt aus `deploys health` auf dem Mac] Health-Check der Live-URL (72-B45 ⏭) bleibt ⏭; stattdessen Mac-Ergebnis `deploys health` im Snapshot. [Rest offen: bleibt ⏭] [dc-task:3870789328]
 - [x] Teilen an Slack/Teams über das iOS-Teilen-Blatt (Text, keine API). (gab es schon: `IncidentViews.swift`)
 - [x] Text-Formate für Slack (mrkdwn) und Teams (Markdown) wählbar. (`ChatFormat.swift`) (gab es schon)
 - [x] Reine Logik Formatwandlung (Fett, Links, Listen, Escaping von `<`, `&`). (`ChatFormat.swift`) (gab es schon)
