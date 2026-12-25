@@ -43,6 +43,7 @@ reports the last build as JSON (`{"status": "building"}`, `phase` or `state` wor
 `deploys hook status <name>` and `deploys watch` then show building, ready or failed from it. The words that count:
 `ready` `success` `succeeded` `live` `deployed` (ready), `building` `in_progress` `running` `queued` `pending` (building),
 `failed` `error` `canceled` (failed); anything else falls back to the trigger's own answer. The same address rules apply.
+The list asks all status addresses side by side and waits 5 s for each (`hook status` and `watch` wait 20 s).
 
 A trigger the host refused (a 4xx answer) or that never left (no connection, no such host) does not hold the next try for
 a minute; after a 5xx or a timeout it does, because a build may have started.
@@ -164,4 +165,4 @@ address) so `deploys open` and the site check know where it lives.
 
 ### Netlify, Dokploy, Amplify, others
 
-The pattern is the same: copy the hook URL, then `pbpaste | deploys hook add <name> - --repo … --site …`. Netlify's build hooks are under Site configuration, then Build & deploy, then **Build hooks**. Netlify stops building on push with **Stop builds**, under Build settings.
+The pattern is the same: copy the hook URL, then `pbpaste | deploys hook add <name> - --repo … --site …`. Netlify's build hooks are under Project configuration, then Developer settings, then Continuous deployment, then **Build hooks**. Netlify stops building on push with **Stop builds**, under Build settings.

@@ -54,7 +54,7 @@ ship_for() {
   ref="$(printf '%s' "$rec" | jq -r '.ref // empty')"; to="${3:-$(printf '%s' "$rec" | jq -r '.headSha // empty')}"
   [ -n "$repo" ] && [ "$(githost_of "$repo" 2>/dev/null)" = github ] || return 0
   ship_remember "$repo"
-  if [ -z "$to" ] && [ -n "$ref" ]; then to="$(gh api "repos/$repo/commits/$ref" --jq '.sha' 2>/dev/null)" || to=""; fi
+  if [ -z "$to" ] && [ -n "$ref" ]; then to="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq '.sha' 2>/dev/null)" || to=""; fi
   # A short sha (--sha abc1234) is made full, so the journal and the app compare like with like.
   local full; if [ -n "$to" ] && [ "${#to}" -lt 40 ] && full="$(gh api --cache 1h "repos/$repo/commits/$to" --jq '.sha' 2>/dev/null)" && [ -n "$full" ]; then to="$full"; fi
   # The branch it was built from goes into the journal too (IDEEN-44-5-12 #7): the digest counts deploys per branch.
