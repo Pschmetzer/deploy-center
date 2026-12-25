@@ -1895,7 +1895,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Amplify löst Projekte bei jedem Aufruf auf. `amp_resolve` ruft `list-apps` und `list-branches` auf (je ein Start der Python-CLI, etwa 1 s); `watch` zahlt das alle 6 s. [Rest offen]
 - Drei Regeln für „fehlgeschlagener Check“. `CI_RULE` (deploys), `details.checks` (deploys, ohne `action_required`/`startup_failure`) und die … [Rest offen: ohne `action_required`/`startup_failure`]
 - Vercel Custom Environments (z. B. staging). `vercel_start` kennt nur production und preview; `customEnvironmentSlugOrId` in `/v13/deployments` erlauben, `--env staging`. …
-- Render-Preview-Environments und Pull-Request-Previews.
+- [x] Render-Preview-Environments und Pull-Request-Previews. (gebaut: `deploys render previews`, damit auch in `preview-links`, `review-queue`, `stale-previews`; Felder laut Renders API-Client, nicht gegen ein Konto geprüft) [dc-task:1515083420]
 - Prüfung der ignore-Regel auch für GitLab. `netlify_rule_in_repo` liest nur über `gh`; GitLab-Repos brauchen immer `--rule-added`.
 - [x] Mehrere Coolify-Instanzen. Heute geht nur eine pro Setup (`coolify.json url`); viele betreiben getrennte Server für Staging und Produktion. (gebaut in offenem PR #2929: `deploys profile`, je Instanz eigene Adresse und eigener Schlüssel) [dc-task:2614182600]
 - Ein Hook bleibt nach 2xx für immer „ready“. Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. [Rest offen: bleibt nach 2xx für immer „ready“]
