@@ -269,6 +269,10 @@ says when the default branch is not protected or no CODEOWNERS line covers the f
 ([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
 shows what the change does for which project.
 
+Each Mac also says, once, when a newer version of the file asks less than the one it read before (fewer approvals, an
+observer or the deploy window gone or changed, a project newly ignored, the file removed); `deploys team doctor` keeps
+the last ten of these. It is only a notice, so nobody is surprised: the rules of the new file count.
+
 ### iPhone and Mac: who reads what
 
 | Rule | Mac (`deploys`, app) | iPhone app |

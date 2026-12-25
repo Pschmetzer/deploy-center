@@ -36,6 +36,39 @@ team_keep_good() {  # team_keep_good <cached file> <the new answer>
   jq -e 'has("error")' "$2" >/dev/null 2>&1 && jq -e 'has("config")' "$1" >/dev/null 2>&1 || return 0
   jq -c --slurpfile new "$2" '. + {fetchedAt:$new[0].fetchedAt, error:"\($new[0].error) (the last good copy still counts)"}' "$1" > "$2.k" && mv "$2.k" "$2"
 }
+# team_loosened <old cached file> <new cached file>: one line per protection the new shared file has given up against the one
+# read before: fewer approvals (top and per project), observers or a deploy window gone, a window changed, projects newly
+# ignored, the file gone. Whoever may write the file may do that (GitHub's branch protection is what stops it); this only
+# makes sure it is not done unseen. Nothing when the old or the new one could not be read.
+team_loosened() {
+  jq -r --slurpfile old "$1" '
+    . as $new | $old[0] as $o
+    | if ($o | has("config") | not) or ($new | has("error")) or ((($new.config | type) != "object") and ($new.none != true)) then empty
+      else $o.config as $a | ($new.config // {}) as $b
+      | def num($x): if ($x | type) == "number" then $x else 0 end;
+        def eff($c; $p): num($c.projects[$p].approvals // $c.approvals);
+        def obs($c): [$c.observers[]? | if type == "string" then . else .login? // empty end | ascii_downcase];
+        def ign($c): [$c.ignored[]?] + [($c.projects // {}) | to_entries[] | select(.value.ignored == true) | .key];
+        (if $new.none == true then "the file is gone" else empty end),
+        (num($a.approvals) as $x | num($b.approvals) as $y | select($y < $x) | "approvals \($x) -> \($y)"),
+        (num($a.approvalsFromGroups) as $x | num($b.approvalsFromGroups) as $y | select($y < $x) | "approvalsFromGroups \($x) -> \($y)"),
+        (($a.approvalsByDay // {}) | to_entries[] | select(.key != "tz") | .key as $d | num(.value) as $x
+          | num($b.approvalsByDay[$d]) as $y | select($y < $x) | "approvalsByDay.\($d) \($x) -> \($y)"),
+        (([($a.projects // {}), ($b.projects // {}) | keys[]] | unique)[] as $p | eff($a; $p) as $x | eff($b; $p) as $y
+          | select($y < $x and ($x != num($a.approvals) or $y != num($b.approvals))) | "\($p): approvals \($x) -> \($y)"),
+        ((obs($a) - obs($b))[] | "observer \(.) removed"),
+        (if $a.window != null and $a.window != $b.window then "the deploy window \(if $b.window == null then "was removed" else "changed" end)" else empty end),
+        (($a.projects // {}) | to_entries[] | .key as $p | select(.value.window != null and .value.window != ($b.projects[$p].window))
+          | "\($p): the deploy window \(if $b.projects[$p].window == null then "was removed" else "changed" end)"),
+        ((ign($b) - ign($a))[] | "\(.) is now ignored")
+      end' "$2" 2>/dev/null || true
+}
+# team_note_loosened <cached file> <the new answer>: what was given up goes to <cached file>.new-loosened; team_sources says it.
+team_note_loosened() {
+  [ -f "$1" ] || return 0
+  local l; l="$(team_loosened "$1" "$2")"
+  [ -z "$l" ] || printf '%s\n' "$l" | sed "s/^/$(date -u +%Y-%m-%dT%H:%MZ)	/" >> "$1.new-loosened"
+}
 team_fetch_one() {
   local repo="$1" dir="$2" ttl="$3" only="${4:-}" f now age p out err raw
   f="$dir/$(cache_name "$repo").json"; now="$(date +%s)"
@@ -59,7 +92,7 @@ team_fetch_one() {
           {repo:$r, path:$p, sha:(.sha // null), fetchedAt:$now}
           + ((try (.content // "" | gsub("\\s"; "") | @base64d | fromjson) catch null) as $c
              | if ($c | type) == "object" then {config:$c} else {error:"\($p) is not a JSON object"} end)' \
-        > "$f.$$" 2>/dev/null && team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f" && rm -f "$f.err"
+        > "$f.$$" 2>/dev/null && team_keep_good "$f" "$f.$$" && { team_note_loosened "$f" "$f.$$" || true; } && mv "$f.$$" "$f" && rm -f "$f.err"
       rm -f "$f.$$" "$err"; return 0
     fi
     grep -q 'HTTP 404' "$err" || break
@@ -68,7 +101,7 @@ team_fetch_one() {
     # two requests for a repo without the file instead of three.
     if [ "$p" = deploy-center.json ] && out="$(team_get "$dir" "repos/$repo/contents" 2>/dev/null)" \
        && printf '%s' "$out" | jq -e 'type == "array" and (any(.[]; .name == ".deploy-center.json") | not)' >/dev/null 2>&1; then
-      printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err" "$err"; return 0
+      printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f.$$"; team_note_loosened "$f" "$f.$$" || true; mv "$f.$$" "$f"; rm -f "$f.err" "$err"; return 0
     fi
   done
   if [ -s "$err" ]; then
@@ -83,11 +116,11 @@ team_fetch_one() {
     # "none" would drop approvals and the observer list without a word. Not cached: the next read asks again.
     echo "the repo cannot be read (HTTP 404): wrong name, or no access with this token" > "$f.err"
   else
-    printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err"
+    printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f.$$"; team_note_loosened "$f" "$f.$$" || true; mv "$f.$$" "$f"; rm -f "$f.err"
   fi
   rm -f "$err"
 }
-par_fn team_fetch_one team_keep_good team_get cache_name cache_name_v
+par_fn team_fetch_one team_keep_good team_get team_loosened team_note_loosened cache_name cache_name_v
 
 # The repos whose shared file counts here: every remembered Vercel repo, the repos added with
 # `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).
@@ -129,6 +162,15 @@ team_sources() {
   if [ -n "$list" ]; then
     printf '%s\n' "$list" | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'team_fetch_one "$4" "$1" "$2" "$3"' _ "$TEAM_CACHE" "$ttl" "$only" 2>/dev/null || true
   fi
+  # A shared file that now asks less than before is said once, and kept for `team doctor`.
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    f="$TEAM_CACHE/$(cache_name "$r").json"
+    [ -s "$f.new-loosened" ] || continue
+    mv "$f.new-loosened" "$f.said.$$" 2>/dev/null || continue
+    cut -f2- "$f.said.$$" | sed "s|^|Warning: the team file of $r now asks less: |" >&2
+    cat "$f.said.$$" >> "$f.loosened"; rm -f "$f.said.$$"
+  done <<< "$list"
   {
     while IFS= read -r r; do
       [ -n "$r" ] || continue
@@ -321,6 +363,9 @@ team_doctor() {
     # A name that is not read (a GitLab path) is no problem of the setup.
     elif [ "$(jq -r '(.error // "") | . != "" and (startswith("not a GitHub owner/name") | not)' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
     else jq -r '"\(.repo): \(.note // .error // "no deploy-center.json")"' <<< "$r"; fi
+    # What the file gave up lately (information: a team may mean it).
+    local lf rn; rn="$(jq -r .repo <<< "$r")"; lf="$TEAM_CACHE/$(cache_name "$rn").json.loosened"
+    [ ! -s "$lf" ] || tail -n 10 "$lf" | awk -F '\t' -v r="$rn" '{ print r ": asks less since " $1 ": " $2 }'
   done < <(jq -c '.[]' <<< "$src")
   return "$bad"
 }
