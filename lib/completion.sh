@@ -217,7 +217,7 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     pnames="${PROVIDERS[*]}"
     vals_table="--platform:$pnames
 --sort:age commits name
---format:markdown text json csv md tsv table slack html plain tmux zsh starship
+--format:markdown text json csv sql md tsv table slack html plain tmux zsh starship
 --lang:en de"
     # The list of functions is asked for once: thousands of lines, and asking per provider took three of four seconds.
     local fns; fns="$(declare -F | grep _cli_ || true)"

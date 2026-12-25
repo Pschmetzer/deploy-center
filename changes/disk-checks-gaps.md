@@ -1,0 +1,4 @@
+- `deploys disk clear git-share` and `dedupe` stand back while a pull request check runs, and no longer skip the clones whose dependencies were installed once.
+- `deploys disk idle`: `model_256` and `model_512` are no longer read as steps of one training run, a repo whose commits git cannot count stays, and the search says what it is doing.
+- `deploys clean` keeps a worktree with more than 200 changed files, `disk dupes` says when the search ran out of time, and `disk clear mail-downloads --json` says `noAccess` when macOS does not show the folder.
+- Retiring a worktree puts another stash back when that one was dropped by a stash made at the same moment.

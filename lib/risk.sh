@@ -152,16 +152,40 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freez
 #   rootpaths        the changed paths of a compare (a rename at both); GitHub lists 300 files at most, so pathsAll says
 #                    whether the list is complete: an incomplete one leaves nobody out
 #   rootnorm         a root folder as a path prefix ("apps/web"), null for the top of the repo
-#   rootsof          over the project list: {repo: [root folders]}
+#   rootsof          over a list of {repo, rootDir}: {repo in lower case: [root folders]} (hosts spell a repo differently)
+#   rootsfor(r)      the root folders of this project's repo in what rootsof gave
 #   rootmark(x; r)   for one project and its compare record: {rootUntouched: true|false}, or {} when it cannot be told
+#   rootask(x; r)    after rootmark, for a project that waits only because of shared code: {rootPaths: [the paths]}, so
+#                    all_json can ask again with the folders of every host; {} for every other one
+#   rootagain(r)     that second look, over the whole list; takes rootPaths away again
+# A folder that is missing in the list only makes a project wait that need not (its paths count as shared). A folder that
+# is no longer one would hide a change, so what is remembered of another host counts for a day only (roots_cached).
 # shellcheck disable=SC2016,SC2089  # jq text, not shell
 ROOT_DEF='def rootpaths: {paths:([(.files // [])[] | .filename, (.previous_filename // empty)] | unique | .[0:1000]),
     pathsAll:(((.files // []) | length) < 300)};
   def rootnorm: if type == "string" then sub("^(\\./|/)+"; "") | sub("/+$"; "") | if . == "" or . == "." then null else . end else null end;
-  def rootsof: [.[] | select(.repo and (.rootDir | rootnorm))] | group_by(.repo) | map({key:.[0].repo, value:map(.rootDir | rootnorm)}) | from_entries;
+  def rootsof: [.[] | select(.repo and (.rootDir | rootnorm))] | group_by(.repo | ascii_downcase) | map({key:(.[0].repo | ascii_downcase), value:(map(.rootDir | rootnorm) | unique)}) | from_entries;
+  def rootsfor($roots): $roots[.repo // "" | ascii_downcase] // [];
   def rooted($paths; $r; $roots): any($paths[]; . as $f | ($f | startswith($r + "/")) or all($roots[]; . as $o | ($f | startswith($o + "/")) | not));
   def rootmark($x; $roots): (.rootDir | rootnorm) as $r
     | if $r and ($x.pathsAll == true) and (($x.paths // []) | length) > 0 and ($x.commits // 0) > 0
-      then {rootUntouched: (rooted($x.paths; $r; $roots[.repo] // []) | not)} else {} end;'
+      then {rootUntouched: (rooted($x.paths; $r; rootsfor($roots)) | not)} else {} end;
+  def rootask($x; $roots): (.rootDir | rootnorm) as $r
+    | if rootmark($x; $roots).rootUntouched == false and (any($x.paths[]; startswith($r + "/")) | not)
+      then rootsfor($roots) as $o | {rootPaths:[$x.paths[] | . as $f | select(all($o[]; . as $d | ($f | startswith($d + "/")) | not))]} else {} end;
+  def rootagain($roots): map(if .rootPaths then (if rooted(.rootPaths; .rootDir | rootnorm; rootsfor($roots)) then . else . + {rootUntouched:true, changed:false} end) | del(.rootPaths) else . end);'
 # shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export ROOT_DEF   # read by pending_of in the parallel readers (xargs)
+# roots_cached [<providers to leave out>]: the root folders the last list reads saw (names.json, written by remember_names),
+# as [{platform, repo, rootDir}]. Only of providers that are on, and not older than a day.
+roots_cached() {
+  local f="$CONFIG_DIR/names.json" on out=""
+  if grep -q '"rootDir"' "$f" 2>/dev/null; then
+    on="$(enabled_providers 2>/dev/null)" || on=""
+    out="$(jq -c --arg on "$on" --arg skip "${1:-}" '($on | split("\n")) as $on | ($skip | split(" ")) as $skip
+      | map(select(type == "object" and (.repo | type) == "string" and (.rootDir | type) == "string" and (.rootAt | type) == "number")
+          | select((now - .rootAt) as $age | $age > -60 and $age < 86400)
+          | select(.platform as $p | ($on | index([$p])) and ($skip | index([$p]) | not)) | {platform, repo, rootDir})' "$f" 2>/dev/null)" || out=""
+  fi
+  printf '%s\n' "${out:-[]}"
+}
