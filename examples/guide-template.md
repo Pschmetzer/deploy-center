@@ -16,7 +16,7 @@ What a guide needs:
 - Three to five questions people really ask. Question and answer are one paragraph each.
 
 topic is the heading on https://deploycenter.app/guides/ the card goes under: stop, cost, ship, history, sites, repos,
-agents or app. related names the folders of other guides. section: blog writes a blog post instead; it needs no topic.
+agents or app. related names the folders of other guides. section: blog writes a blog post, section: compare a comparison; both need no topic.
 -->
 section: guides
 topic: stop
