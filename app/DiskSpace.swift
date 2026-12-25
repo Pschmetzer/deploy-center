@@ -809,7 +809,8 @@ struct DiskPill: View {
                                                 : L("free space is steady", "freier Platz bleibt gleich"))
                     }
                 }
-                .foregroundStyle(disk.level == .ok ? Color.primary : Color.white)
+                // Dark on orange and red: white on system orange has about 2:1.
+                .foregroundStyle(disk.level == .ok ? Color.primary : Color.black)
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(disk.level == .ok ? disk.color.opacity(0.18) : disk.color))
                 .contentShape(Capsule())
