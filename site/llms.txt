@@ -188,6 +188,8 @@
 - [On-demand builds or the queue](https://deploycenter.app/guides/vercel-on-demand-concurrent-builds-or-queue/): What skipping the queue changes, the per-project setting and forcing one urgent build.
 - [Rolling releases, skew protection, rollback](https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/): One limits who gets a new release, one keeps open tabs working, one goes back.
 - [Auto-deploy in Dokploy and Dokku](https://deploycenter.app/guides/turn-off-auto-deploy-dokploy-and-dokku/): Dokploy has a switch per service; with Dokku you decide by what pushes.
+- [Claude Code token usage per project](https://deploycenter.app/guides/claude-code-token-usage-per-project/): Tokens per model, project, day and session, and which account has the most limit left.
+- [Is my .env or a key public?](https://deploycenter.app/guides/find-leaked-env-files-and-keys/): Check a live site for .env, .git, source maps and test keys, and your Claude sessions for printed keys.
 
 ## Comparisons
 
@@ -206,6 +208,9 @@
 
 - [Start here](https://deploycenter.app/start/): Mac app, CLI, Claude Code plugin, GitHub Action or Docker: one command and the next step for each.
 - [Deploy Center + Claude Code](https://deploycenter.app/claude-code/): Let the agent push, you decide what ships.
+- [Free tools](https://deploycenter.app/tools/): Calculator, ignore command generator, shut-off scripts and a demo, all in the browser.
+- [Ignore command generator](https://deploycenter.app/ignore-command-generator/): Writes a tested script for Vercel's ignoreCommand or Netlify's ignore: folders, branches, commit message, production only.
+- [Demo](https://deploycenter.app/demo/): Push commits to made-up projects with auto-deploy on and off, and count the builds.
 - [Build cost calculator](https://deploycenter.app/vercel-build-cost-calculator/): What auto-deploy costs a month, and what deploying by hand would cost. A link can fill it in: ?p= projects, u= pushes per project per working day, c= cost per build in cents, d= deploys by hand per project per day, w= working days a month; dw=1 counts d per week, cur=eur shows the euro sign (nothing is converted).
 - [Vercel-Build-Kosten-Rechner (Deutsch)](https://deploycenter.app/de/vercel-build-kosten-rechner/): The calculator in German.
 - [AI coding agents and your build bill](https://deploycenter.app/blog/ai-coding-agents-build-bill/): Your agent pushes 40 times. You deploy once.

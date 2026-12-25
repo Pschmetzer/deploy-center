@@ -89,6 +89,14 @@ NORTHFLANK_JQ='
     elif test("^(FAILURE|FAILED|ERROR|SUBMISSION_FAILURE|CRASHED)$"; "i") then "failed"
     elif test("^(CANCELLED|CANCELED|ABORTED)$"; "i") then "canceled"
     else null end;
+  # The row with its address: the first public web port, a custom domain before the code.run one.
+  def address($ports):
+    def host: strings | select(test("^[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$"));
+    [$ports[]? | select(.public == true and ((.protocol // "") | test("^HTTP")))] as $web
+    | (([$web[] | .domains[]? | (if type == "object" then .name else . end) | host]
+        + [$web[] | select(.disableNfDomain != true) | .dns | host])[0] // null) as $h
+    | . + {domain:$h, url:(if $h == null then null else "https://\($h)" end),
+           fetchWarn:(if $ports == null then "public domains could not be read" else null end)};
   # "concluded" is only true/false; the time is buildConcludedAt, a Unix number (createdAt is text).
   def at: if type == "number" then (if . > 100000000000 then . / 1000 else . end | floor) else t end;
 '
@@ -143,6 +151,15 @@ northflank_live_build() {
   printf '%s' "$out" | jq -c '.data.builds | if type == "array" then first(.[] | select(.status == "SUCCESS")) // null else error("no build list") end' 2>/dev/null
 }
 
+# northflank_ports <project/service>: the service's ports as a JSON list; status 1 when they cannot be read.
+# GET …/services/{serviceId}/ports: data.ports[].{protocol, public, dns, domains[].name, disableNfDomain} (the official
+# @northflank/js-client).
+northflank_ports() {
+  local out
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/ports")" || return 1
+  printf '%s' "$out" | jq -ce '.data.ports | arrays' 2>/dev/null
+}
+
 northflank_has() {
   local l id e
   case "$1" in ''|*[!A-Za-z0-9._/-]*) return 1 ;; esac
@@ -160,7 +177,7 @@ northflank_has() {
 }
 
 northflank_json() {
-  local svcs rows s id b lv tmpd lim n=0 pids=()
+  local svcs rows s id b lv ports tmpd lim n=0 pids=()
   local _NORTHFLANK_KEY=""; _NORTHFLANK_KEY="$(northflank_key 2>/dev/null)" || _NORTHFLANK_KEY=""
   svcs="$(northflank_services)" || die "Could not list Northflank services"
   # One call per service, four at a time (DEPLOYS_PARALLEL), as the other providers do: a file each, read once at the end.
@@ -171,23 +188,27 @@ northflank_json() {
     n=$((n + 1))
     (
       id="$(printf '%s' "$s" | jq -r '.project + "/" + .id')"
+      # The public address, from the ports of a service that runs something (a build service has none).
+      ports='[]'
+      [ "$(printf '%s' "$s" | jq -r '.serviceType // "combined"')" = build ] \
+        || ports="$(northflank_ports "$id" 2>/dev/null)" || ports=null
       if [ "$(printf '%s' "$s" | jq -r '.serviceType // "combined"')" != combined ]; then
-        printf '%s' "$s" | jq -c --arg id "$id" '{name:(.name // .id), id:$id, auto:false, deployable:false, paused:(.status.deployment.status == "PAUSED"),
-          repo:null, ref:null, domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
-          lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null, phase:null, latestId:null}'
+        printf '%s' "$s" | jq -c --arg id "$id" --argjson p "$ports" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:false, paused:(.status.deployment.status == "PAUSED"),
+          repo:null, ref:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+          lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null, phase:null, latestId:null} | address($p)'
       elif b="$(northflank_newest_build "$id" 2>&1)"; then
         # What is live: the newest build if it succeeded, else the newest that did (one more read).
         lv="$b"; le=""
         [ "$b" = null ] || [ "$(printf '%s' "$b" | jq -r '.status // ""' 2>/dev/null)" = SUCCESS ] || lv="$(northflank_live_build "$id" 2>/dev/null)" || { lv=null; le="could not read which build is live"; }
-        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" "$NORTHFLANK_JQ"'
+        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" --argjson p "$ports" "$NORTHFLANK_JQ"'
           {name:(.name // .id), id:$id, auto:(if has("disabledCI") then .disabledCI == false else null end), deployable:true, paused:(.status.deployment.status == "PAUSED"),
-           repo:null, ref:($b.branch // null), domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+           repo:null, ref:($b.branch // null), dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
            lastAt:(($b.buildConcludedAt // $b.createdAt // null) | at), lastState:($b.status // null), lastSha:($lv.sha // null), lastMsg:($lv.message // null),
-           fetchError:(if $le == "" then null else $le end), phase:(($b.status // null) | phase), latestId:($b.id // null)}'
+           fetchError:(if $le == "" then null else $le end), phase:(($b.status // null) | phase), latestId:($b.id // null)} | address($p)'
       else
-        printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" '{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
-          repo:null, ref:null, domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
-          lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:$e, phase:null, latestId:null}'
+        printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" --argjson p "$ports" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
+          repo:null, ref:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+          lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:$e, phase:null, latestId:null} | address($p)'
       fi > "$tmpd/$n"
     ) &
     pids+=("$!")

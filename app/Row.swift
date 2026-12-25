@@ -667,7 +667,7 @@ struct Row: View {
             out.append(L("The newest builds could not be read: a build under way may not show",
                          "Die neuesten Builds waren nicht lesbar: ein laufender Build fehlt vielleicht"))
         }
-        if let w = i.fetchWarn { out.append(CLIText.shown(w)) }
+        if let w = i.fetchWarn { out += w.components(separatedBy: " · ").map { CLIText.shown($0) } }
         if i.budgetLow {
             out.append(L("GitHub's hourly budget was nearly spent: waiting commits were not counted this time",
                          "GitHubs Stundenbudget war fast aufgebraucht: wartende Commits wurden diesmal nicht gezählt"))
