@@ -69,6 +69,24 @@ struct VercelSteps {
     }
 }
 
+/// "Why deploy by hand?" on the first screens, with a sum, so a new user need not read the README.
+struct WhyByHand: View {
+    var body: some View {
+        DisclosureGroup(L("Why deploy by hand?", "Warum von Hand deployen?")) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("With auto-deploy on, every push starts a build. Example: 5 projects, 20 pushes each a day, 3 minutes per build.",
+                       "Mit Auto-Deploy startet jeder Push einen Build. Beispiel: 5 Projekte, je 20 Pushes am Tag, 3 Minuten pro Build."))
+                Text(L("Every push: 5 × 20 × 3 = 300 build minutes a day.", "Jeder Push: 5 × 20 × 3 = 300 Build-Minuten am Tag."))
+                Text(L("One deploy per project by hand: 5 × 1 × 3 = 15 build minutes a day.",
+                       "Ein Deploy je Projekt von Hand: 5 × 1 × 3 = 15 Build-Minuten am Tag."))
+                Text(L("You also decide when something goes live.", "Außerdem entscheidest du, wann etwas live geht."))
+            }
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 struct Setup: View {
     let title: String
     let text: String
@@ -136,6 +154,7 @@ struct Setup: View {
             if let result { Text(result).font(.caption).foregroundStyle(.secondary).accessibilityLabel(result) }
             Button(L("Try with sample projects first", "Erst mit Beispielprojekten ausprobieren")) { openWindow(id: "sample") }.buttonStyle(.link)
             Text(ConnectNotes.readOnly).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            WhyByHand()
         }
         .padding(30).frame(maxWidth: 460).frame(maxWidth: .infinity, maxHeight: .infinity)
         .defaultFocus($focusedCommand, commands.first)
@@ -175,6 +194,7 @@ struct NothingConnectedView: View {
             DisclosureGroup(L("What happens when I connect?", "Was passiert beim Verbinden?")) {
                 Text(ConnectNotes.whatHappens).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            WhyByHand()
             Button(L("Try with sample projects first", "Erst mit Beispielprojekten ausprobieren")) { openWindow(id: "sample") }.buttonStyle(.link)
         }
         .padding(30).frame(maxWidth: 480).frame(maxWidth: .infinity, maxHeight: .infinity)
