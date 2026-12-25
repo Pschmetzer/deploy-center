@@ -499,7 +499,8 @@ vercel_json() {
      latestState:($recent[.name].state // null),
      # Not among the newest builds read: the production deploy is the newest one known.
      latestId:($recent[.name].id // .targets.production.id // null),
-     latestSha:($recent[.name].sha // (.targets.production.meta // {} | vsha)),
+     # Its own commit, or null: the commit of the live deploy only when that is the deploy latestId names.
+     latestSha:($recent[.name] as $n | $n.sha // (if $n == null or $n.id == .targets.production.id then (.targets.production.meta // {} | vsha) else null end)),
      fetchError:null}
     + (if $partial then {partial:true} else {} end)
     # A finished production build that does not serve yet (readySubstate STAGED). "?": the newest build is not the
