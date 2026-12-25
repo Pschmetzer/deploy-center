@@ -114,6 +114,7 @@ export
 export-iac
 fail-cost
 failing
+findings
 fix-job
 flaky
 follow
