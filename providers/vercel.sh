@@ -253,6 +253,7 @@ vercel_off_one() {
   # has owner/slug, not org/repo): leave it connected.
   jq -e --arg p "$p" '.[$p].repo != null' "$REPOS" >/dev/null 2>&1 \
     || die "Vercel: the repo of $p ($(echo "$info" | jq -r '.link.type // "unknown"')) could not be written down, so $p stays connected. Say where it deploys from first: deploys vercel map $p <owner/repo> [branch]"
+  ! declare -F vercel_check_warn >/dev/null || vercel_check_warn "$info"   # lib/githost.sh
   # vercel_call names the reason on stderr.
   vercel_call "/v9/projects/$p/link" --method DELETE --dangerously-skip-permissions >/dev/null \
     || die "Vercel: could not disconnect $p"

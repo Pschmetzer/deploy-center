@@ -446,3 +446,24 @@ project_repo_url() {
   [ -n "$r" ] || die "$3 has no known repo"
   case "$(githost_of "$r")" in github) echo "https://github.com/$r" ;; *) echo "https://$r" ;; esac
 }
+
+# vercel_required_checks <owner/repo> <branch>: the status checks named "Vercel…" that the branch requires (classic
+# protection and rulesets), one per line; nothing when there are none or gh cannot read them.
+vercel_required_checks() {
+  local e
+  command -v gh >/dev/null 2>&1 || return 0
+  e="$(jq -rn --arg s "$2" '$s | @uri')"
+  { gh api "repos/$1/branches/$e" --jq '.protection.required_status_checks.contexts // [] | .[]' 2>/dev/null </dev/null || true
+    gh api "repos/$1/rules/branches/$e" --jq '.[]? | select(.type == "required_status_checks") | .parameters.required_status_checks[]?.context' 2>/dev/null </dev/null || true
+  } | grep -i '^vercel' | sort -u || true
+}
+
+# vercel_check_warn <Vercel project JSON>: before Git is disconnected. A required "Vercel" status never arrives again
+# after that, so no pull request could be merged. Said on stderr only; nothing is changed on GitHub.
+vercel_check_warn() {
+  local repo need
+  repo="$(jq -r '.link | if .type == "github" then "\(.org)/\(.repo)" else empty end' <<<"$1")"
+  [ -n "$repo" ] || return 0
+  need="$(vercel_required_checks "$repo" "$(jq -r '.link.productionBranch // "main"' <<<"$1")" | paste -sd , - || true)"
+  [ -z "$need" ] || echo "Warning: the branch protection of $repo requires the check $need. It no longer arrives once Git is disconnected, so no pull request could be merged. Remove it: https://github.com/$repo/settings/branches" >&2
+}

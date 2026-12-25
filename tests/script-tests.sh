@@ -1672,6 +1672,14 @@ expect "vercel_off: a GitLab link is remembered" "$(jq -c '.glv | del(.offAt)' "
 ( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json glv --sha abc1234 ) >/dev/null 2>&1; ( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json gh ) >/dev/null 2>&1
 expect "vercel deploy: gitSource for GitLab and GitHub" "$(cat "$CALLS")" \
   $'{"type":"gitlab","ref":"prod","projectId":"77","sha":"abc1234"}\n{"type":"github","ref":"main","org":"me","repo":"app"}'
+# A required "Vercel" status check would block every merge after the disconnect: warned, then disconnected.
+vercel_call() { echo '{"link":{"type":"github","org":"acme","repo":"shop","productionBranch":"main"}}'; }
+gh() { case "$2" in */rules/*) : ;; *) printf 'ci\nVercel\n' ;; esac; }
+out="$( ( vercel_off shop ) 2>&1 )"
+expect "vercel_off: a required Vercel check is named" "$(echo "$out" | grep -c 'acme/shop requires the check Vercel\.'):$(echo "$out" | grep -c 'no longer deploys on push')" "1:1"
+gh() { echo ci; }
+expect "vercel_off: no warning without a Vercel check" "$( ( vercel_off shop ) 2>&1 | grep -c Warning)" 0
+unset -f gh
 unset -f vercel; eval "$real_vercel_call"
 
 # deploys without lib/ next to it (an old copy in ~/bin): GitHub works as before.
