@@ -1600,7 +1600,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/stranded.sh — Nur HEAD wird betrachtet; Stashes und andere Branches mit ungepushten Commits fehlen (schon behoben: der Scan nennt `stashes` und `otherUnpushed`) [dc-task:4260864230]
 - [x] lib/stranded.sh — Repos ohne Remote verbergen ungepushte Commits (schon behoben: ohne Remote zählt jeder Commit, `hasRemote: false`; tests/stranded-tests.sh) [dc-task:0321111356]
 - [x] lib/stranded.sh — Repos werden nacheinander gescannt (schon behoben: stranded_scan prüft acht Ordner gleichzeitig) [dc-task:2724873262]
-- lib/stranded.sh — Unbekannte Sichtbarkeit wird im manuellen Modus nicht gemeldet
+- [x] lib/stranded.sh — Unbekannte Sichtbarkeit wird im manuellen Modus nicht gemeldet (Status: PR) [dc-task:4213106204]
 - lib/stranded.sh — Die Fehlermeldung von git push wird verschluckt
 - lib/stranded.sh — Der Hinweisbefehl gibt den Pfad ungequotet aus
 - lib/stranded.sh — perRun/perDay 0 blockiert alles, anderswo heißt 0 unbegrenzt
