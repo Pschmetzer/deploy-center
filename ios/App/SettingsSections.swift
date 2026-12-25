@@ -604,6 +604,13 @@ extension SettingsView {
             // How to report a security problem, privately (SECURITY.md); company customers look for it here.
             external(L("Report a security problem", "Sicherheitsproblem melden"), URL(string: ProjectRepo.url + "/blob/main/SECURITY.md")!)
             LabeledContent(L("Version", "Version"), value: store.versionText).textSelection(.enabled)
+            // Crash and hang reports iOS handed the app: they leave the phone only when shared here.
+            let crashes = CrashLog.load()
+            if !crashes.isEmpty {
+                ShareLink(item: CrashLog.text(crashes)) {
+                    Label(L("Share reports (\(crashes.count))", "Berichte teilen (\(crashes.count))"), systemImage: "waveform.path.ecg")
+                }.managedShare()
+            }
             // The report holds the version, the system and what is connected, never a key or a project name (IDEEN-12 C55).
             // A managed phone asks its own IT first, not the project's issues (IDEEN-74 E405).
             if let it = ManagedConfig.current.supportLink {

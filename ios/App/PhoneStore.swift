@@ -401,7 +401,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     func wipeTraces() {
         teamCache = nil
         ETags.shared.removeAll()
-        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll(); RemoteOutbox.shared.clearLog()
+        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll(); RemoteOutbox.shared.clearLog(); CrashLog.clear()
         projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false; alertsByRepo = [:]; approvalsSeen = [:]; inbox = .init(); ApprovalCount.write(nil)
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)

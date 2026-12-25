@@ -2,3 +2,4 @@
 - iPhone Shortcuts: two new actions, "Get failed projects" and "Get waiting projects", return the projects as a list, for automations that walk through them.
 - iPhone: VoiceOver reads a build log in blocks instead of line by line; errors and warnings stay single, and "Read error line" is an action.
 - iPhone: VoiceOver says on a project row that deploying or rolling back is in the actions.
+- iPhone: crash and hang reports that iOS hands the app are kept on the phone (30 days, at most 10) and can be shared from Settings. Nothing is sent by itself.

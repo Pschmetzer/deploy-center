@@ -2093,7 +2093,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Sichtschutz im App-Umschalter auch ohne Face ID. (schon erledigt: `alwaysCover`)
 - [x] Fehlerblock mit "Details kopieren". Rote Zeilen in der Fußzeile lassen sich nicht kopieren oder per Mail an Support senden; "Diagnose kopieren" (App-Version, iOS … [Rest offen: ohne Namen] (schon erledigt: Fehlerzeilen kopierbar, "Diagnose kopieren" ohne Namen)
 - Kein `os.Logger`. Hintergrundläufe, Keychain-Fehler und Hintergrundabbrüche laufen ohne Protokoll; mit `Logger` (privacy: .private) und Anzeige der letzten 50 Zeilen in … [Rest offen: ohne Protokoll]
-- `MetricKit`-Abonnent für Abstürze. Ohne Dritt-SDK und ohne Server: `MXMetricManager` liefert Absturz-/Hang-Berichte, die in den Einstellungen "Berichte teilen" kopierbar …
+- [x] `MetricKit`-Abonnent für Abstürze. Ohne Dritt-SDK und ohne Server: `MXMetricManager` liefert Absturz-/Hang-Berichte, die in den Einstellungen "Berichte teilen" kopierbar … (erledigt: `CrashReports`/`CrashLog`, „Berichte teilen“ in den Einstellungen) [dc-task:1733184204]
 - [x] Projekte ausblenden/anheften auf dem iPhone selbst. [Rest offen: fehlt, die Liste wächst mit jedem Test-Projekt] (schon erledigt: Anheften und Ausblenden)
 - [x] Liste: Sortierung wählbar. Feste Reihenfolge Attention (schon erledigt: `ListSort`)
 - Filter "Nur Plattform / nur Auto-Deploy an". Suche trifft Namen/Repo; ein Filter-Menü neben dem Suchfeld fehlt. (ios/App/Views.swift) [Rest offen: fehlt]
