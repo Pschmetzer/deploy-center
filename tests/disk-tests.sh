@@ -129,6 +129,7 @@ expect "dry run calls no tool but docker's read-only df" "$(grep -cv '^docker in
 expect "dry run: steps" "$(echo "$dry" | jq -r '[.steps[].id] | join(",")')" "clean,npm,pnpm,yarn,brew,xcode,tmp,simulators"
 expect "dry run: untouched lists the Trash" "$(echo "$dry" | jq '[.untouched[] | select(.id == "trash")] | length')" 1
 expect "text dry run says nothing was deleted" "$(cli disk free | grep -c 'nothing was deleted')" 1
+expect "text dry run sums the steps" "$(cli disk free | grep -c 'GB  in all, estimated')" 1
 
 : > "$calls"
 res="$(cli disk free --yes --json)"

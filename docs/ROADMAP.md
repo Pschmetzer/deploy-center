@@ -1635,75 +1635,75 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst
 - lib/x-calendar.sh — TZID ohne VTIMEZONE-Block kann von manchen Kalendern falsch gelesen werden (Verdacht)
 - lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung
-- lib/x-deploy-at.sh — Ein übersprungener Termin erzeugt keine Mitteilung
-- lib/x-deploy-at.sh — `cancel <name>` streicht Termine beider Plattformen
-- lib/x-control.sh — control_rows startet je Session-Datei mehrere jq und wird pro Befehl zweimal aufgerufen
-- lib/x-control.sh — Schreiben in die Inbox ist nicht gegen `unsend` gesperrt
-- lib/x-tasks.sh — `tasks save/add/remove/routine` ändern die Datei ohne die Sperre von tick/run, Änderungen können verloren gehen
-- lib/x-tasks.sh — Die Konten-Ausgabe liest je Konto und Modell den Schlüsselbund
-- lib/x-agenda.sh — `--days 08` wird akzeptiert und bricht dann in der Bash-Arithmetik ab (Oktalzahl)
-- lib/x-agenda.sh — `schedule every`, autoship, Abendbericht, PR-Runden und Tasks fehlen in der Übersicht „alles Geplante“
-- lib/x-evening.sh — Mitternacht wird durch Abziehen der Uhrzeit berechnet, an Zeitumstellungstagen eine Stunde daneben
-- lib/x-jobs.sh — Die Liste zeigt nur an/aus, nicht letzten Lauf oder letzten Fehler
-- lib/x-jobs.sh — Je Job mehrere jq-Aufrufe
-- lib/x-worktree-deps.sh — Nur das oberste node_modules wird geklont, Workspace-Unterordner fehlen
-- lib/x-worktree-deps.sh — Nach Abbruch bleibt .node_modules.dc-clone.* liegen
-- lib/x-lint.sh — autoship.json, tasks.json, prs.json, speed.json und merges.json werden nicht geprüft
-- lib/x-merges.sh — Ein Suchaufruf je Owner, Repo und Tag mit 2 s Pause dauert bei vielen Repos Minuten
-- lib/x-merges.sh — Parallele Läufe (Abendbericht und Hand) überschreiben sich gegenseitig den Cache
-- lib/x-env-check.sh — Für ein Projekt wird die ganze Plattformliste geladen
-- lib/x-env-check.sh — Go, Rust, PHP und Java werden nicht durchsucht (os.Getenv, env::var, getenv)
-- lib/x-compare.sh — Beide Projekte werden nacheinander abgefragt
+- [x] lib/x-deploy-at.sh — Ein übersprungener Termin erzeugt keine Mitteilung (schon gelöst: deployat_tell)
+- [x] lib/x-deploy-at.sh — `cancel <name>` streicht Termine beider Plattformen (schon gelöst: fragt nach platform:name)
+- [x] lib/x-control.sh — control_rows startet je Session-Datei mehrere jq und wird pro Befehl zweimal aufgerufen (schon gelöst: ein jq, einmal gelesen)
+- [x] lib/x-control.sh — Schreiben in die Inbox ist nicht gegen `unsend` gesperrt (schon gelöst: gemeinsame file_lock)
+- [x] lib/x-tasks.sh — `tasks save/add/remove/routine` ändern die Datei ohne die Sperre von tick/run, Änderungen können verloren gehen (schon gelöst: tasks_locked)
+- [x] lib/x-tasks.sh — Die Konten-Ausgabe liest je Konto und Modell den Schlüsselbund (schon gelöst: je Routine einmal)
+- [x] lib/x-agenda.sh — `--days 08` wird akzeptiert und bricht dann in der Bash-Arithmetik ab (Oktalzahl) (schon gelöst: 10#)
+- [x] lib/x-agenda.sh — `schedule every`, autoship, Abendbericht, PR-Runden und Tasks fehlen in der Übersicht „alles Geplante“ (schon gelöst)
+- [x] lib/x-evening.sh — Mitternacht wird durch Abziehen der Uhrzeit berechnet, an Zeitumstellungstagen eine Stunde daneben (schon gelöst: date -v0H)
+- [x] lib/x-jobs.sh — Die Liste zeigt nur an/aus, nicht letzten Lauf oder letzten Fehler (schon gelöst: lastOutput, lastError)
+- [x] lib/x-jobs.sh — Je Job mehrere jq-Aufrufe (schon gelöst: höchstens eines je Schalter)
+- [x] lib/x-worktree-deps.sh — Nur das oberste node_modules wird geklont, Workspace-Unterordner fehlen (schon gelöst: wtdeps_nested)
+- [x] lib/x-worktree-deps.sh — Nach Abbruch bleibt .node_modules.dc-clone.* liegen (schon gelöst: trap)
+- [x] lib/x-lint.sh — autoship.json, tasks.json, prs.json, speed.json und merges.json werden nicht geprüft (schon gelöst)
+- [x] lib/x-merges.sh — Ein Suchaufruf je Owner, Repo und Tag mit 2 s Pause dauert bei vielen Repos Minuten (schon gelöst: 20 je Aufruf)
+- [x] lib/x-merges.sh — Parallele Läufe (Abendbericht und Hand) überschreiben sich gegenseitig den Cache (schon gelöst: file_lock)
+- [x] lib/x-env-check.sh — Für ein Projekt wird die ganze Plattformliste geladen (schon gelöst: DEPLOYS_ONLY, nur eine Plattform)
+- [x] lib/x-env-check.sh — Go, Rust, PHP und Java werden nicht durchsucht (os.Getenv, env::var, getenv) (schon gelöst)
+- [x] lib/x-compare.sh — Beide Projekte werden nacheinander abgefragt (schon gelöst: parallel)
 - lib/x-failing.sh — Ignorierte oder entfernte Projekte mit letztem Fehler bleiben für immer „failing“ und halten Exit 1
-- lib/prscheck.sh — Der Prüf-Klon borgt Objekte vom Scan-Klon; räumt dessen gc Objekte weg, ist er kaputt, geprüft wird nur die Existenz des Ordners (Verdacht)
+- [x] lib/prscheck.sh — Der Prüf-Klon borgt Objekte vom Scan-Klon; räumt dessen gc Objekte weg, ist er kaputt, geprüft wird nur die Existenz des Ordners (Verdacht) (schon gelöst: fsck, neuer Klon)
 - lib/prs.sh — files(first:100) für bis zu 100 PRs je Seite macht die GraphQL-Antwort schwer und timeoutanfällig (Verdacht)
-- lib/prs.sh — Jedes "prs --json" startet zusätzlich "claude auth status" (bis 10 s)
-- deploys — Von einem gescheiterten Provider-Lesen bleibt nur die letzte stderr-Zeile
-- deploys — repos.json-Grundgerüst wird mit ">" angelegt
-- deploys — autofix_run entfernt die Sperre selbst und der Trap entfernt sie erneut, das kann die Sperre eines neuen Laufs treffen
-- lib/repos.sh — Tab-IFS verschiebt bei detached Worktrees die Felder, sie werden still übergangen (in repos_clean_one schon behoben)
-- lib/repos.sh — Die repos-Sperre wird nach 30 min auch laufenden Läufen abgenommen
-- lib/repos.sh — Parallelität in Blöcken: ein langsames Repo hält den ganzen Block auf
-- deploys — Der Befehl `deploys ci <owner/repo>` hat keinen direkten Aufruf in den Shell-Tests (Verdacht)
-- deploys — `deploys explain` wird nur über `ai_run explain`, nicht über den Befehl geprüft (Verdacht)
-- deploys — 6) BESTÄTIGT, Zahl ist falsch: „wartet seit“ nimmt das Commit-Datum des ältesten Commits im Vergleich, nicht den Zeitpunkt, seit dem er nach Produktion fehlt.
-- lib/preview.sh — "rules check" endet bei teilweise gelesenen Plattformen mit Fehlercode (lib/rules.sh), pipefail ersetzt das gültige JSON durch [], die hold-Regel …
-- lib/preview.sh — Für die Vorschau eines Projekts liest "rules check" alle Plattformen und Projekte, bei autoship je Projekt erneut
-- lib/desktopsessions.sh — archive-queue.json baut den Pfad aus DEPLOYS_CONFIG statt aus CONFIG_DIR wie die übrigen (heute gleicher Ordner, deploys)
-- lib/desktopsessions.sh — "claude agents" und "claude auth status" laufen nacheinander (je bis 10 s)
-- lib/desktopsessions.sh — Je Session-Datei mehrere jq- und Alive-Aufrufe
-- lib/localsessions.sh — Ein jq je Session-Datei
-- lib/sessions.sh — Überwachte Repos werden nacheinander über GraphQL gelesen
-- lib/claudeprofiles.sh — "accounts" fragt je Konto nacheinander (bis 10 s)
-- lib/savings.sh — `wait` je 6er-Block, der langsamste bremst alle
-- lib/health.sh — recovery_from parst das Journal je Projekt neu
-- lib/health.sh — CI-Status wird je Projekt nacheinander geholt
-- lib/forecast.sh — Am Monatsanfang ist die Hochrechnung aus einem Tag sehr sprunghaft
-- lib/domains.sh — Zertifikate werden je Host nacheinander und doppelte Hosts mehrfach geprüft
-- lib/envdiff.sh — envdiff_quick schreibt den Cache ohne Sperre, parallele Läufe verlieren Einträge
-- lib/risk.sh — 2) TEILWEISE: aktuell 7 von 17 wartenden sind rot, nicht fast alle; 5 davon nur wegen Größe (ab 100 Dateien oder 3000 Zeilen, was bei gebündeltem Rückstand …
-- lib/x-speed.sh — Nach Feierabend weiß man nicht, was Speed gemacht hat
-- lib/x-speed.sh — Deploy folgt nur auf Runden mit Merge; Liegengebliebenes bleibt
-- lib/prs.sh — Keine Sicht, wofür das Kontingent draufging
-- deploys — Kein Ein-Blick-Kommando → `deploys` ohne Argument bzw. `deploys now`: wartend, rot, Speed, Disk in 5 Zeilen
-- lib/disk.sh — Freiräumen ohne Trockenvorschau als Zahl im Prompt
-- lib/completion.sh — Vervollständigung ohne Zustand
-- lib/nightly.sh — Nachtlauf meldet, repariert aber nichts
-- lib/fixes.sh — Lösungen nicht wiederverwendbar
-- lib/desktopsessions.sh — Archivieren ohne Ergebnisvermerk
-- lib/x-speed.sh — Reihenfolge der Repos in einer Runde ist egal
-- lib/sessions.sh — Cloud-Sitzungen ohne Ergebnisbilanz
+- [x] lib/prs.sh — Jedes "prs --json" startet zusätzlich "claude auth status" (bis 10 s) (schon gelöst: eine Minute gemerkt)
+- [x] deploys — Von einem gescheiterten Provider-Lesen bleibt nur die letzte stderr-Zeile (schon gelöst: die Error-Zeile geht vor)
+- [x] deploys — repos.json-Grundgerüst wird mit ">" angelegt (schon gelöst: Temp-Datei und mv)
+- [x] deploys — autofix_run entfernt die Sperre selbst und der Trap entfernt sie erneut, das kann die Sperre eines neuen Laufs treffen (schon gelöst: job_unlock prüft die PID)
+- [x] lib/repos.sh — Tab-IFS verschiebt bei detached Worktrees die Felder, sie werden still übergangen (in repos_clean_one schon behoben) (schon gelöst: Trennzeichen \037)
+- [x] lib/repos.sh — Die repos-Sperre wird nach 30 min auch laufenden Läufen abgenommen (schon gelöst: job_lock mit PID)
+- [x] lib/repos.sh — Parallelität in Blöcken: ein langsames Repo hält den ganzen Block auf (schon gelöst: laufender Pool)
+- [x] deploys — Der Befehl `deploys ci <owner/repo>` hat keinen direkten Aufruf in den Shell-Tests (Verdacht) (schon gelöst: script-tests)
+- [x] deploys — `deploys explain` wird nur über `ai_run explain`, nicht über den Befehl geprüft (Verdacht) (schon gelöst: cli33-tests)
+- [x] deploys — 6) BESTÄTIGT, Zahl ist falsch: „wartet seit“ nimmt das Commit-Datum des ältesten Commits im Vergleich, nicht den Zeitpunkt, seit dem er nach Produktion fehlt. (gebaut)
+- [x] lib/preview.sh — "rules check" endet bei teilweise gelesenen Plattformen mit Fehlercode (lib/rules.sh), pipefail ersetzt das gültige JSON durch [], die hold-Regel …
+- [x] lib/preview.sh — Für die Vorschau eines Projekts liest "rules check" alle Plattformen und Projekte, bei autoship je Projekt erneut (gebaut)
+- [x] lib/desktopsessions.sh — archive-queue.json baut den Pfad aus DEPLOYS_CONFIG statt aus CONFIG_DIR wie die übrigen (heute gleicher Ordner, deploys) (schon gelöst)
+- [x] lib/desktopsessions.sh — "claude agents" und "claude auth status" laufen nacheinander (je bis 10 s) (schon gelöst: parallel)
+- [x] lib/desktopsessions.sh — Je Session-Datei mehrere jq- und Alive-Aufrufe (schon gelöst: ein jq)
+- [x] lib/localsessions.sh — Ein jq je Session-Datei (schon gelöst: ein jq für alle)
+- [x] lib/sessions.sh — Überwachte Repos werden nacheinander über GraphQL gelesen (schon gelöst: parallel)
+- [x] lib/claudeprofiles.sh — "accounts" fragt je Konto nacheinander (bis 10 s) (schon gelöst: parallel)
+- [x] lib/savings.sh — `wait` je 6er-Block, der langsamste bremst alle (schon gelöst: laufender Pool)
+- [x] lib/health.sh — recovery_from parst das Journal je Projekt neu (schon gelöst: einmal für alle)
+- [x] lib/health.sh — CI-Status wird je Projekt nacheinander geholt (schon gelöst: parallel)
+- [x] lib/forecast.sh — Am Monatsanfang ist die Hochrechnung aus einem Tag sehr sprunghaft (schon gelöst: als sehr unsicher markiert)
+- [x] lib/domains.sh — Zertifikate werden je Host nacheinander und doppelte Hosts mehrfach geprüft (schon gelöst)
+- [x] lib/envdiff.sh — envdiff_quick schreibt den Cache ohne Sperre, parallele Läufe verlieren Einträge (schon gelöst: file_lock)
+- [x] (schon gelöst: Größe allein ist nur noch gelb) lib/risk.sh — 2) TEILWEISE: aktuell 7 von 17 wartenden sind rot, nicht fast alle; 5 davon nur wegen Größe (ab 100 Dateien oder 3000 Zeilen, was bei gebündeltem Rückstand …
+- [x] lib/x-speed.sh — Nach Feierabend weiß man nicht, was Speed gemacht hat (schon gelöst: speed log --day)
+- [x] lib/x-speed.sh — Deploy folgt nur auf Runden mit Merge; Liegengebliebenes bleibt (schon gelöst: speed deploy-now)
+- [x] lib/prs.sh — Keine Sicht, wofür das Kontingent draufging (schon gelöst: prs-usage)
+- [x] deploys — Kein Ein-Blick-Kommando → `deploys` ohne Argument bzw. `deploys now`: wartend, rot, Speed, Disk in 5 Zeilen (schon gelöst: deploys now)
+- [x] lib/disk.sh — Freiräumen ohne Trockenvorschau als Zahl im Prompt (gebaut: Summe in der Vorschau)
+- [x] lib/completion.sh — Vervollständigung ohne Zustand (schon gelöst: Wartendes zuerst)
+- [x] lib/nightly.sh — Nachtlauf meldet, repariert aber nichts (schon gelöst: nightly fix on)
+- [x] lib/fixes.sh — Lösungen nicht wiederverwendbar (schon gelöst: lib/x-recurring.sh)
+- [x] lib/desktopsessions.sh — Archivieren ohne Ergebnisvermerk (gebaut: Journal-Zeile)
+- [x] lib/x-speed.sh — Reihenfolge der Repos in einer Runde ist egal (schon gelöst: speed set priority)
+- [x] lib/sessions.sh — Cloud-Sitzungen ohne Ergebnisbilanz (schon gelöst: sessions --summary)
 - 9 Aufbewahrung je Projekt ansehen und setzen, Speicher als Kostenposten (Ansehen: `deploys retention`; Setzen blockiert: die öffentliche Vercel-OpenAPI-Spec hat dafür …
 - 11 Vercel-Cron-Jobs listen und abschalten (Listen: `deploys crons`; Abschalten blockiert: kein Endpunkt in der öffentlichen OpenAPI-Spec und kein `vercel crons`-Befehl …
 - `Tool.run` nutzt `readDataToEndOfFile` im Haupt-Hintergrund-Thread pro Aufruf, bei vielen parallelen Aufrufen (Status-Abfragen alle 6 s × N Deploys) entstehen viele …
-- (nur --platform) `deploys changed --since 6h` und `--platform render` als Filter, damit Skripte nicht jq-Gymnastik brauchen. [Rest offen]
-- Selbsttest `deploys doctor --deep`: schreibt nichts, startet nichts, prüft aber einmal Token-Rechte (Vercel `/v2/teams`, Render `/services?limit=1`, GitHub `rate_limit`) …
+- [x] (gebaut: changed --since) (nur --platform) `deploys changed --since 6h` und `--platform render` als Filter, damit Skripte nicht jq-Gymnastik brauchen. [Rest offen]
+- [x] (schon gelöst: doctor prüft Schlüssel und GitHub-Limit live, ohne Schalter) Selbsttest `deploys doctor --deep`: schreibt nichts, startet nichts, prüft aber einmal Token-Rechte (Vercel `/v2/teams`, Render `/services?limit=1`, GitHub `rate_limit`) …
 - lib/prsfix.sh — das perDay-Fenster liest 300 Ereignisse; mehr würde eine Grenze verschärfen.
-- lib/x-merges.sh, app/Shipped.swift — „heute“ ist der UTC-Tag (IDEEN-37); dokumentiert so, der Cache ist nach UTC-Datum geschlüsselt
-- lib/x-slowbuilds.sh — Sekundenbruchteile in `.at` und künftige Einträge; heutige Schreiber erzeugen keine.
-- lib/x-merges.sh — „heute“ ist der UTC-Tag; lokale Tage brauchen Suchbereiche mit Zone und einen neuen Cache-Schlüssel.
-- deploys, lib/verify.sh — einige falsche Aufrufe enden mit 1 statt 2 (`journal export --since`, `ci shop`, `status --watch --json`, `autofix --again`); `--force` ohne …
-- CLI-Tarball und Homebrew-Formel liefern `lib/` nicht mit. [Rest offen: ohne lib/ fehlt noch]
+- [x] lib/x-merges.sh, app/Shipped.swift — „heute“ ist der UTC-Tag (IDEEN-37); dokumentiert so, der Cache ist nach UTC-Datum geschlüsselt (schon gelöst: lokale Tage)
+- [x] lib/x-slowbuilds.sh — Sekundenbruchteile in `.at` und künftige Einträge; heutige Schreiber erzeugen keine. (schon gelöst: beides wird gefiltert)
+- [x] lib/x-merges.sh — „heute“ ist der UTC-Tag; lokale Tage brauchen Suchbereiche mit Zone und einen neuen Cache-Schlüssel. (schon gelöst: lokale Tage)
+- [x] (gebaut: Exit 2) deploys, lib/verify.sh — einige falsche Aufrufe enden mit 1 statt 2 (`journal export --since`, `ci shop`, `status --watch --json`, `autofix --again`); `--force` ohne …
+- [x] CLI-Tarball und Homebrew-Formel liefern `lib/` nicht mit. [Rest offen: ohne lib/ fehlt noch] (schon gelöst: package-cli.sh und Formel nehmen lib/ mit)
 - Fünf Kopien desselben HTTP-Clients. `render_call`, `netlify_call`, `cf_call`, `coolify_call` und `digitalocean_call` wiederholen Retry, Timeout, `-K -` und … [Rest offen]
 - Vervollständigung für Flags und `p:name`. `--preview`, `--sha`, `--wait`, `--json`, `--platform <p>` und Namen mit Plattformpräfix (aus names.json) fehlen; außerdem … [Rest offen]
 - `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit …
@@ -1712,10 +1712,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … [Rest offen]
 - lib/x-maintenance.sh — `off` und `on` ohne `--url` senden `uri:""`; ob Render damit eine eigene Seite aus dem Dashboard ersetzt, ist ungeprüft.
 - lib/x-notfound-check.sh, lib/x-redirect-check.sh — „keine Antwort“ zählt nicht als Problem (Exit 0); das sagt `dns-check`.
-- lib/clean.sh — `git merge-tree … | head -n 1` mit sehr vielen Konflikten kann SIGPIPE geben; dann gilt der Zweig als nicht prüfbar (harmlos: es wird nichts gelöscht).
-- lib/autofixlocal.sh — ein Projektname mit Leerzeichen (Render erlaubt ihn) wird Teil des Branch-Namens, git lehnt ab.
-- lib/prepare.sh — ein kaputtes `window.json` gilt beim vorbereiteten Deploy als „nicht gesperrt“; der Deploy selbst prüft das Fenster erneut, nur die Meldung irrt.
-- lib/rules.sh, lib/repos.sh, lib/prepare.sh, lib/savings.sh — weitere „1 commits“/„1 pushes“.
+- [x] lib/clean.sh — `git merge-tree … | head -n 1` mit sehr vielen Konflikten kann SIGPIPE geben; dann gilt der Zweig als nicht prüfbar (harmlos: es wird nichts gelöscht). (gebaut)
+- [x] lib/autofixlocal.sh — ein Projektname mit Leerzeichen (Render erlaubt ihn) wird Teil des Branch-Namens, git lehnt ab. (schon gelöst: tr im Branch-Namen)
+- [x] lib/prepare.sh — ein kaputtes `window.json` gilt beim vorbereiteten Deploy als „nicht gesperrt“; der Deploy selbst prüft das Fenster erneut, nur die Meldung irrt. (schon gelöst: gilt als gesperrt)
+- [x] lib/rules.sh, lib/repos.sh, lib/prepare.sh, lib/savings.sh — weitere „1 commits“/„1 pushes“. (gebaut für repos, der Rest war schon gelöst)
 - deploys — `deploy`, `rollback` und `cancel` ohne `--yes` verweigern, wenn kein Terminal fragt (die App und die Integrationen geben `--yes` nach ihrer eigenen Rückfrage).
 - `deploys` ist ein Skript mit über 4000 Zeilen: Befehle in `lib/*.sh` auslagern (autofix, scan, guard, ai, allow).
 - Info Center v2: stabile Fingerprints (fp) je Fund, Konverter ng_migrate_fp für nightly-state.json im selben PR (lib/nightly.sh)

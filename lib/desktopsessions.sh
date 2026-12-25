@@ -630,9 +630,16 @@ dsess_archive() {
     declare -F journal_add >/dev/null && journal_add cli desktop-sessions live "Queued session $id for archiving" 2>/dev/null || true
   done <<<"$want"
   printf '%s\n' "$q" | dsess_queue_write
-  # What is archived or gone leaves the queue: it would be looked up on every status for ever.
-  q="$(dsess_archive_status "$snap" | jq -c 'map(select(.state != "archived" and .state != "gone") | del(.state, .account_active))')" \
-    && printf '%s\n' "$q" | dsess_queue_write
+  # What is archived or gone leaves the queue: it would be looked up on every status for ever. What was archived goes
+  # into the journal first, so the result of a queued session is still there afterwards.
+  local st; st="$(dsess_archive_status "$snap")" || st=""
+  if declare -F journal_add >/dev/null; then
+    while IFS= read -r id; do
+      [ -z "$id" ] || journal_add cli desktop-sessions live "Session $id is archived" 2>/dev/null || true
+    done <<<"$(jq -r '.[]? | select(.state == "archived") | .id' <<<"$st")"
+  fi
+  q="$(jq -c 'map(select(.state != "archived" and .state != "gone") | del(.state, .account_active))' <<<"$st")" \
+    && [ -n "$q" ] && printf '%s\n' "$q" | dsess_queue_write
   echo "Queued $added. The Claude app archives them when a session runs the prompt of: deploys desktop-sessions archive --prompt"
 }
 

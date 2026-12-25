@@ -59,7 +59,8 @@ clean_recent() {  # clean_recent <worktree> <days>
 clean_merged() {  # clean_merged <repo> <main ref> <head>
   local r="$1" m="$2" h="$3" t
   git -C "$r" merge-base --is-ancestor "$h" "$m" 2>/dev/null && return 0
-  t="$(git -C "$r" merge-tree --write-tree "$m" "$h" 2>/dev/null | head -n 1)" || return 1
+  # sed reads to the end: `head -n 1` could break the pipe on a very long list of conflicts.
+  t="$(git -C "$r" merge-tree --write-tree "$m" "$h" 2>/dev/null | sed -n 1p)" || return 1
   [ -n "$t" ] && [ "$t" = "$(git -C "$r" rev-parse "$m^{tree}" 2>/dev/null)" ]
 }
 
