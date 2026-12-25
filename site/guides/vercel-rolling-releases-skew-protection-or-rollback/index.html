@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolling releases, skew protection, rollback</title>
+<meta name="description" content="What Vercel rolling releases and skew protection do, how they differ from a rollback, and which one solves which problem.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-rolling-releases-skew-protection-oder-rollback/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-25">
+<meta property="article:published_time" content="2026-12-25">
+<meta property="og:title" content="Rolling releases, skew protection, rollback">
+<meta property="og:description" content="What Vercel rolling releases and skew protection do, how they differ from a rollback, and which one solves which problem.">
+<meta property="og:url" content="https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Rolling releases, skew protection, rollback">
+<meta name="twitter:description" content="What Vercel rolling releases and skew protection do, how they differ from a rollback, and which one solves which problem.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Vercel rolling releases, skew protection or rollback: which one?",
+  "description": "What Vercel rolling releases and skew protection do, how they differ from a rollback, and which one solves which problem.",
+  "url": "https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does a rolling release replace testing?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It only limits how many visitors see a bad release."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does a rollback leave anything behind?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The project stays in a rolled back state until you promote a deployment again."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does Deploy Center run rolling releases?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It deploys and rolls back; stages are managed in Vercel."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Rolling releases, skew protection, rollback",
+    "item": "https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Vercel rolling releases, skew protection or rollback: which one?</h1>
+<p class="answer">A rolling release gives a new deployment only part of your traffic at first. Skew protection keeps an already loaded page talking to the server version it came from. A rollback puts an earlier deployment back.</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-rolling-releases-skew-protection-oder-rollback/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+
+<h2 id="rolling-releases-find-out-before-everyone-does">Rolling releases: find out before everyone does</h2>
+<p>You configure stages, each sending a larger share of traffic to the new release; the last one is 100%. If the numbers look bad, <b>Abort</b> on the Rolling Releases page, or use <a href="https://vercel.com/docs/instant-rollback">Instant Rollback</a>.</p>
+
+<h2 id="skew-protection-no-mixed-versions">Skew protection: no mixed versions</h2>
+<p>After a deploy, open tabs still run the old client code. <a href="https://vercel.com/docs/skew-protection">Skew protection</a> keeps client and server on the same version, for Pro and Enterprise teams, up to a maximum age you set. A deleted deployment cannot be served this way.</p>
+
+<h2 id="rollback-go-back">Rollback: go back</h2>
+<p>A rollback does not fix the cause and does not undo a database migration. It makes an earlier deployment live again. How to do it: <a href="/guides/roll-back-vercel-render-deployment/">roll back Vercel or Render</a>.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Table: Rollback: go back"><table>
+<tr><th scope="col">Problem</th><th scope="col">Tool</th></tr>
+<tr><td>I am not sure the new release is good</td><td>Rolling release</td></tr>
+<tr><td>Open tabs break after a deploy</td><td>Skew protection</td></tr>
+<tr><td>The release is live and broken</td><td>Rollback</td></tr>
+</table></div>
+<div class="note"><p><b>Trade-offs.</b> During a rolling release two versions run side by side, so both must work with the same data.</p></div>
+
+<h2 id="undo">Turn it off</h2>
+<p>Disable rolling releases in the project settings, and switch skew protection off in the same place you turned it on.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does a rolling release replace testing?</summary><p>No. It only limits how many visitors see a bad release.</p></details>
+  <details><summary>Does a rollback leave anything behind?</summary><p>The project stays in a rolled back state until you promote a deployment again.</p></details>
+  <details><summary>Does Deploy Center run rolling releases?</summary><p>No. It deploys and rolls back; stages are managed in Vercel.</p></details>
+
+<div class="ctabox">
+  <h2>Do it for every project in one click.</h2>
+  <p>Deploy Center is a free, open-source Mac app. It turns off auto-deploy on Vercel, Render, Netlify, Cloudflare Pages and more, shows the commits and PRs waiting to go live, and deploys what changed when you decide.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="https://vercel.com/docs/rolling-releases">Vercel: rolling releases</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/roll-back-vercel-render-deployment/">How to roll back a bad deploy on Vercel or Render</a></li>
+  <li><a href="/guides/automatic-rollback-after-deploy/">Roll back automatically when a deploy breaks the site</a></li>
+  <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue: why many pushes cost and wait</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

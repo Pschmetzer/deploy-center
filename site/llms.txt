@@ -183,6 +183,10 @@
 - [Fly.io deploys by hand](https://deploycenter.app/guides/fly-io-deploy-only-by-hand/): Change the trigger of the fly deploy workflow, or run the command yourself.
 - [Firebase App Hosting rollouts](https://deploycenter.app/guides/turn-off-firebase-app-hosting-automatic-rollouts/): Turn automatic rollouts off, or limit them to some paths, and roll out by hand.
 - [Fewer builds from update bots](https://deploycenter.app/guides/dependabot-and-renovate-fewer-preview-builds/): Group updates, run the bot less often and merge the safe ones automatically.
+- [Vercel budgets and pausing](https://deploycenter.app/guides/vercel-spend-management-budget-and-pause/): A budget alone does not stop usage. The pause switch does, and takes production offline.
+- [Vercel build machines](https://deploycenter.app/guides/vercel-build-machines-and-what-they-cost/): vCPUs per machine type, billing per CPU minute and why a faster machine can cost more.
+- [On-demand builds or the queue](https://deploycenter.app/guides/vercel-on-demand-concurrent-builds-or-queue/): What skipping the queue changes, the per-project setting and forcing one urgent build.
+- [Rolling releases, skew protection, rollback](https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/): One limits who gets a new release, one keeps open tabs working, one goes back.
 
 ## Comparisons
 

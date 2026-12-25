@@ -384,6 +384,14 @@
   <url><loc>https://deploycenter.app/de/anleitungen/firebase-app-hosting-automatische-rollouts-abschalten/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/dependabot-and-renovate-fewer-preview-builds/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/dependabot-und-renovate-weniger-preview-builds/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/vercel-spend-management-budget-and-pause/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-spend-management-budget-und-pause/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/vercel-build-machines-and-what-they-cost/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-build-maschinen-und-was-sie-kosten/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/vercel-on-demand-concurrent-builds-or-queue/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-on-demand-builds-oder-warteschlange/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-rolling-releases-skew-protection-oder-rollback/</loc><lastmod>2026-12-25</lastmod></url>
   <!-- docs: written by scripts/build-docs.py -->
   <url><loc>https://deploycenter.app/docs/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/</loc><lastmod>2026-12-19</lastmod></url>
