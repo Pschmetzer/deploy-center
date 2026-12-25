@@ -137,6 +137,11 @@ They keep their own code where `http_call` would lose something:
 stderr (without `Error:`), Cloudflare ends the command. `tests/fixtures/http/stub.sh` gives the
 provider tests an `http_call` (the real one when `lib/http.sh` is there).
 
+A list that comes in pages is read with `http_paginate <page|link|cursor> <path> <call…>` (`lib/http.sh`), which
+runs `<call…> GET <path>` for each page and prints one array. It fails on a pointer that does not move, on more than
+100 pages and on an answer that is not a list, and in `link` mode it never follows an address on another host. The
+comment above the function names its settings; `deno_projects` is an example.
+
 ### Capabilities and rate limits
 
 A capability that `_meta.caps` reports as `false` must end in `die "<host> cannot <thing>"` **without

@@ -20,6 +20,7 @@ while IFS= read -r c; do
   expect "ask: $c" "$(asks "$c")" ask
 done <<'LIST'
 deploys deploy web
+deploys redeploy web --yes
 command deploys deploy web
 env X=1 deploys deploy web
 nohup deploys deploy web &
@@ -392,6 +393,7 @@ desktop-sessions wake|desktop-sessions wake on
 dispatch schedule|dispatch schedule on
 dispatch start|dispatch start --repo o/r --yes "fix the header"
 dispatch tick|dispatch tick --yes
+env $verb|env web set NAME --yes;env web rm NAME --yes
 evening schedule|evening schedule on
 group run|group run g
 incident|incident start outage --yes;incident end --yes
@@ -424,6 +426,7 @@ prs drop-check|prs drop-check o/r main ci --yes
 prs run|prs run --yes
 prune --yes|prune web --yes
 purge|purge web;purge --type cdn web
+redeploy $name|redeploy web --yes
 render $what|render restart web --yes;render suspend web --yes;render resume web --yes;render run-cron web --yes
 render-job|render-job web "npm run seed"
 render-scale|render-scale web 3
@@ -482,6 +485,7 @@ done <<<"$names"
 while IFS= read -r c; do
   expect "quiet: deploys $c" "$(sub "deploys $c")" ""
 done <<'LIST'
+env web list
 env pull web
 env push web .env --target production
 prune web

@@ -730,6 +730,33 @@ render_cli_list() {
     | (printf 'NAME\tTYPE\tAUTO-DEPLOY\tSTATE\n'; cat) | table
 }
 
+# render workspaces [--json]: the services under the workspace (owner) each belongs to. Reads only. The names
+# come from /owners; when that cannot be read, the owner's id stands in.
+render_cli_workspaces() {
+  local svcs page owners='[]' cursor="" prev="" groups
+  [ "$#" = 0 ] || die_usage "Usage: deploys render workspaces [--json]"
+  svcs="$(render_services)" || exit 1
+  while :; do
+    page="$( (render_call GET "/owners?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}") 2>/dev/null)" \
+      && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$page" \
+      || { echo "Render: the workspace names could not be read; ids are shown instead." >&2; break; }
+    owners="$(jq -s '.[0] + [.[1][].owner | objects]' <(echo "$owners") <(echo "$page"))"
+    [ "$(jq 'length' <<<"$page")" -ge 100 ] || break
+    prev="$cursor"; cursor="$(jq -r '.[-1].cursor // empty' <<<"$page")"
+    [ -n "$cursor" ] && [ "$cursor" != "$prev" ] || break
+  done
+  groups="$(jq -n --slurpfile s <(echo "$svcs") --slurpfile o <(echo "$owners") '
+    ($o[0] | map({key:(.id // ""), value:.name}) | from_entries) as $names
+    | $s[0] | group_by(.ownerId // "")
+    | map((.[0].ownerId // "") as $id | {ownerId:(if $id == "" then null else $id end), workspace:($names[$id] // null),
+        services:(map({id, name, type, autoDeploy:'"$(render_auto)"', state:(if .suspended=="suspended" then "suspended" else "active" end)}) | sort_by(.name))})
+    | sort_by((.workspace // .ownerId // "") | ascii_downcase)')" || die "Render: the services could not be grouped"
+  if [ "${json:-0}" = 1 ]; then echo "$groups"; return 0; fi
+  [ "$(jq 'length' <<<"$groups")" -gt 0 ] || { echo "No Render services."; return 0; }
+  jq -r '.[] | (.workspace // .ownerId // "unknown") as $w | .services[] | [$w, .name, .type, .autoDeploy, .state] | @tsv' <<<"$groups" \
+    | (printf 'WORKSPACE\tNAME\tTYPE\tAUTO-DEPLOY\tSTATE\n'; cat) | table
+}
+
 # Through deploy-json, so the same one-minute start lock as the app and deploy-changed applies.
 render_cli_deploy() { render_deploy_json "$@" | jq -r '"Render: deploy started (\(.id), \(.state))"'; }
 
