@@ -302,7 +302,7 @@ extension SettingsView {
         guard let v else { return nil }
         do {
             // No team typed: the one team the token sees, as the list does; with several, say so and offer them.
-            var team = t, note = ""
+            var team = t ?? ManagedConfig.current.presetVercelTeam, note = ""
             if team == nil {
                 let r = try await Vercel.resolveTeam(token: v)
                 team = r.id
@@ -316,7 +316,7 @@ extension SettingsView {
             let who = try await client.whoami()
             let took = timing(start)
             // A typed team id is asked about too: a typo would otherwise only show as an empty list.
-            if let id = t {
+            if let id = t ?? ManagedConfig.current.presetVercelTeam {
                 do { note = " · " + L("Team: ", "Team: ") + (try await Vercel(token: v, team: id).teamName()) }
                 catch { return KeyTestResult(host: "Vercel", ok: false, text: SettingsLogic.testError(error, teamLookup: true), at: Date()) }
             }

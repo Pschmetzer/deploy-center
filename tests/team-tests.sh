@@ -809,7 +809,7 @@ expect "policy explain: no approval needed, inside the window" "$("${D[@]}" poli
 expect "policy explain: --phone reads allowDeploy false" "$("${D[@]}" policy explain docs --phone --offline --json | jq -c '[.reasons[].code]')" '["phone.off"]'
 expect "policy explain: this Mac in observer mode is refused" "$(DEPLOYS_READONLY=1 "${D[@]}" policy explain docs --offline --json | jq -c '[.allowed, [.reasons[].code]]')" '[false,["role.observer"]]'
 expect "policy explain: observer mode names how to turn it off" "$(DEPLOYS_READONLY=1 "${D[@]}" policy explain docs --offline | grep -c 'deploys readonly off')" 1
-expect "policy explain: --phone ignores this Mac's observer mode" "$(DEPLOYS_READONLY=1 "${D[@]}" policy explain docs --phone --offline --json | jq -c '[.reasons[].code]')" '["phone.off"]'
+expect "policy explain: --phone says a linked iPhone refuses in this Mac's observer mode" "$(DEPLOYS_READONLY=1 "${D[@]}" policy explain docs --phone --offline --json | jq -c '[.reasons[].code]')" '["mac.observer","phone.off"]'
 expect "policy explain: approvals not checked offline" "$("${D[@]}" policy explain api --offline --json | jq -c '[.reasons[].code]')" '["approval.unreadable"]'
 expect "policy explain: outside the window" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain docs --offline --json | jq -c '[.reasons[].code]')" '["window.closed"]'
 expect "policy explain: a cancel is never held" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain api --action cancel --offline --json | jq -c .allowed)" "true"

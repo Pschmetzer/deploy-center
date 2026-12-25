@@ -2348,11 +2348,11 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Detail-Kopf zeigt die Gesundheitsnote mit Erklärung beim Tippen.
 - Notiz-Vorlage „Post-Mortem“ nach einem Rollback.
 - [x] Deploy-Frage nennt Freeze und Bereitschaft („Bereitschaft heute: A“).
-- Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus).
+- [x] Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus). (Status: PR; ohne neues Feld: das vorhandene `readonly` sperrt jetzt im Deploy-Tor, Code `mac.observer`) [dc-task:3297380049]
 - [x] ✅ (`pf_readonly` in `lib/x-phone-feed.sh`: `readonly: {on, by}`; `PhoneFeed.ReadOnly`; das Sperren auf dem iPhone ist 62 (Mac)) Feed-Feld `readonly` (Mac im …
 - [x] Face ID mit `LAContext.localizedFallbackTitle` leer bei „Nur Biometrie“.
 - [x] (schon da: `BiometryState.swift`, genutzt in `PhoneStore.authenticate`) `LAContext.evaluatedPolicyDomainState` merken: neue Gesichter/Finger
-- Schlüssel mit `SecAccessControl(.biometryCurrentSet)` als Option „Schlüssel nur mit Face ID“.
+- [rejected: Hintergrund-Abruf, Mitteilungen, Widgets und Siri lesen den Schlüssel ohne Person und würden scheitern; neu angelernte Gesichter löschten ihn stillschweigend. App-Sperre, Face ID vor jedem Schreiben, strenger Schutz und die Erkennung neuer Gesichter gibt es schon] Schlüssel mit `SecAccessControl(.biometryCurrentSet)` als Option „Schlüssel nur mit Face ID“. [dc-task:3839332612]
 - [x] Rollback-Frage zeigt „im Freeze-Fenster“ deutlich rot. (der Freeze steht als erste Zeile; die Systemfrage kann Text nicht färben, ihr Knopf ist rot)
 - [x] Abbrechen-Frage nennt die bisherige Bauzeit. Ort: `Asks.swift`.
 - Protokoll „vom iPhone gestartet“ in den Mac-Journal (über Deploy-Metadaten, kein Server).
@@ -2430,7 +2430,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon da: `PhoneStore.hideNames` in allen Siri-Antworten) Siri-Antworten mit maskierten Namen bei „Namen verbergen“.
 - [x] ✅ (`Spoken.feedNotes`, Tests in `ios/Tests/main.swift`; Siri sagt es, sobald `WaitingIntent` es anhängt (Mac)) Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein …
 - [x] (vier neue Phrasen an vorhandenen Kurzbefehlen; iOS erlaubt zehn App Shortcuts, alle sind belegt) Status: PR. Neue App-Shortcut-Phrasen in `AppShortcuts.xcstrings` + `check-shortcuts.py`. [dc-task:0727045560]
-- Visual Intelligence: Screenshot eines Build-Logs
+- [rejected: die App müsste aus einem Bild raten, welches Projekt gemeint ist, und zeigt Log und Fehlerhinweis ihrer eigenen Deploys schon selbst; braucht zudem iOS 26] Visual Intelligence: Screenshot eines Build-Logs [dc-task:3513457944]
 - [x] Spotlight: Projekte mit Status im Untertitel. Ort: `Spotlight.index`.
 - [x] (nichts zu bauen: jede Mitteilung betrifft ohnehin nur die Produktion) Fokus-Filter „nur Produktion“. Ort: `FocusFilter.swift`.
 - Smart-Stack-Widget auf der Watch über das iPhone-Widget (watchOS 11 relevante Widgets).
@@ -2447,7 +2447,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Drag & Drop eines Projekts in Notizen (Text, maskiert).
 - Wandanzeige (Vollbild) wie Mac (IDEEN-34 #17) für ein iPad an der Wand.
 - [x] Stage Manager: Mindestgröße der Fenster. Ort: `AdaptiveLayout.swift`.
-- Logik der Spaltenwahl nach Breite (rein, mit Test).
+- [x] Logik der Spaltenwahl nach Breite (rein, mit Test). (Status: PR; `AdaptiveLayout.allColumns`: ab 1100 pt drei Spalten, solange nichts gewählt ist) [dc-task:1696807261]
 - [x] (schon da: die Liste ist eine `List(selection:)`, die das System mit den Pfeilen bewegt) Externe Tastatur: Pfeile wählen die Zeile. Ort: `ProjectList.swift`.
 - [x] Apple Pencil: nichts (bewusst), Doku. Ort: `docs/IPHONE.md`.
 - [x] Steuerelement-Titel „Projekt wählen“ zeigt einen Namen auf dem Sperrbildschirm; Option „Namen verbergen“ auch dort beachten.
@@ -2464,7 +2464,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] ✅ (`ios/Tests/fixtures/phone-feed-v1.json`) Fixture `ios/Tests/fixtures/phone-feed-v1.json` für die Swift-Tests auf dem Mac.
 - [x] (schon da: `ios/Tests/main.swift`) Swift-Test: ein Feed mit unbekannten Feldern und `version: 9` decodiert.
 - [x] ✅ (über `tests/ios-rule-tests.sh` (in `ci-local.sh` als geänderte Suite)) `check-security.py` in `scripts/ci-local.sh` aufnehmen (über ios-rule-tests).
-- Leistung: Liste mit 500 Projekten unter 16 ms je Bild (Instruments).
+- [x] Leistung: Liste mit 500 Projekten unter 16 ms je Bild (Instruments). (Status: PR; Zählwerte der iPad-Seitenleiste in einem Durchlauf, vorher 52 ms bei 300 Repositories, unter Linux gemessen; die Bildzeit in Instruments ist NICHT gemessen, das braucht einen Mac) [dc-task:3728222860]
 - [x] (schon da: `smoke.sh` öffnet Insights mit dem Demo-Feed) Snapshot-Tests der neuen Feed-Ansichten (smoke.sh).
 - [x] ✅ (`scripts/check-appstore.py` BUILT) `check-appstore.py`: Feed-Funktionen in den Store-Texten nur nennen, wenn gebaut (Liste der Begriffe).
 - [x] (trifft nicht zu: kein Widget decodiert den Feed) Absturz-Schutz: Feed-Decodierung im Widget mit Zeitlimit.
@@ -2503,19 +2503,19 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Widgets filtern nach Konto (AppIntent-Parameter). (`widgets/FilteredWidget.swift`)
 - QR-Kopplung mit mehreren Konten (Größe prüfen, sonst zwei Codes). (`ConnectMac.swift`)
 - Siri: „Was wartet bei Kunde Nord?“ (Konto als Parameter). (`Intents.swift`)
-- Spotlight-Einträge mit Konto-Etikett.
+- [x] Spotlight-Einträge mit Konto-Etikett. (Status: PR; das iPhone speichert keine Konten, darum trägt der Eintrag das Kunden-Etikett des Projekts; Kunden mit Face ID bleiben außen vor) [dc-task:2046716700]
 - Fokus-Filter je Konto (Arbeit zeigt Firmenkonto, Privat das eigene). (`FocusFilter.swift`)
 - Konto-Wechsel ohne Neuladen aller Konten (Cache je Konto). (`HistoryCache.swift`)
 - Persönliches und Firmen-Konto getrennt sperren (Firmenkonto immer Face ID). (`LockGrace.swift`)
 - [x] (im Schlüssel-Test für das gewählte Team) Team-Rolle je Vercel-Team anzeigen (OWNER/MEMBER/VIEWER aus `/v2/teams/<id>`). (`ClientVercel.swift`)
 - Render-Rolle je Workspace (Admin/Developer/Viewer aus Owner-Mitgliedern, wenn lesbar). (`ClientRender.swift`)
 - [x] (schon gelöst: `mayPush` in `ClientGitHub.swift`/`ApprovalFetch.swift`; andere PR-Aktionen hat die App nicht) GitHub-Repo-Rechte (`permissions.push`) lesen, für PR-Aktionen. (`ClientGitHub.swift`)
-- Konten-Übersicht „Wer bin ich wo“ (Login, Team, Rolle je Anbieter) als Seite. (`AccountsView`)
+- [x] Konten-Übersicht „Wer bin ich wo“ (Login, Team, Rolle je Anbieter) als Seite. (`AccountsView`) (Status: PR; `WhoAmIView` in den Einstellungen; eine Rolle nennt nur Vercel) [dc-task:0041124210]
 - Warnung, wenn ein persönliches Token für ein Firmenteam genutzt wird (Token-Besitzer ≠ Team-Mitglied mit SSO). (`KeyHealth.swift`)
 - [x] (im Schlüssel-Test für das gewählte Team) Hobby-Konto erkannt (Vercel `plan`), Hinweis, dass Teamfunktionen fehlen. (`ClientVercel.swift`)
 - Abruf-Reihenfolge: aktives Konto zuerst, andere danach. (`PhoneStore.swift`)
 - [x] (schon gelöst: höchstens vier gleichzeitig in `ClientRender.swift`/`ClientGitHub.swift`) Konto-Limit pro Abruflauf (höchstens N parallel), damit Rate-Limits nicht reißen. (`Clients.swift`)
-- Firmen-Konto per MDM vorgegeben (Etikett, Team-ID), Nutzer tippt nur den Schlüssel.
+- [x] Firmen-Konto per MDM vorgegeben (Etikett, Team-ID), Nutzer tippt nur den Schlüssel. (Status: PR; genau eine `vercelTeamIds` gilt ohne Eingabe; das Etikett ist `organizationName`, das es schon gab) [dc-task:3366178837]
 - Liste „Projekte ohne Konto“ (Snapshot vom Mac, aber kein Schlüssel hier) mit Erklärung. (`PhoneStoreInfo.swift`)
 - Konto-Wechsel per Kurzbefehl (App Intent „Konto anzeigen“). (`Intents.swift`)
 - iPad: Konten als Abschnitte der Seitenleiste. (`ProjectList.swift`)
@@ -2562,7 +2562,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon da: `ApprovalsWidget`) Freigabe-Status im Widget (Zahl „2 bereit“). (`widgets/`)
 - Live Activity „wartet auf Freigabe“ nach Anfrage. (`ios/Common/DeployActivity.swift`)
 - Freigabe vom Mac gespiegelt: Snapshot trägt `approvals: have/need`. (`shared/DeploySnapshot.swift`)
-- Hinweis „Freigeber im Urlaub“
+- [rejected: keine Quelle weiß, ob eine andere Person abwesend ist: `deploys vacation` kennt nur den eigenen Mac, den GitHub-Status gibt es nur über GraphQL, und eine gepflegte Liste in deploy-center.json veraltet unbemerkt] Hinweis „Freigeber im Urlaub“ [dc-task:4124885628]
 - [x] Zeitstempel der Prüfung im Deploy-Dialog. (`Asks.swift`)
 - [x] Freigabe für „Alle wartenden live stellen“: Liste der gesperrten am Anfang. (`Asks.swift`)
 - Freigabe per Mac-Brücke: Mac prüft, iPhone zeigt Ergebnis (wenn Mac online). (`PhoneLink`)
@@ -2575,7 +2575,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Freigabe-Badge in Spotlight-Eintrag. (nicht gebaut: die App kennt Freigaben erst nach einer Prüfung je Projekt, ein Badge im Index wäre veraltet)
 - iPad: Freigabe-Ansicht in zweiter Spalte neben Diff.
 - Freigabe-Ablehnung schreiben (REQUEST_CHANGES) mit Pflichttext. (`ClientGitHub.swift`)
-- Freigabe-Text-Vorlagen („LGTM, Migration geprüft“).
+- [rejected: die App schreibt keine Freigaben, es gibt also kein Textfeld für eine Vorlage; erst mit „Freigeben aus der App“ (oben, offen) wieder ansehen, GitHub hat bis dahin eigene Antwort-Vorlagen] Freigabe-Text-Vorlagen („LGTM, Migration geprüft“). [dc-task:0640756895]
 - [x] Datei-Schutz `completeUnlessOpen`/`complete`. (`AuditLog.swift`) (nicht gebaut: das Log wird zum Anhängen gelesen und neu geschrieben, auch im Hintergrund bei gesperrtem Gerät; Einträge gingen verloren)
 - [x] Audit-Log-Ansicht mit Filter (Aktion, Projekt, Zeitraum). (`AuditLogView`)
 - [x] „Gerät abgeben“ fragt, ob Audit-Log vorher exportiert werden soll. (`Wipe.swift`)
@@ -2596,7 +2596,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - MDM-Schlüssel für Sprache erzwingen? ⏭ iOS-Sprache je App reicht.
 - AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen.
 - [x] Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). (`BuildLogView`)
-- Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). (`Keychain.swift`)
+- [rejected: derselbe Punkt wie oben, siehe 3839332612] Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). (`Keychain.swift`)
 - Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet.
 - Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager.
 - [x] Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)

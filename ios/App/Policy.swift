@@ -49,6 +49,8 @@ enum Policy {
              todoEn: "Pick fewer projects.", todoDe: "Weniger Projekte wählen."),
         Code(code: "role.viewer", stage: "role", source: "mdm", en: "This iPhone is set to look only.", de: "Dieses iPhone ist auf „nur ansehen“ gestellt.",
              todoEn: "Ask your IT for the deployer role.", todoDe: "Die IT um die Rolle „Deployer“ bitten."),
+        Code(code: "mac.observer", stage: "role", source: "app", en: "Your Mac is in observer mode.", de: "Dein Mac ist im Beobachter-Modus.",
+             todoEn: "Turn it off where it was set (deploys readonly off, DEPLOYS_READONLY or the team observer list), then pull to refresh.", todoDe: "Dort abschalten, wo er gesetzt ist (deploys readonly off, DEPLOYS_READONLY oder die Beobachter des Teams), dann zum Aktualisieren ziehen."),
         Code(code: "role.observer", stage: "role", source: "team", en: "You are an observer in deploy-center.json.", de: "Du bist Beobachter in deploy-center.json.",
              todoEn: "Ask a team admin to take you off the observers.", todoDe: "Einen Team-Admin bitten, dich von den Beobachtern zu nehmen."),
         Code(code: "login.unknown", stage: "role", source: "team", en: "The team lists observers, and this iPhone does not know your GitHub login.", de: "Das Team nennt Beobachter, und dieses iPhone kennt deinen GitHub-Login nicht.",
@@ -107,6 +109,8 @@ enum Policy {
         var mdmViewer = false, mdmDeployOff = false, mdmRollbackOff = false, mdmBlocked = false
         var mdmBulkMax: Int?
         var observer = false, loginUnknown = false
+        /// The Mac's phone feed says it is in observer mode: it decides whether this iPhone changes anything.
+        var macObserver = false
         var teamRoleDenied = false, commitUnverified = false
         var fileProblems = false, teamStale = false, phoneOff = false
         var rollbackAllowed = true
@@ -169,6 +173,7 @@ enum Policy {
                 if k == .bulk, let m = f.mdmBulkMax, f.count > m { add("mdm.bulk.max") }
             case "role":
                 if f.mdmViewer { add("role.viewer") }
+                if f.macObserver { add("mac.observer") }
                 if f.observer { add("role.observer") } else if f.loginUnknown { add("login.unknown") }
                 if f.teamRoleDenied { add("role.team") }
             case "projects":
@@ -333,6 +338,8 @@ enum Policy {
         var failed: [String] = []
         /// The Mac's freeze from the snapshot (`deploys freeze`), so the phone keeps it too (IDEEN-74 E 421).
         var macFreezeUntil: Date?
+        /// The Mac is in observer mode (the phone feed's `readonly`).
+        var macObserver = false
         /// Rules of deploy-center.json only a Mac checks (TeamPolicy.macOnly): with any, the iPhone does not deploy.
         var macOnly: [String] = []
         /// The newest successful production deploy in the history (requireRollbackPlan); nil: none, or not readable.
@@ -348,6 +355,7 @@ enum Policy {
     static func facts(_ kind: Kind, project: String, _ c: Context) -> Facts {
         var f = Facts()
         f.kind = kind; f.count = c.count; f.passcode = c.passcode; f.auditUnwritable = c.auditUnwritable; f.failed = c.failed
+        f.macObserver = c.macObserver
         let m = c.managed
         f.mdmViewer = m.role == .viewer
         f.mdmDeployOff = m.allowDeployFromPhone == false
@@ -409,7 +417,7 @@ enum Policy {
         if let p = f.passcode { o["passcode"] = p }
         let flags: [(String, Bool, Bool)] = [
             ("auditUnwritable", f.auditUnwritable, false), ("mdmViewer", f.mdmViewer, false), ("mdmDeployOff", f.mdmDeployOff, false), ("mdmRollbackOff", f.mdmRollbackOff, false),
-            ("mdmBlocked", f.mdmBlocked, false), ("observer", f.observer, false), ("loginUnknown", f.loginUnknown, false),
+            ("mdmBlocked", f.mdmBlocked, false), ("observer", f.observer, false), ("macObserver", f.macObserver, false), ("loginUnknown", f.loginUnknown, false),
             ("teamRoleDenied", f.teamRoleDenied, false), ("commitUnverified", f.commitUnverified, false),
             ("fileProblems", f.fileProblems, false), ("teamStale", f.teamStale, false), ("phoneOff", f.phoneOff, false),
             ("rollbackAllowed", f.rollbackAllowed, true), ("noRollbackTarget", f.noRollbackTarget, false), ("freeze", f.freeze, false), ("windowOpen", f.windowOpen, true),
@@ -430,7 +438,7 @@ enum Policy {
     static func facts(json o: [String: Any]) -> Facts? {
         var f = Facts()
         let known: Set<String> = ["kind", "count", "passcode", "auditUnwritable", "mdmViewer", "mdmDeployOff", "mdmRollbackOff", "mdmBlocked", "mdmBulkMax",
-                                  "observer", "loginUnknown", "teamRoleDenied", "commitUnverified", "fileProblems", "teamStale", "phoneOff", "rollbackAllowed", "noRollbackTarget", "bulkMax", "freeze",
+                                  "observer", "macObserver", "loginUnknown", "teamRoleDenied", "commitUnverified", "fileProblems", "teamStale", "phoneOff", "rollbackAllowed", "noRollbackTarget", "bulkMax", "freeze",
                                   "windowOpen", "hoursOpen", "previewWindow", "need", "previewNeed", "rollbackNeed", "bulkNeed", "have", "groupsNeed", "groupsHave",
                                   "approvalsUnreadable", "approvalsBlocked", "ticketRequired", "ticketPresent", "excepted", "failed"]
         guard Set(o.keys).isSubset(of: known), let k = (o["kind"] as? String).flatMap(Kind.init) else { return nil }
@@ -442,7 +450,7 @@ enum Policy {
         f.auditUnwritable = b("auditUnwritable", false)
         f.mdmViewer = b("mdmViewer", false); f.mdmDeployOff = b("mdmDeployOff", false); f.mdmRollbackOff = b("mdmRollbackOff", false)
         f.mdmBlocked = b("mdmBlocked", false); f.mdmBulkMax = o["mdmBulkMax"] as? Int
-        f.observer = b("observer", false); f.loginUnknown = b("loginUnknown", false)
+        f.observer = b("observer", false); f.macObserver = b("macObserver", false); f.loginUnknown = b("loginUnknown", false)
         f.teamRoleDenied = b("teamRoleDenied", false); f.commitUnverified = b("commitUnverified", false)
         f.fileProblems = b("fileProblems", false); f.teamStale = b("teamStale", false); f.phoneOff = b("phoneOff", false)
         f.rollbackAllowed = b("rollbackAllowed", true); f.bulkMax = o["bulkMax"] as? Int

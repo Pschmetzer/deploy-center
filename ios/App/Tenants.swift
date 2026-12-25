@@ -41,6 +41,13 @@ enum Tenants {
         clean(labels[key]) ?? clean(center)
     }
 
+    /// The label Spotlight may show for <key>: the one set on this iPhone, but never that of a sensitive client, whose
+    /// projects show only after Face ID and so not in the system-wide search.
+    static func spotlightLabel(key: String, labels: [String: String], sensitive: Set<String>) -> String? {
+        guard let l = clean(labels[key]), !sensitive.contains(l.lowercased()) else { return nil }
+        return l
+    }
+
     /// Whether <client> is the one a client: term asks for (case and accents do not matter, a part is not enough).
     static func matches(_ client: String?, _ wanted: String) -> Bool {
         guard let c = client else { return false }

@@ -530,6 +530,8 @@ extension SettingsView {
                     Text(L("Limits and keys", "Limits und Schlüssel"))
                 }
             }
+            NavigationLink(L("Who am I where", "Wer bin ich wo")) { WhoAmIView(store: store) }
+                .disabled(store.demo || !store.hasAccount)
             NavigationLink(L("Mac remote", "Mac fernsteuern")) { RemoteView() }
             // The size at a glance, without opening the page (IDEEN-74 ui 1175).
             NavigationLink { AppDataView() } label: {

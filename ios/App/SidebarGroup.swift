@@ -45,8 +45,22 @@ enum SidebarGroup: Hashable {
         }
     }
 
-    /// The number beside the row: what the list shows there. <away>: hidden until later (not counted, like the list).
-    func count(_ projects: [PhoneProject], pins: Set<String>,running: Set<String>, away: Set<String>) -> Int {
-        projects.filter { !away.contains($0.key) && contains($0, pinned: pins.contains($0.key), running: running.contains($0.key)) }.count
+    /// The number beside each row: what the list shows there. <away>: hidden until later (not counted, like the list).
+    /// One pass for all rows: with a row per repository, counting row by row took several frames for 500 projects.
+    /// A group that is not in the answer has 0.
+    static func counts(_ projects: [PhoneProject], pins: Set<String>, running: Set<String>, away: Set<String>) -> [SidebarGroup: Int] {
+        var out: [SidebarGroup: Int] = [:]
+        for p in projects where !away.contains(p.key) {
+            let pinned = pins.contains(p.key), runs = running.contains(p.key)
+            for g in [all, waiting, building, failed, SidebarGroup.pinned, host(p.provider), repo(p.repo ?? RepoGroups.noRepo)]
+            where g.contains(p, pinned: pinned, running: runs) {
+                out[g, default: 0] += 1
+            }
+        }
+        return out
+    }
+
+    func count(_ projects: [PhoneProject], pins: Set<String>, running: Set<String>, away: Set<String>) -> Int {
+        Self.counts(projects, pins: pins, running: running, away: away)[self] ?? 0
     }
 }
