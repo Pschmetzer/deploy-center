@@ -216,7 +216,7 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     pnames="${PROVIDERS[*]}"
     vals_table="--platform:$pnames
 --sort:age commits name
---format:markdown text json csv md tsv table slack html plain tmux zsh starship
+--format:markdown text json csv sql md tsv table slack html plain tmux zsh starship
 --lang:en de
 --path:/ /health /healthz /api/health
 --expect:200 2xx 301 404"

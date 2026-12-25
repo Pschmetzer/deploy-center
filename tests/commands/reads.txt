@@ -207,6 +207,7 @@ pg-idle
 phone-feed
 phone-setup-link
 pin
+plain
 plan
 policy
 ports
@@ -232,6 +233,7 @@ quiet-days
 quiet-hours
 quota-pace
 rate-check
+readiness
 readonly
 rebuilds
 recall
@@ -261,6 +263,7 @@ rollback-drill
 route-check
 rules
 runtimes
+saved
 savings-card
 scan-alerts
 schedule
