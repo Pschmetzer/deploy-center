@@ -1,3 +1,4 @@
 - `deploys deploy-changed --yes`: a project that lacks approvals is listed as skipped, not as "failed to start"; the run no longer ends with 1 because of it.
 - `deploys status --watch` redraws in place instead of clearing the screen (no flicker), and keeps the last number of projects with changes, with its age, between the GitHub looks.
 - `deploys export --format sarif --check <id>` writes the findings of a `deploys check` as SARIF for GitHub code scanning; secret findings are never in the file.
+- `DEPLOYS_PROFILE=work deploys …` uses a second account per platform (another Vercel team or Render account), with its own config folder and keychain items.

@@ -979,6 +979,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | Variable | What |
 | --- | --- |
 | `DEPLOYS_CONFIG` | the config folder (default `~/.config/deploys`) |
+| `DEPLOYS_PROFILE` | a second account per platform: own config folder and keychain items ([Profiles](#profiles-a-second-account)) |
 | `DEPLOYS_DIR` | where `providers/` (and, without one next to the script, `lib/`) are |
 | `DEPLOYS_READONLY` | observer mode: any value but `0`, `false`, `no`, `off` turns it on |
 | `DEPLOYS_NO_GITHUB` | ask no git host (as `status --no-github`) |
@@ -1249,6 +1250,25 @@ an override never adds a condition. `skip` lists rule names that do not apply to
   without it no Vercel project is deployable.
 
 See [examples/](../examples/) for a daily deploy from GitHub Actions.
+
+## Profiles: a second account
+
+Two Vercel teams, or two Render accounts: `DEPLOYS_PROFILE=<name>` (letters, digits, `-`, `_`) gives the CLI a second
+set of accounts.
+
+```bash
+DEPLOYS_PROFILE=work deploys render set-key < key.txt
+DEPLOYS_PROFILE=work deploys changed
+```
+
+- Config, caches, locks and settings are in `<config>/profiles/<name>/` (platforms on or off, `vercel-team`, windows ...).
+- Keys of the platforms are keychain items of their own, `deploy-center-<platform>@<name>`. There is no fallback to the
+  default key: a missing key is missing.
+- A key in the environment (`RENDER_API_KEY`, `VERCEL_TOKEN` ...) still comes first, so unset the ones of your other account.
+- Logins of other tools are not separated: without a token, Vercel uses the `vercel` CLI's login (set the team per profile
+  with `deploys vercel team <id>`). The Anthropic key, routine tokens and `gh` stay shared.
+- Background jobs exist once per Mac: turning one on with a profile set makes it run with that profile.
+- The Mac and iPhone apps use the default profile.
 
 ## Settings
 

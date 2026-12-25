@@ -15,7 +15,7 @@
 # Key: HEROKU_API_KEY (an authorization from `heroku authorizations:create`, ideally with an
 # expiry), else the keychain item deploy-center-heroku. It goes to curl on stdin, never as an argument.
 
-HEROKU_KEYCHAIN="deploy-center-heroku"
+HEROKU_KEYCHAIN="deploy-center-heroku${KC_SUFFIX:-}"
 HEROKU_API="${HEROKU_API:-https://api.heroku.com}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.

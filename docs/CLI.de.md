@@ -941,6 +941,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | Variable | Was |
 | --- | --- |
 | `DEPLOYS_CONFIG` | der Konfigordner (Standard `~/.config/deploys`) |
+| `DEPLOYS_PROFILE` | ein zweites Konto je Plattform: eigener Konfigordner und eigene Schlüsselbund-Einträge ([Profile](#profile-ein-zweites-konto)) |
 | `DEPLOYS_DIR` | wo `providers/` (und, wenn keiner neben dem Skript liegt, `lib/`) liegen |
 | `DEPLOYS_READONLY` | Beobachter-Modus: jeder Wert außer `0`, `false`, `no`, `off` schaltet ihn ein |
 | `DEPLOYS_NO_GITHUB` | keinen Git-Host fragen (wie `status --no-github`) |
@@ -1211,6 +1212,26 @@ von vier Lesevorgängen oder mehr, wartet der Check 20 s (`DEPLOYS_TRIGGERS_RETR
   ohne ihn ist kein Vercel-Projekt deploybar.
 
 Siehe [examples/](../examples/) für ein tägliches Deploy aus GitHub Actions.
+
+## Profile: ein zweites Konto
+
+Zwei Vercel-Teams oder zwei Render-Konten: `DEPLOYS_PROFILE=<name>` (Buchstaben, Ziffern, `-`, `_`) gibt der CLI einen
+zweiten Satz Konten.
+
+```bash
+DEPLOYS_PROFILE=work deploys render set-key < key.txt
+DEPLOYS_PROFILE=work deploys changed
+```
+
+- Konfiguration, Caches, Sperren und Einstellungen liegen in `<config>/profiles/<name>/` (Plattformen an oder aus,
+  `vercel-team`, Fenster ...).
+- Die Schlüssel der Plattformen sind eigene Schlüsselbund-Einträge, `deploy-center-<plattform>@<name>`. Es gibt keinen
+  Rückfall auf den Standard-Schlüssel: Was fehlt, fehlt.
+- Ein Schlüssel in der Umgebung (`RENDER_API_KEY`, `VERCEL_TOKEN` ...) geht weiterhin vor, also entferne die deines anderen Kontos.
+- Logins anderer Werkzeuge werden nicht getrennt: Ohne Token nimmt Vercel das Login der `vercel`-CLI (das Team je Profil
+  setzt `deploys vercel team <id>`). Anthropic-Schlüssel, Routine-Tokens und `gh` bleiben gemeinsam.
+- Hintergrund-Jobs gibt es einmal je Mac: Wer einen mit gesetztem Profil einschaltet, lässt ihn mit diesem Profil laufen.
+- Die Mac- und die iPhone-App nutzen das Standardprofil.
 
 ## Einstellungen
 

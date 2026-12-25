@@ -28,7 +28,7 @@ case "$NETLIFY_API" in
   http://localhost*|http://127.0.0.1*) [ "${DEPLOYS_TESTING:-}" = 1 ] || { echo "Warning: NETLIFY_API must start with https://; using https://api.netlify.com/api/v1" >&2; NETLIFY_API="https://api.netlify.com/api/v1"; } ;;
   *) echo "Warning: NETLIFY_API must start with https://; using https://api.netlify.com/api/v1" >&2; NETLIFY_API="https://api.netlify.com/api/v1" ;;
 esac
-NETLIFY_KEYCHAIN="deploy-center-netlify"
+NETLIFY_KEYCHAIN="deploy-center-netlify${KC_SUFFIX:-}"
 NETLIFY_HOOK_TITLE="deploy-center"
 # The line to add to netlify.toml. Exit 0 means "skip this build" to Netlify.
 # The $ in these three is for Netlify's shell, not this one.

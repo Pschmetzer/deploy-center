@@ -13,7 +13,7 @@
 # Token: NORTHFLANK_TOKEN (an API token), else the keychain item deploy-center-northflank. It goes
 # to curl on stdin (lib/http.sh), never as an argument.
 
-NORTHFLANK_KEYCHAIN="deploy-center-northflank"
+NORTHFLANK_KEYCHAIN="deploy-center-northflank${KC_SUFFIX:-}"
 NORTHFLANK_API="${NORTHFLANK_API:-https://api.northflank.com/v1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.

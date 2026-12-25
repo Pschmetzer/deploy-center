@@ -207,7 +207,7 @@ hook_url_save() {
   local n="$1" u="$2"
   if [ "$(hook_store)" = keychain ]; then
     # Through `security -i` on stdin: the URL never shows up in the process list.
-    printf 'add-generic-password -U -a %s -s %s%s -w "%s"\n' "$USER" "$HOOK_KEYCHAIN_PREFIX" "$n" "$u" | security -i >/dev/null \
+    printf 'add-generic-password -U -a %s -s %s%s -w "%s"\n' "$USER" "$HOOK_KEYCHAIN_PREFIX" "$n${KC_SUFFIX:-}" "$u" | security -i >/dev/null \
       || die "Could not save the hook URL in the keychain"
   else
     mkdir -p "$CONFIG_DIR/hook-urls" && chmod 700 "$CONFIG_DIR/hook-urls"
@@ -216,16 +216,16 @@ hook_url_save() {
   fi
 }
 hook_url_get() {
-  if [ "$(hook_store)" = keychain ]; then security find-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1" -w 2>/dev/null
+  if [ "$(hook_store)" = keychain ]; then security find-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1${KC_SUFFIX:-}" -w 2>/dev/null
   else cat "$(hook_url_file "$1")" 2>/dev/null; fi
 }
 # Whether one is stored, without reading it out.
 hook_url_stored() {
-  if [ "$(hook_store)" = keychain ]; then security find-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1" >/dev/null 2>&1
+  if [ "$(hook_store)" = keychain ]; then security find-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1${KC_SUFFIX:-}" >/dev/null 2>&1
   else [ -s "$(hook_url_file "$1")" ]; fi
 }
 hook_url_forget() {
-  if [ "$(hook_store)" = keychain ]; then security delete-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1" >/dev/null 2>&1 || true
+  if [ "$(hook_store)" = keychain ]; then security delete-generic-password -a "$USER" -s "$HOOK_KEYCHAIN_PREFIX$1${KC_SUFFIX:-}" >/dev/null 2>&1 || true
   else rm -f "$(hook_url_file "$1")"; fi
 }
 

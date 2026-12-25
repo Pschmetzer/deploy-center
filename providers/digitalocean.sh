@@ -29,7 +29,7 @@ DIGITALOCEAN_API="${DIGITALOCEAN_API:-https://api.digitalocean.com}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$DIGITALOCEAN_API" in https://*) ;; *) echo "DigitalOcean: DIGITALOCEAN_API must be an https:// address; it is not used" >&2; DIGITALOCEAN_API="https://refused.invalid" ;; esac
-DIGITALOCEAN_KEYCHAIN="deploy-center-digitalocean"
+DIGITALOCEAN_KEYCHAIN="deploy-center-digitalocean${KC_SUFFIX:-}"
 DIGITALOCEAN_DASHBOARD="https://cloud.digitalocean.com/apps"
 
 # ---------- small helpers ----------

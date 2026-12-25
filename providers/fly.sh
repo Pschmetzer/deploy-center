@@ -13,7 +13,7 @@
 # The token goes to curl on stdin (lib/http.sh), never as an argument. Organization: FLY_ORG, else
 # "fly_org" in <config>/fly.json, else "personal".
 
-FLY_KEYCHAIN="deploy-center-fly"
+FLY_KEYCHAIN="deploy-center-fly${KC_SUFFIX:-}"
 FLY_API="${FLY_API:-https://api.machines.dev/v1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.

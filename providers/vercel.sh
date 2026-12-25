@@ -71,7 +71,7 @@ with_team() {
 VERCEL_TIMEOUT="${DEPLOYS_VERCEL_TIMEOUT:-${DEPLOYS_CLI_TIMEOUT:-60}}"
 # Not a whole number above 0 would switch the limit off (alarm 0): the default then.
 case "$VERCEL_TIMEOUT" in ''|*[!0-9]*|0) VERCEL_TIMEOUT=60 ;; esac
-VERCEL_KEYCHAIN="deploy-center-vercel"
+VERCEL_KEYCHAIN="deploy-center-vercel${KC_SUFFIX:-}"
 # The token for the CLI: VERCEL_TOKEN, else the keychain item, else nothing (then the CLI login).
 # Never an argument (--token would show in ps); the caller hands it on in the environment.
 # Read once per run (not exported, set in this shell, not a subshell): one keychain read, not one

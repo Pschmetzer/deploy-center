@@ -18,7 +18,7 @@
 # Token: GITHUB_PAGES_TOKEN, GH_TOKEN or GITHUB_TOKEN, else the keychain item deploy-center-ghpages.
 # A fine-grained token needs Actions: read and write, Pages: read, Metadata: read. It goes to curl on stdin.
 
-GHPAGES_KEYCHAIN="deploy-center-ghpages"
+GHPAGES_KEYCHAIN="deploy-center-ghpages${KC_SUFFIX:-}"
 GHPAGES_API="${GHPAGES_API:-https://api.github.com}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
