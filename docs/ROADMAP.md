@@ -3087,7 +3087,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] Lokale Communities. Zwei-Zeilen-Talkvorlage „How I stopped paying for builds“ (10 Folien, Rechner live) in `marketing/`; Einreichungen bei Vercel-/Next.js-Meetups und …
 - [x] Hinweis „Not affiliated“ einmal in Standardform.
 - [x] Vertrauensleiste unter dem Download-Knopf. „Signed and notarized · MIT · 0 telemetry“ steht schon; dazu „Quellcode ansehen“, „SBOM“, „Prüfsumme“ und (wenn vorhanden) … [Rest offen] [[Prüfseite und Quellcode verlinkt; eine SBOM der Mac-App gibt es nicht]]
-- Open-Source-Fördermittel und Programme. Bewerbung für GitHub Secure Open Source Fund, Sovereign Tech Fund-ähnliche Programme, NLnet (für deutsche Einzelentwickler) … [Offen: Bewerbung durch den Maintainer] [Offen: Bewerbung durch den Maintainer] [Offen: Bewerbung durch den Maintainer]
+- [rejected: bewerben kann sich nur der Maintainer, mit eigenen Angaben und Konten; kein Code] Open-Source-Fördermittel und Programme. Bewerbung für GitHub Secure Open Source Fund, Sovereign Tech Fund-ähnliche Programme, NLnet (für deutsche Einzelentwickler) … [dc-task:4175912152]
 - `GOVERNANCE.md` und Nachfolgeplan („bus factor“). [Offen: Offen: Nachfolge und Zugänge regelt nur der Inhaber]
 - [x] Beispielausgaben in der Doku aus Fixtures erzeugen. [scripts/build-examples.py mit einer festen Befehlsliste; weitere Beispiele brauchen nur eine Zeile]
 - [x] Kostenvorschau im Guide. Jeder Host-Guide bekommt eine Ein-Satz-Rechnung („30 Pushes am Tag × 3 Projekte × Ihr Preis pro Build“) mit Link auf den Rechner mit vorbelegten …
