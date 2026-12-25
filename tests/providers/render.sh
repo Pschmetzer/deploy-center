@@ -218,4 +218,15 @@ out="$(lib 'render_call() { echo "[{\"event\":{\"type\":\"deploy_ended\",\"detai
 render_fail_reasons "{\"srv-a\":{\"lastState\":\"update_failed\",\"latestId\":\"dep-9\"},\"srv-b\":{\"lastState\":\"live\",\"latestId\":\"dep-8\"}}"')"
 expect "list: failReason of the update_failed service only" "$(echo "$out" | jq -c '[.["srv-a"].failReason, .["srv-b"].failReason]')" '["oom (exit 137)",null]'
 echo
+# --- Blueprints and environment groups ---
+expect "blueprints: every one with its auto sync" "$(lib 'render_cli_blueprints --json' | jq -c 'map([.name,.autoSync])')" '[["shop",true],["web",false]]'
+out="$(lib 'render_cli_blueprint_sync shop off')"
+expect "blueprint-sync off: patched by id" "$out:$(grep -c '^curl PATCH .*/blueprints/exs-1' "$CALLS")" "Render: the Blueprint shop no longer syncs by itself:1"
+out="$(lib 'render_cli_blueprint_sync shop on')"
+expect "blueprint-sync on without --yes changes nothing" "$(grep -c '^curl PATCH' "$CALLS"):$(printf '%s' "$out" | grep -c -- '--yes')" "0:1"
+lib 'render_cli_blueprint_sync nope off' >/dev/null
+expect "blueprint-sync: an unknown name is refused" "$(grep -c '^curl PATCH' "$CALLS"):$(grep -c 'no Blueprint' "$tmp/err")" "0:1"
+out="$(lib 'render_cli_env_groups --json')"
+expect "env-groups: names and links, no value" "$(printf '%s' "$out" | jq -c '.[0]|[.name,.services[0].name]'):$(printf '%s' "$out" | grep -c secret-value)" '["shared","alpha"]:0'
+
 [ "$fails" = 0 ] && echo "All Render tests passed." || { echo "$fails Render test(s) failed."; exit 1; }

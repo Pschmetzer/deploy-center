@@ -49,6 +49,12 @@ Render hat hier keine Vorschau-Deploys, deshalb gibt es kein `--preview`.
 | `deploys render restart <dienst> [--yes]` | den laufenden Dienst neu starten, ohne Build (nur mit `--yes`; ohne sagt er, was er täte) |
 | `deploys render resume <dienst> [--yes]` | einen pausierten Dienst wieder an; Render berechnet ihn ab dann wieder |
 | `deploys render run-cron <cron job> [--yes]` | einen Lauf eines Cron-Jobs jetzt, außerhalb seines Plans |
+| `deploys render blueprints [--json]` | jedes Blueprint, und ob es jeden Push seiner `render.yaml` selbst anwendet |
+| `deploys render blueprint-sync <blueprint> off` | stoppt bei einem Blueprint das automatische Anwenden (`on --yes` schaltet es wieder ein) |
+| `deploys render env-groups [--json]` | Umgebungsgruppen und die verbundenen Services (Werte werden nicht gelesen oder gezeigt) |
+
+Ein Blueprint mit Auto-Sync kann Services ändern und deployen, auch wenn deren eigenes Auto-Deploy aus ist.
+Blueprints und Umgebungsgruppen folgen der veröffentlichten API von Render und sind nicht an einem echten Konto erprobt.
 
 ## Rückgängig machen
 

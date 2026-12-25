@@ -1,0 +1,2 @@
+[{"blueprint":{"id":"exs-1","name":"shop","autoSync":true,"repo":"https://github.com/example/shop","branch":"main","status":"in_sync"},"cursor":"a"},{"blueprint":{"id":"exs-2","name":"web","autoSync":false,"repo":"https://github.com/example/web","branch":"main","status":"created"},"cursor":"b"}]
+200

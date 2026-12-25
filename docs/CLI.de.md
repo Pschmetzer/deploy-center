@@ -540,6 +540,8 @@ deploys vercel team [<id>]              # das Vercel-Team anzeigen oder setzen (
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, ohne Build; `resume` einen pausierten fortsetzen, `run-cron <cron job>` einen Lauf jetzt; ohne --yes sagt jeder nur, was er täte
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
+deploys render blueprints [--json]          # jedes Blueprint und ob es selbst synchronisiert; `env-groups`: Gruppen und ihre Services
+deploys render blueprint-sync shop off      # bei einem Blueprint das automatische Anwenden stoppen (`on --yes` zurück)
 deploys cloudflare selftest <project> --yes   # ein echter Build: klappt das Deployen mit abgeschalteten Push-Builds?
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http] [--cacert <file>]

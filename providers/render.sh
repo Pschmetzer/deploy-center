@@ -772,3 +772,76 @@ render_cli_restart() { render_svc_action restart "/services/@ID@/restart" "$@"; 
 render_cli_resume() { render_svc_action resume "/services/@ID@/resume" "$@"; }
 render_cli_suspend() { render_svc_action suspend "/services/@ID@/suspend" "$@"; }
 render_cli_run_cron() { render_svc_action run-cron "/cron-jobs/@ID@/runs" "$@"; }
+
+# ---------- Blueprints and environment groups ----------
+# deploys render blueprints [--json]                  every Blueprint and whether it syncs by itself
+# deploys render blueprint-sync <blueprint> off       stop one Blueprint from syncing by itself
+# deploys render blueprint-sync <blueprint> on --yes  back on (a sync can change services and deploy them)
+# deploys render env-groups [--json]                  environment groups and the services they are linked to
+# A Blueprint with auto sync applies every push of render.yaml, which can change and deploy services even
+# where their own auto-deploy is off. No environment value is read.
+
+# GET /blueprints, every page: [{id, name, autoSync, repo, branch, status, lastSync}].
+render_blueprints() {
+  local cursor="" page all="[]" prev=""
+  while :; do
+    page="$(render_call GET "/blueprints?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
+    echo "$page" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Render: a page of the Blueprints is not a list" >&2; return 1; }
+    all="$(jq -s '.[0] + [.[1][] | .blueprint // .]' <(echo "$all") <(echo "$page"))"
+    [ "$(echo "$page" | jq 'length')" -ge 100 ] || break
+    cursor="$(echo "$page" | jq -r '.[-1].cursor // empty')"
+    [ -n "$cursor" ] && [ "$cursor" != "$prev" ] || break
+    prev="$cursor"
+  done
+  echo "$all" | jq -c 'map({id, name, autoSync, repo, branch, status, lastSync})'
+}
+
+render_cli_blueprints() {
+  local json=0 l
+  case "${1:-}" in "") ;; --json) json=1 ;; *) die "Usage: deploys render blueprints [--json]" ;; esac
+  l="$(render_blueprints)" || exit 1
+  [ "$json" = 0 ] || { printf '%s\n' "$l"; return 0; }
+  [ "$l" != "[]" ] || { echo "Render: no Blueprints"; return 0; }
+  printf '%s' "$l" | jq -r '.[] | [.name, .id, (if .autoSync then "on" else "off" end), (.branch // "-"), (.status // "-")] | @tsv' \
+    | (printf 'NAME\tID\tAUTO-SYNC\tBRANCH\tSTATE\n'; cat) | table
+  [ "$(printf '%s' "$l" | jq 'map(select(.autoSync)) | length')" = 0 ] \
+    || echo "Turn one off: deploys render blueprint-sync <name or id> off"
+}
+
+render_cli_blueprint_sync() {
+  local want="${2:-}" usage="Usage: deploys render blueprint-sync <blueprint> off | on --yes" l hit id name
+  local ref="${1:-}"
+  [ -n "$ref" ] && [ "${ref:0:1}" != - ] || die "$usage"
+  case "$want:${3:-}:$#" in off::2|on:--yes:3|on::2) ;; *) die "$usage" ;; esac
+  l="$(render_blueprints)" || exit 1
+  hit="$(printf '%s' "$l" | jq -c --arg r "$ref" '[.[] | select(.id == $r or .name == $r)]')"
+  case "$(printf '%s' "$hit" | jq 'length')" in
+    0) die "Render: no Blueprint \"$ref\" (deploys render blueprints)" ;;
+    1) ;;
+    *) die "Render: several Blueprints are named \"$ref\"; use the id (deploys render blueprints)" ;;
+  esac
+  id="$(printf '%s' "$hit" | jq -r '.[0].id')"; name="$(printf '%s' "$hit" | jq -r '.[0].name')"
+  case "$id" in ''|*[!A-Za-z0-9_-]*) die "Render: odd Blueprint id" ;; esac
+  local body='{"autoSync":false}'
+  if [ "$want" = on ]; then
+    body='{"autoSync":true}'
+    [ "${3:-}" = --yes ] || { echo "Would turn auto sync of $name ($id) on: a push of its render.yaml then changes services by itself. Do it: deploys render blueprint-sync $id on --yes"; return 0; }
+  fi
+  ! declare -F require_write >/dev/null || require_write "render blueprint-sync"
+  render_call PATCH "/blueprints/$id" "$body" >/dev/null
+  if [ "$want" = on ]; then echo "Render: the Blueprint $name syncs by itself again"; else echo "Render: the Blueprint $name no longer syncs by itself"; fi
+}
+
+render_cli_env_groups() {
+  local json=0 l
+  case "${1:-}" in "") ;; --json) json=1 ;; *) die "Usage: deploys render env-groups [--json]" ;; esac
+  l="$(render_call GET "/env-groups?limit=100")" || exit 1
+  # Only names and links are taken: an answer that held values would lose them here.
+  l="$(printf '%s' "$l" | jq -c 'if type == "array" then map((.envGroup // .) | {id, name, updatedAt, services:[.serviceLinks[]? | {id, name, type}]}) else error("no list") end')" \
+    || die "Render: the answer for the environment groups is not a list"
+  [ "$json" = 0 ] || { printf '%s\n' "$l"; return 0; }
+  [ "$l" != "[]" ] || { echo "Render: no environment groups"; return 0; }
+  printf '%s' "$l" | jq -r '.[] | [.name, .id, ([.services[].name] | join(", ") | if . == "" then "-" else . end)] | @tsv' \
+    | (printf 'NAME\tID\tLINKED SERVICES\n'; cat) | table
+  [ "$(printf '%s' "$l" | jq 'length')" -lt 100 ] || echo "Only the first 100 groups are shown." >&2
+}

@@ -97,11 +97,9 @@ bitbucket_commit() {  # bitbucket_commit <repo> <branch or sha>
 }
 
 # jq: the lines of a diffstat as .files (apart from BITBUCKET_JQ, which needs GITLAB_JQ's helpers).
-# shellcheck disable=SC2016
 BITBUCKET_JQ_FILES='def bbfiles: {files:[.values[]? | {filename:(.new.path // .old.path), additions:(.lines_added // 0), deletions:(.lines_removed // 0)}]};'
 # jq, after GITLAB_JQ: the author's name of a commit ("Name <mail>" when no account is linked),
 # and the pull request a merge commit names.
-# shellcheck disable=SC2016
 BITBUCKET_JQ='def bbname: (.author.user.display_name // ((.author.raw // "") | sub(" *<[^>]*>$"; ""))) | if . == "" then null else . end;
   def bbbot: {author_name:bbname, author_email:((.author.raw // "") | (capture("<(?<m>[^>]*)>").m) // ""), bot:(.author.user.type == "app_user")} | glbot;
   def bbpr: (.message // "" | capture("\\(pull request #(?<n>[0-9]+)\\)") | .n | tonumber) // null;

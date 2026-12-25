@@ -1,0 +1,2 @@
+[{"id":"evg-1","name":"shared","updatedAt":"2026-03-01T10:00:00Z","serviceLinks":[{"id":"srv-a","name":"alpha","type":"web_service"}],"envVars":[{"key":"A","value":"secret-value"}]}]
+200
