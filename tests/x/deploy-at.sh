@@ -35,6 +35,12 @@ c deploy-at shop "2027-01-20 10:00" >/dev/null; expect "more than 7 days: exit 1
 c deploy-at shop "2026-12-01 10:00" >/dev/null; expect "a time that is over: exit 1" "$?" "1"
 c deploy-at shop tonight >/dev/null; expect "no time: exit 2" "$?" "2"
 c deploy-at shop 18:00 --grace 1m >/dev/null; expect "too short a grace: exit 2" "$?" "2"
+# --sha: the commit the caller saw; a head that moved since plans nothing
+out="$(c deploy-at shop 19:00 --sha 1111111 --yes)"; expect "--sha of another commit: exit 1" "$?" "1"
+has "--sha of another commit: says the branch moved" "$out" "moved"
+expect "--sha of another commit: the plan is unchanged" "$(jq -c '.[0].at' "$DEPLOYS_CONFIG/deploy-at.json")" "1799085600"
+has "--sha of the head is accepted" "$(c deploy-at shop 18:00 --sha abc1234def --yes)" "Planned: fake:shop"
+c deploy-at shop 18:00 --sha abc1234def --any-commit >/dev/null; expect "--sha with --any-commit: exit 2" "$?" "2"
 # the tick before the time does nothing
 c deploy-at tick >/dev/null
 expect "before the time: nothing started" "$(wc -l < "$FAKE_CALLS" | tr -d ' ')" "0"

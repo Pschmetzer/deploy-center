@@ -809,7 +809,7 @@ final class Store: ObservableObject {
             if action == NotifyRouter.logAction { self.withRow(key) { _ in self.pendingLog = key } }
             else if action == NotifyRouter.digestAction { PaletteCenter.shared.ask("messages") }
             else if self.observer { return }
-            else if action == NotifyRouter.retryAction { self.withRow(key) { self.pendingAskDeploy = $0 } }
+            else if action == NotifyRouter.retryAction { self.withRow(key) { self.askRetry($0) } }
             else if action == NotifyRouter.fixAction { self.withRow(key) { i in Task { await self.fixWithClaude(i) } } }
             else if action == NotifyRouter.rollbackAction { self.withRow(key) { _ in self.pendingRollback = key } }
         }
@@ -1848,10 +1848,11 @@ final class Store: ObservableObject {
     /// cannot leave one platform deploying.
     func deploySelected(_ platforms: [Platform], preview: Bool = false, force: String? = nil) {
         let ticked = { (p: Platform) in self.selected(p).filter { !self.isHidden($0) } }   // a hidden project never goes out with the others
-        // A refusal keeps the ticks: nothing went out.
-        guard namesTyped(platforms.flatMap(ticked), preview: preview) else { return }
+        // Read once: the questions below let a reload change the ticks. A refusal keeps them: nothing went out.
+        let asked = platforms.map { ($0, ticked($0)) }
+        guard namesTyped(asked.flatMap(\.1), preview: preview) else { return }
         // Projects with migrations are queued first, also across platforms (MigrationOrder).
-        let chosen = Dictionary(uniqueKeysWithValues: platforms.map { ($0, MigrationOrder.first(ticked($0))) })
+        let chosen = Dictionary(uniqueKeysWithValues: asked.map { ($0.0, MigrationOrder.first($0.1)) })
         let order = platforms.enumerated().sorted { a, b in
             let ma = chosen[a.element]?.contains { MigrationCheck.needed($0, sha: nil) } == true
             let mb = chosen[b.element]?.contains { MigrationCheck.needed($0, sha: nil) } == true
@@ -1922,6 +1923,7 @@ final class Store: ObservableObject {
     @Published var pendingDeploy: Item?
     /// A notification's "Retry …": the window asks first, like the row's Deploy.
     @Published var pendingAskDeploy: Item?
+    var pendingRetryJob: Job?
 
     /// Seconds between the click and the first build; in this time "cancel" in the row still costs nothing.
     var undoSeconds: Int { UserDefaults.standard.object(forKey: "undoSeconds") as? Int ?? 8 }
@@ -2047,7 +2049,7 @@ final class Store: ObservableObject {
         let live = jobs.filter { !$0.preview }.map(\.item)
         Task {
             guard await OwnerCheck.confirmLive(live.count, critical: live.contains(where: isCritical)) else { return }
-            for j in jobs { deployOne(j.item, preview: j.preview, sha: j.sha, clearCache: j.clearCache, force: j.force) }
+            for j in jobs { deployOne(j.item, preview: j.preview, sha: j.sha, clearCache: j.clearCache, force: j.force, ownerChecked: true) }
         }
     }
 
@@ -2208,17 +2210,17 @@ final class Store: ObservableObject {
 
     /// Production back to what was live before.
     /// A rollback by hand: with the owner check on (Settings), Touch ID or the password first.
-    func rollback(_ item: Item) {
+    func rollback(_ item: Item, to target: String? = nil) {
         guard !refusedAsObserver() else { return }
         // A Task: the question must not open while the dialog that asked for the rollback is still closing.
         Task {
             guard let why = ReasonPrompt.rollback(Demo.mask(item.name)) else { return }
             if OwnerCheck.on { guard await OwnerCheck.confirm(L("roll back \(item.name)", "\(item.name) zurückrollen")) else { return } }
-            rollbackNow(item, why: why)
+            rollbackNow(item, why: why, to: target)
         }
     }
     /// The rollback itself; the automatic one after a failed check does not wait for a person.
-    func rollbackNow(_ asked: Item, why: String? = nil) {
+    func rollbackNow(_ asked: Item, why: String? = nil, to target: String? = nil) {
         guard !refusedAsObserver() else { return }
         // The row as it is now: the one asked with may be minutes old (a countdown, a dialog).
         guard let item = itemNow(asked) else {
@@ -2242,14 +2244,14 @@ final class Store: ObservableObject {
         // The claim is visible before the Task suspends: an `enqueue` in between sees an active row and skips it.
         let p = item.platform
         set(p, item.id, .starting)
-        cancelWhenStarted.remove(Self.key(item))
+        cancelled.remove(Self.key(item)); cancelWhenStarted.remove(Self.key(item))   // a cancelled deploy before must not count for this run
         lastAttempts[Self.key(item)] = .rollback
         rollbackReasons[Self.key(item)] = why
         if p == .vercel { vercelRollbacks.insert(Self.key(item)) }
         Task {
             defer { vercelRollbacks.remove(Self.key(item)) }
             do {
-                let r = try await Tool.json([p.cli, "rollback", item.id], as: Started.self, timeout: 300)
+                let r = try await Tool.json([p.cli, "rollback", item.id] + Self.rollbackTarget(target), as: Started.self, timeout: 300)
                 unsureStarts[Self.key(item)] = nil
                 if p == .vercel {
                     rollbackReasons[Self.key(item)] = Self.rollbackNote(rollbackReasons[Self.key(item)], to: r.id)   // the journal names the target

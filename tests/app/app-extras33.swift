@@ -76,6 +76,14 @@ import Foundation
     expect("51 rollback preview: commit, deploy and age", l.contains("0123456") && l.contains("d1") && (l.contains("2 h") || l.contains("2 Std.")), true)
     expect("51 rollback preview: a host that cannot say ahead has none", RollbackPreview.line(Data(#"{"known":false,"target":null}"#.utf8)) == nil, true)
     expect("51 rollback preview: garbage is nil", RollbackPreview.line(Data("x".utf8)) == nil && RollbackPreview.line(nil) == nil, true)
+    let s = RollbackPreview.shown(Data(j.utf8), platform: "vercel", key: "vercel/shop")
+    expect("rollback: the shown deploy is the one sent", Store.rollbackTarget(s.target(for: "vercel/shop")), ["d1"])
+    expect("rollback: never another project's", s.target(for: "render/shop") == nil, true)
+    expect("rollback: Coolify takes the commit", RollbackPreview.shown(Data(j.utf8), platform: "coolify", key: "k").target ?? "", "0123456789abcdef")
+    expect("rollback: nothing shown, nothing sent", Store.rollbackTarget(nil) + Store.rollbackTarget("-x"), [])
+    expect("plan: held to the commit on screen", DeployLater.arguments("vercel:shop", time: "18:00", seen: "0123456789"),
+           ["deploy-at", "vercel:shop", "18:00", "--yes", "--sha", "0123456789"])
+    expect("plan: unknown head, no pin", DeployLater.arguments("vercel:shop", time: "18:00", seen: nil), ["deploy-at", "vercel:shop", "18:00", "--yes"])
 }
 
 @MainActor func suite_window_reminder() {
