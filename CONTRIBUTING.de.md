@@ -3,6 +3,7 @@
 # Mitmachen
 
 Das ist die deutsche Fassung von [CONTRIBUTING.md](CONTRIBUTING.md). Maßgeblich ist der englische Text. Kleine, gezielte Pull Requests sind am leichtesten zu prüfen. Bei einer größeren Änderung zuerst ein Issue öffnen.
+
 Wer entscheidet, und was passiert, wenn der Maintainer ausfällt: [GOVERNANCE.de.md](GOVERNANCE.de.md).
 
 ## Regeln
