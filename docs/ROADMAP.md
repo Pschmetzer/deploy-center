@@ -1901,7 +1901,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Ein Hook bleibt nach 2xx für immer „ready“. Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. [Rest offen: bleibt nach 2xx für immer „ready“]
 - [x] Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon. (Status: PR; nicht an einer echten Instanz geprüft) [dc-task:0720019332]
 - [x] Google Cloud Build/Cloud Run. Trigger abschalten und mit `triggers run --sha` gezielt starten. (Status: PR; abschalten über describe und import, denn `gcloud` hat kein allgemeines `--disabled`; nicht an einem echten Projekt geprüft) [dc-task:2448239346]
-- Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit. (offen: braucht ein echtes Konto zum Prüfen)
+- [x] Kinsta/Sevalla Application Hosting. Manueller Deploy per API mit Branch/Commit. (Status: PR; der Schalter Automatic deployment ist in der API nicht zu finden und bleibt in Sevalla; nicht an einem echten Konto geprüft) [dc-task:1584488215]
 - Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse] (offen: die Aufrufe der Hosts laufen nicht durch eine gemeinsame Stelle; je Befehl gibt es `--dry-run`)
 - [x] Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) (jeder Job von `job_on`, mit `DEPLOYS_SYSTEMD=1`)
 - [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. (geprüft: schon gelöst)

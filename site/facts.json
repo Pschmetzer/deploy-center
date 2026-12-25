@@ -15,7 +15,7 @@
     "macApp": "macOS 15 or later",
     "cli": "bash on macOS, Linux, WSL and in CI"
   },
-  "hostCount": 20,
+  "hostCount": 21,
   "hosts": [
     {
       "id": "render",
@@ -110,6 +110,11 @@
     {
       "id": "railway",
       "name": "Railway",
+      "onByDefault": false
+    },
+    {
+      "id": "sevalla",
+      "name": "Sevalla",
       "onByDefault": false
     },
     {

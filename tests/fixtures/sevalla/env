@@ -1,0 +1,5 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+export SEVALLA_API_KEY=sv_fixture
+CONTRACT_ID=app-shop CONTRACT_NAME=shop CONTRACT_DEPLOY=dep-shop-2
+# A running build turns into a finished one for the `deploys watch` check.
+CONTRACT_DONE='s/"deploymentInProgress"/"deploymentSuccess"/g'

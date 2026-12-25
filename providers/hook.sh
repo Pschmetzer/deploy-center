@@ -259,6 +259,7 @@ hook_key_hosts() {
     HEROKU_API_KEY) echo api.heroku.com ;;
     KOYEB_TOKEN) echo app.koyeb.com ;;
     NORTHFLANK_TOKEN) echo api.northflank.com ;;
+    SEVALLA_API_KEY|SEVALLA_API_TOKEN) echo api.sevalla.com ;;
     RAILWAY_API_TOKEN) echo "backboard.railway.app backboard.railway.com" ;;
     COOLIFY_TOKEN)
       u="${COOLIFY_URL:-}"; [ -n "$u" ] || u="$(jq -r '.url // empty' "$CONFIG_DIR/coolify.json" 2>/dev/null)" || u=""

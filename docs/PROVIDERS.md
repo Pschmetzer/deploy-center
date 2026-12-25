@@ -2,7 +2,7 @@
 
 Each platform `deploys` can deploy to is one file: `providers/<p>.sh`. Today these are
 `vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `workers.sh` (Cloudflare Workers Builds, with Cloudflare's token), `argocd.sh`, `amplify.sh`,
-`digitalocean.sh`, `coolify.sh`, `cloudbuild.sh` (Google Cloud Build, through `gcloud`), `dokploy.sh` (Dokploy, your own server), `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy: list, logs and cancel; its API cannot start a build), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch) and `hook.sh` (a generic deploy hook), each off until turned on
+`digitalocean.sh`, `coolify.sh`, `sevalla.sh` (Sevalla, formerly Kinsta app hosting), `cloudbuild.sh` (Google Cloud Build, through `gcloud`), `dokploy.sh` (Dokploy, your own server), `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy: list, logs and cancel; its API cannot start a build), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch) and `hook.sh` (a generic deploy hook), each off until turned on
 (`ls providers` is the list). `deploys` sources every `providers/*.sh` at start. There is no
 list to edit: adding the file adds the provider, and its id is the file name without `.sh`.
 The shared commands (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
@@ -242,6 +242,7 @@ For tests and unusual setups; none is needed in normal use.
 | `DEPLOYS_HOOK_STORE` | `keychain` or `file`: where hook URLs are kept (file: tests, Linux) |
 | `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API` | Another API address (test servers); `https://` only, like the three above |
 | `DEPLOYS_GCP_PROJECT`, `DEPLOYS_GCP_REGION` | The Google Cloud project and region of the build triggers (region: `global`) |
+| `SEVALLA_API` | Another API address (a test server); only `https://` |
 | `DOKPLOY_URL` | The address of your Dokploy instance (or `{"url":"…"}` in `dokploy.json` in the config folder) |
 | `DENO_DEPLOY_ORG` | The Deno Deploy organization's name for console links (or `{"org":"<name>"}` in `deno.json` in the config folder) |
 | `FLY_ORG`, `FIREBASE_PROJECT` | The Fly.io organization (default `personal`) and the Firebase project whose sites are listed |
