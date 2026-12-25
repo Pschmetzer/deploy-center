@@ -20,6 +20,9 @@ Anmeldung mit einem Code, die Warnungen je Ablaufstufe, der SSO-Link und die MDM
 - **Mac**: im Anmelde-Schlüsselbund (`deploys <host> set-key` liest ihn aus der Zwischenablage oder der Standardeingabe,
   nie von der Kommandozeile) oder in einer Umgebungsvariable. `deploys keys` zeigt, woher jeder Schlüssel kommt und wie
   alt er ist, nie den Wert.
+- **Linux, ein Server**: in einer Umgebungsvariable oder von einem eigenen Befehl ausgegeben (`RENDER_API_KEY_CMD='op read …'`),
+  das ist der bessere Weg. Mit `DEPLOYS_KEY_STORE=file` legt `set-key` sie in `~/.config/deploys/keys/` ab, als Klartext in
+  Dateien, die nur du lesen kannst; `deploys key-store` nennt die Namen.
 - **iPhone**: in der eigenen Schlüsselbund-Gruppe der App, „nur dieses Gerät“, also verlässt ein Schlüssel das Telefon
   nie, auch nicht in einem Backup. Mit *Strenger Schutz* ist er nur lesbar, solange das iPhone entsperrt ist. Widgets
   lesen keinen Schlüssel: die App Group enthält nur den Stand der Liste.
