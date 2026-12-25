@@ -10,7 +10,9 @@ import WidgetKit
 
 @MainActor
 final class PhoneStore: ObservableObject, DeployStage {
-    @Published var projects: [PhoneProject] = []
+    @Published var projects: [PhoneProject] = [] { didSet { mixedHosts = Set(projects.map(\.provider)).count > 1 } }
+    /// Projects on both hosts: worked out once per list, not once per row.
+    private(set) var mixedHosts = false
     @Published var loading = false
     @Published var loadedAt: Date?
     @Published var errors: [String] = []
@@ -546,10 +548,19 @@ final class PhoneStore: ObservableObject, DeployStage {
         return out
     }
 
+    /// How many made-up projects the demo shows: the six, or in a debug build what `-demoProjects` says.
+    private static var demoCount: Int {
+        #if DEBUG
+        min(1000, UserDefaults.standard.integer(forKey: "demoProjects"))
+        #else
+        0
+        #endif
+    }
+
     func load() async -> Bool {
         await refreshLink()
         if demo {
-            projects = DemoData.projects(); loadedAt = Date(); errors = []; stale = []; keyRefused = false
+            projects = DemoData.projects(count: Self.demoCount); loadedAt = Date(); errors = []; stale = []; keyRefused = false
             Background.providerTimes = [:]; writeSnapshot(); return true
         }
         // Offline: keep what is there; the list says so, and the path monitor reloads when it is back.

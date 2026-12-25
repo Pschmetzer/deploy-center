@@ -748,7 +748,7 @@ struct ProjectList: View {
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject, same: [String: String]) -> some View {
         Row(p: p, running: store.running[p.key], sameAs: same[p.key], stale: store.stale.contains(p.provider),
-            hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1, pinned: pins.contains(p.key),
+            hiddenUntil: hidden[p.key], density: density, showHost: store.mixedHosts, pinned: pins.contains(p.key),
             approvals: store.gateLocks[p.key].flatMap { $0.lock != nil && $0.need > 0 ? "\($0.have.count)/\($0.need)" : nil },
             risk: risk(of: p), hasNote: !ProjectNotes.get(p.key).isEmpty)
             .offset(x: nudged == p.key ? -44 : 0).tag(p.key)

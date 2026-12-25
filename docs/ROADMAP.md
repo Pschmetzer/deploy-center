@@ -2281,7 +2281,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (schon vorhanden: TaskGroup in den Abrufen) Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
 - ✅ (schon vorhanden: `ETags` in `Clients.swift`) ETag/If-None-Match-Caching wo die APIs es können.
 - [rejected: die App lädt keine Icons (Buchstaben-Avatare; ein Favicon-Abruf ginge an fremde Hosts, check-hosts.py), also gibt es nichts zu cachen] Bildcache für Icons mit Größenlimit. [dc-task:0964290713]
-- Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten).
+- [x] Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten). (Debug-Start `-demoProjects 200`, Start in `ios/smoke.sh`, Test: gespeicherte Liste 131 KB; „zwei Anbieter?“ wird nicht mehr je Zeile gerechnet. RAM am Gerät nicht gemessen.) [dc-task:2016337799]
 - ✅ (schon vorhanden: `ios/smoke.sh`, hell und dunkel, Vergleich mit `SMOKE_COMPARE`) Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
 - ✅ (schon vorhanden: `check-strings.py` ohne Befund) Lokalisierung: alle Texte in L(en, de), check-strings grün.
 - Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten.

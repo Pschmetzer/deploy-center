@@ -68,4 +68,12 @@ func runListTests() {
     check(md.contains("### ") && md.contains("- b · ") && md.hasPrefix("**"), "markdown: sections and rows")
     check(QueryDescription.text(ListSearch("is:failed platform:render shop")) == "is:failed platform:render “shop”", "query description")
     check(DomainChip.text("https://www.example.test/") == "example.test" && DomainChip.text("  ") == nil && DomainChip.text(nil) == nil, "domain chip")
+    // Many projects (-demoProjects 200): every row its own, and what the list and its cache hold stays small.
+    let many = DemoData.projects(count: 200, now: now)
+    check(many.count == 200 && Set(many.map(\.key)).count == 200 && Set(many.map(\.shownName)).count == 200, "200 projects: each its own key and name")
+    check(Array(many.prefix(6)).map(\.key) == DemoData.projects(now: now).map(\.key) && DemoData.projects(count: 0, now: now).count == 6, "200 projects: the six come first")
+    let cached = (try? JSONEncoder().encode(many))?.count ?? .max
+    check(cached < 400_000, "200 projects: the saved list stays under 400 KB (\(cached) bytes)")
+    let repos = RepoGroups.groups(many), same = SameChanges.firstOf(ListSort.urgent.sorted(many))
+    check(repos.reduce(0) { $0 + $1.projects.count } == 200 && same.count < 200, "200 projects: grouped without loss")
 }
