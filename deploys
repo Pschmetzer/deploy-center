@@ -88,7 +88,7 @@
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
 #     [--expect 200|2xx] [--follow]          only that status is healthy; redirects: up to 5 (the default)
-#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--not-contains <text>] [--header 'Name: part'] [--cert-days n] [--url <address>]
+#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--not-contains <text>] [--header 'Name: part'] [--cert-days n] [--url <address>] [--blank-check] [--console] [--accept-page] [--script <file>]
 #   deploys secrets <project>|--stdin [--json]  added lines that look like a key or token (exit 1: a gate for scripts)
 #   deploys risk <project> [--json]           green/yellow/red for what waits: migrations, lockfiles, config, size
 #   deploys ci <owner/repo>|<project> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
@@ -741,7 +741,7 @@ is_provider() { local p; for p in "${PROVIDERS[@]}"; do [ "$p" = "${1:-}" ] && r
 # deploy --on-success/--on-failure (lib/risk.sh): taken out before anything else reads the command line.
 case " $* " in *" --on-success "*|*" --on-failure "*) if declare -F on_result_run >/dev/null; then r=0; on_result_run "$@" || r=$?; exit "$r"; fi ;; esac
 # --json anywhere asks for the machine answer (`<p> list|deploy --json` is `<p> json|deploy-json`); old spellings keep working.
-VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --component --body --header --method --status-url --match --not-contains --task"
+VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --component --body --header --method --status-url --match --not-contains --script --task"
 ! declare -F out_opts >/dev/null || out_opts "$@"   # --jq, --fields, --output-file (lib/outopts.sh)
 json=0; starred=""   # starred: --starred of changed, plan and deploy-changed (lib/x-star.sh)
 args=()
@@ -1281,8 +1281,9 @@ all_json() {
         : > "$t/$p.failed"; continue
       fi
     fi
-    # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it.
-    ( export DEPLOYS_ROOTS_DIR="$t"; with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
+    # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it. It needs a process to
+    # end, so each one is the script again, run by this bash: `bash deploys` works without the execute bit.
+    ( export DEPLOYS_ROOTS_DIR="$t"; with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "${BASH:-bash}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
   done
   wait
   for p in "${PROVIDERS[@]}"; do

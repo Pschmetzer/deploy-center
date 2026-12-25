@@ -167,6 +167,22 @@ out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: a home page on anot
 contains "bump: says why" "$out" "site/index.html has no 'Version 1.2.0 ·'"
 expect "bump: and changes nothing" "$(cat "$d/VERSION")" 1.2.0
 
+# The changes/ fragments are merged (and removed) only after every check: a refused bump keeps them.
+fragment_repo() {  # fragment_repo <home page version>
+  local d; d="$(bump_repo 1.2.0 "$1")"; cp "$repo/scripts/changelog.py" "$d/scripts/"; mkdir -p "$d/changes"
+  printf '# Changelog\n\n## Unreleased\n\n## 1.2.0\n\n- Before.\n' > "$d/CHANGELOG.md"
+  printf -- '- From a pull request.\n' > "$d/changes/a.md"
+  echo "$d"
+}
+d="$(fragment_repo 1.1.0)"; cp "$d/CHANGELOG.md" "$d/before"
+out="$(bash "$d/scripts/bump.sh" patch 2>&1)"; expect "bump: a failed check with fragments stops it" "$?" 1
+expect "bump: the fragment is still there" "$([ -f "$d/changes/a.md" ] && echo yes)" yes
+expect "bump: and CHANGELOG.md is as it was" "$(cmp -s "$d/before" "$d/CHANGELOG.md" && echo same)" same
+d="$(fragment_repo 1.2.0)"
+out="$(bash "$d/scripts/bump.sh" patch 2>&1)"; expect "bump: fragments alone are something to release" "$?" 0
+contains "bump: the fragment is in the new section" "$(cat "$d/CHANGELOG.md")" "- From a pull request."
+expect "bump: and removed" "$([ -f "$d/changes/a.md" ] || echo gone)" gone
+
 for pill in "index.html:New in" "de/index.html:Neu in"; do
   d="$(bump_repo 1.2.0 1.2.0)"; mkdir -p "$d/site/de"
   echo "<a>${pill#*:} 1.2: things</a>" >> "$d/site/${pill%%:*}"
@@ -652,6 +668,46 @@ contains "release: says what a deadline looks like" "$out" "NOTARY_DEADLINE must
 contains "release: the pre-upload check is verify-app.sh" "$(cat release.sh)" 'scripts/verify-app.sh "$ZIP"'
 contains "release: the app is smoke-tested before the upload" "$(cat release.sh)" "deploys --version fails inside the app"
 contains "release: the stable zip name is an asset" "$(cat release.sh)" "DeployCenter-universal.zip"
+# release.sh, the wait for Apple: "info" failing (no network) goes on, more than 30 times, until Apple answers.
+wait_loop() {  # wait_loop <rounds without a network> <deadline in seconds>
+  bash -c "set -euo pipefail
+    down=$1 calls=0 id=abc NOTARY_PROFILE=p NOTARY_DEADLINE_S=$2
+    die() { echo \"die: \$*\"; exit 1; }
+    refused() { die refused; }
+    sleep() { SECONDS=\$((SECONDS + \$1)); }
+    xcrun() { [ \"\$2\" = info ] || return 1; [ \"\$try\" -gt \"\$down\" ] || return 1; echo '{\"status\":\"Accepted\"}'; }
+    $(sed -n '/^  wait_t0=\$SECONDS$/,/^  done$/p' "$repo/release.sh")
+    echo \"accepted after \$try\"" 2>&1
+}
+expect "release: no network while waiting for Apple goes on past 30 tries" "$(wait_loop 40 100000 | tail -n 1)" "accepted after 41"
+out="$(wait_loop 100000 600)"; expect "release: without a network the deadline ends the wait" "$?" 1
+contains "release: the end is said, not silent" "$out" "is over and Apple has not answered"
+
+# check-tests.py: a suite without a floor in tests/ok-baseline.txt is named; `nook` and `mac` suites are not asked.
+fd="$tmp/floors"; mkdir -p "$fd/tests"
+printf '# list\ntests/a.sh\ntests/b.sh tag:cli\ntests/c.sh mac\ntests/d.sh nook\n' > "$fd/tests/suites.txt"
+printf 'tests/a.sh 5\n' > "$fd/tests/ok-baseline.txt"
+out="$(python3 -I -c 'import runpy,sys; print("\n".join(runpy.run_path(sys.argv[1])["suites_without_floor"](sys.argv[2])))' "$repo/scripts/check-tests.py" "$fd")"
+contains "check-tests: a suite without a floor is named" "$out" "tests/b.sh: no line in tests/ok-baseline.txt"
+expect "check-tests: only that one" "$(grep -c . <<<"$out")" 1
+
+# build.sh --install: a second copy in /Applications is named, with both paths and which one is old.
+second_copy() {  # second_copy <version just installed> <version of the other copy, "" = none>
+  local d="$tmp/copies-$1-${2:-none}"
+  mkdir -p "$d/new.app/Contents"
+  printf '<key>CFBundleShortVersionString</key><string>%s</string>\n' "$1" > "$d/new.app/Contents/Info.plist"
+  if [ -n "$2" ]; then mkdir -p "$d/other.app/Contents"; printf '<key>CFBundleShortVersionString</key><string>%s</string>\n' "$2" > "$d/other.app/Contents/Info.plist"; fi
+  bash -c "set -euo pipefail; $(sed -n '/^app_version() {/,/^}/p;/^second_copy_note() {/,/^}/p' "$repo/build.sh")
+    second_copy_note '$d/new.app' '$d/other.app'" 2>&1
+}
+expect "build.sh: one copy, nothing to say" "$(second_copy 1.2.0 "")" ""
+out="$(second_copy 1.10.0 1.9.0)"
+contains "build.sh: a second copy names both paths" "$out" "also there:     $tmp/copies-1.10.0-1.9.0/other.app (1.9.0)"
+contains "build.sh: the older second copy is said" "$out" "the older one is $tmp/copies-1.10.0-1.9.0/other.app"
+contains "build.sh: an older local build is said" "$(second_copy 1.2.0 1.3.0)" "the older one is $tmp/copies-1.2.0-1.3.0/new.app"
+contains "build.sh: the same version: the other copy lacks this build" "$(second_copy 1.2.0 1.2.0)" "both say 1.2.0"
+contains "build.sh: --install looks in /Applications" "$(cat build.sh)" 'second_copy_note "$dest" "/Applications/Deploy Center.app"'
+
 # build.sh: one notarize function for both signing branches, a clean-up trap, the new options.
 expect "build.sh: notarize is defined once" "$(grep -c '^notarize() {' build.sh)" 1
 expect "build.sh: both branches call it" "$(grep -c '^    notarize$' build.sh)" 2

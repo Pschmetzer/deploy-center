@@ -120,7 +120,7 @@ is the simple and safe choice.
 
 | What you see | What to do |
 | --- | --- |
-| "Still waiting for Apple" for a long time | Normal on the first submission of a new certificate. The script waits up to 30 rounds, or until `NOTARY_DEADLINE` (default 6h) is over; if the network drops, run `./release.sh --publish` again: it resumes the same submission of the same commit instead of sending a new one. `xcrun notarytool history --keychain-profile deploy-center` shows what Apple has. |
+| "Still waiting for Apple" for a long time | Normal on the first submission of a new certificate. The script waits until `NOTARY_DEADLINE` (default 6h) is over, also while the network is down; if the network drops, run `./release.sh --publish` again: it resumes the same submission of the same commit instead of sending a new one. `xcrun notarytool history --keychain-profile deploy-center` shows what Apple has. |
 | "Apple refused the app (Invalid)" | The log is printed. Usual causes: a binary without the Hardened Runtime, a helper signed without a timestamp, a debugging entitlement. Fix, then run again. |
 | "is signed with com.apple.security.get-task-allow" | A debugging entitlement got into `build/app.entitlements` or the widgets' file. A release refuses it. |
 | "does not pass Gatekeeper once quarantined" | The uploaded zip lost its ticket or seal on the way. The release stays a draft; `./release.sh --publish-only` uploads the zip in `dist/` again. |

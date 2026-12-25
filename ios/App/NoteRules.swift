@@ -25,6 +25,14 @@ enum QuietHours {
     }
 }
 
+/// Which note may break through a Focus (`.timeSensitive`): a failed deploy of a project with a production domain, or any
+/// failure while on call. Only where iOS allows it (`timeSensitiveSetting`): without the permission it stays a usual note.
+enum NoteUrgency {
+    static func timeSensitive(id: String?, hasDomain: Bool, onCall: Bool, allowed: Bool) -> Bool {
+        allowed && (id ?? "").hasPrefix("failed:") && (hasDomain || onCall)
+    }
+}
+
 /// What the Focus filter asked for. A Focus that ended while the app could not hear it runs out after a day.
 enum FocusNotes {
     static let key = "focusFailuresOnlySince", muteKey = "focusMuteAllSince"
@@ -63,7 +71,7 @@ enum NoteDiagnosis {
         if !sound { out.append(L("Sound is off.", "Der Ton ist aus.")) }
         if !lockScreen { out.append(L("Nothing shows on the lock screen.", "Auf dem Sperrbildschirm erscheint nichts.")) }
         if summarized { out.append(L("Notes arrive in the scheduled summary, not at once.", "Mitteilungen kommen in der geplanten Zusammenfassung an, nicht sofort.")) }
-        if !timeSensitive { out.append(L("Time-sensitive notes are off: an on-call failure waits behind a Focus.", "Zeitkritische Mitteilungen sind aus: Ein Fehler während der Bereitschaft wartet hinter einem Fokus.")) }
+        if !timeSensitive { out.append(L("Time-sensitive notes are off: a failed deploy waits behind a Focus.", "Zeitkritische Mitteilungen sind aus: Ein fehlgeschlagener Deploy wartet hinter einem Fokus.")) }
         return out.isEmpty ? [L("iOS shows notes from Deploy Center at once. A Focus can still hold them back.",
                                 "iOS zeigt Mitteilungen von Deploy Center sofort. Ein Fokus kann sie trotzdem zurückhalten.")] : out
     }

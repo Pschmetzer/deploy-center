@@ -191,7 +191,7 @@ notes_cap() {  # notes_cap <max bytes> <link>; stdin: the notes
 
 publishing() { [ "$mode" != build ]; }
 
-# NOTARY_DEADLINE: the longest the whole wait for Apple may take (the loop below is 30 rounds of up to 30 minutes).
+# NOTARY_DEADLINE: the longest the whole wait for Apple may take (the loop below ends only there).
 deadline_secs() {  # 3h, 90m, 7200s or plain seconds
   [[ "${1:-6h}" =~ ^[1-9][0-9]*[hms]?$ ]] || return 0   # empty: refused below, before any arithmetic
   case "${1:-6h}" in
@@ -285,6 +285,12 @@ if publishing; then
   tag_sha="$(gh api "repos/$REPO/commits/$TAG" -q .sha 2>/dev/null || true)"
   [[ "$tag_sha" =~ ^[0-9a-f]{40}$ ]] || tag_sha=""
   [ -z "$tag_sha" ] || [ "$tag_sha" = "$COMMIT" ] || die "$TAG exists already on another commit ($tag_sha): raise VERSION"
+  # A version that is public already is not built and notarized again only to be refused at the upload. Only a clear
+  # "not a draft" stops here; no release and an unreadable answer go on (the check before the upload stays strict).
+  if [ "$mode" != finish ] && [ -z "$republish" ] \
+    && [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft -q .isDraft 2>/dev/null || true)" = false ]; then
+    die "$TAG is published already; its files are not replaced. Appcast and tap only: ./release.sh --finish. Replace on purpose: --force-republish"
+  fi
   # The CLI tarball is packed from this commit after the slow part; fail now if it cannot be.
   git cat-file -e "$COMMIT:README-CLI.md" 2>/dev/null || die "$COMMIT has no README-CLI.md, which the CLI tarball needs"
   check_addons "$COMMIT"
@@ -447,12 +453,15 @@ if builds; then
     die "Apple refused the app ($1). The log is above."
   }
   wait_t0=$SECONDS
-  for try in $(seq 1 30); do
+  # Only NOTARY_DEADLINE ends this: without a network "wait" fails at once, so a count of rounds would give up early.
+  try=0
+  while :; do
+    try=$((try + 1))
     [ $((SECONDS - wait_t0)) -lt "$NOTARY_DEADLINE_S" ] \
       || die "NOTARY_DEADLINE (${NOTARY_DEADLINE:-6h}) is over and Apple has not answered; the submission $id keeps going. Run ./release.sh again to wait for it (or: xcrun notarytool info $id --keychain-profile $NOTARY_PROFILE)"
     wait_for_s=$((NOTARY_DEADLINE_S - (SECONDS - wait_t0))); [ "$wait_for_s" -le 1800 ] || wait_for_s=1800
     if xcrun notarytool wait "$id" --keychain-profile "$NOTARY_PROFILE" --timeout "${wait_for_s}s" >/dev/null 2>&1; then break; fi
-    status="$(xcrun notarytool info "$id" --keychain-profile "$NOTARY_PROFILE" --output-format json 2>/dev/null | jq -r '.status // "unknown"')"
+    status="$(xcrun notarytool info "$id" --keychain-profile "$NOTARY_PROFILE" --output-format json 2>/dev/null | jq -r '.status // "unknown"')" || status=unknown
     case "$status" in
       Accepted) break ;;
       Invalid|Rejected) refused "$status" ;;
