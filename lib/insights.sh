@@ -536,9 +536,36 @@ journal_line_hashes() {
 # journal_verify_main <journal file>: `deploys journal verify [--json]` — each line carries the SHA-256 of the line before it
 # (prevHash); a changed or removed line shows as a broken link. The first line is not checked (the app shortens the file from
 # the front). Exit 1 when a link is broken or the end was cut off (<journal>.head, see journal_add).
+# journal_head_main <journal file>: `deploys journal head [--json]` — the SHA-256 of the newest line. Kept somewhere else
+# (a note, a mail, a ticket), it shows later that nothing up to that line was rewritten: `journal verify --expect <hash>`.
+# Someone who rewrites the file can redo the chain and <journal>.head, but not a copy kept elsewhere.
+journal_head_main() {
+  local jf="$1" hasher h n at
+  [ -s "$jf" ] || { if [ "$json" = 1 ]; then echo '{"head":null,"lines":0,"at":null}'; else echo "No journal yet."; fi; return 0; }
+  hasher="$(journal_hasher)"; [ -n "$hasher" ] || die "No sha256sum or shasum here: the chain cannot be checked."
+  h="$(tail -n 1 "$jf" | $hasher | cut -d' ' -f1)"
+  n="$(wc -l < "$jf" | tr -d ' ')"; at="$(tail -n 1 "$jf" | jq -r '.at // empty' 2>/dev/null)" || at=""
+  if [ "$json" = 1 ]; then jq -nc --arg h "$h" --argjson n "$n" --arg at "$at" '{head:$h, lines:$n, at:(if $at == "" then null else $at end)}'
+  else printf '%s\n' "$h"; echo "Line $n${at:+, written $at}. Keep it outside this Mac; later: deploys journal verify --expect $h" >&2; fi
+}
+# journal_has_line <hash> <journal file>: whether the journal, or an archive beside it, holds the line with that SHA-256.
+journal_has_line() {
+  local want="$1" hasher f; hasher="$(journal_hasher)"
+  for f in "$2" "$(dirname "$2")"/journal-archive-*.jsonl; do
+    [ -s "$f" ] || continue
+    ! journal_line_hashes "$f" "$hasher" | grep -x "$want" >/dev/null || return 0
+  done
+  return 1
+}
 journal_verify_main() {
+  local expect="${2:-}" efound=null
   local jf="$1" hasher n linked unlinked broken hashes res jhead jfound a bj cut_end
-  [ -s "$jf" ] || { if [ "$json" = 1 ]; then echo '{"lines":0,"linked":0,"unlinked":0,"broken":[],"truncated":false}'; else echo "No journal yet."; fi; return 0; }
+  if [ -n "$expect" ]; then [ -n "$(journal_hasher)" ] || die "No sha256sum or shasum here: the chain cannot be checked."
+    efound=false; ! journal_has_line "$expect" "$jf" || efound=true; fi
+  [ -s "$jf" ] || {
+    if [ "$json" = 1 ]; then jq -nc --arg e "$expect" --argjson f "$efound" '{lines:0,linked:0,unlinked:0,broken:[],truncated:false} + (if $e == "" then {} else {expected:{hash:$e, found:$f}} end)'
+    else echo "No journal yet."; [ "$efound" != false ] || echo "Journal: the expected line is not there."; fi
+    [ "$efound" != false ]; return; }
   hasher=""; command -v sha256sum >/dev/null 2>&1 && hasher="sha256sum"; [ -n "$hasher" ] || { command -v shasum >/dev/null 2>&1 && hasher="shasum -a 256"; }
   [ -n "$hasher" ] || die "No sha256sum or shasum here: the chain cannot be checked."
   # <journal>.head holds the hash of the line journal_add wrote last: when no line of the file has that hash, the end was cut
@@ -564,13 +591,15 @@ journal_verify_main() {
   fi
   cut_end=false; [ -z "$jhead" ] || [ "$jfound" = 1 ] || cut_end=true
   bj="$(printf '%s\n' $broken | jq -R 'select(. != "") | tonumber' | jq -sc .)"
-  if [ "$json" = 1 ]; then jq -nc --argjson n "$n" --argjson l "$linked" --argjson u "$unlinked" --argjson b "$bj" --argjson t "$cut_end" '{lines:$n, linked:$l, unlinked:$u, broken:$b, truncated:$t}'
+  if [ "$json" = 1 ]; then jq -nc --argjson n "$n" --argjson l "$linked" --argjson u "$unlinked" --argjson b "$bj" --argjson t "$cut_end" --arg e "$expect" --argjson f "$efound" '{lines:$n, linked:$l, unlinked:$u, broken:$b, truncated:$t} + (if $e == "" then {} else {expected:{hash:$e, found:$f}} end)'
   else
     if [ -z "$broken" ]; then echo "Journal: $n line$([ "$n" = 1 ] || echo s), $linked linked to the line before, $unlinked without a link. No broken link."
     else echo "Journal: the link before line $(echo "$broken" | sed 's/ /, line /g') does not match: a line there was changed or removed."; fi
     [ "$cut_end" = false ] || echo "Journal: the end looks cut off: the last line this tool wrote ($jf.head) is not in the file any more."
+    [ "$efound" != true ] || echo "Journal: the expected line is there."
+    [ "$efound" != false ] || echo "Journal: the expected line is not there: the history up to it was rewritten or removed (or the hash is from another Mac)."
   fi
-  { [ -z "$broken" ] && [ "$cut_end" = false ]; } || return 1
+  { [ -z "$broken" ] && [ "$cut_end" = false ] && [ "$efound" != false ]; } || return 1
   return 0
 }
 
@@ -688,4 +717,14 @@ history_show() {
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$h"; return 0; fi
   [ "$(jq length <<<"$h")" != 0 ] || { echo "No failed deploy among these."; return 0; }
   jq -r '(.[0] | keys_unsorted - ["platform", "at"]) as $k | ($k | map(ascii_upcase)), (.[] | [.[$k[]] // "-"]) | @tsv' <<<"$h" | table
+}
+
+# --fields a,b of list and changed: each project with only these, in this order (implies --json), like `gh --json a,b`.
+# A field no project has is null, and said on stderr: a typo shows, and a script does not fail on a quiet day.
+fields_check() { [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*(,[A-Za-z_][A-Za-z0-9_]*)*$ ]] || die_usage "--fields takes names with commas, like name,platform"; }
+fields_pick() {  # fields_pick <a,b>, the array on stdin
+  local all none; all="$(cat)"
+  none="$(jq -r --arg f "$1" 'if length == 0 then empty else (map(keys_unsorted[]) | unique) as $have | [($f | split(","))[] | select(IN($have[]) | not)] | join(", ") end' <<<"$all")"
+  [ -z "$none" ] || echo "Warning: no project has the field $none. The fields: $(jq -r 'map(keys_unsorted[]) | unique | join(",")' <<<"$all")" >&2
+  jq -c --arg f "$1" 'map(. as $o | reduce ($f | split(","))[] as $k ({}; .[$k] = $o[$k]))' <<<"$all"
 }
