@@ -664,6 +664,9 @@ self\-managed GitLab hosts (docs/GITLAB.md)
 .B DEPLOYS_HTTP_TRACE
 1: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); \-\-debug sets it
 .TP
+.B DEPLOYS_DRY_RUN
+what the leading \-\-dry\-run sets for the commands it starts; set it with the option, not by hand
+.TP
 .B DEPLOYS_QUIET, DEPLOYS_DEBUG
 what the global \-\-quiet and \-\-debug set: only the result; the trace of the calls
 .TP
