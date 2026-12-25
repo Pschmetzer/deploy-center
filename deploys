@@ -40,6 +40,7 @@
 #   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
 #   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
+#   deploys journal prune --before YYYY-MM-DD [--dry-run]   the older lines move to journal-archive-YYYY-MM.jsonl beside the journal; the chain stays
 #   deploys journal report [--month YYYY-MM]  the month as Markdown: results and projects
 #   deploys journal backup [--keep 30] | restore <file|latest> [--yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
 #   deploys metrics [--out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
@@ -1744,12 +1745,7 @@ AF_NOT_FAILED=2; AF_BUSY=3; AF_CAP=4; AF_NO_ROUTINE=5; AF_LOCKED=6
 : "$AUTOFIX_PER_PROJECT" "$AUTOFIX_PER_DAY" "$AUTOFIX_REPORT_ONLY" "$AF_BUSY" "$AF_CAP" "$AF_LOCKED"   # read by autofix_run (lib/autofixrun.sh)
 
 af_state() { [ -s "$AUTOFIX_STATE" ] || { echo '{"fires":[]}'; return 0; }; jq -e 'type == "object"' "$AUTOFIX_STATE" >/dev/null 2>&1 || die "$AUTOFIX_STATE is damaged (no JSON object): fix it or move it away"; cat "$AUTOFIX_STATE"; }
-# The newest 500 hand-overs stay, and older ones that still pause a project; the list grew for ever. A jq that fails
-# writes nothing, which atomic_write refuses for a .json file.
-af_save() {
-  jq 'if (.fires | type) == "array" and (.fires | length) > 500
-      then .fires |= ((.[:-500] | map(select(.paused == true))) + .[-500:]) else . end' | atomic_write "$AUTOFIX_STATE"
-}
+af_save() { af_trim | atomic_write "$AUTOFIX_STATE"; }   # af_trim: lib/autofixcfg.sh
 # A merged fix for a build that is still failed goes live at its own merge commit (af_sync_fires).
 af_deploy() { ! declare -F shafail_gate >/dev/null || shafail_gate "$1" "$2" "$3" || return 1; "$SELF" "$1" deploy-json "$2" --sha "$3"; }  # a commit that failed before is not built again (lib/shafail.sh)
 if [ -f "$LIB_DIR/prismaheal.sh" ]; then . "$LIB_DIR/prismaheal.sh" || . "$LIB_DIR/prismaheal.sh"; fi   # prisma_heal: a migration that only failed on objects that already existed
@@ -2333,19 +2329,10 @@ sc_secret_env_names() {
   env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' \
     | grep -vE '^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LANGUAGE|LC_[A-Z_]+|TERM|COLORTERM|TMPDIR|TZ|PWD|OLDPWD|SHLVL|_|XPC_SERVICE_NAME|XDG_[A-Z_]+|HTTPS?_PROXY|https?_proxy|NO_PROXY|no_proxy|ALL_PROXY|all_proxy|SSL_CERT_FILE|SSL_CERT_DIR|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|REQUESTS_CA_BUNDLE|GIT_SSL_CAINFO|GIT_SSL_CAPATH|CLAUDE_[A-Za-z0-9_]*|ANTHROPIC_[A-Za-z0-9_]*)$' || true
 }
-# DEPLOYS_SCAN_NO_RUN=1 (or a file scan-no-run in the config folder): Claude reads, edits and looks at git, and runs
-# nothing of the repo. A build or a test is code of an untrusted repo with your rights: your files and logins.
-sc_no_run() { [ "${DEPLOYS_SCAN_NO_RUN:-}" = 1 ] || [ -f "$CONFIG_DIR/scan-no-run" ]; }
 sc_claude() {  # sc_claude <dir> <prompt> [<stdin file>]: the report on stdout. The CLI's own login, not an API key.
   local cleanenv=(-u ANTHROPIC_API_KEY) v
   while IFS= read -r v; do [ -z "$v" ] || cleanenv+=(-u "$v"); done < <(sc_secret_env_names)
-  local t tools=() prompt="$2"
-  for t in ${SCAN_TOOLS[@]+"${SCAN_TOOLS[@]}"}; do
-    ! sc_no_run || case "$t" in "Bash(git status*)"|"Bash(git diff*)"|"Bash(git log*)"|"Bash(git show*)"|"Bash(ls *)") ;; "Bash("*) continue ;; esac
-    tools+=("$t")
-  done
-  ! sc_no_run || prompt="$prompt
-You cannot install, build or test here: work by reading the code, and say in your report what stayed unverified."
+  local tools=() prompt="$2"; sc_tools || return 1   # lib/autofixlocal.sh: DEPLOYS_SCAN_NO_RUN
   # limit_run: after the time the whole tree (npm install, vitest ...) ends, not only claude itself.
   ( cd "$1" && limit_run "$SCAN_TIMEOUT" "" env "${cleanenv[@]}" \
       "$(sc_claude_bin)" -p "$prompt" --model "$SCAN_MODEL" --restricted --strict-mcp-config \
@@ -3406,11 +3393,10 @@ provider_cmd() {
   case "$verb" in deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "$name" ;;
     promote) [[ " $* " == *" --dry-run "* ]] || freeze_check "$name" ;; esac
   resolve_service "$p" "$verb" "$name"; [ $# = 0 ] || set -- "$SVC_ID" "${@:2}"; case "$verb" in rollback|cancel) [ $# = 0 ] || { provider_rb_words "$verb" "$p" "$SVC_ID" "$name" "${@:2}"; set -- "$SVC_ID" ${RB_ARGS[@]+"${RB_ARGS[@]}"}; } ;; esac
-  # The two-person rule on the hosts whose provider does not ask for approvals itself.
-  if [[ "$verb" = deploy || "$verb" = deploy_json ]] && [[ " $* " != *" --preview "* ]] && team_on && [ "$p" != vercel ] && [ "$p" != render ]; then
-    local tsha="" tprev="" targ; for targ in "$@"; do [ "$tprev" != --sha ] || tsha="$targ"; tprev="$targ"; done
-    local gsha; gsha="$(team_gate_start "$p" "$name" "${1:-$name}" "$tsha")" || { team_refused_take 2>/dev/null || true; exit 1; }
-    [ -z "$gsha" ] || [ -n "$tsha" ] || set -- "$@" --sha "$gsha"
+  # The two-person rule on the hosts whose provider does not ask for approvals itself (lib/team-approvals.sh).
+  if [[ "$verb" = deploy || "$verb" = deploy_json ]] && [[ " $* " != *" --preview "* ]] && team_on; then
+    local gsha; gsha="$(team_gate_words "$p" "$name" "${1:-$name}" "$@")" || { team_refused_take 2>/dev/null || true; exit 1; }
+    [ -z "$gsha" ] || set -- "$@" --sha "$gsha"
   fi
   case "$verb" in
     deploy|deploy_json|promote)
@@ -3667,8 +3653,9 @@ case "${1:-} ${2:-}" in
             + ($l | group_by([.name, .platform]) | sort_by(-length) | map("| \(.[0].name | gsub("[|\n]"; " ")) | \(.[0].platform | gsub("[|\n]"; " ")) | \(length) |") | join("\n")) end' "$jf"
       exit 0 ;;
     verify) ;;
+    prune) declare -F journal_prune_main >/dev/null || die "journal prune needs lib/insights.sh next to deploys."; journal_prune_main "$jf" "${@:3}"; exit $? ;;
     backup|restore) declare -F journal_backup_main >/dev/null || die "journal $2 needs lib/insights.sh next to deploys."; "journal_${2}_main" "${@:3}"; exit $? ;;
-    *) die "Usage: deploys journal verify [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30]" ;;
+    *) die "Usage: deploys journal verify [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30] | prune --before D" ;;
     esac
     declare -F journal_verify_main >/dev/null || die "journal verify needs lib/insights.sh next to deploys."; journal_verify_main "$jf"; exit $? ;;
 
@@ -4699,16 +4686,7 @@ case "${1:-} ${2:-}" in
       while [ -n "$todo" ]; do
         t0=$SECONDS   # the asking (and starting) counts toward --wait too
         next=""
-        # The round's questions, four at a time as in the preview (with_ci_preview); the starts below stay one by one.
-        i=0
-        while IFS=$'\037' read -r plat name id repo sha ref; do
-          i=$((i + 1)); rm -f "$cid/$i"
-          [ -n "$repo" ] && [ -n "$sha" ] || continue
-          ( ci_of "$repo" "$sha" </dev/null > "$cid/$i" || true ) &
-          [ $((i % 4)) != 0 ] || wait
-        done <<< "$todo"
-        wait
-        i=0
+        ci_round "$cid" <<< "$todo"; i=0   # four at a time (lib/x-now.sh); the starts below stay one by one
         while IFS=$'\037' read -r plat name id repo sha ref; do
           i=$((i + 1))
           if [ -z "$repo" ] || [ -z "$sha" ]; then skip=$((skip+1)); say "$plat" "$name" skipped "the commit or repo is unknown, so its checks are too"; continue; fi

@@ -528,8 +528,8 @@ journal_line_hashes() {
   local t rc=0; t="$(mktemp -d)" || return 1
   # A last line cut off without its newline is ended first, as `read` took it.
   { cat "$1"; [ -z "$(tail -c 1 "$1" | tr -d '\n')" ] || echo; } | ( cd "$t" && split -l 1 -a 5 - l ) || rc=1
-  # shellcheck disable=SC2086  # "shasum -a 256" is three words
-  [ "$rc" != 0 ] || ( cd "$t" && set -o pipefail && printf '%s\0' l????? | xargs -0 $2 | cut -d' ' -f1 ) || rc=1
+  local h; read -ra h <<< "$2"   # "shasum -a 256" is three words
+  [ "$rc" != 0 ] || ( cd "$t" && set -o pipefail && printf '%s\0' l????? | xargs -0 "${h[@]}" | cut -d' ' -f1 ) || rc=1
   rm -rf "$t"; return "$rc"
 }
 
@@ -572,6 +572,45 @@ journal_verify_main() {
   fi
   { [ -z "$broken" ] && [ "$cut_end" = false ]; } || return 1
   return 0
+}
+
+# journal_prune_main <journal file> --before YYYY-MM-DD [--dry-run]: `deploys journal prune` — the oldest lines, up to
+# the first one of that day or later, move byte for byte into journal-archive-YYYY-MM.jsonl beside the journal (named for
+# the month of the move, as the app does). Nothing is deleted: export, report and audit read the archives too. The first
+# line kept holds the hash of the last one moved (the anchor), so the chain stays; at least one line always stays.
+journal_prune_main() {
+  local jf="$1" before="" dry="" usage="Usage: deploys journal prune --before YYYY-MM-DD [--dry-run]" cut total a rest
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --before) before="${2:-}"; [ $# -ge 2 ] || die_usage "$usage"; shift ;;
+      --dry-run|-n) dry=1 ;;
+      *) die_usage "$usage" ;;
+    esac
+    shift
+  done
+  [[ "$before" =~ ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ ]] || die_usage "$usage"
+  [ -s "$jf" ] || { echo "No journal yet."; return 0; }
+  [ -n "$dry" ] || file_lock "$jf" 30 || die "The journal is locked by another run: nothing was moved. Try again."
+  total="$(grep -c '' "$jf")"
+  # The number of lines to move: those before the first line of that day or later (a line without a time goes along).
+  cut="$(jq -rR 'try (fromjson | (.at // "") | tostring | .[0:10]) catch ""' "$jf" \
+    | awk -v d="$before" '$0 != "" && $0 >= d { print NR - 1; found = 1; exit } END { if (!found) print NR }')"
+  [ "$cut" -lt "$total" ] || cut=$((total - 1))
+  if [ "$cut" -le 0 ]; then [ -n "$dry" ] || file_unlock "$jf"; echo "Nothing before $before to move."; return 0; fi
+  a="$(dirname "$jf")/journal-archive-$(date +%Y-%m).jsonl"
+  if [ -n "$dry" ]; then echo "Would move $cut of $total lines to $a. Nothing was changed."; return 0; fi
+  # Into the archive first, then out of the journal: a stop in between leaves a line twice, never none.
+  rest="$(mktemp "$jf.XXXXXX")" || { file_unlock "$jf"; die "No room beside the journal: nothing was moved."; }
+  if ( umask 077
+       tail -n +"$((cut + 1))" "$jf" > "$rest" || exit 1
+       # An archive cut off without its newline is ended first.
+       [ ! -s "$a" ] || [ -z "$(tail -c 1 "$a" | tr -d '\n')" ] || echo >> "$a"
+       head -n "$cut" "$jf" >> "$a" ) && mv -f "$rest" "$jf"; then
+    file_unlock "$jf"; echo "Moved $cut of $total lines to $a; $((total - cut)) stay. The chain goes on from the archive (deploys journal verify)."
+  else
+    rm -f "$rest"; file_unlock "$jf"; die "The lines could not be moved (disk full?): the journal is as it was."
+  fi
 }
 
 # journal_chain_doctor: `deploys doctor --text` — the chain of the journal and its end (the same check as `journal verify`).

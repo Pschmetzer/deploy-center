@@ -573,9 +573,9 @@ printf '#!/bin/bash\ncat >/dev/null\necho "curl hook" >> "$CALLS"\n' > "$tmp/bin
 echo '[{"name":"site","method":"POST","headers":{},"repo":"acme/shop","ref":"main"}]' > "$DEPLOYS_CONFIG/hooks.json"
 "${D[@]}" providers enable hook >/dev/null
 for how in "deploy hook:site" "hook deploy site" "hook deploy-json site"; do
+  read -ra words <<< "$how"
   fresh; : > "$CALLS"
-  # shellcheck disable=SC2086
-  out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb DEPLOYS_HOOK_STORE=file "${D[@]}" $how 2>&1)"; rc=$?
+  out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb DEPLOYS_HOOK_STORE=file "${D[@]}" "${words[@]}" 2>&1)"; rc=$?
   expect "approvals hold for another host: $how" "$([ "$rc" != 0 ] && echo refused):$(echo "$out" | grep -c 'needs 1 approval'):$(grep -c 'curl hook' "$CALLS")" "refused:1:0"
 done
 "${D[@]}" providers disable hook >/dev/null; rm -f "$tmp/bin/curl" "$DEPLOYS_CONFIG/hooks.json" "$DEPLOYS_CONFIG/names.json"

@@ -5,3 +5,4 @@
 - Bug scan and local fixes: DEPLOYS_SCAN_NO_RUN=1 (or a file scan-no-run in the config folder) lets Claude only read and edit, so no code of the repo runs on your computer.
 - autofix.json no longer grows for ever: the newest 500 hand-overs are kept.
 - deploys journal verify takes seconds on a long history (50,000 lines in under 3 s instead of minutes).
+- New: deploys journal prune --before 2026-01-01 moves older history lines into an archive file beside the journal; the hash chain stays and export and report still read them.

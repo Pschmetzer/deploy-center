@@ -37,4 +37,20 @@ rm "$tmp"/data/journal-archive-*.jsonl
 expect "archives gone: the journal alone again" "$(names)" "now-web"
 expect "archives gone: the copy goes too" "$([ -e "$tmp/data/.journal-all.jsonl" ] && echo yes || echo no)" no
 
+# journal prune: the older lines move to the archive byte for byte, the chain holds over the cut.
+pj="$tmp/prune/journal.jsonl"; mkdir -p "$tmp/prune"; : > "$pj"
+chain() { local prev=""; [ ! -s "$pj" ] || prev="$(tail -n 1 "$pj" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)"
+  jq -nc --arg at "$1" --arg n "$2" --arg h "$prev" '{at:$at, platform:"Vercel", name:$n, result:"live", prevHash:(if $h == "" then null else $h end)}' >> "$pj"; }
+chain 2025-05-01T10:00:00Z a; chain 2025-12-31T23:00:00Z b; chain 2026-01-01T00:00:00Z c; chain 2026-03-01T10:00:00Z d
+cp "$pj" "$tmp/prune/before"
+pr() { DEPLOYS_JOURNAL="$pj" ./deploys journal prune "$@" 2>&1; }
+expect "prune --dry-run moves nothing" "$(pr --before 2026-01-01 --dry-run | grep -c 'Would move 2 of 4'):$(cmp -s "$pj" "$tmp/prune/before" && echo same)" "1:same"
+pr --before 2026-01-01 >/dev/null; arch="$(echo "$tmp"/prune/journal-archive-*.jsonl)"
+expect "prune: the older lines are in the archive, the rest stays" "$(jq -r .name "$arch" | paste -sd, -):$(jq -r .name "$pj" | paste -sd, -)" "a,b:c,d"
+expect "prune: byte for byte, so the chain goes on" "$(cat "$arch" "$pj" | cmp -s - "$tmp/prune/before" && echo same)" same
+expect "prune: the journal still verifies" "$(DEPLOYS_JOURNAL="$pj" ./deploys journal verify --json | jq -c '[.linked, .broken]')" '[1,[]]'
+pr --before 2030-01-01 >/dev/null
+expect "prune: the newest line always stays" "$(jq -r .name "$pj" | paste -sd, -)" d
+expect "prune without a date is a usage error" "$(pr >/dev/null; echo $?)" 2
+
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

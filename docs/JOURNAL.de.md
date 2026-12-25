@@ -17,6 +17,17 @@ deploys journal verify --json
 
 Jede Zeile trägt den SHA-256 der Zeile davor (`prevHash`). Eine geänderte oder entfernte Zeile zeigt sich als gebrochenes Glied, und der Befehl endet mit `1`. Die erste Zeile wird nicht geprüft, weil die App die Datei von vorn kürzt.
 
+## Kurz halten
+
+Die Mac-App verschiebt alte Zeilen selbst nach `journal-archive-JJJJ-MM.jsonl`. Wo nur die Kommandozeile läuft (Linux), geht das von Hand oder per cron:
+
+```bash
+deploys journal prune --before 2026-01-01 --dry-run   # wie viele Zeilen wandern würden
+deploys journal prune --before 2026-01-01
+```
+
+Gelöscht wird nichts, `export`, `report` und `deploys audit` lesen die Archive mit, und die Kette geht von der letzten archivierten Zeile weiter.
+
 ## Exportieren
 
 ```bash

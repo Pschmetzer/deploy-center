@@ -154,3 +154,13 @@ team_gate_start() {
   got="$(team_gate "$plat" "$name" "$repo" "$ref" "$sha")" || return 1
   if meta_flag "$plat" sha; then printf '%s' "$got"; fi
 }
+
+# team_gate_words <platform> <name> <id> <the words of `<p> deploy`…>: team_gate_start for that command. Prints the commit
+# to add as --sha, nothing when there is none to add (Vercel and Render, or a --sha already among the words).
+team_gate_words() {
+  local p="$1" name="$2" id="$3" sha="" prev="" a got; shift 3
+  case "$p" in vercel|render) return 0 ;; esac
+  for a in "$@"; do [ "$prev" != --sha ] || sha="$a"; prev="$a"; done
+  got="$(team_gate_start "$p" "$name" "$id" "$sha")" || return 1
+  [ -n "$sha" ] || printf '%s' "$got"
+}
