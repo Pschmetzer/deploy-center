@@ -57,7 +57,7 @@ twin_side() {
   [ -n "$base" ] || die "The live commit of $PNAME is not known, so there is nothing to compare."
   [ -n "$ref" ] || ref="$(default_branch_of "$repo")"
   [ -n "$ref" ] || die "$PNAME has no known branch"
-  [ "$(githost_of "$repo")" != gitlab ] || die "twin-check reads GitHub compare data; GitLab repos are not covered."
+  case "$(githost_of "$repo")" in gitlab|bitbucket) false ;; esac || die "twin-check reads GitHub compare data; GitLab and Bitbucket repos are not covered."
   printf '%s\t%s\t%s\t%s\n' "$PNAME" "$repo" "$base" "$ref"
 }
 

@@ -79,7 +79,7 @@ Jede Plattform sagt, woraus ein Projekt deployt. Der Git-Link von Vercel hat ein
 
 Ein Host ist GitLab, wenn er `gitlab.com` ist, der Host in `GITLAB_HOST`, einer aus
 `DEPLOYS_GITLAB_HOSTS` (mehrere Hosts, durch Leerzeichen getrennt) oder `gitlab` im Namen hat. Jeder andere
-Host (Bitbucket, Gitea, ...) ist keins von beidem: Diese Projekte bleiben „branch head unknown“, wie bisher.
+`bitbucket.org` ist Bitbucket ([Bitbucket](BITBUCKET.de.md)). Jeder andere Host (Gitea, ...) ist keins von beiden: diese Projekte bleiben bei „Branch-Stand unbekannt“.
 
 ## Was gelesen wird
 

@@ -633,6 +633,7 @@ deploys repo-match my-project | --all [--json]   # aus welchem deiner GitHub-Rep
 deploys cancel my-project [<id>]        # einen laufenden Build stoppen, auf jeder Plattform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # wartende Commits, Alter, Fehler als Prometheus-Text
 deploys gitlab set-token                 # ein GitLab-Token in den Schlüsselbund (liest von stdin; GITLAB.de.md)
+deploys bitbucket set-token              # ein Bitbucket-Access-Token in den Schlüsselbund (liest von stdin; BITBUCKET.de.md)
 deploys costs [days]   # Vercel-Kosten pro Tag (nur Vercel); nennt je Dienst und Projekt, was deutlich über dem Üblichen liegt (3-fach des Medians der 14 Tage davor und $1 mehr; braucht 8 Tage), ebenso `deploys morning`
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe SAVINGS.de.md)
 deploys ledger                          # Schätzung: gesparte Builds und Geld seit Auto-Deploy aus ist
@@ -1099,6 +1100,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_PRS_FORCE` | `1`: `deploys prs run` läuft auch bei eingeschaltetem Speed-Modus (seine Runden erledigen sonst diese Arbeit, und ein einfacher Lauf stoppt mit einem Hinweis) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: Sekunden zwischen geplanten Läufen (Standard 300) und das Meiste, was ein Konfliktfix durch Claude dauern darf (Standard 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | selbst betriebene GitLab-Hosts (docs/GITLAB.md) |
+| `BITBUCKET_TOKEN`, `BITBUCKET_EMAIL` | Bitbucket-Repos: ein Access Token; mit der E-Mail ein Atlassian-API-Token (docs/BITBUCKET.de.md) |
 | `DEPLOYS_HTTP_TRACE` | `1`: eine Zeile je Aufruf an eine Plattform auf stderr (Methode, Pfad ohne Query, Status, Zeit; kein Header, kein Body); `--debug` setzt es |
 | `DEPLOYS_DRY_RUN` | was das vorangestellte `--dry-run` für die gestarteten Befehle setzt; mit der Option setzen, nicht von Hand |
 | `DEPLOYS_QUIET`, `DEPLOYS_DEBUG` | was das globale `--quiet` und `--debug` setzen: nur das Ergebnis; der Trace der Aufrufe |

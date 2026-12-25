@@ -3,3 +3,4 @@
 - Sevalla (and with it Kinsta application hosting) is a new opt-in host: turn automatic deployment off per application and deploy the default branch or a given commit by hand, with cancel, rollback and build or runtime logs.
 - `deploys --dry-run <command>` runs a command but sends no write to any host: each one is printed (method, address, body without secrets) and refused.
 - Render services from several workspaces are listed by workspace, in the app and the CLI, each saying which one it belongs to.
+- Bitbucket Cloud repos now show what waits to go live (commits, pull requests, risk, CI), like GitHub and GitLab: `deploys bitbucket set-token`.

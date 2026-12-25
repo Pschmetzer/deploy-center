@@ -181,6 +181,7 @@
 #   deploys render suspend|resume <s> [--yes] a service off the air and back on
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
+#   deploys bitbucket set-token | forget-token   a Bitbucket access token in the keychain (stdin; docs/BITBUCKET.md)
 #
 #   deploys autodeploy allow <platform|all> <p>|--all <hours|once|forever>   auto-deploy on for a while (1-168 h), for one build, or until revoked
 #   deploys autodeploy allowed [--json] | revoke <platform|all> <p>|--all
@@ -1127,6 +1128,7 @@ default_branch_of() {
   case "$(githost_of "$1")" in
     github) gh api --cache 1h "repos/$1" --jq '.default_branch // empty' 2>/dev/null | head -n 1 || true ;;
     gitlab) if declare -F gitlab_default_branch >/dev/null; then gitlab_default_branch "$1"; fi ;;
+    bitbucket) bitbucket_default_branch "$1" ;;
   esac
 }
 
@@ -1382,7 +1384,8 @@ ci_of() {  # ci_of <owner/repo> <sha or branch>: the verdict as one line of JSON
     gitlab) if declare -F gitlab_ci_of >/dev/null; then gitlab_ci_of "$1" "$2"
             else echo '{"state":"unknown","final":true,"reason":"CI of GitLab repos needs lib/githost.sh next to deploys"}'; fi
             return 0 ;;
-    unknown) jq -nc --arg r "$1" '{state:"unknown", final:true, reason:"the CI of \($r) cannot be read (only GitHub and GitLab)"}'; return 0 ;;
+    bitbucket) bitbucket_ci_of "$1" "$2"; return 0 ;;
+    unknown) jq -nc --arg r "$1" '{state:"unknown", final:true, reason:"the CI of \($r) cannot be read (only GitHub, GitLab and Bitbucket)"}'; return 0 ;;
   esac
   local t rc=0; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
@@ -4207,7 +4210,7 @@ case "${1:-} ${2:-}" in
       [ -n "$ref" ] || die "The default branch of $repo could not be read. Give the branch: deploys details $repo ${base:-<live sha>} <branch>"
     fi
     safe_ref "$ref"
-    if [ "$(githost_of "$repo")" = gitlab ]; then gitlab_details "$repo" "$base" "$ref"; exit 0; fi
+    case "$(githost_of "$repo")" in gitlab) gitlab_details "$repo" "$base" "$ref"; exit 0 ;; bitbucket) bitbucket_details "$repo" "$base" "$ref"; exit 0 ;; esac
     # The comparison goes through a file, not an argument: with its patches it can be megabytes,
     # more than one argument may hold ("Argument list too long"). The patches are not needed.
     dt="$(mktemp -d)"; echo null > "$dt/cmp"; cmperr=""; openerr=""
@@ -4509,7 +4512,7 @@ case "${1:-} ${2:-}" in
       base="$(echo "$j" | jq -r '.lastSha // empty')"; ref="$(echo "$j" | jq -r '.ref // empty')"
       [ -n "$base" ] || die "The live commit of $p is not known, so there is nothing to compare."
       if [ -z "$ref" ]; then ref="$(default_branch_of "$repo")"; [ -n "$ref" ] || die "$p has no known branch"; fi
-      [ "$(githost_of "$repo")" != gitlab ] || die "secrets reads GitHub compare data; for GitLab pipe a diff in: git diff A..B | deploys secrets --stdin"
+      case "$(githost_of "$repo")" in gitlab|bitbucket) false ;; esac || die "secrets reads GitHub compare data; for GitLab and Bitbucket pipe a diff in: git diff A..B | deploys secrets --stdin"
       gh api --cache 5m "repos/$repo/compare/$base...$(ref_enc "$ref")" 2>/dev/null > "$smask" && jq -r '.files[]? | .filename as $f | (.patch // "") | split("\n")[] | select(startswith("+")) | "\($f)\t\(.[1:])"' "$smask" > "$sfile" \
         || die "GitHub could not compare what is live with $ref (rewritten branch, or gh not logged in?)"
       # GitHub lists 300 files at most and leaves out the patch of a large or binary file: those were not scanned.
@@ -4550,6 +4553,8 @@ case "${1:-} ${2:-}" in
     elif [ "$(githost_of "$repo")" = gitlab ]; then
       declare -F gitlab_risk_of >/dev/null || die "Risk for GitLab repos needs lib/githost.sh next to deploys"
       r="$(gitlab_risk_of "$repo" "$base" "$ref")" || die "GitLab could not compare what is live with $ref (rewritten branch, or no GitLab login: glab auth login or deploys gitlab set-token)"
+    elif [ "$(githost_of "$repo")" = bitbucket ]; then
+      r="$(bitbucket_risk_of "$repo" "$base" "$ref")" || die "Bitbucket could not compare what is live with $ref (rewritten branch, or no token: deploys bitbucket set-token)"
     else
       # With the patches: destructive SQL and a workflow that deploys by itself are read from the added lines.
       r="$(gh api --cache 5m "repos/$repo/compare/$base...$(ref_enc "$ref")" 2>/dev/null | jq -c "$RISK_DEF"' risk' 2>/dev/null)" && [ -n "$r" ] \
@@ -5212,6 +5217,8 @@ case "${1:-} ${2:-}" in
   "rules "*) declare -F rules_main >/dev/null || die "lib/rules.sh is not next to deploys."; rules_main "${@:2}" ;;
   "price "*) load_savings; price_main "${@:2}" ;;
   "budget "*) load_savings; budget_main "${@:2}" ;;
+
+  "bitbucket "*) declare -F bitbucket_cli >/dev/null || die "Bitbucket needs lib/githost.sh next to deploys"; bitbucket_cli "${2:-}" ;;
 
   "gitlab "*)
     # gitlab set-token: a GitLab token (read_api) from stdin into the keychain, instead of a

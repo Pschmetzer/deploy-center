@@ -163,6 +163,7 @@ No login, no keychain: keys come from the environment and are never printed.
 | `RENDER_API_KEY` | Render API key (dashboard: Account settings, API keys) |
 | `GH_TOKEN` | optional, for `gh`: the GitHub API without the low anonymous rate limit |
 | `GITLAB_TOKEN`, `GITLAB_HOST` | optional: GitLab repos; `GITLAB_HOST` for self-managed GitLab (default gitlab.com) |
+| `BITBUCKET_TOKEN`, `BITBUCKET_EMAIL` | optional: Bitbucket repos ([docs/BITBUCKET.md](docs/BITBUCKET.md)) |
 | `NETLIFY_AUTH_TOKEN` | Netlify, once enabled with `deploys providers enable netlify` |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Cloudflare Pages (the account id only when the token sees more than one) |
 | `AWS_PROFILE` or `DEPLOYS_AMPLIFY_PROFILE`, `AWS_REGION` | AWS Amplify, through the `aws` CLI |

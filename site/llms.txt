@@ -280,6 +280,7 @@
 - [Local session counter](https://deploycenter.app/docs/local-sessions/)
 - [Repo upkeep](https://deploycenter.app/docs/repos/)
 - [Tasks](https://deploycenter.app/docs/tasks/)
+- [Bitbucket as a source](https://deploycenter.app/docs/bitbucket/): Read commits and pull requests waiting to deploy from Bitbucket Cloud, with an access token.
 - [GitLab as a source](https://deploycenter.app/docs/gitlab/)
 - [Install the CLI](https://deploycenter.app/docs/install-cli/): install script, Homebrew, Docker, CI variables.
 - [Vercel](https://deploycenter.app/docs/vercel/)
