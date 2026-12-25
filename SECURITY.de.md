@@ -105,7 +105,7 @@ GitHub sieht bei jedem Download IP-Adresse und Zeit, wie bei jedem Download von 
 
 ### Maskierung der Autofix-Logs
 
-Bevor ein Build-Log an die Routine geht, maskiert `deploys`, was es erkennt: `Authorization: Bearer …`-Header; `NAME=value`, `NAME: value` und `"name": "value"`, wenn der Name auf `token`, `secret`, `password`, `api_key`, `access_key`, `_key`, `auth`, `credentials` oder `dsn` endet; Argumente `--token`/`--password`; Passwörter in URLs; private Schlüsselblöcke; und Tokens mit bekanntem Präfix (Anthropic/OpenAI `sk-`, Stripe `sk_`/`rk_`/`pk_`/`whsec_`, GitHub `ghp_`…/`github_pat_`, GitLab `glpat-`, Slack `xox?-`, AWS `AKIA`/`ASIA`, Google `AIza`, npm `npm_`, Render `rnd_` und JWTs). Ein Vercel-Token hat kein festes Präfix: Es wird nur neben einem sprechenden Namen maskiert (`VERCEL_TOKEN=`, `--token`). Die Maskierung ist eine Hilfe, keine Garantie. Wenn ein Build Geheimnisse in anderer Form ausgeben kann, schalte Autofix nicht ein.
+Bevor ein Build-Log an die Routine geht, maskiert `deploys`, was es erkennt: `Authorization: Bearer …`-Header; `NAME=value`, `NAME: value` und `"name": "value"`, wenn der Name auf `token`, `secret`, `password`, `api_key`, `access_key`, `_key`, `auth`, `credentials` oder `dsn` endet; Argumente `--token`/`--password`; Passwörter in URLs; private Schlüsselblöcke; und Tokens mit bekanntem Präfix (Anthropic/OpenAI `sk-`, Stripe `sk_`/`rk_`/`pk_`/`whsec_`, GitHub `ghp_`…/`github_pat_`, GitLab `glpat-`, Slack `xox?-`, AWS `AKIA`/`ASIA`, Google `AIza`, npm `npm_`, Render `rnd_`, Vercel `vcp_`/`vck_`, weitere (die volle Liste steht in `af_mask` in `deploys`) und JWTs). Ein Vercel-Token ohne Präfix wird nur neben einem sprechenden Namen maskiert (`VERCEL_TOKEN=`, `--token`). Die Maskierung ist eine Hilfe, keine Garantie. Wenn ein Build Geheimnisse in anderer Form ausgeben kann, schalte Autofix nicht ein.
 
 Der Prompt der Routine sagt ihr, dass die Daten nicht vertrauenswürdig sind und sie nie mergen soll; ein Mensch mergt den Fix-PR. Ein gemergter Fix wird einmal deployt, mit seinem Merge-Commit, nur solange der Build, den er behebt, noch fehlgeschlagen ist; sonst wird er nur gemeldet.
 
@@ -181,6 +181,14 @@ Die Mac-App ist anders: Sie ist mit einer Developer ID signiert, notarisiert, un
 Releases werden mit `release.sh` gebaut: mit einem Developer-ID-Zertifikat signiert, von Apple notarisiert und gestapelt. Die Release-Notizen nennen die SHA-256 des Zips.
 
 Die App aktualisiert sich mit [Sparkle 2](https://sparkle-project.org) (festgelegte Version, ihre SHA-256 prüft `scripts/sparkle.sh`). Der Feed ist https://deploycenter.app/appcast.xml (GitHub Pages, aus `site/appcast.xml`); das Zip kommt über HTTPS aus dem GitHub-Release. `release.sh --publish` signiert das Zip mit einem EdDSA-Schlüssel, der nur im Schlüsselbund des Release-Macs liegt; die App hat den öffentlichen Schlüssel (`SUPublicEDKey`) und lehnt einen Download ab, dessen Signatur nicht passt, geprüft, bevor das Archiv entpackt wird (`SUVerifyUpdateBeforeExtraction`). Sparkle prüft außerdem die Code-Signatur der neuen App gegen die laufende. Nichts wird installiert, während Deploys laufen. Auch eine selbst gebaute (ad hoc signierte) App wird gegen den EdDSA-Schlüssel geprüft.
+
+### Erweiterungen und wer veröffentlichen kann
+
+- Der MCP-Server hat eine direkte Abhängigkeit, in `integrations/mcp/package.json` festgelegt und mit
+  Lockfile; `build.sh` installiert sie mit `npm ci --omit=dev --ignore-scripts`.
+- Die Erweiterungen für VS Code und Raycast haben eigene Lockfiles.
+- Ein Release entsteht auf einem Mac durch den Maintainer: Das Developer-ID-Zertifikat und der private
+  Sparkle-Schlüssel bleiben im Schlüsselbund dieses Macs.
 
 ## Was du selbst prüfen kannst
 
