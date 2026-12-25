@@ -306,9 +306,15 @@ agents_setup_one() {
   local slug="$1" d="$2" ref commit files f j settings='[]' mcp='[]' bad='[]'
   ref="origin/$(repos_default "$d")"
   # One commit for all reads: a fetch meanwhile must not mix two. A tree that cannot be listed is unread, not empty.
-  commit="$(git -C "$d" rev-parse -q --verify "$ref^{commit}" 2>/dev/null)" \
-    && files="$(git -C "$d" -c core.quotePath=false ls-tree -r --name-only "$commit" -- CLAUDE.md AGENTS.md .mcp.json .claude 2>/dev/null)" \
-    || { jq -nc --arg r "$slug" '{repo: $r, unread: true}'; return 0; }
+  local err why=""
+  err="$(mktemp)"
+  if ! commit="$(git -C "$d" rev-parse --verify "$ref^{commit}" 2>"$err")" \
+    || ! files="$(git -C "$d" -c core.quotePath=false ls-tree -r --name-only "$commit" -- CLAUDE.md AGENTS.md .mcp.json .claude 2>"$err")"; then
+    why="$(head -n 1 "$err")"; rm -f "$err"
+    jq -nc --arg r "$slug" --arg e "${why:-git gave no reason}" '{repo: $r, unread: true, error: ($e | gsub("[[:cntrl:]]"; "?") | .[0:200])}'
+    return 0
+  fi
+  rm -f "$err"
   for f in .claude/settings.json .claude/settings.local.json .mcp.json; do
     grep -qxF -- "$f" <<<"$files" || continue
     if ! j="$(git -C "$d" show "$commit:$f" 2>/dev/null | jq -cs 'if length == 1 and (.[0] | type) == "object" then .[0] else error("no object") end' 2>/dev/null)"; then
@@ -347,7 +353,7 @@ agents_setup() {  # agents_setup [<repo>]
   if [ "${json:-0}" = 1 ]; then echo "$out"; return; fi
   jq -r 'def list: if length == 0 then "none" else join(", ") end;
     if length == 0 then "No GitHub repos found (deploys repos: repos.json)" else
-      (.[] | if .unread then "\(.repo): not read (the default branch of origin cannot be read here: deploys repos sync)" else
+      (.[] | if .unread then "\(.repo): not read (\(.error); deploys repos sync may help)" else
          "\(.repo):",
          "  instructions: \(.instructions | list), \(.rules) rule file(s)",
          "  hooks: \(.hooks | list)",

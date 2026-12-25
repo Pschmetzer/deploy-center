@@ -73,6 +73,16 @@ case "$out" in *secret-*) fail "setup: no commands, rules or env" "$out" ;; *) o
 printf 'not json' > "$tmp/code/shop/.claude/settings.json"
 git -C "$tmp/code/shop" commit -qam broken && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
 has "setup: damaged settings named" "$(./deploys agents setup shop)" ".claude/settings.json is not readable JSON"
+# A tree that cannot be listed: an unread row with git's reason, never an empty setup.
+tree="$(git -C "$tmp/code/shop" rev-parse 'origin/main^{tree}')"; obj="$tmp/code/shop/.git/objects/${tree:0:2}/${tree:2}"
+if [ -f "$obj" ]; then
+  mv "$obj" "$tmp/tree.bak"
+  out="$(./deploys agents setup shop --json)"
+  [ "$(jq -r '.[0] | "\(.unread) \(.error | length > 0)"' <<<"$out")" = "true true" ] && ok "setup: unread tree with its reason" || fail "setup: unread tree" "$out"
+  has "setup: unread tree in the text" "$(./deploys agents setup shop)" "acme/shop: not read ("
+  mv "$tmp/tree.bak" "$obj"
+else fail "setup: unread tree" "no loose tree object at $obj"; fi
+
 # A settings file too big for a command line argument is still read.
 jq -nc '{permissions: {deny: [range(6000) | "Read(/a/long/path/number-\(.)/file)"]}}' > "$tmp/code/shop/.claude/settings.json"
 git -C "$tmp/code/shop" commit -qam big && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
