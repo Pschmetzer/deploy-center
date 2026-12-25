@@ -23,6 +23,8 @@
 # shellcheck source=../lib/http.sh
 declare -F http_paginate >/dev/null || { _do_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_do_h" ] || { . "$_do_h"; unset -f http_call; }; unset _do_h; }  # only the helpers: its own call stays (see digitalocean_call)
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "${DEPLOYS_PARALLEL:-$1}"; }
+# shellcheck source=../lib/http.sh
+declare -F http_soft >/dev/null || { _do_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_do_h" ] || . "$_do_h"; unset _do_h; }
 declare -F curl_url_cfg >/dev/null || curl_url_cfg() {  # (lib/http.sh has the same: a URL for `curl -K -`, so a signed link stays out of the process list)
   case "$1" in *[[:cntrl:]]*) return 1 ;; esac
   printf 'url = "%s"\n' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
@@ -74,82 +76,31 @@ digitalocean_ratelimit() {
     END { if (r == "") print "null"; else printf "{\"remaining\":%s,\"resetAt\":%s}\n", r, (t == "" ? "null" : t) }'
 }
 
-# PRV-130: deploys' shared http_call (lib/http.sh) does the request when deploys has it; the
-# code in digitalocean_call below is the fallback (this file run on its own, or a deploys without lib/).
-# In a subshell, so its die returns 1 here like the rest of this file, and its "Error: " is
-# dropped: callers print the reason again or keep it as fetchError.
-digitalocean_http() {  # <method> <url> <body> <key> <fix>
-  local e rc=0
-  # shellcheck disable=SC2034  # read by http_call
-  local HTTP_AUTH="Authorization: Bearer $4" HTTP_FIX="$5"
-  e="$(mktemp)"
-  ( http_call DigitalOcean "$1" "$2" "$3" ) 2>"$e" || rc=$?
-  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
-  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
-  rm -f "$e"; return "$rc"
-}
 
 # digitalocean_call METHOD PATH [BODY] — the answer on stdout; on failure a reason on stderr, rc 1.
 # The token goes to curl on stdin (-K -), so it never shows in the process list. Only for
 # api.digitalocean.com: log URLs are pre-signed and must never get the token (digitalocean_fetch).
 digitalocean_call() {
-  local method="$1" path="$2" body="${3:-}" key out code try err bodyf=""
+  local method="$1" path="$2" body="${3:-}" key
   key="$(digitalocean_key)" || return 1
-  # Not with a body: this function keeps its own curl for those (a spec can hold plain env values; both ways
-  # write the body to a 0600 file, never an argument).
-  # Not when the doctor wants the headers (DIGITALOCEAN_HEADERS): http_call does not keep them.
-  if [ -z "$body" ] && [ -z "${DIGITALOCEAN_HEADERS:-}" ] && declare -F http_call >/dev/null; then
-    local fix="deploys digitalocean set-key; the token needs read and update scope for apps"
-    [ -z "${DIGITALOCEAN_TOKEN:-}" ] || fix="check DIGITALOCEAN_TOKEN in the environment; it needs read and update scope for apps"
-    digitalocean_http "$method" "$DIGITALOCEAN_API$path" "" "$key" "$fix"; return
-  fi
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
-  # A body goes through a private file, not an argument: a spec can hold plain env values.
-  if [ -n "$body" ]; then
-    bodyf="$(umask 077; mktemp)"; printf '%s' "$body" > "$bodyf"
-    args+=(-H "Content-Type: application/json" --data-binary "@$bodyf")
-  fi
-  # The doctor asks for the headers (rate limit) with DIGITALOCEAN_HEADERS=<file>.
-  [ -z "${DIGITALOCEAN_HEADERS:-}" ] || args+=(-D "$DIGITALOCEAN_HEADERS")
-  err="$(mktemp)"
-  # Ctrl-C or kill: the body file (a spec can hold plain env values) goes, then the signal's exit status.
-  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
-  # shellcheck disable=SC2064  # the file names are fixed now on purpose
-  trap "rm -f '$err' '$bodyf'; exit 130" INT
-  # shellcheck disable=SC2064  # the file names are fixed now on purpose
-  trap "rm -f '$err' '$bodyf'; exit 143" TERM
-  for try in 1 2 3; do
-    out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$DIGITALOCEAN_API$path" 2>"$err")" || out=$'\n000'
-    code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    # Only reads are repeated: a POST that timed out may have started a deployment already.
-    case "$code" in
-      429) [ "$try" -lt 3 ] && { sleep $((try * 3)); continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
-    esac
-    break
-  done
-  [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  rm -f "$err" ${bodyf:+"$bodyf"}
-  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
-  if [[ "$code" != 2* ]]; then
-    local hint="" fix="deploys digitalocean set-key" msg
-    [ -n "${DIGITALOCEAN_TOKEN:-}" ] && fix="check DIGITALOCEAN_TOKEN in the environment"
-    case "$code" in
-      000) hint=" (no answer: network or timeout)";;
-      401) hint=" (the DigitalOcean token is wrong or expired: $fix)";;
-      403) hint=" (the token may not do this: it needs read and update scope for apps)";;
-      404) hint=" (not found: renamed or deleted?)";;
-      409|422) hint=" (DigitalOcean refused it)";;
-      429) hint=" (rate limit: try again in a minute)";;
-      5*) hint=" (DigitalOcean had a problem: try again later)";;
-    esac
-    msg="$(printf '%s' "$out" | jq -r '.message // .id // empty' 2>/dev/null)" || msg=""
-    # Not JSON (curl's own error, a proxy's HTML page): its first 200 characters, on one line.
-    [ -n "$msg" ] || msg="$(printf '%s' "$out" | tr '\n\r\t' '   ' | cut -c1-200)"
-    echo "DigitalOcean $method ${path%%\?*} -> HTTP $code$hint${msg:+: $msg}" >&2
-    return 1
-  fi
-  printf '%s' "$out"
+  # The request is http_call's (lib/http.sh, PRV-130): a body goes through a 0600 file (a spec can hold plain env
+  # values). The doctor asks for the headers (rate limit) with DIGITALOCEAN_HEADERS=<file>.
+  # shellcheck disable=SC2034  # read by http_call
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_HEADERS="${DIGITALOCEAN_HEADERS:-}" HTTP_FIX="deploys digitalocean set-key" HTTP_HINT_FN=digitalocean_hint \
+    HTTP_MSG_JQ='.message // .id // empty' HTTP_SHOW="${path%%\?*}"
+  http_soft DigitalOcean "$method" "$DIGITALOCEAN_API$path" "$body"
+}
+digitalocean_hint() {  # digitalocean_hint <code>
+  local fix="deploys digitalocean set-key"
+  [ -z "${DIGITALOCEAN_TOKEN:-}" ] || fix="check DIGITALOCEAN_TOKEN in the environment"
+  case "$1" in
+    401) echo " (the DigitalOcean token is wrong or expired: $fix)" ;;
+    403) echo " (the token may not do this: it needs read and update scope for apps)" ;;
+    404) echo " (not found: renamed or deleted?)" ;;
+    409|422) echo " (DigitalOcean refused it)" ;;
+    429) echo " (rate limit: try again in a minute)" ;;
+    5*) echo " (DigitalOcean had a problem: try again later)" ;;
+  esac
 }
 
 # A pre-signed log URL: https only, and without the token (it would leak to another host).

@@ -54,7 +54,9 @@ printf '[{"repo":"acme/shop","workflow":"pages.yml","ref":"main"}]' > "$DEPLOYS_
 D="$tmp/app/deploys"
 for p in amplify cloudflare coolify digitalocean ghpages hook netlify; do "$D" providers enable $p >/dev/null 2>&1 || fail setup "could not enable $p"; done
 
-run() { : > "$CALLS"; "$D" "$@" >"$tmp/out" 2>"$tmp/err"; rc=$?; }
+# deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
+yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+run() { : > "$CALLS"; "$D" "$@" $(yes_for "$@") >"$tmp/out" 2>"$tmp/err"; rc=$?; }
 state() { local f; for f in "$DEPLOYS_CONFIG"/*.json; do echo "$f"; cat "$f"; done; }
 # refused <words...>: exit 2, a usage line, and no stand-in was called.
 refused() {

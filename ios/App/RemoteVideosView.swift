@@ -23,7 +23,7 @@ struct RemoteVideosView: View {
                 Text(L("Switch on “files” on the Mac: Settings → iPhone. Then its latest video cuts show here.", "Schalte am Mac „files“ ein: Einstellungen → iPhone. Dann stehen hier seine letzten Videoschnitte.")).font(.callout)
             }
             if let e = box.log.entries.first(where: { $0.verb == "video.export" }) { Section(L("Last request", "Letzter Auftrag")) { RemoteRow(entry: e) } }
-            if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
+            if let e = box.problem { Section { Text(e).foregroundStyle(Color.errorText) } }
         }
         .navigationTitle(L("Videos", "Videos"))
         .task { while !Task.isCancelled { box.refresh(); try? await Task.sleep(for: .seconds(3)) } }

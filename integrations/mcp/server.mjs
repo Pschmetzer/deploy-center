@@ -4656,7 +4656,7 @@ if (ALLOW_DEPLOY) {
               : `Roll back ${platform}:${name} now: production goes back to the deploy that was live before.${await recentDeploys(platform, name)}`,
           );
           sess().rolledBack.set(`${platform}:${name}`, Date.now());
-          const d = await startOne([platform, "rollback", name, ...(to ? [to] : [])], platform, name).catch((e) => {
+          const d = await startOne([platform, "rollback", name, ...(to ? [to] : []), "--yes"], platform, name).catch((e) => {
             // It surely started nothing: the next try is not "a second rollback".
             if (!e.maybeStarted) sess().rolledBack.delete(`${platform}:${name}`);
             throw e;
@@ -4695,7 +4695,7 @@ if (ALLOW_DEPLOY) {
           }
           await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
           // Not counted against the caps: stopping a build starts nothing.
-          const args = ["cancel", `${platform}:${name}`, id];
+          const args = ["cancel", `${platform}:${name}`, id, "--yes"];   // the person confirmed above
           listCache.clear();
           const r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS, queue: false });
           if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));
