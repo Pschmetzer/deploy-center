@@ -32,15 +32,14 @@ extension PhoneStore {
         return i
     }
 
-    /// Where the team file is read from: the managed configuration's teamFileRepo, else the project's GitHub repository.
-    private func teamRepo(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo ?? (p.foreignRepo ? nil : p.repo) }
-
-    /// The project's folder in that repository. A central teamFileRepo has no such folder: only its root is read.
-    private func teamFolder(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo == nil ? p.rootDir : nil }
+    /// The repository and folder the team file of <p> is read from (DeployGate.teamSource).
+    private func teamSource(_ p: PhoneProject) -> (repo: String, folder: String?)? {
+        DeployGate.teamSource(central: ManagedConfig.current.teamFileRepo, repo: p.foreignRepo ? nil : p.repo, rootDirectory: p.rootDir)
+    }
 
     /// The team's freeze times of the file as last read for this project: no request, nothing written; empty when unread.
     func cachedTeamFreezes(_ p: PhoneProject) -> [TeamRules.Freeze] {
-        guard let repo = teamRepo(p), let c = GateCache.team[repo + "\n" + (teamFolder(p) ?? "")] else { return [] }
+        guard let t = teamSource(p), let c = GateCache.team[t.repo + "\n" + (t.folder ?? "")] else { return [] }
         var input = gateInput(p, .deploy, sha: nil, count: 1, message: nil)
         input.team = c.read
         return DeployGate.rules(input).rules?.freeze ?? []
@@ -58,9 +57,10 @@ extension PhoneStore {
         let repo = p.foreignRepo ? nil : p.repo
         let team: DeployGate.TeamRead
         var restricted: Bool?
-        if let t = teamRepo(p) {
+        if let source = teamSource(p) {
+            let t = source.repo
             // Two projects of one repository can have their own files: kept per folder.
-            let folder = teamFolder(p), key = t + "\n" + (folder ?? "")
+            let folder = source.folder, key = t + "\n" + (folder ?? "")
             if kind == .cancel, !service, let c = GateCache.team[key], Date().timeIntervalSince(c.at) < GateCache.maxAge {
                 team = c.read
             } else {
@@ -109,8 +109,8 @@ extension PhoneStore {
             i.managed = ManagedConfig.read(DemoEnterprise.managed)
             i.team = .found(Data(DemoEnterprise.teamFile.utf8))
             i.login = "dev-one"; i.teams = ["@example/release"]
-        } else if let t = teamRepo(p) {
-            i.team = await ApprovalFetch.teamFile(GitHub(token: token(.github) ?? ""), repo: t, rootDirectory: teamFolder(p))
+        } else if let t = teamSource(p) {
+            i.team = await ApprovalFetch.teamFile(GitHub(token: token(.github) ?? ""), repo: t.repo, rootDirectory: t.folder)
             noteProfiles(p, i.team)
         }
         return i

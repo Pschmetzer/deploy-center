@@ -214,6 +214,13 @@ enum DeployGate {
         return Outcome(decision: d, lines: lines, lock: d.allowed ? nil : lock, sha: i.sha, need: need, have: have, rules: r)
     }
 
+    /// Where the team file is read from: <central> (the managed configuration's teamFileRepo) at its root, else the
+    /// project's own GitHub repository and folder; nil for a project of a foreign host. As DEPLOYS_TEAM_FILE_REPO of the CLI.
+    static func teamSource(central: String?, repo: String?, rootDirectory: String?) -> (repo: String, folder: String?)? {
+        if let central { return (central, nil) }
+        return repo.map { ($0, rootDirectory) }
+    }
+
     /// The whole gate, as the store runs it before Face ID: the team file (from <teamRepo>, the managed configuration's
     /// teamFileRepo or the project's repository), the token's login when it matters, the approvals of <input.sha> in
     /// <repo> only when some are needed, then the decision. Only reads, through <s>.

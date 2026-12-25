@@ -1,0 +1,27 @@
+{
+  "$comment": "One central team file against a repo's own file. Read by tests/x/team-central.sh (DEPLOYS_TEAM_FILE_REPO) and ios/Tests/team-central-tests.swift (teamFileRepo): with a central file only that one counts.",
+  "centralRepo": "acme/team-rules",
+  "repo": "acme/shop",
+  "central": {
+    "approvals": 2,
+    "freeze": { "from": "2026-12-20", "to": "2026-12-22", "reason": "central freeze", "tz": "UTC" },
+    "observers": ["dev-three"],
+    "projects": { "web": { "approvals": 3 }, "api": { "approvals": 1 } },
+    "ignored": ["playground"]
+  },
+  "own": {
+    "approvals": 1,
+    "window": { "days": ["mon"], "tz": "UTC" },
+    "freeze": { "from": "2027-02-01", "to": "2027-02-02", "reason": "repo freeze", "tz": "UTC" },
+    "observers": ["dev-four"],
+    "projects": { "web": { "approvals": 1 }, "docs": { "approvals": 0 } }
+  },
+  "cases": [
+    { "name": "central: a project of both files", "central": true, "project": "web", "approvals": 3, "freeze": ["central freeze"], "window": false, "ignored": false, "observers": ["dev-three"] },
+    { "name": "central: a project only the repo file names gets the central defaults", "central": true, "project": "docs", "approvals": 2, "freeze": ["central freeze"], "window": false, "ignored": false, "observers": ["dev-three"] },
+    { "name": "central: a project only the central file names", "central": true, "project": "api", "approvals": 1, "freeze": ["central freeze"], "window": false, "ignored": false, "observers": ["dev-three"] },
+    { "name": "central: the central ignored list", "central": true, "project": "playground", "approvals": 2, "freeze": ["central freeze"], "window": false, "ignored": true, "observers": ["dev-three"] },
+    { "name": "repo file: its project", "central": false, "project": "web", "approvals": 1, "freeze": ["repo freeze"], "window": true, "ignored": false, "observers": ["dev-four"] },
+    { "name": "repo file: approvals 0", "central": false, "project": "docs", "approvals": 0, "freeze": ["repo freeze"], "window": true, "ignored": false, "observers": ["dev-four"] }
+  ]
+}
