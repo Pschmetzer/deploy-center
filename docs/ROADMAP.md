@@ -1828,7 +1828,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys bundle-size`-Vergleich im `risk` (Größe des `.next`/`dist` zwischen den Deploys; 0 Treffer "bundle size").
 - [x] GitHub Deployments API: Beim Start `POST /repos/{repo}/deployments` und `statuses` setzen, damit PRs den Stand zeigen (1 Treffer; `commit status` 0 in IDEEN). (geprüft: `deploys commit-status` zeigt den Live-Stand am Commit; Deployment-Einträge schreibt die Action im offenen PR #2894) [dc-task:0322974054]
 - [rejected: ein Hook in `hooks.d` oder `--on-success` kann es; das CLI soll nicht von sich aus Tags in Repos schreiben] Git-Tag nach Erfolg (`deploys deploy --tag v1.2.3` oder `release-YYYY-MM-DD`); `git tag` 2 Treffer (nur Release-Skript). [dc-task:3893877375]
-- Canary/gestaffelt: Anbieter mit Prozent-Traffic (Vercel Rolling Releases) über `deploy --rollout 10,50,100 --every 10m` (canary 2 Treffer, kein Befehl).
+- [rejected: ändert Production-Traffic nach Zeitplan, braucht einen Pro-Plan zum Prüfen und das Rückfrage-Tor für Agenten kennt den Befehl nicht] Canary/gestaffelt: Anbieter mit Prozent-Traffic (Vercel Rolling Releases) über `deploy --rollout 10,50,100 --every 10m` (canary 2 Treffer, kein Befehl). [dc-task:0789080247]
 - `deploys redeploy <p>` (gleicher Commit noch einmal, ohne neuen Push; `redeploy` 6 Treffer, aber nur Teil von `rollback`).
 - `deploys promote <p> [<id>]` (Vorschau-Deploy nach Production befördern, Vercel `promote`, Netlify "publish deploy"); `promote` 6 Treffer als Idee, kein Befehl.
 - Token-Ablauf auslesen: GitHub liefert `github-authentication-token-expiration` im Header; `creds` kann so das Datum zeigen (`expiration` 3 Treffer, `creds` kennt nur das …
