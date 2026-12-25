@@ -165,10 +165,8 @@ struct DeploySnapshot: Codable, Equatable {
         var claudeResetsAt: Date? = nil
         /// Projects whose waiting changes the Mac rates as risky, "Vercel/<project name>" or "Render/<service id>" → "red|<why>" or "yellow|<why>".
         var risks: [String: String]? = nil
-        /// How busy the Mac is (DeploySnapshotMac.swift): only in what goes to the paired iPhone. Nil from older apps.
-        var mac: MacState? = nil
-        /// Failed projects an autofix is working on, keyed as `risks`. Nil from older apps and when none is.
-        var autofixing: [String]? = nil
+        /// How busy the Mac is, and the failed projects an autofix is on (keyed as `risks`): paired iPhone only. Nil from older apps.
+        var mac: MacState? = nil, autofixing: [String]? = nil
 
         func mergedToday(at date: Date, calendar: Calendar = .current) -> Int? {
             calendar.isDate(day, inSameDayAs: date) ? mergedToday : nil
