@@ -94,7 +94,9 @@ import AppKit
 
     expect("owner check: several projects ask, one does not", [OwnerCheck.needed(projects: 1), OwnerCheck.needed(projects: 2)], [false, true])
     expect("owner check: a critical project asks on its own", [OwnerCheck.needed(projects: 1, critical: true), OwnerCheck.needed(projects: 0)], [true, false])
+    expect("owner check: with every live deploy, one project asks", [OwnerCheck.needed(projects: 1, every: true), OwnerCheck.needed(projects: 0, every: true)], [true, false])
     expect("owner check is off by default", OwnerCheck.on, false)
+    expect("owner check: every live deploy is off by default", OwnerCheck.everyLive, false)
 
     do {
         let nested = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"providers":{"vercel":{"vercelCli":true,"vercelLoggedIn":true},"render":{"renderKey":true}},"jobsMissing":["autofix:gh"]}"#.utf8))

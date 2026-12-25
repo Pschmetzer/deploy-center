@@ -77,6 +77,7 @@ struct SettingsView: View {
     @AppStorage("monthlyBudget") private var monthlyBudget = 0.0
     /// The checkbox of the deploy confirmation, here too, so the remembered state can be seen.
     @AppStorage(OwnerCheck.key) private var ownerCheck = false
+    @AppStorage(OwnerCheck.everyLiveKey) private var ownerCheckEveryLive = false
     @AppStorage("neutralNotifications") private var neutralNotifications = false
     @AppStorage("watchMinutes") private var watchMinutes = 0
     @AppStorage(Store.siteCheckKey) private var siteCheckMinutes = 0
@@ -136,7 +137,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: tab) {
-            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings(); StartupItemsCard(); SettingsTransferSection(store: store) }
+            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings(); StartupItemsCard(); SettingsTransferSection(store: store); if !store.observer && !Demo.on { PracticeSection(store: store) } }
             page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store).id("certs"); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard().id("previews"); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard().id("siteChecks");RuntimesCard(); VulnsCard(); BotPRsCard(); RepoAgentsCard(); ScanAlertsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard(); LoginsCard() }
             page(.projects) { _ in projectsSection; SiteShotSettings().id("siteShot") }
             page(.deploy) { _ in
@@ -623,6 +624,16 @@ struct SettingsView: View {
                 }))
                 .help(L("Deploying several projects at once, a rollback by hand, and allowing auto-deploy. The automatic rollback after a failed check does not wait.",
                         "Mehrere Projekte auf einmal deployen, ein Rollback von Hand und Auto-Deploy erlauben. Das automatische Zurückrollen nach einem fehlgeschlagenen Check wartet nicht."))
+            if ownerCheck {
+                Toggle(L("… and before every single live deploy", "… und vor jedem einzelnen Live-Deploy"), isOn: Binding(
+                    get: { ownerCheckEveryLive },
+                    set: { on in
+                        if on { ownerCheckEveryLive = true; return }
+                        Task { if await OwnerCheck.confirm(L("switch the check before every deploy off", "die Prüfung vor jedem Deploy ausschalten")) { ownerCheckEveryLive = false } }
+                    }))
+                    .help(L("From a row, the menu bar, the palette, Shortcuts, a retry and a planned deploy. Previews never ask.",
+                            "Aus einer Zeile, der Menüleiste, der Palette, Kurzbefehlen, bei „Nochmal“ und beim Planen. Vorschauen fragen nie."))
+            }
             if ownerCheck, !OwnerCheck.available {
                 Text(L("This Mac cannot ask for Touch ID or a password, so nothing is asked.", "Dieser Mac kann nicht nach Touch ID oder Passwort fragen, daher wird nichts abgefragt."))
                     .font(.caption).foregroundStyle(Color.warningText)

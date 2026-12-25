@@ -42,7 +42,7 @@ deploys journal export > journal.csv
 deploys journal export --since 2026-11-01 --project my-shop > my-shop.csv
 ```
 
-The CSV has the columns `time,platform,project,result,seconds,detail,note,sha,deploy_id,source,usd_estimate`; where the Mac writes decimals with a comma, the app separates the cells with `;` so that a spreadsheet opens it as it is. Text that a spreadsheet could read as a formula (starting with `=`, `+`, `-` or `@`) gets a `'` in front, so opening the file never runs anything.
+The CSV has the columns `time,platform,project,result,seconds,detail,note,sha,deploy_id,source,trigger,usd_estimate`; where the Mac writes decimals with a comma, the app separates the cells with `;` so that a spreadsheet opens it as it is. Text that a spreadsheet could read as a formula (starting with `=`, `+`, `-` or `@`) gets a `'` in front, so opening the file never runs anything. `trigger` says what in the Mac app started the deploy: `click`, `menubar`, `palette` or `shortcut`; entries the script writes use `source` instead.
 
 ## Back it up
 

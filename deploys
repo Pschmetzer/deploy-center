@@ -66,7 +66,7 @@
 #   deploys waiting [--out <file>] [--json]   all that is merged but not live as one Markdown report (riskiest first; --json: the rows of changed --json in that order)
 #   deploys notes <project> [--format slack|markdown|html] [--json]   the same as release notes (Markdown; --json: author as a field)
 #   deploys open <p> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]   the site, its page, its repo or a team link
-#   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
+#   deploys ignore <p> ["why"] [--for 7d|--until <date>] | <p> --undo | --list   leave a project out of changed and deploy-changed
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
 #   deploys domains [--warn 30] [--json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside --warn
@@ -631,7 +631,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in locking netbound names cliout outopts aimodel ghcache risk verify completion nightly lint selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm vercellive autofixcfg guardreport autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup autofixrun schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking netbound names cliout outopts aimodel ghcache risk verify completion nightly lint selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm costdays vercelrest vercellive autofixcfg guardreport autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup autofixrun schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -1059,6 +1059,9 @@ pending_of() {
       [.commits[] | {sha, n:(first(.commit.message | (capture("\\(#(?<n>[0-9]+)\\)") // capture("Merge pull request #(?<n>[0-9]+)")) | .n) // null)}] as $c
       | {key:$k, value:({commits:.ahead_by, status:(.status // null), behindBy:(.behind_by // null),
           prs:([$c[] | .n // empty] | unique | length), nums:([$c[] | .n // empty] | unique), list:(shippr | .[0:100]),
+          # Who is waiting: each person once, newest commit first; bots are nobody, so they are left out.
+          authors:([.commits[] | select((.author.type // "") != "Bot") | (.author.login // .commit.author.name // empty)
+            | select(test("\\[bot\\]|dependabot|renovate") | not)] | reverse | reduce .[] as $a ([]; if index($a) then . else . + [$a] end) | .[0:10]),
           # GitHub lists 250 commits at most; past that the PR count is a floor.
           partial:(.ahead_by > (.commits | length)),
           # Waiting since: never before the live commit (an old branch merged later has old dates of its own).
@@ -1215,7 +1218,7 @@ with_heads() {  # with_heads <list> [<provider it is from>]
   echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" --slurpfile r "$tmp/roots.json" --arg ask "$ask" "$ROOT_DEF"'($r[0] | rootsof) as $roots | map(
       (if .lastSha and .headSha and .lastSha == .headSha then {commits:0, prs:0} else ($p[0]["\(.repo)@\(.lastSha)@\(.ref)"] // {}) end) as $x
       | ($o[0][.repo // ""] // {}) as $op
-      | . + {pendingCommits:($x.commits // null), pendingPRs:($x.prs // null), pendingPartial:($x.partial // false), pendingList:($x.list // null),
+      | . + {pendingCommits:($x.commits // null), pendingPRs:($x.prs // null), pendingPartial:($x.partial // false), pendingList:($x.list // null), pendingAuthors:($x.authors // null),
              oldestPendingAt:($x.oldestAt // null), rewritten:($x.rewritten // false),
              # ahead, behind, diverged or identical: how the branch stands to what is live. Null when not compared.
              compareStatus:($x.status // null), behindBy:($x.behindBy // null),
@@ -1730,30 +1733,6 @@ SECRETS_JQ='def kinds: [
   .secrets = ([(.files // [])[] | select(.patch) | . as $f | .patch | scan_patch($f.filename)[]] | unique_by([.file, .line]) | .[0:50])
   # GitHub lists 300 files of a comparison at most (and may leave out a patch): a scan over a full list is a floor, not "clean".
   | .secretsPartial = (((.files // []) | length) >= 300 or ([(.files // [])[] | select(.patch == null and ((.changes // 0) > 0))] | length) > 0)'
-
-# ---------- Costs (Vercel billing, one UTC day per request) ----------
-
-# One day of charges, summed: total, builds, and builds per project.
-cost_day() {
-  local from="$1" to="$2" team="$3" out="$4" raw keep=""
-  # A day of a team that ended three days ago or more is kept for a day (plan, budget and costs read the same days).
-  local cd="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; if [ -n "$team" ] && [ -d "$cd" ] && ! [[ "$to" > "$(days_ago 2)" ]]; then keep="$cd/cost-days/$(cache_name "$team")-$from.json"; ! cost_day_kept "$keep" || { cp "$keep" "$out/$from.json" && return 0; }; fi
-  # A day that could not be read writes no file: it is missing (costs: missingDays), not $0.
-  raw="$(vercel_cli api "/v1/billing/charges?from=${from}T00:00:00.000Z&to=${to}T00:00:00.000Z${team:+&teamId=$team}" 2>/dev/null)" || return 0
-  printf '%s' "$raw" | jq -sc --arg d "$from" '{day:$d,
-        total:(map(.BilledCost) | add // 0),
-        services:(group_by(.ServiceName // .ChargeDescription // "?")
-          | map({name:(.[0].ServiceName // .[0].ChargeDescription // "?"), cost:(map(.BilledCost) | add // 0)})),
-        build:(map(select(.ServiceCategory=="Build & Deploy" or ((.ServiceName // "")|test("Build")))) | map(.BilledCost) | add // 0),
-        projects:(map(select((.ServiceName // "")|test("Build"))) | group_by(.Tags.ProjectName // "?")
-          | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)})),
-        items:(group_by([.ServiceName // .ChargeDescription // "?", .Tags.ProjectName])
-          | map({service:(.[0].ServiceName // .[0].ChargeDescription // "?"), project:.[0].Tags.ProjectName, cost:(map(.BilledCost) | add // 0)})
-          | map(select(.cost > 0)))}' \
-    > "$out/$from.json" 2>/dev/null || true
-  [ -z "$keep" ] || [ -z "$raw" ] || cost_day_keep "$out/$from.json" "$keep"
-}
-par_fn cost_day days_ago test_today cost_day_kept cost_day_keep
 
 # ---------- Other things that start builds ----------
 
@@ -3226,6 +3205,7 @@ provider_verbs() {
   printf '%s\n' $out | awk '!seen[$0]++' | paste -sd' ' -
 }
 ! declare -F job_limited >/dev/null || job_limited "$@"   # a scheduled run goes on under a time limit (lib/diskbound.sh)
+! declare -F ignore_expire >/dev/null || ignore_expire   # `ignore --for/--until` that is over (lib/names.sh)
 ! declare -F page_wanted >/dev/null || ! page_wanted "$@" || { page_run "$@"; exit $?; }   # a long answer on a terminal (lib/cliout.sh)
 case "${1:-}" in
   -h|--help|help)
@@ -4072,14 +4052,38 @@ case "${1:-} ${2:-}" in
     # A list cut off by a crash is named, not changed: jq would fail in the middle (exit 5) with a lock and a temp file left.
     jq -e 'type == "array"' "$f" >/dev/null 2>&1 || die "$f is damaged (no JSON list): fix it or move it away; nothing was changed."
     if [ "${2:-}" = "--list" ] || [ -z "${2:-}" ]; then
-      if [ "$json" = 1 ]; then jq -c . "$f"; else jq -r '.[]' "$f"; fi; exit 0
+      if [ "$json" = 1 ]; then jq -c . "$f"; exit 0; fi
+      # One name a line; with a reason or an end, they follow it.
+      jq -r --argjson notes "$(ignore_notes)" --argjson now "$(ignore_now)" '
+        def day: strflocaltime("%Y-%m-%d");
+        def when: strflocaltime("%Y-%m-%d %H:%M");
+        def left: (. - $now) as $s | if $s >= 172800 then "\($s / 86400 | floor) days" elif $s >= 3600 then "\($s / 3600 | floor) h" else "under 1 h" end;
+        .[] | . as $n | $notes[$n] as $m
+        | if $m == null then $n
+          else "\($n)  since \($m.since | day)" + (if $m.until then ", until \($m.until | when) (\($m.until | left) left)" else "" end)
+            + (if $m.reason then ": \($m.reason)" else "" end) end' "$f"
+      exit 0
     fi
-    # ignore <p> [--undo], --undo before or after the name; <provider>:<name> is the name.
-    p=""; undo=""
-    for a in "${@:2}"; do
-      case "$a" in --undo) undo="--undo" ;; -*) die "Unknown option $a. Usage: deploys ignore <project> [--undo] | --list" ;; *) [ -z "$p" ] || die "Usage: deploys ignore <project> [--undo] | --list"; p="$a" ;; esac
+    # ignore <p> ["reason"] [--for <time> | --until <date>] | <p> --undo, options before or after; <provider>:<name> is the name.
+    p=""; undo=""; reason=""; until=""; words=0
+    usage='Usage: deploys ignore <project> ["reason"] [--for 7d | --until 2026-12-24] | <project> --undo | --list'
+    shift
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --undo) undo="--undo" ;;
+        --for) secs="$(duration_s "${2:-}")" && [ "$secs" -gt 0 ] || die "--for takes a time like 12h or 7d"
+          [ -z "$until" ] || die "$usage"; until=$(( $(ignore_now) + secs )); shift ;;
+        --until) [ -z "$until" ] || die "$usage"
+          until="$(snooze_epoch "${2:-}")" || die "--until takes a date: YYYY-MM-DD or YYYY-MM-DDTHH:MM"
+          [ "$until" -gt "$(ignore_now)" ] || die "--until $2 is not in the future"; shift ;;
+        -*) die "Unknown option $1. $usage" ;;
+        *) words=$((words + 1)); case "$words" in 1) p="$1" ;; 2) reason="$1" ;; *) die "$usage (quote a reason of several words)" ;; esac ;;
+      esac
+      shift
     done
-    [ -n "$p" ] || die "Usage: deploys ignore <project> [--undo] | --list"
+    [ -n "$p" ] || die "$usage"
+    [ -z "$undo" ] || [ -z "$reason$until" ] || die "$usage"
+    reason="$(printf '%s' "$reason" | tr '\t\r\n' '   ' | tr -d '\000-\037\177' | cut -c1-200)"
     # "p:name" leaves out only that platform's project (vercel:api, not render:api); a bare name
     # leaves out every project of that name.
     bare="$p"; case "$p" in *:*) if is_provider "${p%%:*}"; then bare="${p#*:}"; fi ;; esac
@@ -4095,10 +4099,16 @@ case "${1:-} ${2:-}" in
       was=1; jq -e --arg p "$p" 'index($p) != null' "$f" >/dev/null || was=""
       if [ -z "$was" ] && team_on; then DEPLOYS_NO_GITHUB=1 team_ignored 2>/dev/null | jq -e --arg p "$p" 'index($p) != null' >/dev/null && was=1; fi
       jq --arg p "$p" 'map(select(. != $p))' "$f" > "$tmp" || { rm -f "$tmp"; [ -z "$il" ] || file_unlock "$f"; die "Could not write $f; nothing was changed."; }
+      ignore_note "$p" null || true
       if [ -n "$was" ]; then echo "$p is counted again"; else echo "$p was not ignored."; fi
     else
       jq --arg p "$p" '. + [$p] | unique' "$f" > "$tmp" || { rm -f "$tmp"; [ -z "$il" ] || file_unlock "$f"; die "Could not write $f; nothing was changed."; }
-      echo "$p is left out of changed and deploy-changed"
+      # Written anew each time: without --for or --until it is for good again. The note goes in before the name, so
+      # that a name with an end never stands in the list without it.
+      note="$(jq -nc --arg r "$reason" --arg u "$until" --argjson now "$(ignore_now)" 'if $r == "" and $u == "" then null else
+          {since:$now} + (if $r == "" then {} else {reason:$r} end) + (if $u == "" then {} else {until:($u | tonumber)} end) end')"
+      ignore_note "$p" "$note" || { rm -f "$tmp"; [ -z "$il" ] || file_unlock "$f"; die "Could not write $(ignore_notes_file); nothing was changed."; }
+      echo "$p is left out of changed and deploy-changed${until:+ until $(snooze_when "$until")}"
     fi
     mv "$tmp" "$f"; ! declare -F team_eff_forget >/dev/null || team_eff_forget
     # A shared file may leave it out too: this Mac's word goes into overrides.json, which wins.
@@ -4249,9 +4259,7 @@ case "${1:-} ${2:-}" in
     is_enabled vercel || die "costs reads Vercel's charges, and Vercel is off here (deploys providers enable vercel). Other platforms have no costs view."
     team="$(vercel_team)"; tmp="$(mktemp -d)"
     trap_fn exit_rmrf "$tmp"
-    for i in $(seq "$days" -1 1); do
-      echo "$(days_ago "$i") $(days_ago "$((i-1))")"
-    done | xargs_par -r -P 4 -n 2 bash -c 'cost_day "$2" "$3" "$0" "$1"' "$team" "$tmp"
+    cost_day_pairs "$days" | cost_days "$team" "$tmp"
     # Builds per project, to put a price on one build: of the same complete days as the dollars (the last 7 at most).
     from="$(days_ago $(( days < 7 ? days : 7 )))"; builds="$(costs_builds "$from" "$(days_ago 0)")"
     # The day auto-deploy was first turned off here: the line between "before" and "since".
@@ -4314,7 +4322,7 @@ case "${1:-} ${2:-}" in
         repo_hits "$tmp/repos.list" "$tmp"
         cat_all "$tmp"/*.jsonl
       fi
-    } | jq -s '.'; }
+    } | jq -s '.' | if declare -F own_hooks_out >/dev/null; then own_hooks_out; else cat; fi; }   # lib/x-own-hook.sh
     # Nearly every read failed (network down, Mac busy): one more try after a pause.
     all="$(trig_read)"
     # The reads: one per repo, plus the Vercel and Render lists.
@@ -5068,6 +5076,8 @@ case "${1:-} ${2:-}" in
       esac
       shift
     done
+    # One platform asked for: only that one is read, so another one that fails does not fail the list.
+    [ -z "$lplat" ] || export DEPLOYS_ONLY_PLATFORM="$lplat"
     rc=0; all="$(all_json)" || rc=$?
     all="$(echo "$all" | jq -c --arg p "$lplat" --arg a "$lauto" --arg r "$lrepo" 'map(select(($p == "" or .platform == $p) and ($a == "" or (($a == "auto") == (.auto == true))) and ($r == "" or ((.repo // "") | ascii_downcase) == ($r | ascii_downcase))))')"
     # --state reads the newest deploy; --sort age: the newest deploy first, never deployed last. --limit cuts last.
