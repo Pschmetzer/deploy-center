@@ -1326,7 +1326,8 @@ changed_json() {
     rc=1; echo "Error: state unknown, left out:" >&2; echo "$unknown" | sed 's/^/  /' >&2
   fi
   all="$(echo "$all" | jq 'map(select(.changed))')"; ! declare -F star_first >/dev/null || all="$(starred="$starred" star_first <<<"$all")"; echo "$all"   # lib/x-star.sh (--starred)
-  ! declare -F waiting_remember >/dev/null || waiting_remember <<<"$all"
+  # A part of the list (one project, one platform) is not remembered as "what waits".
+  [ -n "${DEPLOYS_ONLY:-}${DEPLOYS_ONLY_PLATFORM:-}" ] || ! declare -F waiting_remember >/dev/null || waiting_remember <<<"$all"
   return "$rc"
 }
 
@@ -2999,6 +3000,8 @@ case "${1:-} ${2:-}" in
       esac; shift
     done
     [ "$forced" = 0 ] || die "--force is for starting a deploy; changed only looks"
+    # One project of one platform (--one with --platform, the MCP server's question before a deploy): no other host is read.
+    [ -z "$only" ] || [ -z "${DEPLOYS_ONLY:-}" ] || export DEPLOYS_ONLY_PLATFORM="$only"
     rc=0; list="$(changed_json)" || rc=$?
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
     [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"; list="$(changed_filter "$minage" "$csort" <<<"$list")"   # lib/insights.sh

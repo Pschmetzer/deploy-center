@@ -4045,7 +4045,8 @@ async function notRunning(platform, name) {
 // that could not be read in full (then the human decides without the count). `changed` leaves out ignored and
 // snoozed projects, new commits and all: one it does not list is read by itself (hidden: true when it waits).
 async function waitingOf(name, platform) {
-  const r = await runDeploys(["changed", "--json"]);
+  // Only this project is read at the git host, and only its platform (an older CLI reads all, with the same answer).
+  const r = await runDeploys(["changed", "--json", "--platform", platform, "--one", name]);
   let list;
   try {
     list = JSON.parse(r.stdout);

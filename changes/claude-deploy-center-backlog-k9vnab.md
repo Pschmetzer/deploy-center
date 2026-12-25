@@ -1,0 +1,1 @@
+- MCP server: before a deploy it reads only the project in question, not every project of every host.
