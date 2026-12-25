@@ -2510,7 +2510,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (im Schlüssel-Test für das gewählte Team) Team-Rolle je Vercel-Team anzeigen (OWNER/MEMBER/VIEWER aus `/v2/teams/<id>`). (`ClientVercel.swift`)
 - Render-Rolle je Workspace (Admin/Developer/Viewer aus Owner-Mitgliedern, wenn lesbar). (`ClientRender.swift`)
 - [x] (schon gelöst: `mayPush` in `ClientGitHub.swift`/`ApprovalFetch.swift`; andere PR-Aktionen hat die App nicht) GitHub-Repo-Rechte (`permissions.push`) lesen, für PR-Aktionen. (`ClientGitHub.swift`)
-- Konten-Übersicht „Wer bin ich wo“ (Login, Team, Rolle je Anbieter) als Seite. (`AccountsView`)
+- [x] Konten-Übersicht „Wer bin ich wo“ (Login, Team, Rolle je Anbieter) als Seite. (`AccountsView`) (Status: PR; `WhoAmIView` in den Einstellungen; eine Rolle nennt nur Vercel) [dc-task:0041124210]
 - Warnung, wenn ein persönliches Token für ein Firmenteam genutzt wird (Token-Besitzer ≠ Team-Mitglied mit SSO). (`KeyHealth.swift`)
 - [x] (im Schlüssel-Test für das gewählte Team) Hobby-Konto erkannt (Vercel `plan`), Hinweis, dass Teamfunktionen fehlen. (`ClientVercel.swift`)
 - Abruf-Reihenfolge: aktives Konto zuerst, andere danach. (`PhoneStore.swift`)

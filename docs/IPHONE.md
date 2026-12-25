@@ -213,6 +213,9 @@ The app reads one key per host. A Vercel key reads the team set next to it (or t
 hands over its team, and a Mac that reads several teams can hand over the list. A project is told apart by the host's
 own id (`Vercel/prj_…`), so two projects called `shop` in two teams never share a pin, a mute or a note.
 
+**Settings › Who am I where** shows for each host who the key belongs to, the team or workspaces and, for Vercel, the
+role in the team, with the role of this iPhone, to share with an admin. It only reads and never shows a key.
+
 Several accounts per host (a label such as "Client North", a colour, pause, remove) are prepared in the app's logic and
 come to the settings in a later version. What is already fixed for them:
 

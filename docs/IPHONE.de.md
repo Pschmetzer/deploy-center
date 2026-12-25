@@ -227,6 +227,10 @@ Team des Schlüssels); der Mac gibt sein Team mit, und ein Mac, der mehrere Team
 Projekt wird an der ID des Anbieters erkannt (`Vercel/prj_…`), darum teilen sich zwei Projekte namens `shop` in zwei
 Teams nie eine Anheftung, eine Stummschaltung oder eine Notiz.
 
+**Einstellungen › Wer bin ich wo** zeigt je Anbieter, wem der Schlüssel gehört, Team oder Workspaces und bei Vercel die
+Rolle im Team, dazu die Rolle dieses iPhones, zum Teilen mit einem Admin. Die Seite liest nur und zeigt nie einen
+Schlüssel.
+
 Mehrere Konten je Anbieter (ein Etikett wie „Kunde Nord“, eine Farbe, pausieren, entfernen) sind in der Logik der App
 vorbereitet und kommen in einer späteren Version in die Einstellungen. Was dafür schon feststeht:
 
