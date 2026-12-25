@@ -137,3 +137,18 @@ team_groups() {
     | .groupsNeed = $g | .groupsHave = [$all[] | select(any(.value[]; IN($who[]))) | .key]
     | .groupsMissing = ([$all[] | .key] - .groupsHave)' <<< "$3"
 }
+
+# team_gate_any <platform> <name> <id> [<sha>]: the shared rules (observer, roles, window, approvals ...) for a production start
+# on a host whose provider does not ask team_gate itself (all but Vercel and Render). Prints the commit to build, or nothing for
+# the newest one; dies when the rules refuse it or the project cannot be read. A host that cannot build a given commit builds the
+# head of its branch, which is the commit that was checked.
+team_gate_any() {
+  local p="$1" name="$2" id="$3" sha="${4:-}" row got
+  case "$p" in vercel|render) printf '%s' "$sha"; return 0 ;; esac
+  row="$(DEPLOYS_ONLY="$name" DEPLOYS_ONLY_ID="$id" DEPLOYS_NO_GITHUB=1 "$SELF" "$p" json </dev/null | jq -c --arg n "$name" --arg id "$id" '[.[] | select(.id == $id or .name == $n)][0] // empty')" || row=""
+  [ -n "$row" ] || die "Could not read $name at $p, so its team rules are unknown. Nothing was started."
+  got="$(team_gate "$p" "$(jq -r --arg n "$name" '.name // $n' <<<"$row")" \
+    "$(jq -r '(.repo // "") | if test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$") then . else "" end' <<<"$row")" "$(jq -r '.ref // "main"' <<<"$row")" "$sha")" || exit 1
+  if [ -z "$sha" ] && [ -n "$got" ] && ! meta_flag "$p" sha; then got=""; fi
+  printf '%s' "$got"
+}
