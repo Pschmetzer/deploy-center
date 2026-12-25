@@ -2,6 +2,7 @@
 # lib/x-cost-per-pr.sh — `deploys cost-per-pr`: what the builds behind each pull request cost.
 #
 #   deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]
+#   deploys cost-per-pr --pr <n> [--days 30] [--project <p>] [--by-author] [--json]   one pull request, build by build
 #
 # A start that names its pull requests in the journal (`deploys shipped`) is followed by its result line with the
 # build seconds; those seconds (failed builds too: they cost the same) are split evenly over the pull requests it
@@ -12,11 +13,12 @@
 # DEPLOYS_AGENT_AUTHORS, DEPLOYS_AGENT_LABELS and DEPLOYS_AGENT_BRANCHES (the rules of integrations/digest/classify.sh,
 # compared by tests/x/cost-per-pr.sh). A pull request GitHub does not show counts as unknown. Reads only. Sourced by deploys; uses journal_file, sv_rates_by_host, die_usage, json,
 # load_savings, DEPLOYS_NOW (tests).
-# x-command: cost-per-pr | build minutes and cost behind each pull request, the dearest first, from the journal | deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]
+# x-command: cost-per-pr | build minutes and cost behind each pull request, the dearest first, from the journal | deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--pr <n>] [--by-author] [--json]
 
-# cpp_from <now> <days> <project> <rates JSON {"vercel": usd/min}> <top>: stdin is the journal. Pure.
+# cpp_from <now> <days> <project> <rates JSON {"vercel": usd/min}> <top> [<pr number>]: stdin is the journal. With a
+# number only the pull requests of that number, each with its builds (oldest first). Pure.
 cpp_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson rate "$4" --argjson top "$5" '
+  jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson rate "$4" --argjson top "$5" --argjson pr "${6:-0}" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def r2: . * 100 | round / 100;
     def ended: .result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled" or .result == "preview";
@@ -27,15 +29,18 @@ cpp_from() {
     # each build that ended with seconds, and the start before it (same project) with its pull requests
     | [$in[] | select(ended and (.seconds | type) == "number" and .seconds > 0) | . as $e
         | ($all | map(select(.name == $e.name and .t <= $e.t and .t >= $e.t - 6 * 3600 and (.detail // "" | tostring | test("^Started")))) | last) as $s
-        | {name: $e.name, platform: ($e.platform // "" | ascii_downcase), seconds: $e.seconds, failed: ($e.result == "failed"),
+        | {name: $e.name, at: $e.at, platform: ($e.platform // "" | ascii_downcase), seconds: $e.seconds, failed: ($e.result == "failed"),
            repo: ($s.repo // null), prs: (($s.prs // []) | map({n, title: (.title // "")}))}] as $builds
     | [$builds[] | . as $b | ($rate[$b.platform] // null) as $r
         | ($b.prs | length) as $k | select($k > 0 and $b.repo != null)
-        | $b.prs[] | {key: "\($b.repo)#\(.n)", repo: $b.repo, n, title, minutes: ($b.seconds / 60 / $k),
+        | $b.prs[] | select($pr == 0 or .n == $pr)
+        | {key: "\($b.repo)#\(.n)", repo: $b.repo, n, title, minutes: ($b.seconds / 60 / $k), at: $b.at, seconds: $b.seconds, sharedBy: $k,
                       usd: (if $r == null then null else ($b.seconds / 60 / $k * $r) end), failed: $b.failed, project: $b.name}] as $parts
     | ($parts | group_by(.key) | map({repo: .[0].repo, number: .[0].n, title: (map(.title) | map(select(. != "")) | .[0] // ""),
         builds: length, failedBuilds: (map(select(.failed)) | length), projects: (map(.project) | unique),
-        minutes: (map(.minutes) | add | r2), usd: (if any(.usd == null) then null else (map(.usd) | add | r2) end)})
+        minutes: (map(.minutes) | add | r2), usd: (if any(.usd == null) then null else (map(.usd) | add | r2) end)}
+        + (if $pr == 0 then {} else {detail: map({at, project, seconds, sharedBy, failed, minutes: (.minutes | r2),
+            usd: (if .usd == null then null else (.usd | r2) end)})} end))
         # a price for only some platforms would put every priced one on top: then by minutes
         | if any(.[]; .usd == null) then sort_by(-.minutes) else sort_by([-.usd, -.minutes]) end) as $prs
     | [$builds[] | select((.prs | length) == 0 or .repo == null)] as $loose
@@ -100,8 +105,25 @@ cpp_by_author() {
            usd: (if any(.usd == null) then null else (map(.usd) | add | r2) end)}])' <<<"$1"
 }
 
+# cpp_print_pr <report of one number>: each pull request of that number with its builds.
+cpp_print_pr() {
+  jq -r 'def money: if . == null then "" else " · $\(. * 100 | round / 100)" end;
+    def s($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
+    (if .days == 1 then "last day" else "last \(.days) days" end) as $span
+    | .list[] | "\(.repo)#\(.number)  \(.title)",
+      "  \(s(.builds; "build")), \(.failedBuilds) failed, \(.minutes) min\(.usd | money) (\($span))\(if .author then ", author: \(.author)" else "" end)",
+      (.detail[] | "  \(.at | .[0:16] | sub("T"; " ")) UTC  \(.project)  \(.seconds / 60 * 100 | round / 100) min build"
+        + (if .sharedBy > 1 then ", shared by \(.sharedBy) pull requests: \(.minutes) min" else "" end) + (.usd | money)
+        + (if .failed then "  failed" else "" end))' <<<"$1"
+}
+
 cpp_print() {
   local w="$1" n; n="$(jq .pullRequests <<<"$w")"
+  if [ -n "${2:-}" ]; then
+    if [ "$n" = 0 ]; then jq -r --arg n "$2" '"No build in \(if .days == 1 then "the last day" else "the last \(.days) days" end) names pull request #\($n)."' <<<"$w"
+    else cpp_print_pr "$w"; fi
+    return 0
+  fi
   if [ "$n" = 0 ]; then
     echo "No build in $(jq -r 'if .days == 1 then "the last day" else "the last \(.days) days" end' <<<"$w") names a pull request (deploy and deploy-changed write them into the journal)."
     return 0
@@ -118,12 +140,13 @@ cpp_print() {
 }
 
 x_cost_per_pr_main() {
-  local days=30 p="" top=10 by=0 jf now rates="{}" w usage="Usage: deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]"
+  local days=30 p="" top=10 pr="" by=0 jf now rates="{}" w usage="Usage: deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--pr <n>] [--by-author] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] || die_usage "--days takes a number of days (1 or more)"; shift ;;
       --project|-p) p="${2:-}"; [ -n "$p" ] || die_usage "--project takes a project name"; shift ;;
       --top) top="${2:-}"; [[ "$top" =~ ^[0-9]+$ ]] || die_usage "--top takes a number (0: all)"; shift ;;
+      --pr) pr="${2:-}"; pr="${pr#\#}"; [[ "$pr" =~ ^[1-9][0-9]{0,8}$ ]] || die_usage "--pr takes a pull request number"; shift ;;
       --by-author) by=1 ;;
       -h|--help) echo "$usage"; return 0 ;;
       *) die_usage "Unknown option $1. $usage" ;;
@@ -133,8 +156,9 @@ x_cost_per_pr_main() {
   declare -F sv_rates_by_host >/dev/null || ! declare -F load_savings >/dev/null || load_savings 2>/dev/null   # lib/savings.sh, loaded on demand
   ! declare -F sv_rates_by_host >/dev/null || rates="$(sv_rates_by_host)"
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
+  [ -z "$pr" ] || top=0
   jf="$(journal_all_file)"
-  w="$( { [ ! -s "$jf" ] || cat "$jf"; } | cpp_from "$now" "$days" "$p" "$rates" "$([ "$by" = 1 ] && echo 0 || echo "$top")")" || w=""
+  w="$( { [ ! -s "$jf" ] || cat "$jf"; } | cpp_from "$now" "$days" "$p" "$rates" "$([ "$by" = 1 ] && echo 0 || echo "$top")" "${pr:-0}")" || w=""
   [ -n "$w" ] || die "Could not read the journal $jf."
   if [ "$by" = 1 ]; then
     command -v gh >/dev/null 2>&1 || die "--by-author asks GitHub who wrote each pull request: gh is missing (brew install gh)."
@@ -142,5 +166,5 @@ x_cost_per_pr_main() {
     [ -n "$w" ] || die "Could not sum up the authors."
   fi
   if [ "${json:-0}" = 1 ]; then echo "$w"; return 0; fi
-  cpp_print "$w"
+  cpp_print "$w" "$pr"
 }

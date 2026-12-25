@@ -1,0 +1,5 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+export CC_API_TOKEN=cc_fixture
+CONTRACT_ID=app_alpha CONTRACT_NAME=alpha CONTRACT_DEPLOY=deployment_alpha-4
+# A running deployment turns into a finished one for the `deploys watch` check.
+CONTRACT_DONE='s/"state": *"WIP"/"state": "OK"/g'

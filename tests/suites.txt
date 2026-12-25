@@ -10,6 +10,7 @@ tests/script-tests.sh slow tag:cli
 tests/savings-tests.sh tag:cli
 tests/source-retry-tests.sh tag:cli
 tests/cli12-unit.sh tag:cli
+tests/render-blueprints-tests.sh tag:cli
 tests/render-workspaces-tests.sh tag:cli
 tests/team-tests.sh slow tag:cli
 tests/policy-rules-tests.sh tag:cli
@@ -196,6 +197,9 @@ tests/x-dns-watch-tests.sh tag:cli
 tests/x-idea-dice-tests.sh tag:cli
 tests/x-launch-check-tests.sh tag:cli
 tests/x-move-cost-tests.sh tag:cli
+tests/x-branch-cost-tests.sh tag:cli
+tests/x-ignore-step-tests.sh tag:cli
+tests/x-render-usage-tests.sh tag:cli
 tests/x-mute-error-tests.sh tag:cli
 tests/x-rate-check-tests.sh tag:cli
 tests/x-release-name-tests.sh tag:cli

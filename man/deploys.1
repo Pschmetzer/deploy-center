@@ -94,7 +94,7 @@ No key is ever printed.
   deploys verify <p> [\-\-path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
     [\-\-rollback\-after 10] [\-\-no\-rollback] [\-\-watch\-timeout 30m]   count down, then roll back (Ctrl\-C stops it)
     [\-\-expect 200|2xx] [\-\-follow]          only that status is healthy; redirects: up to 5 (the default)
-    [\-\-tries 3] [\-\-every 5] [\-\-need 1] [\-\-max\-time 20] [\-\-warmup 30s] [\-\-retry\-connrefused] [\-\-match <text>] [\-\-not\-contains <text>] [\-\-header 'Name: part'] [\-\-cert\-days n] [\-\-url <address>]
+    [\-\-tries 3] [\-\-every 5] [\-\-need 1] [\-\-max\-time 20] [\-\-warmup 30s] [\-\-retry\-connrefused] [\-\-match <text>] [\-\-not\-contains <text>] [\-\-header 'Name: part'] [\-\-cert\-days n] [\-\-url <address>] [\-\-blank\-check] [\-\-console] [\-\-accept\-page] [\-\-script <file>]
   deploys secrets <project>|\-\-stdin [\-\-json]  added lines that look like a key or token (exit 1: a gate for scripts)
   deploys risk <project> [\-\-json]           green/yellow/red for what waits: migrations, lockfiles, config, size
   deploys ci <owner/repo>|<project> [<ref>] [\-\-wait 30m] [\-\-exit\-code]  the CI verdict of a commit: green, pending, red, none
@@ -182,11 +182,14 @@ No key is ever printed.
   deploys vercel set\-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
   deploys render list                       services and their auto\-deploy setting
   deploys render workspaces [\-\-json]        the services grouped by the workspace that owns them
+  deploys render blueprints [\-\-json]        Blueprints and whether a push still syncs them (auto\-sync)
+  deploys render blueprint\-off <name> [\-\-dry\-run]   auto\-sync off for one Blueprint (on again: the dashboard)
   deploys render autodeploy\-off <s>|\-\-all
   deploys render autodeploy\-on <s>|\-\-all    auto\-deploy "On Commit" again
   deploys render deploy <service>           deploy the newest commit
   deploys render rollback <service>         back to the deploy that was live before
   deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
+  deploys render env\-groups [\-\-json]        environment groups and their services
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
   deploys github host [<host>|\-\-clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
@@ -202,7 +205,7 @@ No key is ever printed.
   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|\-\-remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow\-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks test <name> [\-\-project P \-\-sha S \-\-target T \-\-yes]  one hooks.d script with a sample environment (shows it; \-\-yes runs it)
-  deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
+  deploys hooks install|uninstall|status [<repo>|\-\-global]  the pre\-push check (integrations/hooks) in a repo, or new ones,
                                             after a pre\-push that is there already (core.hooksPath counts)
   deploys readonly [on|off]                 observer mode: commands that change something are refused
                                             (a guard against slips, not access control: docs/TEAM.md)
@@ -299,7 +302,10 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .nf
   amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on regions
   argocd       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on set\-url
+  azureswa     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
+  clevercloud  list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   cloudflare   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on account previews selftest
+  cloudrun     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url unpin
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   digitalocean list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
@@ -311,8 +317,10 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   koyeb        list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on lock previews unlock
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
+  platformsh   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
-  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key previews restart resume run\-cron suspend workspaces
+  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on blueprint\-off blueprints env\-groups forget\-key previews restart resume run\-cron suspend workspaces
+  scalingo     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
   workers      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
 .fi
@@ -574,6 +582,9 @@ seconds a glab call may take before it is asked again (default 60)
 .TP
 .B DEPLOYS_GITLAB_CURL
 1 uses curl for GitLab even when glab is installed
+.TP
+.B DEPLOYS_GITLAB_CACHE_SECS
+seconds GitLab comparisons and open\-MR lists are kept (default 300; 0 asks every time)
 .TP
 .B DEPLOYS_VERCEL_NO_KEYCHAIN
 any value: the Vercel token of the keychain is not put in the CLI's environment

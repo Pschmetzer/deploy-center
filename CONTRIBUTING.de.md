@@ -4,6 +4,8 @@
 
 Das ist die deutsche Fassung von [CONTRIBUTING.md](CONTRIBUTING.md). Maßgeblich ist der englische Text. Kleine, gezielte Pull Requests sind am leichtesten zu prüfen. Bei einer größeren Änderung zuerst ein Issue öffnen.
 
+Wer entscheidet, und was passiert, wenn der Maintainer ausfällt: [GOVERNANCE.de.md](GOVERNANCE.de.md).
+
 ## Regeln
 
 - Keine echten Projektnamen, Team-IDs, Domains oder Pfade in Commits, Issues oder Screenshots (das Repo ist öffentlich). Screenshots im **Demo-Modus** machen (Einstellungen → Allgemein → „Demo-Modus“): Er ersetzt Projekte, Repos und Domains durch Platzhalter.
@@ -45,6 +47,7 @@ Alle Suiten auf einmal, mit Zusammenfassung am Ende (kein Netz, keine echten Pro
 bash tests/all.sh            # CLI, Team, Installation, Release, App (auf macOS) und Integrationstests
 bash tests/all.sh --quick    # ohne App- und Integrationstests (kein Swift-Build, kein node)
 bash tests/all.sh --list     # die Suiten, eine je Zeile (die Liste ist tests/suites.txt)
+# Eine neue Suite braucht auch eine Zeile in tests/ok-baseline.txt (80 % ihrer `ok`-Zeilen); scripts/check-tests.py verlangt sie.
 bash tests/all.sh --only team   # nur die Suiten, deren Pfad „team“ enthält
 bash tests/all.sh --changed  # nur die Suiten, deren Quellen sich gegen origin/main geändert haben (tests/suites-map.txt)
 ```

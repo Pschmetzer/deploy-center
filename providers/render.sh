@@ -61,6 +61,10 @@ par_fn render_wait
 
 # shellcheck source=../lib/http.sh
 declare -F http_soft >/dev/null || { _re_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_re_h" ] || . "$_re_h"; unset _re_h; }
+# `render blueprints` and `blueprint-off`.
+_re_b="${BASH_SOURCE[0]%/*}/../lib/render-blueprints.sh"
+# shellcheck source=../lib/render-blueprints.sh
+[ ! -f "$_re_b" ] || . "$_re_b"; unset _re_b
 # The key goes to curl on stdin so it never shows in the process list.
 render_call() {
   local method="$1" path="$2" key
@@ -816,3 +820,7 @@ render_cli_restart() { render_svc_action restart "/services/@ID@/restart" "$@"; 
 render_cli_resume() { render_svc_action resume "/services/@ID@/resume" "$@"; }
 render_cli_suspend() { render_svc_action suspend "/services/@ID@/suspend" "$@"; }
 render_cli_run_cron() { render_svc_action run-cron "/cron-jobs/@ID@/runs" "$@"; }
+
+# Environment groups (its own file: the line ceiling).
+# shellcheck source=../lib/render-envgroups.sh
+. "${BASH_SOURCE[0]%/*}/../lib/render-envgroups.sh"

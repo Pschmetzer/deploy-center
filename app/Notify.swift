@@ -272,6 +272,15 @@ enum Notify {
             if !ids.isEmpty { center.removeDeliveredNotifications(withIdentifiers: ids) }
         }
     }
+    /// Session notes whose session no longer waits or hangs: gone from the Notification Center, also those of an
+    /// earlier run of the app. `current`: the ids that still hold (SessionControlText.noteIds).
+    static func clearAnsweredSessionNotes(keeping current: Set<String>) {
+        guard available else { return }
+        UNUserNotificationCenter.current().getDeliveredNotifications { list in
+            let ids = SessionControlText.staleNoteIds(list.map(\.request.identifier), current: current)
+            if !ids.isEmpty { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids) }
+        }
+    }
     /// Whether `hour` (0–23) is inside quiet hours from `from` to `to` (both 0: off). 22 to 7 runs over midnight.
     nonisolated static func quiet(hour: Int, from: Int, to: Int) -> Bool {
         guard from != to else { return false }
