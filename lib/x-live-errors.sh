@@ -154,7 +154,7 @@ le_run() {
 
 # le_fix_run: per repo one bug scan with its open issues, one after the other. The scan opens a PR; it never merges or deploys.
 le_fix_run() {
-  local repo br items ids file sid st
+  local repo br items ids file sid st advice
   mkdir -p "$CONFIG_DIR/locks" "$SCAN_DIR/checks"
   job_lock "$CONFIG_DIR/locks/live-errors-fix" || { echo "live-errors: a fix run is in progress already."; return 0; }
   trap_add 'job_unlock "$CONFIG_DIR/locks/live-errors-fix"'
@@ -166,7 +166,9 @@ le_fix_run() {
     jq -c --arg r "$repo" '{repo:$r, live:map({title:(if .source != "browser" or .engine then .title else "(its text is withheld: anyone can send one)" end), source, project, where, stack, count, last})}' <<<"$items" > "$SCAN_DIR/checks/$file.json"
     if sid="$(ng_scan "$repo" "$br" "$file")"; then
       st="$(sc_state | jq -c --arg i "$sid" '[.runs[] | select(.id == $i) | {status, prUrl:(.prUrl // null)}][0] // {status:"failed", prUrl:null}')"
-      le_edit --argjson ids "$ids" --argjson s "$st" --argjson now "$(date +%s)" '.issues |= map(if .id as $i | $ids | index($i) then . + {tries:((.tries // 0) + 1), fixAt:$now, fixStatus:$s.status, prUrl:$s.prUrl} else . end)'
+      # Nothing to fix in the code: what a person has to do is in the report, and goes on their list (deploys todo).
+      advice=""; [ "$(jq -r .status <<<"$st")" != clean ] || advice="$(sed -n '/^## Not changed/,/^## /p' "$SCAN_DIR/logs/$sid.md" 2>/dev/null | grep -v '^## ' | af_mask | cut -c1-600 | head -n 12)" || advice=""
+      le_edit --arg adv "$advice" --argjson ids "$ids" --argjson s "$st" --argjson now "$(date +%s)" '.issues |= map(if .id as $i | $ids | index($i) then . + {tries:((.tries // 0) + 1), fixAt:$now, fixStatus:$s.status, prUrl:$s.prUrl, advice:(if $adv == "" then null else $adv end)} else . end)'
       echo "live-errors: $repo: $(jq length <<<"$items") issue(s) to Claude: $(jq -r '.status + (if .prUrl then " " + .prUrl else "" end)' <<<"$st")"
     else echo "live-errors: $repo: no scan: $sid"; fi   # an open scan PR, for example: next hour again
   done < <(le_state | jq -r --argjson max "$LE_FIX_TRIES" --argjson ps "$(le_projects || echo '[]')" "$LE_JQ$LE_ELIGIBLE"' | map(.project as $k | {repo, ref:([$ps[] | select(.key == $k) | .ref][0] // "")}) | unique_by(.repo)[] | [.repo, .ref] | @tsv')

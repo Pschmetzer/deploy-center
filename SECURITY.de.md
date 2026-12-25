@@ -27,7 +27,7 @@ Updates tragen zwei Signaturen: die Developer ID, die Apple ausstellt, und einen
 
 - **Das Developer-ID-Zertifikat wird ersetzt** (abgelaufen, oder sein Schlüssel ist verloren): Das nächste Release ist mit einem neuen Zertifikat desselben Apple-Teams signiert. Die App aktualisiert wie gewohnt, und die Prüfungen in [integrations/VERIFY.md](integrations/VERIFY.md) zeigen dieselbe Team-ID.
 - **Ein Zertifikat wird widerrufen**, weil sein Schlüssel in fremden Händen sein könnte: macOS öffnet damit signierte Apps nicht mehr. Ein neues Release und ein Hinweis im Security-Tab dieses Repos sagen, welche Versionen betroffen sind und wie du die App von Hand ersetzt (von der Release-Seite laden, prüfen, über die alte legen). Deine Einstellungen bleiben.
-- **Der Schlüssel des Updaters geht verloren oder wechselt**: Ein mit dem alten Schlüssel signiertes Release bringt den neuen mit. Ist der alte weg, kommen keine Updates mehr, und die App muss einmal von Hand ersetzt werden; die Release-Notes sagen das.
+- **Der Schlüssel des Updaters geht verloren oder wechselt**: Es kommen keine Updates mehr, und die App muss einmal von Hand ersetzt werden; die Release-Notes sagen das. (Solange es den alten Schlüssel noch gibt, könnte ein Update den neuen mitbringen, aber das Release-Skript veröffentlicht so ein Release noch nicht.)
 
 Lehnt die App ein Update ab, umgehe das nicht: Vergleiche den Download mit VERIFY.md und melde es wie oben. Die Schritte für Maintainer stehen in [docs/RELEASING.md](docs/RELEASING.md).
 
