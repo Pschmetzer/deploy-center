@@ -1759,7 +1759,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: App Runner nimmt seit dem 30.04.2026 keine neuen Kunden mehr an und bekommt keine neuen Funktionen (AWS, Maintenance Mode)] AWS App Runner (Auto-Deployment je Dienst `AutoDeploymentsEnabled`, `start-deployment`, `list-operations`): derselbe aws-CLI-Weg wie providers/amplify.sh … [dc-task:1495572307]
 - [x] Argo CD / Flux (Kubernetes-GitOps): `argocd app list/get/sync`, `automated`-Sync-Policy ist der Auto-Deploy-Schalter (`syncPolicy.automated` entfernen), `rollback` auf … (Status: PR, [dc-task:1719997589]; Argo CD gebaut, Flux nicht: keine Server-API, keine Deploy-Historie)
 - [x] Vercel über die REST-API mit `VERCEL_TOKEN` statt der `vercel`-CLI: providers/vercel.sh braucht Node und startet je Aufruf einen Node-Prozess (1 s, deploys Kommentar) … (Status: PR, [dc-task:2319041105]; REST gab es schon als Opt-in, jetzt auch ohne CLI/Node und für die Kosten)
-- providers/amplify.sh: Nur eine Region (`AWS_REGION`).
+- [x] providers/amplify.sh: Nur eine Region (`AWS_REGION`). (Status: PR, [dc-task:3355824439])
 - `schedule` auf Linux: Ohne launchd druckt `job_on` nur eine Cron-Zeile (deploys) und installiert nichts; ein `systemd --user`-Timer (`deploys-daily.timer` …
 - `ignore` ohne Grund und ohne Ablauf (deploys): `ignore <p> --for 7d "Grund"`/`--until 2026-12-24` und `ignore --list` mit Datum, Grund, Rest; heute bleibt ein Projekt … [Rest offen: ohne Grund und ohne Ablauf (deploys]
 - `deploys deploy` mit Verzögerung: `--at 18:00`/`--in 2h` und `--wait-for-window` (nur `deploy-changed` hat es, deploys). [Rest offen]

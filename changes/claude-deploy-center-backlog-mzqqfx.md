@@ -4,3 +4,4 @@
 - New host, off until enabled: Cloudflare Workers (Workers Builds): list, push builds off and on, deploy a branch or commit, cancel, build logs and history.
 - Argo CD: a new opt-in host. See your applications, turn auto-sync off, and sync, roll back or stop a sync by hand.
 - Vercel: with a token, Deploy Center works without the `vercel` CLI and Node (lists, deploys, rollback, costs, doctor). Traffic, comments, cache purge and budgets still need the CLI.
+- Amplify: apps in several AWS regions, with `deploys amplify regions eu-central-1,us-east-1` or `DEPLOYS_AMPLIFY_REGIONS`.

@@ -288,7 +288,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .fi
 .SH PROVIDER COMMANDS
 .nf
-  amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
+  amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on regions
   argocd       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on set\-url
   cloudflare   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on account previews selftest
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url unpin
@@ -712,6 +712,9 @@ the Vercel team id, if the token sees several teams
 .TP
 .B DEPLOYS_AMPLIFY_PROFILE
 the aws CLI profile for Amplify
+.TP
+.B DEPLOYS_AMPLIFY_REGIONS
+AWS regions to look in for Amplify apps, like eu\-central\-1,us\-east\-1 (else deploys amplify regions, else the one region of AWS_REGION or the profile)
 .TP
 .B DEPLOYS_CLOUDFLARE_TOGGLE
 1: Cloudflare deploys switch push\-builds on for the start (providers/cloudflare.md)

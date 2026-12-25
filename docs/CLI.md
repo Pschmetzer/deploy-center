@@ -1095,6 +1095,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_VERCEL_REST` | `1` sends Vercel calls straight to `api.vercel.com` with the token (keychain or `VERCEL_TOKEN`) instead of through the `vercel` CLI: no Node start per call. Needs `curl` and a token; without them the CLI is used. Without the `vercel` CLI this is what happens anyway (no Node needed for lists, deploys, rollback, logs and costs); `0` turns it off |
 | `DEPLOYS_VERCEL_TEAM` | the Vercel team id, if the token sees several teams |
 | `DEPLOYS_AMPLIFY_PROFILE` | the aws CLI profile for Amplify |
+| `DEPLOYS_AMPLIFY_REGIONS` | AWS regions to look in for Amplify apps, like `eu-central-1,us-east-1` (else `deploys amplify regions`, else the one region of `AWS_REGION` or the profile) |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare deploys switch push-builds on for the start ([providers/cloudflare.md](providers/cloudflare.md)) |
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: the Coolify token may go to a plain `http://` instance that is not this machine |
 | `DEPLOYS_ALLOW_HTTP` | `1`: API calls may use a plain `http://` address that is not this machine (they are `https` only otherwise; a typo in an API address must not send a key unencrypted) |

@@ -1057,6 +1057,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_VERCEL_REST` | `1` schickt Vercel-Aufrufe mit dem Token (Schlüsselbund oder `VERCEL_TOKEN`) direkt an `api.vercel.com` statt über die `vercel`-CLI: kein Node-Start je Aufruf. Braucht `curl` und ein Token; ohne sie wird die CLI benutzt. Ohne die `vercel`-CLI passiert das von selbst (kein Node nötig für Listen, Deploys, Rollback, Logs und Kosten); `0` schaltet es ab |
 | `DEPLOYS_VERCEL_TEAM` | die Vercel-Team-Id, wenn das Token mehrere Teams sieht |
 | `DEPLOYS_AMPLIFY_PROFILE` | das Profil der aws-CLI für Amplify |
+| `DEPLOYS_AMPLIFY_REGIONS` | AWS-Regionen, in denen nach Amplify-Apps gesucht wird, etwa `eu-central-1,us-east-1` (sonst `deploys amplify regions`, sonst die eine Region aus `AWS_REGION` oder dem Profil) |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare-Deploys schalten Push-Builds für den Start ein ([providers/cloudflare.md](providers/cloudflare.md)) |
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: Das Coolify-Token darf an eine einfache `http://`-Instanz gehen, die nicht dieser Rechner ist |
 | `DEPLOYS_ALLOW_HTTP` | `1`: API-Aufrufe dürfen eine einfache `http://`-Adresse benutzen, die nicht dieser Rechner ist (sonst nur `https`; ein Tippfehler in einer API-Adresse darf keinen Schlüssel unverschlüsselt senden) |
