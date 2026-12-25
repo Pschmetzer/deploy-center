@@ -1,3 +1,4 @@
 - `deploys agents setup` shows the Claude Code setup of every repo side by side (CLAUDE.md, rules, hooks, skills, MCP servers, permissions) and marks blanket allows. Reads only, names and counts.
 - `deploys prs`: the cap per day (`perDay`) holds on busy days too; runs of the last 24 hours are no longer forgotten after 300 events.
 - Tab completion offers a name that two hosts share as `platform:name` too, and bash completes right after the colon.
+- `bash deploys` without the execute bit reads the platforms again.
