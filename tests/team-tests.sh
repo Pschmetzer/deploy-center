@@ -392,6 +392,24 @@ expect "team ask: not yet approved, says what counts" "$rc:$(echo "$out" | head 
 has "team ask: the PR to approve" "$out" "Approve: an approving review on PR #13"
 expect "team ask: nothing was deployed" "$(grep -c 'vercel POST' "$CALLS")" "0"
 expect "team ask: journaled as asked" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.sha[0:7])"')" "asked web dev-one bbbb222"
+# An asked reviewer who is away (deploys deputies) is named, with who stands in: a hint, the rules stay.
+(
+  lf="$tmp/away-fix"; cp -R "$FIX" "$lf"; FIX="$lf"; export FIX
+  echo '[{"number":13,"html_url":"https://github.com/acme/shop/pull/13","labels":[],"requested_reviewers":[{"login":"Dev-Two"},{"login":"dev-three"}]}]' \
+    > "$lf/api/repos_acme_shop_commits_bbbb222bbbb222bbbb222bbbb222bbbb222bbbb_pulls.json"
+  echo '{"deputies":{"dev-two":{"deputy":"kim","until":"2099-01-01"},"dev-three":{"deputy":"sam","until":"2000-01-01"}}}' > "$DEPLOYS_CONFIG/deputies.json"
+  line="Asked but away today (deploys deputies): Dev-Two until 2099-01-01, ask kim."
+  out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web 2>&1)"
+  has "away: team ask names the reviewer and the stand-in" "$out" "$line"
+  hasnt "away: an ended stand-in is not named" "$out" "dev-three"
+  expect "away: in team ask --json" "$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web --no-journal --json 2>/dev/null | jq -c .away)" '[{"user":"Dev-Two","deputy":"kim","until":"2099-01-01"}]'
+  out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web 2>&1)"; rc=$?
+  expect "away: the deploy stays refused" "$rc" "1"
+  has "away: the refusal names them too" "$out" "$line"
+  rm -f "$DEPLOYS_CONFIG/deputies.json"
+  hasnt "away: no entry, no line" "$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web 2>&1)" "away today"
+  exit "$fails"
+); fails=$?
 before="$(wc -l < "$DEPLOYS_CONFIG/team-journal.jsonl")"
 j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --no-journal --json 2>/dev/null)"
 expect "team ask --no-journal: the same answer, nothing journaled" "$(jq -c '[.ready, .need]' <<< "$j"):$(wc -l < "$DEPLOYS_CONFIG/team-journal.jsonl")" "[true,1]:$before"

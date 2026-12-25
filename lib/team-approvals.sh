@@ -49,11 +49,27 @@ team_labeled_issues() {
   done <<< "$names"
 }
 
+# team_away <approvals JSON of team_approvals>: the reviewers asked on the commit's pull requests who are away today by
+# `deploys deputies` (an entry under their GitHub login, any case) and have not approved: [{user, deputy, until}].
+# A hint only: it changes nothing about who may approve.
+team_away() {
+  declare -F deputies_load >/dev/null || . "${BASH_SOURCE[0]%/*}/x-deputies.sh"
+  jq -c --argjson d "$(deputies_load)" --arg t "$(deputies_today)" "$DEPUTIES_JQ"'
+    ([.have[]?.user | ascii_downcase]) as $done
+    | [.asked[]?] | unique_by(ascii_downcase) | map(. as $u | ($u | ascii_downcase) as $l
+      | select($done | index($l) | not)
+      | ([$d | to_entries[] | select((.key | ascii_downcase) == $l and (.value | dstate($t)) == "now")][0]) as $e
+      | select($e) | {user:$u, deputy:$e.value.deputy, until:($e.value.until // null)})' <<< "$1" 2>/dev/null || echo '[]'
+}
+
+# The line about them, for a JSON with .away; nothing when nobody is away.
+TEAM_AWAY_LINE='if ((.away // []) | length) > 0 then "  Asked but away today (deploys deputies): " + ([.away[] | "\(.user)\(if .until then " until \(.until)" else "" end), ask \(.deputy)"] | join("; ")) + "." else empty end'
+
 team_approvals() {
   local repo="$1" sha="$2" me="$3" stale="${4:-false}" why="${5:-false}" mo="${6:-false}" prs issues have='[]' n raw e short
   # GitHub not readable is not "no approvals": the answer says so ({error}), and team_gate stops.
   e="$(mktemp)"
-  if ! raw="$(gh api "repos/$repo/commits/$sha/pulls" 2>"$e")" || ! prs="$(jq -c '[.[] | {number, url:.html_url, head:(.head.sha // null), labels:[.labels[]?.name]}]' <<< "$raw" 2>/dev/null)"; then
+  if ! raw="$(gh api "repos/$repo/commits/$sha/pulls" 2>"$e")" || ! prs="$(jq -c '[.[] | {number, url:.html_url, head:(.head.sha // null), labels:[.labels[]?.name], asked:[.requested_reviewers[]?.login]}]' <<< "$raw" 2>/dev/null)"; then
     team_unread "$e"; return 0
   fi
   [ -n "$prs" ] || prs='[]'
@@ -128,7 +144,7 @@ team_approvals() {
   # Without approvalComment a missing reason changes nothing; with it, a person counts once any approval of theirs has one.
   jq -n -c --argjson have "$kept" --argjson prs "$prs" --argjson blocked "$kblocked" --argjson why "$why" '
     (if $why then [$have[] | select(.nr | not)] else [$have[] | del(.nr)] end | unique_by(.user | ascii_downcase)) as $ok
-    | {have:$ok, prs:[$prs[] | {number, url}], blocked:($blocked | unique_by(.user | ascii_downcase))}
+    | {have:$ok, prs:[$prs[] | {number, url}], blocked:($blocked | unique_by(.user | ascii_downcase)), asked:[$prs[].asked[]?]}
     + (if $why then {unexplained:([$have[] | select(.nr) | del(.nr) | select((.user | ascii_downcase) as $u | [$ok[].user | ascii_downcase] | index($u) | not)]
          | unique_by(.user | ascii_downcase))} else {} end)'
 }

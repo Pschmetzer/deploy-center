@@ -469,6 +469,11 @@ names who asked for changes (`changesRequested` in the JSON), and the commit is 
 app may deploy it to production (`allowDeploy`, `hours` and where they come from, from `iphone`), and the text names it when
 the phone is limited.
 
+**An approver on holiday.** When a reviewer asked on the pull request has a stand-in for today
+(`deploys deputies set <their GitHub login> <deputy> --until <date>`) and has not approved, `deploys team ask` and the
+refusal of a deploy say so and name whom to ask instead (`away` in the JSON). The file is this Mac's own, so it knows
+what you told it. It is a hint: who may approve stays the same.
+
 `integrations/notify/notify.sh --ask shop-web` posts it to the team chat (Slack, Teams, Discord, Telegram, ntfy or
 e-mail) with the pull request as the button. Whoever opens it approves there with a review, as GitHub knows them;
 the next `deploys deploy shop-web` counts it (within `approvalsValidHours`, if set). Without a pull request the

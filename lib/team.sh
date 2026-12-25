@@ -655,6 +655,7 @@ team_ask() {
   # requireCodeOwner first: the groups count only the approvals that still count.
   [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
   a="$(team_groups "$eff" "$p" "$a")" || exit 1
+  local away; away="$(team_away "$a")"
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
   local blk=false
   [ "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value // false' <<< "$eff")" = true ] && blk=true
@@ -665,7 +666,7 @@ team_ask() {
      + (if .validHours then {validHours, expired} else {} end) + (if .groupsNeed then {groups:{need:.groupsNeed, have:.groupsHave, missing:.groupsMissing}} else {} end)
      + (if .unexplained then {approvalComment:true, unexplained} else {} end)
      + (if $blk then {blockOnChangesRequested:true, changesRequested:$cr} else {} end)' <<< "$a")"
-  local journal_a; journal_a="$a"; a="$(jq -c --argjson ph "$phone" '. + {phone:$ph}' <<< "$a")"
+  local journal_a; journal_a="$a"; a="$(jq -c --argjson ph "$phone" --argjson aw "$away" '. + {phone:$ph} + (if $aw != [] and (.ready | not) then {away:$aw} else {} end)' <<< "$a")"
   [ "$nj" = --no-journal ] || team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$journal_a")"
   if [ -n "$js" ]; then printf '%s\n' "$a"; return 0; fi
   jq -r '"\(.project) at \(.sha[0:7]) (\(.repo) \(.branch)): \(.have | length) of \(.need) approval(s)" + (if .ready then ", ready to deploy." else "." end),
@@ -679,6 +680,7 @@ team_ask() {
       (.prs[] | "  Approve: an approving review on PR #\(.number) \(.url)"),
       "  Or the label deploy-approved-by:<login> on \(if (.prs | length) > 0 then "that PR, or " else "" end)an open issue in \(.repo) that names \(.sha[0:12]), added by that person.",
       "  Your own reviews and labels do not count. To post this to the team chat: integrations/notify/notify.sh --ask \(.project)" end)' <<< "$a"
+  jq -r "$TEAM_AWAY_LINE" <<< "$a"
   team_phone_line "$phone"
 }
 
@@ -824,6 +826,7 @@ team_gate() {
       + (if (.groupsHave | length) > 0 then " (" + (.groupsHave | join(", ")) + ")" else "" end)
       + (if (.groupsHave | length) < .groupsNeed then ". Still open: " + (.groupsMissing | join(", ")) + "." else "." end) else empty end' <<< "$a"
     if [ "$n" -lt "$need" ] || [ "$gok" != true ]; then
+      jq -rn --argjson aw "$(team_away "$a")" "{away:\$aw} | $TEAM_AWAY_LINE"
       echo "  Any of these counts:"
       jq -r '.prs[] | "    - an approving review on PR #\(.number) (\(.url))"' <<< "$a"
       echo "    - the label deploy-approved-by:<their login> on $(jq -r 'if (.prs | length) > 0 then "that PR, or " else "" end' <<< "$a")an open issue in $repo that names ${sha:0:12}, added by that person"

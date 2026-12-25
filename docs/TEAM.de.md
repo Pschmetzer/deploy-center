@@ -479,6 +479,11 @@ geklärt ist; `integrations/notify/notify.sh --ask` schreibt diese Zeile mit in 
 iPhone-App es in Produktion deployen darf (`allowDeploy`, `hours` und woher sie kommen, aus `iphone`), und der Text nennt
 es, wenn das Handy eingeschränkt ist.
 
+**Ein Freigeber im Urlaub.** Hat ein am Pull Request angefragter Reviewer heute eine Vertretung
+(`deploys deputies set <dessen GitHub-Login> <vertretung> --until <datum>`) und noch nicht freigegeben, sagen das
+`deploys team ask` und die Ablehnung eines Deploys und nennen, wen man stattdessen fragt (`away` im JSON). Die Datei
+gehört diesem Mac und kennt nur, was du ihm gesagt hast. Es ist ein Hinweis: Wer freigeben darf, bleibt gleich.
+
 `integrations/notify/notify.sh --ask shop-web` schickt das in den Team-Chat (Slack, Teams, Discord, Telegram, ntfy
 oder E-Mail), mit dem Pull Request als Knopf. Wer ihn öffnet, gibt dort mit einem Review frei, wie GitHub ihn kennt;
 das nächste `deploys deploy shop-web` zählt es (innerhalb von `approvalsValidHours`, falls gesetzt). Ohne Pull
