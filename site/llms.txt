@@ -13,7 +13,7 @@
 - Requirements: macOS 15 or later (app, universal); the `deploys` CLI is bash and installs on macOS, Linux, WSL and CI (`curl -fsSL https://deploycenter.app/install.sh | sh`).
 - Privacy: no account, no telemetry, no server of its own. Your own logins and keys in the macOS keychain. Claude features are opt-in: Claude in the app uses your own Anthropic key; Autofix, bug scans, daily tasks and pull request conflict fixes use your Claude account and send masked text or code to Anthropic.
 - Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Dokploy, Google Cloud Build, Sevalla, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.
-- Plain text: every guide, blog post and comparison is also there as Markdown at its address plus `index.md`; all docs pages in one file: https://deploycenter.app/docs/llms-full.txt
+- Plain text: every guide, blog post and comparison is also there as Markdown at its address plus `index.md`; all docs pages in one file: https://deploycenter.app/docs/llms-full.txt. Version and what each host can do, as data: https://deploycenter.app/docs/facts.json
 - Topics (each has a guide below): disable Vercel auto-deploy, Render auto-deploy off, Vercel Ignored Build Step, Vercel build cost, Netlify stop builds, deploy hooks, Claude Code with Vercel, fix failed Vercel builds with AI.
 
 ## Product
@@ -52,6 +52,7 @@
 - [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.app/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/): The status bar says how many merged commits are not live yet. Deploy one project after a confirmation, read a failed build log and copy the error back to your agent.
 - [Deploy status and deploys by hand in Neovim](https://deploycenter.app/guides/deploy-status-and-deploys-in-neovim/): A Neovim plugin for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a statusline count and a deploy that asks.
 - [rofi, wofi and dmenu](https://deploycenter.app/docs/integrations/rofi/): Your projects in a Linux launcher menu: why it is not live, the site, the build log, and a deploy behind a second menu that starts on No.
+- [oh-my-zsh plugin](https://deploycenter.app/docs/integrations/oh-my-zsh/): Tab completion for deploys and three read-only aliases.
 - [Deploy status and deploys by hand in Emacs](https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/): An Emacs package for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a mode-line count and a deploy that asks.
 - [Deploy status in JetBrains IDEs and Zed](https://deploycenter.app/guides/deploy-status-in-jetbrains-ides-and-zed/): External Tools for IntelliJ IDEA, WebStorm, PyCharm and the other JetBrains IDEs, and tasks for Zed: status, why a project is not live, its build log, is HEAD live.
 - [Deploy status on Linux: Waybar, rofi and tmux](https://deploycenter.app/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/): The deploys CLI on Linux with a count in Waybar, Polybar or i3blocks, every project in rofi, wofi or dmenu, and the same count in tmux and your prompt.
@@ -220,6 +221,7 @@
 - [Deploy Center + Claude Code](https://deploycenter.app/claude-code/): Let the agent push, you decide what ships.
 - [Free tools](https://deploycenter.app/tools/): Calculator, ignore command generator, shut-off scripts and a demo, all in the browser.
 - [Ignore command generator](https://deploycenter.app/ignore-command-generator/): Writes a tested script for Vercel's ignoreCommand or Netlify's ignore: folders, branches, commit message, production only.
+- [Badge generator](https://deploycenter.app/badge-generator/): A README badge with what deploying on demand saved, as Markdown, HTML or an SVG file. Made in the browser.
 - [Demo](https://deploycenter.app/demo/): Push commits to made-up projects with auto-deploy on and off, and count the builds.
 - [Shutdown script generator](https://deploycenter.app/shutdown-script-generator/): Pick a host (Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify) and get a script that turns auto-deploy off and one that turns it back on. Made in the browser.
 - [Build cost calculator](https://deploycenter.app/vercel-build-cost-calculator/): What auto-deploy costs a month, and what deploying by hand would cost. A link can fill it in: ?p= projects, u= pushes per project per working day, c= cost per build in cents, d= deploys by hand per project per day, w= working days a month; dw=1 counts d per week, cur=eur shows the euro sign (nothing is converted).
@@ -261,6 +263,7 @@
 - [Roadmap](https://deploycenter.app/roadmap/): what is built, what is open and what is not planned.
 - [FAQ](https://deploycenter.app/docs/faq/)
 - [Claude in the app](https://deploycenter.app/docs/claude/): explain a failure, release notes, ship check, with your own key.
+- [Chat in the app](https://deploycenter.app/docs/chat/): The chat in the Deploy Center Mac app: model menu, work shared over your Claude accounts, cloud sessions without a sign-in; it cannot deploy.
 - [Safe deploys](https://deploycenter.app/docs/safe-deploy/)
 - [Bug scan and security check](https://deploycenter.app/docs/scan/): Claude Code looks for bugs and opens one fix PR; OSV-Scanner, gitleaks and Semgrep run locally.
 - [The iPhone app](https://deploycenter.app/docs/iphone/): connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri.
@@ -361,3 +364,4 @@
 - [Dev container feature](https://deploycenter.app/docs/integrations/devcontainer/): Installs the deploys CLI in a dev container or Codespace, checked against the release's checksums.
 - [Rules for coding agents](https://deploycenter.app/docs/integrations/agent-rules/): Rules to copy for Cursor and agents that read AGENTS.md: what to read with deploys, and to start nothing unasked.
 - [gh deploys](https://deploycenter.app/docs/integrations/gh-extension/): The deploys CLI as a GitHub CLI extension; every argument goes to deploys unchanged.
+- [Receiver: what waits, without a Mac](https://deploycenter.app/docs/integrations/worker/): A webhook receiver for GitHub pushes, as a Cloudflare Worker or with Node: lists the commits not live yet, starts nothing.

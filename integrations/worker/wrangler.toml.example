@@ -1,0 +1,8 @@
+# Copy to wrangler.toml and put in the id that `npx wrangler kv namespace create WAITING` prints.
+name = "deploys-waiting"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "WAITING"
+id = "<namespace id>"

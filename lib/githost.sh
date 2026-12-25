@@ -17,6 +17,34 @@
 # The GitLab host the token is for, without scheme or trailing slash.
 gitlab_host() { local h="${GITLAB_HOST:-gitlab.com}"; h="${h#*://}"; echo "${h%/}"; }
 
+# GitHub Enterprise Server: gh asks GH_HOST. The app starts without your shell, so `deploys github host`
+# keeps the name in $CONFIG_DIR/github-host; GH_HOST, when set, wins. GITHUB_WEB_HOST: that host for links.
+github_host_ok() { case "$1" in .*|*.|-*|*[!a-z0-9.-]*) return 1 ;; *.*) return 0 ;; esac; return 1; }
+if [ -z "${GH_HOST:-}" ] && [ -n "${CONFIG_DIR:-}" ] && [ -s "$CONFIG_DIR/github-host" ]; then
+  IFS= read -r _ghh < "$CONFIG_DIR/github-host" || true
+  ! github_host_ok "${_ghh:-}" || export GH_HOST="$_ghh"
+fi
+GITHUB_WEB_HOST="$(printf '%s' "${GH_HOST:-github.com}" | tr '[:upper:]' '[:lower:]')"
+github_host_ok "$GITHUB_WEB_HOST" || GITHUB_WEB_HOST=github.com
+export GITHUB_WEB_HOST
+
+# github host [<host>|--clear]: show, set or clear the GitHub Enterprise Server.
+github_host_cmd() {
+  { [ "${1:-}" = host ] && [ $# -le 2 ]; } || die "Usage: deploys github host [<host>|--clear]"
+  local h="${2:-}"
+  case "$h" in
+    "") echo "$GITHUB_WEB_HOST" ;;
+    --clear|github.com) rm -f "$CONFIG_DIR/github-host"; echo "GitHub host: github.com" ;;
+    *)
+      h="$(printf '%s' "${h#https://}" | tr '[:upper:]' '[:lower:]')"; h="${h%/}"
+      github_host_ok "$h" || die "Give the server's name only, such as github.example.com"
+      mkdir -p "$CONFIG_DIR"; printf '%s\n' "$h" > "$CONFIG_DIR/github-host"
+      echo "GitHub host: $h. Sign gh in there: gh auth login --hostname $h" ;;
+  esac
+}
+
+# The one GitHub: github.com, or the Enterprise Server in GH_HOST (gh's own variable; `deploys github host`).
+# A bare owner/name lives there.
 # "host path" of a repo URL or slug: https://, ssh:// and git@host:path forms, .git dropped.
 # A bare owner/name is GitHub. A port stays with the host (git.example.com:8443): the API is
 # asked there. Only an ssh:// port is dropped, since that is the SSH port, not the web one.
@@ -40,7 +68,7 @@ githost_split_v() {
       # tr only for a host with capitals (rare): bash 3.2 has no ${first,,}.
       case "$first" in *[A-Z]*) first="$(printf '%s' "$first" | tr '[:upper:]' '[:lower:]')" ;; esac
       GITHOST_HOST="$first"; GITHOST_PATH="${r#*/}" ;;
-    *) GITHOST_HOST="github.com"; GITHOST_PATH="$r" ;;
+    *) GITHOST_HOST="${GITHUB_WEB_HOST:-github.com}"; GITHOST_PATH="$r" ;;
   esac
 }
 
@@ -57,8 +85,10 @@ githost_of() {
   local host path h
   githost_split_v "${1:-}"; host="$GITHOST_HOST"; path="$GITHOST_PATH"
   [ -n "$path" ] && [ "$path" != "$host" ] || { echo unknown; return; }
+  h="${GITHUB_WEB_HOST:-github.com}"
   case "$host" in
-    github.com|www.github.com) echo github; return ;;
+    "$h") echo github; return ;;
+    www.github.com) [ "$h" != github.com ] || { echo github; return; } ;;
     gitlab.com|"$(gitlab_host)") echo gitlab; return ;;
   esac
   for h in ${DEPLOYS_GITLAB_HOSTS:-}; do [ "$host" = "$h" ] && { echo gitlab; return; }; done
@@ -68,7 +98,8 @@ githost_of() {
 # jq: a platform's repo URL to the `.repo` slug. GitHub stays owner/name, as before; any other
 # host keeps its name in front (gitlab.com/group/name).
 # shellcheck disable=SC2016,SC2089,SC2034
-GITHOST_SLUG_JQ='(sub("^https://github.com/";"") | sub("^https?://";"") | sub("\\.git$";"") | sub("/$";""))'
+_ghre="${GITHUB_WEB_HOST:-github.com}"
+GITHOST_SLUG_JQ='(sub("^https://'"${_ghre//./\\\\.}"'/";"") | sub("^https?://";"") | sub("\\.git$";"") | sub("/$";""))'
 # jq: the slug of a Vercel link: GitHub {org, repo}; GitLab {projectUrl} or {projectNamespace, projectName}.
 # Used by deploys (vercel json, vercel_off).
 # shellcheck disable=SC2016,SC2089,SC2034
@@ -489,7 +520,7 @@ export GITLAB_KEYCHAIN
 diff_link() {
   local sh rf
   sh="$(jq -r '.lastSha // empty' <<<"$2")"; rf="$(jq -r '.ref // empty' <<<"$2")"
-  [ -z "$sh" ] || [ -z "$rf" ] || [ "$(githost_of "$1")" != github ] || echo "In the browser: https://github.com/$1/compare/$sh...$rf"
+  [ -z "$sh" ] || [ -z "$rf" ] || [ "$(githost_of "$1")" != github ] || echo "In the browser: https://${GITHUB_WEB_HOST:-github.com}/$1/compare/$sh...$rf"
 }
 
 # project_repo_url <platform> <id> <name>: the web address of the repository a project deploys from (`open --repo`).
@@ -497,5 +528,5 @@ project_repo_url() {
   local r
   r="$(DEPLOYS_ONLY="$3" DEPLOYS_ONLY_ID="$2" "$SELF" "$1" json | jq -r --arg p "$3" --arg id "$2" '[.[] | select(.id == $id or .name == $p)][0].repo // empty')"
   [ -n "$r" ] || die "$3 has no known repo"
-  case "$(githost_of "$r")" in github) echo "https://github.com/$r" ;; *) echo "https://$r" ;; esac
+  case "$(githost_of "$r")" in github) echo "https://${GITHUB_WEB_HOST:-github.com}/$r" ;; *) echo "https://$r" ;; esac
 }

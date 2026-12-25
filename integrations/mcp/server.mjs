@@ -161,7 +161,7 @@ const FOR_CLI = new RegExp(
     "(?:HTTPS?|NO|ALL)_PROXY|(?:https?|no|all)_proxy|SSL_CERT_(?:FILE|DIR)|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|" +
     "DEPLOYS_[A-Z0-9_]+|VERCEL_[A-Z0-9_]+|RENDER_[A-Z0-9_]+|NETLIFY_[A-Z0-9_]+|CLOUDFLARE_[A-Z0-9_]+|CF_[A-Z0-9_]+|" +
     "COOLIFY_[A-Z0-9_]+|SEVALLA_[A-Z0-9_]+|CLOUDBUILD_[A-Z0-9_]+|DOKPLOY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN(?:_CMD)?|GITLAB_[A-Z0-9_]+|" +
-    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
+    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|ARGOCD_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
     "FIREBASE_[A-Z0-9_]+|GOOGLE_OAUTH_ACCESS_TOKEN(?:_CMD)?|GITHUB_PAGES_[A-Z0-9_]+|" +
     // Of git's own variables only the harmless ones: GIT_ASKPASS, GIT_SSH_COMMAND and GIT_EXEC_PATH run programs.
     "GIT_TERMINAL_PROMPT|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_CONFIG_NOSYSTEM)$",
@@ -495,8 +495,8 @@ function describeFailure(args, r, timeoutMs = TIMEOUT_MS) {
 const exitNote = (r) => `\n\n[exit ${r.code}${r.stderr.trim() ? `: ${trim(maskSecrets(r.stderr.trim()), { max: 2000 })}` : ""}]`;
 
 // Runs and returns the text. Output plus a non-zero exit is returned with a note, not as an error.
-// mask: secrets out first, then trimmed (a cut through a token would leave a fragment no rule knows).
-async function textOf(args, { keep = "head", timeoutMs = TIMEOUT_MS, mask = false, queue = true } = {}) {
+// Masked for every tool, also a new one that says nothing about it: secrets out first, then trimmed (a cut through a token would leave a fragment no rule knows).
+async function textOf(args, { keep = "head", timeoutMs = TIMEOUT_MS, mask = true, queue = true } = {}) {
   const r = await runDeploys(args, { timeoutMs, keep, queue });
   if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r, timeoutMs));
   // JSON is masked value by value (scrub): masking it as text would miss escaped quotes and break the JSON.
@@ -1182,7 +1182,7 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { title: "Check the live site", ...READ },
-    run: async (a) => textOf(["verify", checkProject(a.project), "--no-rollback", "--tries", "3", "--watch-timeout", "60s", ...(a.path ? ["--path", a.path] : [])], { mask: true, keep: "tail", timeoutMs: 180_000 }),
+    run: async (a) => textOf(["verify", checkProject(a.project), "--no-rollback", "--tries", "3", "--watch-timeout", "60s", ...(a.path ? ["--path", a.path] : [])], { keep: "tail", timeoutMs: 180_000 }),
   },
   {
     name: "deploys_review_queue",
@@ -1300,7 +1300,7 @@ const tools = [
       "Page views of one Vercel project since its live deploy and in the same length of time before it (deploys traffic, Vercel Web Analytics must be on). Look after a deploy to see whether visitors dropped. Read-only.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Views since the live deploy", ...READ },
-    run: async (a) => textOf(["traffic", vercelName(a.project)], { mask: true }),
+    run: async (a) => textOf(["traffic", vercelName(a.project)]),
   },
   {
     name: "deploys_comments",
@@ -1315,7 +1315,7 @@ const tools = [
         if (typeof a.branch !== "string" || !BRANCH_RE.test(a.branch)) throw new ToolError("branch must be a git branch name.");
         args.push("--branch", a.branch);
       }
-      return untrusted("preview comments", await textOf(args, { mask: true }));
+      return untrusted("preview comments", await textOf(args));
     },
   },
   {
@@ -1342,7 +1342,7 @@ const tools = [
       "Whether a Render web service is in maintenance mode (deploys maintenance <service>). Read-only: this tool cannot switch it.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Maintenance mode", ...READ },
-    run: async (a) => textOf(["maintenance", checkProject(a.project).replace(/^render:/, "")], { mask: true }),
+    run: async (a) => textOf(["maintenance", checkProject(a.project).replace(/^render:/, "")]),
   },
   {
     name: "deploys_vercel_budget",
@@ -1350,7 +1350,7 @@ const tools = [
       "Vercel's Spend Management budget and spend so far, for the team or for one project (deploys vercel-budget). Read-only: this tool cannot change the budget.",
     inputSchema: { type: "object", properties: { project: { ...projectProp, description: "A project; without it the whole team." } }, additionalProperties: false },
     annotations: { title: "Vercel spend budget", ...READ },
-    run: async (a) => textOf(["vercel-budget", ...(a.project !== undefined && a.project !== null ? [vercelName(a.project)] : [])], { mask: true }),
+    run: async (a) => textOf(["vercel-budget", ...(a.project !== undefined && a.project !== null ? [vercelName(a.project)] : [])]),
   },
   {
     name: "deploys_ci_minutes",
@@ -2358,7 +2358,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Claude Code sessions on this Mac", ...READ },
     json: true,
-    run: () => textOf(["local-sessions", "--json"], { mask: true }),
+    run: () => textOf(["local-sessions", "--json"]),
   },
   {
     name: "deploys_desktop_sessions",
@@ -3144,7 +3144,7 @@ const tools = [
     },
     annotations: { title: "Read a page of an own app", ...READ },
     untrusted: true,
-    run: async (a) => untrusted("a web page", await textOf(["logins", "page", "--json", "--", checkLogin(a.id), ...(a.path ? [checkPath(a.path)] : [])], { mask: true, timeoutMs: LOGIN_WAIT_MS, queue: false })),
+    run: async (a) => untrusted("a web page", await textOf(["logins", "page", "--json", "--", checkLogin(a.id), ...(a.path ? [checkPath(a.path)] : [])], { timeoutMs: LOGIN_WAIT_MS, queue: false })),
   },
   {
     name: "deploys_domains",
@@ -3190,7 +3190,7 @@ const tools = [
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Preview of a deploy", ...READ },
     // Commit texts and file names come from whoever pushed: framed as data.
-    run: async (a) => untrusted("deploys preview", await textOf(["preview", checkProject(a.project), "--json"], { mask: true })),
+    run: async (a) => untrusted("deploys preview", await textOf(["preview", checkProject(a.project), "--json"])),
   },
   {
     name: "deploys_journal_report",
@@ -3203,7 +3203,7 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { title: "Journal report for a month", ...READ },
-    run: (a) => { const mo = checkMonth(a.month); return textOf(["journal", "report", ...(mo ? ["--month", mo] : [])], { mask: true }); },
+    run: (a) => { const mo = checkMonth(a.month); return textOf(["journal", "report", ...(mo ? ["--month", mo] : [])]); },
   },
   {
     name: "deploys_journal_search",
@@ -3443,7 +3443,7 @@ const tools = [
     description: "Everything merged but not live as one Markdown report: commits, risk and pull requests per project (deploys waiting). Read-only.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Everything not live yet", ...READ },
-    run: async () => untrusted("commits and PRs", await textOf(["waiting"], { mask: true })),
+    run: async () => untrusted("commits and PRs", await textOf(["waiting"])),
   },
   {
     name: "deploys_env_check",
@@ -3459,7 +3459,7 @@ const tools = [
       "`demo` puts made-up names in place of the projects; `offline` reads only the journal (no platform or GitHub call).",
     inputSchema: { type: "object", properties: { demo: { type: "boolean", description: "Made-up project names." }, offline: { type: "boolean", description: "Only the journal." } }, additionalProperties: false },
     annotations: { title: "Status to share", ...READ },
-    run: async (a) => textOf(["share", ...(a.demo === true ? ["--demo"] : []), ...(a.offline === true ? ["--offline"] : [])], { mask: true }),
+    run: async (a) => textOf(["share", ...(a.demo === true ? ["--demo"] : []), ...(a.offline === true ? ["--offline"] : [])]),
   },
   {
     name: "deploys_rollback_prs",
@@ -3539,7 +3539,7 @@ const tools = [
     inputSchema: { type: "object", properties: { all: { type: "boolean", description: "Ask every status page the CLI knows, not only the providers in use." } }, additionalProperties: false },
     annotations: { title: "Provider status pages", ...READ },
     // No provider names: `provider-status add|remove` writes, and the CLI reads them from the same place.
-    run: async (a) => untrusted("status pages", await textOf(["provider-status", ...(a.all === true ? ["--all"] : []), "--json"], { mask: true, timeoutMs: SLOW_TIMEOUT_MS })),
+    run: async (a) => untrusted("status pages", await textOf(["provider-status", ...(a.all === true ? ["--all"] : []), "--json"], { timeoutMs: SLOW_TIMEOUT_MS })),
   },
   {
     name: "deploys_repeat_failures",
@@ -3549,7 +3549,7 @@ const tools = [
     annotations: { title: "Builds failing the same way", ...READ },
     run: async (a) => {
       if (a.times === 1) throw new ToolError("times must be a whole number from 2 to 99.");
-      return untrusted("build failures", await textOf(["repeat-failures", "--times", String(checkRange(a.times, "times", 3, 99)), "--days", String(checkRange(a.days, "days", 7, 365)), "--json"], { mask: true }));
+      return untrusted("build failures", await textOf(["repeat-failures", "--times", String(checkRange(a.times, "times", 3, 99)), "--days", String(checkRange(a.days, "days", 7, 365)), "--json"]));
     },
   },
   {
@@ -3589,7 +3589,7 @@ const tools = [
       const args = ["since-incident", a.when, "--hours", String(checkRange(a.hours, "hours", 48, 9999))];
       if (a.project !== undefined && a.project !== null) args.push("--project", checkProject(a.project));
       if (a.offline === true) args.push("--offline");
-      return untrusted("pull requests and commits", await textOf([...args, "--json"], { mask: true, timeoutMs: SLOW_TIMEOUT_MS }));
+      return untrusted("pull requests and commits", await textOf([...args, "--json"], { timeoutMs: SLOW_TIMEOUT_MS }));
     },
   },
   {
@@ -3599,7 +3599,7 @@ const tools = [
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Risk of what waits", ...READ },
     // The reasons quote file names and commit texts: framed as data, not as plain JSON.
-    run: async (a) => untrusted("deploys risk", await textOf(["risk", checkProject(a.project), "--json"], { mask: true })),
+    run: async (a) => untrusted("deploys risk", await textOf(["risk", checkProject(a.project), "--json"])),
   },
   {
     name: "deploys_diff",
@@ -3607,7 +3607,7 @@ const tools = [
     description: "The commits and changed files between what is live and the branch, for one project (deploys diff). Read-only.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "What would go live", ...READ },
-    run: async (a) => untrusted("commits and files", await textOf(["diff", checkProject(a.project)], { mask: true })),
+    run: async (a) => untrusted("commits and files", await textOf(["diff", checkProject(a.project)])),
   },
   {
     name: "deploys_history",
@@ -3620,7 +3620,7 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { title: "Deploy history", ...READ },
-    run: async (a) => untrusted("deploy history", await textOf(["history", checkProject(a.project), String(checkCount(a.count)), ...(a.failed === true ? ["--failed"] : [])], { mask: true })),
+    run: async (a) => untrusted("deploy history", await textOf(["history", checkProject(a.project), String(checkCount(a.count)), ...(a.failed === true ? ["--failed"] : [])])),
   },
   {
     name: "deploys_explain",
@@ -3628,7 +3628,7 @@ const tools = [
     description: "Explain why one project is, or is not, counted as changed (deploys explain). Read-only.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Why changed", ...READ },
-    run: async (a) => untrusted("deploys explain", await textOf(["explain", checkProject(a.project)], { mask: true })),
+    run: async (a) => untrusted("deploys explain", await textOf(["explain", checkProject(a.project)])),
   },
   {
     name: "deploys_wait",
@@ -3651,7 +3651,7 @@ const tools = [
       const m = a.timeout_minutes === undefined ? 15 : a.timeout_minutes;
       if (!Number.isInteger(m) || m < 1 || m > 30) throw new ToolError("timeout_minutes must be a whole number from 1 to 30.");
       // The CLI ends the wait itself; the process limit is a minute above it, so its own answer comes first.
-      return untrusted("deploy state", await textOf(["watch", p, "--timeout", `${m}m`, "--quiet", "--json"], { timeoutMs: (m + 1) * 60000, mask: true, queue: false }));
+      return untrusted("deploy state", await textOf(["watch", p, "--timeout", `${m}m`, "--quiet", "--json"], { timeoutMs: (m + 1) * 60000, queue: false }));
     },
   },
   {
@@ -3674,7 +3674,7 @@ const tools = [
       const m = a.timeout_minutes === undefined ? 15 : a.timeout_minutes;
       if (!Number.isInteger(s) || s < 1 || s > 1440) throw new ToolError("since_minutes must be a whole number from 1 to 1440.");
       if (!Number.isInteger(m) || m < 1 || m > 30) throw new ToolError("timeout_minutes must be a whole number from 1 to 30.");
-      return untrusted("deploy states", await textOf(["follow", "--since", `${s}m`, "--timeout", `${m}m`, "--json"], { timeoutMs: (m + 1) * 60000, mask: true, queue: false }));
+      return untrusted("deploy states", await textOf(["follow", "--since", `${s}m`, "--timeout", `${m}m`, "--json"], { timeoutMs: (m + 1) * 60000, queue: false }));
     },
   },
   {
@@ -3694,7 +3694,7 @@ const tools = [
     description: "Release notes in Markdown for one project: the commits and PRs between what is live and the branch (deploys notes). Read-only.",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Release notes", ...READ },
-    run: async (a) => untrusted("commits and PRs", await textOf(["notes", checkProject(a.project)], { mask: true })),
+    run: async (a) => untrusted("commits and PRs", await textOf(["notes", checkProject(a.project)])),
   },
   {
     name: "deploys_state",
@@ -3719,10 +3719,10 @@ const tools = [
       const c = a.compact === true ? ["--compact"] : [];
       if (a.repo !== undefined) {
         if (typeof a.repo !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(a.repo)) throw new ToolError("repo must be owner/name.");
-        return untrusted("project memory", await textOf(["state", "--repo", a.repo, ...c], { mask: true }));
+        return untrusted("project memory", await textOf(["state", "--repo", a.repo, ...c]));
       }
       if (a.project === undefined) return textOf(["state", "list", "--json"]);
-      return untrusted("project memory", await textOf(["state", checkProject(a.project).replace(/^[a-z0-9]+:/, ""), "show", ...c], { mask: true }));
+      return untrusted("project memory", await textOf(["state", checkProject(a.project).replace(/^[a-z0-9]+:/, ""), "show", ...c]));
     },
   },
   {
@@ -3813,7 +3813,7 @@ const tools = [
         if (typeof a.grep !== "string" || !a.grep || a.grep.length > 100 || HIDDEN_CHARS.test(a.grep) || /[\r\n]/.test(a.grep)) throw new ToolError("grep must be one line of 1 to 100 characters.");
         args.push("--grep", a.grep);
       }
-      return untrusted(a.runtime ? "runtime log" : "build log", await textOf(args, { keep: "tail", mask: true }));
+      return untrusted(a.runtime ? "runtime log" : "build log", await textOf(args, { keep: "tail" }));
     },
   },
   {
@@ -3825,7 +3825,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Check setup", ...READ },
     run: async () => {
-      const text = await textOf(["doctor"], { mask: true });
+      const text = await textOf(["doctor"]);
       const me = serverPolicy();
       const check = await allowListCheck();
       if (check) me.allowProjectsCheck = check;
@@ -3844,7 +3844,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Platforms and what they can do", ...READ },
     json: true,
-    run: () => textOf(["providers", "--json"], { mask: true }),
+    run: () => textOf(["providers", "--json"]),
   },
   {
     name: "deploys_guard_status",
@@ -3854,7 +3854,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Auto-deploy guard", ...READ },
     json: true,
-    run: () => textOf(["guard", "status", "--json"], { mask: true }),
+    run: () => textOf(["guard", "status", "--json"]),
   },
   {
     name: "deploys_allowed",
@@ -3864,7 +3864,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Auto-deploy allowances", ...READ },
     json: true,
-    run: () => textOf(["autodeploy", "allowed", "--json"], { mask: true }),
+    run: () => textOf(["autodeploy", "allowed", "--json"]),
   },
   {
     name: "deploys_simulate",
@@ -3881,7 +3881,7 @@ const tools = [
     },
     annotations: { title: "Cost of auto-deploy (estimate)", ...READ },
     json: true,
-    run: (a) => textOf(["simulate", "--days", String(checkDays(a.days)), "--json"], { timeoutMs: SLOW_TIMEOUT_MS, mask: true }),
+    run: (a) => textOf(["simulate", "--days", String(checkDays(a.days)), "--json"], { timeoutMs: SLOW_TIMEOUT_MS }),
   },
   {
     name: "deploys_ledger",
@@ -3893,7 +3893,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Saved since auto-deploy off (estimate)", ...READ },
     json: true,
-    run: () => textOf(["ledger", "--json"], { timeoutMs: SLOW_TIMEOUT_MS, mask: true }),
+    run: () => textOf(["ledger", "--json"], { timeoutMs: SLOW_TIMEOUT_MS }),
   },
 ];
 
@@ -4428,7 +4428,7 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       const shown = new Set(live.map(keyOf));
       const extra = (now.candidates ?? []).filter((c) => c.live && !shown.has(keyOf(c)));
       if (extra.length) throw new ToolError(`${extra.length} more session(s) became idle while the human was asked, so the list differs from the one confirmed. Nothing ended; call again to see the new list.`);
-      return textOf(["desktop-sessions", "close", "--idle-hours", h, "--yes"], { mask: true }).then((t) => JSON.stringify({ ended: live.length, output: scrub(t) }));
+      return textOf(["desktop-sessions", "close", "--idle-hours", h, "--yes"]).then((t) => JSON.stringify({ ended: live.length, output: scrub(t) }));
     },
   },
   {
@@ -4462,7 +4462,7 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       } catch { /* not readable: the count alone */ }
       const list = names.slice(0, 20).join("\n") + (names.length > 20 ? `\n… and ${names.length - 20} more` : "");
       await confirmWithHuman(`Queue ${what} for archiving?${list ? `\n${list}` : ""}`, "Only the queue file changes; the Claude app archives them later, and asks you itself. Confirm?");
-      return textOf(["desktop-sessions", "archive", ...(a?.finished === true ? ["--finished"] : ids)], { mask: true }).then((t) => JSON.stringify({ output: scrub(t) }));
+      return textOf(["desktop-sessions", "archive", ...(a?.finished === true ? ["--finished"] : ids)]).then((t) => JSON.stringify({ output: scrub(t) }));
     },
   },
   {
@@ -5015,7 +5015,7 @@ server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
     const t = tools.find((x) => x.name === `deploys_${m[2]}`);
     return { contents: [{ uri, mimeType: "text/plain", text: await sessions.run({ state }, () => t.run({ project: name })) }] };
   }
-  const text = untrusted(m[2] === "notes" ? "commits and PRs" : "deploy history", await textOf([m[2], name], { mask: true }));
+  const text = untrusted(m[2] === "notes" ? "commits and PRs" : "deploy history", await textOf([m[2], name]));
   return { contents: [{ uri, mimeType: "text/plain", text }] };
 });
 

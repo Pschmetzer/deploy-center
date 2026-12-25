@@ -45,6 +45,17 @@ sv_rates_json() {
   echo "$out"
 }
 
+# sv_rates_by_host: {<id or name of the host in lower case>: usd} for every price you set: the journal writes the host's name
+# ("Cloudflare Pages"), prices.json its id.
+sv_rates_by_host() {
+  local id r label out='{}'
+  while IFS="$(printf '\t')" read -r id r; do
+    label=""; ! declare -F "${id//-/_}_meta" >/dev/null || label="$("${id//-/_}_meta" | jq -r '.label // "" | ascii_downcase')"
+    out="$(jq -c --arg i "$id" --arg l "$label" --argjson r "$r" '. + {($i): $r} + (if $l == "" then {} else {($l): $r} end)' <<<"$out")"
+  done < <(sv_rates_json | jq -r 'to_entries[] | select((.value | type) == "number" and .value >= 0) | [(.key | sub("UsdPerMinute$"; "")), .value] | @tsv')
+  echo "$out"
+}
+
 
 # The last answers of GitHub and the hosts, kept for an hour (DEPLOYS_SAVINGS_TTL seconds, 0 reads
 # everything again): the app asks often, and each project costs several calls.

@@ -38,6 +38,7 @@ Jeder Befehl mit seinen Optionen steht unten.
 deploys doctor                          # was verbunden ist (JSON)
 deploys certs [--days 14] [--json]      # TLS-Zertifikat der Adresse jedes Projekts (auch der Anbieter-Domain); Exit 1, wenn eines innerhalb von N Tagen abläuft. Ein nicht erreichbarer Host ist „unknown“, kein Fehler.
 deploys domains [--warn 30] [--json]    # eigene Domains ohne die Adressen der Plattform selbst, mit den Tagen, die ihr TLS-Zertifikat noch hat; Exit 1 innerhalb von --warn (nur Zertifikat, keine Registrierungsabfrage)
+deploys domains <project> [--json]     # die Domains eines Projekts: ob der Hoster sie bestätigt hat, ob DNS stimmt und welche Einträge fehlen (Vercel, Render: Bestätigung; Netlify: ob das Zertifikat den Namen abdeckt). Exit 1, wenn eine nicht stimmt. Liest nur
 deploys domains-expiry [--warn 30] [--exit-zero] [--json]   # wann die Registrierung jeder eigenen Domain ausläuft, früheste zuerst: der registrierte Name (shop.example.com → example.com) wird einmal per RDAP nachgeschlagen (rdap.org, nur der Domainname geht hinaus; Antworten einen Tag in rdap-cache.json). Exit 1, wenn eine binnen --warn Tagen ausläuft oder abgelaufen ist (--exit-zero: trotzdem 0); ein Name ohne RDAP-Antwort ist „unknown“ (Exit 1 nur, wenn keiner gelesen werden konnte). Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Domain-Registrierungen“. Nur lesend
 deploys dns-check [--exit-zero] [--json]   # ob der DNS-Eintrag jeder eigenen Domain auf den Host ihres Projekts zeigt: der CNAME (sonst die A-Einträge) vom eigenen Resolver des Macs (dig, sonst host) gegen die Domains und veröffentlichten Adressen jedes Hosts. „elsewhere“, wenn er einen anderen Host nennt (ein halber Umzug), „none“, wenn nichts antwortet, „unknown“ bei einem Proxy oder einer unbekannten Adresse. Probleme zuerst; ein Abruf, der scheitert (kein Netz, ein Timeout), ist „not checked“, nicht „none“; Exit 1 bei elsewhere, none oder einem gescheiterten Abruf (--exit-zero: trotzdem 0). Die Mac-App prüft es unter Einstellungen → Plattformen, „Seiten-Checks“. Nur lesend
 deploys seo-check [<project>...] [--exit-zero] [--json]   # ob eine Produktionsseite versehentlich vor Suchmaschinen versteckt ist: Startseite (eigene Domain, sonst URL) und /robots.txt per curl; gemeldet werden noindex im X-Robots-Tag-Header oder im robots-Meta-Tag und eine robots.txt, die allen Crawlern alles verbietet (die Staging-Einstellung, die in Produktion gelandet ist). Außerdem notiert: keine robots.txt, keine Sitemap darin. Vorschauen werden nicht geprüft. Versteckte zuerst; Exit 1 bei einer versteckten Seite (--exit-zero: trotzdem 0). Die Mac-App prüft es unter Einstellungen → Plattformen, „Seiten-Checks“. Nur lesend
@@ -90,7 +91,7 @@ deploys unreleased [--repo <owner/repo>]... [--min 1] [--markdown] [--json]   # 
 deploys forecast [--warn 80] [--json]   # die Build-Kosten dieses Monats bisher, hochgerechnet bis Monatsende (eine Schätzung: Vercel-Abrechnung, auf die Deploys des Journals verteilt; Render hat keine Abrechnungs-API), mit Warnung nahe am `budget`-Limit; Exit 1 bei Überschreitung
 deploys clients [list] | set <client> [--markup <percent>] [--included <n>] [--contact <mail>] [--lang <xx>] | remove <client> | invoice|quota|time [--month YYYY-MM] | report|mail <client> [--month YYYY-MM] | notes <client>   # je Kunde (Kostenstelle): Vercel-Kosten mit deinem Aufschlag, Deploys gegen die vereinbarte Zahl (Exit 1: darüber), ein Monatsbericht, Zeiteinträge für Toggl oder Harvest, ein Mail-Entwurf, Release-Notes in seiner Sprache ([SAVINGS.de.md](SAVINGS.de.md#kunden-einer-agentur))
 deploys cost-centers [--by cost|deploys] [--days 30|--month YYYY-MM] [--json|--csv] | set <project> <center> | remove <project> | list   # Vercels Build-Kosten je Kostenstelle (cost-centers.json: ein genauer Name oder ein Präfix mit *), mit dem Anteil jeder Kostenstelle in Prozent; --by deploys teilt stattdessen nach den Deploys im Journal (Render, ohne Preis). Eine Zelle, die mit = + - @ beginnt, wird in der CSV entschärft
-deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--json]   # die Build-Minuten hinter jedem Pull Request, die teuersten zuerst: ein Start, der seine Pull Requests im Journal nennt (`deploys shipped`), verteilt seine Build-Sekunden (auch fehlgeschlagene) gleich auf sie, bepreist mit deinem Preis einer Build-Minute (`deploys price`, DEPLOYS_<P>_USD_PER_MIN), wo einer gesetzt ist; die Summe, der Wert je Pull Request und die Builds ohne. Die Mac-App zeigt die fünf teuersten im Kosten-Fenster. Nur lesend
+deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]   # die Build-Minuten hinter jedem Pull Request, die teuersten zuerst: ein Start, der seine Pull Requests im Journal nennt (`deploys shipped`), verteilt seine Build-Sekunden (auch fehlgeschlagene) gleich auf sie, bepreist mit deinem Preis einer Build-Minute (`deploys price`, DEPLOYS_<P>_USD_PER_MIN), wo einer gesetzt ist; die Summe, der Wert je Pull Request und die Builds ohne. Die Mac-App zeigt die fünf teuersten im Kosten-Fenster. Nur lesend; `--by-author` fragt GitHub, wer jeden geschrieben hat, und zählt Agenten und Menschen getrennt
 deploys claude-report [--yesterday] [--json] [--push] [--offline]   # ein Tag Claude Code: Tokens und geschätzte Kosten je Modell, die von den Sitzungen verlinkten Pull Requests und wie viele gemergt sind (gh; nicht mit --offline), fehlgeschlagene Builds, wie lange Sitzungen auf dich gewartet haben, und die 3 größten Verschwender mit Hinweisen; --push schickt die Zeile über deploys notify. Auch in deploys morning (gestern) und deploys digest. Nur lesend ([CLAUDE-WATCH.de.md](CLAUDE-WATCH.de.md))
 deploys claude-quality [--days 30] [--repo <owner/name>]... [--prs] [--json]   # die Pull Requests von Claude-Code-Sitzungen (claude/-Branches in den Repos von `deploys sessions`) nach Modell (die Co-Authored-By-Zeile) und Art der Aufgabe (aus dem Titel): gemergt, roter Build nach dem Merge, zurückgedreht, Autofix nötig, Nachbesserungen ([CLAUDE-CODE.de.md](CLAUDE-CODE.de.md)). Nur lesend
 deploys claude-usage [--today|--days 7] [--project <p>] [--session <id>] [--top 10] [--json]   # die Tokens (Eingabe, Ausgabe, Cache schreiben und lesen) der Claude-Code-Sitzungen auf diesem Mac je Modell, Projekt, Tag und Sitzung aus ihren Verläufen, mit Schätzung zu API-Listenpreisen (eigene Preise: claude-prices.json). Die Mac-App zeigt auf Wunsch die Tagessumme in der Menüleiste. Nur lesend, kein Nachrichtentext ([CLAUDE-WATCH.de.md](CLAUDE-WATCH.de.md))
@@ -117,15 +118,24 @@ deploys purge <project> [--type cdn|data] [--yes]   # CDN- und Data-Cache eines 
 deploys maintenance <service> [on|off] [--url <page>] [--yes]   # Renders Wartungsmodus eines Web-Dienstes: zeigt ihn oder schaltet ihn (fragt vorher; --url: eigene Seite)
 deploys vercel-budget [<project>] [--set <dollars>] [--yes]   # Budget und Ausgaben aus Vercels Spend Management, Team oder Projekt (vercel billing budgets); --set ändert nur den Betrag und fragt vorher (--yes ohne Terminal)
 deploys vercel-deployments [--json]   # Vercel-Deployments der letzten 24 Stunden (alle Seiten, ungefähr) neben dem dokumentierten Tageslimit des Tarifs; ohne bekannten Tarif nur die Zahl
+deploys env pull <project> [--target production|preview] [--out <file>] [--force]   # die Umgebungsvariablen des Projekts in eine .env-Datei, die nur du lesen kannst (0600), Standard .env.<project>.<target>; gibt Namen aus, nie einen Wert; sensible Werte gibt der Host nicht zurück; warnt, wenn git die Datei committen würde. Vercel und Render
+deploys env push <project> <file> --target production|preview [--yes]   # zeigt, was es anlegen und setzen würde; erst mit --yes setzt es das beim Host (nichts wird gelöscht, kein Build startet). Variablen, die eine andere Umgebung mitnutzt oder die nur für einen Git-Branch gelten, bleiben unberührt. Vercel
+deploys prune <project> [--older-than 90d] [--keep 20] [--max 100] [--yes]   # alte Preview-Deployments löschen: älter als --older-than und nicht unter den neuesten --keep; listet nur, gelöscht (endgültig) wird erst mit --yes, die ältesten zuerst, höchstens --max je Lauf. Nie Production, nie ein noch bauendes, nie eines, auf das ein Alias eines Branches oder eine eigene Domain zeigt. Vercel, Netlify, Cloudflare Pages
 deploys env-age [<project>...] [--days 180] [--all] [--json]   # Umgebungsvariablen-NAMEN, die seit --days (180) Tagen oder länger nicht geändert wurden, je Projekt, älteste zuerst, von den Hosts, die sagen, wann eine Variable zuletzt geändert wurde (Vercel); Variablen, die der Host selbst setzt, fehlen; --all listet jede Variable mit ihrem Alter. Produktionsvariablen, die nach dem Live-Deploy geändert wurden, werden auch genannt (sie brauchen einen Deploy, um die Seite zu erreichen). Eine Erinnerung, Schlüssel zu erneuern; Werte werden nie gelesen. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Schlüssel zum Erneuern“. Nur lesend
 deploys env-diff warn on|off|status     # aus, bis du es einschaltest: deploys preview und deploys plan (und die App am Projekt) nennen vor einem Deploy jedes Projekt, dessen Variablennamen in Produktion und Vorschau sich unterscheiden; nie ein Wert, nie ein Stopp (auch deploys jobs env-diff on)
 deploys env-check <project> [--json]   # Namen, die der wartende Code liest (process.env.X, os.environ, os.Getenv, env::var, getenv …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor, 3, wenn nicht jede Datei durchsucht werden konnte (Vercel, Render)
-deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # deine eigenen geordneten Gruppen (groups.json im Konfigordner): `run` deployt ein Mitglied nach dem anderen, wartet, bis jedes live ist, und stoppt beim ersten Fehler. Ohne --yes fragt es im Terminal und zeigt sonst nur die Reihenfolge. Team-Gruppen: `deploys deploy group:<name>`
+deploys env <project> list [--json]      # die Namen der Umgebungsvariablen eines Projekts und wo jede gilt; nie ein Wert (Vercel, Render, Netlify, Coolify, DigitalOcean)
+deploys env <project> diff .env.example   # Namen aus dieser Datei, die in Produktion fehlen (Exit 1), und Namen, die nur der Host hat; ohne Datei: Produktion gegen Vorschau, wie env-diff
+deploys env my-project set API_URL --target preview < value.txt   # der Wert kommt von stdin, nie von der Befehlszeile; fragt vorher (ohne Terminal --yes). --target production|preview|development, mehrfach; Standard production
+deploys env my-project rm OLD_KEY         # fragt vorher; ohne --target wird der Name überall entfernt. set und rm starten keinen Deploy: die Änderung zählt ab dem nächsten. DigitalOcean: nur list und diff, eine Änderung über die API startet dort ein Deployment
+deploys group list [--graph] | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # deine eigenen geordneten Gruppen (groups.json im Konfigordner): `run` deployt ein Mitglied nach dem anderen, wartet, bis jedes live ist, und stoppt beim ersten Fehler. Ohne --yes fragt es im Terminal und zeigt sonst nur die Reihenfolge. Team-Gruppen: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] | off | status | show | run   # ein Morgenjob mit Bedingungen: Er prüft seine Bedingungen (CI grün, kein gesperrtes Deploy-Fenster), speichert, was live ginge (`prepare show`), und startet NICHTS, außer --yes steht im Eintrag; dann führt er `deploy-changed --yes` aus. Er benutzt nie --force durch ein gesperrtes Fenster
 deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kommt (Umgebung, Schlüsselbund, Login), ob der Host ihn annimmt (dort gefragt; `state`: ok, missing, rejected, unreachable, incomplete), wie alt ein Schlüsselbund-Schlüssel ist. Nur lesend; zeigt nie einen Schlüssel.
 deploys keys [age] [--json]             # je eingeschalteter Plattform: woher ihr Schlüssel kommt (Umgebung, Schlüsselbund, Login der Plattform, fehlt) und wie alt ein Schlüssel im Schlüsselbund ist; ohne Netz, nie ein Wert (ob er angenommen wird: creds)
 deploys keys review [--every 90] [--max-age 90] [--json] [--exit-zero]   # die Zugriffsprüfung: diese Liste, wann und von wem sie zuletzt bestätigt wurde, was sich seitdem geändert hat; Exit 1, wenn eine Prüfung fällig ist (nie bestätigt oder vor --every Tagen) oder ein Schlüssel älter als --max-age ist
 deploys keys confirm --yes [--note "..."]   # festhalten, dass die Liste angesehen wurde und stimmt: wer, wann, welche Schlüssel wie alt, in access-review.json (0600, die letzten 50) und als Notiz im Journal. Die iPhone-App hat dieselbe Regel
+deploys key-store [--json]              # wo Schlüssel liegen, und die Namen der in Dateien abgelegten (zum Entfernen die Datei löschen). Ohne macOS-Schlüsselbund legt DEPLOYS_KEY_STORE=file deploys <host> set-key einen Schlüssel in eine Datei, die nur du lesen kannst
+deploys profile [list] [--json]         # ein zweiter Satz Konten, Schlüssel, Regeln und Verlauf: deploys profile create work, dann DEPLOYS_PROFILE=work deploys ...; der Beobachtermodus der Hauptkonfiguration gilt in jedem, geplante Jobs laufen nur für die Hauptkonfiguration
 deploys doctor --text                   # eine Zeile je Prüfung (ok oder das Problem), mit der Lösung; auch die Einstellungsdateien, wie die Erweiterung `lint` sie prüft, und das Alter der neuesten Journal-Sicherung
 deploys doctor --fix [--json]           # was bei jedem Problem zu tun ist, als Befehle zum Selbsttippen; zeigt nur an, führt nichts aus und ändert nichts (Sperrdateien, die ein abgestürzter Lauf im Einstellungsordner ließ und die älter als eine Stunde sind, werden mit dem `rm`-Befehl genannt, nie entfernt)
 deploys demo [list|changed|why] [--json]   # die alltäglichen Befehle mit ausgedachten Projekten: ein Blick ohne Konto; fragt niemanden und kann nichts starten
@@ -158,11 +168,11 @@ deploys dispatch start --repo acme/shop --yes "Footer reparieren" "Sitemap ergä
 deploys dispatch show session_0123   # was eine Cloud-Sitzung zu tun hat und ihre Pull-Requests, von GitHub gelesen (ohne Anmeldung bei claude.ai)
 deploys dispatch plan tasks.md [--repo acme/shop] [--out briefs]   # eine Liste von Aufgaben (Datei, - für stdin, oder --task "Text") als 1 bis 3 Bündel verwandter Aufgaben, je mit vorgeschlagenem Modell (haiku: Kleinkram, sonnet: Umsetzung, opus: Architektur oder ein schwerer Fehler) und fertigem Session-Brief: [dc-task:<id>]-Marker, auf origin/main aufsetzen, volle Typprüfung vor jedem Push, Branch pushen und Pull Request öffnen, die Checkliste jeder Art. Startet nichts; --bundles 1|2|3, --json
 deploys tasks [list|blocks|templates|template add|presets|add|export|import|remove|enable|disable|run|tick|schedule|save|routine|set-token|forget-token|accounts|repos|prompt|status]   # deine eigenen Prompts, an eine Claude-Code-Routine für gewählte Repos geschickt, einmal, stündlich, täglich oder wöchentlich (~/.config/deploys/tasks.json), an die Routine des Claude-Kontos, das gerade angemeldet ist; nichts geht ohne --yes oder `deploys tasks schedule on` raus. `tasks templates` listet fertige Bausteine (Abhängigkeits-Updates, flackernde Tests, Doku, Changelog, Sicherheit …), `tasks template add <id>… | --all` kopiert sie als eigene Bausteine hinein; `tasks presets` und `tasks add <repo> --preset <id>` machen aus einem fertigen Satz eine Aufgabe (Wartung, Qualität, Release-Vorbereitung, Härtung); `tasks export <task>` und `tasks import <file>|-` teilen eine mit jemandem (kein Konto, keine Routine, kein Token; sie kommt ausgeschaltet an). DEPLOYS_TASKS_TOKEN, DEPLOYS_TASKS_PER_DAY und DEPLOYS_TASKS_PER_TASK (keine Obergrenze, solange nicht gesetzt), DEPLOYS_TASKS_LATE (360 Minuten), DEPLOYS_TASKS_ACCOUNT und DEPLOYS_TASKS_CLOCK (Tests) ([TASKS.de.md](TASKS.de.md))
-deploys digest [--days 7] [--json] [--no-savings]   # die letzte Woche aus dem Journal: Deploys, Fehler, Rollbacks, aktivster Tag, wer sie gestartet hat, die Freigaben des Teams (freigegeben, von wem, erzwungen, angefragt), Projekte und die Ersparnis aus `ledger` (eine Schätzung; --no-savings lässt sie weg, sie braucht das Netz)
+deploys digest [--days 7 | --since <date>] [--json] [--no-savings]   # die letzte Woche aus dem Journal: Deploys, Fehler, Rollbacks, aktivster Tag, wer sie gestartet hat, die Freigaben des Teams (freigegeben, von wem, erzwungen, angefragt), Projekte und die Ersparnis aus `ledger` (eine Schätzung; --no-savings lässt sie weg, sie braucht das Netz)
 deploys oncall set team-web [--from 2026-12-14]   # wer ab dem Tag Bereitschaft hat; `oncall rota a,b,c [--weeks 8]` je eine Woche ab diesem Montag; `oncall` / `oncall list` [--json]; der Digest nennt die Bereitschaft
 deploys oncall swap 2026-12-24 sam       # ein Tag mit jemand anderem, die Rota bleibt (`swap 2026-12-24 --undo`); oncall, list, der Digest und failing nennen es an dem Tag
 deploys oncall at 2026-12-24 [--json]    # wer an dem Tag Bereitschaft hat, vergangen oder kommend (ein Tausch zählt)
-deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]   # was die iPhone-App nicht selbst lesen kann, als ein versioniertes JSON-Dokument, das die Mac-App weitergibt: Deploys heute und fehlgeschlagen, Deploys je Tag über 14 Tage, Build-Minuten und Kosten von 7 Tagen, das Deploy-Fenster (jetzt zu, warum, und wann es als Nächstes auf- oder zugeht), wer Bereitschaft hat, der Beobachtermodus (an, und ob aus DEPLOYS_READONLY, `deploys readonly on` oder der Beobachterliste des Teams); mit --refresh auch Budget (und die Projekt- und Team-Linien, die knapp oder darüber sind), Ersparnis, Domain- und Zertifikatsablauf, die Zahl der Claude-Sessions und wie viele hinzugefügte Zeilen jedes wartenden Projekts wie ein Geheimnis aussehen (nur Zahl und Dateinamen) (zwischen zwei Abrufen gemerkt, null wenn unbekannt; `--part <name>` liest einen Teil neu, `status` sagt, wie alt jeder Teil ist und wie groß der Feed). Nur Zahlen und Daten: kein Schlüssel, kein Env-Wert, kein Commit-Text. DEPLOYS_PHONE_FEED_NOW und DEPLOYS_PHONE_FEED_SELF (Tests)
+deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]   # was die iPhone-App nicht selbst lesen kann, als ein versioniertes JSON-Dokument, das die Mac-App weitergibt: Deploys heute und fehlgeschlagen, Deploys je Tag über 14 Tage, Build-Minuten und Kosten von 7 Tagen, das Deploy-Fenster (jetzt zu, warum, und wann es als Nächstes auf- oder zugeht), wer Bereitschaft hat, der Beobachtermodus (an, und ob aus DEPLOYS_READONLY, `deploys readonly on` oder der Beobachterliste des Teams); mit --refresh auch Budget (und die Projekt- und Team-Linien, die knapp oder darüber sind), Ersparnis, Domain- und Zertifikatsablauf, die eigenen Domains, deren DNS nicht auf ihren Anbieter zeigt, die Zahl der Claude-Sessions und wie viele hinzugefügte Zeilen jedes wartenden Projekts wie ein Geheimnis aussehen (nur Zahl und Dateinamen) (zwischen zwei Abrufen gemerkt, null wenn unbekannt; `--part <name>` liest einen Teil neu, `status` sagt, wie alt jeder Teil ist und wie groß der Feed). Nur Zahlen und Daten: kein Schlüssel, kein Env-Wert, kein Commit-Text. DEPLOYS_PHONE_FEED_NOW und DEPLOYS_PHONE_FEED_SELF (Tests)
 deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|journal [--last N] [--json]   # was die iPhone-App diesen Mac tun lassen darf (docs/REMOTE.de.md): ein signierter Befehl auf stdin wird geprüft (Signatur, Zeit, seq, ID, Klasse, Verb, Argumente, bei live Pin plus Fenster und Geheimnisse) und wird zu einem festen `deploys`-argv; Klassen read, session, ops und panic standardmäßig an, die anderen (live, shell, screen, control, mac, power, files) aus; nie `speed set deploy on` oder `autoship on`, ein freier Befehl nur über die Klasse shell. DEPLOYS_REMOTE_NOW, DEPLOYS_REMOTE_SELF und DEPLOYS_REMOTE_SHELL_TIMEOUT (Tests)
 deploys mac apps|open|front|quit <app>|volume|brightness <0-100>|dnd on|off|awake on|off|status|lock|sleep|restart|shutdown --yes   # feste Aktionen auf diesem Mac, um die das iPhone über deploys remote bittet (Klassen mac, power)
 deploys digest --by-owner [--days 7] [--json] [--min-group 5]   # dasselbe je Besitzer aus owners.json: Deploys, Fehler und Projekte, „kein Besitzer“ zuletzt; mit --min-group (oder DEPLOYS_MIN_GROUP) zeigen Besitzer unter dieser Zahl nur die Summen, keine Ansicht je Person
@@ -170,7 +180,7 @@ deploys owners set shop team-web        # wer sich um ein Projekt kümmert (frei
 deploys deputies set team-web sam --until 2027-01-03   # wer ein Besitzer vertritt, solange er weg ist (auch --from); `deploys deputies` zeigt sie, `deputies who <p>` nennt, wen man heute fragt, `deputies remove <owner>`, `deputies prune` entfernt die abgelaufenen
 deploys mcp-policy set writes preview        # die Regeldatei des MCP-Servers für jeden Client (writes off|preview|on, projects a,b, max-deploys, max-per-hour); sie engt nur ein, was die Umgebung des Clients erlaubt; `mcp-policy` zeigt sie, `mcp-policy clear [<rule>]`
 deploys preview <project> [--json]   # was ein Produktions-Deploy tun würde: Commits, Dateien, Risiko, Regel, Deploy-Fenster, Budget, deine Checkliste, Urteil (`unknown`, wenn die Commits oder Regeln nicht gelesen werden konnten). Startet nichts
-deploys timeline [--days 3] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # was geschah, der neueste Tag zuerst: Deploys, Fehler, Rollbacks, erzwungene Starts (aus dem Journal; UTC, oder --tz für den Text; nur lesend)
+deploys timeline [--days 3 | --since <date>] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # was geschah, der neueste Tag zuerst: Deploys, Fehler, Rollbacks, erzwungene Starts (aus dem Journal; UTC, oder --tz für den Text; nur lesend)
 deploys timeline --cost                 # mit geschätzten Kosten je Deploy: ein Build mit seiner Dauer im Journal zu deinem Minutenpreis (deploys price), sonst die Vercel-Ausgaben dieses Monats auf seine Deploys verteilt (der Anteil von `forecast`); eine Summe am Ende
 deploys recovery [--days 30] [--project <name>] [--json]   # wie lange ein Fehler bis zum nächsten Deploy dieses Projekts dauerte; ein Ausfall ohne späteren Deploy ist „offen“
 deploys health [--days 30] [--project <name>] [--no-ci] [--json]   # 0–100 je Projekt, das schlechteste zuerst (Formel unten); CI wird von GitHub/GitLab gelesen, --no-ci bleibt offline
@@ -216,12 +226,13 @@ deploys journal-check [--limit 50] [--json]   # das Journal Zeile für Zeile gep
 deploys claim shop "looking at the build" [--for 4h]   # „ich kümmere mich“ um einen Fehlschlag: läuft allein ab (5m bis 24h), `claim --done shop` früher, `claim` listet sie; `outages` zeigt den Vermerk neben einem offenen Ausfall
 deploys quiet-days [--days 30] [--project <name>] [--json]   # Tage (UTC) ohne Deploy und ohne Fehler, aus dem Journal; nur lesend
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # Projekte, deren neueste Builds mehr als 40 % langsamer sind als ihre übliche Build-Zeit (Median der älteren); Exit 1, wenn eines so ist (aus dem Journal; nur lesend)
-deploys report [--week | --month | --quarter] [--json | --csv | --md] [--no-savings]   # die letzten 7 (30 oder 90) Tage in einem Bericht: Deploys, Fehler und Quote, Build-Minuten, die langsamsten Builds, die Projekte, der Zeitraum davor und die Ersparnis durch Auto-Deploy aus (eine Schätzung, braucht das Netz; --csv ist eine Zeile je Projekt, --md Markdown für ein Issue oder ein Wiki; liest nur)
+deploys report [--week | --month | --quarter] [--json | --csv | --md | --html] [--no-savings]   # die letzten 7 (30 oder 90) Tage in einem Bericht: Deploys, Fehler und Quote, Build-Minuten, die langsamsten Builds, die Projekte, der Zeitraum davor und die Ersparnis durch Auto-Deploy aus (eine Schätzung, braucht das Netz; --csv ist eine Zeile je Projekt, --md Markdown für ein Issue oder ein Wiki; liest nur)
 deploys settings export [--out <file>] | import <file> [--yes] | list   # die Einstellungen dieses Macs (Regeln, Fenster, Budget, Gruppen, Preise, Vercel-Repos, Notizen ...) als eine JSON-Datei für einen anderen Mac; nie Schlüssel oder Webhook-URLs; import zeigt, was sich ändert, und schreibt nur mit --yes, wobei <name>.bak bleibt
 deploys settings backup [--keep 14] [--dir <folder>]   # der Export als datierte Datei in config/backups (0600), nur wenn sich etwas geändert hat; die ältesten über --keep gehen. `settings backups [--json]` listet sie, `settings import <datei>` holt eine zurück, `settings backup schedule on [03:30] [--dir <folder>] [--keep 14]|off` einmal am Tag (mit --dir in einen synchronisierten Ordner, z. B. in iCloud Drive, damit ein verlorener Mac oder Config-Ordner nicht auch die Sicherungen mitnimmt)
 deploys settings diff <file> [--json]   # Feld für Feld, was ein Import eines Exports oder einer Sicherung hier ändern würde: ~ geändert, + kommt, - geht (ein Import ersetzt eine ganze Datei); Dateien, die der Export nicht hat, bleiben
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # die letzten --days Tage gegen dieselbe Zahl davor: Deploys, Fehlerquote, typische Erholung, offene Fehler (aus dem Journal; nur lesend)
-deploys export [--format csv|json|ndjson|sql] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # Journal und Vercel-Kosten mit festem Schema (unten); ndjson: eine Journalzeile je Zeile; sql: ein Skript für sqlite3; --platform und --result behalten nur diese Journalzeilen; Geheimnisse in den Details maskiert, Dateien 0600
+deploys export [--format csv|json|ndjson|sql|atom] [--what journal|costs|all] [--days 30 | --since <date> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # Journal und Vercel-Kosten mit festem Schema (unten); ndjson: eine Journalzeile je Zeile; sql: ein Skript für sqlite3; atom: ein Feed der neuesten 100 Zeilen; --platform und --result behalten nur diese Journalzeilen; Geheimnisse in den Details maskiert, Dateien 0600
+deploys export --format sarif --check <id> [--out <file>]   # die Funde eines `deploys check` als SARIF 2.1.0 für GitHub Code Scanning (unten)
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # Speicherplatz in alten Git-Worktrees freigeben: ignorierte Build-Ausgaben, mit --worktrees gemergte Worktrees ohne Änderungen, mit --docker Dockers alter Build-Cache und hängende Images (ohne --yes nur ein Bericht)
 deploys startup [--json]                            # Launch-Agents und -Daemons: was von selbst startet
 deploys startup off|on <label> [--yes] [--force]    # launchctl disable und zurück; Daemons: zeigt den sudo-Befehl
@@ -306,6 +317,7 @@ deploys notify-rule set <project> all|failures|none [--until <date>] | remove <p
 deploys vacation start --until <date> [--owner <name> --deputy <name>] | [status] [--json] | end   # solange du weg bist: Beobachten-Modus an, keine Erinnerungen, und wer vertritt; das Ende schaltet den Beobachten-Modus nie selbst aus
 deploys notify "<text>" | check [--hours N] [--dry-run] | status   # Mitteilung am Mac und Push-Webhook; check meldet roten Build, abgemeldetes Claude-Konto, wartende Sitzung
 deploys stuck-checks [--json] [--min N] [--pid N] [--yes]   # zu lange laufende vitest/tsc/playwright-Läufe deiner Claude-Sitzungen; beendet nur mit --yes
+deploys mcp                                          # der MCP-Server über stdio, für den Eintrag eines MCP-Clients: claude mcp add deploys -- deploys mcp
 deploys mcp-shared on|off|status                     # ein MCP-Server für alle Claude-Code-Sitzungen statt je ein Node-Prozess
 deploys git-tune [--yes]                             # schnelleres git status in Repos über 200 MB (macht auch die wöchentliche Pflege)
 deploys cpuhog [--json]                              # Prozesse, die einen Kern 15 Min oder länger auslasten (auch in perf status)
@@ -391,15 +403,16 @@ deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste;
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
 deploys deploy-changed --yes --max-concurrent 2   # der nächste Start wartet, solange 2 Builds dieses Laufs noch warten oder bauen
 deploys deploy my-project   # ein Projekt nach Produktion, auf welcher Plattform auch immer
+deploys redeploy my-project   # den Live-Commit noch einmal bauen, ohne neuen Push; --no-cache (Render, Coolify): ohne Build-Cache. Fragt vorher (ohne Terminal --yes); die Sperren von deploy gelten. Hoster, die nur den neuesten Commit bauen können, werden abgelehnt
 deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
 deploys deploy-changed --skip-failed      # lässt auch einen gescheiterten Build aus, dessen Commit unbekannt ist. Immer: ein Commit, dessen Build scheiterte, wird nicht von selbst noch einmal gebaut (deploy, deploy-changed, Autofix, Autoship; failed-shas.json), ein neuerer Commit (ein Fix) geht trotzdem; --force "warum" baut ihn trotzdem
 deploys deploy-changed --only-green-risk  # nur was als grün gilt (keine Migration, kein Lockfile, keine Config-Änderung); was ausgelassen wird, wird genannt. Eine Auswahl für diesen Lauf, keine Regel
 deploys deploy my-project --ref my-branch   # der neueste Commit dieses GitHub-Branches, auf Plattformen, die einen bestimmten Commit deployen (auch mit --preview)
 deploys deploy-changed --between 03:00-05:00 --yes  # außerhalb dieser Ortszeiten startet --yes nichts und endet mit Exit 0
-deploys plan [--when-green] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]   # dieselbe Liste mit Schätzung je Build und Summe (startet nichts); --since: nur was sich in dieser Zeit geändert hat
+deploys plan [--when-green] [--status] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]   # dieselbe Liste mit Schätzung je Build und Summe (startet nichts); --since: nur was sich in dieser Zeit geändert hat; --status: fragt die öffentlichen Statusseiten dieser Hosts und von GitHub und nennt eine Störung (incidents in --json), der Plan bleibt gleich
 deploys status                          # was gerade baut und was zuletzt fehlschlug
-deploys status --watch [--interval 10]  # alle 10 s neu zeichnen (oder --interval, oder DEPLOYS_WATCH_EVERY); Strg-C beendet es
+deploys status --watch [--interval 10]  # alle 10 s an Ort und Stelle neu zeichnen (oder --interval, oder DEPLOYS_WATCH_EVERY); GitHub wird etwa alle 100 s gefragt; Strg-C beendet es
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]   # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist (Vercel: "gebaut, nicht live" ist Exit 1 und nennt promote)
 deploys watch my-project --notify --then "open https://example.com"   # eine Mitteilung am Ende; der Befehl läuft, sobald es live ist (DEPLOYS_PROJECT gesetzt)
 deploys watch a --and b --and c   # mehrere zugleich (sechs auf einmal); Strg-C stoppt alle
@@ -412,14 +425,20 @@ deploys vitals my-project --save   # vor einem Deploy: die Lighthouse-Werte merk
 deploys vitals my-project [--json]   # danach: was schlechter wurde; Exit 1, wenn etwas schlechter ist
 deploys logs my-project   # das Ende des neuesten Build-Logs, Schlüssel und Tokens immer maskiert
 deploys logs my-project 200 --id <deploy>   # das Log dieses Deploys statt des neuesten, 200 Zeilen
+deploys logs my-app --component web      # nur das Build-Log dieser Komponente (DigitalOcean)
 deploys logs my-project 500 --grep error   # nur die Zeilen mit diesem Text (Groß/klein egal; nach dem Maskieren gesucht); Exit 1: keine
 deploys logs my-project --errors         # nur der Teil um die erste Fehlerzeile (aus den letzten 300 Zeilen); ohne Fehlerzeile das Ende des Logs
+deploys logs my-project --json          # dieselben Zeilen (maskiert, mit --grep, --errors, --id, --runtime wie oben) als ein Objekt: project, platform, deploy, runtime, lines
 deploys open my-project [--dashboard] [--print]   # die Seite oder ihre Seite bei der Plattform; --print schreibt nur die Adresse
 deploys open my-project --repo   # das Repository, aus dem es deployt (GitHub oder GitLab)
 deploys ignore my-project   # aus changed / deploy-changed herauslassen
 deploys ignore my-project "zieht um" --for 7d      # mit Grund und Ende (oder --until 2026-12-24: ab 00:00 dieses Tages wieder gezählt); --list zeigt beides
 deploys snooze my-project 2d   # für 30m, 6h, 2d (höchstens 30 Tage) aus changed / deploy-changed herauslassen; kommt allein zurück (--undo, --list, --json)
 deploys snooze my-project --until 2026-12-14T07:30   # dasselbe bis zu einer festen Ortszeit (nur ein Tag: 00:00)
+deploys changed --watch [--every 5m]     # schaut immer wieder und meldet, wenn ein Projekt neue Commits bekommt, die nicht live sind; startet nichts
+deploys diff my-project --files          # nur die Namen der geänderten Dateien (GitHub); --stat mit hinzugefügten und entfernten Zeilen, --only risky Konfiguration, CI und Migrationen
+deploys gh-token [--warn 14] [--json]    # wann das verwendete GitHub-Token endet und welche seiner Rechte Deploy Center nicht braucht; Exit 1, wenn es bald endet
+deploys timers [--json]                  # Linux: die geplanten Jobs, die als systemd-Timer laufen, und wann jeder als Nächstes läuft. `DEPLOYS_SYSTEMD=1 deploys schedule daily 09:00` installiert einen, statt eine Cron-Zeile zu zeigen
 deploys list   # jedes Projekt bei jedem eingeschalteten Anbieter
 ```
 `login-items` listet die Launch-Agents und -Daemons, die Agents in Apps und die Anmeldeobjekte der Apps, mit Speicher und CPU, solange sie laufen. `off` führt `launchctl disable` und `bootout` für deinen Benutzer aus und merkt sich den Eintrag in `login-items.json`; `on` macht es rückgängig. Systemdaemons und Anmeldeobjekte von Apps schaltet man in Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen. Apples eigene Jobs bleiben außen vor, und `sudo` wird nie benutzt.
@@ -512,7 +531,7 @@ deploys <p> autodeploy-off <name>|--all # Pushes bauen nicht mehr
 deploys <p> autodeploy-on <name>        # wieder an (--all: nur, was Deploy Center ausgeschaltet hat)
 deploys <p> deploy <name> [--preview]   # ein Deploy starten
 deploys <p> rollback <name>
-deploys <vercel|netlify|cloudflare|firebase> previews <project>   # neueste Vorschau je Pull Request (Cloudflare: je Branch; Firebase: je Preview-Channel, mit Ablaufzeit) mit URL (JSON, nur lesend)
+deploys <vercel|netlify|cloudflare|firebase|render> previews <project>   # neueste Vorschau je Pull Request (Cloudflare: je Branch; Firebase: je Preview-Channel, mit Ablaufzeit; Render: jede Vorschau-Instanz des Dienstes) mit URL (JSON, nur lesend)
 deploys preview-links [--pr <n>|<owner/name>#<n>|--branch <b>] [--repo <owner/name>] [--all] [--project <p>]... [--markdown] [--json [--count-unreadable]]   # die Vorschau-Adresse jedes Projekts in einer Liste: die neueste fertige Vorschau je Projekt, oder mit --pr 42 dieser Pull Request über alle Projekte (--branch dasselbe für einen Branch; nicht fertige dann mit ihrem Zustand; eine Nummer gilt je Repo, bei mehreren Repos fragt es nach --repo oder owner/name#42); --all jede fertige Vorschau, nicht nur die neueste; --markdown eine Liste zum Einfügen in einen Pull Request. Die Mac-App kopiert dieselbe Liste aus der Befehlspalette (⌘K, „Vorschau-Links kopieren“). Nur lesend
 deploys shot-diff <project|url> [<other url>|--preview] [--no-save] [--json]   # Bilder der Live-Seite und einer Vorschau (oder des letzten Bilds) und wie viel abweicht; oberste 1280x1600 Pixel, unsichtbarer, schon installierter Browser, nie dein Profil
 deploys conflicts [--repo <owner/name>]... [--json]   # deine offenen Pull Requests, die dieselben Dateien ändern (verglichen werden die ersten 100 Dateien, gleiches Repo und gleicher Basis-Branch), mit einer vorgeschlagenen Merge-Reihenfolge: die kleinste zuerst (Zeilen hinzugefügt und gelöscht), dann die älteste. Nur Anzeige und Vorschlag: nichts wird zurückgehalten, gemergt oder rebased. Die Mac-App zeigt es in Einstellungen → Deploy, „Pull Requests, die sich in die Quere kommen“. Nur lesend
@@ -530,6 +549,8 @@ Die eigenen Befehle jeder Plattform, zum Beispiel:
 ```bash
 deploys vercel map my-project me/my-repo main   # woraus ein Projekt deployt (--no-check: offline)
 deploys vercel team [<id>]              # das Vercel-Team anzeigen oder setzen (bei Vercel geprüft)
+deploys vercel team --list              # deine Teams als JSON, das gewählte markiert (das Team-Menü der App)
+deploys render workspaces [--json]      # die Services nach dem Workspace (Inhaber), dem sie gehören; liest nur
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, ohne Build; `resume` einen pausierten fortsetzen, `run-cron <cron job>` einen Lauf jetzt; ohne --yes sagt jeder nur, was er täte
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
@@ -622,6 +643,7 @@ deploys control limit xcodebuild 60     # ein Bash-Aufruf, dessen Befehl das Wor
 deploys control count [--json]   # nur die Zahlen: „2 live · 1 stuck · 1 waiting“ für eine Statusleiste oder tmux; --json: live, working, waiting, asking, stuck, pending
 deploys notes my-project   # dasselbe als Release-Notes (Markdown)
 deploys notes my-project --format slack   # slack, markdown oder html, nach Art gruppiert (Features, Fixes, Sicherheit, Doku)
+deploys notes my-project --since v1.4.0  # alles seit diesem Commit oder Tag statt seit dem Live-Stand (für ein Release)
 deploys history my-project [n]   # die letzten n Deploys
 deploys history my-project 30 --failed   # nur die fehlgeschlagenen unter den letzten 30
 deploys logs my-project [lines] [--follow]  # das Ende des neuesten Build-Logs; --follow liest es erneut (DEPLOYS_FOLLOW_EVERY), bis der Build endet
@@ -636,6 +658,7 @@ deploys since [--peek] [--hours N] [--json]   # was seit dem letzten Blick passi
 deploys repo-match my-project | --all [--json]   # aus welchem deiner GitHub-Repos (und dem deiner Organisationen, über gh) ein Projekt ohne Git-Quelle am ehesten deployt, die besten drei nach Namen mit Punktzahl; --all nimmt jedes Projekt ohne Repo. Verknüpft nichts: es nennt `deploys vercel map`, und der Dialog „Mit Repo verknüpfen“ der App zeigt dasselbe als Knöpfe
 deploys cancel my-project [<id>]        # einen laufenden Build stoppen, auf jeder Plattform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # wartende Commits, Alter, Fehler als Prometheus-Text
+deploys github host [<host>|--clear]    # der GitHub Enterprise Server, den jeder gh-Aufruf fragt; ohne Angabe: der gerade benutzte (GITHOSTS.md)
 deploys gitlab set-token                 # ein GitLab-Token in den Schlüsselbund (liest von stdin; GITLAB.de.md)
 deploys costs [days]   # Vercel-Kosten pro Tag (nur Vercel); nennt je Dienst und Projekt, was deutlich über dem Üblichen liegt (3-fach des Medians der 14 Tage davor und $1 mehr; braucht 8 Tage), ebenso `deploys morning`
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe SAVINGS.de.md)
@@ -657,9 +680,11 @@ deploys error-kind shop                  # die Art eines Build-Fehlers nach fest
 deploys spikes [--days 30] [--factor 3]  # Tage, an denen ein Projekt viel öfter gebaut hat als sonst; Exit 1, wenn es einen gibt
 deploys host-compare [--price netlify=0.007]  # die Build-Minuten je Projekt und Monat (Journal), bepreist für jede Plattform mit bekanntem Preis; eine Schätzung nur der Minuten
 deploys tag-live shop [--yes]            # ein Git-Tag auf GitHub für den Commit, den der neueste Deploy live brachte (deploy-shop-<UTC-Zeit>; --name wählt); ohne --yes sagt er nur, was er täte. Lehnt ab, wenn der Host diesen Commit nicht ausliefert
+deploys who shop [--limit 5] [--json]    # wer die letzten Deploys eines Projekts gestartet hat, von wo und welcher Commit (Journal dieses Rechners, dazu die Person, die der Host beim neuesten nennt); "not recorded", wenn das Journal keinen Namen hat
 deploys thanks shop [--yes]              # ein Herz an jedem freigegebenen Pull Request, den der neueste Deploy live brachte, für die Person, die freigab; schreibt nur mit --yes
 deploys approval-wait [--hours 4] [--remind [--yes]] [--json]   # Deploys, die länger als das auf eine Freigabe warten, und auf wen; --remind --yes fragt im Team-Chat noch einmal (je Commit und Spanne einmal); Exit 1, wenn etwas wartet
 deploys comment-live shop [--yes]        # „Live auf … seit …" an jedem Pull Request, den der neueste Deploy live brachte, einmal je Pull Request und Commit; ohne --yes nur die Liste. Gleiche Prüfung wie tag-live
+deploys check-run shop [--name <name>] [--yes]       # ein GitHub-Check-Run auf dem Branch-Kopf: neutral „Not live, 3 commits waiting“, grün sobald live (auch frühere neutrale). Checks schreiben darf nur eine GitHub App: in Actions deren GITHUB_TOKEN mit `checks: write`, sonst ein Installations-Token in GH_TOKEN; ohne --yes sagt es nur, was es setzen würde
 deploys commit-status shop [--yes]       # der Commit-Status "deploy-center/live" auf dem Commit, den der neueste Deploy live brachte, für Branch-Regeln und Werkzeuge, die Status lesen (--context benennt um); ohne --yes sagt er nur, was er täte
 deploys comment-next shop [--yes]        # vor dem Deploy: „geht mit dem nächsten Deploy live" an jedem wartenden Pull Request, einmal; ohne --yes nur Liste
 deploys savings-card [--svg]             # übersprungene Builds und gespartes Geld seit Auto-Deploy aus ist (deploys ledger) als Karte zum Teilen; nur Summen, keine Namen
@@ -719,6 +744,7 @@ deploys nightly history [--limit N]   # die letzten Läufe: wann, Repos, neue Fu
 deploys nightly schedule on [HH:MM]   # der Check über jedes Repo jede Nacht, nur neue Funde zählen; `nightly fix on`: Claude öffnet Fix-PRs (SCAN.de.md)
 deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-Session: voller Test des Branches (Lint, Typecheck, Test, Build), echte Fehler fixen, ein PR; Zeiten verteilt über 00:00-06:00 (`window`), gesendet von `deploys tasks` mit dem gerade aktiven Claude-Account (list, sync, off, prompt, status --json; auch `deploys nightly tests`)
 deploys check show <id>   # die Funde, Geheimnisse geschwärzt
+deploys check-sarif <id> [--out f.sarif] # dasselbe als SARIF 2.1.0 für GitHub Code Scanning; die Stellen geleakter Schlüssel nur mit --with-secrets. Sendet nichts
 deploys overview [--no-prs] [--json]  # je Repo die Funde aller Prüfungen und die Fix-Pull-Requests (nur lesend)
 deploys overview refresh              # speichert einen neuen Blick: erst was auf diesem Mac liegt, dann die Pull Requests; nur einer gleichzeitig
 deploys findings owner/repo [--all] [--json]   # jeder Fund eines Repos mit Fingerabdruck, seit wann und was daraus wurde (SCAN.md)
@@ -737,7 +763,7 @@ deploys schedule skip-next [--days 3]   # der nächste Lauf (oder die nächsten 
 deploys schedule skip 2026-12-24 2026-12-31   # feste Tage (Feiertage) starten nichts, der Job bleibt an; `--undo` nimmt einen Tag zurück, `schedule skip-clear` alle
 deploys agenda [--days 7] [--json]      # alles Geplante, das Nächste zuerst: täglicher Deploy (mit ausgelassenen Tagen), prepare, deploy-at, der nächtliche Check; ein Lauf, der bei geschlossenem Deploy-Fenster deployen würde, ist mit der Regel als CLOSED markiert
 deploys agenda --zones [America/New_York,Asia/Tokyo]   # jede Zeit auch in diesen Zonen (ohne Namen: die aus zones.json); --json: zones
-deploys deploy-at shop 18:00 --yes        # ein Deploy später (oder "2026-12-24 18:00", höchstens 7 Tage voraus): das --yes von jetzt gilt für den Commit von jetzt; ein verschobener Branch oder eine verpasste Zeit (--grace 30m) startet nichts, ein nicht lesbarer Host wird bis dahin erneut gefragt; list, cancel <p>, --any-commit
+deploys deploy-at shop 18:00 --yes        # ein Deploy später (oder +2h, oder "2026-12-24 18:00", höchstens 7 Tage voraus): das --yes von jetzt gilt für den Commit von jetzt; ein verschobener Branch oder eine verpasste Zeit (--grace 30m) startet nichts, ein nicht lesbarer Host wird bis dahin erneut gefragt; list, cancel <p>, --any-commit
 deploys autoship on | off | status          # selbst deployen, wenn jeder wartende Commit auf deine Muster passt (autoship.json; standardmäßig aus)
 deploys autoship run --dry-run              # jetzt einmal prüfen: was würde starten, warum wartet der Rest (run --yes deployt)
 deploys schedule every 30m [--skip-failed] [--wait-for-window 3h]   # stattdessen alle 15 Minuten bis 24 Stunden deploy-changed --yes, mit den Optionen von schedule daily (standardmäßig aus; ersetzt das tägliche, und das tägliche ersetzt es); `schedule every off`, `schedule every status [--json]`
@@ -763,7 +789,8 @@ deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # vor jedem Push: w
 deploys hooks uninstall | status [<repo>]   # vor jedem Push: welche Builds er starten würde (ein Git-Hook, nicht hooks.d)
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # ein hooks.d-Skript mit Beispielumgebung; ohne --yes zeigt es nur, was liefe
 deploys self-update --check              # gibt es ein neueres Release? (DEPLOYS_UPDATE_BASE: ein anderer Release-Ordner oder Mirror) gibt den Befehl zum Aktualisieren aus und was sich seit deinem geändert hat (der Extra `whatsnew --since`) (`--json`: `command`, `whatsnew`), installiert nichts
-eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` fügt diese Zeile in ~/.zshrc oder ~/.bashrc ein (fish: schreibt seine Completions-Datei; ohne --yes: zeigt sie nur); `deploys completion uninstall [--yes]` nimmt sie wieder heraus
+deploys self-update --install            # aktualisiert eine Kopie aus install.sh: lädt das Release-Tarball, prüft seine SHA-256 gegen checksums.txt und tauscht dann den Ordner per mv; bei Homebrew, Mac-App, Docker und Git-Checkouts ändert es nichts und nennt deren eigenen Befehl
+eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch: bash; fish: deploys completion fish | source), in zsh und fish mit einer Zeile zu jedem Befehl (auf Englisch); `deploys completion install [zsh|bash|fish] [--yes]` fügt diese Zeile in ~/.zshrc oder ~/.bashrc ein (fish: schreibt seine Completions-Datei; ohne --yes: zeigt sie nur); `deploys completion uninstall [--yes]` nimmt sie wieder heraus
 deploys deploy --help   # die Hilfezeilen eines Befehls
 ```
 `DEPLOYS_CLAUDE_HOME` (Standard `~/.claude`): der Claude-Code-Ordner, in den `deploys compact` neben den gespeicherten Konten schreibt.
@@ -913,6 +940,15 @@ Sie liegen auch unter `https://deploycenter.app/schema/<name>.schema.json`.
 
 Globale Optionen, vor oder nach dem Befehl: `--json` (die Antwort als JSON), `--quiet` (Fortschrittszeilen aus: nur das Ergebnis),
 `--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
+Jeder Befehl mit JSON-Antwort nimmt außerdem `--jq '<Filter>'` (die Antwort durch jq, Text ohne Anführungszeichen), `--fields name,phase`
+(nur diese Felder jedes Eintrags; ein unbekanntes ist ein Fehler, der die anderen nennt) und `--output-file list.json` (die Antwort in
+eine Datei, ganz oder gar nicht, Modus 600; scheitert der Befehl oder war ein Host nicht lesbar, bleibt die alte Datei). `--json` gilt dabei von selbst, der Exit-Code
+bleibt der des Befehls: `deploys list --fields name,phase --jq '.[] | select(.phase == "failed") | .name'`. `list` und `changed` geben
+für ein Feld, das kein Projekt hat, null und eine Warnung aus. Auf einem zu schmalen Terminal werden die breitesten Zellen einer Tabelle
+mit „…“ gekürzt, der Name zuletzt; eine Pipe oder Datei bekommt jede Zelle ganz.
+`digest`, `timeline` und `export` nehmen statt `--days` auch `--since 2026-12-01 --until 2026-12-07`: ganze UTC-Tage, beide eingeschlossen
+(`--since 30d` zählt zurück; ohne `--until` bis heute). Ein Digest mit `--until` lässt weg, was nur für jetzt bekannt ist: Ersparnis,
+Bereitschaft, Tokens. `doctor --text` nennt eine neuere Version, wenn das letzte `deploys self-update --check` eine gefunden hat.
 `deploys exit-codes` gibt die Tabelle unten in Kurzform aus; `deploys exit-codes 3` erklärt einen Code und die Befehle, die ihn benutzen; `--json` gibt dasselbe als `{general, commands}` aus.
 `deploys explain-error 429` (oder die ganze Meldung in Anführungszeichen) sagt, was ein Fehler eines Hosts bedeutet und was zu tun ist; ohne Angabe eine Liste, `--json` für Skripte.
 
@@ -964,6 +1000,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `verify` | `0` gesund, `1` fehlgeschlagen und zurückgerollt, `2` fehlgeschlagen und nicht zurückgerollt, `3` nichts wurde geprüft |
 | `ci` | `0` grün (oder keine Prüfungen), `1` rot, `2` noch ausstehend oder GitHub nicht erreichbar; mit `--json` immer `0`, außer `--exit-code` ist gegeben |
 | `self-update --check` | `0` aktuell, `10` ein neueres Release existiert, `1` die Release-Liste ließ sich nicht lesen (offline, Proxy); es prüft und gibt nur aus, installiert nichts |
+| `self-update --install` | `0` aktualisiert oder schon aktuell, `1` nichts wurde geändert (der Grund wird ausgegeben) |
 | `env-check` | `1` ein Name fehlt in Produktion; `3` keiner fehlt, aber nicht jede Datei ließ sich durchsuchen |
 | `certs` | `1` ein Zertifikat läuft bald ab |
 | `creds` | `1` ein Schlüssel ist da, aber nicht bestätigt: abgelehnt, Host nicht erreichbar oder Einrichtung unvollständig |
@@ -990,12 +1027,15 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | Variable | Was |
 | --- | --- |
 | `DEPLOYS_CONFIG` | der Konfigordner (Standard `~/.config/deploys`) |
+| `DEPLOYS_PROFILE` | ein zweites Konto je Plattform: das Profil (`deploys profile`); sein Konfigordner ist `<config>/profiles/<name>` und es hat eigene Schlüsselbund-Einträge ([Profile](#profile-ein-zweites-konto)) |
+| `DEPLOYS_KEY_STORE` | `file`: Schlüssel in Dateien (0600) ablegen, wo es keinen macOS-Schlüsselbund gibt. Ein vorhandener Schlüsselbund wird immer benutzt |
 | `DEPLOYS_DIR` | wo `providers/` (und, wenn keiner neben dem Skript liegt, `lib/`) liegen |
 | `DEPLOYS_READONLY` | Beobachter-Modus: jeder Wert außer `0`, `false`, `no`, `off` schaltet ihn ein |
 | `DEPLOYS_NO_GITHUB` | keinen Git-Host fragen (wie `status --no-github`) |
 | `DEPLOYS_NO_SHIP` | `1`: ein Start schreibt keine Pull-Request-Liste ins Journal (`deploys shipped`) |
 | `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: Sekunden, bevor die heutige Zahl neu gefragt wird (900), Sekunden zwischen zwei Aufrufen (2), `1`, um die lokalen Checkouts aus den Besitzern wegzulassen |
 | `DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_ALLOW_PROJECTS` | Der MCP-Server (`integrations/mcp`), nicht die CLI: was ein Agent deployen darf (siehe seine README). `deploys mcp-policy` engt es für jeden Client ein |
+| `DEPLOYS_MCP_SERVER` | Die `server.mjs`, die `deploys mcp` startet, statt der aus der App oder dem Klon |
 | `DEPLOYS_DISK_FIND_SECS` | Sekunden, die die Disk-Befehle für die Prüfung eines Ordners haben (Standard 20): ein Ordner, der nicht rechtzeitig beurteilt werden kann, gilt als in Benutzung und wird nicht gelöscht |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | Sekunden, die die Disk-Befehle für eine Größe (60) und für die Liste der offenen Dateien (30) haben: eine nicht rechtzeitig gemessene Größe steht als unbekannt da (`?`; im JSON `"kb": 0` mit `"sizeUnknown": true`), und ohne die Liste der offenen Dateien wird nichts gelöscht, was sie braucht |
 | `DEPLOYS_BG_MAX_SECS` | Sekunden, die ein Lauf im Hintergrund dauern darf (Standard 21600, 6 Stunden; geplante Jobs und `codex fix-all` 43200): danach werden er und alles, was er gestartet hat, beendet |
@@ -1070,6 +1110,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_CHANGELOG_URL` | wo der Extra `whatsnew` den Changelog liest, wenn neben `deploys` keine CHANGELOG.md liegt (Standard: die des Tags dieser Version auf GitHub) |
 | `DEPLOYS_BACKUP_DAYS` | nach wie vielen Tagen `doctor --text` die neueste Journal-Sicherung alt nennt (eine FIX-Zeile); Standard 14 |
 | `DEPLOYS_UPDATE_BASE` | wo `self-update --check` nach Releases sucht (ein anderer Ordner oder Mirror) |
+| `DEPLOYS_UPDATE_HINT` | `off`: `--version` und `doctor` fragen nie nach einem neueren Release (sonst höchstens einmal am Tag, nur am Terminal, Hinweis auf stderr) |
 | `DEPLOYS_PERF_GATE` | `0` schaltet den Performance-Hook von Claude Code aus |
 | `DEPLOYS_PERF_KILL_AFTER` | Sekunden zwischen TERM und KILL, wenn `perf clean` oder `perf reap` einen Prozess stoppen (Standard 10) |
 | `DEPLOYS_PERF_DB_WAIT` | Sekunden Wartezeit nach dem Start der Datenbanken eines Docker-Stacks (Standard 3) |
@@ -1095,7 +1136,9 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_PRS_FORCE` | `1`: `deploys prs run` läuft auch bei eingeschaltetem Speed-Modus (seine Runden erledigen sonst diese Arbeit, und ein einfacher Lauf stoppt mit einem Hinweis) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: Sekunden zwischen geplanten Läufen (Standard 300) und das Meiste, was ein Konfliktfix durch Claude dauern darf (Standard 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | selbst betriebene GitLab-Hosts (docs/GITLAB.md) |
+| `GH_HOST` | die Variable von `gh`: ein GitHub Enterprise Server statt github.com; geht vor `deploys github host` |
 | `DEPLOYS_HTTP_TRACE` | `1`: eine Zeile je Aufruf an eine Plattform auf stderr (Methode, Pfad ohne Query, Status, Zeit; kein Header, kein Body); `--debug` setzt es |
+| `DEPLOYS_TABLE_FIT` | `1`: Tabellen werden auch dann auf `COLUMNS` gekürzt, wenn die Ausgabe kein Terminal ist (für Tests) |
 | `DEPLOYS_QUIET`, `DEPLOYS_DEBUG` | was das globale `--quiet` und `--debug` setzen: nur das Ergebnis; der Trace der Aufrufe |
 | `DEPLOYS_PARALLEL` | wie viele Plattform- oder Git-Host-Lesevorgänge in einer Liste gleichzeitig laufen (Standard 8, höchstens 32; 3, solange GitHubs Budget unter 1000 liegt) |
 | `DEPLOYS_REPOS_PARALLEL` | wie viele Repos `deploys repos` gleichzeitig ansieht (Standard 6) |
@@ -1108,6 +1151,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_ANTHROPIC_API_KEY` | der Schlüssel für `deploys ai`, vor `ANTHROPIC_API_KEY` und dem Schlüsselbund |
 | `DEPLOYS_ANTHROPIC_API` | die Basisadresse der Anthropic-API für `deploys ai` (Standard `https://api.anthropic.com/v1`); sie muss `https` sein, weil sie deinen Schlüssel bekommt |
 | `DEPLOYS_VERCEL_USD_PER_MIN`, `DEPLOYS_RENDER_USD_PER_MIN` | Preise je Build-Minute für `simulate` und `ledger` |
+| `DEPLOYS_AGENT_AUTHORS`, `DEPLOYS_AGENT_LABELS`, `DEPLOYS_AGENT_BRANCHES` | wer in `cost-per-pr --by-author` und im [Digest](../integrations/digest/README.de.md) als Agent zählt: Logins und Co-Autoren (`*` und `?` erlaubt), Labels, Branch-Anfänge; jede ersetzt ihre eingebaute Liste |
 | `DEPLOYS_SAVINGS_TTL` | Sekunden, die `simulate` und `ledger` die gelesenen Pushes und Builds wiederverwenden (Standard 3600, `0` liest neu) |
 | `DEPLOYS_TIMEOUT` | der ältere Name von `DEPLOYS_CLI_TIMEOUT`, benutzt, wo dieser nicht gesetzt ist |
 | `DEPLOYS_LOG_MAX_BYTES` | Größe, ab der ein Job-Log in `.1` umbenannt wird (Standard 1 MB); Läufe von launchd rotieren selbst, andere mit `DEPLOYS_LOG_ROTATE=1` |
@@ -1140,6 +1184,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_LIB` | `1`: `source deploys` lädt nur die Funktionen und führt nichts aus (so arbeiten `providers/hook.sh` und die Tests) |
 | `DEPLOYS_TARGET` | für `hooks.d`-Skripte gesetzt: `production` oder `preview` |
 | `DEPLOYS_HOOK_TIMEOUT` | Sekunden, die ein `hooks.d`-Skript laufen darf (Standard 300; `0` kein Limit; siehe „Hooks“ unten) |
+| `DEPLOYS_SYSTEMD` | `1`: unter Linux werden die geplanten Jobs zu systemd-Timern des Benutzers (nur beim ersten nötig) |
 | `DEPLOYS_STATE_AUTO` | `off`: ein Deploy aus dem Terminal und ein gemergter Autofix-Pull-Request fügen dem Projektgedächtnis keine Zeile hinzu (`deploys state`, [STATE.md](STATE.md)) |
 | `DEPLOYS_ACCOUNTS_HINT` | `off`: das Claude-Code-Plugin gibt einer Sitzung zu Beginn keine Kontenliste mit (wie die Plugin-Option `accounts_hint`) |
 | `DEPLOYS_STATE_HINT` | `off`: das Claude-Code-Plugin gibt einer Sitzung zu Beginn kein Projektgedächtnis mit (wie die Plugin-Option `state_hint`) |
@@ -1222,6 +1267,8 @@ ein Override fügt nie eine Bedingung hinzu. `skip` nennt Regelnamen, die für d
 - `deploys costs --json`: `missingDays`, `months`. `services` (Kosten je Dienstart im Zeitraum) und `newServices` (berechnet, aber nicht in der älteren Hälfte der gelesenen Tage). Nur Anzeige; nichts wird begrenzt oder gesperrt.
 - `deploys doctor`: `githubRateLimit` `{remaining, limit, resetAt}` (null ohne GitHub-Anmeldung).
 - Das Journal: Zeilen, die die CLI schreibt, tragen `prevHash`, den SHA-256 der Zeile davor, wie sie in der Datei steht, ihr Zeilenumbruch eingeschlossen (ein CR vor dem Zeilenumbruch gehört zur Zeile, ein Umschreiben mit anderen Zeilenenden zeigt sich also als Änderung).
+- Das Journal, nach `deploy --wait`: Ist das Ende gesehen (live, fehlgeschlagen oder abgebrochen), folgt auf die Zeile „Started …“ eine zweite mit `seconds` (Dauer des Deploys), `deployId`, `sha` und `followUp:true` (zählt nicht als weiterer Deploy). Ein `--timeout` schreibt keine.
+- Das Journal, während ein anderer Lauf die Sperre hält: Der Eintrag wartet in `journal.jsonl.pending` und kommt mit dem nächsten Eintrag oder dem nächsten `deploys journal …` dazu, damit nie zwei Zeilen auf dieselbe zeigen.
 - `deploys schedule status --json`: `{at, args, scheduled, pathMissing, skipped, every, named, last}` (`every` ist der Intervall-Job, `named` die benannten täglichen Jobs).
 - `deploys autofix --preview --only <platform> <project> --json`: `{project, platform, repo, deployId,
   sha, routine, prompt, payload, masked_log, class, reason}`. Nur die Routine-Id, nie ihr Token;
@@ -1269,6 +1316,26 @@ von vier Lesevorgängen oder mehr, wartet der Check 20 s (`DEPLOYS_TRIGGERS_RETR
   ohne ihn ist kein Vercel-Projekt deploybar.
 
 Siehe [examples/](../examples/) für ein tägliches Deploy aus GitHub Actions.
+
+## Profile: ein zweites Konto
+
+Zwei Vercel-Teams oder zwei Render-Konten: `DEPLOYS_PROFILE=<name>` (Buchstaben, Ziffern, `-`, `_`) gibt der CLI einen
+zweiten Satz Konten.
+
+```bash
+DEPLOYS_PROFILE=work deploys render set-key < key.txt
+DEPLOYS_PROFILE=work deploys changed
+```
+
+- Konfiguration, Caches, Sperren und Einstellungen liegen in `<config>/profiles/<name>/` (Plattformen an oder aus,
+  `vercel-team`, Fenster ...).
+- Die Schlüssel der Plattformen sind eigene Schlüsselbund-Einträge, `deploy-center-<plattform>@<name>`. Es gibt keinen
+  Rückfall auf den Standard-Schlüssel: Was fehlt, fehlt.
+- Ein Schlüssel in der Umgebung (`RENDER_API_KEY`, `VERCEL_TOKEN` ...) geht weiterhin vor, also entferne die deines anderen Kontos.
+- Logins anderer Werkzeuge werden nicht getrennt: Ohne Token nimmt Vercel das Login der `vercel`-CLI (das Team je Profil
+  setzt `deploys vercel team <id>`). Anthropic-Schlüssel, Routine-Tokens und `gh` bleiben gemeinsam.
+- Hintergrund-Jobs gibt es einmal je Mac: Wer einen mit gesetztem Profil einschaltet, lässt ihn mit diesem Profil laufen.
+- Die Mac- und die iPhone-App nutzen das Standardprofil.
 
 ## Einstellungen
 

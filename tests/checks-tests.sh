@@ -97,8 +97,15 @@ cp build.sh "$tmp/cb/build.sh"; sed 's/needs macOS 15/needs macOS 14/;s/^| macOS
 expect "check-build: a README naming another minimum macOS fails" "$(python3 -I scripts/check-build.py "$tmp/cb" >/dev/null 2>&1; echo $?)" 1
 rm "$tmp/cb/README.md"
 
+# --- scripts/third-party-notices.py: what the app carries, from the pins ---
+tpn="$(python3 -I scripts/third-party-notices.py)"
+expect "third-party-notices: Sparkle at its pinned version" "$(grep -c "Sparkle) | $(sed -n 's/^SPARKLE_VERSION=//p' scripts/sparkle.sh) |" <<<"$tpn")" 1
+expect "third-party-notices: every package the app carries, no development ones" "$(grep -c '| the MCP server |$' <<<"$tpn")" "$(jq '[.packages | to_entries[] | select(.key != "" and (.value.dev | not)) | "\(.key | split("node_modules/") | last) \(.value.version)"] | unique | length' integrations/mcp/package-lock.json)"
+expect "third-party-notices: every license is named" "$(grep -c 'see the package' <<<"$tpn")" 0
+
 # --- scripts/check-workflows.py: pinned actions, timeouts, checkout without credentials ---
 expect "check-workflows: the repo passes" "$(python3 -I scripts/check-workflows.py >/dev/null 2>&1; echo $?)" 0
+expect "the text of a pull request is checked again after an edit" "$(grep -c 'types: \[edited\]\|check-public.sh --stdin' .github/workflows/pr-text.yml)" 2
 mkdir -p "$tmp/cw/.github/workflows"
 printf 'name: X\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n' > "$tmp/cw/.github/workflows/x.yml"
 expect "check-workflows: a clean workflow passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
@@ -108,6 +115,14 @@ rm "$tmp/cw/.github/workflows/y.yml"; grep -v timeout-minutes "$tmp/cw/.github/w
 expect "check-workflows: a job without timeout fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
 grep -v persist-credentials "$tmp/cw/.github/workflows/x.yml" > "$tmp/cw/.github/workflows/y.yml"
 expect "check-workflows: checkout keeping credentials fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+# The version comment and the SHA agree wherever the action is used.
+sed 's/@3d3c[0-9a-f]*/& # v7.0.1/' "$tmp/cw/.github/workflows/x.yml" > "$tmp/cw/.github/workflows/y.yml"; cp "$tmp/cw/.github/workflows/y.yml" "$tmp/cw/.github/workflows/z.yml"
+expect "check-workflows: the same SHA with the same comment passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+sed 's/# v7.0.1/# v6.0.0/' "$tmp/cw/.github/workflows/y.yml" > "$tmp/cw/.github/workflows/z.yml"
+expect "check-workflows: one SHA called two versions fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'the SHA 3d3c42e5aac5 is v6.0.0 (.github/workflows/z.yml) and v7.0.1')" 1
+sed 's/@3d3c/@4d4d/' "$tmp/cw/.github/workflows/y.yml" > "$tmp/cw/.github/workflows/z.yml"
+expect "check-workflows: one version with two SHAs fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'actions/checkout: v7.0.1 is the SHA 3d3c42e5aac5 (.github/workflows/y.yml) and the SHA 4d4d42e5aac5')" 1
+rm "$tmp/cw/.github/workflows/z.yml"
 # A composite action: its outside actions are pinned, and Dependabot watches its folder (else no update ever).
 mkdir -p "$tmp/cw/act/one"; rm -f "$tmp/cw/.github/workflows/y.yml"
 printf 'runs:\n  using: composite\n  steps:\n    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n' > "$tmp/cw/act/one/action.yml"
