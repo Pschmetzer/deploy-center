@@ -2690,7 +2690,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel.
 - Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys.
 - Geplanten Deploy vom Handy abbrechen (Mac führt aus; Handy schreibt Abbruchwunsch über Kopplung?) ⏭ keine Rückleitung zum Mac ohne Server.
-- Teamdatei `changeClasses` mit eigenen Schwellen.
+- [x] Teamdatei `changeClasses` mit eigenen Schwellen. (`changeClasses: {maxFiles, maxLines}`; `deploys cab` und die iPhone-Freigaben, Status: PR, [dc-task:1945924187])
 - Normale Changes brauchen Freigabe, Standard-Changes nicht (`approvalsByClass`). (`Approvals.swift`)
 - Post-Deploy-Prüfung Pflicht (`requireVerify`): nach Deploy „Prüfung bestätigt“-Knopf. (`ProjectDetail.swift`)
 - [x] Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. (`InsightsView.swift`)

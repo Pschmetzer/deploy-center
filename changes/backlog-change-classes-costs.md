@@ -1,0 +1,1 @@
+- Admin: `changeClasses` in `deploy-center.json` sets your team's own size limits (`maxFiles`, `maxLines`) for a standard change, in `deploys cab` and in the iPhone's approvals.
