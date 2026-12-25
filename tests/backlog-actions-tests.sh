@@ -117,5 +117,18 @@ expect "diff --only something else exits 2" "$(run diff web --only docs >/dev/nu
 rm -f "$COMPARE"
 expect "diff --files says when GitHub cannot compare" "$(run diff web --files >/dev/null; echo $?)" 1
 
+# ---- who ----
+printf '%s\n' '{"at":"2026-01-02T10:00:00Z","platform":"Vercel","name":"web","result":"other","detail":"Started from the terminal (dpl_2)","by":"grace"}' \
+  '{"at":"2026-01-03T10:00:00Z","platform":"Vercel","name":"web","result":"preview","detail":"Started from the terminal","by":"linus"}' \
+  '{"at":"2026-01-04T10:00:00Z","platform":"Vercel","name":"other","result":"live","detail":"x","by":"linus"}' > "$DEPLOYS_JOURNAL"
+out="$(run who web)"; rc=$?
+expect "who exits 0" "$rc" 0
+has "who: the newest start here, previews and other projects aside" "$out" "In the history here: grace from the terminal, 2026-01-02T10:00:00Z"
+has "who: the host's user of the live deploy" "$out" "At Vercel, the live deploy: ada via git"
+expect "who --json" "$(run who web --json | jq -r '"\(.history.by) \(.host.by)"')" "grace ada"
+: > "$DEPLOYS_JOURNAL"
+has "who: an empty history is said so" "$(run who web)" "no start of web"
+expect "who without a project exits 2" "$(run who >/dev/null; echo $?)" 2
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
