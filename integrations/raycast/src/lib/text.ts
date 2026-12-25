@@ -874,6 +874,7 @@ export interface WhyCheck {
 export interface WhyNotLive {
   project: string;
   offline: boolean;
+  upToDate?: boolean;
   checks: WhyCheck[];
 }
 
@@ -888,7 +889,7 @@ export function parseWhy(v: unknown): WhyNotLive | null {
     if (!r || !says) continue;
     checks.push({ check: scStr(r.check), holds: r.holds === true, says, clear: scStr(r.clear) || null });
   }
-  return { project: scStr(o.project), offline: o.offline === true, checks };
+  return { project: scStr(o.project), offline: o.offline === true, upToDate: o.upToDate === true, checks };
 }
 
 const whyEsc = (s: string) => s.replace(/[\\`*_[\]<>#|]/g, "\\$&");
@@ -897,7 +898,7 @@ const whyEsc = (s: string) => s.replace(/[\\`*_[\]<>#|]/g, "\\$&");
 export function whyMarkdown(name: string, w: WhyNotLive): string {
   const held = w.checks.filter((c) => c.holds);
   const out = [
-    `## ${whyEsc(name)} · ${held.length ? `${plural(held.length, "thing")} ${held.length === 1 ? "holds" : "hold"} it back` : "nothing holds it back"}`,
+    `## ${whyEsc(name)} · ${w.upToDate ? "up to date: nothing new to deploy" : held.length ? `${plural(held.length, "thing")} ${held.length === 1 ? "holds" : "hold"} it back` : "nothing holds it back"}`,
     "",
   ];
   for (const c of held) {
@@ -905,7 +906,7 @@ export function whyMarkdown(name: string, w: WhyNotLive): string {
     if (c.clear) out.push(`  - \`${c.clear.replace(/`/g, "'")}\``);
   }
   for (const c of w.checks.filter((x) => !x.holds)) out.push(`- ✓ ${whyEsc(c.says)}`);
-  if (!held.length) {
+  if (!held.length && !w.upToDate) {
     out.push(
       "",
       w.offline ? "Nothing on this Mac holds it back." : "Nothing holds it back: deploy it when you are ready.",

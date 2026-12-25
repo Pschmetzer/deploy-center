@@ -164,7 +164,7 @@ struct CostsWeekIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Double> & ProvidesDialog {
         let s = try await IntentStore.ready()
         guard let c = s.costs else { throw IntentMessage(text: L("No cost data yet. Open the costs once, then try again.", "Noch keine Kostendaten. Öffne einmal die Kosten und versuche es erneut.")) }
-        let usd = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(uiLocale)
+        let usd = FloatingPointFormatStyle<Double>.Currency(code: CostMoney.base).locale(uiLocale)
         var text = L("Last 7 days: \(c.weekTotal.formatted(usd))", "Letzte 7 Tage: \(c.weekTotal.formatted(usd))")
         if let m = CostForecast.monthEstimate(c.days, today: CostsSheet.today()) {
             text += L(", this month ≈ \(m.formatted(usd)).", ", diesen Monat ≈ \(m.formatted(usd)).")

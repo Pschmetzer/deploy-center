@@ -76,7 +76,7 @@ oxlint and ruff run with Deploy Center's own short list of rules that name a bug
 
 gitleaks, oxlint and ruff work fully offline. OSV-Scanner sends the names and versions of your dependencies to `api.osv.dev`, and Semgrep fetches its rules from `semgrep.dev`; no source code and no secret leaves the Mac ([SECURITY.md](../SECURITY.md#what-is-sent-where)). A missing tool is shown as missing (the app offers its install command under Settings > Claude > Nightly check); the others still run. The check runs **no code of the repo**, so it is safe on any repo.
 
-**"Fix with Claude"** next to the result starts a bug scan (above) with the OSV and Semgrep findings: rule, file, line and message, at most 30, no code snippets. For a vulnerable package the scan may raise that package to a fixed version, the one exception to "no new dependencies".
+**"Fix with Claude"** next to the result starts a bug scan (above) with the OSV and Semgrep findings: rule, file, line and message, as many as fit in one prompt, no code snippets. For a vulnerable package the scan may raise that package to a fixed version, the one exception to "no new dependencies".
 
 **Secrets stay on this Mac.** gitleaks runs with `--redact`; only rule, file, line and commit are kept, never the value. Secret findings (gitleaks, and Semgrep's secret rules) are never handed to Claude and never put in a PR: on a public repo that PR would point at the leak, and a commit does not remove a key from the history anyway. The app lists them as "rotate these keys".
 
@@ -92,12 +92,25 @@ deploys scan start <owner/repo> [branch] --findings <id>
 | `DEPLOYS_CHECK_TIMEOUT` | `900` | seconds per tool; Semgrep checks a large repo in parts, then per part |
 | `DEPLOYS_SEMGREP_PART` | `3000` | files per part |
 
+## Findings: what is open and since when
+
+```bash
+deploys findings owner/repo --all        # with fingerprint, since when, and what became of it
+```
+
+- **Fingerprints** last while lines and messages move: `osv|file|ecosystem|package|version`, `sg|rule|file`, `lk|rule|file` (secrets), `cx|file|words of the title` (Codex; a reworded title is a new one). Several hits of one rule in a file are one finding with all its lines.
+- **Open, fixing and fixed are worked out**, not stored: a finding is fixed when a finished check no longer has it, fixing while the pull request of its scan is open. A check whose tool failed settles nothing. One that comes back is open and new again.
+- **Your verdicts** on secrets (`deploys leaks mark`) and Codex findings (`deploys codex mark`) show here as `accepted` or `falsePositive`. `findings-state.json` keeps the branch of a fix.
+- **`deploys overview --json`** adds per repo an urgency with its reasons: `critical` (a secret in today's code that is no test or example, a new secret of the last nightly check, a package with CVSS 9 or more), `high` (a high finding of the last seven days that was not there at the first check, a package with CVSS 7 or more), `medium` (other high findings, vulnerable packages, secrets only in the history), `low` and `none`. `neverChecked` and `stale` (no check for 14 days) are flags of their own.
+- **`deploys overview refresh`** saves a new look in two steps, what is on this Mac and then the pull requests; when GitHub does not answer, the last ones and their time (`prsAt`) stay. Each change is a line in `history/overview/<day>.jsonl`; days over 31 days old are packed with gzip, none is deleted.
+- Checks are listed for 30 days and the newest of each repo for good; older entries move to `scan/checks-archive/`.
+
 ## Nightly check: every repo, only what is new
 
 Settings > Claude > "Nightly check", or `deploys nightly schedule on`, runs the security check above on every repo of your projects once a night (03:00 by default), one after the other, through launchd. A Mac that is asleep then runs it when it wakes. Both switches are **off** by default.
 
 - **The first check of a repo is its starting point.** What is there already is noted, not reported and not sent to Claude; use "Fix with Claude" on a check for that.
-- **Only new findings count.** Each finding gets a fingerprint (OSV: file, package, version and advisories; Semgrep: rule, file and message, without the line, since lines move). A finding is reported once, not every night.
+- **Only new findings count.** Each finding gets a fingerprint (OSV: file, ecosystem, package and version, and a new advisory for a known package is news too; Semgrep: rule and file, without line and message, since both move). A finding is reported once, not every night.
 - **"Claude fixes new findings"** (`deploys nightly fix on`): new vulnerable packages and new Semgrep findings of severity `ERROR` (or `CRITICAL`, `HIGH`) go to a bug scan (above) with **only those findings**, at most 2 a night (`DEPLOYS_NIGHTLY_MAX_SCANS`) and within the daily scan cap. A scan that is refused (an open scan PR of the repo, the cap) keeps its findings new for the next night. It opens a PR; it never merges or deploys.
 - **Without a limit:** `deploys nightly limit off` lets one night start a scan for every repo that has findings (`limit 5`: at most 5); the daily scan cap does not apply to the nightly check then.
 - **What was there before** (`deploys nightly backlog on`, with `fix on`): each scan is filled up to 15 findings with old ones Claude never had, vulnerable packages first, dead code last. Each goes to Claude once; one it leaves is not tried again.

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ist meine .env oder ein API-Key öffentlich? Zwei Checks</title>
+<meta name="description" content="Prüfe, ob .env, .git, Source Maps oder Test-Keys auf deiner Seite öffentlich sind und welche Keys in Claude-Code-Sitzungen standen. Und was dann zu tun ist.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/oeffentliche-env-dateien-und-keys-finden/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/find-leaked-env-files-and-keys/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/oeffentliche-env-dateien-und-keys-finden/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/find-leaked-env-files-and-keys/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-25">
+<meta property="article:published_time" content="2026-12-25">
+<meta property="og:title" content="Ist meine .env oder ein API-Key öffentlich? Zwei Checks">
+<meta property="og:description" content="Prüfe, ob .env, .git, Source Maps oder Test-Keys auf deiner Seite öffentlich sind und welche Keys in Claude-Code-Sitzungen standen. Und was dann zu tun ist.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/oeffentliche-env-dateien-und-keys-finden/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ist meine .env oder ein API-Key öffentlich? Zwei Checks">
+<meta name="twitter:description" content="Prüfe, ob .env, .git, Source Maps oder Test-Keys auf deiner Seite öffentlich sind und welche Keys in Claude-Code-Sitzungen standen. Und was dann zu tun ist.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.de.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Ist meine .env oder ein Key öffentlich? So prüfst du es",
+  "description": "Prüfe, ob .env, .git, Source Maps oder Test-Keys auf deiner Seite öffentlich sind und welche Keys in Claude-Code-Sitzungen standen. Und was dann zu tun ist.",
+  "url": "https://deploycenter.app/de/anleitungen/oeffentliche-env-dateien-und-keys-finden/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/oeffentliche-env-dateien-und-keys-finden/",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Reicht es, die öffentliche Datei zu löschen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Jemand kann sie schon haben. Tausche jeden Key, der darin stand."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "In meinem Skript steht ein Stripe-Key mit pk_. Ist das ein Leck?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ein pk_live_-Key darf öffentlich sein. Ein pk_test_-Key auf der Live-Seite heißt meist, dass der Build die Test-Einstellungen genommen hat. Ein sk_- oder rk_-Key darf nie in einem Skript stehen."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Schickt der Check meine Keys irgendwohin?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Der Seiten-Check fragt nur deine eigene Seite, und der Sitzungs-Check liest Dateien auf deinem Mac."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Ist meine .env oder ein Key öffentlich?",
+    "item": "https://deploycenter.app/de/anleitungen/oeffentliche-env-dateien-und-keys-finden/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Ist meine .env oder ein Key öffentlich? So prüfst du es</h1>
+<p class="answer">Führe <code>deploys leak-check example.com</code> aus: Der Befehl fragt deine Live-Seite nach <code>/.env</code> und <code>/.git/HEAD</code> und liest ihre Skripte auf Source Maps und Keys. <code>deploys transcript-secrets</code> sucht Keys, die in Claude-Code-Sitzungen ausgegeben wurden. Taucht ein echter Key auf, tausche ihn sofort beim Dienst.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/find-leaked-env-files-and-keys/" hreflang="en" lang="en">English version</a></p>
+
+<p>Beide Befehle lesen nur. Sie ändern nichts an deiner Seite, tauschen keinen Key und starten keinen Deploy. Den ersten führst du nur gegen eigene Seiten aus.</p>
+
+<h2 id="die-live-seite-pruefen">Die Live-Seite prüfen</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Live-Seite prüfen"><code class="language-bash">deploys leak-check example.com</code></pre>
+<p>Erfundenes Beispiel (die Ausgabe ist englisch):</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Live-Seite prüfen (2)"><code class="language-text">environment file is public: /.env
+Stripe test key in the live script: /assets/app.js
+source map is public: /assets/app.js.map</code></pre>
+<p>Der Befehl schickt GET-Anfragen für <code>/.env</code>, <code>/.git/HEAD</code>, die Startseite, bis zu 20 eigene Skripte der Seite und deren Source Maps. In den Skripten sucht er nach geheimen und Test-Keys von Stripe und nach <code>localhost</code>-Adressen. Er endet mit Exit-Code 1, wenn er etwas gefunden hat, und mit 2, wenn die Seite nicht geantwortet hat.</p>
+
+<h2 id="pruefen-was-deine-sitzungen-ausgegeben-haben">Prüfen, was deine Sitzungen ausgegeben haben</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Prüfen, was deine Sitzungen ausgegeben haben"><code class="language-bash">deploys transcript-secrets --days 14</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Prüfen, was deine Sitzungen ausgegeben haben (2)"><code class="language-text">2026-12-23  example-blog  b3d9e411-blog: 1 Stripe live key, 1 GitHub token
+Rotate these at their service: what a session saw is stored in its transcript. Test values from fixtures can be ignored.</code></pre>
+<p>Der Befehl liest die Claude-Code-Transkripte auf diesem Mac und kennt die Form gängiger Keys, darunter Anthropic, OpenAI, Stripe, GitHub, GitLab, Slack, AWS, Google, npm, Render und Vercel, dazu private Schlüssel und Datenbank-Passwörter in Adressen. Er nennt Art, Anzahl und Sitzung, nie den Wert.</p>
+
+<h2 id="wenn-etwas-gefunden-wird">Wenn etwas gefunden wird</h2>
+<ol>
+  <li><b>Zuerst den Key tauschen.</b> Leg beim Dienst einen neuen an und widerrufe den alten. Ein Key, der öffentlich war, gilt als bekannt, auch wenn du die Datei eine Minute später entfernst.</li>
+  <li>Trag den neuen Key dort ein, wo dein Host Umgebungsvariablen hält, nicht im Code.</li>
+  <li>Entferne, was öffentlich ist: <code>.env</code> und <code>.git</code> gehören nicht in den veröffentlichten Ordner, und Source Maps schaltest du im Produktions-Build ab, wenn sie nicht lesbar sein sollen. Danach deployen.</li>
+  <li>Sieh in den Protokollen des Dienstes nach, ob es Zugriffe gab, die du nicht kennst.</li>
+  <li>Führe <code>deploys leak-check example.com</code> noch einmal aus.</li>
+</ol>
+<div class="note"><p><b>Ein sauberes Ergebnis ist keine Garantie.</b> Der Seiten-Check sieht an einigen bekannten Stellen nach, und die Key-Formen erfassen nicht jede Art von Geheimnis. Dein Repository und seine Historie liest er nicht.</p></div>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Reicht es, die öffentliche Datei zu löschen?</summary><p>Nein. Jemand kann sie schon haben. Tausche jeden Key, der darin stand.</p></details>
+  <details><summary>In meinem Skript steht ein Stripe-Key mit pk_. Ist das ein Leck?</summary><p>Ein <code>pk_live_</code>-Key darf öffentlich sein. Ein <code>pk_test_</code>-Key auf der Live-Seite heißt meist, dass der Build die Test-Einstellungen genommen hat. Ein <code>sk_</code>- oder <code>rk_</code>-Key darf nie in einem Skript stehen.</p></details>
+  <details><summary>Schickt der Check meine Keys irgendwohin?</summary><p>Nein. Der Seiten-Check fragt nur deine eigene Seite, und der Sitzungs-Check liest Dateien auf deinem Mac.</p></details>
+
+<div class="ctabox">
+  <h2>Mach es für jedes Projekt mit einem Klick.</h2>
+  <p>Deploy Center ist eine kostenlose Open-Source-App für den Mac. Sie schaltet Auto-Deploy bei Vercel, Render, Netlify, Cloudflare Pages und weiteren ab, zeigt die Commits und PRs, die darauf warten, live zu gehen, und deployt, was sich geändert hat, wenn du es entscheidest.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+  <p class="cli">Linux, WSL oder CI? <a href="/de/docs/install-cli/">CLI installieren</a></p>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/cli/">Alle Befehle</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/security-txt-ablauf-und-kontakt-pruefen/">security.txt: Ablauf und Kontakt auf jeder Seite prüfen</a></li>
+  <li><a href="/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/">GitHub-Repos absichern: riskante Workflows und ungeschützte Branches</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

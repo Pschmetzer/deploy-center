@@ -56,7 +56,7 @@
     },
     netlify: {
       label: 'Netlify',
-      fields: [{ id: 'name', label: L('Site ID (Site configuration → General)', 'Site-ID (Site configuration → General)'), re: ID, req: true, ph: '1a2b3c4d-…' }],
+      fields: [{ id: 'name', label: L('Project ID (Project configuration → General)', 'Projekt-ID (Project configuration → General)'), re: ID, req: true, ph: '1a2b3c4d-…' }],
       off: function (v) { return netlify(v, 'true', 'stop builds on push'); },
       undo: function (v) { return netlify(v, 'false', 'start building on push again'); }
     },

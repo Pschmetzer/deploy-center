@@ -36,6 +36,10 @@ expect "json: a service without any deployment is not deployable" "$(koyeb_json 
 expect "json: lastSha is the active deployment, not a failed newest one" "$(koyeb_json | jq -c '.[] | select(.name == "gamma") | [.lastSha, .lastMsg, .latestId, .liveId, .fetchError]')" '["900d001","good change","dep-gamma-2","dep-gamma-1",null]'
 expect "json: an active deployment that cannot be read is no sha and says so" "$(koyeb_json | jq -c '.[] | select(.name == "alpha") | [.lastSha, .fetchError]')" '[null,"could not read which deployment is live"]'
 expect "json: nothing counts as auto" "$(koyeb_json | jq -c 'map(.auto) | unique')" "[null]"
+expect "json: the app's domain, a custom one first, the route's path" "$(koyeb_json | jq -c 'map({(.name): [.domain, .url]}) | add')" \
+  '{"alpha":["www.example.com","https://www.example.com"],"beta":[null,null],"delta":[null,null],"gamma":["gamma-acme.koyeb.app","https://gamma-acme.koyeb.app/api"]}'
+expect "json: apps that cannot be read leave no address and say so" \
+  "$(koyeb_apps() { return 1; }; koyeb_json | jq -c '.[] | select(.name == "alpha") | [.domain, .url, .fetchWarn]')" '[null,null,"public domains could not be read"]'
 # A service with an odd id is not asked about, and its row says so.
 koyeb_services() { echo '{"services":[{"id":"a/b","name":"odd","status":"HEALTHY"}]}'; }
 : > "$CALLS"

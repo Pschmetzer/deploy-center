@@ -18,6 +18,10 @@ pbpaste | deploys koyeb set-key
 
 `set-key` probiert das Token zuerst an der API aus und speichert es nur dann im Schlüsselbund (`deploy-center-koyeb`), wenn Koyeb es annimmt. `KOYEB_TOKEN` in der Umgebung gewinnt vor dem Schlüsselbund. Das Token geht über stdin an curl, nie als Argument.
 
+## Seitenadresse
+
+Ein Web-Dienst mit Route bekommt die Adresse seiner App: die erste aktive eigene Domain, sonst die `koyeb.app`-Adresse, dazu der Pfad der Route. Damit greifen `verify`, Zertifikats-, DNS- und Seiten-Checks. Ein Worker hat keine Adresse.
+
 ## Push-Deploys abschalten
 
 Nicht möglich. Die Git-Integration änderst du in der Koyeb-Konsole; `deploys koyeb autodeploy-off` sagt das und schickt nichts.
