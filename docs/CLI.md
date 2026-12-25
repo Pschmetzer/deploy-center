@@ -957,7 +957,7 @@ Global options, before or after the command: `--json` (the answer as JSON), `--q
 `--debug` (the calls to the platforms as a trace, secrets masked), `--force "why"` (a deploy inside a closed window).
 Every command with a JSON answer also takes `--jq '<filter>'` (the answer through jq, text without quotes), `--fields name,phase`
 (only these fields of each entry; an unknown one is an error that names the others) and `--output-file list.json` (the answer into
-a file, whole or not at all, mode 600; a command that fails leaves the old file). `--json` is implied and the exit code stays the
+a file, whole or not at all, mode 600; a command that fails, or a host that could not be read, leaves the old file). `--json` is implied and the exit code stays the
 command's: `deploys list --fields name,phase --jq '.[] | select(.phase == "failed") | .name'`. `list` and `changed` print
 null and a warning for a field no project has. On a terminal that is too narrow the widest cells of a table are cut
 with "…", the name last; a pipe or a file gets every cell whole.

@@ -58,7 +58,7 @@ export_csv() {
 # made from its content, so the same line is not shown as new the next time.
 export_atom() {
   jq -r --argjson now "$1" '
-    def e: tostring | gsub("[\\x00-\\x08\\x0b-\\x1f\\x7f]"; " ") | @html;
+    def e: tostring | gsub("[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f\\x{fffe}\\x{ffff}]"; " ") | @html;
     (sort_by(.at) | reverse | .[0:100]) as $r
     | "<?xml version=\"1.0\" encoding=\"utf-8\"?>", "<feed xmlns=\"http://www.w3.org/2005/Atom\">",
       "  <title>Deploy Center</title>", "  <id>urn:deploy-center:journal</id>", "  <author><name>Deploy Center</name></author>",

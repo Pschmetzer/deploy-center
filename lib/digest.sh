@@ -27,7 +27,7 @@ digest_from() {
     | ($l | map(select(started))) as $d
     | ($l | map(select(.result == "failed"))) as $f
     | def n($r): $l | map(select(.result == $r)) | length;
-      {days:$days, since:($since | todate), until:($now | todate), entries:($l | length),
+      {days:$days, since:($since | round | todate), until:($now | round | todate), entries:($l | length),
        deploys:($d | length), failures:($f | length), rollbacks:n("rollback"), forced:n("forced"),
        previews:n("preview"), skipped:n("skipped"), cancelled:n("cancelled"),
        failureRate:(if ($d | length) + ($f | length) == 0 then null else (($f | length) * 1000 / (($d | length) + ($f | length)) | round / 10) end),
@@ -136,7 +136,7 @@ digest_markdown() {
 digest_highlights() {
   jq -cRs --argjson now "$1" --argjson days "$2" '
     [ split("\n")[] | fromjson? | objects | select((.prs | type) == "array" and .result != "failed" and .result != "cancelled" and .result != "skipped")
-      | select(((.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0)) >= $now - $days * 86400) ]
+      | select((.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0) | . >= $now - $days * 86400 and . <= $now) ]
     | group_by(.name) | map({name: (.[0].name // "" | tostring), t: ([.[].prs[] | {n, title: ((.title // "") | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80])}] | unique_by(.n))})
     | map(select(.t | length > 0)) | sort_by(-(.t | length)) | .[0:5]
     | map({name, titles: [.t | sort_by(-.n) | .[0:3][].title], more: ((.t | length) - 3 | if . < 0 then 0 else . end)})'

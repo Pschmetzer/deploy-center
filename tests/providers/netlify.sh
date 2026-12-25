@@ -169,6 +169,17 @@ has "rule on GitLab: in the base folder first" "$(tail -n 1 "$CALLS")" "files/ap
 expect "rule on GitLab: no file in a readable project is no" "$(gl 'case "$2" in */files/*) echo "gitlab: HTTP 404" >&2; return 1 ;; *) echo "{}" ;; esac')" no
 expect "rule on GitLab: a project that cannot be read is unknown" "$(gl 'echo "gitlab: HTTP 404" >&2; return 1')" unknown
 expect "rule on GitLab: no answer is unknown" "$(gl 'case "$2" in */files/*) echo "gitlab: HTTP 500" >&2; return 1 ;; *) echo "{}" ;; esac')" unknown
+# Two files: the one in the base folder overrides the one in the root.
+two() {  # two <text of the base file, or an HTTP code>: the root file has the rule
+  local b="$1" t; case "$b" in [0-9]*) t="echo 'gitlab: HTTP $b' >&2; return 1" ;; *) t="printf '{\"content\":\"%s\"}' $(printf '%b' "$b" | base64 | tr -d '\n')" ;; esac
+  gl "case \"\$2\" in *apps%2Fweb*) $t ;; */files/*) printf '{\"content\":\"%s\"}' \"\$RULE_B64\" ;; *) echo '{}' ;; esac" apps/web
+}
+expect "rule in two files: a base file with an ignore of its own wins" "$(two '[build]\n  ignore = "exit 1"\n')" no
+expect "rule in two files: a base file without one leaves the root's" "$(two '[build]\n  command = "x"\n')" yes
+expect "rule in two files: no base file, the root's" "$(two 404)" yes
+expect "rule in two files: a base file that cannot be read leaves it open" "$(two 500)" unknown
+gh2() { ( gh() { case "$*" in *site/netlify.toml*) printf '{"content":"%s"}' "$(printf '[build]\nignore = "exit 1"\n' | base64 | tr -d '\n')" ;; *) printf '{"content":"%s"}' "$RULE_B64" ;; esac; }; netlify_rule_in_repo me/blog trunk "$1" ); }
+expect "rule in two files: the same on GitHub" "$(gh2 site),$(gh2 '')" "no,yes"
 # The rule counts only as our exact line in [build].
 rule() { printf '%b' "$1" | netlify_rule_in_build && echo yes || echo no; }
 expect "rule: our line in [build]" "$(rule '[build]\n  command = "x"\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" yes

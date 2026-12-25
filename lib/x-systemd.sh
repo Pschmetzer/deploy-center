@@ -52,8 +52,11 @@ sysd_units() {
 # sysd_forget <label>: its two unit files go (the label is checked by the caller to start with app.deploycenter.).
 sysd_forget() { local d; d="$(sysd_dir)"; rm -f "${d:?}/${1:?}.timer" "${d:?}/${1:?}.service"; }
 
+# sysd_state <label>: what systemd says of its timer: active, inactive, failed ... Nothing when it cannot be asked.
+sysd_state() { local s; s="$(systemctl --user is-active "$1.timer" 2>/dev/null | head -n 1)" || true; [ -n "$s" ] || return 0; echo "$s"; }
+
 sysd_launchctl() {  # the launchctl calls of job_on, job_off and the status commands
-  local verb="${1:-}" last="" a label d; d="$(sysd_dir)"
+  local verb="${1:-}" last="" a label d st; d="$(sysd_dir)"
   for a in "$@"; do last="$a"; done
   label="${last##*/}"; label="${label%.plist}"
   [ "$verb" != list ] || return 0   # no process here is a launchd job
@@ -67,11 +70,15 @@ sysd_launchctl() {  # the launchctl calls of job_on, job_off and the status comm
         echo "Runs while you are logged in. On a server, so that it runs without you: loginctl enable-linger" >&2
       fi ;;
     bootout)
-      [ -f "$d/$label.timer" ] || return 1
-      systemctl --user disable --now "$label.timer" >/dev/null 2>&1 || true
+      if ! systemctl --user disable --now "$label.timer" >/dev/null 2>&1; then
+        # Not stopped, or nobody knows: the unit files stay, or a running timer would have nothing left to be stopped by.
+        case "$(sysd_state "$label")" in inactive|failed|unknown) ;; *) return 1 ;; esac
+      fi
       sysd_forget "$label"; systemctl --user daemon-reload >/dev/null 2>&1 || true ;;
     print)
-      [ -f "$d/$label.timer" ] && systemctl --user is-active --quiet "$label.timer" || return 1
+      # systemd is asked even when the file is gone. When it cannot be asked, a timer that has its file counts as there.
+      st="$(sysd_state "$label")"
+      case "$st" in active|activating|reloading) ;; "") [ -f "$d/$label.timer" ] || return 1 ;; *) return 1 ;; esac
       echo "$label"; a="$(systemctl --user show "$label.service" -p ExecMainStatus --value 2>/dev/null)" || a=""
       [ -z "$a" ] || printf '\tlast exit code = %s\n' "$a" ;;
     kickstart) systemctl --user start --no-block "$label.service" ;;
