@@ -102,6 +102,8 @@ watch_main() {
     done
     [ "$json" != 1 ] || wquiet=1
     resolve "$p"; plat="$PLAT"
+    # A provider that needs calls to find the project (Amplify) finds it once; without an answer the loop asks as before.
+    if declare -F "${plat}_pin" >/dev/null; then wpin="$("${plat}_pin" "$PID" 2>/dev/null)" || wpin=""; [ -z "$wpin" ] || PID="$wpin"; fi
     first=1; misses=0; wstaged=0; waited=0; t0=$SECONDS; poll="$wpoll"; werr="$(mktemp)"; trap_fn exit_rm "$werr"; wlast=""
     while :; do
       if [ -n "$maxw" ] && [ "$waited" -ge "$maxw" ]; then

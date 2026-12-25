@@ -283,7 +283,7 @@ digitalocean_json() {
   _DIGITALOCEAN_KEY="$(digitalocean_key)" || die "Could not list DigitalOcean apps"
   # The app list has the active and the in-progress deployment, not a failed one: ask for the
   # newest, eight apps at a time (one after another took seconds for many apps), a file each.
-  tmpd="$(mktemp -d)"
+  par_tmp tmpd
   local lim; lim="$(parallel_limit 8)"   # once, not per app
   while IFS= read -r a; do
     [ -n "$a" ] || continue
@@ -296,8 +296,8 @@ digitalocean_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   # (no file at all is an empty list; an answer jq cannot read is an error, not "no deploys")
-  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { rm -rf "$tmpd"; die "DigitalOcean: could not read the answers"; }
-  rm -rf "$tmpd"
+  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { par_tmp_rm "$tmpd"; die "DigitalOcean: could not read the answers"; }
+  par_tmp_rm "$tmpd"
   echo "$out" | jq "$DIGITALOCEAN_JQ"'
     [ .[] | (.spec // {}) as $s
       | ([$s | components[] | git_of] | .[0]) as $git

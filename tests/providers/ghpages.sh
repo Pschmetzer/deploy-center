@@ -64,6 +64,17 @@ expect "has: name and owner/repo, no call" "$(: > "$CALLS"; ghpages_has alpha):$
 expect "status: a run id" "$(ghpages_status alpha $R)" "$(printf '%s\tready\tsuccess' "$R")"
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (ghpages_status alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "2:0"
 expect "latest: in progress is building" "$(ghpages_latest beta | cut -f2,3)" "$(printf 'building\tin_progress')"
+# After a rollback the run started again is the newest one, though the broken run was created later.
+rr="$FIXTURES/ghpages/GET_repos_example_beta_actions_workflows_deploy.yml_runs_per_page_5_branch_main.json"; cp "$rr" "$tmp/rr"
+cat > "$rr" <<'RUNS'
+{"total_count":2,"workflow_runs":[
+ {"id":5000000020,"status":"completed","conclusion":"failure","head_sha":"2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b","head_branch":"main","created_at":"2026-03-02T11:00:00Z","run_started_at":"2026-03-02T11:00:00Z","updated_at":"2026-03-02T11:05:00Z"},
+ {"id":5000000010,"status":"completed","conclusion":"success","head_sha":"6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a6a","head_branch":"main","created_at":"2026-03-01T11:00:00Z","run_started_at":"2026-03-02T12:00:00Z","updated_at":"2026-03-02T12:05:00Z"}]}
+200
+RUNS
+expect "latest: after a rollback the run started again" "$(ghpages_latest beta)" "$(printf '5000000010\tready\tsuccess')"
+expect "json: and its phase and id" "$(ghpages_json | jq -c '.[] | select(.name == "beta") | [.phase, .latestId]')" '["ready",5000000010]'
+cp "$tmp/rr" "$rr"
 expect "latest: a site with no run is none" "$(ghpages_latest delta)" "$(printf 'none\t\tnone')"
 # history: the runs of the workflow as a table
 h="$(table() { cat; }; ghpages_history alpha 5)"

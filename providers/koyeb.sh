@@ -110,7 +110,7 @@ koyeb_json() {
   out="$(koyeb_services)" || die "Could not list Koyeb services"
   # The phase is the newest deployment's, not the service's: a service whose newest redeploy failed stays
   # HEALTHY while the old deployment serves. One call per service, four at a time (DEPLOYS_PARALLEL).
-  tmpd="$(mktemp -d)"
+  par_tmp tmpd
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS=$'\t' read -r id act; do
     [ -n "$id" ] || continue
@@ -135,7 +135,7 @@ koyeb_json() {
   done < <(printf '%s' "$out" | jq -r '.services[] | select(.id) | [.id, (.active_deployment_id // "")] | @tsv')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
   printf '%s' "$out" | jq --slurpfile rows <(printf '%s' "$rows") "$KOYEB_JQ"'
     ($rows | map({(.id): .}) | add // {}) as $by
     | [.services[] | . as $s | ($by[$s.id] // {}) as $x | ($x.dep // null) as $d

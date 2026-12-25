@@ -157,6 +157,18 @@ reset
 ( netlify_off blog --rule-added >/dev/null 2>&1 )
 expect "off --rule-added: recorded" "$(jq '."site-blog".rule' "$hf")" true
 expect "off --rule-added: gh not asked" "$(calls '^gh api repos/me/blog/contents')" 0
+# A repo on GitLab: glab answers instead of gh.
+gl() {  # gl <what gitlab_api does with a path> <base>: the answer of netlify_rule_in_repo
+  ( . lib/githost.sh; eval "gitlab_api() { echo \"\$*\" >> \"\$CALLS\"; $1; }"; netlify_rule_in_repo gitlab.com/me/shop main "${2:-}" )
+}
+RULE_B64="$(printf '[build]\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n' | base64 | tr -d '\n')"; export RULE_B64
+expect "rule on GitLab: found" "$(gl 'printf "{\"content\":\"%s\"}" "$RULE_B64"')" yes
+has "rule on GitLab: asks for the file on the branch" "$(tail -n 1 "$CALLS")" "gitlab.com projects/me%2Fshop/repository/files/netlify.toml?ref=main"
+gl 'printf "{\"content\":\"%s\"}" "$RULE_B64"' apps/web >/dev/null
+has "rule on GitLab: in the base folder first" "$(tail -n 1 "$CALLS")" "files/apps%2Fweb%2Fnetlify.toml?ref=main"
+expect "rule on GitLab: no file in a readable project is no" "$(gl 'case "$2" in */files/*) echo "gitlab: HTTP 404" >&2; return 1 ;; *) echo "{}" ;; esac')" no
+expect "rule on GitLab: a project that cannot be read is unknown" "$(gl 'echo "gitlab: HTTP 404" >&2; return 1')" unknown
+expect "rule on GitLab: no answer is unknown" "$(gl 'case "$2" in */files/*) echo "gitlab: HTTP 500" >&2; return 1 ;; *) echo "{}" ;; esac')" unknown
 # The rule counts only as our exact line in [build].
 rule() { printf '%b' "$1" | netlify_rule_in_build && echo yes || echo no; }
 expect "rule: our line in [build]" "$(rule '[build]\n  command = "x"\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" yes
