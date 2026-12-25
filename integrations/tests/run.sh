@@ -1,6 +1,10 @@
 #!/bin/bash
 # Tests for integrations/: a stand-in `deploys` answers from fixtures, a stand-in `curl`
-# records what would be posted. No network, no real projects. Run: integrations/tests/run.sh
+# records what would be posted. No network, no real projects.
+#   integrations/tests/run.sh                    every part, a few side by side, with the seconds each took
+#   integrations/tests/run.sh --only mcp,action  only these parts, one after the other
+#   integrations/tests/run.sh --list             the parts
+# INTEGRATIONS_JOBS (default 3): how many parts at a time; each has its own stand-ins and temp folder.
 . "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -12,11 +16,46 @@ fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
 skip() { echo "skip $1"; skips=$((skips+1)); }
 expect()   { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 # A leftover stand-in: a process that is exactly "sleep <odd duration>". The stand-ins use durations
-# no one else uses (30.4, 30.029, 20.31, 20.32, 20.33, 20.34, 20.7), so shells elsewhere on this Mac never count.
+# no one else uses (30.4, 30.029, 20.31, 20.32, 20.33, 20.34, 20.35, 20.7), so shells elsewhere on this Mac never count.
 stray_sleep() { ps -axo pid=,command= | awk -v a="$1" '$2 ~ /(^|\/)sleep$/ && $3 == a && NF == 3'; }
 contains() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$3] not in [$2]" ;; esac; }
 
+# The longest first, so the last one to end is a short one.
+PARTS="mcp notify action pages watch ops r15 tools hooks editors digest rest"
+only=""
+case "${1:-}" in
+  "") ;;
+  --list) printf '%s\n' $PARTS; exit 0 ;;
+  --only) only="$(printf '%s' "${2:-}" | tr ',' ' ')"; [ -n "${only// /}" ] || { echo "run.sh: --only takes parts: $PARTS" >&2; exit 2; }
+    for p in $only; do case " $PARTS " in *" $p "*) ;; *) echo "run.sh: no part $p (parts: $PARTS)" >&2; exit 2 ;; esac; done ;;
+  --part) ;;
+  *) echo "run.sh: unknown option $1 (--only <part,...>, --list)" >&2; exit 2 ;;
+esac
+if [ "${1:-}" = --part ]; then   # one part for the runner below: its output and "<status> <seconds>" go to files
+  s=$SECONDS; bash tests/run.sh --only "$2" > "$PARTS_OUT/$2.out" 2>&1 </dev/null; echo "$? $((SECONDS - s))" > "$PARTS_OUT/$2.rc"; exit 0
+fi
+part() { case " $only " in *" $1 "*) return 0 ;; esac; return 1; }
+
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+if [ -z "$only" ]; then
+  # Every part in a process of its own; the output is kept and shown in the order of the list.
+  jobs="${INTEGRATIONS_JOBS:-3}"; case "$jobs" in ''|*[!0-9]*|0) jobs=1 ;; esac
+  export PARTS_OUT="$tmp"
+  printf '%s\n' $PARTS | xargs -n 1 -P "$jobs" bash tests/run.sh --part
+  bad="" times=""
+  for p in $PARTS; do
+    # The part's own closing line is left out; what counts is below.
+    grep -vE '^(All passed\.|Passed, but [0-9]+ skipped.*|)$' "$tmp/$p.out" 2>/dev/null
+    rc="" secs="?"; read -r rc secs < "$tmp/$p.rc" 2>/dev/null || true
+    [ "$rc" = 0 ] || { bad="$bad $p"; [ -n "$rc" ] || echo "FAIL $p: the part did not finish"; }
+    times="$times, $p $secs s"
+  done
+  skips="$(cat "$tmp"/*.out 2>/dev/null | grep -c '^skip')"
+  echo; echo "Parts: ${times#, }"
+  if [ -n "$bad" ]; then echo "Failed in:$bad (run one alone: integrations/tests/run.sh --only <part>)."; exit 1; fi
+  if [ "$skips" -gt 0 ]; then echo "Passed, but $skips skipped (not tested here)."; else echo "All passed."; fi
+  exit 0
+fi
 now="$(date +%s)"
 # app-web: Vercel, 3 days old, 4 commits waiting. site: Vercel, live a second ago, up to date,
 # Git still connected. api: Render, live 26 h ago (a newer attempt a minute ago), waiting (count unknown), auto-deploy on.
@@ -367,6 +406,7 @@ chmod +x "$tmp/bin/deploys" "$tmp/bin/curl" "$tmp/bin/gh" "$tmp/bin/glab"
 export PATH="$tmp/bin:$PATH" DEPLOYS="$tmp/bin/deploys" DEPLOYS_CONFIG="$tmp/config"
 unset RENDER_API_KEY DEPLOYS_NOTIFY_URL DEPLOYS_NOTIFY_FORMAT DEPLOYS_DIGEST_REPO DEPLOYS_DIGEST_WORKFLOW DEPLOYS_AGENT_AUTHORS DEPLOYS_AGENT_LABELS
 
+if part notify; then
 # --- lib: every project from `deploys list --json`; ignored projects left out ---
 # shellcheck source=lib/projects.sh
 . lib/projects.sh
@@ -626,6 +666,12 @@ webhook_body gotify "hi"; expect "post: Gotify without a link has no click" "$(j
 webhook_body webex "hi <@all>" "https://example.test/x" "Open"; expect "post: Webex text, not markdown" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"text":"hi <@all>\nOpen: https://example.test/x"}'
 webhook_body feishu "hi" "https://example.test/x" "Open"; expect "post: Feishu text message" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"msg_type":"text","content":{"text":"hi\nOpen: https://example.test/x"}}'
 webhook_body dingtalk "hi"; expect "post: DingTalk text, nobody @-mentioned" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"msgtype":"text","text":{"content":"hi"},"at":{"isAtAll":false}}'
+webhook_body json "hi" "https://example.test/x" "Open"; expect "post: json is one stable shape" "$(jq -c '[.schema, .event, .text, .url, (.at | test("^[0-9-]+T[0-9:]+Z$"))]' <<<"$WEBHOOK_BODY")" '[1,"summary","hi","https://example.test/x",true]'
+webhook_event_body json '{"project":"app-web","status":"failed","platform":"vercel","duration":61,"commit":"abc1234","failedInARow":2,"secretish":"x"}' "" Open
+expect "post: json carries a deploy's facts, and no unknown key" "$(jq -c 'del(.at, .text)' <<<"$WEBHOOK_BODY")" '{"schema":1,"event":"deploy","url":null,"project":"app-web","status":"failed","platform":"vercel","duration":61,"commit":"abc1234","failedInARow":2}'
+expect "post: json: every key is in event.schema.json" "$(jq -c --slurpfile s notify/event.schema.json 'keys - ($s[0].properties | keys)' <<<"$WEBHOOK_BODY")" '[]'
+expect "post: json: a bad event is refused" "$(webhook_event_body json '{"project":"a b","status":"live"}' "" Open 2>&1; echo "rc=$?")" $'Bad event: event.project must be a project name\nrc=1'
+expect "notify: the n8n example reads the status of the json format" "$(jq -r '.nodes[] | select(.type == "n8n-nodes-base.if") | .parameters.conditions.string[0] | "\(.value1) \(.value2)"' notify/examples/n8n-deploy-events.json)" '={{$json["body"]["status"]}} failed'
 expect "post: Webex cuts a long text" "$(webhook_body webex "$(printf 'x%.0s' $(seq 1 7000))"; jq -r '.text | length < 6200' <<<"$WEBHOOK_BODY")" true
 DEPLOYS_NOTIFY_PRIORITY=high DEPLOYS_NOTIFY_URL='https://push.example.test/message?token=Atok' notify/notify.sh >/dev/null
 expect "notify: Gotify high is priority 8 in the sent body" "$(jq -c .priority "$tmp/curl.body")" 8
@@ -687,6 +733,8 @@ case "$out" in *"sekret2"*) fail "notify --test: never prints the URL's secret p
 case "$out" in *"pw@"*) fail "notify --test: never prints a login" "found" ;; *) ok "notify --test: never prints a login" ;; esac
 DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --test --digest >/dev/null 2>&1; expect "notify --test: not with --digest" "$?" 1
 
+fi
+if part tools; then
 # --- examples/bot-only.sh: dependency-only projects held back, or kept alone ---
 expect "bot-only: a human commit anywhere is not bot-only" "$(../examples/bot-only.sh)" '{"botOnly":[],"other":["app-web","api"],"unknown":[]}'
 cp "$tmp/details-api.json" "$tmp/details-api.keep"
@@ -983,6 +1031,8 @@ expect "alfred open: only a project name" "$(alfred/deploys-open.sh 'open a;b' 2
 DEPLOYS_NOTIFY_URL='http://api.telegram.org/botT/sendMessage' notify/notify.sh >/dev/null 2>&1; expect "notify: refuses http:// to another host" "$?" 1
 DEPLOYS_NOTIFY_URL='http://localhost:8080/topic' notify/notify.sh >/dev/null 2>&1; expect "notify: http:// to localhost is fine" "$?" 0
 
+fi
+if part hooks; then
 # --- pre-push ---
 z=0000000000000000000000000000000000000000; s1=1111111111111111111111111111111111111111
 git init -q "$tmp/repo"
@@ -1089,6 +1139,8 @@ expect "hooks install: with core.hooksPath nothing is changed" "$rc:$([ -e "$tmp
 contains "hooks install: and it says which line to add" "$out" 'hooks/pre-push" "$@"'
 hooks/install.sh "$tmp/no-such-repo" >/dev/null 2>&1; expect "hooks install: not a repository" "$?" 1
 
+fi
+if part pages; then
 # --- status page ---
 # A stand-in curl for the site check: up for *.up.test, a 503 otherwise. The journal mixes kinds
 # and projects, has a broken line, and 35 deploys of app-web to check the limit of 30.
@@ -1302,6 +1354,8 @@ else echo "skip statuspage page script: needs node"; fi
 jq '. + {lang: "fr"}' "$tmp/sp.json" > "$tmp/sp-fr.json"
 sp --config "$tmp/sp-fr.json" --out "$tmp/spf" --no-check >/dev/null 2>&1; expect "statuspage: an unknown lang is refused" "$?" 1
 
+fi
+if part rest; then
 # --- one Vercel CLI version everywhere (the action's default is the source) ---
 pin="$(sed -n '/vercel-cli-version:/,/default:/s/^ *default: "\([0-9.]*\)"/\1/p' action/action.yml)"
 for f in docker/Dockerfile ../examples/daily-deploy.yml ../examples/dependency-updates-weekly.yml; do
@@ -1328,6 +1382,8 @@ done
 # --- one name for the team variable in the examples ---
 grep -rn 'vars\.VERCEL_TEAM\b' action/examples digest/examples statuspage/examples ../examples >/dev/null && fail "examples use vars.DEPLOYS_VERCEL_TEAM" "vars.VERCEL_TEAM found" || ok "examples use vars.DEPLOYS_VERCEL_TEAM"
 
+fi
+if part action; then
 # --- the Action's steps, run as GitHub would (needs ruby for the YAML) ---
 if command -v ruby >/dev/null; then
   step() { ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["runs"]["steps"].find { |s| s["id"] == ARGV[1] }[ARGV[2]]' action/action.yml "$1" "${2:-run}"; }
@@ -1575,6 +1631,8 @@ else
   skip "action: its steps need ruby"
 fi
 
+fi
+if part editors; then
 # --- Raycast copies the log rules of VS Code (no shared package): the two must not drift ---
 # Prettier wraps the Raycast copy differently: compared without whitespace and trailing commas.
 rules() { sed -n '/^const errorPattern/,$p' "$1" | grep -v 'eslint-disable' | tr -d ' \n' | sed -e 's/,\]/]/g' -e 's/,)/)/g' -e 's/,}/}/g'; }
@@ -1728,6 +1786,8 @@ hk "git push" >/dev/null
 expect "claude-code hook: never deploys" "$(cat "$tmp/deploy.log" 2>/dev/null | wc -l)" "$deploy_calls_before"
 # bump.sh writes the lock file with jq: it has to say what package.json says.
 expect "mcp: package-lock.json matches package.json" "$(jq -cS '.packages[""] | [.version, .dependencies]' mcp/package-lock.json)" "$(jq -cS '[.version, .dependencies]' mcp/package.json)"
+fi
+if part mcp; then
 # --- the MCP server (needs node and `npm ci` in mcp/) ---
 if command -v node >/dev/null && [ -d mcp/node_modules/@modelcontextprotocol/sdk ]; then
   DEPLOYS_BIN="$tmp/bin/deploys" FAKE_MCP_CALLS="$tmp/mcp-calls.log" node tests/mcp.test.mjs || fails=$((fails+1))
@@ -1737,6 +1797,8 @@ else
   skip "mcp: needs node and (cd integrations/mcp && npm ci)"
 fi
 
+fi
+if part digest; then
 # --- the Backstage card: the pure part (needs node) ---
 if command -v node >/dev/null; then
   node backstage/status.test.mjs >/dev/null && ok "backstage: card summary (waiting, last live, risk)" || fail "backstage: card summary" "node backstage/status.test.mjs failed"
@@ -1860,6 +1922,7 @@ expect "digest issue: an injected marker in a commit title is not a marker" "$(g
 contains "digest issue: the injected title is shown, defused" "$out" "Ship &lt;!-- deploys-approve: all --&gt; cc @$(printf '\342\200\213')boss \\[win\\](https:$(printf '\342\200\213')//evil.example)"
 expect "digest issue: the real marker stays the last line" "$(tail -n 1 <<<"$out")" '<!-- deploys-approve: app-web,api -->'
 : > "$tmp/gh.log"; RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue >/dev/null
+expect "digest issue: the comment names the heads the list was read at" "$(RENDER_API_KEY=x digest/digest.sh --json | jq -c '.heads')" "$(deploys changed --json | jq -c '[.[] | select(.headSha != null) | "\(.name)=\(.headSha)"] | unique')"
 contains "digest issue: the list goes into a comment of the digest" "$(cat "$tmp/gh.log")" "issue comment 5 -R me/ops --body-file"
 : > "$tmp/gh.log"; FAKE_NOTHING=1 RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue >/dev/null
 contains "digest issue: nothing waiting closes today's open digest" "$(cat "$tmp/gh.log")" "issue close 5 -R me/ops --comment Nothing is waiting any more"
@@ -1896,6 +1959,8 @@ if command -v ruby >/dev/null; then
   { echo '['; cmt 'github-actions[bot]' $'list\r\n<!-- deploys-approve: site -->'; echo ','; cmt 'github-actions[bot]' $'newer\n<!-- deploys-approve: app-web,api -->'
     echo ','; cmt dev-two '<!-- deploys-approve: all -->'; echo ']'; } > "$tmp/comments.json"
   expect "approve: the issue route reads the digest's newest comment" "$(EVENT=issues approve)" "0:projects=api,app-web"
+  jq -c 'map(if (.body | test("app-web,api")) then .body += "\n<!-- deploys-approve-heads: app-web=abc1234 -->" else . end)' "$tmp/comments.json" > "$tmp/comments.heads"
+  expect "approve: the heads come from the same comment" "$(cp "$tmp/comments.json" "$tmp/comments.keep"; cp "$tmp/comments.heads" "$tmp/comments.json"; EVENT=issues approve >/dev/null; grep '^heads=' "$tmp/out"; cp "$tmp/comments.keep" "$tmp/comments.json")" "heads=app-web=abc1234"
   expect "approve: DEPLOYS_DIGEST_BOT without [bot] still finds the app's comment" "$(DIGEST_BOT=github-actions EVENT=issues approve)" "0:projects=api,app-web"
   expect "approve: all from the issue is refused (only by hand)" "$(DIGEST_BOT=dev-two EVENT=issues approve)" "1:"
   { echo '['; cmt dev-two '<!-- deploys-approve: site -->'; echo ']'; } > "$tmp/comments.dev2.json"
@@ -1930,6 +1995,12 @@ if command -v ruby >/dev/null; then
   out="$(keep vercel:api)"; contains "keep: platform:name on the wrong platform is named" "$out" "Not found on that platform, so not deployed: vercel:api"
   out="$(FAKE_MORE=1 keep vercel:twin)"; contains "keep: one platform of a name on two is refused" "$out" "rc=1"
   keep app-web '' >/dev/null; expect "keep: without a Render key only Vercel is listed" "$(jq -c . "$tmp/kc/ignored.json")" '["site"]'
+  # The label approved the commits the digest listed: a branch that moved since is left out.
+  heads="$(VERCEL_TOKEN=t RENDER_API_KEY=k deploys changed --json | jq -r '[.[] | select(.headSha != null) | "\(.name)=\(.headSha)"] | join(",")')"
+  HEADS="$heads" keep app-web >/dev/null; expect "keep: the heads are the ones the digest showed" "$(jq -c . "$tmp/kc/ignored.json")" '["api","site"]'
+  out="$(HEADS='app-web=0123456789abcdef' keep app-web,site)"
+  contains "keep: a branch that moved after the digest is named" "$out" "The branch moved after the digest, so not deployed: app-web."
+  expect "keep: and left out" "$(jq -c 'index("app-web") != null and index("site") == null' "$tmp/kc/ignored.json")" true
   out="$(keep '*')"; expect "keep: all leaves nothing out" "$([ -f "$tmp/kc/ignored.json" ] && echo file || echo none)" none
   expect "keep: a listing that fails stops the deploy" "$(FAKE_RC=0 DEPLOYS="$tmp/no-such-deploys" keep app-web | tail -1)" "rc=127"
   # the result goes on the issue; the label comes off; a full deploy closes it
@@ -1996,20 +2067,28 @@ for f in ../examples/daily-deploy.yml ../examples/plan-pr-comment.yml; do
   expect "$f: no token in the job's env" "$(grep -cE '^      (VERCEL_TOKEN|RENDER_API_KEY|GH_TOKEN):' "$f")" 0
 done
 contains "deploy-on-marker: a report-only run needs no production approval" "$(cat action/examples/deploy-on-marker.yml)" "&& 'production' || 'report' }}"
+fi
+if part ops; then
 # --- operations: status page maintenance and feeds, report, statistic badges, Docker healthcheck and scheduler, the deploy hooks ---
 # Its own file (tests/ops.sh, fixtures in tests/fixtures/ops); a failure there prints its FAIL lines here.
 if ops_out="$(tests/ops.sh --quiet 2>&1)"; then ok "ops: $(grep -c '^ok' <<<"$ops_out") checks (status page, report, badges, Docker, deploy hooks)"
 else fail "ops: status page, report, badges, Docker, deploy hooks" "$(grep '^FAIL' <<<"$ops_out" | head -8)"; fi
 skips=$((skips + $(grep -c '^skip' <<<"$ops_out")))
 
+fi
+if part r15; then
 # --- round 15: the deploy gate and perf gate against the ways around them (tests/r15.sh) ---
 if r15_out="$(tests/r15.sh 2>&1)"; then ok "r15: $(grep -c '^ok' <<<"$r15_out") checks (deploy gate, config edits, perf gate)"
 else fail "r15: deploy gate, perf gate" "$(grep '^FAIL' <<<"$r15_out" | head -8)"; fi
 
+fi
+if part watch; then
 # --- notify/watch.sh: the journal to chat and e-mail, routes, quiet hours, bursts (tests/notify-watch.sh) ---
 if nw_out="$(tests/notify-watch.sh 2>&1)"; then ok "notify watch: $(grep -c '^ok' <<<"$nw_out") checks (routes, quiet hours, bursts)"
 else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_out" | head -8)"; fi
 
+fi
+if part rest; then
 # --- vercel-shim: which vercel it runs, the keychain token, no loop (tests/vercel-shim.sh) ---
 if vs_out="$(tests/vercel-shim.sh 2>&1)"; then ok "vercel shim: $(grep -c '^ok' <<<"$vs_out") checks (real CLI, keychain token, no loop)"
 else fail "vercel shim: real CLI, keychain token, no loop" "$(grep '^FAIL' <<<"$vs_out" | head -8)"; fi
@@ -2094,6 +2173,7 @@ contains "push: failAfter 0 is refused" "$(statuspage/push.sh --config "$tmp/pus
 echo '{"page":"a/b","components":{"x":"y"}}' > "$tmp/push-bad.json"
 contains "push: ids are checked" "$(statuspage/push.sh --config "$tmp/push-bad.json" 2>&1)" 'ids may only hold'
 
+fi
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then
   echo "$skips skipped, and REQUIRE_ALL=1 counts a skip as a failure."; fails=$((fails + skips))

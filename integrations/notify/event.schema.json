@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Deploy Center webhook event (DEPLOYS_NOTIFY_FORMAT=json)",
+  "description": "What notify.sh, watch.sh and the digest post with the json format. New keys may be added; schema changes only when a key is renamed, removed or changes its meaning.",
+  "type": "object",
+  "required": ["schema", "event", "at", "text", "url"],
+  "properties": {
+    "schema": {"const": 1},
+    "event": {"enum": ["deploy", "summary"], "description": "deploy: one project, with the facts below. summary: a text only."},
+    "at": {"type": "string", "format": "date-time", "description": "When the message was made, UTC."},
+    "text": {"type": "string", "description": "The message for people, one fact per line (DEPLOYS_LANG=de for German)."},
+    "url": {"type": ["string", "null"]},
+    "project": {"type": "string"},
+    "status": {"enum": ["live", "failed", "building", "rolledback", "waiting", "approval", "forced"]},
+    "platform": {"type": "string"},
+    "duration": {"type": "number", "description": "Seconds."},
+    "usualDuration": {"type": "number", "description": "Seconds."},
+    "commit": {"type": "string"},
+    "by": {"type": "string"},
+    "owner": {"type": "string"},
+    "forcedReason": {"type": "string"},
+    "failedInARow": {"type": "number"},
+    "failingMinutes": {"type": "number"},
+    "waitingHours": {"type": "number"},
+    "pendingCommits": {"type": "number"},
+    "approvalsHave": {"type": "number"},
+    "approvalsNeeded": {"type": "number"},
+    "shipped": {"type": "array", "items": {"type": "string"}, "description": "Pull requests that went live, as \"#12 title\"."}
+  },
+  "if": {"properties": {"event": {"const": "deploy"}}},
+  "then": {"required": ["project", "status"]}
+}
