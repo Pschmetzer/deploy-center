@@ -2271,7 +2271,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (die Deploy-Frage nennt Funde des Mac-Scans für das Projekt (`FeedWords.secretNote`)) Secrets-Scan der wartenden Commits vor Deploy anzeigen.
 - ✅ (schon vorhanden: Mitteilung 14/7/1 Tage vorher, Hinweis zu Rechten) Token-Ablauf/Rechte prüfen und vorwarnen.
 - ✅ (schon vorhanden: `Accounts.swift` mit Umschalter) Mehrere Konten/Teams je Anbieter, Umschalter.
-- Ruhezeiten / Fokus-Filter je Projektgruppe.
+- [x] Ruhezeiten / Fokus-Filter je Projektgruppe. (erledigt: der Fokus-Filter hat „Nur angeheftete Projekte“; Angeheftete sind die eigene Gruppe) [dc-task:2816570150]
 - ✅ (schon vorhanden: zeitkritisch nur bei einem Prod-Fehler in der Bereitschaft) Zeitkritische Mitteilung nur bei Prod-Fehler.
 - ✅ (schon vorhanden: `FeedNotes`) Hinweis TLS/Domain läuft bald ab.
 - ✅ (schon vorhanden: `FeedNotes` bei 50, 80 und 100 %) Hinweis Kostenbudget überschritten.
@@ -2334,11 +2334,11 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Incident-Zeitachse: Deploy → Fehler → Rollback → grün.
 - [x] Logik dafür: Zeitachse aus Verlaufseinträgen (rein, testbar).
 - [x] Badge „schon zurückgerollt“ an einem fehlgeschlagenen Deploy.
-- Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen).
+- [x] Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen). (erledigt: Kontextmenü im Verlauf öffnet den GitHub-Vergleich, älterer Commit als Basis) [dc-task:0928289044]
 - [x] Build-Log: Zeilen falten (Abhängigkeiten installieren).
 - [x] ✅ (`LogSections` in `ios/App/HistoryInsight.swift`, Tests in `ios/Tests/main.swift`; das Falten (48) folgt auf dem Mac) Logik: Log-Abschnitte erkennen (install, build …
 - [x] Fehlerzeile hervorheben mit Erklärung aus `FailureHint`. (schon da: `BuildLogView.lineRow` und `HintCard`)
-- Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt).
+- [x] Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt). (erledigt: Feed-Feld `costs.projects30`, im Detail „Builds, letzte 30 Tage“) [dc-task:4244057295]
 - Domain-Liste mit DNS-Status aus dem Feed (Mac prüft, iPhone zeigt).
 - [x] „Wer hat zuletzt deployt“ (Ersteller des Deploys, wenn der Anbieter ihn nennt).
 - [x] PR-Vorschau öffnet die Vorschau-URL im In-App-Browser (SFSafariViewController, keine Cookies der App).
@@ -2346,7 +2346,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Detail zeigt „im Freeze-Fenster deployt“ an Verlaufseinträgen. (Freeze aus MDM und Team; das Wochenfenster des Macs hat keinen Verlauf)
 - [x] ✅ (`PhoneFeed.closed(at:)` in `shared/PhoneFeed.swift`: bekannt bis zur nächsten Änderung des Fensters, sonst nil; Tests in `ios/Tests/main.swift`) Logik: liegt ein …
 - [x] Detail-Kopf zeigt die Gesundheitsnote mit Erklärung beim Tippen.
-- Notiz-Vorlage „Post-Mortem“ nach einem Rollback.
+- [x] Notiz-Vorlage „Post-Mortem“ nach einem Rollback. (erledigt: eine Woche nach einem Rollback ohne offenen Vorfall bieten die Details die Postmortem-Vorlage an) [dc-task:1420206121]
 - [x] Deploy-Frage nennt Freeze und Bereitschaft („Bereitschaft heute: A“).
 - Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus).
 - [x] ✅ (`pf_readonly` in `lib/x-phone-feed.sh`: `readonly: {on, by}`; `PhoneFeed.ReadOnly`; das Sperren auf dem iPhone ist 62 (Mac)) Feed-Feld `readonly` (Mac im …

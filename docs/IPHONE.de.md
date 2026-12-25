@@ -82,6 +82,7 @@ Mitteilung.
 Ein fehlgeschlagenes Projekt bietet in seinen Details **Vorfall starten**: eine Zeitachse (Rollbacks, Deploys, Notizen,
 Schweregrad, Anbieter-Ausfall), Texte zum Teilen (Eskalation, Statusseiten-Entwurf, Zusammenfassung, Postmortem) und ein
 Ende mit Auswirkung und Ursache. Daneben stehen die Runbook-, Monitoring- und Vorfall-Links der Teamdatei.
+Nach einem Rollback ohne offenen Vorfall bieten die Projektdetails eine Woche lang **Postmortem-Vorlage teilen** an.
 **Zurückrollen …** an einer Fehler-Mitteilung öffnet die Rollback-Frage. **Ich habe Bereitschaft** in den Einstellungen
 lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus](TEAM.de.md), Abschnitt „Vorfälle“.
 
@@ -128,6 +129,7 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   4. *Nur Fehler, während ich arbeite:* Einstellungen → Fokus → ein Fokus (Arbeit, Schlafen …) → Fokusfilter →
      „Mitteilungen von Deploy Center“ → „Nur Fehler“. Solange dieser Fokus an ist, meldet die Hintergrundprüfung nur
      fehlgeschlagene Builds.
+     „Nur angeheftete Projekte“ hält Mitteilungen über die anderen zurück; sie stehen im Mitteilungsverlauf.
   5. *Ein NFC-Tag am Schreibtisch:* Persönliche Automation „NFC“ mit dem Tag, dann „Ist ein Projekt live?“ für ein
      Projekt; es gibt Ja oder Nein zurück, also kann „Wenn … falsch ist“ mit „Ein Projekt öffnen“ folgen. Es braucht
      das entsperrte iPhone.

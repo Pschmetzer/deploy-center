@@ -27,15 +27,24 @@ enum QuietHours {
 
 /// What the Focus filter asked for. A Focus that ended while the app could not hear it runs out after a day.
 enum FocusNotes {
-    static let key = "focusFailuresOnlySince", muteKey = "focusMuteAllSince"
+    static let key = "focusFailuresOnlySince", muteKey = "focusMuteAllSince", pinnedKey = "focusPinnedOnlySince"
     static let maxAge: TimeInterval = 24 * 3600
-    static func store(failuresOnly: Bool, muteAll: Bool = false, now: Date = Date(), _ d: UserDefaults = .standard) {
+    static func store(failuresOnly: Bool, muteAll: Bool = false, pinnedOnly: Bool = false, now: Date = Date(), _ d: UserDefaults = .standard) {
+        if pinnedOnly { d.set(now, forKey: pinnedKey) } else { d.removeObject(forKey: pinnedKey) }
         if failuresOnly { d.set(now, forKey: key) } else { d.removeObject(forKey: key) }
         if muteAll { d.set(now, forKey: muteKey) } else { d.removeObject(forKey: muteKey) }
     }
     /// "Mute all", for a Focus such as Sleep: nothing is told while it is on, the history keeps it.
     static func muteAll(now: Date = Date(), _ d: UserDefaults = .standard) -> Bool {
         (d.object(forKey: muteKey) as? Date).map { now.timeIntervalSince($0) < maxAge } ?? false
+    }
+    static func pinnedOnly(now: Date = Date(), _ d: UserDefaults = .standard) -> Bool {
+        (d.object(forKey: pinnedKey) as? Date).map { now.timeIntervalSince($0) < maxAge } ?? false
+    }
+    /// With "only pinned projects" on: a note about a project that is not pinned waits in the history. Notes that are
+    /// about no project (the Mac's feed, approvals) are not held.
+    static func holds(key: String, projects: Set<String>, pins: Set<String>, pinnedOnly: Bool) -> Bool {
+        pinnedOnly && projects.contains(key) && !pins.contains(key)
     }
     static func failuresOnly(now: Date = Date(), _ d: UserDefaults = .standard) -> Bool {
         (d.object(forKey: key) as? Date).map { now.timeIntervalSince($0) < maxAge } ?? false

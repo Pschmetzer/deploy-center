@@ -447,6 +447,9 @@ extension SettingsView {
             }
             // A history that cannot be read shows "–", not a calm 0 (IDEEN-74 ui 1249).
             .badge(unreadBadge)
+            if FocusNotes.pinnedOnly() {
+                Text(L("A Focus is on that reports pinned projects only (set in iOS Focus settings).", "Ein Fokus ist an, der nur angeheftete Projekte meldet (in den iOS-Fokus-Einstellungen)."))
+            }
             if FocusNotes.failuresOnly() {
                 Text(L("A Focus is on that reports failures only (set in iOS Focus settings).", "Ein Fokus ist an, der nur Fehler meldet (in den iOS-Fokus-Einstellungen)."))
             }

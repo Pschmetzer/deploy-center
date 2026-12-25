@@ -1,1 +1,5 @@
 - MCP server: before a deploy it reads only the project in question, not every project of every host.
+- iPhone: a Focus filter can keep notifications to pinned projects; the others stay in the notification history.
+- iPhone: the history's context menu compares a deploy with what is live on GitHub.
+- iPhone: a project's details show what its builds of the last 30 days cost, when your Mac knows it.
+- iPhone: after a rollback without an open incident, the project offers a postmortem template for a week.
