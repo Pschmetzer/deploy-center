@@ -3,3 +3,4 @@
 - `deploys mcp` runs the MCP server, so a client's entry needs no path to server.mjs: claude mcp add deploys -- deploys mcp.
 - VS Code extension: a test in a real extension host (npm run test:host), with a stand-in deploys.
 - MCP server: integrations/mcp is ready to be published as the npm package deploys-mcp.
+- Maintainers: a workflow publishes the VS Code extension and the MCP package from a version tag (vscode-v…, mcp-v…); Raycast is built and attached. Fixes a type error that stopped packaging the VS Code extension.

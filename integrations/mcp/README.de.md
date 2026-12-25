@@ -556,3 +556,5 @@ cd integrations/mcp
 npm pack --dry-run     # was veröffentlicht würde
 npm publish
 ```
+
+Der Workflow **Publish integrations** macht dasselbe aus einem Tag `mcp-v<version>`, mit dem Secret `NPM_TOKEN`.
