@@ -291,7 +291,7 @@ final class ETags: @unchecked Sendable {
 
     /// Two tokens never share an entry, and the token itself is not part of the key: a piece of its SHA-256.
     func key(_ url: URL, _ token: String) -> String {
-        SHA256.hash(data: Data(token.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() + " " + url.absoluteString
+        SHA256.hex(token).prefix(16) + " " + url.absoluteString
     }
     func get(_ k: String) -> (etag: String, data: Data)? { lock.lock(); defer { lock.unlock() }; return items[k] }
     func set(_ k: String, etag: String, data: Data) {

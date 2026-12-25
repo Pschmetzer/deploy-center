@@ -20,7 +20,7 @@ enum DataInventory {
     }
 
     /// The files the app writes; a new one must be added here and to docs/IPHONE-DATA.md.
-    static let files = ["last-projects.json", "failed-logs.json", "snapshot.json", "approvals.json"]
+    static let files = ["last-projects.json", "history-cache.json", "failed-logs.json", "snapshot.json", "approvals.json"]
 
     static let kinds: [Kind] = [
         Kind(id: "keys", en: "Your API keys (Vercel, Render, GitHub)", de: "Deine API-Schlüssel (Vercel, Render, GitHub)",
