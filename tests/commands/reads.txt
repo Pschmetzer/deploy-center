@@ -159,6 +159,7 @@ leak-check
 leaks
 ledger
 legal-check
+limits
 line-cost
 link-check
 lint
