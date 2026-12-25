@@ -947,6 +947,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_PERF_CACHE_SECS` | Sekunden, die `perf status --json` seine letzte Antwort wiederverwendet (Standard 10, 0 in Testläufen; 0 schaltet den Zwischenspeicher ab) |
 | `DEPLOYS_CHROME_DIR` | der Chrome-Ordner, aus dem `deploys logins` Namen und Ablaufzeiten der Cookies liest (Standard `~/Library/Application Support/Google/Chrome`). |
 | `DEPLOYS_JOURNAL` | die Journal-Datei der Deploys (Standard: die der App, unter Linux im Konfigordner) |
+| `DEPLOYS_JOURNAL_SYSLOG` | `1`: jede Journal-Zeile zusätzlich ins Systemprotokoll schreiben (`logger -t deploys`) |
 | `DEPLOYS_NOTIFY` | `0`: keine macOS-Mitteilungen von Autofix und Guard |
 | `DEPLOYS_TICKET` | das Änderungsticket eines Deploys (wie `--ticket OPS-123`): wird ins Team-Journal geschrieben, nötig, wenn `requireTicket` gesetzt ist |
 | `DEPLOYS_MASK_IPS` | `1`: maskierte Texte (Logs an Claude, Nachweise, Audit-Listen) verbergen auch IPv4- und IPv6-Adressen als `[ip]`; E-Mail-Adressen sind immer verborgen |

@@ -985,6 +985,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_PERF_CACHE_SECS` | seconds `perf status --json` reuses its last answer (default 10, 0 in test runs; 0 turns the cache off) |
 | `DEPLOYS_CHROME_DIR` | the Chrome folder `deploys logins` reads cookie names and expiry dates from (default `~/Library/Application Support/Google/Chrome`) |
 | `DEPLOYS_JOURNAL` | the deploy journal file (default: the app's, on Linux in the config folder) |
+| `DEPLOYS_JOURNAL_SYSLOG` | `1`: also send each journal line to the system log (`logger -t deploys`) |
 | `DEPLOYS_NOTIFY` | `0`: no macOS notifications from autofix and guard |
 | `DEPLOYS_TICKET` | the change ticket of a deploy (as `--ticket OPS-123`): written into the team journal, needed when `requireTicket` is set |
 | `DEPLOYS_MASK_IPS` | `1`: masked texts (logs to Claude, evidence, audit lists) also hide IPv4 and IPv6 addresses as `[ip]`; email addresses are always hidden |
