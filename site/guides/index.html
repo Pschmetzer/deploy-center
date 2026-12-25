@@ -1006,6 +1006,42 @@
      "position": 157,
      "url": "https://deploycenter.app/guides/find-leaked-env-files-and-keys/",
      "name": "Is my .env or a key public?"
+    },
+    {
+     "@type": "ListItem",
+     "position": 157,
+     "url": "https://deploycenter.app/guides/vercel-deployment-limit-reached/",
+     "name": "Vercel deployment limit reached"
+    },
+    {
+     "@type": "ListItem",
+     "position": 158,
+     "url": "https://deploycenter.app/guides/why-does-vercel-build-my-commit-twice/",
+     "name": "Vercel builds a commit twice"
+    },
+    {
+     "@type": "ListItem",
+     "position": 159,
+     "url": "https://deploycenter.app/guides/turn-off-auto-deploy-for-all-vercel-projects-with-a-script/",
+     "name": "All Vercel projects by script"
+    },
+    {
+     "@type": "ListItem",
+     "position": 160,
+     "url": "https://deploycenter.app/guides/turborepo-remote-cache-before-you-switch-builds-off/",
+     "name": "Turborepo Remote Cache"
+    },
+    {
+     "@type": "ListItem",
+     "position": 161,
+     "url": "https://deploycenter.app/guides/build-limits-at-a-glance-vercel-netlify-render/",
+     "name": "Build limits at a glance"
+    },
+    {
+     "@type": "ListItem",
+     "position": 162,
+     "url": "https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/",
+     "name": "Lovable, v0 and Cursor on Vercel"
     }
    ]
   }
@@ -1092,6 +1128,9 @@
   <a href="/guides/turn-off-firebase-app-hosting-automatic-rollouts/"><b>Firebase App Hosting rollouts</b><span>Turn automatic rollouts off, or limit them to some paths, and roll out by hand.</span></a>
   <a href="/guides/turn-off-auto-deploy-dokploy-and-dokku/"><b>Auto-deploy in Dokploy and Dokku</b><span>Dokploy has a switch per service; with Dokku you decide by what pushes.</span></a>
   <a href="/shutdown-script-generator/"><b>Shutdown script generator</b><span>Pick a host and get a script that turns auto-deploy off, and one that turns it back on. Made in your browser.</span></a>
+  <a href="/guides/vercel-deployment-limit-reached/"><b>Vercel deployment limit reached</b><span>What the daily and hourly limits count, when they reset, and how to stay under them without a bigger plan.</span></a>
+  <a href="/guides/why-does-vercel-build-my-commit-twice/"><b>Vercel builds a commit twice</b><span>Two builds for one change: find out whether a workflow, a second project, a hook or the merge itself started them, and remove one.</span></a>
+  <a href="/guides/turn-off-auto-deploy-for-all-vercel-projects-with-a-script/"><b>All Vercel projects by script</b><span>A short shell script that lists every connected project, writes down its repository and disconnects it. With an undo.</span></a>
 </div>
 <h2 id="cost">Build costs</h2>
 <div class="cards">
@@ -1110,6 +1149,8 @@
   <a href="/guides/vercel-spend-management-budget-and-pause/"><b>Vercel budgets and pausing</b><span>A budget alone does not stop usage. The pause switch stops builds and production; some charges go on.</span></a>
   <a href="/guides/vercel-build-machines-and-what-they-cost/"><b>Vercel build machines</b><span>vCPUs per machine type, billing per CPU minute and why a faster machine can cost more.</span></a>
   <a href="/guides/vercel-on-demand-concurrent-builds-or-queue/"><b>On-demand builds or the queue</b><span>What skipping the queue changes, the per-project setting and forcing one urgent build.</span></a>
+  <a href="/guides/turborepo-remote-cache-before-you-switch-builds-off/"><b>Turborepo Remote Cache</b><span>Reuse task results between builds on Vercel: what it shortens, what it cannot, and how to check for cache hits.</span></a>
+  <a href="/guides/build-limits-at-a-glance-vercel-netlify-render/"><b>Build limits at a glance</b><span>What Vercel, Netlify and Render limit or count per build, from their own docs, with the date and no ranking.</span></a>
 </div>
 <h2 id="ship">Deploy safely</h2>
 <div class="cards">
@@ -1206,6 +1247,7 @@
   <a href="/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/"><b>Keep checkouts on origin/main, rescue left-behind work</b><span>Agents merge through pull requests and your local checkouts fall hundreds of commits behind. deploys repos brings them up to date, only where nothing can be lost.</span></a>
   <a href="/guides/keep-an-eye-on-claude-code-sessions/"><b>Keep an eye on many Claude Code sessions at once</b><span>Which cloud sessions merged, wait or are stuck, which sessions on your Mac wait for an answer, twins and idle ones: deploys sessions, control and local-sessions.</span></a>
   <a href="/guides/claude-code-token-usage-per-project/"><b>Claude Code token usage per project</b><span>Tokens per model, project, day and session, and which account has the most limit left.</span></a>
+  <a href="/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/"><b>Lovable, v0 and Cursor on Vercel</b><span>App builders and coding agents commit after almost every step. Keep the commits, and build when you want to publish.</span></a>
 </div>
 <h2 id="app">The app, the iPhone and your Mac</h2>
 <div class="cards">
