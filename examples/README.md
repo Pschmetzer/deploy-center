@@ -7,12 +7,14 @@ accounts. Run each one by hand once and read the log; please report what you fin
 
 | File | What it does |
 |---|---|
+| [starter/](starter/README.md) | Start here for a repo of your own: `deploy-center.json`, the daily deploy, "What this ships" and grouped dependency updates in one folder to copy. The workflows stay off until you switch them on. |
 | [daily-deploy.yml](daily-deploy.yml) | GitHub Actions: every weekday, deploy everything with commits that are not live (`deploys deploy-changed --yes`). Run by hand, it only shows the list. It downloads the CLI tarball of a pinned release and checks it against `checksums.txt`. |
 | [daily-deploy-action.yml](daily-deploy-action.yml) | GitHub Actions: the same daily deploy with [Deploy Center's Action](../integrations/action/), in fewer lines: it follows the builds and can tell your chat. |
 | [gitlab/daily-deploy.gitlab-ci.yml](gitlab/daily-deploy.gitlab-ci.yml) | GitLab CI: the same daily deploy as a pipeline schedule. Without the variable `DEPLOY=yes` it only shows the list. |
 | [jenkins/Jenkinsfile](jenkins/Jenkinsfile) | Jenkins: the same, with a `DEPLOY` build parameter. |
 | [circleci/daily-deploy.yml](circleci/daily-deploy.yml) | CircleCI: the same, with a `deploy` pipeline parameter. |
 | [guard-hourly.yml](guard-hourly.yml) | GitHub Actions: `deploys guard` once an hour, where no Mac runs it: auto-deploy goes off again where it came back on. It starts no build. |
+| [click-path.cjs](click-path.cjs) | A click path for `deploys verify <project> --script`: open the site, put something into the cart, check it arrived. A failure is a failed check after the deploy, with its countdown and rollback. |
 | [post-deploy-github-deployment.sh](post-deploy-github-deployment.sh) | A `hooks.d` script: after a start from deploys, a GitHub deployment for that commit, so the repo and its pull requests show "Deployed". Repos per project in `github-deployments.json`. |
 | [post-deploy-grafana-annotation.sh](post-deploy-grafana-annotation.sh) | A `hooks.d` script: after a start, an annotation in Grafana (`GRAFANA_URL`, `GRAFANA_TOKEN`), so a deploy is a line in every dashboard graph (optional `GRAFANA_DASHBOARD_UID`, and `GRAFANA_REGION_SECONDS` for a region instead of a point). It only reports. |
 | [post-deploy-sentry-release.sh](post-deploy-sentry-release.sh) | A `hooks.d` script: after a start, a deploy on the commit's Sentry release (`sentry-cli releases deploys <sha> new`). It makes no release and only reports; `SENTRY_SET_COMMITS=1` also sets the commits (suspect commits), `SENTRY_FINALIZE=1` finalizes the release. |
@@ -37,6 +39,7 @@ accounts. Run each one by hand once and read the log; please report what you fin
 | [renovate.json](renovate.json) | Renovate waits for the weekend and groups minor and patch updates, so bot commits do not ask for a build every day |
 | [pre-deploy-db-backup.sh](pre-deploy-db-backup.sh) | A pre-deploy hook for `~/.config/deploys/hooks.d`: `pg_dump` before a production deploy of the projects you name; a failed or empty backup stops that start; optional `age` encryption and retention (`BACKUP_AGE_RECIPIENT`, `BACKUP_KEEP_DAYS`). |
 | [pre-deploy-migration-check.sh](pre-deploy-migration-check.sh) | A pre-deploy hook: a production start is refused while Prisma or Rails migrations are pending (`prisma migrate status`, `rails db:migrate:status`). Reads nothing but the status. |
+| [pre-deploy-perf-budget.sh](pre-deploy-perf-budget.sh) | A pre-deploy hook: a production start is refused when the Lighthouse performance or accessibility score of the preview address (`PERF_URL`) is under your minimum, or nothing could be measured. |
 | [../docs/deploy-on-label.yml](../docs/deploy-on-label.yml) | GitHub Actions in your app's repo: a merged PR with the label `deploy` calls a Render deploy hook. |
 | [../scripts/daily-deploy.plist.example](../scripts/daily-deploy.plist.example) | macOS LaunchAgent: the daily deploy on your own Mac at 18:00. |
 

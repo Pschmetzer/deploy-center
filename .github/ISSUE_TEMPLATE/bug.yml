@@ -49,6 +49,12 @@ body:
         - Update / install
     validations:
       required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: 'Of the part you picked above. App: it is in Settings → "Copy diagnostics". CLI: `deploys version`. An add-on or the iPhone app: the version it shows.'
+      placeholder: e.g. 0.18.0
   - type: textarea
     id: diagnostics
     attributes:

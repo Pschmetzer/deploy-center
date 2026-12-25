@@ -147,6 +147,7 @@ identity
 idle
 idle-archive
 ignore
+ignored-builds
 image-check
 init
 invoice-check
@@ -226,6 +227,7 @@ pr-lead
 pr-size
 prepare
 preview
+preview-cost
 preview-links
 price
 price-radar
@@ -256,6 +258,7 @@ release-name
 release-page
 release-train
 remote
+render-cost
 render-expiry
 render-failures
 render-maintenance
@@ -275,6 +278,7 @@ risk
 rollback-drill
 route-check
 rules
+runtime-jump
 runtimes
 saved
 savings-card

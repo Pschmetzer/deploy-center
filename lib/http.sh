@@ -9,6 +9,7 @@
 #     HTTP_AUTH  the header line, e.g. "Authorization: Bearer <key>" (a shell variable, not exported)
 #     HTTP_FIX   what to do on 401/403, e.g. "deploys render set-key"
 #     HTTP_HEADERS  a file: the response headers of the last try go there (rate limits, Link)
+#     HTTP_ACCEPT   the Accept header (default application/json); HTTP_EXTRA one more header line, never a secret
 #     HTTP_CACERT   a CA file for this host, when it has its own (curl --cacert)
 #     HTTP_MAX_TIME seconds for one try (default DEPLOYS_HTTP_TIMEOUT, else 60; a large upload needs more)
 #   DEPLOYS_RETRIES (0 to 5, default 2) says how often a call is asked again; HTTP_DEADLINE caps all tries together.
@@ -241,6 +242,7 @@ http_call() {
   case "$maxt" in ''|0*|*[!0-9]*|?????*) maxt=60 ;; esac
   case "$tries" in [0-5]) tries=$((tries + 1)) ;; *) tries=3 ;; esac
   local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "$maxt" -X "$method" -H "Accept: ${HTTP_ACCEPT:-application/json}" -K - ${HTTP_ARGS[@]+"${HTTP_ARGS[@]}"})
+  [ -z "${HTTP_EXTRA:-}" ] || args+=(-H "$HTTP_EXTRA")
   # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
   local ucfg="" uarg="$url"
   [ -z "${HTTP_SECRET_URL:-}" ] || { ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg=""; }

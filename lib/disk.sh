@@ -27,7 +27,7 @@
 #   deploys clean --yes --docker (build folders of old worktrees, Docker's build cache older than 3 days, dangling
 #   images), npm cache clean --force, pnpm store prune, yarn cache clean, brew cleanup -s, Xcode DerivedData older
 #   than 7 days (not while Xcode runs), xcrun simctl delete unavailable and test devices, entries in this user's TMPDIR older than
-#   3 days that no running process uses (lsof), node_modules/.next/.turbo/__pycache__ of projects under the clean
+#   3 days that no running process uses (lsof), node_modules/.next/.turbo/__pycache__/target/.build of projects under the clean
 #   roots unchanged for 14 days, merged unchanged worktrees, Claude Code transcripts older than cleanupPeriodDays (30).
 # Never, only shown: the Trash, Docker volumes and containers, newer Claude Code transcripts and memory, the Claude
 # app's own folders, ~/.cache (huggingface never; folders you list in "scratchDirs" go after transcriptDays), bun and pip
@@ -305,8 +305,8 @@ disk_transcripts_old() {
 }
 
 # Dependencies and build output in main checkouts under the clean roots (clean.json, two levels deep) where nothing
-# changed for DEPLOYS_DEPS_DAYS (14) days: node_modules, .next, .turbo, __pycache__ – only when git ignores them and
-# tracks nothing in them. They come back with npm install or the next build. Worktrees are `deploys clean`'s.
+# changed for DEPLOYS_DEPS_DAYS (14) days: node_modules, .next, .turbo, __pycache__, target (next to Cargo.toml), .build
+# (next to Package.swift), only when git ignores them and tracks nothing in them; install or build brings them back.
 disk_deps_old() {
   declare -F clean_cfg >/dev/null && declare -F clean_recent >/dev/null || return 0
   local days="${DEPLOYS_DEPS_DAYS:-14}" r repo cwds="" procs
@@ -325,7 +325,7 @@ disk_deps_old() {
       ! declare -F disk_wt_used >/dev/null || ! disk_wt_used "$cwds" "$rp" || continue
       ! grep -qF -e "$repo/" -e "$rp/" <<<"$procs" || continue
       # Up to four levels down (monorepos: apps/web/node_modules), never into .git or .claude (worktrees).
-      { disk_find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune ! -path $'*\n*' -print || true; } |
+      { disk_find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ -o -name target -exec sh -c '[ -f "${1%/*}/Cargo.toml" ]' _ {} \; -o -name .build -exec sh -c '[ -f "${1%/*}/Package.swift" ]' _ {} \; \) -prune ! -path $'*\n*' -print || true; } |
         while IFS= read -r d; do
           [ ! -L "$d" ] || continue
           # A repo nested in this one is judged on its own (clean_recent above): its folders are not this repo's.
@@ -412,7 +412,7 @@ disk_steps() {  # disk_steps <report json>
   [ -z "$scr" ] || printf 'scratch-dirs\t%s\t%s\n' "$(printf '%s\n' "$scr" | disk_sum_kb)" "your scratch folders (scratchDirs) unused for $(disk_transcript_days) days ($(printf '%s\n' "$scr" | wc -l | tr -d ' ') folders)"
   local deps tr
   deps="$(disk_deps_old)"
-  [ -z "$deps" ] || printf 'deps\t%s\t%s\n' "$(printf '%s\n' "$deps" | disk_sum_kb)" "node_modules and build output of projects unchanged for ${DEPLOYS_DEPS_DAYS:-14} days ($(printf '%s\n' "$deps" | wc -l | tr -d ' ') folders; npm install brings them back)"
+  [ -z "$deps" ] || printf 'deps\t%s\t%s\n' "$(printf '%s\n' "$deps" | disk_sum_kb)" "node_modules and build output of projects unchanged for ${DEPLOYS_DEPS_DAYS:-14} days ($(printf '%s\n' "$deps" | wc -l | tr -d ' ') folders; npm install or the next build brings them back)"
   local wts old
   old="$(disk_old_worktrees | grep '^go-' || true)"
   [ -z "$old" ] || printf 'worktrees-old	%s	%s

@@ -85,10 +85,12 @@ enum ApprovalInbox {
     }
 
     /// Files not read (nil): the risk is not known, so never "standard".
-    static func changeClass(title: String, files: [File]?) -> ChangeClass {
+    static func changeClass(title: String, files: [File]?, thresholds: ChangeClass.Thresholds? = nil) -> ChangeClass {
         let k = kinds(files ?? [])
         let level = files == nil ? nil : k.contains("migrations") ? "red" : k.isEmpty ? "green" : "yellow"
-        return ChangeClass.classify(level: level, kinds: k, files: files?.count ?? 0, titles: [title]).changeClass
+        let lines = (files ?? []).filter { f in f.name.range(of: generated, options: .regularExpression) == nil }.reduce(0) { $0 + $1.lines }
+        return ChangeClass.classify(level: level, kinds: k, files: files?.count ?? 0, lines: lines, titles: [title],
+                                    thresholds: thresholds).changeClass
     }
 
     // MARK: Only my clients and teams

@@ -1,0 +1,1 @@
+- `deploys team validate` notes a project name that means more than one project on this computer (Vercel and Render, or two Render workspaces): the rules of that entry apply to each.

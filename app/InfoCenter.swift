@@ -300,7 +300,7 @@ struct InfoCenterView: View {
     private func row(_ r: Overview.Repo) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                if let g = InfoText.grade(r) { Text(verbatim: g).font(.caption.weight(.bold).monospaced()).foregroundStyle(g == "A" || g == "B" ? Color.good : g == "F" || g == "D" ? Color.dangerText : Color.warningText).accessibilityLabel(L("Grade \(g)", "Note \(g)")) }
+                if let g = InfoText.grade(r) { Text(verbatim: g).font(.caption.weight(.bold).monospaced()).foregroundStyle(g == "A" || g == "B" ? Color.successText : g == "F" || g == "D" ? Color.dangerText : Color.warningText).accessibilityLabel(L("Grade \(g)", "Note \(g)")) }
                 Text(verbatim: Demo.mask(r.title)).font(.callout.weight(.semibold)).lineLimit(1)
                 if let running, running.components(separatedBy: ", ").contains(r.name ?? "") { ProgressView().controlSize(.mini).accessibilityLabel(L("At work here", "Hier wird gearbeitet")) }
                 if r.push == false { InfoBadge(text: L("read only", "nur lesen")) }
@@ -464,7 +464,7 @@ struct InfoCenterView: View {
 
     private func prLine(_ pr: Overview.PR) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(state(pr.state)).font(.caption.weight(.semibold)).foregroundStyle(pr.state == "MERGED" ? Color.good : Color.secondary)
+            Text(state(pr.state)).font(.caption.weight(.semibold)).foregroundStyle(pr.state == "MERGED" ? Color.successText : Color.secondary)
             if !Demo.on, let u = pr.url.flatMap(URL.init(string:)), u.scheme == "https" {
                 // verbatim: a plain Text writes 1656 as 1.656.
                 Link(destination: u) { Text(verbatim: "#\(pr.number ?? 0) \(pr.title ?? "")") }.font(.callout)

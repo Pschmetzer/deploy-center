@@ -1,0 +1,9 @@
+{
+ "name": "projects/example/locations/europe-west1/operations/op-2222",
+ "done": true,
+ "error": {
+  "code": 9,
+  "message": "container failed to start"
+ }
+}
+200

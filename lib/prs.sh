@@ -68,9 +68,10 @@ prs_state() { { [ -s "$PRS_STATE" ] && jq -c 'if type == "object" then . else {}
 prs_state_save() { jq . | atomic_write "$PRS_STATE"; }
 # DEPLOYS_NOW stands in only with DEPLOYS_TESTING=1, as everywhere else.
 prs_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
-# The events a pass remembers: the last 300, and never less than all of today's (this Mac's day), so "merged today" is complete.
+# The events a pass remembers: the last 300, and never less than all of today's (this Mac's day), so "merged today" is
+# complete, nor than those of the last 24 hours, which the cap per day (prs_day_count) counts.
 # shellcheck disable=SC2034  # a jq definition, used here and by lib/x-speed.sh
-PRS_KEEP='def keep($now): ($now | strflocaltime("%F")) as $d | .[-([300, ([.[] | select((.at // 0 | strflocaltime("%F")) == $d)] | length)] | max):];'
+PRS_KEEP='def keep($now): ($now | strflocaltime("%F")) as $d | .[-([300, ([.[] | select((.at // 0 | strflocaltime("%F")) == $d or (.at // 0) >= $now - 86400)] | length)] | max):];'
 prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(id -u)/$PRS_LABEL" >/dev/null 2>&1; }
 
 prs_query() {

@@ -88,7 +88,7 @@
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
 #     [--expect 200|2xx] [--follow]          only that status is healthy; redirects: up to 5 (the default)
-#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--not-contains <text>] [--header 'Name: part'] [--cert-days n] [--url <address>]
+#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--not-contains <text>] [--header 'Name: part'] [--cert-days n] [--url <address>] [--blank-check] [--console] [--accept-page] [--script <file>]
 #   deploys secrets <project>|--stdin [--json]  added lines that look like a key or token (exit 1: a gate for scripts)
 #   deploys risk <project> [--json]           green/yellow/red for what waits: migrations, lockfiles, config, size
 #   deploys ci <owner/repo>|<project> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
@@ -176,11 +176,14 @@
 #   deploys vercel set-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
 #   deploys render list                       services and their auto-deploy setting
 #   deploys render workspaces [--json]        the services grouped by the workspace that owns them
+#   deploys render blueprints [--json]        Blueprints and whether a push still syncs them (auto-sync)
+#   deploys render blueprint-off <name> [--dry-run]   auto-sync off for one Blueprint (on again: the dashboard)
 #   deploys render autodeploy-off <s>|--all
 #   deploys render autodeploy-on <s>|--all    auto-deploy "On Commit" again
 #   deploys render deploy <service>           deploy the newest commit
 #   deploys render rollback <service>         back to the deploy that was live before
 #   deploys render suspend|resume <s> [--yes] a service off the air and back on
+#   deploys render env-groups [--json]        environment groups and their services
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
 #   deploys github host [<host>|--clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
@@ -739,7 +742,7 @@ is_provider() { local p; for p in "${PROVIDERS[@]}"; do [ "$p" = "${1:-}" ] && r
 # deploy --on-success/--on-failure (lib/risk.sh): taken out before anything else reads the command line.
 case " $* " in *" --on-success "*|*" --on-failure "*) if declare -F on_result_run >/dev/null; then r=0; on_result_run "$@" || r=$?; exit "$r"; fi ;; esac
 # --json anywhere asks for the machine answer (`<p> list|deploy --json` is `<p> json|deploy-json`); old spellings keep working.
-VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --component --body --header --method --status-url --match --not-contains --task"
+VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --component --body --header --method --status-url --match --not-contains --script --task"
 ! declare -F out_opts >/dev/null || out_opts "$@"   # --jq, --fields, --output-file (lib/outopts.sh)
 json=0; starred=""   # starred: --starred of changed, plan and deploy-changed (lib/x-star.sh)
 args=()
@@ -1146,6 +1149,7 @@ default_branch_of() {
   case "$(githost_of "$1")" in
     github) gh api --cache 1h "repos/$1" --jq '.default_branch // empty' 2>/dev/null | head -n 1 || true ;;
     gitlab) if declare -F gitlab_default_branch >/dev/null; then gitlab_default_branch "$1"; fi ;;
+    bitbucket) if declare -F bitbucket_default_branch >/dev/null; then bitbucket_default_branch "$1"; fi ;;
   esac
 }
 
@@ -1160,7 +1164,8 @@ CHANGED_RULE='map(. + {building: (.phase == "queued" or .phase == "building")})
   and (.compareStatus != "behind")
   # Without commits to compare, the time of what is live (liveAt), not of the newest attempt: a failed later attempt
   # must not make the head look deployed.
-  and (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.liveAt // .lastAt // 0) end))})'
+  # A hook whose status address says the triggered build failed (buildFailed): the trigger is not what is live.
+  and (.buildFailed == true or (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.liveAt // .lastAt // 0) end)))})'
 
 # Projects without a git repo to compare with: a service built from an image, or a repo on a host
 # deploys cannot read (Bitbucket). noRepo says why; null for every other project. Such a project
@@ -1278,8 +1283,9 @@ all_json() {
         : > "$t/$p.failed"; continue
       fi
     fi
-    # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it.
-    ( export DEPLOYS_ROOTS_DIR="$t"; with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
+    # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it. It needs a process to
+    # end, so each one is the script again, run by this bash: `bash deploys` works without the execute bit.
+    ( export DEPLOYS_ROOTS_DIR="$t"; with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "${BASH:-bash}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
   done
   wait
   for p in "${PROVIDERS[@]}"; do
@@ -1401,7 +1407,7 @@ ci_of() {  # ci_of <owner/repo> <sha or branch>: the verdict as one line of JSON
     gitlab) if declare -F gitlab_ci_of >/dev/null; then gitlab_ci_of "$1" "$2"
             else echo '{"state":"unknown","final":true,"reason":"CI of GitLab repos needs lib/githost.sh next to deploys"}'; fi
             return 0 ;;
-    unknown) jq -nc --arg r "$1" '{state:"unknown", final:true, reason:"the CI of \($r) cannot be read (only GitHub and GitLab)"}'; return 0 ;;
+    unknown|bitbucket) jq -nc --arg r "$1" '{state:"unknown", final:true, reason:"the CI of \($r) cannot be read (only GitHub and GitLab)"}'; return 0 ;;
   esac
   local t rc=0; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
@@ -1614,6 +1620,26 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   [ -z "$locked" ] || journal_head "$f" "$jline"
   [ -z "$locked" ] || file_unlock "$f"
   if [ "${DEPLOYS_JOURNAL_SYSLOG:-}" = 1 ] && [ -n "$jline" ]; then printf '%s\n' "$jline" | logger -t deploys 2>/dev/null || true; fi   # stdin: not in the process list
+}
+
+# What happens beside the deploys (the guard, allowances, autofix hand-overs, settings) is kept in events.jsonl next to
+# the journal. Only `deploys timeline` reads it: every other view of the journal keeps counting deploys alone.
+events_file() { local f; f="$(journal_file)"; echo "$(dirname "$f")/events.jsonl"; }
+event_add() {  # event_add <platform> <name> <guard|allow|revoke|handover|settings> <detail>; never stops the command
+  [ -z "${DEPLOYS_NO_JOURNAL:-}" ] || return 0
+  local f p="$1" name="$2" det="$4" line
+  f="$(events_file)"
+  if is_provider "$1"; then p="$(meta_str "$1" label 2>/dev/null)" || p="$1"; fi
+  if declare -F af_mask >/dev/null; then
+    det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
+    name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
+  fi
+  line="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, detail:$d} + (if $by == "" then {} else {by:$by} end)' 2>/dev/null)" || return 0
+  mkdir -p "$(dirname "$f")" 2>/dev/null && printf '%s\n' "$line" >> "$f" 2>/dev/null || { echo "Warning: could not write $f; the timeline misses this entry" >&2; return 0; }
+  # Kept short: past 4000 lines the newest 2000 stay.
+  if [ "$(wc -l < "$f" 2>/dev/null || echo 0)" -gt 4000 ]; then tail -n 2000 "$f" | atomic_write "$f" || true; fi
+  return 0
 }
 
 # The site of a project: its own domain first, then the platform address.
@@ -2104,7 +2130,7 @@ esac
 # Observer mode: what changes something on Vercel, Render or GitHub is refused before it starts.
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 # provider_cmd reads "autodeploy_on" like "autodeploy-on": one spelling before any guard looks at it.
-if is_provider "${1:-}"; then case "${2:-}" in autodeploy_o*) set -- "$1" "autodeploy-${2#autodeploy_}" "${@:3}" ;; esac; fi
+if is_provider "${1:-}"; then case "${2:-}" in autodeploy_o*) set -- "$1" "autodeploy-${2#autodeploy_}" "${@:3}" ;; blueprint_off) set -- "$1" blueprint-off "${@:3}" ;; esac; fi
 case "${1:-} ${2:-}" in
   # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
   "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1${2:+ $2}" ;;
@@ -2117,6 +2143,7 @@ case "${1:-} ${2:-}" in
     require_write "$1 $2" ;;
   "vercel promote") args_has --dry-run "${@:3}" || require_write "vercel promote" ;;
   "vercel unpause") require_write "vercel unpause" ;;
+  "render blueprint-off") args_has --dry-run "${@:3}" || require_write "render blueprint-off" ;;
   "deploy-changed "*) ! args_has "--yes" "${@:2}" || require_write "deploy-changed --yes" ;;   # --yes wherever it stands
   "verify "*) args_has "--no-rollback" "${@:3}" || require_write "verify (it may roll back; add --no-rollback to only check)" ;;   # a failed check rolls back
   # autofix hands failed builds to a routine that opens pull requests, and guard turns auto-deploy
@@ -2962,8 +2989,8 @@ case "${1:-} ${2:-}" in
         done
         wait
         cat "$tmp"/r_*.out 2>/dev/null || true
-        render_call GET "/blueprints?limit=50" 2>/dev/null \
-          | jq -c '.[].blueprint | select(.autoSync==true) | {kind:"render-blueprint", where:.name, detail:"auto-sync on"}' || true
+        render_blueprints 2>/dev/null \
+          | jq -c '.[] | select(.autoSync==true) | {kind:"render-blueprint", where:.name, detail:"auto-sync on"}' || true
       fi
       if type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]; then
         { jq -r '.[] | select(.repo) | if (.type // "github") == "github" then "\(.org)/\(.repo)" elif .type == "gitlab" then .repo else empty end' "$REPOS" 2>/dev/null
@@ -3146,6 +3173,7 @@ case "${1:-} ${2:-}" in
       base="$(echo "$j" | jq -r '.lastSha // empty')"; ref="$(echo "$j" | jq -r '.ref // empty')"
       [ -n "$base" ] || die "The live commit of $p is not known, so there is nothing to compare."
       if [ -z "$ref" ]; then ref="$(default_branch_of "$repo")"; [ -n "$ref" ] || die "$p has no known branch"; fi
+      [ "$(githost_of "$repo")" != bitbucket ] || die "secrets reads GitHub compare data; for Bitbucket pipe a diff in: git diff A..B | deploys secrets --stdin"
       [ "$(githost_of "$repo")" != gitlab ] || die "secrets reads GitHub compare data; for GitLab pipe a diff in: git diff A..B | deploys secrets --stdin"
       gh api --cache 5m "repos/$repo/compare/$base...$(ref_enc "$ref")" 2>/dev/null > "$smask" && jq -r '.files[]? | .filename as $f | (.patch // "") | split("\n")[] | select(startswith("+")) | "\($f)\t\(.[1:])"' "$smask" > "$sfile" \
         || die "GitHub could not compare what is live with $ref (rewritten branch, or gh not logged in?)"
@@ -3184,6 +3212,8 @@ case "${1:-} ${2:-}" in
     if [ -z "$ref" ]; then ref="$(default_branch_of "$repo")"; [ -n "$ref" ] || die "$p has no known branch, and the default branch of $repo could not be read"; fi
     if [ -z "$base" ]; then r='{"level":"unknown","reasons":[],"files":0,"lines":0,"why":"the live commit is not known"}'
     elif [ "$base" = "$(echo "$j" | jq -r '.headSha // empty')" ]; then r='{"level":"green","reasons":[],"files":0,"lines":0,"why":"nothing waits"}'
+    elif [ "$(githost_of "$repo")" = bitbucket ]; then
+      r="$(bitbucket_risk_of "$repo" "$base" "$ref")" || die "Bitbucket could not compare what is live with $ref (rewritten branch, or no token: deploys bitbucket set-token)"
     elif [ "$(githost_of "$repo")" = gitlab ]; then
       declare -F gitlab_risk_of >/dev/null || die "Risk for GitLab repos needs lib/githost.sh next to deploys"
       r="$(gitlab_risk_of "$repo" "$base" "$ref")" || die "GitLab could not compare what is live with $ref (rewritten branch, or no GitLab login: glab auth login or deploys gitlab set-token)"
@@ -3468,8 +3498,8 @@ case "${1:-} ${2:-}" in
 
   "guard schedule")
     case "${3:-}" in
-      on) guard_every_arg "${@:4}"; guard_schedule_on "$GUARD_EVERY"; if command -v launchctl >/dev/null 2>&1; then echo "The guard runs every $(guard_every) minutes (log: ~/Library/Logs/DeployCenter-guard.log). Its first run only reports."; fi ;;
-      off) guard_schedule_off; echo "The guard no longer runs by itself." ;;
+      on) guard_every_arg "${@:4}"; guard_schedule_on "$GUARD_EVERY"; event_add cli guard settings "Guard schedule on, every $(guard_every) minutes"; if command -v launchctl >/dev/null 2>&1; then echo "The guard runs every $(guard_every) minutes (log: ~/Library/Logs/DeployCenter-guard.log). Its first run only reports."; fi ;;
+      off) guard_schedule_off; event_add cli guard settings "Guard schedule off"; echo "The guard no longer runs by itself." ;;
       *) guard_reload; on_json guard_scheduled || if guard_scheduled; then echo on; else echo off; fi ;;
     esac ;;
   "guard status")
@@ -3689,6 +3719,7 @@ case "${1:-} ${2:-}" in
           | split("\n") | map(select(. != "")) | unique | {enabled: sort_by(. as $p | $o | index($p))}' > "$tmp" && mv "$tmp" "$PROVIDERS_FILE" \
           || { rm -f "$tmp"; job_unlock "$pl"; die "Could not write $PROVIDERS_FILE; nothing was changed."; }
         job_unlock "$pl"
+        event_add "$p" "" settings "Provider $(meta_str "$p" label) switched $([ "$2" = enable ] && echo on || echo off)"
         if [ "$2" = enable ]; then
           echo "$(meta_str "$p" label) is on."
           ! declare -F "${p}_notice" >/dev/null || "${p}_notice"   # a host that is ending says so here
