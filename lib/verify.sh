@@ -192,6 +192,10 @@ watch_main() {
 # watch_prefix <name>: each line of stdin as "[<name>] <line>", as it arrives. Plain bash: not every system has perl.
 watch_prefix() { local l; while IFS= read -r l || [ -n "$l" ]; do printf '[%s] %s\n' "$1" "$l"; done; }
 
+# The blank page, console and click path checks.
+# shellcheck source=lib/verify-page.sh
+. "$(dirname "${BASH_SOURCE[0]}")/verify-page.sh"
+
 verify_main() {
     # verify <project> [--path /health] [--rollback-after 10] [--no-rollback] [--url <address>]
     # Once the newest deploy is ready: ask the site three times, 5 s apart. When every answer is
@@ -203,7 +207,7 @@ verify_main() {
     # --expect 200 (or 2xx): only that answer is healthy, so a 401 from deployment protection fails
     # too; an expected 3xx is asked without following. --follow is the default now (kept for scripts).
     die() { echo "${ERED}Error:${EPLAIN} $*" >&2; exit 3; }
-    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; vjpath=""; vjeq=""; vbypass=""; certdays=""; warmup=0; retryconn=""; vnotify=""; shift 2
+    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; vjpath=""; vjeq=""; vbypass=""; certdays=""; warmup=0; retryconn=""; vnotify=""; vblank=""; vaccept=""; PAGE_JSON=""; shift 2
     while [ $# -gt 0 ]; do
       case "$1" in
         --path) [ -n "${2:-}" ] || die "--path takes a path. Usage: deploys verify <project> --path /health"; path="$2"; shift ;;
@@ -234,6 +238,9 @@ verify_main() {
           case "$vjpath" in *[!A-Za-z0-9_.\[\]\"-]*) die "--json-path takes only a plain path like .status or .db.ok" ;; esac ;;
         --json-equals) [ $# -ge 2 ] || die "--json-equals takes the value the --json-path must have"; vjeq="$2"; shift ;;
         --bypass) vbypass=1 ;;
+        # --blank-check: did the home page lose most of its text or HTML since the last good run? It only reports.
+        --blank-check) vblank=1 ;;
+        --accept-page) vaccept=1 ;;
         # --notify pagerduty: a failed check opens an incident, a healthy one resolves it. Nothing when nothing was checked.
         --notify) case "${2:-}" in pagerduty) vnotify=1 ;; pagerduty:*) die "The routing key does not belong on a command line: set DEPLOYS_PAGERDUTY_KEY (or the keychain item deploy-center-pagerduty) and use --notify pagerduty" ;; *) die "--notify takes pagerduty" ;; esac; shift ;;
         --header) vheader="${2:-}"; shift; case "$vheader" in *:*) ;; *) die "--header takes 'Name: part of the value'" ;; esac ;;
@@ -242,7 +249,7 @@ verify_main() {
         --retry-connrefused) retryconn=1 ;;
         # How long to wait for the build to finish before checking (default 30m): a stuck build must not hold this for ever.
         --watch-timeout) wto="${2:-}"; shift; duration_s "$wto" >/dev/null 2>&1 || die "--watch-timeout takes a time: 90s, 30m or 2h" ;;
-        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--json-path .status [--json-equals ok]] [--bypass] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--notify pagerduty] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--json-path .status [--json-equals ok]] [--bypass] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--blank-check] [--accept-page] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--notify pagerduty] [--json]" ;;
       esac
       shift
     done
@@ -406,10 +413,12 @@ verify_main() {
       if [ -z "$target" ] || { [ "$cbad" -ge "$badlimit" ] && [ "$failed" = 0 ]; }; then target="$ctarget"; codes="$ccodes"; fi
       [ "$cbad" -lt "$badlimit" ] || failed=$((failed + 1))
     done
+    # The page's own looks, only while it answers: compared with the last good run, told, never a reason to roll back.
+    if [ "$failed" = 0 ] && [ -n "$vblank" ]; then verify_blank "$plat:$p $url" "$url" "$vaccept" ${bypasshdr[@]+"${bypasshdr[@]}"}; fi
     report() {  # report <healthy> <rolledBack> <cancelled> <exit code>
       if [ "$json" = 1 ]; then
-        jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" --argjson s "${SENTRY_NEW:-null}" \
-          '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs} + (if $s == null then {} else {sentry:$s} end)'
+        jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" --argjson s "${SENTRY_NEW:-null}" --argjson pg "${PAGE_JSON:-null}" \
+          '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs} + (if $s == null then {} else {sentry:$s} end) + (if $pg == null then {} else {page:$pg} end)'
       fi
       exit "$4"
     }
