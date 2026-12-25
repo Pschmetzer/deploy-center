@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Deploys in Folge ohne Fehlschlag: deine Serie · Deploy Center</title>
+<title>Deploys in Folge ohne Fehlschlag: deine Serie</title>
 <meta name="description" content="Zähle, wie viele Deploys in Folge ohne Fehlschlag live gingen, je Projekt, jetzt und am längsten, und sieh den letzten Fehlschlag, mit deploys streak.">
 <meta name="author" content="Deploy Center">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -19,9 +19,9 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-23">
-<meta property="og:title" content="Deploys in Folge ohne Fehlschlag: deine Serie · Deploy Center">
+<meta property="og:title" content="Deploys in Folge ohne Fehlschlag: deine Serie">
 <meta property="og:description" content="Zähle, wie viele Deploys in Folge ohne Fehlschlag live gingen, je Projekt, jetzt und am längsten, und sieh den letzten Fehlschlag, mit deploys streak.">
 <meta property="og:url" content="https://deploycenter.app/de/anleitungen/deploys-in-folge-ohne-fehlschlag/">
 <meta property="og:image" content="https://deploycenter.app/img/og.png">
@@ -30,7 +30,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Deploys in Folge ohne Fehlschlag: deine Serie · Deploy Center">
+<meta name="twitter:title" content="Deploys in Folge ohne Fehlschlag: deine Serie">
 <meta name="twitter:description" content="Zähle, wie viele Deploys in Folge ohne Fehlschlag live gingen, je Projekt, jetzt und am längsten, und sieh den letzten Fehlschlag, mit deploys streak.">
 <meta name="twitter:image" content="https://deploycenter.app/img/og.png">
 <meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/deploys-in-folge-ohne-fehlschlag/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploys-in-folge-ohne-fehlschlag/",
   "datePublished": "2026-11-23",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -176,7 +176,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deploys in Folge ohne Fehlschlag: deine Serie</h1>
 <p class="answer"><code>deploys streak</code> zählt je Projekt, wie viele Deploys in Folge ohne Fehlschlag live gingen: die Serie jetzt und die längste. Es zeigt auch die Zahl der Deploys, die Fehlschläge und das Datum des letzten Fehlschlags. Es liest nur das Journal.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/deploys-in-a-row-without-failure/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
@@ -202,6 +202,17 @@ deploys streak --json</code></pre>
 </ul>
 <p>Jede Zahl kommt aus dem Journal auf deinem Mac. Kein Netz, kein Aufruf beim Anbieter, nichts wird gestartet.</p>
 
+<h2 id="green">Wann war es zuletzt grün?</h2>
+<p>Ruf <code>deploys timeline</code> für das Projekt auf. Die neueste Zeile <code>deploy</code> ist der letzte Deploy, der live ging. <code>FAILED</code>-Zeilen darüber sind das, was seitdem scheiterte.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wann war es zuletzt grün?"><code class="language-bash">deploys timeline --project web --days 30</code></pre>
+<p>Ein erfundenes Beispiel:</p>
+<pre tabindex="0" role="region" aria-label="Beispielausgabe von deploys timeline"><code>Timeline of the last 30 days for web (UTC)
+  2026-12-24
+    06:46  FAILED   web (Vercel): Deploy failed
+  2026-12-23
+    10:46  deploy   web (Vercel): ok</code></pre>
+<p>Im Team gilt: Jeder Mac hat sein eigenes Journal. Es kennt die Deploys, die auf diesem Mac gestartet oder notiert wurden, nicht die deiner Kollegen.</p>
+
 <h2 id="faq">Fragen</h2>
   <details><summary>Was zählt als Fehlschlag?</summary><p>Ein Deploy mit dem Ergebnis <code>failed</code> im Journal. Ein Rollback oder ein erzwungener Start ist für sich kein Fehlschlag.</p></details>
   <details><summary>Warum ist die Serie 0 bei einem Projekt, das läuft?</summary><p>Der letzte Journal-Eintrag im Zeitraum ist ein Fehlschlag, oder nach dem letzten Fehlschlag gab es keinen Deploy. Deploye erneut, dann zählt es.</p></details>
@@ -221,6 +232,7 @@ deploys streak --json</code></pre>
 <p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/journal/">Das Deploy-Journal</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/deploy-zeitleiste/">Die Zeitleiste: was passiert ist, Tag für Tag</a></li>
   <li><a href="/de/anleitungen/woechentlicher-deploy-bericht/">Ein wöchentlicher Bericht über deine Deploys</a></li>
   <li><a href="/de/anleitungen/deploy-statusseite-einrichten/">Eine Statusseite für deine Deploys einrichten</a></li>
   <li><a href="/de/anleitungen/automatischer-rollback-nach-deploy/">Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</a></li>
@@ -232,25 +244,14 @@ deploys streak --json</code></pre>
   <div class="cols">
     <div><h2>Anleitungen</h2><ul>
       <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
-      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
       <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
       <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
-      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
-      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
-      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
       <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
-      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
       <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
       <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
       <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
-      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
-      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
-      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
       <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

@@ -398,7 +398,7 @@ export function repoCheckText(md: string): { message: string; detail: string } |
 // ---- why not live ----
 
 export interface WhyCheck { check: string; holds: boolean; says: string; clear: string | null }
-export interface Why { project: string; offline: boolean; held: number; checks: WhyCheck[] }
+export interface Why { project: string; offline: boolean; upToDate?: boolean; held: number; checks: WhyCheck[] }
 
 /** `deploys why <project> --json`: each check, whether it holds the project back, and the command that clears it. */
 export function parseWhy(stdout: string): Why | null {
@@ -410,19 +410,19 @@ export function parseWhy(stdout: string): Why | null {
     if (!r || !says) continue;
     checks.push({ check: str(r.check) ?? "", holds: r.holds === true, says, clear: str(r.clear) });
   }
-  return { project: str(o.project) ?? "", offline: o.offline === true, held: checks.filter((c) => c.holds).length, checks };
+  return { project: str(o.project) ?? "", offline: o.offline === true, upToDate: o.upToDate === true, held: checks.filter((c) => c.holds).length, checks };
 }
 
 /** The message, the lines under it (what holds first) and the commands that clear them, for the Copy button. */
 export function whyText(w: Why, name: string): { message: string; detail: string; commands: string } {
   const n = plain(name, 60);
   const held = w.checks.filter((c) => c.holds);
-  const message = held.length
-    ? (held.length === 1 ? t("{0} thing holds {1} back.", 1, n) : t("{0} things hold {1} back.", held.length, n))
+  const message = w.upToDate ? t("{0} is up to date: nothing new to deploy.", n)
+    : held.length ? (held.length === 1 ? t("{0} thing holds {1} back.", 1, n) : t("{0} things hold {1} back.", held.length, n))
     : t("Nothing holds {0} back.", n);
   const line = (c: WhyCheck) => `${c.holds ? "✗" : "✓"} ${plain(c.says, 200)}${c.holds && c.clear ? `\n    → ${plain(c.clear, 120)}` : ""}`;
   const lines = [...held, ...w.checks.filter((c) => !c.holds)].map(line);
-  if (!held.length) lines.push("", w.offline ? t("Nothing on this Mac holds it back.") : t("Deploy it when you are ready."));
+  if (!held.length && !w.upToDate) lines.push("", w.offline ? t("Nothing on this Mac holds it back.") : t("Deploy it when you are ready."));
   const commands = held.map((c) => c.clear).filter((c): c is string => !!c).map((c) => plain(c, 120)).join("\n");
   return { message, detail: lines.join("\n"), commands };
 }

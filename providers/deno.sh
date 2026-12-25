@@ -3,7 +3,7 @@
 #
 # Deno Deploy builds from the GitHub integration (or `deployctl` in CI). From here the Deploy API
 # (api.deno.com/v1) can read the projects of one organization and their deployments, and start a
-# redeploy of the newest deployment. So "deploy" here means "redeploy the newest deployment as
+# redeploy of the newest successful deployment. So "deploy" here means "redeploy the newest successful deployment as
 # production", never "build another commit" (docs/providers/deno.md).
 #
 # Discontinued: Deno announced the end of Deploy Classic and its v1 API (api.deno.com/v1) for 20 July 2026, and of
@@ -265,7 +265,8 @@ deno_logs() {
     | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; "")' | tail -n "$n"
 }
 
-# deno_deploy_json <project>: redeploy the newest deployment of the production branch as production.
+# deno_deploy_json <project>: redeploy the newest successful deployment of the production branch as production. A newer
+# one that failed or is not finished is said on stderr, never started.
 deno_deploy_json() {
   local p="${1:-}" ds newest lock="" out
   deno_config_ok
@@ -273,7 +274,7 @@ deno_deploy_json() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --preview) die "Deno Deploy cannot deploy a preview from here" ;;
-      --sha) die "Deno Deploy cannot deploy a given commit from here: it redeploys the newest deployment" ;;
+      --sha) die "Deno Deploy cannot deploy a given commit from here: it redeploys the newest successful deployment" ;;
       --no-cache) die "Deno Deploy cannot build without a cache from here" ;;
       "") ;;
       *) die "Unknown option $1. Usage: deploy-json <project>" ;;
@@ -283,15 +284,24 @@ deno_deploy_json() {
   if declare -F start_lock >/dev/null; then lock="$(start_lock "deno-$p")" || exit 1; fi
   ds="$(deno_deployments_prod "$p")" || { rm -f "$lock"; die "Deno Deploy: could not read the deployments of $p"; }
   # Only a deployment of the production branch goes to production, never a preview branch's.
-  local f br; f="$(deno_config_dir)/deno.json"
+  local f br newer; f="$(deno_config_dir)/deno.json"
   br="$(printf '%s' "$ds" | jq -r --argjson br "$(deno_branches)" --arg p "$p" "$DENO_JQ"'prodbranch($br[$p])')"
-  newest="$(printf '%s' "$ds" | jq -r --arg b "$br" "$DENO_JQ"'prod($b)[0].id // empty')"
+  newest="$(printf '%s' "$ds" | jq -r --arg b "$br" "$DENO_JQ"'first(prod($b)[] | select(.status == "success")).id // empty')"
+  # The newest one when it is not the one taken: "<id> <status>".
+  newer="$(printf '%s' "$ds" | jq -r --arg b "$br" "$DENO_JQ"'prod($b)[0] | select(. != null and .status != "success") | "\(.id) \(.status // "unknown")"')"
+  if [ -z "$newest" ] && [ -n "$newer" ]; then
+    rm -f "$lock"; die "Deno Deploy: $p has no successful deployment of its production branch $br to redeploy (the newest, ${newer%% *}, is ${newer#* })"
+  fi
   if [ -z "$newest" ]; then
     rm -f "$lock"
     [ "$(printf '%s' "$ds" | jq 'length')" != 0 ] || die "Deno Deploy: $p has no deployment to redeploy"
     die "Deno Deploy: $p has no deployment of its production branch $br, only of other branches. If production is another branch: {\"branches\":{\"$p\":\"<branch>\"}} in $f"
   fi
   deno_valid_id "$newest" || { rm -f "$lock"; die "Deno Deploy: odd deployment id \"$newest\""; }
+  if [ -n "$newer" ]; then
+    case "${newer#* }" in failed) newer="${newer%% *} failed" ;; *) newer="${newer%% *} is not finished (${newer#* })" ;; esac
+    echo "Deno Deploy: the newer deployment $newer; redeploying the newest successful one, $newest" >&2
+  fi
   if ! out="$(start_post deno_call POST "/deployments/$newest/redeploy" '{"production":true}' 2>&1)"; then
     start_unlock "$lock"; die "Deno Deploy: redeploying $p failed: $out $(start_note "$out")"
   fi
