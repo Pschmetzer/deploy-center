@@ -235,7 +235,7 @@ struct DeploySnapshot: Codable, Equatable {
         var s = self
         s.projects = projects.filter { (platform == nil || $0.platform == platform) && (!onlyFailed || $0.status == .failed) }
         if let platform {
-            s.unread = unread?.filter { $0 == platform }
+            s.unread = unread?.filter { $0 == platform }; s.unknownOn = unknownOn?.filter { $0 == platform }
             let c = byPlatform?.first { $0.platform == platform }
             s.waitingProjects = c?.waiting ?? projects.filter { $0.platform == platform && $0.status == .waiting }.count
             s.waitingPRs = c?.prs ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.prs).reduce(0, +)

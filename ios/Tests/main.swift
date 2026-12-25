@@ -464,6 +464,9 @@ var fCut = fWithSplit; fCut.projects.removeLast()   // "d" waits but is not list
 check(fCut.filtered(platform: nil, onlyFailed: false).matching("d").notListed
       && !fWithSplit.filtered(platform: nil, onlyFailed: false).matching("zzz").notListed, "filtered: a cut list does not claim a project is not there")
 check(!fCut.filtered(platform: "Render", onlyFailed: false).matching("zzz").notListed, "filtered: a platform listed in full can say a name is not there")
+var fUnknown = fWithSplit; fUnknown.unknownOn = ["Vercel"]
+check(fUnknown.filtered(platform: "Render", onlyFailed: false).unknownCount == 0 && fUnknown.filtered(platform: "Vercel", onlyFailed: false).unknownCount == 1,
+      "filtered: unknown projects count for their own platform only")
 // The "only failed" widget counts failures; it never says "0 PRs waiting" or "Nothing waits".
 let fFailed = fWithSplit.filtered(platform: nil, onlyFailed: true)
 check(fFailed.onlyFailed == true && fSnap.filtered(platform: nil, onlyFailed: false).onlyFailed == nil, "filtered: only failed is marked for its own view")
