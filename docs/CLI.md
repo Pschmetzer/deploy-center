@@ -216,7 +216,7 @@ deploys settings export [--out <file>] | import <file> [--yes] | list   # this M
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30]|off` once a day
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # the last --days days against the same number before: deploys, failure rate, typical recovery, open failures (from the journal; reads only)
-deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); ndjson: one journal row per line; --platform and --result keep only those journal rows; secrets in details masked, files 0600
+deploys export [--format csv|json|ndjson|sql] [--what journal|costs|all] [--days 30] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); ndjson: one journal row per line; sql: a script for sqlite3; --platform and --result keep only those journal rows; secrets in details masked, files 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
 deploys startup [--json]                            # launch agents and daemons: what starts by itself
 deploys startup off|on <label> [--yes] [--force]    # launchctl disable and back; daemons: shows the sudo command
@@ -391,6 +391,7 @@ deploys watch my-project --notify --then "open https://example.com"   # a notifi
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
 deploys ticket-status set my-project --linear --status Done   # tickets of what went live ([EXTRAS.md](EXTRAS.md#ticket-status-linear-and-jira)); off by default
 deploys ticket-status my-project [--yes]     # without --yes a dry run: which tickets would change
+deploys otel [--days 1] [--project <p>] [--send [--again] [--yes]]   # finished deploys as OpenTelemetry spans, printed; --send --yes sends them to your own collector ([EXTRAS.md](EXTRAS.md#otel-deploys-as-opentelemetry-spans))
 deploys sentry set my-project --org my-org --project web   # report its finished deploys to Sentry ([EXTRAS.md](EXTRAS.md#sentry-finished-deploys)); off by default
 deploys sentry report my-project [--yes]         # report what is live now; without --yes only what would be sent
 deploys vitals my-project --save             # before a deploy: keep the Lighthouse figures ([EXTRAS.md](EXTRAS.md#vitals-before-and-after-a-deploy))
@@ -930,6 +931,8 @@ A walk-through: [Deploys and Vercel costs in a spreadsheet](https://deploycenter
 - `costs`: `day`, `total_usd`, `build_usd` (Vercel billing, up to 90 days; without Vercel the rows are empty and the JSON says why).
 
 JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[...],"reason":null}}`, with only the parts `--what` asks for (the default, `journal`, has no `costs`). With `--out` the file is written with mode 0600; `--what all --format csv` writes `journal.csv` and `costs.csv` into the folder given.
+
+For SQL, Datasette or a chart tool: `deploys export --format sql --what all --days 365 | sqlite3 deploys.db` makes the tables `journal` and `costs` with these columns; run again, it replaces them.
 
 ## Exit codes
 

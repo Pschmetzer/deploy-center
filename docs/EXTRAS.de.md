@@ -312,6 +312,21 @@ Im Beobachter-Modus wird nichts gesendet.
 eingestellten Umgebung (`sentry` in `--json`). Dafür braucht der Token das Recht event:read; lassen sich die Issues nicht
 lesen, sagt es das und zeigt nie "0". Es informiert nur: über Prüfung, Exit-Code und Rollback entscheidet allein die Seite.
 
+## otel: Deploys als OpenTelemetry-Spans
+
+```bash
+deploys otel                                                    # der letzte Tag als OTLP-JSON; sendet nichts
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318        # dein Collector (OTLP über HTTP)
+deploys otel --send                                             # wie viele gesendet würden
+deploys otel --send --yes                                       # senden; per cron, etwa alle 10 Minuten
+```
+
+Ein Span je beendetem Deploy: Start, Ende, Projekt, Plattform, Ergebnis und Commit. Ein fehlgeschlagener hat den Status
+„error“. Die Detailtexte des Journals werden nicht gesendet. Jeder Deploy geht je Collector und Projekt einmal raus;
+`--again` sendet die gewünschten Tage noch einmal, mit denselben Ids. `OTEL_EXPORTER_OTLP_HEADERS` darf einen Header
+enthalten (`Authorization=Bearer%20...`). Einfaches http geht nur zu diesem Rechner, außer mit `DEPLOYS_ALLOW_HTTP=1`.
+Der Beobachter-Modus sendet nichts.
+
 ## vitals: vor und nach einem Deploy
 
 ```bash

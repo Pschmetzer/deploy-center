@@ -432,6 +432,7 @@ schedule daily|schedule daily 09:00
 schedule every|schedule every 4
 schedule skip|schedule skip 2026-01-01
 schedule skip-next|schedule skip-next
+otel|otel --send --yes
 sentry report|sentry report web --yes
 settings backup schedule on|settings backup schedule on
 settings import|settings import f --yes
@@ -491,6 +492,7 @@ netlify lock web
 render restart web
 tag-live web
 rollback-prs web --revert 12
+otel --send
 sentry report web
 sentry list
 ticket-status web
