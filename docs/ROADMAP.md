@@ -2736,7 +2736,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Reine Logik Status-JSON (stabiles Schema, Version). (`StatusExport.swift`) (gab es schon)
 - [x] Schema-Datei für Status-JSON im Repo. (`docs/`) (gab es schon: `docs/status-export.schema.json`)
 - [x] Prüfung: Swift-Ausgabe passt zum Schema (Fixture). (gab es schon: `integration-tests.swift`)
-- Webhook vom Handy? ⏭ neuer Host je Firma = Schlüsselabfluss-Risiko; nur über Mac.
+- [-] [rejected: jeder neue Host je Firma ist ein Risiko, dass Schlüssel abfließen; nur über den Mac] Webhook vom Handy? ⏭ neuer Host je Firma = Schlüsselabfluss-Risiko; nur über Mac. [dc-task:2300566711]
 - Teilen-Text mit Prüfsumme der Zahlen (Empfänger erkennt Bearbeitung grob)? ⏭ ohne Signatur wertlos; stattdessen Export-Hash im Kopf (266).
 - Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch).
 - Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit).
