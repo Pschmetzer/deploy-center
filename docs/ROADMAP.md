@@ -1583,7 +1583,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt (schon da: `deploys disk backups` listet sie mit Größe und Alter, `disk backups trash <name> --yes` legt sie in den Papierkorb; tests/disk-trash-tests.sh) [dc-task:3711780063]
 - lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/`
 - lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
-- lib/diskdedupe.sh — Gleiches beim Deduplizieren
+- [x] lib/diskdedupe.sh — Gleiches beim Deduplizieren (schon gelöst: dedupe durchsucht keine Liste je Datei, Gruppen und Hashes laufen über sort und awk) [dc-task:4091112422]
 - lib/diskcompress.sh — Kein Fortschritt und bis 6 h alter Plan ohne erneute Aktivitätsprüfung
 - lib/diskdedupe.sh — Ein shasum-Prozess je Datei
 - lib/diskapps.sh — wt-deps prüft Arbeitsordner nur beim Auflisten
