@@ -14,6 +14,7 @@ has "the shell's language" "$(LANG=de_DE.UTF-8 run)" "Als Nächstes:"
 st '["web"]' '["api"]' true true
 has "a failure comes first" "$(run)" "Next: look at what went wrong. (deploys why api)"
 has "singular" "$(run --lang de)" "1 Seite hat neue Änderungen"
+st '[]' '["acme/shop#12"]' true true; has "a pull request that did not merge: the list, why takes projects only" "$(run)" "(deploys failing)"
 st '[]' '[]' true true; expect "all fine" "$(run)" "Everything new is online."
 st '[]' '[]' false true; o="$(run)"; expect "not everything read: exit 1" "$?" 1
 expect "and it does not say all is online" "$(grep -c 'Everything new' <<<"$o"):$(grep -c 'Not everything could be checked' <<<"$o")" 0:1

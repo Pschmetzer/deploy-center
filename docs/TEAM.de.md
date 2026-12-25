@@ -588,7 +588,7 @@ einschalten, nie aus (`production` wird dort ignoriert).
 | `maxDeploysPerDay: 4` | es heute (UTC) schon so viele Deploys des Projekts gab, gezählt im Journal dieses Macs |
 | `minMinutesBetweenDeploys: 15` | der letzte Deploy vor weniger als dieser Zeit startete |
 | `noDeployAfterFailureMinutes: 15` | ein Deploy vor weniger als dieser Zeit fehlschlug (ein Rollback wird nie aufgehalten) |
-| `requireLabel: "client-approved"` | ein Pull Request zwischen dem Live-Commit und diesem das Label nicht trägt (das Ja von Kunde oder Fachseite zur Vorschau); ein Commit ohne Pull Request hat keins |
+| `requireLabel: "client-approved"` | ein Pull Request zwischen dem Live-Commit und diesem das Label nicht trägt (das Ja von Kunde oder Fachseite zur Vorschau); ein Commit ohne Pull Request hat keins; der Live-Commit lässt sich nicht lesen (lesbar ist er bei Vercel und Render) |
 | `requirePreviewWhenRed: true` | das Risiko des Wartenden rot ist (`deploys risk`: Migrationen) und derselbe Commit noch keine fertige Vorschau hat |
 | `quietDays: ["2026-12-24"]` | heute einer dieser Tage ist: die Kurzform eines Freeze für den ganzen Tag |
 
