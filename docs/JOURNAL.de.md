@@ -26,6 +26,17 @@ deploys journal verify --expect <hash>    # endet mit 1, wenn die Zeile mit dies
 
 Zusammen mit der Prüfung der Kette deckt er die Zeilen bis zu diesem Hash ab. Spätere Zeilen deckt der nächste aufbewahrte Hash ab.
 
+## Kurz halten
+
+Die Mac-App verschiebt alte Zeilen selbst nach `journal-archive-JJJJ-MM.jsonl`. Wo nur die Kommandozeile läuft (Linux), geht das von Hand oder per cron:
+
+```bash
+deploys journal prune --before 2026-01-01 --dry-run   # wie viele Zeilen wandern würden
+deploys journal prune --before 2026-01-01
+```
+
+Gelöscht wird nichts, `export`, `report` und `deploys audit` lesen die Archive mit, und die Kette geht von der letzten archivierten Zeile weiter.
+
 ## Exportieren
 
 ```bash
