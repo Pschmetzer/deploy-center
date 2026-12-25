@@ -174,6 +174,9 @@
 <p class="langnote"><a href="/guides/digitalocean-app-platform-deploy-on-push/" hreflang="en" lang="en">English version</a></p>
 
 <p>App Platform baut und deployt eine Komponente bei jedem Push auf den Branch, den sie beobachtet. Jeder Build verbraucht Build-Minuten, und jeder Deploy startet die App neu.</p>
+
+<figure class="flow"><img src="/img/auto-deploy-on-off-de.svg" width="720" height="250" alt="Mit Auto-Deploy baut jeder Push. Ohne warten die Pushes, und ein Deploy nimmt alle mit."></figure>
+
 <h2 id="spec">1. Im App-Spec</h2>
 <p>Im <a href="https://docs.digitalocean.com/products/app-platform/reference/app-spec/" hreflang="en">App-Spec</a> trägt jeder Service, jede Static Site, jeder Worker, Job und jede Function mit einer <code>github</code>-, <code>gitlab</code>- oder <code>bitbucket</code>-Quelle den Wert <code>deploy_on_push</code>:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Im App-Spec"><code class="language-yaml">services:
@@ -190,6 +193,8 @@
 <p><a href="/de/">Deploy Center</a> unterstützt App Platform als Anbieter, den du selbst einschaltest: erst <code>deploys providers enable digitalocean</code>, dann <code>pbpaste | deploys digitalocean set-key</code> mit einem Token, das Apps lesen und ändern darf. <code>deploys digitalocean autodeploy-off &lt;app&gt;</code> liest den Spec, setzt <code>deploy_on_push</code> in jeder Komponente auf <code>false</code>, speichert den alten Spec in deinem Konfigurationsordner, schickt den Spec zurück und prüft die Antwort. Mehr dazu in der <a href="/de/docs/digitalocean/">Doku zum Anbieter DigitalOcean</a>.</p>
 
 <p>Ein Beispiel: 3 Projekte × 30 Pushes am Tag sind 90 Builds am Tag, rund 1.980 in einem Monat mit 22 Arbeitstagen. Ein Deploy pro Projekt und Tag macht daraus 66. Rechnet dein Tarif Builds ab, nimm das mal deinen eigenen Preis pro Build: <a href="/de/vercel-build-kosten-rechner/?p=3&amp;u=30&amp;d=1&amp;w=22">der Rechner mit diesen Zahlen</a>.</p>
+
+<p><b>Lieber per Skript?</b> Der <a href="/de/abschalt-skript-generator/">Abschalt-Skript-Generator</a> schreibt für deinen Hoster eines, das Auto-Deploy abschaltet, und eines, das ihn wieder einschaltet.</p>
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Womit schalte ich Autodeploy bei DigitalOcean App Platform ab?</summary><p>Mit <code>deploy_on_push</code> auf <code>false</code> in der Quelle der Komponente im App-Spec oder mit dem Schalter Autodeploy der Komponente im Control Panel.</p></details>
@@ -210,6 +215,7 @@
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/cli/">Kommandozeile</a> · <a href="/de/docs/troubleshooting/">Fehlersuche</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/zurueckrollen-netlify-cloudflare-digitalocean-coolify-amplify/">Zurückrollen auf Netlify, Cloudflare Pages, DigitalOcean, Coolify oder Amplify</a></li>
   <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a></li>
   <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen lassen</a></li>
   <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
@@ -222,25 +228,14 @@
   <div class="cols">
     <div><h2>Anleitungen</h2><ul>
       <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
-      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
       <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
       <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
-      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
-      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
-      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
       <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
-      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
       <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
       <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
       <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
-      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
-      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
-      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
       <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

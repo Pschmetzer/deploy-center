@@ -133,7 +133,7 @@ one_project() {
     ($prs | map({key:(.number | tostring), value:.}) | from_entries) as $by
     | (.commits // []) | map(. + (if .pr then ($by[.pr | tostring] // {} | {prAuthor, prBot, prLabels, prBranch, prTitle:.title, prUrl:.url} | with_entries(select(.value != null))) else {} end))' <<<"$d" | classify)"
   jq -c --argjson d "$d" --argjson c "$commits" --argjson risk "$(risk_hints "$name")" --argjson unread "$(jq -s --arg r "$prepo" 'map(select(.unread == true) | "\($r)#\(.number)")' "$prs")" '
-    {name, platform:(.platform // null), repo:(.repo // null), ref:(.ref // null), pending:(.pendingCommits // null), unreadPrs:$unread, prsUnread:($unread | length),
+    {name, platform:(.platform // null), repo:(.repo // null), ref:(.ref // null), head:(.headSha // null), pending:(.pendingCommits // null), unreadPrs:$unread, prsUnread:($unread | length),
      known:($d != null), compareUrl:($d.compareUrl // null),
      agent:($c | map(select(.kind == "agent")) | length), human:($c | map(select(.kind == "human")) | length),
      prs:($c | map(select(.pr)) | group_by(.pr) | map({number:.[0].pr, title:(.[0].prTitle // .[0].msg), url:(.[0].prUrl // null),
@@ -170,6 +170,9 @@ digest="$(jq -s --arg date "$today" --arg title "$title" --argjson partial "$par
    names:(. as $all | map(.name as $n | (if ((($all | map(select(.name == $n)) | length) > 1) or $n == "all") and .platform then "\(.platform):\($n)" else $n end)
             | select(test("^([a-z0-9]+:)?[A-Za-z0-9._-]+$")))
           | reduce .[] as $x ([]; if index($x) then . else . + [$x] end)),
+   # The branch head each listed name was read at: approve-deploy.yml leaves a project out whose branch moved since.
+   heads:(. as $all | map(select((.head | type) == "string" and (.head | test("^[0-9a-f]{7,64}$")) and (.name | test("^[A-Za-z0-9._-]+$"))) | .name as $n
+            | (if ((($all | map(select(.name == $n)) | length) > 1) or $n == "all") and .platform then "\(.platform):\($n)" else $n end) + "=" + .head) | unique),
    # Distinct pull requests (two projects of one repo share them), not one per project.
    prsUnread:([.[].unreadPrs // []] | add | unique | length),
    agent:(map(.agent) | add // 0), human:(map(.human) | add // 0)}' "$tmp/projects.jsonl")"
@@ -211,6 +214,7 @@ markdown="$(jq -r --argjson de "$de" '
 
 approve_url=""; [ -n "$repo" ] && approve_url="https://github.com/$repo/actions/workflows/$workflow"
 names_csv="$(jq -r '.names | join(",")' <<<"$digest")"
+heads_csv="$(jq -r '.heads | join(",")' <<<"$digest")"
 howto=""
 if [ -n "$names_csv" ]; then
   howto="$(say "Nothing is deployed until a person approves." "Nichts wird deployt, bevor ein Mensch zustimmt.")"
@@ -275,7 +279,7 @@ $(say "Or run [approve-deploy]($approve_url) with these projects. Nothing is dep
       echo "Opened issue $issue_url"
     fi
     # The list approve-deploy.yml deploys: the newest unedited comment of this account.
-    printf 'The list a `deploy-approved` label deploys now: `%s`\n\n<!-- deploys-approve: %s -->\n' "$names_csv" "$names_csv" > "$tmp/approve.md"
+    printf 'The list a `deploy-approved` label deploys now: `%s`\n\n<!-- deploys-approve: %s -->\n<!-- deploys-approve-heads: %s -->\n' "$names_csv" "$names_csv" "$heads_csv" > "$tmp/approve.md"
     gh issue comment "$num" -R "$repo" --body-file "$tmp/approve.md" >/dev/null
     # A digest of an earlier day lists what waited then: close it, so its label cannot approve.
     for old in $(jq -r --arg t "$title" '.[] | select(.title != $t and (.title | startswith("Deploys waiting – "))) | .number' <<<"$open"); do

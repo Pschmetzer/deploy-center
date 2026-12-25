@@ -344,7 +344,7 @@ cloudflare_off() {
     _names="$(cf_projects | jq -r '.[] | .name // empty')" || die "Cloudflare: could not list the projects"
     while IFS= read -r _n; do
       [ -n "$_n" ] || continue
-      ( cloudflare_off_one "$_n" ) || _bad=$((_bad + 1))
+      ( cloudflare_off_one "$_n" --all ) || _bad=$((_bad + 1))
     done <<< "$_names"
     [ "$_bad" = 0 ] || die "$_bad Cloudflare project$([ "$_bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
     echo "Done. No Cloudflare project deploys on push any more."
@@ -356,7 +356,11 @@ cloudflare_off() {
 cloudflare_off_one() {
   local p="$1" cfg had
   cfg="$(cf_config "$p")" || exit 1
-  [ "$cfg" != null ] || die "Cloudflare: $p is not connected to Git (direct upload): pushes do not build it"
+  if [ "$cfg" = null ]; then
+    # In the --all run there is nothing to switch off here; asked for by name it is an error.
+    [ "${2:-}" != --all ] || { echo "Cloudflare: $p is not connected to Git (direct upload), skipped: pushes do not build it"; return 0; }
+    die "Cloudflare: $p is not connected to Git (direct upload): pushes do not build it"
+  fi
   if [ "$(echo "$cfg" | jq '(.production_deployments_enabled == false) and (.preview_deployment_setting == "none")')" = true ]; then
     echo "Cloudflare: $p was already manual"; return
   fi

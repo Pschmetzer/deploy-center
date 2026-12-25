@@ -118,6 +118,9 @@
     ids.forEach(function (id) { var n = $(id + 'n'); if (document.activeElement !== n) n.value = $(id).value; });
     $('c').setAttribute('aria-valuetext', T.valuetext(c));
     var perDay = weekly() ? d / 5 : d;
+    // the field says which of the two it counts, on screen, to a screen reader and in the report (which reads the label)
+    var dl = document.querySelector('label[for="d"]'), dLabel = (de ? 'Deploys von Hand pro Projekt und ' : 'Deploys by hand per project per ') + (weekly() ? (de ? 'Woche' : 'week') : (de ? 'Tag' : 'day'));
+    if (dl.textContent !== dLabel) { dl.textContent = dLabel; $('dn').setAttribute('aria-label', dLabel + (de ? ', als Zahl' : ', as a number')); }
     var now = p * u * c * days, after = p * Math.min(perDay, u) * c * days, save = Math.max(0, now - after);
     $('wd').textContent = days;
     withCents = [now, after, save].some(function (v) { return v > 0 && v < 10; });
@@ -235,7 +238,6 @@
     var plain = function (v) { var s = String(Math.round(v * 100) / 100); return de ? s.replace('.', ',') : s; };
     var out = ids.map(function (id) { return [label(id) + (id === 'c' ? ' (' + T.cents + ')' : ''), $(id).value]; });
     if (bm && br && num(bm) && num(br)) out.push([label('bm'), plain(num(bm))], [label('br'), plain(num(br))]);
-    if (weekly()) out[ids.indexOf('d')][0] += de ? ' (pro Woche)' : ' (per week)';
     var sym = function (t) { return t.replace('($)', '(' + cur + ')'); };
     out.push([sym(T.now), plain(r.now)], [sym(T.after), plain(r.after)], [sym(T.save), plain(r.save)]);
     return out;

@@ -192,7 +192,7 @@ deploys simulate        <span class="c"># an estimate: auto-deploy for a month a
   <li>Skip projects a commit did not touch in a monorepo: <a href="/guides/stop-vercel-building-every-push/">stop Vercel building every push</a>.</li>
   <li>Turn off auto-deploy for production and deploy once when you are ready: <a href="/guides/disable-vercel-auto-deploy/">disable Vercel auto-deploy</a>.</li>
 </ol>
-<p>A build skipped by the Ignored Build Step never reaches the build command, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. A deployment that is never created (<code>git.deploymentEnabled</code> set to false in <code>vercel.json</code>, or auto-deploy off) never queues. Faster builds help after that.</p>
+<p>A build skipped by the <a href="/docs/glossary/#ignored-build-step">Ignored Build Step</a> never reaches the build command, but Vercel still counts the cancelled deployment against your deployment quota and your concurrent build slots. A deployment that is never created (<code>git.deploymentEnabled</code> set to false in <code>vercel.json</code>, or auto-deploy off) never queues. Faster builds help after that.</p>
 <div class="note"><p><b>Trade-offs.</b> Fewer builds mean fewer preview links in review and a fix that is not live until you deploy it. Keep previews where people review.</p></div>
 <h2>In Deploy Center</h2>
 <p><a href="/">Deploy Center</a> shows the charges, the simulation and, after you switched auto-deploy off, a ledger of the builds you did not start. <code>deploys deploy-changed --yes</code> deploys only what changed, and the setting for builds at the same time keeps a bulk deploy from queueing everything at once. See <a href="/docs/savings/">savings</a>.</p>
@@ -228,25 +228,14 @@ deploys simulate        <span class="c"># an estimate: auto-deploy for a month a
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
