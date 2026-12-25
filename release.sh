@@ -151,13 +151,20 @@ release_tag() {
     # From an attempt whose push failed.
     [ "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$COMMIT" ] && [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] \
       || die "a local tag $TAG exists and is not an annotated tag of $COMMIT (git tag -d $TAG); $TAG stays a draft"
+    [ "$kind" = -a ] || git cat-file tag "refs/tags/$TAG" | grep -q -- '-----BEGIN [A-Z ]*SIGN' \
+      || die "the local tag $TAG is not signed, but git has a signing key (git tag -d $TAG, then run again); $TAG stays a draft"
   else
     git tag "$kind" -m "Deploy Center $VERSION" "$TAG" "$COMMIT" || die "could not create the tag $TAG; it stays a draft"
   fi
   # The tagger's address is public for good, like a commit's.
   scripts/check-public.sh --tag "$(git rev-parse "refs/tags/$TAG")" \
     || { git tag -d "$TAG" >/dev/null; die "the tag $TAG holds personal data (above); nothing was pushed, $TAG stays a draft"; }
-  case "$(git remote get-url origin 2>/dev/null || true)" in *"$REPO"|*"$REPO".git) ;; *) remote="https://github.com/$REPO.git" ;; esac
+  # origin only when it is exactly that repository on GitHub (the address as configured, before any insteadOf).
+  case "$(git config --get remote.origin.url || true)" in
+    "https://github.com/$REPO"|"https://github.com/$REPO.git"|"https://"*"@github.com/$REPO"|"https://"*"@github.com/$REPO.git") ;;
+    "git@github.com:$REPO"|"git@github.com:$REPO.git"|"ssh://git@github.com/$REPO"|"ssh://git@github.com/$REPO.git") ;;
+    *) remote="https://github.com/$REPO.git" ;;
+  esac
   # (precheck ran for this commit before the build)
   DEPLOYS_SKIP_PRECHECK=1 git push "$remote" "refs/tags/$TAG" || die "could not push the tag $TAG; it stays a draft (run ./release.sh --publish-only)"
 }

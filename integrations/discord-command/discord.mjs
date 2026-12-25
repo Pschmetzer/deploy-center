@@ -62,9 +62,11 @@ function run(words) {
   const seconds = Number(process.env.SLASH_TIMEOUT) || 60;
   return new Promise((done) => {
     execFile(process.env.DEPLOYS || "deploys", words, { timeout: seconds * 1000, maxBuffer: 4e6 }, (error, out) => {
-      // Exit 1 with an answer is an answer ("something failed"); its stderr stays here, it can hold paths.
-      done(out.trim() || (error ? "The CLI gave no answer. Look at the server's own terminal." : "Nothing to say."));
-      if (error && !out.trim()) console.error(error.message);
+      // `failing` exits 1 when something failed: that is its answer. For the others a failure means a platform is missing
+      // from the list, so it is said. stderr stays here, it can hold paths.
+      const partial = error && words[0] !== "failing" ? "Incomplete: not everything could be read. Look at the server's own terminal.\n" : "";
+      done(out.trim() ? partial + out.trim() : error ? "The CLI gave no answer. Look at the server's own terminal." : "Nothing to say.");
+      if (error && (partial || !out.trim())) console.error(error.message);
     });
   });
 }

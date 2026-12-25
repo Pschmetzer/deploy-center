@@ -51,6 +51,24 @@ try {
   const sent = JSON.parse(options.body);
   check("the answer goes to Discord", url === "https://discord.com/api/v10/webhooks/123456/tok.en-1/messages/@original" && options.method === "PATCH", url);
   check("it ran only `changed` and pings nobody", sent.content.includes("ran changed") && sent.allowed_mentions.parse.length === 0, options.body);
+  writeFileSync(process.env.DEPLOYS, '#!/bin/sh\necho "half"\nexit 1\n');
+  const answers = [];
+  const second = server(hex, "111", async (url, options) => answers.push(JSON.parse(options.body).content));
+  await new Promise((resolve) => second.listen(0, "127.0.0.1", resolve));
+  for (const name of ["waiting", "failing"]) {
+    const text = JSON.stringify(command(name));
+    const time = Math.floor(Date.now() / 1000);
+    await fetch(`http://127.0.0.1:${second.address().port}/`, {
+      method: "POST",
+      body: text,
+      headers: { "x-signature-timestamp": String(time), "x-signature-ed25519": sign(null, Buffer.from(`${time}${text}`), privateKey).toString("hex") },
+    });
+    for (let i = 0; i < 200 && answers.length < (name === "waiting" ? 1 : 2); i += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  second.closeAllConnections();
+  second.close();
+  check("a partly read answer says it is incomplete", answers[0]?.includes("Incomplete") && answers[0].includes("half"), answers[0]);
+  check("`failing` exiting 1 is its normal answer", answers[1]?.includes("half") && !answers[1].includes("Incomplete"), answers[1]);
   check("a long answer stays under Discord's limit", reply("x".repeat(9000)).content.length < 2000, "too long");
   let registered;
   await register("123456", "t0ken", async (to, opts) => {

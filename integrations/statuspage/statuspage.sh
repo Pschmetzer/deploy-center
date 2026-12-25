@@ -158,18 +158,21 @@ private_address() {
   esac
 }
 # redirect_pin <url>: a redirect target's name can point anywhere (127.0.0.1.nip.io, or DNS that answers differently the
-# second time). Fails when an address of it is private; else prints curl's --connect-to value that holds curl to the
-# address checked here (nothing when the name has no answer).
+# second time). Fails when an address of it is private, or none can be looked up (nothing was checked then); else prints
+# curl's --connect-to values that hold curl to the addresses checked here, IPv4 first, one a line (four at most).
+# Nothing for an address written as numbers: public_url has judged it.
 redirect_pin() {
-  local a host port ip pick=""
+  local a host port ip v4="" v6=""
   case "$1" in https://*) port=443 ;; *) port=80 ;; esac
   a="${1#*://}"; a="${a%%[/?#]*}"; a="${a##*@}"; host="${a%%:*}"; [ "$host" = "$a" ] || port="${a##*:}"
   case "$port" in ""|*[!0-9]*) return 0 ;; esac
+  [[ ! "$host" =~ ^[0-9.]+$ ]] || return 0
   for ip in $(addresses_of "$host"); do
     ! private_address "$ip" || return 1
-    case "$ip" in *:*) [ -n "$pick" ] || pick="[$ip]" ;; *) case "$pick" in ""|"["*) pick="$ip" ;; esac ;; esac
+    case "$ip" in *:*) v6="$v6$host:$port:[$ip]:$port"$'\n' ;; *) v4="$v4$host:$port:$ip:$port"$'\n' ;; esac
   done
-  [ -z "$pick" ] || printf '%s:%s:%s:%s' "$host" "$port" "$pick" "$port"
+  [ -n "$v4$v6" ] || return 1
+  printf '%s%s' "$v4" "$v6" | head -n 4
 }
 # The host of an address, lower case, without user and port.
 host_of() { local a="${1#*://}"; a="${a%%[/?#]*}"; a="${a##*@}"; printf '%s' "${a%%:*}" | tr 'A-Z' 'a-z'; }
@@ -178,13 +181,20 @@ inside_page() { local ip; for ip in $(addresses_of "$(host_of "$1")"); do ! priv
 # One site check: HTTP code and seconds. 2xx and 3xx count as up, and 401/403 too (a login
 # wall answers, so the site is up). At most 5 redirects, followed by hand: http and https only, and only to public hosts.
 check_of() {  # check_of <url> [file for the body]: the body only when the config asks to look for a text in it
-  local r code try url hop out secs total body="${2:-/dev/null}" pinned inside=0 first
+  local r code try url hop out secs total body="${2:-/dev/null}" pins pin args inside=0 first
   first="$(host_of "$1")"; ! inside_page "$1" || inside=1
   for try in 1 2; do
-    url="$1"; total=0; r="000 0"; pinned=()
+    url="$1"; total=0; r="000 0"; pins=""
     for hop in 1 2 3 4 5 6; do
-      out="$(curl -sS ${pinned[@]+"${pinned[@]}"} -o "$body" --max-filesize 5000000 -A 'deploy-center-statuspage' --proto '=http,https' --max-time 10 \
-        -w '%{http_code} %{time_total} %{redirect_url}' -- "$url" 2>/dev/null </dev/null)" || { r="000 $total"; break; }
+      # One try per checked address, until one answers (no pin: a single try).
+      out=""
+      while IFS= read -r pin; do
+        args=(); [ -z "$pin" ] || args=(--connect-to "$pin")
+        out="$(curl -sS ${args[@]+"${args[@]}"} -o "$body" --max-filesize 5000000 -A 'deploy-center-statuspage' --proto '=http,https' --max-time 10 \
+          -w '%{http_code} %{time_total} %{redirect_url}' -- "$url" 2>/dev/null </dev/null)" && break
+        out=""
+      done <<< "$pins"
+      [ -n "$out" ] || { r="000 $total"; break; }
       code="${out%% *}"; secs="${out#* }"; secs="${secs%% *}"
       total="$(awk -v a="$total" -v b="$secs" 'BEGIN { printf "%.3f", a + b }')"
       r="$code $total"
@@ -194,10 +204,9 @@ check_of() {  # check_of <url> [file for the body]: the body only when the confi
           # No Location (or none worth following): the answer is the redirect itself, which counts as up.
           if [ "$hop" = 6 ] || [ -z "$url" ] || [ "$url" = "$out" ]; then break; fi
           public_url "$url" || { r="000 $total"; break; }
-          pinned=()
+          pins=""
           if [ "$inside" = 0 ] && [ "$(host_of "$url")" != "$first" ]; then
-            out="$(redirect_pin "$url")" || { r="000 $total"; break; }
-            [ -z "$out" ] || pinned=(--connect-to "$out")
+            pins="$(redirect_pin "$url")" || { r="000 $total"; break; }
           fi ;;
         *) break ;;
       esac

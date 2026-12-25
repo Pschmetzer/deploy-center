@@ -41,7 +41,7 @@ shafail_learn() {
     reduce (.[] | select(type == "object" and .platform and .name)) as $r ($m;
       "\($r.platform)/\($r.name)" as $k
       | (($r | '"$AUTOFIX_FAILED"') or $r.buildFailed == true) as $bad
-      | if $bad and ok($r.latestSha) then .[$k] = ((.[$k] // {}) + {($r.latestSha): ((.[$k] // {})[$r.latestSha] // $now)})
+      | if $bad and ok($r.latestSha) then .[$k] = ((.[$k] // {}) + {($r.latestSha): (if $r.buildFailed == true then $now else (.[$k] // {})[$r.latestSha] // $now end)})
         else . end
       # Live now, or built again without failing: not a broken commit (any more).
       | if .[$k] then .[$k] |= with_entries(select(. as $e

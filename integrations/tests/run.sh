@@ -1209,11 +1209,11 @@ cat > "$tmp/sp-bin/curl" <<'SH'
 for a in "$@"; do u="$a"; done
 echo "$u" >> "${SP_CURL_LOG:?}"
 prev=""; ofile=""; for a in "$@"; do [ "$prev" = -o ] && ofile="$a"; prev="$a"; done
-case "$u" in *.text.test*) [ -z "$ofile" ] || echo "<h1>Welcome home</h1>" > "$ofile"; printf '200 0.300 ' ;; *.slow.test*) printf '200 2.500 ' ;; *.teapot.test*) printf '418 0.100 ' ;; *.up.test*) printf '200 0.123 ' ;; *.redir.test*) printf '302 0.010 http://127.0.0.1:8080/admin' ;; *.hop.test*) printf '301 0.010 https://next.up.test/' ;; *.rb.test*) printf '302 0.010 https://rebind.up.test/x' ;; *.pin.test*) printf '302 0.010 https://pub.up.test/' ;; *rebind.up.test*) printf '200 0.100 ' ;; *) printf '503 0.050 ' ;; esac
+case "$u" in *.text.test*) [ -z "$ofile" ] || echo "<h1>Welcome home</h1>" > "$ofile"; printf '200 0.300 ' ;; *.slow.test*) printf '200 2.500 ' ;; *.teapot.test*) printf '418 0.100 ' ;; *.up.test*) printf '200 0.123 ' ;; *.redir.test*) printf '302 0.010 http://127.0.0.1:8080/admin' ;; *.hop.test*) printf '301 0.010 https://next.up.test/' ;; *.rb.test*) printf '302 0.010 https://rebind.up.test/x' ;; *.pin.test*) printf '302 0.010 https://pub.up.test/' ;; *.two.test*) printf '302 0.010 https://two.up.test/' ;; *.gone.test*) printf '302 0.010 https://gone.up.test/' ;; *two.up.test*) case "$*" in *93.184.216.1:*) exit 7 ;; esac; printf '200 0.100 ' ;; *rebind.up.test*) printf '200 0.100 ' ;; *) printf '503 0.050 ' ;; esac
 SH
 chmod +x "$tmp/sp-bin/curl"
 # A stand-in resolver: rebind.up.test is this machine, pub.up.test a public address, everything else has no answer.
-printf '#!/bin/bash\ncase "$2" in rebind.up.test) echo "127.0.0.1 STREAM" ;; pub.up.test) echo "93.184.216.34 STREAM" ;; *) exit 2 ;; esac\n' > "$tmp/sp-bin/getent"
+printf '#!/bin/bash\ncase "$2" in rebind.up.test) echo "127.0.0.1 STREAM" ;; pub.up.test|next.up.test) echo "93.184.216.34 STREAM" ;; two.up.test) printf "93.184.216.1 STREAM\\n93.184.216.2 STREAM\\n" ;; *) exit 2 ;; esac\n' > "$tmp/sp-bin/getent"
 chmod +x "$tmp/sp-bin/getent"
 {
   for i in $(seq 1 35); do printf '{"at":"%s","platform":"vercel","name":"app-web","result":"live","seconds":%d,"detail":null}\n' "$(date -u -d "@$((now - 86400*3 - i*3600))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$((now - 86400*3 - i*3600))" +%Y-%m-%dT%H:%M:%SZ)" "$((60 + i))"; done
@@ -1267,6 +1267,11 @@ echo '{"title":"x","projects":[{"name":"app-web","url":"https://a.rb.test/"},{"n
 STATUSPAGE_RETRY_WAIT=0 sp --config "$tmp/sp-dns.json" --out "$tmp/sprb" >/dev/null
 expect "statuspage: a redirect to a name that is this machine is not followed" "$(grep -c 'rebind.up.test' "$tmp/sp-curl.log"):$(jq -c '[.projects[] | .check.up]' "$tmp/sprb/status.json")" "0:[false,true]"
 expect "statuspage: a redirect to a public name is followed" "$(grep -c 'pub.up.test' "$tmp/sp-curl.log")" 1
+echo '{"title":"x","projects":[{"name":"app-web","url":"https://a.gone.test/"},{"name":"api","url":"https://b.two.test/"}]}' > "$tmp/sp-ip.json"
+: > "$tmp/sp-curl.log"
+STATUSPAGE_RETRY_WAIT=0 sp --config "$tmp/sp-ip.json" --out "$tmp/spip" >/dev/null
+expect "statuspage: a redirect to a name that cannot be looked up is not followed" "$(grep -c 'gone.up.test' "$tmp/sp-curl.log")" 0
+expect "statuspage: the next checked address is tried when one refuses" "$(jq -c '[.projects[] | .check.up]' "$tmp/spip/status.json")" '[false,true]'
 # Other spellings of a private address (curl reads them as 127.0.0.1 or 169.254.169.254) are no public host.
 eval "$(sed -n '/^public_url() {/,/^}/p' statuspage/statuspage.sh)"
 for u in http://0x7f.0.0.1/ http://0177.0.0.1/ http://0251.0376.0251.0376/ http://2130706433/ http://127.1/ https://localhost./ http://1.2.3.04/; do
