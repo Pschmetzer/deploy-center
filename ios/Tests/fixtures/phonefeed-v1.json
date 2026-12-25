@@ -279,6 +279,12 @@
       }
     ]
   },
+  "hygiene": {
+    "asOf": "2026-12-18T15:00:00Z",
+    "score": 66,
+    "tidy": 2,
+    "total": 3
+  },
   "actions": {
     "repos": 3,
     "unreadable": 1,

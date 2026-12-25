@@ -31,6 +31,8 @@ struct PhoneFeed: Codable, Equatable {
     /// `deploys health --no-ci` on the Mac: 0–100 per project from the journal (IDEEN-74 1080). The worst 20 projects.
     struct HealthRow: Codable, Equatable { var platform: String?; var name: String?; var score: Int?; var rating: String?; var openOutage: Bool? }
     struct Health: Codable, Equatable { var average: Int?; var days: Int?; var openOutages: Int?; var projects: [HealthRow]?; var asOf: String? }
+    /// `deploys project-hygiene` on the Mac: the share of projects without a finding (0–100) and the counts behind it.
+    struct Hygiene: Codable, Equatable { var score: Int?; var tidy: Int?; var total: Int?; var asOf: String? }
     /// `deploys actions-audit` on the Mac: workflows with `permissions: write-all` (shown as a warning) and actions not pinned to a
     /// commit; counts and repo names, the worst 10 repos in `list`. nil: never read or too old, unknown, never 0.
     struct ActionsRepo: Codable, Equatable { var repo: String?; var writeAll: Int?; var unpinned: Int? }
@@ -51,6 +53,7 @@ struct PhoneFeed: Codable, Equatable {
     var secrets: Secrets?
     var readonly: ReadOnly?
     var health: Health?
+    var hygiene: Hygiene? = nil
     var actions: Actions?
 
     static let format = "deploy-center-phone-feed"

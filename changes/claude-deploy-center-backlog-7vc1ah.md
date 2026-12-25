@@ -1,0 +1,1 @@
+- The iPhone now also gets the Mac's project hygiene score (`deploys project-hygiene`): `deploys phone-feed` sends the score and counts, no project names.

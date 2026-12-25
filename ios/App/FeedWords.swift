@@ -47,6 +47,10 @@ enum FeedWords {
                              text: L("Health on the Mac: \(a) of 100", "Gesundheit am Mac: \(a) von 100")
                                   + (open == 0 ? "" : open == 1 ? L(", 1 failure still open", ", 1 Fehler noch offen") : L(", \(open) failures still open", ", \(open) Fehler noch offen"))))
         }
+        if let h = f.hygiene, let score = h.score, let tidy = h.tidy, let total = h.total {
+            out.append(.init(tone: .info, symbol: "checklist",
+                             text: L("Project hygiene on the Mac: \(score) of 100 (\(tidy) of \(total) tidy)", "Projekt-Hygiene am Mac: \(score) von 100 (\(tidy) von \(total) aufgeräumt)")))
+        }
         if !showCosts {
         } else if f.budget?.over == true {
             out.append(.init(tone: .alert, symbol: "dollarsign.circle", text: L("Over the monthly budget", "Über dem Monatsbudget")))

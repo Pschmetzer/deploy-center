@@ -2766,7 +2766,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). (`app/`)
 - Mac schreibt Besitzer und Kostenstelle je Projekt.
 - [x] (schon da: `deploys phone-feed` schreibt savings, costs und budget) Mac schreibt Ersparnis- und Kostenblock (941).
-- Mac schreibt Hygiene-Punktzahl (1036).
+- [x] Mac schreibt Hygiene-Punktzahl (1036). Status: PR (Teil `hygiene` im Phone-Feed aus `deploys project-hygiene`; die Zeile in `FeedWords` ist noch nicht mit Xcode gebaut) [dc-task:4116178444]
 - Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
 - [x] (im Deploy-Verlauf, Knopf „Mit iPhone-Protokollen“) Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. (`app/`)
 - [x] (schon da: `GitHub.alerts`) (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`) Status: PR (schon vorher vorhanden: `GitHub.alerts`, mit `is:vulnerable` gebaut) [dc-task:4269992077]

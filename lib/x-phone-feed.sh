@@ -18,7 +18,8 @@
 # their host (`deploys dns-check --json`, daily; only those, never "ok") and the Claude session counts (`deploys
 # desktop-sessions --json`, every 10 min) and, for each waiting project (`deploys changed --json`, at most 20), how many added
 # lines look like a secret (`deploys secrets <project> --json`, hourly; the count and file names, never the line), and the health scores
-# of `deploys health --no-ci --json` (hourly: the average, the worst 20 projects, open failures), and the Actions audit of
+# of `deploys health --no-ci --json` (hourly: the average, the worst 20 projects, open failures), the hygiene score of
+# `deploys project-hygiene --json` (hourly: score, tidy and all projects; counts only, no name), and the Actions audit of
 # `deploys actions-audit --json --exit-zero` (daily: how many workflows have `permissions: write-all`, how many actions are not pinned
 # to a commit; counts and repo names, never a workflow's content). A part that was never read, failed or is too old (2 × its interval, at least
 # an hour) is null: unknown, never 0. Only counts, dates, names of projects and domains and the window's own reasons go
@@ -30,7 +31,7 @@
 
 PF_FORMAT="deploy-center-phone-feed"
 PF_VERSION=1
-PF_PARTS="budget savings domains dns claude secrets health actions"
+PF_PARTS="budget savings domains dns claude secrets health hygiene actions"
 
 pf_dir() { echo "$CONFIG_DIR/phone-feed"; }
 pf_testing() { [ "${DEPLOYS_TESTING:-}" = 1 ]; }
@@ -49,7 +50,7 @@ pf_offset() {
 }
 
 # pf_interval <part>: seconds between two refreshes of a part.
-pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets|health) echo 3600 ;; *) echo 86400 ;; esac; }
+pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets|health|hygiene) echo 3600 ;; *) echo 86400 ;; esac; }
 
 # pf_local_from <now> <rates JSON {"vercel": usd/min}> [<cost centers JSON {"shop-*": "marketing"}>]: stdin is the journal.
 # Pure but for the time zone (TZ). {deploys:{day, total, live, failed, perDay[14], failedPerDay[14]}, costs:{days, builds,
@@ -213,6 +214,11 @@ pf_shape() {
          projects: [.projects[0:20][] | {platform: (.platform // "" | clean), name: (.name // "" | clean), score: (.score // null),
                                          rating: (.rating // null), openOutage: (.openOutage // false)}]}
       else error("no health") end' ;;
+    # `deploys project-hygiene --json`: the score and how many projects are tidy, counts only. No project seen yet is no
+    # score (the command says 100 then): nothing was looked at.
+    hygiene) jq -c 'if (.total | type) == "number" and (.tidy | type) == "number" then
+        {score: (if .total > 0 then .score else null end), tidy: .tidy, total: .total}
+      else error("no hygiene") end' ;;
     # `deploys actions-audit --json`: how many workflows grant `permissions: write-all` (a warning on the phone) and how many
     # third-party actions are not pinned to a commit. Counts and repo names only; the worst 10 repos. Unreadable repos are
     # counted, not guessed at: a feed without any readable repo is no reading.
@@ -258,6 +264,7 @@ pf_fetch() {
     claude) bash "$s" desktop-sessions --json 2>/dev/null ;;
     secrets) pf_secrets_rows "$s" ;;
     health) bash "$s" health --no-ci --json 2>/dev/null ;;
+    hygiene) bash "$s" project-hygiene --json 2>/dev/null ;;
     actions) bash "$s" actions-audit --json --exit-zero 2>/dev/null ;;
   esac | pf_shape "$1" 2>/dev/null
 }
@@ -338,8 +345,9 @@ pf_print() {
     "  DNS: \(if .dns == null then "unknown" elif .dns.problems == 0 then "no problem in \(.dns.total) domain(s)" else "\(.dns.problems) of \(.dns.total) domain(s) do not point at their host: deploys dns-check" end)",
     "  Claude: \(if .claude == null then "unknown" else "\(.claude.running) running, \(.claude.waiting) waiting on you, \(.claude.done) done" end)",
     "  Secrets in waiting changes: \(if .secrets == null then "unknown" elif .secrets.found == 0 then "none found in \(.secrets.scanned) project(s)" else "\(.secrets.found) line(s) look like a secret: deploys secrets <project>" end)",
+    "  Project hygiene: \(if .hygiene.score == null then "unknown" else "score \(.hygiene.score), \(.hygiene.tidy) of \(.hygiene.total) project(s) tidy: deploys project-hygiene" end)",
     "  Workflow permissions: \(if .actions == null then "unknown" elif .actions.writeAll == 0 then "no write-all in \(.actions.workflows) workflow(s)" else "\(.actions.writeAll) workflow(s) with permissions: write-all: deploys actions-audit" end)\(if (.actions.unpinned // 0) > 0 then ", \(.actions.unpinned) action(s) not pinned to a commit" else "" end)",
-    (if [.budget, .savings, .domains, .dns, .claude, .secrets, .actions] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
+    (if [.budget, .savings, .domains, .dns, .claude, .secrets, .hygiene, .actions] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
 }
 
 # pf_status <now>: each kept part with its time, its interval and whether it is fresh, due, too old (shown as unknown),
