@@ -110,6 +110,7 @@ par_fn team_fetch_one team_keep_good team_get team_pin_of cache_name cache_name_
 team_repo_named() {
   { jq -r '.[] | select(.org and .repo) | "\(.org)/\(.repo)"' "$REPOS" 2>/dev/null || true
     cat "$TEAM_REPOS" 2>/dev/null || true
+    ! declare -F managed_repos >/dev/null || managed_repos
     jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null || true
     printf '%s\n' "$@"
   } | { grep . || true; } | sort -u
@@ -457,7 +458,8 @@ def resolve($n):
        else ((.until | tostring) as $u | (try (if ($u | test("T")) then ($u | sub("\\.[0-9]+"; "") | fromdateiso8601) else ($u + "T23:59:59Z" | fromdateiso8601) end) catch 1e12)) as $end
             | if $end > now then .login else empty end end)
     else empty end;
-  (reduce ((cf[] as $f | ($f.config.observers // [])[] | obs | {login:., from:($f | src)}),
+  (reduce ((($mg.observers // [])[] | obs | {login:., from:"your organization"}),
+           (cf[] as $f | ($f.config.observers // [])[] | obs | {login:., from:($f | src)}),
            (($ov.observers // [])[] | obs | {login:., from:"overrides.json"})) as $o
      ({}; if .[$o.login] then . else .[$o.login] = $o.from end)) as $obs
 | ($obs | to_entries | map(select((.key | ascii_downcase) == ($me | ascii_downcase))) | .[0].value // null) as $meObs
@@ -467,7 +469,7 @@ def resolve($n):
    # The highest format version of the files read (lib/teampolicy.sh refuses one it does not know).
    version:{value:([cf[] | .config.version | numbers] | max // 1), from:"deploy-center.json"},
     # source: env, file or team, for the app (the from text is for people and may change).
-    readonly:(if $ro != "" then {value:true, from:$ro, source:(if ($ro | startswith("DEPLOYS_READONLY")) then "env" else "file" end)}
+    readonly:(if $ro != "" then {value:true, from:$ro, source:(if ($ro | contains("your organization")) then "managed" elif ($ro | startswith("DEPLOYS_READONLY")) then "env" else "file" end)}
               elif $meObs then {value:true, from:"observers in \($meObs)", source:"team"}
               # Fail closed: with an observers list and no login, nobody can tell whether you are on it.
               elif $me == "" and ($obs | length) > 0 then {value:true, from:"observers listed, and gh cannot tell who you are (gh auth login)", source:"team"}
@@ -483,7 +485,8 @@ def resolve($n):
    groups:(reduce ((cf[] as $f | ($f.config.groups // {}) | to_entries[] | {k:.key, v:.value, from:($f | src)}),
                    (($ov.groups // {}) | to_entries[] | {k:.key, v:.value, from:"overrides.json"})) as $g
              ({}; .[$g.k] = {value:$g.v, from:$g.from})),
-   projects:(reduce $names[] as $n ({}; .[$n] = resolve($n))),
+   projects:(reduce $names[] as $n ({}; .[$n] = (resolve($n) | if (.approvals.value | type) == "number" and .approvals.value < ($mg.minApprovals // 0) then .approvals = {value:$mg.minApprovals, from:"your organization"} else . end))),
+   managed:$mg,   # lib/managed.sh: its minimum raises a lower number; one that is no number stays, for team_gate to refuse
    sources:[$files[] | select(.note | not) | {repo, path:(.path // null), sha:(.sha // null), fetchedAt:(.fetchedAt // null),
                         found:(.config != null), stale, error:(.error // null)}],
    configDir:$dir}'
@@ -548,11 +551,12 @@ team_merge() {
   [ -s "$TEAM_OVERRIDES" ] && ov="$(jq -c 'if type == "object" then . else {} end' "$TEAM_OVERRIDES" 2>/dev/null || echo '{}')"
   fi
   # Who you are by "roles": your GitHub teams, asked only when a file has that key.
-  local me teams=null
+  local me teams=null mg=""
+  ! declare -F managed_json >/dev/null || mg="$(managed_json)" || die "Could not read the managed file of your organization."
   me="$(team_me)"
   if [ -n "$me" ] && jq -e 'any(.[]; (.config.roles | type) == "object")' <<< "$files" >/dev/null; then teams="$(identity_teams "$me")"; fi
   jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$mine" --argjson ign "$ign" --argjson win "$win" \
-    --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" \
+    --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" --argjson mg "${mg:-null}" \
     --arg shared "${TEAM_SHARED_ONLY:-}" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'($repos[0] // {}) as $repos | '"$TEAM_MERGE"
 }
 
@@ -698,26 +702,6 @@ team_ask() {
   team_phone_line "$phone"
 }
 
-# team_day_need <effective> <project>: "approvalsByDay": {"fri": 2, "tz": "Europe/Berlin"} raises the approvals on that
-# weekday, read in "tz" (default UTC). Prints "<n> approvalsByDay.<day> (<from>)" when it asks for any, else nothing.
-# An unknown zone would read as UTC without a word: refused (exit 1), so the deploy stays shut until the file is fixed.
-team_day_need() {
-  local o z d; o="$(jq -c --arg p "$2" '.projects[$p].approvalsByDay // empty' <<< "$1")"; [ -n "$o" ] || return 0
-  z="$(jq -r '.value.tz // "UTC"' <<< "$o")"
-  if [ "${DEPLOYS_TESTING:-}" != 1 ] && [ ! -f "/usr/share/zoneinfo/$z" ]; then
-    echo "\"approvalsByDay\" for $2 names an unknown time zone \"$z\" ($(jq -r .from <<< "$o")). Fix the file; until then $2 is not deployed." >&2; return 1
-  fi
-  d="$(now_parts "$z")"; d="${d%% *}"
-  jq -r --arg d "$d" '(.value[$d] // 0) as $n | if ($n | type) == "number" and $n > 0 then "\($n) approvalsByDay.\($d) (\(.from))" else empty end' <<< "$o"
-}
-
-# The lines on the iPhone app when deploy-center.json limits it (nothing when it may do anything at any time).
-team_phone_line() {
-  jq -r '. as $o | (if .allowDeploy == false then "  From the iPhone app: no production deploys (\(.from))." elif .hours then "  From the iPhone app: production deploys only in its hours (\(.from))." else empty end),
-    (if .allowRollback == false then "  From the iPhone app: no rollbacks (\(.from))." else empty end), ([if .biometricsOnly == true then "Face ID or Touch ID only" else empty end, if .maxBulk then "at most \(.maxBulk) at once" else empty end,
-      if .breakGlassPerDay != null then "break glass \(.breakGlassPerDay) a day" else empty end, if (.approvals // 0) > 0 then "\(.approvals) approval(s) at least" else empty end] | if length > 0 then "  On the iPhone app: \(join(", ")) (\($o.from))." else empty end)' <<< "$1"
-}
-
 # team_refused_take: true (once) when team_gate of this run refused a deploy for missing approvals and journaled it
 # as skipped already; the caller then writes no "the start failed" line for it. $$ is this run's, in subshells too.
 team_refused_take() { [ -f "$CONFIG_DIR/team-refused.$$" ] && rm -f "$CONFIG_DIR/team-refused.$$"; }
@@ -773,6 +757,9 @@ team_gate() {
   local fg; fg="$(jq -r --arg p "$p" '.projects[$p].approvalsFromGroups.value // 0' <<< "$eff")"
   case "$fg" in ''|*[!0-9]*) die "\"approvalsFromGroups\" for $p is \"$fg\": it must be a whole number (0, 1, 2 …). Fix the file; until then $p is not deployed." ;; esac
   [ "$((10#$fg))" -le "$((10#$need))" ] || { need="$((10#$fg))"; from="$from, approvalsFromGroups"; }
+  # The minimum of the organization (lib/managed.sh) holds over the rules that lower the number (hotfixApprovals, a revert).
+  local org; org="$(jq -r '.managed.minApprovals // 0' <<< "$eff")"
+  [ "$org" -le "$((10#$need))" ] || { need="$org"; from="your organization"; }
   [ "$((10#$need))" -ge 1 ] || { [ -z "$sha" ] || echo "$sha"; return 0; }
   need="$((10#$need))"
   type -P gh >/dev/null 2>&1 || die "$p needs $need approval(s) ($from), and checking them needs the gh CLI. Install it, or: --force \"reason\""

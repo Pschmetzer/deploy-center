@@ -3,6 +3,13 @@
 import Foundation
 
 @MainActor func suite_backlog_dec25() {
+    // The organization's managed file in `deploys config --json`.
+    let orgJSON = #"{"me":null,"readonly":{"value":false,"from":"default"},"sources":[],"managed":{"paths":["/x/managed.json"],"teamRepos":["acme/rules"],"observers":[],"readonly":false,"minApprovals":2,"error":null}}"#
+    let org = try? JSONDecoder().decode(TeamConfig.self, from: Data(orgJSON.utf8))
+    expect("managed: one line for the approvals, one for the repos", org?.organizationLines.count ?? -1, 2)
+    let plain = try? JSONDecoder().decode(TeamConfig.self, from: Data(#"{"me":null,"readonly":{"value":false,"from":"default"},"sources":[],"managed":null}"#.utf8))
+    expect("managed: nothing without a file", plain?.organizationLines.count ?? -1, 0)
+
     func keys(_ token: String, _ name: String, _ id: String?, at: Double) -> LinkedKeys {
         var k = LinkedKeys(vercel: token); k.from = name; k.macID = id; k.updated = Date(timeIntervalSince1970: at); return k
     }

@@ -574,8 +574,10 @@ if { [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; } || [ -n "$
 # ---------- Team mode: observers, the shared config, approvals ----------
 
 # Observer mode, from the environment or a file. Prints where it comes from, or nothing.
-# Plain bash, no jq and no network: doctor and the write guard below must work without either.
+# Plain bash, no jq and no network: doctor and the write guard below must work without either. The organization's
+# managed file (lib/managed.sh) is named first: nothing on this computer turns it off.
 readonly_from() {
+  if declare -F managed_readonly >/dev/null; then local mg; mg="$(managed_readonly)"; [ -z "$mg" ] || { echo "$mg"; return; }; fi
   # Any value but an explicit no turns it on: a typo ("enabled", "y") must not switch it off silently.
   case "$(printf '%s' "${DEPLOYS_READONLY:-}" | tr '[:upper:]' '[:lower:]')" in
     ""|0|false|no|off) ;;
@@ -633,6 +635,9 @@ if [ ! -d "$LIB_DIR" ] && [ -n "${DEPLOYS_DIR:-}" ] && [[ "$(declare -p DEPLOYS_
   LIB_DIR="$DEPLOYS_DIR/lib"
 fi
 if [ "$*" = "perf status --json" ] && [ -f "$LIB_DIR/perffast.sh" ]; then . "$LIB_DIR/perffast.sh"; fi   # a fresh answer needs nothing below
+# The organization's rules for this computer (lib/managed.sh).
+# shellcheck source=lib/managed.sh
+if [ -f "$LIB_DIR/managed.sh" ]; then . "$LIB_DIR/managed.sh" || . "$LIB_DIR/managed.sh" || . "$LIB_DIR/managed.sh"; fi
 # Shared config and two-person rule: lib/team.sh. Files are read thrice: macOS may break off a read ("Interrupted system call").
 TEAM_LIB="$LIB_DIR/team.sh"; [ "${DEPLOYS_TESTING:-}" != 1 ] || TEAM_LIB="${DEPLOYS_TEAM_LIB:-$TEAM_LIB}"   # the override only in tests
 # shellcheck source=lib/team.sh
@@ -683,6 +688,7 @@ if [ -f "$LIB_DIR/clean.sh" ]; then . "$LIB_DIR/clean.sh" || . "$LIB_DIR/clean.s
 if [ -f "$LIB_DIR/notes.sh" ]; then . "$LIB_DIR/notes.sh" || . "$LIB_DIR/notes.sh" || . "$LIB_DIR/notes.sh"; fi
 # Signs on this Mac that a team file counts here: read without lib/team.sh, from local files only.
 team_traces() {
+  ! declare -F managed_files >/dev/null || [ -z "$(managed_files)" ] || return 0
   [ -s "$CONFIG_DIR/team-repos" ] && grep -q '/' "$CONFIG_DIR/team-repos" 2>/dev/null && return 0
   [ -s "$CONFIG_DIR/overrides.json" ] && return 0
   grep -lq '"config":' "$CONFIG_DIR"/team-cache/*.json 2>/dev/null
@@ -696,7 +702,7 @@ require_write() {
   if [ -z "$why" ] && team_on; then why="$(team_observer_from)"; fi
   # The refusal is written to the journal (as "skipped"), so a team can see who tried what in observer mode.
   [ -z "$why" ] || journal_add cli "${1%% *}" skipped "Refused in observer mode ($why): deploys $1" 2>/dev/null || true
-  [ -z "$why" ] || die "Observer mode ($why): \"deploys $1\" changes something and is refused. Observers can look, not deploy. To deploy from here: $(if [ -n "${DEPLOYS_READONLY:-}" ]; then echo "unset DEPLOYS_READONLY"; elif [ -e "$CONFIG_DIR/readonly" ]; then echo "deploys readonly off"; elif [[ "$why" == *"cannot tell who you are"* ]]; then echo "gh auth login"; elif [[ "$why" == viewer* ]]; then echo "ask a team admin for a role"; else echo "ask to be taken off the observers list"; fi)."
+  [ -z "$why" ] || die "Observer mode ($why): \"deploys $1\" changes something and is refused. Observers can look, not deploy. To deploy from here: $(if [[ "$why" == *"your organization"* ]]; then echo "ask your IT"; elif [ -n "${DEPLOYS_READONLY:-}" ]; then echo "unset DEPLOYS_READONLY"; elif [ -e "$CONFIG_DIR/readonly" ]; then echo "deploys readonly off"; elif [[ "$why" == *"cannot tell who you are"* ]]; then echo "gh auth login"; elif [[ "$why" == viewer* ]]; then echo "ask a team admin for a role"; else echo "ask to be taken off the observers list"; fi)."
   # Without lib/team.sh the two-person rule and the observers list are not read at all. When this
   # Mac has seen a team file (repos added with `deploys team add`, overrides.json, a cached shared
   # file), going on would skip them without a word: refused instead (an install without lib/).
@@ -2428,6 +2434,13 @@ case "${1:-} ${2:-}" in
       "observer  \(if .readonly.value then "yes (\(.readonly.from))" else "no" end)",
       "you       \(.me // "unknown (gh not logged in?)")",
       "",
+      (.managed // empty | "Set by your organization (\(.paths | join(", "))):",
+        (if .error then "  error: \(.error)" else empty end),
+        (if (.teamRepos | length) > 0 then "  team repos: \(.teamRepos | join(", "))" else empty end),
+        (if (.observers | length) > 0 then "  observers: \([.observers[] | if type == "string" then . else .login end] | join(", "))" else empty end),
+        (if .readonly then "  this computer only watches" else empty end),
+        (if .minApprovals > 0 then "  approvals for a production deploy: at least \(.minApprovals)" else empty end),
+        ""),
       "Shared files (deploy-center.json; lowest first: platform < repo file < this Mac):",
       (if (.sources | map(select(.found)) | length) == 0 then "  none found (deploys team add <owner/repo>)" else empty end),
       (.sources[] | select(.found or .error) | "  \(.repo):\(.path // "-")\(if .stale then "  (stale copy)" else "" end)\(if .error then "  error: \(.error)" else "" end)"),
@@ -2468,6 +2481,9 @@ case "${1:-} ${2:-}" in
       remove)
         r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team remove <owner/repo>"
         r="$(team_repo_arg "$r")" || exit 1
+        if declare -F managed_repos >/dev/null && managed_repos | grep -qxF -- "$r"; then
+          die "$r is set by your organization ($(managed_files | head -n 1)) and cannot be removed here."
+        fi
         # An observer cannot drop the repo that lists them as an observer, and so shed the list. [dc-task:3121039225]
         if declare -F team_observer_from >/dev/null && [ "$(team_observer_from)" = "observers in $r" ]; then
           die "Observer mode (observers in $r): \"deploys team remove $r\" would remove the list that makes this Mac an observer, and is refused."

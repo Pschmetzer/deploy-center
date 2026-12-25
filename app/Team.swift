@@ -30,6 +30,25 @@ struct TeamConfig: Decodable {
     /// Who only looks: the logins of every file, and per login where it is listed.
     struct Observers: Decodable { let value: [String]; var from: [String: String]? = nil }
     var observers: Observers? = nil
+    /// The organization's managed file (lib/managed.sh): what it sets can only be tightened here, never loosened.
+    struct Managed: Decodable {
+        let teamRepos: [String]
+        let readonly: Bool
+        let minApprovals: Int
+        var error: String? = nil
+    }
+    var managed: Managed? = nil
+
+    /// What the organization set, one line each. Empty without a managed file.
+    var organizationLines: [String] {
+        guard let m = managed else { return [] }
+        var out: [String] = []
+        if let e = m.error { out.append(L("The managed file cannot be used, so this Mac only watches: \(e)", "Die verwaltete Datei ist nicht nutzbar, darum sieht dieser Mac nur zu: \(e)")) }
+        if m.readonly { out.append(L("This Mac only watches.", "Dieser Mac sieht nur zu.")) }
+        if m.minApprovals > 0 { out.append(L("Approvals for a production deploy: at least \(m.minApprovals).", "Freigaben für ein Produktions-Deploy: mindestens \(m.minApprovals).")) }
+        if !m.teamRepos.isEmpty { out.append(L("Team repos: \(m.teamRepos.joined(separator: ", "))", "Team-Repos: \(m.teamRepos.joined(separator: ", "))")) }
+        return out
+    }
 
     /// Where the shared settings shown come from, one line each: "shop: deploy-center.json in acme/shop".
     var origins: [String] {
@@ -93,8 +112,15 @@ struct TeamSettings: View {
                     await run(["readonly", on ? "on" : "off"])
                 } }))
                 .disabled(busy || forcedElsewhere || config == nil)
-            if forcedElsewhere, let from = config?.readonly.from {
+            if forcedElsewhere, let from = config?.readonly.from, config?.readonly.source != "managed" {
                 Text(L("Set by \(from).", "Gesetzt durch \(from).")).font(.caption).foregroundStyle(.secondary)
+            }
+            if let lines = config?.organizationLines, !lines.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(L("Set by your organization", "Von deiner Organisation gesetzt"), systemImage: "building.2")
+                    ForEach(lines, id: \.self) { Text(Demo.on ? Demo.mask($0) : $0).font(.caption).foregroundStyle(.secondary) }
+                }
+                .accessibilityElement(children: .combine)
             }
 
             if let c = config {
@@ -114,7 +140,7 @@ struct TeamSettings: View {
                             if s.stale ?? false {
                                 Label(L("saved copy", "gespeicherte Kopie"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
                             }
-                            if added.contains(s.repo) { removeButton(s.repo) }
+                            if added.contains(s.repo), config?.managed?.teamRepos.contains(s.repo) != true { removeButton(s.repo) }
                         }
                     }
                 }
@@ -122,7 +148,7 @@ struct TeamSettings: View {
                     LabeledContent(Demo.mask(r)) {
                         HStack {
                             Text(L("added, no deploy-center.json", "hinzugefügt, keine deploy-center.json")).foregroundStyle(.secondary)
-                            removeButton(r)
+                            if c.managed?.teamRepos.contains(r) != true { removeButton(r) }
                         }
                     }
                 }

@@ -86,7 +86,7 @@ enum Health {
         if d.readonly {
             out.append(HealthCheck(id: "readonly", group: "deploys", ok: false,
                                    text: L("Observer mode: the script refuses every deploy.", "Beobachtermodus: Das Skript lehnt jeden Deploy ab."),
-                                   fix: L("Remove ~/.config/deploys/readonly or unset DEPLOYS_READONLY.", "~/.config/deploys/readonly löschen oder DEPLOYS_READONLY entfernen.")))
+                                   fix: L("Remove ~/.config/deploys/readonly or unset DEPLOYS_READONLY. If your organization set it, ask your IT.", "~/.config/deploys/readonly löschen oder DEPLOYS_READONLY entfernen. Hat es deine Organisation gesetzt, frag deine IT.")))
         }
         return out
     }

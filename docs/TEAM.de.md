@@ -315,7 +315,8 @@ Eines davon macht einen Mac (oder einen CI-Job) zum Beobachter:
 - die Umgebungsvariable `DEPLOYS_READONLY=1`,
 - die Datei `~/.config/deploys/readonly` (`deploys readonly on` / `off`; der Schalter der App unter
   **Einstellungen → Team** macht dasselbe),
-- dein GitHub-Login steht in `observers` in einer gemeinsamen Datei.
+- dein GitHub-Login steht in `observers` in einer gemeinsamen Datei,
+- die [verwaltete Datei](#vorgaben-deiner-organisation-die-verwaltete-datei) deiner Organisation sagt es.
 
 Ein Beobachter darf jeden Befehl nutzen, der nur liest. Befehle, die etwas bei Vercel,
 Render oder GitHub ändern, stoppen, bevor sie irgendetwas aufrufen:
@@ -332,6 +333,45 @@ Error: Observer mode (DEPLOYS_READONLY is set): "deploys vercel deploy" changes 
 Die eigenen Einstellungen dieses Macs bleiben erlaubt: `ignore`, `team add`, `readonly`, Schlüssel und Logins.
 Der Beobachter-Modus schützt die Plattformen, nicht deine Sicht auf sie. In der App sind die Deploy-Buttons
 ausgeblendet, und die Fußzeile zeigt **Beobachter**.
+
+## Vorgaben deiner Organisation: die verwaltete Datei
+
+Die IT kann Regeln für einen Mac oder Linux-Rechner mit einer Datei setzen, die nur root schreiben darf. Verteile sie
+per MDM oder Konfigurationsverwaltung. Sie kann nur verschärfen: Nichts auf dem Rechner und keine gemeinsame Datei
+schaltet ihre Regeln ab.
+
+| System | Datei |
+|---|---|
+| macOS | `/Library/Application Support/Deploy Center/managed.json` |
+| Linux | `/etc/deploy-center/managed.json` |
+
+```json
+{
+  "teamRepos": ["acme/deploy-rules"],
+  "observers": ["a-github-login"],
+  "readonly": false,
+  "minApprovals": 1
+}
+```
+
+Jeder Schlüssel ist freiwillig.
+
+| Schlüssel | Wirkung |
+|---|---|
+| `teamRepos` | die `deploy-center.json` dieser Repos gilt hier; `deploys team remove` lehnt sie ab |
+| `observers` | GitHub-Logins, die nur zusehen und nicht deployen dürfen, zusätzlich zu denen der gemeinsamen Dateien |
+| `readonly` | `true`: dieser Rechner sieht nur zu |
+| `minApprovals` | 0 bis 10: jedes Produktions-Deploy braucht mindestens so viele Freigaben, auch ohne Team-Repo |
+
+- Datei und Ordner gehören root, und niemand sonst darf sie schreiben (zum Beispiel Ordner 755, Datei 644).
+- Eine Datei, die nicht root allein gehört, kein gültiges JSON ist oder einen anderen Schlüssel hat, macht den Rechner
+  zum Beobachter. So geht keine Regel unbemerkt verloren.
+- `minApprovals` wirkt wie `approvals`: `--force "Grund"` geht an einer fehlenden Freigabe vorbei und wird ins
+  Team-Journal geschrieben. Eine Regel wie `hotfixApprovals` kann die Zahl nicht senken.
+- `deploys config` und **Einstellungen → Team** in der App zeigen, was von deiner Organisation gesetzt ist.
+- Die Datei schützt das normale `deploys` und die App. Wer eine geänderte Kopie des Skripts installiert, kommt daran
+  vorbei; sichere darum auch die Rechte bei deinen Hostern.
+- Die iPhone-App wird gesondert per MDM verwaltet ([MDM.md](MDM.md)).
 
 ## 3. Zwei-Personen-Regel
 

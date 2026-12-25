@@ -309,7 +309,8 @@ Any one of these makes a Mac (or a CI job) an observer:
 - the environment variable `DEPLOYS_READONLY=1`,
 - the file `~/.config/deploys/readonly` (`deploys readonly on` / `off`; the app's switch in
   **Settings → Team** does the same),
-- your GitHub login is in `observers` in a shared file.
+- your GitHub login is in `observers` in a shared file,
+- your organization's [managed file](#your-organizations-rules-the-managed-file) says so.
 
 An observer can use every command that only reads. Commands that change something on Vercel,
 Render or GitHub stop before they call anything:
@@ -326,6 +327,44 @@ Error: Observer mode (DEPLOYS_READONLY is set): "deploys vercel deploy" changes 
 This Mac's own settings stay allowed: `ignore`, `team add`, `readonly`, keys and logins.
 Observer mode protects the platforms, not your view of them. In the app, the deploy buttons are
 hidden and the footer shows **Observer**.
+
+## Your organization's rules: the managed file
+
+IT can set rules for a Mac or a Linux machine with one file that only root can write. Send it with MDM or your
+configuration management. It can only tighten: nothing on the machine or in a shared file turns its rules off.
+
+| System | File |
+|---|---|
+| macOS | `/Library/Application Support/Deploy Center/managed.json` |
+| Linux | `/etc/deploy-center/managed.json` |
+
+```json
+{
+  "teamRepos": ["acme/deploy-rules"],
+  "observers": ["a-github-login"],
+  "readonly": false,
+  "minApprovals": 1
+}
+```
+
+Every key is optional.
+
+| Key | What it does |
+|---|---|
+| `teamRepos` | these repos' `deploy-center.json` count here; `deploys team remove` refuses them |
+| `observers` | GitHub logins that may look but not deploy, added to those of the shared files |
+| `readonly` | `true`: this machine only watches |
+| `minApprovals` | 0 to 10: every production deploy needs at least this many approvals, also without a team repo |
+
+- The file and its folder belong to root, and nobody else can write them (for example folder 755, file 644).
+- A file that is not root's alone, is not valid JSON or has another key makes the machine an observer, so no rule is
+  lost without notice.
+- `minApprovals` works like `approvals`: `--force "reason"` goes past a missing approval and is written to the team
+  journal. A policy such as `hotfixApprovals` cannot lower it.
+- `deploys config` and **Settings → Team** in the app show what is "set by your organization".
+- It is a guard for the normal `deploys` and the app. Someone who installs a changed copy of the script gets past it;
+  protect your hosts' own permissions too.
+- The iPhone app is managed by MDM on its own ([MDM.md](MDM.md)).
 
 ## 3. Two-person rule
 

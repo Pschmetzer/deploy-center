@@ -180,3 +180,23 @@ team_gate_words() {
   got="$(team_gate_start "$p" "$name" "$id" "$sha")" || return 1
   [ -n "$sha" ] || printf '%s' "$got"
 }
+
+# team_day_need <effective> <project>: "approvalsByDay": {"fri": 2, "tz": "Europe/Berlin"} raises the approvals on that
+# weekday, read in "tz" (default UTC). Prints "<n> approvalsByDay.<day> (<from>)" when it asks for any, else nothing.
+# An unknown zone would read as UTC without a word: refused (exit 1), so the deploy stays shut until the file is fixed.
+team_day_need() {
+  local o z d; o="$(jq -c --arg p "$2" '.projects[$p].approvalsByDay // empty' <<< "$1")"; [ -n "$o" ] || return 0
+  z="$(jq -r '.value.tz // "UTC"' <<< "$o")"
+  if [ "${DEPLOYS_TESTING:-}" != 1 ] && [ ! -f "/usr/share/zoneinfo/$z" ]; then
+    echo "\"approvalsByDay\" for $2 names an unknown time zone \"$z\" ($(jq -r .from <<< "$o")). Fix the file; until then $2 is not deployed." >&2; return 1
+  fi
+  d="$(now_parts "$z")"; d="${d%% *}"
+  jq -r --arg d "$d" '(.value[$d] // 0) as $n | if ($n | type) == "number" and $n > 0 then "\($n) approvalsByDay.\($d) (\(.from))" else empty end' <<< "$o"
+}
+
+# The lines on the iPhone app when deploy-center.json limits it (nothing when it may do anything at any time).
+team_phone_line() {
+  jq -r '. as $o | (if .allowDeploy == false then "  From the iPhone app: no production deploys (\(.from))." elif .hours then "  From the iPhone app: production deploys only in its hours (\(.from))." else empty end),
+    (if .allowRollback == false then "  From the iPhone app: no rollbacks (\(.from))." else empty end), ([if .biometricsOnly == true then "Face ID or Touch ID only" else empty end, if .maxBulk then "at most \(.maxBulk) at once" else empty end,
+      if .breakGlassPerDay != null then "break glass \(.breakGlassPerDay) a day" else empty end, if (.approvals // 0) > 0 then "\(.approvals) approval(s) at least" else empty end] | if length > 0 then "  On the iPhone app: \(join(", ")) (\($o.from))." else empty end)' <<< "$1"
+}
