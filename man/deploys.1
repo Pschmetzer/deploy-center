@@ -813,6 +813,9 @@ no color
 .TP
 .B \-\-color=always, \-\-color=never, \-\-color=auto, \-\-no\-color
 on the command line, anywhere; the last one wins and beats NO_COLOR and CLICOLOR_FORCE (auto clears both: a terminal gets color, a pipe does not)
+.TP
+.B \-\-plain
+on the command line, anywhere | tables as tab\-separated lines: no header row, no padding, no color, and no summary line under changed, status and idle. For scripts (deploys changed \-\-plain \e| cut \-f2); not \-\-no\-header, which hook add uses for an HTTP header
 .SH EXAMPLES
 .TP
 .B deploys doctor \-\-text

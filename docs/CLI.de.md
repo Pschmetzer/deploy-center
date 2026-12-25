@@ -1093,6 +1093,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_LAUNCH_DIR` | ein anderer Ordner für die launchd-Jobdateien (Standard `~/Library/LaunchAgents`; für Tests und Konten in einer Sandbox) |
 | `NO_COLOR` | keine Farbe |
 | `--color=always`, `--color=never`, `--color=auto`, `--no-color` | auf der Kommandozeile, überall; der letzte gilt und schlägt `NO_COLOR` und `CLICOLOR_FORCE` (`auto` löscht beide: ein Terminal bekommt Farbe, eine Pipe nicht) |
+| `--plain` | auf der Kommandozeile, überall | Tabellen als Zeilen mit Tabs: keine Kopfzeile, keine Auffüllung, keine Farbe und keine Summenzeile unter `changed`, `status` und `idle`. Für Skripte (`deploys changed --plain \| cut -f2`); nicht `--no-header`, das bei `hook add` einen HTTP-Header meint |
 
 **Budgetbremse.** `budget.json` (`deploys budget set 50`) hält die Dollar im Monat an Vercel-Build-Kosten.
 Bevor `deploy-changed --yes` etwas startet, addiert es die Kosten dieses Monats bis gestern

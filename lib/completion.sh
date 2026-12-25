@@ -264,7 +264,7 @@ _deploys() {
   local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
   $zpre
 $zvl  if [[ \$PREFIX == -* ]]; then
-$zfl    compadd -- --json --quiet --debug --no-color --force; return
+$zfl    compadd -- --json --quiet --debug --no-color --plain --force; return
   fi
   if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
     # What waits comes first, with its commit count.
@@ -285,7 +285,7 @@ _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
   $bpre
 $bvl  if [[ \$cur == -* ]]; then
-$bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --force" -- "\$cur")); return
+$bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --plain --force" -- "\$cur")); return
   fi
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
 ${bv}  else

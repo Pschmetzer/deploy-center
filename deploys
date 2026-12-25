@@ -480,7 +480,9 @@ json_keep() {
 cat_all() { cat "$@" 2>/dev/null || true; }
 # Tab-separated lines as a table. `column` is optional (not in every Linux image): without it an
 # awk padding does the same, so a table never ends a command with 127 and no output.
+# With --plain: the tabs as they are, no padding, and without the header row (a first line in capitals only).
 table() {
+  if [ -n "${PLAIN_OUT:-}" ]; then LC_ALL=C awk 'NR == 1 && /[A-Z]/ && !/[a-z]/ { next } 1'; return; fi
   if command -v column >/dev/null 2>&1; then awk -F'\t' -v OFS='\t' '{ for (i = 1; i <= NF; i++) if ($i == "") $i = " " } 1' | column -t -s $'\t'; return; fi   # BSD column runs tabs together
   awk -F'\t' '{ n[NR] = NF; for (i = 1; i <= NF; i++) { c[NR, i] = $i; if (length($i) > w[i]) w[i] = length($i) } }
     END { for (r = 1; r <= NR; r++) { l = ""; for (i = 1; i <= n[r]; i++) l = l (i < n[r] ? sprintf("%-" w[i] "s  ", c[r, i]) : c[r, i]); print l } }'
@@ -521,13 +523,16 @@ vercel() { case "${1:-}" in api|whoami|teams) cli_limit vercel "$@" ;; *) comman
 par_fn cli_limit gh glab vercel
 
 # --color=always|never|auto and --no-color anywhere on the command line (the last one wins) beat the environment.
+PLAIN_OUT=""   # --plain: tables for scripts (table() below); not --no-header, which `hook add` takes for an HTTP header
 for _a in "$@"; do
   case "$_a" in
+    --plain) PLAIN_OUT=1 ;;
     --color=always) NO_COLOR=""; CLICOLOR_FORCE=1 ;;
     --color=never|--no-color) NO_COLOR=1; CLICOLOR_FORCE="" ;;
     --color=auto) NO_COLOR=""; CLICOLOR_FORCE="" ;;
   esac
 done
+[ -z "$PLAIN_OUT" ] || { NO_COLOR=1; CLICOLOR_FORCE=""; }
 # Colour only for a person at a terminal, never in what the app or a pipe reads. NO_COLOR and
 # TERM=dumb switch it off; CLICOLOR_FORCE=1 (or --color) forces it, e.g. for a pager that shows it.
 COLOR_ON=""
@@ -717,7 +722,7 @@ while [ $# -gt 0 ]; do
     # "--" ends the options: what follows is taken as it is (a name from an API, for one).
     --) shift; args+=("$@"); endopts=1; break ;;
     --json) json=1 ;;
-    --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
+    --color=always|--color=never|--color=auto|--no-color|--plain) ;;   # read above, before the colours are set
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;
     # --one <project>: `<p> json` asks the git host about that one project only (the app's "Reload this project"); not --only (a filter of other commands).
@@ -898,16 +903,6 @@ key_of_env() {
     c="${v}_CMD"; [ -n "${!c:-}" ] && return 0
   done
   return 1
-}
-
-# --fields a,b of list and changed: each project with only these, in this order (implies --json), like `gh --json a,b`.
-# A field no project has is null, and said on stderr: a typo shows, and a script does not fail on a quiet day.
-fields_check() { [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*(,[A-Za-z_][A-Za-z0-9_]*)*$ ]] || die_usage "--fields takes names with commas, like name,platform"; }
-fields_pick() {  # fields_pick <a,b>, the array on stdin
-  local all none; all="$(cat)"
-  none="$(jq -r --arg f "$1" 'if length == 0 then empty else (map(keys_unsorted[]) | unique) as $have | [($f | split(","))[] | select(IN($have[]) | not)] | join(", ") end' <<<"$all")"
-  [ -z "$none" ] || echo "Warning: no project has the field $none. The fields: $(jq -r 'map(keys_unsorted[]) | unique | join(",")' <<<"$all")" >&2
-  jq -c --arg f "$1" 'map(. as $o | reduce ($f | split(","))[] as $k ({}; .[$k] = $o[$k]))' <<<"$all"
 }
 
 # Which provider a name belongs to, and its id there: "p<TAB>id". "p:name" says it outright.
@@ -3955,8 +3950,8 @@ case "${1:-} ${2:-}" in
     if [ "$json" = 1 ]; then echo "$all" | jq 'map({platform, name, repo:(.repo // null), building, phase:(.phase // null), state:(.latestState // .lastState), failed:((.phase // "") == "failed"), changed})'; exit "$rc"; fi
     echo "$all" | jq -r '.[] | select(.building or .phase == "failed") | [.platform, .name, (.latestState // .lastState)] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tSTATE\n'; cat) | table
-    if [ -n "$nogh" ]; then echo "$all" | jq -r '"\(map(select(.building)) | length) building."'
-    else status_counts "$all"; fi
+    if [ -n "$nogh" ]; then [ -n "$PLAIN_OUT" ] || echo "$all" | jq -r '"\(map(select(.building)) | length) building."'
+    elif [ -z "$PLAIN_OUT" ]; then status_counts "$all"; fi
     exit "$rc" ;;
 
   "watch "*)
@@ -4330,12 +4325,12 @@ case "${1:-} ${2:-}" in
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
     if [ "$(echo "$list" | jq length)" = "0" ]; then
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."
-      echo "Nothing to deploy: every project is on its newest commit."; exit 0
+      [ -n "$PLAIN_OUT" ] || echo "Nothing to deploy: every project is on its newest commit."; exit 0
     fi
     if [ -n "$why" ]; then changed_why_print <<<"$list"; park_notes "$list"; exit "$rc"; fi
     echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (if .openPRs == null then "?" else "\(.openPRs)\(if .openPartial then "+" else "" end)" end), (if .oldestPendingAt == null then "-" else ((now - .oldestPendingAt) | if . >= 86400 then "\(. / 86400 | floor)d" elif . >= 3600 then "\(. / 3600 | floor)h" else "\([. / 60 | floor, 0] | max)m" end) end), (.risk.level // "-"), (.headMsg // "" | .[0:60])] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tOPEN\tAGE\tRISK\tNEWEST COMMIT\n'; cat) | table
-    echo "$list" | jq -r '(map(.pendingCommits // 0) | add) as $c | (map(.pendingPRs // 0) | add) as $r | "\(length) project\(if length == 1 then "" else "s" end), \($c) commit\(if $c == 1 then "" else "s" end), \($r) pull request\(if $r == 1 then "" else "s" end) waiting."'
+    [ -n "$PLAIN_OUT" ] || echo "$list" | jq -r '(map(.pendingCommits // 0) | add) as $c | (map(.pendingPRs // 0) | add) as $r | "\(length) project\(if length == 1 then "" else "s" end), \($c) commit\(if $c == 1 then "" else "s" end), \($r) pull request\(if $r == 1 then "" else "s" end) waiting."'
     exit "$rc" ;;
 
   "ci "*)
@@ -5141,7 +5136,7 @@ case "${1:-} ${2:-}" in
       map(select((.paused // false) | not)) | map({platform, name, lastAt:(.liveAt // .lastAt), days:((.liveAt // .lastAt) as $l | if $l then (($now - $l) / 86400 | floor) else null end)})
       | map(select(.days == null or .days >= $d)) | sort_by(-(.days // 1e9))')"
     if [ "$json" = 1 ]; then echo "$idle"; exit "$rc"; fi
-    if [ "$(echo "$idle" | jq length)" = 0 ]; then echo "No project has been idle for $idays days or more."; exit "$rc"; fi
+    if [ "$(echo "$idle" | jq length)" = 0 ]; then [ -n "$PLAIN_OUT" ] || echo "No project has been idle for $idays days or more."; exit "$rc"; fi
     echo "$idle" | jq -r '.[] | [.platform, .name, (if .days == null then "never" else "\(.days) day\(if .days == 1 then "" else "s" end)" end)] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tIDLE\n'; cat) | table
     exit "$rc" ;;

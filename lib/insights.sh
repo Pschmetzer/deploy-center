@@ -679,3 +679,13 @@ history_show() {
   [ "$(jq length <<<"$h")" != 0 ] || { echo "No failed deploy among these."; return 0; }
   jq -r '(.[0] | keys_unsorted - ["platform", "at"]) as $k | ($k | map(ascii_upcase)), (.[] | [.[$k[]] // "-"]) | @tsv' <<<"$h" | table
 }
+
+# --fields a,b of list and changed: each project with only these, in this order (implies --json), like `gh --json a,b`.
+# A field no project has is null, and said on stderr: a typo shows, and a script does not fail on a quiet day.
+fields_check() { [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*(,[A-Za-z_][A-Za-z0-9_]*)*$ ]] || die_usage "--fields takes names with commas, like name,platform"; }
+fields_pick() {  # fields_pick <a,b>, the array on stdin
+  local all none; all="$(cat)"
+  none="$(jq -r --arg f "$1" 'if length == 0 then empty else (map(keys_unsorted[]) | unique) as $have | [($f | split(","))[] | select(IN($have[]) | not)] | join(", ") end' <<<"$all")"
+  [ -z "$none" ] || echo "Warning: no project has the field $none. The fields: $(jq -r 'map(keys_unsorted[]) | unique | join(",")' <<<"$all")" >&2
+  jq -c --arg f "$1" 'map(. as $o | reduce ($f | split(","))[] as $k ({}; .[$k] = $o[$k]))' <<<"$all"
+}

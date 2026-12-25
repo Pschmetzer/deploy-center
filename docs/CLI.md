@@ -1131,6 +1131,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_LAUNCH_DIR` | another folder for the launchd job files (default `~/Library/LaunchAgents`; for tests and sandboxed accounts) |
 | `NO_COLOR` | no color |
 | `--color=always`, `--color=never`, `--color=auto`, `--no-color` | on the command line, anywhere; the last one wins and beats `NO_COLOR` and `CLICOLOR_FORCE` (`auto` clears both: a terminal gets color, a pipe does not) |
+| `--plain` | on the command line, anywhere | tables as tab-separated lines: no header row, no padding, no color, and no summary line under `changed`, `status` and `idle`. For scripts (`deploys changed --plain \| cut -f2`); not `--no-header`, which `hook add` uses for an HTTP header |
 
 **Budget brake.** `budget.json` (`deploys budget set 50`) holds dollars a month of Vercel build
 charges. Before `deploy-changed --yes` starts anything it adds this month's charges up to yesterday

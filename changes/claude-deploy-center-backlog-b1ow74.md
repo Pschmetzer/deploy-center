@@ -2,3 +2,4 @@
 - An https deploy hook keeps to the checked public address also behind a proxy. A proxy that only allows host names now refuses it; add such a hook with --allow-private.
 - New: `deploys journal head` prints the newest hash of the journal; keep it elsewhere and `deploys journal verify --expect <hash>` shows whether the history up to it was rewritten.
 - New: `deploys list --fields name,platform` and `deploys changed --fields …` print JSON with only those fields.
+- New: `--plain` on any command prints its tables as tab-separated lines without header, padding or color.
