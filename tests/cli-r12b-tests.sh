@@ -56,6 +56,11 @@ expect "http_call: Retry-After as a number is waited for and asked again" "$(hca
 expect "http_call: a POST is asked again when the host was not found (curl 6)" "$(hcall exit6then POST '' '{"a":1}' | head -n 1):$(wc -l < "$hlog" | tr -d ' ')" '{"ok":true}|rc=0:2'
 expect "http_call: a POST after a timeout (curl 28 or a 5xx) is not asked again" "$(hcall html POST >/dev/null; wc -l < "$hlog" | tr -d ' ')" "1"
 expect "http_call: a deadline of 0 allows no second try" "$(HTTP_DEADLINE=0 hcall exit6 GET >/dev/null; wc -l < "$hlog" | tr -d ' ')" "1"
+expect "DEPLOYS_RETRIES=0: one try" "$(DEPLOYS_RETRIES=0 hcall num429 GET >/dev/null; wc -l < "$hlog" | tr -d ' ')" "1"
+expect "DEPLOYS_RETRIES=1: two tries" "$(DEPLOYS_RETRIES=1 hcall num429 GET >/dev/null; wc -l < "$hlog" | tr -d ' ')" "2"
+expect "DEPLOYS_RETRIES: nonsense counts as the default, a big number is capped" "$(. ./lib/http.sh; DEPLOYS_RETRIES=x http_tries):$(DEPLOYS_RETRIES=500 http_tries):$(DEPLOYS_RETRIES=08 http_tries)" "3:11:9"
+expect "DEPLOYS_HTTP_TIMEOUT: seconds of a try, nonsense counts as 60" "$(. ./lib/http.sh; DEPLOYS_HTTP_TIMEOUT=90 http_timeout):$(DEPLOYS_HTTP_TIMEOUT=0 http_timeout):$(DEPLOYS_HTTP_TIMEOUT=1x http_timeout)" "90:60:60"
+expect "--retries and --http-timeout: a word that is no number is a usage error" "$(bash ./deploys --retries lots list >/dev/null 2>&1; echo $?):$(bash ./deploys --http-timeout 0 list >/dev/null 2>&1; echo $?)" "2:2"
 expect "http_call: 404 names the kind of thing" "$(hcall nf GET https://a.test/v1/services/srv-1 | head -n 1)" 'Error: X GET /v1/services/srv-1 -> HTTP 404 (not found: no service "srv-1"; renamed or deleted?): no'
 expect "http_call: an error body is masked like a log" "$(af_mask() { sed 's/ghp_[A-Za-z0-9]*/[masked]/g'; }; export -f af_mask; hcall leak GET | grep -c 'ghp_')" "0"
 expect "http_call: DEPLOYS_HTTP_TRACE prints method, path, code; no query, no key" \

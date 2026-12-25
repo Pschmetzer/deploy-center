@@ -1124,6 +1124,8 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_CALLER` | `app`: set by the Mac app when it runs `deploys`; the terminal journal line is skipped because the app writes its own (do not set it in scripts: you would lose the journal entry) |
 | `DEPLOYS_LIB` | `1`: `source deploys` only loads the functions and runs nothing (what `providers/hook.sh` and the tests do) |
 | `DEPLOYS_TARGET` | set for `hooks.d` scripts: `production` or `preview` |
+| `DEPLOYS_RETRIES` | how often a call to a platform is asked again after a 429, a 5xx or no answer (default 2, 0 to 10); `--retries` sets it. A call that starts something (POST) is only repeated when it never left this computer |
+| `DEPLOYS_HTTP_TIMEOUT` | seconds one try of a call to a platform may take (default 60); `--http-timeout` sets it |
 | `DEPLOYS_HOOK_ENV` | `minimal`: a `hooks.d` script gets only the basics of your environment (see "Hooks" below) |
 | `DEPLOYS_HOOK_KEEP` | names of variables a `hooks.d` script gets anyway, space or comma separated |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |

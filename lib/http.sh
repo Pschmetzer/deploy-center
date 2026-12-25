@@ -9,7 +9,8 @@
 #     HTTP_AUTH  the header line, e.g. "Authorization: Bearer <key>" (a shell variable, not exported)
 #     HTTP_FIX   what to do on 401/403, e.g. "deploys render set-key"
 #     HTTP_HEADERS  a file: the response headers of the last try go there (rate limits, Link)
-#     HTTP_MAX_TIME seconds for one try (default 60; a large upload needs more)
+#     HTTP_MAX_TIME seconds for one try (default DEPLOYS_HTTP_TIMEOUT, else 60; a large upload needs more)
+#   DEPLOYS_RETRIES (--retries): how often a call is asked again (default 2, 0 to 10; a POST only when it never left).
 #   A body "@<file>" is read from that file as it is (large or binary payloads); a JSON body
 #   never starts with "@".
 # Prints the body on 2xx; otherwise dies with "<label> <method> <path> -> HTTP <code> (<hint>): <body>".
@@ -104,6 +105,21 @@ http_notfound_hint() {  # http_notfound_hint <path without query>
   echo " (not found: no $kind \"$id\"; renamed or deleted?)"
 }
 
+# The tries of one call (DEPLOYS_RETRIES + 1) and the seconds of one try (DEPLOYS_HTTP_TIMEOUT), each checked: a value that
+# is no sensible number counts as not set.
+http_tries() {
+  local r="${DEPLOYS_RETRIES:-2}"
+  case "$r" in ''|*[!0-9]*) r=2 ;; esac
+  [ "${#r}" -le 2 ] && [ "$((10#$r))" -le 10 ] || r=10
+  printf '%s' "$((10#$r + 1))"
+}
+http_timeout() {
+  local t="${DEPLOYS_HTTP_TIMEOUT:-60}"
+  case "$t" in ''|*[!0-9]*) t=60 ;; esac
+  [ "${#t}" -le 4 ] && [ "$((10#$t))" -ge 1 ] || t=60
+  printf '%s' "$((10#$t))"
+}
+
 http_call() {
   local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" limited="" auth q
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.
@@ -114,7 +130,8 @@ http_call() {
   local proto="=https"; case "$url" in http://localhost[:/]*|http://127.0.0.1[:/]*|http://\[::1\][:/]*) proto="=http,https" ;; esac
   # A self-hosted instance on plain http that the user allowed on purpose (Coolify: DEPLOYS_COOLIFY_ALLOW_HTTP=1).
   [ -z "${DEPLOYS_COOLIFY_ALLOW_HTTP:-}" ] && [ -z "${DEPLOYS_ALLOW_HTTP:-}" ] || proto="=http,https"
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
+  local tmax tries; tmax="${HTTP_MAX_TIME:-$(http_timeout)}"; tries="$(http_tries)"
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "$tmax" -X "$method" -H "Accept: application/json" -K -)
   # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
   local ucfg="" uarg="$url"
   case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)
@@ -145,13 +162,14 @@ http_call() {
   trap "rm -f $qf; exit 130" INT
   # shellcheck disable=SC2064
   trap "rm -f $qf; exit 143" TERM
-  t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-120}"
+  # The budget of all tries: 120 s, or two full tries when one try alone may take longer than a minute.
+  t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-$(( tmax > 60 ? tmax * 2 : 120 ))}"
   local trace="${DEPLOYS_HTTP_TRACE:-}" wfmt='\n%{http_code}' ttot=0
   [ -z "$trace" ] || wfmt='\n%{http_code}|%{time_total}'
-  for try in 1 2 3; do
+  for ((try = 1; try <= tries; try++)); do
     rc=0
     # What is left of the whole budget limits this try (never below 10 s): three tries of 60 s do not make 180 s.
-    local mt="${HTTP_MAX_TIME:-60}" left=$(( deadline - ($(date +%s) - t0) ))
+    local mt="$tmax" left=$(( deadline - ($(date +%s) - t0) ))
     [ "$left" -ge "$mt" ] || { mt="$left"; [ "$mt" -ge 10 ] || mt=10; }
     out="$({ printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
       | curl "${args[@]}" --max-time "$mt" -w "$wfmt" ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
@@ -166,9 +184,9 @@ http_call() {
       429|403l) wait="$(http_retry_after "$hdr")"
            if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then limit_hit="$wait"; break; fi
            # No wait after the last try: it would only delay the error.
-           if [ "$try" -lt 3 ]; then wait="${wait:-$((try * 3 + RANDOM % 3))}"; else wait=""; fi ;;
+           if [ "$try" -lt "$tries" ]; then wait="${wait:-$((try * 3 + RANDOM % 3))}"; else wait=""; fi ;;
       5*|000)
-        if [ "$try" -lt 3 ]; then
+        if [ "$try" -lt "$tries" ]; then
           case "$method" in
             GET|PUT|PATCH|DELETE) wait="$(http_retry_after "$hdr")"; wait="${wait:-$((try * 2 + RANDOM % 2))}" ;;
             # A POST is asked again only when nothing can have arrived: curl 6 (host not found) or 7 (no connection).

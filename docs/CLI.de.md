@@ -1087,6 +1087,8 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_CALLER` | `app`: von der Mac-App gesetzt, wenn sie `deploys` ausführt; die Journal-Zeile des Terminals entfällt, weil die App ihre eigene schreibt (in Skripten nicht setzen: du verlierst den Journal-Eintrag) |
 | `DEPLOYS_LIB` | `1`: `source deploys` lädt nur die Funktionen und führt nichts aus (so arbeiten `providers/hook.sh` und die Tests) |
 | `DEPLOYS_TARGET` | für `hooks.d`-Skripte gesetzt: `production` oder `preview` |
+| `DEPLOYS_RETRIES` | wie oft ein Aufruf bei einer Plattform nach 429, 5xx oder ohne Antwort wiederholt wird (Standard 2, 0 bis 10); `--retries` setzt es. Ein Aufruf, der etwas startet (POST), wird nur wiederholt, wenn er diesen Rechner nie verlassen hat |
+| `DEPLOYS_HTTP_TIMEOUT` | Sekunden, die ein Versuch eines Aufrufs bei einer Plattform dauern darf (Standard 60); `--http-timeout` setzt es |
 | `DEPLOYS_HOOK_ENV` | `minimal`: ein `hooks.d`-Skript bekommt nur das Nötigste deiner Umgebung (siehe „Hooks“ unten) |
 | `DEPLOYS_HOOK_KEEP` | Namen der Variablen, die ein `hooks.d`-Skript trotzdem bekommt, mit Leerzeichen oder Komma getrennt |
 | `DEPLOYS_HOOK_TIMEOUT` | Sekunden, die ein `hooks.d`-Skript laufen darf (Standard 300; `0` kein Limit; siehe „Hooks“ unten) |

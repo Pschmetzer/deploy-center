@@ -249,6 +249,7 @@ No key is ever printed.
   deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
                                             fish: deploys completion fish | source; completion install|uninstall [\-\-yes]: into or out of ~/.zshrc)
+  deploys \-\-retries <n> \-\-http\-timeout <s> <command>   calls to a platform: how often asked again (2) and seconds per try (60)
   deploys <command> \-\-help                  the help lines of one command
   deploys exit\-codes [<code>] [\-\-json]   what the exit codes mean (the table of docs/CLI.md); with a number: that code only
   deploys \-\-help | \-\-version
@@ -759,6 +760,12 @@ app: set by the Mac app when it runs deploys; the terminal journal line is skipp
 .TP
 .B DEPLOYS_TARGET
 set for hooks.d scripts: production or preview
+.TP
+.B DEPLOYS_RETRIES
+how often a call to a platform is asked again after a 429, a 5xx or no answer (default 2, 0 to 10); \-\-retries sets it. A call that starts something (POST) is only repeated when it never left this computer
+.TP
+.B DEPLOYS_HTTP_TIMEOUT
+seconds one try of a call to a platform may take (default 60); \-\-http\-timeout sets it
 .TP
 .B DEPLOYS_HOOK_ENV
 minimal: a hooks.d script gets only the basics of your environment (see "Hooks" below)

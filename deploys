@@ -243,6 +243,7 @@
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
 #                                             fish: deploys completion fish | source; completion install|uninstall [--yes]: into or out of ~/.zshrc)
+#   deploys --retries <n> --http-timeout <s> <command>   calls to a platform: how often asked again (2) and seconds per try (60)
 #   deploys <command> --help                  the help lines of one command
 #   deploys exit-codes [<code>] [--json]   what the exit codes mean (the table of docs/CLI.md); with a number: that code only
 #   deploys --help | --version
@@ -724,6 +725,11 @@ while [ $# -gt 0 ]; do
     --one) [ -n "${2:-}" ] && case "$2" in -*) false ;; *) true ;; esac || die_usage "--one takes a project name"; export DEPLOYS_ONLY="$2"; shift ;;
     # --quiet: only the result, no progress. --debug: each platform call (DEPLOYS_HTTP_TRACE) and decision, secrets masked.
     --quiet) export DEPLOYS_QUIET=1 ;;
+    # --retries <n> and --http-timeout <seconds>: the shared HTTP client (lib/http.sh), as DEPLOYS_RETRIES and DEPLOYS_HTTP_TIMEOUT.
+    --retries|--retries=*) if [ "$1" = --retries ]; then v="${2:-}"; [ $# -lt 2 ] || shift; else v="${1#*=}"; fi
+      case "$v" in ''|*[!0-9]*) die_usage "--retries takes a number from 0 to 10" ;; esac; export DEPLOYS_RETRIES="$v" ;;
+    --http-timeout|--http-timeout=*) if [ "$1" = --http-timeout ]; then v="${2:-}"; [ $# -lt 2 ] || shift; else v="${1#*=}"; fi
+      case "$v" in ''|*[!0-9]*|0) die_usage "--http-timeout takes seconds, 1 or more" ;; esac; export DEPLOYS_HTTP_TIMEOUT="$v" ;;
     --debug) export DEPLOYS_DEBUG=1 DEPLOYS_HTTP_TRACE=1; exec 7>&2 ;;
     --force=*) forced=1; force_reason="${1#--force=}" ;; --ticket) [ -n "${2:-}" ] || die_usage "--ticket takes a ticket, like OPS-123"; export DEPLOYS_TICKET="$2"; shift ;;   # lib/x-change.sh
     # Options with a value: that value is never a flag (VALUE_FLAGS, one list for this loop and for args_has).
