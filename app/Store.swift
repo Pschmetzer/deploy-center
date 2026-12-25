@@ -611,12 +611,6 @@ final class Store: ObservableObject {
         let kept = Self.keepPreselected(seen, current: current)
         if kept != before { d.set(kept, forKey: "autofixPreselected") }
     }
-    /// The last 100 keys, and always those of rows still showing a merged fix, so one is not ticked again.
-    nonisolated static func keepPreselected(_ seen: [String], current: Set<String>) -> [String] {
-        let recent = Set(seen.suffix(100))
-        return seen.filter { recent.contains($0) || current.contains($0) }
-    }
-
     /// "Fix with Claude": `deploys autofix --only <platform> <project>`, the answer as a toast.
     func fixWithClaude(_ i: Item) async {
         let key = Self.key(i)
@@ -824,7 +818,7 @@ final class Store: ObservableObject {
                 await self.autoRefresh()
             }
         }
-        SinceDigest.install(self)   // after a long break: one toast with what happened meanwhile (deploys since)
+        SinceDigest.install(self)   // after a long break: a card with what happened meanwhile (deploys since)
         // After sleep the lists can be hours old, and the daily reminder may be overdue.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.woke(always: true) }
@@ -882,9 +876,6 @@ final class Store: ObservableObject {
     private var lastAutoRefresh = Date()
 
     // effectiveRefreshMinutes, refreshMinutes(base:…) and frontRefreshDue: PollPace.swift.
-    nonisolated static func refreshDue(since last: Date, minutes: Int, now: Date = Date()) -> Bool {
-        now.timeIntervalSince(last) >= Double(minutes) * 60
-    }
 
     private var knownParallel = 0
     private var screensAsleep = false
@@ -1025,17 +1016,18 @@ final class Store: ObservableObject {
         guard let s = await status(item, f.deployId).reply, let state = s.state?.lowercased() else { return }
         let result: String
         // Held back by Vercel's Deployment Checks: not live. Still running: nothing to write down yet.
-        let held = state == "ready" && s.checks != nil && !f.preview
+        let word = DeployWord(state)
+        let held = word == .ready && s.checks != nil && !f.preview
         if held, s.checks == "pending" { return }
-        switch state {
-        case "ready" where held: result = "skipped"
-        case "ready", "live", "succeeded": result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
-        case "error", "blocked", "staged", "build_failed", "update_failed", "pre_deploy_failed": result = "failed"
-        case "canceled", "deactivated": result = "cancelled"
+        switch word {
+        case .ready where held: result = "skipped"
+        case .ready, .live, .succeeded: result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
+        case .error, .blocked, .staged, .buildFailed, .updateFailed, .preDeployFailed: result = "failed"
+        case .canceled, .deactivated: result = "cancelled"
         default: return
         }
         Journal.append(JournalEntry(platform: item.platform.rawValue, name: item.name, result: result, seconds: nil,
-                                    detail: state == "deactivated" ? L("Replaced by a newer deploy", "Durch einen neueren Deploy ersetzt") : s.error, sha: f.sha, deployId: f.deployId))
+                                    detail: word == .deactivated ? L("Replaced by a newer deploy", "Durch einen neueren Deploy ersetzt") : s.error, sha: f.sha, deployId: f.deployId))
     }
 
     /// The platform is on and its login is there: the same rule at start and on every refresh.
@@ -1173,7 +1165,6 @@ final class Store: ObservableObject {
     private var retryAttempts: [Platform: Int] = [:]
     private var retryTasks: [Platform: Task<Void, Never>] = [:]
     private var retryAt: [Platform: Date] = [:]
-    nonisolated static func retryDelay(attempt: Int) -> Int { attempt >= 5 ? 0 : min(25 << attempt, 400) }
     private func scheduleRetry(_ p: Platform) {
         let n = retryAttempts[p] ?? 0
         let delay = Self.retryDelay(attempt: n)
@@ -1266,7 +1257,7 @@ final class Store: ObservableObject {
                     // The host's list still shows what was live before this run: "N commits waiting" must not come back.
                     if case .done = o.state, o.previewId == nil, !o.rolledBack, let start = o.startedAt, let at = n.lastAt, at < start {
                         n.lastSha = o.lastSha; n.lastAt = o.lastAt; n.lastState = o.lastState; n.changed = o.changed
-                        n.pendingCommits = o.pendingCommits; n.pendingPRs = o.pendingPRs; n.pendingList = o.pendingList
+                        n.pendingCommits = o.pendingCommits; n.pendingPRs = o.pendingPRs; n.pendingList = o.pendingList; n.pendingAuthors = o.pendingAuthors
                     }
                 }
             }
@@ -1313,7 +1304,7 @@ final class Store: ObservableObject {
                                note: r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil,
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type
-                if r.type == "cron_job" { i.changed = false; i.pendingCommits = nil; i.pendingPRs = nil; i.pendingList = nil }   // runs the newest commit by itself
+                if r.type == "cron_job" { i.changed = false; i.pendingCommits = nil; i.pendingPRs = nil; i.pendingList = nil; i.pendingAuthors = nil }   // runs the newest commit by itself
                 i.paused = r.paused
                 i.failReason = DeployState.startFailure(r.failReason)
                 return i
@@ -1565,7 +1556,7 @@ final class Store: ObservableObject {
             row.latestState = row.lastState; row.latestSha = live
             row.latestId = row.deployId ?? row.latestId
             if behind { row.changed = true }
-            else { shipped = row.pendingList; row.changed = false; row.pendingCommits = 0; row.pendingPRs = 0; row.pendingList = nil }
+            else { shipped = row.pendingList; row.changed = false; row.pendingCommits = 0; row.pendingPRs = 0; row.pendingList = nil; row.pendingAuthors = nil }
         }
         items[p]![i] = row
         if was.isActive != s.isActive { scheduleSnapshot() }
@@ -1581,6 +1572,7 @@ final class Store: ObservableObject {
         if case .failed(let m) = s, !byPerson, !unknown, let cause = ErrorPatterns.match(m, platform: p.cli) {
             FailureCauses.record(project: FailureCauses.key(platform: p.cli, name: name), cause: cause.id)
         }
+        let trigger = runTriggers.removeValue(forKey: rowKey)
         switch s {
         case .done:
             // Not live: a finished preview keeps its id, a rollback does not.
@@ -1589,7 +1581,7 @@ final class Store: ObservableObject {
             let back = r == "rollback" ? rollbackReasons.removeValue(forKey: rowKey) : nil
             Journal.append(JournalEntry(platform: p.rawValue, name: name, result: why == nil ? r : "forced", seconds: took,
                                         detail: why.map { L("Deployed inside the deploy window: ", "Im Deploy-Fenster deployt: ") + $0 } ?? back,
-                                        sha: entrySha, deployId: entryId).with(prs: shipped, repo: row.repo))
+                                        sha: entrySha, deployId: entryId).with(prs: shipped, repo: row.repo).started(by: trigger))
         case .failed(let m):
             // The reason for forcing it inside the deploy window stays in the entry, though the deploy failed.
             let why = forcedReasons.removeValue(forKey: rowKey)
@@ -1597,9 +1589,9 @@ final class Store: ObservableObject {
             if let back = rollbackReasons.removeValue(forKey: rowKey) { detail = L("Rollback (\(back)): ", "Rollback (\(back)): ") + detail }
             if unknown { detail = L("Status unknown: ", "Status unbekannt: ") + detail }
             Journal.append(JournalEntry(platform: p.rawValue, name: name, result: byPerson ? "cancelled" : unknown ? "other" : "failed", seconds: took, detail: detail,
-                                        sha: triedSha(), deployId: entryId))
+                                        sha: triedSha(), deployId: entryId).started(by: trigger))
         case .skipped(let m): Journal.append(JournalEntry(platform: p.rawValue, name: name, result: "skipped", seconds: took, detail: m,
-                                                                            sha: triedSha(), deployId: entryId))
+                                                                            sha: triedSha(), deployId: entryId).started(by: trigger))
         default: break
         }
         // Settings → Notifications: a sound of its own per result (FEA-063), opt-in.
@@ -1826,7 +1818,12 @@ final class Store: ObservableObject {
         let item: Item; var preview = false; var sha: String? = nil; var clearCache = false; var readyAt = Date.distantPast
         /// Why it goes out inside a closed deploy window; the script writes it to the journal.
         var force: String? = nil
+        var trigger: DeployTrigger = .click
     }
+    /// The menu bar, the palette and shortcuts say so before they hand a project on (it may pass a sheet first).
+    private var armedTriggers: [String: (trigger: DeployTrigger, at: Date)] = [:]
+    func arm(_ item: Item, _ trigger: DeployTrigger) { armedTriggers[Self.key(item)] = (trigger, Date()) }
+    private var runTriggers: [String: String] = [:]   // what started the running deploy of each row, for its journal line
     /// What was last started for a row, so "try again" repeats that and not something else.
     enum Attempt { case deploy(Job), rollback }
     private(set) var lastAttempts: [String: Attempt] = [:]
@@ -1881,9 +1878,9 @@ final class Store: ObservableObject {
 
     /// One row. `force` (a reason) goes out inside a closed deploy window, as the footer's dialog does.
     func deployOne(_ item: Item, preview: Bool, sha: String? = nil, clearCache: Bool = false, force: String? = nil, windowChecked: Bool = false, ownerChecked: Bool = false) {
-        // A live deploy of a critical project asks Touch ID like the footer's "Go live" does. Row menu, shortcut,
+        // A live deploy of a critical project (of any, when Settings say every one) asks Touch ID like the footer's "Go live" does. Row menu, shortcut,
         // "Again" and the palette all end here; the footer never does, so nobody is asked twice.
-        if !preview, !ownerChecked, !observer, OwnerCheck.on, isCritical(item) {
+        if !preview, !ownerChecked, !observer, OwnerCheck.on, isCritical(item) || OwnerCheck.everyLive {
             Task { [weak self] in
                 guard await OwnerCheck.confirm(L("put \(item.name) live", "\(item.name) live schalten")) else { return }
                 self?.deployOne(item, preview: false, sha: sha, clearCache: clearCache, force: force, windowChecked: windowChecked, ownerChecked: true)
@@ -1969,6 +1966,7 @@ final class Store: ObservableObject {
             dropRollback(Self.key(j.item))
             set(j.item.platform, j.item.id, .queued)
             var j = j; j.readyAt = Date().addingTimeInterval(Double(undoSeconds))   // each job counts from its own click
+            if let a = armedTriggers.removeValue(forKey: Self.key(j.item)), Date().timeIntervalSince(a.at) < DeployTrigger.armedFor { j.trigger = a.trigger }
             queue.append(j); batch.append((j.item.platform, j.item.id)); added += 1
             lastAttempts[Self.key(j.item)] = .deploy(j)
             queuedKeys.insert(Self.key(j.item))
@@ -2280,6 +2278,7 @@ final class Store: ObservableObject {
         guard Self.safeArg(item.id) else { set(p, item.id, .failed(L("Not started: the name starts with \"-\"", "Nicht gestartet: der Name beginnt mit \"-\""))); return }
         queueBatch.insert(item.id)
         rollbackReasons[Self.key(item)] = nil
+        runTriggers[Self.key(item)] = job.trigger.rawValue
         set(p, item.id, .starting)
         cancelled.remove(Self.key(item)); cancelWhenStarted.remove(Self.key(item))
         clearPreview(item)   // an older preview must not be promoted over what this deploy brings
@@ -2406,11 +2405,12 @@ final class Store: ObservableObject {
     private func ended(_ item: Item, _ s: StatusReply, deployId: String, url: String?, preview: Bool, rolledBack: Bool, sha: String?, resumed: Bool = false, overdue: Bool = false) -> Bool {
         let p = item.platform
         let state = (s.state ?? "").lowercased()
-        if state == "canceled", cancelled.remove(Self.key(item)) != nil {
+        let word = DeployWord(state)
+        if word == .canceled, cancelled.remove(Self.key(item)) != nil {
             set(p, item.id, .failed(L("Cancelled", "Abgebrochen")), cancelled: true); return true
         }
-        switch (p, state) {
-        case (.vercel, "ready") where s.checks != nil && !preview:
+        switch (p, word) {
+        case (.vercel, .ready) where s.checks != nil && !preview:
             // Deployment Checks hold the domain: the site still serves the build before.
             if s.checks == "pending" {
                 if !cancelled.contains(Self.key(item)) { set(p, item.id, .running(L("waiting for checks", "wartet auf Checks"))) }
@@ -2419,7 +2419,7 @@ final class Store: ObservableObject {
             set(p, item.id, .skipped(L("Built, but not live: a deployment check failed", "Gebaut, aber nicht live: ein Deployment Check ist fehlgeschlagen")))
             Task { await load(p, fresh: true) }
             return true
-        case (.vercel, "ready"), (.render, "live"):
+        case (.vercel, .ready), (.render, .live):
             if preview {
                 if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].previewId = deployId }
                 set(p, item.id, .done(s.url ?? url), countsAsLive: false, preview: true)
@@ -2434,26 +2434,26 @@ final class Store: ObservableObject {
                 if let l = item.link { Task { await checkSite(item, Self.checkLinks(l, healthPaths(item)), mayRollBack: !rolledBack && !resumed) } }
             }
             return true
-        case (.render, "succeeded"):
+        case (.render, .succeeded):
             // A cron job or a one-off run ended well: like "live", without a site to ask.
             if rolledBack { set(p, item.id, .done(nil), countsAsLive: false); markBehind(p, item.id) }
             else { if !resumed { recordDuration(item) }; set(p, item.id, .done(nil), deployedSha: sha) }
             return true
-        case (.vercel, "canceled"):
+        case (.vercel, .canceled):
             // Usually the project's "Ignored Build Step" decided nothing changed.
             set(p, item.id, .skipped(L("Skipped or canceled by Vercel (Ignored Build Step?)",
                                       "Von Vercel übersprungen oder abgebrochen (Ignored Build Step?)"))); return true
-        case (.vercel, "staged"):   // built, production still serves the old one: the row offers Promote
+        case (.vercel, .staged):   // built, production still serves the old one: the row offers Promote
             if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].staged = deployId }
             set(p, item.id, .failed(L("Built, not live. Put it live with \"Promote …\".", "Gebaut, nicht live. Mit „Live schalten …“ live stellen."))); return true
-        case (.vercel, "blocked"):
+        case (.vercel, .blocked):
             // Vercel refuses to build it (often: the commit author is not on the team); nothing follows.
             set(p, item.id, .failed(L("Blocked by Vercel. Does the commit email have access to the team?", "Von Vercel blockiert. Hat die Commit-E-Mail Zugang zum Team?") + (s.error.map { " " + $0 } ?? ""))); return true
-        case (.render, "canceled"), (.render, "deactivated"):
+        case (.render, .canceled), (.render, .deactivated):
             // Render replaces a deploy when a newer one comes: no failure (providers/render.sh says the same).
             set(p, item.id, .skipped(L("Replaced by a newer deploy or cancelled on Render",
                                       "Von einem neueren Deploy ersetzt oder auf Render abgebrochen"))); return true
-        case (.vercel, "error"), (.render, "build_failed"), (.render, "update_failed"), (.render, "pre_deploy_failed"):
+        case (.vercel, .error), (.render, .buildFailed), (.render, .updateFailed), (.render, .preDeployFailed):
             set(p, item.id, .failed(s.error ?? Row.stateText(state))); return true
         default:
             if !Self.knownStates.contains(state), Self.loggedStates.insert(state).inserted {

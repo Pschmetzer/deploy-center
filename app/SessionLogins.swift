@@ -36,6 +36,18 @@ enum SessionAccess {
         return LocalTestSignIn.target(text, defaults: defaults)
     }
 
+    /// Where a site sends people to sign in, when that is a host of its own for many sites.
+    static func central(for host: String) -> String? {
+        if host != "accounts.google.com", WebPolicy.under(host, "google.com") { return "accounts.google.com" }
+        return host == "admin.shopify.com" ? "accounts.shopify.com" : nil
+    }
+    static func isCentral(_ host: String) -> Bool { ["accounts.google.com", "accounts.shopify.com"].contains(host) }
+
+    /// One central page serves several accounts: the automatic login only counts for an entry of the same account, or of none.
+    static func fits(_ login: SavedLogin, account: String) -> Bool {
+        !account.contains("@") || login.user.lowercased() == account.lowercased()
+    }
+
     /// What a session calls itself, safe to show: one short line without control or direction characters.
     static func name(_ text: String?, empty: String? = nil) -> String {
         let bad = CharacterSet.controlCharacters.union(.illegalCharacters).union(.newlines)
@@ -155,6 +167,7 @@ enum SessionAccess {
         case "denied": return "the person said no"
         case "discarded": return "the person does not want this site here; do not ask again"
         case "needs-person": return "the page needs the person (second factor, CAPTCHA or a refused password); it is open in Deploy Center"
+        case "signed-out": return "signed out: this site signs in on a central page (Google, Shopify) and no automatic sign-in fits; ask for it: deploys logins request <id>"
         case "no-login": return "no login stored for this host; the person can add one in Deploy Center (Logins)"
         case "timed-out": return "nobody answered in time"
         case "no-form": return "no login form on that page (already signed in, or the form is at another path)"
@@ -449,10 +462,11 @@ struct SessionAskForm: View {
         guard let (url, host) = SessionAccess.target(req["url"] as? String) else { return Self.result("refused") }
         lastUse[host] = Date()
         let session = SessionAccess.name(req["session"] as? String), answer: [String: Any]
+        let account = SessionAccess.name(req["account"] as? String, empty: "")
         switch cmd {
-        case "login-request": answer = Self.result(await request(url, host, session, proposed: req["proposed"] as? Bool ?? false,
-                                                                  account: SessionAccess.name(req["account"] as? String, empty: "")))
-        case "login-page": answer = await page(url, host, session, reload: req["reload"] as? Bool ?? false)
+        case "login-request": answer = Self.result(await request(url, SessionAccess.central(for: host) ?? host, session, proposed: req["proposed"] as? Bool ?? false,
+                                                                  account: account))
+        case "login-page": answer = await page(url, host, session, reload: req["reload"] as? Bool ?? false, account: account)
         case "login-click": answer = Self.result(await click(req["text"] as? String ?? "", row: req["field"] as? String ?? "", host, session))
         case "login-type": answer = Self.result(await type(req["text"] as? String ?? "", into: req["field"] as? String ?? "", host, session))
         default: return ["ok": false, "error": "unknown command"]
@@ -472,7 +486,7 @@ struct SessionAskForm: View {
         var have: [String: Bool] = [:], state: [String: String] = [:]
         for e in entries {
             guard let id = e["id"] as? String, let (_, h) = SessionAccess.target(e["url"] as? String) else { continue }
-            have[id] = hosts.contains(h)
+            have[id] = hosts.contains(h) || SessionAccess.central(for: h).map(hosts.contains) == true
             state[id] = SessionAccess.state(host: h, cookies: cookies, seenBefore: seen.contains(h), inStorage: inStorage(h))
         }
         return ["ok": true, "stored": have, "browser": state]
@@ -484,7 +498,8 @@ struct SessionAskForm: View {
     }
 
     private func granted(_ kind: SessionAsk.Kind, _ host: String, _ session: String) async -> String? {
-        if Self.isAutomatic(host) { return nil }
+        // A central sign-in page can also grant access to the whole account: there every session asks, automatic or not.
+        if Self.isAutomatic(host), !SessionAccess.isCentral(host) { return nil }
         let key = Self.key(kind, host)
         if always.contains(key) { return nil }
         if let until = grants[key], until > Date() { return nil }
@@ -564,14 +579,19 @@ struct SessionAskForm: View {
 
     static func isAutomatic(_ host: String) -> Bool { BrowserLogins.store.automatic().contains { $0.host == host } }
 
+    /// Whether the automatic sign-in may run for an entry of this account now.
+    private func canSignIn(_ host: String, account: String) -> Bool {
+        stuck[host] == nil && BrowserLogins.store.automatic().contains { $0.host == host && (!SessionAccess.isCentral(host) || SessionAccess.fits($0, account: account)) }
+    }
+
     private func request(_ url: URL, _ host: String, _ session: String, proposed: Bool, account: String) async -> String {
-        if Self.isAutomatic(host), stuck[host] == nil { return await automatic(url, host) }
+        if canSignIn(host, account: account) { return await automatic(url, host) }
         let logins = BrowserLogins.store.list().filter { $0.host == host }
         guard let first = logins.first else {
             switch await SessionAsks.shared.ask(SessionAsk(kind: .store(proposed: proposed), host: host, session: session, account: account)) {
             case .yes(let new):
                 stuck[host] = nil
-                if Self.isAutomatic(host) { return await automatic(url, host) }
+                if canSignIn(host, account: account) { return await automatic(url, host) }
                 guard let new else { return "no-login" }
                 return Self.filled(await fill(new, url, host))
             case .no: return proposed ? "discarded" : "denied"
@@ -600,7 +620,7 @@ struct SessionAskForm: View {
             let had = tab(host, load: nil) != nil
             guard let t = tab(host, load: url) else { return "failed" }
             await settle(t.web)
-            let r = await signIn(host, t.web)
+            let r = await signIn(host, t.web, central: SessionAccess.isCentral(host) && BrowserCredentials.host(url.absoluteString) != host)
             AutoLogins.log(host, "sign-in: \(r)", session: "Deploy Center")
             if AutoLogins.todo(r) == nil {
                 if background, !had { AppBrowser.shared.close(t.id) }
@@ -616,13 +636,16 @@ struct SessionAskForm: View {
     }
 
     /// Fills in and presses the button: the user name first where the page asks for it alone, then the password, each once.
-    private func signIn(_ host: String, _ web: WKWebView) async -> String {
+    /// `central`: another site sent us here, so only leaving for a site of this sign-in is success; a page without a form is for the
+    /// person (choose an account, confirm on the phone).
+    private func signIn(_ host: String, _ web: WKWebView, central: Bool) async -> String {
         guard let login = BrowserLogins.store.automatic().first(where: { $0.host == host }) else { return "failed" }
         var pressed = ""
         while true {
-            guard BrowserCredentials.matches(page: web.url, entry: host) else { return pressed == "password" ? "signed-in" : "host" }
+            guard BrowserCredentials.matches(page: web.url, entry: host) else { return pressed == "password" || Self.left(host, web) ? "signed-in" : "host" }
             let look = await run(AutoLogins.submit, ["host": host, "go": false], in: web), asks = look["result"] as? String ?? "failed"
             if asks == "none" {
+                if central { return pressed == "password" ? "code" : "no-button" }
                 let kept = await lookInStorage(host, web)
                 return kept || pressed == "password" ? "signed-in" : "none"
             }
@@ -643,6 +666,11 @@ struct SessionAskForm: View {
         }
     }
 
+    /// Whether the page is now on a site that signs in at `host`: the sign-in there is done.
+    private static func left(_ host: String, _ web: WKWebView) -> Bool {
+        (web.url?.host?.lowercased()).flatMap(SessionAccess.central) == host
+    }
+
     /// The person signs in there themselves, or changed the login: the automatic sign-in may try again.
     func unstick(_ host: String) { stuck[host] = nil }
 
@@ -651,19 +679,30 @@ struct SessionAskForm: View {
         guard let t = tab(host, load: url) else { return "failed" }
         AppBrowser.shared.open(); AppBrowser.shared.current = t.id
         await settle(t.web)
-        guard BrowserCredentials.matches(page: t.web.url, entry: host) else { return "host" }
+        guard BrowserCredentials.matches(page: t.web.url, entry: host) else { return Self.left(host, t.web) ? "signed-in" : "host" }
         let form = (try? await t.web.callAsyncJavaScript(SessionAccess.hasForm, arguments: [:], in: nil, contentWorld: .defaultClient)) as? Bool
         guard form == true else { _ = await lookInStorage(host, t.web); return "none" }
         return await BrowserLogins.fillAnswer(login, in: t.web)
     }
 
-    private func page(_ url: URL, _ host: String, _ session: String, reload: Bool) async -> [String: Any] {
+    private func page(_ url: URL, _ host: String, _ session: String, reload: Bool, account: String) async -> [String: Any] {
         if let no = await granted(.read, host, session) { return Self.result(no) }
         // Without a path the page is read as it is now (after a click), when the tab is still on this host.
         let open = tab(host, load: nil)
         let stay = !reload && BrowserCredentials.matches(page: open?.web.url, entry: host)
         guard let t = tab(host, load: stay ? nil : url) else { return Self.result("failed") }
         await settle(t.web)
+        // Signed out, and the site signs in on a central page: once by itself there, then the page that was asked for.
+        if let central = SessionAccess.central(for: host) {
+            if BrowserCredentials.matches(page: t.web.url, entry: central) {
+                guard canSignIn(central, account: account) else { return Self.result(stuck[central] == nil ? "signed-out" : "needs-person") }
+                let again = await automatic(url, central)
+                guard again == "signed-in" else { return Self.result(again) }
+                t.web.load(URLRequest(url: url))
+                await settle(t.web)
+            }
+            if BrowserCredentials.matches(page: t.web.url, entry: host) { stuck[central] = nil }
+        }
         guard BrowserCredentials.matches(page: t.web.url, entry: host) else { return Self.result("host") }
         var r = await run(SessionAccess.read, ["host": host], in: t.web)
         // The sign-in has run out: once again by itself, then the page that was asked for.

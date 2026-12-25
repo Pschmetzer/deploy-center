@@ -6,6 +6,8 @@
 // There is no server of ours: the person's Apple ID is the account.
 // The other way, without iCloud: the Mac shows the same keys as a QR code for a minute.
 
+import CommonCrypto
+import CryptoKit
 import Foundation
 import Security
 
@@ -197,10 +199,49 @@ enum PhoneLink {
         return qrPrefix + d.base64EncodedString()
     }
 
+    // A code locked with a password: "deploycenter-link:2:" + base64(16 bytes salt + AES-GCM box). A photo of the
+    // screen then holds no key without the password, which the person types on both sides and no screen shows.
+    static let qrLockedPrefix = "deploycenter-link:2:"
+    /// Short passwords are refused: a photo of the code can be tried against them without limit.
+    static let qrMinPassword = 8
+    static let qrRounds: UInt32 = 600_000
+    private static let saltBytes = 16
+
+    private static func qrKey(_ password: String, salt: [UInt8]) -> SymmetricKey? {
+        var out = [UInt8](repeating: 0, count: 32)
+        // The same letters typed on the Mac and the iPhone give the same bytes.
+        let pw = password.precomposedStringWithCanonicalMapping
+        let status = CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), pw, pw.utf8.count, salt, salt.count,
+                                          CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), qrRounds, &out, out.count)
+        return status == Int32(kCCSuccess) ? SymmetricKey(data: out) : nil
+    }
+
+    /// The code for these keys, locked with the password; nil when the password is too short.
+    static func qrText(_ keys: LinkedKeys, password: String) -> String? {
+        guard password.count >= qrMinPassword, let d = try? JSONEncoder().encode(keys) else { return nil }
+        var salt = [UInt8](repeating: 0, count: saltBytes)
+        guard SecRandomCopyBytes(kSecRandomDefault, salt.count, &salt) == errSecSuccess,
+              let key = qrKey(password, salt: salt), let box = try? AES.GCM.seal(d, using: key).combined else { return nil }
+        return qrLockedPrefix + (Data(salt) + box).base64EncodedString()
+    }
+
+    /// Opens a locked code: the same answers as `read`, or `wrongPassword`.
+    static func unlock(qr: String, password: String, now: Date = Date()) -> QRResult {
+        guard qr.hasPrefix(qrLockedPrefix), qr.utf8.count <= maxItemBytes * 2,
+              let d = Data(base64Encoded: String(qr.dropFirst(qrLockedPrefix.count))), d.count > saltBytes else { return .notOurs }
+        guard let key = qrKey(password, salt: [UInt8](d.prefix(saltBytes))),
+              let box = try? AES.GCM.SealedBox(combined: Data(d.dropFirst(saltBytes))),
+              let plain = try? AES.GCM.open(box, using: key) else { return .wrongPassword }
+        guard let k = try? JSONDecoder().decode(LinkedKeys.self, from: plain) else { return .notOurs }
+        return judge(k, now: now)
+    }
+
     enum QRResult: Equatable {
         case keys(LinkedKeys)
         case notOurs        // some other QR code
-        case newerVersion   // "deploycenter-link:2:…": the Mac app is newer than this one
+        case locked         // locked with a password: `unlock` opens it
+        case wrongPassword
+        case newerVersion   // "deploycenter-link:3:…": the Mac app is newer than this one
         case expired        // made more than qrMaxAge ago: a photo of the screen, not the screen
         case empty          // no Vercel or Render key in it
     }
@@ -216,9 +257,14 @@ enum PhoneLink {
     static func read(qr: String, now: Date = Date()) -> QRResult {
         let ours = "deploycenter-link:"
         guard qr.hasPrefix(ours) else { return .notOurs }
+        if qr.hasPrefix(qrLockedPrefix) { return .locked }
         guard qr.hasPrefix(qrPrefix) else { return .newerVersion }
         guard qr.utf8.count <= maxItemBytes * 2, let d = Data(base64Encoded: String(qr.dropFirst(qrPrefix.count))),
               let k = try? JSONDecoder().decode(LinkedKeys.self, from: d) else { return .notOurs }
+        return judge(k, now: now)
+    }
+
+    private static func judge(_ k: LinkedKeys, now: Date) -> QRResult {
         // Age and clock difference apart: a code from the future is as wrong as an old one, but allowed a little.
         let age = now.timeIntervalSince(k.updated)
         guard age <= qrMaxAge, age >= -qrMaxAhead else { return .expired }

@@ -124,7 +124,7 @@ hook_resolve() { :; }
 hook_resolve() { echo 198.18.0.7; }
 ( hook_pin https://hooks.example.com/x ) >/dev/null 2>&1; expect "a name that points into 198.18/15 is refused" "$?" "1"
 hook_resolve() { echo 93.184.216.34; }
-expect "a name with a public address is pinned" "$(hook_pin https://hooks.example.com/x)" 'resolve = "hooks.example.com:443:93.184.216.34"'
+expect "a name with a public address is pinned" "$(hook_pin https://hooks.example.com/x)" 'connect-to = "hooks.example.com:443:93.184.216.34:443"'
 ( HOOK_ALLOW_PRIVATE=1 hook_check_url https://10.0.0.5/h ) >/dev/null 2>&1; expect "private https with HOOK_ALLOW_PRIVATE" "$?" "0"
 hook_cli add priv "https://10.0.0.5/deploy/x" --allow-private >/dev/null 2>&1; expect "add --allow-private stores a private hook" "$?" "0"
 expect "add --allow-private is kept in hooks.json" "$(hook_entry priv | jq -r '.allowPrivate')" "true"
@@ -230,6 +230,17 @@ out="$(hook_cli add ci3 "https://hooks.example.com/x" --header 'X-Key: $DEPLOYS_
 expect "hook add refuses a header with a DEPLOYS_ setting" "$?:$(grep -c 'never sent to a hook' <<< "$out")" "1:1"
 out="$(DEPLOYS_TASKS_TOKEN=tok-s3cr3t hook_expand 'Bearer ${DEPLOYS_TASKS_TOKEN}' 2>&1)"
 expect "a DEPLOYS_ variable is never expanded (hooks.json edited by hand)" "$?:$(leaks "$out"):$(grep -c 'never sent to a hook' <<< "$out")" "1:0:1"
+# A platform key goes only to its platform: hooks.json edited by hand cannot send it elsewhere.
+hx() { local rc=0 o; o="$(RENDER_API_KEY=tok-s3cr3t GITHUB_TOKEN=tok-s3cr3t hook_expand "$1" "$2" 2>&1)" || rc=$?; echo "$rc:$(leaks "$o")"; }
+expect "a platform key to a foreign host is refused" "$(hx 'Bearer $RENDER_API_KEY' https://evil.example.com/x)" "2:0"
+expect "a platform key to its own host is expanded" "$(hx 'Bearer $RENDER_API_KEY' https://api.render.com/v1/x)" "0:1"
+expect "not over plain http" "$(hx 'Bearer $GITHUB_TOKEN' http://api.github.com/x)" "2:0"
+expect "a user part does not pass as the host" "$(hx 'Bearer $GITHUB_TOKEN' https://api.github.com@evil.example.com/x)" "2:0"
+expect "nor a look-alike host" "$(hx 'Bearer $GITHUB_TOKEN' https://api.github.com.evil.example.com/x)" "2:0"
+expect "DEPLOYS_HOOK_ENV_ALLOW names a further host" \
+  "$(DEPLOYS_HOOK_ENV_ALLOW="RENDER_API_KEY@proxy.example.com" hx 'Bearer $RENDER_API_KEY' https://proxy.example.com/x)" "0:1"
+expect "a Coolify token goes to the COOLIFY_URL host only" \
+  "$(export COOLIFY_TOKEN=tok-s3cr3t COOLIFY_URL=https://coolify.example.com; hx '$COOLIFY_TOKEN' https://coolify.example.com/api/v1/deploy; hx '$COOLIFY_TOKEN' https://evil.example.com/)" "$(printf '0:1\n2:0')"
 hook_cli remove ci2 >/dev/null; hook_cli remove plain >/dev/null
 
 # --- caps that are false die ---
@@ -287,6 +298,25 @@ expect "status addresses: 5 s in the list" "$(grep -c '^max-time = 5$' "$CURLCFG
 rm -f "$CALLS.seen."*; : > "$CURLCFG.all"; : > "$CALLS.seen.two"
 hook_status one >/dev/null
 expect "status of one hook: 20 s" "$(grep -c '^max-time = 20$' "$CURLCFG.all")" "1"
+
+# The hook's headers go to a status address of the same origin only, and a list answer is read.
+cat > "$tmp/bin/curl" <<'CURL'
+#!/bin/bash
+cat > "$CURLCFG"; printf '%s\n' "${ANSWER:-}"
+CURL
+export STAT_TOKEN=tok-s3cr3t
+hook_cli add same "https://ci.example.com/hook/x" --header 'Authorization: Bearer $STAT_TOKEN' --status-url "https://ci.example.com/runs" >/dev/null 2>&1
+hook_cli add away "https://ci.example.com/hook/y" --header 'Authorization: Bearer $STAT_TOKEN' --status-url "https://status.example.com/runs" >/dev/null 2>&1
+export ANSWER='{"workflow_runs":[{"status":"completed","conclusion":"failure"},{"status":"completed","conclusion":"success"}]}'
+expect "status: the newest run of a list, a completed one by its conclusion" "$(hook_status same | cut -f2)" "failed"
+expect "status: same origin gets the hook's header" "$(grep -c '^header = "Authorization: Bearer tok-s3cr3t"' "$CURLCFG")" "1"
+export ANSWER='{"deployments":[{"phase":"PENDING_BUILD"}]}'
+expect "status: DigitalOcean's words" "$(hook_status away | cut -f2)" "queued"
+expect "status: another origin gets no header" "$(grep -c 'Authorization' "$CURLCFG")" "0"
+export ANSWER='[{"state":"ready"}]'
+expect "status: a bare list" "$(hook_status away | cut -f2)" "ready"
+export ANSWER='[]'
+expect "status: an empty list keeps the trigger's own answer" "$(hook_status away | cut -f1,3)" "$(printf 'none\tnever triggered')"
 
 echo
 if [ "$fails" = 0 ]; then echo "All hook provider tests passed."; else echo "$fails failed."; exit 1; fi

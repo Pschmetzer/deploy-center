@@ -32,30 +32,36 @@ clients_terms() {
 
 # clients_month <now> <YYYY-MM> <map> <terms>: stdin is the journal; {month, until, clients:[{client, projects, deploys, failures,
 # rollbacks, fixes:[{project, from, to}], openFailures, okPercent, included, over, changes:[{project, titles}], entries}]}.
-# A deploy counts once: a line that says it is live, or a start no line says the end of. okPercent is the part of the month in
-# which no failed deploy was open, over the client's projects: the state of the deploys, not a probe of the sites.
+# A deploy counts once: a line that says it is live, or a start no line says the end of (a forced one too, but not one that
+# "did not start"); its end may be up to two hours into the next month and counts there. okPercent is the part of the month in
+# which no failed deploy was open, over the client's projects seen in the last year, quiet ones too: the state of the deploys,
+# not a probe of the sites.
 clients_month() {
   jq -cRs --argjson now "$1" --arg month "$2" --argjson m "$3" --argjson terms "$4" "$INSIGHTS_JQ$COSTC_CENTER_JQ"'
     ($month + "-01T00:00:00Z" | fromdateiso8601) as $a
     | ([($month[0:4] | tonumber), ($month[5:7] | tonumber)] | if .[1] == 12 then [.[0] + 1, 1] else [.[0], .[1] + 1] end
         | "\(.[0])-\(.[1] | tostring | if length < 2 then "0" + . else . end)-01T00:00:00Z" | fromdateiso8601) as $b
     | ([$b, $now] | min) as $end
-    | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t < $b and .t <= $now)
+    | def unstarted: .result == "forced" and ((.detail // "") | tostring | startswith("Tried to deploy"));
+      # The starts without an end; one start may have two lines (the window and the budget, both forced).
+      def starts: map(if .result == "forced" then .result = "other" | .detail = "Started, forced" else . end) | open_starts | sort_by(.t)
+        | reduce .[] as $s ([]; if length > 0 and $s.t - .[-1].t <= 60 then . else . + [$s] end);
+      [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t < $b + 7200 and .t <= $now and (unstarted | not))
         | select((.platform | IN("cli", "claude", "disk") | not) and ((.name | type) == "string") and (prmerge_failed | not)) ]
     | group_by([(.platform | tostring | ascii_downcase), .name])
-    | map(sort_by(.t) as $l | ($l | map(select(.t >= $a))) as $in
-        | ([ $in[] | select(.result == "live" or .result == "forced") ] + ($l | open_starts | map(select(.t >= $a)))) as $dep
+    | map(sort_by(.t) as $all | ($all | map(select(.t < $b))) as $l | ($l | map(select(.t >= $a))) as $in
+        | ([ $in[] | select(.result == "live") ] + ($all | starts | map(select(.t >= $a and .t < $b)))) as $dep
         | ($l | outage_spans) as $o
         | ($o.done | map(select(.to >= $a))) as $fixed
         | ($fixed + (if $o.open == null then [] else [{from: $o.open, to: $end}] end)
             | map(.to - ([.from, $a] | max)) | map(select(. > 0)) | add // 0) as $down
-        | {project: ($l[0].name | clean), client: center($l[0].name), deploys: ($dep | length),
+        | {project: ($all[0].name | clean), client: center($all[0].name), seen: any($l[]; .t >= $a - 366 * 86400), deploys: ($dep | length),
            failures: ($in | map(select(.result == "failed")) | length), rollbacks: ($in | map(select(.result == "rollback")) | length),
            fixes: $fixed, open: ($o.open != null), down: $down,
            titles: ([ $in[] | (.prs // [])[]? | select((.title | type) == "string") | {n, title: (.title | clean)} ] | unique_by(.n) | map(.title)),
            builds: [ $in[] | select(.result == "live" or .result == "forced" or .result == "failed") | select((.seconds | type) == "number" and .seconds > 0)
              | {from: (.t - (.seconds | floor)), to: .t, result} ]})
-    | map(select(.deploys + .failures + .rollbacks + (.fixes | length) > 0 or .open)) | group_by(.client)
+    | map(select(.seen or .open)) | group_by(.client) | map(select(any(.[]; .deploys + .failures + .rollbacks + (.fixes | length) > 0 or .open)))
     | map(.[0].client as $c | ($terms[$c].included // null) as $inc | (map(.deploys) | add) as $d
         | {client: $c, projects: (map(.project) | unique), deploys: $d, failures: (map(.failures) | add), rollbacks: (map(.rollbacks) | add),
            fixes: [ .[] | .project as $p | .fixes[] | {project: $p, from, to} ], openFailures: (map(select(.open)) | length),
@@ -67,12 +73,12 @@ clients_month() {
 }
 
 # clients_invoice <month> <map> <terms>: stdin is costc_month_costs' JSON; cost and amount per client. What Vercel charges without
-# naming a project (a seat, shared bandwidth) is its own line, "unassigned": never spread over the clients without a word.
+# naming a project (a seat, shared bandwidth, a build listed as "?") is its own line, "unassigned": never spread over the clients without a word.
 clients_invoice() {
   jq -c --arg month "$1" --argjson m "$2" --argjson terms "$3" "$COSTC_CENTER_JQ"'
     def r2: . * 100 | round / 100;
     {month: $month, currency: (.currency // "USD"),
-     rows: ([.projects[] | . + {client: center(.name), runtime: ([(.total // .build) - .build, 0] | max)}] | group_by(.client)
+     rows: ([.projects[] | select(.name != "?") | . + {client: center(.name), runtime: ([(.total // .build) - .build, 0] | max)}] | group_by(.client)
        | map({client: .[0].client, projects: (map(.name) | sort), build: (map(.build) | add | r2), runtime: (map(.runtime) | add | r2),
               cost: (map(.build + .runtime) | add | r2), markup: ($terms[.[0].client].markup // 0)}
              | .amount = (.cost * (1 + .markup / 100) | r2)) | sort_by(.client)),
@@ -218,10 +224,18 @@ x_clients_main() {
       return 0 ;;
     notes)
       [ -n "$lang" ] || lang="$(jq -r --arg c "$c" '.[$c].lang // "en"' <<<"$terms")"
-      local names; names="$(jq -r --arg c "$c" 'to_entries[] | select(.value == $c) | .key' <<<"$map")"
+      local names list='[]'
+      # A prefix (shop-*) stands for the projects there are now: only then the list is read.
+      if jq -e --arg c "$c" 'any(to_entries[]; .value == $c and (.key | endswith("*")))' <<<"$map" >/dev/null; then
+        list="$("$SELF" list --json </dev/null 2>/dev/null)" || rc=1
+        jq -e 'type == "array"' <<<"${list:-x}" >/dev/null 2>&1 || { list='[]'; rc=1; }
+        [ "$rc" = 0 ] || echo "Not every project could be read (deploys list), so one of $c may be missing here." >&2
+      fi
+      names="$(jq -rn --argjson m "$map" --argjson l "$list" --arg c "$c" "$COSTC_CENTER_JQ"'[($m | to_entries[] | select(.value == $c and (.key | endswith("*") | not)) | .key),
+        ($l[] | .name | strings | select(center(.) == $c))] | unique[]')"
+      [ -n "$names" ] || [ "$rc" = 0 ] || return "$rc"
       [ -n "$names" ] || die "No project belongs to $c: deploys cost-centers set <project> $c"
       while IFS= read -r p; do
-        case "$p" in *'*') echo "$p: a prefix; its projects one by one: deploys ai notes <project> --lang $lang" >&2; continue ;; esac
         printf '## %s\n\n' "$p"; "$SELF" ai notes "$p" --lang "$lang" </dev/null || rc=1; echo
       done <<<"$names"
       return "$rc" ;;
@@ -247,7 +261,8 @@ x_clients_main() {
   if [ "$open" = 0 ]; then jq -r '"To: \(if .to == "" then "(none: deploys clients set <client> --contact <mail>)" else .to end)", "Subject: \(.subject)", "", .body' <<<"$j"; return 0; fi
   # A draft in the mail program; whoever opened it reads it and sends it. A long body is cut: mail programs take only so much here.
   url="$(jq -r '"mailto:\(.to)?subject=\(.subject | @uri)&body=\(.body[0:6000] | gsub("\n"; "\r\n") | @uri)"' <<<"$j")"
-  if command -v open >/dev/null 2>&1; then open "$url"; elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$url"
+  local no="The mail program did not open; without --open the text is printed."
+  if command -v open >/dev/null 2>&1; then open "$url" || die "$no"; elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$url" || die "$no"
   else die "No way to open a mail program here; without --open the text is printed."; fi
   echo "A draft for $c is open in your mail program. Nothing was sent."
 }

@@ -129,8 +129,10 @@ In der Anbieter-Datei heißen sie `coolify_off`, `coolify_deploy_json` und so we
 - **Services und Datenbanken** (One-Click-Services, Compose-Stacks, die als Service deployt sind) werden
   nicht gelistet. Nur Applications haben die Auto-Deploy-Einstellung und die Deployment-Historie, die
   hier genutzt werden.
-- **Selbst signierte Zertifikate.** curl prüft TLS. Zeig mit `CURL_CA_BUNDLE` auf deine CA oder nimm ein
-  echtes Zertifikat. Einfaches `http://` wird nur für diese Maschine genutzt (localhost, 127.0.0.1,
+- **Selbst signierte Zertifikate.** curl prüft TLS. Für eine Instanz mit eigener
+  Zertifizierungsstelle: `deploys coolify set-url https://coolify.example.com --cacert ~/ca.pem`
+  (für diese Adresse in coolify.json vermerkt, gilt auch für geplante Läufe), oder
+  `DEPLOYS_COOLIFY_CACERT`, `CURL_CA_BUNDLE` oder `SSL_CERT_FILE` ([Eigene CA und Proxy](../ENTERPRISE.de.md#eigene-ca-und-proxy)). Einfaches `http://` wird nur für diese Maschine genutzt (localhost, 127.0.0.1,
   [::1]) oder wenn du es bewusst erlaubst, weil das Token dann unverschlüsselt durchs Netz geht:
   `deploys coolify set-url http://10.0.0.5:8000 --allow-http` (für diese Adresse in coolify.json
   vermerkt) oder `DEPLOYS_COOLIFY_ALLOW_HTTP=1`. Eine `http://`-Instanz, die vor dieser Änderung
