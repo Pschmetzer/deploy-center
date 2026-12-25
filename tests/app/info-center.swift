@@ -25,6 +25,16 @@ import Foundation
     expect("info center: a finding Claude doubts does not alarm", doubt.urgent, false)
     let open = try! JSONDecoder().decode(Overview.Repo.self, from: Data(#"{"repo":"a/pub","private":false,"codex":{"at":"x"},"leaks":{"open":3,"inHead":2,"example":0}}"#.utf8))
     expect("info center: secrets in a public repo are urgent", open.reasons.count, 1)
+    func checked(_ check: String) -> Bool {
+        let json = #"{"repo":"a/b","codex":{"at":"x"}\#(check)}"#
+        return (try! JSONDecoder().decode(Overview.Repo.self, from: Data(json.utf8))).clean
+    }
+    let tools = #""tools":{"osv":"clean","gitleaks":"clean","semgrep":"clean"}"#
+    expect("info center: nothing open needs a check that ran", [checked(""), checked(#","check":{\#(tools),"osv":0,"gitleaks":0,"semgrep":0}"#)], [false, true])
+    expect("info center: OSV hits, a failed or a missing tool are not nothing open",
+           [checked(#","check":{"tools":{"osv":"found","gitleaks":"clean","semgrep":"clean"},"osv":5}"#),
+            checked(#","check":{"tools":{"osv":"clean","gitleaks":"error","semgrep":"clean"},"osv":0,"gitleaks":0,"semgrep":0}"#),
+            checked(#","check":{"tools":{"osv":"clean","gitleaks":"clean","semgrep":"missing"}}"#)], [false, false, false])
     let sel = InfoText.selection(["a", "b", "gone"], shown: ["a", "c", nil], all: ["a", "b", "c"])
     expect("info center: bulk actions take only shown picks", sel.shown.sorted(), ["a"])
     expect("info center: the filtered picks are counted", sel.hidden, 1)

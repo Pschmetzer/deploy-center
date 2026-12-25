@@ -47,8 +47,14 @@ struct Overview: Decodable, Sendable {
         var fixable: Int {
             repo == nil || push == false || !(codex?.pending ?? []).isEmpty ? 0 : codex?.findings?.count ?? 0
         }
-        /// Scanned, and nothing open anywhere.
-        var clean: Bool { codex?.at != nil && codex?.error == nil && !urgent && (codex?.findings ?? []).isEmpty && (codex?.pending ?? []).isEmpty && openLeaks == 0 }
+        /// Every tool of the security check ran and it has no dependency or code finding. Never run, failed or
+        /// not installed is unknown, not clean. Its secrets are counted in `openLeaks` (handled ones stay in the history).
+        var checked: Bool {
+            guard let c = check, let tools = c.tools else { return false }
+            return ["osv", "gitleaks", "semgrep"].allSatisfy { ["clean", "found"].contains(tools[$0] ?? "") } && (c.osv ?? 0) == 0 && (c.semgrep ?? 0) == 0
+        }
+        /// Scanned and checked, and nothing open anywhere.
+        var clean: Bool { codex?.at != nil && codex?.error == nil && !urgent && (codex?.findings ?? []).isEmpty && (codex?.pending ?? []).isEmpty && checked && openLeaks == 0 }
     }
     let at: String?
     var repos: [Repo]?
