@@ -327,14 +327,16 @@ export function confirmAndRollback(
   p: { name: string; platform: string; projectRef?: string },
   what: string,
   onDone?: () => void,
+  id?: string | null,
 ) {
-  return once(p, () => askAndRollback(p, what, onDone));
+  return once(p, () => askAndRollback(p, what, onDone, id));
 }
 
 async function askAndRollback(
   p: { name: string; platform: string; projectRef?: string },
   what: string,
   onDone?: () => void,
+  id?: string | null,
 ) {
   const ok = await confirmAlert({
     title: `Roll back ${p.name}?`,
@@ -347,7 +349,7 @@ async function askAndRollback(
   if (!ok) return;
   const toast = await showToast({ style: Toast.Style.Animated, title: `Rolling back ${p.name}` });
   try {
-    const r = await rollback(p);
+    const r = await rollback(p, id);
     toast.style = Toast.Style.Success;
     toast.title = r.id ? `${p.name}: rolled back to ${r.id}` : `${p.name}: rolled back`;
     toast.message = r.state ?? "Check its state before you roll back again.";
