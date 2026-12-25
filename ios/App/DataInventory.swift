@@ -63,10 +63,15 @@ enum DataInventory {
 
     /// What "Remove all keys from this device" took away, as one sentence (Art. 17, J750): counts by kind, none with 0.
     static func deletedText(counts: [String: Int], german: Bool) -> String {
-        let names: [(String, String, String)] = [("keys", "keys", "Schlüssel"), ("history", "deploy histories", "Deploy-Verläufe"),
-                                                 ("logs", "build logs", "Build-Logs"), ("notes", "notes", "Notizen"),
-                                                 ("inbox", "notifications", "Mitteilungen")]
-        let parts = names.compactMap { k, en, de in (counts[k] ?? 0) > 0 ? "\(counts[k] ?? 0) \(german ? de : en)" : nil }
+        // Key, one and many, in English and German.
+        let names: [(String, String, String, String, String)] = [
+            ("keys", "key", "keys", "Schlüssel", "Schlüssel"), ("history", "deploy history", "deploy histories", "Deploy-Verlauf", "Deploy-Verläufe"),
+            ("logs", "build log", "build logs", "Build-Log", "Build-Logs"), ("notes", "note", "notes", "Notiz", "Notizen"),
+            ("inbox", "notification", "notifications", "Mitteilung", "Mitteilungen")]
+        let parts = names.compactMap { k, one, many, ein, mehr -> String? in
+            guard let n = counts[k], n > 0 else { return nil }
+            return "\(n) \(german ? (n == 1 ? ein : mehr) : (n == 1 ? one : many))"
+        }
         if parts.isEmpty { return german ? "Entfernt. Es war nichts gespeichert." : "Removed. Nothing was stored." }
         return (german ? "Entfernt: " : "Removed: ") + parts.joined(separator: ", ") + (german ? ". Einstellungen bleiben." : ". Settings stay.")
     }

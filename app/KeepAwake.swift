@@ -130,9 +130,7 @@ import ServiceManagement
             return L("Unlimited (on since \(at))", "Unbegrenzt (an seit \(at))")
         case .date(let t):
             let left = max(0, Int(t.timeIntervalSince(now)))
-            // Whole minutes, rounded up: `now` moves every 30 s, so a seconds countdown would jump.
-            let h = left / 3600, m = (left % 3600 + 59) / 60
-            let span = h > 0 ? "\(h) h \(m % 60) min" : "\(max(1, m)) min"
+            let span = Self.span(seconds: left)
             let at = uiDate(t, date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)
             return L("\(span) left (until \(at))", "noch \(span) (bis \(at))")
         case .app(_, let n): return L("While \(n) runs", "Solange \(n) läuft")

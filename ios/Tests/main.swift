@@ -600,6 +600,7 @@ check(FailureHint.causes.allSatisfy { !$0.needles.isEmpty && $0.needles.allSatis
 do {
     let f = NotePlan.make(id: "failed:site", project: "site", projectName: "Site", hideNames: false)
     check(f.thread == "deploy-center-site" && f.relevance == 1.0 && f.level == .active && !f.waiting && f.summaryArgument == "Site", "note plan: a failure is one thread per project, urgent, named")
+    check(NotePlan.project("feed") == nil && NotePlan.project("site") == "site", "note: a feed note is about no project")
     let w = NotePlan.make(id: "waiting:site", project: "site", projectName: "Site", hideNames: false)
     check(w.waiting && w.relevance == 0.3 && w.level == .passive, "note plan: waiting is quiet and offers the deploy action")
     check(NotePlan.make(id: "recovered:a", project: "a", hideNames: false).relevance == 0.5

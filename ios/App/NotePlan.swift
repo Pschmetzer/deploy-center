@@ -37,6 +37,11 @@ struct NotePlan: Equatable {
                         summaryArgument: name)
     }
 
+    /// The project a note is about: nil for the notes of the Mac's feed (a certificate, the budget), which are filed
+    /// under "feed". As a project they offered "Mute this project" (all feed notes, with no page to undo it) and a tap
+    /// looked for a project "feed".
+    static func project(_ key: String) -> String? { key == "feed" ? nil : key }
+
     /// The identifier of a request: the same news replaces itself instead of piling up.
     static func identifier(id: String?, project: String?) -> String { id ?? "deploy-\(project ?? "")" }
 }
