@@ -1719,16 +1719,21 @@ if [ -f "$LIB_DIR/triggers.sh" ]; then . "$LIB_DIR/triggers.sh" || . "$LIB_DIR/t
 
 # Sourced by tests/script-tests.sh: the functions above, no command.
 # shellcheck source=lib/autofix.sh
-{ . "$LIB_DIR/autofix.sh" || . "$LIB_DIR/autofix.sh" || . "$LIB_DIR/autofix.sh"; } || die "lib/autofix.sh is not next to deploys (or cannot be read)."
+if [ -f "$LIB_DIR/autofix.sh" ]; then . "$LIB_DIR/autofix.sh" || . "$LIB_DIR/autofix.sh" || . "$LIB_DIR/autofix.sh"; fi
+# Without the masker nothing is masked text: what would need it is left out (journal details) or fails.
+declare -F af_mask >/dev/null || af_mask() { return 1; }
 
 # shellcheck source=lib/scan.sh
-{ . "$LIB_DIR/scan.sh" || . "$LIB_DIR/scan.sh" || . "$LIB_DIR/scan.sh"; } || die "lib/scan.sh is not next to deploys (or cannot be read)."
+if [ -f "$LIB_DIR/scan.sh" ]; then . "$LIB_DIR/scan.sh" || . "$LIB_DIR/scan.sh" || . "$LIB_DIR/scan.sh"; fi
 
 # shellcheck source=lib/guard.sh
-{ . "$LIB_DIR/guard.sh" || . "$LIB_DIR/guard.sh" || . "$LIB_DIR/guard.sh"; } || die "lib/guard.sh is not next to deploys (or cannot be read)."
+if [ -f "$LIB_DIR/guard.sh" ]; then . "$LIB_DIR/guard.sh" || . "$LIB_DIR/guard.sh" || . "$LIB_DIR/guard.sh"; fi
 
 # shellcheck source=lib/ai.sh
-{ . "$LIB_DIR/ai.sh" || . "$LIB_DIR/ai.sh" || . "$LIB_DIR/ai.sh"; } || die "lib/ai.sh is not next to deploys (or cannot be read)."
+if [ -f "$LIB_DIR/ai.sh" ]; then . "$LIB_DIR/ai.sh" || . "$LIB_DIR/ai.sh" || . "$LIB_DIR/ai.sh"; fi
+case "${1:-}" in
+  autofix|scan|check|guard|allow|ai) for _l in autofix scan guard ai; do [ -f "$LIB_DIR/$_l.sh" ] || die "lib/$_l.sh is not next to deploys: \"deploys $1\" needs it."; done; unset _l ;;
+esac
 
 # Names and ids go into API paths and query strings (/v9/projects/<p>, ?app=<p>): nothing that
 # changes the path or the query is accepted, wherever the name came from (a person, the app, an agent).
