@@ -179,6 +179,9 @@ struct Row: View {
     var showHost = false
     /// The row opens the project (not so in the selection sheet).
     var opens = true
+    /// The actions the row offers to VoiceOver besides opening, named in its hint.
+    var canDeploy = false
+    var canRollBack = false
     /// Pinned to the top: a pin beside the name, also in search results (IDEEN-74 ui 231).
     var pinned = false
     /// "1/2": approvals given of those needed, while they hold the deploy back (known after the rules were checked).
@@ -289,7 +292,7 @@ struct Row: View {
             let time = t.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
             return L("hidden until \(time)", "ausgeblendet bis \(time)")
         } ?? "")
-        .accessibilityHint(opens ? L("Opens the project", "Öffnet das Projekt") : "")
+        .accessibilityHint(RowWords.hint(opens: opens, deploy: canDeploy, rollBack: canRollBack))
     }
     /// When the state began: the failed or running build, or the oldest waiting commit.
     private var ageDate: Date? {

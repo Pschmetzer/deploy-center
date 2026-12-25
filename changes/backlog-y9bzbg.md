@@ -1,3 +1,4 @@
 - iPhone: when Face ID is canceled for a deploy, the note has a "Try again" button that opens the question again. Nothing starts without a new tap and Face ID.
 - iPhone Shortcuts: two new actions, "Get failed projects" and "Get waiting projects", return the projects as a list, for automations that walk through them.
 - iPhone: VoiceOver reads a build log in blocks instead of line by line; errors and warnings stay single, and "Read error line" is an action.
+- iPhone: VoiceOver says on a project row that deploying or rolling back is in the actions.

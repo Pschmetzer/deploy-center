@@ -222,6 +222,14 @@ extension PhoneProject {
 }
 
 enum RowWords {
+    /// What VoiceOver says after a row: that it opens, and what waits in the actions rotor (a swipe the person cannot
+    /// see). Empty for a row that does not open.
+    static func hint(opens: Bool, deploy: Bool, rollBack: Bool) -> String {
+        guard opens else { return "" }
+        let more = [deploy ? L("deploy", "Deployen") : nil, rollBack ? L("roll back", "Zurückrollen") : nil].compactMap { $0 }
+        let open = L("Opens the project", "Öffnet das Projekt")
+        return more.isEmpty ? open : open + L(". In the actions: ", ". In den Aktionen: ") + more.joined(separator: ", ")
+    }
     /// The first line of a commit message, at most 80 characters (ui 213).
     static func firstLine(_ message: String, limit: Int = 80) -> String {
         let line = message.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
