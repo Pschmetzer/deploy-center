@@ -41,6 +41,16 @@ It opens a site in your Chrome without a window, on a desktop (1440 × 900) and 
 
 It needs Node.js and Chrome; `setup` installs `playwright-core` from npm into the config folder.
 
+## Your list
+
+Some things no code change settles: a missing key, a database migration, a review, an expired sign-in. They are on one list to tick off, behind the chip **Your list** in the main window (`deploys todo`).
+
+- **By itself**: live errors where Claude found nothing to change in the code or gave up, with what it says you have to do; pull requests that wait for a review; expired sign-ins. They go by themselves once they are settled. The app looks every 15 minutes while its main window is open.
+- **Your own**: type it in the window, or `deploys todo add "text" --project <p> --url <https…> --note "how"`. A Claude session can add points the same way.
+- **Ticked off**: a live error is resolved with it and comes back if it happens again. A review or sign-in stays away until it was settled and comes up again. Ticked-off points of your own are kept for 30 days.
+
+The list is `~/.config/deploys/todo.json`, on this Mac only. Texts are masked; do not write a key into it.
+
 ## What it is not
 
 No session replay, no tracing, no source maps: a browser stack names the built file, not your source line. Vercel keeps runtime logs for a limited time, so errors from while this Mac was asleep for more than an hour can be missing. If you need that, use Sentry; `deploys sentry` tells it about your releases.

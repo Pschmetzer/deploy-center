@@ -53,6 +53,15 @@ j="$(by --top 1 --json)"
 expect "--by-author: agents and people apart, over every pull request" "$(jq -c '[.byAuthor[] | [.author, .pullRequests, .minutes, .share, .usd]]' <<<"$j")" '[["agent",2,7,41,0.07],["human",1,10,59,0.2]]'
 expect "--by-author: --top still cuts the list, each row names its author" "$(jq -c '[.list[] | [.number, .author]]' <<<"$j")" '[[7,"human"]]'
 expect "--by-author: a pull request GitHub does not show is unknown" "$(GH_DOWN=1 by --json | jq -c '[.byAuthor[].author]')" '["agent","unknown"]'
+# More than one page: gh prints one list after the other. An agent on page two counts; missing commits mean unknown.
+sed -e "s#^  \*acme/api/pulls/7/commits.*#  *--paginate*acme/api/pulls/7/commits*) echo '[{\"commit\":{\"message\":\"a\"}}]'; echo '[{\"commit\":{\"message\":\"b\"},\"author\":{\"type\":\"Bot\"}}]' ;;#" "$tmp/ghbin/gh" > "$tmp/gh2"
+sed -e 's#"labels":\[{"name":"bug"}\]#"labels":[],"commits":251#' "$tmp/ghbin/gh" > "$tmp/gh3"
+for k in 2 3; do mkdir -p "$tmp/ghbin$k"; mv "$tmp/gh$k" "$tmp/ghbin$k/gh"; chmod +x "$tmp/ghbin$k/gh"; done
+seven() { PATH="$1:$PATH" cli cost-per-pr --by-author --json | jq -r '.list[] | select(.number == 7) | .author'; }
+expect "--by-author: every page of commits is read" "$(seven "$tmp/ghbin2")" agent
+expect "--by-author: commits GitHub does not list make it unknown, not human" "$(seven "$tmp/ghbin3")" unknown
+printf '#!/bin/bash\nexec sleep 30\n' > "$tmp/ghbin3/gh"; t=$SECONDS
+expect "--by-author: a gh that hangs is stopped" "$(DEPLOYS_CLI_TIMEOUT=1 seven "$tmp/ghbin3"):$((SECONDS - t < 20))" "unknown:1"
 has "--by-author: text" "$(by)" "by agents: 2 pull requests, 7 min (41%) · \$0.07"
 expect "without --by-author nothing is asked" "$(cli cost-per-pr --json | jq -c 'has("byAuthor")')" "false"
 expect "the agent lists are those of integrations/digest/classify.sh" "$(grep -o "^CPP_AGENT_[A-Z]*='.*" lib/x-cost-per-pr.sh | sed 's/^CPP_//')" "$(grep -o "^DEFAULT_AGENT_[A-Z]*='.*" integrations/digest/classify.sh | sed 's/^DEFAULT_//')"
