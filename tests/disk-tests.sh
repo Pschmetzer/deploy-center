@@ -837,6 +837,9 @@ expect "installers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | join
 echo x > "$HOME/Downloads/unindexed.dmg"; old "$HOME/Downloads/unindexed.dmg"   # arrived now, with a server's old time
 expect "installers: without a date added, a file that just arrived stays" "$(json=1 cli disk clear installers --json | jq '[.items[] | select(.name | endswith("unindexed.dmg"))] | length')" 0
 rm -f "$HOME/Downloads/unindexed.dmg"
+mkdir -p "$HOME/Documents/my-app/dist"; git -C "$HOME/Documents/my-app" init -q; echo x > "$HOME/Documents/my-app/dist/MyApp.dmg"; old "$HOME/Documents/my-app/dist/MyApp.dmg"
+expect "installers: a build result in a git checkout is never offered" "$(json=1 cli disk clear installers --json | jq '[.items[] | select(.name | endswith("MyApp.dmg"))] | length')" 0
+rm -rf "$HOME/Documents/my-app"
 expect "installers: the plan moves nothing" "$([ -f "$HOME/Downloads/old-tool.dmg" ] && echo kept)" kept
 mkdir -p "$HOME/.Trash"; echo y > "$HOME/.Trash/old-tool.dmg"
 res="$(json=1 cli disk clear installers --yes --json)"
