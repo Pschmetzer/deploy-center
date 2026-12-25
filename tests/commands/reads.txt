@@ -35,6 +35,7 @@ cache
 cache-check
 cache-cost
 calendar
+capabilities
 card
 certs
 change
