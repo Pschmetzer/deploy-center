@@ -2145,7 +2145,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - PhoneStore.swift – `Background.readLast()`/`writeLast` (JSON aller Projekte, Datei, xattr) laufen bei jedem Laden synchron auf dem MainActor.
 - PhoneStore.swift – `writeSnapshot` (Encode, alte Datei lesen, atomar schreiben, xattr) auf dem Main Thread, auch in `simulate` (:808).
 - PhoneStore.swift – `reload()` wartet auf ein laufendes Laden mit einer 200-ms-Schleife.
-- RecentDeploysView.swift – Die Verläufe der 8 Projekte werden nacheinander gelesen (`await` in `for`).
+- ✅ (schon vorhanden: liest parallel) RecentDeploysView.swift – Die Verläufe der 8 Projekte werden nacheinander gelesen (`await` in `for`).
 - Views.swift + PhoneStore.swift – Bei jedem `.active` leert `forgetKeptTokens()` den Cache; der nächste `body` liest bis zu vier Keychain-Items synchron auf dem Main …
 - PhoneStore.swift – `teamCache = nil` bei jedem `loadVercel`: ein zusätzlicher `/v2/teams`-Aufruf bei jedem Laden, auch im 22-s-Hintergrundbudget.
 - PhoneStore.swift – Jedes Deploy-Ende und jede Render-Aktion liest ALLE Projekte neu (bis ~100 Aufrufe).
