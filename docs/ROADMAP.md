@@ -1597,7 +1597,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskgitshare.sh — gc im Geber-Repo kann geliehene Objekte entfernen (Verdacht) (Status: PR) [dc-task:2508114593]
 - [x] lib/diskgitshare.sh — freedKB kann negativ werden (schon behoben: disk_gitshare_main setzt einen negativen Wert auf 0) [dc-task:2691925798]
 - [x] lib/disklarge.sh — Große Dateien und Apps lassen sich aus der CLI nicht entsorgen (schon behoben: `disk large trash` und `disk apps trash`; tests/disk-trash-tests.sh) [dc-task:0228157672]
-- lib/stranded.sh — Nur HEAD wird betrachtet; Stashes und andere Branches mit ungepushten Commits fehlen
+- [x] lib/stranded.sh — Nur HEAD wird betrachtet; Stashes und andere Branches mit ungepushten Commits fehlen (schon behoben: der Scan nennt `stashes` und `otherUnpushed`) [dc-task:4260864230]
 - lib/stranded.sh — Repos ohne Remote verbergen ungepushte Commits
 - lib/stranded.sh — Repos werden nacheinander gescannt
 - lib/stranded.sh — Unbekannte Sichtbarkeit wird im manuellen Modus nicht gemeldet
