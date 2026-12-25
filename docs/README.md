@@ -59,6 +59,8 @@ Start by what you want:
 | [AGENT-RULES.md](AGENT-RULES.md) | Rule files to copy for Codex (AGENTS.md), Cursor, GitHub Copilot and Windsurf |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit: app, CLI, hosts, keychain, iPhone, widgets, MCP, on one page |
 | [NEW-MAC.md](NEW-MAC.md) | Moving to a new Mac: export the settings, import them, make the keys again |
+| [DOES-IT-WORK.md](DOES-IT-WORK.md) | Five read-only commands that show whether your setup works ([Deutsch](DOES-IT-WORK.de.md)) |
+| [CHEATSHEET.md](CHEATSHEET.md) | The everyday commands on one printable sheet ([Deutsch](CHEATSHEET.de.md)) |
 | [VERSIONS.md](VERSIONS.md) | Which release added which command and option of `deploys` ([Deutsch](VERSIONS.de.md)) |
 | [UPGRADING.md](UPGRADING.md) | After an update: what behaves differently since which release, and how to turn it back ([Deutsch](UPGRADING.de.md)) |
 | [UNINSTALL.md](UNINSTALL.md) | Removing the app, the key and everything it kept |

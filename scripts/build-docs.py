@@ -53,6 +53,10 @@ PAGES = [
      "The three-step tour when Deploy Center opens the first time: only look, a dry run of the cost, then one project. Nothing changes until you confirm."),
     ("install-cli", "Install the CLI", "Start", "README-CLI.md",
      "Install the deploys CLI alone on macOS, Linux, WSL or in CI: the install script, Homebrew, Docker, and the variables CI needs."),
+    ("does-it-work", "Does it work?", "Start", "docs/DOES-IT-WORK.md",
+     "Five read-only commands that show whether Deploy Center is set up: tools, platforms, keys, projects and certificates, with what you should see."),
+    ("cheatsheet", "Cheat sheet", "Start", "docs/CHEATSHEET.md",
+     "The everyday commands of the deploys CLI on one printable sheet: look, deploy, roll back, switch auto-deploy off, check the setup."),
     ("cli", "CLI reference", "Start", "docs/CLI.md",
      "Every command of the deploys CLI: changed, deploy-changed, status, watch, logs, Vercel, Render, autofix, CI variables, exit codes and settings."),
     ("deploy-from-app", "Deploying from the app", "Using it", "docs/DEPLOY-FROM-APP.md",
@@ -648,6 +652,8 @@ DESC_DE = {
     "troubleshooting": "Fehlermeldungen von Deploy Center und der deploys-CLI und was dagegen hilft (Kurzfassung, Deutsch).",
     "upgrading": "Was sich nach einem Update von Deploy Center anders verhält, Release für Release, was du vorher und nachher prüfst und wie du einen neuen Standard zurückstellst.",
     "versions": "Welches Release der deploys-CLI welchen Befehl und welche Option gebracht hat, falls dir ein genannter Befehl fehlt.",
+    "does-it-work": "Fünf Befehle, die nur lesen und zeigen, ob Deploy Center eingerichtet ist, mit dem, was du sehen solltest.",
+    "cheatsheet": "Die Befehle der deploys-CLI für jeden Tag auf einem Blatt zum Drucken: nachsehen, deployen, zurückrollen, Auto-Deploy aus.",
     "uninstall": "Deinstallieren: was bleibt, wo Keys und Einstellungen liegen, wie du Auto-Deploy zurückholst und Zugänge widerrufst.",
     "iphone": "Die iPhone- und iPad-App: mit dem Mac verbinden, was sie zeigt, mit Face ID deployen und zurückrollen, Mitteilungen, Widgets und Siri.",
     "widgets-ios": "Mac-Widgets und iPhone-App: was sie zeigen, wie sie Daten bekommen und welche Entscheidungen dahinterstehen.",
@@ -993,7 +999,7 @@ def render(page, pages, assets):
 <script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
 <script type="application/ld+json">{jsonld(page, crumbs)}</script>
 </head>
-<body>
+<body class="page-{page.slug.replace("/", "-") or "home"}">
 <a class="skip" href="#content">{ui["skip"]}</a>
 <header class="top"><div class="bar">
   <a class="brand" href="{ui["home_url"]}"><img src="/img/icon-64.png" alt="" width="26" height="26">Deploy Center</a>

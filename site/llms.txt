@@ -20,6 +20,9 @@
 
 - [Home](https://deploycenter.app/): What Deploy Center does, Claude and Autofix, safe deploys, widgets and iPhone, teams, integrations, FAQ.
 - [Docs](https://deploycenter.app/docs/getting-started/): Getting started, CLI reference, Autofix, FAQ, troubleshooting.
+- [Does it work?](https://deploycenter.app/docs/does-it-work/): five read-only commands that show whether the setup works.
+- [Cheat sheet](https://deploycenter.app/docs/cheatsheet/): the everyday commands of the deploys CLI on one printable sheet.
+- [Which version has what](https://deploycenter.app/docs/versions/): which release added which command and option.
 - [Watching Claude Code sessions](https://deploycenter.app/docs/claude-watch/): What the Claude Code sessions on this Mac use and which need a look; read-only.
 - [Pull request upkeep](https://deploycenter.app/docs/prs/): keeps open pull requests free of conflicts; merges green ones only when you turn it on.
 - [Speed mode](https://deploycenter.app/docs/prs/): works through a backlog of pull requests in parallel; off by default.

@@ -1509,8 +1509,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `marketing/FACTS.md` ist gegen den Stand 0.11 nicht mehr verlässlich. [rejected: marketing/ liegt nicht mehr in diesem Repo] [dc-task:3859720683]
 - [x] Guide „Auto-Deploy für alle Vercel-Projekte per Shell-Schleife ausschalten“. (steht in PR #2900: turn-off-auto-deploy-for-all-vercel-projects-with-a-script, EN und DE) [dc-task:3443391587]
 - [x] Versionsmarken in der Doku. Seiten beschreiben die neueste Version; wer 0.9 hat, sucht `deploys certs`/`plan --since` vergeblich. (docs/VERSIONS.md: je Release die neuen Befehle und Optionen, von scripts/since.py aus der Hilfe erzeugt) Status: PR [dc-task:2507627625]
-- Spickzettel `deploys` als Einzelblatt (Druck/PDF).
-- Selbsttest-Seite „Does it work?“. Fünf Befehle (`deploys doctor`, `deploys check`, `deploys creds`, `deploys certs`, `deploys providers`) mit erwarteter Ausgabe … [Rest offen]
+- [x] Spickzettel `deploys` als Einzelblatt (Druck/PDF). (docs/CHEATSHEET.md, EN und DE, druckt auf eine A4-Seite) Status: PR [dc-task:3504860473]
+- [x] Selbsttest-Seite „Does it work?“. Fünf Befehle (`deploys doctor`, `deploys check`, `deploys creds`, `deploys certs`, `deploys providers`) mit erwarteter Ausgabe … [Rest offen] (docs/DOES-IT-WORK.md, EN und DE; `deploys check` allein gibt es nicht, dafür `deploys changed`) Status: PR [dc-task:2949206717]
 - Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und …
 - `deploys init` für Repos. Schreibt `deploy-center.json`, die Agent-Regeldatei (siehe oben) und optional `vercel.json`-`ignoreCommand`, fragt vorher; das ist der Weg von … [Rest offen]
 - Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
