@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy mit GitHub Actions oder der Git-Anbindung des Hosts</title>
+<meta name="description" content="Der Host baut bei jedem Push, oder ein Workflow baut und deployt. Im Vergleich: wer baut, Cache, Secrets, Previews, Bedingungen und Rollback.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/vergleich/github-actions-deploy-oder-git-anbindung/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/compare/github-actions-deploy-vs-git-integration/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/vergleich/github-actions-deploy-oder-git-anbindung/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/compare/github-actions-deploy-vs-git-integration/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-25">
+<meta property="article:published_time" content="2026-12-25">
+<meta property="og:title" content="Deploy mit GitHub Actions oder der Git-Anbindung des Hosts">
+<meta property="og:description" content="Der Host baut bei jedem Push, oder ein Workflow baut und deployt. Im Vergleich: wer baut, Cache, Secrets, Previews, Bedingungen und Rollback.">
+<meta property="og:url" content="https://deploycenter.app/de/vergleich/github-actions-deploy-oder-git-anbindung/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Deploy mit GitHub Actions oder der Git-Anbindung des Hosts">
+<meta name="twitter:description" content="Der Host baut bei jedem Push, oder ein Workflow baut und deployt. Im Vergleich: wer baut, Cache, Secrets, Previews, Bedingungen und Rollback.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.de.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Deploy mit GitHub Actions oder mit der Git-Anbindung des Hosts?",
+  "description": "Der Host baut bei jedem Push, oder ein Workflow baut und deployt. Im Vergleich: wer baut, Cache, Secrets, Previews, Bedingungen und Rollback.",
+  "url": "https://deploycenter.app/de/vergleich/github-actions-deploy-oder-git-anbindung/",
+  "mainEntityOfPage": "https://deploycenter.app/de/vergleich/github-actions-deploy-oder-git-anbindung/",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Ist das Bauen im Runner billiger?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Es verschiebt die Minuten vom Host zu GitHub. Für öffentliche Repositorys sind die Standard-Runner von GitHub kostenlos; bei privaten zähle beide Seiten."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Was ist sicherer?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Die Anbindung braucht kein Token, das du aufbewahren musst. Das Token eines Workflows kann deployen; lege es in ein Environment mit Regeln und gib es keinem Workflow, der für Pull Requests aus Forks läuft."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Wo passt Deploy Center hinein?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Es startet Deploys auf Verlangen, vom Mac, aus dem Terminal oder über seine eigene GitHub Action, die nur berichtet, bis du deploy: true setzt."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Vergleich",
+    "item": "https://deploycenter.app/de/vergleich/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "GitHub Actions oder Git-Anbindung des Hosts",
+    "item": "https://deploycenter.app/de/vergleich/github-actions-deploy-oder-git-anbindung/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/vergleich/">Vergleich</a></p>
+<h1>Deploy mit GitHub Actions oder mit der Git-Anbindung des Hosts?</h1>
+<p class="answer">Die Git-Anbindung braucht keine Einrichtung und baut jeden Push beim Host. Mit einem Workflow bestimmst du, wann deployt wird und was vorher grün sein muss, aber du schreibst ihn selbst, und er braucht ein Deploy-Token. Egal, was du wählst: Schalte das andere ab, sonst baut jeder Push zweimal.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/compare/github-actions-deploy-vs-git-integration/" hreflang="en" lang="en">English version</a></p>
+
+
+<h2 id="table">Nebeneinander</h2>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Tabelle: Nebeneinander"><table>
+<tr><td></td><th scope="col">Git-Anbindung des Hosts</th><th scope="col">GitHub Actions</th></tr>
+<tr><td>Startet bei</td><td>jedem Push, außer eine Regel überspringt ihn</td><td>den Ereignissen, die du nennst: Push, Label, Zeitplan, Klick</td></tr>
+<tr><td>Führt den Build aus</td><td>der Host</td><td>der Host, wenn der Workflow einen Hook aufruft; der Runner, wenn er einen fertigen Build hochlädt</td></tr>
+<tr><td>Was es verbraucht</td><td>Build-Minuten oder Credits des Hosts</td><td>dazu Actions-Minuten, bei privaten Repositorys</td></tr>
+<tr><td>Cache</td><td>verwaltet der Host</td><td>richtest du im Workflow ein</td></tr>
+<tr><td>Secrets</td><td>Umgebungsvariablen beim Host</td><td>dazu ein Deploy-Token oder eine Hook-Adresse als Repository-Secret</td></tr>
+<tr><td>Previews</td><td>je Pull Request, von selbst</td><td>ein Schritt, den du schreibst</td></tr>
+<tr><td>Erst Tests</td><td>je nach Host, zum Beispiel „After CI Checks Pass“ bei Render</td><td><code>needs:</code> zwischen Jobs</td></tr>
+<tr><td>Rollback</td><td>der Knopf beim Host; nichts wird neu gebaut</td><td>derselbe Knopf; ein Revert-Commit baut neu</td></tr>
+<tr><td>Pflege</td><td>keine</td><td>der Workflow, seine festen Versionen, das Token</td></tr>
+</table></div>
+
+<h2 id="rollback">Die Rollback-Falle</h2>
+<p>Ein Rollback beim Host ändert das Repository nicht. Bei beiden Wegen deployt der nächste Push wieder den neuesten Commit, auch den, den du zurückgenommen hast. Mach zusätzlich einen Revert, oder halte Deploys an, bis die Korrektur da ist.</p>
+
+<h2 id="choose">Auswählen</h2>
+<ul>
+  <li><b>Git-Anbindung</b>, wenn jeder Push sichtbar sein soll und die Zahl der Builds nicht stört.</li>
+  <li><b>Ein Workflow</b>, wenn vorher etwas grün sein muss oder nur manche Merges live gehen sollen.</li>
+  <li><b>Keins von beiden beim Push</b>, wenn die Produktion auf einen Menschen warten soll: Schalte die Produktions-Deploys der Anbindung ab und starte das Deploy über einen Knopf, einen Befehl oder <a href="/de/anleitungen/vercel-aus-github-actions-deployen/">einen Pull Request mit Label</a>.</li>
+</ul>
+
+<h2 id="both">Nicht beides anlassen</h2>
+<p>Ein Workflow, der bei einem Push deployt, schaltet die Anbindung nicht ab. Dann <a href="/de/anleitungen/warum-baut-vercel-meinen-commit-zweimal/">baut jeder Commit zweimal</a>. Bei Vercel hält <code>deploys vercel autodeploy-off &lt;projekt&gt;</code> oder <code>git.deploymentEnabled</code> in <code>vercel.json</code> die Hälfte des Hosts an.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Ist das Bauen im Runner billiger?</summary><p>Es verschiebt die Minuten vom Host zu GitHub. Für öffentliche Repositorys sind die Standard-Runner von GitHub kostenlos; bei privaten zähle beide Seiten.</p></details>
+  <details><summary>Was ist sicherer?</summary><p>Die Anbindung braucht kein Token, das du aufbewahren musst. Das Token eines Workflows kann deployen; lege es in ein Environment mit Regeln und gib es keinem Workflow, der für Pull Requests aus Forks läuft.</p></details>
+  <details><summary>Wo passt Deploy Center hinein?</summary><p>Es startet Deploys auf Verlangen, vom Mac, aus dem Terminal oder über <a href="/de/vergleich/deploy-center-oder-github-actions-gating/">seine eigene GitHub Action</a>, die nur berichtet, bis du <code>deploy: true</code> setzt.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für den Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+  <p class="cli">Linux, WSL oder CI? <a href="/de/docs/install-cli/">CLI installieren</a></p>
+</div>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen: per Label oder Zeitplan</a></li>
+  <li><a href="/de/anleitungen/warum-baut-vercel-meinen-commit-zweimal/">Warum baut Vercel meinen Commit zweimal?</a></li>
+  <li><a href="/de/vergleich/deploy-center-oder-github-actions-gating/">Deploys absichern: GitHub Actions oder Deploy Center</a></li>
+  <li><a href="/de/anleitungen/github-actions-minuten-pro-workflow/">GitHub-Actions-Minuten pro Repo und Workflow</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

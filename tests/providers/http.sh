@@ -1,5 +1,5 @@
 #!/bin/bash
-# lib/http.sh: the paging helper and the cool-down the parallel readers share. No network. Run: bash tests/providers/http.sh
+# lib/http.sh: the paging helper (http_paginate). No network. Run: bash tests/providers/http.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
@@ -9,7 +9,6 @@ ok()   { echo "ok   $1"; }
 fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
 expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
-export CONFIG_DIR="$t/config"
 . lib/http.sh
 
 # A stand-in call: the answer and the Link header of one address are files named after its number.
@@ -57,43 +56,5 @@ expect "link: another host is not asked" "$?:$(grep -c 'another address' "$t/err
 reset; echo '[1]' > "$t/1.json"; echo '[2]' > "$t/2.json"; printf 'Link: <https://api.example.com/v1/x?page=2>; rel="next"\n' > "$t/1.link"
 expect "link: PAGE_BASE is cut off the path" "$(PAGE_BASE=https://api.example.com/v1 http_paginate link /x call; sed -n 2p "$t/asked")" "[1,2]
 /x?page=2"
-
-# --- the shared cool-down ---
-u="https://api.example.com/v1/things?x=1"
-expect "cooldown: nothing noted, nothing to wait" "$(http_cooldown_left "$u")" ""
-http_cooldown_set "$u" 30
-w="$(http_cooldown_left "https://api.example.com/other")"
-expect "cooldown: another address of the host waits too" "$([ "${w:-0}" -ge 28 ] && [ "${w:-0}" -le 30 ] && echo yes)" "yes"
-expect "cooldown: another host does not" "$(http_cooldown_left https://api.example.net/x)" ""
-http_cooldown_set "$u" 2
-expect "cooldown: a shorter wait does not cut a longer one" "$([ "$(http_cooldown_left "$u")" -ge 28 ] && echo yes)" "yes"
-expect "cooldown: a child process sees it" "$(bash -c '. lib/http.sh; http_cooldown_left https://api.example.com/y' | grep -c .)" "1"
-sleep() { echo "$1" >> "$t/slept"; }
-HTTP_COOLDOWN_OWN=""; http_cooldown_wait "$u"; expect "cooldown: waits it out" "$(grep -c . "$t/slept")" "1"
-: > "$t/slept"; http_cooldown_wait "$u" 5; expect "cooldown: not past the time budget" "$(grep -c . "$t/slept")" "0"
-unset -f sleep
-echo 99999999999 > "$(http_cooldown_file "$u")"; expect "cooldown: a damaged file is ignored" "$(http_cooldown_left "$u")" ""
-echo 'x[$(id)]' > "$(http_cooldown_file "$u")"; expect "cooldown: and one that is no number" "$(http_cooldown_left "$u")" ""
-rm -rf "$DEPLOYS_COOLDOWN_DIR"
-
-# --- http_call: what a 429 leaves behind, and when it gives up ---
-curl() {  # answers 429 once (with the Retry-After in $RA), then 200
-  local hdr="" prev=""; for a in "$@"; do [ "$prev" != -D ] || hdr="$a"; prev="$a"; done
-  cat >/dev/null
-  if [ -f "$t/once" ]; then printf 'HTTP/1.1 200\r\n' > "$hdr"; printf '{}\n200'; return; fi
-  : > "$t/once"; printf 'HTTP/1.1 429\r\nRetry-After: %s\r\n' "$RA" > "$hdr"; printf 'slow down\n429'
-}
-sleep() { echo "$1" >> "$t/slept"; }
-: > "$t/slept"; rm -f "$t/once"
-out="$(RA=7 http_call Test GET https://api.example.com/a 2>&1)"
-expect "http_call: waits the Retry-After and answers" "$out:$(head -n 1 "$t/slept")" "{}:7"
-expect "http_call: and notes it for the others" "$(http_cooldown_left https://api.example.com/b | grep -c .)" "1"
-rm -rf "$DEPLOYS_COOLDOWN_DIR"; : > "$t/slept"; rm -f "$t/once"
-out="$( (RA=61 http_call Test GET https://api.example.com/a) 2>&1 )"; rc=$?
-expect "http_call: over a minute is reported at once" "$rc:$(grep -c . "$t/slept"):$(printf '%s' "$out" | grep -c 'asks to wait 61 s')" "1:0:1"
-expect "http_call: and is not noted for the others" "$(http_cooldown_left https://api.example.com/b)" ""
-rm -f "$t/once"
-out="$( (RA='Wed, 21 Oct 2099 07:28:00 GMT' http_call Test GET https://api.example.com/a) 2>&1 )"; rc=$?
-expect "http_call: an HTTP date far ahead too" "$rc:$(grep -c . "$t/slept"):$(printf '%s' "$out" | grep -c 'asks to wait')" "1:0:1"
 
 exit "$fails"

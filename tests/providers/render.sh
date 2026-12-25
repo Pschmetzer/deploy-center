@@ -33,7 +33,7 @@ export FIXTURES="$PWD/tests/fixtures" CALLS="$tmp/calls.log" RSTATE="$tmp/rstate
 STUBPATH="$tmp/bin:/usr/bin:/bin"
 
 lib() {  # lib <shell code>: the code with deploys sourced, under /bin/bash (bash 3.2 on macOS)
-  rm -f "$RSTATE"; : > "$CALLS"; rm -rf "$tmp/config/cooldown"   # the fake sleep does not pass time
+  rm -f "$RSTATE"; : > "$CALLS"
   ( PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 DEPLOYS_LIB=1 \
       /bin/bash -c '. ./deploys; set +e; '"$1" 2>"$tmp/err" </dev/null )
 }
@@ -51,9 +51,8 @@ out="$(R429=/services/srv-a RA='' lib 'render_call GET /services/srv-a | jq -r .
 case "$(grep '^sleep' "$CALLS")" in "sleep 3"|"sleep 4"|"sleep 5") w=ok ;; *) w="$(grep '^sleep' "$CALLS")" ;; esac
 expect "no Retry-After: 3 s plus up to 2 s of jitter" "$out:$w" "srv-a:ok"
 R429=/deploys RA=7 lib 'render_json' > "$tmp/list.json"
-# Eight run at once, so more than one may see the 429: its wait is the 7 s asked for, and the reads that
-# start after it sleep out what is left of them (lib/http.sh, the shared cool-down).
-expect "the list's parallel reads wait for Retry-After too" "$(grep -c '^sleep 7$' "$CALLS" | grep -cv '^0$'):$(grep '^sleep' "$CALLS" | grep -cvE '^sleep [1-7]$'):$(jq -r 'map(select(.fetchError != null)) | length' "$tmp/list.json")" "1:0:0"
+# Eight run at once, so more than one may see the 429: every wait is the 7 s asked for.
+expect "the list's parallel reads wait for Retry-After too" "$(grep '^sleep' "$CALLS" | sort -u):$(jq -r 'map(select(.fetchError != null)) | length' "$tmp/list.json")" "sleep 7:0"
 
 # --- a service without deploys: the contract's none line ---
 expect "latest: no deploy is none, none" "$(lib 'render_latest srv-b')" "$(printf 'none\t\tnone')"

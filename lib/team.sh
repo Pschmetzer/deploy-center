@@ -236,7 +236,10 @@ def common($at):
     links($at),
     pol($at);
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
+  unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities","budget"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
+  # budget: the shared monthly amount of Vercel build charges to compare with (lib/plan.sh); it warns and stops nothing.
+  (select(has("budget")) | .budget | if type != "object" then "budget: must be an object" else unknown(["monthlyUsd"]; "budget."),
+     (select((.monthlyUsd | type == "number" and . > 0) | not) | "budget.monthlyUsd: needed, dollars a month above 0") end),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   # approverGroups: {"dev": ["login", …], "ops": […]}, logins only (a GitHub team is not read here).
   (select(has("approverGroups")) | .approverGroups | if type != "object" then "approverGroups: must be an object" else to_entries[] | .key as $g | .value
@@ -386,7 +389,7 @@ def resolve($n):
                       | {from:., to:., reason:"quiet day", source:$l.from}]),
                      from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
       elif ($e.key | IN("hotfixApprovals","production")) and ($l.from | userfile) then .
-      elif ($e.key | IN("blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","requireCodeOwner")) and ($l.from | userfile) then
+      elif ($e.key | IN("blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","requireCodeOwner","requireLabel","requirePreviewWhenRed")) and ($l.from | userfile) then
         # This Mac can only turn these on, never off, nor name another environment than the team did.
         (if $e.value != false and $e.value != null and (.[$e.key].value // false) == false then .[$e.key] = {value:$e.value, from:$l.from} else . end)
       elif $e.key == "sensitivePaths" and ($l.from | userfile) then
@@ -456,6 +459,9 @@ def resolve($n):
               else {value:false, from:"default", source:null} end),
    viewerIn:[$names[] as $n | fileof($n) | select(. != null and viewer_by) | $n],
    observers:{value:($obs | keys), from:$obs},
+   # The lowest amount of the files.
+   budget:([cf[] | {b:.config.budget, from:src} | select((.b | type) == "object" and (.b.monthlyUsd | type) == "number" and .b.monthlyUsd > 0)]
+     | if length == 0 then null else {value:{monthlyUsd:(map(.b.monthlyUsd) | min)}, from:(min_by(.b.monthlyUsd).from)} end),
    groups:(reduce ((cf[] as $f | ($f.config.groups // {}) | to_entries[] | {k:.key, v:.value, from:($f | src)}),
                    (($ov.groups // {}) | to_entries[] | {k:.key, v:.value, from:"overrides.json"})) as $g
              ({}; .[$g.k] = {value:$g.v, from:$g.from})),
@@ -635,7 +641,7 @@ team_ask() {
   type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
   [ -n "$repo" ] || die "$p needs $need approval(s), but no GitHub repo is known for it"
   me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
-  sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
+  sha="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq .sha 2>/dev/null | head -n 1)"
   [ -n "$sha" ] || die "The head of $repo $ref could not be read"
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
     "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")" \
@@ -753,7 +759,7 @@ team_gate() {
   [ -n "$repo" ] || die "$p needs $need approval(s) ($from), but no GitHub repo is known for it (approvals are read from GitHub; a GitLab repo cannot have them yet)"
   [ -n "$me" ] || die "$p needs $need approval(s) ($from), but gh cannot tell who you are. Run: gh auth login"
   if [ -z "$sha" ]; then
-    sha="$(gh api "repos/$repo/commits/${ref:-main}" --jq .sha 2>/dev/null | head -n 1)"
+    sha="$(gh api "repos/$repo/commits/$(ref_enc "${ref:-main}")" --jq .sha 2>/dev/null | head -n 1)"
     [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
   fi
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lovable, v0 or Cursor on Vercel: stop a build per change</title>
+<meta name="description" content="App builders and coding agents push after almost every change, and each push builds on Vercel. Keep the commits and publish once, when you are ready.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/lovable-v0-oder-cursor-auf-vercel-weniger-builds/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-25">
+<meta property="article:published_time" content="2026-12-25">
+<meta property="og:title" content="Lovable, v0 or Cursor on Vercel: stop a build per change">
+<meta property="og:description" content="App builders and coding agents push after almost every change, and each push builds on Vercel. Keep the commits and publish once, when you are ready.">
+<meta property="og:url" content="https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lovable, v0 or Cursor on Vercel: stop a build per change">
+<meta name="twitter:description" content="App builders and coding agents push after almost every change, and each push builds on Vercel. Keep the commits and publish once, when you are ready.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Lovable, v0 or Cursor on Vercel: stop a build per change",
+  "description": "App builders and coding agents push after almost every change, and each push builds on Vercel. Keep the commits and publish once, when you are ready.",
+  "url": "https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does the tool notice?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It keeps pushing to the repository. Only the host reacts differently."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does this work for other agents?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. It does not depend on the tool: Claude Code, Codex, Cursor and app builders all end in a push."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can the agent deploy by itself?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Only if you give it a way to. In Deploy Center a deploy needs a click or a command with --yes, and you can approve commits before they go live."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Lovable, v0 and Cursor on Vercel",
+    "item": "https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Lovable, v0 or Cursor on Vercel: stop a build per change</h1>
+<p class="answer">The tool is not what costs money; the push is. When an app builder or agent commits to a repository that is connected to Vercel, each push starts a build. Turn auto-deploy off for that project, let the tool commit as often as it likes, and deploy once when the result should go live.</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/lovable-v0-oder-cursor-auf-vercel-weniger-builds/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+
+<h2 id="count">1. See how many builds that makes</h2>
+<p>Run this in the terminal:</p>
+<pre tabindex="0" role="region" aria-label="Code example: See how many builds that makes"><code class="language-bash">deploys simulate</code></pre>
+<p>It counts the pushes to each project's deploy branch in the last 30 days and estimates what a build per push costs a month, next to one deploy a day. It only reads.</p>
+
+<h2 id="off">2. Turn the build per push off</h2>
+<p>In Deploy Center choose <b>Turn off auto-deploy</b> for the project, or run:</p>
+<pre tabindex="0" role="region" aria-label="Code example: Turn the build per push off"><code class="language-bash">deploys vercel autodeploy-off my-app</code></pre>
+<p>The repository stays connected to the tool. Only Vercel stops listening to it. The live version stays as it is.</p>
+
+<h2 id="publish">3. Publish when it is ready</h2>
+<ol>
+  <li>Let the tool work. Its commits collect in the repository.</li>
+  <li><code>deploys changed</code> shows the project with the number of commits waiting.</li>
+  <li>Deploy with one click, or with <code>deploys deploy my-app</code>.</li>
+</ol>
+<p>Twenty changes are one build.</p>
+
+<h2 id="previews">Keep previews for the branch you look at</h2>
+<p>Do you check each step in a preview? Then leave the repository connected and stop only the production branch, in <code>vercel.json</code>:</p>
+<pre tabindex="0" role="region" aria-label="Code example: Keep previews for the branch you look at"><code class="language-json">{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": { "main": false } }
+}</code></pre>
+<p>This helps when the tool works on its own branch. When it commits straight to <code>main</code>, there is no preview to keep, and step 2 is the simpler way.</p>
+<div class="note"><p><b>Trade-offs.</b> After a change nothing is live until you deploy. If you expect the public address to follow every edit, you will look at an old version. The preview inside the tool itself is not affected.</p></div>
+
+<h2 id="undo">Undo it</h2>
+<p><code>deploys vercel autodeploy-on my-app</code> connects the repository again. From then on each push builds.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does the tool notice?</summary><p>No. It keeps pushing to the repository. Only the host reacts differently.</p></details>
+  <details><summary>Does this work for other agents?</summary><p>Yes. It does not depend on the tool: Claude Code, Codex, Cursor and app builders all end in a push.</p></details>
+  <details><summary>Can the agent deploy by itself?</summary><p>Only if you give it a way to. In Deploy Center a deploy needs a click or a command with <code>--yes</code>, and you can <a href="/guides/deploy-automatically-only-approved-commits/">approve commits before they go live</a>.</p></details>
+
+<div class="ctabox">
+  <h2>Do it for every project in one click.</h2>
+  <p>Deploy Center is a free, open-source Mac app. It turns off auto-deploy on Vercel, Render, Netlify, Cloudflare Pages and more, shows the commits and PRs waiting to go live, and deploys what changed when you decide.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/faq/">Auto-deploy</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/reduce-vercel-costs/">How to reduce Vercel costs: a checklist</a></li>
+  <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for Dependabot and AI agents</a></li>
+  <li><a href="/guides/disable-vercel-auto-deploy/">How to disable Vercel auto-deploy</a></li>
+  <li><a href="/guides/deploy-automatically-only-approved-commits/">Deploy by itself, but only when every waiting commit is approved</a></li>
+  <li><a href="/guides/see-how-many-builds-a-push-starts-before-you-push/">See how many builds a git push starts, before it does</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/tools/">Free tools</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

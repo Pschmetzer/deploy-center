@@ -14,6 +14,9 @@
 # custom:   DEPLOYS_NOTIFY_FORMAT=custom and DEPLOYS_NOTIFY_TEMPLATE='{summary: .text, link: .url}' (jq; input {text, url, label})
 # ntfy:     DEPLOYS_NOTIFY_PRIORITY (1-5 or min, low, default, high, urgent), DEPLOYS_NOTIFY_TAGS (a,b),
 #           DEPLOYS_NOTIFY_TOKEN (a protected topic)
+# json:     one stable shape for Zapier, Make, n8n, IFTTT or a receiver of your own (never guessed from the host):
+#           {"schema":1, "event":"deploy|summary", "at":"<UTC>", "text":…, "url":…|null} and, for a deploy, its facts
+#           (project, status, platform, commit …). integrations/notify/event.schema.json describes it.
 # plain:    {"text": ...} only, no blocks (Mattermost, Rocket.Chat, Zulip-style hooks)
 # Pushover: DEPLOYS_PUSHOVER_TOKEN (the app) and DEPLOYS_PUSHOVER_USER (you); the URL is
 #           https://api.pushover.net/1/messages.json
@@ -115,7 +118,7 @@ webhook_body() {
     teams)    text="$(cut_text "$text" 15000)" ;;
     slack)    text="$(cut_text "$text" 25000)" ;;
     matrix)   text="$(cut_text "$text" 15000)" ;;
-    plain)    text="$(cut_text "$text" 15000)" ;;
+    plain|json) text="$(cut_text "$text" 15000)" ;;
     email)    text="$(cut_text "$text" 50000)" ;;
     # Webex takes about 7400 bytes, DingTalk 20 000, Feishu about 30 KB, Gotify has no fixed limit.
     webex)    text="$(cut_text "$text" 6000)" ;;
@@ -150,6 +153,8 @@ webhook_body() {
     ntfy)     WEBHOOK_TYPE="text/plain; charset=utf-8"; WEBHOOK_BODY="$(cut_bytes "$text" 3900)" ;;
     plain)    WEBHOOK_TYPE="application/json"
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}')" ;;
+    json)     WEBHOOK_TYPE="application/json"
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" '{schema:1, event:"summary", at:(now | floor | todate), text:$t, url:(if $u == "" then null else $u end)}')" ;;
     teams)    WEBHOOK_TYPE="application/json"
               # A Teams workflow ("Post to a channel when a webhook request is received") takes an
               # Adaptive Card; the link is a button.
@@ -217,7 +222,7 @@ webhook_body() {
               [ -n "$WEBHOOK_BODY" ] || { echo "DEPLOYS_NOTIFY_TEMPLATE printed nothing" >&2; return 1; } ;;
     email)    WEBHOOK_TYPE="message/rfc822"
               mail_message "$text" "$link" "$label" || return 1 ;;
-    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, gotify, webex, feishu, dingtalk, signal, bark, mattermost, zulip, wecom, line, pagerduty, plain, email, custom)" >&2; return 1 ;;
+    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, gotify, webex, feishu, dingtalk, signal, bark, mattermost, zulip, wecom, line, pagerduty, plain, json, email, custom)" >&2; return 1 ;;
   esac
 }
 
@@ -428,6 +433,15 @@ webhook_event_body() {
                    custom_details:((.fields | map({key:.[0], value:.[1]}) | from_entries)
                      + (if .shipped != [] then {(.shippedTitle): (.shipped | join("\n"))} else {} end) + (if .hint != "" then {hint:.hint} else {} end))}}
                + (if .url != "" then {links:[{href:.url, text:$l}]} else {} end)' <<<"$norm")" ;;
+    json)    WEBHOOK_TYPE="application/json"
+             # The checked facts under fixed names, always in English, and only these: an unknown key of the event is not passed on.
+             WEBHOOK_BODY="$(jq -c --argjson n "$norm" '. as $e
+               | {schema:1, event:"deploy", at:(now | floor | todate),
+                  text:([$n.title] + ($n.fields | map("\(.[0]): \(.[1])")) | join("\n")), url:(if $n.url == "" then null else $n.url end),
+                  project:$e.project, status:$e.status}
+                 + ({platform, duration, commit, by, owner, forcedReason, failedInARow, failingMinutes, usualDuration, waitingHours, pendingCommits, approvalsHave, approvalsNeeded}
+                    | with_entries(select(.value != null)))
+                 + (if $n.shipped != [] then {shipped:$n.shipped} else {} end)' <<<"$ev")" ;;
     *)       text="$(jq -r '[.title] + (.fields | map("\(.[0]): \(.[1])")) + (if .shipped != [] then ["\(.shippedTitle):"] + .shipped else [] end) + (if .hint != "" then [.hint] else [] end) | join("\n")' <<<"$norm")"
              webhook_body "$format" "$text" "$WEBHOOK_LINK" "$label"; local rc=$?; WEBHOOK_EVENT=deploy; return "$rc" ;;
   esac

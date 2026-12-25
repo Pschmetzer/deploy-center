@@ -259,6 +259,25 @@ deploys changed                        # was darauf wartet, live zu gehen
 deploys deploy-changed --yes           # den neuesten Commit von jedem ausliefern</code></pre>
 <p>Die Repos stehen in <code>~/.config/deploys/vercel-repos.json</code>, so kannst du jedes Projekt später wieder verbinden.</p>
 
+<h3 id="shell-schleife">Ohne Werkzeug: eine Shell-Schleife über die Vercel-API</h3>
+<p>Der erste Teil liest nur. Er schreibt Repo und Produktions-Branch jedes verbundenen Projekts in <code>vercel-links.json</code> und zeigt sie. Nötig sind <code>curl</code>, <code>jq</code> und ein Token aus den Einstellungen deines Vercel-Kontos.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die verbundenen Projekte auflisten"><code class="language-bash">read -rs VERCEL_TOKEN; export VERCEL_TOKEN   # getippt oder eingefügt, wird nicht angezeigt
+Q="limit=100"                                # für ein Team: Q="limit=100&amp;teamId=team_…"
+api() { curl -sSf -K - "$@" &lt;&lt;&lt;"header = \"Authorization: Bearer $VERCEL_TOKEN\""; }
+
+# liest nur: welches Projekt mit welchem Repo verbunden ist
+next=
+while page="$(api "https://api.vercel.com/v9/projects?$Q${next:+&amp;until=$next}")"; do
+  jq '.projects[] | select(.link) | {id, name, link}' &lt;&lt;&lt;"$page"
+  next="$(jq -r '.pagination.next // empty' &lt;&lt;&lt;"$page")"; [ -n "$next" ] || break
+done | jq -s . &gt; vercel-links.json
+jq -r '.[] | "\(.name)  \(.link.org // "")/\(.link.repo // "")  \(.link.productionBranch // "")"' vercel-links.json</code></pre>
+<p>Sieh dir die Liste an. Nimm aus <code>vercel-links.json</code> heraus, was weiter bauen soll, und trenne dann den Rest:</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Projekte der Liste trennen"><code class="language-bash">jq -r '.[] | [.id, .name] | @tsv' vercel-links.json | while IFS=$'\t' read -r id name; do
+  api -X DELETE "https://api.vercel.com/v9/projects/$id/link?$Q" &gt;/dev/null &amp;&amp; echo "$name: deployt nicht mehr bei einem Push"
+done</code></pre>
+<p>Behalte die Datei und lass den ersten Teil danach nicht noch einmal laufen, er würde sie neu schreiben: Sie ist deine Liste zum Wiederverbinden. Für ein Projekt bei einem anderen Host schreibt der <a href="/de/abschalt-skript-generator/">Abschalt-Skript-Generator</a> das Skript und den Weg zurück.</p>
+
 <h2 id="wieder-an">Auto-Deploy wieder einschalten</h2>
 <ul>
   <li><b>Getrennt:</b> Settings → Git → dasselbe Repo wieder verbinden und den Produktions-Branch setzen. Oder <code>deploys vercel autodeploy-on &lt;projekt&gt;</code>.</li>
@@ -272,6 +291,8 @@ deploys autodeploy allowed                  # die laufenden Freigaben
 deploys autodeploy revoke vercel shop-web   # sofort zurückziehen</code></pre>
 
 <p>Ein Beispiel: 3 Projekte × 30 Pushes am Tag sind 90 Builds am Tag, rund 1.980 in einem Monat mit 22 Arbeitstagen. Ein Deploy pro Projekt und Tag macht daraus 66. Rechnet dein Tarif Builds ab, nimm das mal deinen eigenen Preis pro Build: <a href="/de/vercel-build-kosten-rechner/?p=3&amp;u=30&amp;d=1&amp;w=22">der Rechner mit diesen Zahlen</a>.</p>
+
+<p><b>Lieber per Skript?</b> Der <a href="/de/abschalt-skript-generator/">Abschalt-Skript-Generator</a> schreibt für deinen Hoster eines, das Auto-Deploy abschaltet, und eines, das ihn wieder einschaltet.</p>
 
 <h2 id="fragen">Fragen</h2>
   <details><summary>Löscht das Trennen von Git meine Vercel-Deployments?</summary><p>Nein. Bestehende Deployments, Domains und Umgebungsvariablen bleiben. Nur neue Builds durch Git-Pushes hören auf.</p></details>

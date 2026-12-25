@@ -19,6 +19,15 @@ case "$1" in
 esac
 [[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "not a version: $new"
 [ "$new" != "$cur" ] || die "VERSION is $cur already"
+# The pill on the home pages ("New in X.Y", "Neu in X.Y") is written by hand: it must name the release being made.
+# Checked before anything changes.
+for pill in "site/index.html:New in" "site/de/index.html:Neu in"; do
+  f="${pill%%:*}" words="${pill#*:}"
+  [ -f "$f" ] || continue
+  for v in $(grep -oE "$words [0-9]+\.[0-9]+" "$f" | awk '{print $NF}'); do
+    [ "$v" = "${new%.*}" ] || die "$f says \"$words $v\", the release is $new; write the pill about ${new%.*} there first"
+  done
+done
 grep -q '^## Unreleased' CHANGELOG.md || die "CHANGELOG.md has no \"## Unreleased\""
 # The lines of the pull requests (changes/*.md) go under it first.
 [ ! -f scripts/changelog.py ] || python3 scripts/changelog.py || die "changelog fragments could not be merged"
@@ -90,6 +99,4 @@ if [ -f scripts/build-man.py ]; then python3 scripts/build-man.py >/dev/null || 
 if [ -f CITATION.cff ]; then
   sed -i.bak -e "s/^version: .*/version: \"$new\"/" -e "s/^date-released: .*/date-released: $(date +%Y-%m-%d)/" CITATION.cff && rm -f CITATION.cff.bak
 fi
-# docs/VERSIONS.md: the commands of this release get its number (needs the full git history).
-[ ! -f scripts/since.py ] || python3 -I scripts/since.py >/dev/null || echo "bump.sh: warning: docs/VERSIONS.md was not updated (python3 -I scripts/since.py)" >&2
 echo "VERSION $cur -> $new; CHANGELOG.md has \"## $new\" now, site/index.html, the MCP server and the Claude Code plugin too. Check: git diff"

@@ -53,12 +53,12 @@ PAGES = [
      "The three-step tour when Deploy Center opens the first time: only look, a dry run of the cost, then one project. Nothing changes until you confirm."),
     ("install-cli", "Install the CLI", "Start", "README-CLI.md",
      "Install the deploys CLI alone on macOS, Linux, WSL or in CI: the install script, Homebrew, Docker, and the variables CI needs."),
-    ("does-it-work", "Does it work?", "Start", "docs/DOES-IT-WORK.md",
-     "Five read-only commands that show whether Deploy Center is set up: tools, platforms, keys, projects and certificates, with what you should see."),
-    ("cheatsheet", "Cheat sheet", "Start", "docs/CHEATSHEET.md",
-     "The everyday commands of the deploys CLI on one printable sheet: look, deploy, roll back, switch auto-deploy off, check the setup."),
     ("cli", "CLI reference", "Start", "docs/CLI.md",
      "Every command of the deploys CLI: changed, deploy-changed, status, watch, logs, Vercel, Render, autofix, CI variables, exit codes and settings."),
+    ("cheat-sheet", "Cheat sheet", "Start", "docs/CHEATSHEET.md",
+     "The deploys commands of a normal week on one page, to print or save as a PDF: look, deploy, find an error, auto-deploy and closed times."),
+    ("command-versions", "Since which version", "Reference", "docs/COMMAND-VERSIONS.md",
+     "With which Deploy Center release each deploys command came, for anyone who runs an older version."),
     ("deploy-from-app", "Deploying from the app", "Using it", "docs/DEPLOY-FROM-APP.md",
      "What you see before and while you deploy from the app: the cost in the bottom bar, the confirmation with commit messages, costs and marks."),
     ("journal", "The deploy journal", "Using it", "docs/JOURNAL.md",
@@ -77,6 +77,8 @@ PAGES = [
      "deploys tasks sends prompts of your own to a Claude Code routine for the repos you pick, once, hourly, daily or weekly; it opens pull requests and never deploys."),
     ("scan", "Bug scan and security check", "Using it", "docs/SCAN.md",
      "deploys scan lets Claude Code look through a repo for bugs and open one fix pull request; deploys check runs OSV-Scanner, gitleaks and Semgrep locally."),
+    ("live-errors", "Live errors", "Using it", "docs/LIVE-ERRORS.md",
+     "deploys live-errors lists what breaks on the running sites, from their logs, from visitors' browsers and from a daily walk through every page, and can let Claude fix it."),
     ("iphone", "The iPhone app", "Using it", "docs/IPHONE.md",
      "The iPhone and iPad app: connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri."),
     ("remote", "Control the Mac from the iPhone", "Using it", "docs/REMOTE.md",
@@ -167,8 +169,6 @@ PAGES = [
      "Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac."),
     ("upgrading", "Upgrading", "Using it", "docs/UPGRADING.md",
      "What behaves differently after a Deploy Center update, release by release, what to check before and after it, and the command to turn a new default back."),
-    ("versions", "Which version has what", "Using it", "docs/VERSIONS.md",
-     "Which release of the deploys CLI added which command and option, for when a page here names one your version does not have."),
     ("migrating", "Moving from auto-deploy", "Start", "docs/MIGRATING.md",
      "A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy."),
     ("recipes", "Recipes", "Using it", "docs/RECIPES.md",
@@ -220,6 +220,7 @@ INTEGRATIONS = {
     "hooks": ("pre-push hook", "A git pre-push hook that warns how many Vercel and Render builds a push would start."),
     "mcp": ("MCP server", "An MCP server for Claude Code, Claude Desktop, Cursor and VS Code: what is waiting, release notes, logs, and opt-in deploys."),
     "docker": ("Docker image", "A Linux image with the deploys CLI, jq, curl, git and gh, for CI and a read-only cron job."),
+    "devcontainer": ("Dev container feature", "Installs the deploys CLI in a dev container or Codespace, checked against the release's checksums."),
     "claude-code": ("Claude Code plugin", "A Claude Code plugin: the MCP server, a skill, commands and a push hook, so Claude knows how deploys work."),
     "digest": ("Agent digest", "Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow."),
     "raycast": ("Raycast extension", "See which projects have commits waiting and deploy them by hand, from Raycast."),
@@ -236,7 +237,7 @@ INTEGRATIONS = {
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "neovim", "emacs", "ide", "fzf", "rofi", "alfred", "swiftbar", "prompt", "streamdeck", "vercel-shim", "docker"]
+                     "raycast", "vscode", "neovim", "emacs", "ide", "fzf", "rofi", "alfred", "swiftbar", "prompt", "streamdeck", "vercel-shim", "docker", "devcontainer"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -610,6 +611,7 @@ DESC_DE = {
     "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
     "integrations/emacs": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Emacs; ein Deploy erst, wenn du yes tippst.",
     "integrations/ide": "Was baut, fehlschlug und wartet, warum es nicht live ist, das Build-Log und is-live, aus den External Tools der JetBrains-IDEs, aus Zed-Tasks und einem Build-System für Sublime Text. Nur lesend.",
+    "integrations/devcontainer": "Ein Dev-Container-Feature, das die CLI deploys in Codespaces und andere Dev-Container installiert, geprüft gegen die Prüfsummen des Releases.",
     "integrations/fzf": "Ein Projekt mit fzf auswählen: Fehlgeschlagenes, Bauendes, Wartendes und Live in einer Liste, warum es nicht live ist in der Vorschau, das Log und ein Deploy mit Frage.",
     "integrations/rofi": "Deine Projekte in einem Launcher-Menü unter Linux: warum es nicht live ist, die Seite, das Build-Log und ein Deploy hinter einem zweiten Menü, das auf Nein steht.",
     "integrations/neovim": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Neovim; ein Deploy erst nach deiner Bestätigung.",
@@ -635,6 +637,8 @@ DESC_DE = {
     "first-start": "Was beim ersten Öffnen von Deploy Center zu sehen ist und was jeder Schritt tut. Nichts davon ändert ein Projekt.",
     "git-hosts": "Wie deploys einen Git-Host nach wartenden Commits fragt: Repo-Name, Funktionen eines Hosts, Token-Regel und Tests.",
     "gitlab": "GitLab als Quelle für wartende Commits und Merge Requests: Token einrichten und was Deploy Center dort liest.",
+    "cheat-sheet": "Die deploys-Befehle einer normalen Woche auf einer Seite, zum Drucken oder als PDF: schauen, deployen, Fehler finden, Auto-Deploy und Sperrzeiten.",
+    "command-versions": "Mit welcher Version von Deploy Center jeder deploys-Befehl kam, für alle mit einer älteren Version.",
     "glossary": "Die Begriffe von Deploy Center auf Deutsch: Auto-Deploy, Guard, Journal, Preview, Rollback und mehr.",
     "guard": "Der Wächter schaltet Auto-Deploy wieder aus, wenn jemand es einschaltet, und lässt es für eine Weile zu, wenn du es willst.",
     "journal": "Jeder Deploy, jedes Rollback und jeder Abbruch steht in einem Journal auf deinem Mac: ansehen, exportieren, Monatsbericht.",
@@ -651,9 +655,6 @@ DESC_DE = {
     "team": "Team-Modus ohne Server: gemeinsame Konfiguration im Repo, Beobachter-Modus und eine Zwei-Personen-Regel für Production.",
     "troubleshooting": "Fehlermeldungen von Deploy Center und der deploys-CLI und was dagegen hilft (Kurzfassung, Deutsch).",
     "upgrading": "Was sich nach einem Update von Deploy Center anders verhält, Release für Release, was du vorher und nachher prüfst und wie du einen neuen Standard zurückstellst.",
-    "versions": "Welches Release der deploys-CLI welchen Befehl und welche Option gebracht hat, falls dir ein genannter Befehl fehlt.",
-    "does-it-work": "Fünf Befehle, die nur lesen und zeigen, ob Deploy Center eingerichtet ist, mit dem, was du sehen solltest.",
-    "cheatsheet": "Die Befehle der deploys-CLI für jeden Tag auf einem Blatt zum Drucken: nachsehen, deployen, zurückrollen, Auto-Deploy aus.",
     "uninstall": "Deinstallieren: was bleibt, wo Keys und Einstellungen liegen, wie du Auto-Deploy zurückholst und Zugänge widerrufst.",
     "iphone": "Die iPhone- und iPad-App: mit dem Mac verbinden, was sie zeigt, mit Face ID deployen und zurückrollen, Mitteilungen, Widgets und Siri.",
     "widgets-ios": "Mac-Widgets und iPhone-App: was sie zeigen, wie sie Daten bekommen und welche Entscheidungen dahinterstehen.",
@@ -999,7 +1000,7 @@ def render(page, pages, assets):
 <script>document.documentElement.classList.add('js');try{{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}}catch(e){{}}</script>
 <script type="application/ld+json">{jsonld(page, crumbs)}</script>
 </head>
-<body class="page-{page.slug.replace("/", "-") or "home"}">
+<body>
 <a class="skip" href="#content">{ui["skip"]}</a>
 <header class="top"><div class="bar">
   <a class="brand" href="{ui["home_url"]}"><img src="/img/icon-64.png" alt="" width="26" height="26">Deploy Center</a>

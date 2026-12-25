@@ -22,7 +22,7 @@ cmd_details() {
     if [ -n "$base" ] && [ "$base" != "null" ]; then
       # Before the patches go: what looks like a secret in an added line (file, line, kind; never
       # the value), and how much each lockfile changed.
-      { gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>"$dt/cmp.err" \
+      { gh api --cache 5m "repos/$repo/compare/$base...$(ref_enc "$ref")" 2>"$dt/cmp.err" \
         | jq "$RISK_DEF$SECRETS_JQ"' | .risk = risk | del(.files[]?.patch)' > "$dt/cmp.t" 2>/dev/null \
         && [ -s "$dt/cmp.t" ] && mv "$dt/cmp.t" "$dt/cmp"; } \
         || cmperr="$(grep -v '^[[:space:]]*$' "$dt/cmp.err" | tail -n 1 | cut -c1-200 || true)"
@@ -30,7 +30,7 @@ cmd_details() {
     fi
     # Every page (--paginate prints one object each): a failure past the first 100 counts too.
     # Failed as CI_RULE says (ci, deploy-changed --when-green): finished and not success/neutral/skipped.
-    checks="$(gh api --cache 2m --paginate "repos/$repo/commits/$ref/check-runs?per_page=100" 2>/dev/null \
+    checks="$(gh api --cache 2m --paginate "repos/$repo/commits/$(ref_enc "$ref")/check-runs?per_page=100" 2>/dev/null \
       | jq -s 'if length == 0 then null else [.[] | (.check_runs // [])[]] as $r
                | {total:(.[0].total_count // ($r | length)),
                   failed:([$r[] | select(.status == "completed" and (((.conclusion // "") | IN("success", "neutral", "skipped")) | not))] | length),
@@ -67,7 +67,7 @@ cmd_details() {
                   | {file:.filename, additions:(.additions // 0), deletions:(.deletions // 0)}],
        # FEA-039: commits whose signature GitHub could not verify (unsigned counts too).
        unverified:([($c.commits // [])[] | select((.commit.verification.verified // false) | not)] | length),
-       onlyBots:(($c.commits // []) | length > 0 and all((.author.type // "") == "Bot" or ((.author.login // "") | test("\\[bot\\]")))),
+       onlyDocs:($c | only_docs), onlyBots:(($c.commits // []) | length > 0 and all((.author.type // "") == "Bot" or ((.author.login // "") | test("\\[bot\\]")))),
        compareUrl:($c.html_url // null), issues:([($c.commits // [])[] | .commit.message | scan("\\b[A-Z][A-Z0-9]{1,9}-[0-9]{1,6}\\b") | select(test("^(UTF|SHA|ISO|RFC|CVE|GHSA|HTTP|TLS|AES|RSA|MD|ES|PEP|CWE|OWASP)-") | not)] | unique | .[0:30]),
        checks:$checks, open:$open}
        # An empty list below is "not read" when one of these is set, never "nothing".
