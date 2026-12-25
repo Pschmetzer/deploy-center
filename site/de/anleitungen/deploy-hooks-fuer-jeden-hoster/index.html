@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-10">
 <meta property="og:title" content="Deploy-Hooks: jeder Hoster mit einer URL · Deploy Center">
 <meta property="og:description" content="Was ein Deploy-Hook ist, wo Vercel, Netlify, Cloudflare Pages, Coolify und DigitalOcean ihn haben, wie du ihn mit curl aufrufst und geheim hältst.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -183,14 +183,14 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deploy-Hooks: jeden Hoster mit einer URL deployen</h1>
 <p class="answer">Ein Deploy-Hook ist eine geheime URL deines Hosters: Eine Anfrage darauf startet einen Build eines Branches, den du gewählt hast. Leg ihn in den Einstellungen des Hosters an, rufe ihn mit <code>curl</code> auf, wenn du deployen willst, und schalte den Build bei jedem Push ab. Dann baut nur noch der Hook.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time></p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time></p>
 <p class="langnote"><a href="/guides/deploy-hooks/" hreflang="en" lang="en">English version</a></p>
 
 <div class="tablewrap" role="region" aria-label="Tabelle: Deploy-Hooks: jeden Hoster mit einer URL deployen" tabindex="0"><table>
   <thead><tr><th scope="col">Hoster</th><th scope="col">Wo der Hook liegt</th><th scope="col">Builds bei Push stoppen</th></tr></thead>
   <tbody>
     <tr><th scope="row">Vercel</th><td>Project → Settings → Git → <b>Deploy Hooks</b></td><td>Braucht die Git-Verbindung, siehe <a href="#vercel">unten</a></td></tr>
-    <tr><th scope="row">Netlify</th><td>Site configuration → Build &amp; deploy → <b>Build hooks</b></td><td>Ein <code>ignore</code>-Befehl oder <b>Stop builds</b> (das stoppt auch die Hooks)</td></tr>
+    <tr><th scope="row">Netlify</th><td>Project configuration → Developer settings → Continuous deployment → <b>Build hooks</b></td><td>Ein <code>ignore</code>-Befehl oder <b>Stop builds</b> (das stoppt auch die Hooks)</td></tr>
     <tr><th scope="row">Cloudflare Pages</th><td>Workers &amp; Pages → Projekt → Settings → Builds → <b>Deploy hooks</b></td><td>Settings → Builds → <b>Branch control</b></td></tr>
     <tr><th scope="row">Coolify</th><td>Die Ressource → <b>Webhooks</b> (braucht einen API-Token)</td><td><b>Auto Deploy</b> in den Einstellungen der Ressource aus</td></tr>
     <tr><th scope="row">DigitalOcean App Platform</th><td>Kein anonymer Hook: der API-Endpunkt für neue Deployments dient als solcher</td><td>Die Komponente → Source → <b>Autodeploy</b> abwählen</td></tr>
@@ -210,7 +210,7 @@ curl -fsS -X POST -H "Authorization: Bearer $DO_TOKEN" -H "Content-Type: applica
   -d '{"force_build":true}' "https://api.digitalocean.com/v2/apps/$APP_ID/deployments"</code></pre>
 
 <h2 id="vercel">Deploy-Hooks bei Vercel</h2>
-<p>Öffne im Projekt <b>Settings → Git → Deploy Hooks</b>, gib dem Hook einen Namen und einen Branch und kopiere die URL. Ein POST darauf baut den neuesten Commit dieses Branches. Vercel hält Deploy-Hooks bei der Git-Verbindung. Wenn du also <a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Git trennst</a>, um Builds bei Push zu stoppen, verschwinden die Hooks mit. Ohne Git deployst du das gemerkte Repository stattdessen über die Vercel-API; genau das macht <code>deploys vercel deploy</code>.</p>
+<p>Öffne im Projekt <b>Settings → Git → Deploy Hooks</b>, gib dem Hook einen Namen und einen Branch und kopiere die URL. Ein POST darauf baut den neuesten Commit dieses Branches. Vercel hält <a href="/de/docs/glossary/#deploy-hook-plattform">Deploy-Hooks</a> bei der Git-Verbindung. Wenn du also <a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Git trennst</a>, um Builds bei Push zu stoppen, verschwinden die Hooks mit. Ohne Git deployst du das gemerkte Repository stattdessen über die Vercel-API; genau das macht <code>deploys vercel deploy</code>.</p>
 
 <h2 id="secret">Die URL geheim halten</h2>
 <ul>
@@ -270,25 +270,14 @@ deploys hook deploy blog <span class="c"># eine Anfrage, nie wiederholt</span></
   <div class="cols">
     <div><h2>Anleitungen</h2><ul>
       <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
-      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
       <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
       <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
-      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
-      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
-      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
       <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
-      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
       <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
       <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
       <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
-      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
-      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
-      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
       <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

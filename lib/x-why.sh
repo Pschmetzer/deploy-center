@@ -74,6 +74,9 @@ why_online() {
   e="$("$SELF" explain "$p" 2>&1 | tail -n 1)" || e=""
   case "$e" in
     yes:*) why_row changed false "there is something new to deploy (${e#yes: })" ;;
+    # Live is current: nothing to do, so it holds nothing back. Every other "no:" (building, paused, behind, …) does.
+    "no: live commit "*" is the branch head" | "no: the waiting commits change nothing under its folder "*)
+      why_row changed false "nothing new to deploy: ${e#no: }" | jq -c '. + {upToDate: true}' ;;
     no:*) why_row changed true "nothing to deploy: ${e#no: }" ;;
     unknown:*) why_row changed true "not known whether there is anything new: ${e#unknown: }" "deploys doctor" ;;
     *) why_row changed true "the platform could not be asked: ${e:-no answer}" "deploys doctor" ;;
@@ -93,7 +96,7 @@ why_online() {
 }
 
 x_why_main() {
-  local p="" offline=0 rows held
+  local p="" offline=0 rows held up
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --offline) offline=1 ;;
@@ -107,13 +110,16 @@ x_why_main() {
   rows="$(why_checks "$p"; [ "$offline" = 1 ] || why_online "$p")"
   rows="$(printf '%s\n' "$rows" | jq -sc '.')"
   held="$(jq '[.[] | select(.holds)] | length' <<<"$rows")"
+  up="$(jq 'any(.[]; .upToDate == true)' <<<"$rows")"
   if [ "${json:-0}" = 1 ]; then
-    jq -c --arg p "$p" --argjson off "$offline" '{project:$p, offline:($off == 1), held:([.[] | select(.holds)] | length), checks:.}' <<<"$rows"
+    jq -c --arg p "$p" --argjson off "$offline" --argjson up "$up" '{project:$p, offline:($off == 1), upToDate:$up, held:([.[] | select(.holds)] | length), checks:.}' <<<"$rows"
     return 0
   fi
-  echo "Why $p is not live:"
+  if [ "$up" = true ]; then echo "$p is up to date: nothing new to deploy."; else echo "Why $p is not live:"; fi
   jq -r '.[] | if .check == "recurring" then "  ↺ \(.says)  → \(.clear)" else (if .holds then "  ✗ " else "  ✓ " end) + .says + (if .holds and .clear then "  → \(.clear)" else "" end) end' <<<"$rows"
-  if [ "$held" = 0 ]; then
+  if [ "$up" = true ]; then
+    [ "$held" = 0 ] || echo "$held thing(s) would hold back the next deploy."
+  elif [ "$held" = 0 ]; then
     if [ "$offline" = 1 ]; then echo "Nothing on this Mac holds it back. Is there anything new? deploys why $p (without --offline)"
     else echo "Nothing holds it back: deploy it with deploys deploy $p (or tick it in the app)."; fi
   else echo "$held thing(s) hold it back."; fi

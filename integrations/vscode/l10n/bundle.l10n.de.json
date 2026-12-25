@@ -300,6 +300,7 @@
   "{0} thing holds {1} back.": "{0} Sache hält {1} auf.",
   "{0} things hold {1} back.": "{0} Sachen halten {1} auf.",
   "Nothing holds {0} back.": "Nichts hält {0} auf.",
+  "{0} is up to date: nothing new to deploy.": "{0} ist aktuell: Es gibt nichts Neues zu deployen.",
   "Nothing on this Mac holds it back.": "Nichts auf diesem Mac hält es auf.",
   "Deploy it when you are ready.": "Deploye es, wenn du so weit bist.",
   "$(question) Why is it not live?": "$(question) Warum ist es nicht live?",

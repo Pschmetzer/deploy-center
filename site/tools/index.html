@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free tools for build costs and auto-deploy</title>
+<meta name="description" content="A build cost calculator, generators for the ignore command and for shut-off scripts, and a demo of auto-deploy on and off. In your browser, no account.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/tools/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/tools/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/werkzeuge/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/tools/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Free tools for build costs and auto-deploy">
+<meta property="og:description" content="A build cost calculator, generators for the ignore command and for shut-off scripts, and a demo of auto-deploy on and off. In your browser, no account.">
+<meta property="og:url" content="https://deploycenter.app/tools/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free tools for build costs and auto-deploy">
+<meta name="twitter:description" content="A build cost calculator, generators for the ignore command and for shut-off scripts, and a demo of auto-deploy on and off. In your browser, no account.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "headline": "Free tools",
+  "description": "A build cost calculator, generators for the ignore command and for shut-off scripts, and a demo of auto-deploy on and off. In your browser, no account.",
+  "url": "https://deploycenter.app/tools/",
+  "mainEntityOfPage": "https://deploycenter.app/tools/",
+  "datePublished": "2026-12-24",
+  "dateModified": "2026-12-24",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Free tools",
+    "item": "https://deploycenter.app/tools/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a></p>
+<h1>Free tools</h1>
+<p class="answer">Small tools around builds and deploys: what they cost, how to skip the ones nobody needs, and how to turn them off. They run in your browser, need no account and send nothing you type.</p>
+<p class="meta">Last updated <time datetime="2026-12-24">24 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta"><a href="/de/werkzeuge/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="browser">In the browser</h2>
+<ul>
+  <li><a href="/vercel-build-cost-calculator/"><b>Build cost calculator</b></a>: What auto-deploy costs you a month, and what deploying by hand would cost.</li>
+  <li><a href="/ignore-command-generator/"><b>Ignore command generator</b></a>: A tested script for Vercel or Netlify that skips builds nobody needs.</li>
+  <li><a href="/shutdown-script-generator/"><b>Shut-off script generator</b></a>: Two scripts for your host: one stops builds on push, one takes it back.</li>
+  <li><a href="/demo/"><b>Demo</b></a>: Three made-up projects to push to, with auto-deploy on and off.</li>
+</ul>
+
+<h2 id="terminal">For the terminal and the README</h2>
+<ul>
+  <li><a href="/docs/cli/"><b>The CLI</b></a>: the command line: what waits, deploy it, roll it back; macOS, Linux and CI</li>
+  <li><a href="/guides/deploy-status-badge-in-your-readme/"><b>Status badge</b></a>: a badge for your README that says what waits</li>
+  <li><a href="/docs/integrations/"><b>Integrations</b></a>: editors, launchers, prompts, chat and the MCP server</li>
+</ul>
+<p>For all projects at once there is <a href="/">the Mac app</a>.</p>
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/start/">Start here</a></li>
+  <li><a href="/guides/">All guides</a></li>
+  <li><a href="/compare/">Comparisons</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/tools/">Free tools</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

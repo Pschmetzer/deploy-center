@@ -61,21 +61,12 @@ struct GuardStatus: Decodable {
     }
 }
 
-/// The running script call of the guard section. Kept outside the view: closing Settings neither loses
-/// the result nor frees the buttons while the script still works.
-@MainActor final class GuardJob: ObservableObject {
-    static let shared = GuardJob()
-    @Published var busy = false
-    @Published var message: String?
-    @Published var failed = false
-}
-
 struct GuardSettings: View {
     @ObservedObject var store: Store
     @State private var status: GuardStatus?
     /// A failed read keeps the last good status, with this under it.
     @State private var readError: String?
-    @ObservedObject private var job = GuardJob.shared
+    @ObservedObject private var job = ScriptJob.guardSection
     private var busy: Bool { job.busy }
 
     var body: some View {
@@ -168,7 +159,7 @@ struct GuardSettings: View {
 
     /// A name that starts with "-" would be read as an option by the script: said once, the same way in both places.
     private func refuseDashName() {
-        job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true
+        job.say(L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."), failed: true)
     }
 
     private func reload() async {
@@ -183,16 +174,17 @@ struct GuardSettings: View {
     /// A script call; with `show` its output is shown under the buttons. Auto-deploy may have
     /// changed, so the lists are read again too.
     private func run(_ args: [String], show: Bool = false, only: String? = nil) async {
-        let job = GuardJob.shared
-        job.busy = true; defer { job.busy = false }
-        do {
-            let out = String(data: try await Tool.run(args, timeout: 300), encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        await job.run {
+            let out = try await ScriptJob.output(args, timeout: 300)
             // Only the names are replaced in demo mode; the rest of the report stays readable.
-            let shown = Demo.scrub(LogTools.maskSecrets(out), items: store.allItems)
-            job.message = show ? (out.isEmpty ? L("Nothing to do.", "Nichts zu tun.") : shown) : (out.isEmpty ? nil : shown)
-            job.failed = false
-        } catch { job.message = LogTools.maskSecrets(error.localizedDescription); job.failed = true }
+            let shown = Demo.scrub(out, items: store.allItems)
+            return show ? (out.isEmpty ? L("Nothing to do.", "Nichts zu tun.") : shown) : (out.isEmpty ? nil : shown)
+        } then: {
+            await afterRun(args, only: only)
+        }
+    }
+
+    private func afterRun(_ args: [String], only: String?) async {
         await reload()
         // A test run and the report change nothing; allow, revoke and the schedule do.
         guard !args.contains("--dry-run"), !args.contains("report") else { return }
@@ -207,17 +199,11 @@ struct GuardSettings: View {
 
 /// When the guard last ran and what it did.
 extension GuardStatus {
-    /// One formatter for all action rows (a DateFormatter is costly to make).
-    private static let dayFormatter: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC")
-        return f
-    }()
-
     /// Builds skipped on a project since the guard turned its auto-deploy off again: what the connection would have built.
     static func wouldHaveBuilt(_ a: Action, ledger: LedgerReport?) -> Int? {
         guard a.action == "off", let name = a.project,
               let row = ledger?.projects.first(where: { $0.platform == a.platform && $0.name == name }) else { return nil }
-        let day = dayFormatter.string(from: Date(timeIntervalSince1970: a.at))
+        let day = UTCDay.formatter.string(from: Date(timeIntervalSince1970: a.at))
         let n = row.skippedPushes.filter { $0.day >= day }.count
         return n > 0 ? n : nil
     }
