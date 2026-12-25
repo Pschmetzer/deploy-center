@@ -1700,7 +1700,8 @@ cost_sum() {
 }
 # cost_charges <from> <to, exclusive> <team>: the charges of those UTC dates, as Vercel answers them.
 cost_charges() {
-  vercel_cli api "/v1/billing/charges?from=${1}T00:00:00.000Z&to=${2}T00:00:00.000Z${3:+&teamId=$3}" 2>/dev/null
+  local p="/v1/billing/charges?from=${1}T00:00:00.000Z&to=${2}T00:00:00.000Z${3:+&teamId=$3}"
+  if declare -F vercel_use_rest >/dev/null && vercel_use_rest; then vercel_rest "$p" 2>/dev/null; else vercel_cli api "$p" 2>/dev/null; fi
 }
 
 # One day, one request. A day that could not be read writes no file: it is missing (costs: missingDays), not $0.

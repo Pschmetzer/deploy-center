@@ -3,3 +3,4 @@
 - Deploy hooks: a `--status-url` on the hook's own host is asked with the hook's headers, list answers (GitHub runs, DigitalOcean deployments) are read, and a failed GitHub run no longer shows as ready.
 - New host, off until enabled: Cloudflare Workers (Workers Builds): list, push builds off and on, deploy a branch or commit, cancel, build logs and history.
 - Argo CD: a new opt-in host. See your applications, turn auto-sync off, and sync, roll back or stop a sync by hand.
+- Vercel: with a token, Deploy Center works without the `vercel` CLI and Node (lists, deploys, rollback, costs, doctor). Traffic, comments, cache purge and budgets still need the CLI.

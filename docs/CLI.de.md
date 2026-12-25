@@ -1054,7 +1054,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_CONFIRM_TIMEOUT` | Sekunden, die die Frage vor einer Live-Änderung im Terminal auf eine Antwort wartet (Standard: kein Limit); danach ist die Antwort „nein“, und nichts wird geändert |
 | `DEPLOYS_JOURNAL_STRICT` | `1`: Lässt sich eine Zeile nicht in den Verlauf schreiben (volle Platte, schreibgeschützte Datei), bricht der Befehl mit einem Fehler ab statt mit einer Warnung, für Setups, die ein lückenloses Protokoll brauchen |
 | `DEPLOYS_VERCEL_TIMEOUT` | Sekunden, die ein `vercel`-Aufruf dauern darf (Standard 60; fällt auf `DEPLOYS_CLI_TIMEOUT` zurück, wenn dieser gesetzt ist) |
-| `DEPLOYS_VERCEL_REST` | `1` schickt Vercel-Aufrufe mit dem Token (Schlüsselbund oder `VERCEL_TOKEN`) direkt an `api.vercel.com` statt über die `vercel`-CLI: kein Node-Start je Aufruf. Braucht `curl` und ein Token; ohne sie wird die CLI benutzt. Standardmäßig aus |
+| `DEPLOYS_VERCEL_REST` | `1` schickt Vercel-Aufrufe mit dem Token (Schlüsselbund oder `VERCEL_TOKEN`) direkt an `api.vercel.com` statt über die `vercel`-CLI: kein Node-Start je Aufruf. Braucht `curl` und ein Token; ohne sie wird die CLI benutzt. Ohne die `vercel`-CLI passiert das von selbst (kein Node nötig für Listen, Deploys, Rollback, Logs und Kosten); `0` schaltet es ab |
 | `DEPLOYS_VERCEL_TEAM` | die Vercel-Team-Id, wenn das Token mehrere Teams sieht |
 | `DEPLOYS_AMPLIFY_PROFILE` | das Profil der aws-CLI für Amplify |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare-Deploys schalten Push-Builds für den Start ein ([providers/cloudflare.md](providers/cloudflare.md)) |
