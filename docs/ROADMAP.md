@@ -1556,7 +1556,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt (schon gelöst: gemessen am ersten Root, den es gibt, sonst an HOME) [dc-task:2779291527]
 - [x] lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt (schon gelöst: git status -z) [dc-task:4081787262]
 - [x] lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert (schon gelöst: unbekannte Wörter brechen mit der Aufrufhilfe ab) [dc-task:1888048467]
-- lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt
+- [x] lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt (schon gelöst: Projekte mit laufendem Prozess bleiben) [dc-task:0979436917]
 - lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht
 - lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten
 - lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert
