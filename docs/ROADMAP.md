@@ -2584,9 +2584,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - GitHub-Org-Audit-Log (`/orgs/<o>/audit-log`, Enterprise) für Deploy-relevante Ereignisse. (`ClientGitHub.swift`)
 - [x] Auto-Deploy wieder eingeschaltet (vom Guard bekannt)
 - [x] Audit-Ansicht „Wer hat zuletzt deployt“ je Projekt aus Anbieter-Daten (`creator`). (`DeployHistory.swift`)
-- Audit-Eintrag bei Rate-Limit-Sperre? ⏭ kein Sicherheitsbezug.
+- [rejected: kein Sicherheitsbezug. Die Sperre kommt von GitHubs Rate-Limit bei der Freigabeprüfung (`ApprovalLock.swift`); an Schlüsseln, Rechten und Deploys ändert sie nichts.] Audit-Eintrag bei Rate-Limit-Sperre? [dc-task:0268724946]
 - [x] Export nur mit Face ID. (`AuditLogView`)
-- Kurzbefehl „Audit-Log exportieren“ ⏭ (Export ohne Face ID wäre ein Abflussweg).
+- [rejected: Export ohne Face ID wäre ein Abflussweg. Die Ansicht exportiert erst nach Face ID (`AuditLogView`); ein Kurzbefehl liefe auch aus Automationen und würde das umgehen.] Kurzbefehl „Audit-Log exportieren“. [dc-task:1721747251]
 - [x] Größe des Audit-Logs in „Daten dieser App“. (`AppDataView.swift`)
 - [x] Audit-Log-Ansicht Barrierefreiheit (Zeile als Satz). (schon da: `AuditLogView.row` fasst die Zeile für VoiceOver zusammen)
 - [x] Suchfeld im Audit-Log (Projekt, SHA).
