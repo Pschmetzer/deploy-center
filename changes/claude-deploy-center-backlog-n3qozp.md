@@ -1,0 +1,1 @@
+- `deploys disk clear git-share` also shares clones whose check installed packages (it skipped them all), and does not run while a `deploys prs` pass uses the clones.

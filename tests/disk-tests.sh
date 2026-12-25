@@ -1198,15 +1198,22 @@ for i in 1 2 3; do head -c 200000 /dev/urandom > "$gs/src/f$i"; git -C "$gs/src"
 mkdir -p "$DEPLOYS_CONFIG/scan/repos" "$DEPLOYS_CONFIG/prscheck"
 git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/scan/repos/acme-app"
 git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/prscheck/acme-app"
-git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/prscheck/acme-busy"; git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/scan/repos/acme-busy"; touch "$DEPLOYS_CONFIG/prscheck/acme-busy.lock"
-expect "git-share: the plan names one clone" "$(cli disk clear git-share --json | jq .count)" 1
+git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/scan/repos/acme-busy"   # lends to nobody
+# <repo>.lock is the hash of the last install, not a running check.
+echo 0123456789ab > "$DEPLOYS_CONFIG/prscheck/acme-app.lock"
+expect "git-share: a clone with an installed check counts" "$(cli disk clear git-share --json | jq .count)" 1
+mkdir -p "$DEPLOYS_CONFIG/locks/prs.acme__app"; echo $$ > "$DEPLOYS_CONFIG/locks/prs.acme__app/pid"
+out="$(cli disk clear git-share --yes 2>&1)"
+expect "git-share: nothing while a PR pass runs" "$(grep -c 'deploys prs is running' <<<"$out") $([ -e "$DEPLOYS_CONFIG/prscheck/acme-app/.git/objects/info/alternates" ] && echo shared || echo left) $([ -e "$DEPLOYS_CONFIG/locks/prs" ] && echo held || echo free)" "1 left free"
+rm -rf "$DEPLOYS_CONFIG/locks/prs.acme__app"
 b4="$(du -sk "$DEPLOYS_CONFIG/prscheck/acme-app/.git/objects" | cut -f1)"
 cli disk clear git-share --yes >/dev/null 2>&1
 af="$(du -sk "$DEPLOYS_CONFIG/prscheck/acme-app/.git/objects" | cut -f1)"
 expect "git-share: the clone borrows" "$([ -s "$DEPLOYS_CONFIG/prscheck/acme-app/.git/objects/info/alternates" ] && echo yes)" yes
 expect "git-share: the clone shrank" "$([ "$af" -lt "$b4" ] && echo smaller || echo "$b4 -> $af")" smaller
 expect "git-share: fsck passes" "$(git -C "$DEPLOYS_CONFIG/prscheck/acme-app" fsck --connectivity-only >/dev/null 2>&1 && echo ok)" ok
-expect "git-share: a running check is left alone" "$([ -s "$DEPLOYS_CONFIG/prscheck/acme-busy/.git/objects/info/alternates" ] && echo shared || echo left)" left
+rm -f "$DEPLOYS_CONFIG/prscheck/acme-app.lock"
+expect "git-share: the pass lock is given back" "$([ -e "$DEPLOYS_CONFIG/locks/prs" ] && echo held || echo free)" free
 touch -t 202001010000 "$DEPLOYS_CONFIG/scan/repos/acme-app/.git/HEAD" "$DEPLOYS_CONFIG/scan/repos/acme-busy/.git/HEAD"; rm -f "$DEPLOYS_CONFIG"/scan/repos/*/.git/FETCH_HEAD
 mirrors="$( (export CONFIG_DIR="$DEPLOYS_CONFIG" SCAN_DIR="$DEPLOYS_CONFIG/scan" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/disk.sh; . lib/diskgitshare.sh; disk_own_list scan-mirrors) | sed 's#.*/##' | tr '\n' ' ')"
 expect "git-share: a lending scan clone is kept, the other may go" "$mirrors" "acme-busy "

@@ -1586,13 +1586,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskdedupe.sh — Gleiches beim Deduplizieren
 - lib/diskcompress.sh — Kein Fortschritt und bis 6 h alter Plan ohne erneute Aktivitätsprüfung
 - lib/diskdedupe.sh — Ein shasum-Prozess je Datei
+- lib/diskdedupe.sh — `disk dedupe` hält `<repo>.lock` für eine laufende Prüfung; die Datei bleibt nach jeder Installation liegen, geprüfte Klone werden nie dedupliziert, und ein laufender `deploys prs` sperrt nichts
 - lib/diskapps.sh — wt-deps prüft Arbeitsordner nur beim Auflisten
 - lib/diskmap.sh — `head -100` nimmt die ersten 100 Treffer, nicht die größten
 - lib/diskmap.sh — du-Timeout liefert Teildaten ohne Kennzeichen
 - lib/diskmap.sh — Scheitert die erste Messung, läuft jq auf eine fehlende Datei
 - lib/diskdupes.sh — Abgebrochene Messung wird nicht als unvollständig markiert
 - [x] lib/diskdupes.sh — Duplikate werden nur gemeldet (schon behoben: `disk dupes --clone [--yes]` macht aus jeder weiteren Kopie einen APFS-Klon; tests/disk-tests.sh) [dc-task:0546798043]
-- lib/diskgitshare.sh — Die Sperre gilt nicht während des Repack, ein paralleler Lauf kann starten
+- [x] lib/diskgitshare.sh — Die Sperre gilt nicht während des Repack, ein paralleler Lauf kann starten (Status: PR) [dc-task:0964023024]
 - lib/diskgitshare.sh — gc im Geber-Repo kann geliehene Objekte entfernen (Verdacht)
 - lib/diskgitshare.sh — freedKB kann negativ werden
 - lib/disklarge.sh — Große Dateien und Apps lassen sich aus der CLI nicht entsorgen

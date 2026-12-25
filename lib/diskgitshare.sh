@@ -4,13 +4,15 @@
 # through git alternates, so the shared history is stored once. New clones borrow by themselves (prscheck_clone);
 # this moves the ones made before.
 #
-# Per clone: skipped while a check runs (<repo>.lock) or the scan clone is partial or shallow. `git fsck
+# The run holds the lock of the PR passes (locks/prs, lib/prsfix.sh), so no check starts in a clone during its repack,
+# and does nothing while one runs. (<repo>.lock is no lock: it is the hash of the last install and stays.)
+# Per clone: skipped while the scan clone is partial or shallow. `git fsck
 # --connectivity-only` must pass first; then the alternates file, `git repack -a -d -l` (the borrowed objects leave
 # the local packs) and fsck again. When that fails: `git repack -a -d` without -l brings every object back into the
 # clone, then the alternates file goes; when even that fails the clone is deleted (prscheck_clone clones it again).
 # The scan clone a check clone borrows from is never removed by `disk free` (scan-mirrors). Borrowed are only objects
 # the scan clone has; a branch the check fetches stays in the check clone.
-# Sourced by deploys; uses die, journal_add, DISK_DIR, disk_free_kb, disk_gb, prscheck_share_src, prscheck_alt_ok.
+# Sourced by deploys; uses job_lock (lib/x-joblock.sh), die, journal_add, DISK_DIR, disk_free_kb, disk_gb, prscheck_share_src, prscheck_alt_ok.
 
 disk_gitshare_what() { echo "the local check's clones borrow the git history of the scan's clone of the same repo (git alternates), so it is stored once; nothing is lost, a failed check brings the objects back"; }
 
@@ -19,7 +21,6 @@ disk_gitshare_list() {
   local pd="${PRSCHECK_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/prscheck}" d src slug
   for d in "$pd"/*/; do
     d="${d%/}"; [ -d "$d/.git/objects" ] || continue
-    [ ! -e "$d.lock" ] || continue
     [ ! -s "$d/.git/objects/info/alternates" ] || continue
     slug="${d##*/}"
     src="${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}/repos/$slug"
@@ -45,9 +46,21 @@ disk_gitshare_one() {  # <check clone> <scan clone>: 0 shared, 1 left as it was 
   rm -rf "$d"; return 1
 }
 
+# Takes the lock of the PR passes; 1 (and nothing held) while a pass or the pass of one repo runs.
+disk_gitshare_hold() {  # disk_gitshare_hold <locks folder>
+  local l
+  mkdir -p "$1"; job_lock "$1/prs" || return 1
+  for l in "$1"/prs.*; do
+    ! job_locked "$l" || { job_unlock "$1/prs"; return 1; }
+  done
+}
+
 disk_gitshare_main() {
-  local yes=0 a l d src before after n=0 ok=0 kb=0
+  local yes=0 a l d src before after n=0 ok=0 kb=0 locks="${CONFIG_DIR:-$HOME/.config/deploys}/locks"
   for a in "$@"; do case "$a" in git-share|--json) ;; --yes) yes=1 ;; *) die "Usage: deploys disk clear git-share [--yes] [--json]" ;; esac; done
+  if [ "$yes" = 1 ]; then
+    disk_gitshare_hold "$locks" || die "A pass of deploys prs is running and may be using these clones; try again when it is done."
+  fi
   l="$(disk_gitshare_list)"
   if [ -n "$l" ]; then
     n="$(printf '%s\n' "$l" | wc -l | tr -d ' ')"
@@ -65,6 +78,7 @@ disk_gitshare_main() {
       disk_gitshare_one "$d" "$src" && ok=$((ok+1))
     done 3<<<"$l"
   fi
+  job_unlock "$locks/prs"
   after="$(disk_free_kb)"
   local freed=$(( ${after:-0} - ${before:-0} )); [ "$freed" -ge 0 ] || freed=0
   ! declare -F journal_add >/dev/null || journal_add "disk" "git-share" "ok" "$ok of $n clones share" >/dev/null 2>&1 || true
