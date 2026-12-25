@@ -3,3 +3,4 @@
 - iPhone: Spotlight entries show the client label of a project and are found by it (never for a Face ID client).
 - iPhone: a new page "Who am I where" in Settings shows login, team and role per key.
 - iPhone, MDM: new key `accountLabel`; with exactly one team in `vercelTeamIds` people type only the Vercel key.
+- iPhone approvals: press and hold a request to copy a review text such as "LGTM, migration checked."

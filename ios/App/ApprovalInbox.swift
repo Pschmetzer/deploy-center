@@ -5,6 +5,21 @@
 import Foundation
 
 enum ApprovalInbox {
+    /// Texts to paste into the review on GitHub ("LGTM, migration checked"): an approval with a written reason, which
+    /// "approvalComment" asks for. The app writes no review; each names what the person says they checked. The one that
+    /// fits the change class comes first.
+    static func reviewTexts(for cls: ChangeClass) -> [String] {
+        let general = L("LGTM, code and tests checked.", "LGTM, Code und Tests geprüft.")
+        let migration = L("LGTM, migration checked.", "LGTM, Migration geprüft.")
+        let small = L("LGTM, dependency or config change checked.", "LGTM, Abhängigkeits- oder Konfigurationsänderung geprüft.")
+        let hotfix = L("Approved as a hotfix, fix checked.", "Als Hotfix freigegeben, Fix geprüft.")
+        switch cls {
+        case .emergency: return [hotfix, general, migration]
+        case .standard: return [small, general, migration]
+        case .normal: return [general, migration, small]
+        }
+    }
+
     struct Entry: Equatable, Identifiable {
         var waiting: Approvals.Waiting
         var changeClass: ChangeClass

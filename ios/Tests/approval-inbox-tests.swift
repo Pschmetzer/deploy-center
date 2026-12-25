@@ -66,4 +66,7 @@ func runApprovalInboxTests(fixtures: String) {
     ApprovalCount.write(nil, to: url)
     check(ApprovalCount.read(url) == nil, "approval count: removed")
     check(AppLink.parse(URL(string: "deploycenter://approvals")!) == .approvals, "inbox: the widget's link")
+    check(ChangeClass.allCases.allSatisfy { !ApprovalInbox.reviewTexts(for: $0).isEmpty && Set(ApprovalInbox.reviewTexts(for: $0)).count == ApprovalInbox.reviewTexts(for: $0).count },
+          "inbox: every change class has review texts, each once")
+    check(ApprovalInbox.reviewTexts(for: .emergency).first != ApprovalInbox.reviewTexts(for: .normal).first, "inbox: a hotfix offers its own text first")
 }

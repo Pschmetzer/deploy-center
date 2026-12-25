@@ -104,7 +104,8 @@ rollback question. **I am on call** in Settings lets production failures through
 - **Approvals.** The seal button above the list shows the open pull requests of your projects that ask you, by name or
   through a GitHub team (the token needs `read:org` for teams), each with its change class (emergency, normal or
   standard, from its title and files). "Only my clients and teams" keeps team requests and the clients you pick. A tap
-  opens the pull request on GitHub; nothing is approved in the app. The small "Approvals" widget shows their number.
+  opens the pull request on GitHub; nothing is approved in the app. Press and hold a
+  request to copy a review text ("LGTM, migration checked.") and paste it on GitHub. The small "Approvals" widget shows their number.
 - **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
   Center" answer from the last saved state, with its age. "Is <project> live in Deploy Center" also says why a deploy
   is locked ("Freeze until Monday"): for that it asks the team rules on GitHub as the deploy button does (at most 5

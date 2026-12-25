@@ -172,7 +172,8 @@ struct ApprovalInboxView: View {
             }
             ForEach(shown) { row($0) }
             if !shown.isEmpty {
-                Text(L("A tap opens the pull request on GitHub: you approve there.", "Ein Tipp öffnet den Pull Request auf GitHub: Freigegeben wird dort."))
+                Text(L("A tap opens the pull request on GitHub: you approve there. Press and hold to copy a review text.",
+                       "Ein Tipp öffnet den Pull Request auf GitHub: Freigegeben wird dort. Gedrückt halten kopiert einen Review-Text."))
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -238,7 +239,15 @@ struct ApprovalInboxView: View {
         }
     }
 
-    @ViewBuilder private func row(_ e: ApprovalInbox.Entry) -> some View {
+    private func row(_ e: ApprovalInbox.Entry) -> some View {
+        link(e).contextMenu {
+            Menu {
+                ForEach(ApprovalInbox.reviewTexts(for: e.changeClass), id: \.self) { text in Button(text) { Clip.copy(text) } }
+            } label: { Label(L("Copy a review text", "Review-Text kopieren"), systemImage: "doc.on.clipboard") }
+        }
+    }
+
+    @ViewBuilder private func link(_ e: ApprovalInbox.Entry) -> some View {
         if let u = e.waiting.pull.url.flatMap(URL.init(string:)) {
             Link(destination: u) { content(e) }.tint(.primary)
                 .accessibilityHint(L("Opens the pull request on GitHub", "Öffnet den Pull Request auf GitHub"))

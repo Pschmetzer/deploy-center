@@ -109,6 +109,7 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   normal oder Standard, aus Titel und Dateien). „Nur meine Kunden und Teams“ lässt Team-Anfragen und die gewählten Kunden
   übrig. Ein Tipp öffnet den Pull Request auf GitHub; in der App wird nichts freigegeben. Das kleine Widget „Freigaben“
   zeigt ihre Zahl.
+  Eine Anfrage gedrückt halten kopiert einen Review-Text („LGTM, Migration geprüft.“) zum Einfügen auf GitHub.
 - **Siri und Kurzbefehle.** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“ und „Heute live in
   Deploy Center“ antworten aus dem zuletzt gespeicherten Stand, mit seinem Alter. „Ist <Projekt> live in Deploy Center“
   nennt auch, warum ein Deploy gesperrt ist („Freeze bis Montag“): Dafür werden die Teamregeln auf GitHub gefragt wie

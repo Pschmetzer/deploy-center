@@ -2574,7 +2574,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Freigabe-Badge in Spotlight-Eintrag. (nicht gebaut: die App kennt Freigaben erst nach einer Prüfung je Projekt, ein Badge im Index wäre veraltet)
 - iPad: Freigabe-Ansicht in zweiter Spalte neben Diff.
 - Freigabe-Ablehnung schreiben (REQUEST_CHANGES) mit Pflichttext. (`ClientGitHub.swift`)
-- Freigabe-Text-Vorlagen („LGTM, Migration geprüft“).
+- [x] Freigabe-Text-Vorlagen („LGTM, Migration geprüft“). (in der Freigabe-Liste kopieren und auf GitHub einfügen; die App schreibt kein Review) (Status: PR, [dc-task:0640756895])
 - [x] Datei-Schutz `completeUnlessOpen`/`complete`. (`AuditLog.swift`) (nicht gebaut: das Log wird zum Anhängen gelesen und neu geschrieben, auch im Hintergrund bei gesperrtem Gerät; Einträge gingen verloren)
 - [x] Audit-Log-Ansicht mit Filter (Aktion, Projekt, Zeitraum). (`AuditLogView`)
 - [x] „Gerät abgeben“ fragt, ob Audit-Log vorher exportiert werden soll. (`Wipe.swift`)
