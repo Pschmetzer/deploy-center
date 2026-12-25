@@ -132,13 +132,13 @@ echo '{"trio":["api","web","docs"]}' > "$tmp/grp/groups.json"
 gr() { : > "$GRP_LOG"; ( export SELF="$tmp/grp/deploys"; export GROUPS_FILE="$tmp/grp/groups.json"
   window_json() { if [ -n "${1:-}" ] && [ "${1:-}" = "${GRP_CLOSED:-}" ]; then echo '{"denied":true,"reason":"its own"}'; else echo "${GRP_WINDOW:-{\"denied\":false\}}"; fi; }; require_write() { :; }; "$@" ); }
 out="$(GRP_FAIL='' gr groups_run trio --yes 2>&1)"; rc=$?
-expect "group run --yes: each member waited for, in order" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait|deploy web --wait|deploy docs --wait"
+expect "group run --yes: each member waited for, in order" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait --yes|deploy web --wait --yes|deploy docs --wait --yes"
 expect "group run --yes: says live" "$rc $(grep -c 'Group trio is live.' <<<"$out") $(grep -c '^\[2/3\] web$' <<<"$out")" "0 1 1"
 out="$(GRP_FAIL='web' gr groups_run trio --yes 2>&1)"; rc=$?
-expect "group run: stops at the first failure" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait|deploy web --wait"
+expect "group run: stops at the first failure" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait --yes|deploy web --wait --yes"
 expect "group run: the failure is said, rc 1" "$rc $(grep -c 'web did not go live; the rest of the group was not started.' <<<"$out")" "1 1"
 GRP_FAIL='' gr groups_run --preview trio --yes >/dev/null 2>&1
-expect "group run --preview: every member as a preview" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait --preview|deploy web --wait --preview|deploy docs --wait --preview"
+expect "group run --preview: every member as a preview" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait --yes --preview|deploy web --wait --yes --preview|deploy docs --wait --yes --preview"
 expect "group run --preview: the list marks it" "$(GRP_FAIL='' gr groups_run trio --preview 2>&1 | grep -c '^  1\. api (preview)$')" "1"
 out="$(GRP_WINDOW='{"denied":true,"reason":"Friday"}' gr groups_run trio --yes 2>&1)"; rc=$?
 expect "group run: a closed window starts nothing" "$rc $(grep -c 'deploy window says "Friday"' <<<"$out") $(wc -c < "$GRP_LOG" | tr -d ' ')" "1 1 0"

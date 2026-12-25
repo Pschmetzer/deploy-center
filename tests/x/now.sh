@@ -60,7 +60,7 @@ printf '#!/bin/bash\ncase "$2" in repos/acme/shop/commits/my-branch) printf "%%0
 printf '#!/bin/bash\necho "target=$DEPLOYS_TARGET" >> "$FAKE_CALLS"\n' > "$DEPLOYS_CONFIG/hooks.d/pre-deploy"; chmod +x "$DEPLOYS_CONFIG/hooks.d/pre-deploy"
 printf '{"enabled":["fake"]}' > "$DEPLOYS_CONFIG/providers.json"
 export FAKE_CALLS="$tmp/calls"; : > "$FAKE_CALLS"
-PATH="$tmp/gh:$PATH" bash "$inst/deploys" deploy fake-shop --ref my-branch --preview >/dev/null 2>&1; expect "--ref: exit 0" "$?" 0
+PATH="$tmp/gh:$PATH" bash "$inst/deploys" deploy fake-shop --ref my-branch --preview --yes >/dev/null 2>&1; expect "--ref: exit 0" "$?" 0
 expect "--ref: the branch head, its name, and a preview target" "$(cat "$FAKE_CALLS")" "$(printf 'target=preview\ndeploy s1 --preview --sha %040d ref=my-branch' 0)"
-: > "$FAKE_CALLS"; PATH="$tmp/gh:$PATH" bash "$inst/deploys" deploy fake-shop --ref nope >/dev/null 2>&1; expect "--ref: unknown branch starts nothing" "$? $(wc -l < "$FAKE_CALLS" | tr -d ' ')" "1 0"
+: > "$FAKE_CALLS"; PATH="$tmp/gh:$PATH" bash "$inst/deploys" deploy fake-shop --ref nope --yes >/dev/null 2>&1; expect "--ref: unknown branch starts nothing" "$? $(wc -l < "$FAKE_CALLS" | tr -d ' ')" "1 0"
 exit "$fails"

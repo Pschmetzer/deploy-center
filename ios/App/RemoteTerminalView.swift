@@ -26,7 +26,7 @@ struct RemoteTerminalView: View {
             }
             // Opens at the newest command and stays there as answers come.
             .defaultScrollAnchor(.bottom)
-            if let p = box.problem { Text(p).font(.caption).foregroundStyle(.red).padding(.horizontal) }
+            if let p = box.problem { Text(p).font(.caption).foregroundStyle(Color.errorText).padding(.horizontal) }
             Divider()
             HStack {
                 TextField("$", text: $command, axis: .vertical).font(.system(.body, design: .monospaced)).textInputAutocapitalization(.never).autocorrectionDisabled().lineLimit(1...4)

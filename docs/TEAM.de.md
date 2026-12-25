@@ -197,6 +197,13 @@ Die Deploy-Gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `c
 
 `deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt.
 
+**Die Datei festhalten.** `deploys team pin owner/repo` liest die `deploy-center.json` dieses Repos aus einem Commit (dem
+gerade neuesten auf dem Default-Branch oder dem Hash, den du angibst) statt vom Kopf des Branches. Ein späterer Push ändert
+dann an diesem Mac keine Regel, bis du `team pin` erneut aufrufst; `team pin owner/repo --remove` geht zurück zum Branch.
+Auch strengere Regeln aus neueren Commits zählen so lange nicht. `team list` und `team refresh` zeigen den Pin. Er ist eine
+Einstellung dieses Macs (`team-pins` im Config-Ordner); die iPhone-App liest den Default-Branch. Ein festgehaltener Commit,
+der nicht lesbar ist (umgeschriebene Historie), ist ein Fehler und nie „keine Datei“.
+
 `deploys team invite` druckt die drei Zeilen für eine neue Person im Team (die CLI installieren, `deploys team add` für jedes gemeinsame Repo, `deploys team doctor`). Es installiert nichts und nennt niemanden.
 
 ### Reihenfolge beim Zusammenführen

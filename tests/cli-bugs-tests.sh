@@ -130,6 +130,16 @@ expect "completion: a kept copy is used" "$(bash deploys completion zsh)" "#chan
 sleep 1; touch lib/x-star.sh   # a newer lib file: made again
 expect "completion: a newer lib file makes it again" "$([ "$(bash deploys completion zsh)" = "$a" ] && echo same)" same
 
+# Values for `rollback --to`, `logs --id`, `watch` and `verify --path`, from local files; the names refresh.
+cj="$DEPLOYS_JOURNAL"; export DEPLOYS_JOURNAL="$tmp/comp.jsonl"
+printf '%s\n' '{"name":"web","detail":"Started from the terminal (dpl_one)"}' '{"name":"web","deployId":"dpl_two"}' '{"name":"api","detail":"(dpl_other)"}' '{"name":"web","detail":"Started from the terminal (no id)"}' 'broken' > "$DEPLOYS_JOURNAL"
+expect "completion values: this project's deploy ids, newest first" "$(bash deploys completion values ids vercel:web | tr '\n' ' ')" "dpl_two dpl_one "
+expect "completion values: health paths" "$(bash deploys completion values paths web | tr '\n' ' ')" "/health / "
+export DEPLOYS_JOURNAL="$cj"
+has "completion bash: values after --to" "$(bash deploys completion bash)" "completion values ids"
+has "completion zsh: stale names are read again in the background" "$(bash deploys completion zsh)" "command deploys list --json"
+has "completion fish: the same" "$(bash deploys completion fish)" "__deploys_fresh"
+
 # http_call: a redirect never goes down to plain http
 expect "http_call: redirects only to https" "$(grep -c -e '--proto-redir "=https"' lib/http.sh)" 1
 

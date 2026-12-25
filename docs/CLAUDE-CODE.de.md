@@ -41,7 +41,7 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
   env var, secret, quota or outage, change nothing and tell me what to set. Never paste secrets.
 - Why auto-deploy is off: every push would start a paid build; I deploy the batch once instead.
 - Numbers look odd (a project counted as changed or not): run `deploys explain <project>`.
-- When I say deploy: `deploys deploy <project> --wait` (any platform; it checks deploy windows,
+- When I say deploy: `deploys deploy <project> --wait --yes` (any platform; it checks deploy windows,
   CI and team approvals, and follows the build until live or failed). One project, then report.
 ```
 

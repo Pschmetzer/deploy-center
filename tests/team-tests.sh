@@ -221,7 +221,7 @@ hasnt "deploy-changed without --yes only shows, and is not refused" "$out" "Obse
 out="$(DEPLOYS_READONLY=0 "${D[@]}" readonly 2>&1)"
 expect "DEPLOYS_READONLY=0 is off" "$out" "off"
 "${D[@]}" readonly on >/dev/null
-out="$("${D[@]}" vercel deploy web 2>&1)"; rc=$?
+out="$("${D[@]}" vercel deploy web --yes 2>&1)"; rc=$?
 expect "the readonly file refuses too" "$rc:$(echo "$out" | grep -c 'deploys readonly off')" "1:1"
 expect "doctor says readonly" "$("${D[@]}" doctor | jq .readonly)" "true"
 out="$("${D[@]}" ignore old-site --undo 2>&1)"; rc=$?
@@ -235,7 +235,7 @@ expect "readonly off: written to the team journal" "$(jq -r 'select(.kind == "ru
 fresh; rm -f "$DEPLOYS_CONFIG/team-cache/me"
 cfg="$(GH_USER=dev-watcher "${D[@]}" config --json)"
 expect "a login in observers is an observer" "$(q '.readonly | "\(.value) \(.from)"')" "true observers in acme/shop:deploy-center.json"
-out="$(GH_USER=dev-watcher "${D[@]}" vercel deploy web 2>&1)"; rc=$?
+out="$(GH_USER=dev-watcher "${D[@]}" vercel deploy web --yes 2>&1)"; rc=$?
 expect "an observer by list cannot deploy" "$rc:$(echo "$out" | grep -c 'Observer mode (observers in acme/shop')" "1:1"
 fresh
 
@@ -368,7 +368,7 @@ fresh
 
 # Then through `deploys deploy`, with a Vercel stand-in that logs what it was asked to build.
 : > "$CALLS"
-out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "no approval: refused" "$rc" "1"
 has "it says what is missing" "$out" "needs 1 approval(s) from someone other than you (dev-one) before bbbb222 goes live."
 has "it names the PR a review would count on" "$out" "approving review on PR #13"
@@ -379,7 +379,7 @@ expect "refused: nothing was sent to Vercel" "$(grep -c 'vercel POST' "$CALLS")"
 expect "refused: journaled as skipped, with what it needs and the PR (for the chat)" "$(tail -n 1 "$DEPLOYS_CONFIG/journal.jsonl" | jq -r '"\(.result) \(.name) \(.detail)"')" "skipped web Waiting for approval: 0 of 1 for bbbb222bbbb222bbbb222bbbb222bbbb222bbbb (https://github.com/acme/shop/pull/13)"
 
 fresh; : > "$CALLS"
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "approved: started" "$rc:$(echo "$out" | grep -c 'Vercel: web started')" "0:1"
 has "approved: it says by whom" "$out" "approved by dev-two (review on PR #12)"
 expect "the approved commit is the one deployed (pinned)" "$(grep 'vercel POST' "$CALLS")" "vercel POST sha=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa ref=main target=production"
@@ -431,7 +431,7 @@ jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + 
 rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
 expect "approvalsByDay: tuesday asks for 2, one approval is not enough" "$(jq -c '[.ready, .need, (.have | length)]' <<< "$j")" '[false,2,1]'
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "approvalsByDay: the gate holds the deploy and says why" "$rc:$(echo "$out" | grep -c 'approvalsByDay.tue (overrides.json)')" "1:1"
 expect "approvalsByDay: the time zone of a user file does not count, the days do" "$("${D[@]}" config --json | jq -c '.projects.web.approvalsByDay.value')" '{"tue":2,"wed":3}'
 j="$(DEPLOYS_NOW="thu 10:00 2026-11-12" GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
@@ -485,22 +485,22 @@ jq -c '. + {freeze:[{from:"2026-11-09", to:"2026-11-11", reason:"Release week"}]
 fresh; : > "$CALLS"
 cfg="$("${D[@]}" config --json)"
 expect "freeze: from overrides.json, with its source" "$(q '.projects.web.freeze.value | map("\(.reason) \(.source)") | join("|")')" "Release week overrides.json"
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "freeze: an approved deploy is refused inside it" "$rc:$(echo "$out" | grep -c 'No deploys of web now: the shared deploy freeze "Release week" (until 2026-11-11')" "1:1"
 expect "freeze: nothing was sent to Vercel" "$(grep -c 'vercel POST' "$CALLS")" "0"
 jq -c '. + {freeze:[{from:"2026-11-11", to:"2026-11-12", reason:"Later"}]}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
 fresh; : > "$CALLS"
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "freeze: outside it the deploy starts" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
 jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-10 09:00", to:"2026-11-10 11:00"}})})}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
 fresh; : > "$CALLS"
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "freeze: one project, by the hour (10:00 inside 09:00-11:00)" "$rc:$(echo "$out" | grep -c 'shared deploy freeze (until 2026-11-10 11:00')" "1:1"
 jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-10 08:00", to:"2026-11-10 10:00"}})})}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
 fresh; : > "$CALLS"
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "freeze: its last minute is included (10:00 with to 10:00)" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release fix" 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes --force "release fix" 2>&1)"; rc=$?
 expect "freeze: --force with a reason goes through" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
 cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
 # Approvals that expire: approvalsValidHours. The review of aaaa111 was given 2026-11-01 10:00, the clock says 2026-11-10 10:00.
@@ -508,23 +508,23 @@ expect "an approved deploy journals when each approval was given" "$(tail -n 1 "
 cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.keep"
 jq -c '. + {approvalsValidHours:24}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
 fresh; : > "$CALLS"
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "expiry: an approval older than approvalsValidHours does not count" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
 has "expiry: it says which expired and how old" "$out" "Expired (approvals count for 24 h): dev-two (review on PR #12, 216 h ago). Ask again."
 expect "expiry: an approval without a time does not count as just given" \
   "$( (DEPLOYS_LIB=1 . ./deploys; team_now() { echo 1000000; }; team_expire '{"projects":{"web":{"approvalsValidHours":{"value":"24","from":"t"}}}}' web '{"have":[{"by":"a"}]}' ) | jq -c '[(.have | length), (.expired | length)]')" "[0,1]"
 jq -c '. + {approvalsValidHours:300}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
 fresh; : > "$CALLS"
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "expiry: within the hours it counts" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
 expect "expiry: the journal says for how long approvals count" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.validHours, (.expired | length)]')" "[300,0]"
 jq -c '. + {approvalsValidHours:24}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
 fresh; : > "$CALLS"
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release needs it" 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes --force "release needs it" 2>&1)"; rc=$?
 expect "expiry: --force journals the expired approvals" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.kind, .expired[0].user, .expired[0].ageHours]')" '0:["forced","dev-two",216]'
 jq -c '. + {approvalsValidHours:0}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
 fresh
-out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "expiry: 0 hours is refused as a broken file" "$rc:$(echo "$out" | grep -c 'it must be a whole number of hours')" "1:1"
 cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
 # The merge itself: a shared limit can be shortened on this Mac, not lengthened.
@@ -546,17 +546,17 @@ expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/
   setg '{"dev":["dev-two","dev-three"],"ops":["ops-one"]}' 2
   j="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web --json 2>/dev/null)"
   expect "groups: four approvals from one group are not ready" "$(jq -c '[.ready, (.have | length), .groups.missing]' <<< "$j")" '[false,4,["ops"]]'
-  : > "$CALLS"; out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web 2>&1)"; rc=$?
+  : > "$CALLS"; out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web --yes 2>&1)"; rc=$?
   expect "groups: the deploy is refused, nothing started" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
   has "groups: it names the groups found and still open" "$out" "Groups (approvalsFromGroups): approvals from 2 different groups of approverGroups count; found 1 (dev). Still open: ops."
   has "groups: the verdict says groups" "$out" "Error: web needs approvals from 2 different groups (approvalsFromGroups)"
-  : > "$CALLS"; out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web --force "ops is away" 2>&1)"; rc=$?
+  : > "$CALLS"; out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web --yes --force "ops is away" 2>&1)"; rc=$?
   expect "groups: --force goes past it and journals the groups" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.kind, .groups]')" '0:["forced",["dev"]]'
   setg '{"dev":["dev-two"]}' 2
-  out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web 2>&1)"; rc=$?
+  out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web --yes 2>&1)"; rc=$?
   expect "groups: more groups asked for than named shuts it" "$rc:$(echo "$out" | grep -c 'names 1 group(s): it can never be met')" "1:1"
   setg '{"dev":["dev-two"],"ops":["Dev-Two"]}' 2
-  out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web 2>&1)"; rc=$?
+  out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web --yes 2>&1)"; rc=$?
   expect "groups: one person in two groups shuts it (they would cover both alone)" "$rc:$(echo "$out" | grep -c 'one person in more than one group: dev-two (dev, ops)')" "1:1"
   # overrides.json can raise approvalsFromGroups, never lower it or bring its own groups.
   setg '{"dev":["dev-two"],"ops":["dev-five"]}' 1
@@ -573,27 +573,27 @@ expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/
 ); fails=$?
 
 fresh
-out="$(GH_HEAD=cccc333cccc333cccc333cccc333cccc333cccc "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=cccc333cccc333cccc333cccc333cccc333cccc "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "approved by a label its person added: started" "$rc" "0"
 fresh
-out="$(GH_HEAD=dddd444dddd444dddd444dddd444dddd444dddd "${D[@]}" deploy web 2>&1)"; rc=$?
+out="$(GH_HEAD=dddd444dddd444dddd444dddd444dddd444dddd "${D[@]}" deploy web --yes 2>&1)"; rc=$?
 expect "approved on an issue: started" "$rc" "0"
 
 fresh; : > "$CALLS"
-out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --force 2>&1)"; rc=$?
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --yes --force 2>&1)"; rc=$?
 expect "--force without a reason is refused" "$rc:$(echo "$out" | grep -c 'needs a reason')" "2:1"
-out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --force "  " 2>&1)"; rc=$?
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --yes --force "  " 2>&1)"; rc=$?
 expect "--force with a blank reason is refused" "$rc" "2"
-out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --force "hotfix for the outage" 2>&1)"; rc=$?
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --yes --force "hotfix for the outage" 2>&1)"; rc=$?
 expect "--force with a reason: started" "$rc:$(grep -c 'vercel POST sha=bbbb222' "$CALLS")" "0:1"
 expect "--force is journaled with its reason" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.reason) \(.need) \(.approvals | length)"')" "forced hotfix for the outage 1 0"
 has "team journal lists it" "$("${D[@]}" team journal --json | jq -r '.[-1].reason')" "hotfix"
 
 fresh; : > "$CALLS"
-out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --preview 2>&1)"; rc=$?
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --yes --preview 2>&1)"; rc=$?
 expect "a preview needs no approval" "$rc:$(grep -c 'target=preview' "$CALLS")" "0:1"
 fresh; : > "$CALLS"
-out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy docs 2>&1)"; rc=$?
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy docs --yes 2>&1)"; rc=$?
 expect "a project with approvals 0 deploys as before (no pin)" "$rc:$(grep -c 'vercel POST sha=none' "$CALLS")" "0:1"
 fresh
 out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" vercel deploy-json web 2>&1)"; rc=$?
@@ -604,7 +604,7 @@ printf '#!/bin/bash\ncat >/dev/null\necho "curl hook" >> "$CALLS"\n' > "$tmp/bin
 echo '[{"name":"site","method":"POST","headers":{},"repo":"acme/shop","ref":"main"}]' > "$DEPLOYS_CONFIG/hooks.json"
 "${D[@]}" providers enable hook >/dev/null
 for how in "deploy hook:site" "hook deploy site" "hook deploy-json site"; do
-  read -ra words <<< "$how"
+  read -ra words <<< "$how"; [[ "$how" == *json* ]] || words+=(--yes)
   fresh; : > "$CALLS"
   out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb DEPLOYS_HOOK_STORE=file "${D[@]}" "${words[@]}" 2>&1)"; rc=$?
   expect "approvals hold for another host: $how" "$([ "$rc" != 0 ] && echo refused):$(echo "$out" | grep -c 'needs 1 approval'):$(grep -c 'curl hook' "$CALLS")" "refused:1:0"
@@ -614,14 +614,14 @@ done
 # A copy of the script without lib/team.sh: observer mode still holds.
 # providers/ comes along (without it deploys stops at once); lib/ does not.
 mkdir -p "$tmp/alone"; cp deploys "$tmp/alone/deploys"; cp -R providers "$tmp/alone/providers"
-out="$(DEPLOYS_READONLY=1 bash "$tmp/alone/deploys" vercel deploy web 2>&1)"; rc=$?
+out="$(DEPLOYS_READONLY=1 bash "$tmp/alone/deploys" vercel deploy web --yes 2>&1)"; rc=$?
 expect "without lib/team.sh observer mode still refuses" "$rc:$(echo "$out" | grep -c 'Observer mode')" "1:1"
 # 524: this Mac uses a team file (team-repos, overrides.json or a cached shared file), and lib/ is
 # gone: a deploy stops instead of skipping the two-person rule; reading still works.
 # No real keychain or network: security finds nothing, curl answers nothing, no Render key.
 mkdir -p "$tmp/b524"; printf '#!/bin/bash\ncat >/dev/null; exit 44\n' > "$tmp/b524/security"; printf '#!/bin/bash\nexit 7\n' > "$tmp/b524/curl"
 chmod +x "$tmp/b524"/*; OLDPATH="$PATH"; export PATH="$tmp/b524:$PATH"; unset RENDER_API_KEY
-out="$(bash "$tmp/alone/deploys" vercel deploy web 2>&1)"; rc=$?
+out="$(bash "$tmp/alone/deploys" vercel deploy web --yes 2>&1)"; rc=$?
 expect "524: without lib/team.sh and a team file, a deploy is refused" "$rc:$(echo "$out" | grep -c 'lib/team.sh is missing')" "1:1"
 out="$(DEPLOYS_TEAM_LIB=/nonexistent bash ./deploys deploy-changed --yes 2>&1)"; rc=$?
 expect "524: deploy-changed --yes too" "$rc:$(echo "$out" | grep -c 'is missing, so its approvals')" "1:1"
@@ -646,7 +646,7 @@ else echo "skip schema check (no python3 jsonschema)"; fi
 for bad in '"two"' '"2x"' '1.5'; do
   fresh; : > "$CALLS"
   echo "{\"projects\":{\"web\":{\"approvals\":$bad}}}" > "$DEPLOYS_CONFIG/overrides.json"
-  out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --force "why" 2>&1)"; rc=$?
+  out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" deploy web --yes --force "why" 2>&1)"; rc=$?
   expect "approvals $bad: refused, nothing sent" "$rc:$(echo "$out" | grep -c 'must be a whole number'):$(grep -c 'vercel POST' "$CALLS")" "1:1:0"
 done
 echo '{"projects":{"web":{"health":"/up","approvals":0},"playground":{"ignored":false}}}' > "$DEPLOYS_CONFIG/overrides.json"
@@ -805,6 +805,56 @@ GH2
   export DEPLOYS_CONFIG="$tmp/bare"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/bare > "$DEPLOYS_CONFIG/team-repos"
   : > "$CALLS"; o="$("${D[@]}" team refresh 2>&1)"
   expect "no file: two requests, and remembered as none" "$o:$(grep -c 'gh api' "$CALLS")" "acme/bare: no file:2"
+  exit "$fails"
+); fails=$?
+
+# --- deploys team pin: the file is read from one commit ---
+(
+  mkdir -p "$tmp/bin-pin"; export PATH="$tmp/bin-pin:$PATH" PINNED=1111111111111111111111111111111111111111
+  cat > "$tmp/bin-pin/gh" <<'GH3'
+#!/bin/bash
+echo "gh $*" >> "$CALLS"
+path=""; jqx=""; shift
+while [ $# -gt 0 ]; do case "$1" in --jq) jqx="$2"; shift ;; -H|--cache) shift ;; -*) ;; *) path="$1" ;; esac; shift; done
+answer() { if [ -n "$jqx" ]; then jq -r "$jqx"; else cat; fi; }
+file() { jq -n --arg c "$1" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0; }
+case "$path" in
+  repos/acme/pinned) echo '{}' | answer ;;
+  repos/acme/pinned/commits/HEAD|repos/acme/pinned/commits/1111111) echo "{\"sha\":\"$PINNED\"}" | answer ;;
+  "repos/acme/pinned/contents/deploy-center.json?ref=$PINNED") [ -z "${GONE:-}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; file '{"approvals":2}' ;;
+  repos/acme/pinned/contents/deploy-center.json) file '{"approvals":0}' ;;
+  repos/acme/pinned/commits/*) [ -z "${GONE:-}" ] && [[ "$path" == */$PINNED ]] && echo '{}' && exit 0; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+esac
+GH3
+  chmod +x "$tmp/bin-pin/gh"
+  export DEPLOYS_CONFIG="$tmp/pin"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/pinned > "$DEPLOYS_CONFIG/team-repos"
+  seen() { jq -r '[.config.approvals, .pinned // "-"] | map(tostring) | join(" ")' "$DEPLOYS_CONFIG"/team-cache/acme*.json; }
+  "${D[@]}" team refresh >/dev/null 2>&1
+  expect "no pin: the file of the default branch" "$(seen)" "0 -"
+  out="$("${D[@]}" team pin acme/pinned 2>&1)"; rc=$?
+  expect "pin: the head of the default branch, as a full hash" "$rc:$(cat "$DEPLOYS_CONFIG/team-pins")" "0:acme/pinned $PINNED"
+  out="$("${D[@]}" team refresh 2>&1)"
+  has "pin: refresh names the commit" "$out" "acme/pinned: deploy-center.json (pinned to 111111111111)"
+  expect "pin: the file of that commit counts" "$(seen)" "2 $PINNED"
+  has "pin: list names it" "$("${D[@]}" team list)" "acme/pinned (pinned to 111111111111)"
+  GONE=1 "${D[@]}" team refresh >/dev/null 2>&1
+  expect "pin: a commit that cannot be read keeps the good copy, never 'no file'" "$(seen)" "2 $PINNED"
+  rm -f "$DEPLOYS_CONFIG"/team-cache/acme*
+  out="$(GONE=1 "${D[@]}" team refresh 2>&1)"
+  has "pin: without a good copy the error says what to do" "$out" "the pinned commit 111111111111 cannot be read"
+  out="$("${D[@]}" team pin acme/pinned main 2>&1)"; rc=$?
+  expect "pin: a branch name is refused" "$rc:$(cat "$DEPLOYS_CONFIG/team-pins")" "1:acme/pinned $PINNED"
+  "${D[@]}" team pin acme/pinned --remove >/dev/null 2>&1; "${D[@]}" team refresh >/dev/null 2>&1
+  expect "pin --remove: the default branch again" "$(seen):$(cat "$DEPLOYS_CONFIG/team-pins")" "0 -:"
+  # A copy read at another pin is not fresh, however young (a refresh that was on its way when the pin moved).
+  printf 'acme/pinned %s\n' "$PINNED" > "$DEPLOYS_CONFIG/team-pins"
+  "${D[@]}" config --json >/dev/null 2>&1
+  expect "pin: a young copy of another pin is read again" "$(seen)" "2 $PINNED"
+  echo "acme/pinned 1111111" > "$DEPLOYS_CONFIG/team-pins"
+  out="$("${D[@]}" team refresh 2>&1)"
+  has "pin: a damaged line is an error, not the default branch" "$out" "team-pins is unreadable or damaged"
+  expect "pin: the good copy stays" "$(seen)" "2 $PINNED"
   exit "$fails"
 ); fails=$?
 

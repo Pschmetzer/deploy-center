@@ -307,7 +307,7 @@ GITLAB_JQ='def gldate: (. // null) | if . == null then null else sub("\\.[0-9]+"
     or ((.author_email // "") | test("\\[bot\\]|dependabot|renovate|noreply.*bot|bot@"; "i")));
   def glmr: (.message // "" | (capture("See merge request [^!\\s]*!(?<n>[0-9]+)") // capture("\\(!(?<n>[0-9]+)\\)")) | .n | tonumber) // null;
   # A comparison with the .files GitHub gives ({filename, additions, deletions}), for RISK_DEF.
-  def glfiles: .files = [(.diffs // [])[] | {filename:(.new_path // .old_path),
+  def glfiles: .files = [(.diffs // [])[] | {filename:(.new_path // .old_path), previous_filename:(if .new_path and .old_path != .new_path then .old_path else null end),
       additions:((.diff // "") | split("\n") | map(select(startswith("+"))) | length),
       deletions:((.diff // "") | split("\n") | map(select(startswith("-"))) | length)}];
   # For both hosts. The commit that put the oldest waiting change on the branch ("waiting since" comes from it): the
@@ -548,4 +548,15 @@ project_repo_url() {
   r="$(DEPLOYS_ONLY="$3" DEPLOYS_ONLY_ID="$2" "$SELF" "$1" json | jq -r --arg p "$3" --arg id "$2" '[.[] | select(.id == $id or .name == $p)][0].repo // empty')"
   [ -n "$r" ] || die "$3 has no known repo"
   case "$(githost_of "$r")" in github) echo "https://${GITHUB_WEB_HOST:-github.com}/$r" ;; *) echo "https://$r" ;; esac
+}
+
+# ref_behind_note <owner/repo> <sha> <what was typed>: a line when that commit lacks commits of the default branch (a stale
+# branch puts old code live). Says nothing when GitHub gives no answer; it never stops a deploy.
+ref_behind_note() {
+  local main n
+  main="$(gh api "repos/$1" --jq .default_branch 2>/dev/null)" || return 0
+  [[ "$main" =~ ^[A-Za-z0-9._/-]+$ ]] && [ "$main" != "$3" ] || return 0
+  n="$(gh api "repos/$1/compare/$(ref_enc "$main")...$2" --jq .behind_by 2>/dev/null)" || return 0
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] || return 0
+  echo "Note: $3 is $n commit(s) behind $main; they are not in what goes live."
 }
