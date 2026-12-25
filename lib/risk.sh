@@ -76,7 +76,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
 # The deploy commands go into the program as a jq string (backslashes and quotes escaped), once at load.
 _risk_re="$(printf '%s' "$WORKFLOW_DEPLOY_RE" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 RISK_DEF="${RISK_DEF%%__DEPLOY_RE__*}${_risk_re}${RISK_DEF#*__DEPLOY_RE__}"; unset _risk_re
-# shellcheck disable=SC2090
+# shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export RISK_DEF
 
 # hooks.d: executable files named pre-deploy*, post-deploy* or on-failure* in $CONFIG_DIR/hooks.d, run around a start with
@@ -160,6 +160,76 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freez
     fi
   done
   return 0
+}
+
+# `deploys deploy … --on-success '<cmd>' --on-failure '<cmd>'`: your own commands for this one call, next to hooks.d. The
+# deploy runs as usual in a second deploys (so every way it ends is covered), then one of the two: success is exit 0
+# (with --wait: live; without: the start was taken), failure any other status but a wrong call (2) and Ctrl-C. They run
+# with bash, their output on stderr; the status stays the deploy's. --dry-run runs neither.
+on_result_run() {  # on_result_run <the arguments as they were typed>
+  local ok="" bad="" rest=() words=() dry="" rc=0 cmd
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --on-success|--on-failure)
+        [ -n "${2:-}" ] || die_usage "$1 takes a command, like $1 'say done'"
+        if [ "$1" = --on-success ]; then ok="$2"; else bad="$2"; fi; shift ;;
+      --) rest+=("$@"); break ;;
+      --dry-run|-n|--help|-h) dry=1; rest+=("$1") ;;
+      -*) rest+=("$1") ;;
+      *) rest+=("$1"); words+=("$1") ;;
+    esac
+    shift
+  done
+  [ "${words[0]:-}" = deploy ] || [ "${words[1]:-}" = deploy ] || die_usage "--on-success and --on-failure go with deploy"
+  "$SELF" ${rest[@]+"${rest[@]}"} || rc=$?
+  case "$rc" in 0) cmd="$ok" ;; 2|130|143) cmd="" ;; *) cmd="$bad" ;; esac
+  if [ -n "$cmd" ] && [ -z "$dry" ]; then
+    local name="${words[1]:-}"; [ "${words[0]}" = deploy ] || name="${words[2]:-}"
+    local which=success hrc=0; [ "$rc" = 0 ] || which=failure
+    DEPLOYS_PROJECT="$name" DEPLOYS_EXIT="$rc" bash -c "$cmd" >&2 || hrc=$?
+    [ "$hrc" = 0 ] || echo "The --on-$which command exited $hrc" >&2
+  fi
+  return "$rc"
+}
+
+# The cap on builds running at once, over all platforms (deploy-changed): --max-concurrent, else DEPLOYS_MAX_CONCURRENT,
+# else the number in <config>/max-concurrent (the scheduled job reads that too). It counts the builds this run started:
+# before the next start it asks each one's platform, and waits while that many are still queued or building. After
+# DEPLOYS_MAX_CONCURRENT_WAIT seconds (1800) without a free place the project is skipped, and so is every later one that
+# finds no free place. A platform that cannot be asked keeps its build counted: the cap is never guessed away.
+CAP_N=0; CAP_RUNNING=""; CAP_GAVE_UP=""
+cap_init() {  # cap_init <value of --max-concurrent or "">
+  local v="${1:-${DEPLOYS_MAX_CONCURRENT:-}}"
+  [ -n "$v" ] || [ ! -f "$CONFIG_DIR/max-concurrent" ] || IFS=$' \t\r' read -r v < "$CONFIG_DIR/max-concurrent" || true
+  case "$v" in ''|0) CAP_N=0 ;; *[!0-9]*|??????*) die_usage "The cap on builds at once (--max-concurrent, DEPLOYS_MAX_CONCURRENT or $CONFIG_DIR/max-concurrent) is a number, 0 for none; got \"$v\"" ;; *) CAP_N=$((10#$v)) ;; esac
+}
+cap_refresh() {  # drop the builds that are over
+  local p id d phase left=""
+  while IFS=$'\t' read -r p id d; do
+    [ -n "$p" ] || continue
+    phase="$( ("${p}_status" "$id" "$d") </dev/null 2>/dev/null | head -n 1 | cut -f2)" || phase=""
+    case "$phase" in ready|failed|canceled) ;; *) left="$left$p"$'\t'"$id"$'\t'"$d"$'\n' ;; esac
+  done <<< "$CAP_RUNNING"
+  CAP_RUNNING="$left"
+}
+cap_count() { local n=0 l; while IFS= read -r l; do [ -z "$l" ] || n=$((n + 1)); done <<< "$CAP_RUNNING"; echo "$n"; }
+cap_wait() {  # cap_wait <project>: 0 when one more may start, 1 when no place came free in time
+  [ "$CAP_N" -gt 0 ] || return 0
+  local waited=0 every="${DEPLOYS_WATCH_EVERY:-10}" max="${DEPLOYS_MAX_CONCURRENT_WAIT:-1800}" said=""
+  case "$every" in ''|0|*[!0-9]*) every=10 ;; esac; case "$max" in ''|*[!0-9]*) max=1800 ;; esac
+  while :; do
+    [ "$(cap_count)" -ge "$CAP_N" ] || return 0
+    cap_refresh
+    [ "$(cap_count)" -ge "$CAP_N" ] || return 0
+    [ -z "$CAP_GAVE_UP" ] && [ "$waited" -lt "$max" ] || { CAP_GAVE_UP=1; return 1; }
+    [ -n "$said" ] || [ "${json:-0}" = 1 ] || echo "$1 waits: $CAP_N build(s) running, the most that may run at once." >&2
+    said=1; sleep "$every"; waited=$((waited + every))
+  done
+}
+cap_add() {  # cap_add <platform> <project id> <start JSON>: a started build takes a place
+  [ "$CAP_N" -gt 0 ] || return 0
+  local d; d="$(printf '%s' "$3" | jq -r '.id // empty' 2>/dev/null)" || d=""
+  [ -z "$d" ] || CAP_RUNNING="$CAP_RUNNING$1"$'\t'"$2"$'\t'"$d"$'\n'
 }
 
 # Monorepos: a project that builds from a folder of its repo (rootDir: Vercel's root directory, Render's rootDir,

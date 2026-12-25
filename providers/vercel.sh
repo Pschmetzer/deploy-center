@@ -11,10 +11,10 @@ vercel_meta() {
   printf '%s\n' '{"id":"vercel","label":"Vercel","noun":"project","defaultOn":true,"keyEnv":["VERCEL_TOKEN"],"keychain":null,"auth":"token (VERCEL_TOKEN or keychain), else vercel CLI login","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"runtimeLogs":true}'
 }
 
-# Set up here: the CLI is installed, or projects are remembered. Under launchd's PATH the vercel
+# Set up here: the CLI is installed, a token can stand in for it, or projects are remembered. Under launchd's PATH the vercel
 # CLI is often not found, and that must be an error, not a silent "no Vercel projects".
 vercel_ready() {
-  type -P vercel >/dev/null 2>&1 || [ "$(jq 'length' "$REPOS" 2>/dev/null || echo 0)" != 0 ]
+  type -P vercel >/dev/null 2>&1 || vercel_use_rest || [ "$(jq 'length' "$REPOS" 2>/dev/null || echo 0)" != 0 ]
 }
 
 # The team the commands act on. Detected once and remembered; a personal account has none.
@@ -40,7 +40,10 @@ vercel_team() {
   ef="$(mktemp)"
   if ! teams="$(vercel_api_raw /v2/teams 2>"$ef")"; then
     e="$(grep -v '^[[:space:]]*$' "$ef" | tail -n 1 | cut -c1-200)"; rm -f "$ef"
-    case "$e" in ""|*[Ll]ogin*|*"logged in"*|*[Cc]redentials*|*[Tt]oken*|*401*|*403*) die "The vercel CLI is not logged in. Run: vercel login" ;; esac
+    case "$e" in ""|*[Ll]ogin*|*"logged in"*|*[Cc]redentials*|*[Tt]oken*|*401*|*403*)
+      ! vercel_use_rest || die "Vercel did not accept the token ($e). Save a new one: pbpaste | deploys vercel set-key"
+      die "The vercel CLI is not logged in. Run: vercel login" ;;
+    esac
     die "Could not ask Vercel for your teams ($e)"
   fi
   rm -f "$ef"
@@ -98,7 +101,7 @@ vercel_cli() {
 }
 
 # Costs run cost_day under xargs (a child bash): it needs these there too.
-declare -F par_fn >/dev/null && par_fn vercel_cli vercel_token_load
+declare -F par_fn >/dev/null && par_fn vercel_cli vercel_token_load vercel_token vercel_use_rest vercel_rest
 
 vercel_run() {
   # An explicit VERCEL_TOKEN wins, and then the keychain is not asked at all.
@@ -131,35 +134,9 @@ vercel_reason() {  # <rc> <stderr file>
   printf '%s' "${r:-failed (exit $1)}"
 }
 
-# vercel_rest <path> [--method M] [--input file] [--dangerously-skip-permissions]: the same call as
-# `vercel api`, straight to api.vercel.com with the token: no Node start per call, no CLI login state.
-# Opt-in (DEPLOYS_VERCEL_REST=1) and only with a token and curl. The token goes to curl on stdin as a
-# config line, never as an argument (ps would show it). Prints the body; a non-2xx answer fails with
-# the API's own error message on stderr.
-vercel_rest() {
-  local path="$1" m=GET inp="" t out code rc=0; shift
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --method) m="$(echo "${2:-GET}" | tr '[:lower:]' '[:upper:]')"; shift ;;
-      --input) inp="${2:-}"; shift ;;
-    esac
-    shift
-  done
-  t="$(vercel_token)"; [ -n "$t" ] || { echo "vercel: no token for the REST API" >&2; return 1; }
-  out="$(mktemp)"
-  code="$(printf 'header = "Authorization: Bearer %s"\n' "$t" \
-    | curl -sS -K - --max-time "$VERCEL_TIMEOUT" -X "$m" ${inp:+--data-binary "@$inp" -H "Content-Type: application/json"} \
-        -o "$out" -w '%{http_code}' "https://api.vercel.com$path" 2>"$out.err")" || rc=$?
-  if [ "$rc" = 0 ] && [ "${code:0:1}" = 2 ]; then cat "$out"; rm -f "$out" "$out.err"; return 0; fi
-  local r; r="$(jq -r '.error.message // empty' "$out" 2>/dev/null | head -n 1 | cut -c1-300)"
-  [ -n "$r" ] || r="$(head -n 1 "$out.err" 2>/dev/null | cut -c1-300)"
-  echo "vercel: ${r:-curl exit $rc} (HTTP ${code:-000})" >&2
-  rm -f "$out" "$out.err"; return 1
-}
-
 # A write (POST) over REST when that is chosen, else over the CLI; without the retry of vercel_api_raw.
 vercel_api_write() {
-  if [ "${DEPLOYS_VERCEL_REST:-}" = 1 ] && command -v curl >/dev/null 2>&1 && [ -n "$(vercel_token)" ]; then vercel_rest "$@"
+  if vercel_use_rest; then vercel_rest "$@"
   else vercel_run api "$@"; fi
 }
 
@@ -172,7 +149,7 @@ vercel_api_raw() {
   e="$(mktemp)"
   for try in 1 2 3; do
     rc=0
-    if [ "${DEPLOYS_VERCEL_REST:-}" = 1 ] && command -v curl >/dev/null 2>&1 && [ -n "$(vercel_token)" ]; then
+    if vercel_use_rest; then
       vercel_rest "$path" "$@" 2>"$e" || rc=$?
     else
       vercel_run api "$path" "$@" 2>"$e" || rc=$?
@@ -717,7 +694,8 @@ vercel_set_key() {
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys vercel set-key"
   key_shape_ok "$key" || die "That does not look like a Vercel token"
-  ( VERCEL_TOKEN="$key" vercel_run whoami </dev/null >/dev/null 2>&1 ) || die "Vercel did not accept that token; nothing was saved"
+  ( VERCEL_TOKEN="$key"
+    if vercel_use_rest; then vercel_rest /v2/user >/dev/null 2>&1; else vercel_run whoami </dev/null >/dev/null 2>&1; fi ) || die "Vercel did not accept that token; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$VERCEL_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   # The remembered team belongs to the old token's account: it is looked up again on the next call.
@@ -739,6 +717,9 @@ vercel_doctor() {
     wait
     [ ! -s "$af" ] || vapi=true
     rm -f "$af"
+  elif vercel_use_rest; then
+    # No CLI, a token: the API itself is asked. vercelCli stays false, a few commands need it.
+    if e="$(vercel_rest /v2/user 2>&1 >/dev/null)"; then vapi=true; vlogin=true; else why=",\"vercelError\":\"$(printf '%s' "$e" | tail -n 1 | tr -d '"\\\001-\037' | cut -c1-200)\""; fi
   fi
   printf '{"vercelCli":%s,"vercelApi":%s,"vercelLoggedIn":%s%s}\n' "$cli" "$vapi" "$vlogin" "$why"
 }
@@ -746,7 +727,8 @@ vercel_doctor() {
 # Lines for `deploys where`.
 vercel_where() {
   local vu ef e; ef="$(mktemp)"
-  vu="$(vercel_run whoami </dev/null 2>"$ef" | tail -n 1 || true)"
+  if vercel_use_rest; then vu="$(vercel_rest /v2/user 2>"$ef" | jq -r '.user.username // .username // empty' || true)"
+  else vu="$(vercel_run whoami </dev/null 2>"$ef" | tail -n 1 || true)"; fi
   if [ -z "$vu" ]; then
     # Offline is not logged out: only a login problem must send people to `vercel login`.
     e="$(sed '/^Vercel CLI /d;/^[[:space:]]*$/d' "$ef" | tail -n 1 | cut -c1-120)"

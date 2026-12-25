@@ -99,6 +99,8 @@ struct ContentView: View {
     @State var budgetText = ""
     @State private var showMessages = false
     @State private var showJournal = false
+    /// The kind the history opens on (the card after a break); nil: all.
+    @State private var journalKind: JournalEntry.Kind?
     @State private var showFirstStart = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(FirstStart.key) private var firstStartDone = false
@@ -460,6 +462,7 @@ struct ContentView: View {
             header.toolbar { if compactHeader { ToolbarItem(placement: .principal) { tabPicker } } }
             operatorSuggestions
             Divider()
+            SinceCardView(waiting: store.waiting.projects, history: { journalKind = $0; showJournal = true }, showWaiting: { showAllNow = true; onlyChangedNow = true })
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
             ControlRoom(store: store, changedProjects: store.waiting.projects, openLog: { if store.provider($0.platform)?.caps.logs != false { logItem = $0 } })   // ControlRoom.swift
             noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
@@ -609,7 +612,7 @@ struct ContentView: View {
             if browser.docked { AppBrowserView(isDocked: true).frame(idealWidth: 700) }
         }
         .sheet(item: $logItem) { item in BuildLog(store: store, item: item) }
-        .sheet(isPresented: $showJournal) { JournalView(costs: store.costs) }
+        .sheet(isPresented: $showJournal, onDismiss: { journalKind = nil }) { JournalView(costs: store.costs, initialKind: journalKind) }
         .sheet(isPresented: $showShortcuts) { ShortcutSheet() }.sheet(isPresented: $showPreviews) { PreviewsSheet() }
         .sheet(item: $linkRepoItem) { i in
             VStack(alignment: .leading, spacing: 10) {
@@ -1604,19 +1607,8 @@ struct ContentView: View {
         } else if showsAll && nothingConnected {
             NothingConnectedView(store: store, platforms: providers.compactMap(\.platform)) { select(.provider($0.cli)) }
         } else if !showsAll && platform == nil {
-            // Switched on in Settings, but this version of the app cannot list it yet.
-            VStack(spacing: 8) {
-                Image(systemName: "hourglass").font(.system(size: 34)).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(L("\(currentLabel) is coming soon", "\(currentLabel) kommt bald")).font(.headline)
-                Text(L("This version of Deploy Center cannot list \(currentLabel) projects yet.",
-                       "Diese Version von Deploy Center kann \(currentLabel)-Projekte noch nicht anzeigen."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Button(L("Switch \(currentLabel) off again", "\(currentLabel) wieder abschalten")) {
-                    let id = currentId
-                    Task { await store.switchProvider(id, on: false) }
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // A platform the app has no own loader for: its list from the script, to read.
+            OtherPlatformList(id: currentId, label: currentLabel)
         } else if !showsAll, platform == .vercel, let d = store.doctor, d.vercelCli, !d.vercelApi {
             Setup(title: L("Update the Vercel CLI", "Vercel-CLI aktualisieren"),
                   text: L("Your Vercel CLI is too old (it has no `vercel api`).", "Deine Vercel-CLI ist zu alt (ihr fehlt `vercel api`)."),

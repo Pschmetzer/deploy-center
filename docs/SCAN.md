@@ -56,6 +56,8 @@ as they are, even when Claude touched them.
 
 "Security check" (right-click a row, or the project's details) runs three free tools on a fresh copy of the repo, on this Mac:
 
+It reads GitHub repos (`owner/repo`, cloned with `gh`; with plain `git` when `gh` is missing or refuses) and GitLab repos (`gitlab.com/group/name`, or a host in `DEPLOYS_GITLAB_HOSTS`, cloned with `git` and the token of [GitLab](GITLAB.md), else your git credential helper). The bug scan itself stays GitHub only.
+
 | Tool | Finds | |
 |---|---|---|
 | OSV-Scanner | packages with known vulnerabilities (lockfiles, requirements) | free, open source; asks `api.osv.dev` for the package names and versions |

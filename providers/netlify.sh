@@ -69,9 +69,9 @@ netlify_hooks_edit() {
   file_unlock "$f"
   return "$rc"
 }
-# curl_cfg_quote (a value for a curl config line on stdin) from lib/http.sh, for a provider run on its own.
+# curl_cfg_quote (a value for a curl config line on stdin) and http_paginate from lib/http.sh, for a provider run on its own.
 # shellcheck source=../lib/http.sh
-declare -F curl_cfg_quote >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
+declare -F http_paginate >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
 
 # The token: environment first, then the keychain. Uses the shared key_of when A1 provides it.
 netlify_key() {
@@ -183,29 +183,15 @@ netlify_call() {
 }
 
 netlify_sites() {
-  local page=1 pages="" chunk first prev="" base="/sites?filter=all&per_page=100"
+  local base="/sites?filter=all&per_page=100"
   # DEPLOYS_NETLIFY_ACCOUNT=<account slug>: only that team's sites (/{slug}/sites), not every team the token can see.
   if [ -n "${DEPLOYS_NETLIFY_ACCOUNT:-}" ]; then
     case "$DEPLOYS_NETLIFY_ACCOUNT" in *[!A-Za-z0-9_-]*) echo "Netlify: \"$DEPLOYS_NETLIFY_ACCOUNT\" is not an account slug" >&2; return 1 ;; esac
     base="/$DEPLOYS_NETLIFY_ACCOUNT/sites?per_page=100"
   fi
-  while :; do
-    chunk="$(netlify_call GET "$base&page=$page")" || return 1
-    # An answer that is not a list ends the read with a reason; a page that cannot be added must
-    # not wipe the pages before it.
-    echo "$chunk" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Netlify: page $page of the sites is not a list" >&2; return 1; }
-    # A page that starts like the one before: a host that ignores `page` would loop for ever, and the
-    # sites after the first page were never read. A reason, never a silent hole.
-    first="$(echo "$chunk" | jq -r '.[0].id // ""')"
-    [ -z "$prev" ] || [ "$first" != "$prev" ] || { echo "Netlify: the site list repeats page $((page - 1)); not all sites were read" >&2; return 1; }
-    prev="$first"
-    pages="$pages$(echo "$chunk" | jq -c .)"$'\n'
-    [ "$(echo "$chunk" | jq 'length')" -lt 100 ] && break
-    page=$((page + 1))
-  done
-  # Joined once at the end, not page by page (that grows with every page).
-  printf '%s' "$pages" | jq -sc 'add // []'
+  http_paginate Netlify sites . 'length >= 100' netlify_sites_page "$base"
 }
+netlify_sites_page() { netlify_call GET "$1&page=$2"; }
 
 # A site by name, custom domain or id. Two sites never share a name on Netlify.
 netlify_id_of() {

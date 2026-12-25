@@ -22,7 +22,7 @@ No key is ever printed.
   deploys star [<project>...] [\-\-off] [\-\-json]   favourites: first in changed, plan and deploy\-changed (\-\-starred: only them), pinned in the app
   deploys changed [\-\-why] [\-\-min\-age 1d] [\-\-since 6h] [\-\-sort age|commits|name] [\-\-fields a,b] [\-\-json]  what has commits on GitHub that are not live
   deploys deploy\-changed [\-\-yes]            deploy all of those (shows the list without \-\-yes; \-\-dry\-run says so too)
-    [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at
+    [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at (\-\-max\-concurrent <n>: at most n of its builds at once)
     [\-\-by\-rules]                            only what a "deploy" rule matches; "hold" rules always count
     [\-\-when\-green [\-\-wait 30m] [\-\-strict]] [\-\-wait\-for\-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
     [\-\-skip\-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
@@ -38,7 +38,7 @@ No key is ever printed.
   deploys preview\-links [\-\-pr <n>|\-\-branch <b>] [\-\-all] [\-\-markdown] [\-\-json]   the preview address of every project in one list (reads only)
   deploys stale\-previews [\-\-days 14] [\-\-json]   previews whose pull request is merged or closed, or untouched for days (reads only)
   deploys review\-queue [\-\-all] [\-\-no\-drafts] [\-\-markdown] [\-\-json]   open pull requests with a ready preview, newest first, with their addresses
-  deploys deploy <p>|<group> [\-\-preview] [\-\-sha <c> | \-\-ref <branch>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"]
+  deploys deploy <p>|<group> [\-\-preview] [\-\-sha <c> | \-\-ref <branch>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"] [\-\-on\-success|\-\-on\-failure '<cmd>']
                                             deploy one project, or a group in its order (docs/TEAM.md);
                                             \-\-dry\-run says what would start and starts nothing
   deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing)
@@ -72,7 +72,7 @@ No key is ever printed.
   deploys waiting [\-\-out <file>] [\-\-json]   all that is merged but not live as one Markdown report (riskiest first; \-\-json: the rows of changed \-\-json in that order)
   deploys notes <project> [\-\-format slack|markdown|html] [\-\-json]   the same as release notes (Markdown; \-\-json: author as a field)
   deploys open <p> [runbook|monitoring|dashboard|incident|contact] [\-\-dashboard|\-\-repo] [\-\-print]   the site, its page, its repo or a team link
-  deploys ignore <p> [\-\-undo] | \-\-list      leave a project out of changed and deploy\-changed
+  deploys ignore <p> ["why"] [\-\-for 7d|\-\-until <date>] | <p> \-\-undo | \-\-list   leave a project out of changed and deploy\-changed
   deploys snooze <p> <2d|6h|30m> | \-\-undo   the same for a while; it comes back by itself (\-\-list)
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
@@ -214,7 +214,7 @@ No key is ever printed.
   deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off | hang on|off
   deploys scan start <owner/repo> [branch] [\-\-findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
   deploys scan status [\-\-json] | list | log <id>   the newest scans, their PRs and reports
-  deploys check start <owner/repo> [branch] OSV\-Scanner, gitleaks and Semgrep (free, local, read\-only)
+  deploys check start <owner/repo> [branch] OSV\-Scanner, gitleaks and Semgrep (free, local, read\-only; GitLab: <host>/<group>/<name>)
   deploys check show <id>                   the findings of one check (secrets redacted)
   deploys nightly schedule on [HH:MM]|off   every night: the check on every repo, only new findings count (off by default)
   deploys nightly backlog on|off | limit <N>|off   with fix on: also the findings from before; scans one night may start
@@ -291,7 +291,8 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .fi
 .SH PROVIDER COMMANDS
 .nf
-  amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
+  amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on regions
+  argocd       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on set\-url
   cloudflare   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on account previews selftest
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url unpin
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
@@ -307,6 +308,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron suspend
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
+  workers      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
 .fi
 .SH AUDIT
 Who did what, from this Mac's journal, the team journal and imported iPhone audit logs (docs/AUDIT.md):
@@ -702,6 +704,12 @@ size past which a job log is renamed to .1 (default 1 MB); runs from launchd rot
 .B DEPLOYS_CLI_TIMEOUT
 seconds a gh api or vercel api call may take (default 90; 0 no limit; three times that for gh pr create, merge and the like; glab api follows DEPLOYS_GITLAB_TIMEOUT). The Vercel CLI asks DEPLOYS_VERCEL_TIMEOUT first (default 60), then this one
 .TP
+.B DEPLOYS_MAX_CONCURRENT
+at most this many builds of one deploy\-changed run at once, over all platforms (\-\-max\-concurrent wins; else the number in ~/.config/deploys/max\-concurrent, which the scheduled job reads too; 0 none)
+.TP
+.B DEPLOYS_MAX_CONCURRENT_WAIT
+seconds deploy\-changed waits for a free place under that cap before it skips a project (default 1800)
+.TP
 .B DEPLOYS_PROVIDER_TIMEOUT
 seconds one provider may take to list its projects for changed, plan and the app (default 600; 0 no limit); after that it is named as unreadable and the others still count
 .TP
@@ -715,7 +723,7 @@ seconds the question before a live change waits for an answer on the terminal (d
 seconds one vercel call may take (default 60; falls back to DEPLOYS_CLI_TIMEOUT when that is set)
 .TP
 .B DEPLOYS_VERCEL_REST
-1 sends Vercel calls straight to api.vercel.com with the token (keychain or VERCEL_TOKEN) instead of through the vercel CLI: no Node start per call. Needs curl and a token; without them the CLI is used. Default off
+1 sends Vercel calls straight to api.vercel.com with the token (keychain or VERCEL_TOKEN) instead of through the vercel CLI: no Node start per call. Needs curl and a token; without them the CLI is used. Without the vercel CLI this is what happens anyway (no Node needed for lists, deploys, rollback, logs and costs); 0 turns it off
 .TP
 .B DEPLOYS_VERCEL_TEAM
 the Vercel team id, if the token sees several teams
@@ -723,11 +731,17 @@ the Vercel team id, if the token sees several teams
 .B DEPLOYS_AMPLIFY_PROFILE
 the aws CLI profile for Amplify
 .TP
+.B DEPLOYS_AMPLIFY_REGIONS
+AWS regions to look in for Amplify apps, like eu\-central\-1,us\-east\-1 (else deploys amplify regions, else the one region of AWS_REGION or the profile)
+.TP
 .B DEPLOYS_CLOUDFLARE_TOGGLE
 1: Cloudflare deploys switch push\-builds on for the start (providers/cloudflare.md)
 .TP
 .B DEPLOYS_COOLIFY_ALLOW_HTTP
 1: the Coolify token may go to a plain http:// instance that is not this machine
+.TP
+.B DEPLOYS_COOLIFY_CACERT
+the CA file of a Coolify instance with its own certificate authority (else what coolify set\-url \-\-cacert kept; ENTERPRISE.md)
 .TP
 .B DEPLOYS_ALLOW_HTTP
 1: API calls may use a plain http:// address that is not this machine (they are https only otherwise; a typo in an API address must not send a key unencrypted)
@@ -812,6 +826,9 @@ the anthropic\-beta header of those calls (default experimental\-cc\-routine\-20
 .TP
 .B DEPLOYS_SCAN_FOREGROUND
 1: scan start and check start run in the foreground instead of a background process, so a CI job ends after the scan (SCAN.md)
+.TP
+.B PAGER
+on a terminal, history, timeline, journal export, journal report and config go through this pager (default less \-FRX: what fits on the screen stays on it). PAGER=cat or PAGER= turns it off; a pipe and \-\-json are never paged
 .TP
 .B DEPLOYS_TEAM_REFRESH
 1: read the shared files from GitHub again whatever the cache's age (as team refresh; the age is DEPLOYS_TEAM_TTL)

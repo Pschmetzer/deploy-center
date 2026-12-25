@@ -21,7 +21,7 @@ plain_from() {
            else t("\($w.projects) pages have new changes that are not online yet: \($w.names | names)."; "\($w.projects) Seiten haben neue Änderungen, die noch nicht online sind: \($w.names | names).") end)
          elif $unsure then empty else t("Everything new is online."; "Alles Neue ist online.") end),
         (if $unsure then t("Not everything could be checked."; "Nicht alles konnte geprüft werden.") else empty end)],
-       next: (if $f.known and $f.projects > 0 then {text: t("Next: look at what went wrong."; "Als Nächstes: nachsehen, was schiefging."), command: "deploys why \($f.names[0])"}
+       next: (if $f.known and $f.projects > 0 then {text: t("Next: look at what went wrong."; "Als Nächstes: nachsehen, was schiefging."), command: (if $f.names[0] | contains("#") then "deploys failing" else "deploys why \($f.names[0])" end)}   # "#": a pull request that did not merge
          elif $unsure then {text: t("Next: check the connections."; "Als Nächstes: die Verbindungen prüfen."), command: "deploys doctor --text"}
          elif $w.projects > 0 then {text: t("Next: look at the list, then put it online."; "Als Nächstes: die Liste ansehen, dann online stellen."), command: "deploys deploy-changed"}
          else null end)}'

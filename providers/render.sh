@@ -89,6 +89,8 @@ render_call() {
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
+  # The doctor asks for the headers (rate limit) with RENDER_HEADERS=<file>.
+  [ -z "${RENDER_HEADERS:-}" ] || cp "$hdr" "$RENDER_HEADERS" 2>/dev/null || true
   rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
   trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
@@ -660,13 +662,26 @@ render_key_source() {
   else echo none; fi
 }
 
+# {"remaining":N,"limit":N|null,"resetAt":<Unix s>|null} from the Ratelimit-* headers of a header file curl wrote (-D);
+# null when there are none. A reset below 10^9 is seconds from now, else a Unix time.
+render_ratelimit() {
+  tr -d '\r' < "$1" 2>/dev/null | awk -F': *' -v now="$(date +%s)" '
+    { n = tolower($1) } n == "ratelimit-remaining" && $2 ~ /^[0-9]+$/ { r = $2 }
+    n == "ratelimit-limit" && $2 ~ /^[0-9]+/ { l = $2 + 0 }
+    n == "ratelimit-reset" && $2 ~ /^[0-9]+$/ { t = $2 + 0; if (t < 1000000000) t += now }
+    END { if (r == "") print "null"; else printf "{\"remaining\":%s,\"limit\":%s,\"resetAt\":%s}\n", r, (l == "" ? "null" : l), (t == "" ? "null" : t) }'
+}
+
 render_doctor() {
   local src k=false ok=null; src="$(render_key_source)"; [ "$src" = none ] || k=true
   # Asked once, as the other providers do: a key that is there is not yet a key that works.
-  local e="" why=""
+  local e="" why="" h rl=""
   if [ "$k" = true ]; then
-    if e="$( (render_call GET "/owners?limit=1") 2>&1 >/dev/null )"; then ok=true
+    h="$(mktemp)"
+    if e="$( (RENDER_HEADERS="$h" render_call GET "/owners?limit=1") 2>&1 >/dev/null )"; then ok=true
     else ok=false; why=",\"renderKeyError\":\"$(printf '%s' "$e" | tail -n 1 | tr -d '"\\\001-\037' | cut -c1-200)\""; fi
+    rl="$(render_ratelimit "$h")"; rm -f "$h"
+    case "$rl" in '{'*) why="$why,\"renderRateLimit\":$rl" ;; esac
   fi
   printf '{"renderKey":%s,"renderKeySource":"%s","renderKeyOk":%s%s}\n' "$k" "$src" "$ok" "$why"
 }
