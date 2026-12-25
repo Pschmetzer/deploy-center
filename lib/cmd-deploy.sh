@@ -79,7 +79,9 @@ cmd_deploy() {
         continue
       fi
       ! declare -F shafail_gate >/dev/null || shafail_gate "$plat" "${p#*:}" "$sha" "$pv" || group_stop "$p" "$count"; hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
-      out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${sha:+--sha "$sha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_start_failed "$plat" "${p#*:}" "deploy: the start failed${sha:+ (${sha:0:7})}" || true; group_stop "$p" "$count"; }
+      # Hosts other than Vercel and Render: the approvals and the observer rules are asked here (lib/team-approvals.sh).
+      asha="$sha"
+      { [ -n "$pv" ] || ! team_on || asha="$(DEPLOYS_FORCE_REASON="$force" team_gate_start "$plat" "${p#*:}" "$pid" "$sha")"; } && out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${asha:+--sha "$asha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_start_failed "$plat" "${p#*:}" "deploy: the start failed${sha:+ (${sha:0:7})}" || true; group_stop "$p" "$count"; }
       ex=""; [ -n "$pv" ] || ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(list="" ship_for "$plat" "${p#*:}" "$sha" 2>/dev/null)"
       journal_cli "$plat" "${p#*:}" "$([ -n "$pv" ] && echo preview || echo other)" "Started from the terminal${sha:+ at ${sha:0:7}} ($(echo "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(echo "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
       hook_run post-deploy "$plat" "${p#*:}" "$sha" "$(echo "$out" | jq -r '.state // empty' 2>/dev/null)" "$(echo "$out" | jq -r '.id // empty' 2>/dev/null)" || true
