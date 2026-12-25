@@ -2615,7 +2615,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Token-Widerruf beim Abmelden über API (GitHub OAuth `DELETE /applications/<id>/token` braucht Secret [Rest offen] (nicht gebaut: das Client-Secret darf nicht in die App; Löschen mit Widerrufsseite ist da)
 - [rejected: API-Rechte für „Sign in with Vercel“ sind laut Doku-Stand der Websuche noch private Beta; ohne sie weist das Token nur die Person aus] Vercel-OAuth („Sign in with Vercel“) für Integrationen? [dc-task:3282229777]
 - [x] Schlüssel-Sperre: falsches Token dreimal (`SettingsView.swift`)
-- Hinweis, wenn Schlüssel kurz nach Mitarbeiter-Wechsel des Owners noch gilt? ⏭ App kennt keine HR-Daten.
+- [rejected: die App kennt keine HR-Daten; den Austritt deckt docs/KEYS.md „Wenn jemand geht“ ab] Hinweis, wenn Schlüssel kurz nach Mitarbeiter-Wechsel des Owners noch gilt? [dc-task:3730567989]
 - [x] Token mit SSO-Pflicht ohne Autorisierung erkennen (`X-GitHub-SSO: required; url=…`) und Link zum Autorisieren zeigen. (`ClientGitHub.swift`)
 - [x] Partielle Ergebnisse wegen SSO („2 Orgs ausgeblendet“) in der Fußzeile. (`ListExtras.swift`)
 - [x] Vercel-SSO-Pflicht für Team (`saml.enforced`) erkennen und Hinweis „Token muss nach SSO neu erstellt werden“. (`ClientVercel.swift`)
