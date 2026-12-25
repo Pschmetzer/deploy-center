@@ -109,7 +109,7 @@ expect "export: --result keeps one result" "$(cli export --format json --result 
 expect "export: --platform and --result keep what matches" "$(cli export --format json --platform Render --result failed | jq -c '[.journal[] | [.platform, .result]]')" '[["Render","failed"]]'
 expect "export: ndjson is one row per line" "$(cli export --format ndjson | jq -c '.name' | paste -sd, -)" "$(cli export --format json | jq -r '[.journal[].name | tojson] | join(",")')"
 expect "export: ndjson is for the journal only" "$(cli export --format ndjson --what costs >/dev/null 2>&1; echo $?)" "2"
-expect "export: a wrong format is refused" "$(cli export --format xml 2>&1 | grep -c 'csv, json or ndjson')" "1"
+expect "export: a wrong format is refused" "$(cli export --format xml 2>&1 | grep -c 'csv, json, ndjson or sql')" "1"
 expect "completion knows the commands" "$(cli completion bash | grep -c 'health')" "2"
 
 # --- health_ci_json: the CI of each project's branch head (all_json and ci_of are stand-ins, no network) ---

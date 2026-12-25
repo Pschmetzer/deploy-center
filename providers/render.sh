@@ -557,7 +557,7 @@ render_logs() {
     win="$next"
   done
   [ "${more:-}" != true ] || [ "$got" -ge "$n" ] || echo "Render: the log was cut after $got lines; there are more" >&2
-  jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
+  jq -r --argjson n "$n" '.[:$n] | reverse | .[] | (if env.DEPLOYS_LOG_STAMP == "1" and .timestamp then .timestamp + " " else "" end) + .message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
 }
 
 # render_failure_line <service id> <deploy id>: "runtime failure: <oom|crash|health-check|evicted|timeout> (<detail>)" from the
