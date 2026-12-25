@@ -1475,7 +1475,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: die Bedingung ist nicht erfüllt: die Texte liegen nicht in einer Tabelle, sondern als Englisch-Deutsch-Paare in L() im Code; jede weitere Sprache hieße, jeden Aufruf zu ändern und danach dauerhaft zu pflegen] Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen. [dc-task:0850720361]
 - Plattform-übergreifende Projekt-ID in der Mac-App, erst nötig wenn ein dritter Anbieter dazukommt (app/)
 - [x] Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh) (doctor trennt es schon über vercelError; neu: deploys where)
-- Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp)
+- [rejected: den Handshake gibt es: der MCP-Server fragt vor jedem Deploy, Rollback und Abbruch selbst den Menschen (MCP elicitation, confirmWithHuman in integrations/mcp/server.mjs); Clients ohne diese Fähigkeit werden abgewiesen. Ein eigenes Protokoll daneben brächte nichts Neues] Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp) [dc-task:0119707360]
 - [x] Logo-Abruf mit DNS-Prüfung über eigene URLSession-Konfiguration absichern (app/) (schon da: eigene ephemere Session, DNS-Prüfung je Anfrage und Redirect)
 - [x] Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/) (schon da: ControlRoom.swift)
 - Eingang „Wartet auf dich“: Rückfragen, PR-Konflikte, rote Builds, wartende Deploys in einer Liste, Antwort auch vom iPhone (app/, ios/)
