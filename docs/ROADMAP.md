@@ -808,7 +808,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Magische Zahlen (90 Tage TokenAge, 1800 s Cache, 20 h Ruhezeit, 300 Checks, 500 Einträge, 12 h Neuladen) verstreut. (schon gelöst: benannt in `Timing`, `TokenAge.limitDays`, `QuietDigest.maxAge`, `Journal.maxEntries`, `SiteLog`)
 - [x] Journal.swift `private600` doppelt `PrivateFile`: ein Weg für „nur-lesbar-für-Benutzer“ (siehe Fund 36). (schon gelöst: nur noch `PrivateFile`)
 - ClaudeConnect.swift ist 669 Zeilen mit Konfig, Dateien, Umgebung, Prozess, Zustand, Ansicht und Hinweiszeile.
-- Wiederholtes Muster „busy/message/failed/run/reload“ in Guard, Autofix, Team, ClaudeAISettings (je ~25 Zeilen).
+- [x] Wiederholtes Muster „busy/message/failed/run/reload“ in Guard, Autofix, Team, ClaudeAISettings (je ~25 Zeilen). (Status: PR, [dc-task:1161913718]; `app/ScriptJob.swift`)
 - [x] `TeamConfig.observers` (Team.swift) ist dekodiert, aber ungenutzt; entweder anzeigen oder entfernen.
 - [x] `Speech.say` nutzt `AVSpeechSynthesizer` statisch; ein Test-Ersatz (`protocol Voice`) würde die Logik (VoiceOver/Stimme/Sprache) testbar machen.
 - [x] CostsSheet.swift: „≈ … im Monat bei diesem Tempo“ rechnet immer mit 30 Tagen (`average * 30`), während `budgetLine` die echte Monatslänge nutzt (`daysInMonth`). (schon gelöst: Hochrechnung aus `CostForecast`, sonst `daysInMonth`)
@@ -1438,7 +1438,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Laufende Deploys nach Neustart weiter verfolgen. — already there: followed deploys resume
 - Journal mit Commit, Deploy-ID und Auslöser. Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette …
 - Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum.
-- Settings-Bereiche wiederholen `busy/message/failed/run()`.
+- [x] Settings-Bereiche wiederholen `busy/message/failed/run()`. (Status: PR, [dc-task:1161913718]; Guard, Autofix, Team, ClaudeAISettings)
 - Magische Statuswörter. `"READY"`, `"live"`, `"canceled"`, `"build_failed"` stehen verstreut als Strings; ein Enum pro Plattform (oder das `phase` des Skripts) verhindert …
 - [x] Feste Plattformliste in Guard, Savings und Diagnose. [Rest offen] — already uses all platforms
 - [x] Eigene Grenze pro Plattform. `maxParallel` gilt für alle zusammen; Vercel-Tarif erlaubt z. B. 1 gleichzeitigen Build, Render mehrere.
