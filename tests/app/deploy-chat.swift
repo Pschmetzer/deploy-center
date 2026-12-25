@@ -22,4 +22,14 @@ func suite_deploy_chat() {
     expect("chat: a full account hands on", full.next, true)
     let ok = C.answer(Data(#"{"result":"Your weekly limit reached 5 %","is_error":false,"session_id":"x"}"#.utf8))
     expect("chat: an answer about limits is an answer", ok.next || ok.failed, false)
+    let h1 = #"{"sessions":[{"repo":"acme/shop","session":"https://claude.ai/code/cse_01Ab","account":"u1","at":5,"tasks":3,"out":true},{"repo":"acme/x","session":"https://evil.example/code/session_1","account":null,"at":6,"tasks":1,"out":false}]}"#
+    let l = (try? JSONDecoder().decode(HubText.Handed.self, from: Data(h1.utf8))).map(HubText.handed) ?? []
+    expect("hub: a handed out session opens under its page, others than claude.ai are left out", l.map(\.id), ["session_01Ab"])
+    expect("hub: it knows its account and works", l.first?.account == "u1" && l.first?.status == .working, true)
+    let f = FileManager.default.temporaryDirectory.appendingPathComponent("deploy-chat-\(UUID().uuidString).jsonl")
+    let big = #"{"type":"user","message":{"content":[{"type":"tool_result","content":""# + String(repeating: "x", count: 1_500_000) + #""}]}}"#
+    try? [#"{"type":"assistant","message":{"content":[{"type":"text","text":"before"}]}}"#, big, #"{"type":"assistant","message":{"content":[{"type":"text","text":"after"}]}}"#]
+        .joined(separator: "\n").write(to: f, atomically: true, encoding: .utf8)
+    expect("transcript: a long tool output hides no message before it", Transcript.messages(f).map(\.text), ["before", "after"])
+    try? FileManager.default.removeItem(at: f)
 }

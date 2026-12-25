@@ -83,6 +83,14 @@ enum WebPolicy {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    /// The page of one cloud session for another window of the app (All Sessions): the account's own web view, so it is signed in
+    /// as soon as the person signed in there once.
+    func page(account id: String, session: String) -> WKWebView? {
+        guard session.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil, let v = view(id) else { return nil }
+        if v.url?.path != "/code/" + session { v.load(URLRequest(url: URL(string: "https://claude.ai/code/" + session)!)) }
+        return v
+    }
+
     /// The window closed: its web views and their processes go. The sign-in stays in each account's cookie store.
     private func release() {
         if let t = closing { NotificationCenter.default.removeObserver(t); closing = nil }
