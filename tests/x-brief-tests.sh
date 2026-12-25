@@ -18,4 +18,10 @@ printf '{"at":"2026-01-02T00:00:00Z","name":"shop","result":"failed","detail":"b
 r="$(lib x_brief_main shop --offline --json)"
 expect "what is noted" "$(jq -c '[.card.purpose, [.promises[].text], [.deploys[].result]]' <<<"$r")" '["Sells socks",["export"],["failed"]]'
 expect "as text" "$(lib x_brief_main shop --offline | grep -c -e 'imprint' -e 'promised for 2999')" 2
+# GitHub not read: said, never shown as "no commits, no pull requests".
+mkdir -p "$tmp/bin"; printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
+stub='all_json() { echo "[{\"name\":\"shop\",\"repo\":\"acme/shop\"}]"; }; x_brief_main shop'
+r="$(PATH="$tmp/bin:$PATH" lib eval "$stub --json")"
+expect "a failed read is in --json" "$(jq -c .notRead <<<"$r")" '["last commits","open pull requests"]'
+expect "a failed read is said in the text" "$(PATH="$tmp/bin:$PATH" lib eval "$stub" | grep -c 'Not read from GitHub: last commits, open pull requests')" 1
 exit "$fails"

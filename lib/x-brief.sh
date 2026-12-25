@@ -15,7 +15,7 @@ brief_read() { # brief_read <file in CONFIG_DIR> <jq filter> <project>: the filt
 }
 
 x_brief_main() {
-  local usage='Usage: deploys brief <project> [--offline] [--json]' p="" offline=0 j card memo prom parked state repo="" commits='[]' prs='[]' deploys='[]' out
+  local usage='Usage: deploys brief <project> [--offline] [--json]' p="" offline=0 j card memo prom parked state repo="" commits='[]' prs='[]' deploys='[]' unread="" out
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
@@ -38,19 +38,23 @@ x_brief_main() {
       [ -n "$repo" ] || x_partial   # its repository may be on the platform that was not read
     fi
     if [ -n "$repo" ]; then
-      commits="$(gh api "repos/$repo/commits?per_page=5" --jq '[.[] | {sha: .sha[0:7], at: .commit.committer.date, title: (.commit.message | split("\n")[0])}]' </dev/null 2>/dev/null)" || commits='[]'
-      prs="$(gh pr list -R "$repo" --limit 20 --json number,title </dev/null 2>/dev/null)" || prs='[]'
+      # A read that failed is said (notRead), so that it does not look like "none".
+      commits="$(gh api "repos/$repo/commits?per_page=5" --jq '[.[] | {sha: .sha[0:7], at: .commit.committer.date, title: (.commit.message | split("\n")[0])}]' </dev/null 2>/dev/null)" \
+        || { commits='[]'; unread="last commits"; }
+      prs="$(gh pr list -R "$repo" --limit 20 --json number,title </dev/null 2>/dev/null)" || { prs='[]'; unread="${unread:+$unread, }open pull requests"; }
+      [ -z "$unread" ] || x_partial
     fi
   fi
   out="$(jq -nc --arg p "$p" --argjson card "$card" --argjson memo "$memo" --argjson prom "$prom" --argjson parked "$parked" --arg state "$state" \
-    --argjson deploys "$deploys" --argjson commits "$commits" --argjson prs "$prs" --arg repo "$repo" \
-    '{project: $p, repo: (if $repo == "" then null else $repo end), card: $card, memo: $memo, promises: ($prom // []), parked: ($parked // []),
+    --argjson deploys "$deploys" --argjson commits "$commits" --argjson prs "$prs" --arg repo "$repo" --arg unread "$unread" \
+    '{project: $p, notRead: ($unread | if . == "" then [] else split(", ") end),repo: (if $repo == "" then null else $repo end), card: $card, memo: $memo, promises: ($prom // []), parked: ($parked // []),
       deploys: $deploys, commits: $commits, pulls: $prs, state: $state}')" || die "The notes of $p could not be read."
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
   jq -r 'def clean: tostring | gsub("[\\x00-\\x08\\x0b-\\x1f\\x7f]"; " ");
     def part($title; $lines): if ($lines | length) == 0 then empty else "", $title, ($lines[] | "  " + clean) end;
     "# \(.project)\(if .card.purpose then ": " + (.card.purpose | clean) else "" end)",
-    part("Watch out"; [(.memo // empty), (.parked[] | "parked \(.sha[0:7]) \(.reason)")]),
+    (if (.notRead | length) > 0 then "", "Not read from GitHub: \(.notRead | join(", ")). They are missing below." else empty end),
+    part("Watch out";[(.memo // empty), (.parked[] | "parked \(.sha[0:7]) \(.reason)")]),
     part("Open"; [(.promises[] | "promised for \(.due): \(.text)"), (.card.todo // [] | .[]), (.pulls[] | "PR #\(.number) \(.title)")]),
     part("Last commits"; [.commits[] | "\(.at[0:10]) \(.sha) \(.title)"]),
     part("Last in the journal"; [.deploys[] | "\(.at[0:10]) \(.result) \(.detail)"]),
