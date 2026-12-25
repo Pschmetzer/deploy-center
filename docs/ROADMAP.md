@@ -1855,7 +1855,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (Status: PR, `deploys vercel team add <id>`) [dc-task:2055980632]
 - GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket]
 - [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (Status: PR, wie oben) [dc-task:3442417699]
-- Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto.
+- [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (Status: PR, `deploys gh-accounts`; Oberfläche in der App offen, braucht macOS) [dc-task:0136753815]
 - GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket]
 - Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten.
 - providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht)

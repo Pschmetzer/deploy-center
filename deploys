@@ -267,7 +267,6 @@
 # Config lives in ${DEPLOYS_CONFIG:-~/.config/deploys}:
 #   vercel-repos.json  which repo/branch each Vercel project deploys from
 #   vercel-team        team id (auto-detected; empty for a personal account)
-#   vercel-teams       extra team ids shown in the same list (deploys vercel team add)
 #   vercel-slug        the team's or user's name in dashboard addresses, with the team it belongs to
 #   providers.json     which providers are on, when changed with `deploys providers`
 #   prices.json        your price of one build minute, where no billing says it (deploys price)
@@ -512,6 +511,8 @@ cli_limit() {  # cli_limit <program> <args...>
 # would end up in head_why (the last stderr lines).
 export GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 GH_SPINNER_DISABLED=1 GLAB_CHECK_UPDATE=false GLAB_SEND_TELEMETRY=false
 gh() {
+  # An owner with its own login (deploys gh-accounts): that login's token, for this one call only.
+  if declare -F gh_account_token >/dev/null 2>&1; then local _ght; _ght="$(gh_account_token "$@")" || return 1; [ -z "$_ght" ] || local -x GH_TOKEN="$_ght"; fi
   case "${1:-}" in
     api|auth) cli_limit gh "$@" ;;
     pr|run|repo) case "${2:-}" in list|view|status|checks|diff|create|ready|merge|close|comment|edit) cli_limit gh "$@" ;; clone) with_timeout "${DEPLOYS_GIT_CLONE_SECS:-14400}" gh "$@" ;; *) command gh "$@" ;; esac ;;
@@ -1158,6 +1159,8 @@ with_heads() {
   # Through files (--slurpfile), not --argjson: a list of hundreds of projects is more than one argument may hold.
   printf '%s' "$heads" > "$tmp/heads.json"
   list="$(echo "$list" | jq --slurpfile h "$tmp/heads.json" 'map(. + (($h[0]["\(.repo)@\(.ref)"] // {}) | {headAt:.at, headMsg:.msg, headSha:.sha, headError:(.error // null)}))')"
+  # Accounts of their own (deploys gh-accounts) have budgets of their own: a used-up one stops only its owners.
+  ! declare -F gh_mark_low >/dev/null || list="$(gh_mark_low "$list")"
   # With GitHub's budget nearly spent, keep it for what decides "changed" (the heads above).
   if [ "${left:-5000}" -lt 300 ]; then
     # Said once, on stderr (the app reads stdout): what is missing, and until when. Each project
@@ -1168,9 +1171,9 @@ with_heads() {
     rm -rf "$tmp"; echo "$list" | jq "$CHANGED_RULE"' | map(. + {budgetLow:true})'; return
   fi
   # Compared only where the branch moved past the live commit.
-  echo "$list" | jq -r '.[] | select(.repo and .ref and .lastSha and .headSha and .lastSha != .headSha) | "\(.repo) \(.lastSha) \(.ref)"' \
+  echo "$list" | jq -r '.[] | select(.repo and .ref and .lastSha and .headSha and .lastSha != .headSha and (.budgetLow | not)) | "\(.repo) \(.lastSha) \(.ref)"' \
     | sort -u | tr ' \n' '\000\000' | xargs_par -0 -r -P "$plim" -n 3 bash -c 'githost_pending_of "$1" "$2" "$3" "$0"' "$tmp/p"
-  echo "$list" | jq -r '.[] | .repo // empty' | sort -u | tr '\n' '\000' | xargs_par -0 -r -P "$plim" -n 1 bash -c 'githost_open_prs_of "$1" "$0"' "$tmp/o"
+  echo "$list" | jq -r '.[] | select(.budgetLow | not) | .repo // empty' | sort -u | tr '\n' '\000' | xargs_par -0 -r -P "$plim" -n 1 bash -c 'githost_open_prs_of "$1" "$0"' "$tmp/o"
   pend="$(cat_all "$tmp/p"/*.json | jq -s 'from_entries')"
   opens="$(git_merge "$tmp/o" "$OPENS_JQ")"
   [ -n "$pend" ] || pend='{}'; [ -n "$opens" ] || opens='{}'
