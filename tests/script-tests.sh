@@ -1798,7 +1798,8 @@ expect "check run: the worktree is given back" "$([ -e "$SCAN_DIR/work/$cid" ] &
 expect "check run: the notification counts" "$(echo "$out" | grep -c '^Security check of me/web: 1 vulnerable packages, 1 secrets, 1 code findings.$')" "1"
 ck_save c3 me/web main x "$o" "$g" "$(echo "$m" | jq -c '.secrets[0].line = 9')"
 expect "check run: a semgrep secret at another place counts too" "$(jq '.semgrep.secrets | length' "$SCAN_DIR/checks/c3.json")" "1"
-sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web nope ) 2>&1)"; cid="$(echo "$out" | tail -n 1)"
+# (GIT_ALLOW_PROTOCOL=file: the plain git clone that follows a failed `gh repo clone` asks no network here.)
+sc_reset; out="$( ( export GIT_ALLOW_PROTOCOL=file; PATH="$ck/bin:$PATH"; check_start me/web nope ) 2>&1)"; cid="$(echo "$out" | tail -n 1)"
 expect "check run: a checkout that fails is recorded with the reason" "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .error]' "$SCAN_STATE")" '["failed","could not clone the repo"]'
 expect "check run: no findings file for a failed checkout" "$([ -e "$SCAN_DIR/checks/$cid.json" ] && echo kept || echo none)" "none"
 sc_reset

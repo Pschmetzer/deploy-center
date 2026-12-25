@@ -671,7 +671,7 @@ deploys local-sessions set max-local 30 | bundle-to 3 | burst-min 10 | idle-min 
 deploys ai explain|notes|ship my-project   # Claude fragen (eigener Anthropic-Schlüssel): warum ein Build scheiterte, Release-Notes, ob es sicher ist
 deploys scan start owner/repo   # Claude Code auf diesem Mac sucht Fehler und öffnet eine Fix-PR (mergt nie)
 deploys scan status | list | log <id>   # installiert und angemeldet, die neuesten Scans, ein Bericht
-deploys check start owner/repo [branch]   # OSV-Scanner, gitleaks und Semgrep auf einer frischen Kopie, auf diesem Mac (SCAN.de.md)
+deploys check start owner/repo [branch]   # OSV-Scanner, gitleaks und Semgrep auf einer frischen Kopie, auf diesem Mac; GitLab: gitlab.com/gruppe/name (SCAN.de.md)
 deploys nightly history [--limit N]   # die letzten Läufe: wann, Repos, neue Funde, Fehler (auch --json)
 deploys nightly schedule on [HH:MM]   # der Check über jedes Repo jede Nacht, nur neue Funde zählen; `nightly fix on`: Claude öffnet Fix-PRs (SCAN.de.md)
 deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-Session: voller Test des Branches (Lint, Typecheck, Test, Build), echte Fehler fixen, ein PR; Zeiten verteilt über 00:00-06:00 (`window`), gesendet von `deploys tasks` mit dem gerade aktiven Claude-Account (list, sync, off, prompt, status --json; auch `deploys nightly tests`)

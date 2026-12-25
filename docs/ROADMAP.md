@@ -1774,7 +1774,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] deploys `certs`: Hosts nacheinander, je `openssl s_client` (bis 10 s Zeitlimit) und doppelt, wenn `domain` und `url` verschieden sind. [Rest offen]
 - [x] `creds` (deploys): Nur Alter eines Schlüsselbundeintrags.
 - [x] `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel … (Status: PR, [dc-task:0578507031])
-- `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`.
+- [x] `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`. (Status: PR, [dc-task:2982220419])
 - [x] `server.mjs`: Die Allowlist `FOR_CLI` ist von Hand gepflegt.
 - `/facts/` plus `facts.json` als zitierbare Faktenquelle.
 - Zahlenabgleich zwischen Texten. „17 Guides“, „sieben Hosts“, „sechs Befehle“, „neun Tabs“ stehen als Zahlen oder Wörter in Prosa; `check-docs.py` prüft nur Tabs. [Rest offen]

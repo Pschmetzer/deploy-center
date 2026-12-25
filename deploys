@@ -205,7 +205,7 @@
 #   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off | hang on|off
 #   deploys scan start <owner/repo> [branch] [--findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
 #   deploys scan status [--json] | list | log <id>   the newest scans, their PRs and reports
-#   deploys check start <owner/repo> [branch] OSV-Scanner, gitleaks and Semgrep (free, local, read-only)
+#   deploys check start <owner/repo> [branch] OSV-Scanner, gitleaks and Semgrep (free, local, read-only; GitLab: <host>/<group>/<name>)
 #   deploys check show <id>                   the findings of one check (secrets redacted)
 #   deploys nightly schedule on [HH:MM]|off   every night: the check on every repo, only new findings count (off by default)
 #   deploys nightly backlog on|off | limit <N>|off   with fix on: also the findings from before; scans one night may start
@@ -2359,7 +2359,8 @@ sc_repo_unlock() { job_unlock "$CONFIG_DIR/locks/repo-$(sc_slug "$1")"; }
 # sc_checkout <owner/repo> <branch> <worktree> [<new branch>]: the commit on stdout, or an error
 # message on stderr and 1.
 sc_checkout() {
-  local repo="$1" br="$2" work="$3" nb="${4:-}" cache sha rc=0
+  local repo="$1" br="$2" work="$3" nb="${4:-}" cache sha rc=0 kv
+  while IFS= read -r kv; do [ -z "$kv" ] || local -x "$kv"; done < <(! declare -F githost_git_env >/dev/null || githost_git_env "$repo")   # GitLab: the token, in the environment only
   cache="$SCAN_DIR/repos/$(sc_slug "$repo")"; mkdir -p "$SCAN_DIR/repos" "$SCAN_DIR/work"
   sc_repo_lock "$repo" || return 1
   if [ -d "$cache/.git" ]; then
@@ -2368,7 +2369,7 @@ sc_checkout() {
       fe="$(printf '%s' "$fe" | grep -v '^[[:space:]]*$' | tail -n 1 | cut -c1-200)"; ! declare -F af_mask >/dev/null 2>&1 || fe="$(printf '%s' "$fe" | af_mask 2>/dev/null)" || fe=""
       echo "git fetch failed${fe:+: $fe}" >&2; rc=1; }
   else rm -rf "$cache"   # what an ended clone left behind would make every later one fail
-    { { gh repo clone "$repo" "$cache" -- -q --filter=blob:none || { rm -rf "$cache"; false; }; } && git_net -C "$cache" fetch -q origin "$br"; } >/dev/null 2>&1 || { echo "could not clone the repo" >&2; rc=1; }; fi
+    { githost_clone "$repo" "$cache" && git_net -C "$cache" fetch -q origin "$br"; } >/dev/null 2>&1 || { echo "could not clone the repo" >&2; rc=1; }; fi
   if [ "$rc" = 0 ]; then
     sha="$(git -C "$cache" rev-parse --verify -q "origin/$br^{commit}")" || { echo "no branch $br on GitHub" >&2; rc=1; }
   fi
@@ -2474,7 +2475,8 @@ scan_run() {  # scan_run <id> <owner/repo> <branch>: one scan, start to PR. Call
 
 sc_args() {  # sc_args <owner/repo> <branch>: refuses what is no repo or branch name
   case "$1" in [A-Za-z0-9]*/[A-Za-z0-9._-]*) ;; *) die "Usage: deploys scan|check start <owner/repo> [branch]";; esac
-  case "$1" in *[!A-Za-z0-9._/-]*|*/*/*) die "not a GitHub repo: $1";; esac
+  if [ "${3:-}" = any ]; then githost_checkable "$1" || die "not a GitHub or GitLab repo: $1"   # check reads both
+  else case "$1" in *[!A-Za-z0-9._/-]*|*/*/*) die "not a GitHub repo: $1";; esac; fi
   git check-ref-format --branch "$2" >/dev/null 2>&1 || die "not a branch name: $2"
 }
 
@@ -2597,7 +2599,7 @@ check_run() {  # check_run <id> <owner/repo> <branch>: the three tools, then the
 
 check_start() {  # check_start <owner/repo> [branch]: in the background; prints the id
   local repo="$1" br="${2:-}" now id
-  sc_args "$repo" main; [ -n "$br" ] || br="$(default_branch_of "$repo")"; br="${br:-main}"; sc_args "$repo" "$br"   # no branch: the repo's default
+  sc_args "$repo" main any; [ -n "$br" ] || br="$(default_branch_of "$repo")"; br="${br:-main}"; sc_args "$repo" "$br" any   # no branch: the repo's default
   ck_has osv-scanner || ck_has gitleaks || ck_has semgrep || die "No checker is installed: brew install osv-scanner gitleaks semgrep"
   [ "$(sc_state | jq --arg r "$repo" '[(.checks // [])[] | select(.repo == $r and .status == "running")] | length')" = 0 ] || die "a check of $repo is running already"
   now="$(date +%s)"; id="check-$(sc_slug "$repo")-$now"

@@ -1,1 +1,2 @@
 - New `deploys limits`: the API rate limits of GitHub and of every platform that is on, in one table (Render now reports its limit too).
+- `deploys check` reads GitLab repos too (`gitlab.com/group/name`), and clones a GitHub repo with plain git when `gh repo clone` fails.

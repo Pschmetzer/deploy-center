@@ -58,6 +58,8 @@ bleiben, wie sie sind, auch wenn Claude sie angefasst hat.
 
 „Sicherheits-Check“ (Rechtsklick auf eine Zeile oder in den Details des Projekts) führt drei kostenlose Werkzeuge auf einer frischen Kopie des Repos aus, auf diesem Mac:
 
+Er liest GitHub-Repos (`owner/repo`, mit `gh` geklont; mit reinem `git`, wenn `gh` fehlt oder ablehnt) und GitLab-Repos (`gitlab.com/gruppe/name` oder ein Host aus `DEPLOYS_GITLAB_HOSTS`, mit `git` und dem [GitLab](GITLAB.de.md)-Token geklont, sonst mit deinem Git-Credential-Helper). Der Bug-Scan selbst bleibt bei GitHub.
+
 | Werkzeug | Findet | |
 |---|---|---|
 | OSV-Scanner | Pakete mit bekannten Schwachstellen (Lockfiles, requirements) | kostenlos, Open Source; fragt `api.osv.dev` mit den Paketnamen und Versionen |
