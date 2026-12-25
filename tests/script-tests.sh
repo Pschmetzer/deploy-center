@@ -1269,6 +1269,11 @@ export DEPLOYS_LAUNCH_DIR="$gd/agents"; rm -f "$GUARD_STATE" "$ALLOW_FILE"
 expect "guard schedule on: writes and loads a job that runs guard every 30 minutes" \
   "$(grep -c '<string>guard</string>' "$gd/agents/app.deploycenter.guard.plist"):$(grep -c '<integer>1800</integer>' "$gd/agents/app.deploycenter.guard.plist"):$(grep -c 'launchctl bootstrap' "$CALLS")" "1:1:1"
 expect "guard: the job is valid XML" "$(plutil -lint "$gd/agents/app.deploycenter.guard.plist" >/dev/null 2>&1 && echo ok || (command -v plutil >/dev/null && echo bad || echo ok))" "ok"
+gi() { sed -n 's|.*<integer>\([0-9]*\)</integer>.*|\1|p' "$gd/agents/app.deploycenter.guard.plist" | head -n 1; }
+guard_schedule_on 10; expect "guard schedule on --every 10: the job runs every 600 seconds" "$(gi):$(guard_every)" "600:10"
+guard_schedule_on; expect "guard schedule on again keeps the interval" "$(gi)" "600"
+expect "guard schedule on --every: only 10, 15, 30 or 60" "$(for e in "--every 5" "--every" "--every 1o" "10" "--every=15" "--every 60"; do ( guard_every_arg $e; echo "$GUARD_EVERY" ) 2>/dev/null || printf 'no '; done | tr '\n' ' ')" "no no no no 15 60 "
+guard_schedule_on 30
 RLIST='[{"name":"api","id":"srv-1","auto":true}]'
 : > "$CALLS"; guard_main "" >/dev/null 2>&1
 expect "guard: the first run after turning it on changes nothing" "$(offs):$(jq -r '.lastDry' "$GUARD_STATE")" ":true"
@@ -1651,7 +1656,7 @@ expect "details (GitLab): files, lines, risky files, CI, open MRs" \
   "$(echo "$d" | jq -c '{files, additions, deletions, risky, onlyBots, compareUrl, checks, open:(.open | map([.number, .draft, .bot, .ci]))}')" \
   '{"files":2,"additions":3,"deletions":2,"risky":[".gitlab-ci.yml"],"onlyBots":false,"compareUrl":"https://gl/compare","checks":{"total":3,"failed":1,"running":1},"open":[[20,false,false,"none"],[21,true,false,"none"],[22,false,true,"none"],[23,false,true,"none"]]}'
 expect "details (GitLab): the keys the app reads, as for GitHub" \
-  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","open","risky"]'
+  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","onlyDocs","open","risky"]'
 
 # doctor: gitlabCli and gitlabLoggedIn, from glab or from GITLAB_TOKEN.
 expect "doctor: glab installed and logged in" "$(glcli doctor | jq -c '{gitlabCli, gitlabLoggedIn}')" '{"gitlabCli":true,"gitlabLoggedIn":true}'
@@ -2133,22 +2138,13 @@ mkdir -p "$tmp/nolc"; for b in sed dirname basename; do ln -sf "$(command -v "$b
 # shellcheck disable=SC2123  # a PATH without launchctl is the point
 expect "CLI-030: no launchd: a cron line, no job file" "$( (PATH="$tmp/nolc"; DEPLOYS_LAUNCH_DIR="$tmp/j30"; job_on app.deploycenter.autofix 600 DeployCenter-autofix autofix) | grep -c "^\*/10 \* \* \* \* mkdir -p .* && PATH=.* /bin/bash '.*deploys' 'autofix' >>"; [ -e "$tmp/j30" ] && echo file || echo none)" $'1\nnone'
 # ===== CLI features track =====
-# hooks.d: deploys' own keys are not passed on, minimal keeps the basics, and a pinned folder runs only what is listed.
+# hooks.d: deploys' own keys are not passed on, minimal keeps the basics.
 hp="$(mktemp -d)"; mkdir -p "$hp/hooks.d"
 printf '#!/bin/sh\necho "own=${DEPLOYS_ROUTINE_TOKEN:-none} host=${VERCEL_TOKEN:-none} mine=${MY_HOOK_VAR:-none}"\n' > "$hp/hooks.d/pre-deploy-env"; chmod 700 "$hp/hooks.d" "$hp/hooks.d/pre-deploy-env"
 hrun() { DEPLOYS_CONFIG="$hp" DEPLOYS_ROUTINE_TOKEN=r1 VERCEL_TOKEN=v1 MY_HOOK_VAR=m1 DEPLOYS_LIB=1 bash -c '. ./deploys; hook_run pre-deploy vercel web abc' 2>&1; }
 expect "hooks.d: deploys' own keys are not passed on" "$(hrun)" "own=none host=v1 mine=m1"
 expect "hooks.d: DEPLOYS_HOOK_ENV=minimal drops the rest" "$(DEPLOYS_HOOK_ENV=minimal hrun)" "own=none host=none mine=none"
 expect "hooks.d: DEPLOYS_HOOK_KEEP keeps a name" "$(DEPLOYS_HOOK_ENV=minimal DEPLOYS_HOOK_KEEP=MY_HOOK_VAR hrun)" "own=none host=none mine=m1"
-expect "hooks pin: writes sha256sums" "$(env -u DEPLOYS_LIB DEPLOYS_CONFIG="$hp" bash ./deploys hooks pin 2>&1; grep -c '  pre-deploy-env$' "$hp/hooks.d/sha256sums")" $'pinned: pre-deploy-env\n1'
-expect "hooks.d pinned: the listed script runs" "$(hrun)" "own=none host=v1 mine=m1"
-echo "# changed" >> "$hp/hooks.d/pre-deploy-env"
-out="$(hrun)"; rc=$?
-expect "hooks.d pinned: a changed pre-deploy script stops the start and does not run" "$rc:$(echo "$out" | grep -c 'own=')" "1:0"
-expect "hooks pin --remove: runs again" "$(env -u DEPLOYS_LIB DEPLOYS_CONFIG="$hp" bash ./deploys hooks pin --remove >/dev/null 2>&1; hrun)" "own=none host=v1 mine=m1"
-printf '#!/bin/sh\necho "$DEPLOYS_HOOK $DEPLOYS_STATE ${DEPLOYS_FREEZE:-}" >> "%s/fired"\n' "$hp" > "$hp/hooks.d/on-freeze-note"; chmod 700 "$hp/hooks.d/on-freeze-note"
-env -u DEPLOYS_LIB DEPLOYS_CONFIG="$hp" bash ./deploys freeze add fri 15:00 >/dev/null 2>&1; env -u DEPLOYS_LIB DEPLOYS_CONFIG="$hp" bash ./deploys freeze add fri 15:00 >/dev/null 2>&1
-expect "on-freeze: once for a new closed time, not for one that is there" "$(cat "$hp/fired")" "on-freeze add 15:00-24:00 fri"
 rm -rf "$hp"
 
 # INT-082: deploys hooks install chains an existing pre-push, uninstall puts it back.

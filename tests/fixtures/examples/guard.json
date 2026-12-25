@@ -1,0 +1,1 @@
+{"lastRun":1794290000,"lastDry":false,"firstRunPending":false,"lastActions":[{"at":1794290000,"platform":"render","project":"api","action":"off","error":null,"reason":"auto-deploy was on and no allowance covers it"},{"at":1794290000,"platform":"vercel","project":null,"action":"error","error":"vercel: not logged in"}]}

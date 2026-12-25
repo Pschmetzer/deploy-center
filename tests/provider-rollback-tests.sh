@@ -38,9 +38,6 @@ expect "rollback --dry-run: no history entry" "$(grep -c . "$DEPLOYS_JOURNAL")" 
 expect "rollback --dry-run: nothing noted as rolled back" "$(grep -l 'bbbbbbbbbb' "$DEPLOYS_CONFIG"/* 2>/dev/null | wc -l | tr -d ' ')" "0"
 reset; bash ./deploys vercel rollback web --to dpl_old >/dev/null 2>&1
 expect "rollback --to <id>: that deploy" "$(grep -c '/rollback/dpl_old' "$CALLS")" "1"
-reset; mkdir -p "$DEPLOYS_CONFIG/hooks.d"; printf '#!/bin/sh\necho "$DEPLOYS_PROJECT $DEPLOYS_STATE $DEPLOYS_DEPLOY_ID" >> "%s/fired"\n' "$tmp" > "$DEPLOYS_CONFIG/hooks.d/on-rollback-note"; chmod 700 "$DEPLOYS_CONFIG/hooks.d" "$DEPLOYS_CONFIG/hooks.d/on-rollback-note"
-bash ./deploys vercel rollback web --dry-run >/dev/null 2>&1; bash ./deploys vercel rollback web --to dpl_old >/dev/null 2>&1
-expect "hooks.d on-rollback: once, after the rollback, not for --dry-run" "$(cat "$tmp/fired" 2>/dev/null)" "web rolled_back dpl_old"
 reset; out="$(bash ./deploys vercel rollback web --force-it 2>&1)"; rc=$?
 expect "rollback: an unknown option starts nothing" "$(starts):$(grep -c 'Unknown option --force-it' <<<"$out")" "0:1"
 reset; out="$(bash ./deploys vercel cancel web --dry-run 2>&1)"

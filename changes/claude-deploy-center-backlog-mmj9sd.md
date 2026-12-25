@@ -1,8 +1,7 @@
 - `deploys team pin <owner/repo> [<commit>]` reads a repo's shared `deploy-center.json` from one commit, so a later push changes no rule on this Mac until you move the pin.
-- `hooks.d` scripts no longer see deploys' own keys (`DEPLOYS_HOOK_ENV=minimal` passes only the basics), and `deploys hooks pin` stops a changed or new script from running.
-- `hooks.d` has two more events: `on-rollback` after a rollback and `on-freeze` after `deploys freeze add` or `import`.
-- `DEPLOYS_RETRIES` / `--retries` and `DEPLOYS_HTTP_TIMEOUT` / `--http-timeout` set how often and how long a call to a platform is tried.
-- A failed platform call now ends its message with an error code (`E-AUTH-401`, `E-RATE-429`), and `deploys explain-error <code>` says what it means and what to do.
+- `hooks.d` scripts no longer see deploys' own keys, and `DEPLOYS_HOOK_ENV=minimal` passes only the basics of your environment.
+- `--retries` and `--http-timeout` set `DEPLOYS_RETRIES` and `DEPLOYS_HTTP_TIMEOUT` for one command.
+- A failed platform call now ends its message with an error code (`E-AUTH-401`, `E-RATE-429`) that `deploys explain-error` takes.
 - Tab completion offers deploy ids for `rollback --to`, `logs --id` and `watch`, and paths for `verify --path`.
 - Tab completion reads the project names again in the background when they are a day old, so a new project shows up (`DEPLOYS_COMPLETION_REFRESH`).
 - The calls of Render, Netlify, Cloudflare, Heroku, DigitalOcean and Coolify go through the shared HTTP client: the same retries, timeouts, `--retries`/`--http-timeout` and error codes everywhere.

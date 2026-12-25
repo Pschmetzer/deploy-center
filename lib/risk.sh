@@ -20,6 +20,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
   def re_gen: "(^|/)(package-lock\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?|Pipfile\\.lock|poetry\\.lock|uv\\.lock|Gemfile\\.lock|Cargo\\.lock|go\\.sum|composer\\.lock|pdm\\.lock|mix\\.lock|pubspec\\.lock|Package\\.resolved|deno\\.lock)$|\\.snap$|(^|/)__generated__/|\\.min\\.[a-z]+$";
   def re_env: "(^|/)\\.env($|\\.(?!(example|sample|template|dist)$))";
   def re_cfg: "^(?!(?:.*/)?[0-9]+[_-][^/]*\\.sql$)(?!.*(?:migrations?|migrate|prisma|drizzle|alembic|flyway|liquibase)/).*\\.sql$|(^|/)(vercel\\.json|render\\.yaml|Dockerfile|docker-compose\\.ya?ml|Procfile|(next|vite|nuxt|astro|svelte|remix)\\.config\\.[a-z]+|netlify\\.toml|_redirects|_headers|wrangler\\.(toml|jsonc?)|amplify\\.yml|nixpacks\\.toml|fly\\.toml|railway\\.(json|toml)|firebase\\.json|app\\.yaml|serverless\\.yml|Makefile|\\.gitlab-ci\\.yml)$|^\\.do/app\\.yaml$|^\\.github/(workflows|actions)/";
+  def only_docs: (.files // []) | length > 0 and length < 300 and all(.[] | .filename, (.previous_filename // empty); test("\\.(md|rst|adoc)$|(^|/)docs/"; "i"));
   def risky_files: [(.files // [])[] | .filename | select(test(re_mig) or test(re_lock) or test(re_runtime) or test(re_env) or test(re_cfg))];
   def risk:
   [(.files // [])[] | .filename] as $f
@@ -78,18 +79,18 @@ RISK_DEF="${RISK_DEF%%__DEPLOY_RE__*}${_risk_re}${RISK_DEF#*__DEPLOY_RE__}"; uns
 # shellcheck disable=SC2090
 export RISK_DEF
 
-# hooks.d: executable files named pre-deploy*, post-deploy*, on-failure*, on-rollback* or on-freeze* in $CONFIG_DIR/hooks.d, run around a start with
+# hooks.d: executable files named pre-deploy*, post-deploy* or on-failure* in $CONFIG_DIR/hooks.d, run around a start with
 # DEPLOYS_PLATFORM, DEPLOYS_PROJECT, DEPLOYS_SHA, DEPLOYS_TARGET (production or preview) (and DEPLOYS_STATE and
-# DEPLOYS_DEPLOY_ID after; on-failure runs when the start itself failed, with DEPLOYS_STATE=failed). on-rollback runs
-# after a rollback (DEPLOYS_STATE rolled_back or failed, DEPLOYS_DEPLOY_ID the one asked for); on-freeze after `freeze add` or
-# `import` closed a time (DEPLOYS_STATE add or import, DEPLOYS_FREEZE the rule for add; no project). A pre-deploy hook that exits non-zero
-# stops that start; a post-deploy hook cannot. A file that others or the group can write to, or that another account owns
-# (root excepted), is never run. A hook that runs longer than DEPLOYS_HOOK_TIMEOUT seconds (default 300, 0 = no limit)
-# is stopped and counts as failed. Their output goes to stderr.
+# DEPLOYS_DEPLOY_ID after; on-failure runs when the start itself failed, with DEPLOYS_STATE=failed). A pre-deploy hook that exits non-zero
+# stops that start; a post-deploy hook cannot. on-rollback* runs after a rollback went through, on-freeze* after the closed
+# times changed (DEPLOYS_STATE: add, remove, match, clear or import). A file that others or the group can write to, or that another
+# account owns (root excepted), is never run. With a hooks.d/sha256sums (the output of shasum -a 256) only a file listed
+# there with its hash runs, and a pre-deploy hook that does not match stops the start: a check that was changed or added
+# behind your back must not pass for yours. A hook that runs longer than DEPLOYS_HOOK_TIMEOUT seconds (default 300, 0 =
+# no limit) is stopped and counts as failed. Their output goes to stderr.
+
 # Environment: deploys' own keys (DEPLOYS_*_TOKEN, _KEY) are not passed on. DEPLOYS_HOOK_ENV=minimal passes only the basics
 # (PATH, HOME, locale, proxy, DEPLOYS_*) and the names in DEPLOYS_HOOK_KEEP.
-# Pinning: with hooks.d/sha256sums (`deploys hooks pin`), a script runs only when its checksum is listed; a pre-deploy
-# script that is not stops the start.
 hook_env_trim() {  # in the subshell that runs a hook
   local v mode="${DEPLOYS_HOOK_ENV:-}" keep=" ${DEPLOYS_HOOK_KEEP:-} "
   keep="${keep//,/ }"
@@ -102,43 +103,58 @@ hook_env_trim() {  # in the subshell that runs a hook
     esac
   done
 }
-hook_sha256() {  # hook_sha256 <file>: the hex digest, nothing when no tool can tell
-  { if command -v shasum >/dev/null 2>&1; then shasum -a 256 < "$1"; else sha256sum < "$1"; fi; } 2>/dev/null | cut -d' ' -f1
+
+# hook_file_no <path>: why this file or folder must not be trusted, or nothing. Rights and owner come from one ls, so they
+# belong to the same moment; after it only the owner (you or root) can change the file. A "+" behind the rights is an ACL:
+# Linux shows its mask as the group's rights (covered above), macOS lists the entries with ls -e.
+hook_file_no() {
+  local perm _ owner me; read -r perm _ owner _ < <(LC_ALL=C ls -ldH "$1" 2>/dev/null)
+  [ -n "$perm" ] || { echo "cannot be looked at"; return 0; }
+  if [ "${perm:8:1}" = w ]; then echo "is writable by everyone (chmod o-w)"; return 0; fi
+  if [ "${perm:5:1}" = w ]; then echo "is writable by its group (chmod g-w)"; return 0; fi
+  case "$perm" in *+) if LC_ALL=C ls -ldeH "$1" 2>/dev/null | sed 1d | grep -qE ' allow .*(write|append|delete|chown|add_file|add_subdirectory)'; then
+    echo "can be changed by others through an access control list (chmod -N)"; return 0; fi ;; esac
+  me="$(id -un 2>/dev/null)"
+  if [ -n "$me" ] && [ "$owner" != "$me" ] && [ "$owner" != root ]; then echo "belongs to $owner, not to you"; fi
 }
-hook_pinned_ok() {  # hook_pinned_ok <hooks.d> <file>: no sha256sums, or the file is listed with this content
-  local sums="$1/sha256sums" have
-  [ -e "$sums" ] || return 0
-  have="$(hook_sha256 "$2")"
-  [ "${#have}" = 64 ] && awk -v h="$have" -v n="${2##*/}" '{ f = $2; sub(/^\*/, "", f) } tolower($1) == h && f == n { ok = 1 } END { exit !ok }' "$sums" 2>/dev/null
+
+# hook_pinned <hooks.d> <file name>: true when there is no sha256sums, or when it lists this file with the hash it has now.
+hook_pinned() {
+  local now
+  [ -e "$1/sha256sums" ] || [ -L "$1/sha256sums" ] || return 0
+  [ -f "$1/sha256sums" ] && [ ! -L "$1/sha256sums" ] && [ -z "$(hook_file_no "$1/sha256sums")" ] || return 1
+  now="$(sha256_stdin < "$1/$2")" && [ -n "$now" ] || return 1
+  awk -v h="$now" -v n="$2" '{ f = $0; sub(/^[^ ]+ [ *]/, "", f); sub(/^\.\//, "", f); if (tolower($1) == h && f == n) ok = 1 } END { exit !ok }' "$1/sha256sums"
 }
+
 hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freeze> <platform> <name> [<sha>] [<state>] [<deploy id>]
-  local d="$CONFIG_DIR/hooks.d" h perm rc owner me hto="${DEPLOYS_HOOK_TIMEOUT:-300}"
+  local d="$CONFIG_DIR/hooks.d" h n no rc hto="${DEPLOYS_HOOK_TIMEOUT:-300}"
   # A production start from the terminal: one line in the project's memory (lib/x-state.sh); not for `deploys hooks test`.
   [ "$1" != post-deploy ] || [ -n "${HOOK_ONLY:-}" ] || [ "${DEPLOY_TARGET:-production}" = preview ] || ! declare -F state_note_deploy >/dev/null || state_note_deploy "$2" "$3" "${4:-}" "${6:-}"
   [ -d "$d" ] || return 0
-  me="$(id -un 2>/dev/null)"
-  local dperm; dperm="$(ls -ldH "$d" | cut -c1-10)"
-  if [ "${dperm:5:1}" = w ] || [ "${dperm:8:1}" = w ]; then echo "hooks.d: the folder is writable by its group or by everyone; no hook was run (chmod go-w $d)" >&2; return 0; fi
+  no="$(hook_file_no "$d")"
+  case "$no" in
+    "is writable"*) echo "hooks.d: the folder is writable by its group or by everyone; no hook was run (chmod go-w $d)" >&2; return 0 ;;
+    *"access control list"*) echo "hooks.d: the folder $no; no hook was run" >&2; return 0 ;;
+  esac
   for h in "$d/$1"*; do
+    n="${h##*/}"
     # Backups and editor files are no hooks (pre-deploy.bak, pre-deploy.sh~), and a link may point anywhere.
     case "$h" in *'~'|*.bak|*.orig|*.swp|*.disabled|*.dpkg-*|*.rpmsave|*.rpmnew) continue ;; esac
-    [ -z "${HOOK_ONLY:-}" ] || [ "${h##*/}" = "$HOOK_ONLY" ] || continue   # `deploys hooks test <name>`: just that one
-    if [ -L "$h" ]; then echo "hooks.d: $(basename "$h") is a symbolic link and was not run" >&2; continue; fi
+    [ -z "${HOOK_ONLY:-}" ] || [ "$n" = "$HOOK_ONLY" ] || continue   # `deploys hooks test <name>`: just that one
+    if [ -L "$h" ]; then echo "hooks.d: $n is a symbolic link and was not run" >&2; continue; fi
     [ -f "$h" ] && [ -x "$h" ] || continue
-    perm="$(ls -ld "$h" | cut -c1-10)"
-    if [ "${perm:8:1}" = w ]; then echo "hooks.d: $(basename "$h") is writable by everyone and was not run (chmod o-w)" >&2; continue; fi
-    if [ "${perm:5:1}" = w ]; then echo "hooks.d: $(basename "$h") is writable by its group and was not run (chmod g-w)" >&2; continue; fi
-    owner="$(ls -ld "$h" | awk '{print $3}')"
-    if [ -n "$me" ] && [ "$owner" != "$me" ] && [ "$owner" != root ]; then echo "hooks.d: $(basename "$h") belongs to $owner, not to you, and was not run" >&2; continue; fi
-    if ! hook_pinned_ok "$d" "$h"; then
-      echo "hooks.d: $(basename "$h") is new or changed since it was pinned (sha256sums) and was not run; after reading it: deploys hooks pin" >&2
+    no="$(hook_file_no "$h")"
+    if [ -n "$no" ]; then echo "hooks.d: $n $no and was not run" >&2; continue; fi
+    if ! hook_pinned "$d" "$n"; then
+      echo "hooks.d: $n does not match hooks.d/sha256sums and was not run" >&2
       [ "$1" != pre-deploy ] || return 1
       continue
     fi
     rc=0
     ( hook_env_trim; DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 ) || rc=$?
     if [ "$rc" != 0 ]; then
-      case "$rc" in 124|142) echo "hooks.d: $(basename "$h") ran longer than ${hto}s (DEPLOYS_HOOK_TIMEOUT) and was stopped" >&2 ;; *) echo "hooks.d: $(basename "$h") exited $rc" >&2 ;; esac
+      case "$rc" in 124|142) echo "hooks.d: $n ran longer than ${hto}s (DEPLOYS_HOOK_TIMEOUT) and was stopped" >&2 ;; *) echo "hooks.d: $n exited $rc" >&2 ;; esac
       [ "$1" != pre-deploy ] || return 1
     fi
   done

@@ -351,14 +351,13 @@ freeze_match() {
 # freeze_write add <days json> <from> <to> <reason> | remove <n> | clear | import <rules>: window.json under a lock.
 # The work runs in a subshell, so that the lock is given back on every way out, a die included.
 freeze_write() {
-  local locked="" rc=0 before=""
-  [ ! -f "$WINDOW" ] || before="$(cat "$WINDOW" 2>/dev/null)"
+  local locked="" rc=0 was; was="$(cat "$WINDOW" 2>/dev/null)" || was=""
   config_lock "$WINDOW"; locked=1
   ( freeze_write_locked "$@" ) || rc=$?
   [ -z "$locked" ] || file_unlock "$WINDOW"
   [ "$rc" = 0 ] || exit "$rc"
-  # hooks.d on-freeze: after a closed time was added (not when it was there already), outside the lock.
-  case "$1" in add|import) [ "$(cat "$WINDOW" 2>/dev/null)" = "$before" ] || ! declare -F hook_run >/dev/null || DEPLOYS_FREEZE="$([ "$1" = add ] && echo "$3-$4 $(jq -r 'if type == "object" then .dates else . end | join(",")' <<<"$2" 2>/dev/null)${5:+ ($5)}")" hook_run on-freeze "" "" "" "$1" || true ;; esac
+  # hooks.d/on-freeze*: the closed times changed; DEPLOYS_STATE says how (add, remove, match, clear, import).
+  [ "$was" = "$(cat "$WINDOW" 2>/dev/null)" ] || ! declare -F hook_run >/dev/null || hook_run on-freeze "" "" "" "$1" || true
 }
 
 freeze_write_locked() {

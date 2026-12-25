@@ -182,26 +182,6 @@ hooks_uninstall() {  # hooks_uninstall <repo> [pre-push|pre-commit]
   else echo "Removed."; fi
 }
 
-# `deploys hooks pin [--remove]`: the checksums of the scripts in hooks.d into hooks.d/sha256sums, so hook_run
-# (lib/risk.sh) runs them only while they stay as they are now. --remove deletes the file.
-hooks_pin() {
-  local d="$CONFIG_DIR/hooks.d" f out="" n=0 h
-  case "${1:-}" in
-    "") ;;
-    --remove) rm -f "$d/sha256sums" || die "Could not remove $d/sha256sums."; echo "Not pinned: every script in hooks.d runs again when its permissions are right."; return 0 ;;
-    *) die_usage "Usage: deploys hooks pin [--remove]" ;;
-  esac
-  [ -d "$d" ] || die "No $d: there is nothing to pin."
-  for f in "$d"/pre-deploy* "$d"/post-deploy* "$d"/on-failure* "$d"/on-rollback* "$d"/on-freeze*; do
-    [ -f "$f" ] && [ ! -L "$f" ] && [ -x "$f" ] || continue
-    case "$f" in *'~'|*.bak|*.orig|*.swp|*.disabled|*.dpkg-*|*.rpmsave|*.rpmnew) continue ;; esac
-    h="$(hook_sha256 "$f")"; [ "${#h}" = 64 ] || die "Could not take the checksum of $f (shasum or sha256sum is needed)."
-    out="$out$h  ${f##*/}"$'\n'; n=$((n + 1)); echo "pinned: ${f##*/}"
-  done
-  [ "$n" -gt 0 ] || die "No script to pin in $d."
-  printf '%s' "$out" | atomic_write "$d/sha256sums" || die "Could not write $d/sha256sums."
-}
-
 # `deploys hooks test <name> [--project P] [--sha S] [--target production|preview] [--platform X] [--yes]`: one script of hooks.d
 # with a sample environment (made-up project, sha and platform unless you name them). Without --yes it only shows what
 # would run; with --yes it runs just that script (hook_run's checks apply: owner, permissions, timeout). It starts no build:
@@ -225,9 +205,7 @@ hooks_test() {  # hooks_test <name> [options]
   [ -f "$CONFIG_DIR/hooks.d/$name" ] || die "No $name in $CONFIG_DIR/hooks.d."
   echo "hook: $name ($kind), project $proj, platform $plat, sha ${sha:0:7}, target $tgt"
   if [ -z "$yes" ]; then echo "Not run. Add --yes to run it once with this environment (it may do what it does on a real start, except the start itself)."; return 0; fi
-  local st=""
-  case "$kind" in on-failure) st=failed ;; post-deploy) st=READY ;; on-rollback) st=rolled_back ;; on-freeze) st=add ;; esac
-  HOOK_ONLY="$name" DEPLOY_TARGET="$tgt" hook_run "$kind" "$plat" "$proj" "$sha" "$st" "example-deploy-id" || rc=$?
+  HOOK_ONLY="$name" DEPLOY_TARGET="$tgt" hook_run "$kind" "$plat" "$proj" "$sha" "$([ "$kind" = on-failure ] && echo failed || ([ "$kind" = post-deploy ] && echo READY))" "example-deploy-id" || rc=$?
   if [ "$rc" != 0 ]; then echo "result: exit non-zero: this pre-deploy hook would stop a start."; return 1; fi
   echo "result: ok (ran without a refusal)"
 }
