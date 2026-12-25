@@ -553,3 +553,15 @@ once, a timed-out start, and masked logs.
 
 Not tested yet: a real deploy through each host (Claude Code, Claude Desktop, Cursor, VS Code).
 All add-ons at a glance: [what is tested](../README.md#what-is-tested-and-what-is-not).
+
+## Publishing to npm
+
+The folder is ready to be the npm package `deploys-mcp`; it is **not on npm yet**. Once it is, a client needs no clone
+and no app: `claude mcp add deploys -- npx -y deploys-mcp` (the `deploys` CLI itself is still needed). Publishing is a
+maintainer's step, after `npm ci` and the tests:
+
+```bash
+cd integrations/mcp
+npm pack --dry-run     # what would be published
+npm publish
+```

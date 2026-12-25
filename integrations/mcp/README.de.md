@@ -544,3 +544,15 @@ ohne Elicitation, die Grenze je Lauf, zwei Aufrufe zugleich, ein Start im Timeou
 
 Noch nicht getestet: ein echter Deploy über jeden Host (Claude Code, Claude Desktop, Cursor, VS Code).
 Alle Erweiterungen auf einen Blick: [was getestet ist](../README.de.md#was-getestet-wird-und-was-nicht).
+
+## Auf npm veröffentlichen
+
+Der Ordner ist als npm-Paket `deploys-mcp` vorbereitet; es liegt **noch nicht auf npm**. Danach braucht ein Client
+weder Klon noch App: `claude mcp add deploys -- npx -y deploys-mcp` (die CLI `deploys` selbst bleibt nötig). Das
+Veröffentlichen ist ein Schritt des Maintainers, nach `npm ci` und den Tests:
+
+```bash
+cd integrations/mcp
+npm pack --dry-run     # was veröffentlicht würde
+npm publish
+```

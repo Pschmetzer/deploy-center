@@ -1859,6 +1859,14 @@ if command -v node >/dev/null && [ -d mcp/node_modules/@modelcontextprotocol/sdk
 else
   skip "mcp: needs node and (cd integrations/mcp && npm ci)"
 fi
+# The npm package (deploys-mcp): publishable, and every file server.mjs imports from this folder is in it.
+expect "mcp package: publishable, with its bin and what it imports" "$(jq -r '[(.private // false), .bin["deploys-mcp"], .publishConfig.access] | join(" ")' mcp/package.json)" "false server.mjs public"
+missing=""
+for f in $( { echo server.mjs; grep -ho 'from "\./[^"]*"\|import("\./[^"]*")' mcp/server.mjs mcp/http.mjs | grep -o '\./[^"]*' | sed 's|^\./||'; } | sort -u); do
+  jq -e --arg f "$f" '.files | index($f)' mcp/package.json >/dev/null || missing="$missing $f"
+done
+expect "mcp package: nothing it needs is left out" "$missing" ""
+expect "mcp package: the licence is the repository's" "$(cmp -s mcp/LICENSE ../LICENSE && echo same)" "same"
 
 fi
 if part digest; then
