@@ -73,6 +73,8 @@ PAGES = [
      "deploys tasks sends prompts of your own to a Claude Code routine for the repos you pick, once, hourly, daily or weekly; it opens pull requests and never deploys."),
     ("scan", "Bug scan and security check", "Using it", "docs/SCAN.md",
      "deploys scan lets Claude Code look through a repo for bugs and open one fix pull request; deploys check runs OSV-Scanner, gitleaks and Semgrep locally."),
+    ("live-errors", "Live errors", "Using it", "docs/LIVE-ERRORS.md",
+     "deploys live-errors lists what breaks on the running sites, from their logs, from visitors' browsers and from a daily walk through every page, and can let Claude fix it."),
     ("iphone", "The iPhone app", "Using it", "docs/IPHONE.md",
      "The iPhone and iPad app: connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri."),
     ("remote", "Control the Mac from the iPhone", "Using it", "docs/REMOTE.md",
@@ -214,6 +216,7 @@ INTEGRATIONS = {
     "hooks": ("pre-push hook", "A git pre-push hook that warns how many Vercel and Render builds a push would start."),
     "mcp": ("MCP server", "An MCP server for Claude Code, Claude Desktop, Cursor and VS Code: what is waiting, release notes, logs, and opt-in deploys."),
     "docker": ("Docker image", "A Linux image with the deploys CLI, jq, curl, git and gh, for CI and a read-only cron job."),
+    "devcontainer": ("Dev container feature", "Installs the deploys CLI in a dev container or Codespace, checked against the release's checksums."),
     "claude-code": ("Claude Code plugin", "A Claude Code plugin: the MCP server, a skill, commands and a push hook, so Claude knows how deploys work."),
     "digest": ("Agent digest", "Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow."),
     "raycast": ("Raycast extension", "See which projects have commits waiting and deploy them by hand, from Raycast."),
@@ -230,7 +233,7 @@ INTEGRATIONS = {
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "neovim", "emacs", "ide", "fzf", "rofi", "alfred", "swiftbar", "prompt", "streamdeck", "vercel-shim", "docker"]
+                     "raycast", "vscode", "neovim", "emacs", "ide", "fzf", "rofi", "alfred", "swiftbar", "prompt", "streamdeck", "vercel-shim", "docker", "devcontainer"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -604,6 +607,7 @@ DESC_DE = {
     "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
     "integrations/emacs": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Emacs; ein Deploy erst, wenn du yes tippst.",
     "integrations/ide": "Was baut, fehlschlug und wartet, warum es nicht live ist, das Build-Log und is-live, aus den External Tools der JetBrains-IDEs, aus Zed-Tasks und einem Build-System für Sublime Text. Nur lesend.",
+    "integrations/devcontainer": "Ein Dev-Container-Feature, das die CLI deploys in Codespaces und andere Dev-Container installiert, geprüft gegen die Prüfsummen des Releases.",
     "integrations/fzf": "Ein Projekt mit fzf auswählen: Fehlgeschlagenes, Bauendes, Wartendes und Live in einer Liste, warum es nicht live ist in der Vorschau, das Log und ein Deploy mit Frage.",
     "integrations/rofi": "Deine Projekte in einem Launcher-Menü unter Linux: warum es nicht live ist, die Seite, das Build-Log und ein Deploy hinter einem zweiten Menü, das auf Nein steht.",
     "integrations/neovim": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Neovim; ein Deploy erst nach deiner Bestätigung.",

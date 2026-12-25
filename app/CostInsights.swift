@@ -86,7 +86,7 @@ enum CostInsights {
 
     /// A Markdown report of the costs; project names are included only when `names` is true.
     static func report(_ c: Costs, budget: Double, today: String, names: Bool = true) -> String {
-        let usd = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(uiLocale)
+        let usd = FloatingPointFormatStyle<Double>.Currency(code: CostMoney.base).locale(uiLocale)
         var out = ["# " + L("Build costs", "Build-Kosten") + " — " + today, ""]
         out.append(L("Last 7 days: ", "Letzte 7 Tage: ") + c.week.formatted(usd))
         out.append(L("≈ per month at this pace: ", "≈ pro Monat bei diesem Tempo: ") + (CostForecast.monthEstimate(c.days, today: today) ?? monthly(week: c.week)).formatted(usd))
@@ -128,7 +128,7 @@ struct BudgetLightMark: View {
 
 struct Sparkline: View {
     let values: [Double]
-    var code = "USD"
+    var code = CostMoney.base
     var body: some View {
         GeometryReader { g in
             let top = max(values.max() ?? 0, 0.0001)

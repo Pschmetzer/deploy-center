@@ -1341,6 +1341,11 @@ export DEPLOYS_LAUNCH_DIR="$gd/agents"; rm -f "$GUARD_STATE" "$ALLOW_FILE"
 expect "guard schedule on: writes and loads a job that runs guard every 30 minutes" \
   "$(grep -c '<string>guard</string>' "$gd/agents/app.deploycenter.guard.plist"):$(grep -c '<integer>1800</integer>' "$gd/agents/app.deploycenter.guard.plist"):$(grep -c 'launchctl bootstrap' "$CALLS")" "1:1:1"
 expect "guard: the job is valid XML" "$(plutil -lint "$gd/agents/app.deploycenter.guard.plist" >/dev/null 2>&1 && echo ok || (command -v plutil >/dev/null && echo bad || echo ok))" "ok"
+gi() { sed -n 's|.*<integer>\([0-9]*\)</integer>.*|\1|p' "$gd/agents/app.deploycenter.guard.plist" | head -n 1; }
+guard_schedule_on 10; expect "guard schedule on --every 10: the job runs every 600 seconds" "$(gi):$(guard_every)" "600:10"
+guard_schedule_on; expect "guard schedule on again keeps the interval" "$(gi)" "600"
+expect "guard schedule on --every: only 10, 15, 30 or 60" "$(for e in "--every 5" "--every" "--every 1o" "10" "--every=15" "--every 60"; do ( guard_every_arg $e; echo "$GUARD_EVERY" ) 2>/dev/null || printf 'no '; done | tr '\n' ' ')" "no no no no 15 60 "
+guard_schedule_on 30
 RLIST='[{"name":"api","id":"srv-1","auto":true}]'
 : > "$CALLS"; guard_main "" >/dev/null 2>&1
 expect "guard: the first run after turning it on changes nothing" "$(offs):$(jq -r '.lastDry' "$GUARD_STATE")" ":true"
@@ -1723,7 +1728,7 @@ expect "details (GitLab): files, lines, risky files, CI, open MRs" \
   "$(echo "$d" | jq -c '{files, additions, deletions, risky, onlyBots, compareUrl, checks, open:(.open | map([.number, .draft, .bot, .ci]))}')" \
   '{"files":2,"additions":3,"deletions":2,"risky":[".gitlab-ci.yml"],"onlyBots":false,"compareUrl":"https://gl/compare","checks":{"total":3,"failed":1,"running":1},"open":[[20,false,false,"none"],[21,true,false,"none"],[22,false,true,"none"],[23,false,true,"none"]]}'
 expect "details (GitLab): the keys the app reads, as for GitHub" \
-  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","open","risky"]'
+  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","onlyDocs","open","risky"]'
 
 # doctor: gitlabCli and gitlabLoggedIn, from glab or from GITLAB_TOKEN.
 expect "doctor: glab installed and logged in" "$(glcli doctor | jq -c '{gitlabCli, gitlabLoggedIn}')" '{"gitlabCli":true,"gitlabLoggedIn":true}'

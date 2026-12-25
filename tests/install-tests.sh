@@ -422,6 +422,16 @@ expect "install_hint: no package manager, gh's own page" "$(ih "$tmp/bare" gh)" 
 printf '#!/bin/sh\necho Darwin\n' > "$tmp/bare/uname"
 expect "install_hint: Homebrew on macOS" "$(ih "$tmp/bare" jq)" "brew install jq"
 
+# --- the dev container feature: the same installer, with its two options -----------------------
+mkdir -p "$tmp/col"; printf '#!/bin/sh\ncat\n' > "$tmp/col/column"; chmod +x "$tmp/col/column"   # a machine without it must not reach apt
+feat() { env PATH="$PATH:$tmp/col" DEPLOYS_INSTALL_SH="$repo/site/install.sh" DEPLOYS_FEATURE_PREFIX="$tmp/feat" "$@" sh "$repo/integrations/devcontainer/install.sh" 2>&1; }
+if command -v jq >/dev/null; then
+  out="$(feat VERSION=0.6.9 SHA256=)"; expect "devcontainer: installs the version asked for" "$?:$(cat "$tmp/feat/lib/deploys/VERSION")" "0:0.6.9"
+  out="$(feat VERSION=0.6.9 SHA256=0000000000000000000000000000000000000000000000000000000000000000)"; rc=$?
+  [ "$rc" != 0 ] && ok "devcontainer: a wrong sha256 stops it" || fail "devcontainer: a wrong sha256 stops it" "$out"
+  expect "devcontainer: the options are what install.sh reads" "$(jq -r '.options | keys | join(" ")' "$repo/integrations/devcontainer/devcontainer-feature.json")" "sha256 version"
+fi
+
 # ===== end CLI track =====
 
 echo

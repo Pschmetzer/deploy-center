@@ -1,0 +1,8 @@
+[
+  {
+    "name": "build-watch",
+    "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/build-watch.sh",
+    "description": "Builds that finish or fail after a deploy (deploys status, read-only)",
+    "when": "on-skill-invoke:deploys-ship"
+  }
+]

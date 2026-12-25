@@ -58,6 +58,8 @@ has "text: budget near" "$(handover_from "$now" 24 '{}' </dev/null | jq -c --arg
 case "$(handover_from "$now" 24 '{}' </dev/null | jq -c '. + {budget:{warning:null}}' | handover_print)" in *Budget*) fail "no warning: no budget line" "shown" ;; *) ok "no warning: no budget line" ;; esac
 expect "no budget file: null" "$(BUDGET="$tmp/none.json" handover_budget "$(date +%s)" /dev/null)" "null"
 printf '{"monthlyUsd":50}' > "$tmp/b.json"
+expect "lib/plan.sh is loaded on demand" "$(BUDGET=none handover_budget "$(date +%s)" /dev/null >/dev/null; ( handover_budget 0 /dev/null >/dev/null; declare -F budget_limit ))" "budget_limit"
+load_savings
 budget_spent() { echo '{"spentUsd":45}'; }
 d="$(date -u +%d)"; d=$((10#$d))
 expect "spent 45 of 50: near or over by the end of the month" "$(BUDGET="$tmp/b.json" handover_budget "$(date +%s)" /dev/null | jq -r '.warning // "none"' | grep -cE '^(near|over)$')" "1"
