@@ -1,0 +1,1 @@
+- `deploys findings set` records your decision on a package or code finding (ignored, false positive, accepted); Claude Code asks you before it runs it.

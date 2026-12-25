@@ -125,7 +125,7 @@ struct ChatGPTThreadList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("Sessions of the ChatGPT app and Codex on this Mac", "Sitzungen der ChatGPT-App und von Codex auf diesem Mac")).font(.headline)
-            Text(status.text).font(.caption).foregroundStyle(status.signedIn == true ? Color.good :Color.secondary)
+            Text(status.text).font(.caption).foregroundStyle(status.signedIn == true ? Color.successText :Color.secondary)
             if !browser.threads.isEmpty {
                 HStack {
                     TextField(L("Search title or folder", "Titel oder Ordner suchen"), text: $search).textFieldStyle(.roundedBorder)

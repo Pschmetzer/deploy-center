@@ -70,7 +70,7 @@ struct BrowserUsageView: View {
             Divider()
             VStack(alignment: .leading, spacing: 6) {
                 Text("ChatGPT").font(.headline)
-                Text(chat.text).font(.caption).foregroundStyle(chat.signedIn == true ? Color.green : Color.secondary)
+                Text(chat.text).font(.caption).foregroundStyle(chat.signedIn == true ? Color.successText : Color.secondary)
                 Button(L("Check again", "Neu prüfen")) { Task { await chat.refresh() } }
             }
             .frame(width: 200, alignment: .leading)
