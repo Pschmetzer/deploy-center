@@ -199,6 +199,11 @@ struct CloudCleanerRow: Decodable, Equatable {
         do { try await WKWebsiteDataStore.remove(forIdentifier: u); return true } catch { return false }
     }
     private var stopped: Set<String> = []
+    /// The items one by one while `goOn` holds, asked before each: a Sign out ends a loop that is under way.
+    static func whileOn<T>(_ items: [T], _ goOn: @escaping () -> Bool) -> AnyIterator<T> {
+        var rest = items.makeIterator()
+        return AnyIterator { goOn() ? rest.next() : nil }
+    }
 
     // MARK: runs
 
@@ -287,7 +292,7 @@ struct CloudCleanerRow: Decodable, Equatable {
         let res: (Int, Int, Int)? = await withPage(id) { page, scan in
             let due = scan.rows.filter { $0.finished(cli: cli[$0.id]) }
             var ok = 0, pinned = 0, failed = 0, entries: [CloudCleanerJournalEntry] = []
-            for r in due {
+            for r in Self.whileOn(due, { !self.stopped.contains(id) }) {
                 let x = await page.archive(r.id, title: r.title, allowedFlags: r.flags)
                 if x == "archived" {
                     ok += 1

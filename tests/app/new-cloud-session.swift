@@ -18,6 +18,9 @@ import Foundation
     expect("new session refusals", "\(refused["/a"] ?? 0) \(refused[""] ?? 0) \(refused.count)", "7.0 9.0 2")
     expect("cloud row runs", CloudCleanerRow(id: "1", title: "", lines: [], flags: ["busy"]).runs, true)
     expect("cloud row waits", CloudCleanerRow(id: "1", title: "", lines: [], flags: ["waiting for input"]).runs, false)
+    var signedIn = true, archived: [Int] = []
+    for n in CloudCleaner.whileOn([1, 2, 3], { signedIn }) { archived.append(n); signedIn = false }
+    expect("sign out stops the loop", archived, [1])
     expect("new session account, unused first", NewCloudSession.suggested(["a", "b"], lastUsed: ["a": 5]) ?? "nil", "b")
     expect("new session account, oldest", NewCloudSession.suggested(["a", "b"], lastUsed: ["a": 5, "b": 9]) ?? "nil", "a")
 }
