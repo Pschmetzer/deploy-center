@@ -109,15 +109,26 @@ northflank_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null
 
 # Every project's services as one array: [{project, ...service}].
 northflank_services() {
-  local projects ids p svcs all="" err="" bad=""
+  local projects ids p svcs all="" err="" bad="" tmpd lim n=0 s order="" pids=()
   projects="$(northflank_pages "/projects" projects)" || return 1
   ids="$(printf '%s' "$projects" | jq -r '.[].id | strings')"
+  # Four projects at a time (DEPLOYS_PARALLEL), a file each, put together in the projects' order.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   for p in $ids; do
     northflank_slug "$p" || continue
-    if svcs="$(northflank_pages "/projects/$p/services" services 2>&1)"; then
-      all="$all$(printf '%s' "$svcs" | jq -c --arg p "$p" 'map(. + {project:$p})')"$'\n'
-    else err="$svcs"; bad="${bad:+$bad, }$p"; fi
+    n=$((n + 1)); order="$order $n:$p"
+    ( northflank_pages "/projects/$p/services" services > "$tmpd/$n" 2>"$tmpd/$n.err" || : > "$tmpd/$n.failed" ) &
+    pids+=("$!")
+    par_room "$lim"
   done
+  wait ${pids[@]+"${pids[@]}"}
+  for s in $order; do
+    n="${s%%:*}"; p="${s#*:}"
+    if [ -f "$tmpd/$n.failed" ]; then err="$(cat "$tmpd/$n.err" "$tmpd/$n")"; bad="${bad:+$bad, }$p"
+    else svcs="$(cat "$tmpd/$n")"; all="$all$(printf '%s' "$svcs" | jq -c --arg p "$p" 'map(. + {project:$p})')"$'\n'; fi
+  done
+  rm -rf "$tmpd"
   # A project that could not be read is never a silent hole in the list: with nothing read it is
   # the error, otherwise the list comes with a warning that names the projects left out.
   all="$(printf '%s' "$all" | jq -cs 'add // []')"
