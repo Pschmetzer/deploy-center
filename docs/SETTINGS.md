@@ -52,6 +52,8 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 
 `deploys budget set 50` (or the Budget section) caps Vercel build spend at $50 a month: `deploy-changed --yes` stops before going over. Add `--strict` to stop when spending is unknown. See [CLI.md](CLI.md).
 
+If your plan includes usage credit (Vercel Pro: $20 a month), enter it under Settings → Costs. The costs sheet then says how much of this month's usage is over it. It is an estimate at the pace of the last 7 days; the invoice counts.
+
 ## Files behind the settings
 
 The CLI keeps its own settings as files in `~/.config/deploys/`; [CLI.md](CLI.md#settings) lists them. For example `window.json` closes deploys on Friday afternoons ([SAFE-DEPLOY.md](SAFE-DEPLOY.md)). Settings are never sent anywhere.

@@ -40,6 +40,18 @@ func insightsAppTests(_ expect: (String, Any, Any) -> Void) {
         expect("week report: the month of last week", named.contains(may), true)
     }
 
+    // The included usage credit against the month's usage of all services.
+    do {
+        let days = (1...7).map { Costs.Day(day: "2026-06-0\($0)", total: 1, build: 0.1) }
+        let money: (Double) -> String = { String(format: "%.2f", $0) }
+        let over = CostInsights.creditLine(credit: 20, days: days, today: "2026-06-08", money: money)
+        expect("credit: usage over it (30 days at 1 a day)", over?.over ?? false, true)
+        expect("credit: says how far over", over?.text.contains("10.00") ?? false, true)
+        expect("credit: within it", CostInsights.creditLine(credit: 40, days: days, today: "2026-06-08", money: money)?.over ?? true, false)
+        expect("credit: none set", CostInsights.creditLine(credit: 0, days: days, today: "2026-06-08", money: money) == nil, true)
+        expect("credit: no whole day", CostInsights.creditLine(credit: 20, days: [], today: "2026-06-08", money: money) == nil, true)
+    }
+
     // The cause store.
     let d = UserDefaults(suiteName: testSuite("insights-test"))!
     let now = Date()

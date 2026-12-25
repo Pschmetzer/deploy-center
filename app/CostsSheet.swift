@@ -46,6 +46,7 @@ struct CostsSheet: View {
     private func money(_ usd: Double) -> String { uiMoney(usd * rate, code: CostMoney.code(currency)) }
     /// Settings → Costs; 0 = no budget, then neither the line nor the sentence.
     @AppStorage("monthlyBudget") private var budget = 0.0
+    @AppStorage("includedCredit") private var includedCredit = 0.0
     /// Today as the billing data names days (UTC).
     static func today() -> String { UTCDay.formatter.string(from: Date()) }
     private var last7: [Costs.Day] { Array(costs.days.suffix(7)) }
@@ -179,6 +180,9 @@ struct CostsSheet: View {
                     .font(.caption).foregroundStyle(Color.warningText)
             }
             if let line = Self.budgetLine(budget: budget, days: costs.days, today: Self.today(), money: money) {
+                Text(line.text).font(.caption.weight(.medium)).foregroundStyle(line.over ? Color.warningText : .secondary)
+            }
+            if let line = CostInsights.creditLine(credit: includedCredit, days: costs.days, today: Self.today(), money: money) {
                 Text(line.text).font(.caption.weight(.medium)).foregroundStyle(line.over ? Color.warningText : .secondary)
             }
             if let top = costs.projects.max(by: { $0.build < $1.build }), top.build > 0 {

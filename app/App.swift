@@ -76,6 +76,7 @@ struct SettingsView: View {
     @AppStorage("undoSeconds") private var undoSeconds = 8
     @AppStorage("staleDays") private var staleDays = 0
     @AppStorage("monthlyBudget") private var monthlyBudget = 0.0
+    @AppStorage("includedCredit") private var includedCredit = 0.0
     /// The checkbox of the deploy confirmation, here too, so the remembered state can be seen.
     @AppStorage(OwnerCheck.key) private var ownerCheck = false
     @AppStorage(OwnerCheck.everyLiveKey) private var ownerCheckEveryLive = false
@@ -668,6 +669,17 @@ struct SettingsView: View {
             Text(SettingsText.budgetHint(budget: monthlyBudget, pace: store.costs.flatMap { Store.monthPace($0.days, today: CostsSheet.today()) }))
                 .font(.caption).foregroundStyle(.secondary)
             if let s = store.staleNote("costs") { Text(s).font(.caption).foregroundStyle(Color.warningText) }
+            HStack {
+                Text(L("Usage credit in your plan per month (0 = none)", "Guthaben im Tarif pro Monat (0 = keins)"))
+                Spacer()
+                TextField("0", value: $includedCredit, format: .currency(code: CostMoney.base).precision(.fractionLength(0...2)).locale(uiLocale))
+                    .frame(width: 90).multilineTextAlignment(.trailing)
+                    .accessibilityLabel(L("Included usage credit per month in dollars", "Inklusiv-Guthaben pro Monat in Dollar"))
+                    .onChange(of: includedCredit) { _, v in if v < 0 || !v.isFinite { includedCredit = 0 } }
+            }
+            Text(L("Vercel Pro includes $20. The costs sheet then says what is left to pay after it (an estimate; the invoice counts).",
+                   "Vercel Pro enthält 20 $. Die Kosten-Ansicht sagt dann, was darüber hinaus anfällt (Schätzung; es zählt die Rechnung)."))
+                .font(.caption).foregroundStyle(.secondary)
         }
         GoalsSection(store: store)
         Section(L("Savings", "Ersparnis")) { SavingsLink() }

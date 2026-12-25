@@ -54,6 +54,8 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 
 `deploys budget set 50` (oder der Abschnitt Budget) begrenzt die Vercel-Build-Ausgaben auf 50 $ im Monat: `deploy-changed --yes` hält an, bevor es darüber geht. Mit `--strict` auch, wenn die Ausgaben unbekannt sind. Siehe [CLI.de.md](CLI.de.md).
 
+Enthält dein Tarif ein Nutzungsguthaben (Vercel Pro: 20 $ im Monat), trag es unter Einstellungen → Kosten ein. Die Kosten-Ansicht sagt dann, wie viel der Nutzung dieses Monats darüber liegt. Eine Schätzung im Tempo der letzten 7 Tage; es zählt die Rechnung.
+
 ## Dateien hinter den Einstellungen
 
 Die CLI legt ihre Einstellungen als Dateien in `~/.config/deploys/` ab; [CLI.md](CLI.md#settings) listet sie (englisch). Zum Beispiel sperrt `window.json` Deploys am Freitagnachmittag ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md)). Einstellungen werden nirgends hin gesendet.

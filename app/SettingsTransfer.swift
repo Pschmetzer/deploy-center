@@ -47,7 +47,7 @@ enum SettingsTransfer {
                   "sound.rollback", LocalSessionsMonitor.key, StatusAlerts.enabledKey, "perfIndicator"]
         var out: [String: Any] = ["refreshMinutes": 15, "reminderHour": 0, "quietFrom": 0, "quietTo": 0, "summaryHour": 0,
                                   "maxParallel": 3, "maxParallel.vercel": 0, "maxParallel.render": 0, "undoSeconds": 8, "remindFailuresMinutes": 30, "staleDays": 0, "watchMinutes": 0, "siteCheckMinutes": 0, "savingsDays": 30,
-                                  "monthlyBudget": 0.0]
+                                  "monthlyBudget": 0.0, "includedCredit": 0.0]
         for k in off { out[k] = false }
         for k in on { out[k] = true }
         return out
