@@ -159,7 +159,7 @@ private_address() {
 }
 # redirect_pin <url>: a redirect target's name can point anywhere (127.0.0.1.nip.io, or DNS that answers differently the
 # second time). Fails when an address of it is private, or none can be looked up (nothing was checked then); else prints
-# curl's --connect-to values that hold curl to the addresses checked here, IPv4 first, one a line (four at most).
+# curl's --connect-to values that hold curl to the addresses checked here, one a line, IPv4 and IPv6 in turn (four at most).
 # Nothing for an address written as numbers: public_url has judged it.
 redirect_pin() {
   local a host port ip v4="" v6=""
@@ -172,7 +172,8 @@ redirect_pin() {
     case "$ip" in *:*) v6="$v6$host:$port:[$ip]:$port"$'\n' ;; *) v4="$v4$host:$port:$ip:$port"$'\n' ;; esac
   done
   [ -n "$v4$v6" ] || return 1
-  printf '%s%s' "$v4" "$v6" | head -n 4
+  # In turn, so that many addresses of one family cannot push the other one out of the four.
+  { printf '%s' "$v4" | awk '{ print 2 * NR - 1, $0 }'; printf '%s' "$v6" | awk '{ print 2 * NR, $0 }'; } | sort -n | head -n 4 | cut -d' ' -f2-
 }
 # The host of an address, lower case, without user and port.
 host_of() { local a="${1#*://}"; a="${a%%[/?#]*}"; a="${a##*@}"; printf '%s' "${a%%:*}" | tr 'A-Z' 'a-z'; }
