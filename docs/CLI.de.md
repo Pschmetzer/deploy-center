@@ -383,6 +383,7 @@ deploys trial start [--days 7] [--yes] | [status] | end [--yes] | keep   # eine 
 deploys config-read [<dir>] [--save] [--json]   # was vercel.json, render.yaml, netlify.toml und die Workflows eines Repos schon über Deploys sagen: Branch, Ignored Build Step, Prüfpfad, Auto-Deploy; --save merkt Renders Prüfpfade für `deploys verify`
 deploys capabilities [--json]                        # für Skripte und Agenten: die Version, jeder Befehl mit seinen Flags (aus den Hilfezeilen gelesen) und die Plattformen mit dem, was sie können
 deploys star [<project>...] [--off] [--clear] [--json]   # Favoriten: markierte Projekte stehen in changed, plan und deploy-changed vorn (sonst in ihrer Reihenfolge, `"starred": true` in --json); `--starred` zeigt bei diesen dreien nur sie. Die Mac-App heftet markierte Projekte oben an und markiert, was du dort anheftest. Liegt in stars.json; startet nichts
+deploys practice [<name>] [--dir <folder>] [--yes] [--json]   # ein kleines Übungsprojekt (privates Repository und Vercel-Projekt), um Deploy, Rollback und Autofix gefahrlos auszuprobieren; ohne --yes nur, was entstehen würde; startet keinen Build und keinen Deploy
 deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste; mit --yes startet es
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
 deploys deploy-changed --yes --max-concurrent 2   # der nächste Start wartet, solange 2 Builds dieses Laufs noch warten oder bauen

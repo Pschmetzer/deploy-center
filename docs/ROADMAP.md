@@ -1421,40 +1421,40 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Eine PR- oder Commit-URL einfügen. Ein eingefügter GitHub-/GitLab-Link (PR oder Commit) findet das Projekt und sagt „wartet“ oder „ist seit 14:02 live“; beantwortet die … — GitHub links
 - [x] Verlauf der Palette löschen. Ein Eintrag „Zuletzt-Liste leeren“, z. B. vor Bildschirmfreigaben. (CommandPalette.swift) — already there: "Clear the “Recent” list"
 - [x] Hotkey frei wählbar. ⌥⌘K kollidiert mit anderen Apps; ein Rekorder-Feld im Tab „Erweitert“. (CommandPalette.swift) — solved by a choice of keys instead of a recorder
-- „Bereit-Ansicht“ beim Öffnen. Kommt man nach Stunden zurück, oben eine Karte „Seit gestern 18 Uhr: 3 live, 1 Fehler, 5 neu wartend“ mit einem Klick zu jeder Gruppe. …
+- [x] „Bereit-Ansicht“ beim Öffnen. Kommt man nach Stunden zurück, oben eine Karte „Seit gestern 18 Uhr: 3 live, 1 Fehler, 5 neu wartend“ mit einem Klick zu jeder Gruppe. … (Karte oben im Fenster, SinceDigest.swift; ersetzt den Toast) (Status: PR, [dc-task:3232867385])
 - [x] Leerer Zustand „Alles ist live“ mit Bilanz. Statt nur Häkchen: „Letzter Deploy vor 2 Std · heute 0 Builds außer deinen · Ersparnis diese Woche …“. (MainWindow.swift) — without the savings figure
-- Zeile zeigt, wer wartet. Ein kleines Avatar-Paar der Autoren wartender Commits (mit Demo-Platzhaltern), damit man sieht, wessen Arbeit noch nicht live ist. …
+- [x] Zeile zeigt, wer wartet. Ein kleines Avatar-Paar der Autoren wartender Commits (mit Demo-Platzhaltern), damit man sieht, wessen Arbeit noch nicht live ist. … (Initialen in der Zeile, AuthorAvatars.swift, pendingAuthors) (Status: PR, [dc-task:1055123991])
 - [x] „Seit dem letzten Öffnen neu“-Markierung. Ein Punkt an Zeilen, deren wartende Commits seit dem letzten Fensterbesuch dazukamen, wie ungelesen in Mail. (MainWindow.swift) — already there: the unread dot (SeenHeads)
 - [x] Schnellvorschau beim Drüberfahren über die Zahl.
 - [x] Fortschritt der Sammelauswahl in der Fußzeile.
 - [x] Notiz mit Ablaufdatum direkt im Notiz-Dialog. „Gilt bis …“-Datum im bestehenden Alert, danach verschwindet die Notiz von selbst. (MainWindow.swift)
 - [x] Prüfseite testen. Im Dialog „Seite für die Prüfung nach dem Deploy“ ein Knopf „Jetzt prüfen“, der die Seite einmal abruft und Status und Zeit zeigt. (MainWindow.swift) — as "Save and check now"
 - [x] Teilen-Karte mit Zeitraum und hellem Design. Wahl zwischen dunkler und heller Karte sowie „letzte 30 Tage“, für Posts mit hellem Hintergrund. (MainWindow.swift) — light look added; the card is a per-day figure, so no 30-day choice
-- QR-Code enthält die Schlüssel im Klartext. Wer den Code 60 s sieht oder fotografiert, hat Render-Key und GitHub-Token.
+- [x] QR-Code enthält die Schlüssel im Klartext. Wer den Code 60 s sieht oder fotografiert, hat Render-Key und GitHub-Token. (optionales Passwort für den Code, AES-GCM, PhoneLink.swift) (Status: PR, [dc-task:1272796489])
 - [x] Statusseiten auch für die eingeschalteten Anbieter. — already there
 - [x] Refresh mit `NSBackgroundActivityScheduler`. Die 15-Minuten-Schleife weckt die App punktgenau; der Scheduler bündelt mit anderen Aufgaben, pausiert bei Last und spart … — already solved: 60 s tick with tolerance, pauses when screens sleep
 - [x] Log- und Journal-Schreiben auf dem Hauptthread. [Rest offen] — already on serial queues
 - [x] Nach einem Ladefehler den Doctor neu fragen. Läuft eine Anmeldung ab, die beim Start gültig war, kommt nur „HTTP 401“ in der Zeile; die Einrichtungsansicht erscheint … [Rest offen] — already there: a 401/403 asks the doctor again
 - [x] Laufende Deploys nach Neustart weiter verfolgen. — already there: followed deploys resume
-- Journal mit Commit, Deploy-ID und Auslöser. Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette …
-- Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum.
-- [x] Settings-Bereiche wiederholen `busy/message/failed/run()`. (Status: PR, [dc-task:1161913718]; Guard, Autofix, Team, ClaudeAISettings)
-- Magische Statuswörter. `"READY"`, `"live"`, `"canceled"`, `"build_failed"` stehen verstreut als Strings; ein Enum pro Plattform (oder das `phase` des Skripts) verhindert …
+- [x] Journal mit Commit, Deploy-ID und Auslöser. Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette … (Feld trigger neben sha und deployId, DeployTrigger.swift) (Status: PR, [dc-task:1268870843])
+- [x] Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum. (nur-Lese-Liste für die übrigen Plattformen, OtherPlatformList.swift; Vercel und Render behalten ihren Lader) (Status: PR, [dc-task:3280711654])
+- [x] Settings-Bereiche wiederholen `busy/message/failed/run()`. (Status: PR, [dc-task:1161913718]; Guard, Autofix, Team, ClaudeAISettings) — schon auf main; [dc-task:3305918824]
+- [x] Magische Statuswörter. `"READY"`, `"live"`, `"canceled"`, `"build_failed"` stehen verstreut als Strings; ein Enum pro Plattform (oder das `phase` des Skripts) verhindert … (enum DeployWord in DeployState.swift) (Status: PR, [dc-task:1964106933])
 - [x] Feste Plattformliste in Guard, Savings und Diagnose. [Rest offen] — already uses all platforms
 - [x] Eigene Grenze pro Plattform. `maxParallel` gilt für alle zusammen; Vercel-Tarif erlaubt z. B. 1 gleichzeitigen Build, Render mehrere.
 - [x] Live-Check auch für Vorschauen. Nach `ready` einer Vorschau wird nichts geprüft; dieselbe `checkSite`-Prüfung (ohne Rollback) auf die Vorschau-URL. (app/Store.swift)
 - [x] iPhone nach Schlüsselwechsel sofort aktualisieren.
 - [x] Erlaubnis-Ende als Mitteilung. `AutoDeployAllowance.expiresAt` ist bekannt; 10 Minuten vorher „Auto-Deploy für X endet um 14:30 – verlängern?“. (app/Store.swift) — already there, 15 minutes before
 - [x] Interaktiver Neu-laden-Knopf im Widget. `Button(intent:)` (iOS 17+) holt frische Daten, ohne die App zu öffnen. (widgets/DeployWidget.swift) [Rest offen: ohne die App zu öffnen]
-- MCP-Server mit esbuild in eine Datei bündeln. Statt `node_modules` (Hunderte Dateien) ins App-Bundle zu kopieren: weniger Signier- und Notarisierungsaufwand, kleinerer …
+- [x] MCP-Server mit esbuild in eine Datei bündeln. Statt `node_modules` (Hunderte Dateien) ins App-Bundle zu kopieren: weniger Signier- und Notarisierungsaufwand, kleinerer … (integrations/mcp/bundle.mjs, build.sh) (Status: PR, [dc-task:3914500870])
 - [x] Budget pro Projekt oder Kunde. Eigene Monatsgrenzen je Projekt oder Etikett („Kunde A: 15 $“) mit Warnung bei 80 %, damit ein teurer Kunde nicht im Gesamtbudget … [Rest offen]
 - [x] Anbieter-Kostenvergleich. Rechnet die gemessenen Build-Minuten und Builds pro Monat auf die Preise anderer unterstützter Anbieter um („auf Cloudflare Pages ≈ 0 $, auf … [Rest offen] (schon da mit eigenen Preisen: deploys move-cost und Kostenfenster; feste Preislisten veralten)
-- Touch ID für Production-Deploys. Auf dem Mac verlangt ein Production-Deploy (auch über MCP oder URL-Schema ausgelöst) optional Touch ID, damit kein Agent oder Fehlklick … [Rest offen: kein Agent oder Fehlklick allein live schaltet]
+- [x] Touch ID für Production-Deploys. Auf dem Mac verlangt ein Production-Deploy (auch über MCP oder URL-Schema ausgelöst) optional Touch ID, damit kein Agent oder Fehlklick … [Rest offen: kein Agent oder Fehlklick allein live schaltet] (Schalter für jeden Live-Deploy aus der App; Links deployen nie, der MCP-Server fragt den Menschen) (Status: PR, [dc-task:1690034565])
 - [x] Fehler-Gedächtnis. Die App merkt sich lokal Fehlermuster und was danach geholfen hat (Fix-Commit, Autofix-PR) und sagt beim nächsten Mal „Dieser Fehler kam am 3. März … [Rest offen]
 - Eskalationskette. Wird ein Ausfall nach dem Deploy nicht binnen 30 Minuten quittiert, geht die Meldung zusätzlich ans iPhone und dann an eine zweite Person. [Rest offen]
 - [x] Ersparnis-Widget für den Sperrbildschirm. Ein kleines Widget mit „≈ 41 $ gespart seit …“, auch auf dem iPhone und nicht nur am Mac. [Rest offen]
 - [x] Erfolge. Kleine Abzeichen wie „erster gesparter Dollar“, „100 Builds gespart“, „ein Monat ohne Fehlschlag“, abschaltbar und nur lokal. [Rest offen: ohne Fehlschlag“, abschaltbar und nur lokal]
-- Übungsprojekt. Ein Knopf legt ein kleines Beispiel-Repo mit Vercel-Projekt an, an dem man Deploy, Rollback und Autofix gefahrlos ausprobiert. [Rest offen]
+- [x] Übungsprojekt. Ein Knopf legt ein kleines Beispiel-Repo mit Vercel-Projekt an, an dem man Deploy, Rollback und Autofix gefahrlos ausprobiert. [Rest offen] (deploys practice und Knopf in den Einstellungen; legt nur nach Bestätigung an, startet nichts) (Status: PR, [dc-task:2100114714])
 - [x] Erste-Woche-Begleiter. In den ersten sieben Tagen täglich ein kurzer Tipp passend zum Stand (heute: Prüfpfad setzen, morgen: Budget). [Rest offen]
 - [x] Projektliste als Markdown. Eine Tabelle aller Projekte mit Plattform, Repo, Prüfpfad und Verantwortlichen zum Einfügen ins Wiki oder README. [Rest offen]
 - Hörbarer Status. Ein kurzer Klang beim Öffnen der Menüleiste sagt den Gesamtstand an (alles live, wartet, rot), für blinde Nutzer und als Spielerei. [Rest offen]

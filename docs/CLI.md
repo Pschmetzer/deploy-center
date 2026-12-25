@@ -403,6 +403,7 @@ deploys trial start [--days 7] [--yes] | [status] | end [--yes] | keep   # try a
 deploys config-read [<dir>] [--save] [--json]   # what vercel.json, render.yaml, netlify.toml and the workflows of a repo already say about deploys: branch, ignored build step, health path, auto-deploy; --save keeps Render's health paths for `deploys verify`
 deploys capabilities [--json]                        # for scripts and agents: the version, every command with its flags (read from the help lines) and the platforms with what they can do
 deploys star [<project>...] [--off] [--clear] [--json]   # favourites: starred projects come first in changed, plan and deploy-changed (in the order they had otherwise, `"starred": true` in --json); `--starred` on those three looks at only them. The Mac app pins starred projects to the top and stars what you pin there. Kept in stars.json; starts nothing
+deploys practice [<name>] [--dir <folder>] [--yes] [--json]   # a small example project (private repository and Vercel project) to try deploy, rollback and autofix safely; without --yes only what it would create; starts no build and no deploy
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
 deploys deploy-changed --yes --max-concurrent 2   # the next start waits while 2 builds of this run are still queued or building

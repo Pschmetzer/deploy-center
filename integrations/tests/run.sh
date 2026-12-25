@@ -1817,6 +1817,13 @@ if part mcp; then
 # --- the MCP server (needs node and `npm ci` in mcp/) ---
 if command -v node >/dev/null && [ -d mcp/node_modules/@modelcontextprotocol/sdk ]; then
   DEPLOYS_BIN="$tmp/bin/deploys" FAKE_MCP_CALLS="$tmp/mcp-calls.log" node tests/mcp.test.mjs || fails=$((fails+1))
+  # The bundle the Mac app ships (mcp/bundle.mjs) passes the same tests.
+  if [ -d mcp/node_modules/esbuild ]; then
+    expect "mcp bundle: built" "$(node mcp/bundle.mjs "$tmp/mcp-bundle" >/dev/null 2>&1 && ls -A "$tmp/mcp-bundle" | sort | tr '\n' ' ')" ".bundled THIRD-PARTY-NOTICES.txt package.json server.mjs "
+    : > "$tmp/mcp-calls.log"
+    MCP_SERVER="$tmp/mcp-bundle/server.mjs" DEPLOYS_BIN="$tmp/bin/deploys" FAKE_MCP_CALLS="$tmp/mcp-calls.log" node tests/mcp.test.mjs > "$tmp/mcp-bundle.log" 2>&1 \
+      && ok "mcp bundle: the server tests pass on the one file" || { grep -m5 FAIL "$tmp/mcp-bundle.log"; fail "mcp bundle: the server tests pass on the one file" "$(tail -n 3 "$tmp/mcp-bundle.log")"; }
+  fi
   # 20.7: a length no other test sleeps, so only this test's child can match.
   [ -n "$(stray_sleep 20.7)" ] && fail "mcp: a timed-out CLI is stopped with its children" "still running" || ok "mcp: a timed-out CLI is stopped with its children"
 else

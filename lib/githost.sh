@@ -329,6 +329,7 @@ gitlab_pending_of() {
       (glfiles | risk) as $risk
       | [.commits[] | {sha:.id, n:glmr}] as $c
       | {key:$k, value:{commits:(.commits | length), status:$st, behindBy:$bb,
+          authors:([.commits[] | select(glbot | not) | .author_name // empty] | reverse | reduce .[] as $a ([]; if index($a) then . else . + [$a] end) | .[0:10]),
           nums:[$c[] | .n // empty],
           # GitLab lists every commit of a comparison: the count is never a floor.
           partial:false,
