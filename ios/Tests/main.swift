@@ -901,6 +901,8 @@ check(NoteUrgency.timeSensitive(id: "failed:p", hasDomain: true, onCall: false, 
       && !NoteUrgency.timeSensitive(id: "failed:p", hasDomain: true, onCall: true, allowed: false)
       && !NoteUrgency.timeSensitive(id: "waiting:p", hasDomain: true, onCall: true, allowed: true)
       && !NoteUrgency.timeSensitive(id: nil, hasDomain: true, onCall: true, allowed: true), "time-sensitive: failed with a domain or on call, only where allowed")
+check(["QUEUED", "created", "INITIALIZING"].allSatisfy { DeployStage.of($0) == 1 } && DeployStage.of("BUILDING") == 2 && DeployStage.of("build_in_progress") == 2
+      && DeployStage.of("update_in_progress") == 3 && DeployStage.of("READY") == nil && DeployStage.of("ERROR") == nil && DeployStage.of("service") == nil, "deploy stage: queue, build, going live")
 check(MorningSummary.next(after: rulesT0, minute: 8 * 60).map { $0 > rulesT0 && $0.timeIntervalSince(rulesT0) <= 25 * 3600 } == true, "summary: next 8 o'clock")
 check(RefreshPlan.delay(hour: 12, building: true, sinceChange: nil) == nil && RefreshPlan.delay(hour: 12, building: false, sinceChange: 60) == 900
       && RefreshPlan.delay(hour: 12, building: false, sinceChange: 5 * 3600) == 1800 && RefreshPlan.delay(hour: 2, building: false, sinceChange: 0) == 3600, "refresh plan")

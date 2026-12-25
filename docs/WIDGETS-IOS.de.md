@@ -243,7 +243,8 @@ von „Daten werden nicht erhoben“.
   darauf, mit Face ID).
 - **Render-Dienste (IOS-132).** Pausieren, fortsetzen, neu starten, jeweils mit Face ID.
 - **Live Activity (IOS-122).** Ein in der App gestarteter Deploy oder Rollback erscheint auf dem Sperrbildschirm und
-  in der Dynamic Island, mit seinem Zustand und einer laufenden Uhr. Es gibt keinen Push-Server: sie wird nur
+  in der Dynamic Island, mit seinem Zustand und einer laufenden Uhr; die kompakte Insel zeigt einen laufenden Deploy als
+  Ring (Warteschlange, Build, geht live). Es gibt keinen Push-Server: sie wird nur
   aktualisiert, solange die App läuft; nach 90 Sekunden ohne Update sagt sie, wie alt sie ist und dass du die
   App öffnen sollst. `ios/Common/DeployActivity.swift` wird in die App und die Erweiterung gebaut.
 - **Siri und Kurzbefehle (IOS-123).** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“:

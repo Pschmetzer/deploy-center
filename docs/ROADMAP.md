@@ -2384,7 +2384,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Gruppierung „Zusammenfassung“: drei Fehler in 5 min
 - [x] Logik für die Bündelung (Fenster, Zähler). Ort: `ios/App/NotePlan.swift`. (`FailureBurst` in `NoteRules.swift`)
 - [rejected: push-to-start braucht einen APNs-Schlüssel des App-Herausgebers auf jedem Mac, der den Deploy beginnt; den kann eine öffentliche App nicht verteilen, und einen Push-Server gibt es bewusst nicht] Live Activity per Push starten, wenn der Mac einen Deploy beginnt (push-to-start). [dc-task:1924045948]
-- Phase als Fortschrittsring (Warteschlange, Build, Deploy) in der kompakten Ansicht.
+- [x] (`DeployStage` in `shared/DeployStage.swift`, Ring in `widgets/LiveActivityWidget.swift`) Status: PR. Phase als Fortschrittsring (Warteschlange, Build, Deploy) in der kompakten Ansicht. [dc-task:4057967649]
 - [x] Restzeit aus `HistoryInsight.remaining` in der Live Activity.
 - [x] Ende-Zustand „live“ bleibt 15 min, „fehlgeschlagen“ 1 h mit Knopf „Log“.
 - [x] Rollback-Activity in Orange statt Blau. Ort: `LiveActivityWidget.swift`.

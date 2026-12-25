@@ -241,7 +241,8 @@ of "Data Not Collected".
   it, with Face ID).
 - **Render services (IOS-132).** Pause, resume, restart, each with Face ID.
 - **Live Activity (IOS-122).** A deploy or rollback started in the app shows on the lock screen and
-  in the Dynamic Island, with its state and a running clock. There is no push server: it is updated
+  in the Dynamic Island, with its state and a running clock; the compact island shows a running deploy as a ring (queued,
+  building, going live). There is no push server: it is updated
   only while the app runs; after 90 seconds without an update it says how old it is and to open the
   app. `ios/Common/DeployActivity.swift` is built into the app and the extension.
 - **Siri and Shortcuts (IOS-123).** "What waits in Deploy Center", "Failed deploys in Deploy Center":
