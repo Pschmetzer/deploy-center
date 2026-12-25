@@ -569,6 +569,8 @@ hook_add() {
           die "The $k header looks like a secret. Put it in the environment and write a reference: --header '$k: Bearer \$TOKEN'"
         fi
         case "$v" in *'$DEPLOYS_'*|*'${DEPLOYS_'*) die "The $k header names a Deploy Center setting (\$DEPLOYS_…): those are never sent to a hook";; esac
+        # The old one of the same name goes, whatever its case: HTTP would send both.
+        drop="$(echo "$drop" | jq -c --arg k "$k" '. + [$k]')"
         headers="$(echo "$headers" | jq -c --arg k "$k" --arg v "$v" '.[$k] = $v')";;
       *) die "Unknown option $1";;
     esac; shift

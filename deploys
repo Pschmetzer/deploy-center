@@ -3357,7 +3357,9 @@ if team_on && [ -z "${DEPLOYS_LIB:-}" ] && declare -F team_eff_forget >/dev/null
 # What `deploys <p> list|deploy|rollback|cancel` says for a person when the provider has no _cli_ function of its own
 # (--json keeps the contract's JSON as it was): a table for the list, one sentence (and the command to follow it) for the rest.
 cli_say_list() {  # stdin: the provider's JSON list
-  local rows; rows="$(jq -r '.[] | [.name, (.latestState // .lastState // .phase // "-"), ((.lastSha // "")[0:7] | if . == "" then "-" else . end), (.repo // "-")] | @tsv' 2>/dev/null)" || rows=""
+  local rows json_in; json_in="$(cat)"
+  [ -n "$json_in" ] || return 1   # the list failed and has said why: not "No projects."
+  rows="$(jq -r '.[] | [.name, (.latestState // .lastState // .phase // "-"), ((.lastSha // "")[0:7] | if . == "" then "-" else . end), (.repo // "-")] | @tsv' <<<"$json_in" 2>/dev/null)" || rows=""
   [ -n "$rows" ] || { echo "No projects."; return 0; }
   printf '%s\n' "$rows" | (printf 'NAME\tSTATE\tLIVE\tREPO\n'; cat) | table
 }
@@ -4182,7 +4184,9 @@ case "${1:-} ${2:-}" in
                   | {file:.filename, additions:(.additions // 0), deletions:(.deletions // 0)}],
        # FEA-039: commits whose signature GitHub could not verify (unsigned counts too).
        unverified:([($c.commits // [])[] | select((.commit.verification.verified // false) | not)] | length),
-       onlyBots:(($c.commits // []) | length > 0 and all((.author.type // "") == "Bot" or ((.author.login // "") | test("\\[bot\\]")))),
+       # GitHub lists 250 commits of a longer comparison: the rest is unread, so it is not "only bots".
+       commitsPartial:(($c.total_commits // 0) > (($c.commits // []) | length)),
+       onlyBots:(($c.total_commits // 0) <= (($c.commits // []) | length) and (($c.commits // []) | length > 0 and all((.author.type // "") == "Bot" or ((.author.login // "") | test("\\[bot\\]"))))),
        compareUrl:($c.html_url // null), issues:([($c.commits // [])[] | .commit.message | scan("\\b[A-Z][A-Z0-9]{1,9}-[0-9]{1,6}\\b") | select(test("^(UTF|SHA|ISO|RFC|CVE|GHSA|HTTP|TLS|AES|RSA|MD|ES|PEP|CWE|OWASP)-") | not)] | unique | .[0:30]),
        checks:$checks, open:$open}
        # An empty list below is "not read" when one of these is set, never "nothing".
@@ -4300,6 +4304,8 @@ case "${1:-} ${2:-}" in
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
     if [ "$(echo "$list" | jq length)" = "0" ]; then
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."
+      # With a filter the empty list says nothing about the projects it left out.
+      [ -z "$only$starred" ] && [ "$minage" = 0 ] && [ "$csince" = 0 ] || { echo "Nothing with changes matches these filters."; exit 0; }
       echo "Nothing to deploy: every project is on its newest commit."; exit 0
     fi
     if [ -n "$why" ]; then changed_why_print <<<"$list"; park_notes "$list"; exit "$rc"; fi
@@ -5105,8 +5111,11 @@ case "${1:-} ${2:-}" in
       shift
     done
     rc=0; all="$(all_json)" || rc=$?
+    # A project whose deploys could not be read is not one that never deployed: left out and named.
+    unread="$(echo "$all" | jq -r '[.[] | select(.fetchError != null and (.liveAt // .lastAt) == null) | "\(.platform):\(.name)"] | join(", ")')"
+    [ -z "$unread" ] || echo "Could not read the deploys of $unread: not listed." >&2
     idle="$(echo "$all" | jq -c --argjson d "$idays" --argjson now "$(date +%s)" '
-      map(select((.paused // false) | not)) | map({platform, name, lastAt:(.liveAt // .lastAt), days:((.liveAt // .lastAt) as $l | if $l then (($now - $l) / 86400 | floor) else null end)})
+      map(select(((.paused // false) | not) and (.fetchError == null or (.liveAt // .lastAt) != null))) |map({platform, name, lastAt:(.liveAt // .lastAt), days:((.liveAt // .lastAt) as $l | if $l then (($now - $l) / 86400 | floor) else null end)})
       | map(select(.days == null or .days >= $d)) | sort_by(-(.days // 1e9))')"
     if [ "$json" = 1 ]; then echo "$idle"; exit "$rc"; fi
     if [ "$(echo "$idle" | jq length)" = 0 ]; then echo "No project has been idle for $idays days or more."; exit "$rc"; fi

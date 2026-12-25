@@ -220,5 +220,11 @@ out="$(cli rollback nope)"
 expect "cli rollback: an unknown name fails, nothing sent" "$?:$(grep -c 'mutation' "$CALLS")" "1:0"
 has "cli rollback: and says so" "$out" 'No Railway service named "nope"'
 
+# The newest deployment failed and the one before sleeps: it is still the live one.
+lv="$( (railway_items() { echo '[{"project":"p","projectId":"p1","sname":"web","sid":"s","eid":"e","env":"production","dep":{"id":"d2","status":"FAILED","meta":{"commitHash":"new222"}}}]'; }
+  railway_deploys() { echo '[{"id":"d2","status":"FAILED","meta":{"commitHash":"new222"}},{"id":"d1","status":"SLEEPING","meta":{"commitHash":"old111"}}]'; }
+  railway_json) | jq -c '.[0] | [.phase, .lastSha]')"
+expect "json: a sleeping deployment behind a failed one is what is live" "$lv" '["failed","old111"]'
+
 echo
 [ "$fails" = 0 ] && echo "All Railway tests passed." || { echo "$fails failed."; exit 1; }

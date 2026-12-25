@@ -288,5 +288,10 @@ rm -f "$CALLS.seen."*; : > "$CURLCFG.all"; : > "$CALLS.seen.two"
 hook_status one >/dev/null
 expect "status of one hook: 20 s" "$(grep -c '^max-time = 20$' "$CURLCFG.all")" "1"
 
+# A header given again in another letter case replaces the old one: HTTP names have no case.
+hook_cli add case "https://hooks.example.com/c/s3cr3t-6" --header 'X-Team: web' >/dev/null
+hook_cli add case "https://hooks.example.com/c/s3cr3t-6" --header 'x-team: api' >/dev/null
+expect "a header in another case replaces, not doubles" "$(jq -c '.[] | select(.name == "case") | .headers' "$DEPLOYS_CONFIG/hooks.json")" '{"x-team":"api"}'
+
 echo
 if [ "$fails" = 0 ]; then echo "All hook provider tests passed."; else echo "$fails failed."; exit 1; fi
