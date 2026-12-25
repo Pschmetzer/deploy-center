@@ -55,6 +55,15 @@ w2="$(wt clean-one)"
 disk_retire_worktree "$w2" "$repo" >/dev/null 2>&1
 expect "retire: a worktree without anything to keep adds no line" "$(grep -c 'clean-one' "$DISK_DIR/backups.tsv")" 0
 
+# The list grew between the look and the drop: the other stash goes back on it.
+sr="$tmp/stashes"; git init -q "$sr"; echo 1 > "$sr/f"; git -C "$sr" add -A; git -C "$sr" commit -qm 1
+echo ours > "$sr/f"; git -C "$sr" stash push -q -m ours; ours="$(git -C "$sr" rev-parse 'stash@{0}')"
+echo other > "$sr/f"; git -C "$sr" stash push -q -m other; other="$(git -C "$sr" rev-parse 'stash@{0}')"
+disk_stash_drop "$sr" 0 "$ours"
+expect "stash drop: another one that went is put back" "$(git -C "$sr" stash list --format=%H | grep -c -e "$ours" -e "$other")" 2
+disk_stash_drop "$sr" 1 "$ours"
+expect "stash drop: the own one goes" "$(git -C "$sr" stash list --format=%H)" "$other"
+
 # A local change git status does not show (skip-worktree, assume-unchanged): no backup would hold it, so it stays.
 w="$(wt marked)"; git -C "$w" update-index --skip-worktree a; echo local-key > "$w/a"
 disk_retire_worktree "$w" "$repo" >/dev/null 2>&1; rc=$?
@@ -80,6 +89,13 @@ git -C "$repo" update-ref refs/remotes/origin/main HEAD
 expect "session: not a finished worktree" "$(disk_done_worktrees | grep -c '/held')" 0
 rm "$tmp/sessions/a/local_1.json"
 expect "no session: finished" "$(disk_done_worktrees | grep -c '/held')" 1
+
+# More changed files than are looked at: in use, though the ones looked at are old.
+w="$(wt many)"; mkdir -p "$w/m"; for i in $(seq 1 205); do : > "$w/m/$i"; done; old "$w" "$repo/.git/worktrees/many"
+expect "over 200 changed files: recent" "$(clean_recent "$w" 2 && echo recent || echo idle)" recent
+rm -rf "$w/m"; old "$w" "$repo/.git/worktrees/many"
+expect "without them: idle" "$(clean_recent "$w" 2 && echo recent || echo idle)" idle
+git -C "$repo" worktree remove --force "$w"
 
 # lsof fails: no worktree is offered.
 printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/lsof"
