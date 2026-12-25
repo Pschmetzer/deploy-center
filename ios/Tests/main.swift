@@ -970,6 +970,14 @@ check(SummaryCounts([up]).allGood != nil && SummaryCounts([unread]).allGood == n
 check(ListHeadline.line([unread]) == [unread].unreadNote() && ListHeadline.line([up], stale: [.render]) == [up].unreadNote([.render])
       && ListHeadline.line([up]) == L("Your project is up to date.", "Dein Projekt ist aktuell."), "unread: the headline says what is unknown")
 check(Spoken.waiting([unread], at: nil) == [unread].unreadNote() && Spoken.waiting([behind, unread], at: nil).contains([unread].unreadNote()!), "unread: Siri does not say nothing waits")
+let renderNote = [PhoneProject]().unreadNote([.render])!
+check(Spoken.waiting([up], at: nil, unread: [.render]) == renderNote && Spoken.failures([], unread: [.render]) == renderNote
+      && Spoken.failures([broken], unread: [.render]).hasSuffix(renderNote), "unread: Siri does not claim nothing for a host without rows")
+var demoRows = DeploySnapshot(at: t0, demo: true, waitingProjects: 0, waitingCommits: 0, waitingPRs: 0, building: 0, failed: 0, saving: nil, projects: [])
+demoRows.unread = ["Render"]
+var noRows = DeploySnapshot(at: t0, demo: false, waitingProjects: 0, waitingCommits: 0, waitingPRs: 0, building: 0, failed: 0, saving: nil, projects: [])
+noRows.unread = ["Render"]
+check(Spoken.unreadHosts(noRows) == [.render] && Spoken.unreadHosts(demoRows).isEmpty && Spoken.unreadHosts(nil).isEmpty, "unread: the hosts come from the written snapshot")
 var domains = DeploySnapshot.sample
 domains.projects[1].hasDomain = true
 check(domains.onlyWithDomain().projects.count == 1 && domains.onlyWithDomain().failed == 1 && domains.onlyWithDomain().waitingProjects == 0, "widgets: only projects with a domain, counted from those rows")

@@ -6,10 +6,14 @@ import Foundation
 
 extension Spoken {
     /// The state the app saved last (the background refresh saves it too). Nil: nothing read yet.
-    static func last() -> (projects: [PhoneProject], at: Date)? {
-        if UserDefaults.standard.bool(forKey: "demo") { return (DemoData.projects(), Date()) }
+    /// `unread`: hosts the last read could not answer and that have no saved rows.
+    static func last() -> (projects: [PhoneProject], at: Date, unread: Set<ProviderKind>)? {
+        if UserDefaults.standard.bool(forKey: "demo") { return (DemoData.projects(), Date(), []) }
         // Saved before a company rule changed: what it leaves out is not named either.
-        return Background.loadLast().map { (projects: $0.projects.filter(ManagedConfig.current.lists), at: $0.at) }
+        return Background.loadLast().map { l in
+            (projects: l.projects.filter(ManagedConfig.current.lists), at: l.at,
+             unread: unreadHosts(DeploySnapshot.read()).subtracting(l.projects.map(\.provider)))
+        }
     }
 }
 
@@ -25,9 +29,9 @@ struct WaitingIntent: AppIntent {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let hide = PhoneStore.hideNames
         let feed = PhoneStore.shared.ignoreLink ? nil : PhoneStore.shared.feed
-        return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide) + Spoken.feedNotes(feed, hideNames: hide)),
+        return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide, unread: l.unread) + Spoken.feedNotes(feed, hideNames: hide)),
                        view: SiriCard(rows: Spoken.cardRows(l.projects, hideNames: hide), all: l.projects, hideNames: hide, at: l.at,
-                                      more: Spoken.cardOverflowText(l.projects, hideNames: hide)))
+                                      more: Spoken.cardOverflowText(l.projects, hideNames: hide), unread: l.unread))
     }
 }
 
@@ -40,8 +44,8 @@ struct FailuresIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> & ShowsSnippetView {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let failed = l.projects.filter(\.failed), hide = PhoneStore.hideNames
-        return .result(value: failed.count, dialog: IntentDialog(stringLiteral: Spoken.failures(failed, hideNames: hide) + Spoken.cause(failed.first.flatMap { CauseMemo.get($0.key) }, hideNames: hide) + Spoken.age(l.at)),
-                       view: SiriCard(rows: Spoken.cardRows(failed, hideNames: hide), all: l.projects, hideNames: hide, at: l.at))
+        return .result(value: failed.count, dialog: IntentDialog(stringLiteral: Spoken.failures(failed, hideNames: hide, unread: l.unread) + Spoken.cause(failed.first.flatMap { CauseMemo.get($0.key) }, hideNames: hide) + Spoken.age(l.at)),
+                       view: SiriCard(rows: Spoken.cardRows(failed, hideNames: hide), all: l.projects, hideNames: hide, at: l.at, unread: l.unread))
     }
 }
 
@@ -54,7 +58,7 @@ struct LiveTodayIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let count = l.projects.filter { p in p.liveAt.map { Calendar.current.isDateInToday($0) } ?? false }.count
-        return .result(value: count, dialog: IntentDialog(stringLiteral: Spoken.liveToday(l.projects, hideNames: PhoneStore.hideNames) + Spoken.age(l.at)))
+        return .result(value: count, dialog: IntentDialog(stringLiteral: Spoken.liveToday(l.projects, hideNames: PhoneStore.hideNames) + (l.projects.unreadNote(l.unread).map { l.unread.isEmpty ? "" : " " + $0 } ?? "") + Spoken.age(l.at)))
     }
 }
 
