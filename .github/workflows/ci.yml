@@ -1074,7 +1074,7 @@ jobs:
           if [ "$FORK" = true ]; then export DEPLOYS_SKIP_IDENTITY=1; fi
           scripts/check-public.sh --commits "$BASE..$HEAD_SHA"
       - name: No personal data in the title and description
-        # A squash merge makes them the commit message on main.
+        # A squash merge makes them the commit message on main. pr-text.yml checks them again after an edit.
         env:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}

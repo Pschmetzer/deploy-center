@@ -918,7 +918,7 @@ Globale Optionen, vor oder nach dem Befehl: `--json` (die Antwort als JSON), `--
 `--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
 Jeder Befehl mit JSON-Antwort nimmt außerdem `--jq '<Filter>'` (die Antwort durch jq, Text ohne Anführungszeichen), `--fields name,phase`
 (nur diese Felder jedes Eintrags; ein unbekanntes ist ein Fehler, der die anderen nennt) und `--output-file list.json` (die Antwort in
-eine Datei, ganz oder gar nicht, Modus 600; scheitert der Befehl, bleibt die alte Datei). `--json` gilt dabei von selbst, der Exit-Code
+eine Datei, ganz oder gar nicht, Modus 600; scheitert der Befehl oder war ein Host nicht lesbar, bleibt die alte Datei). `--json` gilt dabei von selbst, der Exit-Code
 bleibt der des Befehls: `deploys list --fields name,phase --jq '.[] | select(.phase == "failed") | .name'`. `list` und `changed` geben
 für ein Feld, das kein Projekt hat, null und eine Warnung aus. Auf einem zu schmalen Terminal werden die breitesten Zellen einer Tabelle
 mit „…“ gekürzt, der Name zuletzt; eine Pipe oder Datei bekommt jede Zelle ganz.
