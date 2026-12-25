@@ -1723,21 +1723,21 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) Info Center v2: Cache cache/overview.json, overview --cached und refresh in zwei Stufen (lokal, dann PRs) mit Sperre und PR-Index (lib/x-overview.sh)
 - [ ] Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links [Rest offen: Fix-Links und Lesen sind gebaut; der Schreibbefehl `findings set` braucht einen Eintrag in der Claude-Freigabe (`deploys-call.sh`), das entscheidet der Eigentümer]
 - [x] (gebaut) Info Center v2: Verlauf history/overview/*.jsonl, nur bei Änderung, nach 31 Tagen gzip, nie löschen
-- [x] (gebaut) Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity
-- [x] (gebaut) Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo
+- [x] (gebaut) Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity [dc-task:2778774535]
+- [x] (gebaut) Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo [dc-task:3190778508]
 
 ## Anbieter (providers)
 
-- Vertragstest: alle Zustände, die `providers/*.sh` für `status` und `json` ausgeben, müssen in `DeployState.known`/`Row.look`/`Store.ended` vorkommen; sonst endet ein …
-- Approvals (Zwei-Personen-Regel) greifen nur bei Vercel und Render: `team_gate` wird allein in providers/vercel.sh und providers/render.sh aufgerufen.
-- deploys `hook_run`: Die Hooks aus hooks.d erben die ganze Umgebung (`RENDER_API_KEY`, `GITLAB_TOKEN`, `DEPLOYS_ANTHROPIC_API_KEY`, `*_CMD`).
+- [x] Vertragstest: alle Zustände, die `providers/*.sh` für `status` und `json` ausgeben, müssen in `DeployState.known`/`Row.look`/`Store.ended` vorkommen; sonst endet ein … (gebaut: tests/providers/app-states.sh) [dc-task:2856981543]
+- [x] Approvals (Zwei-Personen-Regel) greifen nur bei Vercel und Render: `team_gate` wird allein in providers/vercel.sh und providers/render.sh aufgerufen. (gebaut: team_gate_start, lib/team-approvals.sh) [dc-task:3414211358]
+- [x] deploys `hook_run`: Die Hooks aus hooks.d erben die ganze Umgebung (`RENDER_API_KEY`, `GITLAB_TOKEN`, `DEPLOYS_ANTHROPIC_API_KEY`, `*_CMD`). (gebaut: hook_scrub_env, lib/risk.sh) [dc-task:0584662595]
 - deploys `job_on`: Das launchd-Plist übernimmt nur `DEPLOYS_CONFIG`, `DEPLOYS_NOTIFY_CMD` und `DEPLOYS_DIR` (und PATH).
-- deploys `--when-green --yes`: `ci_of` pro Projekt nacheinander in der Runde (je 2 bis 3 gh-Aufrufe), die Vorschau (`with_ci_preview`, deploys) fragt dagegen vier …
-- deploys `SCAN_TOOLS`: `npm run *`, `npm install*`, `npx …`, `pytest*`, `cargo test*` führen Code aus dem nicht vertrauenswürdigen Repo mit den Rechten des Nutzers aus …
-- deploys `.fires` in autofix.json wächst ohne Grenze (jede Fire-Zeile bleibt; nur 20 werden gezeigt).
+- [x] deploys `--when-green --yes`: `ci_of` pro Projekt nacheinander in der Runde (je 2 bis 3 gh-Aufrufe), die Vorschau (`with_ci_preview`, deploys) fragt dagegen vier … (gebaut: vier gleichzeitig je Runde) [dc-task:1770252900]
+- [x] deploys `SCAN_TOOLS`: `npm run *`, `npm install*`, `npx …`, `pytest*`, `cargo test*` führen Code aus dem nicht vertrauenswürdigen Repo mit den Rechten des Nutzers aus … (gebaut: abschaltbar mit DEPLOYS_SCAN_NO_RUN bzw. Datei scan-no-run; Standard unverändert, Umgebung war schon gekürzt) [dc-task:0228812115]
+- [x] deploys `.fires` in autofix.json wächst ohne Grenze (jede Fire-Zeile bleibt; nur 20 werden gezeigt). (gebaut: die neuesten 500 bleiben) [dc-task:2550410452]
 - [x] deploys `verify`: Prüft nur Statuscodes. `--contains "text"`/`--not-contains`, `--header "k: v"` (Vercel-Bypass `x-vercel-protection-bypass`, Basic-Auth für Vorschauen) … [Rest offen]
-- deploys `journal verify`: Pro Zeile ein `jq` und ein `shasum` (zwei Forks je Zeile); bei 50 000 Zeilen dauert das Minuten.
-- deploys `journal_add`: Das Journal wächst ewig (die App kürzt es, die CLI unter Linux nicht); `journal prune --before 2026-01-01`/Archiv mit Anker-Hash (die Kette bleibt …
+- [x] deploys `journal verify`: Pro Zeile ein `jq` und ein `shasum` (zwei Forks je Zeile); bei 50 000 Zeilen dauert das Minuten. (gebaut: alle Zeilen in einem Durchlauf) [dc-task:0047422213]
+- [x] deploys `journal_add`: Das Journal wächst ewig (die App kürzt es, die CLI unter Linux nicht); `journal prune --before 2026-01-01`/Archiv mit Anker-Hash (die Kette bleibt … (gebaut: deploys journal prune --before) [dc-task:1613973851]
 - deploys `journal_add`: Scheitert `file_lock "$f" 0` (Lock gehalten, 2 s), schreibt die Funktion trotzdem und berechnet `prevHash` ohne Lock: Zwei gleichzeitige Einträge … [Rest offen: ohne Lock: Zwei gleichzeitige Einträge bekommen denselben `prevHash`, `jour]
 - deploys `journal_add` schreibt immer `seconds:null`: Dauer, Commit und Deploy-ID fehlen (die App-Idee 212 kennt das für die App). [Rest offen]
 - [x] deploys `watch --and`: Das Präfix `[<projekt>]` wird per `perl -pe` gesetzt; ohne perl (Alpine, minimale Container) bricht jeder Strang mit "perl: command not found" ab … [Rest offen: ohne perl (Alpine, minimale Container]

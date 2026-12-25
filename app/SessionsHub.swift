@@ -519,7 +519,6 @@ struct SessionsHubView: View {
     @State private var allCloud = false
     @State private var unreadOnly = false
     @State private var sight = WindowSight()
-    private static let cloudShown = 30
 
     var body: some View {
         NavigationSplitView {
@@ -544,10 +543,12 @@ struct SessionsHubView: View {
                 section(L("Resting", "Ruht"), local.filter { $0.status == .idle })
                 // The cloud list carries no answer state, so it has no unread marks.
                 let cloud = unreadOnly ? [] : HubText.sorted(hub.cloud, search: search)
-                section("Cloud (\(cloud.count))", allCloud ? cloud : Array(cloud.prefix(Self.cloudShown)))
-                if !allCloud, cloud.count > Self.cloudShown {
-                    Button(L("Show all", "Alle zeigen")) { allCloud = true }.buttonStyle(.link)
+                let out = cloud.filter { $0.status != .idle }, rest = cloud.filter { $0.status == .idle }
+                section(L("Cloud, at work (\(out.count))", "Cloud, arbeitet (\(out.count))"), out)
+                if !rest.isEmpty {
+                    Button(allCloud ? L("Hide finished", "Fertige ausblenden") : L("Show \(rest.count) finished", "\(rest.count) fertige zeigen")) { allCloud.toggle() }.buttonStyle(.link)
                 }
+                if allCloud { section(L("Cloud, finished", "Cloud, fertig"), rest) }
             }
             .searchable(text: $search, placement: .sidebar, prompt: L("Search", "Suchen"))
             .navigationSplitViewColumnWidth(min: 240, ideal: 270)
@@ -668,17 +669,7 @@ struct HubConversation: View {
             .padding(10)
             Divider()
             if s.isCloud {
-                // The page itself: everything the session writes, and its own field to answer.
-                if let page = ClaudeBrowser.shared.page(account: s.account, session: s.cloudURL?.lastPathComponent ?? "") {
-                    if !CloudCleaner.shared.signedIn(s.account) {
-                        Text(L("Sign in here once per account; it stays signed in.", "Melde dich hier je Konto einmal an, es bleibt angemeldet."))
-                            .font(.caption).foregroundStyle(.secondary).padding(6)
-                    }
-                    ClaudeBrowserWeb(view: page)
-                } else {
-                    Text(L("The account of this cloud session is not known. Open it on claude.ai.", "Das Konto dieser Cloud-Sitzung ist nicht bekannt. Öffne sie auf claude.ai."))
-                        .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+                CloudSessionView(s: s).id(s.id)
             } else {
                 ChatList(messages: messages, waiting: s.status == .working, withdraw: { Task { await SessionControlStore.shared.unsend(s.id, folder: s.project); await reload() } })
                 let silent = HubText.silent(s, reporting: hub.reporting)
