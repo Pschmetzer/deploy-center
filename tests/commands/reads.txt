@@ -162,6 +162,7 @@ leak-check
 leaks
 ledger
 legal-check
+limit-plan
 limits
 line-cost
 link-check
