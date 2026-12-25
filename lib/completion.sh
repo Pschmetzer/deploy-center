@@ -175,7 +175,7 @@ exit-codes:"
     flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --json
 deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and --notify --then
-verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
+verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --notify --json
 audit:--from --to --project --days --since --until --by --action --source --json --csv --ecs --names --month --exit-zero --prune --yes
 logs:--id --runtime --follow --grep --json
 rollback:--yes --dry-run --to --json
