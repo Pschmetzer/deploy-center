@@ -179,6 +179,8 @@ deploys_write_cmd() {
     keys) [ "$w2" != confirm ] || [ "$yes" = 0 ] || text="keys confirm" ;;
     leaks) [ "$w2" != mark ] || text="leaks mark" ;;
     rollback-prs) case "$all" in *" --revert "*|*" --revert="*) [ "$yes" = 0 ] || text="rollback-prs --revert" ;; esac ;;
+    own-hook) case "$w2" in ""|-*) ;; *) text="own-hook" ;; esac ;;
+    preview-label) [ "$yes" = 0 ] || text="preview-label --yes" ;;
     handover) case "$all" in *" --issue "*) [ "$yes" = 0 ] || text="handover --issue" ;; esac ;;
     approval-wait) [ "$yes" = 0 ] || text="approval-wait" ;;
     thanks) [ "$yes" = 0 ] || text="thanks" ;;

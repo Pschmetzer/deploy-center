@@ -4259,7 +4259,7 @@ case "${1:-} ${2:-}" in
         repo_hits "$tmp/repos.list" "$tmp"
         cat_all "$tmp"/*.jsonl
       fi
-    } | jq -s '.'; }
+    } | jq -s '.' | if declare -F own_hooks_out >/dev/null; then own_hooks_out; else cat; fi; }   # lib/x-own-hook.sh
     # Nearly every read failed (network down, Mac busy): one more try after a pause.
     all="$(trig_read)"
     # The reads: one per repo, plus the Vercel and Render lists.

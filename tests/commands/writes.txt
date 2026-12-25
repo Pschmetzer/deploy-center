@@ -36,8 +36,11 @@ maintenance
 night-queue
 nightly
 notify-rule
+openapi-check
 otel
+own-hook
 preflight
+preview-label
 purge
 render
 render-job
