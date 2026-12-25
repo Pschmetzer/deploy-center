@@ -2620,7 +2620,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Partielle Ergebnisse wegen SSO („2 Orgs ausgeblendet“) in der Fußzeile. (`ListExtras.swift`)
 - [x] Vercel-SSO-Pflicht für Team (`saml.enforced`) erkennen und Hinweis „Token muss nach SSO neu erstellt werden“. (`ClientVercel.swift`)
 - [rejected: Schlüssel sind persönlich; docs/KEYS.md sagt es schon] Schlüssel per AirDrop vom Kollegen? [dc-task:0168980518]
-- Schlüssel-Import aus Datei? ⏭ zu leicht abfließend; nur Tippen, QR vom eigenen Mac, Device-Flow. [Rest offen]
+- [rejected: zu leicht abfließend; Tippen, QR vom eigenen Mac und Device-Flow reichen, docs/KEYS.md sagt, dass keine Datei einen Schlüssel einbringt] Schlüssel-Import aus Datei? [dc-task:1836555050]
 - Schlüssel in Erinnerungen/Notizen erkannt? ⏭ außerhalb der App.
 - [x] Schlüssel-Test zeigt Antwortzeit je Anbieter (Netzwerkprobleme vs. (`KeyHealth.swift`)
 - [x] Schlüssel-Zustand im Widget (Schloss-Symbol bei abgelaufenem Schlüssel). (`widgets/`)
