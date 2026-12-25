@@ -266,7 +266,7 @@ shows what the change does for which project.
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | yes | yes |
 | `freeze`, `window`, `quietDays` | yes | yes |
-| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (with its `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (with its `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac. An older iPhone app does not know a rule that is newer than itself: update it before you add the rule, or set `iphone.allowDeploy: false` until then |
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
 | `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes; `cooldownMinutes`: not checked (above) |

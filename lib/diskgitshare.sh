@@ -10,7 +10,7 @@
 # clone, then the alternates file goes; when even that fails the clone is deleted (prscheck_clone clones it again).
 # The scan clone a check clone borrows from is never removed by `disk free` (scan-mirrors). Borrowed are only objects
 # the scan clone has; a branch the check fetches stays in the check clone.
-# Sourced by deploys; uses die, journal_add, DISK_DIR, disk_free_kb, disk_gb, prscheck_share_src, prscheck_alt_ok.
+# Sourced by deploys; uses die, journal_add, DISK_DIR, disk_free_kb, disk_gb, job_lock, prscheck_share_src, prscheck_alt_ok.
 
 disk_gitshare_what() { echo "the local check's clones borrow the git history of the scan's clone of the same repo (git alternates), so it is stored once; nothing is lost, a failed check brings the objects back"; }
 
@@ -19,7 +19,6 @@ disk_gitshare_list() {
   local pd="${PRSCHECK_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/prscheck}" d src slug
   for d in "$pd"/*/; do
     d="${d%/}"; [ -d "$d/.git/objects" ] || continue
-    [ ! -e "$d.lock" ] || continue
     [ ! -s "$d/.git/objects/info/alternates" ] || continue
     slug="${d##*/}"
     src="${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}/repos/$slug"
@@ -28,6 +27,21 @@ disk_gitshare_list() {
     printf '%s\t%s\n' "$d" "$src"
   done
   return 0
+}
+
+# Whether a pass of `deploys prs` works in the check clones: the pass itself (locks/prs) or a worker of speed mode
+# (locks/prs.<owner>__<name>). <clone>.lock is no lock: it holds the hash of the lockfile that was installed.
+disk_prs_busy() {  # disk_prs_busy [workers]
+  local l; [ "${1:-}" = workers ] || ! job_locked "$CONFIG_DIR/locks/prs" || return 0
+  for l in "$CONFIG_DIR"/locks/prs.*; do case "$l" in *.stale.*) ;; *) ! job_locked "$l" || return 0 ;; esac; done
+  return 1
+}
+# One clone with the lock of the pass held, so none starts in it meanwhile; a pass that runs goes first.
+disk_gitshare_locked() {  # <check clone> <scan clone>
+  local rc=0 l="$CONFIG_DIR/locks/prs"; mkdir -p "$CONFIG_DIR/locks"
+  job_lock "$l" || { echo "git-share: a check of the pull requests is running; $1 left alone"; return 1; }
+  if disk_prs_busy workers; then echo "git-share: a check of the pull requests is running; $1 left alone"; rc=1; else disk_gitshare_one "$1" "$2" || rc=$?; fi
+  job_unlock "$l"; return "$rc"
 }
 
 disk_gitshare_one() {  # <check clone> <scan clone>: 0 shared, 1 left as it was (or cloned again later)
@@ -62,7 +76,7 @@ disk_gitshare_main() {
   if [ -n "$l" ]; then
     while IFS=$'\t' read -r d src <&3; do
       [ -n "$d" ] || continue
-      disk_gitshare_one "$d" "$src" && ok=$((ok+1))
+      disk_gitshare_locked "$d" "$src" && ok=$((ok+1))
     done 3<<<"$l"
   fi
   after="$(disk_free_kb)"
