@@ -63,8 +63,7 @@ export_atom() {
       "<id>urn:deploy-center:journal</id>",
       "<author><name>Deploy Center</name></author>",
       "<updated>\($r[0].at // "1970-01-01T00:00:00Z" | x)</updated>",
-      (to_entries[] | .key as $i | .value
-        | "<entry><id>urn:deploy-center:\([.at, .platform, .name, .result] | map(@uri) | join(":")):\($r | length - $i)</id><updated>\(.at | x)</updated><title>\("\(.platform)/\(.name): \(.result)" | x)</title><content type=\"text\">\(.detail | x)</content></entry>"),
+      (.[] | "<entry><id>urn:deploy-center:\([.at, .platform, .name, .result] | map(@uri) | join(":"))</id><updated>\(.at | x)</updated><title>\("\(.platform)/\(.name): \(.result)" | x)</title><content type=\"text\">\(.detail | x)</content></entry>"),
       "</feed>"'
 }
 

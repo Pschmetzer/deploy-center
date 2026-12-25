@@ -110,6 +110,8 @@ northflank_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null
 # Every project's services as one array: [{project, ...service}].
 northflank_services() {
   local projects ids p svcs all="" err="" bad="" tmpd lim n=0 s order="" pids=()
+  # Read once: the parallel reads below must not each ask the keychain.
+  local _NORTHFLANK_KEY="${_NORTHFLANK_KEY:-}"; [ -n "$_NORTHFLANK_KEY" ] || _NORTHFLANK_KEY="$(northflank_key 2>/dev/null)" || _NORTHFLANK_KEY=""
   projects="$(northflank_pages "/projects" projects)" || return 1
   ids="$(printf '%s' "$projects" | jq -r '.[].id | strings')"
   # Four projects at a time (DEPLOYS_PARALLEL), a file each, put together in the projects' order.

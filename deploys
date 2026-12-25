@@ -4092,7 +4092,7 @@ case "${1:-} ${2:-}" in
     # What is merged but not live for one project, from the same data the window shows.
     p="${2:?project}"; nfmt=""; dfiles=""   # an unknown word is refused, not passed over (notes web --days 7 was ignored)
     for _a in "${@:3}"; do case "$1 $_a" in "diff --files"|"diff --stat") dfiles=all; continue ;; "diff --only") dfiles="${dfiles:-only}"; continue ;; "diff risky") [ -z "$dfiles" ] || { dfiles=risky; continue; } ;; esac; case "$_a" in --format=*) nfmt="${_a#--format=}" ;; --format) nfmt=-;; *) [ "$nfmt" = - ] && nfmt="$_a" || die_usage "Unknown option $_a. Usage: deploys $1 <project>$([ "$1" = notes ] && echo " [--format slack|markdown|html]") [--json]";; esac; done
-    [ "$1" = notes ] || [ -z "$nfmt" ] || die_usage "Unknown option --format. Usage: deploys diff <project> [--json]"
+    [ "$1" = notes ] || [ -z "$nfmt" ] || die_usage "Unknown option --format. Usage: deploys diff <project> [--json]"; [ "$dfiles" != only ] || die_usage "--only takes risky: deploys diff <project> --only risky"
     case "$nfmt" in ""|slack|markdown|html) ;; *) die_usage "--format takes slack, markdown or html" ;; esac
     resolve "$p"; p="$PNAME"
     j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
