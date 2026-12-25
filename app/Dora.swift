@@ -20,17 +20,18 @@ struct DoraReport: Decodable, Equatable {
         return try? JSONDecoder().decode(DoraReport.self, from: data)
     }
 
-    /// "42m", "12.5h", "3.2d" like the CLI. Pure.
+    /// "42 min", "12.5 h", "3.2 days" ("42 Min.", "12,5 Std.", "3,2 Tage"): the CLI's steps, written as the
+    /// app's language writes them. Pure.
     static func duration(_ s: Int) -> String {
-        if s < 3600 { return "\((s + 30) / 60)m" }
-        if s < 172_800 { return String(format: "%.1fh", Double(s) / 3600) }
-        return String(format: "%.1fd", Double(s) / 86400)
+        if s < 3600 { return "\((s + 30) / 60) " + L("min", "Min.") }
+        if s < 172_800 { return uiNumber(Double(s) / 3600, digits: 1...1) + L(" h", " Std.") }
+        return uiNumber(Double(s) / 86400, digits: 1...1) + L(" days", " Tage")
     }
 
     /// One line for the toast after copying. Pure.
     var line: String {
         var parts = [L("\(deploys) live", "\(deploys) live")]
-        if let l = leadTime { parts.append(L("lead time ", "Vorlaufzeit ") + Self.duration(l)) }
+        if let l = leadTime { parts.append(L("lead time ", "Durchlaufzeit ") + Self.duration(l)) }
         if let c = changeFailureRate { parts.append(L("failure rate ", "Fehlerquote ") + "\(c.formatted(.number.precision(.fractionLength(0...1))))%") }
         if let r = timeToRestore { parts.append(L("restore ", "Wiederherstellung ") + Self.duration(r)) }
         return "DORA: " + parts.joined(separator: " · ")

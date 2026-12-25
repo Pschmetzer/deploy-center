@@ -1,0 +1,131 @@
+{
+ "services": [
+  {
+   "name": "projects/example/locations/europe-west1/services/alpha",
+   "etag": "\"etag-alpha\"",
+   "uri": "https://alpha-example-uc.a.run.app",
+   "updateTime": "2026-03-03T10:00:00.123456Z",
+   "latestCreatedRevision": "projects/example/locations/europe-west1/services/alpha/revisions/alpha-00002-abc",
+   "latestReadyRevision": "projects/example/locations/europe-west1/services/alpha/revisions/alpha-00002-abc",
+   "reconciling": false,
+   "terminalCondition": {
+    "type": "Ready",
+    "state": "CONDITION_SUCCEEDED"
+   },
+   "template": {
+    "revision": "alpha-00002-abc",
+    "containers": [
+     {
+      "image": "europe-docker.pkg.dev/example/images/app:latest",
+      "env": [
+       {
+        "name": "GREETING",
+        "value": "hello-from-env"
+       }
+      ]
+     }
+    ]
+   },
+   "traffic": [
+    {
+     "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST",
+     "percent": 100
+    }
+   ],
+   "trafficStatuses": [
+    {
+     "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST",
+     "revision": "alpha-00002-abc",
+     "percent": 100
+    }
+   ]
+  },
+  {
+   "name": "projects/example/locations/europe-west1/services/beta",
+   "etag": "\"etag-beta\"",
+   "uri": "https://beta-example-uc.a.run.app",
+   "updateTime": "2026-03-03T10:00:00.123456Z",
+   "latestCreatedRevision": "projects/example/locations/europe-west1/services/beta/revisions/beta-00002-bbb",
+   "latestReadyRevision": "projects/example/locations/europe-west1/services/beta/revisions/beta-00001-aaa",
+   "reconciling": true,
+   "terminalCondition": {
+    "type": "Ready",
+    "state": "CONDITION_RECONCILING"
+   },
+   "template": {
+    "revision": "beta-00002-bbb",
+    "containers": [
+     {
+      "image": "europe-docker.pkg.dev/example/images/app:latest",
+      "env": [
+       {
+        "name": "GREETING",
+        "value": "hello-from-env"
+       }
+      ]
+     }
+    ]
+   },
+   "traffic": [
+    {
+     "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST",
+     "percent": 100
+    }
+   ],
+   "trafficStatuses": [
+    {
+     "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST",
+     "revision": "beta-00001-aaa",
+     "percent": 100
+    }
+   ]
+  },
+  {
+   "name": "projects/example/locations/europe-west1/services/gamma",
+   "etag": "\"etag-gamma\"",
+   "uri": "https://gamma-example-uc.a.run.app",
+   "updateTime": "2026-03-03T10:00:00.123456Z",
+   "latestCreatedRevision": "projects/example/locations/europe-west1/services/gamma/revisions/gamma-00002-bbb",
+   "latestReadyRevision": "projects/example/locations/europe-west1/services/gamma/revisions/gamma-00001-aaa",
+   "reconciling": false,
+   "terminalCondition": {
+    "type": "Ready",
+    "state": "CONDITION_FAILED"
+   },
+   "template": {
+    "revision": "gamma-00002-bbb",
+    "containers": [
+     {
+      "image": "europe-docker.pkg.dev/example/images/app:latest",
+      "env": [
+       {
+        "name": "GREETING",
+        "value": "hello-from-env"
+       }
+      ]
+     }
+    ]
+   },
+   "traffic": [
+    {
+     "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION",
+     "revision": "gamma-00001-aaa",
+     "percent": 100
+    },
+    {
+     "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION",
+     "revision": "gamma-00001-aaa",
+     "tag": "old"
+    }
+   ],
+   "trafficStatuses": [
+    {
+     "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST",
+     "revision": "gamma-00001-aaa",
+     "percent": 100
+    }
+   ]
+  }
+ ]
+}
+200

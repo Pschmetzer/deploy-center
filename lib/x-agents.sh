@@ -14,6 +14,8 @@
 #                                                        (lib/agent-evals/<name>/*.json, yours in agent-evals/) through claude -p on a made-up repo
 #   deploys agents runs [--days 7] [--json]              the subagent runs the plugin recorded: repo, agent, model, tokens, cost (estimate)
 #   deploys agents suggest [<repo>] [--json]             the templates a repo's files call for (schema, translations, routes, types)
+#   deploys agents setup [<repo>] [--json]               per repo: CLAUDE.md, rules, hooks, skills, MCP servers and permissions side
+#                                                        by side (names and counts only, read from origin's default branch)
 #
 # An agent is the standard Claude Code file .claude/agents/<name>.md in the repo, so every session uses it without
 # Deploy Center. Templates: agents/<name>.md in the config folder (your own) before lib/agent-templates/<name>.md (shipped).
@@ -27,12 +29,13 @@
 # it appends repo, agent, model, tokens, the API-price estimate and the first 160 characters of the answer to
 # agent-runs.jsonl in the config folder. Nothing leaves this Mac. Running an agent is a session's job (`deploys control send`).
 # Sourced by deploys; uses die, die_usage, require_write, repos_list, repos_default, repos_fetch, CONFIG_DIR, LIB_DIR.
-# x-command: agents | the Claude Code subagents of every repo (.claude/agents), and PRs that add, update or remove one | deploys agents [diff|install|update|remove|templates] [<repo>|--all] [<name>] [--yes]
+# x-command: agents | the Claude Code subagents of every repo (.claude/agents), and PRs that add, update or remove one | deploys agents [setup|diff|install|update|remove|templates] [<repo>|--all] [<name>] [--yes]
 
 declare -F repos_list >/dev/null || . "$LIB_DIR/repos.sh"
 declare -F cu_prices >/dev/null || . "$LIB_DIR/x-claude-usage.sh"
+declare -F cperm_read >/dev/null || . "$LIB_DIR/x-claude-perms.sh"
 
-agents_usage="Usage: deploys agents [--json] | health | eval [<name>] [--live] | learn <repo>|--all [--days 30] [--yes] | runs [--days N] | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
+agents_usage="Usage: deploys agents [--json] | health | eval [<name>] [--live] | learn <repo>|--all [--days 30] [--yes] | runs [--days N] | suggest [<repo>] | setup [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
 
 agents_tpl() {  # agents_tpl <name>: the template's path, your own first
   local f
@@ -297,6 +300,74 @@ agents_suggest() {  # agents_suggest [<repo>]
   jq -r 'if any(.[]; .suggest | length > 0) then "Add one: deploys agents install <repo> <name> --yes" else "Nothing to suggest: every repo has the templates its files call for." end' <<<"$out"
 }
 
+# agents_setup_one <slug> <dir>: the Claude Code setup of one repo on origin's default branch, as JSON. Names and counts
+# only: never a hook's command, an MCP server's address or environment, or a narrow permission rule (they can hold keys).
+agents_setup_one() {
+  local slug="$1" d="$2" ref commit files f j settings='[]' mcp='[]' bad='[]'
+  ref="origin/$(repos_default "$d")"
+  # One commit for all reads: a fetch meanwhile must not mix two. A tree that cannot be listed is unread, not empty.
+  local err why=""
+  err="$(mktemp)"
+  if ! commit="$(git -C "$d" rev-parse --verify "$ref^{commit}" 2>"$err")" \
+    || ! files="$(git -C "$d" -c core.quotePath=false ls-tree -r --name-only "$commit" -- CLAUDE.md AGENTS.md .mcp.json .claude 2>"$err")"; then
+    why="$(head -n 1 "$err")"; rm -f "$err"
+    jq -nc --arg r "$slug" --arg e "${why:-git gave no reason}" '{repo: $r, unread: true, error: ($e | gsub("[[:cntrl:]]"; "?") | .[0:200])}'
+    return 0
+  fi
+  rm -f "$err"
+  for f in .claude/settings.json .claude/settings.local.json .mcp.json; do
+    grep -qxF -- "$f" <<<"$files" || continue
+    if ! j="$(git -C "$d" show "$commit:$f" 2>/dev/null | jq -cs 'if length == 1 and (.[0] | type) == "object" then .[0] else error("no object") end' 2>/dev/null)"; then
+      bad="$(jq -c --arg f "$f" '. + [$f]' <<<"$bad")"
+    elif [ "$f" = .mcp.json ]; then mcp="$(jq -c '.mcpServers | if type == "object" then keys else [] end' <<<"$j")"
+    else settings="$(printf '%s\n%s\n' "$settings" "$j" | jq -sc '.[0] + [.[1]]')"; fi
+  done
+  # Through stdin: a long settings file is too big for an argument.
+  printf '%s\n' "$settings" | jq -c --arg r "$slug" --arg b "${ref#origin/}" --rawfile files <(printf '%s' "$files") --slurpfile m <(printf '%s' "$mcp") --argjson bad "$bad" --arg broad "$CPERM_BROAD" '
+    def clean: gsub("[[:cntrl:]]"; "?") | .[0:80];
+    def rules: if type == "array" then [.[] | strings] else [] end;
+    . as $s | ($files | split("\n")) as $f
+    | ([$s[].permissions | objects | .allow | rules[]] | unique) as $allow
+    | {repo: $r, branch: $b,
+       instructions: [("CLAUDE.md", "AGENTS.md", ".claude/CLAUDE.md") as $n | select($f | index($n)) | $n],
+       rules: ([$f[] | select(test("^\\.claude/rules/.+\\.md$"))] | length),
+       hooks: ([$s[].hooks | objects | keys[] | clean] | unique),
+       skills: [$f[] | capture("^\\.claude/skills/(?<n>[^/]+)/SKILL\\.md$") | .n | clean],
+       agents: ([$f[] | select(test("^\\.claude/agents/[^/]+\\.md$"))] | length),
+       mcp: ($m[0] | map(clean)),
+       permissions: {allow: ($allow | length), deny: ([$s[].permissions | objects | .deny | rules[]] | unique | length),
+         broad: ([$allow[] | select(test($broad)) | clean] + (if any($s[].permissions | objects; .defaultMode == "bypassPermissions") then ["bypassPermissions"] else [] end))},
+       unreadable: $bad}'
+}
+
+agents_setup() {  # agents_setup [<repo>]
+  local slug d out rows="" targets
+  [ "$#" -le 1 ] || die_usage "Usage: deploys agents setup [<repo>] [--json]"
+  case "${1:-}" in -*) die_usage "Usage: deploys agents setup [<repo>] [--json]" ;; esac
+  if [ -n "${1:-}" ]; then targets="$(agents_find "$1")" || return 1; else targets="$(agents_repos)"; fi
+  while IFS=$'\t' read -r slug d; do
+    [ -n "$slug" ] || continue
+    rows+="$(agents_setup_one "$slug" "$d")"$'\n'
+  done <<<"$targets"
+  out="$(printf '%s' "$rows" | jq -sc .)"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; return; fi
+  jq -r 'def list: if length == 0 then "none" else join(", ") end;
+    if length == 0 then "No GitHub repos found (deploys repos: repos.json)" else
+      (.[] | if .unread then "\(.repo): not read (\(.error); deploys repos sync may help)" else
+         "\(.repo):",
+         "  instructions: \(.instructions | list), \(.rules) rule file(s)",
+         "  hooks: \(.hooks | list)",
+         "  skills: \(.skills | list); agents: \(.agents)",
+         "  MCP servers: \(.mcp | list)",
+         "  permissions: \(.permissions.allow) allow, \(.permissions.deny) deny",
+         (.permissions.broad[] | if . == "bypassPermissions" then "  ! asks for no permission by default (bypassPermissions)" else "  ! allows without asking: \(.)" end),
+         (.unreadable[] | "  ! \(.) is not readable JSON")
+       end),
+      ([.[] | select(.unread | not) | select(.instructions == []) | .repo] | select(length > 0) | "Without CLAUDE.md or AGENTS.md: \(join(", "))"),
+      "(As of each repo\u0027s last git fetch. Rule costs and contradictions: deploys claude-md <folder>.)"
+    end' <<<"$out"
+}
+
 # The prices of `deploys claude-usage` (CU_PRICES with claude-prices.json on top); a run on a subscription is not billed
 # this way, so the sum is an estimate of what it would cost on the API.
 agents_price() {  # agents_price <model id>: "in write hit out", or nothing for an unknown model
@@ -537,6 +608,7 @@ x_agents_main() {
     record-run) agents_record_run ;;
     suggest) agents_suggest "${2:-}" ;;
     sync) shift; agents_sync "$@" ;;
+    setup) shift; agents_setup "$@" ;;
     -h|--help|help) echo "$agents_usage" ;;
     *) die_usage "$agents_usage" ;;
   esac

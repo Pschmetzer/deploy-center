@@ -1,0 +1,2 @@
+{"user": {"id": "user_tester", "name": "Tester", "applications": [{"id": "app_delta"}]}, "organisations": [{"id": "user_tester", "name": "Tester"}, {"id": "orga_demo", "name": "Demo", "applications": [{"id": "app_alpha"}, {"id": "app_beta"}, {"id": "app_gamma"}, {"id": "app_old"}]}]}
+200

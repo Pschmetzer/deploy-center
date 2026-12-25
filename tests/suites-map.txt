@@ -618,3 +618,6 @@ tests/cli-backlog-b-tests.sh lib/x-session-actions.sh
 tests/cli-backlog-b-tests.sh lib/x-settings.sh
 tests/cli-backlog-b-tests.sh lib/x-redirect-check.sh
 tests/cli-backlog-b-tests.sh lib/x-preview-links.sh
+tests/render-blueprints-tests.sh deploys
+tests/render-blueprints-tests.sh lib/*
+tests/render-blueprints-tests.sh providers/render.sh
