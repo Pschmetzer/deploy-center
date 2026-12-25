@@ -272,7 +272,7 @@ enum WeeklyReport {
         }
         if o.template != .short {
             let d = dora(all, in: cur)
-            let lt = d.leadTime.map(dur) ?? "–", cfr = d.changeFailureRate.map { "\(num($0)) %" } ?? "–", ttr = d.timeToRestore.map(dur) ?? "–"
+            let lt = d.leadTime.map { dur($0) } ?? "–", cfr = d.changeFailureRate.map { "\(num($0)) %" } ?? "–", ttr = d.timeToRestore.map { dur($0) } ?? "–"
             let perDay = String(format: "%.2f", Double(d.deploys) / Double(d.days))
             out.append("- **DORA**: " + L("\(perDay) deploys/day, lead time \(lt), change failure rate \(cfr), time to restore \(ttr) (estimate)",
                                           "\(perDay) Deploys/Tag, Durchlaufzeit \(lt), Änderungs-Fehlerquote \(cfr), Wiederherstellung \(ttr) (Schätzung)"))
