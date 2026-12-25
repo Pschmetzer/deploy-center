@@ -3077,7 +3077,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Case-Study-Vorlage. `docs/CASE-STUDY.md` mit Pflichtfragen (Anzahl Projekte, Pushes pro Tag, Kosten vorher/nachher, Zeitraum, was nicht geklappt hat) und Einwilligung … [[Formular savings-story fragt alles ab]]
 - Videos mit Kapiteln und Transkript. Fünf Clips von 30 bis 90 Sekunden (Abschalten, Deployen, Autofix, Widgets, CLI) als selbst gehostetes WebM/MP4 mit `<track` … [Offen: braucht Bildschirmaufnahmen am Mac] [Offen: braucht Bildschirmaufnahmen am Mac] [Offen: braucht Bildschirmaufnahmen am Mac]
 - [rejected: kein Code; ob der Maintainer eine bezahlte Leistung anbietet, ist eine Geschäftsentscheidung] Bezahlter Einrichtungs- und Prüfservice als Dienstleistung statt Produkt. [dc-task:3718963373]
-- Plugin-/Provider-Wettbewerb („Provider-Wochenende“). [Offen: Entscheidung des Maintainers] [Offen: Entscheidung des Maintainers] [Offen: Entscheidung des Maintainers]
+- [rejected: eine Aktion, die der Maintainer ausruft und betreut, kein Code; wie ein Provider entsteht, steht in docs/PROVIDERS.md] Plugin-/Provider-Wettbewerb („Provider-Wochenende“). [dc-task:0800879237]
 - [x] Teilen-Schaltflächen ohne X-Pflicht. `vercel-build-cost-calculator/index.html` hat „Share on X“, „Copy link“, „Share …“; Bluesky, Mastodon, LinkedIn und …
 - „Share your saving“-Galerie als reiner PR-Katalog. [Offen: braucht echte Einsendungen] [Offen: braucht echte Einsendungen] [Offen: braucht echte Einsendungen]
 - Einmal im Monat „Build bill report“ als Blog-Serie. [Offen: braucht echte Zahlen] [Offen: braucht echte Zahlen] [Offen: braucht echte Zahlen]
