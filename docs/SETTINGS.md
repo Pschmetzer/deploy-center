@@ -23,6 +23,7 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 | Daily reminder to deploy | 09:00: one notification with the number of commits waiting. |
 | Summary of the day | 17:00: what went live today and what still waits. |
 | Week in review on Mondays | A Monday note: the last 7 days against the 7 before. The same review is shown in Settings → Costs. |
+| Week report as a file on Mondays | From Monday 9:00 the app writes `week-<Monday>.md` to `~/.config/deploys/reports`: the build costs and the month's history. Off by default; demo mode leaves project names out. |
 | Quiet hours (from / to) | 22:00 to 07:00: no notification in between. |
 | Focus filter (in System Settings → Focus) | Add "Deploy Center notifications" to a Focus: while it is on, only the chosen projects notify, or only failures. A broken live site and the rollback countdown always get through. Settings names the filter while it is on; it ends with the Focus, at the latest after a day. |
 | Remind again after 30 minutes | A failure you did not open comes back once. |
@@ -38,7 +39,7 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 | Watch the site after going live | 15 minutes: the site is checked every minute; two failures in a row warn, or roll back where the project does that itself. |
 | Check the sites regularly | 5 minutes: every site is checked also without a deploy, only while this Mac is awake; two failures in a row send a message, and one more when it answers again. Nothing is rolled back. Off by default. |
 | Neutral notifications | On: a notification says "A deploy ended" without the project name, safe on a locked screen. |
-| Ask for Touch ID or the password before risky steps | On: deploying several projects at once, a rollback by hand and allowing auto-deploy ask for your fingerprint or password. The automatic rollback after a failed check does not wait. |
+| Ask for Touch ID or the password before risky steps | On: deploying several projects at once, a rollback by hand and allowing auto-deploy ask for your fingerprint or password. The automatic rollback after a failed check does not wait. A second switch below it asks before every single live deploy. |
 
 ## Costs: goals and idle projects
 
@@ -50,6 +51,8 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 ## Budget
 
 `deploys budget set 50` (or the Budget section) caps Vercel build spend at $50 a month: `deploy-changed --yes` stops before going over. Add `--strict` to stop when spending is unknown. See [CLI.md](CLI.md).
+
+If your plan includes usage credit (Vercel Pro: $20 a month), enter it under Settings → Costs. The costs sheet then says how much of this month's usage is over it. It is an estimate at the pace of the last 7 days; the invoice counts.
 
 ## Files behind the settings
 

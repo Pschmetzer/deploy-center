@@ -41,7 +41,7 @@ case "$url" in https://api.netlify.com/build_hooks/*) touch "$FAKE_STATE/hooked"
 while read -r rm glob file status when; do
   case "$rm" in ''|'#'*) continue ;; esac
   [ "$rm" = "$m" ] || continue
-  # shellcheck disable=SC2053
+  # shellcheck disable=SC2053  # matched as a glob on purpose
   [[ "$url" == $glob ]] || continue
   [ "${when:-}" = hooked ] && [ ! -f "$FAKE_STATE/hooked" ] && continue
   printf '%s\n%s' "$(cat "$FIX/$file")" "${status:-200}"; exit 0
@@ -157,6 +157,29 @@ reset
 ( netlify_off blog --rule-added >/dev/null 2>&1 )
 expect "off --rule-added: recorded" "$(jq '."site-blog".rule' "$hf")" true
 expect "off --rule-added: gh not asked" "$(calls '^gh api repos/me/blog/contents')" 0
+# A repo on GitLab: glab answers instead of gh.
+gl() {  # gl <what gitlab_api does with a path> <base>: the answer of netlify_rule_in_repo
+  ( . lib/githost.sh; eval "gitlab_api() { echo \"\$*\" >> \"\$CALLS\"; $1; }"; netlify_rule_in_repo gitlab.com/me/shop main "${2:-}" )
+}
+RULE_B64="$(printf '[build]\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n' | base64 | tr -d '\n')"; export RULE_B64
+expect "rule on GitLab: found" "$(gl 'printf "{\"content\":\"%s\"}" "$RULE_B64"')" yes
+has "rule on GitLab: asks for the file on the branch" "$(tail -n 1 "$CALLS")" "gitlab.com projects/me%2Fshop/repository/files/netlify.toml?ref=main"
+gl 'printf "{\"content\":\"%s\"}" "$RULE_B64"' apps/web >/dev/null
+has "rule on GitLab: in the base folder first" "$(tail -n 1 "$CALLS")" "files/apps%2Fweb%2Fnetlify.toml?ref=main"
+expect "rule on GitLab: no file in a readable project is no" "$(gl 'case "$2" in */files/*) echo "gitlab: HTTP 404" >&2; return 1 ;; *) echo "{}" ;; esac')" no
+expect "rule on GitLab: a project that cannot be read is unknown" "$(gl 'echo "gitlab: HTTP 404" >&2; return 1')" unknown
+expect "rule on GitLab: no answer is unknown" "$(gl 'case "$2" in */files/*) echo "gitlab: HTTP 500" >&2; return 1 ;; *) echo "{}" ;; esac')" unknown
+# Two files: the one in the base folder overrides the one in the root.
+two() {  # two <text of the base file, or an HTTP code>: the root file has the rule
+  local b="$1" t; case "$b" in [0-9]*) t="echo 'gitlab: HTTP $b' >&2; return 1" ;; *) t="printf '{\"content\":\"%s\"}' $(printf '%b' "$b" | base64 | tr -d '\n')" ;; esac
+  gl "case \"\$2\" in *apps%2Fweb*) $t ;; */files/*) printf '{\"content\":\"%s\"}' \"\$RULE_B64\" ;; *) echo '{}' ;; esac" apps/web
+}
+expect "rule in two files: a base file with an ignore of its own wins" "$(two '[build]\n  ignore = "exit 1"\n')" no
+expect "rule in two files: a base file without one leaves the root's" "$(two '[build]\n  command = "x"\n')" yes
+expect "rule in two files: no base file, the root's" "$(two 404)" yes
+expect "rule in two files: a base file that cannot be read leaves it open" "$(two 500)" unknown
+gh2() { ( gh() { case "$*" in *site/netlify.toml*) printf '{"content":"%s"}' "$(printf '[build]\nignore = "exit 1"\n' | base64 | tr -d '\n')" ;; *) printf '{"content":"%s"}' "$RULE_B64" ;; esac; }; netlify_rule_in_repo me/blog trunk "$1" ); }
+expect "rule in two files: the same on GitHub" "$(gh2 site),$(gh2 '')" "no,yes"
 # The rule counts only as our exact line in [build].
 rule() { printf '%b' "$1" | netlify_rule_in_build && echo yes || echo no; }
 expect "rule: our line in [build]" "$(rule '[build]\n  command = "x"\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" yes

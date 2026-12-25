@@ -188,6 +188,61 @@ enum Accounts {
     }
 }
 
+/// One team as `deploys vercel team --list` prints it.
+struct VercelTeam: Decodable, Equatable, Identifiable {
+    let id: String
+    let slug: String?
+    let name: String?
+    let current: Bool
+    var title: String { name ?? slug ?? id }
+}
+
+/// Which Vercel team the list and the deploys act on. Shown only when the login has more than one.
+struct VercelTeamMenu: View {
+    @ObservedObject var store: Store
+    @State private var teams: [VercelTeam] = []
+    @State private var busy = false
+    @State private var message: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if teams.count > 1 {
+                Menu {
+                    ForEach(teams) { t in
+                        Button { Task { await choose(t) } } label: {
+                            if t.current { Label(t.title, systemImage: "checkmark") } else { Text(t.title) }
+                        }
+                    }
+                } label: {
+                    if let t = teams.first(where: \.current) { Text(L("Team: \(t.title)", "Team: \(t.title)")) }
+                    else { Text(L("Choose a team …", "Team wählen …")) }
+                }
+                .fixedSize()
+                .disabled(busy)
+            }
+            if let m = message { ErrorText(m) }
+        }
+        .task { await read() }
+    }
+
+    /// A login without teams, or none at all, shows no menu; the list itself says what is wrong then.
+    private func read() async {
+        do { teams = try await Tool.json(["vercel", "team", "--list", "--json"], as: [VercelTeam].self, timeout: 60) }
+        catch { teams = []; Log.write("vercel teams: \(error.localizedDescription)") }
+    }
+
+    private func choose(_ t: VercelTeam) async {
+        guard !busy, !t.current else { return }
+        busy = true; defer { busy = false }
+        guard await OwnerCheck.confirm(L("switch the Vercel team to \(t.title)", "das Vercel-Team auf \(t.title) umschalten")) else { return }
+        message = nil
+        do { _ = try await Tool.run(["vercel", "team", t.id], timeout: 60) }
+        catch { message = error.localizedDescription; return }
+        await read()
+        if let p = Platform.allCases.first(where: { $0.cli == "vercel" }) { await store.load(p, fresh: true) }
+    }
+}
+
 /// In Settings → Platforms: the accounts of each host that works with a key, and the switch.
 struct AccountsCard: View {
     @ObservedObject var store: Store
@@ -213,6 +268,7 @@ struct AccountsCard: View {
                     let names = Accounts.names(h.id), active = Accounts.active(h.id)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(h.label).font(.callout.weight(.semibold))
+                        if h.id == "vercel" { VercelTeamMenu(store: store) }
                         if h.id == "vercel" {
                             Text(L("A switched account’s token replaces the Vercel CLI login.", "Das Token eines gewählten Kontos ersetzt die Anmeldung der Vercel-CLI."))
                                 .font(.caption).foregroundStyle(.secondary)

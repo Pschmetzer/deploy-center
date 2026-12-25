@@ -71,7 +71,7 @@ fi
 while read -r rm glob file status; do
   case "$rm" in ''|'#'*) continue ;; esac
   [ "$rm" = "$m" ] || continue
-  # shellcheck disable=SC2053
+  # shellcheck disable=SC2053  # matched as a glob on purpose
   [[ "$url" == $glob ]] || continue
   printf '%s\n%s' "$(cat "$FIX/$file")" "${status:-200}"; exit 0
 done < "$FIX/routes"
@@ -269,6 +269,10 @@ cli providers enable digitalocean >/dev/null
 out="$(cli logs digitalocean:shop --runtime)"; rc=$?
 expect "logs --runtime: refused where the provider has no runtime log" "$rc:$(echo "$out" | grep -c 'no runtime log')" "1:1"
 reset
+out="$(cli logs digitalocean:shop --component web)"; rc=$?
+expect "deploys logs --component: only that component's log is read" "$rc:$(calls 'components/.*/logs'):$(calls 'components/web/logs')" "0:1:1"
+out="$(cli logs digitalocean:shop --component 'we b')"; expect "deploys logs --component: a bad name is refused" "$?" 2
+reset
 out="$(digitalocean_logs shop 2>&1)"; rc=$?
 expect "logs: exit 0" "$rc" 0
 has "logs: component header" "$out" "== web (deployment d-shop-3) =="
@@ -329,10 +333,10 @@ has "PRV-130: a read through http_call" "$(cat "$CALLS")" "http_call DigitalOcea
 hasnt "PRV-130: the token is not in curl's arguments" "$(grep '^curl' "$CALLS")" "dop_v1_secret123"
 reset
 ( http_stub; digitalocean_call POST /v2/apps/x/deployments '{"force_build":false}' >/dev/null 2>&1 )
-expect "PRV-130: a call with a body keeps the file (not http_call)" "$(calls '^http_call'):$(grep -c 'BODY\[body-' "$CALLS")" "0:1"
+expect "PRV-130: a call with a body goes through http_call, the body in a file" "$(calls '^http_call'):$(grep -c 'BODY\[body-' "$CALLS")" "1:1"
 reset
 ( http_stub; DIGITALOCEAN_HEADERS="$tmp/h" digitalocean_call GET /v2/account >/dev/null 2>&1 )
-expect "PRV-130: the doctor's header read keeps the own path" "$(calls '^http_call')" 0
+expect "PRV-130: the doctor's header read goes through http_call too" "$(calls '^http_call')" 1
 has "FEA-078: the doctor's read keeps the headers (-D)" "$(cat "$CALLS")" "-D $tmp/h"
 reset
 out="$( http_stub; FAKE_STATUS=401 digitalocean_call GET /v2/account 2>&1 >/dev/null )"; rc=$?

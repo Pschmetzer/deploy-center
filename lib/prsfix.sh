@@ -29,7 +29,7 @@ PRS_TIMEOUT="${DEPLOYS_PRS_TIMEOUT:-1800}"
 # Seams: the address of a repo (only tests point it elsewhere), git with the gh login, the load brake.
 prs_remote_url() {
   if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_PRS_REMOTE:-}" ]; then echo "$DEPLOYS_PRS_REMOTE/$1.git"
-  else echo "https://github.com/$1.git"; fi
+  else echo "https://${GITHUB_WEB_HOST:-github.com}/$1.git"; fi
 }
 declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 prs_git() { git_net -c credential.helper= -c 'credential.helper=!gh auth git-credential' -c core.hooksPath=/dev/null "$@"; }
@@ -125,13 +125,17 @@ prs_event() {
   fi
   echo "  $1 $(jq -r '"\(.repo)#\(.pr)"' <<<"$2"): $3${4:+ – $4}"
 }
+# prs_required_checks <repo> <branch>: the required checks of branch protection and rulesets, one per line.
+prs_required_checks() {
+  { gh api "repos/$1/branches/$2/protection/required_status_checks" --jq '((.checks // []) | map(.context)) + (.contexts // []) | .[]'
+    gh api "repos/$1/rules/branches/$2" --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'; } 2>/dev/null </dev/null | LC_ALL=C sort -u
+}
 # A required check that never runs (GitHub Actions is off, so it never reports) makes the base's policy refuse every
 # merge. Only found and shown (deadChecks in the report); taking it out is the user's click (`deploys prs drop-check`),
 # never automatic and never --admin.
 prs_dead_checks() {  # <repo> <base> <head sha>: the required checks with no run and no status on the head, one per line
   local req have
-  req="$( { gh api "repos/$1/branches/$2/protection/required_status_checks" --jq '((.checks // []) | map(.context)) + (.contexts // []) | .[]'
-            gh api "repos/$1/rules/branches/$2" --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'; } 2>/dev/null </dev/null | LC_ALL=C sort -u)"
+  req="$(prs_required_checks "$1" "$2")"
   [ -n "$req" ] || return 0
   # Every page (as ci_of): a check on page two is not one that never runs.
   have="$( { gh api --paginate "repos/$1/commits/$3/check-runs?per_page=100" --jq '.check_runs[].name'

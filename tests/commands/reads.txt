@@ -27,7 +27,9 @@ budget
 build-cache
 build-in-public
 build-machines
+build-steps
 buildtimes
+bundles
 bursts
 by-platform
 cab
@@ -43,6 +45,7 @@ change-log
 changed
 changelog
 changes
+check-sarif
 checklist
 checkpoint
 ci
@@ -78,6 +81,7 @@ cpuhog
 creds
 crons
 decisions
+demo
 deploy-diff
 depmap
 deps-drift
@@ -121,6 +125,7 @@ follow
 footprint
 forecast
 freeze-breaches
+gh-token
 git-tune
 github-budget
 gitlab
@@ -143,16 +148,21 @@ idle
 idle-archive
 ignore
 image-check
+init
+invoice-check
 is-live
 issue-report
 journal
+journal-ask
 journal-check
 journal-tail
+key-store
 launch-check
 leak-check
 leaks
 ledger
 legal-check
+limits
 line-cost
 link-check
 lint
@@ -164,6 +174,7 @@ long-sessions
 mac
 mail-check
 main-check
+mcp
 mcp-policy
 mcp-shared
 memhog
@@ -187,6 +198,7 @@ notfound-check
 notify
 notify-test
 now
+off-check
 on-this-day
 oncall
 open
@@ -205,6 +217,7 @@ pg-idle
 phone-feed
 phone-setup-link
 pin
+plain
 plan
 policy
 ports
@@ -215,6 +228,7 @@ preview
 preview-links
 price
 price-radar
+profile
 project-budget
 project-hygiene
 promise
@@ -230,6 +244,7 @@ quiet-days
 quiet-hours
 quota-pace
 rate-check
+readiness
 readonly
 rebuilds
 recall
@@ -254,11 +269,13 @@ retention
 retire
 review-queue
 revive
+rhythm
 risk
 rollback-drill
 route-check
 rules
 runtimes
+saved
 savings-card
 scan-alerts
 schedule
@@ -273,6 +290,7 @@ sessions
 settings
 setup
 share
+ship-dates
 shipped
 shortcuts
 shot-diff
@@ -283,6 +301,7 @@ since
 since-incident
 site-check
 sitemap-check
+siteshot
 sleep-session
 slo
 slowbuilds
@@ -308,6 +327,7 @@ tasks
 team
 team-budget
 timeline
+timers
 tips
 tls-check
 traffic
@@ -318,6 +338,7 @@ twin-check
 undo-window
 unignore
 unreleased
+unsigned
 unused-subs
 update
 updates
@@ -330,11 +351,13 @@ vulns
 waiting
 waiting-sessions
 watch
+way-back
 webhook-check
 weeks
 whatsnew
 when
 where
+who
 whose
 why
 why-expensive

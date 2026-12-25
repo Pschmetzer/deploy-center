@@ -15,7 +15,7 @@
 # Token: CC_API_TOKEN, else the keychain item deploy-center-clevercloud. It goes to curl on stdin (lib/http.sh),
 # never as an argument.
 
-CLEVERCLOUD_KEYCHAIN="deploy-center-clevercloud"
+CLEVERCLOUD_KEYCHAIN="deploy-center-clevercloud${KC_SUFFIX:-}"
 CLEVERCLOUD_API="${CLEVERCLOUD_API:-https://api-bridge.clever-cloud.com/v2}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.

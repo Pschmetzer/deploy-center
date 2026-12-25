@@ -25,6 +25,7 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 | Tägliche Erinnerung zum Deployen | 09:00: eine Mitteilung mit der Zahl wartender Commits. |
 | Tagesabschluss | 17:00: was heute live ging und was noch wartet. |
 | Wochenrückblick am Montag | Eine Mitteilung am Montag: die letzten 7 Tage gegen die 7 davor. Derselbe Rückblick steht in Einstellungen → Kosten. |
+| Wochenbericht als Datei am Montag | Ab Montag 9 Uhr schreibt die App `week-<Montag>.md` nach `~/.config/deploys/reports`: die Build-Kosten und den Verlauf des Monats. Ab Werk aus; der Demo-Modus lässt Projektnamen weg. |
 | Ruhezeit (von / bis) | 22:00 bis 07:00: dazwischen keine Mitteilung. |
 | Fokusfilter (in den Systemeinstellungen → Fokus) | „Mitteilungen von Deploy Center“ zu einem Fokus hinzufügen: Solange er an ist, melden sich nur die gewählten Projekte oder nur Fehler. Eine kaputte Live-Seite und der Countdown vor einem Rollback kommen immer durch. Die Einstellungen nennen den Filter, solange er an ist; er endet mit dem Fokus, spätestens nach einem Tag. |
 | Nach 30 Minuten noch einmal erinnern | Ein Fehler, den du nicht geöffnet hast, kommt einmal wieder. |
@@ -40,7 +41,7 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 | Seite nach dem Live-Gang beobachten | 15 Minuten: jede Minute eine Prüfung; zwei Fehler hintereinander warnen, oder rollen zurück, wo das Projekt das selbst tut. |
 | Seiten regelmäßig prüfen | 5 Minuten: jede Seite wird auch ohne Deploy geprüft, nur solange der Mac wach ist; zwei Fehler hintereinander melden sich, und noch einmal, wenn sie wieder antwortet. Nichts wird zurückgerollt. Standard: aus. |
 | Neutrale Mitteilungen | An: „Ein Deploy ist fertig“ ohne Projektnamen, sicher auf dem gesperrten Bildschirm. |
-| Vor riskanten Schritten nach Touch ID oder dem Passwort fragen | An: mehrere Projekte auf einmal deployen, ein Rollback von Hand und Auto-Deploy erlauben fragen nach Fingerabdruck oder Passwort. Das automatische Zurückrollen nach einem fehlgeschlagenen Check wartet nicht. |
+| Vor riskanten Schritten nach Touch ID oder dem Passwort fragen | An: mehrere Projekte auf einmal deployen, ein Rollback von Hand und Auto-Deploy erlauben fragen nach Fingerabdruck oder Passwort. Das automatische Zurückrollen nach einem fehlgeschlagenen Check wartet nicht. Ein zweiter Schalter darunter fragt vor jedem einzelnen Live-Deploy. |
 
 ## Kosten: Ziele und ruhende Projekte
 
@@ -52,6 +53,8 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 ## Budget
 
 `deploys budget set 50` (oder der Abschnitt Budget) begrenzt die Vercel-Build-Ausgaben auf 50 $ im Monat: `deploy-changed --yes` hält an, bevor es darüber geht. Mit `--strict` auch, wenn die Ausgaben unbekannt sind. Siehe [CLI.de.md](CLI.de.md).
+
+Enthält dein Tarif ein Nutzungsguthaben (Vercel Pro: 20 $ im Monat), trag es unter Einstellungen → Kosten ein. Die Kosten-Ansicht sagt dann, wie viel der Nutzung dieses Monats darüber liegt. Eine Schätzung im Tempo der letzten 7 Tage; es zählt die Rechnung.
 
 ## Dateien hinter den Einstellungen
 

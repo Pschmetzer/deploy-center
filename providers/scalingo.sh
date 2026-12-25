@@ -12,7 +12,7 @@
 # for a short-lived bearer token; both go to curl on stdin (lib/http.sh), never as an argument.
 # Region: SCALINGO_REGION (default osc-fr1).
 
-SCALINGO_KEYCHAIN="deploy-center-scalingo"
+SCALINGO_KEYCHAIN="deploy-center-scalingo${KC_SUFFIX:-}"
 SCALINGO_REGION="${SCALINGO_REGION:-osc-fr1}"
 # The region becomes part of the host name the token goes to.
 case "$SCALINGO_REGION" in ''|*[!a-z0-9-]*) echo "Scalingo: SCALINGO_REGION is not a region name; osc-fr1 is used" >&2; SCALINGO_REGION="osc-fr1" ;; esac

@@ -30,6 +30,21 @@ build.
 | newest release (see [Releases](https://github.com/Pschmetzer/deploy-center/releases/latest)) | yes |
 | anything older | no, update first |
 
+## If a signing key is lost or revoked
+
+Updates carry two signatures: the Developer ID that Apple issues, and an EdDSA key of the app's updater. What you would see:
+
+- **The Developer ID certificate is replaced** (expired, or its key is lost): the next release is signed with a new certificate of
+  the same Apple team. The app updates as usual, and the checks in [integrations/VERIFY.md](integrations/VERIFY.md) show the same team id.
+- **A certificate is revoked** because its key may be in other hands: macOS refuses to open apps signed with it. A new
+  release and an advisory in this repo's Security tab say which versions are affected and how to replace the app by hand
+  (download from the releases page, check it, move it over the old one). Your settings stay.
+- **The updater's key is lost or changed**: updates stop, and the app has to be replaced by hand once; the release notes say so.
+  (An update could bring a new key along while the old one still exists, but the release script does not publish such a release yet.)
+
+An update the app refuses is a reason to stop, not to work around: compare the download with VERIFY.md, and report it as above.
+For maintainers, the steps are in [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Threat model
 
 Deploy Center runs as you, on your Mac (or in your CI job), with your Vercel, Render and GitHub
@@ -37,7 +52,7 @@ logins. It has no server of its own. What it protects:
 
 1. **Your keys**: the Render API key, the Claude routine token, the Anthropic API key, the tokens
    of the opt-in hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku,
-   Firebase Hosting, GitHub Pages, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno Deploy; an AWS profile name for
+   Firebase Hosting, GitHub Pages, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Argo CD, Cloudflare Workers, Deno Deploy; an AWS profile name for
    Amplify), deploy hook URLs, the Vercel, GitHub and GitLab CLI logins, and the keys handed to
    the iPhone app.
 2. **Your build minutes and live sites**: nothing may start a build, a rollback or a cancel unless
@@ -95,7 +110,7 @@ Each of these is off until you turn it on:
 | Project icons, and the site check after a deploy (`deploys verify`, plain GETs) | each project's own domain (or the `--url` you pass) | HTTPS to `https://<domain>/` (and `--path`); icon links in that page are followed |
 | Is a host down? (a plain GET, nothing of yours) | `www.vercel-status.com`, `status.render.com`, `www.githubstatus.com`; for hosts you turned on `www.netlifystatus.com`, `www.cloudflarestatus.com`, `status.digitalocean.com`; `status.gitlab.com` for repos there; `deploys provider-status` asks them and `status.heroku.com` | HTTPS, from the app and that command |
 | A deploy hook with a `statusUrl` (set with `deploys hook add --status-url`): a GET that reads the phase it reports (ready, building, failed), asked when the status is shown | that URL | `curl` over HTTPS (or `http://` to `localhost`), with the `Accept: application/json` header only |
-| Opt-in hosts, once turned on (`deploys providers enable <name>`): site lists, deploys, build logs, starts, rollbacks | `api.netlify.com`, `api.cloudflare.com`, AWS Amplify (through the `aws` CLI and your AWS profile), `api.digitalocean.com`, your own Coolify instance (`COOLIFY_URL`), `api.machines.dev` (Fly.io), `backboard.railway.com` (Railway), `api.heroku.com`, `firebasehosting.googleapis.com` (Firebase Hosting), `api.github.com` (GitHub Pages: workflow runs), `app.koyeb.com`, `api.northflank.com`, `auth.scalingo.com` and `api.<region>.scalingo.com` (Scalingo), `management.azure.com` (Azure Static Web Apps), `run.googleapis.com` (Cloud Run), `api-bridge.clever-cloud.com` (Clever Cloud), `api.upsun.com` and `auth.upsun.com` (Platform.sh), `console.deno.com` | HTTPS; each key from the keychain (`deploy-center-<name>`; for Amplify only a profile name) or the environment, on stdin |
+| Opt-in hosts, once turned on (`deploys providers enable <name>`): site lists, deploys, build logs, starts, rollbacks | `api.netlify.com`, `api.cloudflare.com`, AWS Amplify (through the `aws` CLI and your AWS profile), `api.digitalocean.com`, your own Coolify instance (`COOLIFY_URL`), `api.machines.dev` (Fly.io), `backboard.railway.com` (Railway), `api.heroku.com`, `firebasehosting.googleapis.com` (Firebase Hosting), `api.github.com` (GitHub Pages: workflow runs), `app.koyeb.com`, `api.northflank.com`, `auth.scalingo.com`, `api.<region>.scalingo.com`, `management.azure.com`, `run.googleapis.com`, `api-bridge.clever-cloud.com`, `api.upsun.com`, `auth.upsun.com`, `console.deno.com` | HTTPS; each key from the keychain (`deploy-center-<name>`; for Amplify only a profile name) or the environment, on stdin |
 | A deploy hook: the POST that starts a build, with the method, headers and body you set; a header may send an environment variable you named in it (`deploys hook list` shows which, under SENDS; never a `DEPLOYS_*` setting) | the hook URL you added (`deploys hook add`) | `curl` over HTTPS (or `http://` to `localhost`); the URL from the keychain, on stdin |
 | PR upkeep (`deploys prs`, off by default): when git cannot merge the base into a conflicting pull request branch, the code of that branch | Anthropic, through the `claude` CLI with your login (`--restricted`, see below) | only after `deploys prs set autoResolve on` (or the switch in the app); it pushes only to that PR branch, and only when no conflict is left and the checks pass |
 | Claude in the app / `deploys ai` (opt-in, your own key): the masked log excerpt around the first error, or the titles of waiting commits and PRs, or diff stats and risky file names ([details](docs/CLAUDE-IN-APP.md#privacy)) | `api.anthropic.com` | `curl` over HTTPS; the key on stdin; only after you turn it on and save a key, only when you ask, with a monthly token cap |
@@ -126,6 +141,9 @@ Nothing else leaves the Mac: no telemetry, no crash reports.
 | The app with Homebrew (`brew install --cask`) | the tap `Pschmetzer/homebrew-tap` on GitHub, the zip from `github.com` releases. Homebrew itself may send its own analytics; `brew analytics off` turns them off. |
 | The CLI with `install.sh` | the script from `deploycenter.app` (GitHub Pages), `checksums.txt` and the tarball from `github.com` releases |
 | The CLI with Homebrew (`brew install pschmetzer/tap/deploys`) | the formula from the tap, the tarball from `github.com` releases |
+
+At a terminal, `deploys --version` and `deploys doctor` read the newest release's `checksums.txt` from
+`github.com` at most once a day, to say that an update is out. `DEPLOYS_UPDATE_HINT=off` turns this off.
 
 GitHub sees the IP address and time of each download, as for any download from GitHub.
 
@@ -187,7 +205,8 @@ The iPhone app has no login of its own. It gets keys from the Mac in one of two 
 - **QR code** (*Show a QR code for the iPhone …*): the same keys, as base64 JSON behind
   `deploycenter-link:1:`. They are not encrypted: anyone who sees or photographs the code has the
   keys. The window closes after 60 seconds, and the iPhone app refuses a code made more than 90
-  seconds ago, but the keys in it do not expire.
+  seconds ago, but the keys in it do not expire. You can lock the code with a password (at least 8
+  characters; AES-GCM, key from PBKDF2): the iPhone asks for it, and no screen shows it.
 
 Use a Vercel token made only for the phone, and a Render key you can revoke. If a code may have
 been seen, or a device is lost, revoke the keys at Vercel, Render and GitHub; removing the link

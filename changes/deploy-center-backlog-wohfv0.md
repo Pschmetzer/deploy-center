@@ -1,4 +1,3 @@
-- `deploys render previews <service>` lists the pull request previews of a Render service; `preview-links`, `review-queue` and `stale-previews` include them.
 - `deploys northflank doctor` says when the token expires.
 - Repos on Bitbucket Cloud show their branch head, waiting commits, pull requests and risk (`deploys bitbucket set-token` for private ones).
 - `deploys render blueprints` and `env-groups` list them; `blueprint-sync-off <name> --yes` stops one Blueprint from syncing on push.

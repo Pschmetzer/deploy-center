@@ -1,0 +1,3 @@
+- **Live errors:** `deploys live-errors` collects the errors of your running sites from their logs, groups them, and says what is new or came back; with `fix on` Claude opens fix pull requests. In the app: Info Center, "Live errors".
+- `deploys site-walk` opens every page of your live sites on a desktop and a phone screen, clicks everything and lists what is broken: dead pages, covered buttons, cut-off windows, missing pictures. It changes nothing on the site.
+- `examples/browser-errors`: three files that let a Next.js site report browser crashes to its own log.

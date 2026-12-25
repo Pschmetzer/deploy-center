@@ -37,6 +37,7 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
    commands for the pull request there. Nothing is pushed by itself.
 7. **Check.** `python3 -I scripts/check-release.py` (VERSION, website and appcast agree), then the three checks of
    [VERIFY.md](../integrations/VERIFY.md) on the downloaded zip.
+8. **Command list.** `git fetch --tags && python3 scripts/command-versions.py` adds the new release to docs/COMMAND-VERSIONS.md.
 
 ## Publishing the website without GitHub Actions
 
@@ -82,6 +83,8 @@ replaced by hand. So, once and again after every change of Mac:
 - Changing the key is a release of its own: Sparkle accepts an update signed with a new key only when the app also carries the
   Developer ID team that signed it (the app pins the team). Ship one release signed with the old key that carries the new public
   key (`PUBLIC_ED_KEY`), then sign the following ones with the new key. Never change both in the same release.
+  `release.sh` does not support that first release yet: it stops when the key in the keychain is not the one in `build.sh`. Until it does, a new
+  key means replacing the app by hand once.
 
 ## The update settings in the app
 

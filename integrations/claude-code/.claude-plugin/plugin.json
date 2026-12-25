@@ -30,8 +30,10 @@
     "github-pages",
     "koyeb",
     "northflank",
-    "scalingo","clever-cloud",
     "platform-sh",
+    "scalingo","clever-cloud",
+    "argocd",
+    "workers",
     "deno-deploy"
   ],
   "userConfig": {

@@ -57,7 +57,21 @@ ref_sha() {
   [ "$(githost_of "$repo")" = github ] || die "--ref reads branches from GitHub only. For $repo give the commit with --sha."
   sha="$(gh api "repos/$repo/commits/$4" --jq .sha 2>/dev/null)" || sha=""
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "No branch or commit \"$4\" in $repo (or GitHub could not be asked). Nothing was started."
+  ref_behind_note "$repo" "$sha" "$4" >&2 || true
   echo "$sha"
+}
+
+# ci_round <dir>: ci_of for every row of a --when-green round (stdin, fields split by \037: platform, name, id, repo,
+# sha, ref), four at a time as in the preview; the answer of row n lands in <dir>/n.
+ci_round() {
+  local dir="$1" i=0 repo sha
+  while IFS=$'\037' read -r _ _ _ repo sha _; do
+    i=$((i + 1)); rm -f "$dir/$i"
+    [ -n "$repo" ] && [ -n "$sha" ] || continue
+    ( ci_of "$repo" "$sha" </dev/null > "$dir/$i" || true ) &
+    [ $((i % 4)) != 0 ] || wait
+  done
+  wait
 }
 
 # watch_then <watch arguments…>: `watch` with --notify (a macOS notification at the end) and --then <command> (run

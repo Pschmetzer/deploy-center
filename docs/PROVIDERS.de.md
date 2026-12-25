@@ -3,7 +3,7 @@
 Die deutsche Fassung von [PROVIDERS.md](PROVIDERS.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
 Jede Plattform, auf die `deploys` deployen kann, ist eine Datei: `providers/<p>.sh`. Heute sind das
-`vercel.sh` und `render.sh` (standardmäßig an) sowie `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
+`vercel.sh` und `render.sh` (standardmäßig an) sowie `netlify.sh`, `cloudflare.sh`, `workers.sh` (Cloudflare Workers Builds, mit dem Token von Cloudflare), `argocd.sh`, `amplify.sh`,
 `digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy: Apps, Revisionen, Logs und Abbrechen; startet nichts), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes), `scalingo.sh` (Scalingo, ein Deployment des verknüpften Branches), `azureswa.sh` (Azure Static Web Apps, nur lesend), `cloudrun.sh` (Cloud Run, eine neue Revision), `clevercloud.sh` (Clever Cloud, ein Deployment der Anwendung), `platformsh.sh` (Platform.sh / Upsun, ein Redeploy der Produktionsumgebung) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
 (`ls providers` zeigt die Liste). `deploys` lädt beim Start jede `providers/*.sh` per `source`. Es gibt keine
 Liste zu bearbeiten: die Datei hinzuzufügen fügt den Provider hinzu, und seine ID ist der Dateiname ohne `.sh`.
@@ -70,6 +70,9 @@ Ein Host, dessen API gar nichts starten kann (Azure Static Web Apps), sagt `"dep
 
 Optionales Flag `--no-cache` bei `<p>_deploy_json`: ohne den Cache des Hosts bauen (Render `clearCache`, Netlify `clear_cache=true` am Hook, DigitalOcean `force_build`, Coolify `force=true`). Ein Host, der das nicht kann, lehnt es mit `die` ab, bevor etwas gesendet wird; nie stillschweigend ignorieren.
 
+Optional: `<p>_pin <id>` für einen Anbieter, der ein Projekt erst mit Aufrufen findet (Amplify): die ID, mit der
+`_status` und `_latest` ohne neue Suche auskommen. `deploys watch` fragt einmal danach.
+
 Optional: `<p>_where` (Zeilen für `deploys where`), `<p>_history <id> <n>` (eine Tabelle für
 `deploys history`, Kopfzeile `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` und `-` für das, was der Host nicht sagt; jeder
 Provider außer Fly.io und dem Hook hat eine), `<p>_usage <argc> <verb>` (Hilfezeilen für Verben mit mehr Argumenten) und
@@ -84,7 +87,7 @@ sie lesen nur und geben aus, was sie wieder einschalten würden, je eine Zeile, 
 (`autodeploy-on --all --dry-run`: `deploys` prüft das dritte Wort als Namen). Ihr `_meta` sagt
 `"onDryRun":true`; ein Aufrufer prüft das zuerst, denn ein älterer Provider ignoriert `--dry-run` und
 schaltet wirklich alles ein.
-`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Render-Preview-Instanzen, Firebase-Vorschaukanäle; optional) gibt `[{id, pr, branch, url, phase, at, …}]` aus: das neueste Preview-Deployment je Pull Request, oder je Branch, wo der Host keinen PR nennt. Es liest nur, und der Host sagt nicht, ob ein PR noch offen ist.
+`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase-Vorschaukanäle, Render-Vorschau-Instanzen; optional) gibt `[{id, pr, branch, url, phase, at, …}]` aus: das neueste Preview-Deployment je Pull Request, oder je Branch, wo der Host keinen PR nennt. Es liest nur, und der Host sagt nicht, ob ein PR noch offen ist.
 Plattform-Extras, die nicht zum Vertrag gehören, bleiben, wo sie sind: `vercel unpause` (ein pausiertes Projekt wieder aufnehmen; fragt vorher), `vercel promote` (einen fertigen Build, der noch nicht live ist, `readySubstate` STAGED, live stellen; fragt vorher), `vercel map`,
 `vercel team`, `costs`, `triggers`.
 
@@ -134,6 +137,11 @@ Das Versprechen von `<p>_call` bleibt gleich: Coolify und DigitalOcean geben 1 z
 stderr (ohne `Error:`), Cloudflare beendet den Befehl. `tests/fixtures/http/stub.sh` gibt den
 Provider-Tests ein `http_call` (das echte, wenn `lib/http.sh` da ist).
 
+Eine Liste in Seiten liest `http_paginate <page|link|cursor> <Pfad> <Aufruf…>` (`lib/http.sh`): Es führt für jede Seite
+`<Aufruf…> GET <Pfad>` aus und gibt ein Array aus. Es bricht ab, wenn sich der Zeiger nicht bewegt, bei mehr als
+100 Seiten und wenn eine Antwort keine Liste ist; im Modus `link` folgt es nie einer Adresse auf einem anderen Host.
+Die Einstellungen stehen im Kommentar über der Funktion; `deno_projects` ist ein Beispiel.
+
 ### Fähigkeiten und Ratenlimits
 
 Eine Fähigkeit, die `_meta.caps` als `false` meldet, muss in `die "<host> cannot <thing>"` enden, **ohne
@@ -180,7 +188,7 @@ lastSha, lastMsg, fetchError, phase}`. Jeder Schlüssel ist vorhanden; unbekannt
 - `repo` ist `owner/name` auf GitHub, `ref` der Branch. Beide braucht „changed“.
 - `rootDir` (optional): der Ordner eines Monorepos, aus dem das Projekt baut (Vercels Root Directory, Renders
   `rootDir`, Netlifys Base Directory). Wo die verglichenen Commits ihre Pfade nennen, zählt ein Projekt damit nur
-  als geändert, wenn ein Pfad unter seinem Ordner liegt oder unter keinem Projektordner dieses Repos (gemeinsamer
+  als geändert, wenn ein Pfad unter seinem Ordner liegt oder unter keinem Projektordner dieses Repos, egal bei welchem Host (gemeinsamer
   Code, die Lockdatei); sonst bekommt es `rootUntouched:true` und wartet auf nichts. `null` für ein Projekt oben im Repo.
 - `lastSha`, `lastMsg`: was live ist. `lastAt` (Unix-Sekunden): wann der Live-Deploy auf Vercel erstellt wurde; bei den
   anderen Hosts, wann der neueste Versuch war, was die App neben seinem Status zeigt. `liveAt` (optional,
@@ -288,7 +296,8 @@ innerhalb von `render.sh`.
 `deploys logs web` findet den Provider über, der Reihe nach:
 
 1. `p:name` ausgeschrieben (`render:web`);
-2. `names.json` im Konfigurationsordner, `[{name, platform, id}]`, geschrieben bei jedem Lesen einer Liste. Ein
+2. `names.json` im Konfigurationsordner, `[{name, platform, id}]` (dazu `repo` und `rootDir` mit der Zeit des
+   Lesens, was die Listen anderer Hosts einen Tag lang nutzen), geschrieben bei jedem Lesen einer Liste. Ein
    Name, der bei zwei eingeschalteten Providern vorkommt, wird abgelehnt, mit dem `p:name`, das stattdessen zu nutzen ist;
 3. `<p>_has <name>` bei jedem Provider, der an und bereit ist.
 

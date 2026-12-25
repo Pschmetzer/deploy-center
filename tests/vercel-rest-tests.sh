@@ -42,7 +42,8 @@ err="$(FAKE_CODE=403 FAKE_BODY='{"error":{"message":"Not authorized"}}' run /v2/
 expect "vercel_rest: a 403 fails with the API's words" "$rc:$err" "1:vercel: Not authorized (HTTP 403)"
 FAKE_CODE=403 FAKE_BODY='{}' run /v2/user >/dev/null 2>&1; expect "vercel_rest: a 403 exits non-zero" "$?" 1
 
-# vercel_api_raw takes the REST path only when asked for, else the CLI.
+# vercel_api_raw takes the REST path when asked for, or when there is no CLI; else the CLI.
+printf '#!/bin/bash\necho cli\n' > "$tmp/bin/vercel"; chmod +x "$tmp/bin/vercel"
 vercel() { echo cli; }
 api() { ( DEPLOYS_LIB=1 . ./deploys; . providers/vercel.sh; vercel() { echo cli; }; "$@" ) 2>/dev/null; }
 expect "api_raw: the CLI by default" "$(api vercel_api_raw /v2/user)" cli
@@ -52,5 +53,15 @@ expect "api_raw: REST when asked" "$(DEPLOYS_VERCEL_REST=1 FAKE_BODY='{"r":1}' a
 where_with() { ( DEPLOYS_LIB=1 . ./deploys; . providers/vercel.sh; msg="$1"; vercel_run() { echo "$msg" >&2; return 1; }; vercel_where | tail -n 1 ) 2>/dev/null; }
 expect "where: offline is said as such" "$(where_with 'Error: fetch failed')" "vercel user  unknown, Vercel could not be asked (Error: fetch failed)"
 expect "where: a login problem stays one" "$(where_with 'Error: not logged in')" "vercel user  not logged in"
+
+# Without the CLI (no Node): a token is enough. A PATH with no vercel on it.
+rm "$tmp/bin/vercel"
+nocli() { ( PATH="$tmp/bin:/usr/bin:/bin"; DEPLOYS_LIB=1 . ./deploys; . providers/vercel.sh; "$@" ) 2>/dev/null; }
+expect "no CLI: REST by itself" "$(FAKE_BODY='{"r":2}' nocli vercel_api_raw /v2/user)" '{"r":2}'
+expect "no CLI: ready with a token" "$(nocli vercel_ready && echo yes)" yes
+expect "no CLI: the costs request goes over REST too" "$(FAKE_BODY='{"BilledCost":1}' nocli cost_charges 2026-01-01 2026-01-02 '')" '{"BilledCost":1}'
+expect "no CLI: doctor asks the API" "$(FAKE_BODY='{}' nocli vercel_doctor)" '{"vercelCli":false,"vercelApi":true,"vercelLoggedIn":true}'
+expect "no CLI: where names the user" "$(FAKE_BODY='{"user":{"username":"ada"}}' nocli vercel_where | tail -n 1)" "vercel user  ada"
+expect "DEPLOYS_VERCEL_REST=0 keeps the CLI" "$(DEPLOYS_VERCEL_REST=0 nocli vercel_use_rest || echo cli)" cli
 
 [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }

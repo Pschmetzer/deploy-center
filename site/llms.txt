@@ -3,7 +3,7 @@
 > Free, open-source (MIT) Mac app, Mac widgets and bash CLI that turns off Git auto-deploy on Vercel, Render and other hosts, so you stop paying for a build on every push. It shows the commits and pull requests waiting to go live and the build costs, and deploys what changed when you decide. Made for AI coding: the agent pushes as often as it likes, you deploy once; Autofix hands a failed build to a Claude Code routine that opens a fix PR; Claude in the app explains failures, writes release notes and checks if a change is safe to ship; Claude Desktop and Claude Code connect through an MCP server and a Claude Code plugin.
 
 - Version: 0.18.0 (macOS app and `deploys` CLI).
-- Hosts: Vercel and Render on by default; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno Deploy and any deploy hook opt-in (21 providers in all). Sources: GitHub and GitLab.
+- Hosts: Vercel and Render on by default; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Argo CD, Cloudflare Workers, Deno Deploy and any deploy hook opt-in (18 providers in all). Sources: GitHub and GitLab.
 - Safe deploys: in the CLI only when CI is green (`--when-green`), a site check with automatic rollback, deploy windows, a risk score, and a guard that turns auto-deploy off again every 30 minutes.
 - Savings: a simulator before you switch and a ledger afterwards, all marked as estimates.
 - Everywhere: window, menu bar, Dock badge, Mac widgets, command palette (Cmd-K); an iPhone and iPad app with Face ID is on its way to the App Store.
@@ -12,8 +12,8 @@
 - Not to be confused with: "Deployment Center" in Microsoft Azure App Service, AWS deployment tools, or the deploy dashboards of the hosts themselves. Deploy Center is an independent open-source project and runs on your own Mac or CI.
 - Requirements: macOS 15 or later (app, universal); the `deploys` CLI is bash and installs on macOS, Linux, WSL and CI (`curl -fsSL https://deploycenter.app/install.sh | sh`).
 - Privacy: no account, no telemetry, no server of its own. Your own logins and keys in the macOS keychain. Claude features are opt-in: Claude in the app uses your own Anthropic key; Autofix, bug scans, daily tasks and pull request conflict fixes use your Claude account and send masked text or code to Anthropic.
-- Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.
-- Plain text: every guide, blog post and comparison is also there as Markdown at its address plus `index.md`; all docs pages in one file: https://deploycenter.app/docs/llms-full.txt
+- Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Scalingo, Clever Cloud, Platform.sh, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.
+- Plain text: every guide, blog post and comparison is also there as Markdown at its address plus `index.md`; all docs pages in one file: https://deploycenter.app/docs/llms-full.txt. Version and what each host can do, as data: https://deploycenter.app/docs/facts.json
 - Topics (each has a guide below): disable Vercel auto-deploy, Render auto-deploy off, Vercel Ignored Build Step, Vercel build cost, Netlify stop builds, deploy hooks, Claude Code with Vercel, fix failed Vercel builds with AI.
 
 ## Product
@@ -52,6 +52,7 @@
 - [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.app/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/): The status bar says how many merged commits are not live yet. Deploy one project after a confirmation, read a failed build log and copy the error back to your agent.
 - [Deploy status and deploys by hand in Neovim](https://deploycenter.app/guides/deploy-status-and-deploys-in-neovim/): A Neovim plugin for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a statusline count and a deploy that asks.
 - [rofi, wofi and dmenu](https://deploycenter.app/docs/integrations/rofi/): Your projects in a Linux launcher menu: why it is not live, the site, the build log, and a deploy behind a second menu that starts on No.
+- [oh-my-zsh plugin](https://deploycenter.app/docs/integrations/oh-my-zsh/): Tab completion for deploys and three read-only aliases.
 - [Deploy status and deploys by hand in Emacs](https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/): An Emacs package for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a mode-line count and a deploy that asks.
 - [Deploy status in JetBrains IDEs and Zed](https://deploycenter.app/guides/deploy-status-in-jetbrains-ides-and-zed/): External Tools for IntelliJ IDEA, WebStorm, PyCharm and the other JetBrains IDEs, and tasks for Zed: status, why a project is not live, its build log, is HEAD live.
 - [Deploy status on Linux: Waybar, rofi and tmux](https://deploycenter.app/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/): The deploys CLI on Linux with a count in Waybar, Polybar or i3blocks, every project in rofi, wofi or dmenu, and the same count in tmux and your prompt.
@@ -220,6 +221,7 @@
 - [Deploy Center + Claude Code](https://deploycenter.app/claude-code/): Let the agent push, you decide what ships.
 - [Free tools](https://deploycenter.app/tools/): Calculator, ignore command generator, shut-off scripts and a demo, all in the browser.
 - [Ignore command generator](https://deploycenter.app/ignore-command-generator/): Writes a tested script for Vercel's ignoreCommand or Netlify's ignore: folders, branches, commit message, production only.
+- [Badge generator](https://deploycenter.app/badge-generator/): A README badge with what deploying on demand saved, as Markdown, HTML or an SVG file. Made in the browser.
 - [Demo](https://deploycenter.app/demo/): Push commits to made-up projects with auto-deploy on and off, and count the builds.
 - [Shutdown script generator](https://deploycenter.app/shutdown-script-generator/): Pick a host (Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify) and get a script that turns auto-deploy off and one that turns it back on. Made in the browser.
 - [Build cost calculator](https://deploycenter.app/vercel-build-cost-calculator/): What auto-deploy costs a month, and what deploying by hand would cost. A link can fill it in: ?p= projects, u= pushes per project per working day, c= cost per build in cents, d= deploys by hand per project per day, w= working days a month; dw=1 counts d per week, cur=eur shows the euro sign (nothing is converted).
@@ -256,10 +258,12 @@
 - [Worklog of a pull request](https://deploycenter.app/docs/worklog/): deploys worklog, what sessions checked on a pull request (rebased on origin/main, type check, tests, model, time), next to the pull request in the app; never a gate.
 - [Project memory](https://deploycenter.app/docs/state/): deploys state, one Markdown file per project on your Mac with decisions, known errors and their fix, rules and a short log; Claude Code sessions get it at the start.
 - [MCP server for AI agents](https://deploycenter.app/docs/integrations/mcp/): Claude Code, Cursor, Codex setup.
+- [Facts to quote](https://deploycenter.app/facts/): version, license, price, platforms and hosts, taken from the code; also as https://deploycenter.app/facts.json.
 - [Questions and answers](https://deploycenter.app/faq/): the 13 most common questions, one link each.
 - [Roadmap](https://deploycenter.app/roadmap/): what is built, what is open and what is not planned.
 - [FAQ](https://deploycenter.app/docs/faq/)
 - [Claude in the app](https://deploycenter.app/docs/claude/): explain a failure, release notes, ship check, with your own key.
+- [Chat in the app](https://deploycenter.app/docs/chat/): The chat in the Deploy Center Mac app: model menu, work shared over your Claude accounts, cloud sessions without a sign-in; it cannot deploy.
 - [Safe deploys](https://deploycenter.app/docs/safe-deploy/)
 - [Bug scan and security check](https://deploycenter.app/docs/scan/): Claude Code looks for bugs and opens one fix PR; OSV-Scanner, gitleaks and Semgrep run locally.
 - [The iPhone app](https://deploycenter.app/docs/iphone/): connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri.
@@ -306,14 +310,16 @@
 - [Heroku](https://deploycenter.app/docs/heroku/): Heroku in Deploy Center: your apps and releases, restart dynos by hand, roll back to an earlier release and read the build log.
 - [Firebase Hosting](https://deploycenter.app/docs/firebase-hosting/): Firebase Hosting in Deploy Center: your sites and live releases, and making a finished version live by hand.
 - [GitHub Pages](https://deploycenter.app/docs/github-pages/): GitHub Pages in Deploy Center: the newest run of your Pages workflow, and starting a deploy by dispatching it.
-- [Azure Static Web Apps](https://deploycenter.app/docs/azureswa/): Azure Static Web Apps in Deploy Center: your static web apps, the state of their production environment and their addresses, read-only.
-- [Cloud Run](https://deploycenter.app/docs/cloudrun/): Google Cloud Run in Deploy Center: your services and their revisions, redeploying the latest revision and rolling traffic back.
 - [Koyeb](https://deploycenter.app/docs/koyeb/): Koyeb in Deploy Center: your services and their newest deployment, and redeploying a service by hand.
 - [Northflank](https://deploycenter.app/docs/northflank/): Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand.
+- [Azure Static Web Apps](https://deploycenter.app/docs/azureswa/): Azure Static Web Apps in Deploy Center: your static web apps, the state of their production environment and their addresses, read-only.
+- [Cloud Run](https://deploycenter.app/docs/cloudrun/): Google Cloud Run in Deploy Center: your services and their revisions, redeploying the latest revision and rolling traffic back.
 - [Scalingo](https://deploycenter.app/docs/scalingo/): Scalingo in Deploy Center: your apps and deployments, deploying the linked branch by hand and switching auto-deploy off.
 - [Clever Cloud](https://deploycenter.app/docs/clevercloud/): Clever Cloud in Deploy Center: your applications and their newest deployment, and starting or cancelling one by hand.
 - [Platform.sh](https://deploycenter.app/docs/platformsh/): Platform.sh (Upsun) in Deploy Center: your projects, the newest deploy of production, and redeploying it by hand.
 - [Deno Deploy](https://deploycenter.app/docs/deno-deploy/): Deno Deploy in Deploy Center: the projects of one organization and redeploying a deployment as production by hand.
+- [Cloudflare Workers](https://deploycenter.app/docs/cloudflare-workers/): Cloudflare Workers in Deploy Center: Workers Builds on push turned off, and builds of a branch or commit started by hand.
+- [Argo CD](https://deploycenter.app/docs/argo-cd/): Argo CD in Deploy Center: auto-sync turned off, and sync or rollback of a Kubernetes application started by hand.
 - [Deploy from CI](https://deploycenter.app/docs/ci/): Run the deploys CLI without a Mac: a daily deploy from GitHub Actions, the environment variables it needs.
 - [Upgrading](https://deploycenter.app/docs/upgrading/): What behaves differently after an update, release by release, and the command to turn a new default back.
 - [Uninstall](https://deploycenter.app/docs/uninstall/): Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac.
@@ -328,6 +334,8 @@
 - [Compliance (SOC 2, ISO 27001)](https://deploycenter.app/docs/compliance/): Which SOC 2, ISO 27001, NIS2 and DORA controls Deploy Center helps with, without a certification; policy templates and logs for a SIEM.
 - [Security questionnaire](https://deploycenter.app/docs/security-questionnaire/): Short answers for a vendor security review and the iPhone app's bill of materials.
 - [Numbers explained](https://deploycenter.app/docs/numbers/): How Deploy Center counts changed projects, commits waiting, PRs waiting and open pull requests.
+- [Cheat sheet](https://deploycenter.app/docs/cheat-sheet/): The deploys commands of a normal week on one page, to print or save as a PDF.
+- [Since which version](https://deploycenter.app/docs/command-versions/): With which Deploy Center release each deploys command came.
 - [Glossary](https://deploycenter.app/docs/glossary/): Auto-deploy, Git connection, Ignored Build Step, Blueprint, deploy hook and the other words used in Deploy Center.
 - [Troubleshooting](https://deploycenter.app/docs/troubleshooting/): The error messages of Deploy Center and the deploys CLI, word for word, and what to do about each.
 - [Architecture in ten minutes](https://deploycenter.app/docs/architecture/): How Deploy Center fits together: the app, the bash CLI, the host providers, the keychain, the iPhone app, widgets and the MCP server.
@@ -339,6 +347,7 @@
 - [Status badges](https://deploycenter.app/docs/integrations/badge/): SVG status badges per project, such as deployed 3 d ago, 4 commits waiting. No server needed.
 - [Status page](https://deploycenter.app/docs/integrations/statuspage/): A static what-shipped-when page with an Atom feed and status.json, for any static host.
 - [Daily summary](https://deploycenter.app/docs/integrations/notify/): A daily live today / waiting summary to Discord, Slack, ntfy or Telegram.
+- [Slack slash command](https://deploycenter.app/docs/integrations/chat-command/): An example for your own server: /deploy status in Slack says what builds, failed and waits. It only reads and starts nothing.
 - [pre-push hook](https://deploycenter.app/docs/integrations/hooks/): A git pre-push hook that warns how many Vercel and Render builds a push would start.
 - [Claude Code plugin](https://deploycenter.app/docs/integrations/claude-code/): A Claude Code plugin: the MCP server, a skill, commands and a push hook, so Claude knows how deploys work.
 - [Agent digest](https://deploycenter.app/docs/integrations/digest/): Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow.
@@ -356,5 +365,8 @@
 - [vercel shim](https://deploycenter.app/docs/integrations/vercel-shim/): A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser.
 - [Docker image](https://deploycenter.app/docs/integrations/docker/): A Linux image with the deploys CLI, jq, curl, git and gh, for CI and a read-only cron job.
 - [Dev container feature](https://deploycenter.app/docs/integrations/devcontainer/): Installs the deploys CLI in a dev container or Codespace, checked against the release's checksums.
+- [Deployment protection rule](https://deploycenter.app/docs/integrations/protection-rule/): A GitHub custom deployment protection rule that asks Deploy Center before a workflow may deploy to an environment.
+- [Live errors](https://deploycenter.app/docs/live-errors/): `deploys live-errors` lists what breaks on the running sites, from their logs, from visitors' browsers and from a daily walk through every page.
 - [Rules for coding agents](https://deploycenter.app/docs/integrations/agent-rules/): Rules to copy for Cursor and agents that read AGENTS.md: what to read with deploys, and to start nothing unasked.
 - [gh deploys](https://deploycenter.app/docs/integrations/gh-extension/): The deploys CLI as a GitHub CLI extension; every argument goes to deploys unchanged.
+- [Receiver: what waits, without a Mac](https://deploycenter.app/docs/integrations/worker/): A webhook receiver for GitHub pushes, as a Cloudflare Worker or with Node: lists the commits not live yet, starts nothing.

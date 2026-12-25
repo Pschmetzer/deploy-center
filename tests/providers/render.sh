@@ -33,7 +33,7 @@ export FIXTURES="$PWD/tests/fixtures" CALLS="$tmp/calls.log" RSTATE="$tmp/rstate
 STUBPATH="$tmp/bin:/usr/bin:/bin"
 
 lib() {  # lib <shell code>: the code with deploys sourced, under /bin/bash (bash 3.2 on macOS)
-  rm -f "$RSTATE"; : > "$CALLS"
+  rm -f "$RSTATE"; : > "$CALLS"; rm -rf "$tmp/config/backoff"   # a rate limit of the case before is not this one's
   ( PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 DEPLOYS_LIB=1 \
       /bin/bash -c '. ./deploys; set +e; '"$1" 2>"$tmp/err" </dev/null )
 }
@@ -217,17 +217,16 @@ expect "forget-key: nothing in the keychain" "$(RENDER_API_KEY='' lib 'render_cl
 out="$(lib 'render_call() { echo "[{\"event\":{\"type\":\"deploy_ended\",\"details\":{\"deployId\":\"dep-9\",\"reason\":{\"failure\":{\"nonZeroExit\":137}}}}}]"; }
 render_fail_reasons "{\"srv-a\":{\"lastState\":\"update_failed\",\"latestId\":\"dep-9\"},\"srv-b\":{\"lastState\":\"live\",\"latestId\":\"dep-8\"}}"')"
 expect "list: failReason of the update_failed service only" "$(echo "$out" | jq -c '[.["srv-a"].failReason, .["srv-b"].failReason]')" '["oom (exit 137)",null]'
-echo
-# --- previews: the instances Render makes per pull request ---
-pstub='render_id_of() { echo srv-a; }
-render_services() { echo "[{\"id\":\"srv-a\",\"name\":\"web\"},{\"id\":\"srv-p1\",\"name\":\"web PR #7\",\"branch\":\"feature\",\"createdAt\":\"2026-11-01T10:00:00Z\",\"serviceDetails\":{\"url\":\"https://web-pr-7.example.test\",\"parentServer\":{\"id\":\"srv-a\"}}},{\"id\":\"srv-p2\",\"name\":\"other PR #9\",\"serviceDetails\":{\"parentServer\":{\"id\":\"srv-z\"}}}]"; }
-render_call() { echo "[{\"deploy\":{\"status\":\"live\",\"finishedAt\":\"2026-11-01T10:05:00.5Z\"}}]"; }'
-out="$(lib "$pstub; render_cli_previews web")"
-expect "previews: only this service's instances, with PR, branch, address and phase" \
-  "$(echo "$out" | jq -c 'map([.id, .pr, .branch, .url, .phase])')" '[["srv-p1",7,"feature","https://web-pr-7.example.test","ready"]]'
-out="$(lib "$pstub; render_call() { return 1; }; (render_cli_previews web) >/dev/null 2>&1; echo \$?")"
-expect "previews: a preview that cannot be read is an error, not an empty list" "$out" 1
+# --- pull request previews: the services whose parentServer is this one ---
+out="$(lib 'render_cli_previews web')"
+expect "previews: newest first, the suspended one and other services left out, the PR number from the name" "$(echo "$out" | jq -c 'map([.id, .pr, .branch, .phase])')" '[["srv-p2","9","feature-y",null],["srv-p1","7","feature-x","ready"]]'
+expect "previews: address and time of the newest deploy" "$(echo "$out" | jq -c '.[1] | [.url, .at]')" '["https://web-pr-7.example.com",1772445900]'
+expect "previews: only reads" "$(grep -c '^curl \(POST\|PATCH\|PUT\|DELETE\)' "$CALLS")" 0
+expect "previews: an unknown service is an error" "$(lib '(render_cli_previews nope) >/dev/null 2>&1; echo $?')" "1"
+out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys render previews web 2>"$tmp/err" </dev/null)"
+expect "previews: through deploys render previews" "$(echo "$out" | jq -c length 2>&1)" 2
 
+echo
 # --- Blueprints and environment groups ---
 bstub='render_call() { case "$1 $2" in
   "GET /blueprints?limit=100") echo "[{\"blueprint\":{\"id\":\"exs-1\",\"name\":\"shop\",\"autoSync\":true,\"branch\":\"main\",\"repo\":\"https://github.com/example/shop\",\"status\":\"in_sync\"},\"cursor\":\"c\"}]" ;;

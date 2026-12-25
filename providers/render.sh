@@ -14,9 +14,9 @@ _sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 RENDER_API="https://api.render.com/v1"
-RENDER_KEYCHAIN_SERVICE="deploy-center-render"
+RENDER_KEYCHAIN_SERVICE="deploy-center-render${KC_SUFFIX:-}"
 # The name the key was stored under before Deploy Center had its own. Still read, and removed by forget-key.
-RENDER_LEGACY_KEYCHAIN_SERVICE="render-api-key"
+RENDER_LEGACY_KEYCHAIN_SERVICE="render-api-key${KC_SUFFIX:-}"
 export RENDER_KEYCHAIN_SERVICE RENDER_LEGACY_KEYCHAIN_SERVICE
 
 render_meta() {
@@ -59,55 +59,33 @@ render_wait() {
 }
 par_fn render_wait
 
+# shellcheck source=../lib/http.sh
+declare -F http_soft >/dev/null || { _re_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_re_h" ] || . "$_re_h"; unset _re_h; }
 # The key goes to curl on stdin so it never shows in the process list.
 render_call() {
-  local method="$1" path="$2" body="${3:-}" key out code
+  local method="$1" path="$2" key
   key="$(render_key_safe)" || exit 1
-  # A hung connection must not hang the app: 10 s to connect, 60 s in all.
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
-  # The body through a file (0600), not --data on the command line: it can hold an environment
-  # variable's value, and `ps` shows every argument to every account on this Mac.
-  local try err hdr w bodyf=""; err="$(mktemp)"; hdr="$(mktemp)"
-  if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
-  args+=(-D "$hdr")
-  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
-  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
-  # (single quotes: the handler runs inside this function, where the locals are still set)
-  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 130' INT
-  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
-  for try in 1 2 3; do
-    : > "$hdr"
-    # A curl failure (no network, timeout) is code 000 here, not a silent stop under set -e.
-    out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$RENDER_API$path" 2>"$err")" || out=$'\n000'
-    code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    # 429 (rate limit), 5xx and network errors: wait and ask again. Only reads are repeated:
-    # a POST that timed out may have started a build already.
-    case "$code" in
-      429) if [ "$try" -lt 3 ]; then w="$(render_wait "$try" "$hdr")"; [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
-    esac
-    break
-  done
-  [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
-  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
-  if [[ "$code" != 2* ]]; then
-    local hint="" fix="deploys render set-key"
-    [ -n "${RENDER_API_KEY:-}" ] && fix="check RENDER_API_KEY in the environment"
-    case "$code" in 000) hint=" (no answer: network or timeout)";; 401|403) hint=" (the Render key is wrong or expired: $fix)";; 404) hint=" (not found: renamed or deleted?)";; 429) hint=" (rate limit, asked ${try:-3} time(s): try again in a minute)";; 5*) hint=" (Render had a problem${try:+, asked $try times}: try again later)";; esac
-    # One line of at most 200 characters: a proxy's HTML page must not fill the screen.
-    local msg; msg="$(printf '%s' "$out" | jq -r '.message // .error // empty' 2>/dev/null | head -n 1)" || msg=""
-    [ -n "$msg" ] || msg="$out"
-    die "Render $method $path -> HTTP $code$hint: $(printf '%s' "$msg" | tr '\r\n\t' '   ' | cut -c1-200)"
-  fi
-  printf '%s' "$out"
+  # Retries, time limits, temp files and Ctrl-C: http_call (lib/http.sh, PRV-130); only the wording is Render's.
+  # shellcheck disable=SC2034  # read by http_call
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys render set-key" HTTP_HEADERS="${RENDER_HEADERS:-}" HTTP_WAIT_FN=render_wait HTTP_HINT_FN=render_hint HTTP_MSG_JQ='.message // .error // empty' HTTP_SHOW="${path%%\?*}"
+  http_call Render "$method" "$RENDER_API$path" "${3:-}"
+}
+render_hint() {  # render_hint <code> <message> <limited> <tries>
+  local fix="deploys render set-key"
+  [ -z "${RENDER_API_KEY:-}" ] || fix="check RENDER_API_KEY in the environment"
+  case "$1" in
+    401|403) echo " (the Render key is wrong or expired: $fix)" ;;
+    404) echo " (not found: renamed or deleted?)" ;;
+    429) echo " (rate limit, asked $4 time(s): try again in a minute)" ;;
+    5*) echo " (Render had a problem, asked $4 times: try again later)" ;;
+  esac
 }
 
-render_services() {
+render_services() {  # render_services [<more query, starting with &>]
   local cursor="" page all="[]" prev=""
   while :; do
     # `|| return`: inside $(...) set -e is off, and a failed page used to loop here for ever.
-    page="$(render_call GET "/services?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
+    page="$(render_call GET "/services?limit=100${1:-}${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
     echo "$page" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Render: a page of the services is not a list" >&2; return 1; }
     all="$(jq -s '.[0] + .[1]' <(echo "$all") <(echo "$page"))"
     [ "$(echo "$page" | jq 'length')" -lt 100 ] && break
@@ -557,7 +535,7 @@ render_logs() {
     win="$next"
   done
   [ "${more:-}" != true ] || [ "$got" -ge "$n" ] || echo "Render: the log was cut after $got lines; there are more" >&2
-  jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
+  jq -r --argjson n "$n" '.[:$n] | reverse | .[] | (if env.DEPLOYS_LOG_STAMP == "1" and .timestamp then .timestamp + " " else "" end) + .message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
 }
 
 # render_failure_line <service id> <deploy id>: "runtime failure: <oom|crash|health-check|evicted|timeout> (<detail>)" from the
@@ -630,6 +608,22 @@ render_env_names() {
   printf '%s\n' "$names"
 }
 
+# render_env_values <service id> <production>: {vars:[{key, value}], unreadable:[]} for `deploys env pull`.
+render_env_values() {
+  local id="${1:?service id}" cursor="" page all="" n=0 last
+  case "$id" in *[!A-Za-z0-9_-]*) die "Render: \"$id\" is not a service id" ;; esac
+  [ "${2:-production}" = production ] || { echo "Render has one environment per service: use --target production" >&2; return 1; }
+  while :; do
+    [ "$n" -lt 20 ] || { echo "Render: $id has more than 2000 variables; not read in full" >&2; return 1; }
+    page="$(render_call GET "/services/$id/env-vars?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
+    printf '%s' "$page" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Render: the variables are not a list" >&2; return 1; }
+    all="$all$(printf '%s' "$page" | jq -c '.[] | (.envVar // .) | select((.key | type) == "string") | {key, value:(.value // "")}')"$'\n'
+    last="$(printf '%s' "$page" | jq -r length)"; cursor="$(printf '%s' "$page" | jq -r 'last.cursor // ""')"; n=$((n + 1))
+    [ "$last" -ge 100 ] && [ -n "$cursor" ] || break
+  done
+  printf '%s' "$all" | jq -sc '{vars:., unreadable:[]}'
+}
+
 render_url() {
   local svc id; id="$(render_id_of "$1")" || exit 1; svc="$(render_call GET "/services/$id")"
   if [ "${2:-}" = "--dashboard" ]; then echo "$svc" | jq -r '.dashboardUrl // empty'
@@ -660,13 +654,26 @@ render_key_source() {
   else echo none; fi
 }
 
+# {"remaining":N,"limit":N|null,"resetAt":<Unix s>|null} from the Ratelimit-* headers of a header file curl wrote (-D);
+# null when there are none. A reset below 10^9 is seconds from now, else a Unix time.
+render_ratelimit() {
+  tr -d '\r' < "$1" 2>/dev/null | awk -F': *' -v now="$(date +%s)" '
+    { n = tolower($1) } n == "ratelimit-remaining" && $2 ~ /^[0-9]+$/ { r = $2 }
+    n == "ratelimit-limit" && $2 ~ /^[0-9]+/ { l = $2 + 0 }
+    n == "ratelimit-reset" && $2 ~ /^[0-9]+$/ { t = $2 + 0; if (t < 1000000000) t += now }
+    END { if (r == "") print "null"; else printf "{\"remaining\":%s,\"limit\":%s,\"resetAt\":%s}\n", r, (l == "" ? "null" : l), (t == "" ? "null" : t) }'
+}
+
 render_doctor() {
   local src k=false ok=null; src="$(render_key_source)"; [ "$src" = none ] || k=true
   # Asked once, as the other providers do: a key that is there is not yet a key that works.
-  local e="" why=""
+  local e="" why="" h rl=""
   if [ "$k" = true ]; then
-    if e="$( (render_call GET "/owners?limit=1") 2>&1 >/dev/null )"; then ok=true
+    h="$(mktemp)"
+    if e="$( (RENDER_HEADERS="$h" render_call GET "/owners?limit=1") 2>&1 >/dev/null )"; then ok=true
     else ok=false; why=",\"renderKeyError\":\"$(printf '%s' "$e" | tail -n 1 | tr -d '"\\\001-\037' | cut -c1-200)\""; fi
+    rl="$(render_ratelimit "$h")"; rm -f "$h"
+    case "$rl" in '{'*) why="$why,\"renderRateLimit\":$rl" ;; esac
   fi
   printf '{"renderKey":%s,"renderKeySource":"%s","renderKeyOk":%s%s}\n' "$k" "$src" "$ok" "$why"
 }
@@ -681,36 +688,11 @@ render_history() {
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
   [ "$n" -le 100 ] || n=100
   local id; id="$(render_id_of "$1")" || exit 1
-  render_call GET "/services/$id/deploys?limit=$n" | jq -r 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end; def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
+  render_call GET "/services/$id/deploys?limit=$n" | jq -r "$JQ_T"' def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
     .[].deploy | [(.createdAt | when), .status, ((.commit.id // "")[0:7]), (.trigger // ""),
        (if .finishedAt then took(.createdAt; .finishedAt) else "" end)]
     | map(if . == "" or . == null then "-" else . end) | @tsv' \
     | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
-}
-
-# render_cli_previews <service>: the pull request preview instances of one service, the newest first:
-# [{id, pr, branch, url, phase, at}]. Render makes each preview a service of its own whose
-# serviceDetails.parentServer names the base service; the PR number is read from its name ("… PR #7"),
-# null when the name has none. One more read per preview, at most 20. Only reads.
-render_cli_previews() {
-  local id list rows row pid out all="[]"
-  id="$(render_id_of "${1:-}")" || exit 1
-  list="$(render_services)" || die "Render: could not list the services"
-  rows="$(printf '%s' "$list" | jq -c --arg id "$id" '[.[] | select(.serviceDetails.parentServer.id == $id)]
-    | sort_by(.createdAt // "") | reverse | .[]')"
-  [ "$(printf '%s' "$rows" | grep -c .)" -le 20 ] || echo "Render: more than 20 previews of $1; the list stops at the newest 20" >&2
-  while IFS= read -r row; do
-    [ -n "$row" ] || continue
-    pid="$(printf '%s' "$row" | jq -r '.id // ""')"
-    case "$pid" in ''|*[!A-Za-z0-9_-]*) echo "Render: skipped a preview with an odd id" >&2; continue ;; esac
-    out="$(render_call GET "/services/$pid/deploys?limit=1")" || die "Render: could not read the deploys of preview $pid"
-    all="$(jq -c --argjson s "$row" --argjson d "$out" "$RENDER_PHASE"'
-      . + [($d[0].deploy // null) as $l
-        | {id:$s.id, pr:([$s.name // "" | capture("PR #(?<n>[0-9]+)")][0].n // null | if . then tonumber else null end),
-           branch:($s.branch // null), url:($s.serviceDetails.url // null), phase:($l.status // null | rphase),
-           at:(($l.finishedAt // $l.createdAt // $s.updatedAt // null) | if . then (sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null)) else null end)}]' <<<"$all")"
-  done < <(printf '%s\n' "$rows" | head -n 20)
-  printf '%s' "$all" | jq -c 'sort_by(-(.at // 0))'
 }
 
 render_usage() {  # <argc> <verb>
@@ -724,6 +706,33 @@ render_cli_list() {
     | (printf 'NAME\tTYPE\tAUTO-DEPLOY\tSTATE\n'; cat) | table
 }
 
+# render workspaces [--json]: the services under the workspace (owner) each belongs to. Reads only. The names
+# come from /owners; when that cannot be read, the owner's id stands in.
+render_cli_workspaces() {
+  local svcs page owners='[]' cursor="" prev="" groups
+  [ "$#" = 0 ] || die_usage "Usage: deploys render workspaces [--json]"
+  svcs="$(render_services)" || exit 1
+  while :; do
+    page="$( (render_call GET "/owners?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}") 2>/dev/null)" \
+      && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$page" \
+      || { echo "Render: the workspace names could not be read; ids are shown instead." >&2; break; }
+    owners="$(jq -s '.[0] + [.[1][].owner | objects]' <(echo "$owners") <(echo "$page"))"
+    [ "$(jq 'length' <<<"$page")" -ge 100 ] || break
+    prev="$cursor"; cursor="$(jq -r '.[-1].cursor // empty' <<<"$page")"
+    [ -n "$cursor" ] && [ "$cursor" != "$prev" ] || break
+  done
+  groups="$(jq -n --slurpfile s <(echo "$svcs") --slurpfile o <(echo "$owners") '
+    ($o[0] | map({key:(.id // ""), value:.name}) | from_entries) as $names
+    | $s[0] | group_by(.ownerId // "")
+    | map((.[0].ownerId // "") as $id | {ownerId:(if $id == "" then null else $id end), workspace:($names[$id] // null),
+        services:(map({id, name, type, autoDeploy:'"$(render_auto)"', state:(if .suspended=="suspended" then "suspended" else "active" end)}) | sort_by(.name))})
+    | sort_by((.workspace // .ownerId // "") | ascii_downcase)')" || die "Render: the services could not be grouped"
+  if [ "${json:-0}" = 1 ]; then echo "$groups"; return 0; fi
+  [ "$(jq 'length' <<<"$groups")" -gt 0 ] || { echo "No Render services."; return 0; }
+  jq -r '.[] | (.workspace // .ownerId // "unknown") as $w | .services[] | [$w, .name, .type, .autoDeploy, .state] | @tsv' <<<"$groups" \
+    | (printf 'WORKSPACE\tNAME\tTYPE\tAUTO-DEPLOY\tSTATE\n'; cat) | table
+}
+
 # Through deploy-json, so the same one-minute start lock as the app and deploy-changed applies.
 render_cli_deploy() { render_deploy_json "$@" | jq -r '"Render: deploy started (\(.id), \(.state))"'; }
 
@@ -733,6 +742,31 @@ render_cli_status() {
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Usage: deploys render status <service> <deploy id>" ;; esac
   id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")" || exit 1
   render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq "$RENDER_PHASE"'{id, state:.status, phase:(.status | rphase)}'
+}
+
+# render_cli_previews <service>: the preview instances Render made of this service (pull request previews), newest
+# first, as `preview-links`, `review-queue` and `stale-previews` read them: [{id, name, pr, branch, url, phase, at}].
+# A preview is a service of its own whose serviceDetails.parentServer is this one. Suspended ones are left out, at most
+# 20 are read (one call each for the newest deploy). Reads only.
+render_cli_previews() {
+  local id all rows out="" sid row dep
+  [ -n "${1:-}" ] || die "Usage: deploys render previews <service>"
+  id="$(render_id_of "$1")" || exit 1
+  all="$(render_services '&includePreviews=true')" || die "Render: could not list the services"
+  rows="$(printf '%s' "$all" | jq -c --arg i "$id" '[.[] | select(.serviceDetails.parentServer.id? == $i and .suspended != "suspended")]
+    | sort_by(.updatedAt // "") | reverse | .[0:20] | .[]
+    | {id, name, pr:((.name // "") | [capture("(?i)(^|[ -])pr[ -]?#?(?<n>[0-9]+)$").n][0]), branch:(.branch // null),
+       url:(.serviceDetails.url // null), updatedAt}')" || die "Render: the service list could not be read"
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    sid="$(printf '%s' "$row" | jq -r .id)"
+    case "$sid" in ''|*[!A-Za-z0-9_-]*) continue ;; esac
+    # A deploy list that cannot be read: the preview is listed with an unknown state, not dropped.
+    dep="$( (render_call GET "/services/$sid/deploys?limit=1") 2>/dev/null)" || dep='[]'
+    out="$out$(printf '%s' "$row" | jq -c --argjson d "$(printf '%s' "$dep" | jq -c '.[0].deploy // {}' 2>/dev/null || echo '{}')" "${JQ_T-}$RENDER_PHASE"'
+      {id, name, pr, branch, url, phase:(($d.status // null) | rphase), at:(($d.finishedAt // $d.createdAt // .updatedAt) | t)}')"$'\n'
+  done <<< "$rows"
+  printf '%s' "$out" | jq -cs 'sort_by(-(.at // 0))'
 }
 
 render_cli_forget_key() {

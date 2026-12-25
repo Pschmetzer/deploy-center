@@ -1,7 +1,7 @@
 # Providers: adding a platform
 
 Each platform `deploys` can deploy to is one file: `providers/<p>.sh`. Today these are
-`vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
+`vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `workers.sh` (Cloudflare Workers Builds, with Cloudflare's token), `argocd.sh`, `amplify.sh`,
 `digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy: apps, revisions, logs and cancel; it starts nothing), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch), `scalingo.sh` (Scalingo, a deployment of the linked branch), `azureswa.sh` (Azure Static Web Apps, read-only), `cloudrun.sh` (Cloud Run, a redeploy of the latest revision), `clevercloud.sh` (Clever Cloud, a deployment of the application), `platformsh.sh` (Platform.sh / Upsun, a redeploy of the production environment) and `hook.sh` (a generic deploy hook), each off until turned on
 (`ls providers` is the list). `deploys` sources every `providers/*.sh` at start. There is no
 list to edit: adding the file adds the provider, and its id is the file name without `.sh`.
@@ -67,6 +67,9 @@ they exist). Where a capability is `false` in `_meta`, the function still exists
 
 Optional flag `--no-cache` on `<p>_deploy_json`: build without the host's cache (Render `clearCache`, Netlify `clear_cache=true` on the hook, DigitalOcean `force_build`, Coolify `force=true`). A host that cannot refuses it with `die` before sending anything; never ignore it silently.
 
+Optional: `<p>_pin <id>` for a provider that needs calls to find a project (Amplify): the id `_status` and `_latest`
+can use without looking it up again. `deploys watch` asks for it once.
+
 Optional: `<p>_where` (lines for `deploys where`), `<p>_history <id> <n>` (a table for
 `deploys history`, header `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` and `-` for what the host does not say; every
 provider but Fly.io and the hook has one), `<p>_usage <argc> <verb>` (usage lines for verbs with more arguments), and
@@ -81,8 +84,12 @@ they only read and print what they would switch back on, one line each, or with 
 (`autodeploy-on --all --dry-run`: `deploys` checks the third word as a name). Their `_meta` says
 `"onDryRun":true`; a caller checks that first, because an older provider ignores `--dry-run` and
 really switches everything on.
+`<p>_env_values <id> <production|preview>` (Vercel, Render; optional) prints `{vars:[{key, value}], unreadable:[key]}` for `deploys env pull`; values go from pipe to pipe, never into an argument. `<p>_env_targets <id>` and `<p>_env_set <id> <file>` (Vercel; optional) are what `deploys env push` needs: `[{key, type, branch, targets}]`, and creating or updating the `[{key, value, type, target}]` of the file.
+
+`<p>_previews <id>` and `<p>_preview_delete <id> <deployId>` (Vercel, Netlify, Cloudflare Pages; optional) are what `deploys prune` needs: `[{id, createdAt, url, branch, protected}]` of the finished preview deployments, never production; delete exits 0, 3 (left alone: in use) or 1.
+
 `<p>_env_ages <id>` (Vercel; optional) prints `[{key, targets, type, updatedAt, createdAt}]` (Unix seconds) of the project's environment variables for `deploys env-age`. Names and dates only: the function keeps just these fields in the same pipe as the request, so a value never leaves it.
-`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Render preview instances, Firebase preview channels; optional) prints `[{id, pr, branch, url, phase, at, …}]`: the newest preview deployment per pull request, or per branch where the host names no PR. It only reads, and the host does not say whether a PR is still open.
+`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase preview channels, Render preview instances; optional) prints `[{id, pr, branch, url, phase, at, …}]`: the newest preview deployment per pull request, or per branch where the host names no PR. It only reads, and the host does not say whether a PR is still open.
 Platform extras that are not part of the contract stay where they are: `vercel unpause` (resume a paused project; asks first), `vercel promote` (a finished build that is not live yet, `readySubstate` STAGED; asks first and warns when a Deployment Check has not passed; `watch` waits for running checks), `vercel map`,
 `vercel team`, `costs`, `triggers`.
 
@@ -132,6 +139,11 @@ They keep their own code where `http_call` would lose something:
 stderr (without `Error:`), Cloudflare ends the command. `tests/fixtures/http/stub.sh` gives the
 provider tests an `http_call` (the real one when `lib/http.sh` is there).
 
+A list that comes in pages is read with `http_paginate <page|link|cursor> <path> <call…>` (`lib/http.sh`), which
+runs `<call…> GET <path>` for each page and prints one array. It fails on a pointer that does not move, on more than
+100 pages and on an answer that is not a list, and in `link` mode it never follows an address on another host. The
+comment above the function names its settings; `deno_projects` is an example.
+
 ### Capabilities and rate limits
 
 A capability that `_meta.caps` reports as `false` must end in `die "<host> cannot <thing>"` **without
@@ -179,8 +191,8 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
 - `repo` is `owner/name` on GitHub, `ref` the branch. Both are needed for "changed".
 - `rootDir` (optional): the folder of a monorepo the project builds from (Vercel's root directory, Render's
   `rootDir`, Netlify's base directory). Where the compared commits list their paths, a project with one counts as
-  changed only when a path lies under its folder or under no project's folder of that repo (shared code, the
-  lockfile); otherwise it gets `rootUntouched:true` and waits for nothing. Leave it `null` for a project at the top.
+  changed only when a path lies under its folder or under no project's folder of that repo, whatever the host (shared
+  code, the lockfile); otherwise it gets `rootUntouched:true` and waits for nothing. Leave it `null` for a project at the top.
 - `lastSha`, `lastMsg`: what is live. `lastAt` (Unix seconds): when the live deploy was made on Vercel; on the other
   hosts when the newest attempt was, which the app shows next to its state. `liveAt` (optional, Unix seconds): when
   what is live was made, where the host says (Render, Netlify, Cloudflare, Amplify, Coolify, DigitalOcean); `changed`
@@ -286,7 +298,8 @@ inside `render.sh`.
 `deploys logs web` finds the provider through, in order:
 
 1. `p:name` written out (`render:web`);
-2. `names.json` in the config folder, `[{name, platform, id}]`, written by every list read. A
+2. `names.json` in the config folder, `[{name, platform, id}]` (plus `repo`, and `rootDir` with the time it was
+   read, which other hosts' lists use for a day), written by every list read. A
    name found on two enabled providers is refused, with the `p:name` to use instead;
 3. `<p>_has <name>` on each provider that is on and ready.
 

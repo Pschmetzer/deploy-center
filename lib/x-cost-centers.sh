@@ -18,12 +18,14 @@
 costc_file() { echo "$CONFIG_DIR/cost-centers.json"; }
 costc_map() { jq -c '(.centers // {}) | if type == "object" then with_entries(select((.value | type) == "string")) else {} end' "$(costc_file)" 2>/dev/null || echo '{}'; }
 
+# The jq definition of a project's center under the map $m (also for lib/x-clients.sh).
+COSTC_CENTER_JQ='def center($n): $m[$n] // ([$m | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $n | startswith($p))]
+      | max_by(.key | length) | .value?) // "(none)";'
+
 # costc_from <map JSON> <days> [<YYYY-MM>]: stdin is the JSON of `deploys costs --json`; prints {days, month?,
 # centers:[{center, usd, projects}]}.
 costc_from() {
-  jq -c --argjson m "$1" --argjson days "$2" --arg month "${3:-}" '
-    def center($n): $m[$n] // ([$m | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $n | startswith($p))]
-      | max_by(.key | length) | .value?) // "(none)";
+  jq -c --argjson m "$1" --argjson days "$2" --arg month "${3:-}" "$COSTC_CENTER_JQ"'
     def r2: . * 100 | round / 100;
     {days:$days, currency:(.currency // "USD"),
      centers:([(.projects // [])[] | {name, usd:(.build // 0), center:center(.name)}] | group_by(.center)
@@ -36,9 +38,7 @@ costc_from() {
 # costc_deploys_from <map JSON> <days> <now epoch>: stdin is the journal; {days, by:"deploys", centers:[{center, deploys,
 # share, projects}], total}: the deploys (live, failed, forced) of each center, for a split without prices (Render).
 costc_deploys_from() {
-  jq -cRs --argjson m "$1" --argjson days "$2" --argjson now "$3" --arg month "${4:-}" '
-    def center($n): $m[$n] // ([$m | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $n | startswith($p))]
-      | max_by(.key | length) | .value?) // "(none)";
+  jq -cRs --argjson m "$1" --argjson days "$2" --argjson now "$3" --arg month "${4:-}" "$COSTC_CENTER_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     [split("\n")[] | fromjson? | objects | select((.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "failed" or .result == "forced"))
       | select((.name | type) == "string") | ts as $t | select($t != null and $t <= $now)
@@ -68,7 +68,7 @@ costc_csv() {  # stdin: costc_from JSON; a leading = + - @ is defused for spread
     else "center,usd,share,projects", (.centers[] | [(.center | cell), .usd, (.share // ""), (.projects | join(" ") | cell)] | join(",")) end'
 }
 
-# costc_month_costs <YYYY-MM>: {currency, projects:[{name, build}]} of that month's complete days, read a day at a time as
+# costc_month_costs <YYYY-MM>: {currency, projects:[{name, build, total}], unassigned} (total: every service; unassigned: charged without a project) of that month's complete days, read as
 # `deploys costs` does; a day that cannot be read fails it, so a month is never silently short.
 costc_month_costs() {
   local days team tmp n
@@ -76,10 +76,14 @@ costc_month_costs() {
     | select(strftime("%Y-%m") == $m and . + 86400 <= now) | "\(strftime("%Y-%m-%d")) \(. + 86400 | strftime("%Y-%m-%d"))"')" || return 1
   [ -n "$days" ] || return 1
   team="$(vercel_team)"; tmp="$(mktemp -d)" || return 1
-  xargs_par -r -P 4 -n 2 bash -c 'cost_day "$2" "$3" "$0" "$1"' "$team" "$tmp" <<<"$days"
+  cost_days "$team" "$tmp" <<<"$days"
   n="$(wc -l <<<"$days")"
   if [ "$(find "$tmp" -name '*.json' -size +0c | wc -l)" -ne "$n" ]; then rm -rf "$tmp"; return 1; fi
-  cat "$tmp"/*.json | jq -sc '{currency: "USD", projects: (map(.projects[]) | group_by(.name) | map({name: .[0].name, build: (map(.build) | add)}))}'
+  cat "$tmp"/*.json | jq -sc '(map(.projects[]) | group_by(.name) | map({key: .[0].name, value: (map(.build) | add)}) | from_entries) as $b
+    | (map((.items // [])[]) | group_by(.project)) as $i   # a build without a project is "?" in projects and null in items
+    | ([$i[] | select(.[0].project != null) | {key: .[0].project, value: (map(.cost) | add)}] | from_entries) as $t
+    | {currency: ([.[].currency // empty] | unique | if length == 1 then .[0] else "USD" end), projects: [($b + $t | keys[]) as $n | {name: $n, build: ($b[$n] // 0), total: ([$t[$n] // 0, $b[$n] // 0] | max)}],
+       unassigned: ([$i[] | select(.[0].project == null) | .[].cost] | add // 0)}'
   rm -rf "$tmp"
 }
 

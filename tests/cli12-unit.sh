@@ -91,7 +91,7 @@ cli freeze remove 2 >/dev/null; expect "freeze remove: rule 2 gone, the rest ren
 out="$(cli freeze remove 9 2>&1)"; rc=$?; expect "freeze remove: no such rule" "$rc $(grep -c 'There is no rule 9' <<<"$out")" "1 1"
 out="$(cli freeze remove x 2>&1)"; expect "freeze remove: usage" "$(grep -c 'Usage: deploys freeze remove' <<<"$out")" "1"
 for bad in "add bad 15:00" "add fri 25:00" "add fri 15:00 99" "add fri 15:00 15:00" "add fri" "add fri 15:00 --nope"; do
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   cli freeze $bad >/dev/null 2>&1; rc=$?
   case "$bad" in "add fri"|"add fri 15:00 --nope") want=2 ;; *) want=1 ;; esac   # a wrong call is 2, a bad value 1
   expect "freeze: refuses [$bad]" "$rc" "$want"
@@ -186,7 +186,7 @@ expect "digest --json: the team journal is counted" "$(cli digest --no-savings -
 rm -f "$DEPLOYS_CONFIG/team-journal.jsonl"
 expect "digest --days 30 --json" "$(cli digest --no-savings --days 30 --json | jq .days)" "30"
 for bad in "--days 0" "--days x" "--days" "--days 99999" "--nope"; do
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   cli digest --no-savings $bad >/dev/null 2>&1; rc=$?
   # A wrong value, a number past the limit or an unknown option is a wrong call (2).
   want=2
@@ -206,6 +206,14 @@ expect "fixes_from: no network is no key problem" "$(hosts '{"render":{"keyOk":f
 expect "fixes_from: milliseconds are no status code" "$(hosts '{"render":{"keyOk":false,"error":"HTTP 000 (no answer: network or timeout): curl: (28) Connection timed out after 10403 milliseconds"}}')" "deploys doctor"
 expect "fixes_from: offline, though the path names a token" "$(hosts '{"cloudflare":{"keyOk":false,"error":"Cloudflare GET /user/tokens/verify -> HTTP 000 (no answer: network or timeout): curl: (6)"}}')" "deploys doctor"
 expect "fixes_from: not accepted without a word why (no key, or offline) asks for nothing" "$(hosts '{"cloudflare":{"keyOk":false},"amplify":{"keyOk":false}}')" ""
+# --fix --yes: only chmod go-w and hooks install; a printed command is never evaluated.
+fxd="$(mktemp -d)"; mkdir -p "$fxd/hooks.d"; : > "$fxd/hooks.d/pre-deploy-x"; : > "$fxd/elsewhere"; ln -s "$fxd/elsewhere" "$fxd/hooks.d/link"
+chmod 700 "$fxd" "$fxd/hooks.d"; chmod 722 "$fxd/hooks.d/pre-deploy-x"; chmod 666 "$fxd/elsewhere"
+pf="$(CONFIG_DIR="$fxd" fixes_perms)"
+expect "fixes_perms: the writable script, no link" "$(jq -c '[.[].run.path | split("/") | last]' <<<"$pf")" '["pre-deploy-x"]'
+after="$(CONFIG_DIR="$fxd" fixes_run "$(jq -c '. + [{problem:"other", command:"touch \($d)/ran", run:null}]' --arg d "$fxd" <<<"$pf")" 2>/dev/null)"
+expect "fixes_run: chmod go-w done, nothing else run" "$(ls -l "$fxd/hooks.d/pre-deploy-x" | cut -c1-10):$(jq -c '[.[].done]' <<<"$after"):$([ -e "$fxd/ran" ] && echo ran)" "-rwx------:[true,null]:"
+rm -rf "$fxd"
 # The same through doctor itself, with a Vercel CLI and a curl that answer for the hosts.
 printf '{"enabled":["vercel","render"]}' > "$DEPLOYS_CONFIG/providers.json"
 printf '#!/bin/bash\necho "Error: The specified token is not valid." >&2\nexit 1\n' > "$tmp/bin/vercel"
@@ -221,6 +229,11 @@ rm -f "$tmp/bin/vercel" "$tmp/bin/curl" "$DEPLOYS_CONFIG/providers.json"
 expect "fixes_from: a healthy machine has none" "$(fixes_from '{"jq":true,"githubCli":true,"githubLoggedIn":true,"perl":true,"curl":true,"configWritable":true,"jobsMissing":[],"readonly":false,"providers":{}}')" "[]"
 expect "fixes_from: no gh means no login hint, only the install" "$(fixes_from '{"jq":true,"githubCli":false,"perl":true,"curl":true,"configWritable":true}' | jq -c 'map(.command)')" '["brew install gh"]'
 expect "fixes_from: not JSON gives []" "$(fixes_from 'nope')" "[]"
+fxl="$(mktemp -d)"; mkdir -p "$fxl/cfg" "$fxl/out"; : > "$fxl/out/f"; chmod 722 "$fxl/out/f"; ln -s "$fxl/out" "$fxl/cfg/hooks.d"
+expect "fixes_perms: a linked hooks.d is not walked" "$(CONFIG_DIR="$fxl/cfg" fixes_perms)" "[]"
+rm -rf "$fxl"
+printf '%s\n' '{"platform":"Vercel","name":"web","deployId":"dpl_v"}' '{"platform":"Render","name":"web","deployId":"dep_r"}' > "$tmp/ids.jsonl"
+expect "completion ids: a qualified name takes its platform only" "$(DEPLOYS_JOURNAL="$tmp/ids.jsonl" cli completion values ids vercel:web)" "dpl_v"
 expect "fixes_window: no file" "$(fixes_window)" "[]"
 echo '{"deny":[{"day":["fri"],"from":"25:00"}]}' > "$DEPLOYS_CONFIG/window.json"
 expect "fixes_window: lines that would not work" "$(fixes_window | jq 'length')" "2"
@@ -426,6 +439,21 @@ expect "cost_day: the team goes into the request" \
 rm -f "${cd_out:?}"/*
 expect "cost_day: a day that cannot be read writes nothing (missing, not \$0)" \
   "$(vercel_cli() { return 1; }; cost_day 2026-03-03 2026-03-04 "" "$cd_out"; ls "$cd_out" | wc -l | tr -d ' ')" "0"
+rm -f "${cd_out:?}"/* "$tmp/costrange.args"
+expect "cost_days: one request for the whole range, each day its own file, a day without charges is 0" \
+  "$(vercel_cli() { echo "$*" >> "$tmp/costrange.args"; printf '%s\n' '{"BilledCost":1,"ServiceName":"Functions","ChargePeriodStart":"2026-03-01T08:00:00.000Z"}' \
+       '{"BilledCost":2,"ServiceName":"Functions","ChargePeriodStart":"2026-03-03T08:00:00.000Z"}'; }
+     printf '%s\n' '2026-03-01 2026-03-02' '2026-03-02 2026-03-03' '2026-03-03 2026-03-04' | cost_days "" "$cd_out"
+     printf '%s|' "$(wc -l < "$tmp/costrange.args" | tr -d ' ')" "$(grep -c 'from=2026-03-01T00:00:00.000Z&to=2026-03-04T' "$tmp/costrange.args")"; cat "$cd_out"/*.json | jq -sc 'map([.day, .total])')" \
+  '1|1|[["2026-03-01",1],["2026-03-02",0],["2026-03-03",2]]'
+rm -f "${cd_out:?}"/*
+expect "cost_days: a range that cannot be read is asked day by day; the unreadable day is missing" \
+  "$(vercel_cli() { case "$*" in *to=2026-03-03*) return 1 ;; *) echo '{"BilledCost":5,"ServiceName":"Functions"}' ;; esac; }
+     export -f vercel_cli
+     printf '%s\n' '2026-03-01 2026-03-02' '2026-03-02 2026-03-03' | cost_days "" "$cd_out"; cat "$cd_out"/*.json | jq -sc 'map([.day, .total])')" \
+  '[["2026-03-01",5]]'
+expect "cost_day_pairs: the last complete days, oldest first" \
+  "$(DEPLOYS_TESTING=1 DEPLOYS_TEST_TODAY=2026-03-02 cost_day_pairs 3 | tr '\n' ';')" '2026-02-27 2026-02-28;2026-02-28 2026-03-01;2026-03-01 2026-03-02;'
 op_out="$tmp/openprs"; mkdir -p "$op_out"
 expect "open_prs_of: counts, drafts, bots" \
   "$(gh() { echo '[{"draft":true,"user":{"type":"User"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"User"}}]'; }

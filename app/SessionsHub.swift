@@ -86,6 +86,21 @@ enum HubText {
         }
     }
 
+    /// The sessions Deploy Center handed out itself (`deploys dispatch status`), on every account.
+    struct Handed: Decodable {
+        struct Row: Decodable { let repo: String, session: String; let account: String?; let at: Double; let tasks: Int; let out: Bool }
+        let sessions: [Row]?
+    }
+    static func handed(_ h: Handed) -> [HubSession] {
+        (h.sessions ?? []).compactMap { r in
+            // A routine names its session cse_…; the page is the same as session_….
+            guard let u = URL(string: r.session.replacingOccurrences(of: "/cse_", with: "/session_")), u.scheme == "https", u.host == "claude.ai" else { return nil }
+            let what = r.tasks == 1 ? L("1 task", "1 Aufgabe") : L("\(r.tasks) tasks", "\(r.tasks) Aufgaben")
+            return HubSession(id: u.lastPathComponent, name: "\(r.repo.split(separator: "/").last.map(String.init) ?? r.repo) · \(what)", folder: "",
+                              status: r.out ? .working : .idle, job: nil, account: r.account ?? "", cloudURL: u, started: r.at)
+        }
+    }
+
     /// Those that ask first, then the working ones; the newest on top.
     static func sorted(_ l: [HubSession], search: String = "") -> [HubSession] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -260,7 +275,9 @@ enum HubText {
         do {
             if renew { _ = try await Tool.run(["desktop-sessions", "cloud", "refresh"], timeout: 300) }
             let s = try await Tool.json(["desktop-sessions", "--json"], as: HubText.Snapshot.self, timeout: 120)
-            cloud = HubText.cloud(s)
+            let handed = (try? await Tool.json(["dispatch", "status", "--json"], as: HubText.Handed.self, timeout: 60)).map(HubText.handed) ?? []
+            let known = Set(handed.map(\.id))
+            cloud = handed + HubText.cloud(s).filter { !known.contains($0.id) }
             cloudAt = s.cloud?.checkedAt.map { Date(timeIntervalSince1970: $0) }
             appLinks = Dictionary((s.accounts ?? []).flatMap { $0.sessions ?? [] }.compactMap { a in
                 a.openUrl.flatMap(URL.init(string:)).flatMap { $0.scheme == "claude" ? (a.title, $0) : nil }
@@ -494,33 +511,60 @@ struct WindowSightProbe: NSViewRepresentable {
 }
 
 struct SessionsHubView: View {
-    enum Pick: Hashable { case starter, new, session(String) }
+    enum Pick: Hashable { case chat(UUID?), starter, new, session(String) }
     @ObservedObject private var hub = SessionsHub.shared
-    @State private var pick: Pick? = .starter
+    @State private var pick: Pick? = .chat(DeployChatStore.shared.threads.first?.id)
+    @ObservedObject private var chats = DeployChatStore.shared
     @State private var search = ""
     @State private var allCloud = false
     @State private var unreadOnly = false
+    @ObservedObject private var shelf = HubShelfStore.shared
+    @State private var showArchive = false
+    @State private var naming: HubNaming?
+    @State private var newName = ""
     @State private var sight = WindowSight()
-    private static let cloudShown = 30
 
     var body: some View {
         NavigationSplitView {
             List(selection: $pick) {
+                Label(L("New chat", "Neuer Chat"), systemImage: "bubble.left.and.text.bubble.right").tag(Pick.chat(nil))
                 Label(L("Hand out tasks", "Aufgaben verteilen"), systemImage: "square.stack.3d.up").tag(Pick.starter)
                 Label(L("New session", "Neue Sitzung"), systemImage: "plus").tag(Pick.new)
+                Button { ask(.newFolder(nil, nil)) } label: { Label(L("New folder", "Neuer Ordner"), systemImage: "folder.badge.plus") }.buttonStyle(.plain)
                 if unreadOnly || !hub.unread.isEmpty {
                     Toggle(L("Unread only", "Nur ungelesene"), isOn: $unreadOnly).toggleStyle(.checkbox).font(.caption)
                 }
-                let local = HubText.sorted(hub.local, search: search).filter { !unreadOnly || hub.unread.contains($0.id) }
+                let all = entries, placed = Dictionary(grouping: all) { shelf.shelf.place($0.id, asks: $0.asks) == .list ? 0 : 1 }
+                let free = placed[0] ?? [], kept = placed[1] ?? []
+                rows(L("Pinned", "Angeheftet"), kept.filter { shelf.shelf.place($0.id, asks: $0.asks) == .pinned })
+                if !shelf.shelf.folders.isEmpty {
+                    Section(L("Folders", "Ordner")) {
+                        ForEach(shelf.shelf.folders) { f in folder(f, kept.filter { shelf.shelf.place($0.id, asks: $0.asks) == .folder(f.id) }) }
+                    }
+                }
+                rows(L("Chats", "Chats"), free.filter { if case .chat = $0.what { return true }; return false })
+                let sessions = free.compactMap { e -> HubSession? in if case .session(let s) = e.what { return s }; return nil }
+                let local = sessions.filter { !$0.isCloud }
                 section(L("Needs you", "Braucht dich"), local.filter { $0.status == .asks })
                 section(L("Working", "Arbeitet"), local.filter { $0.status == .working })
                 section(L("Resting", "Ruht"), local.filter { $0.status == .idle })
-                // The cloud list carries no answer state, so it has no unread marks.
-                let cloud = unreadOnly ? [] : HubText.sorted(hub.cloud, search: search)
-                section("Cloud (\(cloud.count))", allCloud ? cloud : Array(cloud.prefix(Self.cloudShown)))
-                if !allCloud, cloud.count > Self.cloudShown {
-                    Button(L("Show all", "Alle zeigen")) { allCloud = true }.buttonStyle(.link)
+                let cloud = sessions.filter(\.isCloud)
+                let out = cloud.filter { $0.status != .idle }, rest = cloud.filter { $0.status == .idle }
+                section(L("Cloud, at work (\(out.count))", "Cloud, arbeitet (\(out.count))"), out)
+                if !rest.isEmpty {
+                    Button(allCloud ? L("Hide finished", "Fertige ausblenden") : L("Show \(rest.count) finished", "\(rest.count) fertige zeigen")) { allCloud.toggle() }.buttonStyle(.link)
                 }
+                if allCloud { section(L("Cloud, finished", "Cloud, fertig"), rest) }
+                let archive = kept.filter { shelf.shelf.place($0.id, asks: $0.asks) == .archive }
+                if !archive.isEmpty {
+                    Button(showArchive ? L("Hide archive", "Archiv ausblenden") : L("Archive (\(archive.count))", "Archiv (\(archive.count))")) { showArchive.toggle() }.buttonStyle(.link)
+                }
+                if showArchive { rows(L("Archive", "Archiv"), archive) }
+            }
+            .alert(naming?.title ?? "", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), presenting: naming) { n in
+                TextField(L("Name", "Name"), text: $newName)
+                Button("OK") { n.apply(newName, to: &shelf.shelf) }
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             }
             .searchable(text: $search, placement: .sidebar, prompt: L("Search", "Suchen"))
             .navigationSplitViewColumnWidth(min: 240, ideal: 270)
@@ -528,8 +572,10 @@ struct SessionsHubView: View {
             .overlay { if !hub.loaded { ProgressView() } }
         } detail: {
             if case .session(let id)? = pick {
-                if let s = (hub.local + hub.cloud).first(where: { $0.id == id }) { HubConversation(s: s).id(id) }
+                if let s = known.first(where: { $0.id == id }) { HubConversation(s: s).id(id) }
                 else { Text(L("The session has ended.", "Die Sitzung ist beendet.")).foregroundStyle(.secondary) }
+            } else if case .chat(let id)? = pick {
+                DeployChatView(id: id) { pick = .chat($0) }.id(id)
             } else if pick == .starter {
                 SessionStarterView()
             } else {
@@ -586,9 +632,65 @@ struct SessionsHubView: View {
         .padding(8)
     }
 
-    @ViewBuilder private func section(_ title: String, _ rows: [HubSession]) -> some View {
-        if !rows.isEmpty {
-            Section(title) { ForEach(rows) { HubRow(s: $0, unread: hub.unread.contains($0.id)).tag(Pick.session($0.id)) } }
+    /// The sessions of the lists and the kept ones the cloud list no longer has.
+    private var known: [HubSession] {
+        let l = hub.local + hub.cloud
+        return l + shelf.shelf.missing(from: Set(l.map(\.id)))
+    }
+
+    /// Everything the sidebar can show, searched by the name it shows.
+    private var entries: [HubEntry] {
+        // The cloud list carries no answer state, so it has no unread marks.
+        let sessions = known.filter { !unreadOnly || hub.unread.contains($0.id) }
+            .map { s in var s = s; s.name = shelf.shelf.marks[s.id]?.name ?? s.name; return s }
+        let q = search.trimmingCharacters(in: .whitespaces)
+        let threads = unreadOnly ? [] : chats.threads.filter { q.isEmpty || (shelf.shelf.marks[HubEntry.key($0.id)]?.name ?? $0.title).localizedCaseInsensitiveContains(q) }
+        return threads.map { HubEntry(what: .chat($0)) } + HubText.sorted(sessions, search: search).map { HubEntry(what: .session($0)) }
+    }
+
+    private func ask(_ n: HubNaming) {
+        switch n {
+        case .folder(let id): newName = shelf.shelf.folders.first { $0.id == id }?.name ?? ""
+        case .entry(let key, _): newName = shelf.shelf.marks[key]?.name ?? entries.first { $0.id == key }?.title ?? ""
+        case .newFolder: newName = ""
+        }
+        naming = n
+    }
+
+    private func row(_ e: HubEntry) -> some View {
+        HubEntryRow(entry: e, unread: hub.unread.contains(e.id), ask: ask) { id in
+            if pick == .chat(id) { pick = .chat(nil) }
+            chats.delete(id); shelf.shelf.marks[HubEntry.key(id)] = nil
+        }
+    }
+    @ViewBuilder private func rows(_ title: String, _ l: [HubEntry]) -> some View {
+        if !l.isEmpty { Section(title) { ForEach(l) { row($0) } } }
+    }
+    private func section(_ title: String, _ l: [HubSession]) -> some View { rows(title, l.map { HubEntry(what: .session($0)) }) }
+
+    private func folder(_ f: HubShelf.Folder, _ l: [HubEntry]) -> some View {
+        DisclosureGroup(isExpanded: Binding(get: { f.open || !search.isEmpty }, set: { v in
+            if let i = shelf.shelf.folders.firstIndex(where: { $0.id == f.id }) { shelf.shelf.folders[i].open = v }
+        })) {
+            ForEach(l) { row($0) }
+            if l.isEmpty { Text(L("Drag chats and sessions here", "Zieh Chats und Sitzungen hierher")).font(.caption).foregroundStyle(.secondary) }
+        } label: {
+            HStack {
+                Label(Demo.mask(f.name), systemImage: "folder").lineLimit(1)
+                Spacer(minLength: 4)
+                if !l.isEmpty { Text("\(l.count)").font(.caption).foregroundStyle(.secondary) }
+            }
+            .contentShape(Rectangle())
+            .dropDestination(for: String.self) { keys, _ in
+                let have = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                let mine = keys.compactMap { have[$0] }
+                for e in mine { shelf.shelf.change(e.id, saved: e.saved) { $0.folder = f.id; $0.pinned = false; $0.archived = false } }
+                return !mine.isEmpty
+            }
+            .contextMenu {
+                Button(L("Rename…", "Umbenennen…")) { ask(.folder(f.id)) }
+                Button(L("Remove folder (its content stays)", "Ordner entfernen (Inhalt bleibt)")) { shelf.shelf.removeFolder(f.id) }
+            }
         }
     }
 }
@@ -620,6 +722,7 @@ struct HubConversation: View {
     let s: HubSession
     @ObservedObject private var hub = SessionsHub.shared
     @State private var messages: [AgentMessage] = []
+    @State private var seen: String?
     @ObservedObject private var drafts = HubDrafts.shared
 
     var body: some View {
@@ -638,9 +741,7 @@ struct HubConversation: View {
             .padding(10)
             Divider()
             if s.isCloud {
-                Text(L("Cloud sessions run on claude.ai. Open it to read along and to answer.",
-                       "Cloud-Sitzungen laufen auf claude.ai. Öffne sie, um mitzulesen und zu antworten."))
-                    .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+                CloudSessionView(s: s).id(s.id)
             } else {
                 ChatList(messages: messages, waiting: s.status == .working, withdraw: { Task { await SessionControlStore.shared.unsend(s.id, folder: s.project); await reload() } })
                 let silent = HubText.silent(s, reporting: hub.reporting)
@@ -675,7 +776,11 @@ struct HubConversation: View {
     }
 
     private func reload() async {
-        let id = s.id, cwd = s.folder, root = NewCloudSession.folder(s.account)
+        let id = s.id, cwd = s.folder, root = NewCloudSession.folder(s.account), before = seen
+        // Read again only when the transcript or the mailbox changed: a long one is many megabytes.
+        let now = await Task.detached { (Transcript.file(session: id, cwd: cwd, config: root).flatMap { Transcript.signature($0) } ?? "-") + " " + ChatMail.signature(id) }.value
+        guard now != before else { return }
+        seen = now
         let r = await Task.detached { (rows: Transcript.file(session: id, cwd: cwd, config: root).map { Transcript.messages($0, limit: 100) } ?? [], box: ChatMail.read(id)) }.value
         let m = ChatMail.add(r.box, to: r.rows, session: id)
         if m != messages { messages = m }

@@ -12,7 +12,7 @@
 # (lib/http.sh), never as an argument. An organization token (ddo_…) needs no organization; any other one needs
 # DENO_DEPLOY_ORG, else "org" in <config>/deno.json.
 
-DENO_KEYCHAIN="deploy-center-deno"
+DENO_KEYCHAIN="deploy-center-deno${KC_SUFFIX:-}"
 DENO_API="${DENO_API:-https://console.deno.com/api/v2}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
@@ -153,7 +153,7 @@ deno_json() {
   local apps name revs dom row rows="" tmpd lim n=0 pids=()
   apps="$(deno_apps)" || die "Could not list Deno Deploy apps"
   # Two calls per app, four apps at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
-  tmpd="$(mktemp -d)"; lim=4
+  par_tmp tmpd; lim=4
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     deno_valid "$name" || continue
@@ -169,7 +169,7 @@ deno_json() {
   done < <(printf '%s' "$apps" | jq -r '.[].slug // empty')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
   printf '%s' "$rows" | jq -s "$DENO_JQ"'
     map(. as $p | ($p.revs | first // null) as $new
       | (if $p.domain == "" then null else $p.domain end) as $d

@@ -10,8 +10,11 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `bench.sh` | scripts/bench.sh — how fast is the CLI with a large account? |
 | `build-docs.py` | Build site/docs/ from the repo's Markdown. |
 | `build-examples.py` | Writes the example outputs in docs/*.md that the deploys CLI can print itself, from tests/fixtures/examples. |
+| `build-facts.py` | Writes the facts to quote: site/facts.json and the pages site/facts/ and site/de/fakten/. |
 | `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
+| `build-mcpb.sh` | Builds the Claude Desktop extension (.mcpb) of the MCP server: manifest, server and its locked packages in one file. |
 | `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
+| `bump-vercel-cli.sh` | bump-vercel-cli.sh [<version>\|latest] [--check] — the pinned version of the Vercel CLI, moved in one go: the Action's default (the source), its README, the Dockerfile and the CI examples. |
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
 | `changelog.py` | Moves the changelog fragments (changes/*.md, without README.md) under "## Unreleased" and removes the files. |
 | `check-a11y.py` | Accessibility checks for the static website in site/ (WCAG 2.2 AA), no network, standard library only: - colors: every text/background pair of the tokens in css/tokens.css (dark, light) keeps its contrast (4.5:1 for text, 3:1... |
@@ -52,6 +55,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `ci-mac-needed.sh` | Does a pull request need the macOS jobs? |
 | `ci-step-times.py` | The slowest steps of a GitHub Actions run, as a Markdown table for the job summary. |
 | `clean-worktrees.sh` | Lists the stale agent worktrees in .claude/worktrees/ and, only with --remove, removes the safe ones. |
+| `command-versions.py` | Since which release each `deploys` command is there: docs/COMMAND-VERSIONS.md and its German twin. |
 | `coverage.py` | Line and function coverage of the bash code (deploys, lib/, providers/) from xtrace files. |
 | `coverage.sh` | Which lines of deploys, lib/ and providers/ the tests run: the suites run with a bash xtrace into files, and scripts/coverage.py counts the lines and lists the functions no test reaches. |
 | `export-strings.py` | Exports every L("English", "Deutsch") pair of the Swift sources for translators, and finds user-visible texts that are not in a pair. |
@@ -71,8 +75,10 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `precheck.sh` | The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a pull request. |
 | `publish-site.sh` | Publishes the website from this Mac, for when GitHub Actions is off (docs/RELEASING.md). |
 | `record-fixture.py` | Records one read-only answer of a host as a test fixture, with the names, ids and domains made up. |
+| `sbom.py` | Prints the SBOM (SPDX 2.3, JSON) of the unpacked CLI tarball: every file with its SHA-256 (scripts/package-cli.sh calls it). |
 | `sparkle.sh` | Fetches Sparkle's prebuilt release into vendor/ (not tracked) and prints the folder. |
 | `stamp-host-checked.py` | Adds "Checked against <host> docs on <date>" under the "Last updated" line of the English host guides. |
 | `swiftstrings.py` | The L("English", "Deutsch") pairs of a Swift source, for scripts/check-strings.py and scripts/export-strings.py. |
+| `third-party-notices.py` | Prints the software of others inside the Mac app, with version and license (Markdown). |
 | `verify-app.sh` | The hand checks of integrations/VERIFY.md in one command, on a release zip or an app: checksum, signature and seal, Hardened Runtime, no debugging entitlement, architectures, notarization ticket and Gatekeeper. |
 | `verify-feed.py` | Reads the live update feed the way Sparkle does: the newest item, its download, the size it promises. |

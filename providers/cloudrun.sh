@@ -20,7 +20,7 @@
 # Regions: CLOUDRUN_REGIONS (spaces or commas), else "regions" in <config>/cloudrun.json. The API lists one
 # region per call.
 
-CLOUDRUN_KEYCHAIN="deploy-center-cloudrun"
+CLOUDRUN_KEYCHAIN="deploy-center-cloudrun${KC_SUFFIX:-}"
 CLOUDRUN_API="${CLOUDRUN_API:-https://run.googleapis.com/v2}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.

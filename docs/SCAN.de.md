@@ -58,6 +58,8 @@ bleiben, wie sie sind, auch wenn Claude sie angefasst hat.
 
 „Sicherheits-Check“ (Rechtsklick auf eine Zeile oder in den Details des Projekts) führt drei kostenlose Werkzeuge auf einer frischen Kopie des Repos aus, auf diesem Mac:
 
+Er liest GitHub-Repos (`owner/repo`, mit `gh` geklont; mit reinem `git`, wenn `gh` fehlt oder ablehnt) und GitLab-Repos (`gitlab.com/gruppe/name` oder ein Host aus `DEPLOYS_GITLAB_HOSTS`, mit `git` und dem [GitLab](GITLAB.de.md)-Token geklont, sonst mit deinem Git-Credential-Helper). Der Bug-Scan selbst bleibt bei GitHub.
+
 | Werkzeug | Findet | |
 |---|---|---|
 | OSV-Scanner | Pakete mit bekannten Schwachstellen (Lockfiles, requirements) | kostenlos, Open Source; fragt `api.osv.dev` mit den Paketnamen und Versionen |
@@ -84,6 +86,7 @@ gitleaks, oxlint und ruff arbeiten ganz offline. OSV-Scanner sendet die Namen un
 
 ```
 deploys check start <owner/repo> [branch]
+deploys export --format sarif --check <id>       dieselben Funde als SARIF für GitHub Code Scanning
 deploys check show <id>                          findings (secrets redacted)
 deploys scan start <owner/repo> [branch] --findings <id>
 ```
@@ -93,6 +96,8 @@ deploys scan start <owner/repo> [branch] --findings <id>
 | `DEPLOYS_SEMGREP_CONFIG` | `p/default` | Semgrep-Regeln |
 | `DEPLOYS_CHECK_TIMEOUT` | `900` | Sekunden pro Werkzeug; Semgrep prüft ein großes Repo in Teilen, dann pro Teil |
 | `DEPLOYS_SEMGREP_PART` | `3000` | Dateien pro Teil |
+
+**SARIF.** `deploys export --format sarif --check <id> --out check.sarif` schreibt die Funde von OSV-Scanner, Semgrep und den Lintern dieses Checks für [GitHub Code Scanning](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github) (Action `upload-sarif` oder die API `code-scanning/sarifs`); deploys lädt selbst nichts hoch. Funde von Geheimnissen stehen nicht in der Datei, und ein Werkzeug, das nicht alles geprüft hat, bleibt weg, damit seine offenen Alerts nicht geschlossen werden.
 
 ## Funde: was offen ist und seit wann
 

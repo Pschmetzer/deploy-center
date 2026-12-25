@@ -13,7 +13,7 @@
 # Token: NORTHFLANK_TOKEN (an API token), else the keychain item deploy-center-northflank. It goes
 # to curl on stdin (lib/http.sh), never as an argument.
 
-NORTHFLANK_KEYCHAIN="deploy-center-northflank"
+NORTHFLANK_KEYCHAIN="deploy-center-northflank${KC_SUFFIX:-}"
 NORTHFLANK_API="${NORTHFLANK_API:-https://api.northflank.com/v1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
@@ -81,7 +81,7 @@ northflank_proj() { printf '%s' "${1%%/*}"; }
 northflank_svc() { printf '%s' "${1#*/}"; }
 
 NORTHFLANK_JQ='
-  '"${JQ_T-}"'
+  '"${JQ_T-}${JQ_REPO-}"'
   def phase: if . == null then null
     elif test("^(PENDING|QUEUED|WAITING|UNSCHEDULABLE)$"; "i") then "queued"
     elif test("^(IN_PROGRESS|RUNNING|BUILDING|STARTING|CLONING|UPLOADING)$"; "i") then "building"
@@ -98,6 +98,10 @@ NORTHFLANK_JQ='
     | . + {domain:$h, url:(if $h == null then null else "https://\($h)" end),
            fetchWarn:(if $ports == null then "public domains could not be read" else null end)};
   # "concluded" is only true/false; the time is buildConcludedAt, a Unix number (createdAt is text).
+  # The console page: …/t/<team>/project/<project>/services/<service>. The team is in no field of its own, only in
+  # the appId of the service ("/<team>/<project>/<service>"); without one the start page, never a wrong team.
+  def dash: ([(.appId // "") | strings | capture("^/(?<t>[A-Za-z0-9_-]+)/(?<p>[A-Za-z0-9_-]+)/(?<s>[A-Za-z0-9_-]+)$")][0]) as $a
+    | if $a == null then "https://app.northflank.com/" else "https://app.northflank.com/t/\($a.t)/project/\($a.p)/services/\($a.s)" end;
   def at: if type == "number" then (if . > 100000000000 then . / 1000 else . end | floor) else t end;
 '
 
@@ -109,21 +113,39 @@ northflank_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null
 
 # Every project's services as one array: [{project, ...service}].
 northflank_services() {
-  local projects ids p svcs all="" err="" bad=""
+  local projects ids p all="" err="" bad="" sdir n=0 i lim=4 names=() pids=()
   projects="$(northflank_pages "/projects" projects)" || return 1
   ids="$(printf '%s' "$projects" | jq -r '.[].id | strings')"
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
+  par_tmp sdir || return 1
   for p in $ids; do
     northflank_slug "$p" || continue
-    if svcs="$(northflank_pages "/projects/$p/services" services 2>&1)"; then
-      all="$all$(printf '%s' "$svcs" | jq -c --arg p "$p" 'map(. + {project:$p})')"$'\n'
-    else err="$svcs"; bad="${bad:+$bad, }$p"; fi
+    n=$((n + 1)); names[n]="$p"
+    ( northflank_pages "/projects/$p/services" services > "$sdir/$n.out" 2> "$sdir/$n.err" && : > "$sdir/$n.ok" ) &
+    pids+=("$!")
+    par_room "$lim"
   done
+  wait ${pids[@]+"${pids[@]}"} || true
+  for ((i = 1; i <= n; i++)); do
+    if [ -e "$sdir/$i.ok" ]; then
+      all="$all$(jq -c --arg p "${names[i]}" 'map(. + {project:$p})' "$sdir/$i.out")"$'\n'
+    else err="$(cat "$sdir/$i.err")"; bad="${bad:+$bad, }${names[i]}"; fi
+  done
+  par_tmp_rm "$sdir"
   # A project that could not be read is never a silent hole in the list: with nothing read it is
   # the error, otherwise the list comes with a warning that names the projects left out.
   all="$(printf '%s' "$all" | jq -cs 'add // []')"
   [ -z "$err" ] || [ "$all" != "[]" ] || { echo "$err" >&2; return 1; }
   [ -z "$bad" ] || echo "Northflank: could not read the services of $bad (left out of the list): $err" >&2
   printf '%s' "$all"
+}
+
+# northflank_git <project/service>: the Git source of the service (.data.vcsData: projectUrl, projectBranch), {} for a
+# service without one. The list of services does not carry it, so it is one read per combined service.
+northflank_git() {
+  local out
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")")" || return 1
+  printf '%s' "$out" | jq -ce '.data | objects | .vcsData // {}' 2>/dev/null
 }
 
 # One service's newest build (the full object), or null.
@@ -171,7 +193,7 @@ northflank_json() {
   local _NORTHFLANK_KEY=""; _NORTHFLANK_KEY="$(northflank_key 2>/dev/null)" || _NORTHFLANK_KEY=""
   svcs="$(northflank_services)" || die "Could not list Northflank services"
   # One call per service, four at a time (DEPLOYS_PARALLEL), as the other providers do: a file each, read once at the end.
-  tmpd="$(mktemp -d)"; lim=4
+  par_tmp tmpd; lim=4
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
@@ -184,20 +206,22 @@ northflank_json() {
         || ports="$(northflank_ports "$id" 2>/dev/null)" || ports=null
       if [ "$(printf '%s' "$s" | jq -r '.serviceType // "combined"')" != combined ]; then
         printf '%s' "$s" | jq -c --arg id "$id" --argjson p "$ports" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:false, paused:(.status.deployment.status == "PAUSED"),
-          repo:null, ref:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+          repo:null, ref:null, dashboardUrl:dash,
           lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null, phase:null, latestId:null} | address($p)'
       elif b="$(northflank_newest_build "$id" 2>&1)"; then
+        # The repository and branch a deploy builds from, for the waiting commits.
+        ge=""; git="$(northflank_git "$id" 2>/dev/null)" || { git='{}'; ge="could not read the repository"; }
         # What is live: the newest build if it succeeded, else the newest that did (one more read).
         lv="$b"; le=""
         [ "$b" = null ] || [ "$(printf '%s' "$b" | jq -r '.status // ""' 2>/dev/null)" = SUCCESS ] || lv="$(northflank_live_build "$id" 2>/dev/null)" || { lv=null; le="could not read which build is live"; }
-        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" --argjson p "$ports" "$NORTHFLANK_JQ"'
+        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" --argjson p "$ports" --argjson g "$git" --arg ge "$ge" "$NORTHFLANK_JQ"'
           {name:(.name // .id), id:$id, auto:(if has("disabledCI") then .disabledCI == false else null end), deployable:true, paused:(.status.deployment.status == "PAUSED"),
-           repo:null, ref:($b.branch // null), dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+           repo:($g.projectUrl | repo_slug), ref:($g.projectBranch // $b.branch // null), dashboardUrl:dash,
            lastAt:(($b.buildConcludedAt // $b.createdAt // null) | at), lastState:($b.status // null), lastSha:($lv.sha // null), lastMsg:($lv.message // null),
-           fetchError:(if $le == "" then null else $le end), phase:(($b.status // null) | phase), latestId:($b.id // null)} | address($p)'
+           fetchError:(if $le == "" then null else $le end), phase:(($b.status // null) | phase), latestId:($b.id // null)} | address($p) | .fetchWarn //= (if $ge == "" then null else $ge end)'
       else
         printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" --argjson p "$ports" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
-          repo:null, ref:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+          repo:null, ref:null, dashboardUrl:dash,
           lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:$e, phase:null, latestId:null} | address($p)'
       fi > "$tmpd/$n"
     ) &
@@ -207,7 +231,7 @@ northflank_json() {
   done < <(printf '%s' "$svcs" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
   printf '%s' "$rows" | jq -s -c 'sort_by(.name | ascii_downcase)'
 }
 
@@ -332,7 +356,9 @@ northflank_history() {
 
 northflank_url() {
   northflank_valid "${1:-}" || die "Northflank: \"${1:-}\" is not a service id (project/service)"
-  echo "https://app.northflank.com/t/$(northflank_proj "$1")/services"
+  local out
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")")" || die "Northflank: could not read service $1"
+  printf '%s' "$out" | jq -r "$NORTHFLANK_JQ"'.data // {} | dash'
 }
 
 northflank_setup_hint() { echo "create an API token in the Northflank team settings, then: pbpaste | deploys northflank set-key   (or set NORTHFLANK_TOKEN)"; }

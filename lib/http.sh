@@ -10,12 +10,19 @@
 #     HTTP_FIX   what to do on 401/403, e.g. "deploys render set-key"
 #     HTTP_HEADERS  a file: the response headers of the last try go there (rate limits, Link)
 #     HTTP_ACCEPT   the Accept header (default application/json); HTTP_EXTRA one more header line, never a secret
+#     HTTP_CACERT   a CA file for this host, when it has its own (curl --cacert)
 #     HTTP_MAX_TIME seconds for one try (default DEPLOYS_HTTP_TIMEOUT, else 60; a large upload needs more)
 #   DEPLOYS_RETRIES (0 to 5, default 2) says how often a call is asked again; HTTP_DEADLINE caps all tries together.
 #   A 429 is shared: every call to that host, also of a parallel reader, waits it out before it asks (http_backoff_*).
 #   A body "@<file>" is read from that file as it is (large or binary payloads); a JSON body
 #   never starts with "@".
-# Prints the body on 2xx; otherwise dies with "<label> <method> <path> -> HTTP <code> (<hint>): <body>".
+#     HTTP_ACCEPT   the Accept header (default application/json); HTTP_ARGS an array of further curl arguments
+#     HTTP_SHOW     what the error names instead of the URL's path; HTTP_SECRET_URL=1: the URL is a secret (stdin)
+#     HTTP_HINT_FN  <fn> <code> <message> <limited> <try>: prints its own " (…)" hint, or nothing for the one here
+#     HTTP_MSG_JQ   picks the message out of an error body (else the start of the body)
+#     HTTP_WAIT_FN  <fn> <try> <header file>: the seconds to wait after a 429
+#     HTTP_GET_ONLY=1: after a 5xx or no answer only a GET is asked again (a DELETE or PUT of this host may act twice)
+# Prints the body on 2xx; otherwise dies with "<label> <method> <path> -> HTTP <code> (<hint>) [E-…]: <body>".
 # Sourced by deploys, so the providers it loads have it. A provider run on its own:
 #   . "$(dirname "$0")/../lib/http.sh"
 
@@ -60,6 +67,82 @@ parallel_limit() {  # parallel_limit <default>
   case "$n" in ""|*[!0-9]*) n="$1" ;; esac
   [ "$n" -ge 1 ] 2>/dev/null || n="$1"; [ "$n" -le 32 ] || n=32
   printf '%s' "$n"
+}
+
+# http_paginate <page|link|cursor> <path or URL> <call...>: every page of a list as one JSON array.
+# Each page is read with "<call...> GET <path>", so it works with a provider's own <p>_call and with
+# http_call ("http_paginate link <url> http_call Label").
+#   page    page=2, 3, ... (PAGE_PARAM, default "page"); an empty page ends it, or one with fewer
+#           than PAGE_SIZE items when that is set
+#   link    the Link header's rel="next" (the call must honour HTTP_HEADERS, as http_call does); the
+#           next address must start with PAGE_BASE (default: the scheme and host of the first
+#           address), so the key is never sent to another host. PAGE_BASE is cut off the path.
+#   cursor  PAGE_NEXT (jq on the whole answer, default .cursor) gives the next cursor, sent as
+#           PAGE_PARAM (default "cursor"); no cursor ends it
+#   PAGE_ITEMS  jq: the list inside one answer (default ".")
+#   PAGE_REPEAT "stop": a pointer that does not move ends the read instead of failing it
+# Guards: a pointer that does not move, more than PAGE_MAX (default 100) pages, and an answer that
+# is not a list all fail with a reason (status 1).
+http_paginate() {
+  local mode="$1" path="$2"; shift 2
+  local items="${PAGE_ITEMS:-.}" param="${PAGE_PARAM:-}" max="${PAGE_MAX:-100}" base="${PAGE_BASE:-}"
+  case "$mode" in page) param="${param:-page}" ;; cursor) param="${param:-cursor}" ;; link) ;;
+    *) echo "http_paginate: unknown mode $mode" >&2; return 1 ;; esac
+  local url="$path" page=1 all="" out list n hdr="" cursor="" prev="" next sep nl=$'\n'
+  case "$path" in *\?*) sep="&" ;; *) sep="?" ;; esac
+  if [ "$mode" = link ]; then
+    hdr="$(umask 077; mktemp)" || return 1
+    if [ -z "$base" ]; then case "$path" in *://*) base="${path#*://}"; base="${path%%://*}://${base%%/*}" ;; esac; fi
+  fi
+  local rc=0
+  while :; do
+    if [ "$mode" = link ]; then : > "$hdr"; out="$(HTTP_HEADERS="$hdr"; "$@" GET "$url")" || { rc=1; break; }
+    else out="$("$@" GET "$url")" || { rc=1; break; }; fi
+    list="$(printf '%s' "$out" | jq -c "$items" 2>/dev/null)" && printf '%s' "$list" | jq -e 'type == "array"' >/dev/null 2>&1 \
+      || { echo "A page of ${path%%\?*} is not a list" >&2; rc=1; break; }
+    n="$(printf '%s' "$list" | jq 'length')"
+    # page mode: the same page twice means the host ignores the parameter.
+    if [ "$mode" = page ] && [ "$page" -gt 1 ] && [ "$list" = "$prev" ]; then
+      [ "${PAGE_REPEAT:-}" = stop ] || { echo "${path%%\?*} repeats a page; not everything was read" >&2; rc=1; }
+      break
+    fi
+    all="$all$list$nl"
+    next=""
+    case "$mode" in
+      page)
+        [ "$n" -gt 0 ] || break
+        [ -z "${PAGE_SIZE:-}" ] || [ "$n" -ge "$PAGE_SIZE" ] || break
+        prev="$list"; next="$path$sep$param=$((page + 1))" ;;
+      cursor)
+        next="$(printf '%s' "$out" | jq -r "(${PAGE_NEXT:-.cursor}) // empty" 2>/dev/null)"
+        [ -n "$next" ] || break
+        if [ "$next" = "$cursor" ]; then
+          [ "${PAGE_REPEAT:-}" = stop ] || { echo "${path%%\?*} repeats a cursor; not everything was read" >&2; rc=1; }
+          break
+        fi
+        cursor="$next"; next="$path$sep$param=$(jq -rn --arg c "$next" '$c|@uri')" ;;
+      link)
+        next="$(tr -d '\r' < "$hdr" | awk 'tolower($0) ~ /^link:/ { sub(/^[^:]*:/, ""); n = split($0, a, /,[ \t]*</)
+            for (i = 1; i <= n; i++) if (a[i] ~ /rel="?next"?([;,]|[ \t]*$)/) { u = a[i]; sub(/^[ \t]*</, "", u); sub(/>.*/, "", u); print u; exit } }' | tail -n 1)"
+        [ -n "$next" ] || break
+        if [ -n "$base" ]; then
+          case "$next" in //*) ;; /*) next="$base$next" ;; esac   # a relative address is on the same host
+          case "$next" in "$base"/*|"$base"\?*) ;; *) echo "${path%%\?*}: the next page is on another address; not followed" >&2; rc=1; break ;; esac
+          case "$path" in *://*) ;; *) next="${next#"$base"}" ;; esac
+        else
+          case "$next" in /*) ;; *) echo "${path%%\?*}: the next page is on another address; not followed" >&2; rc=1; break ;; esac
+        fi
+        if [ "$next" = "$url" ]; then
+          [ "${PAGE_REPEAT:-}" = stop ] || { echo "${path%%\?*} repeats a page; not everything was read" >&2; rc=1; }
+          break
+        fi ;;
+    esac
+    [ "$page" -lt "$max" ] || { echo "${path%%\?*}: more than $max pages; not everything was read" >&2; rc=1; break; }
+    url="$next"; page=$((page + 1))
+  done
+  [ -z "$hdr" ] || rm -f "$hdr"
+  [ "$rc" = 0 ] || return 1
+  printf '%s' "$all" | jq -cs 'add // []'   # through stdin: --argjson is capped near 128 KiB
 }
 
 # The seconds a Retry-After header asks for: a number ("30") or a date ("Wed, 21 Oct 2026 07:28:00
@@ -128,6 +211,23 @@ http_backoff_left() {  # http_backoff_left <url>
   echo "$left"
 }
 
+# The code of a failed call, for scripts and `deploys explain-error`: E-<family>-<status>, 000 when nothing answered.
+http_error_code() {  # http_error_code <status> [<rate limited: 1>]
+  local f
+  case "$1" in 000) f=NET ;; 401|403) f=AUTH ;; 404) f=NOTFOUND ;; 429) f=RATE ;; 5??) f=SERVER ;; *) f=HTTP ;; esac
+  [ -z "${2:-}" ] || f=RATE
+  printf 'E-%s-%s' "$f" "$1"
+}
+
+# http_flag <--retries|--http-timeout> <value>: the two global options, checked, as the settings they stand for.
+http_flag() {
+  if [ "$1" = --retries ]; then
+    case "$2" in [0-5]) ;; *) die_usage "--retries takes a number from 0 to 5" ;; esac; export DEPLOYS_RETRIES="$2"
+  else
+    case "$2" in ''|0*|*[!0-9]*|?????*) die_usage "--http-timeout takes seconds, 1 to 9999" ;; esac; export DEPLOYS_HTTP_TIMEOUT="$2"
+  fi
+}
+
 http_call() {
   local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" limited="" auth q
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.
@@ -141,13 +241,16 @@ http_call() {
   local maxt="${HTTP_MAX_TIME:-${DEPLOYS_HTTP_TIMEOUT:-60}}" tries="${DEPLOYS_RETRIES:-2}"
   case "$maxt" in ''|0*|*[!0-9]*|?????*) maxt=60 ;; esac
   case "$tries" in [0-5]) tries=$((tries + 1)) ;; *) tries=3 ;; esac
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "$maxt" -X "$method" -H "Accept: ${HTTP_ACCEPT:-application/json}" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "$maxt" -X "$method" -H "Accept: ${HTTP_ACCEPT:-application/json}" -K - ${HTTP_ARGS[@]+"${HTTP_ARGS[@]}"})
   [ -z "${HTTP_EXTRA:-}" ] || args+=(-H "$HTTP_EXTRA")
   # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
   local ucfg="" uarg="$url"
+  [ -z "${HTTP_SECRET_URL:-}" ] || { ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg=""; }
   case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)
     ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg="" ;;
   esac
+  # A CA of one's own for this host (a self-hosted instance); curl reads CURL_CA_BUNDLE and SSL_CERT_FILE by itself.
+  [ -z "${HTTP_CACERT:-}" ] || args+=(--cacert "$HTTP_CACERT")
   auth="${HTTP_AUTH:-}"
   # The key goes into a curl config line: a quote or line break must not add directives, and an
   # error must not print what was typed (a key with a line break is a paste mistake, but still a key).
@@ -171,9 +274,11 @@ http_call() {
   qf="$(printf '%q ' "$err" ${bodyf:+"$bodyf"} ${own:+"$hdr"})"
   # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f $qf; exit 130" INT
-  # shellcheck disable=SC2064
+  # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f $qf; exit 143" TERM
-  t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-120}"
+  # The budget of all tries: 120 s, or two full tries when one try alone may take longer than a minute.
+  t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-$(( maxt > 60 ? maxt * 2 : 120 ))}"
+  local turl="$url"; [ -z "${HTTP_SECRET_URL:-}" ] || turl="https://hidden${HTTP_SHOW:-/(hidden)}"
   local trace="${DEPLOYS_HTTP_TRACE:-}" wfmt='\n%{http_code}' ttot=0
   [ -z "$trace" ] || wfmt='\n%{http_code}|%{time_total}'
   # Another call to this host met the rate limit a moment ago: wait its rest first, when the budget has room for it.
@@ -185,24 +290,25 @@ http_call() {
     # What is left of the whole budget limits this try (never below 10 s): three tries of 60 s do not make 180 s.
     local mt="$maxt" left=$(( deadline - ($(date +%s) - t0) ))
     [ "$left" -ge "$mt" ] || { mt="$left"; [ "$mt" -ge 10 ] || mt=10; }
-    out="$({ printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
+    out="$({ [ -z "$q" ] || printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
       | curl "${args[@]}" --max-time "$mt" -w "$wfmt" ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$url" "$code" "$ttot" "$try"; fi
+    if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$turl" "$code" "$ttot" "$try"; fi
     # How long to wait before the next try, and whether the whole budget allows another one.
     wait=""
     # GitHub answers its rate limit with 403: nothing left, or a Retry-After, is a limit and not a bad key.
     limited=""
     if [ "$code" = 403 ] && grep -qiE '^(x-ratelimit-remaining:[[:space:]]*0[[:space:]]*$|retry-after:)' <(tr -d '\r' < "$hdr" 2>/dev/null); then limited=1; fi
     case "$code${limited:+l}" in
-      429|403l) wait="$(http_retry_after "$hdr")"
+      429|403l) wait="$(if [ -n "${HTTP_WAIT_FN:-}" ]; then "$HTTP_WAIT_FN" "$try" "$hdr"; else http_retry_after "$hdr"; fi)"
+           [ "$wait" != stop ] || { wait="$(http_retry_after "$hdr")"; limit_hit="$wait"; break; }
            if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then limit_hit="$wait"; break; fi
            # No wait after the last try: it would only delay the error.
            if [ "$try" -lt "$tries" ]; then wait="${wait:-$((try * 3 + RANDOM % 3))}"; http_backoff_note "$url" "$wait"; else wait=""; fi ;;
       5*|000)
         if [ "$try" -lt "$tries" ]; then
           case "$method" in
-            GET|PUT|PATCH|DELETE) wait="$(http_retry_after "$hdr")"; wait="${wait:-$((try * 2 + RANDOM % 2))}" ;;
+            GET|PUT|PATCH|DELETE) [ -n "${HTTP_GET_ONLY:-}" ] && [ "$method" != GET ] && [ "$rc" != 6 ] && [ "$rc" != 7 ] || wait="$(http_retry_after "$hdr")"; [ -n "${HTTP_GET_ONLY:-}" ] && [ "$method" != GET ] && [ "$rc" != 6 ] && [ "$rc" != 7 ] || wait="${wait:-$((try * 2 + RANDOM % 2))}" ;;
             # A POST is asked again only when nothing can have arrived: curl 6 (host not found) or 7 (no connection).
             *) case "$rc" in 6|7) wait=$((try * 2)) ;; esac ;;
           esac
@@ -229,19 +335,36 @@ http_call() {
       403) if [ -n "$limited" ]; then hint=" (rate limit: ${limit_hit:+the server asks to wait ${limit_hit} s; }try again later)"
            else hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})"; fi ;;
       401) hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})" ;;
-      404) hint="$(http_notfound_hint "$path")" ;;
+      404) hint="$(http_notfound_hint "${HTTP_SHOW:-$path}")" ;;
       429) if [ -n "$limit_hit" ]; then hint=" (rate limit: the server asks to wait ${limit_hit} s; try again later)"
            else hint=" (rate limit: try again in a minute)"; fi ;;
       5*) hint=" ($label had a problem: try again later)" ;;
     esac
+    local msg=""
+    [ -z "${HTTP_MSG_JQ:-}" ] || msg="$(printf '%s' "$out" | jq -r "$HTTP_MSG_JQ" 2>/dev/null)" || msg=""
+    [ -z "$msg" ] || out="$msg"
+    if [ -n "${HTTP_HINT_FN:-}" ]; then msg="$("$HTTP_HINT_FN" "$code" "$out" "$limited" "$try")"; [ -z "$msg" ] || hint="$msg"; fi
+    [ -z "${HTTP_SHOW:-}" ] || path="$HTTP_SHOW"
     # One line, 300 characters: an error page (HTML) must not fill the terminal. A secret the
     # platform echoes back (a token in an error message) is masked like a log is.
     if declare -F af_mask >/dev/null 2>&1; then out="$(printf '%s' "$out" | af_mask 2>/dev/null)" || out="(the answer is not shown: it could not be masked)"; fi
     out="$(printf '%s' "$out" | tr '\r\n\t' '   ' | cut -c1-300)"
-    die "$label $method $path -> HTTP $code$hint: $out"
+    die "$label $method $path -> HTTP $code$hint [$(http_error_code "$code" "$limited")]: $out"
   fi
   [ -z "$xt" ] || set -x  # secrets-ok: restores a trace the caller had on
   printf '%s' "$out"
+}
+
+# http_soft <label> <method> <url> [<body>]: http_call for a provider that answers a failure with "reason on stderr,
+# status 1" instead of ending the command: no "Error: " in front, the --debug trace lines kept.
+http_soft() {
+  local e rc=0 out
+  e="$(mktemp)" || return 1
+  # The answer is held: a die under --json writes its error object to stdout, which is not an answer.
+  out="$( http_call "$@" 2>"$e" )" || rc=$?
+  if [ "$rc" = 0 ]; then printf '%s' "$out"; [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2
+  else sed 's/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
+  rm -f "$e"; return "$rc"
 }
 
 # has_call <command…>: for a <p>_has that asks for one thing: its output on success; 1 when the answer was
@@ -253,4 +376,27 @@ has_call() {
   if [ "$rc" = 0 ]; then rm -f "$e"; return 0; fi
   if grep -qE 'HTTP 404' "$e"; then rm -f "$e"; return 1; fi
   cat "$e" >&2; rm -f "$e"; return 2
+}
+
+# http_paginate <label> <what> <jq: the rows of an answer> <jq: true while more pages follow> <command…>
+# Every page of a list whose pages are numbered, joined to one array. <command…> gets the page number (from 1) as its last
+# argument and prints the answer. There is no page limit; what ends the read instead of looping, with a reason and status 1,
+# is an answer whose rows are not a list and a page that starts with the same id as the one before (a host that ignores the
+# page number): a list with a hole must not pass for the whole one.
+http_paginate() {
+  local label="$1" what="$2" rows="$3" more="$4" page=1 pages="" out list first prev=""
+  shift 4
+  while :; do
+    out="$("$@" "$page")" || return 1
+    list="$(printf '%s' "$out" | jq -c "($rows) | if type == \"array\" then . else error(\"no list\") end" 2>/dev/null)" && [ -n "$list" ] \
+      || { echo "$label: page $page of the $what is not a list" >&2; return 1; }
+    first="$(printf '%s' "$list" | jq -r '.[0].id? // ""')"
+    [ -z "$prev" ] || [ "$first" != "$prev" ] || { echo "$label: the list of $what repeats page $((page - 1)); not all of them were read" >&2; return 1; }
+    prev="$first"
+    pages="$pages$list"$'\n'
+    [ "$(printf '%s' "$out" | jq -r "($more) // false | . != false" 2>/dev/null)" = true ] || break
+    page=$((page + 1))
+  done
+  # Joined once at the end, not page by page (that grows with every page).
+  printf '%s' "$pages" | jq -sc 'add // []'
 }

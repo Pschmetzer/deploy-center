@@ -15,7 +15,7 @@
 # else the keychain item deploy-center-azureswa. It goes to curl on stdin (lib/http.sh), never as an argument.
 # Subscription: AZURE_SUBSCRIPTION_ID, else "subscription" in <config>/azureswa.json.
 
-AZURESWA_KEYCHAIN="deploy-center-azureswa"
+AZURESWA_KEYCHAIN="deploy-center-azureswa${KC_SUFFIX:-}"
 AZURESWA_API="${AZURESWA_API:-https://management.azure.com}"
 AZURESWA_API_VERSION="2025-03-01"
 # The address the token goes to must be https (an override is for test servers behind https): any other

@@ -15,7 +15,7 @@
 #
 # Token: PLATFORMSH_CLI_TOKEN or UPSUN_CLI_TOKEN, else the keychain item deploy-center-platformsh.
 
-PLATFORMSH_KEYCHAIN="deploy-center-platformsh"
+PLATFORMSH_KEYCHAIN="deploy-center-platformsh${KC_SUFFIX:-}"
 PLATFORMSH_API="${PLATFORMSH_API:-https://api.upsun.com}"
 PLATFORMSH_AUTH="${PLATFORMSH_AUTH:-https://auth.upsun.com}"
 # The addresses the tokens go to must be https (an override is for test servers behind https): any other

@@ -22,6 +22,43 @@ func insightsAppTests(_ expect: (String, Any, Any) -> Void) {
     expect("group: names sorted, no duplicates", g[1].projects, ["a", "b"])
     expect("group: a single project is no group", ErrorPatterns.group([("a", "memory")]).count, 0)
 
+    // The week report file: due from Monday 9:00, caught up later, not twice.
+    do {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ day: Int, _ hour: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour))! }
+        expect("week report: Monday at 9", WeekReportFile.due(last: nil, now: at(1, 9), calendar: cal) ?? "-", "2026-06-01")
+        expect("week report: not before 9", WeekReportFile.due(last: nil, now: at(1, 8), calendar: cal) == nil, true)
+        expect("week report: switched on mid-week waits", WeekReportFile.due(last: nil, now: at(3, 12), calendar: cal) == nil, true)
+        expect("week report: a missed Monday is caught up", WeekReportFile.due(last: "2026-05-25", now: at(3, 12), calendar: cal) ?? "-", "2026-06-01")
+        expect("week report: once a week", WeekReportFile.due(last: "2026-06-01", now: at(3, 12), calendar: cal) == nil, true)
+        let costs = Costs(days: [], projects: [Costs.Project(name: "shop-web", build: 2, builds: 3)], offDay: nil, buildsComplete: true)
+        let named = WeekReportFile.markdown(costs: costs, budget: 0, entries: [], today: "2026-06-01", now: at(1, 9), calendar: cal, demo: false)
+        let hidden = WeekReportFile.markdown(costs: costs, budget: 0, entries: [], today: "2026-06-01", now: at(1, 9), calendar: cal, demo: true)
+        expect("week report: names the project", named.contains("shop-web"), true)
+        expect("week report: no names in demo", hidden.contains("shop-web"), false)
+        let may = cal.date(from: DateComponents(year: 2026, month: 5, day: 15))!.formatted(Date.FormatStyle.dateTime.month(.wide).year().locale(uiLocale))
+        expect("week report: the month of last week", named.contains(may), true)
+    }
+
+    // The included usage credit against the month's usage of all services.
+    do {
+        let days = (1...7).map { Costs.Day(day: "2026-06-0\($0)", total: 1, build: 0.1) }
+        let money: (Double) -> String = { String(format: "%.2f", $0) }
+        let over = CostInsights.creditLine(credit: 20, days: days, today: "2026-06-08", money: money)
+        expect("credit: usage over it (30 days at 1 a day)", over?.over ?? false, true)
+        expect("credit: says how far over", over?.text.contains("10.00") ?? false, true)
+        expect("credit: within it", CostInsights.creditLine(credit: 40, days: days, today: "2026-06-08", money: money)?.over ?? true, false)
+        expect("credit: none set", CostInsights.creditLine(credit: 0, days: days, today: "2026-06-08", money: money) == nil, true)
+        expect("credit: no whole day", CostInsights.creditLine(credit: 20, days: [], today: "2026-06-08", money: money) == nil, true)
+    }
+
+    // The saving card without amounts.
+    expect("share: percent left", SavingCard.remaining(before: 4, after: 1), 25)
+    expect("share: no cost before", SavingCard.remaining(before: 0, after: 1), 100)
+    let shared = SavingCard.text(before: 4, after: 1, percentOnly: true)
+    expect("share: percent sentence says the share saved", shared.contains("75 %"), true)
+    expect("share: percent sentence has no amount", shared.contains("$") || shared.contains("4.00") || shared.contains("4,00"), false)
+
     // The cause store.
     let d = UserDefaults(suiteName: testSuite("insights-test"))!
     let now = Date()

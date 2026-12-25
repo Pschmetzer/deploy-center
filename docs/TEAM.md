@@ -197,6 +197,13 @@ The deploy gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `c
 
 `deploys team invite` prints the three lines to send a new teammate (install the CLI, `deploys team add` for each shared repo, `deploys team doctor`). It installs nothing and names no one.
 
+**Pinning the file.** `deploys team pin owner/repo` reads that repo's `deploy-center.json` from one commit (the newest one
+on the default branch at that moment, or the hash you give) instead of from the head of the branch. A later push then changes
+no rule on this Mac until you run `team pin` again; `team pin owner/repo --remove` goes back to the branch. Stricter rules
+in newer commits do not count either while the pin is there. `team list` and `team refresh` show the pin. It is a setting of
+this Mac (`team-pins` in the config folder); the iPhone app reads the default branch. A pinned commit that cannot be read
+(a rewritten history) is an error, never "no file".
+
 ### Merge order
 
 Lowest first. A later layer wins:
@@ -242,6 +249,15 @@ Every value is shown as `{"value": …, "from": …}`. `from` is `owner/repo:dep
 The JSON also lists the files found (`sources`, with `stale` and `error`), the groups, the
 observers, who you are on GitHub (`me`) and whether this Mac is an observer (`readonly`).
 
+```bash
+deploys config --report
+```
+
+The report names the shared files that were read and when, and every setting where this Mac differs from
+the team, with the file it comes from (`overrides.json`, `window.json`, `ignored.json`, `vercel-repos.json`).
+A looser value this Mac sets for a rule it can only tighten does not count and is not listed. Settings →
+Team in the app shows the same.
+
 ### Protect the file: CODEOWNERS
 
 Whoever can change `deploy-center.json` can change the rules. Protect the default branch (the file is read from there,
@@ -266,7 +282,7 @@ shows what the change does for which project.
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | yes | yes |
 | `freeze`, `window`, `quietDays` | yes | yes |
-| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (with its `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (with its `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac. An older iPhone app does not know a rule that is newer than itself: update it before you add the rule, or set `iphone.allowDeploy: false` until then |
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
 | `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes; `cooldownMinutes`: not checked (above) |
@@ -346,6 +362,13 @@ Error: shop-web needs 1 approval(s) from someone other than you (a-login) before
 The same check runs wherever production deploys start: `deploys deploy`, `deploy-changed --yes`,
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
+
+It holds on every host, also Netlify, Cloudflare Pages, a deploy hook and the others. Some of them cannot be told
+which commit to build: there the head of the branch is what is checked, and a push that lands between the check
+and the build is built too.
+
+In `deploy-changed --yes` a project that lacks approvals is not a failed start: it is listed as skipped, the others
+start, and the run ends with 0 (2 with `--strict`).
 
 ### From approval to deploy, step by step
 
@@ -461,6 +484,9 @@ e-mail) with the pull request as the button. Whoever opens it approves there wit
 the next `deploys deploy shop-web` counts it (within `approvalsValidHours`, if set). Without a pull request the
 button opens the commit, and the message names the label route. When the approvals are there, nothing is posted.
 
+`deploys approval-wait` lists what was asked for and still waits after some hours (`--hours 4`), and with `--remind --yes` posts
+it to the chat once more. When it is live, `deploys thanks shop-web --yes` leaves a heart on the approved pull requests.
+
 A refused deploy asks by itself: it is written to the journal (as skipped, with the approvals it has and needs and
 the pull request), and `integrations/notify/watch.sh` posts it to the chat as event `approval`, once a day per commit.
 
@@ -570,6 +596,8 @@ met: it fails closed. This Mac's `overrides.json` can turn the `true`/`false` on
 | `maxDeploysPerDay: 4` | there were that many deploys of the project today (UTC), counted in this Mac's journal |
 | `minMinutesBetweenDeploys: 15` | the last deploy started less than that ago |
 | `noDeployAfterFailureMinutes: 15` | a deploy failed less than that ago (a rollback is never held back) |
+| `requireLabel: "client-approved"` | a pull request between the live commit and this one does not carry that label (the client's or the product owner's yes to its preview); a commit without a pull request has none; the live commit cannot be read (it can be on Vercel and Render) |
+| `requirePreviewWhenRed: true` | the risk of what waits is red (`deploys risk`: migrations) and the same commit has no finished preview yet |
 | `quietDays: ["2026-12-24"]` | today is one of these days: a short form of a freeze of the whole day |
 
 Vercel and Render write GitHub deployments for a connected repo (Production, Preview, and your own environments such
@@ -597,6 +625,10 @@ These keys change the approvals instead:
 
 Two are only for people: `escalation: ["team-web", "platform"]` (who to call, in order) and `sbomUrl` (where the
 software bill of materials is). `deploys changes <project>` shows the escalation chain with the history.
+
+`budget: {"monthlyUsd": 50}` (at the top only) is the team's monthly amount of Vercel build charges: `deploys budget` and the
+plan compare with it and `deploy-changed` warns over it. It stops nothing. A Mac with a budget of its own (`deploys budget set`)
+uses that one, which does stop `deploy-changed --yes`. With several files the lowest counts.
 
 Before you commit the file: `deploys team validate deploy-center.json`. An unknown key is a problem there; the app and
 `deploys` ignore it, so a newer file does not lock an older copy out, while `version` is the switch for a rule that must
@@ -703,7 +735,8 @@ An agency keeps several clients apart with what is already there, and the iPhone
   leaves it out). That is also the screen for a meeting with a client: nothing of another client shows. A client can
   ask for Face ID before its projects show (hold its row). The row warns when the same project name is under two
   clients. While names are hidden, the row is hidden too.
-- **Costs and reports.** `deploys cost-centers` splits Vercel's build charges by client (or, for Render, the deploys).
+- **Costs and reports.** `deploys cost-centers` splits Vercel's build charges by client (or, for Render, the deploys);
+  [`deploys clients`](SAVINGS.md#clients-of-an-agency) adds your markup, agreed deploys and a monthly report.
   The app's code can build a report of one client's deploys alone (`ios/App/Tenants.swift`), but no screen offers it yet.
 - **Freeze and approvals per client.** Each client's repo has its own `deploy-center.json`: its `freeze`, `window` and
   `approvals` hold for its projects only, and approvals are reviews by people with access to that client's repo. The
