@@ -341,6 +341,10 @@ rm -rf "$DEPLOYS_CONFIG/locks"
 routes "amplify list-apps . apps.json" "amplify get-app d1shop0001 get-app-shop.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify list-jobs d1shop0001 jobs-r36.json" "amplify start-job d1shop0001 start-job-sha.json"
 amp rollback Shop 8 >/dev/null 2>&1
 has "R36: a job id is a job, not a commit that starts with its digits" "$(grep start-job "$CALLS")" "--commit-id aaaa111"
+rm -rf "$DEPLOYS_CONFIG/locks"
+routes "${STD[@]}" "amplify get-job --job-id.1000000 get-job.json" "amplify start-job d1shop0001 start-job-sha.json"
+amp rollback Shop 1000000 >/dev/null 2>&1
+has "rollback: an old job number outside the list is still a job" "$(grep start-job "$CALLS")" "--commit-id cccc333"
 routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify list-jobs . jobs-done.json" "amplify start-job . start-job.json"
 out="$(amp rollback Shop 2>&1)"; rc=$?
 expect "rollback: only one good commit, nothing to go back to" "$rc/$(calls start-job)" "1/0"

@@ -491,6 +491,10 @@ amplify_rollback() {
   else # A job id first: job ids are decimal, and digits are hex too, so "5" would match a commit starting with 5.
     pick="$(echo "$jobs" | jq -c --arg t "$target" '([.[] | select(.jobId == $t)][0]
       // (if ($t | test("^[0-9a-fA-F]{7,40}$")) then [.[] | select((.commitId // "") | startswith($t))][0] else null end)) // empty')"; fi
+  # All digits and not among the jobs read: an older job id, before it is taken for a commit.
+  if [ -z "$pick" ] && [[ "$target" =~ ^[0-9]{1,12}$ ]]; then
+    pick="$(amp_aws amplify get-job --app-id "$AMP_APP" --branch-name "$AMP_BRANCH" --job-id "$target" 2>/dev/null | jq -c '.job.summary // empty')" || pick=""
+  fi
   if [ -z "$pick" ]; then
     [ -n "$target" ] && [[ "$target" =~ ^[0-9a-fA-F]{7,40}$ ]] && pick="{\"commitId\":\"$target\"}"
     [ -n "$pick" ] || die "Amplify: ${target:+no build $target of $p, and }no earlier good commit of $p to go back to"
