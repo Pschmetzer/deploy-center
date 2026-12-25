@@ -55,6 +55,10 @@ jq -n --slurpfile o <(cat "$DEPLOYS_CONFIG/deno.json" 2>/dev/null || echo '{}') 
 : > "$CALLS"; ( FIXTURES="$tmp/fx" deno_deploy_json alpha ) >/dev/null 2>&1
 expect "deploy: branches in deno.json names the production branch" "$(grep -c '^curl POST .*/deployments/dpl-alpha-9/redeploy' "$CALLS")" "1"
 if [ -f "$tmp/deno.json.keep" ]; then mv "$tmp/deno.json.keep" "$DEPLOYS_CONFIG/deno.json"; else rm -f "$DEPLOYS_CONFIG/deno.json"; fi
+rm -rf "$tmp/fx2"; cp -R tests/fixtures "$tmp/fx2"; f2="$tmp/fx2/deno/GET_v1_projects_alpha_deployments_limit_20_order_desc.json"
+jq -c 'map(if .id == "dpl-alpha-3" then .status = "failed" else . end)' <(head -n 1 "$f2") | { cat; echo 200; } > "$f2.new" && mv "$f2.new" "$f2"
+: > "$CALLS"; msg="$( (FIXTURES="$tmp/fx2" deno_deploy_json alpha) 2>&1 )" || true
+expect "deploy: a failed newest deployment is not put into production, and it is said" "$(grep -c '^curl POST .*/deployments/dpl-alpha-3/redeploy' "$CALLS"):$(case "$msg" in (*"did not succeed"*) echo said ;; (*) echo silent ;; esac)" "0:said"
 expect "deploy: a project without deployment sends no POST" "$(: > "$CALLS"; ( deno_deploy_json delta ) >/dev/null 2>&1; echo $?:"$(grep -c '^curl POST' "$CALLS")")" "1:0"
 for o in --sha --preview --no-cache; do
   : > "$CALLS"; msg="$( (deno_deploy_json alpha $o x) 2>&1 )"

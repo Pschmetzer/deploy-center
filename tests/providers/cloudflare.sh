@@ -139,6 +139,8 @@ expect "off: a PATCH that fails leaves no note behind (on would restore from it)
 routes "GET /pages/projects/site$ project-upload.json"
 out="$(cf off site 2>&1)"; rc=$?
 [ "$rc" = 1 ] && [[ "$out" == *"direct upload"* ]] && ok "off: direct upload explained" || fail "off: direct upload explained" "$rc $out"
+out="$(cloudflare_off_one site --all 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [[ "$out" == *"skipped"* ]] && ok "off --all: a direct upload is skipped, not a failure" || fail "off --all: a direct upload is skipped, not a failure" "$rc $out"
 
 # --- previews: the newest per branch ---
 routes "GET /pages/projects/site/deployments" "never"

@@ -22,6 +22,8 @@ expect "cookie-check: only the session cookie is weak" "$(jq -c '[.sites[0].cook
 
 # stale-previews: one day.
 has "stale-previews: 1 day" "$(strict 'stale_print "[]" 0 1')" "newer than 1 day."
+has "stale-previews: a pull request gh could not read is unknown, not old" \
+  "$(strict 'stale_from "[{\"platform\":\"Vercel\",\"name\":\"shop\",\"previews\":[{\"pr\":7,\"prState\":null,\"at\":0}]}]" 9999999 14 | jq -r ".[0].why"')" "unknown"
 
 # tips: a saved health path or a failed check counts as using verify.
 printf '{"vercel:web":"/health"}' > "$DEPLOYS_CONFIG/health-paths.json"
