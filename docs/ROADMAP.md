@@ -1538,7 +1538,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Guide `deploys streak` und `timeline` für Teams ("Wann zuletzt grün?"): `deploys-in-a-row-without-failure` und `deploy-timeline` existieren, aber ohne Querverweis auf … (Status: PR: beide Guides verweisen jetzt aufeinander, mit „Wann zuletzt grün?“, EN und DE) [dc-task:1610354688]
 - [rejected: `deploys scan` sucht Fehler und misst keine Pushes, und Messwerte je Agent gibt es nicht; die Zählmethode steht schon im Blog count-your-builds-before-you-cut] Blog "Was sechs Agenten pro Tag pushen" (Cursor, Copilot, Devin, Claude Code) mit Messmethode `deploys scan`; ergänzt `ai-coding-agents-build-bill`. (keine Zahlen erfinden) [dc-task:2907605674]
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] Wiederkehrende Rubrik "Zahl der Woche" (aus `deploys digest`, anonymisiert) für X/LinkedIn; `x-thread.md` und `linkedin.md` sind einmalige Texte. (Social-Texte) [dc-task:0264910605]
-- Kurzbefehle-Aktion (Apple Shortcuts) „Wartende PRs zählen“ und „Alles deployen“.
+- [x] Kurzbefehle-Aktion (Apple Shortcuts) „Wartende PRs zählen“ und „Alles deployen“. (gab es schon: WaitingIntent gibt die Zahl der wartenden Projekte zurück, DeployAllChangedIntent fragt vor dem Deploy, in app/AppIntents.swift) [dc-task:1554460635]
 - lib/diskworktrees.sh — Worktree wird per stash geleert und der Stash verworfen, bevor die Prüfung der ignorierten Dateien, das Kopieren oder das Entfernen scheitern …
 - lib/disk.sh — Bei Scratch-Ordnern wird nur das oberste .git geprüft; verschachtelte Klone, Stashes und .env darin werden mit gelöscht
 - lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks
