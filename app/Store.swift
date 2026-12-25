@@ -359,8 +359,7 @@ final class Store: ObservableObject {
         // Every refresh and ⌘R ends here: the same pages at most every two minutes.
         let asked = feeds.map { $0.1 }.joined(separator: " ")
         if let c = providerChecked, c.feeds == asked, now.timeIntervalSince(c.at) < 120 { return }
-        providerChecked = (asked, now)
-        let fetch = statusFetch
+        providerChecked = (asked, now); let fetch = statusFetch
         // (index, the issue text, or nil when fine; `failed`: the page itself could not be read)
         let found = await withTaskGroup(of: (Int, String?, Bool).self) { group -> [(Int, String?, Bool)] in
             for (k, feed) in feeds.enumerated() {
