@@ -87,10 +87,7 @@ page_wanted() {  # page_wanted <command words...>: reads only, and only the ones
 page_run() {  # page_run <command words...>: the status of the command, not of the pager
   local color=() rc=0
   [ -z "${RED:-}" ] || color=(--color=always)
-  set +e
-  DEPLOYS_PAGED=1 "$SELF" "$@" ${color[@]+"${color[@]}"} | LESS="${LESS-FRX}" sh -c "${PAGER-less -FRX}"
-  rc="${PIPESTATUS[0]}"
-  set -e
+  DEPLOYS_PAGED=1 "$SELF" "$@" ${color[@]+"${color[@]}"} | LESS="${LESS-FRX}" sh -c "${PAGER-less -FRX}" && rc="${PIPESTATUS[0]}" || rc="${PIPESTATUS[0]}"
   [ "$rc" != 141 ] || rc=0   # the pager was left before the end
   return "$rc"
 }
