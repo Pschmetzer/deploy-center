@@ -76,7 +76,7 @@ prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(i
 prs_query() {
   cat <<'GRAPHQL'
 query($q:String!,$after:String,$first:Int=100){viewer{login} search(type:ISSUE,query:$q,first:$first,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
- number title url isDraft files(first:100){totalCount nodes{path additions deletions changeType}} mergeable mergeStateStatus reviewDecision baseRefName baseRef{associatedPullRequests(first:1,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state mergedAt}}} headRefName headRefOid isCrossRepository createdAt updatedAt
+ number title url isDraft labels(first:20){nodes{name}} files(first:100){totalCount nodes{path additions deletions changeType}} mergeable mergeStateStatus reviewDecision baseRefName baseRef{associatedPullRequests(first:1,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state mergedAt}}} headRefName headRefOid isCrossRepository createdAt updatedAt
  repository{nameWithOwner defaultBranchRef{name} mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
 GRAPHQL
@@ -141,6 +141,7 @@ prs_fetch() {
 # jq: the rows. In: {data, conf}. A repo outside allow (when allow is set) or in deny is left out.
 prs_rows_jq() {
   cat <<'JQ'
+def ship_on: [.labels.nodes[]?.name // empty | (capture("^ship: ?(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})$"; "i")?) | .d] | max // "";
 .conf as $c
 | [.data.search.nodes[]? | select(.number != null)
    | .repository.nameWithOwner as $repo
@@ -180,7 +181,7 @@ prs_rows_jq() {
       then $risk0 + {partial: true, level: (if $risk0.level == "green" then "yellow" else $risk0.level end),
                      reasons: ($risk0.reasons + ["only the first \(.files.nodes | length) of \(.files.totalCount) files were looked at"])}
       else $risk0 end) as $risk
-   | {risk: $risk, repo: $repo, pr: .number, title, url, draft: .isDraft, mergeable, mergeState: .mergeStateStatus,
+   | {risk: $risk, repo: $repo, pr: .number, title, url, draft: .isDraft, shipOn: (ship_on | if . == "" then null else . end), mergeable, mergeState: .mergeStateStatus,
       review: .reviewDecision, ci: $ci, base: .baseRefName, head: .headRefName, headOid: .headRefOid, stack: $stack, defaultBranch: $main,
       cross: .isCrossRepository, createdAt, updatedAt, state: $s[0], why: $s[1],
       key: "\($repo)#\(.number):\(.headRefOid)",
