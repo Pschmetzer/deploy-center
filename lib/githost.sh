@@ -373,6 +373,7 @@ gitlab_details() {
      files:($c.diffs // [] | length), additions:($c.diffs // [] | map(.additions) | add // 0),
      deletions:($c.diffs // [] | map(.deletions) | add // 0),
      risky:({files:($c.diffs // [])} | risky_files),
+     onlyDocs:({files:($c.diffs // [])} | only_docs),
      onlyBots:(($c.commits // []) | length > 0 and all(glbot)),
      compareUrl:(if $c.commits then ($c.web_url // $url) else null end),
      checks:$checks[0], open:$open[0], compareError:(if $cmperr == "" then null else $cmperr end)}'
