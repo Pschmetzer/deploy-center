@@ -38,12 +38,12 @@ No key is ever printed.
   deploys preview\-links [\-\-pr <n>|\-\-branch <b>] [\-\-all] [\-\-markdown] [\-\-json]   the preview address of every project in one list (reads only)
   deploys stale\-previews [\-\-days 14] [\-\-json]   previews whose pull request is merged or closed, or untouched for days (reads only)
   deploys review\-queue [\-\-all] [\-\-no\-drafts] [\-\-markdown] [\-\-json]   open pull requests with a ready preview, newest first, with their addresses
-  deploys deploy <p>|<group> [\-\-preview | \-\-env <name>] [\-\-sha <c> | \-\-ref <branch>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"] [\-\-on\-success|\-\-on\-failure '<cmd>']
+  deploys deploy <p>|<group> [\-\-preview | \-\-env <name>] [\-\-sha <c> | \-\-ref <branch>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"] [\-\-on\-success|\-\-on\-failure '<cmd>'] [\-\-yes]
                                             deploy one project, or a group in its order (docs/TEAM.md);
                                             \-\-dry\-run says what would start and starts nothing
-  deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing)
+  deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing; else it asks, \-\-yes in a script)
   deploys pin <p> <sha>|\-\-live ["note"] | <p> \-\-remove | restore <p> [\-\-yes] | [list]   a known\-good commit per project; rollback \-\-dry\-run names it; restore goes back to it (only with \-\-yes)
-  deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
+  deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on (asks; \-\-yes in a script)
   deploys journal verify [\-\-expect <hash>] [\-\-json]   check the chain of the journal (each line holds the hash of the one before)
   deploys journal head [\-\-json]             the hash of the newest line, to keep elsewhere and check with verify \-\-expect
   deploys journal export [\-\-since D] [\-\-project <p>]   the journal as CSV
@@ -94,7 +94,7 @@ No key is ever printed.
   deploys verify <p> [\-\-path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
     [\-\-rollback\-after 10] [\-\-no\-rollback] [\-\-watch\-timeout 30m]   count down, then roll back (Ctrl\-C stops it)
     [\-\-expect 200|2xx] [\-\-follow]          only that status is healthy; redirects: up to 5 (the default)
-    [\-\-tries 3] [\-\-every 5] [\-\-need 1] [\-\-max\-time 20] [\-\-warmup 30s] [\-\-retry\-connrefused] [\-\-match <text>] [\-\-not\-contains <text>] [\-\-header 'Name: part'] [\-\-cert\-days n] [\-\-url <address>]
+    [\-\-tries 3] [\-\-every 5] [\-\-need 1] [\-\-max\-time 20] [\-\-warmup 30s] [\-\-retry\-connrefused] [\-\-match <text>] [\-\-not\-contains <text>] [\-\-header 'Name: part'] [\-\-cert\-days n] [\-\-url <address>] [\-\-blank\-check] [\-\-console] [\-\-accept\-page] [\-\-script <file>]
   deploys secrets <project>|\-\-stdin [\-\-json]  added lines that look like a key or token (exit 1: a gate for scripts)
   deploys risk <project> [\-\-json]           green/yellow/red for what waits: migrations, lockfiles, config, size
   deploys ci <owner/repo>|<project> [<ref>] [\-\-wait 30m] [\-\-exit\-code]  the CI verdict of a commit: green, pending, red, none
@@ -161,7 +161,7 @@ No key is ever printed.
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
   deploys export [\-\-format csv|json|ndjson|sql|atom|sarif] [\-\-what journal|costs|all] [\-\-days 30|\-\-since D [\-\-until D]] [\-\-project <p>] [\-\-platform <p>] [\-\-result <r>] [\-\-out <file>]   journal and costs, fixed columns, secrets masked; \-\-format sarif \-\-check <id>: a check's findings for code scanning
-  deploys doctor \-\-fix [\-\-json]             what to do about each problem (shown only, nothing is run)
+  deploys doctor \-\-fix [\-\-json] [\-\-yes]     what to do about each problem; \-\-yes runs the harmless ones (chmod go\-w, hooks install)
   \-\-force "why"                             deploy inside a closed window; the reason goes to the journal
 
   deploys providers [\-\-json]                the platforms (providers/*.sh): on or off, set up or not
@@ -181,11 +181,15 @@ No key is ever printed.
   deploys vercel team [<id>] [\-\-no\-check]   show or set the Vercel team; team \-\-list prints your teams as JSON
   deploys vercel set\-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
   deploys render list                       services and their auto\-deploy setting
+  deploys render workspaces [\-\-json]        the services grouped by the workspace that owns them
+  deploys render blueprints [\-\-json]        Blueprints and whether a push still syncs them (auto\-sync)
+  deploys render blueprint\-off <name> [\-\-dry\-run]   auto\-sync off for one Blueprint (on again: the dashboard)
   deploys render autodeploy\-off <s>|\-\-all
   deploys render autodeploy\-on <s>|\-\-all    auto\-deploy "On Commit" again
   deploys render deploy <service>           deploy the newest commit
   deploys render rollback <service>         back to the deploy that was live before
   deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
+  deploys render env\-groups [\-\-json]        environment groups and their services
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
   deploys github host [<host>|\-\-clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
@@ -198,7 +202,7 @@ No key is ever printed.
 
   deploys config [\-\-json] [\-\-refresh | \-\-diff]   the effective config and where each value came from; \-\-diff: only what this Mac changes
   deploys config \-\-report [\-\-json]          which shared files were read and when, and where this Mac differs from the team
-  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow\-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
+  deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|\-\-remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow\-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks test <name> [\-\-project P \-\-sha S \-\-target T \-\-yes]  one hooks.d script with a sample environment (shows it; \-\-yes runs it)
   deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
@@ -254,6 +258,7 @@ No key is ever printed.
   deploys self\-update \-\-check|\-\-install [\-\-json]  is a newer release out? (\-\-check exits 10); \-\-install updates a copy made by install.sh, SHA\-256 checked
   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
                                             fish: deploys completion fish | source; completion install|uninstall [\-\-yes]: into or out of ~/.zshrc)
+  deploys \-\-retries <n> \-\-http\-timeout <s> <command>   calls to a platform: how often asked again (2) and seconds per try (60)
   deploys <command> \-\-help                  the help lines of one command
   deploys exit\-codes [<code>] [\-\-json]   what the exit codes mean (the table of docs/CLI.md); with a number: that code only
   deploys <command> \-\-jq <filter> | \-\-fields <a,b> [\-\-output\-file <path>]   the JSON answer filtered, cut to fields or into a file; also \-\-plain: tables without header and padding
@@ -297,7 +302,10 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .nf
   amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on regions
   argocd       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on set\-url
+  azureswa     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
+  clevercloud  list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   cloudflare   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on account previews selftest
+  cloudrun     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url unpin
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   digitalocean list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
@@ -309,8 +317,10 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   koyeb        list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on lock previews unlock
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
+  platformsh   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
-  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron suspend
+  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on blueprint\-off blueprints env\-groups forget\-key previews restart resume run\-cron suspend workspaces
+  scalingo     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
   workers      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
 .fi
@@ -690,11 +700,20 @@ minutes a linked worktree must be unused before deploys repos sync removes it (d
 .B DEPLOYS_REPOS_NO_GH, DEPLOYS_REPOS_NO_LSOF
 1: deploys repos asks no gh for merged pull requests / no lsof for processes inside a worktree
 .TP
+.B DEPLOYS_COMPLETION_REFRESH
+hours after which Tab completion reads the project names again in the background (default 24; 0 never)
+.TP
+.B DEPLOYS_HOOK_ENV
+minimal: a hooks.d script gets only the basics of your environment (see "Hooks" below)
+.TP
+.B DEPLOYS_HOOK_KEEP
+names of variables a hooks.d script gets anyway, space or comma separated
+.TP
 .B DEPLOYS_HTTP_TIMEOUT
-seconds one try of a platform call may take (default 60)
+seconds one try of a platform call may take (default 60); \-\-http\-timeout sets it
 .TP
 .B DEPLOYS_RETRIES
-how often a platform call is asked again after a rate limit, a 5xx or no answer (0 to 5, default 2); a start that may have arrived is never sent again
+how often a platform call is asked again after a rate limit, a 5xx or no answer (0 to 5, default 2); a start that may have arrived is never sent again; \-\-retries sets it
 .TP
 .B HTTP_DEADLINE
 seconds one platform call may take in all, tries and waits included (default 120)

@@ -28,6 +28,16 @@ Das stellt Auto-Deploy des Service auf Off. Kommen deine Services aus einem Blue
 `autoDeployTrigger: off` an jeden Service in `render.yaml`, sonst kann der nächste Sync es wieder einschalten. Cron-Jobs
 bleiben außen vor: Einen manuellen Deploy eines Cron-Jobs lehnt Render ab.
 
+Du kannst auch den Auto-Sync des Blueprints selbst ausschalten:
+
+```bash
+deploys render blueprints                  # Name, Auto-Sync, Branch, ID
+deploys render blueprint-off <Name>        # --dry-run sagt nur, was passieren würde
+```
+
+Ein Push wendet `render.yaml` dann nicht mehr an: andere Änderungen in der Datei warten, bis du im Dashboard
+synchronisierst. Wieder einschalten kannst du Auto-Sync im Dashboard. Noch nicht an einem echten Render-Konto geprüft.
+
 ## Deployen
 
 ```bash
@@ -41,6 +51,7 @@ Render hat hier keine Vorschau-Deploys, deshalb gibt es kein `--preview`.
 
 | Befehl | Was er tut |
 | --- | --- |
+| `deploys render previews <dienst>` | die Pull-Request-Vorschauen eines Dienstes (JSON, liest nur); `preview-links`, `review-queue` und `stale-previews` zeigen sie mit an |
 | `deploys render list` | die Services, ob ein Push sie deployt (`off`, wenn nicht), und das neueste Deploy |
 | `deploys render status <service-id> <deploy-id>` | ein Deploy, über die IDs `srv-…` und `dep-…`; `deploys watch <service>` verfolgt das neueste |
 | `deploys logs <service> [zeilen] [--runtime]` | das Ende des neuesten Build-Logs oder das Log des laufenden Service |

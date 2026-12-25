@@ -213,9 +213,7 @@ struct DetailStatusSection: View {
             if let e = p.fetchError {
                 Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.errorText).textSelection(.enabled)
                 // The same help as under a failed build's log (B490).
-                if let h = FailureHint.hint(for: e), let u = FailureHint.url(for: h, german: appIsGerman) {
-                    Link(L("Open the troubleshooting guide", "Fehlerhilfe öffnen"), destination: u).font(.footnote)
-                }
+                ErrorHelpLink(message: e)
                 if p.githubKeyRejected == true {
                     Button(L("Set the GitHub token …", "GitHub-Token einrichten …")) { store.openPage = AppPage.keys }.font(.footnote)
                 }

@@ -38,7 +38,7 @@ gh() { echo "$*" >> "$tmp/gh"; }
 expect "preview-label: only your own repo's branches" "$( json=1; x_preview_label_main | jq -c 'map([.project, .pr])')" '[["vercel:shop",4]]'
 expect "preview-label: nothing starts without --yes" "$(cat "$tmp/started" 2>/dev/null)" ""
 has "preview-label: with --yes" "$( ( x_preview_label_main --yes --comment ) )" "a preview of aaaaaaa started: https://shop-x.example.app"
-expect "preview-label: a preview of that commit, never production" "$(cat "$tmp/started")" "--json deploy vercel:shop --preview --sha aaaaaaa1"
+expect "preview-label: a preview of that commit, never production" "$(cat "$tmp/started")" "--json deploy vercel:shop --preview --sha aaaaaaa1 --yes"
 has "preview-label: the address in the pull request" "$(cat "$tmp/gh")" "repos/acme/shop/issues/4/comments"
 ( x_preview_label_main --yes ) >/dev/null; expect "preview-label: the same commit once" "$(wc -l < "$tmp/started" | tr -d ' ')" 1
 : > "$CONFIG_DIR/readonly"; ( x_preview_label_main --yes ) >/dev/null 2>&1; expect "preview-label: refused in observer mode" "$([ "$?" != 0 ] && echo refused)" refused
@@ -50,4 +50,8 @@ expect "own-hook: only that service's hook builds are left out" "$(own_hooks_out
 ( x_own_hook_main nope ) >/dev/null 2>&1; expect "own-hook: an unknown service" "$?" 1
 ( x_own_hook_main api --off ) >/dev/null; expect "own-hook: --off" "$(own_hooks_out <<<"$trig" | jq length)" 4
 echo '[' > "$CONFIG_DIR/own-hooks.json"; expect "own-hook: a damaged file hides nothing" "$(own_hooks_out <<<"$trig" | jq length)" 4
+gh() { case "$2" in repos/acme/shop) echo main ;; *compare/main...abc*) echo "$behind" ;; esac; }
+behind=12; expect "deploy --ref: a stale branch is said" "$(ref_behind_note acme/shop abc feature-x)" "Note: feature-x is 12 commit(s) behind main; they are not in what goes live."
+behind=0; expect "deploy --ref: up to date says nothing" "$(ref_behind_note acme/shop abc feature-x)" ""
+gh() { return 1; }; ref_behind_note acme/shop abc feature-x; expect "deploy --ref: no answer never stops it" "$?" 0
 [ "$fails" = 0 ]

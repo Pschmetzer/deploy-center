@@ -25,7 +25,7 @@ _sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
-declare -F curl_cfg_quote >/dev/null || { _he_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_he_h" ] || . "$_he_h"; unset _he_h; }
+declare -F http_soft >/dev/null || { _he_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_he_h" ] || . "$_he_h"; unset _he_h; }
 
 heroku_key() {
   local k=""
@@ -46,61 +46,30 @@ heroku_ratelimit() {
     END { if (r == "") print "null"; else printf "{\"remaining\":%s,\"resetAt\":null}\n", r }'
 }
 
-# heroku_call METHOD PATH [BODY] [RANGE]: the answer on stdout; on failure a reason on stderr, rc 1.
-# Own curl code (the API needs its own Accept header and a Range for lists). The key goes to curl on
-# stdin; a body goes through a file of our own (0600). Reads are repeated after a 429, a 5xx or no
-# answer; a write only after a 429 (which means it was not taken).
+# heroku_call METHOD PATH [BODY] [RANGE]: the answer on stdout; on failure a reason on stderr, rc 1. The request is
+# http_call's (lib/http.sh, PRV-130), with Heroku's Accept header and a Range for lists.
 heroku_call() {
-  local method="$1" path="$2" body="${3:-}" range="${4:-}" key qkey out code try err bodyf="" msg hint="" fix="pbpaste | deploys heroku set-key"
+  local method="$1" path="$2" body="${3:-}" range="${4:-}" key
   key="$(heroku_key)" || return 1
-  # The key goes into a curl config line: a quote or line break in it (a paste mistake in the environment)
-  # must not add directives, so it is escaped, and a control character is refused without a call.
-  qkey="$(curl_cfg_quote "$key")" || { echo "Heroku: the key has a line break or control character in it (a paste mistake?): set it again without" >&2; return 1; }
+  # shellcheck disable=SC2034  # read by http_call
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_ACCEPT="application/vnd.heroku+json; version=3" \
+    HTTP_HEADERS="${HEROKU_HEADERS:-}" HTTP_FIX="deploys heroku set-key" HTTP_HINT_FN=heroku_hint HTTP_MSG_JQ='.message // empty' HTTP_SHOW="${path%%\?*}"
+  local HTTP_ARGS=()
+  [ -z "$range" ] || HTTP_ARGS=(-H "Range: $range")
+  http_soft Heroku "$method" "$HEROKU_API$path" "$body"
+}
+heroku_hint() {  # heroku_hint <code>
+  local fix="pbpaste | deploys heroku set-key"
   [ -z "${HEROKU_API_KEY:-}" ] || fix="check HEROKU_API_KEY in the environment"
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/vnd.heroku+json; version=3" -K -)
-  [ -z "$range" ] || args+=(-H "Range: $range")
-  if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
-  # The headers are needed for Retry-After: a file of our own when the caller gave none.
-  local hdr="${HEROKU_HEADERS:-}" ownhdr="" wait=""
-  [ -n "$hdr" ] || { hdr="$(mktemp)"; ownhdr="$hdr"; }
-  args+=(-D "$hdr")
-  err="$(mktemp)"
-  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
-  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
-  # (single quotes: the handler runs inside this function, where the locals are still set)
-  trap 'rm -f "$err" "$bodyf" "$ownhdr"; exit 130' INT
-  trap 'rm -f "$err" "$bodyf" "$ownhdr"; exit 143' TERM
-  for try in 1 2 3; do
-    out="$(printf 'header = "Authorization: Bearer %s"\n' "$qkey" | curl "${args[@]}" -w '\n%{http_code}' "$HEROKU_API$path" 2>"$err")" || out=$'\n000'
-    code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    case "$code" in
-      429) wait="$(http_retry_after "$hdr" 2>/dev/null)"
-           # Over a minute asked for: not worth waiting here, the 429 is reported as it is.
-           if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then break; fi
-           [ "$try" -lt 3 ] && { sleep "${wait:-$((try * 3))}"; continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
-    esac
-    break
-  done
-  [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  rm -f "$err" ${bodyf:+"$bodyf"} ${ownhdr:+"$ownhdr"}
-  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
-  if [[ "$code" != 2* ]]; then
-    msg="$(printf '%s' "$out" | jq -r '.message // empty' 2>/dev/null)" || msg=""
-    [ -n "$msg" ] || msg="$(printf '%s' "$out" | tr '\n\r\t' '   ' | cut -c1-200)"
-    case "$code" in
-      000) hint=" (no answer from Heroku: network or timeout)" ;;
-      401) hint=" (the Heroku key is wrong or expired: $fix)" ;;
-      403) hint=" (the key may not do this)" ;;
-      404) hint=" (not found: renamed or deleted?)" ;;
-      422) hint=" (Heroku refused it)" ;;
-      429) hint=" (rate limit: try again in a while)" ;;
-      5*) hint=" (Heroku had a problem: try again later)" ;;
-    esac
-    echo "Heroku $method ${path%%\?*} -> HTTP $code$hint${msg:+: $msg}" >&2
-    return 1
-  fi
-  printf '%s' "$out"
+  case "$1" in
+    000) echo " (no answer from Heroku: network or timeout)" ;;
+    401) echo " (the Heroku key is wrong or expired: $fix)" ;;
+    403) echo " (the key may not do this)" ;;
+    404) echo " (not found: renamed or deleted?)" ;;
+    422) echo " (Heroku refused it)" ;;
+    429) echo " (rate limit: try again in a while)" ;;
+    5*) echo " (Heroku had a problem: try again later)" ;;
+  esac
 }
 
 # Heroku app names: lowercase letters, digits and dashes.

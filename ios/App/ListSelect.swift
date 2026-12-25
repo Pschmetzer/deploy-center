@@ -49,7 +49,7 @@ struct SelectProjectsView: View {
                                     ForEach(rows, id: \.key) { p in
                                         HStack {
                                             Row(p: p, running: store.running[p.key], sameAs: same[p.key], density: .compact,
-                                                showHost: Set(store.projects.map(\.provider)).count > 1, opens: false)
+                                                showHost: store.mixedHosts, opens: false)
                                             Spacer(minLength: 0)
                                             if pins.contains(p.key) {
                                                 Image(systemName: "pin.fill").foregroundStyle(.secondary).accessibilityLabel(L("Pinned", "Angeheftet"))

@@ -256,6 +256,8 @@ private struct PendingCommitRow: View {
         }
         .contextMenu { CommitMenu(title: PrivacyMode.shownTitle(commit.title), sha: commit.sha, url: url) }
         .accessibilityElement(children: .combine)
+        // VoiceOver opens the title as a tap does.
+        .accessibilityAction { open.toggle() }
         .modifier(CommitActions(title: PrivacyMode.shownTitle(commit.title), sha: commit.sha, url: url))
     }
 

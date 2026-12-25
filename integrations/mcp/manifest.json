@@ -1,0 +1,18 @@
+{
+  "manifest_version": "0.3",
+  "name": "deploy-center",
+  "display_name": "Deploy Center",
+  "version": "0.0.0",
+  "description": "What is waiting to go live, building or failed on your hosting platforms, read with the deploys CLI. Read-only.",
+  "long_description": "Asks the `deploys` CLI on this computer (Deploy Center for Mac or the CLI alone). It only reads: tools that deploy exist only when you turn them on yourself, see integrations/mcp/README.md.",
+  "author": { "name": "Deploy Center", "url": "https://deploycenter.app/" },
+  "homepage": "https://deploycenter.app/",
+  "repository": { "type": "git", "url": "https://github.com/Pschmetzer/deploy-center" },
+  "license": "MIT",
+  "server": {
+    "type": "node",
+    "entry_point": "server.mjs",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/server.mjs"] }
+  },
+  "compatibility": { "platforms": ["darwin", "linux"], "runtimes": { "node": ">=22" } }
+}

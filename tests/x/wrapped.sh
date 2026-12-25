@@ -47,5 +47,16 @@ cat > "$DEPLOYS_JOURNAL" <<'J'
 J
 expect "a terminal alone: started counts, upkeep does not" "$(cli wrapped --json | jq -c '[.live, .started, .projects, .longestRun]')" '[0,2,2,2]'
 has "text says started, not live" "$(cli wrapped)" "2 deploys started across 2 projects"
+cat > "$DEPLOYS_JOURNAL" <<'J'
+{"at":"2025-01-05T08:00:00Z","platform":"vercel","name":"shop","result":"live","seconds":3600}
+{"at":"2025-12-30T08:00:00Z","platform":"vercel","name":"shop","result":"failed"}
+{"at":"2026-01-05T08:00:00Z","platform":"vercel","name":"shop","result":"live","seconds":3600}
+{"at":"2026-01-06T08:00:00Z","platform":"vercel","name":"api","result":"live"}
+J
+t1="$(jq -n '"2026-06-01T00:00:00Z" | fromdateiso8601')"; t2="$(jq -n '"2027-06-01T00:00:00Z" | fromdateiso8601')"
+expect "--compare: a running year against the same days" "$(DEPLOYS_NOW="$t1" cli wrapped --year 2026 --compare --json | jq -c '[.before.year, .before.live, .before.failed]')" '[2025,1,0]'
+expect "--compare: a finished year against a whole one" "$(DEPLOYS_NOW="$t2" cli wrapped --year 2026 --compare --json | jq -c '[.before.live, .before.failed]')" '[1,1]'
+has "--compare: the change in percent" "$(DEPLOYS_NOW="$t1" cli wrapped --year 2026 --compare)" "deploys: 2 (1, +100 %)"
+has "--compare: nothing before" "$(DEPLOYS_NOW="$t1" cli wrapped --year 2025 --compare)" "nothing from 2024"
 rm -f "$DEPLOYS_JOURNAL"; has "more lists it" "$(cli more)" "wrapped"
 exit "$fails"

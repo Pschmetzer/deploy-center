@@ -247,4 +247,17 @@ expect "merges: --days is checked" "$(mcli merges --days 0 2>&1 | head -c 40)" "
 rm -f "$DEPLOYS_CONFIG/vercel-repos.json"
 expect "merges: no owner known says how to name one" "$(mcli merges 2>&1 | grep -c -- '--owner <o>')" "1"
 
+# --- events beside the deploys (event_add): one stream in `deploys timeline` only ---
+ev="$tmp/ev"; mkdir -p "$ev"
+printf '{"at":"%s","platform":"Vercel","name":"web","result":"live","detail":"ok"}' "$(iso $(($(date +%s) - 60)))" > "$ev/journal.jsonl"   # no newline at the end
+( export DEPLOYS_JOURNAL="$ev/journal.jsonl"; event_add vercel web guard "Auto-deploy switched off"; event_add cli config settings "Imported 2 settings files"
+  DEPLOYS_NO_JOURNAL=1 event_add vercel web allow "not written" )
+ecli() { env -u DEPLOYS_LIB DEPLOYS_JOURNAL="$ev/journal.jsonl" bash ./deploys "$@"; }
+expect "events: the timeline shows them with the deploys" "$(ecli timeline --json | jq -c '[.entries[] | .kind] | sort')" '["deploy","guard","settings"]'
+expect "events: --result keeps one kind" "$(ecli timeline --result guard --json | jq -c '[.total, .entries[0].platform, .entries[0].name]')" '[1,"Vercel","web"]'
+expect "events: the journal stays as it was" "$(wc -l < "$ev/journal.jsonl" | tr -d ' ')" "0"
+expect "events: they are no deploys for recovery" "$(ecli recovery --json | jq -c .outages)" "0"
+printf 'not json\n' >> "$ev/events.jsonl"
+expect "events: a damaged line is left out" "$(ecli timeline --json | jq .total)" "3"
+
 echo; [ "$fails" = 0 ] && echo "All insights tests passed." || { echo "$fails failed."; exit 1; }

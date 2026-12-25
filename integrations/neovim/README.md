@@ -30,7 +30,7 @@ in `/Applications` or `~/Applications`, then on `PATH` (also `/opt/homebrew/bin`
 | `:DeploysWhy {project}` | `deploys why`: what holds it back (snooze, lock, window, a failure, a hold rule) and the command that clears it. |
 | `:DeploysLog {project}` | `deploys logs`: the newest build log. |
 | `:DeploysLive [commit or #PR]` | `deploys is-live`: on which projects it is live, since when. Without an argument: `HEAD` of the current directory's repo. |
-| `:DeploysDeploy {project}` | Asks "Deploy … to production now?", then runs `deploys <host> deploy <project>`. Cancel starts nothing. |
+| `:DeploysDeploy {project}` | Asks "Deploy … to production now?", then runs `deploys <host> deploy <project> --yes`. Cancel starts nothing. |
 
 `:help deploy-center` has the same in Neovim. Project names complete with Tab once the list was read. A name that exists on two hosts is written `platform:name`.
 

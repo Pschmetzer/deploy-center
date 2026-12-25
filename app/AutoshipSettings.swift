@@ -339,7 +339,7 @@ struct AutoshipSettings: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(shown(r.project)).font(.caption.weight(.semibold))
                             Text(r.deploy ? L("would deploy: ", "würde deployen: ") + Demo.scrub(r.reason, items: allItems) : Demo.scrub(r.reason, items: allItems))
-                                .font(.caption).foregroundStyle(r.deploy ? Color.good : (r.code == "error" ? Color.warningText : Color.secondary))
+                                .font(.caption).foregroundStyle(r.deploy ? Color.successText : (r.code == "error" ? Color.warningText : Color.secondary))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityElement(children: .combine)

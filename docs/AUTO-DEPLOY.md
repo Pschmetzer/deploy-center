@@ -16,6 +16,25 @@ Auto-deploy off stays off after a deploy. Four switches can deploy again by them
 
 Render: if your services come from a Blueprint with auto-sync, add `autoDeployTrigger: off` to each service in `render.yaml`. Otherwise the next sync can set it back.
 
+## Vercel: keep previews, switch off only production
+
+A second way, without disconnecting Git: `deploys export-iac --keep-previews` prints the lines for `vercel.json` that
+switch off deploys of the production branch only:
+
+```json
+{
+  "git": { "deploymentEnabled": { "main": false } }
+}
+```
+
+1. Commit them to the production branch.
+2. Run `deploys autodeploy allow vercel my-project forever`. It connects Git again if it was disconnected, and the
+   guard leaves the project alone.
+
+Other branches and pull requests then still build previews (and cost build minutes). Deploy Center cannot see the file,
+so the project still shows **deploys on every push**. If the file is removed or changed, production builds on push
+again, and the guard does not step in. Not tried against a real Vercel account yet.
+
 ## Back to auto-deploy
 
 For good, per project or for all:

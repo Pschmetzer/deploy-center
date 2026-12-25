@@ -31,12 +31,15 @@ cperm_files() {
   } | awk -F'\t' '!seen[$1]++'
 }
 
+# An allow rule that lets a whole tool through without asking (also used by `deploys agents setup`).
+CPERM_BROAD='^(\*|Bash|Bash\((\*|:\*|\*:\*)\)|mcp__\*|mcp__(?:(?!__).)+(__\*)?)$'
+
 # cperm_read <settings file>: {deny:[rule], broad:[rule or "bypassPermissions"]}; fails when it is no settings file.
 cperm_read() {
   local raw deny
-  raw="$(jq -c 'def rules: if type == "array" then [.[] | strings | gsub("[\r\n]+"; " ")] else [] end;
+  raw="$(jq -c --arg broad "$CPERM_BROAD" 'def rules: if type == "array" then [.[] | strings | gsub("[\r\n]+"; " ")] else [] end;
       .permissions as $p | {deny:(($p.deny // []) | rules),
-        broad:([ (($p.allow // []) | rules)[] | select(test("^(\\*|Bash|Bash\\((\\*|:\\*|\\*:\\*)\\)|mcp__\\*|mcp__(?:(?!__).)+(__\\*)?)$")) ]
+        broad:([ (($p.allow // []) | rules)[] | select(test($broad)) ]
                + (if $p.defaultMode == "bypassPermissions" then ["bypassPermissions"] else [] end))}' "$1" 2>/dev/null)" || return 1
   [ -n "$raw" ] || return 1
   # A rule can carry a whole command line, and with it a key.

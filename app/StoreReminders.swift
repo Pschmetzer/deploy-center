@@ -56,6 +56,7 @@ extension Store {
     /// not at every refresh with the whole journal read again.
 
     func summaryIfDue(now: Date = Date()) {
+        weekReportFileIfDue(now: now)
         guard now >= summaryBlockedUntil else { return }
         let d = UserDefaults.standard, cal = Calendar.current
         let hour = d.integer(forKey: "summaryHour")

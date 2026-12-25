@@ -1286,6 +1286,16 @@ mkdir -p "$DEPLOYS_CONFIG/prscheck/acme-app/node_modules/x"
 dd_dirs() { (export CONFIG_DIR="$DEPLOYS_CONFIG" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; clean_cfg() { :; }; . lib/x-joblock.sh; . lib/diskgitshare.sh; . lib/diskdedupe.sh; disk_dedupe_dirs) | sed 's#.*/prscheck/##' | tr '\n' ' '; }
 dd="$(dd_dirs)"; mkdir -p "$DEPLOYS_CONFIG/locks/prs"; echo $$ > "$DEPLOYS_CONFIG/locks/prs/pid"; dd="$dd/$(dd_dirs)"; rm -rf "$DEPLOYS_CONFIG/locks/prs"
 expect "dedupe: the check clones' node_modules are looked at, not while a check runs" "$dd" "acme-app/node_modules /"
+# A check clone that borrowed before its lender was told to keep its objects: set on its next use (prscheck_clone).
+pc() {  # prscheck_clone against $gs/src, the clone and its lender named acme-new
+  ( export CONFIG_DIR="$DEPLOYS_CONFIG" SCAN_DIR="$DEPLOYS_CONFIG/scan" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/prscheck.sh
+    sc_slug() { echo acme-new; }; prs_remote_url() { echo "file://$gs/src"; }; prs_git() { git "$@"; }; prs_union_attrs() { :; }
+    prscheck_clone acme/new main >/dev/null )
+}
+git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/scan/repos/acme-new"
+L="$DEPLOYS_CONFIG/scan/repos/acme-new"
+pc; git -C "$L" config --unset gc.pruneExpire; pc
+expect "borrowing clone made before: the lender keeps its objects" "$([ -s "$DEPLOYS_CONFIG/prscheck/acme-new/.git/objects/info/alternates" ] && git -C "$L" config --get gc.pruneExpire)" never
 rm -rf "$gs" "$DEPLOYS_CONFIG/scan" "$DEPLOYS_CONFIG/prscheck"
 
 # --- the age check of a folder is bounded; a second --auto run ends at once ---
@@ -1350,6 +1360,12 @@ printf '{"roots":["%s"]}' "$P" > "$DEPLOYS_CONFIG/clean.json"
 deps() { (CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh; . lib/clean.sh; disk_deps_old) | grep -c '/shop/node_modules$'; }
 expect "deps: old node_modules are listed" "$(deps)" 1
 long_ps "node $P/shop/server.js"; expect "deps: kept for a process early in a long list" "$(deps)" 0
+# Rust and Swift build folders of an idle project go too, only next to their manifest.
+calm_ps; printf 'target/\n.build/\n' >> "$P/shop/.gitignore"; mkdir -p "$P/shop/cli/target/debug" "$P/shop/mac/.build/release" "$P/shop/data/target"
+echo '[package]' > "$P/shop/cli/Cargo.toml"; echo '// swift' > "$P/shop/mac/Package.swift"; echo x > "$P/shop/data/target/keep"
+find "$P/shop" -exec touch -t 202001020304 {} +
+builds() { (CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/disk.sh; . lib/clean.sh; disk_deps_old) | grep -E '/(target|\.build)$' | sed 's#.*/shop/##' | sort | tr '\n' ' '; }
+expect "deps: target next to Cargo.toml and .build next to Package.swift, no other target" "$(builds)" "cli/target mac/.build "
 # scratchDirs: the same for the process list and the open files (variables, so set without export).
 calm_ps; mkdir -p "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"; touch -t 202001010000 "$HOME/.cache/acme-run" "$HOME/.cache/acme-open"
 echo '{"scratchDirs":["~/.cache/acme-*"]}' > "$DEPLOYS_CONFIG/disk.json"

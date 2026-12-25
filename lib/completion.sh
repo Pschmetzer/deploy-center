@@ -81,6 +81,36 @@ completion_main() {
   rm -f "$t"; return 1
 }
 
+# completion_values ids|paths <project>: what the completion offers for `rollback --to`, `logs --id`, `watch <p>` and
+# `verify --path`. Local files only, so Tab never waits for a platform: the deploy ids of the history (newest first), and
+# the health paths this Mac knows.
+completion_values() {
+  local kind="${1:-}" p="${2:-}" f pl=""
+  # "vercel:web": the history names the platform by its label. A word that is no provider filters nothing.
+  case "$p" in *:*) ! is_provider "${p%%:*}" 2>/dev/null || pl="$(meta_str "${p%%:*}" label 2>/dev/null)"; p="${p#*:}" ;; esac
+  [ -n "$p" ] || return 0
+  case "$kind" in
+    ids)
+      f="$(journal_file)"; [ -f "$f" ] || return 0
+      tail -n 2000 "$f" | jq -R -r --arg n "$p" --arg pl "$pl" 'fromjson? | select(type == "object" and .name == $n and ($pl == "" or .platform == $pl))
+        | (.deployId // (.detail // "" | capture("\\((?<i>[A-Za-z0-9_.-]{4,})\\)").i) // empty) | select(type == "string" and test("^[A-Za-z0-9_.-]+$"))' 2>/dev/null \
+        | awk '{ a[NR] = $0 } END { for (i = NR; i > 0; i--) if (!seen[a[i]]++ && ++n <= 15) print a[i] }' ;;
+    paths)
+      { [ ! -f "$CONFIG_DIR/health-paths.json" ] || jq -r --arg n "$p" 'to_entries[] | select(.key == $n or (.key | endswith(":" + $n))) | .value | strings' "$CONFIG_DIR/health-paths.json" 2>/dev/null
+        ! declare -F team_effective >/dev/null || DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r --arg n "$p" '.projects[$n].health.value // empty | strings' 2>/dev/null
+        printf '%s\n' /health / ; } | { grep -E '^/[A-Za-z0-9._~/-]{0,100}$' || true; } | awk '!seen[$0]++' ;;
+  esac
+  return 0
+}
+
+# completion_options <command>: the "Options:" lines under `deploys <command> --help`, from the two tables below.
+completion_options() {
+  local o=""
+  case "$1" in *[!a-z0-9-]*) return 0 ;; esac
+  o="$(sed -nE "s/^([[:space:]]*(flags|subs)_table=\")?$1:(--[^\"]*)\"?$/\\3/p" "${BASH_SOURCE[0]}" 2>/dev/null | tr ' ' '\n' | awk 'NF && !seen[$0]++' | paste -sd' ' -)"
+  [ -z "$o" ] || printf '\nOptions: %s\nMore: man deploys, https://deploycenter.app/docs/cli/\n' "$o"
+}
+
 # completion_described <command>...: "<command>\t<one line about it>" for each, the line empty where there is none. From
 # the x-command lines of lib/x-*.sh, the help at the top of the script (the line of the command itself, not of one of its
 # subcommands) and the providers' labels. Nothing a shell would read in a quoted word stays in a description.
@@ -112,6 +142,7 @@ completion_described() {
 }
 
 completion_gen() {
+    if [ "${2:-}" = values ]; then completion_values "${3:-}" "${4:-}"; return; fi
     if [ "${2:-}" = install ]; then completion_install "${@:3}"; return $?; fi
     if [ "${2:-}" = uninstall ]; then completion_uninstall "${@:3}"; return $?; fi
     # Tab completion: eval "$(deploys completion zsh)" in ~/.zshrc, or bash in ~/.bashrc.
@@ -143,8 +174,8 @@ codex:last schedule
 autoship:on off status run
 project-budget:set off status
 completion:zsh bash fish install
-hooks:install uninstall status
-team:add remove list refresh journal init ask whoami ack validate doctor invite
+hooks:install uninstall status test
+team:add remove pin list refresh journal init ask whoami ack validate doctor invite
 policy:explain decide codes export diff exceptions template
 changes:--days --json
 hygiene:--online --min-score --json
@@ -173,7 +204,7 @@ list:--platform --auto --manual --repo --format --fields --json
 ignore:--list --undo --json
 readonly:on off
 config:--refresh export import
-doctor:--text --fix --json
+doctor:--text --fix --yes --json
 compact:status set off apply --json
 freeze:status add import remove clear ics --json
 lock:list --json
@@ -207,7 +238,7 @@ exit-codes:"
     flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --on-success --on-failure --json
 deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --max-concurrent --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and --notify --then
-verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --notify --json
+verify:--blank-check --console --accept-page --script --path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --notify --json
 audit:--from --to --project --days --since --until --by --action --source --json --csv --ecs --names --month --exit-zero --prune --yes
 logs:--id --runtime --follow --grep --errors --component --json
 env:--target --out --force --yes --json
@@ -225,6 +256,7 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
+explain-error:--json
 changed:--watch --every --why --platform --min-age --since --sort --fields --json
 notes:--format --since --json
 diff:--files --stat --only --json
@@ -306,9 +338,28 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     esac
     case "${2:-zsh}" in
       zsh) cat <<ZSH
+_deploys_names=$nq
+# The names are read again in the background when they are older than a day (DEPLOYS_COMPLETION_REFRESH hours, 0: never),
+# so a new project is completed without a command of your own. A list only reads.
+_deploys_fresh() {
+  local h=\${DEPLOYS_COMPLETION_REFRESH:-24}
+  [[ \$h == <-> ]] && (( h > 0 )) || return 0
+  [[ -e "\$_deploys_names" && -z "\$(find "\$_deploys_names" -mmin +\$(( h * 60 )) 2>/dev/null)" ]] && return 0
+  touch "\$_deploys_names" 2>/dev/null || return 0
+  ( command deploys list --json </dev/null >/dev/null 2>&1 & )
+}
 _deploys() {
-  local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
+  _deploys_fresh
+  local -a names; names=(\${(f)"\$(cat "\$_deploys_names" 2>/dev/null)"})
+  # A name two hosts share, as "platform:name": offered only as long as no colon is typed.
+  local -a shared; shared=(\${(f)"\$(cat "\$_deploys_names-shared" 2>/dev/null)"})
   $zpre
+  local pj=\$words[sub+1]; [[ \$cmd == (rollback|logs|watch|verify) ]] || pj=\$cmd:\$words[sub+2]
+  if [[ ( \$words[CURRENT-1] == --to && ( \$cmd == rollback || \$words[sub+1] == rollback ) ) || ( \$words[CURRENT-1] == --id && ( \$cmd == logs || \$words[sub+1] == logs ) ) || ( \$cmd == watch && \$pos == 4 && \$PREFIX != -* ) ]]; then
+    compadd -V ids -- \${(f)"\$(command deploys completion values ids \$pj 2>/dev/null)"}; return
+  elif [[ \$words[CURRENT-1] == --path && \$cmd == verify ]]; then
+    compadd -- \${(f)"\$(command deploys completion values paths \$pj 2>/dev/null)"}; return
+  fi
 $zvl  if [[ \$PREFIX == -* ]]; then
 $zfl    compadd -- --json --jq --fields --output-file --plain --quiet --debug --no-color --force; return
   fi
@@ -316,12 +367,12 @@ $zfl    compadd -- --json --jq --fields --output-file --plain --quiet --debug --
     # What waits comes first, with its commit count.
     local -a w wd; local l
     for l in \${(f)"\$(cat $wq 2>/dev/null)"}; do w+=("\${l%%\$'\\t'*}"); wd+=("\${l%%\$'\\t'*} (\${l##*\$'\\t'} commits waiting)"); done
-    compadd -V waiting -ld wd -a w; compadd -a names
+    compadd -V waiting -ld wd -a w; compadd -a names; compadd -a shared
   elif (( pos == 2 )); then local -a dcmds; dcmds=($zdesc); _describe -t commands 'deploys command' dcmds
 ${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish install
   else
     # "vercel:web" (a name two hosts share): after the colon the names go on.
-    [[ \$PREFIX == *:* ]] && compset -P '*:'
+    if [[ \$PREFIX == *:* ]]; then compset -P '*:'; else compadd -a shared; fi
     compadd -a names
   fi
 }
@@ -331,17 +382,39 @@ compdef _deploys deploys
 ZSH
       ;;
       bash) cat <<BASH
+_deploys_names=$nq
+_deploys_fresh() {
+  local h=\${DEPLOYS_COMPLETION_REFRESH:-24}
+  case \$h in ''|*[!0-9]*) return 0 ;; esac
+  [ \$h -gt 0 ] || return 0
+  [ -e "\$_deploys_names" ] && [ -z "\$(find "\$_deploys_names" -mmin +\$((h * 60)) 2>/dev/null)" ] && return 0
+  touch "\$_deploys_names" 2>/dev/null || return 0
+  ( command deploys list --json </dev/null >/dev/null 2>&1 & )
+}
 _deploys() {
-  local cur=\${COMP_WORDS[COMP_CWORD]}
+  local cur=\${COMP_WORDS[COMP_CWORD]} prev=\${COMP_WORDS[COMP_CWORD-1]} colon=
+  # bash splits "platform:name" at the colon: after it only the name is completed, and right after it every name fits.
+  [ "\$prev" = : ] && colon=1
+  [ "\$cur" = : ] && { cur=""; colon=1; }
+  _deploys_fresh
   $bpre
+  local pj=\${COMP_WORDS[sub+1]}; case \$cmd in rollback|logs|watch|verify) ;; *) pj=\$cmd:\${COMP_WORDS[sub+2]} ;; esac
+  if { [ "\$prev" = --to ] && { [ "\$cmd" = rollback ] || [ "\${COMP_WORDS[sub+1]}" = rollback ]; }; } || { [ "\$prev" = --id ] && { [ "\$cmd" = logs ] || [ "\${COMP_WORDS[sub+1]}" = logs ]; }; } || { [ "\$cmd" = watch ] && [ \$pos -eq 3 ] && [[ \$cur != -* ]]; }; then
+    COMPREPLY=(\$(compgen -W "\$(command deploys completion values ids "\$pj" 2>/dev/null)" -- "\$cur")); return
+  elif [ "\$prev" = --path ] && [ "\$cmd" = verify ]; then
+    COMPREPLY=(\$(compgen -W "\$(command deploys completion values paths "\$pj" 2>/dev/null)" -- "\$cur")); return
+  fi
 $bvl  if [[ \$cur == -* ]]; then
 $bfl    COMPREPLY=(\$(compgen -W "--json --jq --fields --output-file --plain --quiet --debug --no-color --force" -- "\$cur")); return
   fi
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
 ${bv}  else
     # Matched by hand, not with compgen -W: that expands each word, and a name is data.
-    local n; COMPREPLY=()
-    while IFS= read -r n; do [[ \$n == "\$cur"* ]] && COMPREPLY+=("\$n"); done 2>/dev/null < $nq
+    local n f; COMPREPLY=()
+    for f in "\$_deploys_names" "\$_deploys_names-shared"; do
+      [ -z "\$colon" ] || [ "\$f" = "\$_deploys_names" ] || continue
+      while IFS= read -r n; do [[ \$n == "\$cur"* ]] && COMPREPLY+=("\$n"); done 2>/dev/null < "\$f"
+    done
   fi
 }
 complete -F _deploys deploys
@@ -351,6 +424,14 @@ BASH
         # deploys completion fish | source  (or save it as ~/.config/fish/completions/deploys.fish).
         # Names are read line by line by fish itself: nothing in them is run.
         echo "complete -c deploys -f"
+        # As in zsh and bash: the names are read again in the background when older than a day.
+        printf 'function __deploys_fresh\n  set -q DEPLOYS_COMPLETION_REFRESH; or set -l DEPLOYS_COMPLETION_REFRESH 24\n  string match -qr "^[1-9][0-9]*$" -- $DEPLOYS_COMPLETION_REFRESH; or return 0\n  test -e %s; and test -z (find %s -mmin +(math "$DEPLOYS_COMPLETION_REFRESH * 60") 2>/dev/null | string collect); and return 0\n  touch %s 2>/dev/null; and command sh -c "deploys list --json </dev/null >/dev/null 2>&1 &"\nend\n' "$nq" "$nq" "$nq"
+        # The word after the command (and after rollback|logs|watch|verify): the project the values are for.
+        printf 'function __deploys_values\n  set -l w (commandline -opc)\n  for i in (seq 2 (count $w))\n    contains -- $w[$i] rollback logs watch verify; and command deploys completion values $argv[1] $w[(math $i - 1)]:$w[(math $i + 1)] 2>/dev/null; and return\n  end\nend\n'
+        echo "complete -c deploys -n '__fish_seen_subcommand_from rollback' -l to -r -a '(__deploys_values ids)'"
+        echo "complete -c deploys -n '__fish_seen_subcommand_from logs' -l id -r -a '(__deploys_values ids)'"
+        echo "complete -c deploys -n '__fish_seen_subcommand_from watch' -a '(__deploys_values ids)'"
+        echo "complete -c deploys -n '__fish_seen_subcommand_from verify' -l path -r -a '(__deploys_values paths)'"
         echo "complete -c deploys -n __fish_use_subcommand -a '${fbare# }'${fdesc}"
         for p in "${PROVIDERS[@]}"; do echo "complete -c deploys -n '__fish_seen_subcommand_from $p' -a '$(verbs_of "$p")'"; done
         while IFS=: read -r _c _w; do
@@ -368,7 +449,7 @@ BASH
         done <<< "$flags_table"
         echo "complete -c deploys -n '__fish_seen_subcommand_from ${PROVIDERS[*]}; and __fish_seen_subcommand_from deploy' -l no-cache"
         printf "complete -c deploys -n '__fish_seen_subcommand_from deploy' -k -a '(cat %s 2>/dev/null)'\n" "$wq"
-        printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(cat %s 2>/dev/null)'\n" "$nq" ;;
+        printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(__deploys_fresh; cat %s %s-shared 2>/dev/null)'\n" "$nq" "$nq" ;;
       *) die_usage "zsh, bash or fish" ;;
     esac
 }

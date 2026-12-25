@@ -1,0 +1,65 @@
+{
+ "revisions": [
+  {
+   "name": "projects/example/locations/europe-west1/services/alpha/revisions/alpha-00001-xyz",
+   "createTime": "2026-03-01T10:00:00Z",
+   "conditions": [
+    {
+     "type": "Ready",
+     "state": "CONDITION_SUCCEEDED"
+    }
+   ],
+   "containers": [
+    {
+     "image": "europe-docker.pkg.dev/example/images/app:latest"
+    }
+   ],
+   "containerStatuses": [
+    {
+     "imageDigest": "europe-docker.pkg.dev/example/images/app@sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+   ]
+  },
+  {
+   "name": "projects/example/locations/europe-west1/services/alpha/revisions/alpha-00002-abc",
+   "createTime": "2026-03-02T10:00:00Z",
+   "conditions": [
+    {
+     "type": "Ready",
+     "state": "CONDITION_RECONCILING"
+    }
+   ],
+   "containers": [
+    {
+     "image": "europe-docker.pkg.dev/example/images/app:latest"
+    }
+   ],
+   "containerStatuses": [
+    {
+     "imageDigest": "europe-docker.pkg.dev/example/images/app@sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+   ]
+  },
+  {
+   "name": "projects/example/locations/europe-west1/services/alpha/revisions/alpha-00000-bad",
+   "createTime": "2026-02-28T10:00:00Z",
+   "conditions": [
+    {
+     "type": "Ready",
+     "state": "CONDITION_FAILED"
+    }
+   ],
+   "containers": [
+    {
+     "image": "europe-docker.pkg.dev/example/images/app:latest"
+    }
+   ],
+   "containerStatuses": [
+    {
+     "imageDigest": "europe-docker.pkg.dev/example/images/app@sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+   ]
+  }
+ ]
+}
+200

@@ -9,13 +9,20 @@
 #     HTTP_AUTH  the header line, e.g. "Authorization: Bearer <key>" (a shell variable, not exported)
 #     HTTP_FIX   what to do on 401/403, e.g. "deploys render set-key"
 #     HTTP_HEADERS  a file: the response headers of the last try go there (rate limits, Link)
+#     HTTP_ACCEPT   the Accept header (default application/json); HTTP_EXTRA one more header line, never a secret
 #     HTTP_CACERT   a CA file for this host, when it has its own (curl --cacert)
 #     HTTP_MAX_TIME seconds for one try (default DEPLOYS_HTTP_TIMEOUT, else 60; a large upload needs more)
 #   DEPLOYS_RETRIES (0 to 5, default 2) says how often a call is asked again; HTTP_DEADLINE caps all tries together.
 #   A 429 is shared: every call to that host, also of a parallel reader, waits it out before it asks (http_backoff_*).
 #   A body "@<file>" is read from that file as it is (large or binary payloads); a JSON body
 #   never starts with "@".
-# Prints the body on 2xx; otherwise dies with "<label> <method> <path> -> HTTP <code> (<hint>): <body>".
+#     HTTP_ACCEPT   the Accept header (default application/json); HTTP_ARGS an array of further curl arguments
+#     HTTP_SHOW     what the error names instead of the URL's path; HTTP_SECRET_URL=1: the URL is a secret (stdin)
+#     HTTP_HINT_FN  <fn> <code> <message> <limited> <try>: prints its own " (…)" hint, or nothing for the one here
+#     HTTP_MSG_JQ   picks the message out of an error body (else the start of the body)
+#     HTTP_WAIT_FN  <fn> <try> <header file>: the seconds to wait after a 429
+#     HTTP_GET_ONLY=1: after a 5xx or no answer only a GET is asked again (a DELETE or PUT of this host may act twice)
+# Prints the body on 2xx; otherwise dies with "<label> <method> <path> -> HTTP <code> (<hint>) [E-…]: <body>".
 # Sourced by deploys, so the providers it loads have it. A provider run on its own:
 #   . "$(dirname "$0")/../lib/http.sh"
 
@@ -204,6 +211,23 @@ http_backoff_left() {  # http_backoff_left <url>
   echo "$left"
 }
 
+# The code of a failed call, for scripts and `deploys explain-error`: E-<family>-<status>, 000 when nothing answered.
+http_error_code() {  # http_error_code <status> [<rate limited: 1>]
+  local f
+  case "$1" in 000) f=NET ;; 401|403) f=AUTH ;; 404) f=NOTFOUND ;; 429) f=RATE ;; 5??) f=SERVER ;; *) f=HTTP ;; esac
+  [ -z "${2:-}" ] || f=RATE
+  printf 'E-%s-%s' "$f" "$1"
+}
+
+# http_flag <--retries|--http-timeout> <value>: the two global options, checked, as the settings they stand for.
+http_flag() {
+  if [ "$1" = --retries ]; then
+    case "$2" in [0-5]) ;; *) die_usage "--retries takes a number from 0 to 5" ;; esac; export DEPLOYS_RETRIES="$2"
+  else
+    case "$2" in ''|0*|*[!0-9]*|?????*) die_usage "--http-timeout takes seconds, 1 to 9999" ;; esac; export DEPLOYS_HTTP_TIMEOUT="$2"
+  fi
+}
+
 http_call() {
   local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" limited="" auth q
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.
@@ -217,9 +241,11 @@ http_call() {
   local maxt="${HTTP_MAX_TIME:-${DEPLOYS_HTTP_TIMEOUT:-60}}" tries="${DEPLOYS_RETRIES:-2}"
   case "$maxt" in ''|0*|*[!0-9]*|?????*) maxt=60 ;; esac
   case "$tries" in [0-5]) tries=$((tries + 1)) ;; *) tries=3 ;; esac
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "$maxt" -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "$maxt" -X "$method" -H "Accept: ${HTTP_ACCEPT:-application/json}" -K - ${HTTP_ARGS[@]+"${HTTP_ARGS[@]}"})
+  [ -z "${HTTP_EXTRA:-}" ] || args+=(-H "$HTTP_EXTRA")
   # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
   local ucfg="" uarg="$url"
+  [ -z "${HTTP_SECRET_URL:-}" ] || { ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg=""; }
   case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)
     ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg="" ;;
   esac
@@ -250,7 +276,9 @@ http_call() {
   trap "rm -f $qf; exit 130" INT
   # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f $qf; exit 143" TERM
-  t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-120}"
+  # The budget of all tries: 120 s, or two full tries when one try alone may take longer than a minute.
+  t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-$(( maxt > 60 ? maxt * 2 : 120 ))}"
+  local turl="$url"; [ -z "${HTTP_SECRET_URL:-}" ] || turl="https://hidden${HTTP_SHOW:-/(hidden)}"
   local trace="${DEPLOYS_HTTP_TRACE:-}" wfmt='\n%{http_code}' ttot=0
   [ -z "$trace" ] || wfmt='\n%{http_code}|%{time_total}'
   # Another call to this host met the rate limit a moment ago: wait its rest first, when the budget has room for it.
@@ -262,24 +290,25 @@ http_call() {
     # What is left of the whole budget limits this try (never below 10 s): three tries of 60 s do not make 180 s.
     local mt="$maxt" left=$(( deadline - ($(date +%s) - t0) ))
     [ "$left" -ge "$mt" ] || { mt="$left"; [ "$mt" -ge 10 ] || mt=10; }
-    out="$({ printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
+    out="$({ [ -z "$q" ] || printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
       | curl "${args[@]}" --max-time "$mt" -w "$wfmt" ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$url" "$code" "$ttot" "$try"; fi
+    if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$turl" "$code" "$ttot" "$try"; fi
     # How long to wait before the next try, and whether the whole budget allows another one.
     wait=""
     # GitHub answers its rate limit with 403: nothing left, or a Retry-After, is a limit and not a bad key.
     limited=""
     if [ "$code" = 403 ] && grep -qiE '^(x-ratelimit-remaining:[[:space:]]*0[[:space:]]*$|retry-after:)' <(tr -d '\r' < "$hdr" 2>/dev/null); then limited=1; fi
     case "$code${limited:+l}" in
-      429|403l) wait="$(http_retry_after "$hdr")"
+      429|403l) wait="$(if [ -n "${HTTP_WAIT_FN:-}" ]; then "$HTTP_WAIT_FN" "$try" "$hdr"; else http_retry_after "$hdr"; fi)"
+           [ "$wait" != stop ] || { wait="$(http_retry_after "$hdr")"; limit_hit="$wait"; break; }
            if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then limit_hit="$wait"; break; fi
            # No wait after the last try: it would only delay the error.
            if [ "$try" -lt "$tries" ]; then wait="${wait:-$((try * 3 + RANDOM % 3))}"; http_backoff_note "$url" "$wait"; else wait=""; fi ;;
       5*|000)
         if [ "$try" -lt "$tries" ]; then
           case "$method" in
-            GET|PUT|PATCH|DELETE) wait="$(http_retry_after "$hdr")"; wait="${wait:-$((try * 2 + RANDOM % 2))}" ;;
+            GET|PUT|PATCH|DELETE) [ -n "${HTTP_GET_ONLY:-}" ] && [ "$method" != GET ] && [ "$rc" != 6 ] && [ "$rc" != 7 ] || wait="$(http_retry_after "$hdr")"; [ -n "${HTTP_GET_ONLY:-}" ] && [ "$method" != GET ] && [ "$rc" != 6 ] && [ "$rc" != 7 ] || wait="${wait:-$((try * 2 + RANDOM % 2))}" ;;
             # A POST is asked again only when nothing can have arrived: curl 6 (host not found) or 7 (no connection).
             *) case "$rc" in 6|7) wait=$((try * 2)) ;; esac ;;
           esac
@@ -306,19 +335,36 @@ http_call() {
       403) if [ -n "$limited" ]; then hint=" (rate limit: ${limit_hit:+the server asks to wait ${limit_hit} s; }try again later)"
            else hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})"; fi ;;
       401) hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})" ;;
-      404) hint="$(http_notfound_hint "$path")" ;;
+      404) hint="$(http_notfound_hint "${HTTP_SHOW:-$path}")" ;;
       429) if [ -n "$limit_hit" ]; then hint=" (rate limit: the server asks to wait ${limit_hit} s; try again later)"
            else hint=" (rate limit: try again in a minute)"; fi ;;
       5*) hint=" ($label had a problem: try again later)" ;;
     esac
+    local msg=""
+    [ -z "${HTTP_MSG_JQ:-}" ] || msg="$(printf '%s' "$out" | jq -r "$HTTP_MSG_JQ" 2>/dev/null)" || msg=""
+    [ -z "$msg" ] || out="$msg"
+    if [ -n "${HTTP_HINT_FN:-}" ]; then msg="$("$HTTP_HINT_FN" "$code" "$out" "$limited" "$try")"; [ -z "$msg" ] || hint="$msg"; fi
+    [ -z "${HTTP_SHOW:-}" ] || path="$HTTP_SHOW"
     # One line, 300 characters: an error page (HTML) must not fill the terminal. A secret the
     # platform echoes back (a token in an error message) is masked like a log is.
     if declare -F af_mask >/dev/null 2>&1; then out="$(printf '%s' "$out" | af_mask 2>/dev/null)" || out="(the answer is not shown: it could not be masked)"; fi
     out="$(printf '%s' "$out" | tr '\r\n\t' '   ' | cut -c1-300)"
-    die "$label $method $path -> HTTP $code$hint: $out"
+    die "$label $method $path -> HTTP $code$hint [$(http_error_code "$code" "$limited")]: $out"
   fi
   [ -z "$xt" ] || set -x  # secrets-ok: restores a trace the caller had on
   printf '%s' "$out"
+}
+
+# http_soft <label> <method> <url> [<body>]: http_call for a provider that answers a failure with "reason on stderr,
+# status 1" instead of ending the command: no "Error: " in front, the --debug trace lines kept.
+http_soft() {
+  local e rc=0 out
+  e="$(mktemp)" || return 1
+  # The answer is held: a die under --json writes its error object to stdout, which is not an answer.
+  out="$( http_call "$@" 2>"$e" )" || rc=$?
+  if [ "$rc" = 0 ]; then printf '%s' "$out"; [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2
+  else sed 's/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
+  rm -f "$e"; return "$rc"
 }
 
 # has_call <command…>: for a <p>_has that asks for one thing: its output on success; 1 when the answer was

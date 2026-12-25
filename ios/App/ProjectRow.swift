@@ -179,6 +179,9 @@ struct Row: View {
     var showHost = false
     /// The row opens the project (not so in the selection sheet).
     var opens = true
+    /// The actions the row offers to VoiceOver besides opening, named in its hint.
+    var canDeploy = false
+    var canRollBack = false
     /// Pinned to the top: a pin beside the name, also in search results (IDEEN-74 ui 231).
     var pinned = false
     /// "1/2": approvals given of those needed, while they hold the deploy back (known after the rules were checked).
@@ -187,6 +190,8 @@ struct Row: View {
     var risk: String?
     /// An own note is kept for this project; only its symbol, never its text.
     var hasNote = false
+    /// The Mac's autofix works on this failed build.
+    var autofixing = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
@@ -240,6 +245,10 @@ struct Row: View {
                         Image(systemName: "circle.fill").font(.caption2).foregroundStyle(risk == "red" ? Color.errorText : Color.warningText)
                             .accessibilityLabel(risk == "red" ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel"))
                     }
+                    // Compact rows have no room for the words: the symbol says it.
+                    if autofixing && density == .compact {
+                        Image(systemName: "wrench.and.screwdriver").font(.caption).foregroundStyle(.secondary).accessibilityLabel(RowWords.autofix)
+                    }
                     if hasNote {
                         Image(systemName: "note.text").font(.caption).foregroundStyle(.secondary).accessibilityLabel(L("has a note", "hat eine Notiz"))
                     }
@@ -254,6 +263,9 @@ struct Row: View {
                 }
                 if density == .comfortable {
                     styledLine.font(.caption).foregroundStyle(.secondary).help(hover(line))
+                    if autofixing {
+                        Label(RowWords.autofix, systemImage: "wrench.and.screwdriver").font(.caption2).foregroundStyle(.secondary)
+                    }
                     // The first words of the likely cause, from the log saved on this iPhone (ui 212).
                     if let cause = RowWords.cause(p) { Text(cause).font(.caption2).foregroundStyle(Color.errorText).lineLimit(1) }
                 } else if p.building || p.failed {
@@ -289,7 +301,7 @@ struct Row: View {
             let time = t.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
             return L("hidden until \(time)", "ausgeblendet bis \(time)")
         } ?? "")
-        .accessibilityHint(opens ? L("Opens the project", "Öffnet das Projekt") : "")
+        .accessibilityHint(RowWords.hint(opens: opens, deploy: canDeploy, rollBack: canRollBack))
     }
     /// When the state began: the failed or running build, or the oldest waiting commit.
     private var ageDate: Date? {

@@ -59,57 +59,37 @@ render_wait() {
 }
 par_fn render_wait
 
+# shellcheck source=../lib/http.sh
+declare -F http_soft >/dev/null || { _re_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_re_h" ] || . "$_re_h"; unset _re_h; }
+# `render blueprints` and `blueprint-off`.
+_re_b="${BASH_SOURCE[0]%/*}/../lib/render-blueprints.sh"
+# shellcheck source=../lib/render-blueprints.sh
+[ ! -f "$_re_b" ] || . "$_re_b"; unset _re_b
 # The key goes to curl on stdin so it never shows in the process list.
 render_call() {
-  local method="$1" path="$2" body="${3:-}" key out code
+  local method="$1" path="$2" key
   key="$(render_key_safe)" || exit 1
-  # A hung connection must not hang the app: 10 s to connect, 60 s in all.
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
-  # The body through a file (0600), not --data on the command line: it can hold an environment
-  # variable's value, and `ps` shows every argument to every account on this Mac.
-  local try err hdr w bodyf=""; err="$(mktemp)"; hdr="$(mktemp)"
-  if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
-  args+=(-D "$hdr")
-  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
-  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
-  # (single quotes: the handler runs inside this function, where the locals are still set)
-  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 130' INT
-  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
-  for try in 1 2 3; do
-    : > "$hdr"
-    # A curl failure (no network, timeout) is code 000 here, not a silent stop under set -e.
-    out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$RENDER_API$path" 2>"$err")" || out=$'\n000'
-    code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    # 429 (rate limit), 5xx and network errors: wait and ask again. Only reads are repeated:
-    # a POST that timed out may have started a build already.
-    case "$code" in
-      429) if [ "$try" -lt 3 ]; then w="$(render_wait "$try" "$hdr")"; [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
-    esac
-    break
-  done
-  [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  # The doctor asks for the headers (rate limit) with RENDER_HEADERS=<file>.
-  [ -z "${RENDER_HEADERS:-}" ] || cp "$hdr" "$RENDER_HEADERS" 2>/dev/null || true
-  rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
-  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
-  if [[ "$code" != 2* ]]; then
-    local hint="" fix="deploys render set-key"
-    [ -n "${RENDER_API_KEY:-}" ] && fix="check RENDER_API_KEY in the environment"
-    case "$code" in 000) hint=" (no answer: network or timeout)";; 401|403) hint=" (the Render key is wrong or expired: $fix)";; 404) hint=" (not found: renamed or deleted?)";; 429) hint=" (rate limit, asked ${try:-3} time(s): try again in a minute)";; 5*) hint=" (Render had a problem${try:+, asked $try times}: try again later)";; esac
-    # One line of at most 200 characters: a proxy's HTML page must not fill the screen.
-    local msg; msg="$(printf '%s' "$out" | jq -r '.message // .error // empty' 2>/dev/null | head -n 1)" || msg=""
-    [ -n "$msg" ] || msg="$out"
-    die "Render $method $path -> HTTP $code$hint: $(printf '%s' "$msg" | tr '\r\n\t' '   ' | cut -c1-200)"
-  fi
-  printf '%s' "$out"
+  # Retries, time limits, temp files and Ctrl-C: http_call (lib/http.sh, PRV-130); only the wording is Render's.
+  # shellcheck disable=SC2034  # read by http_call
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys render set-key" HTTP_HEADERS="${RENDER_HEADERS:-}" HTTP_WAIT_FN=render_wait HTTP_HINT_FN=render_hint HTTP_MSG_JQ='.message // .error // empty' HTTP_SHOW="${path%%\?*}"
+  http_call Render "$method" "$RENDER_API$path" "${3:-}"
+}
+render_hint() {  # render_hint <code> <message> <limited> <tries>
+  local fix="deploys render set-key"
+  [ -z "${RENDER_API_KEY:-}" ] || fix="check RENDER_API_KEY in the environment"
+  case "$1" in
+    401|403) echo " (the Render key is wrong or expired: $fix)" ;;
+    404) echo " (not found: renamed or deleted?)" ;;
+    429) echo " (rate limit, asked $4 time(s): try again in a minute)" ;;
+    5*) echo " (Render had a problem, asked $4 times: try again later)" ;;
+  esac
 }
 
-render_services() {
+render_services() {  # render_services [<more query, starting with &>]
   local cursor="" page all="[]" prev=""
   while :; do
     # `|| return`: inside $(...) set -e is off, and a failed page used to loop here for ever.
-    page="$(render_call GET "/services?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
+    page="$(render_call GET "/services?limit=100${1:-}${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
     echo "$page" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Render: a page of the services is not a list" >&2; return 1; }
     all="$(jq -s '.[0] + .[1]' <(echo "$all") <(echo "$page"))"
     [ "$(echo "$page" | jq 'length')" -lt 100 ] && break
@@ -730,6 +710,33 @@ render_cli_list() {
     | (printf 'NAME\tTYPE\tAUTO-DEPLOY\tSTATE\n'; cat) | table
 }
 
+# render workspaces [--json]: the services under the workspace (owner) each belongs to. Reads only. The names
+# come from /owners; when that cannot be read, the owner's id stands in.
+render_cli_workspaces() {
+  local svcs page owners='[]' cursor="" prev="" groups
+  [ "$#" = 0 ] || die_usage "Usage: deploys render workspaces [--json]"
+  svcs="$(render_services)" || exit 1
+  while :; do
+    page="$( (render_call GET "/owners?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}") 2>/dev/null)" \
+      && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$page" \
+      || { echo "Render: the workspace names could not be read; ids are shown instead." >&2; break; }
+    owners="$(jq -s '.[0] + [.[1][].owner | objects]' <(echo "$owners") <(echo "$page"))"
+    [ "$(jq 'length' <<<"$page")" -ge 100 ] || break
+    prev="$cursor"; cursor="$(jq -r '.[-1].cursor // empty' <<<"$page")"
+    [ -n "$cursor" ] && [ "$cursor" != "$prev" ] || break
+  done
+  groups="$(jq -n --slurpfile s <(echo "$svcs") --slurpfile o <(echo "$owners") '
+    ($o[0] | map({key:(.id // ""), value:.name}) | from_entries) as $names
+    | $s[0] | group_by(.ownerId // "")
+    | map((.[0].ownerId // "") as $id | {ownerId:(if $id == "" then null else $id end), workspace:($names[$id] // null),
+        services:(map({id, name, type, autoDeploy:'"$(render_auto)"', state:(if .suspended=="suspended" then "suspended" else "active" end)}) | sort_by(.name))})
+    | sort_by((.workspace // .ownerId // "") | ascii_downcase)')" || die "Render: the services could not be grouped"
+  if [ "${json:-0}" = 1 ]; then echo "$groups"; return 0; fi
+  [ "$(jq 'length' <<<"$groups")" -gt 0 ] || { echo "No Render services."; return 0; }
+  jq -r '.[] | (.workspace // .ownerId // "unknown") as $w | .services[] | [$w, .name, .type, .autoDeploy, .state] | @tsv' <<<"$groups" \
+    | (printf 'WORKSPACE\tNAME\tTYPE\tAUTO-DEPLOY\tSTATE\n'; cat) | table
+}
+
 # Through deploy-json, so the same one-minute start lock as the app and deploy-changed applies.
 render_cli_deploy() { render_deploy_json "$@" | jq -r '"Render: deploy started (\(.id), \(.state))"'; }
 
@@ -739,6 +746,31 @@ render_cli_status() {
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Usage: deploys render status <service> <deploy id>" ;; esac
   id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")" || exit 1
   render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq "$RENDER_PHASE"'{id, state:.status, phase:(.status | rphase)}'
+}
+
+# render_cli_previews <service>: the preview instances Render made of this service (pull request previews), newest
+# first, as `preview-links`, `review-queue` and `stale-previews` read them: [{id, name, pr, branch, url, phase, at}].
+# A preview is a service of its own whose serviceDetails.parentServer is this one. Suspended ones are left out, at most
+# 20 are read (one call each for the newest deploy). Reads only.
+render_cli_previews() {
+  local id all rows out="" sid row dep
+  [ -n "${1:-}" ] || die "Usage: deploys render previews <service>"
+  id="$(render_id_of "$1")" || exit 1
+  all="$(render_services '&includePreviews=true')" || die "Render: could not list the services"
+  rows="$(printf '%s' "$all" | jq -c --arg i "$id" '[.[] | select(.serviceDetails.parentServer.id? == $i and .suspended != "suspended")]
+    | sort_by(.updatedAt // "") | reverse | .[0:20] | .[]
+    | {id, name, pr:((.name // "") | [capture("(?i)(^|[ -])pr[ -]?#?(?<n>[0-9]+)$").n][0]), branch:(.branch // null),
+       url:(.serviceDetails.url // null), updatedAt}')" || die "Render: the service list could not be read"
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    sid="$(printf '%s' "$row" | jq -r .id)"
+    case "$sid" in ''|*[!A-Za-z0-9_-]*) continue ;; esac
+    # A deploy list that cannot be read: the preview is listed with an unknown state, not dropped.
+    dep="$( (render_call GET "/services/$sid/deploys?limit=1") 2>/dev/null)" || dep='[]'
+    out="$out$(printf '%s' "$row" | jq -c --argjson d "$(printf '%s' "$dep" | jq -c '.[0].deploy // {}' 2>/dev/null || echo '{}')" "${JQ_T-}$RENDER_PHASE"'
+      {id, name, pr, branch, url, phase:(($d.status // null) | rphase), at:(($d.finishedAt // $d.createdAt // .updatedAt) | t)}')"$'\n'
+  done <<< "$rows"
+  printf '%s' "$out" | jq -cs 'sort_by(-(.at // 0))'
 }
 
 render_cli_forget_key() {
@@ -788,3 +820,7 @@ render_cli_restart() { render_svc_action restart "/services/@ID@/restart" "$@"; 
 render_cli_resume() { render_svc_action resume "/services/@ID@/resume" "$@"; }
 render_cli_suspend() { render_svc_action suspend "/services/@ID@/suspend" "$@"; }
 render_cli_run_cron() { render_svc_action run-cron "/cron-jobs/@ID@/runs" "$@"; }
+
+# Environment groups (its own file: the line ceiling).
+# shellcheck source=../lib/render-envgroups.sh
+. "${BASH_SOURCE[0]%/*}/../lib/render-envgroups.sh"

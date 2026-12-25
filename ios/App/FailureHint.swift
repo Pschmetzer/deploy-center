@@ -162,6 +162,12 @@ enum FailureHint {
         return nil
     }
 
+    /// The help for an error message of the app (a read or an action that failed): only what the troubleshooting page
+    /// documents. The build causes are about build logs and would mislead here ("permission denied" is no file mode).
+    static func forMessage(_ text: String) -> Hint? {
+        hint(for: text).flatMap { $0.anchor == nil ? nil : $0 }
+    }
+
     /// The hint for a build log: the error line first, then the lines in order (the excerpt starts shortly before the first error).
     static func hint(lines: [String], errorAt: Int?) -> Hint? {
         if let i = errorAt, lines.indices.contains(i), let h = hint(for: lines[i]) { return h }
