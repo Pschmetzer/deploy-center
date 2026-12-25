@@ -124,7 +124,7 @@ hook_resolve() { :; }
 hook_resolve() { echo 198.18.0.7; }
 ( hook_pin https://hooks.example.com/x ) >/dev/null 2>&1; expect "a name that points into 198.18/15 is refused" "$?" "1"
 hook_resolve() { echo 93.184.216.34; }
-expect "a name with a public address is pinned" "$(hook_pin https://hooks.example.com/x)" 'resolve = "hooks.example.com:443:93.184.216.34"'
+expect "a name with a public address is pinned" "$(hook_pin https://hooks.example.com/x)" 'connect-to = "hooks.example.com:443:93.184.216.34:443"'
 ( HOOK_ALLOW_PRIVATE=1 hook_check_url https://10.0.0.5/h ) >/dev/null 2>&1; expect "private https with HOOK_ALLOW_PRIVATE" "$?" "0"
 hook_cli add priv "https://10.0.0.5/deploy/x" --allow-private >/dev/null 2>&1; expect "add --allow-private stores a private hook" "$?" "0"
 expect "add --allow-private is kept in hooks.json" "$(hook_entry priv | jq -r '.allowPrivate')" "true"
