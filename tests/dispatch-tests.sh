@@ -380,6 +380,26 @@ expect "plan: nothing fired or started, nothing in the journal or the state" "$(
 "$D" dispatch plan --repo "a/b/c" --task "Fix a typo" >/dev/null 2>&1; expect "plan: a bad repo is refused" "$?" "2"
 "$D" dispatch plan "$tmp/nope.md" >/dev/null 2>&1; expect "plan: a missing file is refused" "$?" "1"
 
+# where each bundle would run, and the open pull requests that may be the same work
+cp "$tmp/bin/gh" "$tmp/gh.small"
+cat > "$tmp/bin/gh" <<'SH'
+#!/bin/bash
+case "$*" in
+  *pulls/7/files*) echo '[{"filename":"site/llms.txt"}]' ;;
+  *pulls/8/files*) echo '[{"filename":"src/other.ts"}]' ;;
+  *"pulls?state=open"*) echo '[{"number":7,"title":"Website list","body":null},{"number":8,"title":"Export orders as CSV","body":""}]' ;;
+  *) exit 1 ;;
+esac
+SH
+ov="$("$D" dispatch plan --repo acme/shop --task "List the two pages in site/llms.txt" --task "Export the orders as CSV for the accountant" --task "Fix the SwiftUI window" --json)"
+expect "plan: a named file or an alike title is an open pull request" "$(jq -c '[.overlapChecked, ([.bundles[].overlaps[] | "\(.pr):\(.why)"] | sort)]' <<<"$ov")" '[true,["7:changes site/llms.txt","8:similar title"]]'
+expect "plan: the Mac task stays local, the others go to the cloud" "$(jq -c '[.bundles[] | .place] | sort | unique' <<<"$ov")" '["cloud","local"]'
+has_line="$(jq -r '.bundles[].brief' <<<"$ov" | grep -c '^- #[78] ')"; expect "plan: the brief names them" "$has_line" "2"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/gh"
+ov="$("$D" dispatch plan --repo acme/shop --task "Fix a typo" --json 2>"$tmp/plan.err")"
+expect "plan: GitHub silent: said, not taken as no overlap" "$(jq -c .overlapChecked <<<"$ov"):$(grep -c 'not compared' "$tmp/plan.err")" "false:1"
+cp "$tmp/gh.small" "$tmp/bin/gh"
+
 # a local session that dies at once (not signed in): said, its items wait an hour, then go out again
 rm -f "$DEPLOYS_CONFIG/dispatch-state.json" "$tmp/notes"; export DEPLOYS_LOADGUARD_SNAPSHOT="$green"
 printf '#!/bin/bash\necho "Invalid API key"; exit 1\n' > "$tmp/bin/claude"

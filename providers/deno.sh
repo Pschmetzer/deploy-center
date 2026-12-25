@@ -134,7 +134,7 @@ deno_history() {
 }
 
 deno_meta() {
-  printf '{"id":"deno","label":"Deno Deploy","noun":"app","defaultOn":false,"keyEnv":["DENO_DEPLOY_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":false,"logs":true,"preview":false,"deploy":false}}\n' "$DENO_KEYCHAIN"
+  printf '{"id":"deno","label":"Deno Deploy","noun":"app","deployMeans":"rebuild","defaultOn":false,"keyEnv":["DENO_DEPLOY_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":false,"logs":true,"preview":false,"deploy":false}}\n' "$DENO_KEYCHAIN"
 }
 
 deno_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && deno_key >/dev/null 2>&1; }

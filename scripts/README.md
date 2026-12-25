@@ -58,6 +58,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `command-versions.py` | Since which release each `deploys` command is there: docs/COMMAND-VERSIONS.md and its German twin. |
 | `coverage.py` | Line and function coverage of the bash code (deploys, lib/, providers/) from xtrace files. |
 | `coverage.sh` | Which lines of deploys, lib/ and providers/ the tests run: the suites run with a bash xtrace into files, and scripts/coverage.py counts the lines and lists the functions no test reaches. |
+| `dsym.sh` | Debug symbols of the app, so a crash report can still be read after build/ is gone. |
 | `export-strings.py` | Exports every L("English", "Deutsch") pair of the Swift sources for translators, and finds user-visible texts that are not in a pair. |
 | `flaky-check.sh` | Finds flaky tests: runs the suites twice (or --runs N times) and reports every test line that came out differently. |
 | `homebrew-cask.sh` | Prints the Homebrew cask for a release, or writes it into a clone of the tap repo (github.com/Pschmetzer/homebrew-tap, file Casks/deploy-center.rb). |
@@ -68,6 +69,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `install-hooks.sh` | Turns on the hooks in .githooks/ for this clone and its worktrees (git config core.hooksPath). |
 | `intents-metadata.sh` | Writes Metadata.appintents into a bundle's Resources. |
 | `lint.sh` | The lint steps of CI in one command: shellcheck, actionlint, the checks for personal data and file sizes, and plutil on the example LaunchAgents. |
+| `make-dmg.sh` | The .dmg of a release: the app next to a link to Programme/Applications, so it is dragged there and not run from Downloads (where Sparkle cannot update it). |
 | `make-icon.swift` | Draws the app icon: a paper plane on a blue gradient, and writes app/AppIcon.icns. |
 | `new-guide.py` | One text file in, a guide (or blog post or comparison) on the website out: the English page, its German twin, the card and the ItemList entry on both index pages, both sitemap entries and the line in llms.txt. |
 | `new-provider.sh` | Scaffolds a new host: providers/<host>.sh with every function of the contract (docs/PROVIDERS.md) as a stub that says "not implemented", its own test tests/providers/<host>.sh and the fixture folder the contract test reads... |

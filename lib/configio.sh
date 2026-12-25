@@ -65,5 +65,6 @@ configio_main() {
     fi
   done <<<"$names"
   for cf in $new; do mv -f "$CONFIG_DIR/$cf.tmp.$$" "$CONFIG_DIR/$cf" || die "Cannot write $CONFIG_DIR/$cf"; done
+  ! declare -F event_add >/dev/null || event_add cli config settings "Imported $(jq '.files | length' "$cfile") settings files"
   echo "Imported $(jq '.files | length' "$cfile") settings files."
 }
