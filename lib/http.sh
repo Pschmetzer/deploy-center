@@ -62,6 +62,82 @@ parallel_limit() {  # parallel_limit <default>
   printf '%s' "$n"
 }
 
+# http_paginate <page|link|cursor> <path or URL> <call...>: every page of a list as one JSON array.
+# Each page is read with "<call...> GET <path>", so it works with a provider's own <p>_call and with
+# http_call ("http_paginate link <url> http_call Label").
+#   page    page=2, 3, ... (PAGE_PARAM, default "page"); an empty page ends it, or one with fewer
+#           than PAGE_SIZE items when that is set
+#   link    the Link header's rel="next" (the call must honour HTTP_HEADERS, as http_call does); the
+#           next address must start with PAGE_BASE (default: the scheme and host of the first
+#           address), so the key is never sent to another host. PAGE_BASE is cut off the path.
+#   cursor  PAGE_NEXT (jq on the whole answer, default .cursor) gives the next cursor, sent as
+#           PAGE_PARAM (default "cursor"); no cursor ends it
+#   PAGE_ITEMS  jq: the list inside one answer (default ".")
+#   PAGE_REPEAT "stop": a pointer that does not move ends the read instead of failing it
+# Guards: a pointer that does not move, more than PAGE_MAX (default 100) pages, and an answer that
+# is not a list all fail with a reason (status 1).
+http_paginate() {
+  local mode="$1" path="$2"; shift 2
+  local items="${PAGE_ITEMS:-.}" param="${PAGE_PARAM:-}" max="${PAGE_MAX:-100}" base="${PAGE_BASE:-}"
+  case "$mode" in page) param="${param:-page}" ;; cursor) param="${param:-cursor}" ;; link) ;;
+    *) echo "http_paginate: unknown mode $mode" >&2; return 1 ;; esac
+  local url="$path" page=1 all="" out list n hdr="" cursor="" prev="" next sep nl=$'\n'
+  case "$path" in *\?*) sep="&" ;; *) sep="?" ;; esac
+  if [ "$mode" = link ]; then
+    hdr="$(umask 077; mktemp)" || return 1
+    if [ -z "$base" ]; then case "$path" in *://*) base="${path#*://}"; base="${path%%://*}://${base%%/*}" ;; esac; fi
+  fi
+  local rc=0
+  while :; do
+    if [ "$mode" = link ]; then : > "$hdr"; out="$(HTTP_HEADERS="$hdr"; "$@" GET "$url")" || { rc=1; break; }
+    else out="$("$@" GET "$url")" || { rc=1; break; }; fi
+    list="$(printf '%s' "$out" | jq -c "$items" 2>/dev/null)" && printf '%s' "$list" | jq -e 'type == "array"' >/dev/null 2>&1 \
+      || { echo "A page of ${path%%\?*} is not a list" >&2; rc=1; break; }
+    n="$(printf '%s' "$list" | jq 'length')"
+    # page mode: the same page twice means the host ignores the parameter.
+    if [ "$mode" = page ] && [ "$page" -gt 1 ] && [ "$list" = "$prev" ]; then
+      [ "${PAGE_REPEAT:-}" = stop ] || { echo "${path%%\?*} repeats a page; not everything was read" >&2; rc=1; }
+      break
+    fi
+    all="$all$list$nl"
+    next=""
+    case "$mode" in
+      page)
+        [ "$n" -gt 0 ] || break
+        [ -z "${PAGE_SIZE:-}" ] || [ "$n" -ge "$PAGE_SIZE" ] || break
+        prev="$list"; next="$path$sep$param=$((page + 1))" ;;
+      cursor)
+        next="$(printf '%s' "$out" | jq -r "(${PAGE_NEXT:-.cursor}) // empty" 2>/dev/null)"
+        [ -n "$next" ] || break
+        if [ "$next" = "$cursor" ]; then
+          [ "${PAGE_REPEAT:-}" = stop ] || { echo "${path%%\?*} repeats a cursor; not everything was read" >&2; rc=1; }
+          break
+        fi
+        cursor="$next"; next="$path$sep$param=$(jq -rn --arg c "$next" '$c|@uri')" ;;
+      link)
+        next="$(tr -d '\r' < "$hdr" | awk 'tolower($0) ~ /^link:/ { sub(/^[^:]*:/, ""); n = split($0, a, /,[ \t]*</)
+            for (i = 1; i <= n; i++) if (a[i] ~ /rel="?next"?([;,]|[ \t]*$)/) { u = a[i]; sub(/^[ \t]*</, "", u); sub(/>.*/, "", u); print u; exit } }' | tail -n 1)"
+        [ -n "$next" ] || break
+        if [ -n "$base" ]; then
+          case "$next" in //*) ;; /*) next="$base$next" ;; esac   # a relative address is on the same host
+          case "$next" in "$base"/*|"$base"\?*) ;; *) echo "${path%%\?*}: the next page is on another address; not followed" >&2; rc=1; break ;; esac
+          case "$path" in *://*) ;; *) next="${next#"$base"}" ;; esac
+        else
+          case "$next" in /*) ;; *) echo "${path%%\?*}: the next page is on another address; not followed" >&2; rc=1; break ;; esac
+        fi
+        if [ "$next" = "$url" ]; then
+          [ "${PAGE_REPEAT:-}" = stop ] || { echo "${path%%\?*} repeats a page; not everything was read" >&2; rc=1; }
+          break
+        fi ;;
+    esac
+    [ "$page" -lt "$max" ] || { echo "${path%%\?*}: more than $max pages; not everything was read" >&2; rc=1; break; }
+    url="$next"; page=$((page + 1))
+  done
+  [ -z "$hdr" ] || rm -f "$hdr"
+  [ "$rc" = 0 ] || return 1
+  printf '%s' "$all" | jq -cs 'add // []'   # through stdin: --argjson is capped near 128 KiB
+}
+
 # The seconds a Retry-After header asks for: a number ("30") or a date ("Wed, 21 Oct 2026 07:28:00
 # GMT", as seconds from now), or nothing. Not capped here: http_call stops when it is over a minute.
 http_retry_after() {  # http_retry_after <header file>

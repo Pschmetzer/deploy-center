@@ -35,6 +35,7 @@ expect "json: a service without a state has no phase" "$(koyeb_json | jq -c '.[]
 expect "json: a service without any deployment is not deployable" "$(koyeb_json | jq -c 'map({(.name): .deployable}) | add')" '{"alpha":true,"beta":true,"delta":false,"gamma":true}'
 expect "json: lastSha is the active deployment, not a failed newest one" "$(koyeb_json | jq -c '.[] | select(.name == "gamma") | [.lastSha, .lastMsg, .latestId, .liveId, .fetchError]')" '["900d001","good change","dep-gamma-2","dep-gamma-1",null]'
 expect "json: an active deployment that cannot be read is no sha and says so" "$(koyeb_json | jq -c '.[] | select(.name == "alpha") | [.lastSha, .fetchError]')" '[null,"could not read which deployment is live"]'
+expect "json: repository and branch from the definition; none when it pins a commit or has no Git source" "$(koyeb_json | jq -c 'map({(.name): [.repo, .ref]}) | add | [.alpha, .beta, .gamma]')" '[["example/alpha","main"],[null,null],[null,null]]'
 expect "json: nothing counts as auto" "$(koyeb_json | jq -c 'map(.auto) | unique')" "[null]"
 expect "json: the app's domain, a custom one first, the route's path" "$(koyeb_json | jq -c 'map({(.name): [.domain, .url]}) | add')" \
   '{"alpha":["www.example.com","https://www.example.com"],"beta":[null,null],"delta":[null,null],"gamma":["gamma-acme.koyeb.app","https://gamma-acme.koyeb.app/api"]}'
@@ -123,6 +124,9 @@ expect "the token is not in curl's environment" "$(grep -c '^HTTP_AUTH=' "$tmp/c
 cp "$tmp/curl.fake" "$tmp/bin/curl"
 
 # Through the CLI, as the integrations call it: a name is looked up, an unknown one never reaches a change.
+# A service now names its repository, so the CLI reads that repository's shared rules (deploy-center.json) before a
+# deploy: this gh says there is no such file. One that cannot be asked refuses the deploy (fail closed).
+printf '#!/bin/bash\ncase "$*" in *contents/*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;; *) echo "{}" ;; esac\n' > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
 cli() { : > "$CALLS"; rm -rf "$tmp/cli/locks"; DEPLOYS_CONFIG="$tmp/cli" bash ./deploys koyeb "$@" 2>&1; }
 DEPLOYS_CONFIG="$tmp/cli" bash ./deploys providers enable koyeb >/dev/null 2>&1
 out="$(cli deploy-json alpha)"

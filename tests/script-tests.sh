@@ -1586,7 +1586,7 @@ irun env TMPDIR="$weird" DEPLOYS_VERCEL_TEAM=team_test /bin/bash "$PWD/deploys" 
 expect "vercel json: a temp folder with shell code in its name runs nothing" "$([ -e "$inj/pwned" ] && echo ran || echo safe)" "safe"
 
 # Names go to jq as --arg, never into a filter; JSON is built by jq, not printf.
-eval "$(sed -n '/^af_prs() {/,/^}/p' ./deploys)"   # the real one; the autofix tests above replaced it
+eval "$(sed -n '/^af_prs() {/,/^}/p' ./lib/autofix.sh)"   # the real one; the autofix tests above replaced it
 # Like gh, this one applies --jq itself, so a filter built from a name would be run as jq.
 gh() { local f="." prev=""; for a in "$@"; do [ "$prev" = --jq ] && f="$a"; prev="$a"; done
        echo '[{"number":5,"merged_at":null,"merge_commit_sha":null,"head":{"ref":"claude/autofix-we\"b-aaaa111"}}]' | jq -c "$f"; }

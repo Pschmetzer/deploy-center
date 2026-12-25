@@ -40,6 +40,7 @@ Render has no preview deploys here, so `--preview` is not offered.
 
 | Command | What it does |
 | --- | --- |
+| `deploys render previews <service>` | the pull request previews of a service (JSON, reads only); `preview-links`, `review-queue` and `stale-previews` include them |
 | `deploys render list` | services, whether a push deploys them (`off` when it does not), and the newest deploy |
 | `deploys render status <service id> <deploy id>` | one deploy, by the `srv-…` and `dep-…` ids; `deploys watch <service>` follows the newest |
 | `deploys logs <service> [lines] [--runtime]` | the end of the newest build log, or the running service's log |
