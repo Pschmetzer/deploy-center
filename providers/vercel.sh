@@ -11,13 +11,6 @@ vercel_meta() {
   printf '%s\n' '{"id":"vercel","label":"Vercel","noun":"project","defaultOn":true,"keyEnv":["VERCEL_TOKEN"],"keychain":null,"auth":"token (VERCEL_TOKEN or keychain), else vercel CLI login","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"runtimeLogs":true}'
 }
 
-# REST instead of the CLI: DEPLOYS_VERCEL_REST=1, or no CLI on this machine (no Node needed then); =0 keeps the CLI.
-# Only with curl and a token: the CLI login cannot be used this way.
-vercel_use_rest() {
-  case "${DEPLOYS_VERCEL_REST:-}" in 0) return 1 ;; 1) ;; *) ! type -P vercel >/dev/null 2>&1 || return 1 ;; esac
-  command -v curl >/dev/null 2>&1 && [ -n "$(vercel_token)" ]
-}
-
 # Set up here: the CLI is installed, a token can stand in for it, or projects are remembered. Under launchd's PATH the vercel
 # CLI is often not found, and that must be an error, not a silent "no Vercel projects".
 vercel_ready() {
@@ -139,32 +132,6 @@ vercel_reason() {  # <rc> <stderr file>
   [ -n "$r" ] || r="$(grep -v '^[[:space:]]*$' "$2" | tail -n 1 | cut -c1-300)"
   case "$1" in 142|124) r="no answer within ${VERCEL_TIMEOUT} s${r:+ ($r)}" ;; esac
   printf '%s' "${r:-failed (exit $1)}"
-}
-
-# vercel_rest <path> [--method M] [--input file] [--dangerously-skip-permissions]: the same call as
-# `vercel api`, straight to api.vercel.com with the token: no Node start per call, no CLI login state.
-# Chosen by vercel_use_rest. The token goes to curl on stdin as a
-# config line, never as an argument (ps would show it). Prints the body; a non-2xx answer fails with
-# the API's own error message on stderr.
-vercel_rest() {
-  local path="$1" m=GET inp="" t out code rc=0; shift
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --method) m="$(echo "${2:-GET}" | tr '[:lower:]' '[:upper:]')"; shift ;;
-      --input) inp="${2:-}"; shift ;;
-    esac
-    shift
-  done
-  t="$(vercel_token)"; [ -n "$t" ] || { echo "vercel: no token for the REST API" >&2; return 1; }
-  out="$(mktemp)"
-  code="$(printf 'header = "Authorization: Bearer %s"\n' "$t" \
-    | curl -sS -K - --max-time "${VERCEL_TIMEOUT:-60}" -X "$m" ${inp:+--data-binary "@$inp" -H "Content-Type: application/json"} \
-        -o "$out" -w '%{http_code}' "https://api.vercel.com$path" 2>"$out.err")" || rc=$?
-  if [ "$rc" = 0 ] && [ "${code:0:1}" = 2 ]; then cat "$out"; rm -f "$out" "$out.err"; return 0; fi
-  local r; r="$(jq -r '.error.message // empty' "$out" 2>/dev/null | head -n 1 | cut -c1-300)"
-  [ -n "$r" ] || r="$(head -n 1 "$out.err" 2>/dev/null | cut -c1-300)"
-  echo "vercel: ${r:-curl exit $rc} (HTTP ${code:-000})" >&2
-  rm -f "$out" "$out.err"; return 1
 }
 
 # A write (POST) over REST when that is chosen, else over the CLI; without the retry of vercel_api_raw.

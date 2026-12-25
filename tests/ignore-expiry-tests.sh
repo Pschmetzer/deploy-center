@@ -38,8 +38,8 @@ expect "--undo drops the note too" "$(list):$(jq -c . "$DEPLOYS_CONFIG/ignore-no
 
 before="$(list)"
 for bad in "--for 0d" "--for soon" "--until 2020-01-01" "--until 2026-02-30" "--for 1d --until 2026-12-30" "--undo --for 1d" "one two"; do
-  # shellcheck disable=SC2086  # the words are the arguments
-  d ignore api $bad >/dev/null; rc=$?; expect "refused, nothing changed: $bad" "$([ "$rc" != 0 ] && echo refused):$(list)" "refused:$before"
+  IFS=' ' read -r -a words <<<"$bad"
+  d ignore api "${words[@]}" >/dev/null; rc=$?; expect "refused, nothing changed: $bad" "$([ "$rc" != 0 ] && echo refused):$(list)" "refused:$before"
 done
 
 [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }

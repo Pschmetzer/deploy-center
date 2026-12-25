@@ -531,7 +531,7 @@ hook_status_grace() {
 hook_origin() { local a="${1#*://}"; [ "$a" != "$1" ] || return 0; hook_lc "${1%%://*}://${a%%[/?#]*}"; }
 # The hook's own headers go to a status address on the same origin as the hook itself (the host that
 # already gets them), and nowhere else. A header that cannot be filled in is left out.
-hook_status_headers() {  # hook_status_headers <name> <statusUrl>  (curl config lines)
+hook_status_headers() {  # hook_status_headers <name> <statusUrl>: prints config lines for -K
   local e hurl h hv
   e="$(hook_entry "$1")"
   [ "$(printf '%s' "$e" | jq -r '(.headers // {}) | length' 2>/dev/null || echo 0)" != 0 ] || return 0
