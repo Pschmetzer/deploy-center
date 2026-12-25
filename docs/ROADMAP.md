@@ -521,7 +521,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Store.swift – Toast-Logik (Queue, Haltezeit, Hover, Undo-Vorrang) steckt im `Store` mit `DispatchQueue.main.async` im `didSet`.
 - Store.swift – `nonisolated(unsafe) static var pollNanos/followLimits` als Test-Haken im Produktivcode.
 - Magische Zahlen außerhalb von `Timing`: Toast 5/10 s (Store.swift), Netzprobe 4 s (2124), Prüf-Wiederholung 3 × 6 s (2037), Probe-Timeout 20 s, 512 KB (1941), 30 …
-- `Store.say` (9 Parameter) und `Notify.post` (8 Parameter): ein `Notice`-Struct (Titel, Text, Projekt, Schlüssel, Art, Aktion) macht Aufrufstellen lesbar und Tests …
+- [rejected: reine Lesbarkeit, aber rund 100 Aufrufstellen von say und Notify.post; ohne macOS-Build nicht prüfbar, als eigenen Schritt auf einem Mac planen] `Store.say` (9 Parameter) und `Notify.post` (8 Parameter): ein `Notice`-Struct (Titel, Text, Projekt, Schlüssel, Art, Aktion) macht Aufrufstellen lesbar und Tests … [dc-task:3771802231]
 - Zustandsstrings ("READY", "build_failed", "canceled", "error") sind an fünf Stellen verteilt (Model.swift, Row.look, DeployState.text, Store.ended).
 - Model.swift – `Item` hat rund 45 Felder, davon 30 optional.
 - Model.swift – `VercelProject` und `RenderService` wiederholen 30 Felder; gemeinsame `Common`-Struktur per `Decodable` und plattformspezifischer Rest.
