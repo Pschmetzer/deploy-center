@@ -2287,7 +2287,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten. (Am Code geprüft: rote, grüne und blasse Texte auf die geprüften Farben, kleine Knöpfe 44 pt, Antippen-Zeilen für VoiceOver. Im Simulator nicht angesehen.) [dc-task:4184605058]
 - [x] Fehlertexte einheitlich über FailureHint. (`FailureHint.forMessage`: derselbe Link zur Fehlerhilfe unter Fehlern in Liste, leerer Liste und Detail; GitHub-Fehler laufen durch `explain`.) [dc-task:1616215676]
 - ✅ (schon vorhanden: toleranter `PhoneFeed` mit Zukunfts-Fixture, `DefaultFalse`) Absturzsichere JSON-Decodierung (unbekannte Felder/Zustände).
-- App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py).
+- [x] App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py). (Beschreibung in beiden Sprachen um Einblicke, Freigaben, Konten und iPad ergänzt. Die Screenshots sind nicht neu: dafür braucht es `ios/smoke.sh` auf einem Mac vor der Einreichung.) [dc-task:1176946664]
 - ✅ (schon vorhanden: Feed-Zeile und Deploy-Frage) Bereitschaft (`oncall`) anzeigen.
 - ✅ (Verlauf → Menü „Mit dem Deploy davor vergleichen“ (`DeployCompare.swift`)) Vergleich zweier Deploys (Commits dazwischen).
 - ✅ (Budgetlinien gab es schon; neu: Secrets je Projekt und offene Cloud-Sitzungen; übrig sind nur Zeitstempel und Regeln) Modell und Anzeige für Felder, die die CLI schon sendet (`check-phone-feed.py --unread`): `budget.lines`/`linesTotal` (D77: „atlas: Prognose 142 % der Linie“, `warning` …
