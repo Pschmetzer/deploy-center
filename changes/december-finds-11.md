@@ -1,0 +1,1 @@
+- Mac app: headings in answers of Claude are bold again.
