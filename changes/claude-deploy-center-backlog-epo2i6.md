@@ -6,3 +6,4 @@
 - Website: the home page pill names 0.18, and `scripts/bump.sh` stops when the "New in X.Y" pill does not match the release.
 - Website calculator: with "per week" ticked, the field, its screen reader label and the report say per week.
 - Website: the shutdown script generator is linked from the footers, the guide overviews, the host shutdown guides and llms.txt.
+- Website: the teams page ends with a box to try Deploy Center on one Mac (safe start and download).
