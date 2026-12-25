@@ -545,7 +545,9 @@ enum Tool {
     }
 
     static func json<T: Decodable>(_ args: [String], as type: T.Type, timeout: Double = 120, background: Bool = false) async throws -> T {
+        let started = Date()
         let data = try await run(args, timeout: timeout, background: background)
+        if let line = CommandTiming.line(args, seconds: Date().timeIntervalSince(started)) { Log.write(line) }
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch {
             // The start of the answer in the log says more than "the data couldn't be read".
