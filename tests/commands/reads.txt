@@ -124,6 +124,7 @@ follow
 footprint
 forecast
 freeze-breaches
+gh-token
 git-tune
 github-budget
 gitlab
@@ -321,6 +322,7 @@ tasks
 team
 team-budget
 timeline
+timers
 tips
 tls-check
 traffic

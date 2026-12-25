@@ -14,6 +14,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
 | `build-mcpb.sh` | Builds the Claude Desktop extension (.mcpb) of the MCP server: manifest, server and its locked packages in one file. |
 | `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
+| `bump-vercel-cli.sh` | bump-vercel-cli.sh [<version>\|latest] [--check] — the pinned version of the Vercel CLI, moved in one go: the Action's default (the source), its README, the Dockerfile and the CI examples. |
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
 | `changelog.py` | Moves the changelog fragments (changes/*.md, without README.md) under "## Unreleased" and removes the files. |
 | `check-a11y.py` | Accessibility checks for the static website in site/ (WCAG 2.2 AA), no network, standard library only: - colors: every text/background pair of the tokens in css/tokens.css (dark, light) keeps its contrast (4.5:1 for text, 3:1... |
@@ -78,5 +79,6 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `sparkle.sh` | Fetches Sparkle's prebuilt release into vendor/ (not tracked) and prints the folder. |
 | `stamp-host-checked.py` | Adds "Checked against <host> docs on <date>" under the "Last updated" line of the English host guides. |
 | `swiftstrings.py` | The L("English", "Deutsch") pairs of a Swift source, for scripts/check-strings.py and scripts/export-strings.py. |
+| `third-party-notices.py` | Prints the software of others inside the Mac app, with version and license (Markdown). |
 | `verify-app.sh` | The hand checks of integrations/VERIFY.md in one command, on a release zip or an app: checksum, signature and seal, Hardened Runtime, no debugging entitlement, architectures, notarization ticket and Gatekeeper. |
 | `verify-feed.py` | Reads the live update feed the way Sparkle does: the newest item, its download, the size it promises. |

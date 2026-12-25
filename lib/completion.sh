@@ -147,17 +147,17 @@ doctor:--text --fix --json
 compact:status set off apply --json
 freeze:status add import remove clear ics --json
 lock:list --json
-digest:--days --json --no-savings --format
+digest:--days --since --until --json --no-savings --format
 morning:--hours --json --no-notify --no-file --offline
 evening:--hours --json --no-notify --no-file --offline
 codex:--only --full --dry-run --json --no-notify
 autoship:--dry-run --yes --json
 preview:--json
-timeline:--days --project --limit --platform --tz --json
+timeline:--days --since --until --project --limit --platform --tz --json
 recovery:--days --project --json
 health:--days --project --no-ci --json
 weeks:--days --project --by-project --json
-export:--format --what --days --project --out
+export:--format --what --days --since --until --project --out
 streak:--days --project --json
 outages:--days --project --limit --open --csv --json
 quiet-days:--days --project --json
@@ -191,9 +191,9 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
-changed:--why --platform --min-age --since --sort --fields --json
+changed:--watch --every --why --platform --min-age --since --sort --fields --json
 notes:--format --json
-diff:--json
+diff:--files --stat --only --json
 costs:--json
 scan:--findings --json
 check:--findings --json
@@ -216,7 +216,7 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     pnames="${PROVIDERS[*]}"
     vals_table="--platform:$pnames
 --sort:age commits name
---format:markdown text json csv sql md tsv table slack html plain tmux zsh starship
+--format:markdown text json csv sql md tsv table slack html plain tmux zsh starship atom
 --lang:en de
 --path:/ /health /healthz /api/health
 --expect:200 2xx 301 404"
@@ -258,6 +258,15 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
       zvl="$zvl  if [[ \$words[CURRENT-1] == $_f ]]; then compadd -- $_w; return; fi"$'\n'
       bvl="$bvl  if [ \"\${COMP_WORDS[COMP_CWORD-1]}\" = $_f ]; then COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; fi"$'\n'
     done <<< "$vals_table"
+    # What each extra command does (the x-command lines), shown beside it by zsh and fish. The words without one follow plain.
+    local drows="" zdesc="" fdesc="" plain="$cmds" _d
+    if declare -F more_rows >/dev/null; then drows="$(more_rows | cut -f1,2 | cut -c1-90)"; fi
+    while IFS=$'\t' read -r _c _d; do
+      [ -n "$_d" ] || continue
+      _d="${_d//\'/}"; _d="${_d//\\/}"
+      zdesc="$zdesc '$_c:$_d'"; fdesc="${fdesc}complete -c deploys -n __fish_use_subcommand -a $_c -d '$_d'"$'\n'
+    done <<< "$drows"
+    [ -z "$zdesc" ] || plain="$(printf '%s\n' $cmds | grep -vxF -e "$(cut -f1 <<<"$drows")" | tr '\n' ' ')"
     # The names file, written so a folder with a space or a quote in its name still works (printf %q).
     nq="$(printf '%q' "$CONFIG_DIR/names")"; wq="$(printf '%q' "$CONFIG_DIR/waiting")"
     case "${2:-zsh}" in
@@ -266,14 +275,16 @@ _deploys() {
   local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
   $zpre
 $zvl  if [[ \$PREFIX == -* ]]; then
-$zfl    compadd -- --json --quiet --debug --no-color --plain --force; return
+$zfl    compadd -- --json --jq --fields --output-file --plain --quiet --debug --no-color --force; return
   fi
   if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
     # What waits comes first, with its commit count.
     local -a w wd; local l
     for l in \${(f)"\$(cat $wq 2>/dev/null)"}; do w+=("\${l%%\$'\\t'*}"); wd+=("\${l%%\$'\\t'*} (\${l##*\$'\\t'} commits waiting)"); done
     compadd -V waiting -ld wd -a w; compadd -a names
-  elif (( pos == 2 )); then compadd $cmds
+  elif (( pos == 2 )); then
+    local -a cd; cd=($zdesc); (( \${#cd} )) && _describe -t commands command cd
+    compadd -- $plain
 ${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish install
   else
     # "vercel:web" (a name two hosts share): after the colon the names go on.
@@ -291,7 +302,7 @@ _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
   $bpre
 $bvl  if [[ \$cur == -* ]]; then
-$bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --plain --force" -- "\$cur")); return
+$bfl    COMPREPLY=(\$(compgen -W "--json --jq --fields --output-file --plain --quiet --debug --no-color --force" -- "\$cur")); return
   fi
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
 ${bv}  else
@@ -307,7 +318,8 @@ BASH
         # deploys completion fish | source  (or save it as ~/.config/fish/completions/deploys.fish).
         # Names are read line by line by fish itself: nothing in them is run.
         echo "complete -c deploys -f"
-        echo "complete -c deploys -n __fish_use_subcommand -a '$cmds'"
+        echo "complete -c deploys -n __fish_use_subcommand -a '$plain'"
+        printf '%s' "$fdesc"
         for p in "${PROVIDERS[@]}"; do echo "complete -c deploys -n '__fish_seen_subcommand_from $p' -a '$(verbs_of "$p")'"; done
         while IFS=: read -r _c _w; do
           [ -n "$_w" ] && echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -a '$_w'"
