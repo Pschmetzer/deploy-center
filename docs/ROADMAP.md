@@ -531,7 +531,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Store.swift – Der `skipped`-Journal-Eintrag trägt (anders als `done`/`failed`) weder `sha` noch `deployId`; die Historie kann übersprungene Builds nicht zuordnen. (schon gelöst)
 - Queue-Szenarien über `Tool.testRunner`: Abbruch in der Wartezeit, "Alle abbrechen", Backend schlägt fehl, `maxParallel` ändert sich mitten im Lauf (Store.swift) …
 - [x] `Store.read` mit zwei überlappenden Läufen und vertauschter Antwortreihenfolge (Generationen), eine leere Antwort wird einmal ignoriert, zweimal geglaubt, Abschalten der … (Test: tests/app/store-read.swift; Status: PR, [dc-task:3346485251])
-- `checkSite`/`watch`/`countDownToRollback` mit eingespritztem `probe`: 5xx
+- [x] `checkSite`/`watch`/`countDownToRollback` mit eingespritztem `probe`: 5xx (schon da: tests/app/rollback-countdown.swift und site-rounds.swift spritzen probeFake in checkSite, resumeWatches, siteRound und den Countdown) [dc-task:3310990431]
 - `remindIfDue`, `checkStale`, Montagsregel in `summaryIfDue` (`backToMonday`, Store.swift), Sommerzeitwechsel und `quietTo`-Digest mit `now:`-Parameter (nur …
 - [x] Decoder-Fuzz für `Doctor`, `AutofixReport`, `ScanReport`, `Costs`: fehlende Felder, falsche Typen (`token: "yes"`), Zusatzfelder; Erwartung: kein Wurf, sinnvolle … (Status: PR, [dc-task:0548340836])
 - [x] `Notify.post`-Entscheidung (`windowInFront`, neutral, Ruhezeit, `failed`, `silent`) als reine Funktion `delivery(...)` herauslösen und testen; heute nur `quiet`. (Status: PR, [dc-task:3216999532])
