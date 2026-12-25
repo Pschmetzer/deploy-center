@@ -145,7 +145,7 @@ team_groups() {
 team_gate_start() {
   local plat="$1" name="$2" id="$3" sha="${4:-}" row repo ref got
   case "$plat" in vercel|render) printf '%s' "$sha"; return 0 ;; esac
-  team_on || { printf '%s' "$sha"; return 0; }
+  team_on && is_provider "$plat" || { printf '%s' "$sha"; return 0; }   # no host of providers/: nothing to ask
   row="$(set -o pipefail; DEPLOYS_ONLY="$name" DEPLOYS_ONLY_ID="$id" "$SELF" "$plat" json </dev/null 2>/dev/null \
     | jq -ce --arg p "$name" --arg id "$id" '[.[] | select(.id == $id or .name == $p)][0] // {}')" \
     || die "$name could not be read from its host, so its approvals are unknown. Nothing was started."
