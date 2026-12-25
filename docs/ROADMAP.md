@@ -2329,7 +2329,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Schnellfilter per Wischen über die Chips. Ort: `ListExtras.swift`.
 - [x] VoiceOver-Ansage, wenn ein Fehler neu dazukommt (`AccessibilityNotification.Announcement`).
 - Liste merkt Scroll-Position beim Wechsel ins Detail und zurück (iPhone).
-- TLS-Ablauf der Domain im Detail aus dem Feed (72-B42 ⏭ jetzt über den Mac).
+- [x] TLS-Ablauf der Domain im Detail aus dem Feed (72-B42 ⏭ jetzt über den Mac). (schon da: `FeedWords.domainNote` in `DetailStatusView`, Zertifikat und Registrierung) [dc-task:0091116122]
 - [x] Freeze-Hinweis im Detail über dem Deploy-Knopf.
 - [x] Incident-Zeitachse: Deploy → Fehler → Rollback → grün.
 - [x] Logik dafür: Zeitachse aus Verlaufseinträgen (rein, testbar).
