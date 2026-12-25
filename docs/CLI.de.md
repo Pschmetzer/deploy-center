@@ -22,7 +22,7 @@ Wer lieber aus einer Liste wählt, statt zu tippen: Die [fzf-Auswahl](../integra
 | einen Build bis zum Ende verfolgen | `deploys watch my-project` |
 | lesen, warum ein Build scheiterte | `deploys logs my-project 200 --grep error` |
 | die letzten Deploys sehen, oder nur die fehlgeschlagenen | `deploys history my-project 30 --failed` |
-| zum Deploy davor zurückgehen | `deploys rollback my-project --dry-run` zeigt, welcher es ist; ohne `--dry-run` startet es sofort |
+| zum Deploy davor zurückgehen | `deploys rollback my-project --dry-run` zeigt, welcher es ist; ohne `--dry-run` fragt es erst (ohne Terminal braucht es `--yes`) |
 | einen laufenden Build stoppen | `deploys cancel my-project` |
 | das Wochenende für Deploys sperren | `deploys freeze add sat,sun 0 --reason "weekend"` |
 | sehen, was Builds kosten | `deploys costs` (Vercel) oder `deploys cost-per-pr` (`deploys fail-cost`: nur die fehlgeschlagenen) |
@@ -207,7 +207,7 @@ deploys slo set 99.5 | off   # das Ziel schreiben oder entfernen (im Beobachterm
 deploys overdue [--days 180] [--factor 3] [--min 4] [--project <name>] [--json]   # Projekte, die gleichmäßig deployen und es jetzt länger als das Dreifache ihres üblichen Abstands (Median) nicht getan haben; Exit 1, wenn eines so ist (aus dem Journal; nur lesend)
 deploys buildtimes [--days 30] [--project <name>] [--json]   # die Build-Zeit je Projekt als Median (p50), p90 und die längste, das langsamste p90 zuerst (aus dem Journal; nur lesend)
 deploys incident start "site is down" [--rollback shop] [--project shop] [--yes] | end [--yes]   # die ersten Minuten eines Vorfalls in einem Schritt: Deploys für jeden Tag schließen, optional ein Projekt auf den vorigen Deploy zurücksetzen, eine Journalzeile, eine Postmortem-Vorlage unter config/incidents/ mit dem Journal des Projekts der letzten 24 Stunden als Zeitleiste; ohne --yes nur der Plan; `end` nimmt die Sperre wieder weg (nicht den Rollback) und hängt Ende und Dauer an das Postmortem
-deploys export-iac [<project>...] [--json]   # die Zeilen für vercel.json (git.deploymentEnabled false) oder render.yaml (autoDeployTrigger: off), die Auto-Deploy im Repo ausgeschaltet halten, für die Projekte, bei denen es jetzt aus ist, damit ein erneuter Import oder Blueprint-Sync es nicht still einschaltet; druckt nur, schreibt nichts
+deploys export-iac [<project>...] [--keep-previews] [--json]   # die Zeilen für vercel.json (git.deploymentEnabled false) oder render.yaml (autoDeployTrigger: off), die Auto-Deploy im Repo ausgeschaltet halten, für die Projekte, bei denen es jetzt aus ist, damit ein erneuter Import oder Blueprint-Sync es nicht still einschaltet; --keep-previews (Vercel) schaltet stattdessen nur den Produktions-Branch aus, Git bleibt verbunden und Vorschauen bauen weiter; druckt nur, schreibt nichts
 deploys preflight [<dir>] [--yes] [--timeout 600]   # der eigene Build des Projekts (buildCommand aus vercel.json, sonst npm run build) auf diesem Rechner vor dem bezahlten Build, ein Übersetzungsfehler kostet dann Sekunden; ohne --yes sagt er nur, was er ausführen würde; startet keinen Deploy
 deploys freeze-say "friday after 15:00" [--yes]   # eine Sperrzeit in Alltagssprache, Englisch oder Deutsch ("Freitag nach 15 Uhr nichts", "am 24.12.2026 nichts", "weekend", "Freitag bis Montag" mit den Tagen dazwischen), von einem kleinen festen Leser (kein Modell) in die `freeze add`-Zeile übersetzt; zeigt sie zuerst, schreibt nur mit --yes; ein nicht ganz lesbarer Satz wird abgelehnt
 deploys why-expensive [--days 7] [--json]   # warum die letzten Tage so viel kosteten: die drei größten Ursachen in je einem Satz (das Projekt mit den meisten Minuten, Minuten verlorener Fehl-Builds, ein Tag mit vielen Builds), gegen die Tage davor; aus dem Journal. `why` erklärt einen Deploy. Liest nur
@@ -390,7 +390,7 @@ deploys changed --why                   # je Projekt, warum es wartet (Beobachte
 deploys prs-usage [--days 7] [--json]   # Claude-Läufe, Tokens und Kosten der Konfliktlösung von `prs`, je Repo
 deploys speed deploy-now [--yes]   # ausliefern, was gemergt und nicht live ist, ohne auf eine Speed-Runde zu warten (ohne --yes nur die Liste)
 deploys sessions --summary   # die heutigen Cloud-Sitzungen: gestartet, mit Pull Request, gemergt, live
-deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # was auf GitHub gemergt und nicht live ist: Commits, PRs, offene PRs, Alter und Risiko je Projekt; --since behält, was in dieser Zeit einen Commit bekam, --min-age behält, was so lange gewartet hat, --sort age stellt die längste Wartezeit nach vorn
+deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # was auf GitHub gemergt und nicht live ist: Commits, PRs, offene PRs, Alter und Risiko je Projekt („docs only“, wenn jede wartende Datei Doku ist; in --json: risk.docsOnly); --since behält, was in dieser Zeit einen Commit bekam, --min-age behält, was so lange gewartet hat, --sort age stellt die längste Wartezeit nach vorn
 deploys plain [--lang en|de] [--json]   # wie es steht, in kurzen Sätzen ohne Fachwörter, und das eine, was als Nächstes zu tun ist (für alle, die nicht wissen, was ein Build ist)
 deploys readiness [<project>...] [--min-score <n>] [--json]   # wie gut jedes Projekt abgesichert ist, 0 bis 100: Prüfpfad, Weg zurück, Deploy-Fenster, Budget, Freigabe (je 20 Punkte), mit dem nächsten Schritt; nur von diesem Mac gelesen. Exit 1 unter --min-score
 deploys saved [--coffee <usd>] [--domain <usd>] [--watts <n>] [--grid <g per kWh>] | --by-repo   # die Ersparnis des Ledgers als Kaffee oder Domain-Jahre, eine grobe CO2-Zahl mit ihrer Methode, oder welche Repos (nie Personen) die meisten Builds gespart haben
@@ -551,6 +551,8 @@ deploys vercel map my-project me/my-repo main   # woraus ein Projekt deployt (--
 deploys vercel team [<id>]              # das Vercel-Team anzeigen oder setzen (bei Vercel geprüft)
 deploys vercel team --list              # deine Teams als JSON, das gewählte markiert (das Team-Menü der App)
 deploys render workspaces [--json]      # die Services nach dem Workspace (Inhaber), dem sie gehören; liest nur
+deploys render blueprints [--json]      # die Render-Blueprints und ob Auto-Sync an ist; liest nur
+deploys render blueprint-off <Name|exs-ID> [--dry-run]   # Auto-Sync für einen Blueprint aus, ein Push wendet render.yaml dann nicht mehr an; wieder an im Dashboard
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, ohne Build; `resume` einen pausierten fortsetzen, `run-cron <cron job>` einen Lauf jetzt; ohne --yes sagt jeder nur, was er täte
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
@@ -646,7 +648,7 @@ deploys notes my-project --since v1.4.0  # alles seit diesem Commit oder Tag sta
 deploys history my-project [n]   # die letzten n Deploys
 deploys history my-project 30 --failed   # nur die fehlgeschlagenen unter den letzten 30
 deploys logs my-project [lines] [--follow]  # das Ende des neuesten Build-Logs; --follow liest es erneut (DEPLOYS_FOLLOW_EVERY), bis der Build endet
-deploys rollback my-project [<id>]   # Produktion auf den Deploy davor zurück, auf welcher Plattform auch immer (startet sofort: der Befehl ist das Ja; zuerst --dry-run ausführen)
+deploys rollback my-project [<id>]   # Produktion auf den Deploy davor zurück, auf welcher Plattform auch immer (fragt erst [y/N]; ein Skript gibt --yes mit; zuerst --dry-run ausführen)
                                         # ein Rollback merkt sich den abgelösten Commit (rolled-back.json): deploy-changed, die Zeitpläne, Autoship und „Alles deployen“ lassen genau diesen Commit aus, bis ein neuer da ist; `deploys deploy my-project` startet ihn trotzdem
 deploys rollback my-project --dry-run   # auf welchen Deploy es zurückginge (ID, Commit, Alter, ob er live war) und was jetzt live ist; nichts geht zurück, auch im Beobachter-Modus (--json)
 deploys pin my-project --live ["before the refactor"]   # den Commit des neuesten Live-Deploys, der geklappt hat, als bekannt gut merken (oder `pin mein-projekt <sha>`); `rollback --dry-run` und die Rollback-Frage der App nennen ihn; `pin` listet alle, `pin mein-projekt --remove` vergisst einen (pins.json)

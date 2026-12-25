@@ -32,12 +32,12 @@
 #   deploys preview-links [--pr <n>|--branch <b>] [--all] [--markdown] [--json]   the preview address of every project in one list (reads only)
 #   deploys stale-previews [--days 14] [--json]   previews whose pull request is merged or closed, or untouched for days (reads only)
 #   deploys review-queue [--all] [--no-drafts] [--markdown] [--json]   open pull requests with a ready preview, newest first, with their addresses
-#   deploys deploy <p>|<group> [--preview | --env <name>] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"] [--on-success|--on-failure '<cmd>']
+#   deploys deploy <p>|<group> [--preview | --env <name>] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"] [--on-success|--on-failure '<cmd>'] [--yes]
 #                                             deploy one project, or a group in its order (docs/TEAM.md);
 #                                             --dry-run says what would start and starts nothing
-#   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing)
+#   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing; else it asks, --yes in a script)
 #   deploys pin <p> <sha>|--live ["note"] | <p> --remove | restore <p> [--yes] | [list]   a known-good commit per project; rollback --dry-run names it; restore goes back to it (only with --yes)
-#   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
+#   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on (asks; --yes in a script)
 #   deploys journal verify [--expect <hash>] [--json]   check the chain of the journal (each line holds the hash of the one before)
 #   deploys journal head [--json]             the hash of the newest line, to keep elsewhere and check with verify --expect
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
@@ -176,6 +176,8 @@
 #   deploys vercel set-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
 #   deploys render list                       services and their auto-deploy setting
 #   deploys render workspaces [--json]        the services grouped by the workspace that owns them
+#   deploys render blueprints [--json]        Blueprints and whether a push still syncs them (auto-sync)
+#   deploys render blueprint-off <name> [--dry-run]   auto-sync off for one Blueprint (on again: the dashboard)
 #   deploys render autodeploy-off <s>|--all
 #   deploys render autodeploy-on <s>|--all    auto-deploy "On Commit" again
 #   deploys render deploy <service>           deploy the newest commit
@@ -2104,7 +2106,7 @@ esac
 # Observer mode: what changes something on Vercel, Render or GitHub is refused before it starts.
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 # provider_cmd reads "autodeploy_on" like "autodeploy-on": one spelling before any guard looks at it.
-if is_provider "${1:-}"; then case "${2:-}" in autodeploy_o*) set -- "$1" "autodeploy-${2#autodeploy_}" "${@:3}" ;; esac; fi
+if is_provider "${1:-}"; then case "${2:-}" in autodeploy_o*) set -- "$1" "autodeploy-${2#autodeploy_}" "${@:3}" ;; blueprint_off) set -- "$1" blueprint-off "${@:3}" ;; esac; fi
 case "${1:-} ${2:-}" in
   # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
   "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1${2:+ $2}" ;;
@@ -2117,6 +2119,7 @@ case "${1:-} ${2:-}" in
     require_write "$1 $2" ;;
   "vercel promote") args_has --dry-run "${@:3}" || require_write "vercel promote" ;;
   "vercel unpause") require_write "vercel unpause" ;;
+  "render blueprint-off") args_has --dry-run "${@:3}" || require_write "render blueprint-off" ;;
   "deploy-changed "*) ! args_has "--yes" "${@:2}" || require_write "deploy-changed --yes" ;;   # --yes wherever it stands
   "verify "*) args_has "--no-rollback" "${@:3}" || require_write "verify (it may roll back; add --no-rollback to only check)" ;;   # a failed check rolls back
   # autofix hands failed builds to a routine that opens pull requests, and guard turns auto-deploy
@@ -2222,10 +2225,12 @@ provider_cmd() {
   elif [ -z "$verb" ]; then sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1
   else die "$(meta_str "$p" label) has no command \"$asked\". Its commands: $(provider_verbs "$p")"; fi
   # Production starts wait for the deploy window (docs/SAFE-DEPLOY.md); a forced one is journaled.
-  local name="${1:-}" a=() x; for x in "$@"; do [ "$x" = --yes ] && [[ "$verb" =~ ^(deploy|deploy_json|rollback|cancel)$ ]] || a+=("$x"); done; set -- ${a[@]+"${a[@]}"} # --yes: the go-ahead the docs show; providers never see it (promote asks by itself and reads it). The window, locks and journal go by the name as given
+  local name="${1:-}" a=() x yes=""; for x in "$@"; do [ "$x" != --yes ] || yes=1; [ "$x" = --yes ] && [[ "$verb" =~ ^(deploy|deploy_json|rollback|cancel)$ ]] || a+=("$x"); done; set -- ${a[@]+"${a[@]}"} # --yes: the go-ahead the docs show; providers never see it (promote asks by itself and reads it). The window, locks and journal go by the name as given
   case "$verb" in deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "$name" ;;
     promote) [[ " $* " == *" --dry-run "* ]] || freeze_check "$name" ;; esac
   resolve_service "$p" "$verb" "$name"; [ $# = 0 ] || set -- "$SVC_ID" "${@:2}"; case "$verb" in rollback|cancel) [ $# = 0 ] || { provider_rb_words "$verb" "$p" "$SVC_ID" "$name" "${@:2}"; set -- "$SVC_ID" ${RB_ARGS[@]+"${RB_ARGS[@]}"}; } ;; esac
+  # Typed by hand: deploy, rollback and cancel ask at a terminal and refuse without one. deploy-json (programs) is named for it.
+  case "$asked" in deploy|rollback|cancel) [ -z "$name" ] || confirm_live "$(go_question "$asked" "$name")" "$yes" "deploys $p $asked $name" || return 1 ;; esac
   # The two-person rule on the hosts whose provider does not ask for approvals itself (lib/team-approvals.sh).
   if [[ "$verb" = deploy || "$verb" = deploy_json ]] && [[ " $* " != *" --preview "* ]] && team_on; then
     local gsha; gsha="$(team_gate_words "$p" "$name" "${1:-$name}" "$@")" || { team_refused_take 2>/dev/null || true; exit 1; }
@@ -2389,14 +2394,15 @@ case "${1:-} ${2:-}" in
     # rollback|cancel <project> [<deploy>]: the project on whichever platform it is on; the provider's own
     # command does the work (so the window, the journal and the observer rule are the same as there).
     # The words after the project are checked first (rollback_args): a dash word must not reach the host as an id.
-    verb="$1"; name="$2"; rollback_args "$verb" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
+    verb="$1"; name="$2"; yes=""; args_has --yes "${@:3}" && yes=1; rollback_args "$verb" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
     r="$(lookup "$name")" || exit 1
     plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"
     need_cap "$plat" "$verb" "$verb $name"; [ "$verb" != cancel ] || cancel_pick "$name" "$plat" "$pid" "${@:3}"; set -- "$verb" "$name" ${RB_ARGS[@]+"${RB_ARGS[@]}"}
     if [ "$verb" = rollback ] && args_has --dry-run "${@:3}"; then rollback_dry "$plat" "$pid" "$name" "$(printf '%s\n' "${@:3}" | grep -v '^-' | head -n 1 || true)"; exit $?; fi
+    confirm_live "$(go_question "$verb" "$name")" "$yes" "deploys $verb $name" || exit 1
     # The global flags the parser took (--json, --force "why", --color) go along: the provider run reads its own command line.
     gfl=(); [ "$json" != 1 ] || gfl+=(--json); [ "$forced" != 1 ] || gfl+=(--force "$force_reason")
-    exec env NO_COLOR="${NO_COLOR:-}" CLICOLOR_FORCE="${CLICOLOR_FORCE:-}" DEPLOYS_JOURNAL_NAME="${name#*:}" "$SELF" "$plat" "$verb" "$pid" "${@:3}" ${gfl[@]+"${gfl[@]}"} ;;
+    exec env NO_COLOR="${NO_COLOR:-}" CLICOLOR_FORCE="${CLICOLOR_FORCE:-}" DEPLOYS_JOURNAL_NAME="${name#*:}" "$SELF" "$plat" "$verb" "$pid" "${@:3}" --yes ${gfl[@]+"${gfl[@]}"} ;;
 
   "config export"*|"config import"*)
     [ -f "$LIB_DIR/configio.sh" ] || die "config ${2:-} needs lib/configio.sh next to deploys."
@@ -2947,8 +2953,8 @@ case "${1:-} ${2:-}" in
         done
         wait
         cat "$tmp"/r_*.out 2>/dev/null || true
-        render_call GET "/blueprints?limit=50" 2>/dev/null \
-          | jq -c '.[].blueprint | select(.autoSync==true) | {kind:"render-blueprint", where:.name, detail:"auto-sync on"}' || true
+        render_blueprints 2>/dev/null \
+          | jq -c '.[] | select(.autoSync==true) | {kind:"render-blueprint", where:.name, detail:"auto-sync on"}' || true
       fi
       if type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]; then
         { jq -r '.[] | select(.repo) | if (.type // "github") == "github" then "\(.org)/\(.repo)" elif .type == "gitlab" then .repo else empty end' "$REPOS" 2>/dev/null
@@ -3005,7 +3011,7 @@ case "${1:-} ${2:-}" in
       [ -n "$PLAIN_OUT" ] || echo "Nothing to deploy: every project is on its newest commit."; exit 0
     fi
     if [ -n "$why" ]; then changed_why_print <<<"$list"; park_notes "$list"; exit "$rc"; fi
-    echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (if .openPRs == null then "?" else "\(.openPRs)\(if .openPartial then "+" else "" end)" end), (if .oldestPendingAt == null then "-" else ((now - .oldestPendingAt) | if . >= 86400 then "\(. / 86400 | floor)d" elif . >= 3600 then "\(. / 3600 | floor)h" else "\([. / 60 | floor, 0] | max)m" end) end), (.risk.level // "-"), (.headMsg // "" | .[0:60])] | @tsv' \
+    echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (if .openPRs == null then "?" else "\(.openPRs)\(if .openPartial then "+" else "" end)" end), (if .oldestPendingAt == null then "-" else ((now - .oldestPendingAt) | if . >= 86400 then "\(. / 86400 | floor)d" elif . >= 3600 then "\(. / 3600 | floor)h" else "\([. / 60 | floor, 0] | max)m" end) end), ((.risk.level // "-") + (if .risk.docsOnly then " (docs only)" else "" end)), (.headMsg // "" | .[0:60])] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tOPEN\tAGE\tRISK\tNEWEST COMMIT\n'; cat) | table
     [ -n "$PLAIN_OUT" ] || echo "$list" | jq -r '(map(.pendingCommits // 0) | add) as $c | (map(.pendingPRs // 0) | add) as $r | "\(length) project\(if length == 1 then "" else "s" end), \($c) commit\(if $c == 1 then "" else "s" end), \($r) pull request\(if $r == 1 then "" else "s" end) waiting."'
     exit "$rc" ;;

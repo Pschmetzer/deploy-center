@@ -22,7 +22,7 @@ To pick one from a list instead of typing it, the [fzf picker](../integrations/f
 | follow a build until it ends | `deploys watch my-project` |
 | read why a build failed | `deploys logs my-project 200 --grep error` |
 | see the last deploys, or only the failed ones | `deploys history my-project 30 --failed` |
-| go back to the deploy before | `deploys rollback my-project --dry-run` shows which one; without `--dry-run` it starts at once |
+| go back to the deploy before | `deploys rollback my-project --dry-run` shows which one; without `--dry-run` it asks first (without a terminal it needs `--yes`) |
 | stop a running build | `deploys cancel my-project` |
 | close the weekend for deploys | `deploys freeze add sat,sun 0 --reason "weekend"` |
 | see what builds cost | `deploys costs` (Vercel) or `deploys cost-per-pr` (`deploys fail-cost`: only the failed ones) |
@@ -208,7 +208,7 @@ deploys slo set 99.5 | off               # write or remove the goal (refused in 
 deploys overdue [--days 180] [--factor 3] [--min 4] [--project <name>] [--json]   # projects that deploy at a steady pace and now have not for more than 3x their usual gap (median); exit 1 when one is (from the journal; reads only)
 deploys buildtimes [--days 30] [--project <name>] [--json]   # build time per project as median (p50), p90 and the longest, the slowest p90 first (from the journal; reads only)
 deploys incident start "site is down" [--rollback shop] [--project shop] [--yes] | end [--yes]   # the first minutes of an incident in one step: close deploys every day, optionally put one project back to its previous deploy, one journal line, a postmortem template under config/incidents/ with the project's journal of the last 24 hours as its timeline; without --yes only the plan; `end` removes the closing rule (not the rollback) and adds end and duration to the postmortem
-deploys export-iac [<project>...] [--json]   # the lines for vercel.json (git.deploymentEnabled false) or render.yaml (autoDeployTrigger: off) that keep auto-deploy off in the repository, for the projects where it is off now, so a re-import or Blueprint sync cannot switch it on quietly; prints only, writes nothing
+deploys export-iac [<project>...] [--keep-previews] [--json]   # the lines for vercel.json (git.deploymentEnabled false) or render.yaml (autoDeployTrigger: off) that keep auto-deploy off in the repository, for the projects where it is off now, so a re-import or Blueprint sync cannot switch it on quietly; --keep-previews (Vercel) instead switches off only the production branch, so Git stays connected and previews keep building; prints only, writes nothing
 deploys preflight [<dir>] [--yes] [--timeout 600]   # the project's own build (buildCommand of vercel.json, else npm run build) on this computer before the paid build, so a compile error costs seconds; without --yes it only says what it would run; starts no deploy
 deploys freeze-say "friday after 15:00" [--yes]   # a closed time in everyday words, English or German ("Freitag nach 15 Uhr nichts", "am 24.12.2026 nichts", "weekend", "friday until monday" with the days in between), read by a small fixed parser (not a model) into the `freeze add` line; shows it first, writes only with --yes; a sentence it cannot read fully is refused
 deploys why-expensive [--days 7] [--json]   # why the last days cost what they did: the three biggest causes in one sentence each (the busiest project, minutes lost on failed builds, a busy day), against the days before; from the journal. `why` explains one deploy. Reads only
@@ -410,7 +410,7 @@ deploys changed --why                   # per project why it waits (observer, cl
 deploys prs-usage [--days 7] [--json]   # Claude runs, tokens and cost of the conflict fixes of `prs`, per repo
 deploys speed deploy-now [--yes]        # ship what is merged and not live without waiting for a speed round (without --yes only the list)
 deploys sessions --summary              # today's cloud sessions: started, with a pull request, merged, live
-deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # what is merged on GitHub and not live: commits, PRs, open PRs, age and risk per project; --since keeps what got a commit in that time, --min-age keeps what has waited that long, --sort age puts the longest wait first
+deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # what is merged on GitHub and not live: commits, PRs, open PRs, age and risk per project ("docs only" when every waiting file is a docs file; in --json: risk.docsOnly); --since keeps what got a commit in that time, --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys plain [--lang en|de] [--json]   # how things stand in short sentences without technical words, and the one thing to do next (for whoever does not know what a build is)
 deploys readiness [<project>...] [--min-score <n>] [--json]   # how well each project is protected, 0 to 100: a health path, a way back, a deploy window, a budget, an approval (20 points each), with the next step; read from this Mac only. exit 1 below --min-score
 deploys saved [--coffee <usd>] [--domain <usd>] [--watts <n>] [--grid <g per kWh>] | --by-repo   # the savings of the ledger as coffees or domain years, a rough CO2 figure with its method, or which repos (never people) skipped the most builds
@@ -571,6 +571,8 @@ deploys vercel map my-project me/my-repo main   # where a project deploys from (
 deploys vercel team [<id>]              # show or set the Vercel team (checked with Vercel)
 deploys vercel team --list              # your teams as JSON, the chosen one marked (the app's team menu)
 deploys render workspaces [--json]      # the services grouped by the workspace (owner) that owns them; reads only
+deploys render blueprints [--json]      # Render Blueprints and whether auto-sync is on; reads only
+deploys render blueprint-off <name|exs-id> [--dry-run]   # auto-sync off for one Blueprint, so a push no longer applies render.yaml; on again in the dashboard
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # the running service again without a build; `resume` a suspended one, `run-cron <cron job>` one run now; without --yes each only says what it would do
 deploys render suspend my-service [--yes]   # the service off the air (Render stops billing it) until `resume`
@@ -666,7 +668,7 @@ deploys notes my-project --since v1.4.0  # everything since that commit or tag i
 deploys history my-project [n]          # the last n deploys
 deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
-deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (starts at once: the command is the yes; run --dry-run first)
+deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (asks [y/N] first; a script passes --yes; run --dry-run first)
                                         # a rollback notes the commit it took off (rolled-back.json): deploy-changed, the schedules, autoship and "Deploy all" leave exactly that commit out until there is a newer one; `deploys deploy my-project` still starts it
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)
 deploys pin my-project --live ["before the refactor"]   # remember the commit of the newest production deploy that worked as known good (or `pin my-project <sha>`); `rollback --dry-run` and the app's rollback question name it; `pin` lists them, `pin my-project --remove` forgets one (pins.json)

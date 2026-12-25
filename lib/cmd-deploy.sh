@@ -6,13 +6,13 @@ cmd_deploy() {
     # deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--force "reason"]
     # One project on whichever platform it is on, or a group from deploy-center.json in its order:
     # each member waits until the one before it is live, and a failure stops the rest.
-    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""
+    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""; yes=""
     # --force "reason" was already taken out of the arguments at the top (it also opens a closed
     # window) and checked there: it is never among the arguments here.
     [ "$forced" = 1 ] && force="$(printf '%s' "$force_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     while [ $# -gt 0 ]; do
       case "$1" in
-        --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;; --yes) ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
+        --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;; --yes) yes=1 ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
         --ref) [ -n "${2:-}" ] || die_usage "--ref takes a branch name"; safe_ref "$2"; ref="$2"; shift ;;
         --timeout) [ $# -ge 2 ] || die_usage "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
           case "$2" in -*) die_usage "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
@@ -27,6 +27,7 @@ cmd_deploy() {
     [ -z "$wto" ] || duration_s "$wto" >/dev/null || die_usage "--timeout takes a time: 90s, 30m or 2h, not \"$wto\". Nothing was started."
     [ -z "$wto" ] || [ -n "$wait_" ] || echo "Note: --timeout only counts with --wait; ignored." >&2
     [ -z "$sha" ] || [ -z "$ref" ] || die_usage "--sha or --ref, not both. Nothing was started."
+    [ -n "$dry" ] || confirm_live "$(go_question deploy "$name")" "$yes" "deploys deploy $name" || exit 1
     # "group:<name>" is always the group. A bare name that is a group and a project as well is
     # refused: the group used to win, and the project could not be deployed alone any more.
     gname="$name"; isgroup=""; case "$name" in group:*) gname="${name#group:}"; isgroup=1 ;; esac
