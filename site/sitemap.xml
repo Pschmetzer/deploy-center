@@ -87,14 +87,14 @@
   <url><loc>https://deploycenter.app/compare/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/vergleich/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/blog/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/deploy-timeline/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/deploy-zeitleiste/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-timeline/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-zeitleiste/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/how-long-do-failed-deploys-last/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/wie-lange-dauern-fehlgeschlagene-deploys/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/which-day-do-deploys-fail/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/an-welchem-tag-scheitern-deploys/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/deploys-in-a-row-without-failure/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/deploys-in-folge-ohne-fehlschlag/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploys-in-a-row-without-failure/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploys-in-folge-ohne-fehlschlag/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/weekly-deploy-digest/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/dora-metrics-from-your-deploys/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/</loc><lastmod>2026-12-18</lastmod></url>
@@ -145,8 +145,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/jeden-deploy-an-slack-discord-teams-oder-ntfy-senden/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/tls-certificate-expiry-check/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/tls-zertifikat-ablauf-pruefen/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/tls-certificate-expiry-check/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/tls-zertifikat-ablauf-pruefen/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/domain-registration-expiry-check/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/domain-registrierung-ablauf-pruefen/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/release-notes-from-commit-titles/</loc><lastmod>2026-12-18</lastmod></url>

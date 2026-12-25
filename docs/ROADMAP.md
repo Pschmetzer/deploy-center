@@ -1531,16 +1531,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `man/`: Seiten je Befehl (`deploys-deploy(1)`, `deploys-freeze(1)`) statt einer Seite mit 24 KB; `deploys <cmd> --help` zeigt heute nur die Kopfzeilen-Zeile.
 - `deploys doctor --fix` kann `fixes.sh` Befehle nennen, führt sie aber nicht aus (`lib/fixes.sh`); `--fix --yes` für die ungefährlichen (`chmod go-w`, `hooks install`).
 - `hooks.d/` für weitere Ereignisse: `on-rollback`, `on-fail`, `on-freeze` (`hook_run` kennt nur `pre-deploy`/`post-deploy`, `lib/risk.sh`).
-- Cloud Sessions (`deploys sessions`, Fenster "Cloud Sessions", Unreleased): Erklärseite oder Guide "Wissen, welche Claude-Code-Cloud-Sessions fertig sind oder hängen" …
-- Guide für `deploys forecast` (Kostenprognose) mit Beispielausgabe; Funktion kommt in keiner HTML-Seite außerhalb der Docs vor.
-- Guide für `deploys env-diff` ("Welche Variablen fehlen in Production gegenüber Preview?", nur Namen); nur in Docs und MCP-Notiz.
-- Guide für `deploys preview` und `deploys domains` (Preview-URL aus der Konsole, Domain-/TLS-Überblick); das bestehende `tls-certificate-expiry-check` deckt `domains` …
-- Guide `deploys streak` und `timeline` für Teams ("Wann zuletzt grün?"): `deploys-in-a-row-without-failure` und `deploy-timeline` existieren, aber ohne Querverweis auf …
-- Blog "Was sechs Agenten pro Tag pushen" (Cursor, Copilot, Devin, Claude Code) mit Messmethode `deploys scan`; ergänzt `ai-coding-agents-build-bill`.
-- Wiederkehrende Rubrik "Zahl der Woche" (aus `deploys digest`, anonymisiert) für X/LinkedIn; `x-thread.md` und `linkedin.md` sind einmalige Texte.
-- Kurzbefehle-Aktion (Apple Shortcuts) „Wartende PRs zählen“ und „Alles deployen“.
-- lib/diskworktrees.sh — Worktree wird per stash geleert und der Stash verworfen, bevor die Prüfung der ignorierten Dateien, das Kopieren oder das Entfernen scheitern …
-- lib/disk.sh — Bei Scratch-Ordnern wird nur das oberste .git geprüft; verschachtelte Klone, Stashes und .env darin werden mit gelöscht
+- [x] Cloud Sessions (`deploys sessions`, Fenster "Cloud Sessions", Unreleased): Erklärseite oder Guide "Wissen, welche Claude-Code-Cloud-Sessions fertig sind oder hängen" … (gab es schon: Guide keep-an-eye-on-claude-code-sessions, EN und DE) [dc-task:4292191413]
+- [x] Guide für `deploys forecast` (Kostenprognose) mit Beispielausgabe; Funktion kommt in keiner HTML-Seite außerhalb der Docs vor. (gab es schon: Guide forecast-your-monthly-vercel-build-bill mit Beispielausgabe, EN und DE) [dc-task:0934974237]
+- [x] Guide für `deploys env-diff` ("Welche Variablen fehlen in Production gegenüber Preview?", nur Namen); nur in Docs und MCP-Notiz. (gab es schon: Guide env-diff-missing-variables-production-preview, EN und DE) [dc-task:1400254655]
+- [x] Guide für `deploys preview` und `deploys domains` (Preview-URL aus der Konsole, Domain-/TLS-Überblick); das bestehende `tls-certificate-expiry-check` deckt `domains` … (Status: PR: deploys domains steht jetzt im TLS-Guide, EN und DE; die Preview-URL deckt preview-links-for-pull-requests ab, deploys preview den Guide check-before-you-deploy) [dc-task:0630094930]
+- [x] Guide `deploys streak` und `timeline` für Teams ("Wann zuletzt grün?"): `deploys-in-a-row-without-failure` und `deploy-timeline` existieren, aber ohne Querverweis auf … (Status: PR: beide Guides verweisen jetzt aufeinander, mit „Wann zuletzt grün?“, EN und DE) [dc-task:1610354688]
+- [rejected: `deploys scan` sucht Fehler und misst keine Pushes, und Messwerte je Agent gibt es nicht; die Zählmethode steht schon im Blog count-your-builds-before-you-cut] Blog "Was sechs Agenten pro Tag pushen" (Cursor, Copilot, Devin, Claude Code) mit Messmethode `deploys scan`; ergänzt `ai-coding-agents-build-bill`. (keine Zahlen erfinden) [dc-task:2907605674]
+- [rejected: marketing/ liegt nicht mehr in diesem Repo] Wiederkehrende Rubrik "Zahl der Woche" (aus `deploys digest`, anonymisiert) für X/LinkedIn; `x-thread.md` und `linkedin.md` sind einmalige Texte. (Social-Texte) [dc-task:0264910605]
+- [x] Kurzbefehle-Aktion (Apple Shortcuts) „Wartende PRs zählen“ und „Alles deployen“. (gab es schon: WaitingIntent gibt die Zahl der wartenden Projekte zurück, DeployAllChangedIntent fragt vor dem Deploy, in app/AppIntents.swift) [dc-task:1554460635]
+- [x] lib/diskworktrees.sh — Worktree wird per stash geleert und der Stash verworfen, bevor die Prüfung der ignorierten Dateien, das Kopieren oder das Entfernen scheitern … (schon behoben: disk_retire_worktree prüft und kopiert die ignorierten Dateien zuerst, stasht zuletzt und holt die Änderungen zurück, wenn das Entfernen scheitert; tests/disk-worktree-tests.sh) [dc-task:2893009731]
+- [x] lib/disk.sh — Bei Scratch-Ordnern wird nur das oberste .git geprüft; verschachtelte Klone, Stashes und .env darin werden mit gelöscht (schon behoben: disk_scratch_hold prüft jedes .git in der Tiefe samt Stashes und jede .env; tests/disk-archive-safety-tests.sh) [dc-task:0260564538]
 - lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks
 - lib/stranded.sh — Die generische Regel erkennt nur großgeschriebene `VAR=`; `apiKey: "..."` rutscht durch
 - lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt
