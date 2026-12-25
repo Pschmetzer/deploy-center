@@ -1,0 +1,1 @@
+- The app marks waiting changes that are only Markdown or `docs/` as "docs only", in the details and on hover, and offers "Not today".

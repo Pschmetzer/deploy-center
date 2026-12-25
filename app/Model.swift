@@ -331,6 +331,10 @@ struct Details: Decodable {
     /// Why the commits or the open pull requests could not be read: their empty list is then "not read", never "none".
     var compareError: String? = nil
     var openError: String? = nil
+    /// Every waiting file is Markdown or under docs/ (`onlyDocs` of the script); nil from a script that does not tell.
+    var onlyDocs: Bool? = nil
+    /// Said only for a comparison that was read: a failed one has no files and proves nothing.
+    var docsOnly: Bool { onlyDocs == true && compareError == nil && !commits.isEmpty }
     var complete: Bool { compareError == nil && openError == nil }
     static func unread(_ what: String, _ why: String) -> String { what + " " + LogTools.maskSecrets(why) }
 }
