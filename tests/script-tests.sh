@@ -2079,7 +2079,7 @@ expect "not found says where the names are" "$(l53 'vercel_has() { return 1; }' 
 # previous one, already live): exit 3, it says so, and a group stops there (IDEEN-55).
 mkdir -p "$tmp/p42/providers" "$tmp/p42/cfg"; cp deploys "$tmp/p42/"; cp -R lib "$tmp/p42/"
 printf '%s\n' 'zz_meta() { echo "{\"id\":\"zz\",\"label\":\"Zed\",\"noun\":\"site\",\"defaultOn\":true,\"caps\":{}}"; }' 'zz_ready() { return 0; }' \
-  'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
+  'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_json() { echo "[{\"id\":\"web\",\"name\":\"web\"},{\"id\":\"api\",\"name\":\"api\"}]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
 expect "PRV-042: --wait on a start without an id exits 3 and says so" \
   "$(env -u DEPLOYS_LIB DEPLOYS_CONFIG="$tmp/p42/cfg" HOME="$tmp/p42" /bin/bash "$tmp/p42/deploys" deploy zz:web --wait 2>&1 >/dev/null | grep -c 'could not follow zz:web'; echo "rc=${PIPESTATUS[0]}")" $'1\nrc=3'
 # INT-071, INT-076: history and notes as data, for the status page without the app's journal.

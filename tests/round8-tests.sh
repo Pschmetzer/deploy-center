@@ -71,6 +71,7 @@ expect "log_new_lines: the first read is all of it" "$(log_new_lines "$tmp/old" 
 
 # --- hooks.d around a start ---
 fake_deploy_json() { echo '{"id":"x","state":"queued"}'; }
+team_gate_any() { printf '%s' "${4:-}"; }   # "fake" lives in this shell only; the team rules have their own test (tests/x/approvals-all-hosts.sh)
 hd="$CONFIG_DIR/hooks.d"; mkdir -p "$hd"
 printf '#!/bin/bash\necho "$DEPLOYS_HOOK $DEPLOYS_PLATFORM $DEPLOYS_PROJECT $DEPLOYS_SHA $DEPLOYS_STATE" >> "%s"\n' "$tmp/hook.log" > "$hd/pre-deploy-1"
 cp "$hd/pre-deploy-1" "$hd/post-deploy-1"; chmod 755 "$hd/pre-deploy-1" "$hd/post-deploy-1"; : > "$tmp/hook.log"

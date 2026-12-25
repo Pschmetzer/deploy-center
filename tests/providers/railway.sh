@@ -209,6 +209,8 @@ expect "doctor: a refused token is reported" "$(CURLSTUB=401 railway_doctor | jq
 # Through the CLI, as the integrations call it: a name is looked up, a shared one is never picked.
 cli() { : > "$CALLS"; rm -rf "$tmp/cli/locks"; FIXTURES="$PWD/tests/fixtures" DEPLOYS_RAILWAY_POLLS=1 DEPLOYS_CONFIG="$tmp/cli" bash ./deploys railway "$@" 2>&1; }
 DEPLOYS_CONFIG="$tmp/cli" bash ./deploys providers enable railway >/dev/null 2>&1
+# a start reads the repo's shared rules first: the repo can be read and has no deploy-center.json
+printf '#!/bin/bash\ncase "$*" in *contents/*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;; "api repos/"*/*/*) [ -n "${HEAD_SHA:-}" ] && echo "$HEAD_SHA" || exit 1 ;; "api repos/"*) echo "{}" ;; *) exit 1 ;; esac\n' > "$tmp/bin/gh"
 out="$(cli deploy-json worker)"
 expect "cli deploy-json by name redeploys that service" "$?:$(grep -c "serviceInstanceRedeploy.*$W" "$CALLS")" "0:1"
 out="$(cli deploy-json demo/web)"

@@ -57,7 +57,7 @@ expect "ignore render:web does not hide vercel web" "$(run "$O" "$E" changed --j
 run "$O" "$E" ignore render:web --undo >/dev/null
 
 # 291: a name that is a group and a project is refused; group:<name> is the group.
-printf '%s\n' '# shellcheck shell=bash' 'team_gate() { [ -z "${5:-}" ] || echo "$5"; }' \
+printf '%s\n' '# shellcheck shell=bash' 'team_gate() { [ -z "${5:-}" ] || echo "$5"; }' 'team_gate_any() { printf %s "${4:-}"; }' \
   'team_group() { case "$1" in web|shop) echo web ;; esac; }' 'team_observer_from() { :; }' \
   'team_repos_json() { return 1; }' 'team_ignored() { return 1; }' > "$tmp/team-stub.sh"
 fresh

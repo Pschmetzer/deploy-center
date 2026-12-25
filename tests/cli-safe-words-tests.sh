@@ -19,6 +19,8 @@ for c in curl gh vercel glab security launchctl; do
   printf '#!/bin/bash\necho "%s $*" >> "$CALLS"\nexit 1\n' "$c" > "$tmp/bin/$c"; chmod +x "$tmp/bin/$c"
 done
 export PATH="$tmp/bin:$PATH"
+# gh reads the made-up repo, which has no shared rules; a read is no call that changes something, so it is not noted
+printf '#!/bin/bash\ncase "$*" in *--method*|*"-X "*|*" -f "*) echo "gh $*" >> "$CALLS"; exit 1 ;; *contents/*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;; "api repos/acme/shop") echo "{}" ;; *) echo "gh $*" >> "$CALLS"; exit 1 ;; esac\n' > "$tmp/bin/gh"
 cp -R deploys lib providers "$tmp/app/"
 # Only the calls that change something are stand-ins; the functions that read the words stay the real ones.
 for p in cloudflare coolify digitalocean netlify render vercel; do
@@ -37,6 +39,7 @@ render_id_of() { echo "srv-$1"; }
 render_call() { echo "render call $*" >> "$CALLS"; echo '{}'; }
 F
 printf '{"web":{"org":"acme","repo":"shop"}}' > "$DEPLOYS_CONFIG/vercel-repos.json"
+echo '[{"name":"web"}]' > "$DEPLOYS_CONFIG/hooks.json"   # a start reads the project first, for its team rules
 cat >> "$tmp/app/providers/vercel.sh" <<'F'
 with_team() { echo "$1"; }
 vercel_api_write() { echo "vercel write $*" >> "$CALLS"; }
