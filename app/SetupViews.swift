@@ -14,10 +14,13 @@ enum TerminalRun {
     static let brewSite = URL(string: "https://brew.sh")!
     @discardableResult static func open(_ command: String) -> Bool {
         guard allowed.contains(command) else { return false }
+        return openScript("#!/bin/zsh\nrm -f -- \"$0\"\nclear\necho '\(command)'\n\(command)\necho\necho 'Done. You can close this window and go back to Deploy Center.'\n")
+    }
+    /// Writes a private `.command` file and opens it in Terminal. The caller vouches for every part of the script.
+    @discardableResult static func openScript(_ script: String) -> Bool {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("deploy-center-setup", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let file = dir.appendingPathComponent("setup-\(UUID().uuidString.prefix(8)).command")
-        let script = "#!/bin/zsh\nrm -f -- \"$0\"\nclear\necho '\(command)'\n\(command)\necho\necho 'Done. You can close this window and go back to Deploy Center.'\n"
         guard (try? script.write(to: file, atomically: true, encoding: .utf8)) != nil,
               (try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)) != nil else { return false }
         NSWorkspace.shared.open([file], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"),

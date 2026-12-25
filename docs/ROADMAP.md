@@ -1415,7 +1415,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Offene PRs als „merge-bereit“ markieren. CI grün, freigegeben, kein Entwurf: eine kleine Markierung, damit man vor dem Deploy noch mergen kann. (DetailViews.swift)
 - [x] Einstellungs-Tabs in der Palette. „Einstellungen: Claude“, „Einstellungen: Plattformen“ öffnen direkt den Tab. (CommandPalette.swift)
 - [x] Umschalter in der Palette. „Nur mit Änderungen“, „Demo-Modus“, Tab wechseln, „Anheften/Ausblenden <Projekt>“; alles, was sonst ein Rechtsklick ist. (CommandPalette.swift) — the other toggles existed; platform tabs added
-- Gruppen und Repos als Ziel. „deploy <Gruppe>“ nutzt `deploys deploy <group>` (in Reihenfolge, wartet auf live), „deploy repo X“ alle Projekte eines Repos. …
+- [x] Gruppen und Repos als Ziel. „deploy <Gruppe>“ nutzt `deploys deploy <group>` (in Reihenfolge, wartet auf live), „deploy repo X“ alle Projekte eines Repos. … (Repo gab es schon; Gruppen stehen jetzt in der Befehlspalette und laufen im Terminal mit Rückfrage; Status: PR) [dc-task:2446194717]
 - [x] ⇧↩ in der Palette für einen Vorschau-Deploy. Eine zweite Aktion je Eintrag ohne neue Verben; der Fußtext nennt sie. (CommandPalette.swift)
 - [x] Tastenkürzel neben den Aktionen. „Neu laden ⌘R“, „Kosten“, „Journal“ mit ihren Kürzeln, damit man sie nebenbei lernt. (CommandPalette.swift) — only commands that have a shortcut
 - [x] Eine PR- oder Commit-URL einfügen. Ein eingefügter GitHub-/GitLab-Link (PR oder Commit) findet das Projekt und sagt „wartet“ oder „ist seit 14:02 live“; beantwortet die … — GitHub links

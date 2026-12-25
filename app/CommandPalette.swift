@@ -134,7 +134,7 @@ enum PaletteVerb: String, CaseIterable {
 }
 
 struct PaletteCommand: Identifiable {
-    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String), video(String), selectionSet(String), settingsTab(SettingsTab), platformTab(String), deployRepo(String) }
+    enum Kind { case action(PaletteAction), project(PaletteVerb, Item), search(String), video(String), selectionSet(String), settingsTab(SettingsTab), platformTab(String), deployRepo(String), deployGroup(String) }
     let id: String
     let title: String
     let detail: String?
@@ -324,6 +324,16 @@ enum PaletteCommands {
         }
     }
 
+    /// "Deploy group web …": your own groups (`deploys group list`), run in Terminal, which asks first (GroupRun.swift).
+    static func groupTargets(_ groups: [String: [String]]) -> [PaletteCommand] {
+        groups.filter { GroupRun.isName($0.key) && !$0.value.isEmpty }.sorted { $0.key < $1.key }.map { name, members in
+            PaletteCommand(id: "group." + name, title: L("Deploy group \(name) …", "Gruppe \(name) deployen …"),
+                           detail: members.count == 1 ? L("1 project, asks in Terminal", "1 Projekt, fragt im Terminal")
+                                   : L("\(members.count) projects in order, asks in Terminal", "\(members.count) Projekte der Reihe nach, fragt im Terminal"),
+                           symbol: "list.number", texts: ["deploy group " + name, "Gruppe \(name) deployen", "deploy " + name], kind: .deployGroup(name))
+        }
+    }
+
     /// ⇧↩ on a "deploy" line runs its "preview deploy" line instead: nil where no preview is offered. Pure.
     static func previewTwin(of cmd: PaletteCommand, in all: [PaletteCommand]) -> PaletteCommand? {
         guard case .project(.deploy, let item) = cmd.kind else { return nil }
@@ -358,6 +368,8 @@ struct CommandPalette: View {
     @FocusState private var focused: Bool
     /// Every line, built once; and what the query makes of it, built once per query.
     @State private var commands: [PaletteCommand] = []
+    /// Read from the script after the palette is on screen.
+    @State private var groups: [String: [String]] = [:]
     @State private var ordered: (shown: [PaletteCommand], total: Int, recent: Int) = ([], 0, 0)
     @Environment(\.openSettings) private var openSettings
 
@@ -379,7 +391,8 @@ struct CommandPalette: View {
     private var results: [PaletteCommand] { ordered.shown }
 
     private func rebuild() {
-        commands = PaletteCommands.all(store)
+        // No group lines in observer mode (nothing deploys there) and in demo mode (their names are real).
+        commands = PaletteCommands.all(store) + (store.observer || Demo.on ? [] : PaletteCommands.groupTargets(groups))
         reorder()
     }
     @discardableResult private func reorder() -> Int {
@@ -491,6 +504,11 @@ struct CommandPalette: View {
             }
         }
         .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
+        .task {
+            guard let read = try? await Tool.json(["group", "list", "--json"], as: [String: [String]].self, timeout: 30), !read.isEmpty else { return }
+            groups = read
+            rebuild()
+        }
         .onChange(of: query) { _, q in
             let n = reorder(); selection = results.first?.id
             // Said aloud: the list changes under the field, where VoiceOver would not notice.
@@ -546,6 +564,7 @@ struct CommandPalette: View {
         if case .project(let v, _) = cmd.kind { return v.asks }
         if case .action(.deployChanged) = cmd.kind { return true }
         if case .deployRepo = cmd.kind { return true }
+        if case .deployGroup = cmd.kind { return true }
         return false
     }
 
@@ -866,6 +885,16 @@ struct CommandPaletteHost: ViewModifier {
             Platform.allCases.forEach { store.clearSelection($0) }
             store.applySelectionSet(SelectionSets.Set(name: repo, keys: keys))
             PaletteCenter.shared.ask("confirmSelected")
+        case .deployGroup(let name):
+            guard !store.observer else { refuse(nil); return }
+            Task {
+                // The owner check of the settings holds here as for every deploy; Terminal then asks y/N.
+                guard await OwnerCheck.confirm(L("deploy the group \(name)", "die Gruppe \(name) deployen")) else { return }
+                if !GroupRun.open(name) {
+                    store.show(Store.Toast(text: L("Terminal could not be opened. Run: deploys group run \(name)",
+                                                   "Terminal ließ sich nicht öffnen. Ausführen: deploys group run \(name)"), ok: false))
+                }
+            }
         case .platformTab(let id):
             UserDefaults.standard.set(false, forKey: "showAll")
             UserDefaults.standard.set(id, forKey: "lastPlatform")
