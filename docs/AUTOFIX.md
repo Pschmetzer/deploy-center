@@ -41,6 +41,11 @@ lives, so the app shows "working" only while it does. Claude is told to change n
 code (a missing secret, an expired key, an outage), and never to touch workflows, secrets, `.env` files or deploy
 settings.
 
+**Nothing of the repo run.** A build or a test is code from a repo you may not trust, and it runs with your rights: the
+environment is cut down to a short list, your files and logins are not. `DEPLOYS_SCAN_NO_RUN=1`, or an empty file
+`scan-no-run` in `~/.config/deploys` (the scheduled jobs see that one), lets Claude read, edit and look at git only, in
+bug scans, local autofix, check and conflict fixes. The pull request's own CI is then the first check.
+
 ```bash
 deploys autofix engine          # which one is on: local or cloud
 deploys autofix engine cloud    # hand failed builds to the cloud routine (the setup below)

@@ -583,6 +583,7 @@ deploys change sod [--days 90] [--json]  # deploys of a commit of one's own with
 deploys change tickets [--days 90] [--json]   # the approved and forced deploys of the team journal grouped by ticket
 deploys deploy <p> --ticket OPS-123     # name the change ticket of a deploy (or DEPLOYS_TICKET): written into the team journal; needed when deploy-center.json says requireTicket
 deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # read the journal live like tail -f: one coloured line per entry (time, result, platform/project, detail), filtered; for a second screen. Reads only
+deploys journal prune --before YYYY-MM-DD [--dry-run]   # older lines move to journal-archive-YYYY-MM.jsonl beside the journal (nothing is deleted, the chain stays); for a journal the app does not shorten, on Linux
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal (with its monthly archives and the app's comments) in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place, with any archive that is missing or cut off: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
 deploys compliance [--days 90] [--json] [--exit-zero]   # how the deploy controls stand: approvals needed and expiring, freeze or window, journal chain and copy, who ran each line, --force deploys, production deploys with no approval near them; each with its SOC 2 / ISO 27001 control; exit 1 when one fails. A help for an audit, not a certification
@@ -882,6 +883,7 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - Symlinks and backup or leftover files (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) are not run either, and no hook runs while the `hooks.d` folder is group- or world-writable. An access control list on macOS that lets others write counts the same.
 - **Pin them (optional):** with a file `hooks.d/sha256sums` only the files listed there with their hash run, and a `pre-deploy` hook that does not match stops the start. Write it again after each change of yours: `cd ~/.config/deploys/hooks.d && shasum -a 256 pre-* post-* on-* > sha256sums`
 - Hooks are yours: they are read from your config folder only, never from a repo or a shared `deploy-center.json`.
+- A hook does not get Deploy Center's own keys: the hosts' tokens (`RENDER_API_KEY`, `VERCEL_TOKEN` …), `GITLAB_TOKEN`, the AI and routine keys, and their `<NAME>_CMD` variables are taken out of its environment. `GH_TOKEN` and `GITHUB_TOKEN` stay, for hooks that call `gh`. To hand one over on purpose: `export DEPLOYS_HOOK_KEEP="RENDER_API_KEY VERCEL_TOKEN"`.
 
 **Not the same as `deploys hooks install`.** That puts a Git `pre-push` hook into one repo (it shows which builds a push would start). `hooks.d` has nothing to do with Git: it holds scripts that run around a deploy started here.
 
