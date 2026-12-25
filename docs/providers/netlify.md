@@ -121,7 +121,7 @@ Center leaves them out when it shows the last deploy.
 
 1. Remove the `ignore` line from `netlify.toml`, or change it back to your earlier one, and
    merge. From then on every push builds again.
-2. Optionally delete the `deploy-center` build hook in Site configuration > Build & deploy >
-   Build hooks, and remove the site from `~/.config/deploys/netlify-hooks.json`.
+2. Optionally delete the `deploy-center` build hook in Project configuration > Developer settings >
+   Continuous deployment > Build hooks, and remove the site from `~/.config/deploys/netlify-hooks.json`.
 3. To remove the token: `security delete-generic-password -s deploy-center-netlify`.
 4. `deploys providers disable netlify` hides Netlify again.
