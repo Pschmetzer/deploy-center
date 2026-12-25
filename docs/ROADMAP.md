@@ -1709,7 +1709,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit …
 - Das Skript hat 2184 Zeilen. Autofix, ai, guard/allow und Savings in `lib/autofix.sh`, `lib/ai.sh`, `lib/guard.sh` auslagern (wie team/githost), damit Reviews und … [Rest offen]
 - `deploys self-update` für reine CLI-Installationen. [Rest offen]
-- Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … [Rest offen]
+- [x] Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … [Rest offen] (gebaut: Kennzeichnung „nur Doku“ in App und deploys changed; Kommentar-Erkennung bewusst nicht, zu unsicher) [dc-task:3302798076]
 - lib/x-maintenance.sh — `off` und `on` ohne `--url` senden `uri:""`; ob Render damit eine eigene Seite aus dem Dashboard ersetzt, ist ungeprüft.
 - lib/x-notfound-check.sh, lib/x-redirect-check.sh — „keine Antwort“ zählt nicht als Problem (Exit 0); das sagt `dns-check`.
 - [x] lib/clean.sh — `git merge-tree … | head -n 1` mit sehr vielen Konflikten kann SIGPIPE geben; dann gilt der Zweig als nicht prüfbar (harmlos: es wird nichts gelöscht). (gebaut)

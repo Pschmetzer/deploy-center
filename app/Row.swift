@@ -160,6 +160,12 @@ struct Row: View {
                             .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
                     }
+                    if item.hasNewCommits, item.risk?.docsOnly == true {
+                        Label(L("docs only", "nur Doku"), systemImage: "doc.text")
+                            .font(.caption2).foregroundStyle(.secondary)
+                            .help(L("Only Markdown files or files under docs/ are waiting. Unless your site shows them, this deploy can wait for the next code change.",
+                                    "Es warten nur Markdown-Dateien oder Dateien unter docs/. Zeigt deine Seite sie nicht an, kann dieser Deploy bis zur nächsten Code-Änderung warten."))
+                    }
                     if let repo = item.repo { CodexRowBadge(repo: repo) }
                     if let d = item.domain, let u = item.link.flatMap(URL.init(string:)) {
                         Button { SafeLink.open(u) } label: { Text(Demo.on ? AttributedString(Demo.mask(d)) : highlighted(d)).font(.caption).lineLimit(1).truncationMode(.middle) }
@@ -596,6 +602,7 @@ struct Row: View {
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
         if item.headUnknown { parts.append(item.unknownText) }
         if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
+        if item.hasNewCommits, item.risk?.docsOnly == true { parts.append(L("docs only", "nur Doku")) }
         if let o = item.openPRs, o > 0 { parts.append(Self.openText(item, o)) }
         if item.hasNewCommits, let r = item.risk, r.isRed { parts.append(contentsOf: r.reasons.prefix(3).map { r.text($0) }) }
         if let at = item.lastAt {

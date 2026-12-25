@@ -70,6 +70,8 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
        elif $sized > 500 or $n > 30 then {kind:"size", level:"yellow", files:[], text:"a large diff: \($n) files, \($sized) lines"} else empty end) ] as $r
   | {level:(if any($r[]; .level == "red") then "red" elif ($r | length) > 0 then "yellow" else "green" end),
      reasons:$r, files:$n, lines:$lines,
+     # Every changed file is Markdown or under docs/ (both names of a renamed one; never from a list GitHub cut off).
+     docsOnly:($n > 0 and $n < 300 and all((.files // [])[] | .filename, (.previous_filename // empty); test("\\.md$|^docs/"; "i"))),
      # GitHub lists 300 files of a comparison at most: from there the picture is a floor, not the whole diff.
      partial:($n >= 300)};'
 # The deploy commands go into the program as a jq string (backslashes and quotes escaped), once at load.

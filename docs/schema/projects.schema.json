@@ -341,6 +341,10 @@
           "partial": {
             "type": "boolean",
             "description": "true: GitHub did not list every file."
+          },
+          "docsOnly": {
+            "type": "boolean",
+            "description": "true: every changed file is Markdown or under docs/."
           }
         }
       },

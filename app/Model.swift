@@ -342,6 +342,7 @@ struct Risk: Decodable, Equatable {
         var tables: [String]? = nil   // the tables a migration's added SQL touches
     }
     let level: String; let reasons: [Reason]; let files: Int?; let lines: Int?
+    var docsOnly: Bool? = nil   // every waiting file is Markdown or under docs/
     var isRed: Bool { level == "red" }
 
     /// One reason in the app's language; the script's English text for a kind it does not know.

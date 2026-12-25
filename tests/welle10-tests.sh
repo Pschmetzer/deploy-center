@@ -58,6 +58,11 @@ expect "risk: every risky file is named by some reason (the two lists agree)" \
 # 300 files is what GitHub lists at most: the answer is a floor, said so.
 many="$(jq -nc '{files:[range(0;300) | {filename:"f\(.).txt", additions:1, deletions:0}]}')"
 expect "risk: 300 files is partial" "$(echo "$many" | jq -c "$RISK_DEF"' risk | [.partial, .level]')" '[true,"yellow"]'
+docs_only() { jq -c "$RISK_DEF"' risk | .docsOnly' <<<"$1"; }
+expect "risk: Markdown and docs/ are docs only" "$(docs_only '{"files":[{"filename":"README.md"},{"filename":"docs/a.png"}]}')" "true"
+expect "risk: one code file is not docs only" "$(docs_only '{"files":[{"filename":"README.md"},{"filename":"src/a.js"}]}')" "false"
+expect "risk: a file renamed into docs/ is not docs only" "$(docs_only '{"files":[{"filename":"docs/a.md","previous_filename":"src/a.js"}]}')" "false"
+expect "risk: nothing changed is not docs only" "$(docs_only '{"files":[]}')" "false"
 expect "risk: 20 files is not partial" "$(echo '{"files":[{"filename":"a"}]}' | jq -c "$RISK_DEF"' risk | .partial')" "false"
 cmp300="$(jq -nc '{files:[range(0;300) | {filename:"f\(.).txt", additions:1, deletions:0, patch:"@@ -0,0 +1 @@\n+hello"}]}')"
 expect "secret scan: 300 files is partial, not clean" "$(echo "$cmp300" | jq -c "$SECRETS_JQ"' | [.secrets, .secretsPartial]')" '[[],true]'
