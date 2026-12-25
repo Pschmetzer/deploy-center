@@ -92,6 +92,8 @@ rollback question. **I am on call** in Settings lets production failures through
   app and asks for Face ID there. "Notify about" in Settings is "Waiting and failures" or "Failures only". A failure arrives with
   sound; news that something waits or went live arrives quietly, without sound or lighting up the screen. Settings also
   shows when iOS last let the background check run, since iOS decides how often it does.
+  The note of a failed project that has a domain is time-sensitive: it comes through a Focus that allows such notes
+  (turn "Time Sensitive Notifications" off in iOS Settings to stop that).
   A failed build's note also has "Deploy again with Face ID". It is left out, and the note says why, when a rule would
   refuse that deploy (role, organization, `deploy-center.json`, approvals); the same is checked again before the
   question opens. "App icon badge" counts waiting pull requests, failed projects or open approvals (waiting projects
