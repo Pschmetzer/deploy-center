@@ -1949,7 +1949,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kein `THIRD-PARTY-NOTICES.md` und kein Lizenz-Ordner im App-Bundle: Sparkle (MIT mit eingebetteten Fremdlizenzen), `@modelcontextprotocol/sdk` und alle `node_modules` …
 - `ci.yml`: `npm audit --audit-level=high` bricht nur bei hoch/kritisch, das Ergebnis geht nicht in einen Bericht.
 - [rejected: den Antrag stellt nur der Maintainer, und homebrew-core verlangt eine gewisse Bekanntheit] Ein Homebrew-Core-Antrag (`brew create`, `brew audit --new --formula`) für die Formel `deploys`; heute nur der eigene Tap und `brew trust` (Homebrew 6) als Hürde für … (bis dahin bleibt der eigene Tap) [dc-task:3051926846]
-- Winget/Scoop/Nix: Die CLI läuft auf Linux/WSL, aber es gibt weder `flake.nix` (`nix run github:…/deploy-center#deploys`), noch einen AUR-Eintrag, noch ein Scoop-Manifest.
+- [x] Winget/Scoop/Nix: Die CLI läuft auf Linux/WSL, aber es gibt weder `flake.nix` (`nix run github:…/deploy-center#deploys`), noch einen AUR-Eintrag, noch ein Scoop-Manifest. (Status: PR #2938 bringt flake.nix; AUR, Scoop und Winget verworfen: jede Quelle braucht ein Konto und Pflege je Release, und die CLI braucht bash, also unter Windows WSL) [dc-task:2733936143]
 - Es gibt keinen Workflow für Release-Artefakte: `release.sh` läuft nur lokal.
 - `ci.yml`: Kein `merge_group`-Trigger und kein Sammel-Job ("all-green"), der alle Jobs bündelt. [Rest offen: kein Sammel-Job ("all-green"]
 - `ci.yml`: `brew install jq shellcheck actionlint` ohne Versionen; auf dem Linux-Läufer kommt `jq` aus dem Läufer-Image, auf macOS aus Homebrew, mit zwei Versionen von … [Rest offen: ohne Versionen]
