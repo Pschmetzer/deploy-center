@@ -2609,19 +2609,19 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Schlüssel nur im Arbeitsspeicher, solange nötig (`defer` Nullen von Data-Puffern, soweit Swift erlaubt). (`Keychain.swift`) (nicht gebaut: Swift kopiert den Puffer beim Schreiben, der Schlüssel lebt ohnehin als String weiter; wirkungslos)
 - [x] Einfüge-Erkennung: Zwischenablage nach Einfügen eines Schlüssels leeren (Angebot). (`SettingsView.swift`)
 - Schlüssel-Anzeige nur maskiert mit „Zeigen“ hinter Face ID, 10 s. (`SettingsView.swift`)
-- Hinweis bei gleichem Schlüssel auf vielen Geräten? ⏭ nicht feststellbar ohne Server.
-- GitHub-App-Installation statt Token (kurzlebige Tokens)? ⏭ braucht Server für JWT; Doku begründet. [Rest offen]
+- [rejected: ohne Server weiß kein Gerät von den anderen; Fingerabdruck und Inventar in der Schlüsselpflege erlauben den Vergleich von Hand] Hinweis bei gleichem Schlüssel auf vielen Geräten? [dc-task:1710947394]
+- [rejected: Installations-Tokens brauchen den privaten Schlüssel der App, also einen Server; in docs/KEYS.md begründet] GitHub-App-Installation statt Token (kurzlebige Tokens)? [dc-task:2515423202]
 - [x] OAuth-Device-Flow für GitHub (kein Kopieren von Tokens). (`GitHubDeviceFlow.swift`)
 - [x] Token-Widerruf beim Abmelden über API (GitHub OAuth `DELETE /applications/<id>/token` braucht Secret [Rest offen] (nicht gebaut: das Client-Secret darf nicht in die App; Löschen mit Widerrufsseite ist da)
-- Vercel-OAuth („Sign in with Vercel“) für Integrationen? ⏭ braucht Integration mit Server-Redirect.
+- [rejected: API-Rechte für „Sign in with Vercel“ sind noch private Beta (Stand Dezember 2026); ohne sie weist das Token nur die Person aus] Vercel-OAuth („Sign in with Vercel“) für Integrationen? [dc-task:3282229777]
 - [x] Schlüssel-Sperre: falsches Token dreimal (`SettingsView.swift`)
-- Hinweis, wenn Schlüssel kurz nach Mitarbeiter-Wechsel des Owners noch gilt? ⏭ App kennt keine HR-Daten.
+- [rejected: die App kennt keine HR-Daten; den Austritt deckt docs/KEYS.md „Wenn jemand geht“ ab] Hinweis, wenn Schlüssel kurz nach Mitarbeiter-Wechsel des Owners noch gilt? [dc-task:3730567989]
 - [x] Token mit SSO-Pflicht ohne Autorisierung erkennen (`X-GitHub-SSO: required; url=…`) und Link zum Autorisieren zeigen. (`ClientGitHub.swift`)
 - [x] Partielle Ergebnisse wegen SSO („2 Orgs ausgeblendet“) in der Fußzeile. (`ListExtras.swift`)
 - [x] Vercel-SSO-Pflicht für Team (`saml.enforced`) erkennen und Hinweis „Token muss nach SSO neu erstellt werden“. (`ClientVercel.swift`)
-- Schlüssel per AirDrop vom Kollegen? ⏭ nie: Schlüssel sind persönlich; Doku sagt es. [Rest offen]
-- Schlüssel-Import aus Datei? ⏭ zu leicht abfließend; nur Tippen, QR vom eigenen Mac, Device-Flow. [Rest offen]
-- Schlüssel in Erinnerungen/Notizen erkannt? ⏭ außerhalb der App.
+- [rejected: Schlüssel sind persönlich; docs/KEYS.md sagt es schon] Schlüssel per AirDrop vom Kollegen? [dc-task:0168980518]
+- [rejected: zu leicht abfließend; Tippen, QR vom eigenen Mac und Device-Flow reichen, docs/KEYS.md sagt, dass keine Datei einen Schlüssel einbringt] Schlüssel-Import aus Datei? [dc-task:1836555050]
+- [rejected: liegt außerhalb der App; sie müsste dafür fremde Daten lesen] Schlüssel in Erinnerungen/Notizen erkannt? [dc-task:0932898250]
 - [x] Schlüssel-Test zeigt Antwortzeit je Anbieter (Netzwerkprobleme vs. (`KeyHealth.swift`)
 - [x] Schlüssel-Zustand im Widget (Schloss-Symbol bei abgelaufenem Schlüssel). (`widgets/`)
 - [x] Mitteilung „Schlüssel abgelaufen“ einmal, nicht bei jedem Abruf. (`NotePlan.swift`) [Rest offen: noch nicht verdrahtet]
@@ -2645,10 +2645,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Rulesets (neue GitHub-Regeln) zusätzlich zu Branch-Schutz lesen. (`ClientGitHub.swift`)
 - [x] Signierte Commits Pflicht? Anzeige, ob wartende Commits verifiziert sind (`verification.verified`). (`PendingInfo.swift`)
 - [x] Hinweis bei Commits von unbekannten Autoren (nicht Org-Mitglied). (`PendingInfo.swift`)
-- Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? ⏭ zu viele Fehlalarme.
-- Passkeys für App-Sperre? ⏭ Face ID/Gerätecode reichen; Passkeys gehören zu Websites.
+- [rejected: zu viele Fehlalarme; wo es zählt, prüft requireVerified mit authors den Committer] Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? [dc-task:4012315086]
+- [rejected: Face ID und Gerätecode reichen; Passkeys gehören zu Websites] Passkeys für App-Sperre? [dc-task:1885065954]
 - [x] Erkennen, dass iCloud Keychain nicht verfügbar ist, und QR anbieten. (`ConnectMac.swift`) (schon da, soweit möglich: iOS sagt den Zustand nicht; QR wird immer angeboten, nach zwei Minuten mit den Ursachen)
-- Org-Avatar? ⏭ Bildabruf von fremden Hosts (avatars.githubusercontent.com) verboten.
+- [rejected: Bildabruf von avatars.githubusercontent.com ist ein fremder Host; die App spricht nur mit den geprüften] Org-Avatar? [dc-task:3267139906]
 - [x] Rollen-Matrix als JSON (`docs/roles.json`) als gemeinsame Quelle für CLI, App und Doku.
 - [x] Swift-Test liest `docs/roles.json` und vergleicht mit `Roles.swift`. (`ios/Tests`)
 - [x] Bash liest `docs/roles.json` mit jq für `deploys team whoami`. (`lib/team.sh`)
