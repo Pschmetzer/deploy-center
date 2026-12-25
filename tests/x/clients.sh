@@ -11,8 +11,8 @@ cli clients set nobody --included "" >/dev/null; expect "an empty value removes 
 cli clients remove nobody >/dev/null; expect "remove" "$(cli clients list --json | jq -c 'map(.client)')" '["acme","globex"]'
 has "list" "$(cli clients)" "acme: shop-* (markup 25 %, 2 deploys a month, it@acme.example, de)"
 for bad in "--markup -5" "--included x" "--lang deu" "--contact a@b?cc=x" "--markup"; do
-  # shellcheck disable=SC2086
-  cli clients set acme $bad >/dev/null 2>&1; expect "refused: $bad" "$?" 2
+  read -ra words <<<"$bad"
+  cli clients set acme "${words[@]}" >/dev/null 2>&1; expect "refused: $bad" "$?" 2
 done
 
 cat > "$tmp/j.jsonl" <<'J'
