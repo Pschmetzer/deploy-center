@@ -37,7 +37,7 @@ ck_oxlint() (
     out="$(ck_limit oxlint -c "$rules" --disable-nested-config ${t:+"$t"} -f json . 2>/dev/null)" || true
     ! jq -ec 'select(.diagnostics | type == "array") | [.diagnostics[] | (.code // "syntax") as $c | select($c | test("tsconfig|^TS\\(") | not)
         | {rule:("oxlint/" + ($c | sub("^[^(]*\\("; "") | rtrimstr(")"))), file:.filename, line:(.labels[0].span.line // 1),
-           severity:(if .severity == "error" and .code != null then "ERROR" else "WARNING" end), message:(.message[0:300])}]' <<<"$out" 2>/dev/null || exit 0
+           severity:(if .severity == "error" and .code != null then "ERROR" else "WARNING" end), message}]' <<<"$out" 2>/dev/null || exit 0
   done
   exit 1
 )
@@ -47,7 +47,7 @@ ck_ruff() (
   local out; out="$(ck_limit ruff check --isolated --no-cache --exit-zero --select E9,F401,F50,F6,F7,F811,F82,F841,B006,B012,B023,PLE,RUF006 \
     --output-format json . 2>/dev/null)" || exit 1
   jq -ec --arg pwd "$(pwd -P)/" '[.[] | (.code // "syntax") as $c | {rule:("ruff/" + $c), file:(.filename | ltrimstr($pwd)), line:(.location.row // 1),
-      severity:(if $c | test("^(F50|F7|F82|PLE)") then "ERROR" else "WARNING" end), message:(.message[0:300])}]' <<<"$out" 2>/dev/null
+      severity:(if $c | test("^(F50|F7|F82|PLE)") then "ERROR" else "WARNING" end), message}]' <<<"$out" 2>/dev/null
 )
 # ck_fallow <dir>: code nothing uses (files, exports, types, packages) and imports that lead nowhere. At most 200:
 # the list goes into the nightly state. Files, types and dev packages are shown only ("warn"): a service worker, a script run by hand or
@@ -62,7 +62,7 @@ ck_fallow() (
   out="$(FALLOW_TELEMETRY=off ck_limit fallow dead-code -c "$cfg" --no-cache --format json --quiet 2>/dev/null)" || rc=$?
   [ "$rc" -le 1 ] || exit 1   # 1: it found something
   jq -ec --arg skip "$CK_LINT_SKIP" 'select(.kind == "dead-code")
-    | def f($rule; $sev; $msg): {rule:("fallow/" + $rule), file:.path, line:(.line // 1), severity:$sev, message:($msg | .[0:300])};
+    | def f($rule; $sev; $msg): {rule:("fallow/" + $rule), file:.path, line:(.line // 1), severity:$sev, message:$msg};
       [(.unresolved_imports[]? | f("unresolved-import"; "ERROR"; "import of \(.specifier // "a module") cannot be resolved")),
        (.unused_files[]? | f("unused-file"; "WARNING"; "nothing imports this file")),
        (.unused_exports[]? | f("unused-export"; "ERROR"; "export \(.export_name) is not used in another file")),
@@ -79,7 +79,7 @@ ck_shellcheck() (
   [ "${#files[@]}" -gt 0 ] || { echo '[]'; exit 0; }
   out="$(ck_limit shellcheck --norc -e SC1071 -S error -f json1 "${files[@]}" 2>/dev/null)" || rc=$?
   [ "$rc" -le 1 ] || exit 1   # 1: it found something
-  jq -ec '[.comments[] | {rule:"shellcheck/SC\(.code)", file:(.file | ltrimstr("./")), line, severity:"ERROR", message:(.message[0:300])}]' <<<"$out" 2>/dev/null
+  jq -ec '[.comments[] | {rule:"shellcheck/SC\(.code)", file:(.file | ltrimstr("./")), line, severity:"ERROR", message}]' <<<"$out" 2>/dev/null
 )
 # ck_lint <dir>: Semgrep's result on stdin, out again with the linters' findings in its list. lint: the linters that ran.
 # Semgrep's own status stays when it failed or is missing: a linter does not stand in for its rules.

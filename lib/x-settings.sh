@@ -8,7 +8,8 @@
 #   deploys settings backup [--dir <d>] [--keep 14]   the export as a dated file in a folder (config/backups by default);
 #                                                the oldest over --keep go; nothing is written when nothing changed
 #   deploys settings backups [--dir <d>] [--json]     the backups, newest first (back with: settings import <file>)
-#   deploys settings backup schedule on [HH:MM] | off   once a day (launchd, or the cron line)
+#   deploys settings backup schedule on [HH:MM] [--dir <d>] [--keep n] | off   once a day (launchd, or the cron line);
+#                                                --dir: a folder off this disk or synced (iCloud Drive) survives losing config
 #   deploys settings diff <file> [--json]        field by field: what an import of <file> would change here
 #
 # The team repos (a text file, one owner/name per line) and the observer switch travel too: an import adds the repos it
@@ -16,9 +17,9 @@
 # holds something the secret mask would change is left out and said so. Import accepts only those names, only valid JSON, and
 # keeps each file it replaces as <name>.bak.<time> (and as <name>.bak when there is none yet, so the first original stays). Every file is
 # written aside and backed up first, then all are renamed: a full disk or a stop in between leaves the settings as they were. Nothing is deployed. Sourced by deploys; uses CONFIG_DIR, af_mask, atomic_write, die.
-# x-command: settings | export, import and back up this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backups | diff <file>
+# x-command: settings | export, import and back up this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backup schedule on|off [--dir <folder>] | backups | diff <file>
 
-SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json team-budgets.json project-budgets.json owners.json limits.json checklists.json slo.json oncall.json zones.json merges.json prs.json speed.json disk.json deputies.json mcp-policy.json stars.json cards.json subscriptions.json retire.json health-paths.json sys-watch.json stuck-checks.json tasks-routines vercel-repos.json pins.json cost-centers.json clients.json sessions.json memos.json parked.json promises.json env-diff.json model-rule.json long-sessions.json autofix-never.json claude-prices.json muted-errors.json autofix-hang.json sentry.json ticket-status.json"
+SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json team-budgets.json project-budgets.json owners.json limits.json checklists.json slo.json oncall.json zones.json merges.json prs.json speed.json disk.json deputies.json mcp-policy.json stars.json cards.json subscriptions.json retire.json health-paths.json sys-watch.json stuck-checks.json tasks-routines vercel-repos.json pins.json cost-centers.json clients.json sessions.json memos.json parked.json promises.json env-diff.json model-rule.json long-sessions.json autofix-never.json claude-prices.json muted-errors.json autofix-hang.json sentry.json ticket-status.json findings-state.json"
 
 # 0 when nothing in the pretty-printed JSON on stdin would be masked. af_mask cuts a line over 4000 characters, which is
 # no secret: a long line is checked in overlapping windows (a key is far shorter than the 1000 characters they overlap).
@@ -270,14 +271,29 @@ x_settings_main() {
     backup|backups)
       local dir="$CONFIG_DIR/backups" keep=14 at="03:30"
       if [ "$sub" = backup ] && [ "${1:-}" = schedule ]; then
+        local usage="Usage: deploys settings backup schedule on [HH:MM] [--dir <folder>] [--keep 14] | off" jobargs=() when=""
         case "${2:-}" in
-          on) [ -z "${3:-}" ] || at="$3"
-              [[ "$at" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die_usage "Usage: deploys settings backup schedule on [HH:MM]"
+          on) shift 2
+              while [ "$#" -gt 0 ]; do
+                case "$1" in
+                  --dir) [ -n "${2:-}" ] || die_usage "--dir takes a folder"
+                    # launchd starts the job in /: a relative folder would be another one there.
+                    case "$2" in /*) dir="$2" ;; *) dir="$PWD/$2" ;; esac; jobargs+=(--dir "$dir"); shift ;;
+                  --keep) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--keep takes a number, 1 or more" ;; esac; [ "${#2}" -le 5 ] && [ -n "${2//0/}" ] || die_usage "--keep takes a number, 1 or more"; jobargs+=(--keep "$((10#$2))"); shift ;;
+                  -*) die_usage "$usage" ;;
+                  *) [ -z "$when" ] || die_usage "$usage"; when="$1" ;;
+                esac
+                shift
+              done
+              [ -z "$when" ] || at="$when"
+              [[ "$at" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die_usage "$usage"
               require_write "settings backup schedule on"
-              job_on "$SETTINGS_BACKUP_LABEL" "@$at" DeployCenter-settings-backup settings backup
-              command -v launchctl >/dev/null 2>&1 && echo "The settings are backed up every day at $at (log: ~/Library/Logs/DeployCenter-settings-backup.log)." ;;
+              # A folder that cannot be made is said now, not by a job that fails in its log every night.
+              ( umask 077; mkdir -p "$dir" ) || die "Could not make $dir"
+              job_on "$SETTINGS_BACKUP_LABEL" "@$at" DeployCenter-settings-backup settings backup ${jobargs[@]+"${jobargs[@]}"}
+              command -v launchctl >/dev/null 2>&1 && echo "The settings are backed up every day at $at to $dir (log: ~/Library/Logs/DeployCenter-settings-backup.log)." ;;
           off) job_off "$SETTINGS_BACKUP_LABEL"; echo "The settings are no longer backed up by themselves." ;;
-          *) die_usage "Usage: deploys settings backup schedule on [HH:MM] | off" ;;
+          *) die_usage "$usage" ;;
         esac
         return 0
       fi

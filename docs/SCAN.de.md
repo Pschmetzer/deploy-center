@@ -78,7 +78,7 @@ oxlint und ruff laufen mit einer eigenen kurzen Regelliste von Deploy Center, di
 
 gitleaks, oxlint und ruff arbeiten ganz offline. OSV-Scanner sendet die Namen und Versionen deiner Abhängigkeiten an `api.osv.dev`, und Semgrep holt seine Regeln von `semgrep.dev`; kein Quellcode und kein Secret verlässt den Mac ([SECURITY.md](../SECURITY.md#what-is-sent-where)). Ein fehlendes Werkzeug (die App bietet den Installationsbefehl unter Einstellungen > Claude > Nächtliche Prüfung an) wird als fehlend angezeigt; die anderen laufen trotzdem. Der Check führt **keinen Code des Repos** aus und ist deshalb auf jedem Repo sicher.
 
-**„Mit Claude beheben“** neben dem Ergebnis startet einen Bug-Scan (oben) mit den Funden von OSV und Semgrep: Regel, Datei, Zeile und Meldung, höchstens 30, keine Code-Ausschnitte. Bei einem verwundbaren Paket darf der Scan dieses Paket auf eine behobene Version anheben, die einzige Ausnahme von „keine neuen Abhängigkeiten“.
+**„Mit Claude beheben“** neben dem Ergebnis startet einen Bug-Scan (oben) mit den Funden von OSV und Semgrep: Regel, Datei, Zeile und Meldung, so viele, wie in einen Prompt passen, keine Code-Ausschnitte. Bei einem verwundbaren Paket darf der Scan dieses Paket auf eine behobene Version anheben, die einzige Ausnahme von „keine neuen Abhängigkeiten“.
 
 **Secrets bleiben auf diesem Mac.** gitleaks läuft mit `--redact`; nur Regel, Datei, Zeile und Commit werden behalten, nie der Wert. Funde von Secrets (gitleaks und die Secret-Regeln von Semgrep) werden nie an Claude weitergegeben und nie in einen PR geschrieben: Bei einem öffentlichen Repo würde dieser PR auf das Leck zeigen, und ein Commit entfernt einen Key ohnehin nicht aus dem Verlauf. Die App listet sie als „diese Keys erneuern“.
 
@@ -94,12 +94,25 @@ deploys scan start <owner/repo> [branch] --findings <id>
 | `DEPLOYS_CHECK_TIMEOUT` | `900` | Sekunden pro Werkzeug; Semgrep prüft ein großes Repo in Teilen, dann pro Teil |
 | `DEPLOYS_SEMGREP_PART` | `3000` | Dateien pro Teil |
 
+## Funde: was offen ist und seit wann
+
+```bash
+deploys findings owner/repo --all        # mit Fingerabdruck, seit wann und was daraus wurde
+```
+
+- **Fingerabdrücke** bleiben, wenn Zeilen und Meldungen wandern: `osv|Datei|Ökosystem|Paket|Version`, `sg|Regel|Datei`, `lk|Regel|Datei` (Secrets), `cx|Datei|Wörter des Titels` (Codex; ein umformulierter Titel ist ein neuer). Mehrere Treffer einer Regel in einer Datei sind ein Fund mit allen Zeilen.
+- **Offen, in Arbeit und behoben werden berechnet**, nicht gespeichert: Ein Fund ist behoben, wenn ein vollständiger Check ihn nicht mehr hat, und in Arbeit, solange der Pull Request seines Scans offen ist. Ein Check, dessen Werkzeug scheiterte, erledigt nichts. Kommt ein Fund zurück, ist er wieder offen und neu.
+- **Deine Urteile** zu Secrets (`deploys leaks mark`) und Codex-Funden (`deploys codex mark`) stehen hier als `accepted` oder `falsePositive`. `findings-state.json` hält den Branch eines Fixes.
+- **`deploys overview --json`** nennt je Repo eine Dringlichkeit mit Gründen: `critical` (ein Secret im heutigen Code, das kein Test oder Beispiel ist, ein neues Secret der letzten Nachtprüfung, ein Paket mit CVSS ab 9), `high` (ein hoher Fund der letzten sieben Tage, den der erste Check noch nicht hatte, ein Paket mit CVSS ab 7), `medium` (andere hohe Funde, verwundbare Pakete, Secrets nur in der Historie), `low` und `none`. `neverChecked` und `stale` (seit 14 Tagen kein Check) sind eigene Kennzeichen.
+- **`deploys overview refresh`** speichert einen neuen Blick in zwei Schritten: was auf diesem Mac liegt, dann die Pull Requests; antwortet GitHub nicht, bleiben die letzten samt ihrer Zeit (`prsAt`). Jede Änderung ist eine Zeile in `history/overview/<Tag>.jsonl`; Tage, die über 31 Tage alt sind, werden mit gzip gepackt, keiner wird gelöscht.
+- Checks stehen 30 Tage in der Liste, der neueste je Repo dauerhaft; ältere Einträge wandern nach `scan/checks-archive/`.
+
 ## Nächtliche Prüfung: jedes Repo, nur was neu ist
 
 Einstellungen > Claude > „Nächtliche Prüfung“ oder `deploys nightly schedule on` führt den Sicherheits-Check von oben einmal pro Nacht (standardmäßig 03:00) auf jedem Repo deiner Projekte aus, eins nach dem anderen, über launchd. Ein Mac, der schläft, führt ihn beim Aufwachen aus. Beide Schalter sind standardmäßig **aus**.
 
 - **Die erste Prüfung eines Repos ist sein Ausgangspunkt.** Was schon da ist, wird vermerkt, nicht gemeldet und nicht an Claude geschickt; nutze dafür „Mit Claude beheben“ bei einem Check.
-- **Nur neue Funde zählen.** Jeder Fund bekommt einen Fingerabdruck (OSV: Datei, Paket, Version und Hinweise; Semgrep: Regel, Datei und Meldung, ohne die Zeile, da Zeilen wandern). Ein Fund wird einmal gemeldet, nicht jede Nacht.
+- **Nur neue Funde zählen.** Jeder Fund bekommt einen Fingerabdruck (OSV: Datei, Ökosystem, Paket und Version, und ein neuer Hinweis zu einem bekannten Paket zählt auch als neu; Semgrep: Regel und Datei, ohne Zeile und Meldung, da beide wandern). Ein Fund wird einmal gemeldet, nicht jede Nacht.
 - **„Claude behebt neue Funde“** (`deploys nightly fix on`): Neue verwundbare Pakete und neue Semgrep-Funde mit Schweregrad `ERROR` (oder `CRITICAL`, `HIGH`) gehen an einen Bug-Scan (oben) mit **nur diesen Funden**, höchstens 2 pro Nacht (`DEPLOYS_NIGHTLY_MAX_SCANS`) und innerhalb der täglichen Scan-Obergrenze. Ein Scan, der abgelehnt wird (ein offener Scan-PR des Repos, die Obergrenze), lässt seine Funde für die nächste Nacht neu bleiben. Er öffnet einen PR; er mergt und deployt nie.
 - **Ohne Grenze:** Mit `deploys nightly limit off` startet eine Nacht für jedes Repo mit Funden einen Scan (`limit 5`: höchstens 5); die tägliche Scan-Obergrenze gilt für die nächtliche Prüfung dann nicht.
 - **Was vorher schon da war** (`deploys nightly backlog on`, zusammen mit `fix on`): Jeder Scan wird bis 15 Funde mit alten aufgefüllt, die Claude noch nie hatte, verwundbare Pakete zuerst, toter Code zuletzt. Jeder geht einmal an Claude; was Claude stehen lässt, kommt nicht noch einmal.
