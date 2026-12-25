@@ -647,6 +647,32 @@ netlify_cli_previews() {
     | group_by(.pr // .id) | map(max_by(.at // 0)) | sort_by(-(.at // 0))'
 }
 
+# netlify_previews <site id>: [{id, createdAt, url, branch, protected}] of the finished deploy previews and branch
+# deploys, for `deploys prune` (never production; the published deploy and the newest of each branch deploy stay).
+netlify_previews() {
+  local id site pub page=1 chunk all=""
+  id="$(netlify_id_fast "${1:?site}")" || return 1
+  site="$(netlify_call GET "/sites/$id")" || return 1
+  pub="$(printf '%s' "$site" | jq -r '.published_deploy.id // ""')"
+  while :; do
+    chunk="$(netlify_call GET "/sites/$id/deploys?per_page=100&page=$page")" || return 1
+    printf '%s' "$chunk" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Netlify: no deploy list in the answer" >&2; return 1; }
+    all="$all$(printf '%s' "$chunk" | jq -c --arg p "$pub" "$NETLIFY_JQ"'.[] | select((.context == "deploy-preview" or .context == "branch-deploy")
+        and (.state == "ready" or .state == "error") and .id != $p)
+      | {id, createdAt:(.created_at | t), url:(.deploy_ssl_url // .deploy_url // null), branch:(.branch // null), context}')"$'\n'
+    [ "$(printf '%s' "$chunk" | jq length)" -ge 100 ] && [ "$page" -lt 30 ] || break
+    page=$((page + 1))
+  done
+  printf '%s' "$all" | jq -sc 'sort_by(-(.createdAt // 0)) | ([.[] | select(.context == "branch-deploy")] | group_by(.branch) | map(max_by(.createdAt // 0).id)) as $live
+    | map(. as $d | {id, createdAt, url, branch, protected: any($live[]; . == $d.id)})'
+}
+
+# netlify_preview_delete <site id> <deploy id>: 0 deleted, 1 failed.
+netlify_preview_delete() {
+  case "${2:-}" in ''|*[!A-Za-z0-9]*) echo "Netlify: \"${2:-}\" is not a deploy id" >&2; return 1 ;; esac
+  netlify_call DELETE "/deploys/$2" >/dev/null
+}
+
 # netlify_history <site> <n>: the last n deploys, a table (WHEN (UTC), STATE, COMMIT, TRIGGER = context, TOOK).
 netlify_history() {
   local n="${2:-20}"

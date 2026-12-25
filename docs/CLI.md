@@ -118,6 +118,9 @@ deploys purge <project> [--type cdn|data] [--yes]   # empty a Vercel project's C
 deploys maintenance <service> [on|off] [--url <page>] [--yes]   # Render's maintenance mode of a web service: shows it, or switches it (asks first; --url: your own page)
 deploys vercel-budget [<project>] [--set <dollars>] [--yes]   # Vercel's Spend Management budget and spend, team or project (vercel billing budgets); --set changes only the amount and asks first (--yes without a terminal)
 deploys vercel-deployments [--json]   # Vercel deployments in the last 24 hours (all pages, approximate) next to the plan's documented daily limit; without a known plan the count alone
+deploys env pull <project> [--target production|preview] [--out <file>] [--force]   # the project's environment variables into a .env file readable by you only (0600), default .env.<project>.<target>; prints names, never a value; sensitive values cannot be read back; warns when git would commit the file. Vercel and Render
+deploys env push <project> <file> --target production|preview [--yes]   # lists what it would add and set; only with --yes it sets them on the host (nothing is deleted, no build starts). Variables shared with another environment or set for one git branch are left alone. Vercel
+deploys prune <project> [--older-than 90d] [--keep 20] [--max 100] [--yes]   # delete old preview deployments: older than --older-than and not among the newest --keep; lists only, deletes (for good) only with --yes, oldest first, at most --max a run. Never production, never one still building, never one an alias of a branch or a domain of yours points at. Vercel, Netlify, Cloudflare Pages
 deploys env-age [<project>...] [--days 180] [--all] [--json]   # environment variable NAMES not changed for --days (180) or more, per project, oldest first, from the hosts that say when a variable was last changed (Vercel); variables the host sets itself are left out; --all lists every variable with its age. Production variables changed after the live deploy are named too (they need a deploy to reach the site). A reminder to rotate keys; values are never read into output. The Mac app checks the same in Settings → Platforms, "Keys to rotate". Reads only
 deploys env-diff warn on|off|status     # off by default: deploys preview and deploys plan (and the app on the project) name each project whose production and preview variable names differ, before a deploy; never a value, never a stop (also deploys jobs env-diff on)
 deploys env-check <project> [--json]   # names the waiting code reads (process.env.X, os.environ, os.Getenv, env::var, getenv …) that production does not have; names only, exit 1 as a gate, 3 when not every file could be searched (Vercel, Render)
@@ -559,6 +562,7 @@ Each platform's own commands, for example:
 ```bash
 deploys vercel map my-project me/my-repo main   # where a project deploys from (--no-check: offline)
 deploys vercel team [<id>]              # show or set the Vercel team (checked with Vercel)
+deploys vercel team --list              # your teams as JSON, the chosen one marked (the app's team menu)
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # the running service again without a build; `resume` a suspended one, `run-cron <cron job>` one run now; without --yes each only says what it would do
 deploys render suspend my-service [--yes]   # the service off the air (Render stops billing it) until `resume`
@@ -665,6 +669,7 @@ deploys since [--peek] [--hours N] [--json]   # what happened since you last loo
 deploys repo-match my-project | --all [--json]   # which of your GitHub repos (and your organisations', from gh) a project without a Git source most likely deploys from, the best three by name with a score; --all takes every project the platforms list without a repo. Links nothing: it names `deploys vercel map`, and the app's "Link repo" sheet shows the same as buttons
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
+deploys github host [<host>|--clear]    # the GitHub Enterprise Server every gh call asks; without an argument, the one in use (GITHOSTS.md)
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
 deploys costs [days]                    # Vercel charges per day (Vercel only); names each service and project far above usual (3 times the median of the 14 days before and $1 more; needs 8 days), as does `deploys morning`
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md
@@ -813,6 +818,7 @@ deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push:
 deploys hooks uninstall | status [<repo>]
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # one hooks.d script with a sample environment; without --yes it only shows what would run
 deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing
+deploys self-update --install            # updates a copy made by install.sh: downloads the release tarball, checks its SHA-256 against checksums.txt, then swaps the folder with mv; for Homebrew, the Mac app, Docker and git checkouts it changes nothing and names their own command
 eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source), in zsh and fish with a line about each command; `deploys completion install [zsh|bash|fish] [--yes]` adds that line to ~/.zshrc or ~/.bashrc (fish: writes its completions file; without --yes: only shows it); `deploys completion uninstall [--yes]` takes it out again
 deploys deploy --help                   # the help lines of one command
 ```
@@ -1023,6 +1029,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `verify` | `0` healthy, `1` failed and rolled back, `2` failed and not rolled back, `3` nothing was checked |
 | `ci` | `0` green (or no checks), `1` red, `2` still pending or GitHub not reachable; with `--json` always `0`, unless `--exit-code` is given |
 | `self-update --check` | `0` up to date, `10` a newer release exists, `1` the release list could not be read (offline, proxy); it only checks and prints, it installs nothing |
+| `self-update --install` | `0` updated or already up to date, `1` nothing was changed (the reason is printed) |
 | `env-check` | `1` a name is missing in production; `3` none is, but not every file could be searched |
 | `certs` | `1` a certificate ends soon |
 | `creds` | `1` a key is there but not confirmed: refused, the host not reachable, or the setup incomplete |
@@ -1154,6 +1161,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_PRS_FORCE` | `1`: `deploys prs run` runs even while speed mode is on (its rounds otherwise do this work, and a plain run stops with a note) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | self-managed GitLab hosts (docs/GITLAB.md) |
+| `GH_HOST` | `gh`'s own variable: a GitHub Enterprise Server instead of github.com; wins over `deploys github host` |
 | `DEPLOYS_HTTP_TRACE` | `1`: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); `--debug` sets it |
 | `DEPLOYS_TABLE_FIT` | `1`: tables are cut to `COLUMNS` even when the output is no terminal (for tests) |
 | `DEPLOYS_QUIET`, `DEPLOYS_DEBUG` | what the global `--quiet` and `--debug` set: only the result; the trace of the calls |
