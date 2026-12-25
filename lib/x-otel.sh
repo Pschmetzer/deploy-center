@@ -85,9 +85,12 @@ x_otel_main() {
   [ "$(grep -cE '^[0-9a-f]{64}$' "$ids")" = "$n" ] || die "No sha256 tool (shasum or sha256sum), so the spans have no ids."
   payload="$(otel_payload "$ids" <<<"$rows")" || die "The spans could not be made."
   if [ "$send" = 0 ]; then jq . <<<"$payload"; return 0; fi
-  local hdr; hdr="$(otel_header)" || exit 1
+  # Under `bash -x` the trace would print the header: off from here until the call is over (http_call does the same for itself).
+  local hdr xt=""; case $- in *x*) xt=1; set +x ;; esac
+  hdr="$(otel_header)" || exit 1
   HTTP_AUTH="${hdr:-X-Sender: deploy-center}" HTTP_FIX="OTEL_EXPORTER_OTLP_HEADERS" HTTP_MAX_TIME=20 \
     http_call "The collector" POST "$url/v1/traces" "$payload" >/dev/null || exit 1
+  hdr=""; [ -z "$xt" ] || set -x
   seen="$(jq -c 'if type == "object" then . else {} end' "$CONFIG_DIR/otel-sent.json" 2>/dev/null)" && [ -n "$seen" ] || seen='{}'
   jq -n --argjson s "$seen" --arg k "$key" --argjson t "$(jq '.[-1].t' <<<"$rows")" '$s + {($k): ([$s[$k] // 0, $t] | max)}' | atomic_write "$CONFIG_DIR/otel-sent.json" \
     || echo "Warning: could not write $CONFIG_DIR/otel-sent.json; the next run sends these again" >&2
