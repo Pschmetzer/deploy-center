@@ -1409,7 +1409,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Die Einrichtung ist fest auf Vercel und Render verdrahtet.
 - `Platform` mit zwei Fällen blockiert neue Provider.
 - [x] Pfade zu den Einstellungen stehen als freier Text. [Rest offen] — tab paths now come from the tab list; other apps' and system settings stay text
-- „Fokus weg“ per `makeFirstResponder(nil)` nach 200 ms.
+- [x] „Fokus weg“ per `makeFirstResponder(nil)` nach 200 ms. (die 200 ms bleiben, weil SwiftUI den Fokus erst nach dem Öffnen setzt; genommen wird er nur noch dem Suchfeld, nicht einem Blatt oder einer Taste; Status: PR) [dc-task:1660799890]
 - [x] Dateipfade im Log anklickbar. `src/app/page.tsx:42` erkennen und die Datei beim Live-Commit im Repo öffnen. (DetailViews.swift)
 - [x] Log sichern oder im Editor öffnen. „Als Datei sichern …“ bzw. „In Konsole/Editor öffnen“ für lange Logs, die man durchsuchen oder anhängen will. (DetailViews.swift) — already there: "Save the log as a file"
 - [x] Offene PRs als „merge-bereit“ markieren. CI grün, freigegeben, kein Entwurf: eine kleine Markierung, damit man vor dem Deploy noch mergen kann. (DetailViews.swift)

@@ -826,8 +826,12 @@ struct ContentView: View {
         .task {
             store.boot()
             // The search field would take the keyboard (and the space bar) at once; ⌘F still gets there.
+            // Only the search field's own focus is taken away: a button, the list or a sheet someone
+            // reached within these 200 ms keeps the keyboard.
             try? await Task.sleep(nanoseconds: 200_000_000)
-            if search.isEmpty { NSApp.keyWindow?.makeFirstResponder(nil) }
+            guard !Task.isCancelled, search.isEmpty, let w = NSApp.keyWindow, w.sheetParent == nil,
+                  SelectAllTarget.isText(w.firstResponder) else { return }
+            w.makeFirstResponder(nil)
         }
         .alert(L("The deploy window is closed", "Das Deploy-Fenster ist zu"),
                isPresented: Binding(get: { freezeReason != nil }, set: { if !$0 { freezeReason = nil } })) {
