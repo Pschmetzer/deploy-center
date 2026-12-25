@@ -546,7 +546,7 @@ runs:
         down=""
         if [ "${VERIFY:-}" = true ]; then
           for ref in ${ready[@]+"${ready[@]}"}; do
-            "$DEPLOYS" verify "$ref" --no-rollback --watch-timeout 60s </dev/null; rc=$?
+            rc=0; "$DEPLOYS" verify "$ref" --no-rollback --watch-timeout 60s </dev/null || rc=$?   # the runner uses bash -e
             case "$rc" in 0) ;; 3) echo "::warning::$ref: the live site could not be checked" ;; *) down="$down $ref" ;; esac
           done
         fi
