@@ -55,6 +55,26 @@ out="$(./deploys agents remove --all mine 2>&1)"; has "remove --all refused" "$o
 # health and sync: main gets a prepush-coach that differs from the template.
 sed 's/You help a session/You help, edited,/' lib/agent-templates/prepush-coach.md > "$tmp/code/shop/.claude/agents/prepush-coach.md"
 git -C "$tmp/code/shop" add -A && git -C "$tmp/code/shop" commit -qm edit && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+# setup: the Claude Code setup of the repo, names and counts only.
+mkdir -p "$tmp/code/shop/.claude/skills/ship" "$tmp/code/shop/.claude/rules"
+echo '# rules' > "$tmp/code/shop/CLAUDE.md"; echo '# r' > "$tmp/code/shop/.claude/rules/a.md"; echo 's' > "$tmp/code/shop/.claude/skills/ship/SKILL.md"
+printf '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo secret-hook"}]}]},"permissions":{"allow":["Bash(*)","Bash(curl -H secret-rule)"],"deny":["Read(.env)"]}}' > "$tmp/code/shop/.claude/settings.json"
+printf '{"mcpServers":{"db":{"command":"x","env":{"K":"secret-env"}}}}' > "$tmp/code/shop/.mcp.json"
+git -C "$tmp/code/shop" add -A && git -C "$tmp/code/shop" commit -qm setup && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+out="$(./deploys agents setup)"
+has "setup: instructions" "$out" "instructions: CLAUDE.md, 1 rule file(s)"
+has "setup: hooks" "$out" "hooks: Stop"
+has "setup: skills" "$out" "skills: ship"
+has "setup: MCP servers" "$out" "MCP servers: db"
+has "setup: counts" "$out" "permissions: 2 allow, 1 deny"
+has "setup: blanket allow marked" "$out" "allows without asking: Bash(*)"
+case "$out" in *secret-*) fail "setup: no commands, rules or env" "$out" ;; *) ok "setup: no commands, rules or env" ;; esac
+[ "$(./deploys agents setup shop --json | jq -r '.[0].permissions.broad[0]')" = "Bash(*)" ] && ok "setup --json" || fail "setup --json" "no broad rule"
+printf 'not json' > "$tmp/code/shop/.claude/settings.json"
+git -C "$tmp/code/shop" commit -qam broken && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+has "setup: damaged settings named" "$(./deploys agents setup shop)" ".claude/settings.json is not readable JSON"
+out="$(./deploys agents setup nothing-here 2>&1)"; has "setup: unknown repo refused" "$out" "No repo nothing-here"
+
 out="$(./deploys agents health)"
 has "health: differs" "$out" "acme/shop: differ from template: prepush-coach"
 has "health: own" "$out" "own (no template): mine"

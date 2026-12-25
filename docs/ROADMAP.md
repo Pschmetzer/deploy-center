@@ -1480,7 +1480,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/) (schon da: ControlRoom.swift)
 - Eingang „Wartet auf dich“: Rückfragen, PR-Konflikte, rote Builds, wartende Deploys in einer Liste, Antwort auch vom iPhone (app/, ios/)
 - Einrichtung in fünf Minuten: Assistent findet Claude Code, Repos und Hosts, erst nur lesend (app/)
-- Agent-Setup-Zentrale: CLAUDE.md, Hooks, Skills, MCP, Rechte aller Repos sehen und angleichen (x-mcp-policy, x-mcp-shared)
+- [x] Agent-Setup-Zentrale: CLAUDE.md, Hooks, Skills, MCP, Rechte aller Repos sehen und angleichen (x-mcp-policy, x-mcp-shared) (Sehen, Vergleichen und Warnen bei zu offenen Rechten gebaut: `deploys agents setup`; Widersprüche meldet schon `deploys claude-md`. Angleichen bleibt bei den Agents (`agents sync`): CLAUDE.md, Hooks und Rechte von Repo zu Repo zu schreiben, entscheidet der Eigentümer) Status: PR [dc-task:3272312171]
 - Aufgaben-Verteiler: bündeln, lokal/Cloud und Modell wählen, Überschneidungen prüfen, starten (x-overlap, x-tasks, x-dispatch)
 - Bilanz pro Sitzung: PR gemergt/live/zurückgerollt und Kosten je gelieferter Änderung (claude-quality, x-cost-per-pr)
 - Limit-Planer über alle Claude-Konten: Prognose und Modellwechsel-Vorschläge (x-opus-saver)

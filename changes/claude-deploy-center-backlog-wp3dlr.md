@@ -1,0 +1,1 @@
+- `deploys agents setup` shows the Claude Code setup of every repo side by side (CLAUDE.md, rules, hooks, skills, MCP servers, permissions) and marks blanket allows. Reads only, names and counts.
