@@ -1721,7 +1721,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (gebaut) Info Center v2: stabile Fingerprints (fp) je Fund, Konverter ng_migrate_fp für nightly-state.json im selben PR (lib/nightly.sh)
 - [x] (gebaut) Info Center v2: overview --json v2 (nur neue Schlüssel: schemaVersion, urgency, urgencyReasons, Zähler je Tool, fixes) plus Fund-Detailabfrage (lib/x-overview.sh)
 - [x] (gebaut) Info Center v2: Cache cache/overview.json, overview --cached und refresh in zwei Stufen (lokal, dann PRs) mit Sperre und PR-Index (lib/x-overview.sh)
-- [ ] Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links [Rest offen: Fix-Links und Lesen sind gebaut; der Schreibbefehl `findings set` braucht einen Eintrag in der Claude-Freigabe (`deploys-call.sh`), das entscheidet der Eigentümer]
+- [x] Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links (Status: PR, `deploys findings set`; die Claude-Freigabe fragt vorher) [dc-task:0102404082]
 - [x] (gebaut) Info Center v2: Verlauf history/overview/*.jsonl, nur bei Änderung, nach 31 Tagen gzip, nie löschen
 - [x] (gebaut) Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity [dc-task:2778774535]
 - [x] (gebaut) Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo [dc-task:3190778508]

@@ -747,6 +747,7 @@ deploys check-sarif <id> [--out f.sarif] # dasselbe als SARIF 2.1.0 für GitHub 
 deploys overview [--no-prs] [--json]  # je Repo die Funde aller Prüfungen und die Fix-Pull-Requests (nur lesend)
 deploys overview refresh              # speichert einen neuen Blick: erst was auf diesem Mac liegt, dann die Pull Requests; nur einer gleichzeitig
 deploys findings owner/repo [--all] [--json]   # jeder Fund eines Repos mit Fingerabdruck, seit wann und was daraus wurde (SCAN.md)
+deploys findings set owner/repo <fp> ignored|falsePositive|accepted|open [--note <text>]   # deine Entscheidung zu einem Paket- oder Code-Fund; open nimmt sie zurück
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
 deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys ai ask my-project --question "will this run a migration?"   # deine eigene Frage; ihre Commits und das Log gehen mit
