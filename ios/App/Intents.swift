@@ -99,6 +99,42 @@ struct ProjectQuery: EntityQuery {
     func suggestedEntities() async throws -> [ProjectEntity] { await all() }
 }
 
+extension ProjectEntity {
+    init(_ p: PhoneProject) { self.init(id: p.key, name: p.name, platform: p.provider.rawValue) }
+
+    /// The failed or waiting projects of the last state read. An error, not an empty list, where the list cannot be
+    /// given: an automation would read "empty" as "all is well".
+    @MainActor static func list(failed: Bool) throws -> [ProjectEntity] {
+        guard !PhoneStore.hideNames else {
+            throw IntentRejected(text: L("The project names are hidden: the count actions still answer.", "Die Projektnamen sind verborgen: Die Zähl-Aktionen antworten weiterhin."))
+        }
+        guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
+        return Spoken.listed(l.projects, failed: failed).map { ProjectEntity($0) }
+    }
+}
+
+/// The values behind "Failed deploys" and "What waits to deploy": the projects themselves ("repeat with each").
+/// Actions of their own, so the number those two return stays what existing shortcuts expect.
+struct FailedProjectsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Get failed projects"
+    static let description = IntentDescription("The projects whose last deploy failed, as a list, from the state Deploy Center read last.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<[ProjectEntity]> {
+        .result(value: try ProjectEntity.list(failed: true))
+    }
+}
+
+struct WaitingProjectsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Get waiting projects"
+    static let description = IntentDescription("The projects with changes that wait to go live, as a list, from the state Deploy Center read last.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<[ProjectEntity]> {
+        .result(value: try ProjectEntity.list(failed: false))
+    }
+}
+
 /// Opens a project in the app. Shows it; starts nothing.
 struct OpenProjectIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open a project"

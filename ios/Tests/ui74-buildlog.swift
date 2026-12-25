@@ -3,6 +3,16 @@
 import Foundation
 
 func runUI74BuildLogChecks() {
+    do {
+        let log = LogLines(lines: (0..<14).map { "step \($0)" } + ["Error: boom", "----", "done"], errorAt: 14)
+        let blocks = LogLines.spokenBlocks(Array(log.lines.indices), kinds: log.kinds, size: 10)
+        check(blocks == [Array(0..<10), Array(10..<14), [14], [15], [16]], "build log blocks: at most ten, error and last line alone")
+        check(LogLines.spokenBlocks([0, 1, 5, 6, 16], kinds: log.kinds) == [[0, 1], [5, 6], [16]], "build log blocks: a gap starts a new block")
+        check(LogLines.spokenBlocks([0, 1, 2, 3], kinds: log.kinds, hits: [1]) == [[0], [1], [2], [3]], "build log blocks: a search hit stands alone")
+        check(LogLines.spokenBlocks([], kinds: log.kinds).isEmpty, "build log blocks: an empty log")
+        check(log.spoken([15, 16]).hasSuffix("done"), "build log blocks: the lines are read after their numbers")
+        check(!log.spoken([15, 16]).contains("----"), "build log blocks: no dashes")
+    }
     // The error line found again in the whole log: the one with the same lines around it, not an earlier repeat.
     let full = ["start", "Build failed", "retry", "a", "b", "Build failed", "c", "d"]
     check(LogLines.fullIndex(excerpt: ["a", "b", "Build failed", "c"], errorAt: 2, in: full) == 5, "buildlog: the error's place in the whole log by its neighbours")
