@@ -120,6 +120,12 @@
         "icon": "$(output)"
       },
       {
+        "command": "deployCenter.firstError",
+        "title": "%command.firstError%",
+        "category": "Deploy Center",
+        "icon": "$(error)"
+      },
+      {
         "command": "deployCenter.copyForAi",
         "title": "%command.copyForAi%",
         "category": "Deploy Center",
@@ -393,12 +399,23 @@
         {
           "command": "deployCenter.deployProject",
           "when": "false"
+        },
+        {
+          "command": "deployCenter.firstError",
+          "when": "editorLangId == deploycenter-log"
         }
       ],
       "scm/title": [
         {
           "command": "deployCenter.deployRepo",
           "when": "scmProvider == git && deployCenter.repoWaiting",
+          "group": "navigation"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "deployCenter.firstError",
+          "when": "resourceScheme == deploy-center-log && editorLangId == deploycenter-log",
           "group": "navigation"
         }
       ]
@@ -586,6 +603,70 @@
             "message": 2
           }
         ]
+      }
+    ],
+    "languages": [
+      {
+        "id": "deploycenter-log",
+        "aliases": [
+          "Deploy Center build log"
+        ]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "deploycenter-log",
+        "scopeName": "text.log.deploycenter",
+        "path": "./syntaxes/build-log.tmLanguage.json"
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "deploycenter_waiting",
+        "toolReferenceName": "deploysWaiting",
+        "displayName": "%tool.deploysWaiting.name%",
+        "userDescription": "%tool.deploysWaiting.description%",
+        "modelDescription": "Lists the user's projects whose merged commits are not live yet (Vercel, Render, Netlify and other hosts), with the count, age and newest commit. Reads only; it cannot deploy.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(clock)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "deploycenter_status",
+        "toolReferenceName": "deploysStatus",
+        "displayName": "%tool.deploysStatus.name%",
+        "userDescription": "%tool.deploysStatus.description%",
+        "modelDescription": "Lists every project of the user with the state of its newest deploy: live, building, failed, or waiting changes. Reads only.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(rocket)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "deploycenter_logs",
+        "toolReferenceName": "deploysLog",
+        "displayName": "%tool.deploysLog.name%",
+        "userDescription": "%tool.deploysLog.description%",
+        "modelDescription": "Returns the first error block of the newest build log of one project, secrets masked, or its last lines when no error is found. Use it to find out why a build failed. Reads only.",
+        "canBeReferencedInPrompt": true,
+        "icon": "$(output)",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "The project as deploycenter_status lists it: name, or platform:name."
+            }
+          },
+          "required": [
+            "project"
+          ]
+        }
       }
     ]
   },

@@ -169,8 +169,8 @@ argocd_state_edit() {
 argocd_patch_auto() {  # <id> <automated JSON or null>
   argocd_split "$1"
   local body
-  body="$(jq -nc --arg n "$ARGOCD_NAME" --argjson a "$2" --arg q "${ARGOCD_Q#?appNamespace=}" \
-    '{name:$n, patch:({spec:{syncPolicy:{automated:$a}}} | tojson), patchType:"merge"} + (if $q != "" then {appNamespace:$q} else {} end)')"
+  body="$(jq -nc --arg n "$ARGOCD_NAME" --argjson auto "$2" --arg q "${ARGOCD_Q#?appNamespace=}" \
+    '{name:$n, patch:({spec:{syncPolicy:{automated:$auto}}} | tojson), patchType:"merge"} + (if $q != "" then {appNamespace:$q} else {} end)')"
   argocd_call PATCH "/applications/$ARGOCD_NAME$ARGOCD_Q" "$body" >/dev/null
 }
 
@@ -189,7 +189,7 @@ argocd_off() {
   app="$(argocd_app "${1:-}")" || exit 1
   was="$(printf '%s' "$app" | jq -c "$ARGOCD_JQ"'if ac_auto then .spec.syncPolicy.automated else null end')"
   [ "$was" != null ] || { echo "Argo CD: $1 does not sync by itself already"; return 0; }
-  argocd_state_edit --arg i "$1" --argjson a "$was" '.[$i] = $a' || die "Argo CD: could not write $(argocd_state_file); nothing changed"
+  argocd_state_edit --arg i "$1" --argjson auto "$was" '.[$i] = $auto' || die "Argo CD: could not write $(argocd_state_file); nothing changed"
   argocd_patch_auto "$1" null || exit 1
   echo "Argo CD: $1 no longer syncs by itself"
 }

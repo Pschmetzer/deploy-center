@@ -168,4 +168,4 @@ address) so `deploys open` and the site check know where it lives.
 
 ### Netlify, Dokploy, Amplify, others
 
-The pattern is the same: copy the hook URL, then `pbpaste | deploys hook add <name> - --repo … --site …`. Netlify's build hooks are under Site configuration, then Build & deploy, then **Build hooks**. Netlify stops building on push with **Stop builds**, under Build settings.
+The pattern is the same: copy the hook URL, then `pbpaste | deploys hook add <name> - --repo … --site …`. Netlify's build hooks are under Project configuration, then Developer settings, then Continuous deployment, then **Build hooks**. Netlify stops building on push with **Stop builds**, under Build settings.

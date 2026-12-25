@@ -11,6 +11,10 @@
 #                                is still queued or building holds the next one back
 #   requireStaging               true or an environment name (Staging): the same commit must have a successful GitHub
 #                                deployment there first; bakeMinutes: and that long ago
+#   requireLabel                 a label ("client-approved") every pull request that would go live must carry: the client's
+#                                or the product owner's yes. A commit without a pull request has none.
+#   requirePreviewWhenRed        true: when the risk of what waits is red (migrations), the same commit must have a preview
+#                                that finished first (a GitHub deployment Preview, or one in this Mac's journal)
 #   maxDeploysPerDay, minMinutesBetweenDeploys, noDeployAfterFailureMinutes: counted in this Mac's journal
 #   sensitivePaths               globs (CODEOWNERS style): a change to one needs one approval more
 #   revertsNeedApproval          false: a revert commit needs no approval; "incident": only while an incident is open
@@ -23,7 +27,7 @@
 # Uses team_now, team_journal, journal_add, journal_file, die from lib/team.sh and deploys.
 
 # The keys, as a jq list: lib/team.sh adds them to the known keys and carries them through the merge.
-TEAM_POLICY_KEYS='["blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","bakeMinutes","maxDeploysPerDay","minMinutesBetweenDeploys","noDeployAfterFailureMinutes","sensitivePaths","revertsNeedApproval","quietDays","escalation","sbomUrl","hotfixApprovals","requireCodeOwner","production"]'
+TEAM_POLICY_KEYS='["blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","bakeMinutes","maxDeploysPerDay","minMinutesBetweenDeploys","noDeployAfterFailureMinutes","sensitivePaths","revertsNeedApproval","quietDays","escalation","sbomUrl","hotfixApprovals","requireCodeOwner","production","requireLabel","requirePreviewWhenRed"]'
 # The highest `version` of deploy-center.json this script knows.
 TEAM_POLICY_VERSION=1
 
@@ -40,7 +44,8 @@ def pol($at):
   (select(has("sensitivePaths")) | .sensitivePaths | list("\($at)sensitivePaths"; str("\($at)sensitivePaths"))),
   (select(has("revertsNeedApproval")) | select(.revertsNeedApproval | IN(true, false, "incident") | not) | "\($at)revertsNeedApproval: true, false or \"incident\""),
   (select(has("hotfixApprovals")) | .hotfixApprovals | int(0; 10; "\($at)hotfixApprovals")),
-  (("requireCodeOwner","production") as $k | select(has($k)) | select(.[$k] | type != "boolean") | "\($at)\($k): true or false"),
+  (select(has("requireLabel")) | select((.requireLabel | type == "string" and test("^[^,\\x00-\\x1f]{1,50}$")) | not) | "\($at)requireLabel: the name of a label"),
+  (("requireCodeOwner","production","requirePreviewWhenRed") as $k | select(has($k)) | select(.[$k] | type != "boolean") | "\($at)\($k): true or false"),
   (select(has("quietDays")) | .quietDays | list("\($at)quietDays"; select((type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) | not) | "\($at)quietDays: \(tojson) is not YYYY-MM-DD")),
   (select(has("escalation")) | .escalation | list("\($at)escalation"; str("\($at)escalation"))),
   (select(has("sbomUrl")) | select((.sbomUrl | type == "string" and startswith("https://")) | not) | "\($at)sbomUrl: an https:// address");'
@@ -148,6 +153,55 @@ team_policy_refuse() {
   die "$p is not deployed: $why ($rule in deploy-center.json). To deploy anyway: --force \"why\""
 }
 
+# team_unlabelled <repo> <comparison JSON, or ""> <sha> <label>: what goes live without the label, in words ("#12 New
+# search", "commit abc1234 (no pull request)"), nothing when all have it. Exit 1 when it cannot be told completely.
+team_unlabelled() {
+  local shas s prs all=""
+  if [ -n "$2" ]; then
+    [ "$(jq '(.total_commits // 0) > 50 or ((.commits // []) | length) < (.total_commits // 0)' <<< "$2")" = false ] || return 1
+    shas="$(jq -r '.commits[]?.sha' <<< "$2")"
+  else shas="$3"; fi
+  for s in $shas; do
+    prs="$(gh api "repos/$1/commits/$s/pulls" 2>/dev/null)" || return 1
+    all="$all$(jq -c --arg s "$s" 'if length == 0 then {n:null, s:$s} else .[] | {n:.number, t:(.title // "" | .[0:60]), l:[.labels[]?.name | ascii_downcase]} end' <<< "$prs")"$'\n'
+  done
+  printf '%s' "$all" | jq -rs --arg l "$4" 'unique | [.[] | select(.n == null or (.l | index($l | ascii_downcase) | not))
+    | if .n then "#\(.n) \(.t)" else "commit \(.s[0:7]) (no pull request)" end] | .[0:5] + (if length > 5 then ["\(length - 5) more"] else [] end) | join(", ")'
+}
+
+# team_previewed <project> <repo> <sha>: this commit has a finished preview, at GitHub or in this Mac's journal.
+team_previewed() {
+  local st f
+  if st="$(team_deploy_state "$2" Preview "$3")" && [ "$(jq -r .state <<< "$st")" = success ]; then return 0; fi
+  f="$(journal_all_file 2>/dev/null)"; [ -s "$f" ] || return 1
+  jq -Rne --arg n "$1" --arg s "$3" '[inputs | fromjson? | select(type == "object" and .name == $n and .result == "preview"
+    and ((.detail // "") | tostring | startswith("Started") | not) and ((.sha // "") | tostring | . as $x | ($x | length) >= 7 and ($s | startswith($x))))] | length > 0' "$f" >/dev/null 2>&1
+}
+
+# team_waiting_rules <platform> <project> <repo> <sha> <rules JSON>: requireLabel and requirePreviewWhenRed, the two that
+# read everything between the live commit and <sha>. Without a known live commit the one commit stands for it.
+team_waiting_rules() {
+  local plat="$1" p="$2" repo="$3" sha="$4" live cmp="" label miss level
+  live="$(team_live_deploy "$plat" "$p" | jq -r '.sha // empty')"
+  if [ -n "$live" ] && [ "$live" != "$sha" ]; then
+    cmp="$(gh api "repos/$repo/compare/$live...$sha" 2>/dev/null)" || cmp=unreadable
+  fi
+  label="$(jq -r '.requireLabel // empty' <<< "$5")"
+  if [ -n "$label" ] && [ "$live" != "$sha" ]; then
+    if [ "$cmp" = unreadable ] || ! miss="$(team_unlabelled "$repo" "$cmp" "$sha" "$label")"; then
+      team_policy_refuse "$plat" "$p" requireLabel "the pull requests that would go live could not be read completely (at most 50 commits)"
+    elif [ -n "$miss" ]; then team_policy_refuse "$plat" "$p" requireLabel "the label \"$label\" is missing on $miss"; fi
+  fi
+  if [ "$(jq -r '.requirePreviewWhenRed // false' <<< "$5")" = true ] && [ "$live" != "$sha" ]; then
+    if [ -z "$cmp" ] || [ "$cmp" = unreadable ]; then level=unknown
+    else level="$(jq -r "$RISK_DEF"' risk | if .level != "red" and .partial then "unknown" else .level end' <<< "$cmp" 2>/dev/null)" || level=unknown; fi
+    case "$level" in
+      green|yellow) ;;
+      *) team_previewed "$p" "$repo" "$sha" || team_policy_refuse "$plat" "$p" requirePreviewWhenRed "the risk of what waits is $level and ${sha:0:7} has no finished preview yet (deploys deploy $p --preview)" ;;
+    esac
+  fi
+}
+
 # team_policy_gate <platform> <project> <repo> <branch> <sha or ""> <effective JSON>
 # Checks the rules above. Sets TEAM_POLICY_SHA (the commit the rules looked at, to pin; empty when none had to) and
 # TEAM_POLICY_NEED (the approvals to ask for instead of the file's number, or empty: unchanged). Prints nothing on stdout.
@@ -164,6 +218,7 @@ team_policy_gate() {
       (select(.requireNoOpenIncident == true) | "requireNoOpenIncident"), (select((.lockWhileBuilding // false) != false) | "lockWhileBuilding"),
       (select((.requireStaging // false) != false) | "requireStaging"), (select((.sensitivePaths // []) != []) | "sensitivePaths"),
       (select(.revertsNeedApproval == false or .revertsNeedApproval == "incident") | "revertsNeedApproval"),
+      (select((.requireLabel // "") != "") | "requireLabel"), (select(.requirePreviewWhenRed == true) | "requirePreviewWhenRed"),
       (select(.hotfixApprovals != null) | "hotfixApprovals")] | join(" ")' <<< "$r")"
   now="$(team_now)"
   # The journal rules first: they need no network.
@@ -229,10 +284,10 @@ team_policy_gate() {
     fi
   fi
   # The rules that look at one commit: the head of the branch unless one was given.
-  if [[ " $gh_rules " == *" requireStaging "* || " $gh_rules " == *" sensitivePaths "* || " $gh_rules " == *" revertsNeedApproval "* || " $gh_rules " == *" hotfixApprovals "* ]]; then
+  if [[ " $gh_rules " == *" requireStaging "* || " $gh_rules " == *" sensitivePaths "* || " $gh_rules " == *" revertsNeedApproval "* || " $gh_rules " == *" hotfixApprovals "* || " $gh_rules " == *" requireLabel "* || " $gh_rules " == *" requirePreviewWhenRed "* ]]; then
     if [ -z "$sha" ]; then
-      sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
-      [ -n "$sha" ] || team_policy_refuse "$plat" "$p" "$(echo "$gh_rules" | tr ' ' '\n' | grep -E 'requireStaging|sensitivePaths|revertsNeedApproval' | head -n 1)" "the head of $repo $ref could not be read"
+      sha="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq .sha 2>/dev/null | head -n 1)"
+      [ -n "$sha" ] || team_policy_refuse "$plat" "$p" "$(echo "$gh_rules" | tr ' ' '\n' | grep -E 'requireStaging|sensitivePaths|revertsNeedApproval|requireLabel|requirePreviewWhenRed' | head -n 1)" "the head of $repo $ref could not be read"
     fi
     TEAM_POLICY_SHA="$sha"; : "$TEAM_POLICY_SHA"   # read by team_gate
   fi
@@ -247,6 +302,7 @@ team_policy_gate() {
       [ $(( (now - at) / 60 )) -ge "$bake" ] || team_policy_refuse "$plat" "$p" bakeMinutes "${sha:0:7} is on $senv since $(( (now - at) / 60 )) min; it bakes $bake min first (ready at $(jq -rn --argjson t "$((at + bake * 60))" '$t | gmtime | strftime("%H:%M UTC")'))"
     fi
   fi
+  if [[ " $gh_rules " == *" requireLabel "* || " $gh_rules " == *" requirePreviewWhenRed "* ]] && [ -n "$sha" ]; then team_waiting_rules "$plat" "$p" "$repo" "$sha" "$r"; fi
   local need; need="$(jq -r '.approvals // 0' <<< "$r")"
   case "$need" in ''|*[!0-9]*) return 0 ;; esac   # team_gate says what is wrong with it
   if [[ " $gh_rules " == *" revertsNeedApproval "* ]] && [ -n "$sha" ] && [ "$need" -gt 0 ]; then

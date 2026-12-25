@@ -59,6 +59,7 @@
 - [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/): See what waits, builds and failed from a launcher, the menu bar or the prompt: Raycast deploys after a confirmation, Alfred, SwiftBar and the prompt segment only read.
 - [A daily bug scan of your repos with Codex](https://deploycenter.app/guides/daily-bug-scan-with-codex/): Let the Codex CLI read the new commits on each repo's default branch every morning and list bugs, read-only, and hand one finding to autofix for a fix PR: deploys codex.
 - [Schedule Claude Code to work on your repos](https://deploycenter.app/guides/schedule-claude-code-to-work-on-your-repos/): Send your own prompts to a Claude Code routine in the cloud, per repo, once, hourly, daily or weekly. It opens pull requests; Deploy Center never merges or deploys.
+- [Hand your backlog to Claude Code sessions](https://deploycenter.app/guides/hand-your-backlog-to-claude-code-sessions/): deploys dispatch turns the idea lists and backlogs of your repos into one queue and starts bundled Claude Code sessions when there is room; list, plan and --dry-run start nothing.
 - [Keep pull requests conflict-free, merge the green ones](https://deploycenter.app/guides/keep-pull-requests-free-of-conflicts-and-merged/): When many Claude Code sessions open pull requests, they conflict and wait. deploys prs resolves conflicts, updates branches and merges green ones, never force-pushing.
 - [Clear a backlog of hundreds of pull requests](https://deploycenter.app/guides/clear-a-backlog-of-hundreds-of-pull-requests/): The speed mode merges pull requests in parallel rounds without a pause, one worker per repo, then deploys once. How to start it, keep the Mac usable and switch it off.
 - [Keep checkouts on origin/main, rescue left-behind work](https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/): Agents merge through pull requests and your local checkouts fall hundreds of commits behind. deploys repos brings them up to date, only where nothing can be lost.
@@ -190,6 +191,12 @@
 - [Auto-deploy in Dokploy and Dokku](https://deploycenter.app/guides/turn-off-auto-deploy-dokploy-and-dokku/): Dokploy has a switch per service; with Dokku you decide by what pushes.
 - [Claude Code token usage per project](https://deploycenter.app/guides/claude-code-token-usage-per-project/): Tokens per model, project, day and session, and which account has the most limit left.
 - [Is my .env or a key public?](https://deploycenter.app/guides/find-leaked-env-files-and-keys/): Check a live site for .env, .git, source maps and test keys, and your Claude sessions for printed keys.
+- [Vercel deployment limit reached](https://deploycenter.app/guides/vercel-deployment-limit-reached/): What the daily and hourly limits count, when they reset, and how to stay under them without a bigger plan.
+- [Vercel builds a commit twice](https://deploycenter.app/guides/why-does-vercel-build-my-commit-twice/): Two builds for one change: find out whether a workflow, a second project, a hook or the merge itself started them, and remove one.
+- [All Vercel projects by script](https://deploycenter.app/guides/turn-off-auto-deploy-for-all-vercel-projects-with-a-script/): A short shell script that lists every connected project, writes down its repository and disconnects it. With an undo.
+- [Turborepo Remote Cache](https://deploycenter.app/guides/turborepo-remote-cache-before-you-switch-builds-off/): Reuse task results between builds on Vercel: what it shortens, what it cannot, and how to check for cache hits.
+- [Build limits at a glance](https://deploycenter.app/guides/build-limits-at-a-glance-vercel-netlify-render/): What Vercel, Netlify and Render limit or count per build, from their own docs, with the date and no ranking.
+- [Lovable, v0 and Cursor on Vercel](https://deploycenter.app/guides/lovable-v0-or-cursor-on-vercel-fewer-builds/): App builders and coding agents commit after almost every step. Keep the commits, and build when you want to publish.
 
 ## Comparisons
 
@@ -203,6 +210,9 @@
 - [Gating deploys: GitHub Actions or Deploy Center](https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/): You can gate a deploy in a GitHub Actions workflow or with Deploy Center's checks. What each gives you for CI, a freeze, a cost brake and a rollback, and how they combine.
 - [Deploy Center or an Ignored Build Step: a rule or a switch](https://deploycenter.app/compare/deploy-center-vs-ignored-build-step/): An Ignored Build Step skips a push build by script; Deploy Center turns push builds off and deploys what changed when you decide. What each decides, costs and cannot do.
 - [Vercel Spend Management or turning builds off: cap or cause](https://deploycenter.app/compare/deploy-center-vs-vercel-spend-management/): Spend Management caps and notifies on the host's total. Turning auto-deploy off removes the builds a push starts. How each works, what the budget brake adds and why to use both.
+- [Deploy Center or Vercel CLI scripts](https://deploycenter.app/compare/deploy-center-vs-vercel-cli-scripts/): A few lines around vercel deploy go a long way. Where they are enough, and what you end up building yourself.
+- [Self-hosting or managed hosting: build costs](https://deploycenter.app/compare/self-hosting-vs-managed-hosting-build-costs/): On a managed host a needless build costs money, on your own server it costs capacity. The same switch helps in both places.
+- [GitHub Actions or the host's Git integration](https://deploycenter.app/compare/github-actions-deploy-vs-git-integration/): Who starts the build, who runs it, where the token lives, and what a rollback looks like. With the mistake of leaving both on.
 
 ## Tools and reading
 
@@ -211,6 +221,7 @@
 - [Free tools](https://deploycenter.app/tools/): Calculator, ignore command generator, shut-off scripts and a demo, all in the browser.
 - [Ignore command generator](https://deploycenter.app/ignore-command-generator/): Writes a tested script for Vercel's ignoreCommand or Netlify's ignore: folders, branches, commit message, production only.
 - [Demo](https://deploycenter.app/demo/): Push commits to made-up projects with auto-deploy on and off, and count the builds.
+- [Shutdown script generator](https://deploycenter.app/shutdown-script-generator/): Pick a host (Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify) and get a script that turns auto-deploy off and one that turns it back on. Made in the browser.
 - [Build cost calculator](https://deploycenter.app/vercel-build-cost-calculator/): What auto-deploy costs a month, and what deploying by hand would cost. A link can fill it in: ?p= projects, u= pushes per project per working day, c= cost per build in cents, d= deploys by hand per project per day, w= working days a month; dw=1 counts d per week, cur=eur shows the euro sign (nothing is converted).
 - [Vercel-Build-Kosten-Rechner (Deutsch)](https://deploycenter.app/de/vercel-build-kosten-rechner/): The calculator in German.
 - [AI coding agents and your build bill](https://deploycenter.app/blog/ai-coding-agents-build-bill/): Your agent pushes 40 times. You deploy once.
@@ -236,6 +247,7 @@
 - German versions: [Anleitungen](https://deploycenter.app/de/anleitungen/), [Vergleiche](https://deploycenter.app/de/vergleich/), [Blog](https://deploycenter.app/de/blog/), [Doku](https://deploycenter.app/de/docs/).
 - [Why the CLI stays on Bash 3.2](https://deploycenter.app/blog/why-the-cli-stays-on-bash-3-2/): The shell every Mac ships, what it cannot do, and the check that keeps newer syntax out.
 - [No telemetry, no server: how updates work](https://deploycenter.app/blog/updates-without-telemetry-or-a-server/): A static file on GitHub Pages, a signature the app checks itself, and what GitHub still sees.
+- [Netlify credits instead of minutes](https://deploycenter.app/blog/netlify-credits-what-a-build-costs/): On credit-based plans a preview costs nothing and a production deploy costs 15 credits, however long it builds. That turns the usual advice around.
 
 ## Optional
 
@@ -340,5 +352,6 @@
 - [SwiftBar and xbar](https://deploycenter.app/docs/integrations/swiftbar/): A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing.
 - [vercel shim](https://deploycenter.app/docs/integrations/vercel-shim/): A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser.
 - [Docker image](https://deploycenter.app/docs/integrations/docker/): A Linux image with the deploys CLI, jq, curl, git and gh, for CI and a read-only cron job.
+- [Dev container feature](https://deploycenter.app/docs/integrations/devcontainer/): Installs the deploys CLI in a dev container or Codespace, checked against the release's checksums.
 - [Rules for coding agents](https://deploycenter.app/docs/integrations/agent-rules/): Rules to copy for Cursor and agents that read AGENTS.md: what to read with deploys, and to start nothing unasked.
 - [gh deploys](https://deploycenter.app/docs/integrations/gh-extension/): The deploys CLI as a GitHub CLI extension; every argument goes to deploys unchanged.

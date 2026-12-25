@@ -54,9 +54,8 @@ struct TeamSettings: View {
     /// The repos added here (`deploys team list`): these can be removed again.
     @State private var added: [String] = []
     @State private var repo = ""
-    @State private var busy = false
-    @State private var message: String?
-    @State private var failed = false
+    @StateObject private var job = ScriptJob()
+    private var busy: Bool { job.busy }
     @State private var readError = false
     @State private var removing: String?
     @State private var readAt: Date?
@@ -135,12 +134,12 @@ struct TeamSettings: View {
                     .onSubmit { if canAdd { add() } }
                 Button(L("Add", "Hinzufügen")) { add() }
                     .disabled(!canAdd)
-                Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(busy)
-                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(job.busy)
+                if job.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readAt { Text(L("Read at \(uiTime(readAt))", "Gelesen um \(uiTime(readAt))")).font(.caption).foregroundStyle(.secondary) }
-            if let message {
-                if failed { ErrorText(Demo.scrub(message, items: allItems)) }
+            if let message = job.message {
+                if job.failed { ErrorText(Demo.scrub(message, items: allItems)) }
                 else { Text(Demo.scrub(message, items: allItems)).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
             }
         } header: {
@@ -182,7 +181,7 @@ struct TeamSettings: View {
 
     private func removeButton(_ r: String) -> some View {
         Button { removing = r } label: { Image(systemName: "minus.circle") }
-            .buttonStyle(.borderless).disabled(busy)
+            .buttonStyle(.borderless).disabled(job.busy)
             .help(L("Remove from the list; the repo itself is not changed", "Aus der Liste entfernen; das Repo selbst bleibt unverändert"))
             .accessibilityLabel(L("Remove \(Demo.mask(r))", "\(Demo.mask(r)) entfernen"))
     }
@@ -211,8 +210,8 @@ struct TeamSettings: View {
         Task {
             await run(["team", "add", r], show: true)
             // The script adds it and says so when GitHub cannot read the repo: shown as an error, the typo stays editable.
-            if message?.contains("(HTTP 404)") == true { failed = true }
-            if !failed { repo = "" }
+            if job.message?.contains("(HTTP 404)") == true { job.failed = true }
+            if !job.failed { repo = "" }
         }
     }
 
@@ -222,21 +221,24 @@ struct TeamSettings: View {
             config = try await Tool.json(["config", "--json"], as: TeamConfig.self, timeout: 60)
             readAt = Date()
             // A read error of earlier stays on screen otherwise (IDEEN-11 180).
-            if readError { message = nil; failed = false; readError = false }
+            if readError { job.say(nil); readError = false }
         } catch {
-            if message == nil { message = L("Could not read the team config: ", "Team-Konfiguration nicht lesbar: ") + error.localizedDescription; failed = true; readError = true }
+            if job.message == nil { job.say(L("Could not read the team config: ", "Team-Konfiguration nicht lesbar: ") + error.localizedDescription, failed: true); readError = true }
         }
         if let list = try? await Tool.json(["team", "list", "--json"], as: [String].self, timeout: 30) { added = list }
         if let c = config { store.teamObserver = c.readonly.value; store.teamApprovals = Dictionary(c.guarded.map { ($0.name, $0.approvals) }, uniquingKeysWith: { a, _ in a }) }
     }
 
     private func run(_ args: [String], show: Bool = false) async {
-        busy = true; defer { busy = false }
-        do {
-            let out = String(data: try await Tool.run(args, timeout: 60), encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            message = show && !out.isEmpty ? LogTools.maskSecrets(out) : nil; failed = false
-        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
+        await job.run {
+            let out = try await ScriptJob.output(args, timeout: 60)
+            return show && !out.isEmpty ? out : nil
+        } then: {
+            await afterRun()
+        }
+    }
+
+    private func afterRun() async {
         await reload()
         // `reload` took the observer flag from `config --json`. The doctor (it starts jq, vercel, gh …) is only
         // read again when its own flag no longer agrees, as `Store.observer` counts either one.
