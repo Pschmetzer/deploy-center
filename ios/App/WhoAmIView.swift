@@ -50,12 +50,15 @@ struct WhoAmIView: View {
         }
         if let v = store.token(.vercel) {
             await ask("Vercel") {
-                let team = try await store.vercelTeam(v).id
+                let (team, teams) = try await store.vercelTeam(v)
                 // A team the organization does not list is not asked about (docs/MDM.md).
                 guard ManagedConfig.current.vercelTeamReadable(team) else {
                     return L("Your organization allows only listed teams.", "Deine Organisation erlaubt nur gelistete Teams.")
                 }
-                return try await Vercel(token: v, team: team).whoami()
+                let who = try await Vercel(token: v, team: team).whoami()
+                guard team == nil else { return who }
+                return who + " · " + (teams > 1 ? L("Personal account; \(teams) teams: enter a team id in Settings", "Persönliches Konto; \(teams) Teams: Team-ID in den Einstellungen eintragen")
+                                                : L("Personal account", "Persönliches Konto"))
             }
         }
         if let r = store.token(.render) { await ask("Render") { try await Render(key: r).whoami() } }

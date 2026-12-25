@@ -74,7 +74,7 @@ Die Codes bleiben stabil: Audit-Log, Support und Skripte nutzen sie. `deploys po
 | `mdm.project.blocked` | mdm | mdm | Deine Organisation sperrt dieses Projekt auf dem iPhone. | Für dieses Projekt einen Mac nutzen. |
 | `mdm.bulk.max` | mdm | mdm | Mehr Projekte auf einmal, als deine Organisation erlaubt. | Weniger Projekte wählen. |
 | `role.viewer` | role | mdm | Dieses iPhone ist auf „nur ansehen“ gestellt. | Die IT um die Rolle „Deployer“ bitten. |
-| `mac.observer` | role | app | Dein Mac ist im Beobachter-Modus. | Am Mac abschalten (deploys readonly off), dann zum Aktualisieren ziehen. |
+| `mac.observer` | role | app | Dein Mac ist im Beobachter-Modus. | Dort abschalten, wo er gesetzt ist (deploys readonly off, DEPLOYS_READONLY oder die Beobachter des Teams), dann zum Aktualisieren ziehen. |
 | `role.observer` | role | team | Du bist Beobachter in deploy-center.json. | Einen Team-Admin bitten, dich von den Beobachtern zu nehmen. |
 | `login.unknown` | role | team | Das Team nennt Beobachter, und dieses iPhone kennt deinen GitHub-Login nicht. | Einen GitHub-Token hinzufügen. |
 | `role.team` | role | team | deploy-center.json erlaubt deinem GitHub-Login das nicht vom iPhone (roles, phoneUsers). | Einen GitHub-Token hinzufügen oder einen Team-Admin um eine Rolle bitten. |

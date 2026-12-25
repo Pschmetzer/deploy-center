@@ -316,7 +316,7 @@ extension SettingsView {
             let who = try await client.whoami()
             let took = timing(start)
             // A typed team id is asked about too: a typo would otherwise only show as an empty list.
-            if let id = t {
+            if let id = t ?? ManagedConfig.current.presetVercelTeam {
                 do { note = " · " + L("Team: ", "Team: ") + (try await Vercel(token: v, team: id).teamName()) }
                 catch { return KeyTestResult(host: "Vercel", ok: false, text: SettingsLogic.testError(error, teamLookup: true), at: Date()) }
             }

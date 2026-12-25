@@ -26,7 +26,7 @@ mdm.rollback.off|mdm|mdm|Your organization does not allow rollbacks from this iP
 mdm.project.blocked|mdm|mdm|Your organization blocks this project on an iPhone.|Use a Mac for this project.
 mdm.bulk.max|mdm|mdm|More projects at once than your organization allows.|Pick fewer projects.
 role.viewer|role|mdm|This iPhone is set to look only.|Ask your IT for the deployer role.
-mac.observer|role|app|Your Mac is in observer mode.|Turn it off on the Mac (deploys readonly off), then pull to refresh.
+mac.observer|role|app|Your Mac is in observer mode.|Turn it off where it was set (deploys readonly off, DEPLOYS_READONLY or the team observer list), then pull to refresh.
 role.observer|role|team|You are an observer in deploy-center.json.|Ask a team admin to take you off the observers.
 login.unknown|role|team|The team lists observers, and this iPhone does not know your GitHub login.|Add a GitHub token.
 role.team|role|team|deploy-center.json does not let your GitHub login do this from the iPhone (roles, phoneUsers).|Add a GitHub token, or ask a team admin for a role.
@@ -195,11 +195,14 @@ policy_explain() {
     facts="$(jq -c --arg p "$p" --arg o "$o" --argjson eff "$eff" '.phoneOff = ($eff.projects[$p].iphone.value.allowDeploy == false)
       | if $o == "" then .failed += ["window"] else .hoursOpen = ($o == "true") end' <<< "$facts")"
   fi
-  # This Mac's own observer mode (deploys readonly on, DEPLOYS_READONLY) refuses a real deploy, whoever the team says you are. Not for --phone: the iPhone has its own rules.
+  # This Mac's own observer mode (deploys readonly on, DEPLOYS_READONLY) refuses a real deploy, whoever the team says you are.
+  # An iPhone linked to this Mac refuses it too (mac.observer).
   local ro=""
   if [ -z "$phone" ]; then
     ro="$(readonly_from 2>/dev/null || true)"
     [ -z "$ro" ] || facts="$(jq -c '.observer = true' <<< "$facts")"
+  elif [ -n "$(readonly_from 2>/dev/null || true)" ]; then
+    facts="$(jq -c '.macObserver = true' <<< "$facts")"
   fi
   ticket="${ticket:-${DEPLOYS_TICKET:-}}"   # deploys reads --ticket itself (lib/x-change.sh) and hands it over
   [ -z "$ticket" ] || facts="$(jq -c --argjson t "$(policy_has_ticket "$ticket")" '.ticketPresent = $t' <<< "$facts")"

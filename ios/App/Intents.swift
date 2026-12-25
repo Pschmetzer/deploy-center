@@ -274,7 +274,9 @@ enum Spotlight {
         // After a start nothing knows what an earlier run left (deleted or renamed projects): the domain is cleared
         // first. The index runs its operations in the order they are asked for.
         if firstOfLaunch { idx.deleteSearchableItems(withDomainIdentifiers: ["projects"]) { _ in } }
-        idx.indexSearchableItems(items) { _ in
+        idx.indexSearchableItems(items) { error in
+            // Not written: an old client label may still be searchable, so the next call clears the domain and writes again.
+            if error != nil { Task { @MainActor in indexed = nil } }
             if !gone.isEmpty { idx.deleteSearchableItems(withIdentifiers: gone) { _ in } }
         }
     }

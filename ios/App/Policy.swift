@@ -50,7 +50,7 @@ enum Policy {
         Code(code: "role.viewer", stage: "role", source: "mdm", en: "This iPhone is set to look only.", de: "Dieses iPhone ist auf „nur ansehen“ gestellt.",
              todoEn: "Ask your IT for the deployer role.", todoDe: "Die IT um die Rolle „Deployer“ bitten."),
         Code(code: "mac.observer", stage: "role", source: "app", en: "Your Mac is in observer mode.", de: "Dein Mac ist im Beobachter-Modus.",
-             todoEn: "Turn it off on the Mac (deploys readonly off), then pull to refresh.", todoDe: "Am Mac abschalten (deploys readonly off), dann zum Aktualisieren ziehen."),
+             todoEn: "Turn it off where it was set (deploys readonly off, DEPLOYS_READONLY or the team observer list), then pull to refresh.", todoDe: "Dort abschalten, wo er gesetzt ist (deploys readonly off, DEPLOYS_READONLY oder die Beobachter des Teams), dann zum Aktualisieren ziehen."),
         Code(code: "role.observer", stage: "role", source: "team", en: "You are an observer in deploy-center.json.", de: "Du bist Beobachter in deploy-center.json.",
              todoEn: "Ask a team admin to take you off the observers.", todoDe: "Einen Team-Admin bitten, dich von den Beobachtern zu nehmen."),
         Code(code: "login.unknown", stage: "role", source: "team", en: "The team lists observers, and this iPhone does not know your GitHub login.", de: "Das Team nennt Beobachter, und dieses iPhone kennt deinen GitHub-Login nicht.",
