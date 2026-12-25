@@ -279,6 +279,10 @@ deploys idle-archive [--yes] [--minutes 60] | on|off   # Claude-Sitzungen beende
 deploys idle-archive duplicates [--yes] | on|off      # zwei Sitzungen in einem Ordner: die untätige beenden, der bleibenden Bescheid sagen
 deploys login-items [--json] | off|on <label> [--yes]  # was mit dem Mac startet, mit einem Schalter für deine Agents
 deploys sys-watch [--json] [--top N] [--root <folder>]   # Platte, RAM/Swap, Akku, Container, die größten node_modules; macht Vorschläge, löscht nichts
+deploys rhythm [--days 30] [--at 18] [--project <p>] [--json]   # was tägliches Deployen, alle 2 Tage, Mo und Do oder wöchentlich mit den Pushes der letzten Tage gekostet hätte, und wie lange eine Änderung gewartet hätte (Schätzung, wie `simulate`)
+deploys currency set EUR | [--json] | <usd> | costs [days] | off   # Dollarbeträge in deiner Währung zum Tageskurs der EZB, der Tag des Kurses steht dabei; `costs` listet Build-Kosten je Projekt in beiden
+deploys build-steps <vercel project> [--id <deployment>] | --file <log>|- [--json]   # wie lange Klonen, Installieren, Bauen und Hochladen eines Builds dauerten, aus seinem Log, der längste Schritt markiert
+deploys invoice-check <file.csv> [--month 2026-11] [--tolerance 5] [--exit-zero] [--json]   # Vercels Rechnung oder Verbrauch als CSV gegen die gemessenen Kosten, je Projekt; Exit 1, wenn sie abweichen
 deploys notify-rule set <project> all|failures|none [--until <date>] | remove <project> | [list] [--json]   # welche Meldungen ein Projekt schickt (Chat, E-Mail und `notify check`): alle, nur was schiefging, oder keine bis zu dem Tag; `shop-*` für mehrere
 deploys vacation start --until <date> [--owner <name> --deputy <name>] | [status] [--json] | end   # solange du weg bist: Beobachten-Modus an, keine Erinnerungen, und wer vertritt; das Ende schaltet den Beobachten-Modus nie selbst aus
 deploys notify "<text>" | check [--hours N] [--dry-run] | status   # Mitteilung am Mac und Push-Webhook; check meldet roten Build, abgemeldetes Claude-Konto, wartende Sitzung

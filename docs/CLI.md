@@ -300,6 +300,10 @@ deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions tha
 deploys idle-archive duplicates [--yes] | on|off      # two sessions in one folder: end the idle one, tell the one that stays
 deploys login-items [--json] | off|on <label> [--yes]  # what starts with the Mac, with a switch for your agents
 deploys sys-watch [--json] [--top N] [--root <folder>]  # disk, memory, swap, battery, containers, the biggest node_modules; suggests, deletes nothing
+deploys rhythm [--days 30] [--at 18] [--project <p>] [--json]   # what deploying daily, every 2 days, Mon and Thu or weekly would have cost with the pushes of the last days, and how long a change would have waited (an estimate, as `simulate`)
+deploys currency set EUR | [--json] | <usd> | costs [days] | off   # dollar amounts in your currency at the ECB's daily rate, the day of the rate shown; `costs` lists build charges per project in both
+deploys build-steps <vercel project> [--id <deployment>] | --file <log>|- [--json]   # how long clone, install, build and upload of a build took, from its log, the longest marked
+deploys invoice-check <file.csv> [--month 2026-11] [--tolerance 5] [--exit-zero] [--json]   # Vercel's invoice or usage as CSV against the measured charges, per project; exit 1 when they differ
 deploys notify-rule set <project> all|failures|none [--until <date>] | remove <project> | [list] [--json]   # which notices one project sends (chat, e-mail and `notify check`): all, only what went wrong, or none until that day; `shop-*` for several
 deploys vacation start --until <date> [--owner <name> --deputy <name>] | [status] [--json] | end   # while you are away: observer mode on, no reminders, and who stands in; the end never turns observer mode off by itself
 deploys notify "<text>" | check [--hours N] [--dry-run] | status   # a notice on this Mac and a push webhook; check tells about a red build, a signed-out Claude account, a waiting session

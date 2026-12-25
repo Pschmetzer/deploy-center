@@ -16,6 +16,7 @@ comment-next
 commit-status
 config
 config-read
+currency
 deploy
 deploy-at
 deploy-changed
