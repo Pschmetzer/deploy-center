@@ -485,7 +485,7 @@ verify_main() {
       journal_add "$plat" "$p" skipped "Check failed ($codes$swhy), rollback stopped by hand"
       report false false true 2
     fi
-    if out="$(DEPLOYS_NO_JOURNAL=1 "$SELF" "$plat" rollback "$vid" 2>&1)"; then
+    if out="$(DEPLOYS_NO_JOURNAL=1 "$SELF" "$plat" rollback "$vid" --yes 2>&1)"; then
       journal_add "$plat" "$p" other "Rolled back: $target answered $codes$swhy"
       [ "$json" = 1 ] || echo "Rolled back $p to the deploy before."
       report false true false 1

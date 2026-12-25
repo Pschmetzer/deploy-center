@@ -12,6 +12,8 @@ zu einem Deploy bündeln, und vier Prüfungen halten dieses Deploy sicher:
 
 Alle vier funktionieren im Terminal (`deploys …`) und in der App.
 
+**`deploy`, `rollback` und `cancel` fragen erst.** Im Terminal antwortest du mit y. Ohne Terminal (Skript, Cron-Job, CI, Agent) startet nichts, außer der Befehl sagt `--yes`. `--dry-run` fragt nie.
+
 ## 1. Deployen, wenn CI grün ist
 
 ```bash
@@ -82,7 +84,7 @@ Das Rollback, oder das gestoppte Rollback, kommt ins Journal.
 Beispiel, nach einem Deploy aus einem Skript:
 
 ```bash
-deploys deploy web && deploys verify web --path /api/health
+deploys deploy web --yes && deploys verify web --path /api/health
 ```
 
 ### Eine Seite, die antwortet und trotzdem kaputt ist
