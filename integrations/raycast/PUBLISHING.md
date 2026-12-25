@@ -28,3 +28,6 @@ This folder is not on the Store yet. Raycast extensions are published as a pull 
    someone else changed the Store copy, `npx ray pull-contributions` (the `ray` from package-lock.json, not `@latest`) first.
 
 Keep the two copies in step: changes are made here first, then published.
+
+A tag `raycast-v<anything>` (or **Publish integrations**, target `raycast`) runs the tests and attaches this folder to
+the workflow run. It does not submit to the Store: `npm run publish` stays a step under your own GitHub login.

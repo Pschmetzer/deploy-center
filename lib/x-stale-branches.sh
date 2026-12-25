@@ -81,7 +81,7 @@ sbr_print() {
     else "Branches to clean up: \(.merged) merged, \(.stale) untouched for \(.days) day\(if .days == 1 then "" else "s" end) or more",
       (.repos[] | "  \(.repo)  (default \(.default))",
         (.branches[] | "    \(.name)  \(if .state == "merged" then "merged" else "\(.ahead) commit\(if .ahead == 1 then "" else "s" end) not merged" end)\(if .ageDays != null then ", last commit \(.ageDays) day\(if .ageDays == 1 then "" else "s" end) ago" else "" end)"),
-        "    https://github.com/\(.repo)/branches/stale")
+        "    https://\(env.GITHUB_WEB_HOST // "github.com")/\(.repo)/branches/stale")
     end,
     (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end),
     (if (.partial | length) > 0 then "Only some of the branches were read (at most 300, or GitHub did not answer): \(.partial | join(", "))" else empty end),

@@ -12,7 +12,7 @@
 # Token: KOYEB_TOKEN (an API token), else the keychain item deploy-center-koyeb. It goes to curl
 # on stdin (lib/http.sh), never as an argument.
 
-KOYEB_KEYCHAIN="deploy-center-koyeb"
+KOYEB_KEYCHAIN="deploy-center-koyeb${KC_SUFFIX:-}"
 KOYEB_API="${KOYEB_API:-https://app.koyeb.com/v1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
@@ -57,7 +57,7 @@ koyeb_call() {
 koyeb_valid() { case "$1" in ''|-*|*[!A-Za-z0-9-]*) return 1 ;; esac; }
 
 KOYEB_JQ='
-  '"${JQ_T-}"'
+  '"${JQ_T-}${JQ_REPO-}"'
   def phase: if . == null then null
     elif test("^(PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING|HEALTHY_PENDING|RESUMING)$") then "building"
     elif . == "ERRORING" or . == "ERROR" or . == "UNHEALTHY" or . == "DEGRADED" then "failed"
@@ -130,7 +130,7 @@ koyeb_json() {
   ! printf '%s' "$out" | jq -e 'any(.services[]; .app_id)' >/dev/null || apps="$(koyeb_apps 2>/dev/null)" || apps=null
   # The phase is the newest deployment's, not the service's: a service whose newest redeploy failed stays
   # HEALTHY while the old deployment serves. One call per service, four at a time (DEPLOYS_PARALLEL).
-  tmpd="$(mktemp -d)"
+  par_tmp tmpd
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS=$'\t' read -r id act; do
     [ -n "$id" ] || continue
@@ -155,7 +155,7 @@ koyeb_json() {
   done < <(printf '%s' "$out" | jq -r '.services[] | select(.id) | [.id, (.active_deployment_id // "")] | @tsv')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
   printf '%s' "$out" | jq --slurpfile rows <(printf '%s' "$rows") --slurpfile apps <(printf '%s' "$apps") "$KOYEB_JQ"'
     ($apps[0]) as $al
     | (($al // []) | map({(.id // ""): (.domains // [])}) | add // {}) as $dom
@@ -167,11 +167,15 @@ koyeb_json() {
       | (if ($paths | length) == 0 then null else
            [($dom[$s.app_id // ""] // [])[] | select(.status == "ACTIVE" and ((.name // "") | test("^[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$")))]
            | sort_by(if .type == "CUSTOM" then 0 else 1 end) | (.[0].name // null) end) as $host
+      # The repository a redeploy builds from. A definition that pins a commit builds that one again, so newer
+      # commits would wait for ever: such a service names no repository.
+      | (if [($d.definition.git.sha), ($def.git.sha)] | any(. != null and . != "") then null else $def.git end) as $git
+      | ($git.repository | repo_slug) as $repo
       # A redeploy repeats a deployment: a service that never had one cannot be deployed from here.
       | {name:$s.name, id:$s.id, auto:null,
          deployable:((($s.latest_deployment_id // $s.active_deployment_id // "") | tostring) != ""),
          paused:(($s.status // "") | test("^(PAUSED|PAUSING)$")),
-         repo:null, ref:null, domain:$host,
+         repo:$repo, ref:(if $repo then $git.branch // null else null end), domain:$host,
          url:(if $host == null then null else "https://\($host)\(if ($paths | index("/")) then "" else $paths[0] end)" end),
          fetchWarn:(if $al == null then "public domains could not be read" else null end),
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),

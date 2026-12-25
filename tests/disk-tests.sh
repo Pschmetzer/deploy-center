@@ -1286,6 +1286,16 @@ mkdir -p "$DEPLOYS_CONFIG/prscheck/acme-app/node_modules/x"
 dd_dirs() { (export CONFIG_DIR="$DEPLOYS_CONFIG" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; clean_cfg() { :; }; . lib/x-joblock.sh; . lib/diskgitshare.sh; . lib/diskdedupe.sh; disk_dedupe_dirs) | sed 's#.*/prscheck/##' | tr '\n' ' '; }
 dd="$(dd_dirs)"; mkdir -p "$DEPLOYS_CONFIG/locks/prs"; echo $$ > "$DEPLOYS_CONFIG/locks/prs/pid"; dd="$dd/$(dd_dirs)"; rm -rf "$DEPLOYS_CONFIG/locks/prs"
 expect "dedupe: the check clones' node_modules are looked at, not while a check runs" "$dd" "acme-app/node_modules /"
+# A check clone that borrowed before its lender was told to keep its objects: set on its next use (prscheck_clone).
+pc() {  # prscheck_clone against $gs/src, the clone and its lender named acme-new
+  ( export CONFIG_DIR="$DEPLOYS_CONFIG" SCAN_DIR="$DEPLOYS_CONFIG/scan" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/prscheck.sh
+    sc_slug() { echo acme-new; }; prs_remote_url() { echo "file://$gs/src"; }; prs_git() { git "$@"; }; prs_union_attrs() { :; }
+    prscheck_clone acme/new main >/dev/null )
+}
+git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/scan/repos/acme-new"
+L="$DEPLOYS_CONFIG/scan/repos/acme-new"
+pc; git -C "$L" config --unset gc.pruneExpire; pc
+expect "borrowing clone made before: the lender keeps its objects" "$([ -s "$DEPLOYS_CONFIG/prscheck/acme-new/.git/objects/info/alternates" ] && git -C "$L" config --get gc.pruneExpire)" never
 rm -rf "$gs" "$DEPLOYS_CONFIG/scan" "$DEPLOYS_CONFIG/prscheck"
 
 # --- the age check of a folder is bounded; a second --auto run ends at once ---

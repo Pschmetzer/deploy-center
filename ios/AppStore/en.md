@@ -30,6 +30,10 @@ WHAT IT DOES
 • Optional notes when something newly waits, fails or goes live (checked in the background when iOS allows it)
 • Deploy all waiting projects with one Face ID question
 • Reads your last history offline
+• Insights: whether today is a good day to deploy, a health grade, a deploy calendar and a hand-over note
+• Lists the pull requests waiting for your approval; the review itself happens on GitHub
+• Several accounts and teams, each with its own key and label
+• On iPad: a sidebar with your groups beside the list, and keyboard shortcuts
 • From the Mac app: a deploy freeze, who is on call, certificates and domains that run out, the monthly budget and possible secrets in waiting changes, on the list and in Insights
 
 PRIVATE BY DESIGN

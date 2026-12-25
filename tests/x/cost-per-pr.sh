@@ -34,5 +34,36 @@ has "text: without" "$o" "builds that name no pull request: 1, 2 min"
 has "nothing" "$(cli cost-per-pr --days 1)" "No build in the last day names a pull request"
 bash ./deploys cost-per-pr --days 0 >/dev/null 2>&1; expect "--days 0 is refused" "$?" "2"
 bash ./deploys cost-per-pr --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"
+# --by-author: GitHub (a stand-in) says who wrote each; #41 by a label, #42 by a co-author, api#7 by a person.
+mkdir -p "$tmp/ghbin"; cat > "$tmp/ghbin/gh" <<'G'
+#!/bin/bash
+case "$*" in
+  *acme/shop/pulls/41/commits*) echo '[{"author":{"login":"dana","type":"User"},"commit":{"message":"Tax fix"}}]' ;;
+  *acme/shop/pulls/41) echo '{"user":{"login":"dana","type":"User"},"labels":[{"name":"Codex"}],"head":{"ref":"tax"}}' ;;
+  *acme/shop/pulls/42/commits*) echo '[{"author":null,"commit":{"message":"Cart\n\nCo-Authored-By: Claude Opus 9 <noreply@anthropic.com>"}}]' ;;
+  *acme/shop/pulls/42) echo '{"user":{"login":"dana","type":"User"},"labels":[],"head":{"ref":"cart"}}' ;;
+  *acme/api/pulls/7/commits*) echo '[{"author":{"login":"devin-miller","type":"User"},"commit":{"message":"Faster\n\nCo-authored-by: Devin Miller <dm@example.com>"}}]' ;;
+  *acme/api/pulls/7) [ -z "${GH_DOWN:-}" ] || exit 1; echo '{"user":{"login":"devin-miller","type":"User"},"labels":[{"name":"bug"}],"head":{"ref":"faster"}}' ;;
+  *) exit 1 ;;
+esac
+G
+chmod +x "$tmp/ghbin/gh"
+by() { PATH="$tmp/ghbin:$PATH" cli cost-per-pr --by-author "$@"; }
+j="$(by --top 1 --json)"
+expect "--by-author: agents and people apart, over every pull request" "$(jq -c '[.byAuthor[] | [.author, .pullRequests, .minutes, .share, .usd]]' <<<"$j")" '[["agent",2,7,41,0.07],["human",1,10,59,0.2]]'
+expect "--by-author: --top still cuts the list, each row names its author" "$(jq -c '[.list[] | [.number, .author]]' <<<"$j")" '[[7,"human"]]'
+expect "--by-author: a pull request GitHub does not show is unknown" "$(GH_DOWN=1 by --json | jq -c '[.byAuthor[].author]')" '["agent","unknown"]'
+# More than one page: gh prints one list after the other. An agent on page two counts; missing commits mean unknown.
+sed -e "s#^  \*acme/api/pulls/7/commits.*#  *--paginate*acme/api/pulls/7/commits*) echo '[{\"commit\":{\"message\":\"a\"}}]'; echo '[{\"commit\":{\"message\":\"b\"},\"author\":{\"type\":\"Bot\"}}]' ;;#" "$tmp/ghbin/gh" > "$tmp/gh2"
+sed -e 's#"labels":\[{"name":"bug"}\]#"labels":[],"commits":251#' "$tmp/ghbin/gh" > "$tmp/gh3"
+for k in 2 3; do mkdir -p "$tmp/ghbin$k"; mv "$tmp/gh$k" "$tmp/ghbin$k/gh"; chmod +x "$tmp/ghbin$k/gh"; done
+seven() { PATH="$1:$PATH" cli cost-per-pr --by-author --json | jq -r '.list[] | select(.number == 7) | .author'; }
+expect "--by-author: every page of commits is read" "$(seven "$tmp/ghbin2")" agent
+expect "--by-author: commits GitHub does not list make it unknown, not human" "$(seven "$tmp/ghbin3")" unknown
+printf '#!/bin/bash\nexec sleep 30\n' > "$tmp/ghbin3/gh"; t=$SECONDS
+expect "--by-author: a gh that hangs is stopped" "$(DEPLOYS_CLI_TIMEOUT=1 seven "$tmp/ghbin3"):$((SECONDS - t < 20))" "unknown:1"
+has "--by-author: text" "$(by)" "by agents: 2 pull requests, 7 min (41%) · \$0.07"
+expect "without --by-author nothing is asked" "$(cli cost-per-pr --json | jq -c 'has("byAuthor")')" "false"
+expect "the agent lists are those of integrations/digest/classify.sh" "$(grep -o "^CPP_AGENT_[A-Z]*='.*" lib/x-cost-per-pr.sh | sed 's/^CPP_//')" "$(grep -o "^DEFAULT_AGENT_[A-Z]*='.*" integrations/digest/classify.sh | sed 's/^DEFAULT_//')"
 has "more lists it" "$(cli more)" "cost-per-pr"
 exit "$fails"

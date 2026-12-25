@@ -71,7 +71,7 @@ unrel_print() {
     else "Since the last release, most commits first:",
       (.repos[] | select(.release != null) | "  \(.repo)  \(.ahead) commit\(if .ahead == 1 then "" else "s" end) on \(.default) since \(.release.tag)\(if .releaseDays != null then " (\(.releaseDays) day\(if .releaseDays == 1 then "" else "s" end) ago)" else "" end)\(if (.pullRequests | length) > 0 then ", \(if .pullRequestsAtLeast then "at least " else "" end)\(.pullRequests | length) pull request\(if (.pullRequests | length) == 1 then "" else "s" end)" else "" end)",
         (.commits[0:5][] | "    \(.sha)  \(.title)"),
-        (if .ahead > 5 then "    … https://github.com/\(.repo)/compare/\(.release.tag)...\(.default)" else empty end)),
+        (if .ahead > 5 then "    … https://\(env.GITHUB_WEB_HOST // "github.com")/\(.repo)/compare/\(.release.tag)...\(.default)" else empty end)),
       (if (.neverReleased | length) > 0 then "Never released (no release, no tag): \(.neverReleased | join(", "))" else empty end)
     end,
     (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end)' <<<"$1"

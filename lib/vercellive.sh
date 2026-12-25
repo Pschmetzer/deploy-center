@@ -131,3 +131,13 @@ vercel_runtime_logs() {
         | map(select(. != null and . != "") | tostring) | join(" ") | split("\n")[] | select(test("\\S"))]
     | .[-$n:][]' <<< "$out"
 }
+
+# The teams of the login as [{id, slug, name, current}], for the app's menu. Reads only; with no
+# team chosen yet (several of them) none is current.
+vercel_team_list() {
+  local teams cur="${DEPLOYS_VERCEL_TEAM:-}"
+  [ -n "$cur" ] || cur="$(cat "$CONFIG_DIR/vercel-team" 2>/dev/null || true)"
+  teams="$(vercel_api_raw "/v2/teams?limit=100")" || die "Could not ask Vercel for your teams"
+  printf '%s' "$teams" | jq -ce --arg c "$cur" '.teams | if type == "array" then . else error("no teams") end
+    | map({id, slug, name:(.name // .slug), current:(.id == $c)})' 2>/dev/null || die "Vercel answered without a team list"
+}

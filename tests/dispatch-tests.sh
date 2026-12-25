@@ -517,6 +517,7 @@ for i in $(seq 200); do [ -e "$tmp/reading" ] && break; sleep 0.1; done
 expect "a second tick does not start next to it" "$(DEPLOYS_SINGLE_KEY="dispatch:dispatch tick --yes --json" "$D" dispatch tick --yes --json | jq -r .note)" "a tick is running already"
 expect "an order goes out while the tick reads" "$("$D" dispatch start --repo acme/shop --yes "Ninth thing" --json | jq -r '"\(.started | length) \(.waiting)"') $([ -e "$tmp/go" ] && echo late || echo now)" "1 0 now"
 touch "$tmp/go"; wait "$tick"
+expect "a run that is out of time hands out nothing more and still ends well" "$(DEPLOYS_DISPATCH_SECONDS=0 "$D" dispatch tick --yes --json | jq -c '[.started, (.queued > 0)]')" "[[],true]"
 expect "the tick keeps the order in the state" "$(jq '[.bundles[] | select(.texts == ["Ninth thing"])] | length' "$DEPLOYS_CONFIG/dispatch-state.json")" 1
 cp "$tmp/gh.small" "$tmp/bin/gh"
 # The README task is on main by now: an open one for the cloud

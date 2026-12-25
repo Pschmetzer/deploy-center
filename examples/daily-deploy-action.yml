@@ -1,0 +1,39 @@
+# Example: the daily deploy with Deploy Center's own Action. The same job as daily-deploy.yml in fewer lines: the Action
+# brings deploys and the Vercel CLI, follows the builds and tells your chat. Copy it to .github/workflows/ in a repo of
+# your own (a private "ops" repo is a good place) and run it once by hand with dry run on.
+#
+# Secrets: VERCEL_TOKEN, RENDER_API_KEY (only if you use Render), GH_READ_TOKEN (reads your app repos),
+#          NOTIFY_URL (optional: a Slack, Discord, Teams or ntfy webhook).
+# Variables: DEPLOYS_VERCEL_TEAM (optional), VERCEL_REPOS_JSON: the content of ~/.config/deploys/vercel-repos.json from
+#            the Mac where you turned auto-deploy off (which repo and branch each Vercel project deploys from).
+name: Daily deploy
+on:
+  schedule:
+    - cron: "0 17 * * 1-5"   # 17:00, Monday to Friday, in the time zone below
+      timezone: "Europe/Berlin"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show what would be deployed"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency: daily-deploy
+    steps:
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.1   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
+        with:
+          deploy: "true"
+          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          repo: "*"          # every project the tokens see; owner/name for one repo only
+          wait: 30m          # a failed build fails this run
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-team: ${{ vars.DEPLOYS_VERCEL_TEAM }}
+          render-api-key: ${{ secrets.RENDER_API_KEY }}
+          github-token: ${{ secrets.GH_READ_TOKEN }}
+          repos-json: ${{ vars.VERCEL_REPOS_JSON }}
+          notify-url: ${{ secrets.NOTIFY_URL }}

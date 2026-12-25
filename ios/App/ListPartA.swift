@@ -222,6 +222,8 @@ extension PhoneProject {
 }
 
 enum RowWords {
+    /// Under a failed build the Mac's autofix works on.
+    static var autofix: String { L("Autofix is on it", "Autofix arbeitet") }
     /// The first line of a commit message, at most 80 characters (ui 213).
     static func firstLine(_ message: String, limit: Int = 80) -> String {
         let line = message.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""

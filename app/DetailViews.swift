@@ -955,6 +955,11 @@ struct ProjectDetail: View {
                             .font(.caption).padding(.horizontal, 6).padding(.vertical, 1)
                             .background(Capsule().fill(Color.secondary.opacity(0.15)))
                     }
+                    if d.docsOnly {
+                        Text(L("docs only", "nur Doku"))
+                            .font(.caption).padding(.horizontal, 6).padding(.vertical, 1)
+                            .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                    }
                     Spacer()
                     if let u = d.compareUrl.flatMap(URL.init(string:)) {
                         Button(L("On \(GitHost(item).name)", "Auf \(GitHost(item).name)")) { SafeLink.open(u) }.buttonStyle(.link).copyLinkMenu(u)
@@ -963,6 +968,16 @@ struct ProjectDetail: View {
                 Text(L(plural(d.files, "file", "files") + ", +\(d.additions) −\(d.deletions) lines",
                        plural(d.files, "Datei", "Dateien") + ", +\(d.additions) −\(d.deletions) Zeilen"))
                     .font(.caption).foregroundStyle(.secondary)
+                if d.docsOnly {
+                    HStack(spacing: 8) {
+                        Text(L("Only Markdown files or docs/ changed. Unless the site shows them, this deploy can wait.",
+                               "Nur Markdown-Dateien oder docs/ geändert. Zeigt die Seite sie nicht an, kann dieser Deploy warten."))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button(L("Not today", "Heute nicht")) { store.snoozeToday(item); dismiss() }
+                            .buttonStyle(.link).font(.caption)
+                            .help(L("Hides the project until tomorrow", "Blendet das Projekt bis morgen aus"))
+                    }
+                }
                 let twins = Self.sharedWith(item, allItems)
                 if !twins.isEmpty {
                     let names = twins.map(Demo.mask).joined(separator: ", ")
