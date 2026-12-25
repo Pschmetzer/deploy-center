@@ -172,7 +172,7 @@ completion:zsh bash fish
 self-update:--check --json
 exit-codes:"
     # The flags of a command or provider verb (third place on): "<verb>:<flags>". Offered after a word that starts with -.
-    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --json
+    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --on-success --on-failure --json
 deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and --notify --then
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json

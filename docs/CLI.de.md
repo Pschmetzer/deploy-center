@@ -813,6 +813,8 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - **Festschreiben (freiwillig):** Mit einer Datei `hooks.d/sha256sums` laufen nur die Dateien, die dort mit ihrem Hash stehen, und ein `pre-deploy`-Hook, der nicht passt, stoppt den Start. Nach jeder eigenen Änderung neu schreiben: `cd ~/.config/deploys/hooks.d && shasum -a 256 pre-* post-* on-* > sha256sums`
 - Hooks gehören dir: Sie werden nur aus deinem Konfigordner gelesen, nie aus einem Repo oder einer geteilten `deploy-center.json`.
 
+**Nur für einen Aufruf:** `deploys deploy mein-projekt --wait --on-success './melde.sh ok' --on-failure './melde.sh fehlgeschlagen'`. Erfolg heißt Exit 0 (mit `--wait`: live; ohne: der Start wurde angenommen); Fehlschlag ist jedes andere Ende des Befehls, auch ein abgelehnter Start, aber kein falscher Aufruf und kein Strg-C. Der Befehl läuft mit `bash`, sieht `DEPLOYS_PROJECT` und `DEPLOYS_EXIT`, schreibt nach stderr und ändert den Exit-Status nicht. `--dry-run` führt keinen aus. Die `hooks.d`-Skripte laufen zusätzlich.
+
 **Nicht dasselbe wie `deploys hooks install`.** Das legt einen Git-`pre-push`-Hook in ein Repo (er zeigt, welche Builds ein Push starten würde). `hooks.d` hat nichts mit Git zu tun: Es enthält Skripte, die um einen hier gestarteten Deploy herum laufen.
 
 ## JSON

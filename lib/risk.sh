@@ -146,6 +146,36 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freez
   return 0
 }
 
+# `deploys deploy … --on-success '<cmd>' --on-failure '<cmd>'`: your own commands for this one call, next to hooks.d. The
+# deploy runs as usual in a second deploys (so every way it ends is covered), then one of the two: success is exit 0
+# (with --wait: live; without: the start was taken), failure any other status but a wrong call (2) and Ctrl-C. They run
+# with bash, their output on stderr; the status stays the deploy's. --dry-run runs neither.
+on_result_run() {  # on_result_run <the arguments as they were typed>
+  local ok="" bad="" rest=() words=() dry="" rc=0 cmd
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --on-success|--on-failure)
+        [ -n "${2:-}" ] || die_usage "$1 takes a command, like $1 'say done'"
+        if [ "$1" = --on-success ]; then ok="$2"; else bad="$2"; fi; shift ;;
+      --) rest+=("$@"); break ;;
+      --dry-run|-n|--help|-h) dry=1; rest+=("$1") ;;
+      -*) rest+=("$1") ;;
+      *) rest+=("$1"); words+=("$1") ;;
+    esac
+    shift
+  done
+  [ "${words[0]:-}" = deploy ] || [ "${words[1]:-}" = deploy ] || die_usage "--on-success and --on-failure go with deploy"
+  "$SELF" ${rest[@]+"${rest[@]}"} || rc=$?
+  case "$rc" in 0) cmd="$ok" ;; 2|130|143) cmd="" ;; *) cmd="$bad" ;; esac
+  if [ -n "$cmd" ] && [ -z "$dry" ]; then
+    local name="${words[1]:-}"; [ "${words[0]}" = deploy ] || name="${words[2]:-}"
+    local which=success hrc=0; [ "$rc" = 0 ] || which=failure
+    DEPLOYS_PROJECT="$name" DEPLOYS_EXIT="$rc" bash -c "$cmd" >&2 || hrc=$?
+    [ "$hrc" = 0 ] || echo "The --on-$which command exited $hrc" >&2
+  fi
+  return "$rc"
+}
+
 # Monorepos: a project that builds from a folder of its repo (rootDir: Vercel's root directory, Render's rootDir,
 # Netlify's base directory) waits only for commits that touch that folder, or shared code: a path under no project
 # folder of the repo (a package, the lockfile, CI). Used by pending_of (the paths of a compare) and with_heads.

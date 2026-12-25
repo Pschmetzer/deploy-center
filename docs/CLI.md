@@ -851,6 +851,8 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - **Pin them (optional):** with a file `hooks.d/sha256sums` only the files listed there with their hash run, and a `pre-deploy` hook that does not match stops the start. Write it again after each change of yours: `cd ~/.config/deploys/hooks.d && shasum -a 256 pre-* post-* on-* > sha256sums`
 - Hooks are yours: they are read from your config folder only, never from a repo or a shared `deploy-center.json`.
 
+**For one call only:** `deploys deploy my-project --wait --on-success './notify.sh ok' --on-failure './notify.sh failed'`. Success means exit 0 (with `--wait`: live; without: the start was taken); failure is every other end of the command, a refused start too, but not a wrong call or Ctrl-C. The command runs with `bash`, sees `DEPLOYS_PROJECT` and `DEPLOYS_EXIT`, writes to stderr, and does not change the exit status. `--dry-run` runs neither. The `hooks.d` scripts run as well.
+
 **Not the same as `deploys hooks install`.** That puts a Git `pre-push` hook into one repo (it shows which builds a push would start). `hooks.d` has nothing to do with Git: it holds scripts that run around a deploy started here.
 
 ## JSON
