@@ -1,0 +1,3 @@
+- `requireLabel` refuses when the live commit cannot be read, instead of checking only the newest commit; the team's `budget` no longer blocks a preview verdict; `deploys approval-wait` reminds only for the commit that waits.
+- `deploys trial` reads each host again before it notes a project as off or on, so what a host left half done stays on the list for the way back.
+- `deploys otel` no longer shows the collector's credential under `bash -x`, does not take plain http allowed for Coolify as a yes for the collector, and reports deploys the collector rejected.

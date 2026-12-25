@@ -397,6 +397,9 @@ struct PhoneQRSheet: View {
     @State private var copied = false
     /// The keys behind the code, kept to make a fresh code when the minute is extended.
     @State private var keys: LinkedKeys?
+    /// What is typed, and the password the code on screen is locked with (empty: not locked). Never stored.
+    @State private var typed = ""
+    @State private var password = ""
     @AppStorage("demoMode") private var demoMode = false
 
     /// A new code with a new time and id: the phone refuses a code older than `PhoneLink.qrMaxAge`,
@@ -405,10 +408,34 @@ struct PhoneQRSheet: View {
         guard var k = keys else { return }
         let old = code
         k.updated = Date(); k.once = UUID().uuidString
-        let text = PhoneLink.qrText(k) ?? ""
+        let text = (password.isEmpty ? PhoneLink.qrText(k) : PhoneLink.qrText(k, password: password)) ?? ""
         guard !text.isEmpty, let img = PhoneQRSheet.make(text) else { return }
         keys = k; code = text; image = img; left = 60
         Self.clearClipboard(old); copied = false
+    }
+
+    /// Locks the code with a password, which the iPhone then asks for: a photo of the screen holds no key.
+    @ViewBuilder private var lockRow: some View {
+        if password.isEmpty {
+            HStack {
+                SecureField(L("Password (at least \(PhoneLink.qrMinPassword))", "Passwort (mind. \(PhoneLink.qrMinPassword))"), text: $typed)
+                    .textFieldStyle(.roundedBorder).onSubmit(lock)
+                    .accessibilityLabel(L("Password to lock the code with", "Passwort, mit dem der Code gesperrt wird"))
+                Button(L("Lock code", "Code sperren"), action: lock).disabled(typed.count < PhoneLink.qrMinPassword)
+            }
+            .frame(width: 300)
+            .help(L("Optional: the iPhone asks for the same password after the scan. It needs the current iPhone app.",
+                    "Optional: Das iPhone fragt nach dem Scan nach demselben Passwort. Es braucht die aktuelle iPhone-App."))
+        } else {
+            Label(L("Locked: type the password on the iPhone.", "Gesperrt: Tippe das Passwort am iPhone ein."), systemImage: "lock.fill")
+                .font(.callout)
+        }
+    }
+
+    private func lock() {
+        guard typed.count >= PhoneLink.qrMinPassword else { return }
+        password = typed; typed = ""
+        renew()
     }
 
     var body: some View {
@@ -429,6 +456,7 @@ struct PhoneQRSheet: View {
                         .font(.callout.monospaced()).textSelection(.enabled)
                         .help(L("The iPhone shows the same words after the scan.", "Das iPhone zeigt nach dem Scan dieselben Wörter."))
                 }
+                lockRow
                 if left <= 10 {
                     // The last seconds: a bar you can see, and a way to keep the code.
                     ProgressView(value: Double(left), total: 10).frame(width: 260)
