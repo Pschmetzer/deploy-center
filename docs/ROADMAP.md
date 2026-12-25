@@ -2070,7 +2070,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen … (erledigt: klare Fehlerzeilen gehen vor)
 - Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
 - PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen]
-- Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … [Rest offen]
+- [x] Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … (erledigt: Auswahl und eine Abfrage gab es schon; neu ist der Zwischenstand. Die Anfragen gehen weiter gleichzeitig raus, damit „Rückgängig“ alle zusammen trifft) (Status: PR, [dc-task:0227656169])
 - Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen.
 - [x] Der iCloud-Eintrag hat keine Schemaversion. `LinkedKeys` wird ohne `version` geschrieben (der QR-Text hat `:1:`); ein späteres inkompatibles Format kann nur über "neue … (erledigt: `LinkedKeys.version`)
 - Kopplungs-Assistent statt Textblock. Der Dialog erklärt 3 Schritte als Fließtext; ein Schritt-für-Schritt-Bildschirm mit Statuspunkten (Mac an, iCloud-Keychain an …
@@ -2112,8 +2112,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `UsedCodes`, `Notes.muteToday`, `Background.listAge`. (erledigt: `MuteHour.tomorrow` und `ListAge` getestet, `UsedCodes` schon vorher)
 - XCUITest-Rauchtest mit `-demo`. Welcome → Demo → Liste → Detail → Deploy-Bestätigung → Einstellungen; erzeugt nebenbei die App-Store-Screenshots (`-open`, `-settings` … [Rest offen]
 - [x] `LogMask` gegen reale Log-Formate. Fixture-Logs von Vercel (Next.js, Vite) und Render (Docker) mit Cookie-/Bearer-/URL-Fällen; Maskierung prüft bisher nur `mask-in.txt` … [Rest offen: kein Absturz, nie länger als `maxLine`] (erledigt: Fälle in `u7-tests.swift`)
-- `SWIFT_VERSION = 5.0` ohne strikte Nebenläufigkeit.
-- `L("en","de")` im Code verhindert Übersetzer-Arbeit und weitere Sprachen.
+- [x] `SWIFT_VERSION = 5.0` ohne strikte Nebenläufigkeit. (erledigt: das iPhone-Projekt prüft jetzt mit `SWIFT_STRICT_CONCURRENCY = complete`, Funde sind Warnungen; die Mac-App zählte sie schon in tests/app-tests.sh. Der Wechsel auf den Swift-6-Modus braucht Xcode und steht noch aus) (Status: PR, [dc-task:1332450727])
+- [rejected: `L("English", "Deutsch")` ist die Regel des Projekts (AGENTS.md); Übersetzern gibt `scripts/export-strings.py` alle Paare, und eine dritte Sprache beginnt laut CONTRIBUTING.md erst, wenn jemand sie pflegen will. Tausende Texte vorher umzubauen bringt niemandem etwas] `L("en","de")` im Code verhindert Übersetzer-Arbeit und weitere Sprachen. [dc-task:2553968033]
 - [x] `token.hashValue` als ETag-Schlüssel. Pro Prozess zufällig, also nur im Speicher brauchbar (gewollt), aber ein SHA-256-Präfix wäre unmissverständlich und frei von … (erledigt: SHA-256-Präfix)
 - [x] Stichwörter doppeln den Titel. "deploy" steckt schon im Namen; Apple indexiert Name und Untertitel mit; das 100-Zeichen-Feld besser mit neuen Begriffen füllen … [Rest offen] (erledigt: "deployment" und in Englisch "rollback" ersetzt)
 - [x] PhoneLinkMac.swift + shared/PhoneLink.swift – „Um eine Minute verlängern“ setzt nur `left = 60`; `updated` bleibt, iPhone lehnt nach 90 s ab. (schon erledigt: `renew` setzt `updated` neu)
@@ -2158,7 +2158,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (offline wird nicht gefragt) PhoneStore.swift – Offline während `follow` läuft die Schleife mit Fehlern weiter (alle 6-30 s ein Netzversuch).
 - ✅ (`HTTP.safePath`: kein „..“ und „#“ in Pfaden) Clients.swift – Pfadsegmente aus API-Antworten (`repo`, `sha`, Projekt-IDs) gehen unkodiert in URLs.
 - ✅ (schon vorhanden: `RedirectGuard`) Clients.swift – Kein `URLSessionTaskDelegate`: Weiterleitungen werden ungeprüft gefolgt.
-- Info.plist – Kein `NSAppTransportSecurity`/`NSPinnedDomains`.
+- [rejected: ohne Eintrag gilt App Transport Security in voller Strenge, und ios/Tests/check-security.py verbietet Ausnahmen; Zertifikat-Pinning ist bewusst nicht eingebaut (docs/IPHONE-DATA.md: die Hosts wechseln Zertifikate, Firmen-Proxys prüfen TLS)] Info.plist – Kein `NSAppTransportSecurity`/`NSPinnedDomains`. [dc-task:3895094992]
 - ✅ (schon vorhanden: `BiometryState`) PhoneStore.swift – `evaluatedPolicyDomainState` wird nie gespeichert.
 - Views.swift – `deploycenter://deploy?key=` öffnet die Bestätigung aus jedem Link (Webseite, Nachricht); die Herkunft wird nicht geprüft.
 - ✅ (Hinweis bei fein granularem Token) SettingsView.swift + Clients.swift – Fein granulare GitHub-Token senden kein `X-OAuth-Scopes`, es gibt also gar keine Schreib-Warnung.
@@ -2166,7 +2166,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (schon vorhanden in beiden Regeln) LogMask.swift – Neuere Vercel-Präfixe `vcp_`/`vci_`/`vca_`/`vcr_` fehlen in der Regel (und in `af_mask`, mit dem die Fixture verglichen wird); #657 nennt nur den …
 - ✅ (Balken auch in der erweiterten Island) DeployWidget.swift – Die erweiterte Dynamic Island zeigt keinen Fortschritt (nur der Sperrbildschirm, :784-787).
 - ✅ (Meldung, wenn der Schutz an bleibt) SettingsView.swift – `guarded` lässt den Schalter beim Ausschalten bis zum Face ID unverändert; bei Abbruch springt er ohne Ansage zurück.
-- Assets.xcassets/AccentColor.colorset/Contents.json – Die Akzentfarbe ist leer (System-Blau) ohne Variante für "Kontrast erhöhen"; eine definierte Farbe mit …
+- [x] Assets.xcassets/AccentColor.colorset/Contents.json – Die Akzentfarbe ist leer (System-Blau) ohne Variante für "Kontrast erhöhen"; eine definierte Farbe mit … (erledigt: eigene Akzentfarbe, hell dunkler als System-Blau (5,8:1 auf Weiß, mit erhöhtem Kontrast 9:1), dunkel wie System-Blau) (Status: PR, [dc-task:4101585551])
 - ✅ (schon vorhanden: Log und Verlauf je Zeile) RecentDeploysView.swift – Die Zeilen der Zeitleiste sind nicht antippbar.
 - ✅ (schon vorhanden: Zeitraum, Status- und Plattformfilter) RecentDeploysView.swift + DeployTimeline.swift – Zeitraum (7 Tage), Menge (60) und Projekte (8) sind fest; Filter "nur fehlgeschlagen", Plattform und Projekt fehlen.
 - ✅ (Link öffnet das Log, erst entsperrt) Views.swift (widgets) – Es gibt kein `deploycenter://log?key=`.
@@ -2246,7 +2246,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (`DefaultFalse` mit Test) ios/App/Project.swift, ios/App/Clients.swift — ein neues Feld nach einem Update verwirft die ganze gespeicherte Liste und Historie (`keyNotFound` bei Feldern mit …
 - ✅ (schon vorhanden: die Zeitleisten beginnen mit der Zeit des Laufs, das Alter rechnet ab dem Schnappschuss) widgets — der erste Eintrag der Zeitleiste trägt die Zeit des Schnappschusses, nicht die des Laufs, also rechnet „vor x min“ ab dem falschen Punkt
 - ✅ (schon vorhanden: `DefaultFalse` mit Test) ios/App/Project.swift — ein neues Bool-Feld mit Standardwert verwirft nach einem Update die gespeicherte Liste (`keyNotFound`); braucht ein eigenes `init(from:)` über …
-- QR-Code enthält Schlüssel im Klartext. Base64-JSON ist für jede Kamera lesbar; optional mit einem auf dem Mac angezeigten Kurzcode verschlüsseln (z. B. 6 Ziffern, HKDF + …
+- [x] QR-Code enthält Schlüssel im Klartext. Base64-JSON ist für jede Kamera lesbar; optional mit einem auf dem Mac angezeigten Kurzcode verschlüsseln (z. B. 6 Ziffern, HKDF + … (schon da: ein optionales Passwort sperrt den Code, AES-GCM mit PBKDF2, `shared/PhoneLink.swift`. Ein sechsstelliger Kurzcode wäre schwächer: ein Foto ließe sich in kurzer Zeit durchprobieren) [dc-task:3935527992]
 - Codable statt `[String: Any]`. Kleine Decodable-Typen für Vercel/Render/GitHub machen Pfadfehler (`"targets.production.id"`) zu Compile-Fehlern. (ios/App/Clients.swift) …
 - Ausblenden und Anheften vom Mac übernehmen. `hidden`/`pinned` der Mac-App über die bestehende Verknüpfung oder iCloud-KVS mitgeben. (shared/PhoneLink.swift)
 - ✅ (nach rechts jetzt auch „Domain öffnen“ (`ProjectList.swift`)) Swipe-Aktionen. Nach links „Deployen“, nach rechts „Domain öffnen“. (ios/App/Views.swift)
@@ -2256,16 +2256,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Seite „iPhone and iPad“ zum Launch vorbereiten. [Rest offen]
 - iPad mit Tastatur und Stage Manager. Tastenkürzel wie am Mac, Liste und Details nebeneinander und mehrere Fenster in Stage Manager. [Rest offen]
 - ✅ (schon vorhanden: `ListHeadline` mit den Deploys heute aus dem Phone-Feed) Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 … Status: PR (die Zahlen kommen aus dem Phone-Feed des Mac) [dc-task:2036625171]
-- (Buchstaben-Avatar mit festen Farben; ⏭ Favicon-Abruf: die App spricht nur mit den drei Anbieter-Hosts, check-hosts.py) Projekt-Icons (Favicon der Domain, gecacht … [Rest offen]
-- (die Render-API nennt keine Build-Schritte) Fortschrittsbalken „2/4“ für laufende Render-Builds.
+- [rejected: die iPhone-App spricht nur mit den Hosts, deren Schlüssel sie hat (ios/Tests/check-hosts.py, Datenschutzseite); ein Favicon-Abruf ginge an jede Projekt-Domain. Den Buchstaben-Avatar mit festen Farben gibt es] (Buchstaben-Avatar mit festen Farben; ⏭ Favicon-Abruf: die App spricht nur mit den drei Anbieter-Hosts, check-hosts.py) Projekt-Icons (Favicon der Domain, gecacht … [Rest offen] [dc-task:2177880624]
+- [rejected: die Render-API nennt keine Build-Schritte, eine Zahl „2/4“ wäre erfunden; der Balken nach üblicher Build-Dauer (DetailStatusView, Live Activity) zeigt den Fortschritt] (die Render-API nennt keine Build-Schritte) Fortschrittsbalken „2/4“ für laufende Render-Builds. [dc-task:0209158297]
 - ✅ (schon vorhanden: `GroupSidebar.swift`) iPad: Seitenleiste mit Gruppen, Dreispalten-Layout. Status: PR (`ios/App/GroupSidebar.swift`, breite Fenster) [dc-task:3338738132]
 - (mehrere Fenster brauchen UISceneSession-Support, riskant für den Deploy-Ablauf) iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
 - ✅ (schon vorhanden: `ProjectPeek.swift`) Kontextmenü mit Vorschau (Peek) auf eine Zeile. Status: PR (`ios/App/ProjectPeek.swift`, Vorschau über dem Kontextmenü) [dc-task:1878539597]
 - ✅ (schon vorhanden: Balken in `FeedCard` aus dem Phone-Feed) Sparkline „Deploys pro Tag“ im Kopf.
 - ✅ (phone-feed `savings`, `FeedWords.lines`: „Saved about $X since auto-deploy went off“, nur bei vollständigem Stand) „Ersparnis seit …“-Zeile wie Mac (Ledger). Status: PR [dc-task:2241284736]
 - ✅ (phone-feed `costs`, `FeedWords.costLines`: „Builds, 7 days: $X“ mit Trend, nur bei vollständigem Stand) Kosten-Zeile „Builds 7 Tage $X“. Status: PR [dc-task:0775594570]
-- Domains, TLS-Ablauf, DNS-Status des Projekts.
-- Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf.
+- [x] Domains, TLS-Ablauf, DNS-Status des Projekts. (erledigt: Domains und Ablauf gab es schon; neu: der Feed-Teil `dns` aus `deploys dns-check`, das Projekt nennt eine Domain, deren DNS nicht auf den Anbieter zeigt) (Status: PR, [dc-task:0147504982])
+- [rejected: die iPhone-App spricht nur mit den Anbieter-Hosts (ios/Tests/check-hosts.py), ein Abruf der Live-URL ginge an jede Projekt-Domain, und im Hintergrund gäbe es keinen verlässlichen Verlauf; wie schon unter „72-B45 ⏭“ entschieden] Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf. [dc-task:1992859262]
 - ✅ (schon vorhanden: Feed-Zeile, Hinweis im Detail, `DeployGate`) Freeze-Fenster anzeigen und vor Deploy warnen.
 - ✅ (die Deploy-Frage nennt Funde des Mac-Scans für das Projekt (`FeedWords.secretNote`)) Secrets-Scan der wartenden Commits vor Deploy anzeigen.
 - ✅ (schon vorhanden: Mitteilung 14/7/1 Tage vorher, Hinweis zu Rechten) Token-Ablauf/Rechte prüfen und vorwarnen.
