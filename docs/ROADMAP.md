@@ -1541,7 +1541,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Kurzbefehle-Aktion (Apple Shortcuts) „Wartende PRs zählen“ und „Alles deployen“. (gab es schon: WaitingIntent gibt die Zahl der wartenden Projekte zurück, DeployAllChangedIntent fragt vor dem Deploy, in app/AppIntents.swift) [dc-task:1554460635]
 - [x] lib/diskworktrees.sh — Worktree wird per stash geleert und der Stash verworfen, bevor die Prüfung der ignorierten Dateien, das Kopieren oder das Entfernen scheitern … (schon behoben: disk_retire_worktree prüft und kopiert die ignorierten Dateien zuerst, stasht zuletzt und holt die Änderungen zurück, wenn das Entfernen scheitert; tests/disk-worktree-tests.sh) [dc-task:2893009731]
 - [x] lib/disk.sh — Bei Scratch-Ordnern wird nur das oberste .git geprüft; verschachtelte Klone, Stashes und .env darin werden mit gelöscht (schon behoben: disk_scratch_hold prüft jedes .git in der Tiefe samt Stashes und jede .env; tests/disk-archive-safety-tests.sh) [dc-task:0260564538]
-- lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks
+- [x] lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks (schon gelöst: stranded_secret_name kennt *.env, service-account*.json und *.jks) [dc-task:1652950218]
 - lib/stranded.sh — Die generische Regel erkennt nur großgeschriebene `VAR=`; `apiKey: "..."` rutscht durch
 - lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt
 - lib/diskworktrees.sh — Dieselbe Unterschätzung bei der Größe der ignorierten Dateien
