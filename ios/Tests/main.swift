@@ -1982,6 +1982,12 @@ runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74Sett
 runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks(); runUI74HistoryChecks()
 runUI74ListPartAChecks()
 runUI74SettingsC1Checks(); runUI74AppDataC1Checks()
+do {
+    let demo = DemoData.projects()
+    check(!Spoken.listed(demo, failed: true).isEmpty && Spoken.listed(demo, failed: true).allSatisfy(\.failed), "intent list: the failed projects")
+    check(!Spoken.listed(demo, failed: false).isEmpty && Spoken.listed(demo, failed: false).allSatisfy(\.waits), "intent list: the waiting projects")
+    check(Spoken.listed([], failed: true).isEmpty, "intent list: nothing read gives nothing")
+}
 await runDeployRunChecks()
 
 // A list and a history saved by an older app, without the flags: read, not thrown away.

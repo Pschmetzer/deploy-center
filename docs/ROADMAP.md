@@ -2077,7 +2077,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Live Activity auch für laufende Fremd-Builds. `Activity.request` beim Öffnen der App, wenn `building` aus dem Git-Push stammt (siehe 40). (ios/App/LiveDeploy.swift) [Rest offen] (schon erledigt: `followForeignBuilds`)
 - Widget-Gruppe "Heute": Verlauf der eigenen Deploys.
 - [x] `AppEntity` für Projekte. Siri/Kurzbefehle kennen nur Fragen ohne Parameter; `ProjectEntity` + `ProjectStatusIntent` ("Wie steht Atlas?") und `OpenProjectIntent` … [Rest offen: ohne Parameter] (schon erledigt: `ProjectEntity`, `OpenProjectIntent`, `IsLiveIntent`)
-- Intents geben Werte zurück. `ReturnsValue<Int>` (PR-Zahl, Fehlerzahl) und `[ProjectEntity]` machen Automationen möglich ("Wenn Fehler > 0, Licht rot"); heute nur ein … [Rest offen]
+- [x] Intents geben Werte zurück. `ReturnsValue<Int>` (PR-Zahl, Fehlerzahl) und `[ProjectEntity]` machen Automationen möglich ("Wenn Fehler > 0, Licht rot"); heute nur ein … [Rest offen] (erledigt: die Zahlen gab es schon, neu sind „Fehlgeschlagene Projekte abrufen“ und „Wartende Projekte abrufen“ mit `[ProjectEntity]`) [dc-task:4143051201]
 - [x] Intent "Jetzt aktualisieren". Liest die Konten (`openAppWhenRun = false`, `requiresAuthentication`) und antwortet mit dem frischen Stand; heute immer "Stand vor X Std.". … (schon erledigt: `RefreshAndAskIntent`)
 - [x] Siri-Snippet statt nur Text. `ShowsSnippetView` mit den ersten drei Zeilen der Liste. (ios/App/Intents.swift) (schon erledigt: `SiriCard`)
 - [x] Spotlight: Status in der Beschreibung und `keywords`. [Rest offen] (erledigt: auch Repo, Domain und Branch sind Stichwörter)

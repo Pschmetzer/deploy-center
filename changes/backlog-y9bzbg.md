@@ -1,1 +1,2 @@
 - iPhone: when Face ID is canceled for a deploy, the note has a "Try again" button that opens the question again. Nothing starts without a new tap and Face ID.
+- iPhone Shortcuts: two new actions, "Get failed projects" and "Get waiting projects", return the projects as a list, for automations that walk through them.
