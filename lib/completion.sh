@@ -180,6 +180,7 @@ verify:--path --expect --follow --tries --every --need --max-time --match --head
 audit:--from --to --project --days --since --until --by --action --source --json --csv --ecs --names --month --exit-zero --prune --yes
 logs:--id --runtime --follow --grep --json
 env:--target --out --force --yes --json
+prune:--older-than --keep --max --yes --json
 rollback:--yes --dry-run --to --json
 promote:--yes --dry-run
 unpause:--yes
