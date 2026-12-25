@@ -1852,7 +1852,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (offen: braucht ein echtes Konto zum Prüfen)
 - Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. (offen: braucht ein echtes Konto zum Prüfen)
 - Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (offen: braucht ein echtes Konto zum Prüfen)
-- Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (offen: zwei Teams in EINER Liste brauchen eine Team-Angabe an jedem Projekt; getrennt geht es mit `deploys profile`)
+- [rejected: jedes Projekt und jeder schreibende Aufruf müsste sein Team mittragen, ein falsches Team träfe ein fremdes Projekt; `deploys profile` zeigt mehrere Teams getrennt] Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (offen: zwei Teams in EINER Liste brauchen eine Team-Angabe an jedem Projekt; getrennt geht es mit `deploys profile`) [dc-task:1375425859]
 - GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
 - [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (`deploys profile`: je Profil ein eigenes Team, zwei Terminals nebeneinander)
 - [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (`deploys profile` mit `GH_CONFIG_DIR` je Konto; das Limit ist dann das des Kontos)
