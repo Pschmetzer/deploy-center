@@ -277,6 +277,14 @@ check(qrIs(30, .keys({ var k = LinkedKeys(); k.vercel = "tok"; k.updated = qrNow
 check(qrIs(200, .expired), "qr: 200 s old is too old (was 5 minutes)")
 check(qrIs(-10, .keys({ var k = LinkedKeys(); k.vercel = "tok"; k.updated = qrNow.addingTimeInterval(10); return k }())), "qr: a few seconds ahead (clock) is taken")
 check(qrIs(-120, .expired), "qr: two minutes in the future is refused")
+var kL = LinkedKeys(); kL.vercel = "tok"; kL.updated = qrNow
+let lockedQR = PhoneLink.qrText(kL, password: "correct horse") ?? ""
+check(PhoneLink.qrText(kL, password: "short") == nil, "qr: a short password is refused")
+check(PhoneLink.read(qr: lockedQR, now: qrNow) == .locked, "qr: a locked code asks for the password")
+check(!lockedQR.contains(Data("tok".utf8).base64EncodedString()), "qr: a locked code does not hold the key readably")
+check(PhoneLink.unlock(qr: lockedQR, password: "correct horse", now: qrNow) == .keys(kL), "qr: the password opens it")
+check(PhoneLink.unlock(qr: lockedQR, password: "wrong horse!", now: qrNow) == .wrongPassword, "qr: another password does not")
+check(PhoneLink.unlock(qr: lockedQR, password: "correct horse", now: qrNow.addingTimeInterval(200)) == .expired, "qr: an old locked code expired too")
 var kA = LinkedKeys(); kA.vercel = "t"; kA.savingPerMonth = 12.341
 var kB = kA; kB.savingPerMonth = 12.3449
 check(kA.sameContent(as: kB), "same content: a saving that differs below the cent is the same")

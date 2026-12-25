@@ -62,7 +62,7 @@ if [ -n "$mail" ]; then
   case "$from" in *,*) echo "--from takes one address." >&2; exit 1 ;; esac
   [[ "$from" =~ $addr ]] || { echo "--from is not a plain address (name@example.com)." >&2; exit 1; }
   oldifs="$IFS"; IFS=,
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the addresses are words on purpose
   set -- $to
   IFS="$oldifs"
   for a in "$@"; do [[ "$a" =~ $addr ]] || { echo "--to: \"$a\" is not a plain address (name@example.com)." >&2; exit 1; }; done

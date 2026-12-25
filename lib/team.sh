@@ -18,6 +18,8 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
 # shellcheck source=lib/teampolicy.sh
 . "${BASH_SOURCE[0]%/*}/teampolicy.sh"
+# shellcheck source=lib/teamreport.sh
+. "${BASH_SOURCE[0]%/*}/teamreport.sh"  # team_report (deploys config --report)
 
 # Reads one repo's shared file into the cache. Runs under xargs, so it uses nothing but its
 # arguments: <owner/repo> <cache dir> <ttl seconds> [cache-only].
@@ -522,18 +524,20 @@ team_merge() {
       '($rest | split("@")) as $p | .[$n] = {repo:(if $r == "" then null else $r end), branch:($p[1] // null | if . == "" then null else . end), platform:($p[2] // null)}' <<< "$extra")"
     [ -z "${rest%%@*}" ] || repos+=("${rest%%@*}")
   done
-  local files ign='[]' win=null ov='{}'
+  local files ign='[]' win=null ov='{}' mine="$REPOS"
   files="$(team_sources ${repos[@]+"${repos[@]}"})"
+  if [ -n "${TEAM_NO_MAC:-}" ]; then mine=/dev/null; else   # lib/teamreport.sh: the team's side alone
   [ -s "$CONFIG_DIR/ignored.json" ] && ign="$(jq -c 'if type == "array" then . else [] end' "$CONFIG_DIR/ignored.json" 2>/dev/null || echo '[]')"
   [ -s "$CONFIG_DIR/window.json" ] && win="$(jq -c . "$CONFIG_DIR/window.json" 2>/dev/null || echo null)"
   [ -s "$TEAM_OVERRIDES" ] && ov="$(jq -c 'if type == "object" then . else {} end' "$TEAM_OVERRIDES" 2>/dev/null || echo '{}')"
+  fi
   # Who you are by "roles": your GitHub teams, asked only when a file has that key.
   local me teams=null
   me="$(team_me)"
   if [ -n "$me" ] && jq -e 'any(.[]; (.config.roles | type) == "object")' <<< "$files" >/dev/null; then teams="$(identity_teams "$me")"; fi
-  jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$REPOS" --argjson ign "$ign" --argjson win "$win" \
+  jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$mine" --argjson ign "$ign" --argjson win "$win" \
     --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" \
-    --arg shared "${TEAM_SHARED_ONLY:-}" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'$repos[0] as $repos | '"$TEAM_MERGE"
+    --arg shared "${TEAM_SHARED_ONLY:-}" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'($repos[0] // {}) as $repos | '"$TEAM_MERGE"
 }
 
 # vercel-repos.json as the commands read it: the remembered repos, and below them the projects a

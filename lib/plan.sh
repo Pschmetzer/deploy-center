@@ -174,7 +174,7 @@ budget_main() {  # budget_main [set <usd> [--strict] | off]
 # Sets budget_over to the text the journal gets when the run goes ahead with --force.
 # shellcheck disable=SC2034  # budget_over is read by deploy-changed in deploys
 budget_over=""
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034  # budget_over is read by deploy-changed in deploys
 budget_check() {  # budget_check <preview rows JSON>
   local add b; b="$(budget_limit)" || exit 1; [ "$b" != null ] || return 0
   add="$(plan_from "$1" "$(plan_facts "$1")" | jq '.total.usd')"

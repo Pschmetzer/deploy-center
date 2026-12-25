@@ -41,6 +41,16 @@ Er öffnet eine Seite in deinem Chrome ohne Fenster, auf Desktop- (1440 × 900) 
 
 Er braucht Node.js und Chrome; `setup` installiert `playwright-core` von npm in den Konfigurationsordner.
 
+## Deine Liste
+
+Manches löst keine Code-Änderung: ein fehlender Schlüssel, eine Datenbank-Migration, eine Freigabe, eine abgelaufene Anmeldung. Das steht auf einer Liste zum Abhaken, hinter dem Knopf **Deine Liste** im Hauptfenster (`deploys todo`).
+
+- **Von selbst**: Live-Fehler, bei denen Claude im Code nichts zu ändern fand oder aufgegeben hat, mit dem, was du laut Claude tun musst; Pull Requests, die auf eine Freigabe warten; abgelaufene Anmeldungen. Sie verschwinden von selbst, sobald sie erledigt sind. Die App sieht alle 15 Minuten nach, solange ihr Hauptfenster offen ist.
+- **Eigene**: im Fenster eintippen oder `deploys todo add "Text" --project <p> --url <https…> --note "wie"`. Eine Claude-Sitzung kann genauso Punkte eintragen.
+- **Abgehakt**: Ein Live-Fehler gilt damit als gelöst und kommt wieder, wenn er erneut auftritt. Eine Freigabe oder Anmeldung bleibt weg, bis sie erledigt war und neu ansteht. Eigene abgehakte Punkte bleiben 30 Tage erhalten.
+
+Die Liste liegt in `~/.config/deploys/todo.json`, nur auf diesem Mac. Texte werden maskiert; schreib keinen Schlüssel hinein.
+
 ## Was es nicht ist
 
 Keine Sitzungsaufzeichnung, kein Tracing, keine Source Maps: Ein Browser-Stack nennt die gebaute Datei, nicht deine Quellzeile. Vercel hält Laufzeit-Logs nur begrenzt vor; Fehler aus einer Zeit, in der dieser Mac länger als eine Stunde schlief, können fehlen. Wer das braucht, nimmt Sentry; `deploys sentry` meldet ihm deine Releases.

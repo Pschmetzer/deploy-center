@@ -165,6 +165,12 @@
     "position": 4,
     "name": "Wo es sich lohnt",
     "url": "https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/#auto"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Plattformen und Seiten prüfen",
+    "url": "https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/#sites"
    }
   ]
  }
@@ -221,6 +227,18 @@ Vercel    login     NOT accepted  -</code></pre>
   <li>Nach der Installation auf einem neuen Mac, einem CI-Runner oder Server: <code>deploys doctor --text --strict</code> als letzter Schritt der Einrichtung.</li>
   <li>Vor einem geplanten Deploy: Ein fehlgeschlagener Login zeigt sich hier statt um 09:00. Siehe <a href="/de/anleitungen/taeglicher-deploy-nach-zeitplan/">einmal am Tag deployen</a>.</li>
   <li>Wenn ein Deploy „unauthorized“ meldet: Starte zuerst <code>creds</code>. Meist ist ein Schlüssel abgelaufen oder umgezogen.</li>
+</ul>
+
+<h2 id="sites">5. Plattformen und Seiten prüfen</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Plattformen und Seiten prüfen"><code class="language-bash">deploys providers             # jede Plattform: an oder aus, eingerichtet oder nicht
+deploys certs                 # Tage, die das TLS-Zertifikat jeder Adresse noch hat
+deploys domains               # dasselbe für deine eigenen Domains, mit Warnzeit
+deploys overview              # was die Sicherheitsprüfungen je Repo fanden</code></pre>
+<p>Auch diese vier lesen nur. So sieht eine gesunde Einrichtung aus:</p>
+<ul>
+  <li><code>providers</code>: Die Plattformen, die du nutzt, sind an und eingerichtet. Ist eine an, aber nicht eingerichtet, steht der nächste Schritt dabei.</li>
+  <li><code>certs</code> und <code>domains</code>: Exit-Code <code>0</code>. Sie enden mit <code>1</code>, wenn ein Zertifikat in 14 Tagen abläuft (<code>domains</code>: 30). Eine Seite, die nicht erreichbar ist, gilt als <i>unknown</i>, nicht als Fehler.</li>
+  <li><code>deploys changed</code> nennt danach Projekte oder sagt, dass nichts wartet. Nennt es ein Projekt, dessen Repo nicht lesbar ist, sieh zuerst nach dem Login von <code>gh</code>.</li>
 </ul>
 
 <h2 id="faq">Fragen</h2>

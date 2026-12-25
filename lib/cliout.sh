@@ -70,7 +70,26 @@ on_json() {
 # for_people <jq program>: JSON on stdin. A terminal without --json gets the program's text; a pipe, a file
 # or --json the JSON as it is (the app and scripts read that).
 for_people() {
-  if [ "${json:-0}" = 0 ] && [ -t 1 ]; then jq -r "$1"; else cat; fi
+  if [ "${json:-0}" = 0 ] && { [ -t 1 ] || [ -n "$PAGED" ]; }; then jq -r "$1"; else cat; fi
+}
+
+# Long output on a terminal goes through ${PAGER:-less -FRX} (-F: what fits on the screen stays on it). PAGER= or PAGER=cat
+# turns it off. The command runs again with its output into the pager; PAGED tells that run it still writes for a person.
+# It is taken out of the environment at once, so a deploys that run starts for itself keeps answering in JSON.
+PAGED="${DEPLOYS_PAGED:-}"; unset DEPLOYS_PAGED
+page_tty() { [ -t 1 ]; }
+page_wanted() {  # page_wanted <command words...>: reads only, and only the ones with long answers
+  [ -z "$PAGED" ] && [ "${json:-0}" = 0 ] && page_tty || return 1
+  case "${1:-} ${2:-}" in "history "*|"timeline "*|"journal export"|"journal report"|"config "|"config --diff"|"config --refresh") ;; *) return 1 ;; esac
+  local pg="${PAGER-less -FRX}"
+  [ -n "$pg" ] && [ "$pg" != cat ] && command -v "${pg%% *}" >/dev/null 2>&1
+}
+page_run() {  # page_run <command words...>: the status of the command, not of the pager
+  local color=() rc=0
+  [ -z "${RED:-}" ] || color=(--color=always)
+  DEPLOYS_PAGED=1 "$SELF" "$@" ${color[@]+"${color[@]}"} | LESS="${LESS-FRX}" sh -c "${PAGER-less -FRX}" && rc="${PIPESTATUS[0]}" || rc="${PIPESTATUS[0]}"
+  [ "$rc" != 141 ] || rc=0   # the pager was left before the end
+  return "$rc"
 }
 BUDGET_TEXT='if . == null then "GitHub: the rate limit could not be read (gh missing or not logged in?)"
   else "GitHub API: \(.remaining) of \(.limit) calls left this hour, full again at \(.reset | strflocaltime("%H:%M"))." end'
@@ -89,7 +108,7 @@ costs_builds() {
   printf '%s' "$rows" | jq -sc --argjson c "$complete" '{complete:$c, builds:.}'
 }
 # deploys costs: the days of cost_day, summed. $bc (costs_builds), $from, $off and $want come from the caller.
-COSTS_JQ='sort_by(.day) | {currency:"USD", offDay:(if $off == "" then null else $off end), buildsComplete:$bc.complete,
+COSTS_JQ='sort_by(.day) | {currency:([.[].currency // empty] | unique | if length == 1 then .[0] else "USD" end), offDay:(if $off == "" then null else $off end), buildsComplete:$bc.complete,
   days:map({day, total, build}),
   # Days whose charges could not be read (left out of days and months, not counted as $0).
   missingDays:($want - length),
@@ -117,6 +136,7 @@ COSTS_TEXT='def usd: . * 100 | round / 100 | tostring | "$" + .;
   (.days[] | "\(.day)  \(.total | usd | .[0:9] + (" " * (9 - (.[0:9] | length))))  \(.build | usd)"),
   "",
   (.months[] | "\(.month): \(.total | usd) in all, \(.build | usd) builds (\(.days) days read)"),
+  (if (.currency // "USD") != "USD" then "The amounts are in \(.currency), as Vercel bills them; the $ stands for that." else empty end),
   (if .missingDays > 0 then "\(.missingDays) days could not be read and are left out." else empty end),
   (if (.services // [] | length) > 0 then "", "By kind of service:", (.services[] | "  \(.name): \(.cost | usd)") else empty end),
   (if (.newServices // [] | length) > 0 then "New in these days (not billed earlier): \(.newServices | join(", "))" else empty end),
