@@ -1543,7 +1543,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/disk.sh — Bei Scratch-Ordnern wird nur das oberste .git geprüft; verschachtelte Klone, Stashes und .env darin werden mit gelöscht (schon behoben: disk_scratch_hold prüft jedes .git in der Tiefe samt Stashes und jede .env; tests/disk-archive-safety-tests.sh) [dc-task:0260564538]
 - [x] lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks (schon gelöst: stranded_secret_name kennt *.env, service-account*.json und *.jks) [dc-task:1652950218]
 - [x] lib/stranded.sh — Die generische Regel erkennt nur großgeschriebene `VAR=`; `apiKey: "..."` rutscht durch (schon gelöst: STRANDED_SECRET_RE erkennt jede Schreibweise mit Wert in Anführungszeichen; tests/stranded-tests.sh) [dc-task:0695587136]
-- lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt
+- [x] lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt (schon gelöst: disk_sum0_kb in lib/diskbound.sh summiert alle Blöcke) [dc-task:1925391391]
 - lib/diskworktrees.sh — Dieselbe Unterschätzung bei der Größe der ignorierten Dateien
 - lib/diskworktrees.sh — `git stash drop stash@{0}` nutzt den gemeinsamen Stash-Stapel; ein paralleler Stash des Nutzers kann verworfen werden
 - lib/diskworktrees.sh — Scheitert lsof, ist die Liste der Arbeitsordner leer und Worktrees gelten als unbenutzt
