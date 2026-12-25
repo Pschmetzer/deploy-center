@@ -1,1 +1,2 @@
 - A release now also moves the version pins in the example workflows on a Mac (`scripts/bump.sh`).
+- `scripts/flaky-check.sh` exits 2 when no test ran at all, instead of saying nothing is flaky.
