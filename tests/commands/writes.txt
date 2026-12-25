@@ -8,6 +8,7 @@ cancel
 check
 ci-rerun
 claude
+clients
 codex
 comment-live
 comment-next
