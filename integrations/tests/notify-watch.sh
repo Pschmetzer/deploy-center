@@ -449,6 +449,6 @@ expect "notify-webhook: used when no variable is set" "$(DEPLOYS_CONFIG="$tmp/ho
 expect "notify-webhook: plain means ntfy" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL= webhook_format https://push.example.test/topic)" ntfy
 expect "notify-webhook: a variable wins" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x webhook_urls)" https://hooks.example.test/x
 chmod 644 "$tmp/hookcfg/notify-webhook"
-expect "notify-webhook: readable by others is refused" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL= webhook_urls >/dev/null 2>&1; echo $?)" 1
+expect "notify-webhook: readable by others is refused" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL='' webhook_urls >/dev/null 2>&1; echo $?)" 1
 
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
