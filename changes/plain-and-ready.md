@@ -1,0 +1,5 @@
+- `deploys plain`: how things stand in short sentences without technical words, with the one thing to do next (English or German).
+- `deploys trial start`: a week with auto-deploy off everywhere, then the balance; `deploys trial end` turns on exactly the projects it was on for.
+- `deploys readiness`: 0 to 100 per project for a health path, a way back, a window, a budget and an approval, with the next step.
+- `deploys saved`: the savings as coffees or domain years, a rough CO2 figure with its method, and a ranking of repos.
+- `deploys config-read`: what vercel.json, render.yaml, netlify.toml and the workflows already say about deploys; `--save` keeps Render's health paths for `deploys verify`.
