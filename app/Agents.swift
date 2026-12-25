@@ -167,7 +167,7 @@ final class AgentsStore: ObservableObject {
     static func load(_ file: URL) -> (threads: [AgentThread], writable: Bool) {
         if let d = try? Data(contentsOf: file), let t = try? JSONDecoder().decode([AgentThread].self, from: d) { return (t, true) }
         guard FileManager.default.fileExists(atPath: file.path) else { return ([], true) }
-        let aside = file.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
+        let aside = file.deletingLastPathComponent().appendingPathComponent("agent-chats-unreadable-\(Int(Date().timeIntervalSince1970)).json")
         do { try FileManager.default.moveItem(at: file, to: aside) } catch {
             Log.write("agent-chats.json unreadable and not movable: \(error.localizedDescription)")
             return ([], false)
