@@ -202,6 +202,8 @@
   </tbody>
 </table></div>
 
+<figure class="flow"><img src="/img/auto-deploy-on-off.svg" width="720" height="250" alt="With auto-deploy every push builds. Without it pushes wait, and one deploy takes them all."></figure>
+
 <h2 id="disconnect">1. Disconnect the Git repository</h2>
 <p>This is the only way that makes a push do nothing at all on Vercel.</p>
 <ol>
@@ -216,7 +218,7 @@ vercel deploy --prod
 <span class="c"># or build on your machine or in CI and upload the result</span>
 vercel build --prod
 vercel deploy --prebuilt --prod</code></pre>
-<div class="note"><p><b>Trade-offs.</b> No preview deployment per pull request, no automatic production deploy, and deploy hooks live in the Git settings, so they go with the connection (<code>deploys triggers</code> lists what can still start a build). Your existing deployments, domains and environment variables stay.</p></div>
+<div class="note"><p><b>Trade-offs.</b> No <a href="/docs/glossary/#preview-deployment">preview deployment</a> per pull request, no automatic production deploy, and <a href="/docs/glossary/#deploy-hook">deploy hooks</a> live in the Git settings, so they go with the connection (<code>deploys triggers</code> lists what can still start a build). Your existing deployments, domains and environment variables stay.</p></div>
 
 <h2 id="deployment-enabled">2. <code>git.deploymentEnabled</code> in vercel.json</h2>
 <p>The repository stays connected, but Vercel skips Git deployments for the branches you turn off. Put <code>vercel.json</code> in the project's root directory.</p>
@@ -239,7 +241,7 @@ vercel deploy --prebuilt --prod</code></pre>
 <div class="note"><p><b>Trade-offs.</b> It lives in the repository, so it is reviewed and versioned, but you need one file per project. In a monorepo every project reads its own <code>vercel.json</code>.</p></div>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>
-<p>Vercel runs a command before each Git build. Exit code <b>0 cancels</b> the build, exit code <b>1 lets it run</b>. Set it in <b>Settings → Git → Ignored Build Step</b> (choose <b>Custom</b>), or in <code>vercel.json</code>:</p>
+<p>Vercel runs a command before each Git build. Exit code <b>0 cancels</b> the build, exit code <b>1 lets it run</b>. Set it in <b>Settings → Git → <a href="/docs/glossary/#ignored-build-step">Ignored Build Step</a></b> (choose <b>Custom</b>), or in <code>vercel.json</code>:</p>
 <pre tabindex="0" role="region" aria-label="Code example: Ignored Build Step"><code class="language-json">{
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }</code></pre>
@@ -313,25 +315,14 @@ deploys autodeploy revoke vercel shop-web   # withdraw now</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

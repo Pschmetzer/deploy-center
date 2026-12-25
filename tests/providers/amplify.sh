@@ -179,6 +179,16 @@ has "json: the failure is that app's fetchError" "$(echo "$out" | jq -r '.[] | s
 expect "json: failing app is not deployable" "$(echo "$out" | jq '.[] | select(.name=="Shop") | .deployable')" false
 expect "json: two branches, none production: no guess" "$(echo "$out" | jq -c '.[] | select(.name=="static") | [.ref, .deployable]')" '[null,false]'
 
+# With the production branch off, what still builds on a push is said on the row; with it on, nothing is.
+jq '.branches[0].enableAutoBuild = false' "$FIX/branches-shop.json" > "$FIX/.branches-half.json"
+routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 .branches-half.json" "amplify list-branches d2blog0002 branches-blog.json" \
+  "amplify list-branches d3static003 branches-none.json" "amplify list-jobs . jobs-none.json" "amplify list-domain-associations . domains-none.json"
+expect "json: manual, but dev and new branches still build" "$(amp json | jq -c '.[] | select(.name=="Shop") | [.auto, .fetchWarn]')" \
+  '[false,"1 other branch and new branches still build on push (deploys amplify off Shop --all)"]'
+rm -f "$FIX/.branches-half.json"
+routes "${STD[@]}"
+expect "json: auto on, no such note" "$(amp json | jq -c '.[] | select(.name=="Shop") | .fetchWarn')" null
+
 # --- resolving names ---
 routes "${STD[@]}"
 expect "has: by name gives <appId>/<branch>" "$(amp has Shop)" d1shop0001/main
@@ -196,6 +206,13 @@ expect "off: done" "$rc/$out" "0/Amplify: main of Shop no longer builds on push"
 has "off: --no-enable-auto-build on main" "$(grep update-branch "$CALLS")" "--app-id d1shop0001 --branch-name main --no-enable-auto-build"
 expect "off: only the production branch" "$(calls update-branch)" 1
 has "off: warns about other auto-building branches" "$(cat "$tmp/err")" "dev"
+expect "off: a plain off is written down, for on --all" "$(jq -c .d1shop0001 "$DEPLOYS_CONFIG/amplify-off.json")" '{"branches":[],"newBranches":false}'
+rm -f "$DEPLOYS_CONFIG/amplify-off.json"
+routes "amplify get-app d1shop0001 get-app-shop.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify update-branch d1shop0001 update-off.json"
+amp off d1shop0001/dev >/dev/null 2>&1
+expect "off: another branch is not written down" "$([ -e "$DEPLOYS_CONFIG/amplify-off.json" ] && echo written || echo no)" no
+amp off d1shop0001/main >/dev/null 2>&1
+expect "off <appId>/<production branch> (the guard's way) is written down" "$(jq -c 'keys' "$DEPLOYS_CONFIG/amplify-off.json")" '["d1shop0001"]'
 routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify update-branch d1shop0001 update-off.json" "amplify update-app d1shop0001 update-app.json"
 out="$(amp off Shop --all 2>&1)"; rc=$?
 expect "off --all: every branch" "$rc/$(calls update-branch)" "0/2"
