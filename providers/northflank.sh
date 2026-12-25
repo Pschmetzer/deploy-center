@@ -99,7 +99,7 @@ NORTHFLANK_JQ='
            fetchWarn:(if $ports == null then "public domains could not be read" else null end)};
   # "concluded" is only true/false; the time is buildConcludedAt, a Unix number (createdAt is text).
   # The console page: …/t/<team>/project/<project>/services/<service>. The team is in no field of its own, only in
-  # the service's appId ("/<team>/<project>/<service>"); without one the console'"'"'s start page, never a wrong team.
+  # the appId of the service ("/<team>/<project>/<service>"); without one the start page, never a wrong team.
   def dash: ([(.appId // "") | strings | capture("^/(?<t>[A-Za-z0-9_-]+)/(?<p>[A-Za-z0-9_-]+)/(?<s>[A-Za-z0-9_-]+)$")][0]) as $a
     | if $a == null then "https://app.northflank.com/" else "https://app.northflank.com/t/\($a.t)/project/\($a.p)/services/\($a.s)" end;
   def at: if type == "number" then (if . > 100000000000 then . / 1000 else . end | floor) else t end;
