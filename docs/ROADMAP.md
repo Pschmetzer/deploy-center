@@ -2377,7 +2377,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Inbox-Eintrag öffnet das Projekt direkt. Ort: `NoteInboxView.swift`. (schon da: `NoteInboxView.open`)
 - [x] ✅ (schon da: `NoteInbox.searched`, Test in `ios/Tests/main.swift` „inbox: search“) Inbox-Suche als reine Funktion mit Test.
 - [x] Abendbericht nennt Kosten des Tages (Feed). Ort: `MorningSummaryNote.swift`.
-- Morgenbericht nennt Bereitschaft und Freeze des Tages.
+- [x] Morgenbericht nennt Bereitschaft und Freeze des Tages. (Freeze schon da: „Deploys gesperrt“; Bereitschaft bewusst nicht, der Bericht nennt nur Zahlen, siehe nächste Zeile und FAQ) [dc-task:2207024360]
 - [x] ✅ (`MorningSummary.text(…, closed:)`: „Deploys gesperrt“, wenn etwas wartet; Bereitschaft bleibt draußen, weil ein Name keine Rolle ist.
 - [x] Stumm für die Dauer eines Fokus „Schlafen“ automatisch. (Fokus-Filter „Alles stumm“, einmal am Fokus „Schlafen“ eingestellt)
 - [x] Gruppierung „Zusammenfassung“: drei Fehler in 5 min
