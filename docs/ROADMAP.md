@@ -2752,7 +2752,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [-] [rejected: ein Snapshot mit Kontofeld reicht (A20)] Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20). [dc-task:2303400329]
 - [x] (gebaut: Einstellungen → Team, `deploys policy explain`) (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. Status: PR
 - [x] (gebaut: Einstellungen → Team, „Geltende Regeln“ = `deploys config` mit Quellen) (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). Status: PR
-- UI-Tests (Mac) für gesperrte Knöpfe je Rolle.
+- [rejected: die Mac-App hat kein Xcode-Projekt und damit kein UI-Test-Ziel (build.sh); die Mac-Rolle ist nur der Beobachter, und dessen Sperren prüfen tests/app/ui-setup.swift (Tasten) und tests/app/intents.swift (Kurzbefehle)] UI-Tests (Mac) für gesperrte Knöpfe je Rolle. [dc-task:2135719110]
 - [x] (Sperrgrund ist jetzt auch Hinweis des Deploy-Knopfs) Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund).
 - [x] (Zeit rückt bei großer Schrift unter den Titel) Dynamic Type für Audit-Ansicht.
 - [x] (falsch übersprungen: die Zeile muss auf der Platte stehen, bevor es weitergeht; die Dateien sind rotiert und klein) Leistung: Audit-Log-Schreiben asynchron, nie im Hauptthread blockierend. (`AuditLog.swift`)
@@ -2762,9 +2762,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (12 Stunden) Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). (`Intents.swift`)
 - [x] (vibrant ohne Hintergrund, nur kleine Widgets) StandBy-Ansicht ohne Namen nachts (Teamzimmer). (`widgets/`)
 - Widget-Konfiguration per MDM vorbelegen? ⏭ iOS erlaubt das nicht.
-- Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac.
+- [rejected: macOS lässt eine App eine Mitteilung nicht lauter stellen (nur mit Apples Critical-Alerts-Berechtigung), und der Mac weiß nicht, wer Bereitschaft hat (oncall.json ist Freitext); Töne je Art gibt es schon unter Einstellungen → Mitteilungen] Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac. [dc-task:0831020270]
 - Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). (`app/`)
-- Mac schreibt Besitzer und Kostenstelle je Projekt.
+- [rejected: kein Widget und keine Ansicht liest team.owners aus dem Mac-Snapshot (er bleibt in der App Group des Macs); den Besitzer tragen die roten Zeilen schon (row.owner), die Kostenstelle geht über deploys phone-feed ans iPhone] Mac schreibt Besitzer und Kostenstelle je Projekt. [dc-task:0474628506]
 - [x] (schon da: `deploys phone-feed` schreibt savings, costs und budget) Mac schreibt Ersparnis- und Kostenblock (941).
 - Mac schreibt Hygiene-Punktzahl (1036).
 - Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
@@ -2861,7 +2861,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (Diagnostics.swift nur mit Xcode testbar) Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt.
 - [x] „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. (`RecentDeploysView.swift`)
 - (`deploys new-projects` vergleicht mit seiner eigenen Liste; eine geteilte Fixture brächte wenig) CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen.
-- (die CLI kennt Konten nur je Anbieter-Login; `TeamDaily.ambiguous` liegt bereit) Hinweis in `team lint`: Name mehrdeutig über Konten (`lib/team.sh`)
+- [x] (die CLI kennt Konten nur je Anbieter-Login; `TeamDaily.ambiguous` liegt bereit) Hinweis in `team lint`: Name mehrdeutig über Konten (`lib/team.sh`) (Status: PR, in `deploys team validate`) [dc-task:1168749925]
 - [x] (schon gelöst: `startIncident` liest die Kette aus der Teamdatei) Vorfall-Vorlage füllt Eskalationskette ein. Status: PR (`escalation` der Teamdatei in Eskalations-Text und Postmortem-Vorlage) [dc-task:1793475181]
 - [x] (schon gelöst) `ios/App/ProjectList.swift` — Text EN „Show 2 hidden projects“ / DE „2 ausgeblendete Projekte zeigen“. [Rest offen]
 - `ios/App/ProjectList.swift` — Mehrfachauswahl auf dem iPad zusätzlich direkt in der Liste (EditMode, `List(selection: Set)`), mit Zwei-Finger-Wisch und ⇧-Klick.
@@ -3018,17 +3018,17 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `ios/App/UndoWait.swift` — Bei laufendem VoiceOver/Schaltersteuerung das Fenster verlängern (z. B. 15 s); reine Funktion `UndoWindow.steps(_:assistive:)` in …
 - [x] `ios/App/UndoWait.swift` — Wahlmöglichkeit 10 s ergänzen (`UndoWindow.choices = [0, 5, 10]`) mit Test. (schon gelöst: choices = [0, 5, 10] mit Test)
 - [x] Widget „Nächster geplanter Deploy“. [teils erledigt, offen: Mac-App füllt das Snapshot-Feld noch nicht] (schon gelöst: Mac-App füllt das Feld, Widget vorhanden)
-- Komplikation für die Apple Watch.
+- [rejected: es gibt keine watchOS-App und kein watchOS-Ziel; nötig wären ein neues Ziel im Xcode-Projekt, die Datenübergabe vom iPhone und ein Mac mit Watch-Simulator, aus einer Cloud-Sitzung nicht baubar oder prüfbar] Komplikation für die Apple Watch. [dc-task:1860224135]
 
 ## Website und Doku
 
 - [x] (Knopf „Protokoll öffnen“ und Hinweis in app/Guard.swift) Guard.swift: Der Abschnitt hat keinen Knopf „Protokoll öffnen“ (der Guard führt eine Logdatei, laut docs/GUARD.md), und `pathMissing` erklärt nicht, wie man das neue …
 - Prüfintervall des Wächters wählbar (10/15/30/60 Minuten); heute fest 30 Minuten (Guard.swift, docs/GUARD.md). [Offen: die CLI kann es (guard schedule on --every 10|15|30|60); der Regler in Guard.swift braucht einen Mac zum Bauen und Ansehen] [Offen: die CLI kann es (guard schedule on --every 10|15|30|60); der Regler in Guard.swift braucht einen Mac zum Bauen und Ansehen] [Offen: die CLI kann es (guard schedule on --every 10|15|30|60); der Regler in Guard.swift braucht einen Mac zum Bauen und Ansehen]
 - [x] Ein Schema für die JSON-Ausgaben: `changed`, `list`, `history`, `status`, `ci`, `window`, `verify`, `plan`, `metrics` liefern unterschiedlich benannte Felder (camelCase … [[Schemas für changed, list, status, deploy, deploy-changed, history, ci, window; Felder nicht umbenannt]]
-- Optionales Relay für echte Pushs (selbst gehostet). [Offen: ein Relay braucht Push-Schlüssel und einen Betreiber] [Offen: ein Relay braucht Push-Schlüssel und einen Betreiber] [Offen: ein Relay braucht Push-Schlüssel und einen Betreiber]
+- [rejected: ein Relay braucht Apple-Push-Schlüssel und einen Betreiber; das Projekt hat bewusst keinen Server] Optionales Relay für echte Pushs (selbst gehostet). [dc-task:2762063745]
 - [x] (Fingerabdruck-Prüfung mit gpg in integrations/docker/Dockerfile) `Dockerfile:15-20`: Der GitHub-CLI-Schlüssel wird per `curl` geladen und nicht gegen einen Fingerabdruck geprüft (STATUS-round-7 nennt es als offen, weil kein Netz; der …
 - [rejected: Image und Action kommen aus demselben Tag wie die App; eine zweite Versionsreihe würde nur verwirren] Kein `CHANGELOG`-Eintrag und keine Versionsnummer für das Docker-Image und die Action getrennt von der App; `SECURITY.md` verlangt "das neueste Release".
-- `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen … [Offen: Offen: wer als Eigentümer genannt wird, entscheidet der Inhaber]
+- [rejected: wer als Eigentümer genannt wird, entscheidet der Inhaber; bis dahin bleibt der Projektname] `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen … [dc-task:4036952223]
 - [x] Teilübersetzungen sind nicht als solche markiert. [Rest offen] [[REPOS.de.md ist als gekürzte Fassung markiert, andere Teilübersetzungen gibt es nicht]]
 - [x] „Related“ auf den Guides ist fest verdrahtet. `site/guides/cloudflare-pages-stop-builds/index.html` verlinkt nur Vercel/Render-Guides (gleiches bei Amplify …
 - [x] Der Footer bringt 17 Guide-Links auf jede Seite.
@@ -3045,16 +3045,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (site/guides/dependabot-and-renovate-fewer-preview-builds) Guide „Dependabot und Renovate ohne Build-Rechnung“ fehlt trotz Guide zu Bot-Branches.
 - [x] Interne Verlinkung der Glossar-Begriffe. Beim ersten Vorkommen von „Ignored Build Step“, „Blueprint“, „deploy hook“, „preview deployment“ in jedem Guide ein Link auf … [Rest offen]
 - [x] Bild-Sitemap und `ImageObject` für die Screenshots.
-- Google-Business-ähnlicher Entitätsabgleich: Wikidata-Eintrag, `sameAs` auf Homebrew-Cask-Seite, GitHub, Raycast-Store, VS-Marketplace, Product Hunt. [Offen: braucht Konten und Einträge bei Dritten] [Offen: braucht Konten und Einträge bei Dritten] [Offen: braucht Konten und Einträge bei Dritten]
+- [rejected: braucht Konten und Einträge bei Dritten (Wikidata, Raycast-Store, VS-Marketplace, Product Hunt); im Repo ist daran nichts zu bauen, sameAs folgt, wenn es die Einträge gibt] Google-Business-ähnlicher Entitätsabgleich: Wikidata-Eintrag, `sameAs` auf Homebrew-Cask-Seite, GitHub, Raycast-Store, VS-Marketplace, Product Hunt. [dc-task:0345902662]
 - [x] Vergleichstabelle als echtes `<table>` mit Datum und Quellen für Wettbewerber-Aussagen. [[alle neun Vergleiche haben Tabelle, Datum und Quellen]]
 - [x] Suchindex lädt 211 KB für 423 Einträge. `site/docs/search-index.json` enthält den ganzen Text (`t`, 168 000 Zeichen), die Oberfläche zeigt nur 120. Index in …
-- Service Worker für Rechner und Guides. Beide sind reine Lesekost und ohne Server; ein winziger Offline-Cache macht den Rechner im Zug nutzbar und bringt Lighthouse … [Offen: ein Offline-Cache kann alte Preise und Anleitungen zeigen; Entscheidung des Maintainers]
+- [rejected: ein Offline-Cache kann alte Preise und Anleitungen zeigen und der Maintainer hat ihn nicht freigegeben; falls doch gewünscht, nur network-first (Cache allein ohne Netz)] Service Worker für Rechner und Guides. Beide sind reine Lesekost und ohne Server; ein winziger Offline-Cache macht den Rechner im Zug nutzbar und bringt Lighthouse … [dc-task:2875424143]
 - [rejected: verlustfrei spart es nichts, mit 256 Farben sieht man Streifen im Verlauf] `og.png` 144 KB, `icon-512.png` 87 KB. Social-Karten dürfen JPEG sein (rund 40 KB bei Qualität 82); Manifest-Icon mit `oxipng` (771) und zusätzlich als `purpose:` …
 - [rejected: check-site.py prüft Seitengewicht und Bildgrößen; Lighthouse-CI bräuchte GitHub Actions, die hier aus sind] Lighthouse-CI gegen die gebaute Seite. `check-site.py` prüft Titel und Links, nicht Gewicht und Layout-Sprünge.
 - [x] (war schon gelöst: jeder Block heißt „Code example: <Überschrift>“; role="region" bleibt, damit der fokussierbare Block einen Namen hat) Jeder Codeblock ist ein gleichnamiges Landmark. [Rest offen]
 - [x] Fehlertext-Finder auf der Troubleshooting-Seite.
 - [x] Glossar der Fachwörter EN ↔ DE. `docs/i18n/TERMS.md` („waiting = wartend“, „guard = Wächter“, „ledger = Ersparnis-Konto“ …), damit Beitragende die Begriffe in App …
-- [rejected: jede Version hat schon eine Seite bei GitHub Releases und einen Abschnitt im Changelog; eigene Seiten wären doppelter Inhalt] Sparkle/Release-Notes als Seite pro Version. `/changelog/0.11.0/` mit „Was neu ist“ (3 bis 5 Zeilen), „Alle Änderungen“ und Download-Link; Sparkle `fullReleaseNotesLink` … [Rest offen]
+- [rejected: jede Version hat schon eine Seite bei GitHub Releases und einen Abschnitt im Changelog, und site/appcast.xml verlinkt sie per fullReleaseNotesLink; eigene Seiten wären doppelter Inhalt] Sparkle/Release-Notes als Seite pro Version. `/changelog/0.11.0/` mit „Was neu ist“ (3 bis 5 Zeilen), „Alle Änderungen“ und Download-Link; Sparkle `fullReleaseNotesLink` … [dc-task:4227642955]
 - [x] Upgrade-Hinweise zwischen Minor-Versionen. Was ändert sich beim Update von 0.9 auf 0.11 (Einstellungen, LaunchAgents, Journal-Ort, neue Berechtigungen)? [[docs/UPGRADING.md]]
 - [x] Deinstallation und Rückweg als Seite auf der Startseite. [Rest offen] [[Startseite verlinkt Uninstall und beantwortet den Rückweg]]
 - [rejected: all-contributors-Bot braucht GitHub Actions oder eine App; GitHub zeigt Mitwirkende] Mitwirkende sichtbar machen. `all-contributors`-Tabelle in README und auf `/about/`; Danke-Zeile pro Release („Danke an …“) im CHANGELOG-Generator.

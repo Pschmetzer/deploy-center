@@ -117,6 +117,15 @@ out="$("${D[@]}" team validate acme/empty 2>&1)"; rc=$?
 expect "team validate <repo>: no file there" "$rc:$(echo "$out" | grep -c 'no deploy-center.json there')" "1:1"
 out="$(GH_DOWN=acme/shop "${D[@]}" team validate acme/shop 2>&1)"; rc=$?
 expect "team validate <repo>: an old copy is not checked in place of the file" "$rc:$(echo "$out" | grep -c ': ok$')" "1:0"
+# A name that means two projects here: said as a note, the file stays ok.
+printf '%s' '{"projects":{"web":{},"api":{"platform":"render"},"docs":{}}}' > "$tmp/names-team.json"
+cp "$DEPLOYS_CONFIG/names.json" "$tmp/names.bak" 2>/dev/null || true
+printf '%s' '[{"name":"web","platform":"vercel","id":"prj_1"},{"name":"web","platform":"render","id":"srv-1"},{"name":"api","platform":"render","id":"srv-2"},{"name":"api","platform":"render","id":"srv-3"},{"name":"docs","platform":"vercel","id":"prj_2"}]' > "$DEPLOYS_CONFIG/names.json"
+out="$("${D[@]}" team validate "$tmp/names-team.json" 2>&1)"; rc=$?
+expect "team validate: a name on two platforms or in two workspaces is noted, exit 0" \
+  "$rc:$(echo "$out" | grep -c '^note: projects\.')$(echo "$out" | grep -c 'projects\.web .*Set "platform"')$(echo "$out" | grep -c 'projects\.api .*srv-2, render srv-3.*Rename one')" "0:211"
+rm -f "$DEPLOYS_CONFIG/names.json"; [ ! -f "$tmp/names.bak" ] || cp "$tmp/names.bak" "$DEPLOYS_CONFIG/names.json"
+expect "team validate: without names.json nothing is noted" "$("${D[@]}" team validate "$tmp/names-team.json" 2>&1 | grep -c '^note:')" "0"
 # FEA-112: team init prints a deploy-center.json from these settings and writes nothing.
 before="$(find "$DEPLOYS_CONFIG" -type f ! -path '*/team-cache/*' ! -path '*/locks/*' | sort | xargs cat 2>/dev/null | cksum)"
 init="$("${D[@]}" team init acme/shop 2>/dev/null)"; rc=$?
