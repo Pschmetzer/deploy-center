@@ -1898,7 +1898,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Render-Preview-Environments und Pull-Request-Previews. (offen: braucht ein echtes Konto zum Prüfen)
 - [x] Prüfung der ignore-Regel auch für GitLab. `netlify_rule_in_repo` liest nur über `gh`; GitLab-Repos brauchen immer `--rule-added`.
 - [x] Mehrere Coolify-Instanzen. Heute geht nur eine pro Setup (`coolify.json url`); viele betreiben getrennte Server für Staging und Produktion. (`deploys profile`: je Instanz ein Profil mit eigener Adresse und eigenem Schlüssel)
-- Ein Hook bleibt nach 2xx für immer „ready“. Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. [Rest offen: bleibt nach 2xx für immer „ready“]
+- [x] Ein Hook bleibt nach 2xx für immer „ready“. Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. (Mit `--status-url` wartet ein gescheiterter Build weiter in `changed`; ohne Status-Adresse ist ein Fehlschlag von hier aus nicht zu sehen) Status: PR [dc-task:1418478987]
 - Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon. (offen: braucht ein echtes Konto zum Prüfen)
 - Google Cloud Build/Cloud Run. Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro … (offen: braucht ein echtes Konto zum Prüfen)
 - Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit. (offen: braucht ein echtes Konto zum Prüfen)

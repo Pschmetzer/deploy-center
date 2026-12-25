@@ -1,0 +1,1 @@
+- A deploy hook with a status address whose build failed now keeps waiting in `deploys changed` instead of counting as live; the same commit is not built again by itself.

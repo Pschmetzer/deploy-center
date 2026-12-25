@@ -40,12 +40,12 @@ shafail_learn() {
     def same($a; $b): ($a | ascii_downcase) as $x | ($b | ascii_downcase) as $y | ($x | startswith($y)) or ($y | startswith($x));
     reduce (.[] | select(type == "object" and .platform and .name)) as $r ($m;
       "\($r.platform)/\($r.name)" as $k
-      | ($r | '"$AUTOFIX_FAILED"') as $bad
+      | (($r | '"$AUTOFIX_FAILED"') or $r.buildFailed == true) as $bad
       | if $bad and ok($r.latestSha) then .[$k] = ((.[$k] // {}) + {($r.latestSha): ((.[$k] // {})[$r.latestSha] // $now)})
         else . end
       # Live now, or built again without failing: not a broken commit (any more).
       | if .[$k] then .[$k] |= with_entries(select(. as $e
-            | ((ok($r.lastSha) and same($e.key; $r.lastSha))
+            | ((ok($r.lastSha) and $r.buildFailed != true and same($e.key; $r.lastSha))
                or (($bad | not) and ok($r.latestSha) and same($e.key; $r.latestSha))) | not)) else . end)
     | map_values(with_entries(select((.value | type) == "number" and .value > ($now - 2592000))))
     | with_entries(select(.value != {}))' 2>/dev/null)" || return 0
