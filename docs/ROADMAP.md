@@ -1822,7 +1822,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] GitHub-Action `deploy-center/cli` (wrapper, `action.yml` hat 20 Treffer: meist `digest/examples`); eine Composite-Action, die das CLI installiert und `deploys` … (schon da: integrations/action mit `deploy: setup` installiert das CLI als `$DEPLOYS`) [dc-task:2898392217]
 - `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer).
 - `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie …
-- `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks
+- [rejected: Anbieter schicken Webhooks an eine öffentliche HTTPS-Adresse, ein Empfänger auf localhost bekommt ohne Tunnel nichts und wäre ein neuer offener Dienst; `watch --notify` und `notify` melden Builds schon] `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks [dc-task:3057789243]
 - RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook.
 - `watch --notify` (#429 nennt es) und zusätzlich `terminal-notifier`/`notify-send`/`ntfy` als automatische Auswahl (terminal-notifier 0 Treffer, ntfy 2).
 - `deploys bundle-size`-Vergleich im `risk` (Größe des `.next`/`dist` zwischen den Deploys; 0 Treffer "bundle size").
