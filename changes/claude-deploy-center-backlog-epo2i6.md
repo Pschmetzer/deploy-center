@@ -5,3 +5,4 @@
 - Website: the guide on turning auto-deploy back on describes `--all` as it works: only what Deploy Center switched off, with the old Render mode.
 - Website: the home page pill names 0.18, and `scripts/bump.sh` stops when the "New in X.Y" pill does not match the release.
 - Website calculator: with "per week" ticked, the field, its screen reader label and the report say per week.
+- Website: the shutdown script generator is linked from the footers, the guide overviews, the host shutdown guides and llms.txt.

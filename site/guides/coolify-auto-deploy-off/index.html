@@ -189,6 +189,8 @@
 <h2>Coolify in Deploy Center</h2>
 <p><a href="/">Deploy Center</a> supports Coolify as an opt-in host: <code>deploys providers enable coolify</code>, <code>deploys coolify set-url https://coolify.example.com</code>, <code>pbpaste | deploys coolify set-key</code>. <code>deploys coolify autodeploy-off &lt;app&gt;</code> sets the field, reads it back, and keeps the old value so <code>autodeploy-on</code> can restore it. Rollback needs Coolify v4.3 or newer. Details: <a href="/docs/coolify/">the Coolify provider docs</a>.</p>
 
+<p><b>Rather run a script?</b> The <a href="/shutdown-script-generator/">shutdown script generator</a> writes one for your host that turns auto-deploy off, and one that turns it back on.</p>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Why do builds hurt more on Coolify?</summary><p>They run on your own server, by default the same one that runs your apps. A burst of pushes queues a burst of docker builds and slows every app on it.</p></details>
   <details><summary>Which field turns Auto Deploy off?</summary><p>is_auto_deploy_enabled on the application, set to false with PATCH /api/v1/applications/{uuid}, or the Auto Deploy switch in the application settings.</p></details>
@@ -238,6 +240,7 @@
       <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/shutdown-script-generator/">Shutdown script generator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>

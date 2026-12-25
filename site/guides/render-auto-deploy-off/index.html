@@ -209,6 +209,8 @@ deploys deploy-changed --yes</code></pre>
 
 <p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
 
+<p><b>Rather run a script?</b> The <a href="/shutdown-script-generator/">shutdown script generator</a> writes one for your host that turns auto-deploy off, and one that turns it back on.</p>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Does turning off auto-deploy disconnect the repository?</summary><p>No. The service keeps its repository and branch; only pushes stop starting deploys. Manual deploys still build the latest commit.</p></details>
   <details><summary>Why did auto-deploy turn itself back on?</summary><p>Usually a Blueprint sync. Put <code>autoDeployTrigger: off</code> on each service in render.yaml.</p></details>
@@ -267,6 +269,7 @@ deploys deploy-changed --yes</code></pre>
       <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/shutdown-script-generator/">Shutdown script generator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>

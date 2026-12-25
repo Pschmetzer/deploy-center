@@ -191,6 +191,8 @@
 
 <p>Ein Beispiel: 3 Projekte × 30 Pushes am Tag sind 90 Builds am Tag, rund 1.980 in einem Monat mit 22 Arbeitstagen. Ein Deploy pro Projekt und Tag macht daraus 66. Rechnet dein Tarif Builds ab, nimm das mal deinen eigenen Preis pro Build: <a href="/de/vercel-build-kosten-rechner/?p=3&amp;u=30&amp;d=1&amp;w=22">der Rechner mit diesen Zahlen</a>.</p>
 
+<p><b>Lieber per Skript?</b> Der <a href="/de/abschalt-skript-generator/">Abschalt-Skript-Generator</a> schreibt für deinen Hoster eines, das Auto-Deploy abschaltet, und eines, das ihn wieder einschaltet.</p>
+
 <h2 id="fragen">Fragen</h2>
   <details><summary>Womit schalte ich Autodeploy bei DigitalOcean App Platform ab?</summary><p>Mit <code>deploy_on_push</code> auf <code>false</code> in der Quelle der Komponente im App-Spec oder mit dem Schalter Autodeploy der Komponente im Control Panel.</p></details>
   <details><summary>Kann die API nur eine Komponente ändern?</summary><p>Nein. <code>PUT /v2/apps/{id}</code> erwartet den ganzen Spec. Lies ihn zuerst und schick ihn zurück, nur mit geänderten Schaltern.</p></details>
@@ -240,6 +242,7 @@
       <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
       <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/abschalt-skript-generator/">Abschalt-Skript-Generator</a></li>
       <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
       <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
