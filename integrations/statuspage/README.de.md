@@ -11,6 +11,8 @@ Eine statische Seite „Was wurde wann ausgeliefert“ für Kunden und Teams. Da
 | `feed.json` | Dieselben Einträge als [JSON Feed](https://jsonfeed.org/version/1.1) 1.1, mit denselben IDs. |
 | `status.json` | Dieselben Daten, für andere Werkzeuge. Seite und Feed werden daraus gemacht. Es hat `schema: 1`; ein Werkzeug, das es liest, erkennt, wenn sich das Format ändert. |
 
+So sieht sie aus: eine [Beispielseite](https://deploycenter.app/de/status-demo/) mit erfundenen Projekten (gebaut von `scripts/build-status-demo.sh`).
+
 ```bash
 cp integrations/statuspage/statuspage.example.json statuspage.json   # dann anpassen
 integrations/statuspage/statuspage.sh                  # liest ./statuspage.json, schreibt ./public/

@@ -1,0 +1,98 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Acme: sample status page",
+  "language": "en",
+  "description": "A sample with made-up projects: this is what the status page of Deploy Center looks like.",
+  "items": [
+    {
+      "id": "urn:deploy-center:vercel:Web%20shop:1798192800",
+      "title": "Web shop went live",
+      "content_text": "Web shop went live (took 94 s)",
+      "date_published": "2026-12-25T10:00:00Z",
+      "date_modified": "2026-12-25T10:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:render:API:1798106400",
+      "title": "API went live",
+      "content_text": "API went live (took 211 s)",
+      "date_published": "2026-12-24T10:00:00Z",
+      "date_modified": "2026-12-24T10:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:vercel:Web%20shop:1798020000",
+      "title": "Web shop went live",
+      "content_text": "Web shop went live (took 88 s)",
+      "date_published": "2026-12-23T10:00:00Z",
+      "date_modified": "2026-12-23T10:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:render:API:1797850800",
+      "title": "API went live",
+      "content_text": "API went live (took 205 s)",
+      "date_published": "2026-12-21T11:00:00Z",
+      "date_modified": "2026-12-21T11:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:render:API:1797847200",
+      "title": "API deploy failed",
+      "content_text": "API deploy failed (took 64 s)",
+      "date_published": "2026-12-21T10:00:00Z",
+      "date_modified": "2026-12-21T10:00:00Z",
+      "tags": [
+        "failure"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:netlify:Documentation:1797768000",
+      "title": "Documentation went live",
+      "content_text": "Documentation went live (took 41 s)",
+      "date_published": "2026-12-20T12:00:00Z",
+      "date_modified": "2026-12-20T12:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:vercel:Web%20shop:1797588000",
+      "title": "Web shop went live",
+      "content_text": "Web shop went live (took 91 s)",
+      "date_published": "2026-12-18T10:00:00Z",
+      "date_modified": "2026-12-18T10:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:netlify:Documentation:1797120000",
+      "title": "Documentation went live",
+      "content_text": "Documentation went live (took 39 s)",
+      "date_published": "2026-12-13T00:00:00Z",
+      "date_modified": "2026-12-13T00:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:vercel:Web%20shop:1796544000",
+      "title": "Web shop went live",
+      "content_text": "Web shop went live (took 97 s)",
+      "date_published": "2026-12-06T08:00:00Z",
+      "date_modified": "2026-12-06T08:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    }
+  ]
+}

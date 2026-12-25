@@ -1988,7 +1988,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `CONTRIBUTING.md`: Kein Abschnitt "Neue Integration hinzufügen" (Ordnerstruktur, Pflichtdateien: README, Tests in `integrations/tests/run.sh`, Eintrag in … (gebaut, EN und DE)
 - [x] Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved … (gebaut im offenen PR #2940: Seite `badge-generator`; Badges, die den Projekten folgen, macht `integrations/badge`) [dc-task:0103938197]
 - [x] GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac. (gebaut im offenen PR #2940: `integrations/worker/`) [dc-task:0277758982]
-- Statusseite `integrations/statuspage` als Muster-Seite live.
+- [x] Statusseite `integrations/statuspage` als Muster-Seite live. (`site/status-demo/` und `site/de/status-demo/` mit erfundenen Projekten, von `scripts/build-status-demo.sh`; live mit der nächsten Veröffentlichung der Website) [dc-task:0456744710]
 - [x] alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen] (`integrations/alfred/find-cli.sh` und `build-workflow.sh`; in Alfred selbst nicht geprüft) [dc-task:3364921891]
 - [x] Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht [Rest offen: offen: das Journal kennt keinen Branch] (im Digest gebaut; `plan` zeigt nur, was wartet, dort gibt es je Projekt genau einen Branch) [dc-task:3425403241]
 - Erste-Woche-Bilanz-Mitteilung aus `ledger`.

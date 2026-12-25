@@ -13,6 +13,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `build-facts.py` | Writes the facts to quote: site/facts.json and the pages site/facts/ and site/de/fakten/. |
 | `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
 | `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
+| `build-status-demo.sh` | build-status-demo.sh — the sample status page of the website (site/status-demo/ and site/de/status-demo/): integrations/statuspage/statuspage.sh run over made-up projects, a stand-in `deploys` and a fixed time, so the same... |
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
 | `changelog.py` | Moves the changelog fragments (changes/*.md, without README.md) under "## Unreleased" and removes the files. |
 | `check-a11y.py` | Accessibility checks for the static website in site/ (WCAG 2.2 AA), no network, standard library only: - colors: every text/background pair of the tokens in css/tokens.css (dark, light) keeps its contrast (4.5:1 for text, 3:1... |

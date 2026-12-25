@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Acme: Beispiel-Statusseite</title>
+  <id>urn:deploy-center:statuspage:Acme%3A%20Beispiel-Statusseite</id>
+  <updated>2026-12-25T10:00:00Z</updated>
+  <author><name>Acme: Beispiel-Statusseite</name></author>
+  <entry>
+    <title>Shop ging live</title>
+    <id>urn:deploy-center:vercel:Shop:1798192800</id>
+    <updated>2026-12-25T10:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Shop ging live (dauerte 94 s)</summary>
+  </entry>
+  <entry>
+    <title>API ging live</title>
+    <id>urn:deploy-center:render:API:1798106400</id>
+    <updated>2026-12-24T10:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">API ging live (dauerte 211 s)</summary>
+  </entry>
+  <entry>
+    <title>Shop ging live</title>
+    <id>urn:deploy-center:vercel:Shop:1798020000</id>
+    <updated>2026-12-23T10:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Shop ging live (dauerte 88 s)</summary>
+  </entry>
+  <entry>
+    <title>API ging live</title>
+    <id>urn:deploy-center:render:API:1797850800</id>
+    <updated>2026-12-21T11:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">API ging live (dauerte 205 s)</summary>
+  </entry>
+  <entry>
+    <title>API Deploy fehlgeschlagen</title>
+    <id>urn:deploy-center:render:API:1797847200</id>
+    <updated>2026-12-21T10:00:00Z</updated>
+    <category term="failure"/>
+    <summary type="text">API Deploy fehlgeschlagen (dauerte 64 s)</summary>
+  </entry>
+  <entry>
+    <title>Dokumentation ging live</title>
+    <id>urn:deploy-center:netlify:Dokumentation:1797768000</id>
+    <updated>2026-12-20T12:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Dokumentation ging live (dauerte 41 s)</summary>
+  </entry>
+  <entry>
+    <title>Shop ging live</title>
+    <id>urn:deploy-center:vercel:Shop:1797588000</id>
+    <updated>2026-12-18T10:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Shop ging live (dauerte 91 s)</summary>
+  </entry>
+  <entry>
+    <title>Dokumentation ging live</title>
+    <id>urn:deploy-center:netlify:Dokumentation:1797120000</id>
+    <updated>2026-12-13T00:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Dokumentation ging live (dauerte 39 s)</summary>
+  </entry>
+  <entry>
+    <title>Shop ging live</title>
+    <id>urn:deploy-center:vercel:Shop:1796544000</id>
+    <updated>2026-12-06T08:00:00Z</updated>
+    <category term="deploy"/>
+    <summary type="text">Shop ging live (dauerte 97 s)</summary>
+  </entry>
+</feed>

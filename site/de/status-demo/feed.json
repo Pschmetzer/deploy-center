@@ -1,0 +1,98 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Acme: Beispiel-Statusseite",
+  "language": "de",
+  "description": "Ein Beispiel mit erfundenen Projekten: so sieht die Statusseite von Deploy Center aus.",
+  "items": [
+    {
+      "id": "urn:deploy-center:vercel:Shop:1798192800",
+      "title": "Shop ging live",
+      "content_text": "Shop ging live (dauerte 94 s)",
+      "date_published": "2026-12-25T10:00:00Z",
+      "date_modified": "2026-12-25T10:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:render:API:1798106400",
+      "title": "API ging live",
+      "content_text": "API ging live (dauerte 211 s)",
+      "date_published": "2026-12-24T10:00:00Z",
+      "date_modified": "2026-12-24T10:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:vercel:Shop:1798020000",
+      "title": "Shop ging live",
+      "content_text": "Shop ging live (dauerte 88 s)",
+      "date_published": "2026-12-23T10:00:00Z",
+      "date_modified": "2026-12-23T10:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:render:API:1797850800",
+      "title": "API ging live",
+      "content_text": "API ging live (dauerte 205 s)",
+      "date_published": "2026-12-21T11:00:00Z",
+      "date_modified": "2026-12-21T11:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:render:API:1797847200",
+      "title": "API Deploy fehlgeschlagen",
+      "content_text": "API Deploy fehlgeschlagen (dauerte 64 s)",
+      "date_published": "2026-12-21T10:00:00Z",
+      "date_modified": "2026-12-21T10:00:00Z",
+      "tags": [
+        "failure"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:netlify:Dokumentation:1797768000",
+      "title": "Dokumentation ging live",
+      "content_text": "Dokumentation ging live (dauerte 41 s)",
+      "date_published": "2026-12-20T12:00:00Z",
+      "date_modified": "2026-12-20T12:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:vercel:Shop:1797588000",
+      "title": "Shop ging live",
+      "content_text": "Shop ging live (dauerte 91 s)",
+      "date_published": "2026-12-18T10:00:00Z",
+      "date_modified": "2026-12-18T10:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:netlify:Dokumentation:1797120000",
+      "title": "Dokumentation ging live",
+      "content_text": "Dokumentation ging live (dauerte 39 s)",
+      "date_published": "2026-12-13T00:00:00Z",
+      "date_modified": "2026-12-13T00:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "urn:deploy-center:vercel:Shop:1796544000",
+      "title": "Shop ging live",
+      "content_text": "Shop ging live (dauerte 97 s)",
+      "date_published": "2026-12-06T08:00:00Z",
+      "date_modified": "2026-12-06T08:00:00Z",
+      "tags": [
+        "deploy"
+      ]
+    }
+  ]
+}
