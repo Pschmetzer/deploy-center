@@ -234,8 +234,6 @@ struct DeploySnapshot: Codable, Equatable {
     func filtered(platform: String?, onlyFailed: Bool) -> DeploySnapshot {
         var s = self
         s.projects = projects.filter { (platform == nil || $0.platform == platform) && (!onlyFailed || $0.status == .failed) }
-        // The saving and the week's cost are totals over everything: not a number of this part.
-        if platform != nil || onlyFailed { s.saving = nil; s.weekUsd = nil }
         if let platform {
             s.unread = unread?.filter { $0 == platform }
             let c = byPlatform?.first { $0.platform == platform }
@@ -244,9 +242,9 @@ struct DeploySnapshot: Codable, Equatable {
             s.building = c?.building ?? projects.filter { $0.platform == platform && $0.status == .building }.count
             s.failed = c?.failed ?? projects.filter { $0.platform == platform && $0.status == .failed }.count
             s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
-            s.total = c?.rows
+            s.total = c?.rows; s.saving = nil; s.weekUsd = nil   // totals over everything, not of this part
         }
-        if onlyFailed { s.onlyFailed = true; s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.unknownOn = nil; s.total = s.failed }
+        if onlyFailed { s.onlyFailed = true; s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.unknownOn = nil; s.total = s.failed; s.saving = nil; s.weekUsd = nil }
         // Judged by the filtered numbers: a platform listed in full is not cut because another one is.
         s.cutShort = s.listsAll ? nil : true
         return s
