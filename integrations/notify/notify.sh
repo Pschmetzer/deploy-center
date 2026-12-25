@@ -31,9 +31,10 @@
 #   DEPLOYS_NOTIFY_LINK    the same as --link.
 #   DEPLOYS_NOTIFY_FAILED_DAYS how long a failed newest build is named under "Failed" (default 7 days).
 #   DEPLOYS_NOTIFY_FORMAT  discord | slack | ntfy | telegram | teams | googlechat | matrix | pushover |
-#                          gotify | webex | feishu (also Lark) | dingtalk | signal | bark |
+#                          gotify | webex | feishu (also Lark) | dingtalk | signal | bark | wecom |
+#                          line (DEPLOYS_LINE_TO, DEPLOYS_NOTIFY_TOKEN) | mattermost | zulip |
 #                          pagerduty (DEPLOYS_PAGERDUTY_KEY: a failed deploy opens an incident, live resolves it) |
-#                          plain ({"text":…} only, for Mattermost, Rocket.Chat, Zulip-style hooks) |
+#                          plain ({"text":…} only, for Rocket.Chat and other plain hooks) |
 #                          json (one stable shape for Zapier, Make, n8n: event.schema.json) |
 #                          custom (your own jq program in DEPLOYS_NOTIFY_TEMPLATE). Default: guessed from
 #                          the host, anything unknown is sent Slack-style (with blocks when there is a link).

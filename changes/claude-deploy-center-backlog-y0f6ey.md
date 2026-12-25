@@ -1,0 +1,8 @@
+- Mac app: after a long break a card at the top says since when you were away and how much went live, failed and waits, each one click from its list.
+- iPhone link: the QR code can be locked with a password (at least 8 characters) that the iPhone asks for, so a photo of the screen holds no key. It needs the current iPhone app.
+- Mac app: rows with waiting commits show the initials of who wrote them; `deploys changed --json` lists them as `pendingAuthors`.
+- Mac app: a journal line also says what started the deploy (click, menu bar, palette, Shortcuts), beside the commit and deploy id.
+- Mac app: the tab of a platform without its own loader (Netlify, Cloudflare Pages and the others) now lists its projects, read-only, from `deploys list --platform`; that command reads only the platform asked for.
+- Mac app: the MCP server inside the app is one bundled file (about 1 MB) instead of its node_modules, with the licences of what it contains beside it.
+- Mac app: a second switch under the Touch ID check asks before every single live deploy (row, menu bar, palette, Shortcuts, retry, planned), off by default.
+- **Practice project:** `deploys practice` (and a button in Settings › General) makes a small example repository with a Vercel project to try deploy, rollback and autofix on. It asks first and starts no build.

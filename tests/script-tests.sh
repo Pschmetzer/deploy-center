@@ -24,9 +24,9 @@ case "$args" in
   *rate_limit*) echo '{"limit":5000,"remaining":4000,"reset":0}' | jq "${@: -1}" 2>/dev/null || echo '{"limit":5000,"remaining":4000,"reset":0}' ;;
   *"repos/me/app/commits/main"*) echo '{"sha":"bbbb","commit":{"message":"feat: two (#12)","committer":{"date":"2026-01-02T00:00:00Z"}}}' ;;
   *"repos/me/app/compare/aaaa...main"*) echo '{"ahead_by":3,"status":"ahead","html_url":"https://x","commits":[
-      {"sha":"c1","commit":{"message":"fix: one (#11)","committer":{"date":"2026-01-01T00:00:00Z"}},"author":{"type":"User"}},
-      {"sha":"c2","commit":{"message":"Merge pull request #12 from me/b","committer":{"date":"2026-01-01T01:00:00Z"}},"author":{"type":"User"}},
-      {"sha":"c3","commit":{"message":"docs: rebase merged","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
+      {"sha":"c1","commit":{"message":"fix: one (#11)","committer":{"date":"2026-01-01T00:00:00Z"}},"author":{"type":"User","login":"ann"}},
+      {"sha":"c2","commit":{"message":"Merge pull request #12 from me/b","committer":{"date":"2026-01-01T01:00:00Z"}},"author":{"type":"Bot","login":"dependabot[bot]"}},
+      {"sha":"c3","commit":{"message":"docs: rebase merged","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User","login":"ben"}}]}' ;;
   *"repos/me/app/compare/mono...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"m1","commit":{"message":"web: header (#30)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"apps/web/header.tsx"},{"filename":"apps/web/new.tsx","previous_filename":"apps/web/old.tsx"}]}' ;;
   *"repos/me/app/compare/shared...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"s1","commit":{"message":"ui: button (#31)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"packages/ui/button.tsx"}]}' ;;
   *"commits/c3/pulls"*) echo 13 ;;
@@ -167,6 +167,9 @@ expect "compare past 250 commits: the count is the whole one, the PRs a floor" \
 out="$(with_heads '[{"name":"app","repo":"me/app","ref":"main","deployable":true,"lastSha":"aaaa"}]' | jq -c '.[0] | {changed, pendingCommits, pendingPRs, openPRs, openDrafts, openBots, pendingPartial}')"
 expect "with_heads counts commits and PRs, open PRs split" \
   "$out" '{"changed":true,"pendingCommits":3,"pendingPRs":3,"openPRs":4,"openDrafts":1,"openBots":2,"pendingPartial":false}'
+
+expect "who is waiting: newest first, no bot" \
+  "$(with_heads '[{"name":"app","repo":"me/app","ref":"main","deployable":true,"lastSha":"aaaa"}]' | jq -c '.[0].pendingAuthors')" '["ben","ann"]'
 
 # --- monorepos: a project with a root folder waits only for commits under it, or for shared code ---
 mono() { with_heads "[{\"name\":\"web\",\"repo\":\"me/app\",\"ref\":\"main\",\"deployable\":true,\"lastSha\":\"$1\",\"rootDir\":\"apps/web/\"},{\"name\":\"api\",\"repo\":\"me/app\",\"ref\":\"main\",\"deployable\":true,\"lastSha\":\"$1\",\"rootDir\":\"./apps/api\"}]" | jq -c 'map({(.name): [.changed, (if has("rootUntouched") then .rootUntouched else null end)]}) | add'; }
@@ -427,6 +430,8 @@ unset VSTUB
 fresh; mv "$e2e/bin/vercel" "$e2e/vercel.off"
 rc="$(run "$O" "$E" changed)"
 expect "vercel CLI missing: changed exits non-zero and says why" "$rc:$(grep -c 'could not read vercel' "$E")" "1:1"
+rc="$(RENDER_API_KEY=rnd_test run "$O" "$E" list --platform render --json)"
+expect "list --platform: another platform that cannot be read does not fail it" "$rc:$(jq -r '[.[].platform] | unique | join(",")' "$O"):$(grep -c 'could not read vercel' "$E")" "0:render:0"
 mv "$e2e/vercel.off" "$e2e/bin/vercel"
 
 # gh not logged in: every head is unknown, so nothing is known to be current.
