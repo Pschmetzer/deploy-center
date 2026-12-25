@@ -21,8 +21,8 @@ private func noteAtOnce(_ names: [String], now: Date) {
 
     noteAtOnce(names, now: now)
     let lists = names.map { SiteLog.load($0) }
-    expect("site log: every project keeps its own list", lists.map { Set($0.compactMap(\.code)) }, (0..<4).map { [200 + $0] })
-    expect("site log: and its own answers", lists.map { Set($0.map(\.ok)) }, [[true], [false], [true], [false]])
+    expect("site log: every project keeps its own list", lists.map { Set($0.compactMap(\.code)) }, (0..<4).map { Set([200 + $0]) })
+    expect("site log: and its own answers", lists.map { Set($0.map(\.ok)) }, [true, false, true, false].map { Set([$0]) })
 
     // A watch asks every minute: one check, which remembers when it began.
     d.removeObject(forKey: SiteLog.key + "." + names[0])
