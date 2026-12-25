@@ -22,6 +22,12 @@ exit 0
 SEC
 printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/sleep"
 chmod +x "$tmp/bin"/*
+# The repo is known, so the team gate looks for its shared file: this stand-in answers "there is none".
+cat > "$tmp/bin/gh" <<'GH'
+#!/bin/bash
+case "$*" in *"/contents") echo '[]' ;; *"/contents/"*) echo "HTTP 404" >&2; exit 1 ;; *) exit 1 ;; esac
+GH
+chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" FIXTURES="$PWD/tests/fixtures" CALLS="$tmp/calls.log" DEPLOYS_CONFIG="$tmp/config" USER=tester
 export KOYEB_TOKEN="kyb_secret_token_123"
 : > "$CALLS"
@@ -35,6 +41,7 @@ expect "json: a service without a state has no phase" "$(koyeb_json | jq -c '.[]
 expect "json: a service without any deployment is not deployable" "$(koyeb_json | jq -c 'map({(.name): .deployable}) | add')" '{"alpha":true,"beta":true,"delta":false,"gamma":true}'
 expect "json: lastSha is the active deployment, not a failed newest one" "$(koyeb_json | jq -c '.[] | select(.name == "gamma") | [.lastSha, .lastMsg, .latestId, .liveId, .fetchError]')" '["900d001","good change","dep-gamma-2","dep-gamma-1",null]'
 expect "json: an active deployment that cannot be read is no sha and says so" "$(koyeb_json | jq -c '.[] | select(.name == "alpha") | [.lastSha, .fetchError]')" '[null,"could not read which deployment is live"]'
+expect "json: the repo and branch of the deployment's git source; none without one" "$(koyeb_json | jq -c '[.[] | select(.name == "alpha" or .name == "beta") | [.repo, .ref]]')" '[["example-org/alpha","main"],[null,null]]'
 expect "json: nothing counts as auto" "$(koyeb_json | jq -c 'map(.auto) | unique')" "[null]"
 expect "json: the app's domain, a custom one first, the route's path" "$(koyeb_json | jq -c 'map({(.name): [.domain, .url]}) | add')" \
   '{"alpha":["www.example.com","https://www.example.com"],"beta":[null,null],"delta":[null,null],"gamma":["gamma-acme.koyeb.app","https://gamma-acme.koyeb.app/api"]}'

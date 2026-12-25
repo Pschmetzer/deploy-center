@@ -22,6 +22,10 @@ pbpaste | deploys koyeb set-key
 
 Ein Web-Dienst mit Route bekommt die Adresse seiner App: die erste aktive eigene Domain, sonst die `koyeb.app`-Adresse, dazu der Pfad der Route. Damit greifen `verify`, Zertifikats-, DNS- und Seiten-Checks. Ein Worker hat keine Adresse.
 
+## Wartende Commits
+
+Repo und Branch kommen aus der Git-Quelle des laufenden Deployments. So kann die Liste die Commits zeigen, die noch nicht live sind. Ein Docker-Dienst hat keine. Für ein Projekt mit bekanntem Repo gilt auch dessen geteilte `deploy-center.json` (Freigaben, Sperrzeiten), wie bei Vercel und Render: zum Deployen braucht es Lesezugriff auf das Repo.
+
 ## Push-Deploys abschalten
 
 Nicht möglich. Die Git-Integration änderst du in der Koyeb-Konsole; `deploys koyeb autodeploy-off` sagt das und schickt nichts.

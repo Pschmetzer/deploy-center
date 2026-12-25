@@ -1,2 +1,2 @@
-{"data":{"id":"alpha","name":"alpha","serviceType":"combined","vcsData":{"projectBranch":"main"}}}
+{"data":{"id":"alpha","name":"alpha","serviceType":"combined","vcsData":{"projectUrl":"https://github.com/example-org/alpha.git","projectType":"github","projectBranch":"main"},"appId":"/example-team/demo/alpha"}}
 200

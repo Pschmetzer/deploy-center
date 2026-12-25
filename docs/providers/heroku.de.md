@@ -22,6 +22,10 @@ pbpaste | deploys heroku set-key
 
 Der Key wird ausprobiert (`GET /apps`) und nur dann im Schlüsselbund (`deploy-center-heroku`) gespeichert, wenn Heroku ihn annimmt. `HEROKU_API_KEY` in der Umgebung gewinnt. Der Key geht über stdin an curl, nie als Argument. Aufrufe senden `Accept: application/vnd.heroku+json; version=3`; Listen fragen mit einem `Range`-Header nach den neuesten Releases.
 
+## Wartende Commits
+
+Werden nicht gezeigt: die Platform API sagt nicht, mit welchem GitHub-Repo und Branch eine App verbunden ist.
+
 ## Push-Deploys abschalten
 
 Von hier aus nicht möglich (die GitHub-Verbindung steht nicht in der Platform API): `deploys heroku autodeploy-off` wird ohne Aufruf abgelehnt. Trenn GitHub im Tab Deploy der App.

@@ -98,6 +98,14 @@ NORTHFLANK_JQ='
     | . + {domain:$h, url:(if $h == null then null else "https://\($h)" end),
            fetchWarn:(if $ports == null then "public domains could not be read" else null end)};
   # "concluded" is only true/false; the time is buildConcludedAt, a Unix number (createdAt is text).
+  # "https://github.com/o/r.git" → "o/r", another host → "host/path" (the slug lib/githost.sh reads); never a login in it.
+  def slug: if type != "string" or . == "" then null else
+    sub("^[A-Za-z+]+://";"") | sub("^[^/@]*@";"") | sub("^github[.]com/";"") | sub("/$";"") | sub("[.]git$";"")
+    | if test("^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)+$") then . else null end end;
+  # The console address. appId is "/<team or user>/<project>/<service>"; without it only the console itself is known.
+  def console: ((.appId // "") | tostring | split("/")) as $a
+    | if ($a | length) == 4 and ($a[1:] | all(test("^[A-Za-z0-9_-]+$")))
+      then "https://app.northflank.com/t/\($a[1])/project/\($a[2])/services/\($a[3])" else "https://app.northflank.com/" end;
   def at: if type == "number" then (if . > 100000000000 then . / 1000 else . end | floor) else t end;
 '
 
@@ -151,6 +159,14 @@ northflank_live_build() {
   printf '%s' "$out" | jq -c '.data.builds | if type == "array" then first(.[] | select(.status == "SUCCESS")) // null else error("no build list") end' 2>/dev/null
 }
 
+# northflank_vcs <project/service>: {repo, ref} of a combined service, from its details (the list has neither):
+# data.vcsData.{projectUrl, projectBranch} (@northflank/js-client). Status 1 when they cannot be read.
+northflank_vcs() {
+  local out
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")")" || return 1
+  printf '%s' "$out" | jq -ce "$NORTHFLANK_JQ"'.data | objects | {repo:(.vcsData.projectUrl | slug), ref:(.vcsData.projectBranch // null)}' 2>/dev/null
+}
+
 # northflank_ports <project/service>: the service's ports as a JSON list; status 1 when they cannot be read.
 # GET …/services/{serviceId}/ports: data.ports[].{protocol, public, dns, domains[].name, disableNfDomain} (the official
 # @northflank/js-client).
@@ -177,7 +193,7 @@ northflank_has() {
 }
 
 northflank_json() {
-  local svcs rows s id b lv ports tmpd lim n=0 pids=()
+  local svcs rows s id b lv le vcs ports tmpd lim n=0 pids=()
   local _NORTHFLANK_KEY=""; _NORTHFLANK_KEY="$(northflank_key 2>/dev/null)" || _NORTHFLANK_KEY=""
   svcs="$(northflank_services)" || die "Could not list Northflank services"
   # One call per service, four at a time (DEPLOYS_PARALLEL), as the other providers do: a file each, read once at the end.
@@ -194,20 +210,20 @@ northflank_json() {
         || ports="$(northflank_ports "$id" 2>/dev/null)" || ports=null
       if [ "$(printf '%s' "$s" | jq -r '.serviceType // "combined"')" != combined ]; then
         printf '%s' "$s" | jq -c --arg id "$id" --argjson p "$ports" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:false, paused:(.status.deployment.status == "PAUSED"),
-          repo:null, ref:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+          repo:null, ref:null, dashboardUrl:console,
           lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null, phase:null, latestId:null} | address($p)'
-      elif b="$(northflank_newest_build "$id" 2>&1)"; then
+      elif vcs="$(northflank_vcs "$id" 2>/dev/null)" || vcs='{"repo":null,"ref":null}'; b="$(northflank_newest_build "$id" 2>&1)"; then
         # What is live: the newest build if it succeeded, else the newest that did (one more read).
         lv="$b"; le=""
         [ "$b" = null ] || [ "$(printf '%s' "$b" | jq -r '.status // ""' 2>/dev/null)" = SUCCESS ] || lv="$(northflank_live_build "$id" 2>/dev/null)" || { lv=null; le="could not read which build is live"; }
-        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" --argjson p "$ports" "$NORTHFLANK_JQ"'
+        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" --argjson lv "${lv:-null}" --arg le "$le" --argjson p "$ports" --argjson v "$vcs" "$NORTHFLANK_JQ"'
           {name:(.name // .id), id:$id, auto:(if has("disabledCI") then .disabledCI == false else null end), deployable:true, paused:(.status.deployment.status == "PAUSED"),
-           repo:null, ref:($b.branch // null), dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+           repo:$v.repo, ref:($b.branch // $v.ref), dashboardUrl:console,
            lastAt:(($b.buildConcludedAt // $b.createdAt // null) | at), lastState:($b.status // null), lastSha:($lv.sha // null), lastMsg:($lv.message // null),
            fetchError:(if $le == "" then null else $le end), phase:(($b.status // null) | phase), latestId:($b.id // null)} | address($p)'
       else
-        printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" --argjson p "$ports" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
-          repo:null, ref:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+        printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" --argjson p "$ports" --argjson v "$vcs" "$NORTHFLANK_JQ"'{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
+          repo:$v.repo, ref:$v.ref, dashboardUrl:console,
           lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:$e, phase:null, latestId:null} | address($p)'
       fi > "$tmpd/$n"
     ) &
@@ -342,7 +358,10 @@ northflank_history() {
 
 northflank_url() {
   northflank_valid "${1:-}" || die "Northflank: \"${1:-}\" is not a service id (project/service)"
-  echo "https://app.northflank.com/t/$(northflank_proj "$1")/services"
+  local out u=""
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")" 2>/dev/null)" \
+    && u="$(printf '%s' "$out" | jq -r "$NORTHFLANK_JQ"'.data | console' 2>/dev/null)" || u=""
+  echo "${u:-https://app.northflank.com/}"
 }
 
 northflank_setup_hint() { echo "create an API token in the Northflank team settings, then: pbpaste | deploys northflank set-key   (or set NORTHFLANK_TOKEN)"; }

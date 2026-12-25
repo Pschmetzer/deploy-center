@@ -22,6 +22,12 @@ exit 0
 SEC
 printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/sleep"
 chmod +x "$tmp/bin"/*
+# The repo is known, so the team gate looks for its shared file: this stand-in answers "there is none".
+cat > "$tmp/bin/gh" <<'GH'
+#!/bin/bash
+case "$*" in *"/contents") echo '[]' ;; *"/contents/"*) echo "HTTP 404" >&2; exit 1 ;; *) exit 1 ;; esac
+GH
+chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" FIXTURES="$PWD/tests/fixtures" CALLS="$tmp/calls.log" DEPLOYS_CONFIG="$tmp/config" USER=tester
 export NORTHFLANK_TOKEN="nf_secret_token_123"
 : > "$CALLS"
@@ -31,6 +37,11 @@ export NORTHFLANK_TOKEN="nf_secret_token_123"
 expect "meta is one valid line with the token variable" "$(northflank_meta | jq -c '[.id, .keyEnv[0], .defaultOn, .caps.sha]')" '["northflank","NORTHFLANK_TOKEN",false,true]'
 expect "json: phases, across two pages of projects" "$(northflank_json | jq -c 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"epsilon":null,"gamma":"failed"}'
 expect "json: a failed newest build is not what is live (IDEEN-54)" "$(northflank_json | jq -r '.[] | select(.name == "gamma") | "\(.latestId) \(.phase) \(.lastSha) \(.lastMsg)"')" "bld-gamma-3 failed ccccccc0000000 earlier"
+expect "json: repo and branch come from the service's vcsData" "$(northflank_json | jq -r '.[] | select(.name == "alpha") | "\(.repo) \(.ref)"')" "example-org/alpha main"
+expect "json: a service whose details cannot be read has no repo, and is still listed" "$(northflank_json | jq -c '.[] | select(.name == "beta") | .repo')" "null"
+expect "json: the console link has the team in the team's place" "$(northflank_json | jq -r '.[] | select(.name == "alpha") | .dashboardUrl')" "https://app.northflank.com/t/example-team/project/demo/services/alpha"
+expect "url: the console link of one service" "$(northflank_url demo/alpha)" "https://app.northflank.com/t/example-team/project/demo/services/alpha"
+expect "url: without the details only the console, never a made-up team" "$(northflank_url demo/beta)" "https://app.northflank.com/"
 expect "json: id is project/service, build id and sha" "$(northflank_json | jq -r '.[] | select(.name == "alpha") | "\(.id) \(.latestId) \(.lastSha)"')" "demo/alpha bld-alpha-3 aaaaaaa1111111"
 expect "json: lastAt is buildConcludedAt, not the true/false \"concluded\"" "$(northflank_json | jq '.[] | select(.name == "alpha") | .lastAt')" "1772445900"
 # delta has no disabledCI in its list entry: unknown (null), not "off".
@@ -86,7 +97,7 @@ case "$h" in *change*) fail "history: no commit message" "$h" ;; *) ok "history:
 expect "history: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_history 'demo' 3) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 ( northflank_history demo/alpha -2 ) >/dev/null 2>&1; expect "history: a negative number is refused" "$?" 1
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_status demo/alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "2:0"
-expect "url" "$(northflank_url demo/alpha)" "https://app.northflank.com/t/demo/services"
+expect "url" "$(northflank_url demo/alpha)" "https://app.northflank.com/t/example-team/project/demo/services/alpha"
 expect "the token is not in any logged call" "$(grep -c 'nf_secret_token_123' "$CALLS")" "0"
 expect "a 429 on a list ends with the reason" "$(CURLSTUB=429 northflank_json 2>&1 | grep -c 'Could not list')" "1"
 

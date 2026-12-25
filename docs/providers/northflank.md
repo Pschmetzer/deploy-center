@@ -22,6 +22,10 @@ pbpaste | deploys northflank set-key
 
 The first public HTTP port gives the address: a custom domain on it, else its `code.run` name (not when that routing is turned off). `verify`, the certificate, DNS and site checks then cover the service. This reads the ports of each service once more (`GET …/services/{id}/ports`).
 
+## Waiting commits
+
+Repo and branch are read from the service's `vcsData` (one more read per combined service), so the list can show the commits that are not live yet. A project with a known repo also falls under that repo's shared `deploy-center.json` (approvals, freezes), as on Vercel and Render: deploying needs read access to the repo.
+
 ## Turn push-deploys off
 
 Not available. The build rules of a service are changed in the Northflank console; `deploys northflank autodeploy-off` says so and sends nothing.

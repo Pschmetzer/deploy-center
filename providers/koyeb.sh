@@ -171,7 +171,10 @@ koyeb_json() {
       | {name:$s.name, id:$s.id, auto:null,
          deployable:((($s.latest_deployment_id // $s.active_deployment_id // "") | tostring) != ""),
          paused:(($s.status // "") | test("^(PAUSED|PAUSING)$")),
-         repo:null, ref:null, domain:$host,
+         # The repo and branch of what is live ("github.com/o/r" → "o/r"), for the waiting commits.
+         repo:(($def.git.repository // "") | tostring | sub("^https?://";"") | sub("^github[.]com/";"") | sub("/$";"") | sub("[.]git$";"")
+           | if test("^[A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)+$") then . else null end),
+         ref:($def.git.branch // null), domain:$host,
          url:(if $host == null then null else "https://\($host)\(if ($paths | index("/")) then "" else $paths[0] end)" end),
          fetchWarn:(if $al == null then "public domains could not be read" else null end),
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),

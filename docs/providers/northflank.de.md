@@ -22,6 +22,10 @@ pbpaste | deploys northflank set-key
 
 Der erste öffentliche HTTP-Port liefert die Adresse: eine eigene Domain darauf, sonst sein `code.run`-Name (nicht, wenn dieses Routing abgeschaltet ist). Damit greifen `verify`, Zertifikats-, DNS- und Seiten-Checks. Dafür werden die Ports jedes Dienstes einmal zusätzlich gelesen (`GET …/services/{id}/ports`).
 
+## Wartende Commits
+
+Repo und Branch kommen aus `vcsData` des Dienstes (ein Lesezugriff mehr je Combined-Service). So kann die Liste die Commits zeigen, die noch nicht live sind. Für ein Projekt mit bekanntem Repo gilt auch dessen geteilte `deploy-center.json` (Freigaben, Sperrzeiten), wie bei Vercel und Render: zum Deployen braucht es Lesezugriff auf das Repo.
+
 ## Push-Deploys abschalten
 
 Nicht möglich. Die Build-Regeln eines Services änderst du in der Northflank-Konsole; `deploys northflank autodeploy-off` sagt das und schickt nichts.

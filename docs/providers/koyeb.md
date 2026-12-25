@@ -22,6 +22,10 @@ pbpaste | deploys koyeb set-key
 
 A web service with a route gets the address of its app: the first active custom domain, else the `koyeb.app` one, plus the route's path. `verify`, the certificate, DNS and site checks then cover it. A worker has no address.
 
+## Waiting commits
+
+Repo and branch are read from the Git source of the live deployment, so the list can show the commits that are not live yet. A Docker service has none. A project with a known repo also falls under that repo's shared `deploy-center.json` (approvals, freezes), as on Vercel and Render: deploying needs read access to the repo.
+
 ## Turn push-deploys off
 
 Not available. The Git integration is changed in the Koyeb console; `deploys koyeb autodeploy-off` says so and sends nothing.
