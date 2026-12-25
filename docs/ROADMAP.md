@@ -1585,7 +1585,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
 - lib/diskdedupe.sh — Gleiches beim Deduplizieren
 - [x] lib/diskcompress.sh — Kein Fortschritt und bis 6 h alter Plan ohne erneute Aktivitätsprüfung (schon behoben: disk_compress_main meldet alle 200 Dateien den Stand und lässt vor dem Komprimieren nur Dateien in noch ruhenden Projekten zu, die gerade niemand offen hat) Status: PR [dc-task:3894347891]
-- lib/diskdedupe.sh — Ein shasum-Prozess je Datei
+- [x] lib/diskdedupe.sh — Ein shasum-Prozess je Datei (schon behoben: disk_dedupe_hash gibt viele Dateien über xargs an ein shasum) Status: PR [dc-task:2283584113]
 - lib/diskapps.sh — wt-deps prüft Arbeitsordner nur beim Auflisten
 - lib/diskmap.sh — `head -100` nimmt die ersten 100 Treffer, nicht die größten
 - lib/diskmap.sh — du-Timeout liefert Teildaten ohne Kennzeichen
