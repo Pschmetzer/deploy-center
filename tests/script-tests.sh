@@ -2245,6 +2245,17 @@ mkdir -p "$tmp/nolc"; for b in sed dirname basename; do ln -sf "$(command -v "$b
 # shellcheck disable=SC2123  # a PATH without launchctl is the point
 expect "CLI-030: no launchd: a cron line, no job file" "$( (PATH="$tmp/nolc"; DEPLOYS_LAUNCH_DIR="$tmp/j30"; job_on app.deploycenter.autofix 600 DeployCenter-autofix autofix) | grep -c "^\*/10 \* \* \* \* mkdir -p .* && PATH=.* /bin/bash '.*deploys' 'autofix' >>"; [ -e "$tmp/j30" ] && echo file || echo none)" $'1\nnone'
 # ===== CLI features track =====
+# hooks.d: deploys' own keys are not passed on, minimal keeps the basics.
+hp="$(mktemp -d)"; mkdir -p "$hp/hooks.d"
+printf '#!/bin/sh\necho "own=${DEPLOYS_ROUTINE_TOKEN:-none} host=${VERCEL_TOKEN:-none} mine=${MY_HOOK_VAR:-none}"\n' > "$hp/hooks.d/pre-deploy-env"; chmod 700 "$hp/hooks.d" "$hp/hooks.d/pre-deploy-env"
+hrun() { DEPLOYS_CONFIG="$hp" DEPLOYS_ROUTINE_TOKEN=r1 VERCEL_TOKEN=v1 MY_HOOK_VAR=m1 DEPLOYS_LIB=1 bash -c '. ./deploys; hook_run pre-deploy vercel web abc' 2>&1; }
+expect "hooks.d: deploys' own keys are not passed on" "$(hrun)" "own=none host=v1 mine=m1"
+expect "hooks.d: DEPLOYS_HOOK_ENV=minimal drops the rest" "$(DEPLOYS_HOOK_ENV=minimal hrun)" "own=none host=none mine=none"
+expect "hooks.d: DEPLOYS_HOOK_KEEP keeps a name" "$(DEPLOYS_HOOK_ENV=minimal DEPLOYS_HOOK_KEEP=MY_HOOK_VAR hrun)" "own=none host=none mine=m1"
+printf '#!/bin/sh\nexit 1\n' > "$hp/hooks.d/pre-deploy-env"
+expect "hooks.d: exported names like its own locals cannot skip a failing hook" "$(h=true n=x hto=x mode=x keep=x v=x DEPLOYS_HOOK_ENV=minimal hrun >/dev/null; echo $?)" "1"
+rm -rf "$hp"
+
 # INT-082: deploys hooks install chains an existing pre-push, uninstall puts it back.
 hk="$tmp/hk"; mkdir -p "$hk"; git -C "$hk" init -q
 printf '#!/bin/bash\ncat > "%s/got"; exit "${LOCAL_RC:-0}"\n' "$hk" > "$hk/.git/hooks/pre-push"; chmod +x "$hk/.git/hooks/pre-push"
@@ -2366,7 +2377,7 @@ hcall() { ( PATH="$hb:$PATH"; export HTTP_LOG="$tmp/http/log" HTTP_MODE="$1"; : 
 expect "PRV-130: a 2xx gives the body" "$(hcall ok GET)" '{"ok":true}|rc=0'
 expect "PRV-130: the key goes on stdin, not in the arguments" "$(hcall ok GET >/dev/null; grep -c '|header = "Authorization: Bearer sekret"' "$tmp/http/log"; cut -d'|' -f1 "$tmp/http/log" | grep -c sekret)" $'1\n0'
 expect "PRV-130: a 503 read is asked three times, a POST once" "$(hcall down GET >/dev/null; wc -l < "$tmp/http/log" | tr -d ' '; hcall down POST >/dev/null; wc -l < "$tmp/http/log" | tr -d ' ')" $'3\n1'
-expect "PRV-130: a 401 says what to do" "$(hcall auth GET)" 'Error: X GET /v1/things -> HTTP 401 (the key is wrong or expired: deploys x set-key): no'$'\n''|rc=1'
+expect "PRV-130: a 401 says what to do" "$(hcall auth GET)" 'Error: X GET /v1/things -> HTTP 401 (the key is wrong or expired: deploys x set-key) [E-AUTH-401]: no'$'\n''|rc=1'
 # FEA-078: doctor says GitHub's budget (null when not logged in).
 expect "FEA-078: doctor has githubRateLimit" "$(run "$O" "$E" doctor; jq -c 'has("githubRateLimit")' "$O")" $'0\ntrue'
 # FEA-007: a build nobody started from here has its minutes, and dollars where a rate is set.

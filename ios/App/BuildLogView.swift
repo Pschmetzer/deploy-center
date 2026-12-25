@@ -302,7 +302,7 @@ struct BuildLogView: View {
         let first = i == v.errorAt
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             if lineNumbers {
-                Text(verbatim: String(i + 1)).foregroundStyle(.tertiary).frame(minWidth: 36, alignment: .trailing)
+                Text(verbatim: String(i + 1)).foregroundStyle(.secondary).frame(minWidth: 36, alignment: .trailing)
             }
             Text(styled(l))
                 .foregroundStyle(first ? Color.errorText : Color.primary)

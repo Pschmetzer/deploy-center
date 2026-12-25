@@ -33,7 +33,7 @@ export FIXTURES="$PWD/tests/fixtures" CALLS="$tmp/calls.log" RSTATE="$tmp/rstate
 STUBPATH="$tmp/bin:/usr/bin:/bin"
 
 lib() {  # lib <shell code>: the code with deploys sourced, under /bin/bash (bash 3.2 on macOS)
-  rm -f "$RSTATE"; : > "$CALLS"
+  rm -f "$RSTATE"; : > "$CALLS"; rm -rf "$tmp/config/backoff"   # a rate limit of the case before is not this one's
   ( PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 DEPLOYS_LIB=1 \
       /bin/bash -c '. ./deploys; set +e; '"$1" 2>"$tmp/err" </dev/null )
 }
