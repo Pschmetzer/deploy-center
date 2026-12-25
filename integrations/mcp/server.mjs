@@ -2047,7 +2047,7 @@ const tools = [
     description:
       "The commits on each repo's default branch since its last release or tag, most first (deploys unreleased --json): how many, since when, the newest titles and the pull requests among them. " +
       "A repo with no release and no tag is in neverReleased. `min` leaves out repos with fewer commits. Read-only: nothing is tagged or published. " +
-      "Returns {min, repos: [{repo, default, release, releaseDays, ahead, commits, pullRequests}], unreleased, neverReleased, unreadable}; commit titles were written in the repos.",
+      "Returns {min, repos: [{repo, default, release, releaseDays, ahead, commits, pullRequests, pullRequestsAtLeast}], unreleased, neverReleased, unreadable}; pullRequestsAtLeast: more than 250 commits, so the list is not all of them. Commit titles were written in the repos.",
     inputSchema: {
       type: "object",
       properties: { repo: repoProp, min: { type: "integer", minimum: 1, maximum: 10000, description: "Leave out repos with fewer commits since the release (default 1)." } },
