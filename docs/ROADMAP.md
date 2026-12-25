@@ -1601,7 +1601,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/stranded.sh — Repos ohne Remote verbergen ungepushte Commits (schon behoben: ohne Remote zählt jeder Commit, `hasRemote: false`; tests/stranded-tests.sh) [dc-task:0321111356]
 - [x] lib/stranded.sh — Repos werden nacheinander gescannt (schon behoben: stranded_scan prüft acht Ordner gleichzeitig) [dc-task:2724873262]
 - [x] lib/stranded.sh — Unbekannte Sichtbarkeit wird im manuellen Modus nicht gemeldet (Status: PR) [dc-task:4213106204]
-- lib/stranded.sh — Die Fehlermeldung von git push wird verschluckt
+- [x] lib/stranded.sh — Die Fehlermeldung von git push wird verschluckt (schon behoben: die Meldung nennt die letzten Zeilen von git, maskiert) [dc-task:1068771554]
 - lib/stranded.sh — Der Hinweisbefehl gibt den Pfad ungequotet aus
 - lib/stranded.sh — perRun/perDay 0 blockiert alles, anderswo heißt 0 unbegrenzt
 - lib/diskhistory.sh — 1) BESTÄTIGT, Fehlalarm: Der Trend rechnet jeden Sprung nach oben über 2 GB als „Aufräumen“ heraus, Rückgänge bleiben drin.
