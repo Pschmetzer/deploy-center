@@ -3819,8 +3819,8 @@ case "${1:-} ${2:-}" in
     pf=""; pn=""
     # Each one asks its host: all at once, so the wait is the slowest one and not their sum.
     ddir="$(mktemp -d)"; dpids=()
-    for p in $(enabled_providers); do ( "${p}_doctor" 2>/dev/null | tr -d '\n' > "$ddir/$p" ) & dpids+=("$!"); done
-    wait ${dpids[@]+"${dpids[@]}"}
+    for p in $(enabled_providers); do ( o="$("${p}_doctor" 2>/dev/null | tr -d '\n')" || o=""; printf '%s' "$o" > "$ddir/$p" ) & dpids+=("$!"); done
+    wait ${dpids[@]+"${dpids[@]}"} || true
     for p in $(enabled_providers); do
       o="$(cat "$ddir/$p" 2>/dev/null)"
       case "$o" in '{'*'}') ;; *) continue ;; esac
