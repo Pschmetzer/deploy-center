@@ -655,7 +655,7 @@ team_ask() {
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
   [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || { team_codeowner_ok "$p" "$repo"; a="$(team_codeowner_only "$repo" "$sha" "$a")"; }
-  a="$(team_groups "$eff" "$p" "$a")" || exit 1
+  a="$(team_groups "$eff" "$p" "$a" "$repo")" || exit 1
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
   local blk=false
   [ "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value // false' <<< "$eff")" = true ] && blk=true
@@ -786,7 +786,7 @@ team_gate() {
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
   [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || { team_codeowner_ok "$p" "$repo"; a="$(team_codeowner_only "$repo" "$sha" "$a")"; }
-  a="$(team_groups "$eff" "$p" "$a")" || exit 1
+  a="$(team_groups "$eff" "$p" "$a" "$repo")" || exit 1
   n="$(jq '.have | length' <<< "$a")"
   local gok grp=""; gok="$(jq -r '((.groupsHave // []) | length) >= (.groupsNeed // 0)' <<< "$a")"
   [ "$((10#$fg))" -eq 0 ] || grp=", from $(jq -r '.groupsHave | length' <<< "$a") of $((10#$fg)) groups"

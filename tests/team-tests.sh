@@ -587,6 +587,11 @@ expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/
   : > "$CALLS"; out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web --yes 2>&1)"; rc=$?
   expect "group teams: an unreadable team shuts the deploy" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
   has "group teams: it names the team" "$out" 'The members of @acme/ops ("approverGroups") could not be read'
+  # A GitHub team says nothing about GitLab usernames: for a GitLab repo it counts nobody.
+  members ops dev-two
+  got="$(export DEPLOYS_LIB=1; . ./deploys >/dev/null 2>&1; set +e
+    team_groups '{"projects":{"web":{"approvalsFromGroups":{"value":1},"approverGroups":{"value":{"ops":["@acme/ops"]}}}}}' web '{"have":[{"user":"dev-two"}]}' gitlab.com/acme/shop | jq -c .groupsHave)"
+  expect "group teams: not counted for a GitLab repo" "$got" '[]'
   cp "$tmp/shop.keep" "$f"
   echo '{"observers":["@acme/interns"]}' > "$DEPLOYS_CONFIG/overrides.json"
   ro() { rm -rf "$DEPLOYS_CONFIG/team-cache"; "${D[@]}" config --json | jq -r '.readonly | "\(.value) \(.from)"'; }

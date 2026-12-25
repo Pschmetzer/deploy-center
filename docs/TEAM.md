@@ -430,7 +430,8 @@ approverGroups count; found 1 (dev). Still open: ops." An approval from someone 
 `approvals`, not towards a group. A person belongs to one group only: a login in two groups (which would cover both
 alone) is an error in the file. Logins match in any case. A group may also name a GitHub team (`@org/team`): its
 members are read from GitHub and kept for one hour. Someone whom teams put in two groups covers only one of them. When a
-team cannot be read, the deploy stays shut (`--force` then counts the team as empty).
+team cannot be read, the deploy stays shut (`--force` then counts the team as empty). For a GitLab repo a GitHub team
+counts nobody: name the GitLab usernames.
 `overrides.json` on your Mac can raise `approvalsFromGroups`, never lower it, and cannot bring its own groups. A file
 that asks for more groups than it names can never be met: the deploy stays shut until the file is fixed, and
 `--force` does not get past a broken file. Otherwise `--force "reason"` goes past a missing group; the team journal names the groups that approved. `deploys team ask --json` has

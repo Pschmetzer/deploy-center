@@ -438,7 +438,7 @@ of approverGroups count; found 1 (dev). Still open: ops.“ Eine Freigabe von je
 abdecken würde) ist ein Fehler in der Datei. Logins passen unabhängig von Groß- und Kleinschreibung. Eine Gruppe darf
 auch ein GitHub-Team nennen (`@org/team`): Seine Mitglieder werden von GitHub gelesen und eine Stunde behalten. Wen
 Teams in zwei Gruppen bringen, der deckt nur eine davon ab. Ist ein Team nicht lesbar, bleibt das Deploy zu (`--force`
-zählt das Team dann als leer). `overrides.json` auf deinem Mac kann `approvalsFromGroups` erhöhen, nie senken,
+zählt das Team dann als leer). Bei einem GitLab-Repo zählt ein GitHub-Team niemanden: Nenne die GitLab-Benutzernamen. `overrides.json` auf deinem Mac kann `approvalsFromGroups` erhöhen, nie senken,
 und keine eigenen Gruppen mitbringen. Eine Datei, die mehr Gruppen verlangt, als sie nennt, ist nie erfüllbar: das
 Deploy bleibt zu, bis die Datei behoben ist, und `--force` kommt an einer kaputten Datei nicht vorbei. Sonst geht
 `--force "Grund"` über eine fehlende Gruppe hinweg; das Team-Journal nennt die Gruppen,

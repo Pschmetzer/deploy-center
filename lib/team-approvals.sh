@@ -154,6 +154,7 @@ team_expire() {
 # count must come from N different groups of "approverGroups" ({"dev": [logins], "ops": [logins]}, read from the team's
 # file only). Adds groupsNeed, groupsHave and groupsMissing (group names) to <approvals>; without it nothing changes.
 # A file that asks for more groups than it names can never be met: refused (exit 1), the deploy stays shut.
+# <repo> (4th): for a GitLab repo a GitHub team names nobody, as a GitLab username is not a GitHub login.
 team_groups() {
   local g n from
   g="$(jq -r --arg p "$2" '.projects[$p].approvalsFromGroups.value // 0' <<< "$1")"
@@ -168,7 +169,8 @@ team_groups() {
   gs="$(jq -c --arg p "$2" '.projects[$p].approverGroups.value' <<< "$1")"
   while IFS= read -r t; do
     [ -n "$t" ] || continue
-    if ! m="$(team_members "$t")"; then
+    if team_is_gitlab "${4:-}"; then m='[]'
+    elif ! m="$(team_members "$t")"; then
       # As with approvals GitHub does not give: nothing goes live, and with --force the team counts as empty.
       [ -n "${DEPLOYS_FORCE_REASON:-}" ] || die "The members of $t (\"approverGroups\") could not be read from GitHub (gh auth refresh -s read:org). Until then $2 is not deployed."
       m='[]'
