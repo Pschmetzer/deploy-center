@@ -893,6 +893,12 @@ final class PhoneStore: ObservableObject, DeployStage {
         if askAgain { Task { try? await Task.sleep(for: .milliseconds(500)); confirmDeployKey = p.key } }
         return true
     }
+    func liveMovedOn(_ p: PhoneProject) -> Bool {
+        guard let asked = p.liveId, let now = projects.first(where: { $0.key == p.key })?.liveId, now != asked else { return false }
+        say(L("Something else is live on \(p.shownName) now. Nothing was rolled back; check and ask again.",
+              "Bei \(p.shownName) ist jetzt etwas anderes live. Es wurde nichts zurückgerollt; prüfe und frage noch einmal."), error: true, project: p.key)
+        return true
+    }
     func deployClient(_ p: PhoneProject) async throws -> any DeployClient {
         switch p.provider {
         case .vercel: return try await vercel()
