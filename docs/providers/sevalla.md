@@ -48,7 +48,7 @@ A rollback is Sevalla's own: the newest successful deployment of a different com
 
 ## Other commands
 
-`deploys sevalla list`, `latest`, `history`, `url`, `doctor`.
+`deploys sevalla list`, `latest`, `url`, `doctor`, and `deploys history <application>`.
 
 ## Limits and rate limits
 

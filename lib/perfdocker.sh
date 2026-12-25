@@ -89,7 +89,7 @@ perfdocker_act() {
 
 perfdocker_print() {  # stdin: stack list
   jq -r '"STACK\tKIND\tRUNNING\tRAM\tCPU\tACTIVE\tPORTS",
-    (.[] | [.stack, .kind, "\(.running)/\(.total)", "\(.memMB) MB", "\(.cpu) %", (if .always then "always on" elif .running == 0 then "stopped" elif .active then "yes" else "idle" end), .ports] | @tsv)' | column -t -s "$(printf '\t')"
+    (.[] | [.stack, .kind, "\(.running)/\(.total)", "\(.memMB) MB", "\(.cpu) %", (if .always then "always on" elif .running == 0 then "stopped" elif .active then "yes" else "idle" end), .ports] | @tsv)' | if declare -F table >/dev/null; then table; else cat; fi   # table: also without `column` (Linux)
 }
 
 perfdocker_find() {  # perfdocker_find <name>: the stack JSON or an error

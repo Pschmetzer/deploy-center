@@ -46,7 +46,7 @@ Logs are read from the build's log bucket. A build that logs only to Cloud Loggi
 
 ## Other commands
 
-`deploys cloudbuild list`, `latest`, `history` (with the build time, which is what Cloud Build bills), `url`, `doctor`.
+`deploys cloudbuild list`, `latest`, `url`, `doctor`, and `deploys history <trigger>` (with the build time, which is what Cloud Build bills).
 
 ## Limits and rate limits
 

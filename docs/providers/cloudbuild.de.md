@@ -46,7 +46,7 @@ Die Logs kommen aus dem Log-Bucket des Builds. Ein Build, der nur nach Cloud Log
 
 ## Weitere Befehle
 
-`deploys cloudbuild list`, `latest`, `history` (mit der Build-Zeit, die Cloud Build abrechnet), `url`, `doctor`.
+`deploys cloudbuild list`, `latest`, `url`, `doctor` und `deploys history <trigger>` (mit der Build-Zeit, die Cloud Build abrechnet).
 
 ## Grenzen und Rate Limits
 

@@ -48,7 +48,7 @@ Zurückgerollt wird wie bei Sevalla selbst: auf das neueste erfolgreiche Deploym
 
 ## Weitere Befehle
 
-`deploys sevalla list`, `latest`, `history`, `url`, `doctor`.
+`deploys sevalla list`, `latest`, `url`, `doctor` und `deploys history <anwendung>`.
 
 ## Grenzen und Rate Limits
 

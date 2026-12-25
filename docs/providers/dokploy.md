@@ -51,7 +51,7 @@ deploys dokploy logs <application> [lines] [<deployment id>]
 
 ## Other commands
 
-`deploys dokploy list`, `latest`, `history`, `url`, `doctor`.
+`deploys dokploy list`, `latest`, `url`, `doctor`, and `deploys history <application>`.
 
 ## Limits and rate limits
 
