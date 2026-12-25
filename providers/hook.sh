@@ -234,16 +234,75 @@ hook_url_forget() {
   else rm -f "$(hook_url_file "$1")"; fi
 }
 
+# The host of a URL, lower case, without user and port. Empty when it cannot be told for sure.
+hook_host() {
+  local a="${1#*://}"; [ "$a" != "$1" ] || return 0
+  a="${a%%[/?#]*}"; case "$a" in *\\*) return 0 ;; esac
+  a="${a##*@}"; case "$a" in \[*) a="${a%%]*}]" ;; *) a="${a%%:*}" ;; esac
+  hook_lc "$a"
+}
+# Where the platform's own keys may go: the hosts of that platform. Prints nothing and fails for a
+# variable that is nobody's platform key. "-" means: to no hook.
+hook_key_hosts() {
+  local u
+  case "$1" in
+    RENDER_API_KEY) echo api.render.com ;;
+    VERCEL_TOKEN) echo api.vercel.com ;;
+    NETLIFY_AUTH_TOKEN) echo api.netlify.com ;;
+    CLOUDFLARE_API_TOKEN) echo api.cloudflare.com ;;
+    DENO_DEPLOY_TOKEN) echo api.deno.com ;;
+    DIGITALOCEAN_TOKEN) echo api.digitalocean.com ;;
+    FIREBASE_ACCESS_TOKEN|GOOGLE_OAUTH_ACCESS_TOKEN) echo '*.googleapis.com' ;;
+    FLY_API_TOKEN) echo "api.machines.dev api.fly.io" ;;
+    GITHUB_PAGES_TOKEN|GH_TOKEN|GITHUB_TOKEN) echo api.github.com ;;
+    GITLAB_TOKEN) u="${GITLAB_HOST:-gitlab.com}"; hook_host "https://${u#*://}"; echo ;;
+    HEROKU_API_KEY) echo api.heroku.com ;;
+    KOYEB_TOKEN) echo app.koyeb.com ;;
+    NORTHFLANK_TOKEN) echo api.northflank.com ;;
+    RAILWAY_API_TOKEN) echo "backboard.railway.app backboard.railway.com" ;;
+    COOLIFY_TOKEN)
+      u="${COOLIFY_URL:-}"; [ -n "$u" ] || u="$(jq -r '.url // empty' "$CONFIG_DIR/coolify.json" 2>/dev/null)" || u=""
+      case "$u" in "") echo - ;; *://*) hook_host "$u"; echo ;; *) hook_host "https://$u"; echo ;; esac ;;
+    ARGOCD_AUTH_TOKEN)
+      u="${ARGOCD_SERVER:-}"; [ -n "$u" ] || u="$(jq -r '.url // empty' "$CONFIG_DIR/argocd.json" 2>/dev/null)" || u=""
+      case "$u" in "") echo - ;; *://*) hook_host "$u"; echo ;; *) hook_host "https://$u"; echo ;; esac ;;
+    ANTHROPIC_API_KEY|OPENAI_API_KEY|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN) echo - ;;
+    *_API_KEY_CMD|*_TOKEN_CMD) echo - ;;
+    *) return 1 ;;
+  esac
+}
+# May $<name> go to <url>? A platform key only to its platform, over https, or where
+# DEPLOYS_HOOK_ENV_ALLOW="NAME@host ..." says so: that is your environment, which hooks.json cannot write.
+hook_env_allowed() {  # hook_env_allowed <name> <url>
+  local hosts h host pair
+  hosts="$(hook_key_hosts "$1")" || return 0
+  host="$(hook_host "$2")"
+  case "$2" in https://*) ;; *) return 1 ;; esac
+  [ -n "$host" ] || return 1
+  for pair in ${DEPLOYS_HOOK_ENV_ALLOW:-}; do [ "$pair" != "$1@$host" ] || return 0; done
+  set -f
+  for h in $hosts; do
+    case "$h" in
+      \*.*) case "$host" in *"${h#\*}") set +f; return 0 ;; esac ;;
+      *) [ "$host" != "$h" ] || { set +f; return 0; } ;;
+    esac
+  done
+  set +f
+  return 1
+}
 # $TOKEN and ${TOKEN} in a header value, from the environment. Nothing else is expanded
-# (no eval, no command substitution). An unset variable stops the trigger.
-hook_expand() {
-  local s="$1" out="" v re='^([^$]*)\$(\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))(.*)$'
+# (no eval, no command substitution). An unset variable stops the trigger (status 1); a key that
+# may not go to <url> stops it too (status 2). The reason is on stderr.
+hook_expand() {  # hook_expand <value> [<url the header goes to>]
+  local s="$1" url="${2:-}" out="" v re='^([^$]*)\$(\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))(.*)$'
   while [[ "$s" =~ $re ]]; do
     v="${BASH_REMATCH[3]:-${BASH_REMATCH[4]}}"
+    local pre="${BASH_REMATCH[1]}" rest="${BASH_REMATCH[5]}"
     # The CLI's own tokens (DEPLOYS_TASKS_TOKEN, DEPLOYS_ANTHROPIC_API_KEY ...) never go to a hook host.
     case "$v" in DEPLOYS_*) echo "\$$v (a Deploy Center setting, never sent to a hook)" >&2; return 1;; esac
+    hook_env_allowed "$v" "$url" || { echo "\$$v is a platform key and is not sent to $(hook_host "$url"). If that host is meant to get it: export DEPLOYS_HOOK_ENV_ALLOW=\"$v@$(hook_host "$url")\"" >&2; return 2; }
     [ -n "${!v+x}" ] || { echo "\$$v" >&2; return 1; }
-    out+="${BASH_REMATCH[1]}${!v}"; s="${BASH_REMATCH[5]}"
+    out+="$pre${!v}"; s="$rest"
   done
   printf '%s' "$out$s"
 }
@@ -420,7 +479,10 @@ hook_deploy_json() {
   headers="$(echo "$e" | jq -r '(.headers // {}) | to_entries[] | "\(.key)\t\(.value)"')"
   while IFS=$'\t' read -r h hv; do
     [ -n "$h" ] || continue
-    if ! hv="$(hook_expand "$hv" 2>&1)"; then miss="$hv"; rm -f "$cfg" "$out" "$errf"; die "Hook $n needs $miss in the environment for its $h header"; fi
+    local erc=0; hv="$(hook_expand "$hv" "$u" 2>&1)" || erc=$?
+    if [ "$erc" != 0 ]; then miss="$hv"; rm -f "$cfg" "$out" "$errf"
+      [ "$erc" != 2 ] || die "Hook $n did not start: its $h header: $miss"
+      die "Hook $n needs $miss in the environment for its $h header"; fi
     printf 'header = %s\n' "$(hook_cq "$h: $hv")" >> "$cfg"
   done <<< "$headers"
   if [ -n "$repo" ]; then head="$(hook_head "$repo" "$ref")"
@@ -473,25 +535,50 @@ hook_deploy_json() {
 hook_status_grace() {
   case "${HOOK_STATUS_GRACE:-}" in ''|*[!0-9]*) echo 30 ;; *) echo "$HOOK_STATUS_GRACE" ;; esac
 }
-hook_remote_phase() {  # hook_remote_phase <statusUrl>
+# scheme://host:port of a URL, lower case.
+hook_origin() { local a="${1#*://}"; [ "$a" != "$1" ] || return 0; hook_lc "${1%%://*}://${a%%[/?#]*}"; }
+# The hook's own headers go to a status address on the same origin as the hook itself (the host that
+# already gets them), and nowhere else. A header that cannot be filled in is left out.
+hook_status_headers() {  # hook_status_headers <name> <statusUrl>: prints config lines for -K
+  local e hurl h hv
+  e="$(hook_entry "$1")"
+  [ "$(printf '%s' "$e" | jq -r '(.headers // {}) | length' 2>/dev/null || echo 0)" != 0 ] || return 0
+  hurl="$(hook_url_get "$1")" || return 0
+  [ -n "$hurl" ] && [ "$(hook_origin "$hurl")" = "$(hook_origin "$2")" ] || return 0
+  while IFS=$'\t' read -r h hv; do
+    [ -n "$h" ] || continue
+    hv="$(hook_expand "$hv" "$2" 2>/dev/null)" || continue
+    printf 'header = %s\n' "$(hook_cq "$h: $hv")"
+  done <<<"$(printf '%s' "$e" | jq -r '(.headers // {}) | to_entries[] | "\(.key)\t\(.value)"')"
+}
+# The build a status address reports: a top-level field, or that of the first (newest) entry of a
+# list: [..], deployments (DigitalOcean), workflow_runs (GitHub, whose "completed" has a conclusion).
+HOOK_STATUS_JQ='(if type == "array" then .[0]
+    elif type == "object" and (.workflow_runs | type) == "array" then .workflow_runs[0]
+    elif type == "object" and (.deployments | type) == "array" then .deployments[0]
+    else . end) // {}
+  | (.phase // .status // .state // .deployment.status // "") as $s
+  | (if $s == "completed" and (.conclusion // null) != null then .conclusion else $s end) | tostring | ascii_downcase'
+hook_remote_phase() {  # hook_remote_phase <statusUrl> [<hook name, for its headers>]
   local u="$1" pin body v
   pin="$(hook_pin "$u" 2>/dev/null)" || return 0
   body="$({ printf 'url = %s\n' "$(hook_cq "$u")"; [ -z "$pin" ] || printf '%s\n' "$pin"
+    [ -z "${2:-}" ] || hook_status_headers "$2" "$u"
     printf 'silent\nfail\nmax-time = %s\nproto = "=https,http"\nheader = "Accept: application/json"\n' "${HOOK_STATUS_MAXTIME:-20}"; } | curl -K - 2>/dev/null)" || return 0
-  v="$(printf '%s' "$body" | jq -r '(.phase // .status // .state // .deployment.status // "") | tostring | ascii_downcase' 2>/dev/null)" || return 0
+  v="$(printf '%s' "$body" | jq -r "$HOOK_STATUS_JQ" 2>/dev/null)" || return 0
   case "$v" in
-    ready|success|succeeded|live|deployed|completed|passed) echo ready ;;
-    building|in_progress|running|deploying|started|initializing) echo building ;;
-    queued|pending) echo queued ;;
-    failed|failure|error|errored) echo failed ;;
-    canceled|cancelled) echo canceled ;;
+    ready|success|succeeded|live|active|deployed|completed|passed) echo ready ;;
+    building|in_progress|running|deploying|started|initializing|pending_deploy) echo building ;;
+    queued|pending|pending_build) echo queued ;;
+    failed|failure|error|errored|timed_out|startup_failure) echo failed ;;
+    canceled|cancelled|skipped) echo canceled ;;
   esac
 }
 hook_status() {
   local n="${1:-}" su ph; hook_known "$n" || die "No hook named \"$n\""
   su="$(hook_entry "$n" | jq -r '.statusUrl // empty')"
   [ "$(hook_entry "$n" | jq -r '.allowPrivate // false')" != true ] || local HOOK_ALLOW_PRIVATE=1
-  if [ -n "$su" ] && ph="$(hook_remote_phase "$su")" && [ -n "$ph" ]; then
+  if [ -n "$su" ] && ph="$(hook_remote_phase "$su" "$n")" && [ -n "$ph" ]; then
     # Right after a trigger the address may still report the build before it.
     case "$ph" in ready|failed|canceled) [ "$(hook_state | jq -r --arg n "$n" --argjson now "$(date +%s)" --argjson g "$(hook_status_grace)" '(.[$n] // null) | . != null and .ok == true and ($now - .at) < $g')" != true ] || ph=queued ;; esac
     hook_state | jq -r --arg n "$n" --arg p "$ph" '(.[$n] // null) as $s | ["\($n)@\($s.at // 0)", $p, "reported by the status address"] | @tsv'

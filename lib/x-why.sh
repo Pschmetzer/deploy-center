@@ -26,7 +26,13 @@ why_checks() {
   else why_row observer false "this Mac may deploy"; fi
   if declare -F ignored_list >/dev/null; then
     if jq -e --arg p "$p" --arg b "$bare" 'index($p) != null or index($b) != null or (($p | contains(":") | not) and any(.[]; tostring | sub("^[a-z0-9-]+:"; "") == $b))' <<<"$(ignored_list)" >/dev/null 2>&1; then
-      why_row ignore true "left out of changed and deploy-changed for good (deploys ignore)" "deploys ignore $bare --undo"
+      # Its end and reason, when `ignore` was given them.
+      w="for good (deploys ignore)"
+      if declare -F ignore_notes >/dev/null; then
+        t="$(ignore_notes | jq -r --arg p "$p" --arg b "$bare" '.[$p] // .[$b] // empty | "\(if .until then "until \(.until | strflocaltime("%Y-%m-%d %H:%M"))" else "for good" end) (deploys ignore)\(if .reason then ": \(.reason)" else "" end)"')"
+        [ -z "$t" ] || w="$t"
+      fi
+      why_row ignore true "left out of changed and deploy-changed $w" "deploys ignore $bare --undo"
     else why_row ignore false "not ignored"; fi
   fi
   if declare -F snooze_live >/dev/null; then

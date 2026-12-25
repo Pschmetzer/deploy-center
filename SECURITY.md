@@ -52,7 +52,7 @@ logins. It has no server of its own. What it protects:
 
 1. **Your keys**: the Render API key, the Claude routine token, the Anthropic API key, the tokens
    of the opt-in hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku,
-   Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy; an AWS profile name for
+   Firebase Hosting, GitHub Pages, Koyeb, Northflank, Argo CD, Cloudflare Workers, Deno Deploy; an AWS profile name for
    Amplify), deploy hook URLs, the Vercel, GitHub and GitLab CLI logins, and the keys handed to
    the iPhone app.
 2. **Your build minutes and live sites**: nothing may start a build, a rollback or a cancel unless
@@ -202,7 +202,8 @@ The iPhone app has no login of its own. It gets keys from the Mac in one of two 
 - **QR code** (*Show a QR code for the iPhone …*): the same keys, as base64 JSON behind
   `deploycenter-link:1:`. They are not encrypted: anyone who sees or photographs the code has the
   keys. The window closes after 60 seconds, and the iPhone app refuses a code made more than 90
-  seconds ago, but the keys in it do not expire.
+  seconds ago, but the keys in it do not expire. You can lock the code with a password (at least 8
+  characters; AES-GCM, key from PBKDF2): the iPhone asks for it, and no screen shows it.
 
 Use a Vercel token made only for the phone, and a Render key you can revoke. If a code may have
 been seen, or a device is lost, revoke the keys at Vercel, Render and GitHub; removing the link
