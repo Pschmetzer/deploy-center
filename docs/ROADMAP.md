@@ -2429,7 +2429,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon da: `PhoneStore.hideNames` in allen Siri-Antworten) Siri-Antworten mit maskierten Namen bei „Namen verbergen“.
 - [x] ✅ (`Spoken.feedNotes`, Tests in `ios/Tests/main.swift`; Siri sagt es, sobald `WaitingIntent` es anhängt (Mac)) Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein …
 - [x] Neue App-Shortcut-Phrasen in `AppShortcuts.xcstrings` + `check-shortcuts.py`. (fünf Phrasen für die vorhandenen Kurzbefehle; mehr als zehn App Shortcuts erlaubt iOS nicht) [dc-task:0727045560]
-- Visual Intelligence: Screenshot eines Build-Logs
+- [rejected: Visual Intelligence gibt Apps nur passende Einträge zu einem Bild zurück (iOS 26), dafür müsste Deploy Center Log-Text per OCR raten; das Build-Log liest die App schon direkt beim Hoster] Visual Intelligence: Screenshot eines Build-Logs [dc-task:3513457944]
 - [x] Spotlight: Projekte mit Status im Untertitel. Ort: `Spotlight.index`.
 - [x] (nichts zu bauen: jede Mitteilung betrifft ohnehin nur die Produktion) Fokus-Filter „nur Produktion“. Ort: `FocusFilter.swift`.
 - Smart-Stack-Widget auf der Watch über das iPhone-Widget (watchOS 11 relevante Widgets).
