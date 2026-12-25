@@ -1,7 +1,7 @@
 // What a row may start when the host has nothing newer (Firebase), and a Vercel Rolling Release (Model.swift).
 import Foundation
 
-func suite_release_rollout() {
+@MainActor func suite_release_rollout() {
     let json = #"{"name":"docs","nothingNewer":true,"rollout":{"percent":10,"stage":1,"stages":3,"paused":false}}"#
     guard let p = try? JSONDecoder().decode(VercelProject.self, from: Data(json.utf8)) else { return expect("release: the row decodes", false, true) }
     let i = p.item(id: "docs", platform: .vercel, detail: "", note: nil, link: nil, latestState: nil)
