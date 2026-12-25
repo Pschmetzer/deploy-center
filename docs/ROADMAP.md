@@ -3079,7 +3079,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: kein Code; ob der Maintainer eine bezahlte Leistung anbietet, ist eine Geschäftsentscheidung] Bezahlter Einrichtungs- und Prüfservice als Dienstleistung statt Produkt. [dc-task:3718963373]
 - [rejected: eine Aktion, die der Maintainer ausruft und betreut, kein Code; wie ein Provider entsteht, steht in docs/PROVIDERS.md] Plugin-/Provider-Wettbewerb („Provider-Wochenende“). [dc-task:0800879237]
 - [x] Teilen-Schaltflächen ohne X-Pflicht. `vercel-build-cost-calculator/index.html` hat „Share on X“, „Copy link“, „Share …“; Bluesky, Mastodon, LinkedIn und …
-- „Share your saving“-Galerie als reiner PR-Katalog. [Offen: braucht echte Einsendungen] [Offen: braucht echte Einsendungen] [Offen: braucht echte Einsendungen]
+- [rejected: ohne echte Einsendungen wäre die Galerie eine leere Seite; die Issue-Vorlage savings-story sammelt sie] „Share your saving“-Galerie als reiner PR-Katalog. [dc-task:3989639142]
 - Einmal im Monat „Build bill report“ als Blog-Serie. [Offen: braucht echte Zahlen] [Offen: braucht echte Zahlen] [Offen: braucht echte Zahlen]
 - [x] Gastbeiträge von Host-Communities. Eigene Seite „Write for us“ mit Themenliste (Netlify-Ignore, Amplify, Coolify-Selbsthosting), Vorlage in `site/guides/_template/` … [Vorlage, Themenliste und Anleitung in CONTRIBUTING statt einer eigenen Seite]
 - Homebrew-Core für das CLI. `deploys` liegt im eigenen Tap `pschmetzer/tap`; die Aufnahme in `homebrew-core` (ab einer gewissen Bekanntheit) macht `brew install deploys` … [Offen: Einreichung durch den Maintainer] [Offen: Einreichung durch den Maintainer] [Offen: Einreichung durch den Maintainer]
