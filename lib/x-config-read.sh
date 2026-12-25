@@ -13,11 +13,23 @@
 # atomic_write, json_keep, require_write, die, die_usage, json.
 # x-command: config-read | what vercel.json, render.yaml, netlify.toml and the workflows already say about deploys (branch, ignored build step, health path, auto-deploy), to take over | deploys config-read [<dir>] [--save] [--json]
 
+# The awk function unq(s): a value without its quotes, a comment behind it and the line end of Windows files.
+CREAD_AWK='function unq(s,   q, r, i, c) { sub(/^[ \t]+/, "", s); sub(/[ \t\r]+$/, "", s); q = substr(s, 1, 1)
+    if (q != "\"" && q != "\047") { sub(/^#.*$/, "", s); sub(/[ \t]+#.*$/, "", s); return s }
+    if (substr(s, 1, 3) == (q q q)) { s = substr(s, 4); i = index(s, (q q q)); return i ? substr(s, 1, i - 1) : s }
+    r = ""
+    for (i = 2; i <= length(s); i++) { c = substr(s, i, 1)
+      if (c == q) return r
+      if (c == "\\" && q == "\"" && index("\"\\", substr(s, i + 1, 1))) { i++; c = substr(s, i, 1) }
+      r = r c }
+    return r }'
+
 # cread_render: stdin is render.yaml; one line per service: name, branch, health path, auto-deploy, filter (split by \037).
 cread_render() {
-  awk 'function val(s) { sub(/^[^:]*:[ \t]*/, "", s); sub(/[ \t]+#.*$/, "", s); gsub(/^["\047]|["\047][ \t]*$/, "", s); sub(/[ \t\r]+$/, "", s); return s }
+  awk "$CREAD_AWK"'
+    function val(s) { sub(/^[^:]*:/, "", s); return unq(s) }
     function out() { if (n != "") printf "%s\037%s\037%s\037%s\037%s\n", n, b, h, a, f; n = b = h = a = f = "" }
-    /^[ \t]*(#|$)/ { next }
+    /^[ \t\r]*(#|$)/ { next }
     /^[A-Za-z]/ { out(); insvc = ($0 ~ /^services:/); item = -1; next }
     !insvc { next }
     { match($0, /^[ \t]*/); ind = RLENGTH; line = substr($0, ind + 1)
@@ -39,7 +51,7 @@ cread_from() {
     r="$(cread_render < "$d/render.yaml" | jq -Rnc 'def v: if . == "" then null else . end;
       [inputs | split("\u001f") | {name: .[0], branch: (.[1] | v), healthPath: (.[2] | v), autoDeploy: (.[3] | v), buildFilter: (.[4] == "yes")}]')"; fi
   if [ -f "$d/netlify.toml" ]; then files="$(jq -c '. + ["netlify.toml"]' <<<"$files")"
-    n="$(awk '/^[ \t]*\[/ { b = ($0 ~ /^[ \t]*\[build\]/); next } b && /^[ \t]*ignore[ \t]*=/ { sub(/^[^=]*=[ \t]*/, ""); gsub(/^["\047]+|["\047]+[ \t\r]*$/, ""); print; exit }' "$d/netlify.toml" | jq -Rsc '{ignore: (rtrimstr("\n") | if . == "" then null else . end)}')"; fi
+    n="$(awk "$CREAD_AWK"' /^[ \t]*\[/ { b = ($0 ~ /^[ \t]*\[build\]/); next } b && /^[ \t]*ignore[ \t]*=/ { sub(/^[^=]*=/, ""); print unq($0); exit }' "$d/netlify.toml" | jq -Rsc '{ignore: (rtrimstr("\n") | if . == "" then null else . end)}')"; fi
   for f in "$d"/.github/workflows/*.yml "$d"/.github/workflows/*.yaml; do
     [ -f "$f" ] || continue
     ! grep -vE '^[[:space:]]*#' "$f" | grep -iE "$WORKFLOW_DEPLOY_RE" >/dev/null || w="$(jq -c --arg f ".github/workflows/${f##*/}" '. + [$f]' <<<"$w")"

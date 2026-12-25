@@ -573,7 +573,7 @@ met: it fails closed. This Mac's `overrides.json` can turn the `true`/`false` on
 | `maxDeploysPerDay: 4` | there were that many deploys of the project today (UTC), counted in this Mac's journal |
 | `minMinutesBetweenDeploys: 15` | the last deploy started less than that ago |
 | `noDeployAfterFailureMinutes: 15` | a deploy failed less than that ago (a rollback is never held back) |
-| `requireLabel: "client-approved"` | a pull request between the live commit and this one does not carry that label (the client's or the product owner's yes to its preview); a commit without a pull request has none |
+| `requireLabel: "client-approved"` | a pull request between the live commit and this one does not carry that label (the client's or the product owner's yes to its preview); a commit without a pull request has none; the live commit cannot be read (it can be on Vercel and Render) |
 | `requirePreviewWhenRed: true` | the risk of what waits is red (`deploys risk`: migrations) and the same commit has no finished preview yet |
 | `quietDays: ["2026-12-24"]` | today is one of these days: a short form of a freeze of the whole day |
 
