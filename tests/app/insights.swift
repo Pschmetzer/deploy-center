@@ -22,6 +22,24 @@ func insightsAppTests(_ expect: (String, Any, Any) -> Void) {
     expect("group: names sorted, no duplicates", g[1].projects, ["a", "b"])
     expect("group: a single project is no group", ErrorPatterns.group([("a", "memory")]).count, 0)
 
+    // The week report file: due from Monday 9:00, caught up later, not twice.
+    do {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        func at(_ day: Int, _ hour: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: 6, day: day, hour: hour))! }
+        expect("week report: Monday at 9", WeekReportFile.due(last: nil, now: at(1, 9), calendar: cal) ?? "-", "2026-06-01")
+        expect("week report: not before 9", WeekReportFile.due(last: nil, now: at(1, 8), calendar: cal) == nil, true)
+        expect("week report: switched on mid-week waits", WeekReportFile.due(last: nil, now: at(3, 12), calendar: cal) == nil, true)
+        expect("week report: a missed Monday is caught up", WeekReportFile.due(last: "2026-05-25", now: at(3, 12), calendar: cal) ?? "-", "2026-06-01")
+        expect("week report: once a week", WeekReportFile.due(last: "2026-06-01", now: at(3, 12), calendar: cal) == nil, true)
+        let costs = Costs(days: [], projects: [Costs.Project(name: "shop-web", build: 2, builds: 3)], offDay: nil, buildsComplete: true)
+        let named = WeekReportFile.markdown(costs: costs, budget: 0, entries: [], today: "2026-06-01", now: at(1, 9), calendar: cal, demo: false)
+        let hidden = WeekReportFile.markdown(costs: costs, budget: 0, entries: [], today: "2026-06-01", now: at(1, 9), calendar: cal, demo: true)
+        expect("week report: names the project", named.contains("shop-web"), true)
+        expect("week report: no names in demo", hidden.contains("shop-web"), false)
+        let may = cal.date(from: DateComponents(year: 2026, month: 5, day: 15))!.formatted(Date.FormatStyle.dateTime.month(.wide).year().locale(uiLocale))
+        expect("week report: the month of last week", named.contains(may), true)
+    }
+
     // The cause store.
     let d = UserDefaults(suiteName: testSuite("insights-test"))!
     let now = Date()

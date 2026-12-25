@@ -720,7 +720,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Kosten der Fehlbuilds im Kosten-Sheet. `JournalStats.costlyFailures` gibt es nur im Verlauf unter „Zahlen“; im Kosten-Sheet wäre „davon 4,20 $ für Builds, die … [dc-task:0550526579]
 - [rejected: das Journal speichert keinen Auslöser (nur `by` = Person); er müsste erst in Skript und App erfasst werden, sonst wäre jede Aufteilung geraten] [dc-task:0520091147] Kosten pro Deploy-Auslöser: manuell, Regel, Auto-Deploy, Claude/MCP.
 - [x] Budget-Ampel pro Projekt (`CostInsights.light`) erscheint nur im Kosten-Sheet. (jetzt auch im Projekt-Detail) [dc-task:2395579723]
-- Wochenbericht: jeden Montag eine Mitteilung oder Markdown-Datei (`CostInsights.report` plus `JournalStats.monthReport`) ohne Zutun, per Schalter, ohne Namen bei Demo.
+- [x] Wochenbericht: jeden Montag eine Mitteilung oder Markdown-Datei (`CostInsights.report` plus `JournalStats.monthReport`) ohne Zutun, per Schalter, ohne Namen bei Demo. (Schalter „Wochenbericht als Datei am Montag“, `app/WeekReportFile.swift`) [dc-task:2334668136]
 - Plan-Rechner: Vercel Pro enthält Guthaben. „Nach Guthaben: 4,10 $ über dem Inklusivbetrag“ statt der Rohsumme (IDEEN-6 263 nennt den Rechner nur als Vermutung, hier die …
 - Savings: Jahreshochrechnung und Monatsdiagramm der Bilanz („gespart pro Monat“); die Bilanz zeigt heute nur eine Summe seit Beginn (Savings.swift).
 - Simulator-Szenarien: neben „1× am Tag“ auch „nur Merges auf main“, „Sammel-Deploy um 17 Uhr“, „nur Projekte mit Commit in src/“.

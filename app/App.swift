@@ -47,6 +47,7 @@ struct SettingsView: View {
     @AppStorage("reminderWeekdays") private var reminderWeekdays = false
     @AppStorage("summaryHour") private var summaryHour = 0
     @AppStorage("weeklySummary") private var weeklySummary = false
+    @AppStorage(WeekReportFile.enabledKey) private var weeklyReportFile = false
     @AppStorage(Speech.resultsKey) private var speakResults = false
     @AppStorage("quietFrom") private var quietFrom = 0
     @AppStorage(FocusRule.defaultsKey) private var focusRuleData: Data?
@@ -350,6 +351,16 @@ struct SettingsView: View {
             if speakResults { SpeechSettings() }
             Toggle(L("Week in review on Mondays", "Wochenrückblick am Montag"), isOn: $weeklySummary)
                 .onChange(of: weeklySummary) { _, on in if on { Notify.ask() } }
+            Toggle(L("Week report as a file on Mondays", "Wochenbericht als Datei am Montag"), isOn: $weeklyReportFile)
+                .help(L("Costs and this month's history as Markdown in ~/.config/deploys/reports. It stays on this Mac.",
+                        "Kosten und Verlauf des Monats als Markdown in ~/.config/deploys/reports. Bleibt auf diesem Mac."))
+                .onChange(of: weeklyReportFile) { _, on in if on { Notify.ask(); store.weekReportFileIfDue() } }
+            if weeklyReportFile {
+                Button(L("Show the report files", "Berichtsdateien zeigen")) {
+                    try? FileManager.default.createDirectory(at: WeekReportFile.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                    NSWorkspace.shared.open(WeekReportFile.folder)
+                }.buttonStyle(.link).font(.caption)
+            }
             // An explicit switch for what the stored hours say (the same hour twice is "off"): off keeps the hours, on gives 22:00 to 07:00 when there were none.
             Toggle(L("Quiet hours", "Ruhezeit"), isOn: Binding(
                 get: { quietFrom != quietTo },

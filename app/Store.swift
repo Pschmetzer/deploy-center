@@ -2167,6 +2167,7 @@ final class Store: ObservableObject {
 
     // The daily reminder and the summaries are in StoreReminders.swift.
     var summaryBlockedUntil = Date.distantPast
+    var weekReportRunning = false
 
     // MARK: How long a build usually takes, per project (the last five)
 
