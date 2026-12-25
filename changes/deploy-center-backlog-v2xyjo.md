@@ -1,0 +1,1 @@
+- The Mac app shows a Vercel build that was blocked as failed (red), and a replaced Render deploy as cancelled (grey), not as still under way.

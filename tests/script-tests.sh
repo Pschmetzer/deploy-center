@@ -120,6 +120,7 @@ expect "new commit on GitHub is a change" \
   "$(rule '[{"deployable":true,"lastSha":"a","headSha":"b"}]')" '{"changed":true,"building":false}'
 expect "same commit is not" \
   "$(rule '[{"deployable":true,"lastSha":"a","headSha":"a"}]')" '{"changed":false,"building":false}'
+expect "the app handles every state of its providers" "$(bash tests/providers/app-states.sh >/dev/null && echo yes || echo no)" "yes"
 # The rule reads only the shared phase; how each platform's states map to it is checked in
 # tests/providers/contract.sh (from fixtures).
 expect "building is not ticked" \
