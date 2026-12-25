@@ -167,6 +167,15 @@ out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: a home page on anot
 contains "bump: says why" "$out" "site/index.html has no 'Version 1.2.0 ·'"
 expect "bump: and changes nothing" "$(cat "$d/VERSION")" 1.2.0
 
+for pill in "index.html:New in" "de/index.html:Neu in"; do
+  d="$(bump_repo 1.2.0 1.2.0)"; mkdir -p "$d/site/de"
+  echo "<a>${pill#*:} 1.2: things</a>" >> "$d/site/${pill%%:*}"
+  out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: an old '${pill#*:}' pill stops it" "$?" 1
+  contains "bump: names the pill" "$out" "${pill#*:} 1.2"
+  expect "bump: and changes nothing" "$(cat "$d/VERSION")" 1.2.0
+  out="$(bash "$d/scripts/bump.sh" patch 2>&1)"; expect "bump: a patch release keeps the '${pill#*:}' pill" "$?" 0
+done
+
 d="$(bump_repo 1.2.0 1.2.0)"; printf '%s\n' '- nothing' > "$d/CHANGELOG.md"
 bash "$d/scripts/bump.sh" patch >/dev/null 2>&1; expect "bump: no Unreleased section fails" "$?" 1
 
@@ -235,6 +244,12 @@ cp -R "$repo/site/guides" "$ng/site/"; cp -R "$repo/site/de/anleitungen" "$ng/si
 expect "new-guide: the template is complete" "$(python3 "$ng/scripts/new-guide.py" "$repo/examples/guide-template.md" --check)" "new-guide: the file is complete"
 python3 "$ng/scripts/new-guide.py" "$repo/examples/guide-template.md" >/dev/null; python3 "$ng/scripts/new-guide.py" "$repo/examples/guide-template.md" >/dev/null
 new=turn-off-auto-deploy-on-example-host
+# section: compare writes a comparison, into its own index and its own list in llms.txt.
+cp -R "$repo/site/compare" "$ng/site/"; cp -R "$repo/site/de/vergleich" "$ng/site/de/"
+sed -e 's/^section: guides/section: compare/' -e 's/^slug: .*/slug: example-compared/' -e 's/^slug-de: .*/slug-de: beispiel-vergleich/' "$repo/examples/guide-template.md" > "$tmp/cmp.md"
+python3 "$ng/scripts/new-guide.py" "$tmp/cmp.md" >/dev/null
+expect "new-guide: a comparison goes under /compare/ in both languages" "$(ls "$ng/site/compare/example-compared" "$ng/site/de/vergleich/beispiel-vergleich" | grep -c index.html):$(grep -c '/compare/example-compared/' "$ng/site/compare/index.html")" "2:2"
+expect "new-guide: a comparison is listed under Comparisons" "$(awk '/^## /{h=$0} /example-compared/{print h}' "$ng/site/llms.txt")" "## Comparisons"
 expect "new-guide: one card and one list entry, also after a second run" "$(grep -c "$new" "$ng/site/guides/index.html")" 2
 expect "new-guide: one line in llms.txt, two addresses in the sitemap" "$(grep -c "$new" "$ng/site/llms.txt") $(grep -c "$new\|auto-deploy-bei-example-host" "$ng/site/sitemap.xml")" "1 2"
 expect "new-guide: the FAQ is in the JSON-LD of both languages" \
@@ -656,6 +671,11 @@ contains "check-links: one valid allow line, two stale" "$out" "allow 1 stale 2"
 contains "check-links: a passing failure is asked again" "$out" "flaky [] 2"
 contains "check-links: a dead link stays dead" "$out" "dead 1"
 contains "check-links: an allowed address is skipped" "$out" "skipped []"
+
+# Product names are written as their owners write them (the pattern is split so this file does not match itself).
+wrong='(^|[^A-Za-z])Git''hub([^A-Za-z]|$)|Digital ?ocean([^A-Za-z.]|$)|Digital Ocean|Cloudflare pages|Aws Amplify|AWS amplify|Net''Lify|Ver''Cel'
+out="$(git -C "$repo" grep -nIE "$wrong" -- docs site app shared ios/App widgets '*.md' ':!CHANGELOG.md' ':!docs/ROADMAP.md' ':!site/appcast.xml' | grep -v 'not "Digitalocean"' | head -5)"
+expect "brands: GitHub, DigitalOcean, Cloudflare Pages and the others are spelled right" "$out" ""
 
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi

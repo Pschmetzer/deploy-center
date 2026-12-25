@@ -89,6 +89,32 @@ export function waitingSentence(p: ChangedProject): string {
 }
 
 // Oldest first: what has waited longest comes first.
+// What the AI tool get-waiting says about a project. The commit goes back into the deploy tool as it is.
+export function toolRow(p: ChangedProject, mask: (s: string) => string) {
+  return {
+    project: p.projectRef,
+    platform: p.platform,
+    waiting: waitingSentence(p),
+    commit: p.headSha ?? null,
+    commitMessage: p.headMsg ? mask(p.headMsg).slice(0, 200) : null,
+  };
+}
+
+// The one waiting project an AI asked to deploy, only at the commit it (and so the person) saw. Anything else is a problem.
+export function pickWaiting(
+  list: ChangedProject[],
+  project: string,
+  commit: string,
+): { project: ChangedProject } | { problem: string } {
+  const hits = list.filter((p) => p.projectRef === project);
+  if (hits.length !== 1)
+    return { problem: "That project is not in the list of waiting projects. Call get-waiting again." };
+  if (!/^[0-9a-f]{7,64}$/i.test(commit)) return { problem: "The commit from get-waiting is missing." };
+  if (hits[0].headSha !== commit)
+    return { problem: "The newest commit of the branch is another one by now. Call get-waiting again." };
+  return { project: hits[0] };
+}
+
 export function sortByAge(list: ChangedProject[]): ChangedProject[] {
   return [...list].sort((a, b) => (a.oldestPendingAt ?? Infinity) - (b.oldestPendingAt ?? Infinity));
 }
@@ -207,9 +233,7 @@ export interface RollbackPreview {
  * the one before. An older deploy of the same commit would change nothing, so it is skipped. Nothing is rolled back.
  */
 export function rollbackPreview(list: HistoryEntry[] | null | undefined): RollbackPreview {
-  const l = (Array.isArray(list) ? list : []).filter(
-    (d) => d && isProduction(d) && WENT_LIVE.test(d.state ?? ""),
-  );
+  const l = (Array.isArray(list) ? list : []).filter((d) => d && isProduction(d) && WENT_LIVE.test(d.state ?? ""));
   const current = l[0] ?? null;
   const target = current ? (l.slice(1).find((d) => !current.commit || d.commit !== current.commit) ?? null) : null;
   return { current, target };
@@ -621,7 +645,14 @@ export function parseSiteCheck(v: unknown): SiteChecks | null {
       return;
     }
     const out = f(x);
-    checks.push({ id, title, command, ran: true, ...out, rows: out.rows.map((r) => ({ ...r, ...siteRowTarget(x, r.title) })) });
+    checks.push({
+      id,
+      title,
+      command,
+      ran: true,
+      ...out,
+      rows: out.rows.map((r) => ({ ...r, ...siteRowTarget(x, r.title) })),
+    });
   };
   add("dns", "DNS", "dns-check", (x) => {
     const all = scList(x.domains);
@@ -843,6 +874,7 @@ export interface WhyCheck {
 export interface WhyNotLive {
   project: string;
   offline: boolean;
+  upToDate?: boolean;
   checks: WhyCheck[];
 }
 
@@ -857,7 +889,7 @@ export function parseWhy(v: unknown): WhyNotLive | null {
     if (!r || !says) continue;
     checks.push({ check: scStr(r.check), holds: r.holds === true, says, clear: scStr(r.clear) || null });
   }
-  return { project: scStr(o.project), offline: o.offline === true, checks };
+  return { project: scStr(o.project), offline: o.offline === true, upToDate: o.upToDate === true, checks };
 }
 
 const whyEsc = (s: string) => s.replace(/[\\`*_[\]<>#|]/g, "\\$&");
@@ -866,7 +898,7 @@ const whyEsc = (s: string) => s.replace(/[\\`*_[\]<>#|]/g, "\\$&");
 export function whyMarkdown(name: string, w: WhyNotLive): string {
   const held = w.checks.filter((c) => c.holds);
   const out = [
-    `## ${whyEsc(name)} · ${held.length ? `${plural(held.length, "thing")} ${held.length === 1 ? "holds" : "hold"} it back` : "nothing holds it back"}`,
+    `## ${whyEsc(name)} · ${w.upToDate ? "up to date: nothing new to deploy" : held.length ? `${plural(held.length, "thing")} ${held.length === 1 ? "holds" : "hold"} it back` : "nothing holds it back"}`,
     "",
   ];
   for (const c of held) {
@@ -874,7 +906,7 @@ export function whyMarkdown(name: string, w: WhyNotLive): string {
     if (c.clear) out.push(`  - \`${c.clear.replace(/`/g, "'")}\``);
   }
   for (const c of w.checks.filter((x) => !x.holds)) out.push(`- ✓ ${whyEsc(c.says)}`);
-  if (!held.length) {
+  if (!held.length && !w.upToDate) {
     out.push(
       "",
       w.offline ? "Nothing on this Mac holds it back." : "Nothing holds it back: deploy it when you are ready.",

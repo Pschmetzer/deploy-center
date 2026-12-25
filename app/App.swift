@@ -210,7 +210,8 @@ struct SettingsView: View {
         if t == .general {
             NSApp.setActivationPolicy(.regular)
             SoftwareUpdate.shared.setAutomatic(true)
-            _ = PaletteHotKey.update()
+            _ = GlobalHotKey.palette.update()
+            _ = GlobalHotKey.nextWaiting.update()
         }
     }
 
@@ -634,7 +635,7 @@ struct SettingsView: View {
             HStack {
                 Text(L("Monthly build budget (0 = off)", "Monatliches Build-Budget (0 = aus)"))
                 Spacer()
-                TextField("0", value: $monthlyBudget, format: .currency(code: "USD").precision(.fractionLength(0...2)).locale(uiLocale))
+                TextField("0", value: $monthlyBudget, format: .currency(code: CostMoney.base).precision(.fractionLength(0...2)).locale(uiLocale))
                     .frame(width: 90).multilineTextAlignment(.trailing)
                     .accessibilityLabel(L("Monthly build budget in dollars", "Monatliches Build-Budget in Dollar"))
                     // A budget below zero means nothing; it becomes "off".
@@ -672,7 +673,7 @@ struct SettingsView: View {
         ]
         // Never the group's id: it holds the team id.
         let widgets = DeploySnapshot.appGroup == nil ? "no app group" : DeploySnapshot.groupURL == nil ? "no container" : "ok"
-        return base + "\n" + (extra + ["widgets: " + widgets]).joined(separator: "\n")
+        return base + "\n" + (extra + ["widgets: " + widgets, BuildStamp.current]).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     // MARK: Help
@@ -962,6 +963,8 @@ struct DeployCenterApp: App {
         Window(L("All Sessions", "Alle Sitzungen"), id: "hub") { SessionsHubView() }
         // Agents: give a task to a Claude agent and chat with it, and with the running sessions (app/Agents.swift).
         Window(L("Agents", "Agents"), id: "agents") { AgentsView() }
+        // What waits for a person, to tick off (app/Todo.swift).
+        Window(L("Your list", "Deine Liste"), id: "todo") { TodoView() }.defaultSize(width: 620, height: 560)
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
         // What the checks found per repo and which fix pull requests followed (app/InfoCenter.swift).
         Window(L("Info Center", "Info-Center"), id: "info") { InfoCenterView(store: store) }
@@ -1009,7 +1012,7 @@ struct DeployCenterApp: App {
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
                                             health: perfIndicator && (perf.shown != nil || perf.tried) ? perf.health : nil,
                                             number: perfNumber ? PerfPillText.menuNumber(perf.health, perf.shown) : nil))
-                .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start(); InfoWatch.shared.start() }
+                .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start(); InfoWatch.shared.start(); GlobalHotKey.nextWaiting.update() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue((active ? L("deploying", "deployt gerade")

@@ -175,6 +175,78 @@ expect "monorepo: without a root folder nothing changes" "$(with_heads '[{"name"
 pending_of me/app mono main "$pd"
 expect "monorepo: the paths of the compare are kept, a rename at both" "$(jq -c '.value | [.paths, .pathsAll]' "$pd"/me_app_mono_main.json)" '[["apps/web/header.tsx","apps/web/new.tsx","apps/web/old.tsx"],true]'
 expect "monorepo: rootnorm" "$(jq -nc "$ROOT_DEF"'["apps/web/", "./x", "/", ".", null, ""] | map(rootnorm)')" '["apps/web","x",null,null,null,null]'
+# Across hosts, with whole commands: shop-web and shop-docs on Vercel, shop-api on Render, one repo (Render spells it
+# differently). SHOP is the live commit: "web" waits for apps/web only, "shared" for packages/ui.
+shop="$tmp/shop"; mkdir -p "$shop/bin" "$shop/config"
+echo '{"shop-web":{"org":"example","repo":"shop","ref":"main"},"shop-docs":{"org":"example","repo":"shop","ref":"main"}}' > "$shop/config/vercel-repos.json"
+cat > "$shop/bin/vercel" <<'VC'
+#!/bin/bash
+echo "vercel $*" >> "$E2E/calls.log"
+[ "${VSTUB:-}" = down ] && { echo "Error: You are not logged in" >&2; exit 1; }
+one() { printf '{"name":"%s","rootDirectory":%s,"link":null,"targets":{"production":{"id":"dpl_1","alias":[],"createdAt":1000,"readyState":"READY","meta":{"githubCommitSha":"%s"}}}}' "$1" "$2" "$SHOP"; }
+case "$*" in
+  "api /v10/projects"*) w='"apps/web"'; [ -z "${WEBROOT:-}" ] || w="$WEBROOT"
+    printf '{"projects":[%s,%s],"pagination":{}}\n' "$(one shop-web "$w")" "$(one shop-docs '"apps/docs"')" ;;
+  "api /v6/deployments"*) echo '{"deployments":[]}' ;;
+  *) exit 1 ;;
+esac
+VC
+cat > "$shop/bin/gh" <<'GH'
+#!/bin/bash
+echo "gh $*" >> "$E2E/calls.log"
+r="$(printf '%s' "$*" | tr 'ES' 'es')"
+cmp() { printf '{"ahead_by":1,"status":"ahead","commits":[{"sha":"m1","commit":{"message":"Add the order page (#3)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"%s"}]}\n' "$1"; }
+case "$r" in
+  *rate_limit*) echo '{"limit":5000,"remaining":4000,"reset":0}' ;;
+  *"repos/example/shop/commits/main"*) echo '{"sha":"head","commit":{"message":"Add the order page (#3)","committer":{"date":"2026-01-02T00:00:00Z"}}}' ;;
+  *"compare/web...main"*) cmp apps/web/page.tsx ;;
+  *"compare/shared...main"*) cmp packages/ui/button.tsx ;;
+  *"pulls?state=open"*) echo '[]' ;;
+  *"/contents/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  *"/contents"*) echo '[]' ;;
+  *) exit 1 ;;
+esac
+GH
+cat > "$shop/bin/curl" <<'CURL'
+#!/bin/bash
+cat >/dev/null; m=GET; prev=""; for a in "$@"; do [ "$prev" = -X ] && m="$a"; prev="$a"; done
+echo "curl $m ${*: -1}" >> "$E2E/calls.log"
+case "$m ${*: -1}" in
+  "GET https://api.render.com/v1/services?limit=100"*) printf '%s\n200' '[{"cursor":"c1","service":{"id":"srv-1","name":"shop-api","type":"web_service","suspended":"not_suspended","repo":"https://github.com/Example/Shop","branch":"main","autoDeployTrigger":"off","rootDir":"apps/api"}}]' ;;
+  "GET https://api.render.com/v1/services/srv-1/deploys?limit=10") printf '%s\n200' '[{"deploy":{"id":"dep-1","status":"live","commit":{"id":"'"$SHOP"'","message":"old"},"createdAt":"2026-01-01T00:00:00Z","finishedAt":"2026-01-01T00:01:00Z"}}]' ;;
+  *) printf '%s\n404' '{}' ;;
+esac
+CURL
+printf '#!/bin/bash\nexit 44\n' > "$shop/bin/security"
+chmod +x "$shop/bin"/*
+shop() { env -u DEPLOYS_LIB PATH="$shop/bin:/usr/bin:/bin" E2E="$shop" SHOP="${SHOP:-web}" DEPLOYS_CONFIG="$shop/config" DEPLOYS_VERCEL_TEAM=team_test RENDER_API_KEY=rnd_test HOME="$shop" NO_COLOR=1 /bin/bash ./deploys "$@" 2>/dev/null; }
+shop_names() { shop "$@" | jq -c 'map(select(.changed) | .name) | sort'; }
+shop_forget() { rm -f "$shop/config/names.json"; }
+expect "roots across hosts: changed leaves out Render's project too, on the first read" "$(shop_names changed --json)" '["shop-web"]'
+expect "roots across hosts: the paths kept for the second look are not in the output" "$(SHOP=shared shop status --json | jq -c 'map(has("rootPaths")) | any')" 'false'
+expect "roots across hosts: shared code still counts for all three" "$(SHOP=shared shop_names changed --json)" '["shop-api","shop-docs","shop-web"]'
+expect "roots across hosts: one host alone uses the remembered folders" "$(shop_names render json)" '[]'
+expect "roots across hosts: changed --platform too" "$(shop_names changed --platform render --json)" '[]'
+: > "$shop/calls.log"; shop render json --one shop-api >/dev/null
+expect "roots across hosts: the other host is not asked for them" "$(grep -c '^vercel' "$shop/calls.log")" "0"
+expect "roots: --one knows the folders of the other projects" "$(shop vercel json --one shop-docs | jq -c 'map([.name, .changed, .rootUntouched])')" '[["shop-docs",false,true]]'
+expect "roots: explain says the same as changed" "$(for n in shop-web shop-docs shop-api; do shop explain "$n" | cut -d: -f1; done | paste -sd, -)" "yes,no,no"
+shop_forget
+expect "roots: --one needs nothing remembered for its own host" "$(shop_names vercel json --one shop-docs)" '[]'
+shop_forget
+expect "roots: another host never read: its folders are unknown, nobody is left out" "$(shop_names render json)" '["shop-api"]'
+expect "roots: a host that cannot be read and was never read leaves nobody out" "$(VSTUB=down shop_names changed --json)" '["shop-api"]'
+shop vercel json >/dev/null
+expect "roots: a host that cannot be read now counts with what is remembered" "$(VSTUB=down shop_names changed --json)" '[]'
+jq 'map(if .rootAt then .rootAt -= 90000 else . end)' "$shop/config/names.json" > "$shop/n" && mv "$shop/n" "$shop/config/names.json"
+expect "roots: remembered folders older than a day do not count" "$(shop_names render json)" '["shop-api"]'
+shop vercel json >/dev/null
+expect "roots: a folder that is no project's any more is shared code, whatever is remembered" "$(WEBROOT=null shop_names changed --json)" '["shop-api","shop-docs","shop-web"]'
+shop vercel json >/dev/null; echo '{"enabled":["render"]}' > "$shop/config/providers.json"
+expect "roots: a host that is off does not count" "$(shop_names render json)" '["shop-api"]'
+rm -f "$shop/config/providers.json"; echo 'BROKEN "rootDir"[' > "$shop/config/names.json"
+expect "roots: a broken names.json leaves nobody out" "$( (CONFIG_DIR="$shop/config"; roots_cached) )" '[]'
+expect "roots: no build was started" "$(grep -c 'POST' "$shop/calls.log")" "0"
 
 # --- commands for a person: usage lines, help, version, ignore, costs, completion ---
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }
@@ -1269,6 +1341,11 @@ export DEPLOYS_LAUNCH_DIR="$gd/agents"; rm -f "$GUARD_STATE" "$ALLOW_FILE"
 expect "guard schedule on: writes and loads a job that runs guard every 30 minutes" \
   "$(grep -c '<string>guard</string>' "$gd/agents/app.deploycenter.guard.plist"):$(grep -c '<integer>1800</integer>' "$gd/agents/app.deploycenter.guard.plist"):$(grep -c 'launchctl bootstrap' "$CALLS")" "1:1:1"
 expect "guard: the job is valid XML" "$(plutil -lint "$gd/agents/app.deploycenter.guard.plist" >/dev/null 2>&1 && echo ok || (command -v plutil >/dev/null && echo bad || echo ok))" "ok"
+gi() { sed -n 's|.*<integer>\([0-9]*\)</integer>.*|\1|p' "$gd/agents/app.deploycenter.guard.plist" | head -n 1; }
+guard_schedule_on 10; expect "guard schedule on --every 10: the job runs every 600 seconds" "$(gi):$(guard_every)" "600:10"
+guard_schedule_on; expect "guard schedule on again keeps the interval" "$(gi)" "600"
+expect "guard schedule on --every: only 10, 15, 30 or 60" "$(for e in "--every 5" "--every" "--every 1o" "10" "--every=15" "--every 60"; do ( guard_every_arg $e; echo "$GUARD_EVERY" ) 2>/dev/null || printf 'no '; done | tr '\n' ' ')" "no no no no 15 60 "
+guard_schedule_on 30
 RLIST='[{"name":"api","id":"srv-1","auto":true}]'
 : > "$CALLS"; guard_main "" >/dev/null 2>&1
 expect "guard: the first run after turning it on changes nothing" "$(offs):$(jq -r '.lastDry' "$GUARD_STATE")" ":true"
@@ -1651,7 +1728,7 @@ expect "details (GitLab): files, lines, risky files, CI, open MRs" \
   "$(echo "$d" | jq -c '{files, additions, deletions, risky, onlyBots, compareUrl, checks, open:(.open | map([.number, .draft, .bot, .ci]))}')" \
   '{"files":2,"additions":3,"deletions":2,"risky":[".gitlab-ci.yml"],"onlyBots":false,"compareUrl":"https://gl/compare","checks":{"total":3,"failed":1,"running":1},"open":[[20,false,false,"none"],[21,true,false,"none"],[22,false,true,"none"],[23,false,true,"none"]]}'
 expect "details (GitLab): the keys the app reads, as for GitHub" \
-  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","open","risky"]'
+  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","onlyDocs","open","risky"]'
 
 # doctor: gitlabCli and gitlabLoggedIn, from glab or from GITLAB_TOKEN.
 expect "doctor: glab installed and logged in" "$(glcli doctor | jq -c '{gitlabCli, gitlabLoggedIn}')" '{"gitlabCli":true,"gitlabLoggedIn":true}'

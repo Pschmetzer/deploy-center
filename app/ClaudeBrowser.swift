@@ -27,6 +27,7 @@ enum WebPolicy {
     private var window: NSWindow?
     private var closing: NSObjectProtocol?
     private var views: [String: WKWebView] = [:]
+    private var shown: [String: String] = [:]   // the session `page` loaded last, per account
     private lazy var nav: ClaudeBrowserNav = {
         let n = ClaudeBrowserNav()
         n.finished = { [weak self] web in Task { @MainActor in self?.check(web) } }
@@ -83,17 +84,27 @@ enum WebPolicy {
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    /// The page of one cloud session for another window of the app (All Sessions): the account's own web view, so it is signed in
+    /// as soon as the person signed in there once.
+    func page(account id: String, session: String) -> WKWebView? {
+        guard session.range(of: "^session_[A-Za-z0-9]+$", options: .regularExpression) != nil, let v = view(id) else { return nil }
+        // Once per choice, not whenever the address differs: a sign-in page must not be loaded away under the person's hands.
+        if shown[id] != session { shown[id] = session; v.load(URLRequest(url: URL(string: "https://claude.ai/code/" + session)!)) }
+        return v
+    }
+
     /// The window closed: its web views and their processes go. The sign-in stays in each account's cookie store.
     private func release() {
         if let t = closing { NotificationCenter.default.removeObserver(t); closing = nil }
         views.values.forEach { $0.stopLoading(); $0.removeFromSuperview() }
-        views = [:]
+        views = [:]; shown = [:]
         window?.contentView = nil
         window = nil
     }
 
     /// Drops one account's web view (before its cookie store is removed: a store still in use cannot be deleted).
     func closeView(_ id: String) {
+        shown[id] = nil
         guard let v = views.removeValue(forKey: id) else { return }
         v.stopLoading(); v.removeFromSuperview()
     }
@@ -275,6 +286,12 @@ struct ClaudeBrowserView: View {
         return all.first { CloudCleaner.shared.signedIn($0.id) }?.id
     }
 
+    /// `cleanup`'s answer: not ok when nothing happened because pull requests could not be checked. Pure.
+    static func cleanupAnswer(_ entries: [[String: String]], problem: String?) -> [String: Any] {
+        guard let problem else { return ["ok": true, "entries": entries] }
+        return entries.isEmpty ? ["ok": false, "error": problem] : ["ok": true, "entries": entries, "warning": problem]
+    }
+
     func handle(_ req: [String: Any]) async -> [String: Any] {
         if let answer = await SessionLogins.shared.handle(req) { return answer }
         let cleaner = CloudCleaner.shared
@@ -311,7 +328,7 @@ struct ClaudeBrowserView: View {
             } else { made = await cleaner.runAll(test: test) }
             if !test && cleaner.cliFailed { return ["ok": false, "error": "pull requests could not be checked (gh); nothing was archived"] }
             let new = made.map { ["session": $0.session, "title": $0.title, "action": $0.action] }
-            return ["ok": true, "entries": new]
+            return Self.cleanupAnswer(new, problem: cleaner.prProblem)
         case "list":
             guard let id = account(req), cleaner.signedIn(id) else { return ["ok": false, "error": "no signed-in account: deploys claude open, then sign in"] }
             guard let scan = await cleaner.scanOnly(id) else { return ["ok": false, "error": cleaner.state.accounts[id]?.lastError ?? "the page could not be read"] }

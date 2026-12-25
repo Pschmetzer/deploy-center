@@ -300,6 +300,7 @@
   "{0} thing holds {1} back.": "{0} Sache hält {1} auf.",
   "{0} things hold {1} back.": "{0} Sachen halten {1} auf.",
   "Nothing holds {0} back.": "Nichts hält {0} auf.",
+  "{0} is up to date: nothing new to deploy.": "{0} ist aktuell: Es gibt nichts Neues zu deployen.",
   "Nothing on this Mac holds it back.": "Nichts auf diesem Mac hält es auf.",
   "Deploy it when you are ready.": "Deploye es, wenn du so weit bist.",
   "$(question) Why is it not live?": "$(question) Warum ist es nicht live?",
@@ -324,5 +325,6 @@
   "No error line found in the log of {0}; copied its last lines.": "Keine Fehlerzeile im Log von {0} gefunden; die letzten Zeilen sind kopiert.",
   "Reading the release notes of {0}…": "Release Notes von {0} werden gelesen …",
   "Opening {0}…": "{0} wird geöffnet …",
-  "Snoozing {0}…": "{0} wird zurückgestellt …"
+  "Snoozing {0}…": "{0} wird zurückgestellt …",
+  "No error line found in this log.": "Keine Fehlerzeile in diesem Log gefunden."
 }

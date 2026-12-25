@@ -75,6 +75,8 @@ x_repo_check_main() {
     shift
   done
   t="$(mktemp -d)"
+  trap_fn exit_rmrf "$t"
+  x_share_all_json "$t"
   "$SELF" vulns --json --exit-zero > "$t/v" 2>"$t/v.err" &
   "$SELF" scan-alerts --json --exit-zero > "$t/s" 2>"$t/s.err" &
   "$SELF" branch-protection --json --exit-zero > "$t/b" 2>"$t/b.err" &
@@ -92,7 +94,7 @@ x_repo_check_main() {
   p="$(jq -c 'select(type == "object")' "$t/p" 2>/dev/null | head -n 1)" || true; [ -n "$p" ] || p=null
   # A platform one of them could not read: its repos are in none of the answers.
   if grep -h '^Error: could not read' "$t"/*.err 2>/dev/null | sort -u | grep . >&2; then x_partial; fi
-  rm -rf "$t"
+  rm -rf "$t"; trap_pop
   out="$(repo_check_from "$v" "$s" "$b" "$a" "$r" "$h" "$p")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then repo_check_markdown "$out"; else repo_check_print "$out"; fi
   [ "$zero" = 1 ] && return 0

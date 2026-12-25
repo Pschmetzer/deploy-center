@@ -276,7 +276,7 @@ mkdir -p "$tmp/bin"
 cat > "$tmp/bin/deploys" <<'D'
 #!/bin/bash
 echo "ro=${DEPLOYS_READONLY:-}" >> "$CALLS"
-sleep 20.31
+sleep 20.35
 D
 chmod +x "$tmp/bin/deploys"
 printf 'every 5m out=%s/out.json deploys changed --json\n' "$tmp" > "$tmp/term.conf"
@@ -293,7 +293,7 @@ t_a="$(date +%s)"; kill -TERM "$sp"; wait "$sp"; rc=$?; t_b="$(date +%s)"
 expect "scheduler: TERM ends it with 143" "$rc" 143
 expect "scheduler: TERM does not wait for the job" "$([ $((t_b - t_a)) -le 3 ] && echo quick || echo slow)" quick
 expect "scheduler: no temp file after TERM" "$(ls "$tmp"/out.json.* 2>/dev/null | wc -l | tr -d ' ')" 0
-expect "scheduler: no stand-in job is left" "$(pgrep -f 'sleep 20.31' | wc -l | tr -d ' ')" 0
+expect "scheduler: no stand-in job is left" "$(pgrep -f 'sleep 20.35' | wc -l | tr -d ' ')" 0
 printf 'every 5m deploys changed --json\n' > "$tmp/ping.conf"
 cat > "$tmp/bin/curl" <<'C'
 #!/bin/bash
@@ -432,6 +432,14 @@ schedule daily|schedule daily 09:00
 schedule every|schedule every 4
 schedule skip|schedule skip 2026-01-01
 schedule skip-next|schedule skip-next
+handover --issue|handover --issue acme/notes --yes
+thanks|thanks web --yes
+approval-wait|approval-wait --remind --yes
+trial start|trial start --yes
+trial end|trial end --yes
+trial keep|trial keep
+config-read|config-read app --save
+otel|otel --send --yes
 sentry report|sentry report web --yes
 settings backup schedule on|settings backup schedule on
 settings import|settings import f --yes
@@ -491,6 +499,14 @@ netlify lock web
 render restart web
 tag-live web
 rollback-prs web --revert 12
+handover
+handover --issue acme/notes
+thanks web
+approval-wait --remind
+trial start
+trial status
+config-read app
+otel --send
 sentry report web
 sentry list
 ticket-status web

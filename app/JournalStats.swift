@@ -115,22 +115,30 @@ enum JournalStats {
     nonisolated static func dora(_ list: [JournalEntry], days: Int) -> Dora {
         let o = outcomes(list).sorted { $0.at < $1.at }
         let good = o.filter { $0.kind == .live || $0.kind == .forced }.count
+        let r = restores(o)
+        return Dora(perWeek: days > 0 ? Double(good) / Double(days) * 7 : 0,
+                    failRate: o.isEmpty ? nil : Double(r.bad) / Double(o.count),
+                    restoreMedian: median(r.seconds))
+    }
+
+    /// Over the outcomes, oldest first: how long each failure of a project lasted until it was put right
+    /// (`seconds`), how many ended badly (`bad`), and the builds that failed and nothing came after (`open`).
+    nonisolated static func restores(_ o: [JournalEntry]) -> (seconds: [Double], bad: Int, open: Int) {
         var bad = 0
-        var restore: [Double] = []
-        var openFail: [String: Date] = [:]
+        var seconds: [Double] = []
+        var openFail: [String: (at: Date, kind: JournalEntry.Kind)] = [:]
         for e in o {
             let k = "\(e.platform)/\(e.name)"
             if e.kind == .rollback, let f = openFail.removeValue(forKey: k) {
                 // failed → rollback: the rollback is the recovery, not a second failure (IDEEN-11 182).
-                restore.append(e.at.timeIntervalSince(f))
+                seconds.append(e.at.timeIntervalSince(f.at))
             } else if e.kind == .failed || e.kind == .rollback {
                 bad += 1
-                if openFail[k] == nil { openFail[k] = e.at }
-            } else if let f = openFail.removeValue(forKey: k) { restore.append(e.at.timeIntervalSince(f)) }
+                if openFail[k] == nil { openFail[k] = (e.at, e.kind) }
+            } else if let f = openFail.removeValue(forKey: k) { seconds.append(e.at.timeIntervalSince(f.at)) }
         }
-        return Dora(perWeek: days > 0 ? Double(good) / Double(days) * 7 : 0,
-                    failRate: o.isEmpty ? nil : Double(bad) / Double(o.count),
-                    restoreMedian: median(restore))
+        // A rollback without a failure before it already put the old version back: nothing is open.
+        return (seconds, bad, openFail.values.filter { $0.kind == .failed }.count)
     }
 
     nonisolated static func median(_ v: [Double]) -> Double? {

@@ -4,7 +4,7 @@ Die deutsche Fassung von [PROVIDERS.md](PROVIDERS.md). Verlinkte Seiten ohne eig
 
 Jede Plattform, auf die `deploys` deployen kann, ist eine Datei: `providers/<p>.sh`. Heute sind das
 `vercel.sh` und `render.sh` (standardmäßig an) sowie `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
-`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy, ein Redeploy des neuesten Deployments), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
+`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy, ein Redeploy des neuesten erfolgreichen Deployments), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
 (`ls providers` zeigt die Liste). `deploys` lädt beim Start jede `providers/*.sh` per `source`. Es gibt keine
 Liste zu bearbeiten: die Datei hinzuzufügen fügt den Provider hinzu, und seine ID ist der Dateiname ohne `.sh`.
 Die gemeinsamen Befehle (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
@@ -177,7 +177,7 @@ lastSha, lastMsg, fetchError, phase}`. Jeder Schlüssel ist vorhanden; unbekannt
 - `repo` ist `owner/name` auf GitHub, `ref` der Branch. Beide braucht „changed“.
 - `rootDir` (optional): der Ordner eines Monorepos, aus dem das Projekt baut (Vercels Root Directory, Renders
   `rootDir`, Netlifys Base Directory). Wo die verglichenen Commits ihre Pfade nennen, zählt ein Projekt damit nur
-  als geändert, wenn ein Pfad unter seinem Ordner liegt oder unter keinem Projektordner dieses Repos (gemeinsamer
+  als geändert, wenn ein Pfad unter seinem Ordner liegt oder unter keinem Projektordner dieses Repos, egal bei welchem Host (gemeinsamer
   Code, die Lockdatei); sonst bekommt es `rootUntouched:true` und wartet auf nichts. `null` für ein Projekt oben im Repo.
 - `lastSha`, `lastMsg`: was live ist. `lastAt` (Unix-Sekunden): wann der Live-Deploy auf Vercel erstellt wurde; bei den
   anderen Hosts, wann der neueste Versuch war, was die App neben seinem Status zeigt. `liveAt` (optional,
@@ -258,7 +258,7 @@ Nicht jede Plattform lässt eine API einen Build aus einem Commit starten. Die P
 | `firebase` | die neueste fertige Version freigeben, die neuer ist als die live | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | ein Redeploy des Dienstes mit seiner aktuellen Definition | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` bricht einen noch laufenden Deploy ab; `logs` liest das Build-Log, `--runtime` das Dienst-Log) |
 | `northflank` | ein Build des Branches des Dienstes (oder `--sha`); ein Dienst nur aus einem Image hat keinen Build | `--preview`, `--no-cache`, `off`, `rollback` (`cancel` bricht einen noch laufenden Build ab; `logs` liest das Build-Log) |
-| `deno` | ein Redeploy des neuesten Deployments als Produktion | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` (`rollback` setzt den früheren erfolgreichen Deploy des Produktions-Branches wieder live; `logs` liest das Build-Log) |
+| `deno` | ein Redeploy des neuesten erfolgreichen Deployments als Produktion (ein neueres gescheitertes oder unfertiges wird genannt, nicht gestartet) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` (`rollback` setzt den früheren erfolgreichen Deploy des Produktions-Branches wieder live; `logs` liest das Build-Log) |
 | `ghpages` | ein `workflow_dispatch` des Workflows der Site auf ihrem Branch | `--sha`, `--preview`, `--no-cache`, `off`, `rollback`, `logs` |
 
 Eine GraphQL-API (Railway) hat für jeden Aufruf eine URL, darum beantwortet `tests/fixtures/railway/POST_graphql_v2.json`
@@ -278,7 +278,8 @@ innerhalb von `render.sh`.
 `deploys logs web` findet den Provider über, der Reihe nach:
 
 1. `p:name` ausgeschrieben (`render:web`);
-2. `names.json` im Konfigurationsordner, `[{name, platform, id}]`, geschrieben bei jedem Lesen einer Liste. Ein
+2. `names.json` im Konfigurationsordner, `[{name, platform, id}]` (dazu `repo` und `rootDir` mit der Zeit des
+   Lesens, was die Listen anderer Hosts einen Tag lang nutzen), geschrieben bei jedem Lesen einer Liste. Ein
    Name, der bei zwei eingeschalteten Providern vorkommt, wird abgelehnt, mit dem `p:name`, das stattdessen zu nutzen ist;
 3. `<p>_has <name>` bei jedem Provider, der an und bereit ist.
 

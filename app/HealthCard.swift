@@ -15,7 +15,7 @@ struct HealthCheck: Identifiable, Equatable {
 
 enum Health {
     /// The checklist, from what is known. `on` are the platforms switched on (`providers`).
-    nonisolated static func checks(_ d: Doctor?, budget: Store.Budget?, on: Set<String>, now: Date = Date(), seen: [String: Double] = [:]) -> [HealthCheck] {
+    nonisolated static func checks(_ d: Doctor?, budget: Store.Budget?, on: Set<String>, now: Date = Date(), seen: [String: Double] = [:], spent: Int? = nil) -> [HealthCheck] {
         guard let d else {
             return [HealthCheck(id: "script", group: "deploys", ok: false,
                                 text: L("The deploys script did not answer.", "Das deploys-Skript hat nicht geantwortet."),
@@ -50,7 +50,8 @@ enum Health {
             let reset = Date(timeIntervalSince1970: b.reset)
             let mins = max(0, Int(reset.timeIntervalSince(now) / 60))
             add("ghbudget", "GitHub", !low,
-                L("GitHub requests left this hour: \(b.remaining) of \(b.limit).", "GitHub-Anfragen übrig diese Stunde: \(b.remaining) von \(b.limit)."),
+                L("GitHub requests left this hour: \(b.remaining) of \(b.limit).", "GitHub-Anfragen übrig diese Stunde: \(b.remaining) von \(b.limit).")
+                    + (spent.map { L(" Used since the last reading: \($0).", " Verbraucht seit der letzten Abfrage: \($0).") } ?? ""),
                 L("GitHub requests nearly spent: \(b.remaining) of \(b.limit), new ones in \(mins) min.",
                   "GitHub-Anfragen fast verbraucht: \(b.remaining) von \(b.limit), neue in \(mins) min."),
                 L("The app asks less often until then.", "Die App fragt bis dahin seltener."))
@@ -111,7 +112,7 @@ struct HealthCard: View {
 
     var body: some View {
         let _ = ageTick
-        let checks = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load())
+        let checks = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load(), spent: GitHubUse.sinceReload)
             + Health.extraChecks(facts)
         Section(L("Health", "Zustand")) {
             ForEach(checks) { c in

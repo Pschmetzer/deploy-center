@@ -155,6 +155,8 @@
 
 <p>The service stays connected to its repository either way. Pushes simply stop starting deploys, and you deploy with one click or one call.</p>
 
+<figure class="flow"><img src="/img/auto-deploy-on-off.svg" width="720" height="250" alt="With auto-deploy every push builds. Without it pushes wait, and one deploy takes them all."></figure>
+
 <h2>1. In the dashboard</h2>
 <ol>
   <li>Open the service on dashboard.render.com.</li>
@@ -164,7 +166,7 @@
 </ol>
 
 <h2>2. In render.yaml (Blueprints)</h2>
-<p>If your services come from a Blueprint with auto-sync, set it in the file. Otherwise the next sync can switch auto-deploy back on.</p>
+<p>If your services come from a <a href="/docs/glossary/#blueprint">Blueprint</a> with auto-sync, set it in the file. Otherwise the next sync can switch auto-deploy back on.</p>
 <pre tabindex="0" role="region" aria-label="Code example: In render.yaml (Blueprints)"><code class="language-yaml">services:
   - type: web
     name: api
@@ -202,12 +204,14 @@ deploys deploy-changed --yes</code></pre>
   <li><b>Build Filters</b> in Build &amp; Deploy: included and ignored paths, so a README change does not deploy.</li>
   <li><b>Skip a single commit</b> with <code>[skip render]</code> or <code>[render skip]</code> in the commit message.</li>
 </ul>
-<div class="note"><p><b>Trade-offs.</b> With auto-deploy off a merged fix is not live until someone deploys it. Pull request previews are a separate setting and are not changed by this. Deploy hooks keep working.</p></div>
+<div class="note"><p><b>Trade-offs.</b> With auto-deploy off a merged fix is not live until someone deploys it. Pull request previews are a separate setting and are not changed by this. <a href="/docs/glossary/#deploy-hook">Deploy hooks</a> keep working.</p></div>
 
 <h2 id="undo">Turn it back on</h2>
 <p>Set <b>Auto-Deploy</b> to <b>On Commit</b> again, or send <code>{"autoDeployTrigger":"commit"}</code>, or change <code>render.yaml</code>.</p>
 
 <p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
+
+<p><b>Rather run a script?</b> The <a href="/shutdown-script-generator/">shutdown script generator</a> writes one for your host that turns auto-deploy off, and one that turns it back on.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does turning off auto-deploy disconnect the repository?</summary><p>No. The service keeps its repository and branch; only pushes stop starting deploys. Manual deploys still build the latest commit.</p></details>
@@ -228,6 +232,7 @@ deploys deploy-changed --yes</code></pre>
 <p class="reference"><b>Reference:</b> <a href="/docs/render/">Render in Deploy Center</a> · <a href="/docs/auto-deploy/">Auto-deploy off and on</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
 
 <div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/reduce-build-costs-netlify-render-cloudflare/">Reduce build costs on Netlify, Render and Cloudflare Pages</a></li>
   <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
   <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
   <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
@@ -249,25 +254,14 @@ deploys deploy-changed --yes</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

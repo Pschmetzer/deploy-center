@@ -165,6 +165,12 @@
     "position": 4,
     "name": "Run it where it helps",
     "url": "https://deploycenter.app/guides/check-your-setup-deploys-doctor/#auto"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Check the platforms and the sites",
+    "url": "https://deploycenter.app/guides/check-your-setup-deploys-doctor/#sites"
    }
   ]
  }
@@ -223,6 +229,18 @@ Vercel    login     NOT accepted  -</code></pre>
   <li>When a deploy says "unauthorized": run <code>creds</code> first. Most of the time a key expired or moved.</li>
 </ul>
 
+<h2 id="sites">5. Check the platforms and the sites</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Check the platforms and the sites"><code class="language-bash">deploys providers             # every platform: on or off, set up or not
+deploys certs                 # days left of each address's TLS certificate
+deploys domains               # the same for your own domains, with a warning time
+deploys overview              # what the security checks found per repo</code></pre>
+<p>These four only read, too. What a healthy setup shows:</p>
+<ul>
+  <li><code>providers</code>: the platforms you use are on and set up. One that is on but not set up names its next step.</li>
+  <li><code>certs</code> and <code>domains</code>: exit code <code>0</code>. They exit <code>1</code> when a certificate runs out within 14 days (<code>domains</code>: 30). A site that cannot be reached is <i>unknown</i>, not a failure.</li>
+  <li><code>deploys changed</code> afterwards lists projects or says that nothing waits. If it names a project whose repository cannot be read, look at the <code>gh</code> login first.</li>
+</ul>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Does deploys doctor change anything?</summary><p>No. It checks and prints. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>, and <code>--fix</code> only shows commands.</p></details>
   <details><summary>What is the difference between doctor and creds?</summary><p><code>doctor</code> checks tools and logins. <code>creds</code> is about the platform keys: where each comes from, if it is accepted and how old it is.</p></details>
@@ -253,25 +271,14 @@ Vercel    login     NOT accepted  -</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

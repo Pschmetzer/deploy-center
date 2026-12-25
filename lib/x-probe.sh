@@ -6,7 +6,24 @@
 # so a clean result is never an all-clear over it (the dispatcher in deploys reads the mark).
 x_partial() { [ -z "${X_PARTIAL:-}" ] || : > "$X_PARTIAL"; }
 # x_all_json: all_json for the extra checks; a platform that cannot be read is named on stderr (all_json) and marked.
-x_all_json() { all_json || { x_partial; return 1; }; }
+# In a check started by site-check or repo-check the list was read once by the parent (x_share_all_json): that is used.
+x_all_json() {
+  if [ -n "${X_ALL_JSON:-}" ] && [ -f "$X_ALL_JSON" ]; then
+    cat "$X_ALL_JSON"; [ ! -e "$X_ALL_JSON.partial" ] || { x_partial; return 1; }; return 0
+  fi
+  all_json || { x_partial; return 1; }
+}
+# x_share_all_json <dir>: read the projects once for the checks started next, which get the file through the environment
+# (else each of them asks every platform, all at the same time). A platform that cannot be read is said here, once.
+x_share_all_json() {
+  local rc=0
+  ( all_json ) > "$1/all" 2> "$1/all.stderr" || rc=1
+  if [ "$rc" = 1 ]; then
+    : > "$1/all.partial"; x_partial
+    grep '^Error: could not read' "$1/all.stderr" >&2 || true
+  fi
+  export X_ALL_JSON="$1/all"
+}
 
 # The platforms' own addresses: nobody's custom domain.
 PROBE_OWN_HOSTS='(\.vercel\.app|\.onrender\.com|\.netlify\.app|\.pages\.dev|\.workers\.dev|\.fly\.dev|\.herokuapp\.com|\.railway\.app|\.amplifyapp\.com|\.web\.app|\.firebaseapp\.com|\.deno\.dev|\.koyeb\.app|\.ondigitalocean\.app|\.github\.io|\.code\.run|\.northflank\.app|localhost)$'

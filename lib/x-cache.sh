@@ -16,11 +16,14 @@ cache_items() {
   cat <<'ITEMS'
 etag|etag
 team-cache|team-cache
+backoff|backoff
 completions|completions
+cost-days|cost-days
 render-names|render-names.json
 actions-audit|actions-audit-cache.json
 deps|deps-cache.json
 dora|dora-cache.json
+kev|kev-cache.json
 merges|merges-cache.json
 pr-size|pr-size-cache.json
 prs|prs-cache

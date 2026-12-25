@@ -105,6 +105,18 @@ expect "health: overrides.json wins over the project entry" "$(q '.projects.web.
 expect "health: the file's default fills a project without one" "$(q '.projects.docs.health | "\(.value) \(.from)"')" "/api/health acme/shop:deploy-center.json"
 expect "approvals: the file default applies to its projects" "$(q '.projects.web.approvals | "\(.value) \(.from)"')" "1 acme/shop:deploy-center.json"
 expect "approvals: a project entry in the file may lower it" "$(q '.projects.docs.approvals.value')" "0"
+# config --diff: only what this Mac's files change against the shared ones; team validate reads a repo's file.
+diff="$("${D[@]}" config --diff --json)"
+expect "config --diff: this Mac's health for web, with the shared value and the file" "$(echo "$diff" | jq -r '.[] | select(.project == "web" and .key == "health") | "\(.shared) \(.here) \(.from)"')" "/healthz /up overrides.json"
+expect "config --diff: a lower approval here does not count, so it is no difference" "$(echo "$diff" | jq '[.[] | select(.key == "approvals")] | length')" "0"
+expect "config --diff: nothing from the shared files alone" "$(echo "$diff" | jq '[.[] | select(.project == "docs" and .key == "health")] | length')" "0"
+expect "config --diff: as a table" "$("${D[@]}" config --diff | grep -cE '^web +health +/healthz +/up +overrides.json')" "1"
+out="$("${D[@]}" team validate acme/shop 2>&1)"; rc=$?
+expect "team validate <repo>: names the file it read" "$rc:$(echo "$out" | grep -c '^acme/shop:deploy-center.json: ')" "0:1"
+out="$("${D[@]}" team validate acme/empty 2>&1)"; rc=$?
+expect "team validate <repo>: no file there" "$rc:$(echo "$out" | grep -c 'no deploy-center.json there')" "1:1"
+out="$(GH_DOWN=acme/shop "${D[@]}" team validate acme/shop 2>&1)"; rc=$?
+expect "team validate <repo>: an old copy is not checked in place of the file" "$rc:$(echo "$out" | grep -c ': ok$')" "1:0"
 # FEA-112: team init prints a deploy-center.json from these settings and writes nothing.
 before="$(find "$DEPLOYS_CONFIG" -type f ! -path '*/team-cache/*' ! -path '*/locks/*' | sort | xargs cat 2>/dev/null | cksum)"
 init="$("${D[@]}" team init acme/shop 2>/dev/null)"; rc=$?

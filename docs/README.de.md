@@ -31,6 +31,8 @@ Einstieg nach Ziel:
 | [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) | Die Fehlermeldungen der App und was zu tun ist |
 | [CLI.de.md](CLI.de.md) | Eine kurze Übersicht der `deploys`-Befehle; die vollständige Referenz ist [CLI.md](CLI.md) *(englisch)* |
 | [FAQ.de.md](FAQ.de.md) | Kurze Antworten |
+| [CHEATSHEET.de.md](CHEATSHEET.de.md) | Die Befehle einer normalen Woche auf einer Seite, zum Drucken |
+| [COMMAND-VERSIONS.de.md](COMMAND-VERSIONS.de.md) | Mit welcher Version ein `deploys`-Befehl kam |
 | [GLOSSARY.de.md](GLOSSARY.de.md) | Ignored Build Step, Preview, Blueprint und andere Begriffe |
 | [NUMBERS.de.md](NUMBERS.de.md) | Wie wartende Commits und PRs gezählt werden |
 | [SAVINGS.de.md](SAVINGS.de.md) | `deploys simulate` und `deploys ledger`: was Auto-Deploy kostet, was das Abschalten gespart hat (Schätzungen) |
@@ -47,6 +49,7 @@ Einstieg nach Ziel:
 | [REPOS.de.md](REPOS.de.md) | Repos pflegen: lokale Checkouts auf dem Stand von origin/main, gemergte Branches zurück auf main |
 | [CLAUDE-IN-APP.de.md](CLAUDE-IN-APP.de.md) | Claude in der App mit deinem eigenen Schlüssel: Fehler erklären, Release Notes, Ship-Check |
 | [SCAN.de.md](SCAN.de.md) | Bug-Scan: Claude Code sieht ein Repo durch und öffnet einen Fix-PR; die Sicherheitsprüfung |
+| [LIVE-ERRORS.de.md](LIVE-ERRORS.de.md) | Live-Fehler: was auf den laufenden Seiten kaputt ist, aus Logs, Browsern und einem täglichen Durchlauf jeder Seite |
 | [AUTOFIX.de.md](AUTOFIX.de.md) | Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, der Fix wird nach deinem Merge deployt |
 | [WORKLOG.de.md](WORKLOG.de.md) | Was Sitzungen an einem Pull Request geprüft haben: aufgesetzt, Typprüfung, Tests, Modell; neben dem Pull Request, nie eine Sperre |
 | [STATE.de.md](STATE.de.md) | Das Gedächtnis eines Projekts auf diesem Mac: Entscheidungen, bekannte Fehler mit Fix, Regeln; Claude-Code-Sitzungen bekommen es zum Start |
@@ -80,7 +83,7 @@ Die Seiten schreiben eine Einstellung als *Einstellungen → Tab → Abschnitt*.
 
 | Tab (Englisch) | Was darin ist |
 |---|---|
-| Allgemein (General) | Neuladeintervall, Menüleiste und Dock, Öffnen beim Anmelden, Demo-Modus, Projekte in Spotlight, Tipp des Tages, kompakte Liste, farbenblindfreundliche Farben, Seiten-Logos, Sprache; Mitteilungen (tägliche Erinnerung, Zusammenfassung des Tages, Töne, gesprochenes Ergebnis, Wochenrückblick, Ruhezeiten, zweite Erinnerung bei einem Fehler); Updates; das globale Tastenkürzel für die Befehlspalette (⌥⌘K) |
+| Allgemein (General) | Neuladeintervall, Menüleiste und Dock, Öffnen beim Anmelden, Demo-Modus, Projekte in Spotlight, Tipp des Tages, kompakte Liste, farbenblindfreundliche Farben, Seiten-Logos, Sprache; Mitteilungen (tägliche Erinnerung, Zusammenfassung des Tages, Töne, gesprochenes Ergebnis, Wochenrückblick, Ruhezeiten, zweite Erinnerung bei einem Fehler); Updates; die globalen Tastenkürzel für die Befehlspalette (⌥⌘K) und für die nächste wartende Claude-Code-Sitzung (⌃⌥⌘J), beide aus, bis du sie einschaltest |
 | Plattformen (Platforms) | welche Plattformen an sind; **Zustand**: was `deploys doctor` je Plattform sagt, mit dem, was zu tun ist |
 | Projekte (Projects) | ausgeblendete Projekte; Markierungen |
 | Deploy | gleichzeitige Builds, Wartezeit vor dem Start eines Deploys, Nachfrage vor einem einzelnen Deploy, Warnung bei lange wartenden Commits, rote CI in der Zeile (die CLI hat `--when-green`), Beobachten der Seite nach dem Live-Gang, Haken vor Migrationen, Touch ID vor riskanten Schritten; der Editor für das Deploy-Fenster; der Regel-Editor; der Auto-Deploy-Wächter ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md), [GUARD.de.md](GUARD.de.md)) |

@@ -2,7 +2,7 @@
 
 Each platform `deploys` can deploy to is one file: `providers/<p>.sh`. Today these are
 `vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
-`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy, a redeploy of the newest deployment), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch) and `hook.sh` (a generic deploy hook), each off until turned on
+`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy, a redeploy of the newest successful deployment), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch) and `hook.sh` (a generic deploy hook), each off until turned on
 (`ls providers` is the list). `deploys` sources every `providers/*.sh` at start. There is no
 list to edit: adding the file adds the provider, and its id is the file name without `.sh`.
 The shared commands (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
@@ -177,8 +177,8 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
 - `repo` is `owner/name` on GitHub, `ref` the branch. Both are needed for "changed".
 - `rootDir` (optional): the folder of a monorepo the project builds from (Vercel's root directory, Render's
   `rootDir`, Netlify's base directory). Where the compared commits list their paths, a project with one counts as
-  changed only when a path lies under its folder or under no project's folder of that repo (shared code, the
-  lockfile); otherwise it gets `rootUntouched:true` and waits for nothing. Leave it `null` for a project at the top.
+  changed only when a path lies under its folder or under no project's folder of that repo, whatever the host (shared
+  code, the lockfile); otherwise it gets `rootUntouched:true` and waits for nothing. Leave it `null` for a project at the top.
 - `lastSha`, `lastMsg`: what is live. `lastAt` (Unix seconds): when the live deploy was made on Vercel; on the other
   hosts when the newest attempt was, which the app shows next to its state. `liveAt` (optional, Unix seconds): when
   what is live was made, where the host says (Render, Netlify, Cloudflare, Amplify, Coolify, DigitalOcean); `changed`
@@ -257,7 +257,7 @@ Not every platform lets an API start a build from a commit. The providers for su
 | `firebase` | releasing the newest finished version that is newer than the live one and was live before | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | a redeploy of the service with its current definition | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` stops a deployment that is still being made; `logs` reads the build log, `--runtime` the service log) |
 | `northflank` | a build of the service's branch (or `--sha`); an image-only service has no build | `--preview`, `--no-cache`, `off`, `rollback` (`cancel` aborts a build that is still running; `logs` reads the build log) |
-| `deno` | a redeploy of the newest deployment of the production branch as production | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` (`rollback` promotes the earlier successful deployment of the production branch; `logs` reads the build log) |
+| `deno` | a redeploy of the newest successful deployment of the production branch as production (a newer failed or unfinished one is named, not started) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` (`rollback` promotes the earlier successful deployment of the production branch; `logs` reads the build log) |
 | `ghpages` | a `workflow_dispatch` of the site's workflow on its branch | `--sha`, `--preview`, `--no-cache`, `off`, `rollback`, `logs` |
 
 A GraphQL API (Railway) has one URL for every call, so `tests/fixtures/railway/POST_graphql_v2.json`
@@ -277,7 +277,8 @@ inside `render.sh`.
 `deploys logs web` finds the provider through, in order:
 
 1. `p:name` written out (`render:web`);
-2. `names.json` in the config folder, `[{name, platform, id}]`, written by every list read. A
+2. `names.json` in the config folder, `[{name, platform, id}]` (plus `repo`, and `rootDir` with the time it was
+   read, which other hosts' lists use for a day), written by every list read. A
    name found on two enabled providers is refused, with the `p:name` to use instead;
 3. `<p>_has <name>` on each provider that is on and ready.
 

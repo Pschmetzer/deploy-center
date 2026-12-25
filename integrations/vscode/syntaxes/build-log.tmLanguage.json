@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Deploy Center build log",
+  "scopeName": "text.log.deploycenter",
+  "patterns": [
+    {"name": "markup.heading.log", "match": "^── .* ──$"},
+    {"name": "comment.line.log", "match": "(?i)\\b(0|no|zero) (errors?|failed|failures?)\\b"},
+    {"name": "invalid.log", "match": "(?i)^.*(\\b(error|errors|failed|failure|fatal|exception|traceback)\\b|\\berr!|cannot find|exited with [1-9][0-9]*)(?!.*\\bdeprecat).*$"},
+    {"name": "markup.changed.log", "match": "(?i)\\b(warn(ing)?|deprecated)\\b"},
+    {"name": "constant.numeric.log", "match": "\\b[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?\\b"},
+    {"name": "string.other.link.log", "match": "https?://[^\\s\"'<>)]+"}
+  ]
+}

@@ -202,6 +202,8 @@
   </tbody>
 </table></div>
 
+<figure class="flow"><img src="/img/auto-deploy-on-off.svg" width="720" height="250" alt="With auto-deploy every push builds. Without it pushes wait, and one deploy takes them all."></figure>
+
 <h2 id="disconnect">1. Disconnect the Git repository</h2>
 <p>This is the only way that makes a push do nothing at all on Vercel.</p>
 <ol>
@@ -216,7 +218,7 @@ vercel deploy --prod
 <span class="c"># or build on your machine or in CI and upload the result</span>
 vercel build --prod
 vercel deploy --prebuilt --prod</code></pre>
-<div class="note"><p><b>Trade-offs.</b> No preview deployment per pull request, no automatic production deploy, and deploy hooks live in the Git settings, so they go with the connection (<code>deploys triggers</code> lists what can still start a build). Your existing deployments, domains and environment variables stay.</p></div>
+<div class="note"><p><b>Trade-offs.</b> No <a href="/docs/glossary/#preview-deployment">preview deployment</a> per pull request, no automatic production deploy, and <a href="/docs/glossary/#deploy-hook">deploy hooks</a> live in the Git settings, so they go with the connection (<code>deploys triggers</code> lists what can still start a build). Your existing deployments, domains and environment variables stay.</p></div>
 
 <h2 id="deployment-enabled">2. <code>git.deploymentEnabled</code> in vercel.json</h2>
 <p>The repository stays connected, but Vercel skips Git deployments for the branches you turn off. Put <code>vercel.json</code> in the project's root directory.</p>
@@ -239,7 +241,7 @@ vercel deploy --prebuilt --prod</code></pre>
 <div class="note"><p><b>Trade-offs.</b> It lives in the repository, so it is reviewed and versioned, but you need one file per project. In a monorepo every project reads its own <code>vercel.json</code>.</p></div>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>
-<p>Vercel runs a command before each Git build. Exit code <b>0 cancels</b> the build, exit code <b>1 lets it run</b>. Set it in <b>Settings → Git → Ignored Build Step</b> (choose <b>Custom</b>), or in <code>vercel.json</code>:</p>
+<p>Vercel runs a command before each Git build. Exit code <b>0 cancels</b> the build, exit code <b>1 lets it run</b>. Set it in <b>Settings → Git → <a href="/docs/glossary/#ignored-build-step">Ignored Build Step</a></b> (choose <b>Custom</b>), or in <code>vercel.json</code>:</p>
 <pre tabindex="0" role="region" aria-label="Code example: Ignored Build Step"><code class="language-json">{
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }</code></pre>
@@ -257,6 +259,25 @@ deploys changed                        # what is waiting to go live
 deploys deploy-changed --yes           # ship the newest commit of each</code></pre>
 <p>The repositories are recorded in <code>~/.config/deploys/vercel-repos.json</code>, so you can reconnect any project later.</p>
 
+<h3 id="shell-loop">Without a tool: a shell loop over the Vercel API</h3>
+<p>The first part only reads. It writes the repository and production branch of each connected project into <code>vercel-links.json</code> and shows them. It needs <code>curl</code>, <code>jq</code> and a token from your Vercel account settings.</p>
+<pre tabindex="0" role="region" aria-label="Code example: List the connected projects"><code class="language-bash">read -rs VERCEL_TOKEN; export VERCEL_TOKEN   # typed or pasted, not shown
+Q="limit=100"                                # for a team: Q="limit=100&amp;teamId=team_…"
+api() { curl -sSf -K - "$@" &lt;&lt;&lt;"header = \"Authorization: Bearer $VERCEL_TOKEN\""; }
+
+# only reads: which project is connected to which repository
+next=
+while page="$(api "https://api.vercel.com/v9/projects?$Q${next:+&amp;until=$next}")"; do
+  jq '.projects[] | select(.link) | {id, name, link}' &lt;&lt;&lt;"$page"
+  next="$(jq -r '.pagination.next // empty' &lt;&lt;&lt;"$page")"; [ -n "$next" ] || break
+done | jq -s . &gt; vercel-links.json
+jq -r '.[] | "\(.name)  \(.link.org // "")/\(.link.repo // "")  \(.link.productionBranch // "")"' vercel-links.json</code></pre>
+<p>Look at the list. Take out of <code>vercel-links.json</code> what should keep building, then disconnect the rest:</p>
+<pre tabindex="0" role="region" aria-label="Code example: Disconnect the listed projects"><code class="language-bash">jq -r '.[] | [.id, .name] | @tsv' vercel-links.json | while IFS=$'\t' read -r id name; do
+  api -X DELETE "https://api.vercel.com/v9/projects/$id/link?$Q" &gt;/dev/null &amp;&amp; echo "$name: no longer deploys on push"
+done</code></pre>
+<p>Keep the file and do not run the first part again afterwards, it would write a new one: it is your list for reconnecting. For one project on another host, the <a href="/shutdown-script-generator/">shut-off script generator</a> writes the script and its undo.</p>
+
 <h2 id="undo">Turn auto-deploy back on</h2>
 <ul>
   <li><b>Disconnected:</b> Settings → Git → connect the same repository again and set the production branch.</li>
@@ -270,6 +291,8 @@ deploys autodeploy allowed                  # the running allowances
 deploys autodeploy revoke vercel shop-web   # withdraw now</code></pre>
 
 <p>An example: 3 projects × 30 pushes a day are 90 builds a day, about 1,980 in a month of 22 working days. One deploy a day per project makes 66. If your plan bills builds, multiply by your own price per build: <a href="/vercel-build-cost-calculator/?p=3&amp;u=30&amp;d=1&amp;w=22">the calculator with these numbers</a>.</p>
+
+<p><b>Rather run a script?</b> The <a href="/shutdown-script-generator/">shutdown script generator</a> writes one for your host that turns auto-deploy off, and one that turns it back on.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does disconnecting Git delete my Vercel deployments?</summary><p>No. Existing deployments, domains and environment variables stay. Only new builds from Git pushes stop.</p></details>
@@ -313,25 +336,14 @@ deploys autodeploy revoke vercel shop-web   # withdraw now</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

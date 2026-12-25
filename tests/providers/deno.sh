@@ -50,6 +50,16 @@ expect "deploy: the newest main deployment, not the preview branch's" "$(grep -c
 expect "latest: a preview branch's deployment is not the latest" "$(FIXTURES="$tmp/fx" deno_latest alpha | cut -f1)" "dpl-alpha-3"
 expect "json: nor in the list" "$(FIXTURES="$tmp/fx" deno_json | jq -r '.[] | select(.name == "alpha") | "\(.latestId) \(.lastSha) \(.phase)"')" "dpl-alpha-3 aaaa333 ready"
 expect "deploys deno latest: no preview branch either" "$(FIXTURES="$tmp/fx" deno_cli_latest alpha | jq -r '"\(.[0].id) \(map(select(.id == "dpl-alpha-9")) | length)"')" "dpl-alpha-3 0"
+# A newer failed (or unfinished) deployment is named, not redeployed.
+jq -c '[{"id":"dpl-alpha-8","status":"failed","createdAt":"2026-03-06T10:00:00Z","relatedCommit":{"hash":"eeee888","branch":"main"}}] + .' <(head -n 1 "$f") | { cat; echo 200; } > "$f.new" && cp "$f" "$f.keep" && mv "$f.new" "$f"
+: > "$CALLS"; msg="$( (FIXTURES="$tmp/fx" deno_deploy_json alpha) 2>&1 >/dev/null )"
+expect "deploy: the newest successful one, not the failed one" "$(grep -c '^curl POST .*/deployments/dpl-alpha-3/redeploy' "$CALLS"):$(grep -c 'dpl-alpha-8' "$CALLS")" "1:0"
+has "deploy: says the newer one failed" "$msg" "the newer deployment dpl-alpha-8 failed; redeploying the newest successful one, dpl-alpha-3"
+jq -c 'map(.status = "failed")' <(head -n 1 "$f") | { cat; echo 200; } > "$f.new" && mv "$f.new" "$f"
+: > "$CALLS"; msg="$( (FIXTURES="$tmp/fx" deno_deploy_json alpha) 2>&1 )"
+expect "deploy: nothing successful, no POST" "$(grep -c '^curl POST' "$CALLS")" "0"
+has "deploy: and says why" "$msg" "no successful deployment"
+mv "$f.keep" "$f"
 mkdir -p "$DEPLOYS_CONFIG"; [ -f "$DEPLOYS_CONFIG/deno.json" ] && cp "$DEPLOYS_CONFIG/deno.json" "$tmp/deno.json.keep"
 jq -n --slurpfile o <(cat "$DEPLOYS_CONFIG/deno.json" 2>/dev/null || echo '{}') '$o[0] + {branches:{alpha:"feature/x"}}' > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/deno.json"
 : > "$CALLS"; ( FIXTURES="$tmp/fx" deno_deploy_json alpha ) >/dev/null 2>&1

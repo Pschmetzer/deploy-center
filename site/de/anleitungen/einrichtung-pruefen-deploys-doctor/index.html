@@ -165,6 +165,12 @@
     "position": 4,
     "name": "Wo es sich lohnt",
     "url": "https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/#auto"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Plattformen und Seiten prüfen",
+    "url": "https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/#sites"
    }
   ]
  }
@@ -223,6 +229,18 @@ Vercel    login     NOT accepted  -</code></pre>
   <li>Wenn ein Deploy „unauthorized“ meldet: Starte zuerst <code>creds</code>. Meist ist ein Schlüssel abgelaufen oder umgezogen.</li>
 </ul>
 
+<h2 id="sites">5. Plattformen und Seiten prüfen</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Plattformen und Seiten prüfen"><code class="language-bash">deploys providers             # jede Plattform: an oder aus, eingerichtet oder nicht
+deploys certs                 # Tage, die das TLS-Zertifikat jeder Adresse noch hat
+deploys domains               # dasselbe für deine eigenen Domains, mit Warnzeit
+deploys overview              # was die Sicherheitsprüfungen je Repo fanden</code></pre>
+<p>Auch diese vier lesen nur. So sieht eine gesunde Einrichtung aus:</p>
+<ul>
+  <li><code>providers</code>: Die Plattformen, die du nutzt, sind an und eingerichtet. Ist eine an, aber nicht eingerichtet, steht der nächste Schritt dabei.</li>
+  <li><code>certs</code> und <code>domains</code>: Exit-Code <code>0</code>. Sie enden mit <code>1</code>, wenn ein Zertifikat in 14 Tagen abläuft (<code>domains</code>: 30). Eine Seite, die nicht erreichbar ist, gilt als <i>unknown</i>, nicht als Fehler.</li>
+  <li><code>deploys changed</code> nennt danach Projekte oder sagt, dass nichts wartet. Nennt es ein Projekt, dessen Repo nicht lesbar ist, sieh zuerst nach dem Login von <code>gh</code>.</li>
+</ul>
+
 <h2 id="faq">Fragen</h2>
   <details><summary>Ändert deploys doctor etwas?</summary><p>Nein. Es prüft und gibt aus. Nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit <code>--yes</code>, und <code>--fix</code> zeigt nur Befehle.</p></details>
   <details><summary>Was ist der Unterschied zwischen doctor und creds?</summary><p><code>doctor</code> prüft Tools und Logins. <code>creds</code> betrifft die Schlüssel der Anbieter: woher jeder kommt, ob er akzeptiert wird und wie alt er ist.</p></details>
@@ -253,25 +271,14 @@ Vercel    login     NOT accepted  -</code></pre>
   <div class="cols">
     <div><h2>Anleitungen</h2><ul>
       <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
-      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
       <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
       <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
-      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
-      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
-      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
       <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
-      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
       <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
       <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
       <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
-      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
-      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
-      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
       <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
