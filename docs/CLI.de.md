@@ -471,7 +471,7 @@ Was sich an- und ausschalten lässt, antwortet mit `--json` als `{"on": true|fal
 | Lokale Time-Machine-Snapshots (`tm-snapshots`, nur für sich allein) | einzeln gelöscht | Time Machine legt neue an |
 | `simulators`, `sim-runtimes` | gelöscht | in Xcode neu angelegt oder geladen |
 | `tmp`, `own-temp`, `scan-mirrors`, `scratch-dirs` | gelöscht | nicht möglich (Arbeitsordner: nur ungenutzte, nie mit ungepushter Git-Arbeit) |
-| `node_modules` und Build-Ausgaben untätiger Projekte (`deps`) | gelöscht | `npm install`, nächster Build |
+| `node_modules` und Build-Ausgaben untätiger Projekte (`deps`, auch Rust-`target` und SwiftPM-`.build`) | gelöscht | `npm install`, nächster Build |
 | Claude-Code-Transkripte (`transcripts`) | gepackt, dann gelöscht | 7 Tage: das Archiv in `disk/backup/transcripts` |
 | Alte, untätige, gemergte oder fertige Worktrees | entfernt; Branches bleiben | Änderungen: `refs/deploy-center/backup/<name>`; ignorierte Dateien wie `.env`: `disk/backup/<name>` |
 | `archive-projects`, `repo-copies` | Ordner gelöscht | `deploys disk restore <name>` (Remote, behaltene Dateien, Bundle lokaler Commits) |
