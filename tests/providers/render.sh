@@ -207,6 +207,21 @@ printf '#!/bin/bash\necho "security $*" >> "$CALLS"\n[ "$5" = deploy-center-rend
 printf '#!/bin/bash\necho "gh $*" >> "$CALLS"\necho diverged\n' > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
 out="$(lib '(render_deploy_json srv-a --sha abc1234); echo rc=$?')"
 expect "deploy --sha: a commit that is not on the branch starts nothing" "$(echo "$out" | tail -n 1):$(grep -c 'compare/main...abc1234' "$CALLS"):$(grep -c '^call POST' "$CALLS")" "rc=1:1:0"
+# `deploy --ref <branch>`: the commit is checked against that branch; without it, the service's own.
+cat > "$tmp/bin/gh" <<'SH'
+#!/bin/bash
+echo "gh $*" >> "$CALLS"
+case "$*" in
+  *commits/my-branch*) echo abc1234abc1234abc1234abc1234abc1234abc12 ;;
+  *compare/my-branch...*) echo identical ;;
+  *compare/*) echo diverged ;;
+esac
+SH
+cli() { : > "$CALLS"; rm -rf "$tmp/refcfg"; mkdir -p "$tmp/refcfg"; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/refcfg" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" >"$tmp/out" 2>"$tmp/err" </dev/null; }
+cli deploy web --ref my-branch; rc=$?
+expect "deploy --ref: the branch's commit is checked against that branch and started" "$rc:$(grep -c 'compare/my-branch\.\.\.abc1234' "$CALLS"):$(grep -c '^curl POST .*/services/srv-a/deploys' "$CALLS")" "0:1:1"
+DEPLOYS_REF=my-branch cli deploy web --sha abc1234; rc=$?
+expect "deploy --sha: a DEPLOYS_REF left in the environment does not move the check" "$rc:$(grep -c 'compare/main\.\.\.abc1234' "$CALLS"):$(grep -c '^curl POST' "$CALLS")" "1:1:0"
 out="$(lib 'render_cli_forget_key')"
 expect "forget-key: both keychain names are asked" "$(grep -c '^security delete-generic-password -a .* -s \(deploy-center-render\|render-api-key\)$' "$CALLS")" 2
 expect "forget-key: says it was removed, and that the variable is still set" "$(echo "$out" | tr '\n' '|')" "Render key removed from the keychain.|RENDER_API_KEY is still set in the environment.|"

@@ -403,7 +403,8 @@ render_json() {
 render_sha_on_branch() {
   local repo ref st e
   repo="$(printf '%s' "$1" | jq -r '(.repo // "") | (capture("github\\.com[/:](?<r>[^/]+/[^/]+?)(\\.git)?/?$") | .r) // empty')" || repo=""
-  ref="$(printf '%s' "$1" | jq -r '.branch // "main"')"
+  # `deploy --ref <branch>` (this deploy only): that branch, as asked; else the service's own.
+  ref="${ref_asked:-$(printf '%s' "$1" | jq -r '.branch // "main"')}"
   [ -n "$repo" ] && [ "${DEPLOYS_RENDER_ANY_SHA:-}" != 1 ] || return 0
   type -P gh >/dev/null 2>&1 || { echo "Render: could not check that ${2:0:7} is on $repo $ref (no gh); deploying it" >&2; return 0; }
   e="$(mktemp)"

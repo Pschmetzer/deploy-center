@@ -3437,7 +3437,7 @@ case "${1:-} ${2:-}" in
     # deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--force "reason"]
     # One project on whichever platform it is on, or a group from deploy-center.json in its order:
     # each member waits until the one before it is live, and a failure stops the rest.
-    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""
+    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""; ref_asked=""
     # --force "reason" was already taken out of the arguments at the top (it also opens a closed
     # window) and checked there: it is never among the arguments here.
     [ "$forced" = 1 ] && force="$(printf '%s' "$force_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
@@ -3495,7 +3495,7 @@ case "${1:-} ${2:-}" in
         [ "$count" = 1 ] || die "--ref is for one project, not a group"
         need_cap "$plat" sha "deploy a branch ($p)"
         sha="$(ref_sha "$plat" "${p#*:}" "$pid" "$ref")" || exit 1
-        export DEPLOYS_REF="$ref"
+        ref_asked="$ref"; export DEPLOYS_REF="$ref_asked"   # Render reads ref_asked: --ref, never the environment
       fi
       # shellcheck disable=SC2034  # read by hook_run (lib/risk.sh)
       DEPLOY_TARGET="$([ -n "$pv" ] && echo preview || echo production)"; park_note "$plat" "${p#*:}" "$sha" "$pv" >&2   # a parked commit (lib/x-park.sh)
