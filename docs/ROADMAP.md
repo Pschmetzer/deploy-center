@@ -2748,7 +2748,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (falsch übersprungen: iOS nimmt App-Konfiguration per MDM-Befehl, nicht per .mobileconfig; der AppConfig-Teil ist docs/examples/managed-app-config.plist) Konfigurationsprofil-Beispiel (mobileconfig) nur mit AppConfig-Teil (keine Zertifikate). (`docs/examples`)
 - Kunden-Archiv: Konto „beendet“, nur noch Audit, keine Abrufe. (`Accounts.swift`) [Rest offen: fehlt noch]
 - Mandanten-Farben im Widget. (`widgets/`)
-- CLI: `deploys --account <label>` (Mac-Konten) – Gleichstand? ⏭ Mac nutzt CLI-Logins; eigener Umbau.
+- [-] [rejected: der Mac nutzt die Logins der CLIs; Mac-Konten in der CLI wären ein eigener Umbau ohne klaren Nutzen] CLI: `deploys --account <label>` (Mac-Konten) – Gleichstand? ⏭ Mac nutzt CLI-Logins; eigener Umbau. [dc-task:3650023789]
 - Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20).
 - [x] (gebaut: Einstellungen → Team, `deploys policy explain`) (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. Status: PR
 - [x] (gebaut: Einstellungen → Team, „Geltende Regeln“ = `deploys config` mit Quellen) (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). Status: PR
