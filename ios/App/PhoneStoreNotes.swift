@@ -175,42 +175,9 @@ extension PhoneStore {
     /// After a background refresh: a note for what newly failed or newly waits. Only local notifications.
     func notifyChanges(from before: [PhoneProject]) async {
         guard UserDefaults.standard.bool(forKey: "notify") else { return }
-        let old = Dictionary(before.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
-        // A provider with no rows before (a new key, or a run that failed) has nothing to compare with:
-        // all its projects would look new.
-        let seen = Set(before.map(\.provider))
-        var events: [(id: String, key: String, text: String)] = []
-        // Good news too: a project that failed before and is fine now ("is live again").
-        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) {
-            let o = old[p.key]
-            if p.failed && !(o?.failed ?? false) { events.append(("failed:" + p.key, p.key, L("\(p.shownName) failed", "\(p.shownName) fehlgeschlagen"))) }
-            else if (o?.failed ?? false) && !p.failed && !p.building && p.liveState != nil {
-                events.append(("recovered:" + p.key, p.key, L("\(p.shownName) is live again", "\(p.shownName) ist wieder live")))
-                IncidentStore.record(.fixed, project: p.key, text: L("Live again", "Wieder live"))
-            }
-            // A build that ran and is now live: the news that a push or deploy is through (IDEEN-12 C22).
-            else if (o?.building ?? false) && !p.building && !p.failed && p.liveState != nil && !p.canceled {
-                events.append(("live:" + p.key, p.key, L("\(p.shownName) is live", "\(p.shownName) ist live")))
-            }
-            else if p.group == .waiting && o?.group != .waiting {
-                // A migration in a big queue: say so, and that smaller steps are safer (it never stops a deploy).
-                let text = DeployWarnings.migrationInBigQueue(p)
-                    ? L("\(p.shownName) is waiting: a database migration among many changes. Deploy in parts?",
-                        "\(p.shownName) wartet: eine Datenbank-Migration unter vielen Änderungen. In Teilen deployen?")
-                    : L("\(p.shownName) is waiting", "\(p.shownName) wartet")
-                        + WaitingDetail.text(commits: p.pendingCommits, prs: p.pendingPRs, since: p.oldestPendingAt)
-                events.append(("waiting:" + p.key, p.key, text))
-            }
-        }
-        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && QueueAlarm.stuck(state: p.latestState, since: p.latestAt) {
-            events.append(("queued:" + p.key, p.key, L("\(p.shownName) has been queued for 30 minutes", "\(p.shownName) ist seit 30 Minuten in der Warteschlange")))
-        }
-        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && p.group == .waiting && StaleWaiting.stale(oldestPendingAt: p.oldestPendingAt) {
-            events.append(("stale:" + p.key, p.key, L("\(p.shownName) has waited for over a day", "\(p.shownName) wartet seit über einem Tag")))
-        }
-        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && FailureReminder.due(failed: p.failed, since: p.latestAt) {
-            events.append(("reminder:" + p.key, p.key, L("\(p.shownName) is still failing", "\(p.shownName) schlägt weiter fehl")))
-        }
+        let found = ChangeEvents.of(before: before, now: projects, stale: stale)
+        var events = found.events
+        for key in found.recovered { IncidentStore.record(.fixed, project: key, text: L("Live again", "Wieder live")) }
         // An incident open for over a day: once a day, so it gets closed (with its summary) instead of forgotten.
         // Marked further down, only when it is really told.
         let incidents = IncidentStore.dueReminders()
@@ -252,12 +219,10 @@ extension PhoneStore {
         // News, after what was told before or is silenced is gone: the background fetch looks again sooner.
         d.set(Date(), forKey: RefreshPlan.changedKey)
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
-        // Many: one summary that says how many more there are.
-        // Failures close together, or several with hidden names, are one note too; on call each failure stays its own.
+        // Many: one summary that says how many more there are (ChangeEvents.summary).
         let failures = events.filter { $0.id.hasPrefix("failed:") }.count
         let burst = failures > 0 && !onCall ? FailureBurst.record(failures) : 0
-        let combine = !onCall && (burst >= FailureBurst.threshold || (PhoneStore.hideNames && events.count > 1))
-        if events.count <= 3 && !combine {
+        guard let summary = ChangeEvents.summary(events, burst: burst, onCall: onCall, hideNames: PhoneStore.hideNames) else {
             let causeBy = Date().addingTimeInterval(5)    // for all of them together
             for e in events {
                 let p = projects.first { $0.key == e.key }
@@ -269,17 +234,10 @@ extension PhoneStore {
                 await Notes.post(e.text, project: e.key, projectName: p?.shownName, id: e.id, news: true, detail: cause,
                                  sha: p.flatMap { $0.foreignRepo ? nil : $0.headSha }, refusal: refusal)
             }
-        } else {
-            let more = events.count - 3
-            let head = burst >= FailureBurst.threshold ? L("\(burst) failures in 5 minutes: ", "\(burst) Fehler in 5 Minuten: ") : ""
-            let tail = more > 0 ? " · " + L("+\(more) more", "+\(more) weitere") : ""
-            // With hidden names the note says how many, never which.
-            let count = max(burst, failures)
-            let hidden = count > 1 ? L("\(count) projects failed. Open the app.", "\(count) Projekte fehlgeschlagen. App öffnen.") : nil
-            await Notes.post(head + events.prefix(3).map(\.text).joined(separator: " · ") + tail,
-                             project: nil, id: "summary", news: true, inbox: false, hiddenBody: hidden)
-            // The history holds each one, also those behind "+N more". Muted ones are kept above.
-            if !Notes.muted { for e in events { await Notes.keep(e.text, project: e.key == "feed" ? nil : e.key, id: e.id) } }
+            return
         }
+        await Notes.post(summary.text, project: nil, id: "summary", news: true, inbox: false, hiddenBody: summary.hiddenBody)
+        // The history holds each one, also those behind "+N more". Muted ones are kept above.
+        if !Notes.muted { for e in events { await Notes.keep(e.text, project: e.key == "feed" ? nil : e.key, id: e.id) } }
     }
 }

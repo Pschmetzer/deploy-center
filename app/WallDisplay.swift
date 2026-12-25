@@ -56,7 +56,7 @@ enum WallTile: Int, Comparable {
         case .running: return .blue
         case .waiting: return .orange
         case .unknown: return .gray
-        case .live: return .green
+        case .live: return Color.successText
         }
     }
 }

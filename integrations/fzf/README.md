@@ -40,7 +40,7 @@ deploys diff "$(deploys-fzf.sh)"        # what is between live and the branch
 | ctrl-l | The newest build log in your pager (`$PAGER`, default `less -R`), keys masked by the CLI. |
 | ctrl-o | Opens the project's site (`deploys open`). |
 | ctrl-r | Reads the projects again. |
-| ctrl-d | Asks "Deploy shop-web (vercel) to production now? [y/N]"; only `y` or `yes` runs `deploys vercel deploy shop-web`. Anything else starts nothing. |
+| ctrl-d | Asks "Deploy shop-web (vercel) to production now? [y/N]"; only `y` or `yes` runs `deploys vercel deploy shop-web --yes`. Anything else starts nothing. |
 | Esc | Ends without printing anything (exit 130). |
 
 ## Settings

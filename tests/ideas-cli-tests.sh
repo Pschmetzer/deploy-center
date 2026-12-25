@@ -14,7 +14,9 @@ export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=
 mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin"
 export PATH="$tmp/bin:$PWD/tests/stubs:$PATH"
 root="$PWD"
-cli() { bash "$root/deploys" "$@"; }
+# deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
+yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+cli() { bash "$root/deploys" "$@" $(yes_for "$@"); }
 
 # --- a last line without its newline (a crash) still links to the next entry ---
 printf '%s' '{"at":"2026-12-01T00:00:00Z","platform":"cli","name":"x","result":"ok","seconds":null,"detail":"d","prevHash":null}' > "$DEPLOYS_JOURNAL"

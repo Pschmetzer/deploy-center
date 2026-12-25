@@ -93,7 +93,7 @@ deploy_one() {
   say "Deploy $name ($platform$en) to production now? [y/N] " "$name ($platform$de_) jetzt in Produktion deployen? [j/N] "
   read -r answer <"$tty" || answer=""
   case "$answer" in
-    y|Y|yes|YES|j|J|ja|JA) "$bin" "$platform" deploy "$name" ${sha:+--sha "$sha"} <"$tty" ;;
+    y|Y|yes|YES|j|J|ja|JA) "$bin" "$platform" deploy "$name" --yes ${sha:+--sha "$sha"} <"$tty" ;;
     *) say "Nothing was started." "Nichts wurde gestartet."; echo ;;
   esac
   say "Press Enter to go back." "Enter führt zurück."; read -r _ <"$tty" || true
