@@ -641,7 +641,6 @@ deploys error-kind shop                  # die Art eines Build-Fehlers nach fest
 deploys spikes [--days 30] [--factor 3]  # Tage, an denen ein Projekt viel öfter gebaut hat als sonst; Exit 1, wenn es einen gibt
 deploys host-compare [--price netlify=0.007]  # die Build-Minuten je Projekt und Monat (Journal), bepreist für jede Plattform mit bekanntem Preis; eine Schätzung nur der Minuten
 deploys tag-live shop [--yes]            # ein Git-Tag auf GitHub für den Commit, den der neueste Deploy live brachte (deploy-shop-<UTC-Zeit>; --name wählt); ohne --yes sagt er nur, was er täte. Lehnt ab, wenn der Host diesen Commit nicht ausliefert
-deploys redeploy shop [--json]          # welcher Commit live ist, und der Befehl, der ihn ohne neuere Commits noch einmal baut (etwa nach einer geänderten Variable). Startet nichts
 deploys who shop [--limit 5] [--json]    # wer die letzten Deploys eines Projekts gestartet hat, von wo und welcher Commit (Journal dieses Rechners, dazu die Person, die der Host beim neuesten nennt); "not recorded", wenn das Journal keinen Namen hat
 deploys thanks shop [--yes]              # ein Herz an jedem freigegebenen Pull Request, den der neueste Deploy live brachte, für die Person, die freigab; schreibt nur mit --yes
 deploys approval-wait [--hours 4] [--remind [--yes]] [--json]   # Deploys, die länger als das auf eine Freigabe warten, und auf wen; --remind --yes fragt im Team-Chat noch einmal (je Commit und Spanne einmal); Exit 1, wenn etwas wartet

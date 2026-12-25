@@ -661,7 +661,6 @@ deploys error-kind shop                  # the kind of a build failure by fixed 
 deploys spikes [--days 30] [--factor 3]  # days on which one project built far more often than its own normal; exit 1 when there is one
 deploys host-compare [--price netlify=0.007]  # each project's build minutes a month (journal) priced on every platform you have a price for; an estimate of the minutes alone
 deploys tag-live shop [--yes]            # a Git tag on GitHub for the commit the newest deploy took live (deploy-shop-<UTC time>; --name to choose); without --yes only says what it would do. Refuses when the host does not serve that commit
-deploys redeploy shop [--json]          # which commit is live, and the command that builds it once more without newer commits (after a changed variable, for example). Starts nothing
 deploys who shop [--limit 5] [--json]    # who started the last deploys of a project, from where and which commit (the journal of this machine, plus the person the host names for the newest one); "not recorded" when the journal has no name
 deploys thanks shop [--yes]              # a heart on each approved pull request the newest deploy took live, for whoever approved it; writes only with --yes
 deploys approval-wait [--hours 4] [--remind [--yes]] [--json]   # deploys that wait for an approval longer than that, and for whom; --remind --yes asks again in the team chat (once per commit and span); exit 1 when something waits
