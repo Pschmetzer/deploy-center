@@ -59,6 +59,16 @@ first asks the CLI what it would start; if that is not the confirmed list (a pus
 starts. Each row then shows "started" or "not started", the list is read again, and Deploy All
 stays off until you open the command again.
 
+### Raycast AI
+
+With Raycast AI you can ask `@deploy-center`, for example "what is waiting?". It has three tools:
+
+- **Get Waiting Deploys** and **Get Deploy Status** only read.
+- **Deploy a Waiting Project** deploys one waiting project to production. Raycast asks you first and shows the project,
+  the commit and what waits. If the branch has a newer commit by then, or the project does not wait, nothing starts.
+
+What the tools return (project names, commit messages) goes to the AI model you chose in Raycast.
+
 ## Requirements
 
 - macOS with [Deploy Center](https://github.com/Pschmetzer/deploy-center/releases) installed, or the `deploys` CLI alone.

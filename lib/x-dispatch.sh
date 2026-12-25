@@ -594,7 +594,8 @@ x_dispatch_main() {
       [ "$#" -eq 0 ] || die_usage "Usage: deploys dispatch status [--json]"
       st="$(dispatch_state)"; run="$(dispatch_running "$st" "$(dispatch_now)" "$(dispatch_conf | jq -r .ttlHours)")"
       q="$(jq -c --argjson run "$run" --argjson c "$(dispatch_conf)" --argjson now "$(dispatch_now)" '{settings: $c, running: $run,
-        cooldown: ((.cooldown // {}) | with_entries(select(.value > $now))), last: ((.bundles // [])[-10:])}
+        cooldown: ((.cooldown // {}) | with_entries(select(.value > $now))), last: ((.bundles // [])[-10:]),
+        sessions: ([.bundles[]? | select(.place == "cloud" and .session != null) | {repo, session, account, at, tasks: (.tasks | length), out: (.status == "fired" and ($now - .at) < $c.ttlHours * 3600)}] | .[-60:])}
         | (([.last[].allow[]?] | unique) - .settings.localTools) as $more
         | .localToolsToAllow = (if ($more | length) > 0 then .settings.localTools + $more else null end)' <<<"$st")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi

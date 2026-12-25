@@ -25,6 +25,8 @@ A walk-through: [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.a
 - **Failed builds:** **Show log** opens the build log as a read-only document (the "Deploy Center" output channel keeps its warnings and deploy results).
   **Copy for AI** copies the first error and the lines around it, with tokens and keys masked. A build that fails
   while you work is reported once, whoever started it.
+- **A log with colours:** errors, warnings and links stand out, and a failed build's log opens at its first error (the rule of **Copy for AI**). **Go to First Error** in the log's title jumps back there.
+- **Tools for the editor's agent:** see [below](#tools-for-the-editors-agent).
 
 ## Commands
 
@@ -34,6 +36,7 @@ A walk-through: [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.a
 | Deploy Center: Refresh | Read the projects again |
 | Deploy Center: Show Actions | The status bar's quick pick |
 | Deploy Center: Show Build Log / Copy Build Error for AI / Copy Release Notes / Open Site / Open Dashboard | For one project |
+| Deploy Center: Go to First Error | In an open build log: puts the cursor on the first error line |
 | Deploy Center: Show Waiting Changes | For a project with something waiting: why it counts as changed and the commits and files that are not live yet (`deploys explain`, `deploys diff`), as a read-only document. Reads only |
 | Deploy Center: Snooze a Waiting Project | Leaves a waiting project out of "waiting" and `deploy-changed` for 6 hours to a week (`deploys snooze`); it comes back by itself, and the message has Undo. Deploys nothing |
 | Deploy Center: Deploy Preview | Where the platform has previews (Vercel, Cloudflare Pages, AWS Amplify): the newest commit at a preview address, after a confirmation; production stays |
@@ -50,6 +53,20 @@ A walk-through: [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.a
 Which platform can do what (preview, rollback, stopping a build, deploying the exact commit) comes from
 `deploys providers --json`, read once (a local read, no network). With a CLI too old for it, a built-in
 list of the platforms that ship with Deploy Center answers.
+
+## Tools for the editor's agent
+
+With VS Code 1.95 or newer, Copilot's agent mode can use three tools without an MCP server to set up (other editors
+where they offer the same interface, `vscode.lm`). In the chat you can also name them:
+
+| Tool | What the agent gets |
+|---|---|
+| `#deploysWaiting` | The projects whose merged commits are not live yet, with the newest commit |
+| `#deploysStatus` | Every project with the state of its newest deploy |
+| `#deploysLog` | The first error block of a project's newest build log, tokens and keys masked |
+
+They only read; none can deploy or roll back. What they return goes to the model your editor uses: project
+names, commit messages and, for the log, lines of the build. The [MCP server](../mcp/README.md) can do more.
 
 ## Tasks
 
@@ -105,7 +122,7 @@ which takes the same one-minute start lock as the app, so a double click cannot 
 Logs, release notes and the site address come from `deploys logs`, `deploys notes` and `deploys open`;
 a rollback is `deploys <platform> rollback <name>` and stopping a build `deploys <platform> cancel <name>`, both only after a confirmation.
 
-It does not read or send anything else. No telemetry.
+It does not read or send anything else (an agent that uses the tools above gets their answers). No telemetry.
 
 ## Develop
 

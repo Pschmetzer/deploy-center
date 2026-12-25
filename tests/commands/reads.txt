@@ -27,6 +27,7 @@ budget
 build-cache
 build-in-public
 build-machines
+build-steps
 buildtimes
 bursts
 by-platform
@@ -114,6 +115,7 @@ export
 export-iac
 fail-cost
 failing
+findings
 fix-job
 flaky
 follow
@@ -142,9 +144,11 @@ idle
 idle-archive
 ignore
 image-check
+invoice-check
 is-live
 issue-report
 journal
+journal-ask
 journal-check
 journal-tail
 launch-check
@@ -187,6 +191,7 @@ notfound-check
 notify
 notify-test
 now
+off-check
 on-this-day
 oncall
 open
@@ -205,6 +210,7 @@ pg-idle
 phone-feed
 phone-setup-link
 pin
+plain
 plan
 policy
 ports
@@ -230,6 +236,7 @@ quiet-days
 quiet-hours
 quota-pace
 rate-check
+readiness
 readonly
 rebuilds
 recall
@@ -254,11 +261,13 @@ retention
 retire
 review-queue
 revive
+rhythm
 risk
 rollback-drill
 route-check
 rules
 runtimes
+saved
 savings-card
 scan-alerts
 schedule
@@ -273,6 +282,7 @@ sessions
 settings
 setup
 share
+ship-dates
 shipped
 shortcuts
 shot-diff
@@ -318,6 +328,7 @@ twin-check
 undo-window
 unignore
 unreleased
+unsigned
 unused-subs
 update
 updates
@@ -330,6 +341,7 @@ vulns
 waiting
 waiting-sessions
 watch
+way-back
 webhook-check
 weeks
 whatsnew

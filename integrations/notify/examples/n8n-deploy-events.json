@@ -1,0 +1,28 @@
+{
+  "name": "Deploy Center: failed or not",
+  "nodes": [
+    {
+      "id": "1", "name": "Deploy Center", "type": "n8n-nodes-base.webhook", "typeVersion": 1, "position": [240, 300],
+      "parameters": {"httpMethod": "POST", "path": "deploy-center", "responseMode": "onReceived"}
+    },
+    {
+      "id": "2", "name": "Failed?", "type": "n8n-nodes-base.if", "typeVersion": 1, "position": [460, 300],
+      "parameters": {"conditions": {"string": [{"value1": "={{$json[\"body\"][\"status\"]}}", "operation": "equal", "value2": "failed"}]}}
+    },
+    {
+      "id": "3", "name": "Your step for a failed deploy", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [700, 200], "parameters": {}
+    },
+    {
+      "id": "4", "name": "Your step for the rest", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [700, 400], "parameters": {}
+    }
+  ],
+  "connections": {
+    "Deploy Center": {"main": [[{"node": "Failed?", "type": "main", "index": 0}]]},
+    "Failed?": {"main": [
+      [{"node": "Your step for a failed deploy", "type": "main", "index": 0}],
+      [{"node": "Your step for the rest", "type": "main", "index": 0}]
+    ]}
+  },
+  "active": false,
+  "settings": {}
+}

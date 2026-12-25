@@ -21,11 +21,12 @@ disk_dedupe_dirs() {
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
     disk_find_limited 600 "$r" -xdev -name .git -prune -o -type d \( -name node_modules -o -path '*/.claude/worktrees' \) -prune -print || true
   done < <(clean_cfg '.roots[]?')
-  # The local check's kept clones (lib/prscheck.sh): their node_modules too, not while a check runs (its .lock).
+  # The local check's kept clones (lib/prscheck.sh): their node_modules too, not while a pass runs (disk_prs_busy).
   local pd="${PRSCHECK_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/prscheck}" d
   for d in "$pd"/*/node_modules; do
-    [ -d "$d" ] || continue; r="${d%/node_modules}"
-    [ ! -e "$r.lock" ] && printf '%s\n' "$d"
+    [ -d "$d" ] || continue
+    ! disk_prs_busy || break
+    printf '%s\n' "$d"
   done
   return 0
 }
