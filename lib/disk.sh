@@ -683,8 +683,8 @@ disk_caches_list() {  # disk_caches_list [all]: with "all" also the folders you 
   fi
   [ "${1:-}" = all ] || keep="$(disk_cfg '.cacheKeep[]?')"
   running="$(lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p' | sort -u)"
-  # Some caches are named after the app, not its bundle id: the names of the running programs count too.
-  names="$(ps -axco comm= 2>/dev/null | sort -u)"
+  # Some caches are named after the app: running programs' names count too (macOS -c cuts at 16 characters, so the paths as well).
+  names="$({ ps -axco comm=; ps -axwwo comm= | sed 's#.*/##'; } 2>/dev/null | sort -u)"
   for e in "$HOME/Library/Caches"/* "$HOME/Library/Caches"/.[!.]*; do
     [ -e "$e" ] && [ ! -L "$e" ] && disk_one_line "$e" || continue
     n="${e##*/}"
@@ -764,8 +764,8 @@ disk_clear_main() {
     docker|caches|pip|bun|trash)   # only the chosen one is measured, unless a fresh report has it
       if [ -f "$DISK_DIR/report.json" ] && [ $(( $(disk_now) - $(disk_json_time "$DISK_DIR/report.json") )) -lt 21600 ] 2>/dev/null; then rep="$(cat "$DISK_DIR/report.json")"
       else
-        local one; one="$(mktemp -d)"; (disk_measure_one "$id" "${DEPLOYS_DISK_TIMEOUT:-120}" "$one") >/dev/null 2>&1 || true
-        rep="$(jq -sc '{categories:.}' "$one/$id.json" 2>/dev/null || echo '{"categories":[]}')"; rm -rf "$one"
+        rep="$(one="$(mktemp -d)" || exit 1; trap 'rm -rf "$one"' EXIT; trap 'exit 130' INT TERM HUP; (disk_measure_one "$id" "${DEPLOYS_DISK_TIMEOUT:-120}" "$one") >/dev/null 2>&1
+          jq -sc '{categories:.}' "$one/$id.json" 2>/dev/null || echo '{"categories":[]}')" || rep='{"categories":[]}'
       fi ;;
     *) rep="$(disk_report 0)" ;;
   esac

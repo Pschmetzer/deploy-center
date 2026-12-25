@@ -137,3 +137,27 @@ The other way round: only the last 100 deployments of a project are read. On a b
   note. Admins get a reminder to check the bills on the last day of the month.
 - Everything is an estimate from build minutes and the price per minute you set (`deploys price`). A sum over a platform
   without a price is unknown, never $0. A company can hide all of it on its phones with the MDM key `showCosts = false`.
+
+## Clients of an agency
+
+A client is a cost center. `deploys clients` adds what you agreed with each one and turns the journal and Vercel's charges
+into what you hand over:
+
+```bash
+deploys cost-centers set 'shop-*' acme
+deploys clients set acme --markup 20 --included 10 --contact it@acme.example --lang de
+deploys clients invoice --month 2026-11 --csv        # last month without --month; --decimal comma for a German spreadsheet
+deploys clients quota                                # deploys this month against the agreed number, exit 1 when one is over
+deploys clients report acme --month 2026-11          # Markdown: deploys, failures, time to a fix, what changed
+deploys clients time --format toggl                  # or harvest: builds and fixes as time entries to correct
+deploys clients mail acme --open                     # a draft in your mail program; you read it and send it
+deploys clients notes acme                           # release notes by Claude in the client's language (your API key)
+```
+
+- The cost is what Vercel charged for complete days: builds, and the runtime services it names a project for. Charges
+  without a project (seats, for example) are listed apart and are in no client's amount. Render has no charges to read.
+- A deploy counts once. A failure counts as fixed at the project's next deploy; a time entry for it is capped (`--fix-cap`,
+  120 minutes). The report says how long no failed deploy was open; it does not measure whether the sites answered.
+- The CSV has one position per client (client, description, month, quantity, unit price, currency), to import or copy
+  into your invoicing program. It is not made for one program in particular.
+- The terms are in `clients.json` in the config folder. Nothing is sent and nothing is charged.
