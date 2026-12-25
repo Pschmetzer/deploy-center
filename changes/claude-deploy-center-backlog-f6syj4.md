@@ -1,3 +1,4 @@
 - `deploys provider-status warn on`: `deploys plan` names GitHub and the hosts it would build on when their status page reports an incident (off by default).
 - `deploys self-update --install` updates a CLI that `install.sh` installed: SHA-256 checked, then swapped in place.
 - The CLI can be installed with Nix (`nix run github:Pschmetzer/deploy-center`), and there is an oh-my-zsh plugin with tab completion.
+- Railway: `deploys railway autodeploy-off` turns push deploys off (deletes the deployment trigger and notes it), `autodeploy-on` makes it again.

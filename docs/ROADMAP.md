@@ -1811,8 +1811,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `providers/northflank.sh`: `rollback` `false` (die API kennt dafür nur das veraltete `POST /deployment` oder ein PATCH am Dienst).
 - `providers/fly.sh`: `logs`/`rollback` fehlen; `fly releases` und Machines-API kennen frühere Image-Versionen (API prüfen).
 - `providers/heroku.sh`: `cancel:false`, obwohl Builds sich abbrechen lassen (API prüfen); `sha:false` (Heroku baut aus dem Slug-Quell-URL, daher nur mit GitHub-Quelle …
-- `providers/railway.sh`: `off:false`; Railway kann Auto-Deploy-Trigger über die GraphQL-API ausschalten (API prüfen).
-- `providers/netlify.sh`: `logs:false`, obwohl `netlify.sh` Deploys kennt; der Build-Log eines Deploys ist über die API lesbar (API prüfen).
+- [x] `providers/railway.sh`: `off:false`; Railway kann Auto-Deploy-Trigger über die GraphQL-API ausschalten (API prüfen). (Status: PR; gegen das Schema des offiziellen SDK `railway` geprüft, nicht mit einem echten Konto) [dc-task:0483282684]
+- [rejected: die offizielle OpenAPI-Beschreibung von Netlify hat keinen Endpunkt, der einen Build-Log liest (nur `POST /builds/{id}/log` zum Schreiben); das Dashboard streamt ihn über eine undokumentierte Schnittstelle] `providers/netlify.sh`: `logs:false`, obwohl `netlify.sh` Deploys kennt; der Build-Log eines Deploys ist über die API lesbar (API prüfen). [dc-task:1124400628]
 - [x] `providers/deno.sh`: nur Lesen/Starten; `logs:false`. (schon da: `deno_logs`, caps `logs:true`) [dc-task:1046116086]
 - [x] Render: Cron-Jobs und Background-Worker als eigene Art von Dienst (`noun`); `deploys render list` zeigt nur Web-Dienste/Static Sites (`render.sh`; prüfen).
 - [x] Statusseite des Anbieters vor dem Deploy prüfen ("Vercel meldet eine Störung", `plan`): `status page` 8 Treffer im CHANGELOG, aber nicht für Provider-Störungen … (Status: PR, `provider-status warn on`) [dc-task:4085961852]
