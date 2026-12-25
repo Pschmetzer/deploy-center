@@ -239,8 +239,7 @@
 #   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
 #   deploys logins list|check|account|open|mark|watch|request|page|click|type|handover | test list|show|suggest|init|create|remove|approve <project>|--all   where you are signed in; a test account per project, its password only in the keychain
 #   deploys where [--support] [--json]        config folder, version, key source, logins; --support: a block for an issue
-#   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
-#   deploys self-update --install [--json]    update a copy made by install.sh: SHA-256 checked, then swapped with mv
+#   deploys self-update --check|--install [--json]  is a newer release out? (--check exits 10); --install updates a copy made by install.sh, SHA-256 checked
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
 #                                             fish: deploys completion fish | source; completion install|uninstall [--yes]: into or out of ~/.zshrc)
 #   deploys <command> --help                  the help lines of one command
