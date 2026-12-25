@@ -788,7 +788,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `CostInsights.trend` mit heutigem Teiltag (Bug 3), `onceADaySaving` mit Builds an wenigen Tagen (Bug 4), `light` bei Grenzwerten 0,8 und 1,0, `report` mit `names: false`.
 - [x] `CostsSheet.axisLabel` (0 Treffer): Monatserster, erste Säule, ungültiger String, UTC-Mitternacht in Zeitzone UTC−8.
 - [x] `Team.ownerRepo` mit GitLab-/Bitbucket-URLs (Bug 19), `git@host:o/r.git`, `…/tree/main`, Unicode-Namen, führendem Bindestrich im Besitzer.
-- `SiteLog` mit mehreren Projekten gleichzeitig (Bug 66), `keep` gegen die 30-Tage-Grenze, `uptime` zeitgewichtet (nach Fix).
+- [x] `SiteLog` mit mehreren Projekten gleichzeitig (Bug 66), `keep` gegen die 30-Tage-Grenze, `uptime` zeitgewichtet (nach Fix). (Status: PR, [dc-task:2915272597]; `tests/app/site-log.swift`; dabei behoben: eine Watch-Serie zählte als ein Augenblick)
 - [x] `TokenAge.update` mit flackerndem `signedIn` (Bug 9); `Health.checks` mit Grenzfall `remaining == limit * 0.1`, `d.perl == nil`, `jobsMissing` leer/gefüllt.
 - [x] `QuietDigest.seconds(until:)` über den Sommerzeitwechsel und bei Ruhezeit über Mitternacht; `adding` mit > 50 Zeilen (Bug 12), `note(neutral:)`.
 - [x] `WeekGoals.thisWeek` an der Wochengrenze (Montag 00:00, Sonntag 23:59), `.last`-Schwelle (Bug 24), `idle` mit leerem Journal und Einträgen ohne `platform`.

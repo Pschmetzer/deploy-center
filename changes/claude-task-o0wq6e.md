@@ -1,0 +1,1 @@
+- App: site uptime and the 24-hour bar now count a watch's repeated answers for the whole time they covered, not as a single moment.
