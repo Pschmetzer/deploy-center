@@ -360,6 +360,9 @@ It holds on every host, also Netlify, Cloudflare Pages, a deploy hook and the ot
 which commit to build: there the head of the branch is what is checked, and a push that lands between the check
 and the build is built too.
 
+In `deploy-changed --yes` a project that lacks approvals is not a failed start: it is listed as skipped, the others
+start, and the run ends with 0 (2 with `--strict`).
+
 ### From approval to deploy, step by step
 
 What `deploys deploy <project>` checks before a production deploy, in this order (`team_gate` in `lib/team.sh`). The

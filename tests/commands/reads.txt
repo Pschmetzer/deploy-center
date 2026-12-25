@@ -45,6 +45,7 @@ change-log
 changed
 changelog
 changes
+check-sarif
 checklist
 checkpoint
 ci
@@ -80,6 +81,7 @@ cpuhog
 creds
 crons
 decisions
+demo
 deploy-diff
 depmap
 deps-drift
@@ -123,6 +125,7 @@ follow
 footprint
 forecast
 freeze-breaches
+gh-token
 git-tune
 github-budget
 gitlab
@@ -145,6 +148,7 @@ idle
 idle-archive
 ignore
 image-check
+init
 invoice-check
 is-live
 issue-report
@@ -152,6 +156,7 @@ journal
 journal-ask
 journal-check
 journal-tail
+key-store
 launch-check
 leak-check
 leaks
@@ -169,6 +174,7 @@ long-sessions
 mac
 mail-check
 main-check
+mcp
 mcp-policy
 mcp-shared
 memhog
@@ -222,6 +228,7 @@ preview
 preview-links
 price
 price-radar
+profile
 project-budget
 project-hygiene
 promise
@@ -319,6 +326,7 @@ tasks
 team
 team-budget
 timeline
+timers
 tips
 tls-check
 traffic
@@ -348,6 +356,7 @@ weeks
 whatsnew
 when
 where
+who
 whose
 why
 why-expensive

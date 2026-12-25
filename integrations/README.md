@@ -7,6 +7,7 @@ stays off: nothing here deploys unless a person asks for it.
 | Folder | What it does | Writes? |
 |---|---|---|
 | [action/](action/) | A GitHub Action that lists what has changes (`deploys changed --json`), and deploys only with `deploy: true`. It includes an example workflow for a `[deploy]` commit marker. | deploys only with `deploy: true` |
+| [protection-rule/](protection-rule/) | A GitHub deployment protection rule: asks `deploys preview` and the commit's checks, then approves, rejects or leaves the deployment waiting. Only comments unless started with `--yes`. | approves or rejects deployments, only with `--yes` |
 | [hooks/](hooks/) | A git `pre-push` hook. It warns how many builds a push would start on projects that still deploy on push. | no |
 | [gh-extension/](gh-extension/) | `gh deploys …`: the CLI as a GitHub CLI extension; every argument goes to `deploys` unchanged. |
 | [agent-rules/](agent-rules/) | Rules to copy for Cursor (`.cursor/rules`) and agents that read `AGENTS.md`: what to read with `deploys`, and to start nothing unasked. |
@@ -28,6 +29,7 @@ stays off: nothing here deploys unless a person asks for it.
 | [ide/](ide/) | External Tools for JetBrains IDEs (IntelliJ IDEA, WebStorm, PyCharm and the rest) tasks for Zed and a Sublime Text build system: what builds, failed and waits, why a project is not live, its build log and "is HEAD live?", for the project of the open folder. Read-only. | no |
 | [fzf/](fzf/) | A project picker for the terminal with fzf: failed, building, waiting and live in one list, `deploys why` in the preview, the build log and the site on a key; Enter prints `platform:name` for other commands. ctrl-d deploys only after a y/N question. | deploys after a y/N question |
 | [rofi/](rofi/) | The same list in rofi, wofi, fuzzel, bemenu or dmenu on Linux: pick a project, then why it is not live, the site, the build log in a terminal, or a deploy behind a second menu that starts on "No". | deploys behind a second menu |
+| [worker/](worker/) | What waits, without a Mac: a small receiver for GitHub's push webhook, as a Cloudflare Worker or with Node on your own server. It lists the commits not live yet and starts nothing. | its own list |
 | [digest/](digest/) | A daily digest of what waits, agent and human commits apart, as Markdown, an issue and a webhook message. A person approves with a button or the `deploy-approved` label; an example workflow then deploys only the approved projects. | an issue and a message; deploys only what a person approved |
 | [docker/](docker/) | A Linux image with `deploys` and its tools, for CI, and a second one (`Dockerfile.cron`) that runs read-only jobs on a schedule on a server (reports, the status page, notify). | no |
 | [devcontainer/](devcontainer/) | A dev container feature that installs `deploys`, for Codespaces and other dev containers. | no |

@@ -28,7 +28,7 @@ case "$NETLIFY_API" in
   http://localhost*|http://127.0.0.1*) [ "${DEPLOYS_TESTING:-}" = 1 ] || { echo "Warning: NETLIFY_API must start with https://; using https://api.netlify.com/api/v1" >&2; NETLIFY_API="https://api.netlify.com/api/v1"; } ;;
   *) echo "Warning: NETLIFY_API must start with https://; using https://api.netlify.com/api/v1" >&2; NETLIFY_API="https://api.netlify.com/api/v1" ;;
 esac
-NETLIFY_KEYCHAIN="deploy-center-netlify"
+NETLIFY_KEYCHAIN="deploy-center-netlify${KC_SUFFIX:-}"
 NETLIFY_HOOK_TITLE="deploy-center"
 # The line to add to netlify.toml. Exit 0 means "skip this build" to Netlify.
 # The $ in these three is for Netlify's shell, not this one.
@@ -69,9 +69,9 @@ netlify_hooks_edit() {
   file_unlock "$f"
   return "$rc"
 }
-# curl_cfg_quote (a value for a curl config line on stdin) from lib/http.sh, for a provider run on its own.
+# curl_cfg_quote (a value for a curl config line on stdin) and http_paginate from lib/http.sh, for a provider run on its own.
 # shellcheck source=../lib/http.sh
-declare -F curl_cfg_quote >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
+declare -F http_paginate >/dev/null || { _ne_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
 
 # The token: environment first, then the keychain. Uses the shared key_of when A1 provides it.
 netlify_key() {
@@ -183,29 +183,15 @@ netlify_call() {
 }
 
 netlify_sites() {
-  local page=1 pages="" chunk first prev="" base="/sites?filter=all&per_page=100"
+  local base="/sites?filter=all&per_page=100"
   # DEPLOYS_NETLIFY_ACCOUNT=<account slug>: only that team's sites (/{slug}/sites), not every team the token can see.
   if [ -n "${DEPLOYS_NETLIFY_ACCOUNT:-}" ]; then
     case "$DEPLOYS_NETLIFY_ACCOUNT" in *[!A-Za-z0-9_-]*) echo "Netlify: \"$DEPLOYS_NETLIFY_ACCOUNT\" is not an account slug" >&2; return 1 ;; esac
     base="/$DEPLOYS_NETLIFY_ACCOUNT/sites?per_page=100"
   fi
-  while :; do
-    chunk="$(netlify_call GET "$base&page=$page")" || return 1
-    # An answer that is not a list ends the read with a reason; a page that cannot be added must
-    # not wipe the pages before it.
-    echo "$chunk" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Netlify: page $page of the sites is not a list" >&2; return 1; }
-    # A page that starts like the one before: a host that ignores `page` would loop for ever, and the
-    # sites after the first page were never read. A reason, never a silent hole.
-    first="$(echo "$chunk" | jq -r '.[0].id // ""')"
-    [ -z "$prev" ] || [ "$first" != "$prev" ] || { echo "Netlify: the site list repeats page $((page - 1)); not all sites were read" >&2; return 1; }
-    prev="$first"
-    pages="$pages$(echo "$chunk" | jq -c .)"$'\n'
-    [ "$(echo "$chunk" | jq 'length')" -lt 100 ] && break
-    page=$((page + 1))
-  done
-  # Joined once at the end, not page by page (that grows with every page).
-  printf '%s' "$pages" | jq -sc 'add // []'
+  http_paginate Netlify sites . 'length >= 100' netlify_sites_page "$base"
 }
+netlify_sites_page() { netlify_call GET "$1&page=$2"; }
 
 # A site by name, custom domain or id. Two sites never share a name on Netlify.
 netlify_id_of() {
@@ -253,7 +239,9 @@ NETLIFY_JQ='
 
 # One of our ignore lines, exactly (spaces aside), in the [build] section of a netlify.toml on stdin.
 # A reversed test (-n) or one under [context.deploy-preview] does not turn pushes off.
-netlify_rule_in_build() {
+netlify_rule_in_build() { [ "$(netlify_ignore_state)" = yes ]; }
+# netlify_ignore_state: the same file as yes (our line), other (an ignore of its own) or none.
+netlify_ignore_state() {
   # Three commands, each as a basic ("...", quotes escaped) or a literal ('...') TOML string; the website's guide
   # writes "test -z" as a literal one.
   local c want; want="$(for c in '[ -z "$INCOMING_HOOK_TITLE" ]' 'test -z "$INCOMING_HOOK_TITLE"' \
@@ -261,7 +249,7 @@ netlify_rule_in_build() {
     printf "ignore='%s'\nignore=\"%s\"\n" "$c" "$(printf '%s' "$c" | sed 's/"/\\"/g')"
   done | tr -d ' \t')"
   # A TOML comment (# outside a string) after a header or after the rule does not count.
-  awk 'function nocomment(x,   i, c, q, out) {
+  local got; got="$(awk 'function nocomment(x,   i, c, q, out) {
          q = 0; out = ""
          for (i = 1; i <= length(x); i++) {
            c = substr(x, i, 1)
@@ -274,26 +262,44 @@ netlify_rule_in_build() {
        }
        { $0 = nocomment($0) }
        /^[[:space:]]*\[/ { s = $0; gsub(/[[:space:]]/, "", s); inb = (s == "[build]"); next }
-       inb { l = $0; gsub(/[[:space:]]/, "", l); print l }' | grep -qxF "$want"
+       inb { l = $0; gsub(/[[:space:]]/, "", l); print l }')"
+  if grep -qxF "$want" <<<"$got"; then echo yes; elif grep -q '^ignore=' <<<"$got"; then echo other; else echo none; fi
 }
 
-# Look for our ignore line in the repo's netlify.toml (base directory first). yes | no | unknown.
+# Look for our ignore line in the repo's netlify.toml. yes | no | unknown. The file in the base directory comes first: an
+# ignore of its own there counts, whatever the one in the root says, and when it cannot be read the answer stays open.
 netlify_rule_in_repo() {
-  local repo="$1" ref="$2" base="${3:-}" p raw got=0 flaky=0
+  local repo="$1" ref="$2" base="${3:-}" p raw got=0 flaky=0 st
+  if declare -F githost_of >/dev/null 2>&1 && [ "$(githost_of "$repo")" = gitlab ]; then netlify_rule_in_gitlab "$@"; return; fi
   type -P gh >/dev/null 2>&1 || { echo unknown; return; }
   for p in ${base:+"${base%/}/netlify.toml"} netlify.toml; do
     # Only "not there" (404) says the file is missing; any other failure leaves the answer open.
     raw="$(gh api "repos/$repo/contents/$p?ref=$(jq -rn --arg r "$ref" '$r|@uri')" 2>&1)" \
-      || { case "$raw" in *"HTTP 404"*) ;; *) flaky=1 ;; esac; continue; }
+      || { case "$raw" in *"HTTP 404"*) continue ;; *) flaky=1; break ;; esac; }
     got=1
-    if echo "$raw" | jq -r '.content // empty' | tr -d '\n' | b64d 2>/dev/null \
-      | netlify_rule_in_build; then echo yes; return; fi
+    st="$(echo "$raw" | jq -r '.content // empty' | tr -d '\n' | b64d 2>/dev/null | netlify_ignore_state)"
+    case "$st" in yes) echo yes; return ;; other) echo no; return ;; esac
   done
   # Not found in a readable file is "no"; nothing readable at all may still be a gh problem.
   [ "$flaky" = 0 ] || { echo unknown; return; }
   if [ "$got" = 1 ]; then echo no; else
     gh api "repos/$repo" >/dev/null 2>&1 && echo no || echo unknown
   fi
+}
+
+# The same for a repo on GitLab (glab, or GITLAB_TOKEN; docs/GITLAB.md). GitLab answers 404 for a private project the
+# token cannot see too, so "no" needs the project itself to be readable.
+netlify_rule_in_gitlab() {
+  local host id p raw flaky=0 enc st
+  read -r host id < <(gitlab_project "$1")
+  enc="$(gitlab_enc "$2")"
+  for p in ${3:+"${3%/}/netlify.toml"} netlify.toml; do
+    raw="$(gitlab_api "$host" "projects/$id/repository/files/$(gitlab_enc "${p#/}")?ref=$enc" 2>&1)" \
+      || { case "$raw" in *"HTTP 404"*) continue ;; *) flaky=1; break ;; esac; }
+    st="$(printf '%s' "$raw" | jq -r '.content // empty' 2>/dev/null | tr -d '\n' | b64d 2>/dev/null | netlify_ignore_state)"
+    case "$st" in yes) echo yes; return ;; other) echo no; return ;; esac
+  done
+  if [ "$flaky" = 0 ] && gitlab_api "$host" "projects/$id" >/dev/null 2>&1; then echo no; else echo unknown; fi
 }
 
 # ---------- the contract ----------
@@ -352,7 +358,7 @@ netlify_json() {
   fi
   # The deploys of every site, eight at a time (one after another took seconds to minutes for
   # 40 sites), one file each, read once at the end.
-  tmpd="$(mktemp -d)"
+  par_tmp tmpd
   # DEPLOYS_PARALLEL counts here too (parallel_limit, lib/http.sh); 8 by default.
   local lim=8; ! declare -F parallel_limit >/dev/null || lim="$(parallel_limit 8)"
   while IFS= read -r s; do
@@ -367,8 +373,8 @@ netlify_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"} || true
   # (no file at all is an empty list; an answer jq cannot read is an error, not "no deploys")
-  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { rm -rf "$tmpd"; die "Netlify: could not read the answers"; }
-  rm -rf "$tmpd"
+  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { par_tmp_rm "$tmpd"; die "Netlify: could not read the answers"; }
+  par_tmp_rm "$tmpd"
   echo "$out" | jq --slurpfile hs "$(netlify_hooks_file)" "$NETLIFY_JQ"'
     ($hs[0] // {}) as $h | [ .[] | ($h[.id] // {}) as $hk | (.build_settings // {}) as $b
       | ((._d.deploys // []) | map(select(skipped | not))) as $ds
@@ -506,9 +512,10 @@ To keep deploy previews for one branch (or for pull requests), let the rule buil
     ignore = "exit 1"        # only the branch "staging"
 On a minute-based plan each such build costs minutes again.
 EOF
+  local how=gh; case "$repo" in *.*/*/*) how="glab or GITLAB_TOKEN" ;; esac
   case "$rule" in
     no) echo "Not found in $repo yet. Once it is on $ref, run: deploys netlify autodeploy-off $site" ;;
-    *) echo "Could not read $repo with gh. Once the line is on $ref, run: deploys netlify autodeploy-off $site --rule-added" ;;
+    *) echo "Could not read $repo with $how. Once the line is on $ref, run: deploys netlify autodeploy-off $site --rule-added" ;;
   esac
 }
 
@@ -672,7 +679,7 @@ netlify_history() {
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
   [ "$n" -le 100 ] || n=100
   local id; id="$(netlify_id_of "$1")" || return 1
-  netlify_call GET "/sites/$id/deploys?per_page=$n" | jq -r 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end; def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
+  netlify_call GET "/sites/$id/deploys?per_page=$n" | jq -r "$JQ_T"' def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
     .[] | [(.created_at | when), (.state // "?"), ((.commit_ref // "")[0:7]), (.context // ""),
        (if .published_at then took(.created_at; .published_at) else "" end),
        ((.committer // "") | tostring | gsub("[^A-Za-z0-9._@+-]"; ""))]

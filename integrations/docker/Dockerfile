@@ -6,11 +6,18 @@
 #     -v "$PWD/deploys-config:/config" deploys changed --json
 # Pinned by digest (the multi-arch index), so a rebuild gets the same base. To update:
 #   docker buildx imagetools inspect node:26-bookworm-slim   (the Digest: line; the tag must stay the one in FROM)
-FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
-
-ARG VERCEL_CLI_VERSION=65.12.1
-# WITH_VERCEL=0 leaves the Vercel CLI out (about 250 MB less): for Render, Netlify and the other hosts that need only curl.
+# WITH_VERCEL=0 leaves the Vercel CLI and Node out (about half the size): for Render, Netlify and the other hosts that need
+# only curl. The base is chosen by its value: with-vercel-1 has Node, with-vercel-0 is plain Debian with the same user.
 ARG WITH_VERCEL=1
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS with-vercel-1
+ARG VERCEL_CLI_VERSION=65.12.1
+# --ignore-scripts: no package runs code of its own as root while the image is built.
+RUN npm install -g --ignore-scripts --no-fund --no-audit "vercel@${VERCEL_CLI_VERSION}" && npm cache clean --force
+
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS with-vercel-0
+RUN groupadd --gid 1000 node && useradd --uid 1000 --gid node --shell /bin/bash --create-home node
+
+FROM with-vercel-${WITH_VERCEL}
 
 # bsdextrautils has `column`, used by the table output of status and the lists.
 # gh comes from GitHub's own apt repo (Debian's is far behind), as cli/cli's docs/install_linux.md says.
@@ -25,8 +32,7 @@ RUN apt-get update \
  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends gh \
- && rm -rf /var/lib/apt/lists/* \
- && if [ "$WITH_VERCEL" = 1 ]; then npm install -g --no-fund --no-audit "vercel@${VERCEL_CLI_VERSION}" && npm cache clean --force; fi
+ && rm -rf /var/lib/apt/lists/*
 
 # OCI labels: GitHub links the package to the repository by org.opencontainers.image.source. The release workflow can pass
 # --build-arg IMAGE_VERSION=… --build-arg IMAGE_REVISION=… ; without them the two stay "dev" / "unknown".

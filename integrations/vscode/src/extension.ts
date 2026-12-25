@@ -11,7 +11,7 @@ import { coalesce } from "./coalesce";
 import { aiPrompt, clean, firstErrorBlock, isErrorLine, maskSecrets } from "./log";
 import { lmAnswer, LM_TOOLS } from "./lmtools";
 import { taskProvider } from "./tasks";
-import { costLine, describe, platformLabel, Project, statusText, summarize, followStep, safeExternalUrl } from "./model";
+import { backendsFirst, costLine, describe, platformLabel, Project, statusText, summarize, followStep, safeExternalUrl } from "./model";
 import { parseRemotes, Scope, scopeProjects } from "./repo";
 
 // Every text for people in the editor's language (l10n/bundle.l10n.<lang>.json), English otherwise.
@@ -352,6 +352,12 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   }
 
   // ---- actions ----
+
+  /** What the window shows, for the test in a real editor (e2e/): the status bar text and the tree's context values. */
+  snapshot(): { state: string; statusText: string; items: { name: string; contextValue: string }[] } {
+    return { state: this.state, statusText: this.status.text,
+      items: this.shown.map((p) => ({ name: p.name, contextValue: this.getTreeItem(p).contextValue ?? "" })) };
+  }
 
   private need(): Runner | null {
     if (this.run) return this.run;
@@ -851,7 +857,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   async deployRepo(): Promise<void> {
     const run = this.need(); if (!run) return;
     if (this.state === "loading") await this.refresh();
-    const waiting = this.matched ? this.shown.filter((p) => p.waiting) : [];
+    const waiting = this.matched ? backendsFirst(this.shown.filter((p) => p.waiting)) : [];
     if (!waiting.length) {
       void vscode.window.showInformationMessage(!this.matched ? t("No project deploys from this folder's repo.")
         : this.shown.some((p) => p.waitingUnknown) ? t("What waits could not be read: {0}", this.warning ?? t("unknown error")) : t("Nothing of this repo is waiting."));
@@ -1049,7 +1055,7 @@ export class PendingProvider implements vscode.TreeDataProvider<PendingNode> {
   }
 }
 
-export function activate(context: vscode.ExtensionContext): void {
+export function activate(context: vscode.ExtensionContext): { snapshot(): ReturnType<Controller["snapshot"]> } | undefined {
   const c = new Controller();
   if (vscode.tasks?.registerTaskProvider) context.subscriptions.push(vscode.tasks.registerTaskProvider("deploys", taskProvider(() => c.cliPath(), () => c.refs())));
   const reg = (id: string, fn: (...a: unknown[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
@@ -1099,6 +1105,8 @@ export function activate(context: vscode.ExtensionContext): void {
   registerTools(context, c);
   c.schedule();
   void c.refresh();
+  // Handed out only to a test run in a real editor, never to other extensions.
+  return vscode.ExtensionMode && context.extensionMode === vscode.ExtensionMode.Test ? { snapshot: () => c.snapshot() } : undefined;
 }
 
 /** The parts of vscode.lm used here: it came with VS Code 1.95, and the extension still runs on 1.85 without it. */

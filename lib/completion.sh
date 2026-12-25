@@ -81,6 +81,36 @@ completion_main() {
   rm -f "$t"; return 1
 }
 
+# completion_described <command>...: "<command>\t<one line about it>" for each, the line empty where there is none. From
+# the x-command lines of lib/x-*.sh, the help at the top of the script (the line of the command itself, not of one of its
+# subcommands) and the providers' labels. Nothing a shell would read in a quoted word stays in a description.
+completion_described() {
+  local p
+  { printf '%s\n' "$@" | sed 's/^/w\t/'
+    printf 'd\tdeploy-changed\tdeploy every project with waiting commits\n'   # its help line refers to the line above it
+    if declare -F more_rows >/dev/null; then more_rows | awk -F'\t' '{ print "d\t" $1 "\t" $2 }'; fi
+    for p in "${PROVIDERS[@]}"; do "${p}_meta"; done | jq -r '"d\t\(.id)\t\(.label): its own commands"' 2>/dev/null
+    awk '/^set -/ { exit }
+      /^#   deploys [a-z][a-z-]*( |$)/ {
+        line = substr($0, 13); cmd = line; sub(/ .*/, "", cmd); rest = substr(line, length(cmd) + 1); want = ""
+        if (rest != "" && rest !~ /^  / && rest !~ /^ [\[<-]/) next
+        if (match(rest, /   +[^ ]/)) print "d\t" cmd "\t" substr(rest, RSTART + RLENGTH - 1); else want = cmd
+        next
+      }
+      want != "" && /^#          +[^ \[<|-]/ { sub(/^# +/, ""); print "d\t" want "\t" $0 }
+      { want = "" }' "$SELF" 2>/dev/null
+  } | awk -F'\t' '
+      $1 == "w" { if (!($2 in seen)) { seen[$2] = 1; order[++n] = $2 }; next }
+      !($2 in d) {
+        s = $3; gsub(/["\047`$\\]/, "", s)
+        i = index(s, " ("); if (i > 12) s = substr(s, 1, i - 1)
+        i = index(s, ";"); if (i > 20) s = substr(s, 1, i - 1)
+        if (length(s) > 72) { s = substr(s, 1, 72); sub(/ [^ ]*$/, "", s); s = s " ..." }
+        d[$2] = s
+      }
+      END { for (i = 1; i <= n; i++) print order[i] "\t" d[order[i]] }'
+}
+
 completion_gen() {
     if [ "${2:-}" = install ]; then completion_install "${@:3}"; return $?; fi
     if [ "${2:-}" = uninstall ]; then completion_uninstall "${@:3}"; return $?; fi
@@ -91,7 +121,7 @@ completion_gen() {
     cmds="$( { grep -E '^  "[a-z][a-z -]*"\*?(\|"[a-z][a-z -]*"\*?)*\)' "$SELF" 2>/dev/null | sed 's/).*//' | tr '|' '\n' | sed -n 's/^ *"\([a-z][a-z-]*\)[ "].*/\1/p'; printf '%s\n' "${PROVIDERS[@]}" completion --help --version; if declare -F more_rows >/dev/null; then more_rows | cut -f1; fi; } | sort -u | paste -sd' ' -)"
     # The case labels cannot be read when this script is not a readable file (a pipe, a different layout): then the
     # built-in list is what is completed, so a completion is never empty.
-    [ "$(printf '%s\n' $cmds | wc -l | tr -d ' ')" -ge 30 ] || cmds="$cmds $(printf '%s ' list deploy deploy-changed rollback status cancel logs watch verify risk history diff notes open details doctor config guard freeze digest journal idle certs creds secrets plan rules team scan check autofix autodeploy autoship schedule readonly price budget hooks hook ignore metrics explain simulate triggers where window providers ai gitlab completion | tr ' ' '\n' | sort -u | paste -sd' ' -)"
+    [ "$(printf '%s\n' $cmds | wc -l | tr -d ' ')" -ge 30 ] || cmds="$cmds $(printf '%s ' list deploy deploy-changed rollback status cancel logs watch verify risk history diff notes open details doctor config guard freeze digest journal idle certs creds secrets plan rules team scan check autofix autodeploy autoship schedule readonly price budget hooks hook ignore metrics explain simulate triggers where window providers ai github gitlab completion | tr ' ' '\n' | sort -u | paste -sd' ' -)"
     # The words that follow a command (second place), one line per command: "<command>:<words>". The one place for
     # them: zsh, bash and fish read this table (a word listed three times drifts apart).
     subs_table="autodeploy:allow allowed revoke
@@ -147,17 +177,17 @@ doctor:--text --fix --json
 compact:status set off apply --json
 freeze:status add import remove clear ics --json
 lock:list --json
-digest:--days --json --no-savings --format
+digest:--days --since --until --json --no-savings --format
 morning:--hours --json --no-notify --no-file --offline
 evening:--hours --json --no-notify --no-file --offline
 codex:--only --full --dry-run --json --no-notify
 autoship:--dry-run --yes --json
 preview:--json
-timeline:--days --project --limit --platform --tz --json
+timeline:--days --since --until --project --limit --platform --tz --json
 recovery:--days --project --json
 health:--days --project --no-ci --json
 weeks:--days --project --by-project --json
-export:--format --what --days --project --out
+export:--format --what --days --since --until --project --check --out
 streak:--days --project --json
 outages:--days --project --limit --open --csv --json
 quiet-days:--days --project --json
@@ -168,6 +198,7 @@ savings:--format --json
 ai:explain notes ship ask slow risk set-key forget-key verify model cap status
 gitlab:set-token forget-token
 env:pull push
+github:host
 providers:enable disable
 completion:zsh bash fish
 self-update:--check --install --json
@@ -194,9 +225,9 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
-changed:--why --platform --min-age --since --sort --fields --json
-notes:--format --json
-diff:--json
+changed:--watch --every --why --platform --min-age --since --sort --fields --json
+notes:--format --since --json
+diff:--files --stat --only --json
 costs:--json
 scan:--findings --json
 check:--findings --json
@@ -219,8 +250,10 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     pnames="${PROVIDERS[*]}"
     vals_table="--platform:$pnames
 --sort:age commits name
---format:markdown text json csv sql md tsv table slack html plain tmux zsh starship
---lang:en de"
+--format:markdown text json csv sql md tsv table slack html plain tmux zsh starship atom
+--lang:en de
+--path:/ /health /healthz /api/health
+--expect:200 2xx 301 404"
     # The list of functions is asked for once: thousands of lines, and asking per provider took three of four seconds.
     local fns; fns="$(declare -F | grep _cli_ || true)"
     verbs_of() {
@@ -261,22 +294,36 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     done <<< "$vals_table"
     # The names file, written so a folder with a space or a quote in its name still works (printf %q).
     nq="$(printf '%q' "$CONFIG_DIR/names")"; wq="$(printf '%q' "$CONFIG_DIR/waiting")"
+    # zsh and fish show a line about each command; bash has no place for one.
+    local described="" zdesc="" fdesc="" fbare="" _n _d
+    case "${2:-zsh}" in zsh|fish)
+      local _all; read -r -a _all <<< "$cmds"   # one word per command
+      described="$(completion_described "${_all[@]}")"
+      while IFS=$'\t' read -r _n _d; do
+        if [ -n "$_d" ]; then zdesc="$zdesc '$_n:$_d'"; fdesc="$fdesc"$'\n'"complete -c deploys -n __fish_use_subcommand -a '$_n' -d '$_d'"
+        else zdesc="$zdesc '$_n'"; fbare="$fbare $_n"; fi
+      done <<< "$described" ;;
+    esac
     case "${2:-zsh}" in
       zsh) cat <<ZSH
 _deploys() {
   local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
   $zpre
 $zvl  if [[ \$PREFIX == -* ]]; then
-$zfl    compadd -- --json --quiet --debug --no-color --plain --force; return
+$zfl    compadd -- --json --jq --fields --output-file --plain --quiet --debug --no-color --force; return
   fi
   if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
     # What waits comes first, with its commit count.
     local -a w wd; local l
     for l in \${(f)"\$(cat $wq 2>/dev/null)"}; do w+=("\${l%%\$'\\t'*}"); wd+=("\${l%%\$'\\t'*} (\${l##*\$'\\t'} commits waiting)"); done
     compadd -V waiting -ld wd -a w; compadd -a names
-  elif (( pos == 2 )); then compadd $cmds
+  elif (( pos == 2 )); then local -a dcmds; dcmds=($zdesc); _describe -t commands 'deploys command' dcmds
 ${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish install
-  else compadd -a names; fi
+  else
+    # "vercel:web" (a name two hosts share): after the colon the names go on.
+    [[ \$PREFIX == *:* ]] && compset -P '*:'
+    compadd -a names
+  fi
 }
 # compdef exists only after compinit; load it if ~/.zshrc has not.
 (( \$+functions[compdef] )) || { autoload -Uz compinit && compinit; }
@@ -288,7 +335,7 @@ _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
   $bpre
 $bvl  if [[ \$cur == -* ]]; then
-$bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --plain --force" -- "\$cur")); return
+$bfl    COMPREPLY=(\$(compgen -W "--json --jq --fields --output-file --plain --quiet --debug --no-color --force" -- "\$cur")); return
   fi
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
 ${bv}  else
@@ -304,7 +351,7 @@ BASH
         # deploys completion fish | source  (or save it as ~/.config/fish/completions/deploys.fish).
         # Names are read line by line by fish itself: nothing in them is run.
         echo "complete -c deploys -f"
-        echo "complete -c deploys -n __fish_use_subcommand -a '$cmds'"
+        echo "complete -c deploys -n __fish_use_subcommand -a '${fbare# }'${fdesc}"
         for p in "${PROVIDERS[@]}"; do echo "complete -c deploys -n '__fish_seen_subcommand_from $p' -a '$(verbs_of "$p")'"; done
         while IFS=: read -r _c _w; do
           [ -n "$_w" ] && echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -a '$_w'"

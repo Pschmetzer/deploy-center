@@ -160,7 +160,7 @@ deploys_write_cmd() {
     ci-rerun|purge|render-scale|render-job) [ -z "$w2" ] || text="$w1" ;;
     vercel-budget) case "$all" in *" --set "*|*" --set="*) text="vercel-budget --set" ;; esac ;;
     maintenance|attack-mode) case "$all" in *" on "*|*" off "*) text="$w1" ;; esac ;;
-    tag-live|comment-live|comment-next|commit-status) [ "$yes" = 0 ] || text="$w1" ;;
+    tag-live|comment-live|comment-next|commit-status|check-run) [ "$yes" = 0 ] || text="$w1" ;;
     agents) case "$w2" in install|update|remove|sync|learn) [ "$yes" = 0 ] || text="agents $w2" ;; esac ;;
     balances) [ "$w2" != key ] || text="balances key" ;;
     env) [ "$w2" != push ] || [ "$yes" = 0 ] || text="env push" ;;   # pull only reads from the host

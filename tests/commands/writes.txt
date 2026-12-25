@@ -8,6 +8,7 @@ autofix
 autoship
 cancel
 check
+check-run
 ci-rerun
 claude
 clients
