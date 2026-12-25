@@ -1652,7 +1652,12 @@ echo "glab $*" >> "$CALLS"
 [ "$1 $2" = "auth status" ] && exit "${GLAB_AUTH:-0}"
 [ "$1 $2" = "api --hostname" ] || exit 1
 out="$("$(dirname "$0")/../answer.sh" "$4")"; rc=$?
-case "$rc" in 0) echo "$out" ;; 44) echo "glab: 404 Not Found (HTTP 404)" >&2; exit 1 ;; *) echo "glab: 429 Too Many Requests (HTTP 429)" >&2; exit 1 ;; esac
+# --include: status line, headers and an empty line before the body, as glab writes them (also for an error).
+inc() { [[ " $* " != *" --include "* ]] || { printf 'HTTP/2.0 %s\n' "$1"; [ -z "${2:-}" ] || printf '%s\r\n' "$2"; printf 'Content-Type: application/json\r\n\r\n'; }; }
+flag="${5:-}"
+case "$rc" in 0) inc "200 OK" "" " $flag "; echo "$out" ;;
+  44) inc "404 Not Found" "" " $flag "; echo "glab: 404 Not Found (HTTP 404)" >&2; exit 1 ;;
+  *) inc "429 Too Many Requests" "${GLAB_RA:+Retry-After: $GLAB_RA}" " $flag "; echo "glab: 429 Too Many Requests (HTTP 429)" >&2; exit 1 ;; esac
 GLAB
 cat > "$gl/curl/curl" <<'CURL'
 #!/bin/bash
@@ -1707,6 +1712,13 @@ PATH="$gl/glab:$PATH" gitlab_pending_of gitlab.com/me/app dead main "$gpd"
 expect "glab: compare 404 is a rewritten branch" "$(jq -c .value "$gpd"/gitlab.com_me_app_dead_main.json 2>/dev/null)" '{"rewritten":true}'
 PATH="$gl/glab:$PATH" gitlab_pending_of gitlab.com/me/app rate main "$gpd"
 expect "glab: a rate limit is not" "$(find "$gpd" -name '*rate*' | wc -l | tr -d ' ')" "0"
+# The waits between the three tries after a 429: Retry-After when glab shows one (at most 60 s), else 2 s and 4 s.
+glwaits() { ( sleep() { printf '%s ' "$1"; }; PATH="$gl/glab:$PATH" gitlab_api gitlab.com "projects/x/repository/compare?from=rate&to=main" 2>/dev/null ); }
+expect "glab: a 429 waits as long as Retry-After says" "$(GLAB_RA=7 glwaits)" "7 7 "
+expect "glab: a long Retry-After is capped at a minute" "$(GLAB_RA=3600 glwaits)" "60 60 "
+expect "glab: without Retry-After 2 s, then 4 s" "$(glwaits)" "2 4 "
+expect "glab: only the body comes back, not the headers" \
+  "$(PATH="$gl/glab:$PATH" gitlab_api gitlab.com "projects/x/user" 2>&1)" '{"username":"me"}'
 
 # curl with GITLAB_TOKEN against a self-managed host: the same answers, the token only on stdin
 # and only to GITLAB_HOST.
@@ -1875,7 +1887,8 @@ expect "check run: the worktree is given back" "$([ -e "$SCAN_DIR/work/$cid" ] &
 expect "check run: the notification counts" "$(echo "$out" | grep -c '^Security check of me/web: 1 vulnerable packages, 1 secrets, 1 code findings.$')" "1"
 ck_save c3 me/web main x "$o" "$g" "$(echo "$m" | jq -c '.secrets[0].line = 9')"
 expect "check run: a semgrep secret at another place counts too" "$(jq '.semgrep.secrets | length' "$SCAN_DIR/checks/c3.json")" "1"
-sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web nope ) 2>&1)"; cid="$(echo "$out" | tail -n 1)"
+# (GIT_ALLOW_PROTOCOL=file: the plain git clone that follows a failed `gh repo clone` asks no network here.)
+sc_reset; out="$( ( export GIT_ALLOW_PROTOCOL=file; PATH="$ck/bin:$PATH"; check_start me/web nope ) 2>&1)"; cid="$(echo "$out" | tail -n 1)"
 expect "check run: a checkout that fails is recorded with the reason" "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .error]' "$SCAN_STATE")" '["failed","could not clone the repo"]'
 expect "check run: no findings file for a failed checkout" "$([ -e "$SCAN_DIR/checks/$cid.json" ] && echo kept || echo none)" "none"
 sc_reset
@@ -2154,7 +2167,7 @@ expect "CLI-039: observer mode refuses every write command, nothing written" "${
 m39=""; echo '{"deny":[{"from":"00:00","to":"24:00","reason":"closed for the matrix"}]}' > "$e2e/config/window.json"
 for c in "deploy web" "vercel deploy web" "vercel deploy-json web" "render deploy api" "render deploy-json api" "deploy-changed --yes"; do
   fresh
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   rc="$(run "$O" "$E" $c)"
   if [ "$rc" = 0 ] || [ "$(writes)" != 0 ]; then m39="$m39 [$c: rc=$rc writes=$(writes)]"; fi
 done
@@ -2195,7 +2208,7 @@ expect "CLI-039: a real start is counted as a write" "$(run "$O" "$E" deploy web
 m39=""; echo '{"deny":[{"from":"00:00","to":"24:00","reason":"closed for the matrix"}]}' > "$e2e/config/window.json"
 for c in "deploy web" "vercel deploy web" "render deploy api" "deploy-changed --yes"; do
   fresh
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   run "$O" "$E" $c >/dev/null; grep -q 'closed for the matrix' "$E" || m39="$m39 [$c]"
 done
 expect "CLI-039: each closed-window refusal names the window" "${m39:-none}" "none"

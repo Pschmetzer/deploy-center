@@ -179,16 +179,21 @@ team_previewed() {
 }
 
 # team_waiting_rules <platform> <project> <repo> <sha> <rules JSON>: requireLabel and requirePreviewWhenRed, the two that
-# read everything between the live commit and <sha>. Without a known live commit the one commit stands for it.
+# read everything between the live commit and <sha>. A first deploy has no live commit: the one commit stands for it. When
+# the live commit cannot be told (the host does not answer, or is not Vercel or Render), requireLabel refuses.
 team_waiting_rules() {
-  local plat="$1" p="$2" repo="$3" sha="$4" live cmp="" label miss level
-  live="$(team_live_deploy "$plat" "$p" | jq -r '.sha // empty')"
+  local plat="$1" p="$2" repo="$3" sha="$4" live cmp="" label miss level rc=0
+  live="$(team_live_deploy "$plat" "$p")" || rc=$?
+  [ "$rc" = 0 ] || live=""
+  live="$(jq -r '.sha // empty' <<< "$live")"
   if [ -n "$live" ] && [ "$live" != "$sha" ]; then
     cmp="$(gh api "repos/$repo/compare/$live...$sha" 2>/dev/null)" || cmp=unreadable
   fi
   label="$(jq -r '.requireLabel // empty' <<< "$5")"
   if [ -n "$label" ] && [ "$live" != "$sha" ]; then
-    if [ "$cmp" = unreadable ] || ! miss="$(team_unlabelled "$repo" "$cmp" "$sha" "$label")"; then
+    if [ -z "$live" ] && [ "$rc" != 2 ]; then
+      team_policy_refuse "$plat" "$p" requireLabel "the commit that is live now could not be read from $plat, so not every pull request that would go live is known"
+    elif [ "$cmp" = unreadable ] || ! miss="$(team_unlabelled "$repo" "$cmp" "$sha" "$label")"; then
       team_policy_refuse "$plat" "$p" requireLabel "the pull requests that would go live could not be read completely (at most 50 commits)"
     elif [ -n "$miss" ]; then team_policy_refuse "$plat" "$p" requireLabel "the label \"$label\" is missing on $miss"; fi
   fi

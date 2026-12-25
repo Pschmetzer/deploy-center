@@ -10,7 +10,7 @@
 # "Asked" is the first `deploys team ask` of the project's newest asked commit in the team journal (at most 14 days old). A
 # commit that is no longer the head of the branch, or that has its approvals, does not wait. The approvals are read from
 # GitHub as team ask does; nothing is written to the team journal and nothing is deployed. Sourced by deploys; uses
-# TEAM_JOURNAL, team_ask, team_now, CONFIG_DIR, require_write, atomic_write, die, die_usage, json.
+# TEAM_JOURNAL, team_ask, team_now, CONFIG_DIR, require_write, atomic_write, job_lock, die, die_usage, json.
 # x-command: approval-wait | deploys that wait for an approval longer than some hours, and a reminder in the team chat (only with --remind --yes) | deploys approval-wait [--hours 4] [--remind [--yes]] [--json]
 
 # aw_asked <now>: stdin is the team journal. [{project, sha, at}] the first ask of each project's newest asked commit. Pure.
@@ -20,16 +20,16 @@ aw_asked() {
     | group_by(.project) | map(sort_by(.at) | (last.sha) as $s | {project:.[0].project, sha:$s, at:([.[] | select(.sha == $s) | .at] | min)})'
 }
 
-# aw_notify <project>: the reminder itself. DEPLOYS_NOTIFY_SH stands in for notify.sh in tests.
+# aw_notify <project> <commit>: the reminder itself, for that commit only; 3 when it does not wait any more (nothing posted). DEPLOYS_NOTIFY_SH stands in for notify.sh in tests.
 aw_notify() {
   local n="$LIB_DIR/../integrations/notify/notify.sh"
   [ "${DEPLOYS_TESTING:-}" != 1 ] || n="${DEPLOYS_NOTIFY_SH:-$n}"
   [ -f "$n" ] || { echo "integrations/notify/notify.sh is not next to deploys." >&2; return 1; }
-  DEPLOYS="$SELF" bash "$n" --ask "$1" >/dev/null </dev/null
+  DEPLOYS="$SELF" DEPLOYS_ASK_SHA="$2" bash "$n" --ask "$1" >/dev/null </dev/null
 }
 
 x_approval_wait_main() {
-  local hours=4 remind=0 yes=0 now asked p sha at a rows='[]' f seen='{}' key failed=0 usage="Usage: deploys approval-wait [--hours 4] [--remind [--yes]] [--json]"
+  local hours=4 remind=0 yes=0 now asked p sha at a rows='[]' f seen='{}' key failed=0 rc lock="$CONFIG_DIR/locks/approval-wait" usage="Usage: deploys approval-wait [--hours 4] [--remind [--yes]] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --hours) [[ "${2:-}" =~ ^[1-9][0-9]{0,2}$ ]] || die_usage "--hours takes a number of hours, 1 or more"; hours="$2"; shift ;;
@@ -40,7 +40,12 @@ x_approval_wait_main() {
     shift
   done
   [ "$yes" = 0 ] || [ "$remind" = 1 ] || die_usage "$usage"
-  [ "$yes" = 0 ] || require_write "approval-wait"
+  if [ "$yes" = 1 ]; then
+    require_write "approval-wait"
+    # One run at a time from reading what was sent to writing it down: two would remind twice.
+    mkdir -p "$CONFIG_DIR/locks"; job_lock "$lock" || die "Another deploys approval-wait is sending reminders right now; nothing was sent."
+    trap_fn job_unlock "$lock"
+  fi
   now="$(team_now)"
   asked='[]'; [ ! -s "$TEAM_JOURNAL" ] || asked="$(aw_asked "$now" < "$TEAM_JOURNAL")" || die "The team journal could not be read ($TEAM_JOURNAL)."
   while IFS=$'\t' read -r p sha at; do
@@ -69,14 +74,17 @@ x_approval_wait_main() {
       while IFS=$'\t' read -r p sha; do
         [ -n "$p" ] || continue
         key="$p@$sha"
-        if aw_notify "$p"; then
+        rc=0; aw_notify "$p" "$sha" || rc=$?
+        if [ "$rc" = 0 ]; then
           # Written after each one: a run that stops here does not remind twice. Older than a month goes.
           seen="$(jq -c --arg k "$key" --argjson now "$now" 'with_entries(select((.value | type) == "number" and .value > $now - 30 * 86400)) + {($k): $now}' <<<"$seen")"
           printf '%s\n' "$seen" | atomic_write "$f" || die "Could not write $f"
           echo "Reminded the team of $p." >&2
+        elif [ "$rc" = 3 ]; then echo "$p does not wait at ${sha:0:7} any more: nothing was sent." >&2
         else echo "The reminder for $p could not be sent." >&2; failed=1; fi
       done < <(jq -r '.[] | select(.remind) | "\(.project)\t\(.sha)"' <<<"$rows")
     fi
   fi
+  [ "$yes" = 0 ] || job_unlock "$lock"
   [ "$failed" = 0 ] && [ "$(jq length <<<"$rows")" = 0 ]
 }
