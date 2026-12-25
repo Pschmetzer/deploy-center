@@ -360,9 +360,16 @@ struct MarkdownText: View {
         return t == l ? l : t.trimmingCharacters(in: .whitespaces)
     }
 
+    /// The lines of a paragraph as inline Markdown; headings are bold. Pure.
+    static func lines(_ s: String) -> String {
+        s.components(separatedBy: "\n").map { l in
+            isHeading(l) ? "**" + plainLine(l).replacingOccurrences(of: "**", with: "") + "**" : plainLine(l)
+        }.joined(separator: "\n")
+    }
+
     private func inline(_ s: String) -> AttributedString {
         // Headings and bullets read as plain lines; the rest is Markdown inside a line.
-        ClaudeAI.rendered(s.components(separatedBy: "\n").map(Self.plainLine).joined(separator: "\n"))
+        ClaudeAI.rendered(Self.lines(s))
     }
 
     var body: some View {
