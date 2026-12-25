@@ -1676,6 +1676,7 @@ CURL
   expect "action github-deployments: without wait it is in progress" "$(ghd):$(grep -c '"state":"in_progress"' "$tmp/ghd.log")" "0:2"
   expect "action github-deployments: a refused write warns, does not fail" "$(GHD_FAIL=1 ghd):$(grep -c '^::warning::github-deployments: no deployment written' "$tmp/ghd.out")" "0:2"
   expect "action github-deployments: a newer deploy than ours gets no record, and it is said" "$(GHD_LIST="${GHD_LIST/dpl_1/dpl_2}" ghd):$(grep -c 'repos/me/app/deployments --input' "$tmp/ghd.log"):$(grep -c '2 started project(s) without a record' "$tmp/ghd.out")" "0:1:1"
+  expect "action github-deployments: a deploy whose commit the host does not name gets no record, and it is said" "$(GHD_LIST="$(jq -c 'map(if .latestId == "dpl_1" then .latestSha = null else . end)' <<<"$GHD_LIST")" ghd):$(grep -c 'repos/me/app/deployments --input' "$tmp/ghd.log"):$(grep -c '2 started project(s) without a record' "$tmp/ghd.out")" "0:1:1"
   expect "action github-deployments: a list that cannot be read writes nothing" "$(GHD_LIST='no' ghd):$(grep -c . "$tmp/ghd.log")" "0:0"
   unset GHD_LIST STARTED
   contains "action github-deployments: only when asked and something started" "$(step ghdeploy if)" "inputs.github-deployments == 'true' && steps.deploy.outputs.started != ''"
