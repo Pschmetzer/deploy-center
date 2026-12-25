@@ -288,6 +288,8 @@ team_policy_gate() {
     if [ -z "$sha" ]; then
       sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
       [ -n "$sha" ] || team_policy_refuse "$plat" "$p" "$(echo "$gh_rules" | tr ' ' '\n' | grep -E 'requireStaging|sensitivePaths|revertsNeedApproval|requireLabel|requirePreviewWhenRed' | head -n 1)" "the head of $repo $ref could not be read"
+      sha="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq .sha 2>/dev/null | head -n 1)"
+      [ -n "$sha" ] || team_policy_refuse "$plat" "$p" "$(echo "$gh_rules" | tr ' ' '\n' | grep -E 'requireStaging|sensitivePaths|revertsNeedApproval' | head -n 1)" "the head of $repo $ref could not be read"
     fi
     TEAM_POLICY_SHA="$sha"; : "$TEAM_POLICY_SHA"   # read by team_gate
   fi

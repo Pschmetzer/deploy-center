@@ -206,3 +206,13 @@ where_json() {
       githubUser:(if $gh == "" then null else $gh end), gitlabUser:(if $gl == "" then null else $gl end),
       autofix:{routine:(if $r == "" then null else $r end), token:$tok}}'
 }
+
+# The kept answers of cost_day ($CONFIG_DIR/cost-days/<team>-<day>.json, mode 600): used for a day, then read again, because
+# a bill can still be corrected. Files older than 100 days go when a new one is written.
+cost_day_kept() {  # cost_day_kept <file>: true when it can be used
+  [ -s "$1" ] && [ $(( $(date +%s) - $(mtime "$1" 2>/dev/null || echo 0) )) -lt 86400 ] && jq -e '.total | numbers' "$1" >/dev/null 2>&1
+}
+cost_day_keep() {  # cost_day_keep <answer> <file>
+  jq -e '.total | numbers' "$1" >/dev/null 2>&1 || return 0
+  ( umask 077; mkdir -p "${2%/*}" && cp "$1" "$2.$$" && mv -f "$2.$$" "$2" && find "${2%/*}" -type f -mtime +100 -delete ) 2>/dev/null || true
+}

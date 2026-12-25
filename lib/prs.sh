@@ -77,6 +77,8 @@ prs_query() {
   cat <<'GRAPHQL'
 query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
  number title url isDraft labels(first:20){nodes{name}} files(first:100){totalCount nodes{path additions deletions changeType}} mergeable mergeStateStatus reviewDecision baseRefName baseRef{associatedPullRequests(first:1,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state mergedAt}}} headRefName headRefOid isCrossRepository createdAt updatedAt
+query($q:String!,$after:String,$first:Int=100){viewer{login} search(type:ISSUE,query:$q,first:$first,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
+ number title url isDraft files(first:100){totalCount nodes{path additions deletions changeType}} mergeable mergeStateStatus reviewDecision baseRefName baseRef{associatedPullRequests(first:1,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state mergedAt}}} headRefName headRefOid isCrossRepository createdAt updatedAt
  repository{nameWithOwner defaultBranchRef{name} mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
 GRAPHQL
@@ -87,14 +89,16 @@ GRAPHQL
 # updated while the pages are read does not jump to a page already read, and a new one lands on the last page.
 prs_iso() { jq -rn --argjson t "$1" '$t | todate'; }   # epoch seconds -> 2026-01-01T00:00:00Z
 prs_fetch_query() {  # <search query>
-  local page all="" after="" i=0 err=""
-  while [ "$i" -lt "${PRS_PAGES:-10}" ]; do
-    if page="$(gh api graphql -f query="$(prs_query)" -f q="$1" ${after:+-f after="$after"} 2>&1)" \
+  local page all="" after="" i=0 err="" few="" max="${PRS_PAGES:-10}"
+  while [ "$i" -lt "$max" ]; do
+    if page="$(gh api graphql -f query="$(prs_query)" -f q="$1" ${after:+-f after="$after"} ${few:+-F first=25} 2>&1)" \
        && jq -e '.data.search' >/dev/null 2>&1 <<<"$page"; then
       if [ -z "$all" ]; then all="$(jq -c '.data' <<<"$page")"
       else all="$(printf '%s\n%s\n' "$all" "$page" | jq -sc '.[0].search.nodes += .[1].data.search.nodes | .[0]')"; fi
       jq -e '.data.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$page" || break
       after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; i=$((i + 1))
+    # Up to 100 files of 100 pull requests can be too much for one answer: from here on 25 at a time, as many in all.
+    elif [ -z "$few" ] && grep -qiE 'HTTP 50[0-9]|timed? ?out|something went wrong' <<<"${page:0:2000}"; then few=1; max=$((i + (max - i) * 4))
     else err="${page:0:300}"; [ -n "$err" ] || err="no answer from gh"; break; fi
   done
   if [ -z "$all" ]; then jq -cn --arg e "${err:-no answer from gh}" '{error: $e}'

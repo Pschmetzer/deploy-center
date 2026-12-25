@@ -60,7 +60,13 @@ rules_facts() {  # rules_facts <changed list JSON> <rules list JSON>
     (
       IFS=$'\x1f' read -r _ _ repo last _ sha < <(echo "$list" | jq -r ".[$i] | [.platform, .name, (.repo // \"\"), (.lastSha // \"\"), (.ref // \"\"), (.headSha // \"\")] | join(\"\u001f\")")
       files=null ci=null labels=null
-      if [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ] && [ "$(githost_of "$repo" 2>/dev/null || echo github)" != gitlab ]; then
+      if [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ] && [ "$(githost_of "$repo" 2>/dev/null || echo github)" = gitlab ]; then
+        # GitLab says when it stopped comparing (compare_timeout): then the list is not the whole change (null).
+        read -r gh_host gh_id < <(gitlab_project "$repo")
+        files="$(gitlab_api "$gh_host" "projects/$gh_id/repository/compare?from=$last&to=$sha" 2>/dev/null </dev/null \
+          | jq -c 'if (.diffs | type) != "array" or .compare_timeout == true or (.diffs | length) >= 1000 then null else [.diffs[] | .new_path // empty] end' 2>/dev/null)" || files=null
+        [ -n "$files" ] || files=null
+      elif [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ]; then
         # GitHub lists 300 files at most: past that the list is not the whole change (null).
         files="$(gh api --cache 5m "repos/$repo/compare/$last...$sha" 2>/dev/null </dev/null \
           | jq -c '(.files // null) | if . == null or length >= 300 then null else map(.filename) end' 2>/dev/null)" || files=null
