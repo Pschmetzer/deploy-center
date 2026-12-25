@@ -242,6 +242,15 @@ Every value is shown as `{"value": …, "from": …}`. `from` is `owner/repo:dep
 The JSON also lists the files found (`sources`, with `stale` and `error`), the groups, the
 observers, who you are on GitHub (`me`) and whether this Mac is an observer (`readonly`).
 
+```bash
+deploys config --report
+```
+
+The report names the shared files that were read and when, and every setting where this Mac differs from
+the team, with the file it comes from (`overrides.json`, `window.json`, `ignored.json`, `vercel-repos.json`).
+A looser value this Mac sets for a rule it can only tighten does not count and is not listed. Settings →
+Team in the app shows the same.
+
 ### Protect the file: CODEOWNERS
 
 Whoever can change `deploy-center.json` can change the rules. Protect the default branch (the file is read from there,
@@ -346,6 +355,10 @@ Error: shop-web needs 1 approval(s) from someone other than you (a-login) before
 The same check runs wherever production deploys start: `deploys deploy`, `deploy-changed --yes`,
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
+
+It holds on every host, also Netlify, Cloudflare Pages, a deploy hook and the others. Some of them cannot be told
+which commit to build: there the head of the branch is what is checked, and a push that lands between the check
+and the build is built too.
 
 In `deploy-changed --yes` a project that lacks approvals is not a failed start: it is listed as skipped, the others
 start, and the run ends with 0 (2 with `--strict`).

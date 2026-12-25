@@ -20,7 +20,7 @@ No key is ever printed.
   deploys doctor [\-\-text [\-\-strict]]        check tools and access (JSON; \-\-text: one line each, with the fix, and the settings files as lint does; \-\-strict: exit 1 on a FIX)
   deploys setup [\-\-offline] [\-\-json]        a first\-run checklist: tools, a platform, auto\-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
   deploys star [<project>...] [\-\-off] [\-\-json]   favourites: first in changed, plan and deploy\-changed (\-\-starred: only them), pinned in the app
-  deploys changed [\-\-why] [\-\-min\-age 1d] [\-\-since 6h] [\-\-sort age|commits|name] [\-\-json]  what has commits on GitHub that are not live
+  deploys changed [\-\-why] [\-\-min\-age 1d] [\-\-since 6h] [\-\-sort age|commits|name] [\-\-fields a,b] [\-\-json]  what has commits on GitHub that are not live
   deploys deploy\-changed [\-\-yes]            deploy all of those (shows the list without \-\-yes; \-\-dry\-run says so too)
     [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at
     [\-\-by\-rules]                            only what a "deploy" rule matches; "hold" rules always count
@@ -44,8 +44,10 @@ No key is ever printed.
   deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing)
   deploys pin <p> <sha>|\-\-live ["note"] | <p> \-\-remove | restore <p> [\-\-yes] | [list]   a known\-good commit per project; rollback \-\-dry\-run names it; restore goes back to it (only with \-\-yes)
   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
-  deploys journal verify [\-\-json]           check the chain of the journal (each line holds the hash of the one before)
+  deploys journal verify [\-\-expect <hash>] [\-\-json]   check the chain of the journal (each line holds the hash of the one before)
+  deploys journal head [\-\-json]             the hash of the newest line, to keep elsewhere and check with verify \-\-expect
   deploys journal export [\-\-since D] [\-\-project <p>]   the journal as CSV
+  deploys journal prune \-\-before YYYY\-MM\-DD [\-\-dry\-run]   the older lines move to journal\-archive\-YYYY\-MM.jsonl beside the journal; the chain stays
   deploys journal report [\-\-month YYYY\-MM]  the month as Markdown: results and projects
   deploys journal backup [\-\-keep 30] | restore <file|latest> [\-\-yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
   deploys metrics [\-\-out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
@@ -85,7 +87,7 @@ No key is ever printed.
   deploys prepare on [HH:MM] [\-\-when\-green] [\-\-no\-freeze] [\-\-yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with \-\-yes stored
   deploys creds [\-\-max\-age 90] [\-\-json]     where each platform's key comes from, if it works, how old a keychain key is
   deploys idle [\-\-days 90] [\-\-json]         projects with no deploy for N days (candidates to pause)
-  deploys list [\-\-platform <p>] [\-\-auto|\-\-manual] [\-\-repo <o/r>] [\-\-state <s>] [\-\-sort name|age] [\-\-limit <n>] [\-\-format tsv] [\-\-json]   every project of every platform that is on
+  deploys list [\-\-platform <p>] [\-\-auto|\-\-manual] [\-\-repo <o/r>] [\-\-state <s>] [\-\-sort name|age] [\-\-limit <n>] [\-\-format tsv] [\-\-fields a,b] [\-\-json]   every project of every platform that is on
 
   deploys verify <p> [\-\-path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
     [\-\-rollback\-after 10] [\-\-no\-rollback] [\-\-watch\-timeout 30m]   count down, then roll back (Ctrl\-C stops it)
@@ -192,6 +194,7 @@ No key is ever printed.
   deploys guard report [\-\-days N] [\-\-json]   how often the guard stepped in (default 7 days), per project and reason, from the history it keeps for 90 days
 
   deploys config [\-\-json] [\-\-refresh | \-\-diff]   the effective config and where each value came from; \-\-diff: only what this Mac changes
+  deploys config \-\-report [\-\-json]          which shared files were read and when, and where this Mac differs from the team
   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow\-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks test <name> [\-\-project P \-\-sha S \-\-target T \-\-yes]  one hooks.d script with a sample environment (shows it; \-\-yes runs it)
@@ -821,6 +824,9 @@ no color
 .TP
 .B \-\-color=always, \-\-color=never, \-\-color=auto, \-\-no\-color
 on the command line, anywhere; the last one wins and beats NO_COLOR and CLICOLOR_FORCE (auto clears both: a terminal gets color, a pipe does not)
+.TP
+.B \-\-plain
+on the command line, anywhere | tables as tab\-separated lines: no header row, no padding, no color, and no summary line under changed, status and idle. For scripts (deploys changed \-\-plain \e| cut \-f2); not \-\-no\-header, which hook add uses for an HTTP header
 .SH EXAMPLES
 .TP
 .B deploys doctor \-\-text

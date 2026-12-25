@@ -1,0 +1,1 @@
+- The automatic sign-in in the built-in browser now also works for sites that sign in on a central page (Google, Shopify), with the login of the matching account. A signed-out page says so instead of “the page is on another host now”.

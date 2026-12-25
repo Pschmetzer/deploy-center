@@ -37,6 +37,34 @@ rm "$tmp"/data/journal-archive-*.jsonl
 expect "archives gone: the journal alone again" "$(names)" "now-web"
 expect "archives gone: the copy goes too" "$([ -e "$tmp/data/.journal-all.jsonl" ] && echo yes || echo no)" no
 
+# journal prune: the older lines move to the archive byte for byte, the chain holds over the cut.
+pj="$tmp/prune/journal.jsonl"; mkdir -p "$tmp/prune"; : > "$pj"
+chain() { local prev=""; [ ! -s "$pj" ] || prev="$(tail -n 1 "$pj" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)"
+  jq -nc --arg at "$1" --arg n "$2" --arg h "$prev" '{at:$at, platform:"Vercel", name:$n, result:"live", prevHash:(if $h == "" then null else $h end)}' >> "$pj"; }
+chain 2025-05-01T10:00:00Z a; chain 2025-12-31T23:00:00Z b; chain 2026-01-01T00:00:00Z c; chain 2026-03-01T10:00:00Z d
+cp "$pj" "$tmp/prune/before"
+pr() { DEPLOYS_JOURNAL="$pj" ./deploys journal prune "$@" 2>&1; }
+expect "prune --dry-run moves nothing" "$(pr --before 2026-01-01 --dry-run | grep -c 'Would move 2 of 4'):$(cmp -s "$pj" "$tmp/prune/before" && echo same)" "1:same"
+pr --before 2026-01-01 >/dev/null; arch="$(echo "$tmp"/prune/journal-archive-*.jsonl)"
+expect "prune: the older lines are in the archive, the rest stays" "$(jq -r .name "$arch" | paste -sd, -):$(jq -r .name "$pj" | paste -sd, -)" "a,b:c,d"
+expect "prune: byte for byte, so the chain goes on" "$(cat "$arch" "$pj" | cmp -s - "$tmp/prune/before" && echo same)" same
+expect "prune: the journal still verifies" "$(DEPLOYS_JOURNAL="$pj" ./deploys journal verify --json | jq -c '[.linked, .broken]')" '[1,[]]'
+pr --before 2030-01-01 >/dev/null
+expect "prune: the newest line always stays" "$(jq -r .name "$pj" | paste -sd, -)" d
+expect "prune without a date is a usage error" "$(pr >/dev/null; echo $?)" 2
+
+# journal head, kept elsewhere, and verify --expect: a rewrite with a fresh chain shows.
+h="$(./deploys journal head 2>/dev/null)"
+expect "head: a SHA-256" "$(printf '%s' "$h" | grep -cE '^[0-9a-f]{64}$')" 1
+expect "verify --expect: the line is there" "$(./deploys journal verify --expect "$h" --json | jq -c .expected.found)" true
+mv "$DEPLOYS_JOURNAL" "$tmp/data/journal-archive-2026-03.jsonl"; line 2026-04-01T10:00:00Z new-web > "$DEPLOYS_JOURNAL"; echo >> "$DEPLOYS_JOURNAL"
+expect "verify --expect: found in an archive" "$(./deploys journal verify --expect "$h" >/dev/null 2>&1; echo $?)" 0
+rm "$tmp"/data/journal-archive-*.jsonl
+expect "verify --expect: a rewritten journal fails" "$(./deploys journal verify --expect "$h" >/dev/null 2>&1; echo $?)" 1
+rm "$DEPLOYS_JOURNAL"
+expect "verify --expect: a deleted journal fails" "$(./deploys journal verify --expect "$h" >/dev/null 2>&1; echo $?)" 1
+expect "verify --expect: not a hash is a usage error" "$(./deploys journal verify --expect abc >/dev/null 2>&1; echo $?)" 2
+expect "head: no journal" "$(./deploys journal head --json | jq -c .head)" null
 # [dc-task:3028164887] several writers at once (the script; the app holds "<journal>.lock" as a folder).
 rm -f "$DEPLOYS_JOURNAL" "$DEPLOYS_JOURNAL.head"
 add() { ( DEPLOYS_LIB=1 . ./deploys; journal_add vercel "$1" started "n" ); }
