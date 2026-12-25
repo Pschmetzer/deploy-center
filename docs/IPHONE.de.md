@@ -67,7 +67,7 @@ Face ID fällt auf den Gerätecode zurück. „Zum Deployen und Entsperren nur F
 nimmt diesen Rückweg weg, damit niemand deployen kann, der dir beim Eingeben des Codes zugesehen hat; den Code wieder
 zu erlauben fragt nach Face ID. Ist weder Face ID noch Touch ID eingerichtet, bleibt der Code der Weg hinein.
 
-Die App verfolgt einen Deploy, den sie gestartet hat, bis zu 20 Minuten, auch wenn sie zwischendurch geschlossen wurde:
+Die App verfolgt einen Deploy, den sie gestartet hat, bis zu einer Stunde, auch wenn sie zwischendurch geschlossen wurde:
 Der nächste Start nimmt ihn wieder auf, mit seiner Live-Aktivität. Im Hintergrund gibt iOS der App nur kurz Zeit (ab
 iOS 26 eine Aufgabe, deren Fortschritt das System zeigt); zugesagt ist beides nicht, darum kommt das Ende auch als
 Mitteilung.

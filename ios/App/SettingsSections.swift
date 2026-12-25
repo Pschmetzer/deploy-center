@@ -286,7 +286,7 @@ extension SettingsView {
 
     @ViewBuilder var notificationsSection: some View {
         Section {
-            Toggle(L("Notify when something waits or fails", "Melden, wenn etwas wartet oder fehlschlägt"), isOn: $notify)
+            Toggle(L("Notify about waiting, failed and live deploys", "Bei wartenden, fehlgeschlagenen und live gegangenen Deploys melden"), isOn: $notify)
                 .id(SettingsSection.notifications)
                 .disabled(asking || (nothingToNotify && !notify))    // no double tap while iOS asks (IDEEN-74 ui 1129)
                 .onChange(of: notify) { _, on in

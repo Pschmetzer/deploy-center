@@ -106,7 +106,10 @@ struct RecentDeploysView: View {
                     ContentUnavailableView {
                         Label(L("No deploys in the last \(period) days", "Keine Deploys in den letzten \(period) Tagen"), systemImage: "clock")
                     } description: {
-                        Text(L("Deploys appear after a history was loaded.", "Deploys erscheinen, sobald ein Verlauf geladen wurde."))
+                        Text(store.projects.count > RecentDeploys.freshCount
+                             ? L("Only the \(RecentDeploys.freshCount) most recently active projects were read now, the others from their saved history. Open a project to load its history.",
+                                 "Frisch gelesen wurden nur die \(RecentDeploys.freshCount) zuletzt aktiven Projekte, die übrigen aus ihrem gespeicherten Verlauf. Öffne ein Projekt, um seinen Verlauf zu laden.")
+                             : L("Deploys appear after a history was loaded.", "Deploys erscheinen, sobald ein Verlauf geladen wurde."))
                     }
                 }
             }

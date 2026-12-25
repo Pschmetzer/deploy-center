@@ -81,10 +81,10 @@ extension PhoneStore {
         }
     }
 
-    /// Polls (every 6 s, later 15 s and 30 s, see PollEvery) until the deploy ends, at most 20 minutes. When the app goes to the
+    /// Polls (every 6 s, later 15 s and 30 s, see PollEvery) until the deploy ends, at most an hour. When the app goes to the
     /// background meanwhile, iOS gives it some more time (and on iOS 26 a progress in the system),
     /// and the end comes as a notification.
-    func follow(_ p: PhoneProject, _ id: String, since: Date? = nil, rollback: Bool = false, limit: TimeInterval = 20 * 60,
+    func follow(_ p: PhoneProject, _ id: String, since: Date? = nil, rollback: Bool = false, limit: TimeInterval = FollowedRuns.maxAge,
                         byTarget: Bool = false, sha: String? = nil, check: (() async throws -> String)? = nil) async {
         deployIds[p.key] = rollback ? nil : id
         running[p.key] = rollback ? "rollback" : "queued"

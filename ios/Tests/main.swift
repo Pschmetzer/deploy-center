@@ -399,7 +399,8 @@ UserDefaults.standard.removeObject(forKey: FollowedRuns.defaultsKey)
 FollowedRuns.add(key: "Vercel/a", id: "d1", now: sNow)
 FollowedRuns.add(key: "Vercel/a", id: "d2", now: sNow)
 check(FollowedRuns.fresh(now: sNow).count == 1 && FollowedRuns.fresh(now: sNow).first?.id == "d2", "followed runs: one per project, the newest id")
-check(FollowedRuns.fresh(now: sNow.addingTimeInterval(21 * 60)).isEmpty, "followed runs: none after 20 minutes")
+check(FollowedRuns.fresh(now: sNow.addingTimeInterval(59 * 60)).count == 1 && FollowedRuns.fresh(now: sNow.addingTimeInterval(61 * 60)).isEmpty,
+      "followed runs: a slow build for an hour, then none")
 FollowedRuns.remove("Vercel/a")
 check(FollowedRuns.fresh(now: sNow).isEmpty, "followed runs: removed at the end")
 // Notification choice and "hide until tomorrow".
