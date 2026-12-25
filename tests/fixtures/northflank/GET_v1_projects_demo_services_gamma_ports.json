@@ -1,0 +1,2 @@
+{"data":{"ports":[{"name":"db","internalPort":5432,"protocol":"TCP","public":true,"dns":"db--gamma.code.run","domains":[]},{"name":"p02","internalPort":80,"protocol":"HTTP","public":false,"dns":"p02--gamma.code.run","domains":[]}]}}
+200
