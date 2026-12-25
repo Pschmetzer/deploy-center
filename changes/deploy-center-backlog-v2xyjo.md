@@ -1,3 +1,4 @@
 - The Mac app shows a Vercel build that was blocked as failed (red), and a replaced Render deploy as cancelled (grey), not as still under way.
-- The two-person rule and the other team rules now hold for a production deploy on every host, not only Vercel and Render (Netlify, Cloudflare Pages, deploy hooks and the others).
+- The two-person rule and the other team rules now hold for a production deploy on every host, not only Vercel and Render (Netlify, Cloudflare Pages, deploy hooks and the others). As there, a deploy stops when the repo's team file cannot be read.
 - Scripts in hooks.d no longer get Deploy Center's own keys (host tokens, GitLab, AI and routine keys, and their _CMD commands). Hand one over with DEPLOYS_HOOK_KEEP="RENDER_API_KEY".
+- deploys deploy-changed --when-green --yes asks for the CI verdicts four at a time, as the preview does: a round with many projects is much quicker.
