@@ -79,7 +79,8 @@ enum Notes {
 
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
                      detail: String? = nil, category: String? = nil,
-                     sha: String? = nil, refusal: String? = nil, inbox: Bool = true, hiddenBody: String? = nil) async {
+                     sha: String? = nil, refusal: String? = nil, inbox: Bool = true, hiddenBody: String? = nil,
+                     productionDomain: Bool = false) async {
         let onCallFailure = (id ?? "").hasPrefix("failed:") && OnCallMode.active()
         if news && muted && !onCallFailure { return }
         // With "Unlock on open" or the MDM's requireAppLock the lock screen must not name projects either (IDEEN-12 C23).
@@ -95,8 +96,9 @@ enum Notes {
         c.relevanceScore = plan.relevance
         // A failure may interrupt a Focus that allows it; news that something waits or is live does not (IDEEN-12 C24).
         c.interruptionLevel = plan.level == .active ? .active : .passive
-        // On call: a production failure breaks through a Focus (needs the time-sensitive entitlement; without it iOS treats it as active).
-        if onCallFailure { c.interruptionLevel = .timeSensitive }
+        // A failure of a site with a domain, or any production failure on call, breaks through a Focus.
+        let allowed = productionDomain ? await UNUserNotificationCenter.current().notificationSettings().timeSensitiveSetting == .enabled : false
+        if Urgency.timeSensitive(id: id, productionDomain: productionDomain, onCall: OnCallMode.active(), allowed: allowed) { c.interruptionLevel = .timeSensitive }
         c.categoryIdentifier = category ?? (project == nil ? generalCategory : id?.hasPrefix("live:") == true ? liveCategory : plan.waiting ? waitingCategory : plan.level == .active ? (plan.redeploy ? failedCategory : failedLockedCategory) : Self.category)
         // The stack's summary line: "3 more notifications from <project>".
         if let name = plan.summaryArgument { c.summaryArgument = name }

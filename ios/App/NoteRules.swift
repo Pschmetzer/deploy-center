@@ -63,9 +63,19 @@ enum NoteDiagnosis {
         if !sound { out.append(L("Sound is off.", "Der Ton ist aus.")) }
         if !lockScreen { out.append(L("Nothing shows on the lock screen.", "Auf dem Sperrbildschirm erscheint nichts.")) }
         if summarized { out.append(L("Notes arrive in the scheduled summary, not at once.", "Mitteilungen kommen in der geplanten Zusammenfassung an, nicht sofort.")) }
-        if !timeSensitive { out.append(L("Time-sensitive notes are off: an on-call failure waits behind a Focus.", "Zeitkritische Mitteilungen sind aus: Ein Fehler während der Bereitschaft wartet hinter einem Fokus.")) }
+        if !timeSensitive { out.append(L("Time-sensitive notes are off: a failed site waits behind a Focus, also while on call.", "Zeitkritische Mitteilungen sind aus: Ein Fehler einer Website wartet hinter einem Fokus, auch in der Bereitschaft.")) }
         return out.isEmpty ? [L("iOS shows notes from Deploy Center at once. A Focus can still hold them back.",
                                 "iOS zeigt Mitteilungen von Deploy Center sofort. Ein Fokus kann sie trotzdem zurückhalten.")] : out
+    }
+}
+
+/// Which note breaks through a Focus (`.timeSensitive`).
+enum Urgency {
+    /// Only a failure. On call every production failure does, as before (without the permission iOS shows it as usual).
+    /// Otherwise the project needs a production domain (a site people see) and iOS must allow time-sensitive notes.
+    static func timeSensitive(id: String?, productionDomain: Bool, onCall: Bool, allowed: Bool) -> Bool {
+        guard (id ?? "").hasPrefix("failed:") else { return false }
+        return onCall || (productionDomain && allowed)
     }
 }
 

@@ -1,0 +1,1 @@
+- iPhone: a failed project with a domain is time-sensitive, so the note comes through a Focus that allows such notes.

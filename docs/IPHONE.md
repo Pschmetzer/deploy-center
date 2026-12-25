@@ -85,7 +85,9 @@ rollback question. **I am on call** in Settings lets production failures through
 - **Notifications.** A background refresh says when something new waits or a build failed, per project ("Notifications"
   in the project). The note has "Mute for today" and, for a waiting project, "Deploy with Face ID", which opens the
   app and asks for Face ID there. "Notify about" in Settings is "Waiting and failures" or "Failures only". A failure arrives with
-  sound; news that something waits or went live arrives quietly, without sound or lighting up the screen. Settings also
+  sound; news that something waits or went live arrives quietly, without sound or lighting up the screen. A failed
+  project with a domain is marked time-sensitive: it comes through a Focus that allows such notes (iOS Settings can
+  switch them off). Settings also
   shows when iOS last let the background check run, since iOS decides how often it does.
   A failed build's note also has "Deploy again with Face ID". It is left out, and the note says why, when a rule would
   refuse that deploy (role, organization, `deploy-center.json`, approvals); the same is checked again before the

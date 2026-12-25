@@ -86,7 +86,8 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   Projekt („Mitteilungen“ im Projekt). Die Mitteilung hat „Heute stumm“ und bei einem wartenden Projekt „Mit
   Face ID deployen“, das die App öffnet und dort nach Face ID fragt. „Mitteilen bei“ in den Einstellungen ist „Wartendem und Fehlern“ oder „Nur Fehler“. Ein
   Fehler kommt mit Ton; die Nachricht, dass etwas wartet oder live ging, kommt leise, ohne Ton und ohne den Bildschirm
-  einzuschalten. Die Einstellungen zeigen auch, wann iOS die Prüfung im Hintergrund zuletzt laufen ließ, denn wie oft,
+  einzuschalten. Ein fehlgeschlagenes Projekt mit Domain gilt als zeitkritisch: Es kommt auch durch einen Fokus, der
+  solche Mitteilungen erlaubt (abschaltbar in den iOS-Einstellungen). Die Einstellungen zeigen auch, wann iOS die Prüfung im Hintergrund zuletzt laufen ließ, denn wie oft,
   entscheidet iOS.
   Die Mitteilung zu einem fehlgeschlagenen Build hat auch „Erneut mit Face ID deployen“. Würde eine Regel diesen Deploy
   ablehnen (Rolle, Organisation, `deploy-center.json`, Freigaben), fehlt die Aktion und die Mitteilung sagt warum;

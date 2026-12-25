@@ -2372,7 +2372,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Claude-Session wartet seit 30 min auf dich (aus dem Feed).
 - [x] Mitteilungs-Aktion „Gesehen“ (setzt gelesen in der Inbox, ohne App zu öffnen). (schon da: `Notes.seenAction`)
 - Eigene Töne je Art (Fehler/Info), wählbar. Ort: `Notes.swift`.
-- Regel: Fehler einer Produktions-Domain → `.timeSensitive`, nur wenn die Berechtigung da ist (Logik).
+- [x] Regel: Fehler einer Produktions-Domain → `.timeSensitive`, nur wenn die Berechtigung da ist (Logik). (`Urgency` in `ios/App/NoteRules.swift`) [dc-task:4018680736]
 - [x] Mitteilung nennt bei „Namen verbergen“ nur die Zahl („2 Projekte fehlgeschlagen“).
 - [x] Inbox-Eintrag öffnet das Projekt direkt. Ort: `NoteInboxView.swift`. (schon da: `NoteInboxView.open`)
 - [x] ✅ (schon da: `NoteInbox.searched`, Test in `ios/Tests/main.swift` „inbox: search“) Inbox-Suche als reine Funktion mit Test.

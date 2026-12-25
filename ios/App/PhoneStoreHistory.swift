@@ -202,7 +202,8 @@ extension PhoneStore {
             let cause = mayRead && failed && !rollback ? await noteCause(p, DeployRecord(id: id, state: "ERROR", at: start, finishedAt: Date()), until: Date().addingTimeInterval(5)) : nil
             let refusal = mayRead && failed ? await redeployRefusal(p, until: Date().addingTimeInterval(5)) : nil
             await Notes.post(text, project: p.key, projectName: p.shownName, id: ok || replaced || canceledByOthers ? nil : (failed ? "failed:" : "deploy-") + "\(p.key)-\(Int(Date().timeIntervalSince1970))", detail: cause,
-                             sha: p.foreignRepo ? nil : p.headSha, refusal: refusal)
+                             sha: p.foreignRepo ? nil : p.headSha, refusal: refusal,
+                             productionDomain: p.domain?.isEmpty == false)
         }
         if Keychain.mayRead(inBackground: UIApplication.shared.applicationState == .background) { await reload() }
     }

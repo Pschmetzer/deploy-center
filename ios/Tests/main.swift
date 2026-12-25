@@ -877,6 +877,12 @@ FocusNotes.store(failuresOnly: false, muteAll: true, now: rulesT0, rules)
 check(FocusNotes.muteAll(now: rulesT0, rules) && !FocusNotes.muteAll(now: rulesT0.addingTimeInterval(25 * 3600), rules), "focus: mute all runs out after a day")
 FocusNotes.store(failuresOnly: false, now: rulesT0, rules)
 check(!FocusNotes.muteAll(now: rulesT0, rules), "focus: mute all off again")
+check(Urgency.timeSensitive(id: "failed:a", productionDomain: true, onCall: false, allowed: true)
+      && !Urgency.timeSensitive(id: "failed:a", productionDomain: true, onCall: false, allowed: false)
+      && !Urgency.timeSensitive(id: "failed:a", productionDomain: false, onCall: false, allowed: true), "urgency: a failed site, only with the permission")
+check(Urgency.timeSensitive(id: "failed:a", productionDomain: false, onCall: true, allowed: false)
+      && !Urgency.timeSensitive(id: "waiting:a", productionDomain: true, onCall: true, allowed: true)
+      && !Urgency.timeSensitive(id: nil, productionDomain: true, onCall: true, allowed: true), "urgency: on call as before, failures only")
 check(FailureBurst.record(1, now: rulesT0, rules) == 1 && FailureBurst.record(2, now: rulesT0.addingTimeInterval(200), rules) == 3
       && FailureBurst.record(1, now: rulesT0.addingTimeInterval(400), rules) == 3, "burst: failures of the last five minutes")
 check(NoteDiagnosis.lines(allowed: false, banners: true, sound: true, lockScreen: true, summarized: false, timeSensitive: true).count == 1

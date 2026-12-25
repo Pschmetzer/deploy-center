@@ -267,7 +267,8 @@ extension PhoneStore {
                 var refusal: String?
                 if let p, e.id.hasPrefix("failed:") || e.id.hasPrefix("reminder:"), !Notes.muted { refusal = await redeployRefusal(p, until: Date().addingTimeInterval(5)) }
                 await Notes.post(e.text, project: e.key, projectName: p?.shownName, id: e.id, news: true, detail: cause,
-                                 sha: p.flatMap { $0.foreignRepo ? nil : $0.headSha }, refusal: refusal)
+                                 sha: p.flatMap { $0.foreignRepo ? nil : $0.headSha }, refusal: refusal,
+                                 productionDomain: p?.domain?.isEmpty == false)
             }
         } else {
             let more = events.count - 3
