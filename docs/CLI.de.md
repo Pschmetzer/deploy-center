@@ -550,6 +550,8 @@ deploys readonly [on|off]               # Beobachter-Modus: jeder ändernde Befe
 ```bash
 deploys explain my-project   # warum ein Projekt (nicht) als geändert zählt
 deploys diff my-project   # Commits und Dateien zwischen live und Branch, dazu der Vergleichslink auf GitHub
+deploys diff my-project --files        # dazu jede geänderte Datei mit hinzugefügten und entfernten Zeilen (--stat: dasselbe)
+deploys diff my-project --only risky   # nur die vor dem Ausliefern zu prüfenden Dateien (Migrationen, Env-Dateien, Lockfiles, Workflows)
 deploys compare shop-staging shop-prod   # zwei Projekte nebeneinander: Branch, Live-Commit, Status, Alter; Unterschiede markiert (nur lesend, --json)
 deploys waiting [--out waiting.md] [--json]   # alles, was gemergt und nicht live ist, als ein Markdown-Bericht zum Einfügen: Commits, Risiko und Pull Requests je Projekt; --json: die Zeilen von `changed --json`, riskanteste zuerst
 deploys cab [--markdown] [--json]       # was auf den Deploy wartet, sortiert wie ein Change Advisory Board es liest (ITIL): Notfall (ein Titel sagt hotfix, emergency, urgent, incident, SEV-1/2, P0), normal (Risiko unbekannt, Migrationen, Konfiguration, Umgebungsdateien, Laufzeit, Workflows, API-Beschreibungen, ein Revert, ein großer Diff oder mehr als 50 Dateien), Standard (der Rest: geringes Risiko oder nur Abhängigkeiten); je mit den Freigaben, die die Team-Konfiguration verlangt. --markdown: zum Einfügen (fremde Titel entschärft). Die iPhone-App nutzt dieselben Regeln. Liest nur

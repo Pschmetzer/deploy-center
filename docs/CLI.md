@@ -570,6 +570,8 @@ deploys readonly [on|off]               # observer mode: every command that chan
 ```bash
 deploys explain my-project              # why a project is (not) counted as changed
 deploys diff my-project                 # commits and files between what is live and the branch, and the GitHub compare link
+deploys diff my-project --files         # also every changed file with its added and removed lines (--stat: the same)
+deploys diff my-project --only risky    # only the files to check before shipping (migrations, env files, lockfiles, workflows)
 deploys compare shop-staging shop-prod   # two projects side by side: branch, live commit, state, age; differing rows marked (read only, --json)
 deploys waiting [--out waiting.md] [--json]   # everything merged but not live as one Markdown report to paste: commits, risk and pull requests per project; --json: the rows of `changed --json`, riskiest first
 deploys cab [--markdown] [--json]       # what waits to go live, sorted as a Change Advisory Board reads it (ITIL): emergency (a title says hotfix, emergency, urgent, incident, SEV-1/2, P0), normal (risk not known, migrations, config, environment files, runtime, workflows, API descriptions, a revert, a large diff or more than 50 files), standard (the rest: low risk or dependencies only); each with the approvals the team config asks for. --markdown: to paste (titles of others defused). The iPhone app uses the same rules. Reads only

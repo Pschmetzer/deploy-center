@@ -4090,8 +4090,8 @@ case "${1:-} ${2:-}" in
 
   "diff "*|"notes "*)
     # What is merged but not live for one project, from the same data the window shows.
-    p="${2:?project}"; nfmt=""   # an unknown word is refused, not passed over (notes web --days 7 was ignored)
-    for _a in "${@:3}"; do case "$_a" in --format=*) nfmt="${_a#--format=}" ;; --format) nfmt=-;; *) [ "$nfmt" = - ] && nfmt="$_a" || die_usage "Unknown option $_a. Usage: deploys $1 <project>$([ "$1" = notes ] && echo " [--format slack|markdown|html]") [--json]";; esac; done
+    p="${2:?project}"; nfmt=""; dfiles=""   # an unknown word is refused, not passed over (notes web --days 7 was ignored)
+    for _a in "${@:3}"; do case "$1 $_a" in "diff --files"|"diff --stat") dfiles=all; continue ;; "diff --only") dfiles="${dfiles:-only}"; continue ;; "diff risky") [ -z "$dfiles" ] || { dfiles=risky; continue; } ;; esac; case "$_a" in --format=*) nfmt="${_a#--format=}" ;; --format) nfmt=-;; *) [ "$nfmt" = - ] && nfmt="$_a" || die_usage "Unknown option $_a. Usage: deploys $1 <project>$([ "$1" = notes ] && echo " [--format slack|markdown|html]") [--json]";; esac; done
     [ "$1" = notes ] || [ -z "$nfmt" ] || die_usage "Unknown option --format. Usage: deploys diff <project> [--json]"
     case "$nfmt" in ""|slack|markdown|html) ;; *) die_usage "--format takes slack, markdown or html" ;; esac
     resolve "$p"; p="$PNAME"
@@ -4109,7 +4109,7 @@ case "${1:-} ${2:-}" in
       echo "$d" | jq -r --arg p "$p" '"## \($p)", (.commits | map(select(.bot | not)) | .[] | "- \(.msg)\(if .pr then " (#\(.pr))" else "" end) – \(.author // "?")"),
         (if (.commits | map(select(.bot)) | length) > 0 then "", "Dependency updates:", (.commits | map(select(.bot)) | .[] | "- \(.msg) – \(.author // "?")") else empty end)'
     else
-      echo "$d" | jq -r '(.commits | .[] | "\(.sha)  \(.msg)  (\(.author // "?"))"), "", "\(.commits | length) commit\(if (.commits | length) == 1 then "" else "s" end), \(.files) file\(if .files == 1 then "" else "s" end), +\(.additions) -\(.deletions)", (if (.risky | length) > 0 then "Check before shipping: " + (.risky | join(", ")) else empty end)'; ! declare -F diff_link >/dev/null || diff_link "$repo" "$j"
+      echo "$d" | jq -r '(.commits | .[] | "\(.sha)  \(.msg)  (\(.author // "?"))"), "", "\(.commits | length) commit\(if (.commits | length) == 1 then "" else "s" end), \(.files) file\(if .files == 1 then "" else "s" end), +\(.additions) -\(.deletions)", (if (.risky | length) > 0 then "Check before shipping: " + (.risky | join(", ")) else empty end)'; ! declare -F diff_link >/dev/null || diff_link "$repo" "$j"; [ -z "$dfiles" ] || diff_files "$dfiles" <<<"$d"
     fi ;;
 
   "self-update"*)
@@ -4172,7 +4172,7 @@ case "${1:-} ${2:-}" in
                  coAuthors:[.commit.message | scan("(?im)^co-authored-by:[ \\t]*([^<\\n]*?)[ \\t]*<([^>\\n]*)>") | {name:.[0], email:.[1]}],
                  at:(.commit.committer.date | fromdateiso8601),
                  pr:((.commit.message | (capture("\\(#(?<n>[0-9]+)\\)") // capture("Merge pull request #(?<n>[0-9]+)")) | .n | tonumber) // null)}] | reverse,
-       files:(($c.files // []) | length), additions:(($c.files // []) | map(.additions) | add // 0),
+       fileList:[($c.files // [])[] | {file:.filename, additions:(.additions // 0), deletions:(.deletions // 0)}], files:(($c.files // []) | length), additions:(($c.files // []) | map(.additions) | add // 0),
        deletions:(($c.files // []) | map(.deletions) | add // 0),
        # Files that change how the thing runs, not only what it shows: worth a look before going live.
        risky:($c | risky_files), risk:($c.risk // null),   # the risk with the patches read (destructive SQL, a workflow that deploys)

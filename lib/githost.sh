@@ -369,6 +369,7 @@ gitlab_details() {
     ($c[0] // {}) as $c |
     {commits:[($c.commits // [])[] | {sha:.id[0:7], full:.id, url:.web_url, msg:(.title // (.message | split("\n")[0])),
                author:.author_name, bot:glbot, at:(.committed_date | gldate), pr:glmr}] | sort_by(.at) | reverse,
+     fileList:[($c.diffs // [])[] | {file:(.new_path // .old_path), additions:(.additions // 0), deletions:(.deletions // 0)}],
      files:($c.diffs // [] | length), additions:($c.diffs // [] | map(.additions) | add // 0),
      deletions:($c.diffs // [] | map(.deletions) | add // 0),
      risky:({files:($c.diffs // [])} | risky_files),
@@ -438,6 +439,11 @@ diff_link() {
   local sh rf
   sh="$(jq -r '.lastSha // empty' <<<"$2")"; rf="$(jq -r '.ref // empty' <<<"$2")"
   [ -z "$sh" ] || [ -z "$rf" ] || [ "$(githost_of "$1")" != github ] || echo "In the browser: https://github.com/$1/compare/$sh...$rf"
+}
+
+# diff_files <all|risky>: `deploys diff --files` (--only risky); stdin is the `details` answer.
+diff_files() {
+  jq -r --arg only "$1" '. as $d | ($d.fileList // [])[] | select($only != "risky" or (.file as $f | $d.risky | index($f))) | "+\(.additions) -\(.deletions)\t\(.file)"'
 }
 
 # project_repo_url <platform> <id> <name>: the web address of the repository a project deploys from (`open --repo`).

@@ -1,5 +1,5 @@
 #!/bin/bash
-# deploys diff-check: a made-up compare answer; no network.
+# deploys diff-check (and diff --files): a made-up compare answer; no network.
 . "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -20,5 +20,8 @@ expect "debug lines with their line number; in tests only .only" "$(jq -c '[.deb
 expect "only the host that was not there before" "$(jq -c '[.hosts[].host]' <<<"$r")" '["collect.tracker.io"]'
 expect "the test key, not in full" "$(jq -r '.testKeys[0].text | test("abcdefgh") | not' <<<"$r")" 'true'
 expect "the cron change in words" "$(jq -c '.crons[0] | [.when, .was]' <<<"$r")" '["every 5 minutes",["0 3 * * *"]]'
+d='{"fileList":[{"file":"src/a.ts","additions":3,"deletions":1},{"file":"vercel.json","additions":1,"deletions":1}],"risky":["vercel.json"]}'
+expect "diff --files: each file with its lines" "$(lib diff_files all <<<"$d" | tr '\t\n' '  ')" '+3 -1 src/a.ts +1 -1 vercel.json '
+expect "diff --only risky: only the risky ones" "$(lib diff_files risky <<<"$d" | tr '\t\n' '  ')" '+1 -1 vercel.json '
 expect "nothing waiting, nothing found" "$(lib diff_check_from '{"files":[]}' | jq -c '[.debug,.hosts,.testKeys,.crons]')" '[[],[],[],[]]'
 exit "$fails"
