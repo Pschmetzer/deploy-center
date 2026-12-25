@@ -332,8 +332,8 @@ func firstLine(_ s: String?) -> String? { s.map { TextSafety.clean(String($0.spl
 enum RepoRef {
     static func parse(_ s: String) -> (github: String?, otherHost: String?) {
         var t = s.trimmingCharacters(in: .whitespaces)
-        if t.hasSuffix(".git") { t.removeLast(4) }
         if t.hasSuffix("/") { t.removeLast() }
+        if t.hasSuffix(".git") { t.removeLast(4) }
         // user@host:owner/name (scp style), or scheme://[user[:password]@]host[:port]/owner/name
         let scheme = t.range(of: "://")
         let scp = scheme == nil && t.contains("@") && t.contains(":")

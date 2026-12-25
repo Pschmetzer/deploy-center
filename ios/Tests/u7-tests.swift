@@ -1,0 +1,26 @@
+// Checks for the iPhone roadmap round: log excerpts and real log shapes, repository addresses, small pure rules.
+
+import Foundation
+
+@MainActor func u7Tests() {
+    let log = ["compiling src/error.js", "console.error is patched", "0 errors so far"]
+        + Array(repeating: "ok", count: 30) + ["src/a.ts(1,1): error TS2345: nope", "done"]
+    let cut = LogMask.excerpt(log, before: 2, after: 5)
+    check(cut.errorAt == 2 && cut.lines[2].contains("TS2345"), "excerpt: a clear error line wins over the word in a file name")
+    check(LogMask.excerpt(["a", "Build failed"]).errorAt == 1, "excerpt: without a clear line any error word counts")
+
+    check(RepoRef.parse("https://www.github.com/o/n/").github == "o/n" && RepoRef.parse("https://github.com/o/n.git/").github == "o/n"
+              && RepoRef.parse("git@github.com:o/my.github.io.git").github == "o/my.github.io",
+          "repo: www, a slash behind .git, and .git in the middle of a name")
+    check(RepoRef.parse("git@bitbucket.org:t/n.git").otherHost == "Bitbucket", "repo: Bitbucket is named")
+
+    // Next.js, Vite and Docker lines with what must not be shown, and one endless line.
+    let raw = ["[ 12:00:01 ] ▲ Next.js 15 build", "> cookie: session=abc123secretvalue; path=/", "Authorization: Bearer abcdefghijklmnop123456",
+               "#8 [deps 3/4] RUN git clone https://user:hunter2pass@git.example.test/a.git", "vite v6 building for production…",
+               String(repeating: "a.", count: 20_000)]
+    let masked = LogMask.mask(raw) ?? []
+    let all = masked.joined(separator: "\n")
+    check(masked.count == raw.count && !all.contains("abc123secretvalue") && !all.contains("abcdefghijklmnop123456") && !all.contains("hunter2pass"),
+          "log mask: cookie, bearer and URL password are gone")
+    check(masked.allSatisfy { $0.count <= LogMask.maxLine + 40 }, "log mask: no line grows past the cap")
+}
