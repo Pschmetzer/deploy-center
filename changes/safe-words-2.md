@@ -1,0 +1,1 @@
+- `deploys prs schedule on|off`, `clean schedule off` and `clean schedule worktrees on|off` refuse a word they do not know (`--dryrun`) instead of switching.
