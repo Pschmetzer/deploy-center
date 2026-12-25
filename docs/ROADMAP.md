@@ -1910,7 +1910,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn …
 - [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
 - Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig). (offen: braucht macOS; im CLI gibt es `deploys profile`)
-- Mehrere Render-Workspaces nach Inhaber getrennt anzeigen. (offen: die Inhaber-Angabe muss an einem echten Konto mit mehreren Workspaces geprüft werden)
+- [x] Mehrere Render-Workspaces nach Inhaber getrennt anzeigen. (`deploys render workspaces`; ohne lesbare Namen mit den IDs; an einem echten Konto mit mehreren Workspaces noch nicht geprüft) [dc-task:2348522177]
 - GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
 
 ## Integrationen

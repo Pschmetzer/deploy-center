@@ -6,6 +6,8 @@ import Foundation
 enum WeekReportFile {
     static let enabledKey = "weeklyReportFile"
     static let lastKey = "lastWeekReportFile"
+    /// Held while one is written, so a second tick does not write it again.
+    @MainActor static var running = false
 
     /// The Monday (as `localDay`) a report is due for; nil when none is. From Monday 9:00, and on a later day
     /// when the Mac was off on Monday (only after a first report: switching it on mid-week waits for Monday).
@@ -37,11 +39,11 @@ extension Store {
     /// Called with the other reminders. The costs are read first when Vercel is connected and none are there yet.
     func weekReportFileIfDue(now: Date = Date()) {
         let d = UserDefaults.standard
-        guard d.bool(forKey: WeekReportFile.enabledKey), !weekReportRunning, doctor != nil,
+        guard d.bool(forKey: WeekReportFile.enabledKey), !WeekReportFile.running, doctor != nil,
               let monday = WeekReportFile.due(last: d.string(forKey: WeekReportFile.lastKey), now: now) else { return }
-        weekReportRunning = true
+        WeekReportFile.running = true
         Task {
-            defer { weekReportRunning = false }
+            defer { WeekReportFile.running = false }
             if costs == nil, doctor?.vercelLoggedIn == true { await loadExtras() }
             let entries = await Task.detached { Journal.load(limit: Journal.maxEntries) }.value
             let text = WeekReportFile.markdown(costs: costs, budget: d.double(forKey: "monthlyBudget"), entries: entries,
