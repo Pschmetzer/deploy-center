@@ -57,7 +57,10 @@ else from the node processes below it, else from the runner's default (cores - 1
 with a heap of 4 GB or more (`--max-old-space-size`) and any run over 4 GB of memory weigh at least 2; everything else
 weighs 1. A run is the whole tree, so `npm run test` with its shell and its vitest counts once. On 14 cores a
 `vitest run` with 13 workers weighs 3.25 and holds the next heavy command until it is done; three `eslint` runs fit
-side by side. `deploys perf status` lists the runs with their weight.
+side by side. `deploys perf status` lists the runs with their weight. Compiler and
+test runs outside node count the same way (`cargo build|test|check|clippy|nextest`, `swift build|test`,
+`go build|test|vet`, `pytest`, `docker build`), but not an editor's background builds; they are only counted, never
+stopped, paused or lowered.
 
 It polls every 10 s and prints one status line a minute. After `--max-wait` a yellow Mac starts the command anyway; a
 red one does not (exit 75) unless `--fail-open` is given. Any error of the guard itself lets the command run.
@@ -207,7 +210,7 @@ worktrees without changes, Docker's build cache older than 3 days, dangling imag
 Xcode's test devices in `~/Library/Developer/XCTestDevices` (`xcrun simctl --set testing delete all`, not while Xcode
 or xcodebuild runs), entries in your own `$TMPDIR` older than 3 days that no running process has open (`lsof`; never
 `com.apple.*`), Deploy Center's own leftovers and Node's compile cache, and finished Claude worktrees (pull request
-merged, no changes). Run by hand it also takes `node_modules` and build output of projects unchanged for 14 days
+merged, no changes). Run by hand it also takes `node_modules` and build output (also Rust `target` and SwiftPM `.build`) of projects unchanged for 14 days
 (`DEPLOYS_DEPS_DAYS`), Claude worktrees and `scratchDirs` folders unused for the transcript days, and Claude Code
 transcripts older than that (`disk transcript-days`, else `cleanupPeriodDays` in `~/.claude/settings.json`, else 30, Claude Code's default; an invalid value deletes none),
 packed into `disk/backup/transcripts` for 7 days. It never touches the Trash, Docker volumes or containers, the Claude

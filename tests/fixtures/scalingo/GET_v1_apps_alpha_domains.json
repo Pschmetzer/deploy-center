@@ -1,0 +1,2 @@
+{"domains":[{"id":"d1","name":"www.example.com","canonical":true},{"id":"d0","name":"example.com","canonical":false}]}
+200

@@ -618,6 +618,49 @@ out="$(bash scripts/verify-app.sh "$tmp/rel.zip" --sha256 xyz 2>&1)"; expect "ve
 out="$(bash scripts/verify-app.sh --help 2>&1)"; expect "verify-app: --help works" "$?" 0
 contains "verify-app: says what it checks" "$out" "Hardened Runtime"
 
+# release.sh: a release runs every suite, and its tag is an annotated one that git made, not the lightweight one of gh.
+contains "release: publishing runs every suite" "$(cat release.sh)" 'bash tests/all.sh > "$pre_log"'
+rt="$(mktemp -d)"
+git init -q --bare "$rt/origin.git"; git init -q "$rt/w"
+mkdir -p "$rt/w/scripts" "$rt/bin"; printf '#!/bin/bash\nexit "${PUBLIC_RC:-0}"\n' > "$rt/w/scripts/check-public.sh"; chmod +x "$rt/w/scripts/check-public.sh"
+printf '#!/bin/bash\nexit "${TAG_THERE:-1}"\n' > "$rt/bin/gh"; chmod +x "$rt/bin/gh"
+git -C "$rt/w" -c user.name=t -c user.email=t@users.noreply.github.com commit -q --allow-empty -m one
+git -C "$rt/w" remote add origin "https://github.com/acme/app.git"
+# The stand-in for GitHub: the address is exchanged only when git connects.
+printf '[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$rt/origin.git" > "$rt/gitconfig"
+rel_tag() {  # rel_tag <owner/repo>: release_tag of release.sh in the stand-in clone
+  ( cd "$rt/w" && PATH="$rt/bin:$PATH" GIT_CONFIG_GLOBAL="$rt/gitconfig" GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@users.noreply.github.com \
+    bash -c 'die() { echo "$*" >&2; exit 1; }; eval "$(sed -n "/^release_tag() {/,/^}/p" "$1")"; REPO="$2" TAG=v9.9.9 VERSION=9.9.9 COMMIT="$(git rev-parse HEAD)"; release_tag' _ "$repo/release.sh" "$1" ) 2>&1
+}
+out="$(PUBLIC_RC=1 rel_tag acme/app)"; expect "release_tag: a tag with personal data is not pushed, and not left behind" \
+  "$?:$(git -C "$rt/origin.git" tag | wc -l | tr -d ' '):$(git -C "$rt/w" tag | wc -l | tr -d ' ')" "1:0:0"
+out="$(rel_tag acme/app)"; expect "release_tag: succeeds" "$?" 0
+expect "release_tag: the pushed tag is annotated and on the commit" \
+  "$(git -C "$rt/origin.git" cat-file -t v9.9.9):$(git -C "$rt/origin.git" rev-parse 'v9.9.9^{commit}')" "tag:$(git -C "$rt/w" rev-parse HEAD)"
+contains "release_tag: without a signing key it says so" "$out" "not signed"
+expect "release_tag: a tag that is on GitHub already is left alone" "$(TAG_THERE=0 rel_tag acme/app >/dev/null; echo $?)" 0
+git -C "$rt/w" config user.signingkey ABCD1234
+out="$(rel_tag acme/app)"; contains "release_tag: an unsigned tag left from before is not pushed once there is a key" "$out" "is not signed"
+git -C "$rt/w" config --unset user.signingkey
+git -C "$rt/w" remote set-url origin "https://github.com/xacme/app.git"
+printf '[url "%s"]\n\tinsteadOf = https://github.com/xacme/app.git\n[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$rt/other.git" "$rt/origin.git" > "$rt/gitconfig"
+git init -q --bare "$rt/other.git"; git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null
+rel_tag acme/app >/dev/null
+expect "release_tag: an origin that only ends like the repository gets no tag" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
+git -C "$rt/w" remote set-url origin "https://github.com/acme/app.git"
+git -C "$rt/w" remote set-url --push origin "https://github.com/xacme/app.git"
+git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null
+rel_tag acme/app >/dev/null
+expect "release_tag: a push address elsewhere gets no tag" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
+for evil in "https://evil.example/path@github.com/acme/app.git" "https://evil.example?@github.com/acme/app.git" "https://evil.example#@github.com/acme/app.git" 'https://evil.example\@github.com/acme/app.git'; do
+  git -C "$rt/w" remote set-url --push origin "$evil"
+  printf '[url "%s"]\n\tinsteadOf = %s\n[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$rt/other.git" "${evil//\\/\\\\}" "$rt/origin.git" > "$rt/gitconfig"
+  git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null 2>&1
+  rel_tag acme/app >/dev/null
+  expect "release_tag: another host before the @ gets no tag ($evil)" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
+done
+rm -rf "$rt"
+
 # release.sh: --open-prs belongs to publishing, a deadline is a number of time, the pre-upload check is verify-app.sh.
 out="$(./release.sh --open-prs --dry-run 2>&1)"; expect "release: --open-prs without --publish is refused" "$?" 1
 out="$(NOTARY_DEADLINE=soon ./release.sh --dry-run 2>&1)"; expect "release: a wrong NOTARY_DEADLINE is refused" "$?" 1
@@ -727,6 +770,34 @@ contains "check-links: one valid allow line, two stale" "$out" "allow 1 stale 2"
 contains "check-links: a passing failure is asked again" "$out" "flaky [] 2"
 contains "check-links: a dead link stays dead" "$out" "dead 1"
 contains "check-links: an allowed address is skipped" "$out" "skipped []"
+
+# make-dmg.sh with fake Mac tools: an Applications link next to the app, signed, notarized; a refusal leaves no image.
+fake="$tmp/dmg-bin"; mkdir -p "$fake" "$tmp/dmg/Deploy Center.app"
+printf '#!/bin/sh\ncp -R "$1" "$2"\n' > "$fake/ditto"
+printf '#!/bin/sh\nwhile [ $# -gt 1 ]; do [ "$1" = -srcfolder ] && src="$2"; shift; done\nls -l "$src" > "$1"\n' > "$fake/hdiutil"
+printf '#!/bin/sh\necho "codesign $*" >> "%s/log"\n' "$tmp/dmg" > "$fake/codesign"
+printf '#!/bin/sh\necho "xcrun $1 $2" >> "%s/log"\n[ "$1" = notarytool ] && echo "{\\"status\\":\\"${FAKE_STATUS:-Accepted}\\"}"\nexit 0\n' "$tmp/dmg" > "$fake/xcrun"
+chmod +x "$fake"/*
+PATH="$fake:$PATH" scripts/make-dmg.sh "$tmp/dmg/Deploy Center.app" "$tmp/dmg/a.dmg" "Developer ID Application: Example" prof >/dev/null 2>&1
+expect "dmg: made" "$?" 0
+contains "dmg: the Applications link" "$(cat "$tmp/dmg/a.dmg")" "Applications -> /Applications"
+contains "dmg: the app" "$(cat "$tmp/dmg/a.dmg")" "Deploy Center.app"
+contains "dmg: signed, then stapled" "$(tr '\n' ' ' < "$tmp/dmg/log")" "xcrun notarytool submit xcrun stapler staple"
+FAKE_STATUS=Invalid PATH="$fake:$PATH" scripts/make-dmg.sh "$tmp/dmg/Deploy Center.app" "$tmp/dmg/b.dmg" "Developer ID Application: Example" prof >/dev/null 2>&1
+expect "dmg: refused by Apple fails" "$?" 1
+expect "dmg: and leaves no image" "$([ -e "$tmp/dmg/b.dmg" ] && echo there)" ""
+
+# dsym.sh with fake tools: both slices end in one dSYM; a missing one is an error, not half a file.
+printf '#!/bin/sh\nshift; out=""; in=""\nwhile [ $# -gt 0 ]; do if [ "$1" = -output ]; then out="$2"; shift; else in="$in $1"; fi; shift; done\ncat $in > "$out"\n' > "$fake/lipo"
+chmod +x "$fake/lipo"
+for a in arm64 x86_64; do
+  d="$tmp/dsym/App-$a.dSYM/Contents"; mkdir -p "$d/Resources/DWARF"; echo "$a" > "$d/Resources/DWARF/App-$a"; echo plist > "$d/Info.plist"
+done
+PATH="$fake:$PATH" scripts/dsym.sh merge App "$tmp/dsym/out" "$tmp/dsym/App-arm64" "$tmp/dsym/App-x86_64"
+expect "dsym: both architectures" "$(tr '\n' ' ' < "$tmp/dsym/out/App.dSYM/Contents/Resources/DWARF/App")" "arm64 x86_64 "
+PATH="$fake:$PATH" scripts/dsym.sh merge App "$tmp/dsym/none" "$tmp/dsym/App-arm64" "$tmp/dsym/App-riscv" 2>/dev/null
+expect "dsym: a missing slice fails" "$?" 1
+expect "dsym: and writes nothing" "$([ -e "$tmp/dsym/none" ] && echo there)" ""
 
 # Product names are written as their owners write them (the pattern is split so this file does not match itself).
 wrong='(^|[^A-Za-z])Git''hub([^A-Za-z]|$)|Digital ?ocean([^A-Za-z.]|$)|Digital Ocean|Cloudflare pages|Aws Amplify|AWS amplify|Net''Lify|Ver''Cel'

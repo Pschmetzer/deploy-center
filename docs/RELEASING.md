@@ -28,7 +28,9 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
    notarize it (the first answer can take an hour), staples the ticket and zips it into `dist/`. Then it makes the
    GitHub release as a draft with the zip, the CLI tarball and `checksums.txt`, downloads them again and compares
    every byte, unpacks the zip, quarantines it as a browser would and asks Gatekeeper; only then is the release made
-   public. Apple's notarization log is kept as `dist/notarization-<version>.json`, also when it accepted.
+   public. Before building it runs `scripts/precheck.sh` and every test suite (`tests/all.sh`). Just before making the
+   release public it pushes the tag `v<version>` as an annotated tag, signed when git has a signing key
+   (`git config user.signingkey`); without one it says so and the tag is annotated only. Apple's notarization log is kept as `dist/notarization-<version>.json`, also when it accepted.
 5. **Appcast.** `release.sh` signs the zip for Sparkle and writes `site/appcast.xml` (the minimum macOS comes from
    the app in the zip). It prints the commands for an `appcast-<version>` pull request; installed copies see the update
    once that is merged and the website is published (see below; `./release.sh --publish --open-prs` opens that pull request and the tap's
@@ -91,6 +93,22 @@ replaced by hand. So, once and again after every change of Mac:
 `build.sh` writes `SUScheduledCheckInterval` (86400 seconds: one check a day) and `SUAllowsAutomaticUpdates` (true: the update
 window offers to download in the background) into `Info.plist`; both were Sparkle's defaults and are now set where the behaviour can
 be read and tested. Whether the app checks at all is the user's setting (Settings → General).
+
+## The disk image
+
+Next to the zip, `release.sh` builds `DeployCenter-<version>-universal.dmg` (`scripts/make-dmg.sh`): the app beside a link
+to Applications, so it is not started from Downloads, where Sparkle cannot update it. It is signed, notarized and stapled,
+and attached to the release also as `DeployCenter-universal.dmg`. The zip stays what Sparkle, Homebrew and the website use.
+If the image fails, the release goes on without it.
+
+## Debug symbols
+
+`release.sh` keeps `dist/DeployCenter-<version>-dSYM.zip` (not uploaded). Keep it with the release: without it a crash
+report of that version cannot be read. Unzip it, then:
+
+```bash
+atos -arch arm64 -o DeployCenter.dSYM/Contents/Resources/DWARF/DeployCenter -l <load address> <address>...
+```
 
 ## Download addresses without a version
 

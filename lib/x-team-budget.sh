@@ -9,7 +9,7 @@
 #
 # The limits live in team-budgets.json ({"teams": {"<team id>": {"monthlyUsd": 20, "name": "..."}}}). The spend comes from
 # `deploys costs` with DEPLOYS_VERCEL_TEAM set to each team in turn. A warning only: nothing is stopped or started here
-# (the brake of deploy-changed --yes stays the shared budget). Sourced by deploys; uses CONFIG_DIR, budget_spent,
+# (the brake of deploy-changed --yes stays the shared budget). Sourced by deploys; uses CONFIG_DIR, budget_vercel_spent,
 # atomic_write, die, die_usage, json.
 # x-command: team-budget | a monthly limit per Vercel team next to the shared budget, with a forecast and a warning | deploys team-budget set <team id> <usd> [--name <n>] | off <team id> | [status] [--warn 80] [--json]
 
@@ -17,7 +17,7 @@ tbudget_file() { echo "$CONFIG_DIR/team-budgets.json"; }
 tbudget_load() { jq -c 'if (.teams | type) == "object" then . else {teams:{}} end' "$(tbudget_file)" 2>/dev/null || echo '{"teams":{}}'; }
 
 # tbudget_spent <team id>: this month's Vercel build spend of that team, as budget_spent says it ({spentUsd, why}).
-tbudget_spent() { DEPLOYS_VERCEL_TEAM="$1" budget_spent; }
+tbudget_spent() { DEPLOYS_VERCEL_TEAM="$1" budget_vercel_spent; }
 
 # tbudget_rows <now epoch> <warn percent>: stdin is [{team, name, monthlyUsd, spentUsd, why}]; out the same with
 # projectedUsd, percent and warning (near, over or null), the way forecast_from projects.

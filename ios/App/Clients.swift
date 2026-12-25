@@ -36,6 +36,28 @@ struct APIError: LocalizedError {
     var isAuth: Bool { !rateLimited && (status == 401 || status == 403) }
 }
 
+/// What a refused GitHub call needs, from its answer's headers. Vercel and Render keys have no scopes to name.
+enum NeededRights {
+    /// <fineGrained> (X-Accepted-GitHub-Permissions): "contents=read", several needed with ",", other ways with ";".
+    /// <classic> (X-Accepted-OAuth-Scopes): scopes of which one is enough. Nil when neither names one, or the text
+    /// holds anything else than GitHub's names.
+    static func text(fineGrained: String?, classic: String?) -> String? {
+        func parts(_ s: String?, _ separator: Character) -> [String] {
+            guard let s, s.count <= 200, s.allSatisfy({ ($0.isASCII && $0.isLetter) || "_=,; :".contains($0) }) else { return [] }
+            return s.split(separator: separator).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        }
+        let sets = parts(fineGrained, ";").map { parts($0, ",").joined(separator: " + ") }
+        if !sets.isEmpty {
+            let list = sets.joined(separator: L(" or ", " oder "))
+            return L("The token needs the permission \(list).", "Das Token braucht das Recht \(list).")
+        }
+        let scopes = parts(classic, ",")
+        guard !scopes.isEmpty else { return nil }
+        let list = scopes.joined(separator: L(" or ", " oder "))
+        return L("The token needs the scope \(list).", "Das Token braucht den Scope \(list).")
+    }
+}
+
 /// A POST that failed without a clear "no": the request may have arrived and started a build anyway.
 /// A lost connection, a timeout and a 5xx from the service or a gateway (502, 504) all qualify.
 func deployMayHaveStarted(_ error: Error) -> Bool {
@@ -239,7 +261,12 @@ struct HTTP {
                 let raw = ((obj?["error"] as? JSON)?["message"] as? String) ?? (obj?["message"] as? String)
                     ?? Self.plainBody(data)
                 // An error text can echo a token or a header: it goes through the log masking before a toast shows it (IDEEN-12 C18).
-                let msg = LogMask.mask(String(raw.prefix(300))) ?? ""
+                var msg = LogMask.mask(String(raw.prefix(300))) ?? ""
+                // A refused right: GitHub says in a header which one the call needs.
+                if code == 403, !limited, let need = NeededRights.text(fineGrained: http?.value(forHTTPHeaderField: "x-accepted-github-permissions"),
+                                                                       classic: http?.value(forHTTPHeaderField: "x-accepted-oauth-scopes")) {
+                    msg = msg.isEmpty ? need : msg + " · " + need
+                }
                 throw APIError(status: code, message: msg, rateLimited: limited)
             }
             if let tag, http?.statusCode == 200, let etag = http?.value(forHTTPHeaderField: "etag") {

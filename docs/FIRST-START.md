@@ -2,12 +2,13 @@
 
 What you see the first time Deploy Center opens, and what each step does. Nothing here changes a project until you press a button and confirm.
 
-The tour has three steps: **Skip** closes it, **Back** and **Next** move between steps, and you can show it again with **Show the first-start guide again** in Settings → Help.
+The tour has four steps (three for an observer), and with no platform connected yet it starts with **Connect platforms** before them. **Skip** closes it, **Back** and **Next** move between steps, and you can show it again with **Show the first-start guide again** in Settings → Help.
 
 ## Pick by goal
 
 | You want to | Start here |
 |---|---|
+| connect Vercel or Render | [Connect platforms](#connect-platforms) |
 | look first, change nothing | [1. Only look](#1-only-look), or the [sample projects](#without-an-account-sample-projects) without an account |
 | know what auto-deploy costs you | [2. A dry run](#2-a-dry-run) |
 | stop paying for builds nobody asked for | [3. One project first](#3-one-project-first), then [After the tour](#after-the-tour) |
@@ -17,6 +18,10 @@ The tour has three steps: **Skip** closes it, **Back** and **Next** move between
 ## Without an account: sample projects
 
 **Help → Try with sample projects …** (also a link on the setup screen) opens a window with made-up projects next to a short guide in four steps: connect a host, find your projects, what auto-deploy off changes, and what "waiting" means. You can tick sample projects and press **Deploy ticked (simulated)**: they build for a moment and go live, in that window alone. Nothing is read from an account and nothing is deployed.
+
+## Connect platforms
+
+Shown only when no platform is connected. Press **Connect Vercel** or **Connect Render** to open that platform's setup screen; the tour closes and comes back once you are connected. **Try with sample projects first** needs no account.
 
 ## 1. Only look
 
@@ -33,6 +38,10 @@ The second step asks "What would auto-deploy cost?": it counts the pushes to eac
 Pick one project you can afford to have wait a little. Auto-deploy goes off for it alone and you confirm in a dialog. The rest stays as it is. A push to that project no longer builds it; you deploy it from the app.
 
 To undo it, see [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
+
+## 4. Set up the autopilot
+
+Optional, and not shown to an observer. Speed mode merges a backlog of pull requests in rounds and lets autofix work on failed builds (it deploys only after `deploys speed set deploy on`), autofix hands a failed build to Claude, which opens a pull request and never merges it (a merged fix is deployed while the build is still red), and the morning report sums up what happened overnight. All three are off until you switch them on here or in Settings; **Show all background jobs …** lists the others.
 
 ## After the tour
 

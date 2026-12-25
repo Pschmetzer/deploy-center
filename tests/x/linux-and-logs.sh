@@ -16,8 +16,8 @@ else
 #!/bin/sh
 echo "$*" >> "$SYSD_LOG"
 case "$*" in
-  *is-active*) [ ! -e "$SYSD_LOG.away" ] || exit 1; [ -e "$SYSD_LOG.stopped" ] && { echo inactive; exit 3; }; case "$*" in *--quiet*) ;; *) echo active ;; esac ;;
-  *disable*) [ ! -e "$SYSD_LOG.stuck" ] && [ ! -e "$SYSD_LOG.away" ] && : > "$SYSD_LOG.stopped" ;;
+  *is-active*) [ ! -e "$SYSD_LOG.away" ] || exit 1; [ -e "$SYSD_LOG.stopped" ] && { echo inactive; exit 3; }; [ ! -e "$SYSD_LOG.stopping" ] || { echo deactivating; exit 3; }; case "$*" in *--quiet*) ;; *) echo active ;; esac ;;
+  *disable*) [ ! -e "$SYSD_LOG.stuck" ] && [ ! -e "$SYSD_LOG.stopping" ] && [ ! -e "$SYSD_LOG.away" ] && : > "$SYSD_LOG.stopped" ;;
   *"enable --now"*) [ ! -e "$SYSD_LOG.refuse" ] && rm -f "$SYSD_LOG.stopped" ;;
   *ExecMainStatus*) echo 3 ;;
 esac
@@ -33,7 +33,7 @@ H
   expect "status: the exit code of the last run" "$(PATH="$tmp/sbin:$PATH" lib 'sched_last app.deploycenter.daily DeployCenter-daily' | jq .lastExit)" 3
   expect "timers: listed" "$(s timers --json | jq -c '.[0] | [.label, .active, .when]')" '["app.deploycenter.daily",true,"Mon,Tue,Wed,Thu,Fri *-*-* 09:05:00"]'
   # A timer systemd does not stop, or a systemd that cannot be asked: the files stay, and it is said.
-  for w in stuck away; do
+  for w in stuck away stopping; do
     touch "$SYSD_LOG.$w"
     expect "off, $w: said, and the units stay" "$(s schedule off | grep -c 'Could not unload app.deploycenter.daily'),$(ls "$units" | grep -c '^app.deploycenter.daily.\(timer\|service\|plist\)$')" "1,3"
     rm "$SYSD_LOG.$w"

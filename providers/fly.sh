@@ -91,7 +91,7 @@ FLY_JQ='
 '
 
 fly_meta() {
-  printf '{"id":"fly","label":"Fly.io","noun":"app","defaultOn":false,"keyEnv":["FLY_API_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "$FLY_KEYCHAIN"
+  printf '{"id":"fly","label":"Fly.io","noun":"app","deployMeans":"restart","defaultOn":false,"keyEnv":["FLY_API_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "$FLY_KEYCHAIN"
 }
 
 fly_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && fly_key >/dev/null 2>&1; }

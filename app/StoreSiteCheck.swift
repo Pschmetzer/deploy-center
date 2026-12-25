@@ -282,6 +282,15 @@ extension Store {
             (code.map { "HTTP \($0) — " } ?? "") + Self.shownAddress(link), ok: false, project: item.name, key: Self.key(item))
     }
 
+    /// A broken answer after a deploy joins `deploys live-errors`, so its "fix" switch can hand it to Claude like an
+    /// error from the log; `code` nil: the address is fine again. No answer at all is not sent: that may be this Mac.
+    func noteCheckError(_ item: Item, _ url: URL, _ code: Int?) {
+        guard !Demo.on else { return }
+        let path = url.path.isEmpty ? "/" : url.path
+        let args = ["live-errors", "check", "\(item.platform.cli):\(item.name)", path, code.map(String.init) ?? "ok"]
+        Task { _ = try? await Tool.run(args, timeout: 60) }
+    }
+
     /// The picture is of the site itself: a health path only answers "ok" or JSON. Pure.
     nonisolated static func shotURL(_ link: String?, checked: URL) -> URL { link.flatMap(URL.init(string:)) ?? checked }
 
@@ -355,6 +364,7 @@ extension Store {
                     }
                     noteResponseTime(item, took); SiteLog.note(Self.key(item), up: true, code: code, ms: Int(took * 1000))
                 }
+                noteCheckError(item, url, nil)
                 return true
             }
             // A 4xx is an answer (a wrong path, say): asking again will not change it.
@@ -367,7 +377,10 @@ extension Store {
         if code == nil { networkUp = await Self.networkUp() }
         let verdict = Self.siteVerdict(code: code, networkUp: networkUp)
         if verdict == .fine { return true }
-        if verdict == .broken { SiteLog.note(Self.key(item), up: false, code: code) }
+        if verdict == .broken {
+            SiteLog.note(Self.key(item), up: false, code: code)
+            if code != nil { noteCheckError(item, url, code) }
+        }
         // A 404 may only be a wrong path, so it is not rolled back.
         if verdict == .broken, mayRollBack, rollsBack(item) { countDownToRollback(item, link, code); return false }
         if verdict == .unreachable {
@@ -437,6 +450,7 @@ extension Store {
                 seen.append(v)
                 if v == .fine || v == .broken { SiteLog.note(key, up: v == .fine, code: code, ms: code == nil ? nil : took) }
                 guard Self.watchFails(seen) else { continue }
+                if code != nil { self.noteCheckError(item, url, code) }
                 self.endWatch(key)
                 if mayRollBack, self.rollsBack(item) { self.countDownToRollback(item, url.absoluteString, code); return }
                 self.say(L("\(item.name) stopped answering after the deploy", "\(item.name) antwortet nach dem Deploy nicht mehr richtig"),

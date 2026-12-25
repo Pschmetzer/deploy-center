@@ -56,6 +56,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.render.com | `/services/{}/env-vars` | Namen der Umgebungsvariablen (Werte werden weder gezeigt noch behalten) | - |
 | `GET` | api.render.com | `/services/{}/deploys` | Deploys und Verlauf | - |
 | `GET` | api.render.com | `/services/{}/deploys/{}` | Zustand eines Deploys | - |
+| `GET` | api.render.com | `/logs` | Build- und App-Log eines Deploys | - |
 | `POST` | api.render.com | `/services/{}/deploys` | Deploy starten | Tipp, Bestätigung und Face ID |
 | `POST` | api.render.com | `/services/{}/deploys/{}/cancel` | laufenden Deploy abbrechen | Tipp, Bestätigung und Face ID |
 | `POST` | api.render.com | `/services/{}/rollback` | zurückrollen | Tipp, Bestätigung und Face ID |

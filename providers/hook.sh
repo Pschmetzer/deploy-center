@@ -354,7 +354,7 @@ hook_cq() {
 # Off by default (defaultOn false). Each hook's URL is its own secret, so there is no keyEnv and
 # no single keychain item: the URLs live under deploy-center-hook-<name> (see below).
 hook_meta() {
-  printf '{"id":"hook","name":"hook","label":"Deploy hook","noun":"hook","defaultOn":false,"keyEnv":[],"keychain":null,"caps":%s,"note":"No status API: a 2xx answer to the hook counts as ready (lastState \\"triggered\\")."}\n' "$HOOK_CAPS"
+  printf '{"id":"hook","name":"hook","label":"Deploy hook","noun":"hook","deployMeans":"build","defaultOn":false,"keyEnv":[],"keychain":null,"caps":%s,"note":"No status API: a 2xx answer to the hook counts as ready (lastState \\"triggered\\")."}\n' "$HOOK_CAPS"
 }
 
 # Set up as soon as one hook is configured.
@@ -409,7 +409,10 @@ hook_json() {
   i=0
   for n in ${names[@]+"${names[@]}"}; do
     ph="$(cat "$tmpd/$i" 2>/dev/null)"; i=$((i + 1))
-    case "$ph" in *"status address"*) list="$(echo "$list" | jq --arg n "$n" --arg p "${ph%%$'\t'*}" 'map(if .name == $n and .lastState == "triggered" then .phase = $p else . end)')" ;; esac
+    case "$ph" in *"status address"*) list="$(echo "$list" | jq --arg n "$n" --arg p "${ph%%$'\t'*}" 'map(if .name == $n and (.lastState == "triggered" or ((.lastState // "" | startswith("trigger failed")) and ($p == "failed" or $p == "canceled"))) then .phase = $p
+          # The build of this trigger failed: its commit is not live. buildFailed keeps the project waiting (CHANGED_RULE),
+          # latestSha lets lib/shafail.sh hold that commit back, so nothing builds it again by itself.
+          | if $p == "failed" or $p == "canceled" then . + {buildFailed:true, latestSha:.lastSha} else . end else . end)')" ;; esac
   done
   rm -rf "$tmpd"
   # No GitHub calls here: `deploys hook json` adds the branch heads (provider_json).

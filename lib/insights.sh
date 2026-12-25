@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # lib/insights.sh — three read-only views of the journal: `deploys timeline`, `deploys recovery`, `deploys when`.
 #
+# The timeline also shows events.jsonl: guard, allow, revoke, handover and settings entries (event_add in deploys).
+#
 #   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json] what happened, newest day first
 #   deploys recovery [--days 30] [--project <name>] [--json]               how long a failure lasted until the next deploy
 #   deploys outages [--days 30] [--project <name>] [--limit 20] [--open] [--csv] [--json]   every outage, longest first
@@ -123,6 +125,9 @@ timeline_print() {  # timeline_print [zone]: stdin is timeline JSON; times in th
      end)'
 }
 
+# timeline_input <journal> <events>: both as one; a journal cut off without a newline keeps its last line to itself.
+timeline_input() { cat "$1"; echo; cat "$2"; }
+
 timeline_main() {
   local since="" until="" days=3 project="" limit=50 jf now kind="" text="" cost=0 tz="" TIMELINE_PLATFORM=""
   while [ "$#" -gt 0 ]; do
@@ -147,8 +152,10 @@ timeline_main() {
   [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [ "$limit" -le 10000 ] || die_usage "--limit: 10000 at most"
   jf="$(journal_all_file)"
-  local out
+  local out ev=/dev/null
   [ -s "$jf" ] || jf=/dev/null
+  # The guard, allowances, autofix hand-overs and settings (event_add): into the same stream.
+  ! declare -F events_file >/dev/null || ! [ -s "$(events_file)" ] || ev="$(events_file)"
   if [ "$cost" = 1 ]; then
     # This month's Vercel spend (the network; unknown without it) and your prices of a build minute (lib/savings.sh).
     local spent="null" vr="" rr=""
@@ -156,8 +163,8 @@ timeline_main() {
     if { [ -z "$until" ] || [ "${now%.*}" -ge "$(date +%s)" ]; } && declare -F budget_spent >/dev/null; then spent="$(budget_spent 2>/dev/null | jq -c '.spentUsd' 2>/dev/null)" || spent=null; fi
     [ -n "$spent" ] || spent=null
     if [ -f "$LIB_DIR/savings.sh" ]; then load_savings 2>/dev/null && { vr="$(sv_rate vercel)"; rr="$(sv_rate render)"; } || true; fi
-    out="$(timeline_cost_from "$now" "$days" "$project" "$limit" "$kind" "$text" "$spent" "$vr" "$rr" < "$jf")" || die "Could not read the journal"
-  else out="$(timeline_from "$now" "$days" "$project" "$limit" "$kind" "$text" < "$jf")"; fi
+    out="$(timeline_cost_from "$now" "$days" "$project" "$limit" "$kind" "$text" "$spent" "$vr" "$rr" < <(timeline_input "$jf" "$ev"))" || die "Could not read the journal"
+  else out="$(timeline_from "$now" "$days" "$project" "$limit" "$kind" "$text" < <(timeline_input "$jf" "$ev"))"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else timeline_print "$tz" <<<"$out"; fi
 }
 

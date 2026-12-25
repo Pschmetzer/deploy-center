@@ -25,7 +25,7 @@ given, ask which one and stop.
 3. On yes, roll back exactly this one project:
    `deploys <platform> rollback $ARGUMENTS --yes`, with the platform from the history (vercel, render,
    netlify, cloudflare, amplify, digitalocean, coolify, fly, railway, heroku, firebase, ghpages,
-   koyeb, northflank, workers, deno). A platform that cannot roll back says so:
+   koyeb, northflank, scalingo, azureswa, cloudrun, clevercloud, platformsh, workers, deno). A platform that cannot roll back says so:
    then change nothing and tell the user.
    Claude Code asks for permission for this command; that is on purpose.
 4. Report the result in one line, then `deploys status --json` for its state.

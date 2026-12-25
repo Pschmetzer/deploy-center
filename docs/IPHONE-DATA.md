@@ -55,6 +55,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.render.com | `/services/{}/env-vars` | names of env variables (values are not shown or kept) | - |
 | `GET` | api.render.com | `/services/{}/deploys` | deploys and history | - |
 | `GET` | api.render.com | `/services/{}/deploys/{}` | one deploy's state | - |
+| `GET` | api.render.com | `/logs` | build and app log of one deploy | - |
 | `POST` | api.render.com | `/services/{}/deploys` | start a deploy | tap, confirmation and Face ID |
 | `POST` | api.render.com | `/services/{}/deploys/{}/cancel` | cancel a running deploy | tap, confirmation and Face ID |
 | `POST` | api.render.com | `/services/{}/rollback` | roll back | tap, confirmation and Face ID |
