@@ -1788,7 +1788,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0.
 - Ein globales `--no-header`/`--plain` für Tabellen (`table`-Funktion): TSV ohne Kopf, ohne Farben, ohne Spaltenpolsterung; heute nur `list --format tsv`.
 - [x] `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um. (Status: PR, gebaut in #2908, [dc-task:2011491187])
-- Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR).
+- [x] Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR). (Status: PR, [dc-task:0371259600])
 - Eigene CA und Proxy dokumentieren und testen: `SSL_CERT_FILE`/`CURL_CA_BUNDLE` (0 Treffer) und `--cacert` für Coolify-Instanzen mit eigener CA (`providers/coolify.sh`).
 - [x] `deploys deploy --at 17:30` (einmalig, per `at`/launchd `StartCalendarInterval` einmalig) statt nur `schedule daily`; `--at` 0 Treffer.
 - [x] `deploys schedule daily` kennt genau einen Eintrag (`schedule.json` `.daily`, `deploys`).

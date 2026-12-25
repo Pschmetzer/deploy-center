@@ -807,6 +807,9 @@ the anthropic\-beta header of those calls (default experimental\-cc\-routine\-20
 .B DEPLOYS_SCAN_FOREGROUND
 1: scan start and check start run in the foreground instead of a background process, so a CI job ends after the scan (SCAN.md)
 .TP
+.B PAGER
+on a terminal, history, timeline, journal export, journal report and config go through this pager (default less \-FRX: what fits on the screen stays on it). PAGER=cat or PAGER= turns it off; a pipe and \-\-json are never paged
+.TP
 .B DEPLOYS_TEAM_REFRESH
 1: read the shared files from GitHub again whatever the cache's age (as team refresh; the age is DEPLOYS_TEAM_TTL)
 .TP

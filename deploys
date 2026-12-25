@@ -3202,6 +3202,7 @@ provider_verbs() {
   printf '%s\n' $out | awk '!seen[$0]++' | paste -sd' ' -
 }
 ! declare -F job_limited >/dev/null || job_limited "$@"   # a scheduled run goes on under a time limit (lib/diskbound.sh)
+! declare -F page_wanted >/dev/null || ! page_wanted "$@" || { page_run "$@"; exit $?; }   # a long answer on a terminal (lib/cliout.sh)
 case "${1:-}" in
   -h|--help|help)
     if [ "${1:-}" = help ] && [ -n "${2:-}" ]; then exec "$SELF" "$2" --help; fi   # `help <command>` is `<command> --help`

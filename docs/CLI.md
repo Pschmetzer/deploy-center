@@ -1132,6 +1132,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_ROUTINE_API` | where autofix hand-overs go (default Anthropic's routines API; https only, it receives your token) |
 | `DEPLOYS_ROUTINE_BETA` | the `anthropic-beta` header of those calls (default `experimental-cc-routine-2026-04-01`); set it when Anthropic renames the beta and autofix answers with an API error ([AUTOFIX.md](AUTOFIX.md)) |
 | `DEPLOYS_SCAN_FOREGROUND` | `1`: `scan start` and `check start` run in the foreground instead of a background process, so a CI job ends after the scan ([SCAN.md](SCAN.md)) |
+| `PAGER` | on a terminal, `history`, `timeline`, `journal export`, `journal report` and `config` go through this pager (default `less -FRX`: what fits on the screen stays on it). `PAGER=cat` or `PAGER=` turns it off; a pipe and `--json` are never paged |
 | `DEPLOYS_TEAM_REFRESH` | `1`: read the shared files from GitHub again whatever the cache's age (as `team refresh`; the age is `DEPLOYS_TEAM_TTL`) |
 | `DEPLOYS_LAUNCH_DIR` | another folder for the launchd job files (default `~/Library/LaunchAgents`; for tests and sandboxed accounts) |
 | `NO_COLOR` | no color |

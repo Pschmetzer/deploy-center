@@ -1094,6 +1094,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_ROUTINE_API` | wohin die Übergaben von Autofix gehen (Standard die Routines-API von Anthropic; nur https, sie bekommt dein Token) |
 | `DEPLOYS_ROUTINE_BETA` | der `anthropic-beta`-Header dieser Aufrufe (Standard `experimental-cc-routine-2026-04-01`); setze ihn, wenn Anthropic die Beta umbenennt und Autofix mit einem API-Fehler antwortet ([AUTOFIX.md](AUTOFIX.md)) |
 | `DEPLOYS_SCAN_FOREGROUND` | `1`: `scan start` und `check start` laufen im Vordergrund statt als Hintergrundprozess, damit ein CI-Job nach dem Scan endet ([SCAN.md](SCAN.md)) |
+| `PAGER` | im Terminal laufen `history`, `timeline`, `journal export`, `journal report` und `config` durch diesen Pager (Standard `less -FRX`: was auf den Bildschirm passt, bleibt stehen). `PAGER=cat` oder `PAGER=` schaltet ihn ab; eine Pipe und `--json` nie |
 | `DEPLOYS_TEAM_REFRESH` | `1`: die gemeinsamen Dateien von GitHub neu lesen, egal wie alt der Cache ist (wie `team refresh`; das Alter ist `DEPLOYS_TEAM_TTL`) |
 | `DEPLOYS_LAUNCH_DIR` | ein anderer Ordner für die launchd-Jobdateien (Standard `~/Library/LaunchAgents`; für Tests und Konten in einer Sandbox) |
 | `NO_COLOR` | keine Farbe |
