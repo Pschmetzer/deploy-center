@@ -70,7 +70,7 @@ bpr_print() {
     (.repos[] | "  \(.repo)  \(.default)  " + (if .state == "unprotected" then "UNPROTECTED" elif .state == "ok" then "protected: pull request and checks required" else "protected" end)
         + (if (.projects | length) > 0 then "  (\(.projects | join(", ")))" else "" end),
       (.notes[] | "    note  \(.)"),
-      (if .state == "unprotected" then "    https://github.com/\(.repo)/settings/branches" + (if .private then "  (on a free plan, private repos cannot protect branches)" else "" end) else empty end)) end,
+      (if .state == "unprotected" then "    https://\(env.GITHUB_WEB_HOST // "github.com")/\(.repo)/settings/branches" + (if .private then "  (on a free plan, private repos cannot protect branches)" else "" end) else empty end)) end,
     (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end),
     (if .unprotected > 0 then "Protect the branch production deploys from (a branch rule or ruleset on GitHub). Nothing was changed here." else empty end)' <<<"$1"
 }

@@ -798,10 +798,11 @@ vercel_cli_status() {
 
 vercel_cli_cancel() { vercel_cancel "" "${2:-${1:?deployment id}}"; }   # "cancel <project> <id>" passes both
 
-# vercel team [<id>] [--no-check]: a new id is asked of Vercel first, so a typo is not kept
+# vercel team [<id>] [--no-check] | --list (lib/vercellive.sh): a new id is asked of Vercel first, so a typo is not kept
 # (--no-check keeps it unasked, e.g. offline).
 vercel_cli_team() {
   local id="" chk=1 a
+  [ "${1:-}" != --list ] || { vercel_team_list; return; }
   for a in "$@"; do case "$a" in --no-check) chk="" ;; *) id="$a" ;; esac; done
   if [ -n "$id" ]; then
     valid_team "$id" || die "A team id has letters, digits, _ and - only"

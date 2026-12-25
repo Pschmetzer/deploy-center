@@ -170,7 +170,7 @@
 #   deploys repo-match <p>...|--all [--json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
 #   deploys vercel map <p> <owner/repo> [br] [--no-check]   say where a project deploys from
 #                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
-#   deploys vercel team [<id>] [--no-check]   show or set the Vercel team
+#   deploys vercel team [<id>] [--no-check]   show or set the Vercel team; team --list prints your teams as JSON
 #   deploys vercel set-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
 #   deploys render list                       services and their auto-deploy setting
 #   deploys render autodeploy-off <s>|--all
@@ -179,6 +179,7 @@
 #   deploys render rollback <service>         back to the deploy that was live before
 #   deploys render suspend|resume <s> [--yes] a service off the air and back on
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
+#   deploys github host [<host>|--clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 #
 #   deploys autodeploy allow <platform|all> <p>|--all <hours|once|forever>   auto-deploy on for a while (1-168 h), for one build, or until revoked
@@ -1120,6 +1121,7 @@ if [ -f "$LIB_DIR/githost.sh" ]; then
   # shellcheck source=lib/githost.sh
   . "$LIB_DIR/githost.sh" || . "$LIB_DIR/githost.sh" || . "$LIB_DIR/githost.sh"
 else
+  GITHUB_WEB_HOST=github.com
   githost_of() { case "${1:-}" in *:*|*/*/*) echo unknown ;; */*) echo github ;; *) echo unknown ;; esac; }
   githost_available() { type -P gh >/dev/null 2>&1; }
   githost_head_of() { [ "$(githost_of "$1")" != github ] || head_of "$@"; }
@@ -3716,10 +3718,10 @@ case "${1:-} ${2:-}" in
   "team "*)
     # FEA-052: owner/name, or a GitHub address as copied from the browser or `git remote`.
     team_repo_arg() {
-      local r="$1"
+      local r="$1" h="$GITHUB_WEB_HOST"
       case "$r" in
-        https://github.com/*|http://github.com/*|git@github.com:*|ssh://git@github.com/*|github.com/*)
-          r="$(printf '%s' "$r" | sed -E 's#^(https?://|ssh://git@)?(git@)?github\.com[:/]##; s#[?\#].*$##; s#/+$##; s#\.git$##' | cut -d/ -f1-2)" ;;
+        "https://$h/"*|"http://$h/"*|"git@$h:"*|"ssh://git@$h/"*|"$h/"*)
+          r="$(printf '%s' "$r" | sed -E "s#^(https?://|ssh://git@)?(git@)?${h//./\\.}[:/]##; "'s#[?\#].*$##; s#/+$##; s#\.git$##' | cut -d/ -f1-2)" ;;
         *://*|git@*) die "Shared configs are read from GitHub repos only: give it as owner/name or https://github.com/owner/name" ;;
       esac
       case "$r" in */*/*|*[!A-Za-z0-9._/-]*|/*|*/) die "Give the repo as owner/name";; */*) ;; *) die "Give the repo as owner/name";; esac
@@ -3867,7 +3869,7 @@ case "${1:-} ${2:-}" in
     done
     rm -rf "$ddir"
     pf="$pf,\"providers\":{${pn#,}}"
-    glogin=false; gh auth status >/dev/null 2>&1 && glogin=true
+    glogin=false; gh auth status --hostname "$GITHUB_WEB_HOST" >/dev/null 2>&1 && glogin=true
     # FEA-078: GitHub's hourly budget (gh shapes it, so no jq is needed here); null when not logged in.
     grl=null; [ "$glogin" = false ] || grl="$(gh api rate_limit --jq '.resources.core | {remaining, limit, resetAt:.reset}' 2>/dev/null | tr -d '\n')"
     case "$grl" in '{'*'}') ;; *) grl=null ;; esac
@@ -5187,6 +5189,8 @@ case "${1:-} ${2:-}" in
   "rules "*) declare -F rules_main >/dev/null || die "lib/rules.sh is not next to deploys."; rules_main "${@:2}" ;;
   "price "*) load_savings; price_main "${@:2}" ;;
   "budget "*) load_savings; budget_main "${@:2}" ;;
+
+  "github "*) declare -F github_host_cmd >/dev/null || die "lib/githost.sh is not next to deploys."; github_host_cmd "${@:2}" ;;
 
   "gitlab "*)
     # gitlab set-token: a GitLab token (read_api) from stdin into the keychain, instead of a
