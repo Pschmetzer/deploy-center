@@ -7,6 +7,11 @@ import SwiftUI
 final class GridScroll: ObservableObject {
     @Published var offset = CGPoint.zero
 
+    /// The pinned column cannot be scrolled out of the way, so a long text in it is cut in the middle. Pure.
+    static func short(_ s: String, _ most: Int = 48) -> String {
+        s.count <= most ? s : String(s.prefix(most / 2)) + "…" + String(s.suffix(most - most / 2 - 1))
+    }
+
     /// From the scroll view's figures; never negative (rubber band, content smaller than the view). Pure.
     static func offset(content: CGPoint, leading: CGFloat, top: CGFloat) -> CGPoint {
         CGPoint(x: max(0, content.x + leading), y: max(0, content.y + top))

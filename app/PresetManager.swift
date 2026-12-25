@@ -574,7 +574,7 @@ struct PresetManagerView: View {
                     .opacity(t?.on == false || t == nil ? 0.5 : 1)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(Demo.mask(repo)).foregroundStyle(t?.on == false || t == nil ? .secondary : .primary)
+                        Text(GridScroll.short(Demo.mask(repo))).foregroundStyle(t?.on == false || t == nil ? .secondary : .primary).help(Demo.mask(repo))
                         if let m = PresetRules.matching(presets, task: t) {
                             Button { picked = Set(PresetRules.following(m, tasks: tasks)) } label: {
                                 HStack(spacing: 3) {
@@ -589,7 +589,7 @@ struct PresetManagerView: View {
                                     "Folgt dem Preset „\(m.name)“. Klicken hakt alle Repos mit diesem Preset an."))
                         }
                     }
-                    if let l = t?.last { Text(TasksSettings.statusText(l)).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                    if let l = t?.last { Text(GridScroll.short(TasksSettings.statusText(l), 64)).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(TasksSettings.statusText(l)) }
                 }
             }
             .pinned(gridScroll, leading: true)
