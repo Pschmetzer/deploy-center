@@ -1251,6 +1251,16 @@ const tools = [
     run: (a) => jsonListOf(["stale-previews", "--days", String(checkRange(a.days, "days", 14, 365)), "--json"]),
   },
   {
+    name: "deploys_siteshot",
+    description:
+      "Does the site look broken after a deploy? The pictures the Mac app took before and after going live (deploys siteshot <project> --json), as files on this Mac: open them with your file reading tool and compare. " +
+      "Read-only: nothing is loaded, taken or uploaded. Returns {project, before, after, phoneBefore, phoneAfter}, each {path, at} or null (the app takes them only when switched on in its settings).",
+    inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
+    annotations: { title: "Before and after pictures", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["siteshot", checkProject(a.project), "--json"])),
+  },
+  {
     name: "deploys_domains_expiry",
     description:
       "When the registration of each custom domain runs out (deploys domains-expiry --exit-zero --json), from RDAP, the public registration data (only the domain name is sent), soonest first. " +
