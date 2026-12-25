@@ -1687,7 +1687,9 @@ SECRETS_JQ='def kinds: [
 
 # One day of charges, summed: total, builds, and builds per project.
 cost_day() {
-  local from="$1" to="$2" team="$3" out="$4" raw
+  local from="$1" to="$2" team="$3" out="$4" raw keep=""
+  # A day of a team that ended three days ago or more is kept for a day (plan, budget and costs read the same days).
+  local cd="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; if [ -n "$team" ] && [ -d "$cd" ] && ! [[ "$to" > "$(days_ago 2)" ]]; then keep="$cd/cost-days/$(cache_name "$team")-$from.json"; ! cost_day_kept "$keep" || { cp "$keep" "$out/$from.json" && return 0; }; fi
   # A day that could not be read writes no file: it is missing (costs: missingDays), not $0.
   raw="$(vercel_cli api "/v1/billing/charges?from=${from}T00:00:00.000Z&to=${to}T00:00:00.000Z${team:+&teamId=$team}" 2>/dev/null)" || return 0
   printf '%s' "$raw" | jq -sc --arg d "$from" '{day:$d,
@@ -1701,8 +1703,9 @@ cost_day() {
           | map({service:(.[0].ServiceName // .[0].ChargeDescription // "?"), project:.[0].Tags.ProjectName, cost:(map(.BilledCost) | add // 0)})
           | map(select(.cost > 0)))}' \
     > "$out/$from.json" 2>/dev/null || true
+  [ -z "$keep" ] || [ -z "$raw" ] || cost_day_keep "$out/$from.json" "$keep"
 }
-par_fn cost_day days_ago test_today
+par_fn cost_day days_ago test_today cost_day_kept cost_day_keep
 
 # ---------- Other things that start builds ----------
 
@@ -3410,6 +3413,7 @@ provider_cmd() {
       else "$fn" "$@" || prc=$?; fi
       if [ "$prc" = 0 ]; then journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "$jr" "$jd from the terminal${2:+ ($2)}"
       else journal_cli "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" failed "$verb failed from the terminal"; fi
+      [ "$prc$verb" != 0rollback ] || DEPLOY_TARGET=production hook_run on-rollback "$p" "${DEPLOYS_JOURNAL_NAME:-$name}" "" rolledback || true
       return "$prc" ;;
     logs) # the terminal filter of `deploys logs`: a build log must not send escape codes
       local lf lrc=0; lf="$(mktemp)"; "$fn" "$@" > "$lf" || lrc=$?; log_clean "$lf"; cat "$lf"; rm -f "$lf"; return "$lrc" ;;
