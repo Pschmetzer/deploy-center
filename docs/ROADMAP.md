@@ -1398,7 +1398,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon gelöst: `SearchJournal`) app/MainWindow.swift — `pr:`-Suche liest alle Archive bei jedem Neuzeichnen (IDEEN-41).
 - [x] Das Einstellungsfenster überdeckt das Hauptfenster. [Rest offen] (schon auf main: das Fenster merkt sich, wohin du es schiebst, App.swift; nur beim allerersten Öffnen liegt es noch oben) [dc-task:0425254946]
 - [x] (schon gelöst: Zeile je Plattform unter Plattformen) Verbindungsstatus pro Plattform in den Einstellungen. [Rest offen]
-- Hinweis-Punkte an den Tabs. Ein roter Punkt an „Plattformen“, wenn eine nicht verbunden ist, an „Claude“, wenn Autofix halb eingerichtet ist, an „Allgemein“, wenn …
+- [x] Hinweis-Punkte an den Tabs. Ein roter Punkt an „Plattformen“, wenn eine nicht verbunden ist, an „Claude“, wenn Autofix halb eingerichtet ist, an „Allgemein“, wenn … (Status: PR, [dc-task:2154457229]; „Plattformen“ und „Claude“ waren schon da, „Allgemein“ bei gesperrten Mitteilungen ist neu)
 - [x] (schon gelöst: `SettingsSearchBar`) Suchfeld in den Einstellungen. Bei sechs Tabs und über 30 Optionen findet man „Budget“ oder „Hotkey“ schneller per Suche, die Tab und Abschnitt hervorhebt. (App.swift)
 - [x] (gezogen wird in Einstellungen → Plattformen) Reihenfolge der Plattform-Tabs per Ziehen. Damit bestimmt man auch ⌘1–⌘4; heute stehen Vercel und Render fest vorn. (App.swift; Providers.swift)
 - [x] (ohne Vorschau-URL: die App kennt sie nicht) Kopieren-Untermenü in der Zeile. Domain, Repo, Projekt-ID, Live-SHA und Vorschau-URL kopieren, praktisch für Tickets und Chat. (MainWindow.swift)
