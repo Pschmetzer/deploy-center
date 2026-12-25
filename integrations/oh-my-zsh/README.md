@@ -1,5 +1,7 @@
 # oh-my-zsh plugin
 
+[Deutsch](README.de.md)
+
 Tab completion for [`deploys`](../../README-CLI.md) and three read-only aliases: `dps` (`deploys changed`), `dpp`
 (`deploys plan`) and `dpw` (`deploys why`). Nothing here starts a build.
 

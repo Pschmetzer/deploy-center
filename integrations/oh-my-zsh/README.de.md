@@ -1,5 +1,7 @@
 # Plugin für oh-my-zsh
 
+[English](README.md)
+
 Tab-Vervollständigung für [`deploys`](../../README-CLI.de.md) und drei Aliasse, die nur lesen: `dps` (`deploys changed`),
 `dpp` (`deploys plan`) und `dpw` (`deploys why`). Nichts davon startet einen Build.
 
