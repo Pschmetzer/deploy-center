@@ -322,11 +322,11 @@ quietdays_main() {
   if [ "$json" = 1 ]; then jq . <<<"$out"; else quietdays_print <<<"$out"; fi
 }
 
-# when_from <now> <days> <by>: failure rate per weekday (Mon..Sun) or per hour of the day, in UTC.
+# when_from <now> <days> <by>: failure rate per weekday (Mon..Sun) or per hour of the day, in this machine's time (as window.json).
 # A slot needs at least 5 tries before it can be called the best or worst one: fewer is noise.
 when_from() {
   insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg by "$3" "$INSIGHTS_JQ"'
-    def slot: if $by == "hour" then (.t | strftime("%H")) else (.t | strftime("%u %a")) end;
+    def slot: if $by == "hour" then (.t | strflocaltime("%H")) else (.t | strflocaltime("%u %a")) end;
     lines($now; $days) as $l
     | [ $l[] | select(started or .result == "failed") ] as $x
     | ($x | group_by(slot) | map({slot:(.[0] | slot | if $by == "hour" then . + ":00" else .[2:] end),
@@ -341,7 +341,7 @@ when_from() {
 
 when_print() {  # stdin is when JSON
   jq -r '
-    "Failure rate by \(if .by == "hour" then "hour of the day" else "weekday" end), last \(.days) days (UTC)",
+    "Failure rate by \(if .by == "hour" then "hour of the day" else "weekday" end), last \(.days) days (this machine'"'"'s time)",
     (if .tries == 0 then "  Nothing in the journal for this time."
      else
        (.slots[] | "  \(.slot)  \((.rate | tostring) + "%" | .[0:6] + "      " | .[0:6])  \(.failures) of \(.tries)\(if .tries < 5 then "  (too few to say)" else "" end)"),

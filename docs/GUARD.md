@@ -27,6 +27,7 @@ deploys autodeploy revoke vercel my-project   # withdraw now (and turn off what 
 deploys guard --dry-run                       # what it would turn off; changes nothing
 deploys guard                                 # one run
 deploys guard schedule on|off                 # every 30 minutes through launchd
+deploys guard schedule on --every 10          # or every 10, 15 or 60 minutes
 deploys guard status [--json]                 # on/off, last run, what it did, allowances
 deploys guard report [--days N] [--json]       # how often the guard stepped in (7 days by default), per project and reason
 ```
@@ -57,7 +58,7 @@ all, for 1, 2, 4, 8 or 24 hours.
 - A platform that cannot be read is an error (exit 1, notification), never "nothing is on". The
   other platform is still checked. One project that cannot be switched does not stop the rest.
 - The first run after `guard schedule on` is a dry run: a notification says what it would turn
-  off, and from the next run it does. The job runs every 30 minutes while this Mac is awake; log:
+  off, and from the next run it does. The job runs every 30 minutes (or the `--every` you chose) while this Mac is awake; log:
   `~/Library/Logs/DeployCenter-guard.log`.
 - `revoke` is never a dry run: it removes the allowance and turns off what it alone kept on.
   Revoking `vercel my-project` while an `all --all` allowance runs leaves the project on.
@@ -88,31 +89,38 @@ off and the guard does not see it, so look at `netlify.toml` yourself after chan
 
 `deploys autodeploy allowed --json`:
 
+<!-- example: deploys autodeploy allowed --json -->
 ```json
-[ { "platform": "vercel", "project": "my-project", "expiresAt": 1794300000 },
-  { "platform": "all", "project": "*", "expiresAt": 1794280000 } ]
+[
+  {"platform": "render", "project": "*", "expiresAt": 4102444800, "once": false},
+  {"platform": "vercel", "project": "my-project", "expiresAt": 4102531200, "once": false}
+]
 ```
 
 `platform` is a host id (`vercel`, `render`, `netlify` …) or `all`; `project` is a name or `*`. Sorted by `expiresAt`.
 
 `deploys guard status --json`:
 
+<!-- example: deploys guard status --json -->
 ```json
 {
   "enabled": true,
+  "everyMinutes": 30,
   "lastRun": 1794290000,
   "lastDry": false,
   "firstRunPending": false,
   "lastActions": [
-    { "at": 1794290000, "platform": "render", "project": "api", "action": "off", "error": null, "reason": "auto-deploy was on and no allowance covers it" },
-    { "at": 1794290000, "platform": "vercel", "project": null, "action": "error", "error": "vercel: not logged in" }
+    {"at": 1794290000, "platform": "render", "project": "api", "action": "off", "error": null, "reason": "auto-deploy was on and no allowance covers it"},
+    {"at": 1794290000, "platform": "vercel", "project": null, "action": "error", "error": "vercel: not logged in"}
   ],
-  "allowances": [ { "platform": "vercel", "project": "my-project", "expiresAt": 1794300000 } ]
+  "notOffable": [],
+  "allowances": [{"platform": "render", "project": "*", "expiresAt": 4102444800, "once": false}, {"platform": "vercel", "project": "my-project", "expiresAt": 4102531200, "once": false}],
+  "pathMissing": []
 }
 ```
 
 `action`: `off` (turned off), `wouldOff` (dry run), `failed` (could not switch; `error` says why),
-`error` (the platform could not be read; `project` is null). `reason` (for `off` and `wouldOff`, otherwise null): `its allowance ended` or `auto-deploy was on and no allowance covers it`. `lastRun` is null before the first run.
+`error` (the platform could not be read; `project` is null). `reason` (for `off` and `wouldOff`, otherwise null): `its allowance ended` or `auto-deploy was on and no allowance covers it`. `lastRun` is null before the first run. `everyMinutes`: how often the job runs. `notOffable`: hosts that build on push and have no switch here. `pathMissing`: tools the job no longer finds.
 
 ## Exit codes
 

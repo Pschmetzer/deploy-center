@@ -90,6 +90,7 @@ x_site_check_main() {
   t="$(mktemp -d)"
   # Ctrl-C ends the checks that run and removes the folder (it was left, and the children kept running).
   trap_fn site_check_cleanup "$t"
+  x_share_all_json "$t"
   "$SELF" dns-check --json --exit-zero > "$t/d" 2>"$t/d.err" &
   "$SELF" seo-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/s" 2>"$t/s.err" &
   "$SELF" headers-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/h" 2>"$t/h.err" &

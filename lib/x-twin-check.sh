@@ -74,8 +74,8 @@ x_twin_check_main() {
   [ -n "$api" ] || die_usage "$usage"
   s="$(twin_side "$web")" || exit 1; IFS=$'\t' read -r wn wr wb wref <<<"$s"
   s="$(twin_side "$api")" || exit 1; IFS=$'\t' read -r an ar ab aref <<<"$s"
-  wc="$(gh api --cache 5m "repos/$wr/compare/$wb...$wref" 2>/dev/null)" || die "GitHub could not compare what is live with $wref for $wn"
-  ac="$(gh api --cache 5m "repos/$ar/compare/$ab...$aref" 2>/dev/null)" || die "GitHub could not compare what is live with $aref for $an"
+  wc="$(gh api --cache 5m "repos/$wr/compare/$wb...$(ref_enc "$wref")" 2>/dev/null)" || die "GitHub could not compare what is live with $wref for $wn"
+  ac="$(gh api --cache 5m "repos/$ar/compare/$ab...$(ref_enc "$aref")" 2>/dev/null)" || die "GitHub could not compare what is live with $aref for $an"
   [ "$wr" != "$ar" ] || same=true
   out="$(twin_from "$wc" "$ac" "$same" | jq -c --arg w "$wn" --arg a "$an" '{web: $w, api: $a} + .')" || die "The waiting changes could not be read."
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
