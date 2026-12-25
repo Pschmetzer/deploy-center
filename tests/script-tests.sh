@@ -1651,7 +1651,7 @@ expect "details (GitLab): files, lines, risky files, CI, open MRs" \
   "$(echo "$d" | jq -c '{files, additions, deletions, risky, onlyBots, compareUrl, checks, open:(.open | map([.number, .draft, .bot, .ci]))}')" \
   '{"files":2,"additions":3,"deletions":2,"risky":[".gitlab-ci.yml"],"onlyBots":false,"compareUrl":"https://gl/compare","checks":{"total":3,"failed":1,"running":1},"open":[[20,false,false,"none"],[21,true,false,"none"],[22,false,true,"none"],[23,false,true,"none"]]}'
 expect "details (GitLab): the keys the app reads, as for GitHub" \
-  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","open","risky"]'
+  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","onlyDocs","open","risky"]'
 
 # doctor: gitlabCli and gitlabLoggedIn, from glab or from GITLAB_TOKEN.
 expect "doctor: glab installed and logged in" "$(glcli doctor | jq -c '{gitlabCli, gitlabLoggedIn}')" '{"gitlabCli":true,"gitlabLoggedIn":true}'
