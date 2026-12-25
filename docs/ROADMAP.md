@@ -2752,7 +2752,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20).
 - [x] (gebaut: Einstellungen → Team, `deploys policy explain`) (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. Status: PR
 - [x] (gebaut: Einstellungen → Team, „Geltende Regeln“ = `deploys config` mit Quellen) (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). Status: PR
-- UI-Tests (Mac) für gesperrte Knöpfe je Rolle.
+- [rejected: die Mac-App hat kein Xcode-Projekt und damit kein UI-Test-Ziel (build.sh); die Mac-Rolle ist nur der Beobachter, und dessen Sperren prüfen tests/app/ui-setup.swift (Tasten) und tests/app/intents.swift (Kurzbefehle)] UI-Tests (Mac) für gesperrte Knöpfe je Rolle. [dc-task:2135719110]
 - [x] (Sperrgrund ist jetzt auch Hinweis des Deploy-Knopfs) Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund).
 - [x] (Zeit rückt bei großer Schrift unter den Titel) Dynamic Type für Audit-Ansicht.
 - [x] (falsch übersprungen: die Zeile muss auf der Platte stehen, bevor es weitergeht; die Dateien sind rotiert und klein) Leistung: Audit-Log-Schreiben asynchron, nie im Hauptthread blockierend. (`AuditLog.swift`)
