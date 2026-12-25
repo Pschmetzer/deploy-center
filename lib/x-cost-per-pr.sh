@@ -10,7 +10,7 @@
 # price); --top shows that many (0: all). --by-author asks GitHub who wrote each of them (kept for a week by gh) and adds
 # the sums for agents and for people: an agent is a bot account, a login, a co-author, a label or a branch of the lists
 # DEPLOYS_AGENT_AUTHORS, DEPLOYS_AGENT_LABELS and DEPLOYS_AGENT_BRANCHES (the rules of integrations/digest/classify.sh,
-# compared by tests/x/cost-per-pr.sh). A pull request GitHub does not show counts as unknown. Reads only. Sourced by deploys; uses journal_file, sv_rate, die_usage, json,
+# compared by tests/x/cost-per-pr.sh). A pull request GitHub does not show counts as unknown. Reads only. Sourced by deploys; uses journal_file, sv_rates_by_host, die_usage, json,
 # load_savings, DEPLOYS_NOW (tests).
 # x-command: cost-per-pr | build minutes and cost behind each pull request, the dearest first, from the journal | deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]
 
@@ -118,7 +118,7 @@ cpp_print() {
 }
 
 x_cost_per_pr_main() {
-  local days=30 p="" top=10 by=0 jf now rates="{}" pl r w usage="Usage: deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]"
+  local days=30 p="" top=10 by=0 jf now rates="{}" w usage="Usage: deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] || die_usage "--days takes a number of days (1 or more)"; shift ;;
@@ -130,14 +130,8 @@ x_cost_per_pr_main() {
     esac
     shift
   done
-  declare -F sv_rate >/dev/null || ! declare -F load_savings >/dev/null || load_savings 2>/dev/null   # lib/savings.sh, loaded on demand
-  if declare -F sv_rate >/dev/null; then
-    for pl in vercel render; do
-      r="$(sv_rate "$pl")"
-      [[ "$r" =~ ^[0-9]+([.][0-9]+)?$ ]] || continue
-      rates="$(jq -c --arg p "$pl" --argjson r "$r" '. + {($p): $r}' <<<"$rates")"
-    done
-  fi
+  declare -F sv_rates_by_host >/dev/null || ! declare -F load_savings >/dev/null || load_savings 2>/dev/null   # lib/savings.sh, loaded on demand
+  ! declare -F sv_rates_by_host >/dev/null || rates="$(sv_rates_by_host)"
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   jf="$(journal_all_file)"
   w="$( { [ ! -s "$jf" ] || cat "$jf"; } | cpp_from "$now" "$days" "$p" "$rates" "$([ "$by" = 1 ] && echo 0 || echo "$top")")" || w=""

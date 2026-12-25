@@ -1,0 +1,3 @@
+- `deploys who <project>` says who started its last deploys, from where and which commit.
+- `deploys deploy-changed` starts the projects of your own groups in their order, and a project whose approvals are missing is skipped instead of failing the run.
+- `deploys plan --status` names an incident at one of the hosts or at GitHub before you start; `deploys group list --graph` draws what waits for what; `deploys status --watch` no longer flickers.
