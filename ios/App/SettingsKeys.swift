@@ -95,7 +95,7 @@ extension SettingsView {
     func placeholder(_ k: Key) -> String {
         switch k {
         case .vercel: L("Token", "Token")
-        case .vercelTeam: L("team_… (optional)", "team_… (optional)")
+        case .vercelTeam: ManagedConfig.current.presetVercelTeam ?? L("team_… (optional)", "team_… (optional)")
         case .render: L("API key", "API-Schlüssel")
         case .github: L("Token (optional)", "Token (optional)")
         }
@@ -177,6 +177,9 @@ extension SettingsView {
                 Label(L("Keys are hidden while the screen is recorded or mirrored.", "Schlüssel sind verdeckt, solange der Bildschirm aufgenommen oder gespiegelt wird."),
                       systemImage: "eye.slash").foregroundStyle(.secondary)
             } else {
+                if let note = ManagedConfig.current.companyAccountNote {
+                    Label(note, systemImage: "building.2").font(.footnote).foregroundStyle(.secondary).privacySensitive()
+                }
                 ForEach(Key.allCases, id: \.self) { k in keyRow(k) }
                 // Several teams: pick one by name instead of copying team_… from the website (IDEEN-74 ui 1092).
                 if !teamChoices.isEmpty {
@@ -266,7 +269,7 @@ extension SettingsView {
         // The team of the token tested: a typed token goes with the typed team only, never with the Mac's.
         let typedVercel = !(fields[.vercel] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let typedTeam = (fields[.vercelTeam] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let t: String? = typedVercel ? (typedTeam.isEmpty ? nil : typedTeam) : pick(.vercelTeam)
+        let t: String? = typedVercel ? (typedTeam.isEmpty ? ManagedConfig.current.presetVercelTeam : typedTeam) : pick(.vercelTeam) ?? ManagedConfig.current.presetVercelTeam
         // After three refused keys in a row a host rests for a minute.
         var resting: [KeyTestResult] = []
         func open(_ host: String, _ key: String?) -> String? {

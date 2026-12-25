@@ -173,7 +173,11 @@ final class PhoneStore: ObservableObject, DeployStage {
     /// leaves out gets none: its key is not used (DC-P007).
     func token(_ k: TokenKey) -> String? { ManagedConfig.current.providerAllowed(k.provider) ? ownToken(k) ?? linkedToken(k) : nil }
     /// The Vercel team goes with the token it belongs to: a token typed here never goes out with the Mac's team.
-    func vercelTeamToken() -> String? { ownToken(.vercel) != nil ? ownToken(.vercelTeam) : linkedToken(.vercelTeam) }
+    func vercelTeamToken() -> String? {
+        let typed = ownToken(.vercel) != nil ? ownToken(.vercelTeam) : linkedToken(.vercelTeam)
+        // No team typed: the one team the company's MDM allows (the person types only the key).
+        return typed.flatMap { $0.isEmpty ? nil : $0 } ?? ManagedConfig.current.presetVercelTeam
+    }
 
     /// The keychain is read once per key, not on every redraw. A failed read (the device still locked
     /// after a restart) is not kept, so it does not count as "no key" until the app quits.

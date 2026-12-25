@@ -34,6 +34,8 @@ struct ManagedConfig: Equatable {
     var allowDemoMode: Bool?
     var allowedProviders: [String]?
     var vercelTeamIds: [String]?
+    /// The name of the company's account ("Client North"), shown where the key is typed; never a key.
+    var accountLabel: String?
     var githubOrgs: [String]?
     var blockedProjects: [String]?
     var keyMaxAgeDays: Int?
@@ -104,7 +106,7 @@ struct ManagedConfig: Equatable {
         ("strictKeyProtection", "boolean"), ("typeToConfirm", "boolean"),("allowDeployFromPhone", "boolean"), ("allowRollbackFromPhone", "boolean"),
         ("allowSettingsExport", "boolean"), ("allowDiagnosticsShare", "boolean"), ("hideProjectNames", "boolean"),
         ("allowSpotlight", "boolean"), ("allowMacLink", "boolean"), ("allowMacRemote", "boolean"), ("allowDemoMode", "boolean"),
-        ("allowedProviders", "string[]"), ("vercelTeamIds", "string[]"), ("githubOrgs", "string[]"), ("blockedProjects", "string[]"),
+        ("allowedProviders", "string[]"), ("vercelTeamIds", "string[]"), ("accountLabel", "string"), ("githubOrgs", "string[]"), ("blockedProjects", "string[]"),
         ("keyMaxAgeDays", "integer"), ("maxBulkDeploy", "integer"), ("undoWindowMinSeconds", "integer"),
         ("minimumAppVersion", "string"), ("notificationPreview", "string"),
         ("githubFineGrainedOnly", "boolean"), ("allowLinkedKeys", "boolean"), ("githubOAuthClientId", "string"), ("allowKeyEdit", "boolean"),
@@ -197,6 +199,7 @@ struct ManagedConfig: Equatable {
         c.allowDemoMode = bool("allowDemoMode")
         c.allowedProviders = list("allowedProviders", allowed: providers)
         c.vercelTeamIds = list("vercelTeamIds")
+        c.accountLabel = text("accountLabel", max: 40)
         c.githubOrgs = list("githubOrgs").map { $0.map { $0.lowercased() } }
         c.blockedProjects = list("blockedProjects")
         c.keyMaxAgeDays = int("keyMaxAgeDays", 1...3650)
@@ -426,6 +429,21 @@ struct ManagedConfig: Equatable {
     func teamAllowed(_ vercelTeam: String) -> Bool { vercelTeamIds.map { $0.contains(vercelTeam) } ?? true }
     /// renderOwnerIds left empty: all workspaces (docs/MDM.md).
     func ownerAllowed(_ renderOwner: String) -> Bool { renderOwnerIds.map { $0.isEmpty || $0.contains(renderOwner) } ?? true }
+    /// With exactly one allowed team there is nothing to choose: the app reads it, so the person types only the key.
+    var presetVercelTeam: String? { vercelTeamIds?.count == 1 ? vercelTeamIds?.first : nil }
+
+    /// The line where the keys are typed, when the company named the account or set its one team; else nil.
+    var companyAccountNote: String? {
+        let org = organizationName ?? L("your organization", "deine Organisation")
+        switch (accountLabel, presetVercelTeam) {
+        case let (label?, team?): return L("Company account „\(label)“, Vercel team \(team), set by \(org): type only the key.",
+                                           "Firmenkonto „\(label)“, Vercel-Team \(team), von \(org) festgelegt: nur den Schlüssel eintippen.")
+        case let (nil, team?): return L("Vercel team \(team) is set by \(org): type only the key.", "Das Vercel-Team \(team) ist von \(org) festgelegt: nur den Schlüssel eintippen.")
+        case let (label?, nil): return L("Company account „\(label)“, set by \(org).", "Firmenkonto „\(label)“, von \(org) festgelegt.")
+        default: return nil
+        }
+    }
+
     /// The team a Vercel token reads; nil is the personal account, which vercelTeamIds leaves out.
     func vercelTeamReadable(_ team: String?) -> Bool { vercelTeamIds == nil || team.map(teamAllowed) == true }
     /// A project in readOnlyProjects: looked at, never deployed or rolled back from the phone.

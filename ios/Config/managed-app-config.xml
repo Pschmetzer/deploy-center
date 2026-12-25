@@ -26,6 +26,7 @@
     <boolean keyName="allowDemoMode"/>
     <stringArray keyName="allowedProviders"/>
     <stringArray keyName="vercelTeamIds"/>
+    <string keyName="accountLabel"/>
     <stringArray keyName="githubOrgs"/>
     <stringArray keyName="blockedProjects"/>
     <integer keyName="keyMaxAgeDays"/>
@@ -263,6 +264,16 @@
         <description>
           <language value="en-US">Only these team IDs are read (no personal projects).</language>
           <language value="de-DE">Nur diese Team-IDs werden gelesen (keine privaten Projekte).</language>
+        </description>
+      </field>
+      <field keyName="accountLabel" type="input">
+        <label>
+          <language value="en-US">Company account label</language>
+          <language value="de-DE">Etikett des Firmenkontos</language>
+        </label>
+        <description>
+          <language value="en-US">A name shown where the keys are typed. With exactly one Vercel team in vercelTeamIds, people type only the key.</language>
+          <language value="de-DE">Ein Name, der beim Eintippen der Schlüssel steht. Bei genau einem Vercel-Team in vercelTeamIds tippt man nur den Schlüssel.</language>
         </description>
       </field>
       <field keyName="githubOrgs" type="input">

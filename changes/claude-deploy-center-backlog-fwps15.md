@@ -2,3 +2,4 @@
 - iPhone: press and hold a ready Vercel preview to promote it to production, after the team rules and Face ID.
 - iPhone: Spotlight entries show the client label of a project and are found by it (never for a Face ID client).
 - iPhone: a new page "Who am I where" in Settings shows login, team and role per key.
+- iPhone, MDM: new key `accountLabel`; with exactly one team in `vercelTeamIds` people type only the Vercel key.

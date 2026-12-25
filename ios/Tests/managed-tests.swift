@@ -97,4 +97,11 @@ func runManagedConfigTests() {
     check(fb3["securityCheck"] as? String == "red" && fb3["securityFindings"] as? [String] == ["keys", "os"],
           "managed feedback: the security check's light and the ids that are not green, no texts")
     check(fb["securityCheck"] == nil && fb["securityFindings"] == nil, "managed feedback: no security check, no field")
+
+    // The company account: one allowed team is used without typing it; several leave the choice to the person
+    let company = ManagedConfig.read(["accountLabel": "Client North", "vercelTeamIds": ["team_north"]])
+    check(company.accountLabel == "Client North" && company.presetVercelTeam == "team_north", "managed: a company account with its one team")
+    check(company.companyAccountNote?.contains("Client North") == true && company.companyAccountNote?.contains("team_north") == true, "managed: the note names label and team")
+    check(ManagedConfig.read(["vercelTeamIds": ["team_a", "team_b"]]).presetVercelTeam == nil && ManagedConfig().presetVercelTeam == nil
+          && ManagedConfig().companyAccountNote == nil, "managed: no preset with several teams or without MDM")
 }
