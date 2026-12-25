@@ -86,6 +86,19 @@ feed entry as an outage. The page is made when the job runs, so run it at the st
 hour) for the state to change on time. `status.json` has `maintenance` (the windows) and, per project, `maintenance`
 (true while a window concerns it) and `components`; `schema` stays 1, as these are additions.
 
+**Announce a planned deploy.** `maintenance.sh` edits these windows, so you do not write the JSON by hand:
+
+```bash
+integrations/statuspage/maintenance.sh planned --config statuspage.json --for 15m
+integrations/statuspage/maintenance.sh add --title "Database upgrade" --start 2027-01-10T22:00:00Z --for 2h --project API
+integrations/statuspage/maintenance.sh end window-20270110-2200
+```
+
+`planned` makes one window for each deploy you planned with `deploys deploy-at`, only for projects on this page. Run it
+before each `statuspage.sh`: a new plan appears, a cancelled one goes, and the window ends by itself. It never touches
+your own windows, deploys nothing, and publishes nothing until the page is made again. `end` closes a running window, or
+removes one that has not started; `list` shows them all.
+
 ## The feeds and their ids
 
 `feed.xml` and `feed.json` are made from one list, so a reader sees each entry once, whatever the format:
