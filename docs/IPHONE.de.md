@@ -93,6 +93,8 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   Fehler kommt mit Ton; die Nachricht, dass etwas wartet oder live ging, kommt leise, ohne Ton und ohne den Bildschirm
   einzuschalten. Die Einstellungen zeigen auch, wann iOS die Prüfung im Hintergrund zuletzt laufen ließ, denn wie oft,
   entscheidet iOS.
+  Die Mitteilung zu einem fehlgeschlagenen Projekt mit Domain ist zeitkritisch: Sie kommt durch einen Fokus, der solche
+  Mitteilungen zulässt (abschalten: „Zeitkritische Mitteilungen“ in den iOS-Einstellungen).
   Die Mitteilung zu einem fehlgeschlagenen Build hat auch „Erneut mit Face ID deployen“. Würde eine Regel diesen Deploy
   ablehnen (Rolle, Organisation, `deploy-center.json`, Freigaben), fehlt die Aktion und die Mitteilung sagt warum;
   dasselbe wird noch einmal geprüft, bevor die Frage aufgeht. „Kennzeichen am App-Symbol“ zählt wartende Pull Requests,

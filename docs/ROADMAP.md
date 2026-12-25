@@ -2357,12 +2357,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Abbrechen-Frage nennt die bisherige Bauzeit. Ort: `Asks.swift`.
 - Protokoll „vom iPhone gestartet“ in den Mac-Journal (über Deploy-Metadaten, kein Server).
 - ⏭ (braucht erst 69: das iPhone schreibt noch kein `source` in die Deploy-Metadaten) CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta).
-- Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv).
-- Rückgängig-Fenster zeigt Countdown in der Dynamic Island.
+- [rejected: schon einmal als „geringer Nutzen“ abgelehnt (unten, „Kein Deploy während Gespräch“). Jeder Deploy braucht ohnehin Tipp, Frage und Face ID; ein Anruf sagt nicht, dass er nicht gewollt ist, und wer im Vorfall telefoniert, muss gerade dann zurückrollen können] Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv). [dc-task:3529952608]
+- [rejected: wäre nie zu sehen: die Dynamic Island zeigt die Activity der App nicht, solange die App vorn ist, und das Verlassen der App beendet das Fenster ohne Start (`cancelUndoOnLeave`). Der Countdown steht schon in der Leiste mit „Deploy abbrechen“ (`UndoBar`)] Rückgängig-Fenster zeigt Countdown in der Dynamic Island. [dc-task:3482752621]
 - Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. [Rest offen]
 - [x] ✅ (`docs/IPHONE.md` „What each key is used for“) Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
 - [x] Hinweis, wenn das Gerät keinen Code hat (vor dem ersten Deploy, nicht erst beim Tipp). (schon da: `device.passcode` in `Policy`, im Detail und in der Frage vor dem Tipp)
-- Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID).
+- [rejected: getestet: Vercel lehnt das Befördern einer Vorschau ab (422), siehe „Production-Beförderung“ weiter unten] Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID). [dc-task:1273074408]
 - [x] „Erneut deployen“ für den letzten fehlgeschlagenen Commit (Face ID). (schon da: `DetailStatus.deployTitle`; deployt den neuesten Commit)
 - [x] Zustell-Selbsttest „Test-Mitteilung senden“ mit Diagnose (Erlaubnis, Fokus, Zusammenfassung). (den Fokus selbst nennt iOS einer App nicht)
 - [x] Logik: Diagnose aus `UNNotificationSettings`-Werten als reine Funktion (Aufzählung als Text).
@@ -2373,25 +2373,25 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Claude-Session wartet seit 30 min auf dich (aus dem Feed).
 - [x] Mitteilungs-Aktion „Gesehen“ (setzt gelesen in der Inbox, ohne App zu öffnen). (schon da: `Notes.seenAction`)
 - Eigene Töne je Art (Fehler/Info), wählbar. Ort: `Notes.swift`.
-- Regel: Fehler einer Produktions-Domain → `.timeSensitive`, nur wenn die Berechtigung da ist (Logik).
+- [x] (`NoteUrgency` in `ios/App/NoteRules.swift`) Status: PR. Regel: Fehler einer Produktions-Domain → `.timeSensitive`, nur wenn die Berechtigung da ist (Logik). [dc-task:4018680736]
 - [x] Mitteilung nennt bei „Namen verbergen“ nur die Zahl („2 Projekte fehlgeschlagen“).
 - [x] Inbox-Eintrag öffnet das Projekt direkt. Ort: `NoteInboxView.swift`. (schon da: `NoteInboxView.open`)
 - [x] ✅ (schon da: `NoteInbox.searched`, Test in `ios/Tests/main.swift` „inbox: search“) Inbox-Suche als reine Funktion mit Test.
 - [x] Abendbericht nennt Kosten des Tages (Feed). Ort: `MorningSummaryNote.swift`.
-- Morgenbericht nennt Bereitschaft und Freeze des Tages.
+- [rejected: der Freeze steht schon drin („Deploys gesperrt“, wenn etwas wartet: `MorningSummary.text(…, closed:)`); die Bereitschaft bleibt wie unten entschieden draußen, die Mitteilung liegt auf dem Sperrbildschirm und nennt nur Zahlen] Morgenbericht nennt Bereitschaft und Freeze des Tages. [dc-task:2207024360]
 - [x] ✅ (`MorningSummary.text(…, closed:)`: „Deploys gesperrt“, wenn etwas wartet; Bereitschaft bleibt draußen, weil ein Name keine Rolle ist.
 - [x] Stumm für die Dauer eines Fokus „Schlafen“ automatisch. (Fokus-Filter „Alles stumm“, einmal am Fokus „Schlafen“ eingestellt)
 - [x] Gruppierung „Zusammenfassung“: drei Fehler in 5 min
 - [x] Logik für die Bündelung (Fenster, Zähler). Ort: `ios/App/NotePlan.swift`. (`FailureBurst` in `NoteRules.swift`)
-- Live Activity per Push starten, wenn der Mac einen Deploy beginnt (push-to-start).
-- Phase als Fortschrittsring (Warteschlange, Build, Deploy) in der kompakten Ansicht.
+- [rejected: push-to-start braucht einen APNs-Schlüssel des App-Herausgebers auf jedem Mac, der den Deploy beginnt; den kann eine öffentliche App nicht verteilen, und einen Push-Server gibt es bewusst nicht] Live Activity per Push starten, wenn der Mac einen Deploy beginnt (push-to-start). [dc-task:1924045948]
+- [x] (`DeployStage` in `shared/DeployStage.swift`, Ring in `widgets/LiveActivityWidget.swift`) Status: PR. Phase als Fortschrittsring (Warteschlange, Build, Deploy) in der kompakten Ansicht. [dc-task:4057967649]
 - [x] Restzeit aus `HistoryInsight.remaining` in der Live Activity.
 - [x] Ende-Zustand „live“ bleibt 15 min, „fehlgeschlagen“ 1 h mit Knopf „Log“.
 - [x] Rollback-Activity in Orange statt Blau. Ort: `LiveActivityWidget.swift`.
 - [x] Live Activity zeigt die Zahl der Commits, die live gehen.
 - [x] ✅ (schon da: `LiveDeploy.content` setzt `staleDate` 90 s nach jeder Aktualisierung, `DeployActivity.staleAfter`) Stale-Date setzen, damit eine hängende Activity nicht …
-- ⏭ (absichtlich nicht: das Stale-Date heißt „die App verfolgt nicht mehr“ und kommt 90 s nach der letzten Aktualisierung; aus der Bauzeit × 3 bliebe eine nicht mehr …
-- Incident-Activity: ein Fehler in Produktion bleibt als Activity, bis er grün ist (wie Better Stack).
+- [rejected: Entscheidung steht in der Zeile: das Stale-Date ist 90 s nach der letzten Aktualisierung] ⏭ (absichtlich nicht: das Stale-Date heißt „die App verfolgt nicht mehr“ und kommt 90 s nach der letzten Aktualisierung; aus der Bauzeit × 3 bliebe eine nicht mehr … [dc-task:3338172617]
+- [rejected: ohne Push lässt sich eine Activity nur bei offener App beginnen, also nicht für einen Fehler, der im Hintergrund auffällt, und iOS beendet sie nach 8 Stunden: „bis er grün ist“ kann die App nicht halten. Mitteilung, Widget „Offene Ausfälle“ und der Vorfall in der App bleiben] Incident-Activity: ein Fehler in Produktion bleibt als Activity, bis er grün ist (wie Better Stack). [dc-task:3750842800]
 - [x] Smart-Stack-Relevanz der Activity bei Fehler höher.
 - Activity auf dem iPad und Mac (iOS-App auf Apple-Silicon-Mac).
 - [x] Activity zeigt bei „Namen verbergen“ keinen Domain-Link (gibt es) und keinen Commit-Titel.
@@ -2429,7 +2429,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] ✅ (`docs/IPHONE.md` „Shortcut ideas“ 1–5) Doku: Kurzbefehl-Rezepte (Morgenroutine, Fokus, NFC-Tag).
 - [x] (schon da: `PhoneStore.hideNames` in allen Siri-Antworten) Siri-Antworten mit maskierten Namen bei „Namen verbergen“.
 - [x] ✅ (`Spoken.feedNotes`, Tests in `ios/Tests/main.swift`; Siri sagt es, sobald `WaitingIntent` es anhängt (Mac)) Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein …
-- Neue App-Shortcut-Phrasen in `AppShortcuts.xcstrings` + `check-shortcuts.py`.
+- [x] (vier neue Phrasen an vorhandenen Kurzbefehlen; iOS erlaubt zehn App Shortcuts, alle sind belegt) Status: PR. Neue App-Shortcut-Phrasen in `AppShortcuts.xcstrings` + `check-shortcuts.py`. [dc-task:0727045560]
 - Visual Intelligence: Screenshot eines Build-Logs
 - [x] Spotlight: Projekte mit Status im Untertitel. Ort: `Spotlight.index`.
 - [x] (nichts zu bauen: jede Mitteilung betrifft ohnehin nur die Produktion) Fokus-Filter „nur Produktion“. Ort: `FocusFilter.swift`.
