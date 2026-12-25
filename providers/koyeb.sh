@@ -92,6 +92,23 @@ koyeb_services() {
   printf '%s' "$pages" | jq -cs '{services: (add // [])}'
 }
 
+# koyeb_apps: every app as a JSON list [{id, domains}], 100 per page. A service belongs to an app, and the public
+# domains hang on the app (GET /v1/apps: apps[].domains[].{name,type,status}, has_next; koyeb-api-client-go).
+koyeb_apps() {
+  local out pages="" off=0 n q
+  while :; do
+    q="limit=100"; [ "$off" = 0 ] || q="$q&offset=$off"
+    out="$(koyeb_call GET "/apps?$q")" || return 1
+    printf '%s' "$out" | jq -e '.apps | type == "array"' >/dev/null 2>&1 || return 1
+    n="$(printf '%s' "$out" | jq '.apps | length')"
+    pages="$pages$(printf '%s' "$out" | jq -c '.apps[] | {id, domains}')"$'\n'
+    [ "$n" -gt 0 ] && [ "$(printf '%s' "$out" | jq '.has_next == true')" = true ] || break
+    off=$((off + n))
+    [ "$off" -le 2000 ] || return 1
+  done
+  printf '%s' "$pages" | jq -cs '.'
+}
+
 koyeb_has() {
   local l id
   case "$1" in ''|*[!A-Za-z0-9._-]*) return 1 ;; esac
@@ -106,8 +123,11 @@ koyeb_has() {
 
 koyeb_json() {
   local _KOYEB_KEY=""; _KOYEB_KEY="$(koyeb_key 2>/dev/null)" || _KOYEB_KEY=""
-  local out id act d lv rows="" tmpd lim=4 n=0 pids=()
+  local out id act d lv rows="" tmpd lim=4 n=0 pids=() apps
   out="$(koyeb_services)" || die "Could not list Koyeb services"
+  # null when they cannot be read: the rows stay, without an address, and say so.
+  apps='[]'
+  ! printf '%s' "$out" | jq -e 'any(.services[]; .app_id)' >/dev/null || apps="$(koyeb_apps 2>/dev/null)" || apps=null
   # The phase is the newest deployment's, not the service's: a service whose newest redeploy failed stays
   # HEALTHY while the old deployment serves. One call per service, four at a time (DEPLOYS_PARALLEL).
   par_tmp tmpd
@@ -136,14 +156,24 @@ koyeb_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
-  printf '%s' "$out" | jq --slurpfile rows <(printf '%s' "$rows") "$KOYEB_JQ"'
-    ($rows | map({(.id): .}) | add // {}) as $by
+  printf '%s' "$out" | jq --slurpfile rows <(printf '%s' "$rows") --slurpfile apps <(printf '%s' "$apps") "$KOYEB_JQ"'
+    ($apps[0]) as $al
+    | (($al // []) | map({(.id // ""): (.domains // [])}) | add // {}) as $dom
+    | ($rows | map({(.id): .}) | add // {}) as $by
     | [.services[] | . as $s | ($by[$s.id] // {}) as $x | ($x.dep // null) as $d
+      # Public only as a web service with a route; the domain is the app'"'"'s (a custom one first), the path the route'"'"'s.
+      | (($x.live | objects | .definition) // $d.definition // {}) as $def
+      | (if $def.type == "WEB" then [$def.routes[]?.path | strings | select(test("^/[A-Za-z0-9._~/-]*$"))] else [] end) as $paths
+      | (if ($paths | length) == 0 then null else
+           [($dom[$s.app_id // ""] // [])[] | select(.status == "ACTIVE" and ((.name // "") | test("^[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$")))]
+           | sort_by(if .type == "CUSTOM" then 0 else 1 end) | (.[0].name // null) end) as $host
       # A redeploy repeats a deployment: a service that never had one cannot be deployed from here.
       | {name:$s.name, id:$s.id, auto:null,
          deployable:((($s.latest_deployment_id // $s.active_deployment_id // "") | tostring) != ""),
          paused:(($s.status // "") | test("^(PAUSED|PAUSING)$")),
-         repo:null, ref:null, domain:null, url:null,
+         repo:null, ref:null, domain:$host,
+         url:(if $host == null then null else "https://\($host)\(if ($paths | index("/")) then "" else $paths[0] end)" end),
+         fetchWarn:(if $al == null then "public domains could not be read" else null end),
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),
          lastAt:((($d.created_at) // $s.updated_at // $s.created_at) | t), lastState:(($d.status) // $s.status // null),
          lastSha:(($x.live | if type == "object" then . elif . == "unreadable" then {} else $d end) | .metadata.trigger.git.sha // null),
