@@ -1631,7 +1631,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/x-speed.sh — speed_kick beendet einen normalen Lauf womöglich mitten im Merge oder Deploy (Verdacht)
 - lib/x-speed.sh — mktemp -d ohne trap; bei Abbruch bleiben Reste und Versuchszähler gehen verloren
 - [x] lib/x-speed.sh — Deploy-Anzahl wird aus dem Text „N started“ geparst (schon gelöst: deploy-changed --json, gezählt aus den Einträgen) [dc-task:4277527088]
-- lib/x-waiting.sh — `--out` schreibt nicht atomar, Leser sehen halbe Dateien
+- [x] lib/x-waiting.sh — `--out` schreibt nicht atomar, Leser sehen halbe Dateien (schon gelöst: atomic_write) [dc-task:1985817438]
 - lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst
 - lib/x-calendar.sh — TZID ohne VTIMEZONE-Block kann von manchen Kalendern falsch gelesen werden (Verdacht)
 - lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung
