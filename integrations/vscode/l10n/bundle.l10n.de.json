@@ -324,5 +324,6 @@
   "No error line found in the log of {0}; copied its last lines.": "Keine Fehlerzeile im Log von {0} gefunden; die letzten Zeilen sind kopiert.",
   "Reading the release notes of {0}…": "Release Notes von {0} werden gelesen …",
   "Opening {0}…": "{0} wird geöffnet …",
-  "Snoozing {0}…": "{0} wird zurückgestellt …"
+  "Snoozing {0}…": "{0} wird zurückgestellt …",
+  "No error line found in this log.": "Keine Fehlerzeile in diesem Log gefunden."
 }

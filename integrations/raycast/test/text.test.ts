@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { pickWaiting, toolRow } from "../src/lib/text";
 import type { ChangedProject } from "../src/lib/deploys";
 import { changesMarkdown } from "../src/lib/changes";
 import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
@@ -412,10 +413,16 @@ test("a failed build is decided by the phase, else by the platform's word", () =
 
 test("snoozed and ignored projects are named, by name or platform:name", () => {
   const hidden = parseHidden(["vercel:web"], [{ name: "api", until: 1765600000 }, { name: "bad" }]);
-  assert.deepEqual(hidden.map((h) => h.key), ["vercel:web", "api"]);
+  assert.deepEqual(
+    hidden.map((h) => h.key),
+    ["vercel:web", "api"],
+  );
   assert.equal(hiddenText(hiddenBy({ platform: "vercel", name: "web" }, hidden)!), "Ignored");
   assert.equal(hiddenBy({ platform: "render", name: "web" }, hidden), undefined);
-  assert.match(hiddenText(hiddenBy({ platform: "render", name: "api" }, hidden)!), /^Snoozed until \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  assert.match(
+    hiddenText(hiddenBy({ platform: "render", name: "api" }, hidden)!),
+    /^Snoozed until \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/,
+  );
   assert.deepEqual(parseHidden({ error: 1 }, null), []);
 });
 
@@ -473,7 +480,10 @@ test("parseIsLive: live first, malformed rows out; isLiveSummary", () => {
   assert.equal(a.projects[0].liveSince, "2026-12-12 14:03 UTC");
   assert.equal(isLiveSummary(a, "#42"), "#42 is live on 1 of 3 projects");
   assert.equal(isLiveSummary({ ...a, projects: [a.projects[0]] }, "#42"), "#42 is live on every project (1)");
-  assert.equal(isLiveSummary({ ...a, projects: [{ ...a.projects[0], state: "waiting" }] }, "#42"), "#42 is live on 0 of 1 project");
+  assert.equal(
+    isLiveSummary({ ...a, projects: [{ ...a.projects[0], state: "waiting" }] }, "#42"),
+    "#42 is live on 0 of 1 project",
+  );
   assert.equal(
     isLiveSummary(parseIsLive({ commit: null, pr: "7", merged: false, projects: [] })!, "#7"),
     "#7 is not merged: nothing of it can be live",
@@ -651,4 +661,27 @@ test("parseWhy, whyMarkdown and whyCommands: what holds first, with what clears 
   assert.match(whyMarkdown("x", none), /nothing holds it back[\s\S]*Nothing on this Mac holds it back\.$/);
   assert.equal(whyCommands(none), "");
   for (const bad of [null, [], {}, "x"]) assert.equal(parseWhy(bad), null);
+});
+
+test("AI tools: a deploy needs the listed project at the listed commit", () => {
+  const p = {
+    name: "web",
+    platform: "vercel",
+    projectRef: "vercel:web",
+    pendingCommits: 2,
+    headSha: "a".repeat(40),
+    headMsg: "Fix key",
+  } as ChangedProject;
+  const row = toolRow(p, (s) => s.replace("key", "[HIDDEN]"));
+  assert.equal(row.project, "vercel:web");
+  assert.equal(row.commitMessage, "Fix [HIDDEN]");
+  assert.ok("project" in pickWaiting([p], row.project, row.commit as string));
+  for (const [project, commit] of [
+    ["web", p.headSha as string], // the plain name of a project that is on two platforms
+    ["vercel:web", "b".repeat(40)], // the branch moved
+    ["vercel:web", ""],
+    ["vercel:web", "a".repeat(7)], // a short id is not what get-waiting said
+  ])
+    assert.ok("problem" in pickWaiting([p], project, commit), `${project} ${commit}`);
+  assert.ok("problem" in pickWaiting([], "vercel:web", p.headSha as string));
 });
