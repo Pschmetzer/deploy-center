@@ -496,6 +496,19 @@ Mac. To tell the team, paste the line into the PR or your channel.
 With this list, `--force` (and the iPhone's break glass) works only for an admin (see roles below) or a member of
 one of these GitHub teams. Anyone else gets a refusal and nothing starts. Without the list it is as before.
 
+### GitLab repos
+
+The same rule works for a project that deploys from GitLab. `approvals` comes from `overrides.json` or a shared file
+that names the project (the file itself is still read from GitHub only). Counted is an approval of a merge request, or a
+`deploy-approved-by:<login>` label added by that person on it or on an open issue naming the commit:
+
+- only on merge requests whose head, merge or squash commit is the commit being deployed,
+- only when given after the last push to the merge request,
+- only from someone with the Developer role or higher who is neither you, the author of the merge request nor a bot.
+
+`approvalComment` asks for a comment by that person, `blockOnChangesRequested` reads GitLab's reviewer state.
+`requireCodeOwner` cannot be checked on GitLab: a project that asks for it is not deployed.
+
 ## People, roles and the directory
 
 Deploy Center has no accounts of its own. Who someone is comes from the hosts: the GitHub login of `gh` (on a Mac)

@@ -510,6 +510,20 @@ Mit dieser Liste wirkt `--force` (und der Notfall-Zugang des iPhones) nur für e
 ein Mitglied eines dieser GitHub-Teams. Alle anderen bekommen eine Ablehnung, und nichts startet. Ohne die Liste bleibt
 es wie bisher.
 
+### GitLab-Repos
+
+Die Regel gilt auch für ein Projekt, das aus GitLab deployt. `approvals` kommt aus `overrides.json` oder aus einer
+gemeinsamen Datei, die das Projekt nennt (die Datei selbst wird weiter nur von GitHub gelesen). Gezählt wird eine
+Freigabe eines Merge Requests oder ein Label `deploy-approved-by:<login>`, das diese Person selbst gesetzt hat, am
+Merge Request oder an einem offenen Issue, das den Commit nennt:
+
+- nur an Merge Requests, deren Head-, Merge- oder Squash-Commit der zu deployende Commit ist,
+- nur, wenn sie nach dem letzten Push in den Merge Request gegeben wurde,
+- nur von jemandem mit der Rolle Developer oder höher, der weder du noch der Autor des Merge Requests noch ein Bot ist.
+
+`approvalComment` verlangt einen Kommentar dieser Person, `blockOnChangesRequested` liest den Reviewer-Status von
+GitLab. `requireCodeOwner` lässt sich auf GitLab nicht prüfen: Ein Projekt, das es verlangt, wird nicht deployt.
+
 ## Personen, Rollen und das Verzeichnis
 
 Deploy Center hat keine eigenen Konten. Wer jemand ist, kommt von den Hosts: der GitHub-Login von `gh` (am Mac) oder

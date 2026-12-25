@@ -34,6 +34,9 @@ tests/script-tests.sh tests/cli-tests.sh
 tests/script-tests.sh tests/providers/*
 tests/teamtrust-tests.sh lib/teamtrust.sh
 tests/teamtrust-tests.sh lib/team.sh
+tests/gitlab-approvals-tests.sh lib/gitlab-approvals.sh
+tests/gitlab-approvals-tests.sh lib/team.sh
+tests/gitlab-approvals-tests.sh lib/githost.sh
 tests/team-tests.sh deploys
 tests/team-tests.sh lib/*
 tests/team-tests.sh providers/*

@@ -606,15 +606,19 @@ team_ask() {
     else echo "$p needs no approval."; team_phone_line "$phone"; fi
     return 0
   fi
-  type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
+  team_on_gitlab "$repo" || type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
   [ -n "$repo" ] || die "$p needs $need approval(s), but no GitHub repo is known for it"
-  me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
-  sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
+  me="$(jq -r '.me // ""' <<< "$eff")"
+  local hn=GitHub; if team_on_gitlab "$repo"; then hn=GitLab; me="$(gitlab_user)"; [ -n "$me" ] || die "GitLab cannot tell who you are. Run: glab auth login, or deploys gitlab set-token"
+    [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || die "\"requireCodeOwner\" cannot be checked on GitLab; until it is off, $p is not deployed."; fi
+  [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
+  sha="$(team_head "$repo" "$ref")"
   [ -n "$sha" ] || die "The head of $repo $ref could not be read"
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
     "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")" \
-    "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
-  [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
+    "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")" \
+    "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value == true' <<< "$eff")")"
+  [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "$hn could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
   [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
@@ -632,7 +636,7 @@ team_ask() {
   local journal_a; journal_a="$a"; a="$(jq -c --argjson ph "$phone" '. + {phone:$ph}' <<< "$a")"
   [ "$nj" = --no-journal ] || team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$journal_a")"
   if [ -n "$js" ]; then printf '%s\n' "$a"; return 0; fi
-  jq -r '"\(.project) at \(.sha[0:7]) (\(.repo) \(.branch)): \(.have | length) of \(.need) approval(s)" + (if .ready then ", ready to deploy." else "." end),
+  jq -r --arg hn "$hn" '"\(.project) at \(.sha[0:7]) (\(.repo) \(.branch)): \(.have | length) of \(.need) approval(s)" + (if .ready then ", ready to deploy." else "." end),
     (if (.have | length) > 0 then "  Approved by: " + ([.have[] | "\(.user) (\(.via))"] | join(", ")) else empty end),
     (if ((.expired // []) | length) > 0 then "  Expired: " + ([.expired[] | .user] | join(", ")) + " (approvals count for \(.validHours) h)" else empty end),
     (if ((.unexplained // []) | length) > 0 then "  Without a reason (approvalComment): " + ([.unexplained[] | "\(.user) (\(.via))"] | join(", ")) + ". An approval counts with a written reason: the text of the review, or a comment by them next to the label." else empty end),
@@ -640,7 +644,7 @@ team_ask() {
       + (if (.groups.have | length) < .groups.need then ". Still open: " + (.groups.missing | join(", ")) + "." else "." end) else empty end),
     (if ((.changesRequested // []) | length) > 0 then "  Changes requested by: " + ([.changesRequested[] | "\(.user) (\(.via))"] | join(", ")) + ". It does not go live until that is resolved." else empty end),
     (if .ready or ((.have | length) >= .need and (.groups == null or (.groups.have | length) >= .groups.need)) then empty else
-      (.prs[] | "  Approve: an approving review on PR #\(.number) \(.url)"),
+      (.repo as $r | .prs[] | if $hn == "GitLab" then "  Approve: approve merge request !\(.number) \(.url)" else "  Approve: an approving review on PR #\(.number) \(.url)" end),
       "  Or the label deploy-approved-by:<login> on \(if (.prs | length) > 0 then "that PR, or " else "" end)an open issue in \(.repo) that names \(.sha[0:12]), added by that person.",
       "  Your own reviews and labels do not count. To post this to the team chat: integrations/notify/notify.sh --ask \(.project)" end)' <<< "$a"
   team_phone_line "$phone"
@@ -724,19 +728,28 @@ team_gate() {
   [ "$((10#$fg))" -le "$((10#$need))" ] || { need="$((10#$fg))"; from="$from, approvalsFromGroups"; }
   [ "$((10#$need))" -ge 1 ] || { [ -z "$sha" ] || echo "$sha"; return 0; }
   need="$((10#$need))"
-  type -P gh >/dev/null 2>&1 || die "$p needs $need approval(s) ($from), and checking them needs the gh CLI. Install it, or: --force \"reason\""
-  [ -n "$repo" ] || die "$p needs $need approval(s) ($from), but no GitHub repo is known for it (approvals are read from GitHub; a GitLab repo cannot have them yet)"
+  local hn=GitHub
+  if team_on_gitlab "$repo"; then
+    hn=GitLab; me="$(gitlab_user)"
+    [ -n "$me" ] || die "$p needs $need approval(s) ($from), but GitLab cannot tell who you are. Run: glab auth login, or deploys gitlab set-token"
+    [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] \
+      || die "\"requireCodeOwner\" for $p cannot be checked on GitLab. Turn it off in the file; until then $p is not deployed."
+  else
+    type -P gh >/dev/null 2>&1 || die "$p needs $need approval(s) ($from), and checking them needs the gh CLI. Install it, or: --force \"reason\""
+  fi
+  [ -n "$repo" ] || die "$p needs $need approval(s) ($from), but no GitHub or GitLab repo is known for it"
   [ -n "$me" ] || die "$p needs $need approval(s) ($from), but gh cannot tell who you are. Run: gh auth login"
   if [ -z "$sha" ]; then
-    sha="$(gh api "repos/$repo/commits/${ref:-main}" --jq .sha 2>/dev/null | head -n 1)"
+    sha="$(team_head "$repo" "${ref:-main}")"
     [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
   fi
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
     "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")" \
-    "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
+    "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")" \
+    "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value == true' <<< "$eff")")"
   local gherr; gherr="$(jq -r '.error // empty' <<< "$a")"
   if [ -n "$gherr" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
-    die "$p needs $need approval(s) ($from), but GitHub could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""
+    die "$p needs $need approval(s) ($from), but $hn could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""
   fi
   # approvalsValidHours: an approval older than that no longer counts (one without a time neither).
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
@@ -790,7 +803,7 @@ team_gate() {
       + (if (.groupsHave | length) < .groupsNeed then ". Still open: " + (.groupsMissing | join(", ")) + "." else "." end) else empty end' <<< "$a"
     if [ "$n" -lt "$need" ] || [ "$gok" != true ]; then
       echo "  Any of these counts:"
-      jq -r '.prs[] | "    - an approving review on PR #\(.number) (\(.url))"' <<< "$a"
+      jq -r --arg hn "$hn" '.prs[] | if $hn == "GitLab" then "    - an approval of merge request !\(.number) (\(.url))" else "    - an approving review on PR #\(.number) (\(.url))" end' <<< "$a"
       echo "    - the label deploy-approved-by:<their login> on $(jq -r 'if (.prs | length) > 0 then "that PR, or " else "" end' <<< "$a")an open issue in $repo that names ${sha:0:12}, added by that person"
     fi
     echo "  Or, deliberately: deploys deploy $p --force \"reason\" (written to the team journal)"

@@ -3,6 +3,16 @@
 # two-person rule of lib/team.sh (team_gate, team_ask), which sources it. Kept apart so team.sh stays under its line ceiling
 # (scripts/check-size.sh). ios/App/TeamRules.swift counts the same way (tests/ios-rule-tests.sh holds both to one set of cases).
 
+# GitLab repos: the same answer from merge requests (lib/gitlab-approvals.sh).
+# shellcheck source=lib/gitlab-approvals.sh
+. "${BASH_SOURCE[0]%/*}/gitlab-approvals.sh"
+# Whether <repo> is read from GitLab (lib/githost.sh).
+team_on_gitlab() { declare -F githost_of >/dev/null && [ "$(githost_of "$1")" = gitlab ]; }
+# team_head <repo> <branch>: the commit the branch points at, on whichever host.
+team_head() {
+  if team_on_gitlab "$1"; then gitlab_head_sha "$1" "$2"; else gh api "repos/$1/commits/$2" --jq .sha 2>/dev/null | head -n 1; fi
+}
+
 # Whether <login> may push to <repo> (admin, maintain or write). An approval from a triage or
 # read-only account is no approval. 1: may not push (404 too); 2: GitHub did not say.
 team_can_write() {
@@ -35,6 +45,9 @@ team_label_fresh() {
 
 team_approvals() {
   local repo="$1" sha="$2" me="$3" stale="${4:-false}" why="${5:-false}" mo="${6:-false}" prs issues have='[]' n raw e short
+  # GitLab: an approval always has to be newer than the last push, and only members who may push count, so
+  # dismissStale and membersOnly are what happens anyway. The seventh argument is blockOnChangesRequested.
+  if team_on_gitlab "$repo"; then gitlab_approvals "$repo" "$sha" "$me" "$why" "${7:-false}"; return; fi
   # GitHub not readable is not "no approvals": the answer says so ({error}), and team_gate stops.
   e="$(mktemp)"
   if ! raw="$(gh api "repos/$repo/commits/$sha/pulls" 2>"$e")" || ! prs="$(jq -c '[.[] | {number, url:.html_url, head:(.head.sha // null), labels:[.labels[]?.name]}]' <<< "$raw" 2>/dev/null)"; then
