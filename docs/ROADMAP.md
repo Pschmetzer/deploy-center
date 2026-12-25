@@ -1881,7 +1881,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/cloudflare.sh — Meta hat als einzige `name`/`default` neben `defaultOn` (geprüft: schon gelöst, die Meta hat nur noch `defaultOn`) [dc-task:1915900876]
 - [x] providers/hook.sh — `statusUrl` mappt `queued/pending` auf `building` und `canceled` auf `failed` (geprüft: schon gelöst, `hook_remote_phase` meldet `queued` und `canceled`) [dc-task:1486412696]
 - providers/fly.sh — Der lange jq-Datumsparser `def t` steht in rund einem Dutzend Dateien kopiert
-- providers/netlify.sh — `die`/`mtime`/`file_lock`/`start_lock`-Ersatz ist in mehreren Providern kopiert
+- [x] providers/netlify.sh — `die`/`mtime`/`file_lock`/`start_lock`-Ersatz ist in mehreren Providern kopiert (geprüft: schon gelöst, `lib/standalone.sh`) [dc-task:2758953922]
 - Mehrere Konten als Profile (siehe 38): Privat/Firma als Reiter oben, je eigener Vercel-Login, Render-Key, GitHub-Konto.
 - GitHub Enterprise Server: `gh` mit Host; Basis-URL einstellbar.
 - Vercel-Teams: Team-Auswahl als Menü in der App statt `vercel team` (Idee 61 alt, hier konkret: `/v2/teams` liefert alles).
