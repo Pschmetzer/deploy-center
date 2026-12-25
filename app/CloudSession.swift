@@ -59,7 +59,7 @@ struct CloudSessionView: View {
                 Text(Demo.scrub(t.text ?? L("Task \(i + 1)", "Aufgabe \(i + 1)"), items: [])).textSelection(.enabled)
             } icon: {
                 Image(systemName: t.state == "merged" ? "checkmark.circle.fill" : t.state == "open" ? "arrow.triangle.pull" : "circle")
-                    .foregroundStyle(t.state == "merged" ? Color.green : .secondary)
+                    .foregroundStyle(t.state == "merged" ? Color.successText : .secondary)
                     .accessibilityLabel(t.state == "merged" ? L("Built", "Gebaut") : t.state == "open" ? L("Pull request open", "Pull-Request offen") : L("No result yet", "Noch kein Ergebnis"))
             }
         }

@@ -198,7 +198,7 @@ struct SampleTourView: View {
         switch p.state {
         case .building: HStack(spacing: 6) { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); Text(L("Building", "Baut")) }
         case .failed: Label(L("Failed – waits", "Fehlgeschlagen – wartet"), systemImage: "xmark.octagon").foregroundStyle(.red)
-        case .live: Label(L("Live", "Live"), systemImage: "checkmark.circle").foregroundStyle(Color.good)
+        case .live: Label(L("Live", "Live"), systemImage: "checkmark.circle").foregroundStyle(Color.successText)
         case .waiting:
             Label(L("Waits: \(p.commits) \(p.commits == 1 ? "commit" : "commits")", "Wartet: \(p.commits) \(p.commits == 1 ? "Commit" : "Commits")"),
                   systemImage: "clock").foregroundStyle(.orange)

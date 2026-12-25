@@ -161,7 +161,7 @@ struct CostsSheet: View {
             if let s = costs.saving(today: Self.today()) {
                 Text(L("per day: ", "pro Tag: ") + money(s.before) + L(" before, ", " vorher, ")
                      + money(s.after) + L(" since", " seitdem"))
-                    .font(.caption.weight(.medium)).foregroundStyle(s.after < s.before ? Color.good : .orange)
+                    .font(.caption.weight(.medium)).foregroundStyle(s.after < s.before ? Color.successText : .orange)
                 if s.after < s.before {
                     Button(L("Share the saving …", "Ersparnis teilen …")) { sharing = true }
                         .buttonStyle(.link).font(.caption)
@@ -454,7 +454,7 @@ struct SavingCard: View {
                 Image(systemName: "arrow.right").foregroundStyle(ink.opacity(0.5))
                 VStack(alignment: .leading) {
                     Text(L("now", "jetzt")).font(.caption).foregroundStyle(ink.opacity(0.6))
-                    Text(after, format: .currency(code: CostMoney.base).locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
+                    Text(after, format: .currency(code: CostMoney.base).locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.successText)
                     Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(ink.opacity(0.6))
                 }
             }
