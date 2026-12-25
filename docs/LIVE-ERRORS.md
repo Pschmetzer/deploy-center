@@ -1,11 +1,12 @@
 # Live errors: what breaks on the running sites
 
-`deploys live-errors` collects what goes wrong on your live sites and keeps it as a list of issues, the way an error tracker does. It needs no other service, no database and no account: three sources, one list on this Mac (`live-errors.json` in the config folder).
+`deploys live-errors` collects what goes wrong on your live sites and keeps it as a list of issues, the way an error tracker does. It needs no other service, no database and no account: four sources, one list on this Mac (`live-errors.json` in the config folder).
 
 | Source | What it sees | Turn it on |
 |---|---|---|
 | Server | errors in the runtime log of every Vercel and Render project | `deploys live-errors schedule on` (every 15 minutes) |
 | Browser | what crashes in a visitor's browser | three files in the site, see [examples/browser-errors](../examples/browser-errors) |
+| Check | a check after a deploy (the app's, or `deploys verify`) got a bad HTTP answer | by itself; resolved when the same address passes again. No answer at all is not listed: that may be your network |
 | Walk | pages that do not load, buttons that cannot be clicked, windows that are cut off, pages wider than the phone, broken pictures, `undefined` in the text | `deploys site-walk setup`, then `deploys site-walk schedule on` (daily) |
 
 In the app: Info Center, tab "Live errors".
