@@ -2,3 +2,4 @@
 - iPhone: while a deploy runs, the Dynamic Island shows a ring for queue, build and going live.
 - iPhone: a failed deploy of a project with a domain stays as a Live Activity until the project is green again.
 - iPhone: Siri understands more wordings, such as "What is broken in Deploy Center" and "Refresh Deploy Center".
+- iPad: a wide window starts with all three columns, groups included, unless you chose a layout yourself.

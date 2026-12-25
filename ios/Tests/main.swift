@@ -920,6 +920,8 @@ check(IncidentActivity.next(hostRead: true, listed: true, failed: false, buildin
       && IncidentActivity.next(hostRead: true, listed: true, failed: false, building: false, canceled: true) == .keep, "incident activity: stays until green")
 check(IncidentActivity.next(hostRead: false, listed: false, failed: false, building: false, canceled: false) == .keep
       && IncidentActivity.next(hostRead: true, listed: false, failed: false, building: false, canceled: false) == .gone, "incident activity: an unread host keeps it, a gone project ends it")
+check([320, 599, 600, 834, 1099, 1100, 1376].map { AdaptiveLayout.columns(width: Double($0)) } == [1, 1, 2, 2, 2, 3, 3]
+      && AdaptiveLayout.columns(width: 0) == 1, "columns by width")
 check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !ActivityWords.rolledBack(to: nil).hasSuffix(" "), "rolled back to the commit")
 // Build log parts (IDEEN-73 49): Vercel and Render lines, each part once, up to the next one.
 let vLog = ["Cloning github.com/example/app (branch main)", "Cloning completed: 412ms", "Running \"install\" command: `npm install`...",

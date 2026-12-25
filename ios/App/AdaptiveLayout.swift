@@ -12,6 +12,11 @@ enum AdaptiveLayout {
         var isAccessibility: Bool { self >= .accessibility1 }
     }
 
+    /// How many columns a window of this width has room for: one (the list, then the project), two (list and project),
+    /// three (groups, list, project: 230 + 340 pt and still over 500 for the project). Decides the start on an iPad as long
+    /// as the person has not shown or hidden a column.
+    static func columns(width: Double) -> Int { width < 600 ? 1 : width < 1100 ? 2 : 3 }
+
     /// Side margins that keep a list's lines readable on a wide screen; nil keeps the system's own.
     static func readableMargin(_ width: CGFloat) -> CGFloat? { width > 740 ? (width - 700) / 2 : nil }
 

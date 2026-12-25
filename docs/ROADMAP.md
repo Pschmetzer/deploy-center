@@ -2446,7 +2446,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Drag & Drop eines Projekts in Notizen (Text, maskiert).
 - Wandanzeige (Vollbild) wie Mac (IDEEN-34 #17) für ein iPad an der Wand.
 - [x] Stage Manager: Mindestgröße der Fenster. Ort: `AdaptiveLayout.swift`.
-- Logik der Spaltenwahl nach Breite (rein, mit Test).
+- [x] Logik der Spaltenwahl nach Breite (rein, mit Test). (`AdaptiveLayout.columns(width:)`, gilt, solange keine Spalte selbst ein- oder ausgeblendet wurde) [dc-task:1696807261]
 - [x] (schon da: die Liste ist eine `List(selection:)`, die das System mit den Pfeilen bewegt) Externe Tastatur: Pfeile wählen die Zeile. Ort: `ProjectList.swift`.
 - [x] Apple Pencil: nichts (bewusst), Doku. Ort: `docs/IPHONE.md`.
 - [x] Steuerelement-Titel „Projekt wählen“ zeigt einen Namen auf dem Sperrbildschirm; Option „Namen verbergen“ auch dort beachten.

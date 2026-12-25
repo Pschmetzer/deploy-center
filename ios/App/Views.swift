@@ -23,6 +23,8 @@ struct RootView: View {
     private var group: Binding<SidebarGroup> { Binding(get: { SidebarGroup(raw: groupRaw) }, set: { groupRaw = $0.raw }) }
     /// The columns the window showed, kept when iPadOS restarts the app (IDEEN-74 ui 1482, 1488).
     @SceneStorage("columns") private var columnsRaw = ""
+    /// The split view's width; 0 until it was measured.
+    @State private var splitWidth = 0.0
     @State private var settings = false
     /// A setup link waiting for "Use" (IDEEN-74 E395).
     @State private var setupOffer: SetupLink.Fields?
@@ -78,7 +80,8 @@ struct RootView: View {
             case "double": return .doubleColumn
             case "detail": return .detailOnly
             // Not .automatic: upright, an iPad hid the list and started with an empty page.
-            default: return .doubleColumn
+            // Nothing chosen yet: a window wide enough for three shows the groups too.
+            default: return AdaptiveLayout.columns(width: splitWidth) == 3 ? .all : .doubleColumn
             }
         }, set: { v in
             columnsRaw = v == .all ? "all" : v == .doubleColumn ? "double" : v == .detailOnly ? "detail" : ""
@@ -209,6 +212,7 @@ struct RootView: View {
 
     private var split: some View {
         columnsView
+        .onGeometryChange(for: Double.self) { Double($0.size.width) } action: { splitWidth = $0 }
         // The sidebar pushes the detail aside instead of lying over it in portrait (IDEEN-74 ui 1488).
         .navigationSplitViewStyle(.balanced)
         // Behind the lock screen ⌘, and ⌘D do nothing: no names, no settings until it is unlocked.
