@@ -63,6 +63,7 @@ enum DiskIdleText {
         switch r.code {
         case "marker": return L("Marker file \(a)", "Markierungsdatei \(a)")
         case "git-changes": return L("Git repository \(a) has uncommitted changes", "Git-Repo \(a) hat nicht committete Änderungen")
+        case "git-unreadable": return L("Git repository \(a) cannot be read", "Git-Repo \(a) ist nicht lesbar")
         case "git-stash": return L("Git repository \(a) has a stash", "Git-Repo \(a) hat einen Stash")
         case "git-unpushed": return n == 1 ? L("Git repository \(a) has 1 commit on no remote", "Git-Repo \(a) hat 1 Commit, der auf keinem Remote liegt")
                                           : L("Git repository \(a) has \(n) commits on no remote", "Git-Repo \(a) hat \(n) Commits, die auf keinem Remote liegen")

@@ -1569,7 +1569,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskjunk.sh — Per mv in den Papierkorb fehlt „Zurücklegen“ (schon da: jedes Verschieben steht in `trashed.jsonl`, `deploys disk putback` legt zurück; der Finder-Menüpunkt „Zurücklegen“ bleibt ohne Finder-Automation nicht möglich) [dc-task:2245351395]
 - [x] lib/diskidle.sh — Datumsendungen wie _20250101 zählen als Checkpoints, verschiedene Modelle gelten als verzichtbar (schon da: ein Datum wie _20250101 gilt nicht als Schritt; jetzt mit Test) [dc-task:1358513687]
 - [x] lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft (schon da: die Suche nach `.git` hat keine Tiefengrenze, läuft die Zeit ab, bleibt der Ordner; jetzt mit Test) [dc-task:1579377713]
-- lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber
+- [x] lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber (ein Fehler von git status zählte schon als Änderung; jetzt halten auch ein Fehler von git rev-list und ein kaputtes .git in einem anderen Checkout den Ordner) [dc-task:1868952248]
 - lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt
 - lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen
 - lib/diskidle.sh — Lange Suche ohne Fortschritt

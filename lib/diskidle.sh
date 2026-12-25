@@ -268,11 +268,13 @@ disk_idle_git() {  # disk_idle_git <folder>
     # Not all of it searched: a repository with open work may lie in the rest.
     [ "$g" != "?" ] || { printf 'unchecked\tgit repositories\t0\n'; continue; }
     r="${g%/.git}"; rel="${r#"$u"}"; rel="${rel#/}"; [ -n "$rel" ] || rel="."
-    # A repository git cannot read may hold open work: it counts as changed.
-    local st; st="$(git -C "$r" status --porcelain 2>/dev/null)" || { printf 'git-changes\t%s\t0\n' "$rel"; continue; }
+    # A repository git cannot read may hold open work. A broken .git inside another checkout does not fail: git answers
+    # for the outer one, told by a prefix.
+    local st top
+    top="$(git -C "$r" rev-parse --show-prefix 2>/dev/null)" && [ -z "$top" ] && st="$(git -C "$r" status --porcelain 2>/dev/null)" &&
+      n="$(git -C "$r" rev-list --count --all --not --remotes 2>/dev/null)" || { printf 'git-unreadable\t%s\t0\n' "$rel"; continue; }
     [ -z "$st" ] && ! git_hidden_changes "$r" || printf 'git-changes\t%s\t0\n' "$rel"   # lib/diskworktrees.sh
     ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || printf 'git-stash\t%s\t0\n' "$rel"
-    n="$(git -C "$r" rev-list --count --all --not --remotes 2>/dev/null || echo 0)"
     [ "${n:-0}" = 0 ] || printf 'git-unpushed\t%s\t%s\n' "$rel" "$n"
   done
 }
@@ -312,6 +314,7 @@ disk_idle_rate() {  # disk_idle_rate <folder> <index file> <refs file>
 DISK_IDLE_JQ_TEXT='def gb: if . < 104858 then (. / 1024 | round | tostring) + " MB" else . / 1048576 * 10 | round / 10 | tostring + " GB" end;
 def disk_idle_text: if .code == "marker" then "marker file \(.arg)"
   elif .code == "git-changes" then "git repository \(.arg) has uncommitted changes"
+  elif .code == "git-unreadable" then "git repository \(.arg) cannot be read"
   elif .code == "git-stash" then "git repository \(.arg) has a stash"
   elif .code == "git-unpushed" then "git repository \(.arg) has \(.n) commits on no remote"
   elif .code == "referenced" then "named in \(.arg), changed lately"

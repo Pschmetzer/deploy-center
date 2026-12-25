@@ -1090,6 +1090,18 @@ find "$IC/dated" "$IC/nested" -exec touch -t 202001020304 {} +
 idle="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh)"
 expect "idle: a date in the name is no checkpoint step" "$(echo "$idle" | jq -c '.folders[] | select(.name == "dated") | [.rating, .goes]')" '["red",[]]'
 expect "idle: uncommitted work six folders down keeps" "$(rating nested) $(echo "$idle" | jq -r '.folders[] | select(.name == "nested") | [.reasons[].code] | index("git-changes") != null')" "red true"
+# Repositories git cannot fully read keep their folder: a missing commit in the history, and an empty .git inside a
+# clean checkout, where git would answer for the outer one.
+mkdir -p "$IC/torn" "$IC/outer/inner/.git"; git init -q "$IC/torn"; git init -q "$IC/outer"; echo 'inner/' > "$IC/outer/.gitignore"
+for m in one two; do echo "$m" > "$IC/torn/f"; git -C "$IC/torn" add f; git -C "$IC/torn" -c user.email=t@t -c user.name=t commit -q -m "$m"; done
+old_commit="$(git -C "$IC/torn" rev-parse HEAD~1)"; rm -f "$IC/torn/.git/objects/${old_commit:0:2}/${old_commit:2}"
+git -C "$IC/outer" add .gitignore; git -C "$IC/outer" -c user.email=t@t -c user.name=t commit -q -m one; echo x > "$IC/outer/inner/work.txt"
+find "$IC/torn" "$IC/outer" -exec touch -t 202001020304 {} +
+idle="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh)"
+unreadable() { echo "$idle" | jq -r --arg n "$1" '.folders[] | select(.name == $n) | [.reasons[] | select(.code == "git-unreadable") | .arg] | join(",")'; }
+expect "idle: a history git cannot walk keeps" "$(rating torn) $(unreadable torn)" "red ."
+expect "idle: a broken repository inside a checkout keeps" "$(rating outer) $(unreadable outer)" "red inner"
+
 # `disk large` and `disk apps` (lib/disklarge.sh): a made-up home with big files in every folder group, things that
 # must be left out, and apps (one installed twice, one unused). Nothing may be deleted or changed.
 L="$tmp/large"; mkdir -p "$L"
