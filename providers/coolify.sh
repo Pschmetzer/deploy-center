@@ -22,7 +22,7 @@
 
 # Run on its own, without deploys: lib/http.sh's helper for how many reads run at once (deploys has the full one).
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "${DEPLOYS_PARALLEL:-$1}"; }
-COOLIFY_KEYCHAIN="deploy-center-coolify"
+COOLIFY_KEYCHAIN="deploy-center-coolify${KC_SUFFIX:-}"
 
 # ---------- small helpers ----------
 
@@ -96,6 +96,20 @@ coolify_http_ok() {
   [ -f "$f" ] && jq -e --arg b "$b" '.allowHttp == true and ((.url // "") | rtrimstr("/") | rtrimstr("/api/v1") | rtrimstr("/")) == $b' "$f" >/dev/null 2>&1
 }
 
+# The CA file of an instance with its own certificate authority: DEPLOYS_COOLIFY_CACERT, else what
+# `deploys coolify set-url <url> --cacert <file>` kept for that address. Nothing when there is none (curl then takes its
+# own store, or CURL_CA_BUNDLE / SSL_CERT_FILE); 1 with the reason when the named file cannot be read.
+coolify_cacert() {  # coolify_cacert <base>
+  local c="${DEPLOYS_COOLIFY_CACERT:-}" f
+  if [ -z "$c" ]; then
+    f="$(coolify_config_dir)/coolify.json"
+    [ ! -f "$f" ] || c="$(jq -r --arg b "$1" 'if ((.url // "") | rtrimstr("/") | rtrimstr("/api/v1") | rtrimstr("/")) == $b then .cacert // empty else empty end' "$f" 2>/dev/null)" || c=""
+  fi
+  [ -n "$c" ] || return 0
+  [ -f "$c" ] && [ -r "$c" ] || { echo "Coolify: the CA file $c cannot be read: deploys coolify set-url $1 --cacert <file> (or DEPLOYS_COOLIFY_CACERT)" >&2; return 1; }
+  printf '%s' "$c"
+}
+
 # The token: environment first, then the keychain. Uses the shared key_of when A1 provides it.
 coolify_key() {
   local k=""
@@ -128,7 +142,7 @@ coolify_ratelimit() {
 coolify_http() {  # <method> <url> <body> <key> <fix>
   local e rc=0
   # shellcheck disable=SC2034  # read by http_call
-  local HTTP_AUTH="Authorization: Bearer $4" HTTP_FIX="$5"
+  local HTTP_AUTH="Authorization: Bearer $4" HTTP_FIX="$5" HTTP_CACERT="${COOLIFY_CA:-}"
   e="$(mktemp)"
   ( http_call Coolify "$1" "$2" "$3" ) 2>"$e" || rc=$?
   # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
@@ -143,6 +157,7 @@ coolify_call() {
   base="$(coolify_base)" || return 1
   coolify_http_ok "$base" || { echo "Coolify: $base is plain http, so the token would cross the network unencrypted. Use https, or allow it on purpose: deploys coolify set-url $base --allow-http (or DEPLOYS_COOLIFY_ALLOW_HTTP=1)" >&2; return 1; }
   key="$(coolify_key)" || return 1
+  local COOLIFY_CA; COOLIFY_CA="$(coolify_cacert "$base")" || return 1
   # Not when the doctor wants the headers (COOLIFY_HEADERS): http_call does not keep them.
   if [ -z "${COOLIFY_HEADERS:-}" ] && declare -F http_call >/dev/null; then
     local fix="deploys coolify set-key; a 403 can also mean API access is off in Coolify: Settings > Advanced"
@@ -150,6 +165,7 @@ coolify_call() {
     coolify_http "$method" "$base/api/v1$path" "$body" "$key" "$fix"; return
   fi
   local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  [ -z "$COOLIFY_CA" ] || args+=(--cacert "$COOLIFY_CA")
   # The body goes in through a file of our own, not as --data in the process list.
   local bodyf=""
   if [ -n "$body" ]; then bodyf="$(umask 077; mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
@@ -308,7 +324,7 @@ coolify_json() {
   # The list has no settings (auto-deploy lives there), so each app is read once more: eight at
   # a time (one after another took seconds for many apps), a file each, read once at the end.
   _COOLIFY_KEY="$(coolify_key)" || die "Could not list Coolify applications"
-  tmpd="$(mktemp -d)"
+  par_tmp tmpd
   local lim; lim="$(parallel_limit 8)"   # once, not per app
   while IFS= read -r uuid; do
     [ -n "$uuid" ] || continue
@@ -321,8 +337,8 @@ coolify_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   # (no file at all is an empty list; an answer jq cannot read is an error, not "no deploys")
-  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { rm -rf "$tmpd"; die "Coolify: could not read the answers"; }
-  rm -rf "$tmpd"
+  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { par_tmp_rm "$tmpd"; die "Coolify: could not read the answers"; }
+  par_tmp_rm "$tmpd"
   echo "$out" | jq --arg base "$base" "$COOLIFY_JQ"'
     [ .[] | ((._d.deployments // []) | prod) as $ds
       | ($ds[0] // {}) as $new
@@ -671,25 +687,34 @@ coolify_url() {
   fi
 }
 
-# coolify_set_url <url> [--allow-http]: write the instance to coolify.json, after Coolify answered
+# coolify_set_url <url> [--allow-http] [--cacert <file>]: write the instance to coolify.json, after Coolify answered
 # /health there. Plain http to another machine is kept only with --allow-http (the token would
 # travel unencrypted); localhost needs no flag.
 coolify_set_url() {
-  local u="${1:-}" f d tmp allow=false
-  [ "${2:-}" != --allow-http ] || allow=true
-  [ -n "$u" ] || die "Usage: deploys coolify set-url https://coolify.example.com [--allow-http]"
+  local u="${1:-}" f d tmp allow=false ca="" usage="Usage: deploys coolify set-url https://coolify.example.com [--allow-http] [--cacert <file>]"
+  [ -n "$u" ] || die "$usage"
+  shift
+  while [ $# -gt 0 ]; do case "$1" in
+    --allow-http) allow=true ;;
+    # Kept as an absolute path: a scheduled job starts in another folder.
+    --cacert) [ -f "${2:-}" ] && [ -r "${2:-}" ] || die "--cacert takes a CA file that can be read"
+              ca="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift ;;
+    *) die "$usage" ;;
+  esac; shift; done
   u="$(COOLIFY_URL="$u" coolify_base)" || die "That is not a URL"
   if [ "$allow" = false ] && ! coolify_http_ok "$u"; then
     die "$u is plain http: the token would cross the network unencrypted. Use https, or on purpose: deploys coolify set-url $u --allow-http"
   fi
-  curl -sSf --connect-timeout 10 --max-time 20 "$u/api/health" >/dev/null 2>&1 \
+  local use="$ca"; [ -n "$use" ] || use="$(coolify_cacert "$u")" || exit 1
+  curl -sSf --connect-timeout 10 --max-time 20 ${use:+--cacert "$use"} "$u/api/health" >/dev/null 2>&1 \
     || die "No Coolify answered at $u/api/health; nothing was saved"
   d="$(coolify_config_dir)"; f="$d/coolify.json"; mkdir -p "$d"
   [ -s "$f" ] || echo '{}' > "$f"
   # The allowance belongs to one address: a new one starts without it.
   tmp="$(mktemp "$f.XXXXXX")"
-  jq --arg u "$u" --argjson a "$allow" \
-    '(if $a then .allowHttp = true elif ((.url // "") != $u) then del(.allowHttp) else . end) | .url = $u' "$f" > "$tmp" 2>/dev/null \
+  jq --arg u "$u" --argjson a "$allow" --arg ca "$ca" \
+    '(if $a then .allowHttp = true elif ((.url // "") != $u) then del(.allowHttp) else . end)
+     | (if $ca != "" then .cacert = $ca elif ((.url // "") != $u) then del(.cacert) else . end) | .url = $u' "$f" > "$tmp" 2>/dev/null \
     || { rm -f "$tmp"; die "$f is not valid JSON; nothing was saved. Fix or move it, then set the URL again."; }
   mv "$tmp" "$f"
   if [ "$allow" = true ]; then echo "Coolify instance set to $u (plain http allowed)"; else echo "Coolify instance set to $u"; fi
@@ -699,7 +724,7 @@ coolify_setup_hint() {
   if coolify_base >/dev/null 2>&1; then echo "pbpaste | deploys coolify set-key   (or set COOLIFY_TOKEN)"
   else echo "deploys coolify set-url https://coolify.example.com, then: pbpaste | deploys coolify set-key"; fi
 }
-# `deploys coolify set-url <url> [--allow-http]` (deploys finds <p>_cli_*).
+# `deploys coolify set-url <url> [--allow-http] [--cacert <file>]` (deploys finds <p>_cli_*).
 coolify_cli_set_url() { coolify_set_url "$@"; }
 
 # The token on stdin. Tried against the instance first, saved only when Coolify takes it.

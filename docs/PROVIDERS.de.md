@@ -3,7 +3,7 @@
 Die deutsche Fassung von [PROVIDERS.md](PROVIDERS.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
 Jede Plattform, auf die `deploys` deployen kann, ist eine Datei: `providers/<p>.sh`. Heute sind das
-`vercel.sh` und `render.sh` (standardmäßig an) sowie `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
+`vercel.sh` und `render.sh` (standardmäßig an) sowie `netlify.sh`, `cloudflare.sh`, `workers.sh` (Cloudflare Workers Builds, mit dem Token von Cloudflare), `argocd.sh`, `amplify.sh`,
 `digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy, ein Redeploy des neuesten erfolgreichen Deployments), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
 (`ls providers` zeigt die Liste). `deploys` lädt beim Start jede `providers/*.sh` per `source`. Es gibt keine
 Liste zu bearbeiten: die Datei hinzuzufügen fügt den Provider hinzu, und seine ID ist der Dateiname ohne `.sh`.
@@ -67,6 +67,9 @@ es sie gibt). Wo eine Fähigkeit in `_meta` `false` ist, existiert die Funktion 
 | `<p>_doctor` | Ein JSON-Objekt mit Prüfungen (`{"<p>Key":true, …}`). Seine Felder kommen zu `deploys doctor`. `printf` bevorzugen; ein Provider, dessen Prüfungen freien Text tragen (eine Fehlerzeile), darf es für das Escaping mit `jq -n` bauen (Netlify, Cloudflare, Amplify, Coolify, DigitalOcean tun das), und dann verliert `doctor` ohne jq nur seine Felder. Provider mit `"provider"` darin liefern auch `expiresAt` (Unix-Sekunden, wann der Schlüssel endet) und `rateLimit` (`{remaining, resetAt}`, Unix-Sekunden) aus dem Aufruf, den der Doctor sowieso macht, `null`, wo die Plattform es nicht sagt (unten). |
 
 Optionales Flag `--no-cache` bei `<p>_deploy_json`: ohne den Cache des Hosts bauen (Render `clearCache`, Netlify `clear_cache=true` am Hook, DigitalOcean `force_build`, Coolify `force=true`). Ein Host, der das nicht kann, lehnt es mit `die` ab, bevor etwas gesendet wird; nie stillschweigend ignorieren.
+
+Optional: `<p>_pin <id>` für einen Anbieter, der ein Projekt erst mit Aufrufen findet (Amplify): die ID, mit der
+`_status` und `_latest` ohne neue Suche auskommen. `deploys watch` fragt einmal danach.
 
 Optional: `<p>_where` (Zeilen für `deploys where`), `<p>_history <id> <n>` (eine Tabelle für
 `deploys history`, Kopfzeile `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` und `-` für das, was der Host nicht sagt; jeder

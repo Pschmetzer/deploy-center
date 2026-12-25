@@ -174,7 +174,24 @@ printf '#!/bin/bash\necho "$DEPLOYS_HOOK $DEPLOYS_STATE $DEPLOYS_DEPLOY_ID" >> "
 cp "$DEPLOYS_CONFIG/hooks.d/on-failure-log" "$DEPLOYS_CONFIG/hooks.d/post-deploy-log"; chmod 755 "$DEPLOYS_CONFIG/hooks.d/"*
 ( DEPLOYS_LIB=1 . ./deploys; export CONFIG_DIR="$DEPLOYS_CONFIG"; hook_run post-deploy vercel shop abc ready dpl_123; hook_run on-failure vercel shop abc failed ) 2>/dev/null
 expect "404/403: post-deploy gets the deploy id, on-failure runs" "$(cat "$tmp/hooks.log" 2>/dev/null)" $'post-deploy ready dpl_123\non-failure failed '
+printf '#!/bin/bash\necho "${RENDER_API_KEY:-gone} ${VERCEL_TOKEN_CMD:-gone} ${GH_TOKEN:-gone} ${DEPLOYS_PROJECT:-gone} ${DEPLOYS_ANTHROPIC_API_KEY:-gone}" > "%s"\n' "$tmp/hookenv" > "$DEPLOYS_CONFIG/hooks.d/post-deploy-env"; chmod 755 "$DEPLOYS_CONFIG/hooks.d/post-deploy-env"
+( DEPLOYS_LIB=1 . ./deploys; export CONFIG_DIR="$DEPLOYS_CONFIG" RENDER_API_KEY=k1 VERCEL_TOKEN_CMD=c GH_TOKEN=gh1 DEPLOYS_ANTHROPIC_API_KEY=a; hook_run post-deploy vercel shop ) 2>/dev/null
+expect "a hook does not get Deploy Center's keys, gh's stay" "$(cat "$tmp/hookenv")" "gone gone gh1 shop gone"
+( DEPLOYS_LIB=1 . ./deploys; export CONFIG_DIR="$DEPLOYS_CONFIG" RENDER_API_KEY=k1 DEPLOYS_HOOK_KEEP=RENDER_API_KEY; hook_run post-deploy vercel shop ) 2>/dev/null
+expect "DEPLOYS_HOOK_KEEP hands a key over" "$(cat "$tmp/hookenv")" "k1 gone gone shop gone"
+export want="$(grep -ho '"keyEnv":\[[^]]*\]' providers/*.sh | sed 's/.*\[//' | grep -o '[A-Z][A-Z0-9_]*' | grep -vx 'GH_TOKEN\|GITHUB_TOKEN' | sort -u)"
+expect "every provider's key is on the hook list" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; for v in $want; do case " $(echo $HOOK_SECRETS) " in *" $v "*) ;; *) echo "$v" ;; esac; done' 2>/dev/null)" ""
 rm -rf "$DEPLOYS_CONFIG/hooks.d"
+# DEPLOYS_SCAN_NO_RUN: Claude gets no command that runs code of the repo, only reading and read-only git.
+printf '#!/bin/bash\njq -nc --arg a "$*" "{result:\$a}"\n' > "$tmp/argclaude"; chmod 755 "$tmp/argclaude"
+args() { ( export ARGCLAUDE="$tmp/argclaude"; DEPLOYS_LIB=1 . ./deploys; export CONFIG_DIR="$DEPLOYS_CONFIG"; sc_claude_bin() { echo "$ARGCLAUDE"; }; sc_claude "$tmp" "fix it" ) 2>/dev/null; }
+x="$(args)"
+expect "scan: builds and tests are allowed as before" "$(echo "$x" | grep -c 'Bash(npm run \*)')" 1
+x="$(DEPLOYS_SCAN_NO_RUN=1 args)"
+expect "scan: with DEPLOYS_SCAN_NO_RUN nothing of the repo runs" "$(echo "$x" | grep -cE 'Bash\((npm|npx|pytest|cargo|pnpm|yarn|bun|python3|go|swift)'):$(echo "$x" | grep -c 'Bash(git diff\*)'):$(echo "$x" | grep -c 'cannot install, build or test')" "0:1:1"
+# autofix.json keeps the newest 500 hand-overs, and an older one that pauses a project.
+( DEPLOYS_LIB=1 . ./deploys; AUTOFIX_STATE="$tmp/af.json"; jq -nc '{other:1, fires:([{deployId:"old"},{deployId:"held", paused:true}] + [range(500) | {deployId:"d\(.)"}])}' | af_save ) 2>/dev/null
+expect "autofix.json is cut to the newest 500, the paused one stays" "$(jq -r '"\(.fires | length) \(.fires[0].deployId) \(.fires[1].deployId) \(.fires[-1].deployId) \(.other)"' "$tmp/af.json")" "501 held d0 d499 1"
 # #407: the end of deploy-changed is a notification only when nobody watches and something started.
 expect "407: nothing started, no notification" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat'; run_notify 0 0 | wc -c | tr -d ' ') )" 0
 expect "407: started and failed, one message" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat > "$NT"' NT="$tmp/nt"; run_notify 2 1 >/dev/null; cat "$tmp/nt") )" "deploy-changed: 2 started, 1 failed to start"

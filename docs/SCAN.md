@@ -56,6 +56,8 @@ as they are, even when Claude touched them.
 
 "Security check" (right-click a row, or the project's details) runs three free tools on a fresh copy of the repo, on this Mac:
 
+It reads GitHub repos (`owner/repo`, cloned with `gh`; with plain `git` when `gh` is missing or refuses) and GitLab repos (`gitlab.com/group/name`, or a host in `DEPLOYS_GITLAB_HOSTS`, cloned with `git` and the token of [GitLab](GITLAB.md), else your git credential helper). The bug scan itself stays GitHub only.
+
 | Tool | Finds | |
 |---|---|---|
 | OSV-Scanner | packages with known vulnerabilities (lockfiles, requirements) | free, open source; asks `api.osv.dev` for the package names and versions |
@@ -83,6 +85,7 @@ gitleaks, oxlint and ruff work fully offline. OSV-Scanner sends the names and ve
 ```
 deploys check start <owner/repo> [branch]
 deploys check show <id>                          findings (secrets redacted)
+deploys export --format sarif --check <id>       the same findings as SARIF for GitHub code scanning
 deploys scan start <owner/repo> [branch] --findings <id>
 ```
 
@@ -91,6 +94,8 @@ deploys scan start <owner/repo> [branch] --findings <id>
 | `DEPLOYS_SEMGREP_CONFIG` | `p/default` | Semgrep rules |
 | `DEPLOYS_CHECK_TIMEOUT` | `900` | seconds per tool; Semgrep checks a large repo in parts, then per part |
 | `DEPLOYS_SEMGREP_PART` | `3000` | files per part |
+
+**SARIF.** `deploys export --format sarif --check <id> --out check.sarif` writes the OSV-Scanner, Semgrep and linter findings of that check for [GitHub code scanning](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/uploading-a-sarif-file-to-github) (the `upload-sarif` action or the `code-scanning/sarifs` API); deploys uploads nothing itself. Secret findings are not in the file, and a tool that did not check everything is left out, so that its open alerts are not closed.
 
 ## Findings: what is open and since when
 

@@ -341,8 +341,9 @@ enum ClaudeEnv {
         guard let server = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) else {
             return (nil, L("This build has no MCP server (integrations/mcp).", "Dieser Build hat keinen MCP-Server (integrations/mcp)."))
         }
-        let deps = (server as NSString).deletingLastPathComponent + "/node_modules/@modelcontextprotocol"
-        guard FileManager.default.fileExists(atPath: deps) else {
+        // The app's copy is one bundled file (`.bundled` beside it); the repo's needs its packages.
+        let folder = (server as NSString).deletingLastPathComponent
+        guard FileManager.default.fileExists(atPath: folder + "/.bundled") || FileManager.default.fileExists(atPath: folder + "/node_modules/@modelcontextprotocol") else {
             return (nil, L("The MCP server's packages are missing: run npm ci in integrations/mcp.",
                            "Die Pakete des MCP-Servers fehlen: npm ci in integrations/mcp ausführen."))
         }

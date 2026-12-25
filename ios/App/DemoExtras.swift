@@ -24,6 +24,7 @@ extension DemoData {
         f.oncall = .init(name: "team-web", since: nil, swap: false)
         f.budget = .init(configured: true, monthlyUsd: 50, spentUsd: 42.5, percent: 85, over: false, asOf: nil)
         f.domains = .init(problems: 1, total: 2, list: [.init(host: "atlas.example.com", kind: "tls", daysLeft: 6, state: "warn")])
+        f.dns = .init(problems: 1, total: 2, list: [.init(host: "cedar.example.com", platform: "render", state: "elsewhere", pointsTo: ["vercel"])])
         f.claude = .init(waiting: 1, running: 2, open: 3, done: 4, stopped: 0)
         f.savings = .init(usd: 36.4, skipped: 120, since: nil, complete: true, asOf: nil)
         return f

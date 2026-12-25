@@ -1,4 +1,5 @@
 agents
+all-clear
 apple
 approval-wait
 attack-mode
@@ -7,6 +8,7 @@ autofix
 autoship
 cancel
 check
+check-run
 ci-rerun
 claude
 clients
@@ -21,6 +23,7 @@ deploy
 deploy-at
 deploy-changed
 dispatch
+env
 freeze
 freeze-say
 guard
@@ -35,9 +38,14 @@ maintenance
 night-queue
 nightly
 notify-rule
+openapi-check
 otel
+own-hook
 preflight
+preview-label
+prune
 purge
+redeploy
 render
 render-job
 render-scale
@@ -45,6 +53,7 @@ rollback
 rollback-prs
 scan
 sentry
+site-regress
 speed
 suggest-checks
 tag-live

@@ -4,7 +4,7 @@ Die deutsche Fassung von [README-CLI.md](README-CLI.md).
 
 `deploys` schaltet Auto-Deploy bei Vercel und Render ab (und, wenn du es einschaltest, bei Netlify, Cloudflare Pages,
 AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb,
-Northflank, Deno Deploy und jedem Deploy-Hook) und deployt dann von Hand: was sich geändert hat, wenn du es sagst. Es
+Northflank, Argo CD, Cloudflare Workers, Deno Deploy und jedem Deploy-Hook) und deployt dann von Hand: was sich geändert hat, wenn du es sagst. Es
 ist dasselbe Skript, das die Mac-App ausführt, und es läuft allein auf macOS, Linux, WSL und in CI. MIT-Lizenz.
 Website: [deploycenter.app](https://deploycenter.app/).
 
@@ -42,6 +42,9 @@ brew install pschmetzer/tap/deploys
 
 Homebrew 6 bittet dich einmal, einem fremden Tap zu vertrauen: `brew trust pschmetzer/tap`. Die Mac-App
 (`brew install --cask deploy-center`) hat ihre eigene Kopie der CLI dabei; du brauchst nicht beides.
+
+**Nix** (Linux und macOS, mit Flakes): `nix run github:Pschmetzer/deploy-center -- changed` oder
+`nix profile install github:Pschmetzer/deploy-center`. Für oh-my-zsh gibt es ein kleines [Plugin](integrations/oh-my-zsh/).
 
 **Docker** (CI, oder lokal nichts installiert): Das Image hat bash, jq, curl, git, gh und eine festgelegte
 Vercel-CLI. Baue es aus einem Checkout:
@@ -107,7 +110,7 @@ Handbuchseite wird mit dem Skript und mit Homebrew installiert (`man deploys`).
 | `costs`, `ledger`, `price`, `budget` | [docs/SAVINGS.de.md](docs/SAVINGS.de.md), [docs/CLI.md](docs/CLI.md) |
 | `journal`, `triggers`, `certs`, `metrics`, `creds`, `schedule`, `watch` | [docs/CLI.md](docs/CLI.md), [docs/JOURNAL.de.md](docs/JOURNAL.de.md) |
 | `team`, `config` | [docs/TEAM.de.md](docs/TEAM.de.md) |
-| `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `fly`, `railway`, `heroku`, `firebase`, `ghpages`, `koyeb`, `northflank`, `deno`, `hook` | [docs/PROVIDERS.de.md](docs/PROVIDERS.de.md), [docs/providers/](docs/providers/README.de.md) |
+| `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `fly`, `railway`, `heroku`, `firebase`, `ghpages`, `koyeb`, `northflank`, `argocd`, `workers`, `deno`, `hook` | [docs/PROVIDERS.de.md](docs/PROVIDERS.de.md), [docs/providers/](docs/providers/README.de.md) |
 | `gitlab` | [docs/GITLAB.de.md](docs/GITLAB.de.md) |
 | `hooks install` (ein Git-Hook in einem Repo) und der Ordner `hooks.d` (Skripte rund um einen Deploy) | [docs/CLI.md](docs/CLI.md) |
 | `control` (Claude-Code-Sitzungen: auflisten, Nachricht senden, abbrechen, aufräumen) | [Claude-Code-Sitzungen](#claude-code-sitzungen) unten |

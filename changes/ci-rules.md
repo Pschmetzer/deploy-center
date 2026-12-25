@@ -1,0 +1,2 @@
+- The Mac app now carries the license of Sparkle and a list of the software of others inside it (`Contents/Resources/licenses`).
+- Admin: `scripts/check-workflows.py` fails when one pinned action is called two versions, or one version has two SHAs.

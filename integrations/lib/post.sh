@@ -35,7 +35,7 @@
 # mattermost: a Mattermost incoming webhook with a message attachment (DEPLOYS_NOTIFY_FORMAT=mattermost: your own
 #           host cannot be guessed; without it the Slack format is sent, which Mattermost also reads).
 # zulip:    Zulip's Slack-compatible hook, https://<org>.zulipchat.com/api/v1/external/slack_incoming?api_key=<key>&stream=<s>
-# wecom:    a WeCom group robot, https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<key>
+# wecom:    a WeCom group robot, https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<key>; refuses in a 200 like DingTalk.
 # line:     the LINE Messaging API, https://api.line.me/v2/bot/message/broadcast (every follower), or .../push with
 #           DEPLOYS_LINE_TO=<user or group id>; the channel access token in DEPLOYS_NOTIFY_TOKEN.
 # bark:     Bark (iOS push), https://api.day.app/<device key> or your own bark-server with DEPLOYS_NOTIFY_FORMAT=bark.
@@ -125,8 +125,8 @@ webhook_body() {
     dingtalk) text="$(cut_text "$text" 15000)" ;;
     feishu|gotify|signal) text="$(cut_text "$text" 15000)" ;;
     mattermost|zulip) text="$(cut_text "$text" 9000)" ;;   # Zulip takes 10 000, Mattermost 16 000
-    wecom)    text="$(cut_bytes "$text" 2000)" ;;          # 2048 bytes
-    line)     text="$(cut_text "$text" 4800)" ;;           # 5000
+    wecom)    text="$(cut_bytes "$text" 1600)" ;;          # WeCom counts 2048 bytes, the link among them
+    line)     text="$(cut_text "$text" 4000)" ;;           # LINE: 5000 characters
     bark)     text="$(cut_text "$text" 3500)" ;;   # an iOS push carries about 4 KB
     pagerduty) text="$(cut_text "$text" 8000)" ;;  # the summary is cut to 1024, the details carry the rest
   esac
@@ -188,6 +188,17 @@ webhook_body() {
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msg_type:"text", content:{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}}')" ;;
     dingtalk) WEBHOOK_TYPE="application/json"
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msgtype:"text", text:{content:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}, at:{isAtAll:false}}')" ;;
+    wecom)    WEBHOOK_TYPE="application/json"
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msgtype:"text", text:{content:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}}')" ;;
+    line)     WEBHOOK_TYPE="application/json"
+              # The receiver is added in webhook_send (checked there), so a dry run does not print it.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{messages:[{type:"text", text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}]}')" ;;
+    mattermost|zulip) WEBHOOK_TYPE="application/json"
+              # A project name or commit title must not call everybody: a zero-width space after the @ of the group words.
+              WEBHOOK_BODY="$(jq -nc --arg f "$format" --arg t "$text" --arg u "$link" --arg l "$label" '
+                ($t | gsub("@(?=\\**(all|channel|here|everyone|stream|topic)\\b)"; "@\u200b"; "i")) as $t
+                | if $f == "zulip" then {text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}
+                  else {username:"Deploy Center", attachments:[{fallback:$t, text:$t} + (if $u != "" then {title:$l, title_link:$u} else {} end)]} end')" ;;
     signal)   WEBHOOK_TYPE="application/json"
               # The numbers are added in webhook_send (checked there), so a dry run does not print them.
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{message:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}')" ;;
@@ -502,6 +513,11 @@ webhook_send() {
         || { webhook_give_up "DEPLOYS_SIGNAL_RECIPIENTS: \"$r\" is not a number (+491701234567) or group.<id>"; return 1; }
     done
     DC_SN="$sn" DC_SR="$sr" jq -c '. + {number:env.DC_SN, recipients:(env.DC_SR | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")))}' <<<"$WEBHOOK_BODY" > "$f"
+  elif [ "$format" = line ]; then
+    printf '%s' "${DEPLOYS_LINE_TO:-}" | grep -Eq '^[UCR][0-9a-f]{32}$' \
+      || { webhook_give_up "LINE needs DEPLOYS_LINE_TO, the id of a user, group or room (U, C or R and 32 characters)"; return 1; }
+    [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ] || { webhook_give_up "LINE needs DEPLOYS_NOTIFY_TOKEN, the channel access token"; return 1; }
+    DC_TO="$DEPLOYS_LINE_TO" jq -c '{to:env.DC_TO} + .' <<<"$WEBHOOK_BODY" > "$f"
   elif [ "$format" = pagerduty ]; then
     # From the environment inside jq, never as an argument. A routing key is 32 letters and digits.
     printf '%s' "${DEPLOYS_PAGERDUTY_KEY:-}" | grep -Eq '^[A-Za-z0-9]{20,64}$' \
