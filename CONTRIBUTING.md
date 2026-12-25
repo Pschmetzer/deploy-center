@@ -3,7 +3,7 @@
 [English](CONTRIBUTING.md) · [Deutsch](CONTRIBUTING.de.md)
 
 Thanks for helping. Small, focused pull requests are easiest to review. For a bigger change,
-open an issue first.
+open an issue first. Who decides, and what happens if the maintainer is away: [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Rules
 

@@ -3088,7 +3088,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Hinweis „Not affiliated“ einmal in Standardform.
 - [x] Vertrauensleiste unter dem Download-Knopf. „Signed and notarized · MIT · 0 telemetry“ steht schon; dazu „Quellcode ansehen“, „SBOM“, „Prüfsumme“ und (wenn vorhanden) … [Rest offen] [[Prüfseite und Quellcode verlinkt; eine SBOM der Mac-App gibt es nicht]]
 - [rejected: bewerben kann sich nur der Maintainer, mit eigenen Angaben und Konten; kein Code] Open-Source-Fördermittel und Programme. Bewerbung für GitHub Secure Open Source Fund, Sovereign Tech Fund-ähnliche Programme, NLnet (für deutsche Einzelentwickler) … [dc-task:4175912152]
-- `GOVERNANCE.md` und Nachfolgeplan („bus factor“). [Offen: Offen: Nachfolge und Zugänge regelt nur der Inhaber]
+- [x] `GOVERNANCE.md` und Nachfolgeplan („bus factor“). [[GOVERNANCE.md und GOVERNANCE.de.md]] [Rest offen: Nachfolge und Zugänge regelt nur der Inhaber] [dc-task:1808399867]
 - [x] Beispielausgaben in der Doku aus Fixtures erzeugen. [scripts/build-examples.py mit einer festen Befehlsliste; weitere Beispiele brauchen nur eine Zeile]
 - [x] Kostenvorschau im Guide. Jeder Host-Guide bekommt eine Ein-Satz-Rechnung („30 Pushes am Tag × 3 Projekte × Ihr Preis pro Build“) mit Link auf den Rechner mit vorbelegten …
 - [x] Lesbarkeit der Guides messen. Ein Flesch-/Wiener-Sachtext-Wert pro Seite, nur als Zahl im CI-Log; Ziel: kurze Sätze, Antwort im ersten Absatz (der `answer`-Block ist …
