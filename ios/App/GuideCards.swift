@@ -141,7 +141,7 @@ struct GuideCards: View {
             Text(L("Your organization manages this app. What it sets, and values it could not read, are under Settings → Managed settings.",
                    "Deine Organisation verwaltet diese App. Was sie festlegt und welche Werte nicht lesbar waren, steht unter Einstellungen → Verwaltete Einstellungen."))
             Link(L("All keys for your MDM", "Alle Schlüssel für dein MDM"),
-                 destination: URL(string: "https://github.com/Pschmetzer/deploy-center/blob/main/docs/" + (appIsGerman ? "MDM.de.md" : "MDM.md"))!)
+                 destination: URL(string: ProjectRepo.url + "/blob/main/docs/" + (appIsGerman ? "MDM.de.md" : "MDM.md"))!)
                 .frame(minHeight: 44)
             Button(L("Got it", "Verstanden")) { adminCardClosed = true }
                 .frame(minHeight: 44).contentShape(Rectangle())

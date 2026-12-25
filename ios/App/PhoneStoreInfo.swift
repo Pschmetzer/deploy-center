@@ -3,7 +3,7 @@
 import Foundation
 import UIKit
 
-extension PhoneStore {
+/// The public repository: docs, issues, licence. One place, so a move does not leave dead links in a shipped app. enum ProjectRepo { static let url = "https://github.com/Pschmetzer/deploy-center" }  extension PhoneStore {
     /// "0.11.0 (42)".
     var versionText: String {
         let i = Bundle.main.infoDictionary
@@ -26,7 +26,7 @@ extension PhoneStore {
 
     /// A new issue on GitHub with the diagnosis filled in.
     var reportURL: URL? {
-        var c = URLComponents(string: "https://github.com/Pschmetzer/deploy-center/issues/new")
+        var c = URLComponents(string: ProjectRepo.url + "/issues/new")
         c?.queryItems = [URLQueryItem(name: "title", value: "iPhone app: "),
                          URLQueryItem(name: "body", value: "What happened:\n\n\n---\n" + diagnostics)]
         return c?.url
