@@ -521,7 +521,7 @@ expect "window: deploys deploy <project> --force \"why\" starts and journals onc
   "$(run "$O" "$E" deploy web --force "hotfix"; started; jq -sc 'map([.platform, .name, .result])' "$DEPLOYS_JOURNAL")" \
   $'0\n1\n[["Vercel","web","forced"]]'
 fresh; : > "$DEPLOYS_JOURNAL"
-expect "window: --force without a reason is refused" "$(run "$O" "$E" deploy-changed --yes --force; started)" $'1\n0'
+expect "window: --force without a reason is refused" "$(run "$O" "$E" deploy-changed --yes --force; started)" $'2\n0'
 expect "window: --force \"why\" starts both and journals each" \
   "$(run "$O" "$E" deploy-changed --yes --force "hotfix for login"; started; jq -sc 'map([.platform, .name, .result]) | sort' "$DEPLOYS_JOURNAL")" \
   $'0\n2\n[["Render","api","forced"],["Vercel","web","forced"]]'
