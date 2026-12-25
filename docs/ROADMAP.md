@@ -1571,16 +1571,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft
 - lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber
 - lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt
-- lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen
-- lib/diskidle.sh — Lange Suche ohne Fortschritt
-- lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet
-- lib/diskcopies.sh — Zwischen Anzeige und Löschen keine erneute Prüfung auf Aktivität
-- lib/diskarchive.sh — DISK_REBUILD_RE schließt jeden Pfadteil out/build/dist/target vom Backup ignorierter Dateien aus, echte Nutzerdaten darin gehen verloren
-- lib/diskarchive.sh — Tags werden nur nach Namen verglichen; ein lokaler Tag auf anderem Objekt geht verloren
-- lib/diskcopies.sh — Derselbe Namensvergleich für Tags
-- lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren
-- lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner
-- lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt
+- [x] lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen (schon da: `idle-same.tsv` merkt sich das Ergebnis je Gerät, Inode, Größe und mtime; Test „idle: the next run uses the kept answer“) [dc-task:2018819416]
+- [x] lib/diskidle.sh — Lange Suche ohne Fortschritt (gebaut: die CLI nennt jede Suchphase und jeden bewerteten Ordner auf stderr; die App zeigt wie bisher Laufzeit und Abbrechen) [dc-task:0222301729]
+- [x] lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet (schon da: `disk_busy` in `disk_archive_one` direkt vor dem Löschen; ohne lsof-Liste gilt der Ordner als benutzt) [dc-task:0553989451]
+- [x] lib/diskcopies.sh — Zwischen Anzeige und Löschen keine erneute Prüfung auf Aktivität (schon da: `clean_recent` und `disk_busy` direkt vor dem Löschen, für app-copies erneut `ps` und Alter; Tests „repo-copies: a change/a process after the list keeps the clone“) [dc-task:3552897018]
+- [x] lib/diskarchive.sh — DISK_REBUILD_RE schließt jeden Pfadteil out/build/dist/target vom Backup ignorierter Dateien aus, echte Nutzerdaten darin gehen verloren (schon da: `disk_ignored_keep` überspringt dist, build, target, coverage und out nur neben einem Manifest; Test „rebuild: by manifest“) [dc-task:0640917032]
+- [x] lib/diskarchive.sh — Tags werden nur nach Namen verglichen; ein lokaler Tag auf anderem Objekt geht verloren (schon da: `disk_tags_on_remote` vergleicht Objekt und Name; Test „tags: another object under the same name“) [dc-task:4288225356]
+- [x] lib/diskcopies.sh — Derselbe Namensvergleich für Tags (schon da: repo-copies nutzt dasselbe `disk_tags_on_remote`) [dc-task:2084821791]
+- [x] lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren (schon da: `disk_bundle_own` nimmt jeden Ref außer refs/remotes mit eigenen Commits; Test „bundle: reflog commit and note“) [dc-task:2335179298]
+- [x] lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner (schon da: `disk_bundle_own` legt Reflog-Commits ins Bundle; Test „bundle: reflog commit and note“) [dc-task:0315702663]
+- [x] lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt (schon da: `deploys disk backups` listet sie mit Größe und Alter, `disk backups trash <name> --yes` legt sie in den Papierkorb; tests/disk-trash-tests.sh) [dc-task:3711780063]
 - lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/`
 - lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
 - lib/diskdedupe.sh — Gleiches beim Deduplizieren
