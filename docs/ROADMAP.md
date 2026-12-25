@@ -1761,7 +1761,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Vercel über die REST-API mit `VERCEL_TOKEN` statt der `vercel`-CLI: providers/vercel.sh braucht Node und startet je Aufruf einen Node-Prozess (1 s, deploys Kommentar) … (Status: PR, [dc-task:2319041105]; REST gab es schon als Opt-in, jetzt auch ohne CLI/Node und für die Kosten)
 - [x] providers/amplify.sh: Nur eine Region (`AWS_REGION`). (Status: PR, [dc-task:3355824439])
 - `schedule` auf Linux: Ohne launchd druckt `job_on` nur eine Cron-Zeile (deploys) und installiert nichts; ein `systemd --user`-Timer (`deploys-daily.timer` …
-- `ignore` ohne Grund und ohne Ablauf (deploys): `ignore <p> --for 7d "Grund"`/`--until 2026-12-24` und `ignore --list` mit Datum, Grund, Rest; heute bleibt ein Projekt … [Rest offen: ohne Grund und ohne Ablauf (deploys]
+- [x] `ignore` ohne Grund und ohne Ablauf (deploys): `ignore <p> --for 7d "Grund"`/`--until 2026-12-24` und `ignore --list` mit Datum, Grund, Rest; heute bleibt ein Projekt … [Rest offen: ohne Grund und ohne Ablauf (deploys] (Status: PR, [dc-task:2980090930])
 - `deploys deploy` mit Verzögerung: `--at 18:00`/`--in 2h` und `--wait-for-window` (nur `deploy-changed` hat es, deploys). [Rest offen]
 - [x] deploys `changed` (Tabelle): Nur PLATFORM, PROJECT, WAITING, PRS, NEWEST COMMIT, obwohl Alter (`oldestPendingAt`), Risiko (`risk.level`) und `openPRs` im JSON sind. [Rest offen]
 - `--jq '<Filter>'` für Ausgaben (jq ist ohnehin Pflicht): `deploys list --jq '.[].name'`, `changed --jq`; spart `| jq` und die Frage, ob stdout reines JSON ist.

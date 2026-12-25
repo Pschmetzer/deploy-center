@@ -64,7 +64,7 @@
 #   deploys waiting [--out <file>] [--json]   all that is merged but not live as one Markdown report (riskiest first; --json: the rows of changed --json in that order)
 #   deploys notes <project> [--format slack|markdown|html] [--json]   the same as release notes (Markdown; --json: author as a field)
 #   deploys open <p> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]   the site, its page, its repo or a team link
-#   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
+#   deploys ignore <p> ["why"] [--for 7d|--until <date>] | <p> --undo | --list   leave a project out of changed and deploy-changed
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
 #   deploys domains [--warn 30] [--json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside --warn
@@ -3224,6 +3224,7 @@ provider_verbs() {
   printf '%s\n' $out | awk '!seen[$0]++' | paste -sd' ' -
 }
 ! declare -F job_limited >/dev/null || job_limited "$@"   # a scheduled run goes on under a time limit (lib/diskbound.sh)
+! declare -F ignore_expire >/dev/null || ignore_expire   # `ignore --for/--until` that is over (lib/names.sh)
 case "${1:-}" in
   -h|--help|help)
     if [ "${1:-}" = help ] && [ -n "${2:-}" ]; then exec "$SELF" "$2" --help; fi   # `help <command>` is `<command> --help`
@@ -4048,14 +4049,38 @@ case "${1:-} ${2:-}" in
     # A list cut off by a crash is named, not changed: jq would fail in the middle (exit 5) with a lock and a temp file left.
     jq -e 'type == "array"' "$f" >/dev/null 2>&1 || die "$f is damaged (no JSON list): fix it or move it away; nothing was changed."
     if [ "${2:-}" = "--list" ] || [ -z "${2:-}" ]; then
-      if [ "$json" = 1 ]; then jq -c . "$f"; else jq -r '.[]' "$f"; fi; exit 0
+      if [ "$json" = 1 ]; then jq -c . "$f"; exit 0; fi
+      # One name a line; with a reason or an end, they follow it.
+      jq -r --argjson notes "$(ignore_notes)" --argjson now "$(ignore_now)" '
+        def day: strflocaltime("%Y-%m-%d");
+        def when: strflocaltime("%Y-%m-%d %H:%M");
+        def left: (. - $now) as $s | if $s >= 172800 then "\($s / 86400 | floor) days" elif $s >= 3600 then "\($s / 3600 | floor) h" else "under 1 h" end;
+        .[] | . as $n | $notes[$n] as $m
+        | if $m == null then $n
+          else "\($n)  since \($m.since | day)" + (if $m.until then ", until \($m.until | when) (\($m.until | left) left)" else "" end)
+            + (if $m.reason then ": \($m.reason)" else "" end) end' "$f"
+      exit 0
     fi
-    # ignore <p> [--undo], --undo before or after the name; <provider>:<name> is the name.
-    p=""; undo=""
-    for a in "${@:2}"; do
-      case "$a" in --undo) undo="--undo" ;; -*) die "Unknown option $a. Usage: deploys ignore <project> [--undo] | --list" ;; *) [ -z "$p" ] || die "Usage: deploys ignore <project> [--undo] | --list"; p="$a" ;; esac
+    # ignore <p> ["reason"] [--for <time> | --until <date>] | <p> --undo, options before or after; <provider>:<name> is the name.
+    p=""; undo=""; reason=""; until=""; words=0
+    usage='Usage: deploys ignore <project> ["reason"] [--for 7d | --until 2026-12-24] | <project> --undo | --list'
+    shift
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --undo) undo="--undo" ;;
+        --for) secs="$(duration_s "${2:-}")" && [ "$secs" -gt 0 ] || die "--for takes a time like 12h or 7d"
+          [ -z "$until" ] || die "$usage"; until=$(( $(ignore_now) + secs )); shift ;;
+        --until) [ -z "$until" ] || die "$usage"
+          until="$(snooze_epoch "${2:-}")" || die "--until takes a date: YYYY-MM-DD or YYYY-MM-DDTHH:MM"
+          [ "$until" -gt "$(ignore_now)" ] || die "--until $2 is not in the future"; shift ;;
+        -*) die "Unknown option $1. $usage" ;;
+        *) words=$((words + 1)); case "$words" in 1) p="$1" ;; 2) reason="$1" ;; *) die "$usage (quote a reason of several words)" ;; esac ;;
+      esac
+      shift
     done
-    [ -n "$p" ] || die "Usage: deploys ignore <project> [--undo] | --list"
+    [ -n "$p" ] || die "$usage"
+    [ -z "$undo" ] || [ -z "$reason$until" ] || die "$usage"
+    reason="$(printf '%s' "$reason" | tr '\t\r\n' '   ' | tr -d '\000-\037\177' | cut -c1-200)"
     # "p:name" leaves out only that platform's project (vercel:api, not render:api); a bare name
     # leaves out every project of that name.
     bare="$p"; case "$p" in *:*) if is_provider "${p%%:*}"; then bare="${p#*:}"; fi ;; esac
@@ -4071,10 +4096,16 @@ case "${1:-} ${2:-}" in
       was=1; jq -e --arg p "$p" 'index($p) != null' "$f" >/dev/null || was=""
       if [ -z "$was" ] && team_on; then DEPLOYS_NO_GITHUB=1 team_ignored 2>/dev/null | jq -e --arg p "$p" 'index($p) != null' >/dev/null && was=1; fi
       jq --arg p "$p" 'map(select(. != $p))' "$f" > "$tmp" || { rm -f "$tmp"; [ -z "$il" ] || file_unlock "$f"; die "Could not write $f; nothing was changed."; }
+      ignore_note "$p" null || true
       if [ -n "$was" ]; then echo "$p is counted again"; else echo "$p was not ignored."; fi
     else
       jq --arg p "$p" '. + [$p] | unique' "$f" > "$tmp" || { rm -f "$tmp"; [ -z "$il" ] || file_unlock "$f"; die "Could not write $f; nothing was changed."; }
-      echo "$p is left out of changed and deploy-changed"
+      # Written anew each time: without --for or --until it is for good again. The note goes in before the name, so
+      # that a name with an end never stands in the list without it.
+      note="$(jq -nc --arg r "$reason" --arg u "$until" --argjson now "$(ignore_now)" 'if $r == "" and $u == "" then null else
+          {since:$now} + (if $r == "" then {} else {reason:$r} end) + (if $u == "" then {} else {until:($u | tonumber)} end) end')"
+      ignore_note "$p" "$note" || { rm -f "$tmp"; [ -z "$il" ] || file_unlock "$f"; die "Could not write $(ignore_notes_file); nothing was changed."; }
+      echo "$p is left out of changed and deploy-changed${until:+ until $(snooze_when "$until")}"
     fi
     mv "$tmp" "$f"; ! declare -F team_eff_forget >/dev/null || team_eff_forget
     # A shared file may leave it out too: this Mac's word goes into overrides.json, which wins.

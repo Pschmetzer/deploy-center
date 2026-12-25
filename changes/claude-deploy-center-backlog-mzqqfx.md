@@ -5,3 +5,4 @@
 - Argo CD: a new opt-in host. See your applications, turn auto-sync off, and sync, roll back or stop a sync by hand.
 - Vercel: with a token, Deploy Center works without the `vercel` CLI and Node (lists, deploys, rollback, costs, doctor). Traffic, comments, cache purge and budgets still need the CLI.
 - Amplify: apps in several AWS regions, with `deploys amplify regions eu-central-1,us-east-1` or `DEPLOYS_AMPLIFY_REGIONS`.
+- `deploys ignore` takes a reason and an end: `deploys ignore <project> "why" --for 7d` or `--until 2026-12-24`; `ignore --list` and `why` show both.

@@ -70,7 +70,7 @@ No key is ever printed.
   deploys waiting [\-\-out <file>] [\-\-json]   all that is merged but not live as one Markdown report (riskiest first; \-\-json: the rows of changed \-\-json in that order)
   deploys notes <project> [\-\-format slack|markdown|html] [\-\-json]   the same as release notes (Markdown; \-\-json: author as a field)
   deploys open <p> [runbook|monitoring|dashboard|incident|contact] [\-\-dashboard|\-\-repo] [\-\-print]   the site, its page, its repo or a team link
-  deploys ignore <p> [\-\-undo] | \-\-list      leave a project out of changed and deploy\-changed
+  deploys ignore <p> ["why"] [\-\-for 7d|\-\-until <date>] | <p> \-\-undo | \-\-list   leave a project out of changed and deploy\-changed
   deploys snooze <p> <2d|6h|30m> | \-\-undo   the same for a while; it comes back by itself (\-\-list)
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn

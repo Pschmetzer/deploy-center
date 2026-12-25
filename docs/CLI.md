@@ -402,6 +402,7 @@ deploys logs my-project --errors         # only the part around the first error 
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address
 deploys open my-project --repo          # the repository it deploys from (GitHub or GitLab)
 deploys ignore my-project               # leave it out of changed / deploy-changed
+deploys ignore my-project "moving away" --for 7d   # with a reason and an end (or --until 2026-12-24: counted again from 00:00 that day); --list shows both
 deploys snooze my-project 2d            # leave it out of changed / deploy-changed for 30m, 6h, 2d (at most 30 days); back by itself (--undo, --list, --json)
 deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed local time (a day alone: 00:00)
 deploys list                            # every project on every provider that is on

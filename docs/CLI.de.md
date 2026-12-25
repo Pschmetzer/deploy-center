@@ -382,6 +382,7 @@ deploys logs my-project --errors         # nur der Teil um die erste Fehlerzeile
 deploys open my-project [--dashboard] [--print]   # die Seite oder ihre Seite bei der Plattform; --print schreibt nur die Adresse
 deploys open my-project --repo   # das Repository, aus dem es deployt (GitHub oder GitLab)
 deploys ignore my-project   # aus changed / deploy-changed herauslassen
+deploys ignore my-project "zieht um" --for 7d      # mit Grund und Ende (oder --until 2026-12-24: ab 00:00 dieses Tages wieder gezählt); --list zeigt beides
 deploys snooze my-project 2d   # für 30m, 6h, 2d (höchstens 30 Tage) aus changed / deploy-changed herauslassen; kommt allein zurück (--undo, --list, --json)
 deploys snooze my-project --until 2026-12-14T07:30   # dasselbe bis zu einer festen Ortszeit (nur ein Tag: 00:00)
 deploys list   # jedes Projekt bei jedem eingeschalteten Anbieter

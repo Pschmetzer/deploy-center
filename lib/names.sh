@@ -84,6 +84,37 @@ resolve_service() {  # resolve_service <provider> <verb> <name or id>
   [ "$rc" = 0 ] && [ -n "$SVC_ID" ] || die "${said:-No $(meta_str "$1" label) $(meta_str "$1" noun) named \"$3\"}"
 }
 
+# Why a project is ignored and until when (`deploys ignore --for/--until`): {name: {reason?, since, until?}}.
+# ignored.json stays the list everything reads; this file only adds to it.
+ignore_notes_file() { echo "$CONFIG_DIR/ignore-notes.json"; }
+ignore_now() { case "${DEPLOYS_TESTING:-}:${DEPLOYS_NOW:-}" in 1:*[!0-9]*|1:) date +%s ;; 1:*) echo "$DEPLOYS_NOW" ;; *) date +%s ;; esac; }
+ignore_notes() {
+  local n; n="$(ignore_notes_file)"
+  { [ -s "$n" ] && jq -ce 'select(type == "object") | with_entries(select(.value | type == "object"))' "$n" 2>/dev/null; } || echo '{}'
+}
+# ignore_note <name> <JSON object | null>: sets or drops one note. The caller holds the lock of ignored.json.
+ignore_note() {
+  [ "$2" != null ] || [ -s "$(ignore_notes_file)" ] || return 0  # nothing to drop: no file for it
+  local all; all="$(ignore_notes | jq -c --arg n "$1" --argjson v "$2" 'if $v == null then del(.[$n]) else .[$n] = $v end')" || return 1
+  printf '%s\n' "$all" | atomic_write "$(ignore_notes_file)"
+}
+# ignore_expire: takes the names whose time is over out of ignored.json. Run at every start, so that whatever
+# reads that file (team mode, the nightly job, the integrations) sees them counted again. Busy: the next run does it.
+ignore_expire() {
+  local f="$CONFIG_DIR/ignored.json" gone rest now
+  [ -s "$(ignore_notes_file)" ] && command -v jq >/dev/null 2>&1 || return 0
+  now="$(ignore_now)"
+  gone="$(ignore_notes | jq -c --argjson now "$now" '[to_entries[] | select((.value.until | type) == "number" and .value.until <= $now) | .key]')" || return 0
+  [ "$gone" != "[]" ] || return 0
+  file_lock "$f" 10 || return 0
+  if rest="$(jq -c --argjson g "$gone" 'if type == "array" then . - $g else error("no list") end' "$f" 2>/dev/null)" && printf '%s\n' "$rest" | atomic_write "$f"; then
+    rest="$(ignore_notes | jq -c --argjson g "$gone" 'reduce $g[] as $k (.; del(.[$k]))')" && printf '%s\n' "$rest" | atomic_write "$(ignore_notes_file)"
+    ! declare -F team_eff_forget >/dev/null || team_eff_forget
+  fi
+  file_unlock "$f"
+  return 0
+}
+
 # left_out_names: the projects `changed` leaves out, as a JSON list: ignored (deploys ignore, or the shared team files)
 # and snoozed. A damaged ignored.json is said and fails.
 left_out_names() {
