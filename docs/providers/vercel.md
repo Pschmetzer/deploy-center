@@ -46,6 +46,7 @@ you say where it deploys from: `deploys vercel map <project> <owner/repo> [branc
 ```bash
 deploys vercel deploy <project>              # the newest commit of the remembered branch
 deploys vercel deploy <project> --preview    # a preview first
+deploys vercel deploy <project> --env staging   # into a custom environment of the project, never production
 deploys vercel deploy <project> --sha <commit>
 ```
 

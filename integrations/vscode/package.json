@@ -676,11 +676,13 @@
     "typecheck": "tsc --noEmit",
     "test": "node esbuild.mjs --tests && node --test \"out/test/*.test.js\"",
     "package": "vsce package --no-dependencies",
-    "vscode:prepublish": "npm run typecheck && node esbuild.mjs --production"
+    "vscode:prepublish": "npm run typecheck && node esbuild.mjs --production",
+    "test:host": "node esbuild.mjs && node e2e/run.js"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
     "@types/vscode": "1.85.0",
+    "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "ovsx": "1.5.0",

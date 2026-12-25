@@ -14,9 +14,9 @@ _sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
 RENDER_API="https://api.render.com/v1"
-RENDER_KEYCHAIN_SERVICE="deploy-center-render"
+RENDER_KEYCHAIN_SERVICE="deploy-center-render${KC_SUFFIX:-}"
 # The name the key was stored under before Deploy Center had its own. Still read, and removed by forget-key.
-RENDER_LEGACY_KEYCHAIN_SERVICE="render-api-key"
+RENDER_LEGACY_KEYCHAIN_SERVICE="render-api-key${KC_SUFFIX:-}"
 export RENDER_KEYCHAIN_SERVICE RENDER_LEGACY_KEYCHAIN_SERVICE
 
 render_meta() {
@@ -632,6 +632,22 @@ render_env_names() {
   printf '%s\n' "$names"
 }
 
+# render_env_values <service id> <production>: {vars:[{key, value}], unreadable:[]} for `deploys env pull`.
+render_env_values() {
+  local id="${1:?service id}" cursor="" page all="" n=0 last
+  case "$id" in *[!A-Za-z0-9_-]*) die "Render: \"$id\" is not a service id" ;; esac
+  [ "${2:-production}" = production ] || { echo "Render has one environment per service: use --target production" >&2; return 1; }
+  while :; do
+    [ "$n" -lt 20 ] || { echo "Render: $id has more than 2000 variables; not read in full" >&2; return 1; }
+    page="$(render_call GET "/services/$id/env-vars?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
+    printf '%s' "$page" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Render: the variables are not a list" >&2; return 1; }
+    all="$all$(printf '%s' "$page" | jq -c '.[] | (.envVar // .) | select((.key | type) == "string") | {key, value:(.value // "")}')"$'\n'
+    last="$(printf '%s' "$page" | jq -r length)"; cursor="$(printf '%s' "$page" | jq -r 'last.cursor // ""')"; n=$((n + 1))
+    [ "$last" -ge 100 ] && [ -n "$cursor" ] || break
+  done
+  printf '%s' "$all" | jq -sc '{vars:., unreadable:[]}'
+}
+
 render_url() {
   local svc id; id="$(render_id_of "$1")" || exit 1; svc="$(render_call GET "/services/$id")"
   if [ "${2:-}" = "--dashboard" ]; then echo "$svc" | jq -r '.dashboardUrl // empty'
@@ -696,7 +712,7 @@ render_history() {
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
   [ "$n" -le 100 ] || n=100
   local id; id="$(render_id_of "$1")" || exit 1
-  render_call GET "/services/$id/deploys?limit=$n" | jq -r 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end; def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
+  render_call GET "/services/$id/deploys?limit=$n" | jq -r "$JQ_T"' def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
     .[].deploy | [(.createdAt | when), .status, ((.commit.id // "")[0:7]), (.trigger // ""),
        (if .finishedAt then took(.createdAt; .finishedAt) else "" end)]
     | map(if . == "" or . == null then "-" else . end) | @tsv' \

@@ -23,8 +23,8 @@ docker run --rm -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN \
 - Nur `deploys`, `providers/`, `lib/` und das Healthcheck-Skript gehen in den Build (`Dockerfile.dockerignore`), nicht das
   ganze Repository.
 - Eine andere Version der Vercel-CLI: `--build-arg VERCEL_CLI_VERSION=…`.
-- **Ein kleineres Image**, wenn du Vercel nicht nutzt: `--build-arg WITH_VERCEL=0` lässt die Vercel-CLI weg. Hier gemessen:
-  567 MB statt 1,09 GB. Render, Netlify und die anderen Hosts brauchen nur curl; ein Vercel-Befehl sagt dann, dass `vercel`
+- **Ein kleineres Image**, wenn du Vercel nicht nutzt: `--build-arg WITH_VERCEL=0` lässt die Vercel-CLI und Node weg;
+  die Basis ist dann schlichtes Debian. Das ist etwa die halbe Größe. Render, Netlify und die anderen Hosts brauchen nur curl; ein Vercel-Befehl sagt dann, dass `vercel`
   fehlt.
 
 ## Healthcheck
@@ -85,6 +85,7 @@ ein Job, der Minuten läuft, den Container nicht „unhealthy“.
 | `DEPLOYS_HEARTBEAT_MAX` | wie alt der Herzschlag für den Healthcheck sein darf, in Sekunden (Standard 300) |
 | `DEPLOYS_JOB_STATE` | wie jeder Job zuletzt lief (`rc`, `at`, Fehlschläge in Folge), als JSON; Standard: die Herzschlag-Datei plus `.jobs.json` |
 | `DEPLOYS_JOB_MAX_FAILS` | ein Job, der so oft in Folge scheiterte, macht den Healthcheck „unhealthy“ (Standard 3) |
+| `DEPLOYS_SCHEDULER_PARALLEL` | Wie viele Jobs gleichzeitig laufen dürfen (Standard 2), damit eine lange Prüfung der Statusseite die anderen nicht aufhält; `1`: einer nach dem anderen |
 | `DEPLOYS_SCHEDULER_STAGGER` | Sekunden zwischen den ersten Läufen der `every`-Jobs nach einem Start, damit nicht alle zugleich GitHub fragen (Standard 60) |
 | `DEPLOYS_PING_URL` | eine `https://`-Adresse, die nach jedem erfolgreichen Job aufgerufen wird (healthchecks.io, Uptime Kuma push): ein Totmannschalter. Nach einem fehlgeschlagenen Job wird `<url>/fail` aufgerufen (wie bei Healthchecks.io) |
 
