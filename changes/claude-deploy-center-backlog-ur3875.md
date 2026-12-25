@@ -1,0 +1,1 @@
+- `deploys team explain [<key>]` says what a key of `deploy-center.json` means and what it takes, offline, from the schema.

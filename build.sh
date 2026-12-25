@@ -280,8 +280,8 @@ copy_tracked providers
 mkdir -p "$BUILD/Contents/Resources/app" && cp app/ShortcutSheet.swift "$BUILD/Contents/Resources/app/"
 # Team mode (lib/team.sh) and GitLab support (lib/githost.sh) are sourced by the script from next to it.
 copy_tracked lib
-# The role table `deploys identity` reads.
-mkdir -p "$BUILD/Contents/Resources/docs" && cp docs/roles.json "$BUILD/Contents/Resources/docs/"
+# The role table `deploys identity` reads, and the key descriptions of `deploys team explain`.
+mkdir -p "$BUILD/Contents/Resources/docs" && cp docs/roles.json docs/deploy-center.schema.json "$BUILD/Contents/Resources/docs/"
 # `deploys hooks install` copies this hook from next to the script, as in the CLI tarball.
 mkdir -p "$BUILD/Contents/Resources/integrations/hooks" && cp integrations/hooks/pre-push "$BUILD/Contents/Resources/integrations/hooks/"
 # `deploys notify` posts through the shared webhook code (format by host, cut and escaped text), found next to the script.
