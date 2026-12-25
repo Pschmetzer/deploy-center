@@ -1,5 +1,5 @@
 ---
-description: Show what is building, live or failed on every platform deploys knows (Vercel, Render, Netlify, Cloudflare Pages, Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Cloudflare Workers, Deno Deploy, deploy hooks) (deploys status). Read-only.
+description: Show what is building, live or failed on every platform deploys knows (Vercel, Render, Netlify, Cloudflare Pages, Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Argo CD, Cloudflare Workers, Deno Deploy, deploy hooks) (deploys status). Read-only.
 disable-model-invocation: true
 allowed-tools: Bash(deploys status *)
 ---

@@ -1,7 +1,7 @@
 # Providers: adding a platform
 
 Each platform `deploys` can deploy to is one file: `providers/<p>.sh`. Today these are
-`vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `workers.sh` (Cloudflare Workers Builds, with Cloudflare's token), `amplify.sh`,
+`vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `workers.sh` (Cloudflare Workers Builds, with Cloudflare's token), `argocd.sh`, `amplify.sh`,
 `digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy, a redeploy of the newest successful deployment), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch) and `hook.sh` (a generic deploy hook), each off until turned on
 (`ls providers` is the list). `deploys` sources every `providers/*.sh` at start. There is no
 list to edit: adding the file adds the provider, and its id is the file name without `.sh`.

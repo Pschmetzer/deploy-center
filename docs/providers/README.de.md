@@ -12,6 +12,7 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [Netlify](netlify.de.md) | ja | nein | ja | ja | nein | ja |
 | [Cloudflare Pages](cloudflare.de.md) | ja | nein | nein | ja | ja | ja |
 | [Cloudflare Workers](workers.de.md) | ja | ja | ja | nein | ja | nein |
+| [Argo CD](argocd.de.md) | ja | ja | ja | ja | nein | nein |
 | [AWS Amplify](amplify.de.md) | ja | ja | ja | ja | ja | ja |
 | [DigitalOcean App Platform](digitalocean.de.md) | ja | nein | ja | ja | ja | nein |
 | [Coolify](coolify.de.md) | ja | ja | ja | ja | ja | nein |
