@@ -18,6 +18,8 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
 # shellcheck source=lib/teampolicy.sh
 . "${BASH_SOURCE[0]%/*}/teampolicy.sh"
+# shellcheck source=lib/teamloosened.sh
+. "${BASH_SOURCE[0]%/*}/teamloosened.sh"  # a shared file that asks less than before
 # shellcheck source=lib/teamreport.sh
 . "${BASH_SOURCE[0]%/*}/teamreport.sh"  # team_report (deploys config --report)
 
@@ -35,39 +37,6 @@ team_get() {  # team_get <cache dir> <path>: like `gh api <path>`
 team_keep_good() {  # team_keep_good <cached file> <the new answer>
   jq -e 'has("error")' "$2" >/dev/null 2>&1 && jq -e 'has("config")' "$1" >/dev/null 2>&1 || return 0
   jq -c --slurpfile new "$2" '. + {fetchedAt:$new[0].fetchedAt, error:"\($new[0].error) (the last good copy still counts)"}' "$1" > "$2.k" && mv "$2.k" "$2"
-}
-# team_loosened <old cached file> <new cached file>: one line per protection the new shared file has given up against the one
-# read before: fewer approvals (top and per project), observers or a deploy window gone, a window changed, projects newly
-# ignored, the file gone. Whoever may write the file may do that (GitHub's branch protection is what stops it); this only
-# makes sure it is not done unseen. Nothing when the old or the new one could not be read.
-team_loosened() {
-  jq -r --slurpfile old "$1" '
-    . as $new | $old[0] as $o
-    | if ($o | has("config") | not) or ($new | has("error")) or ((($new.config | type) != "object") and ($new.none != true)) then empty
-      else $o.config as $a | ($new.config // {}) as $b
-      | def num($x): if ($x | type) == "number" then $x else 0 end;
-        def eff($c; $p): num($c.projects[$p].approvals // $c.approvals);
-        def obs($c): [$c.observers[]? | if type == "string" then . else .login? // empty end | ascii_downcase];
-        def ign($c): [$c.ignored[]?] + [($c.projects // {}) | to_entries[] | select(.value.ignored == true) | .key];
-        (if $new.none == true then "the file is gone" else empty end),
-        (num($a.approvals) as $x | num($b.approvals) as $y | select($y < $x) | "approvals \($x) -> \($y)"),
-        (num($a.approvalsFromGroups) as $x | num($b.approvalsFromGroups) as $y | select($y < $x) | "approvalsFromGroups \($x) -> \($y)"),
-        (($a.approvalsByDay // {}) | to_entries[] | select(.key != "tz") | .key as $d | num(.value) as $x
-          | num($b.approvalsByDay[$d]) as $y | select($y < $x) | "approvalsByDay.\($d) \($x) -> \($y)"),
-        (([($a.projects // {}), ($b.projects // {}) | keys[]] | unique)[] as $p | eff($a; $p) as $x | eff($b; $p) as $y
-          | select($y < $x and ($x != num($a.approvals) or $y != num($b.approvals))) | "\($p): approvals \($x) -> \($y)"),
-        ((obs($a) - obs($b))[] | "observer \(.) removed"),
-        (if $a.window != null and $a.window != $b.window then "the deploy window \(if $b.window == null then "was removed" else "changed" end)" else empty end),
-        (($a.projects // {}) | to_entries[] | .key as $p | select(.value.window != null and .value.window != ($b.projects[$p].window))
-          | "\($p): the deploy window \(if $b.projects[$p].window == null then "was removed" else "changed" end)"),
-        ((ign($b) - ign($a))[] | "\(.) is now ignored")
-      end' "$2" 2>/dev/null || true
-}
-# team_note_loosened <cached file> <the new answer>: what was given up goes to <cached file>.new-loosened; team_sources says it.
-team_note_loosened() {
-  [ -f "$1" ] || return 0
-  local l; l="$(team_loosened "$1" "$2")"
-  [ -z "$l" ] || printf '%s\n' "$l" | sed "s/^/$(date -u +%Y-%m-%dT%H:%MZ)	/" >> "$1.new-loosened"
 }
 team_fetch_one() {
   local repo="$1" dir="$2" ttl="$3" only="${4:-}" f now age p out err raw
@@ -162,15 +131,7 @@ team_sources() {
   if [ -n "$list" ]; then
     printf '%s\n' "$list" | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'team_fetch_one "$4" "$1" "$2" "$3"' _ "$TEAM_CACHE" "$ttl" "$only" 2>/dev/null || true
   fi
-  # A shared file that now asks less than before is said once, and kept for `team doctor`.
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue
-    f="$TEAM_CACHE/$(cache_name "$r").json"
-    [ -s "$f.new-loosened" ] || continue
-    mv "$f.new-loosened" "$f.said.$$" 2>/dev/null || continue
-    cut -f2- "$f.said.$$" | sed "s|^|Warning: the team file of $r now asks less: |" >&2
-    cat "$f.said.$$" >> "$f.loosened"; rm -f "$f.said.$$"
-  done <<< "$list"
+  team_say_loosened "$list"
   {
     while IFS= read -r r; do
       [ -n "$r" ] || continue
@@ -363,9 +324,7 @@ team_doctor() {
     # A name that is not read (a GitLab path) is no problem of the setup.
     elif [ "$(jq -r '(.error // "") | . != "" and (startswith("not a GitHub owner/name") | not)' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
     else jq -r '"\(.repo): \(.note // .error // "no deploy-center.json")"' <<< "$r"; fi
-    # What the file gave up lately (information: a team may mean it).
-    local lf rn; rn="$(jq -r .repo <<< "$r")"; lf="$TEAM_CACHE/$(cache_name "$rn").json.loosened"
-    [ ! -s "$lf" ] || tail -n 10 "$lf" | awk -F '\t' -v r="$rn" '{ print r ": asks less since " $1 ": " $2 }'
+    team_loosened_lines "$(jq -r .repo <<< "$r")"   # what the file gave up lately
   done < <(jq -c '.[]' <<< "$src")
   return "$bad"
 }
@@ -647,18 +606,6 @@ rule_trace() {
 # Whether <project> may go live, and with which commit. Prints the commit to deploy (pinned, so
 # what was approved is what goes live), or nothing when no approval is needed; stops with what
 # is missing otherwise. DEPLOYS_FORCE_REASON skips a missing approval and is journaled.
-# team_expire <effective> <project> <approvals>: with approvalsValidHours, the approvals older than that move
-# from .have to .expired (with ageHours), and those whose time is not known (ageHours null).
-team_expire() {
-  local valid; valid="$(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.value // empty' <<< "$1")"
-  [ -n "$valid" ] || { printf '%s\n' "$3"; return 0; }
-  case "$valid" in *[!0-9]*|0) die "\"approvalsValidHours\" for $2 is \"$valid\" ($(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.from' <<< "$1")): it must be a whole number of hours (1 or more). Fix the file; until then $2 is not deployed." ;; esac
-  jq -c --argjson now "$(team_now)" --argjson h "$valid" '
-    def age: (.at | strings | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null | numbers | $now - .) // null;
-    .validHours = $h | .expired = [.have[] | age as $a | select($a == null or $a > $h * 3600) | . + {ageHours:($a | if . then . / 3600 | floor else null end)}]
-    | .have = [.have[] | age as $a | select($a != null and $a <= $h * 3600)]' <<< "$3"
-}
-
 # team_ask <project> [json]: what a production deploy of <project> still needs, to send to the people who
 # can approve it (integrations/notify/notify.sh --ask posts it, with the pull request as the button).
 # The branch head is the commit asked about; the ask is written to the team journal (not with --no-journal, a look
@@ -687,18 +634,24 @@ team_ask() {
     else echo "$p needs no approval."; team_phone_line "$phone"; fi
     return 0
   fi
-  type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
-  [ -n "$repo" ] || die "$p needs $need approval(s), but no GitHub repo is known for it"
-  me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
-  sha="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq .sha 2>/dev/null | head -n 1)"
+  [ -n "$repo" ] || repo="$(team_gitlab_of "$plat" "$p")"
+  [ -n "$repo" ] || die "$p needs $need approval(s), but no GitHub or GitLab repo is known for it"
+  if team_is_gitlab "$repo"; then
+    me="$(team_gl_me "$repo")"; [ -n "$me" ] || die "GitLab cannot tell who you are. Run: glab auth login, or deploys gitlab set-token"
+    sha="$(team_gl_head "$repo" "$ref")"
+  else
+    type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
+    me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
+    sha="$(gh api "repos/$repo/commits/$(ref_enc "$ref")" --jq .sha 2>/dev/null | head -n 1)"
+  fi
   [ -n "$sha" ] || die "The head of $repo $ref could not be read"
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
     "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")" \
     "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
-  [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
+  [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "$(team_hostname "$repo") could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
-  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
+  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || { team_codeowner_ok "$p" "$repo"; a="$(team_codeowner_only "$repo" "$sha" "$a")"; }
   a="$(team_groups "$eff" "$p" "$a")" || exit 1
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
   local blk=false
@@ -804,9 +757,17 @@ team_gate() {
   [ "$((10#$fg))" -le "$((10#$need))" ] || { need="$((10#$fg))"; from="$from, approvalsFromGroups"; }
   [ "$((10#$need))" -ge 1 ] || { [ -z "$sha" ] || echo "$sha"; return 0; }
   need="$((10#$need))"
-  type -P gh >/dev/null 2>&1 || die "$p needs $need approval(s) ($from), and checking them needs the gh CLI. Install it, or: --force \"reason\""
-  [ -n "$repo" ] || die "$p needs $need approval(s) ($from), but no GitHub repo is known for it (approvals are read from GitHub; a GitLab repo cannot have them yet)"
-  [ -n "$me" ] || die "$p needs $need approval(s) ($from), but gh cannot tell who you are. Run: gh auth login"
+  [ -n "$repo" ] || repo="$(team_gitlab_of "$plat" "$p")"
+  [ -n "$repo" ] || die "$p needs $need approval(s) ($from), but no GitHub or GitLab repo is known for it (approvals are read from there)"
+  if team_is_gitlab "$repo"; then
+    me="$(team_gl_me "$repo")"
+    [ -n "$me" ] || die "$p needs $need approval(s) ($from), but GitLab cannot tell who you are. Run: glab auth login, or deploys gitlab set-token"
+    [ -n "$sha" ] || sha="$(team_gl_head "$repo" "${ref:-main}")"
+    [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
+  else
+    type -P gh >/dev/null 2>&1 || die "$p needs $need approval(s) ($from), and checking them needs the gh CLI. Install it, or: --force \"reason\""
+    [ -n "$me" ] || die "$p needs $need approval(s) ($from), but gh cannot tell who you are. Run: gh auth login"
+  fi
   if [ -z "$sha" ]; then
     sha="$(gh api "repos/$repo/commits/$(ref_enc "${ref:-main}")" --jq .sha 2>/dev/null | head -n 1)"
     [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
@@ -816,12 +777,12 @@ team_gate() {
     "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
   local gherr; gherr="$(jq -r '.error // empty' <<< "$a")"
   if [ -n "$gherr" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
-    die "$p needs $need approval(s) ($from), but GitHub could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""
+    die "$p needs $need approval(s) ($from), but $(team_hostname "$repo") could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""
   fi
   # approvalsValidHours: an approval older than that no longer counts (one without a time neither).
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # requireCodeOwner first: the groups count only the approvals that still count.
-  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || a="$(team_codeowner_only "$repo" "$sha" "$a")"
+  [ "$(jq -r --arg p "$p" '.projects[$p].requireCodeOwner.value // false' <<< "$eff")" != true ] || { team_codeowner_ok "$p" "$repo"; a="$(team_codeowner_only "$repo" "$sha" "$a")"; }
   a="$(team_groups "$eff" "$p" "$a")" || exit 1
   n="$(jq '.have | length' <<< "$a")"
   local gok grp=""; gok="$(jq -r '((.groupsHave // []) | length) >= (.groupsNeed // 0)' <<< "$a")"
