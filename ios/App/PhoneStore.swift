@@ -160,6 +160,15 @@ final class PhoneStore: ObservableObject, DeployStage {
 
     /// The keys the Mac app handed over through iCloud Keychain (shared/PhoneLink.swift), if any.
     @Published var linked: LinkedKeys?
+    /// The Macs that handed over keys, and the one whose keys, feed and autopilot state are used.
+    @Published var linkedMacs: [PhoneLink.MacLink] = []
+    @Published var linkedMac: String?
+    static let linkedMacKey = "linkedMac"
+    /// The person picks a Mac: its keys and figures from now on.
+    func chooseMac(_ id: String) {
+        UserDefaults.standard.set(id, forKey: Self.linkedMacKey)
+        Task { await refreshLink(); teamCache = nil; await reload() }
+    }
     /// What the Mac's autopilot did last (speed mode, backlog, disk, Claude limit); nil without the iPhone link.
     @Published var autopilot: PhoneLink.AutopilotState?
     /// What the Mac adds (costs, freeze window, on call, domains); nil without the link or an old Mac.
@@ -253,12 +262,20 @@ final class PhoneStore: ObservableObject, DeployStage {
     func refreshLink() async {
         // The MDM's allowMacLink = false reads nothing from the Mac; allowLinkedKeys = false takes no keys from it.
         let managed = ManagedConfig.current
-        let l = managed.refusal(.linkMac) == nil ? await Task.detached { PhoneLink.read() }.value : nil
+        let found = managed.refusal(.linkMac) == nil ? await Task.detached { PhoneLink.readMacs() }.value : (macs: [], legacy: nil)
+        let selected = UserDefaults.standard.string(forKey: Self.linkedMacKey)
+        let mac = PhoneLink.choose(found.macs, selected: selected, legacy: found.legacy)
+        // The first choice is kept, so two Macs do not take turns by who wrote last.
+        if selected == nil, let id = mac?.id, !id.isEmpty { UserDefaults.standard.set(id, forKey: Self.linkedMacKey) }
+        if found.macs != linkedMacs { linkedMacs = found.macs }
+        if mac?.id != linkedMac { linkedMac = mac?.id }
+        let l = mac?.keys
         let keys = managed.refusal(.linkedKeys) == nil ? l : nil
         if keys != linked { linked = keys }
-        let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
+        let id = mac?.id ?? ""
+        let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot(mac: id) }.value
         if a != autopilot { autopilot = a; writeMacState() }
-        let f = l == nil ? nil : await Task.detached { PhoneLink.readFeed() }.value
+        let f = l == nil ? nil : await Task.detached { PhoneLink.readFeed(mac: id) }.value
         // The widgets take freeze, today and on call from the feed: written again when it changed.
         if f != feed { feed = f; if loadedAt != nil { writeSnapshot() } }
         booted = true

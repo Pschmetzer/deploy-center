@@ -31,6 +31,8 @@ struct LinkedKeys: Codable, Equatable {
     /// The format of the iCloud item; nil is the first one. A later, incompatible format counts up, and this app
     /// then leaves the item alone instead of reading it wrong. The QR text carries its own (`:1:`).
     var version: Int? = nil
+    /// Which Mac wrote the item (a hash, never the hardware id itself). Last and optional: older Macs send none.
+    var macID: String? = nil
     static let schema = 1
 
     /// The iCloud item's bytes; nil when they are not ours or from a newer format.
@@ -49,7 +51,7 @@ struct LinkedKeys: Codable, Equatable {
     /// The same keys and figures; when they were written (and a QR code's id) do not count.
     func sameContent(as o: LinkedKeys) -> Bool {
         var a = self, b = o
-        a.updated = .distantPast; b.updated = .distantPast; a.once = nil; b.once = nil; a.from = nil; b.from = nil; a.version = nil; b.version = nil
+        a.updated = .distantPast; b.updated = .distantPast; a.once = nil; b.once = nil; a.from = nil; b.from = nil; a.version = nil; b.version = nil; a.macID = nil; b.macID = nil
         // To the cent: a figure that moves in the decimals must not rewrite the item (every write syncs to every device).
         func cents(_ v: Double?) -> Double? { v.map { ($0 * 100).rounded() / 100 } }
         a.savingPerMonth = cents(a.savingPerMonth); b.savingPerMonth = cents(b.savingPerMonth)
@@ -89,108 +91,152 @@ enum PhoneLink {
         return q
     }
 
-    /// The keys the Mac put into iCloud Keychain, or nil. Synced items are only found with
-    /// kSecAttrSynchronizableAny.
-    static func read() -> LinkedKeys? {
-        guard let g = group else { return nil }
-        var q = base(g)
-        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
-        return LinkedKeys.item(d)
+    // MARK: One item per Mac
+    //
+    // Each Mac writes "keys.<id>", "phonefeed.<id>" and "autopilot.<id>", so two Macs never write over each other and
+    // the iPhone chooses. The items without an id ("keys" …) are still written for older iPhone apps.
+
+    static func ownAccount(_ account: String, _ id: String) -> String { id.isEmpty ? account : account + "." + id }
+
+    /// A Mac whose keys are in iCloud. `id` is empty for the item of a Mac with an older version.
+    struct MacLink: Equatable, Identifiable {
+        let id: String
+        let name: String
+        let keys: LinkedKeys
     }
 
-    /// Writes the keys (Mac). "After first unlock", not "this device only": that is what lets it sync.
+    /// The Macs to choose from: one per own item, newest first, and the old item when no own item says the same
+    /// (a Mac that was not updated yet).
+    static func macs(own: [(id: String, keys: LinkedKeys)], legacy: LinkedKeys?) -> [MacLink] {
+        var out = own.sorted { ($0.keys.updated, $0.id) > ($1.keys.updated, $1.id) }
+            .map { MacLink(id: $0.id, name: $0.keys.from ?? "Mac", keys: $0.keys) }
+        if let legacy, !out.contains(where: { $0.id == legacy.macID || $0.keys.sameContent(as: legacy) }) {
+            out.append(MacLink(id: legacy.macID ?? "", name: legacy.from ?? "Mac", keys: legacy))
+        }
+        return out
+    }
+
+    /// The person's choice while that Mac is there; else the one that wrote the old item; else the newest.
+    static func choose(_ macs: [MacLink], selected: String?, legacy: LinkedKeys?) -> MacLink? {
+        macs.first { $0.id == selected } ?? macs.first { !$0.id.isEmpty && $0.id == legacy?.macID } ?? macs.first
+    }
+
+    /// Whether the old item is this Mac's: it says so, or it is unmarked and holds what this Mac's own item holds.
+    static func ownsLegacy(_ legacy: LinkedKeys, id: String, own: LinkedKeys?) -> Bool {
+        if let from = legacy.macID { return from == id }
+        return own.map { legacy.sameContent(as: $0) } ?? false
+    }
+
+    private static func itemData(_ account: String) -> Data? {
+        guard let d = readItem(account), d.count <= maxItemBytes else { return nil }
+        return d
+    }
+    private static func keys(_ account: String) -> LinkedKeys? { itemData(account).flatMap(LinkedKeys.item) }
+
+    /// Every Mac in iCloud Keychain, and the old item without an id.
+    static func readMacs() -> (macs: [MacLink], legacy: LinkedKeys?) {
+        let prefix = account + "."
+        let found = channelItems(prefix: prefix).compactMap { i in keys(i.account).map { (id: String(i.account.dropFirst(prefix.count)), keys: $0) } }
+        let legacy = keys(account)
+        return (macs(own: found, legacy: legacy), legacy)
+    }
+
+    #if os(macOS)
+    /// This Mac's id: a hash of its hardware UUID, so a copied user account on another Mac gets another one.
+    static let macID: String = {
+        var uuid = [UInt8](repeating: 0, count: 16)
+        var wait = timespec(tv_sec: 5, tv_nsec: 0)
+        let ok = gethostuuid(&uuid, &wait) == 0
+        let seed = ok ? Data(uuid) : Data((Host.current().localizedName ?? "Mac").utf8)
+        return SHA256.hash(data: seed).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }()
+
+    /// This Mac's keys as they are in iCloud, or nil. Before its own item exists: the old one, if it is not another Mac's.
+    static func read() -> LinkedKeys? {
+        if let k = keys(ownAccount(account, macID)) { return k }
+        guard let old = keys(account), old.macID == nil || old.macID == macID else { return nil }
+        return old
+    }
+
+    /// Writes the keys (Mac): this Mac's own item, then the old one for older iPhone apps.
     /// Unchanged keys write nothing; changed ones are updated in place, so the item never vanishes
     /// from the other devices in between (a delete syncs too) and a failed write keeps the old one.
     @discardableResult
     static func write(_ keys: LinkedKeys) -> OSStatus {
-        guard let g = group else { return errSecMissingEntitlement }
-        if let old = read(), old.sameContent(as: keys) { return errSecSuccess }
+        guard group != nil else { return errSecMissingEntitlement }
         var item = keys
         item.version = LinkedKeys.schema
+        item.macID = macID
+        item.from = Host.current().localizedName
         guard let d = try? JSONEncoder().encode(item) else { return errSecParam }
-        var find = base(g); find[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        let s = SecItemUpdate(find as CFDictionary, [kSecValueData as String: d] as CFDictionary)
-        guard s == errSecItemNotFound else { return s }
-        var add = base(g)
-        add[kSecAttrSynchronizable as String] = kCFBooleanTrue
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        add[kSecAttrLabel as String] = "Deploy Center: keys for the iPhone"
-        add[kSecValueData as String] = d
-        return SecItemAdd(add as CFDictionary, nil)
+        let label = "Deploy Center: keys for the iPhone"
+        let mine = ownAccount(account, macID)
+        if Self.keys(mine)?.sameContent(as: item) != true {
+            let s = writeItem(mine, d, label: label)
+            guard s == errSecSuccess else { return s }
+        }
+        // The old item: written on a change, and once more to mark an unmarked one that holds the same as ours.
+        if let old = Self.keys(account), old.macID != nil, old.sameContent(as: item) { return errSecSuccess }
+        return writeItem(account, d, label: label)
     }
+    #endif
 
     /// The Mac's phone feed (`deploys phone-feed`): costs, freeze window, on call, budget, domains. Its own item, like the autopilot state.
     static let feedAccount = "phonefeed"
 
-    static func readFeed() -> PhoneFeed? {
-        guard let g = group else { return nil }
-        var q = base(g, account: feedAccount)
-        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
-        return PhoneFeed.read(d)
+    /// The feed of the Mac with this id; the old item for an empty one.
+    static func readFeed(mac id: String) -> PhoneFeed? { itemData(ownAccount(feedAccount, id)).flatMap(PhoneFeed.read) }
+
+    static func readAutopilot(mac id: String) -> AutopilotState? {
+        itemData(ownAccount(autopilotAccount, id)).flatMap { try? DeploySnapshot.decoder.decode(AutopilotState.self, from: $0) }
     }
 
-    /// Writes the feed (Mac): updated in place, added once; the item never vanishes in between.
+    #if os(macOS)
+    /// Writes the feed (Mac): this Mac's item and the old one, each updated in place.
     @discardableResult
     static func writeFeed(_ feed: PhoneFeed) -> OSStatus {
-        guard let g = group else { return errSecMissingEntitlement }
         let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
         guard let d = try? enc.encode(feed) else { return errSecParam }
-        var find = base(g, account: feedAccount); find[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        let s = SecItemUpdate(find as CFDictionary, [kSecValueData as String: d] as CFDictionary)
-        guard s == errSecItemNotFound else { return s }
-        var add = base(g, account: feedAccount)
-        add[kSecAttrSynchronizable as String] = kCFBooleanTrue
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        add[kSecAttrLabel as String] = "Deploy Center: phone feed for the iPhone"
-        add[kSecValueData as String] = d
-        return SecItemAdd(add as CFDictionary, nil)
-    }
-
-    static func readAutopilot() -> AutopilotState? {
-        guard let g = group else { return nil }
-        var q = base(g, account: autopilotAccount)
-        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
-        return try? DeploySnapshot.decoder.decode(AutopilotState.self, from: d)
+        let label = "Deploy Center: phone feed for the iPhone"
+        let s = writeItem(ownAccount(feedAccount, macID), d, label: label)
+        return s == errSecSuccess ? writeItem(feedAccount, d, label: label) : s
     }
 
     @discardableResult
     static func writeAutopilot(_ state: AutopilotState) -> OSStatus {
-        guard let g = group else { return errSecMissingEntitlement }
         guard let d = try? DeploySnapshot.encoder.encode(state) else { return errSecParam }
-        var find = base(g, account: autopilotAccount); find[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        let s = SecItemUpdate(find as CFDictionary, [kSecValueData as String: d] as CFDictionary)
-        guard s == errSecItemNotFound else { return s }
-        var add = base(g, account: autopilotAccount)
-        add[kSecAttrSynchronizable as String] = kCFBooleanTrue
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        add[kSecAttrLabel as String] = "Deploy Center: autopilot state for the iPhone"
-        add[kSecValueData as String] = d
-        return SecItemAdd(add as CFDictionary, nil)
+        let label = "Deploy Center: autopilot state for the iPhone"
+        let s = writeItem(ownAccount(autopilotAccount, macID), d, label: label)
+        return s == errSecSuccess ? writeItem(autopilotAccount, d, label: label) : s
     }
 
-    /// Removes the item here and, through iCloud Keychain, on the other devices.
+    /// Removes this Mac's items here and, through iCloud Keychain, on the other devices. Another Mac's stay. The old
+    /// items go only when they are this Mac's, or (feed and autopilot) when no other Mac is left.
     @discardableResult
     static func remove() -> OSStatus {
         guard let g = group else { return errSecMissingEntitlement }
-        var state = base(g, account: autopilotAccount); state[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        SecItemDelete(state as CFDictionary)
-        var feed = base(g, account: feedAccount); feed[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        SecItemDelete(feed as CFDictionary)
-        var del = base(g); del[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
-        return SecItemDelete(del as CFDictionary)
+        func delete(_ account: String) -> OSStatus {
+            var q = base(g, account: account); q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+            return SecItemDelete(q as CFDictionary)
+        }
+        let mine = ownAccount(account, macID)
+        let others = channelItems(prefix: account + ".").contains { $0.account != mine }
+        // An unmarked old item with no other Mac around was written by this Mac before it had an id.
+        let ours = keys(account).map { ownsLegacy($0, id: macID, own: keys(mine)) || (!others && $0.macID == nil) } ?? false
+        _ = delete(ownAccount(autopilotAccount, macID))
+        _ = delete(ownAccount(feedAccount, macID))
+        var status = delete(mine)
+        if ours || !others {
+            _ = delete(autopilotAccount)
+            _ = delete(feedAccount)
+        }
+        if ours {
+            let s = delete(account)
+            if status == errSecSuccess || status == errSecItemNotFound { status = s }
+        }
+        return status
     }
+    #endif
 
     // MARK: QR code
 

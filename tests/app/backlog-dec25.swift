@@ -3,6 +3,19 @@
 import Foundation
 
 @MainActor func suite_backlog_dec25() {
+    func keys(_ token: String, _ name: String, _ id: String?, at: Double) -> LinkedKeys {
+        var k = LinkedKeys(vercel: token); k.from = name; k.macID = id; k.updated = Date(timeIntervalSince1970: at); return k
+    }
+    let a = keys("a", "Studio", "1", at: 100), b = keys("b", "Laptop", "2", at: 200)
+    let both = PhoneLink.macs(own: [("1", a), ("2", b)], legacy: a)
+    expect("two Macs: one each, newest first, the old item not twice", both.map(\.name), ["Laptop", "Studio"])
+    expect("two Macs: the choice stays", PhoneLink.choose(both, selected: "1", legacy: b)?.id ?? "", "1")
+    expect("two Macs: a gone choice falls back to the writer of the old item", PhoneLink.choose(both, selected: "9", legacy: a)?.id ?? "", "1")
+    expect("a Mac with an older version is offered too", PhoneLink.macs(own: [("1", a)], legacy: keys("c", "Old", nil, at: 50)).map(\.id), ["1", ""])
+    expect("off deletes the old item only when it is this Mac's",
+           [PhoneLink.ownsLegacy(a, id: "1", own: a), PhoneLink.ownsLegacy(b, id: "1", own: a),
+            PhoneLink.ownsLegacy(keys("a", "x", nil, at: 1), id: "1", own: a), PhoneLink.ownsLegacy(keys("z", "x", nil, at: 1), id: "1", own: a)],
+           [true, false, true, false])
     expect("paste key: a key with spaces around it", RenderKeyTest.pasted(" rnd_abcdefgh\n") ?? "", "rnd_abcdefgh")
     expect("paste key: other text is refused", RenderKeyTest.pasted("hello there") == nil && RenderKeyTest.pasted(nil) == nil, true)
     let reply =#"{"prs":[{"n":1,"branch":"a","open":2,"more":false,"text":"t"},{"n":2,"branch":"b","open":0},{"n":3,"branch":"","open":null}],"skipped":1}"#

@@ -25,6 +25,11 @@ extension SettingsView {
             } else if store.linked != nil && !store.ignoreLink {
                 Label(L("Connected to the Mac (iCloud Keychain)", "Mit dem Mac verbunden (iCloud-Schlüsselbund)"), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(Color.successText)
+                if store.linkedMacs.count > 1 {
+                    Picker(L("Keys from", "Schlüssel von"), selection: Binding(get: { store.linkedMac ?? "" }, set: { store.chooseMac($0) })) {
+                        ForEach(store.linkedMacs) { mac in Text(NameMask.on ? "Mac" : mac.name).tag(mac.id) }
+                    }
+                }
                 if let at = store.linked?.updated {
                     Text(L("Keys synced ", "Schlüssel abgeglichen ") + at.formatted(.relative(presentation: .named).locale(appLocale))).font(.footnote).foregroundStyle(.secondary)
                 }
