@@ -75,7 +75,7 @@ for f in providers/*.sh; do
        (.keyEnv | type == "array" and all(type == "string")), (.keychain == null or (.keychain | type == "string")),
        ((.defaultOn // false) | type == "boolean"),
        (.caps | type == "object" and ([.off, .sha, .cancel, .rollback, .logs, .preview] | all(type == "boolean")))] | all' 2>&1)" "true"
-  expect "$p: _meta has no fields of its own" "$(echo "$meta" | jq -c 'keys - ["auth","billing","caps","default","defaultOn","id","keyEnv","keychain","label","name","needs","note","noun","onDryRun","profileEnv","runtimeLogs","urlEnv"]')" "[]"
+  expect "$p: _meta has no fields of its own" "$(echo "$meta" | jq -c 'keys - ["auth","billing","caps","default","defaultOn","id","keyEnv","keychain","label","name","needs","noDeploy","note","noun","onDryRun","profileEnv","runtimeLogs","urlEnv"]')" "[]"
   expect "$p: _meta is one line (deploys greps it)" "$(printf '%s\n' "$meta" | grep -c .)" "1"
   [ "$p" = vercel ] || [ "$p" = render ] || expect "$p: off by default" "$(echo "$meta" | jq -c '.defaultOn // false')" "false"
 
@@ -178,6 +178,11 @@ for f in providers/*.sh; do
   if [ "$rc" = 0 ] || [ "$rc" = 1 ]; then how=ended; elif [ "$rc" = 142 ]; then how="still running after 20 s: $(tail -n 2 "$tmp/watch" | tr '\n' ' ')"; fi
   expect "$p: deploys watch ends (live 0, failed 1)" "$how" "ended"
   rm -rf "$tmp/config-$p/locks"
+  if [ "$(echo "$meta" | jq -r '.noDeploy // false')" = true ]; then
+    : > "$CALLS"; lib "$p" "${p}_deploy_json $CONTRACT_ID" >/dev/null; rc2=$?
+    expect "$p: noDeploy refuses a start without a call" "$([ "$rc2" != 0 ] && echo refused || echo started):$(grep -c . "$CALLS")" "refused:0"
+    expect "$p: noDeploy lists nothing as deployable" "$(echo "$out" | jq -c '[.[] | select(.deployable != false) | .name]')" "[]"
+  else
   d="$(lib "$p" "${p}_deploy_json $CONTRACT_ID")"
   expect "$p: _deploy_json prints id, url, state, phase" \
     "$(echo "$d" | jq -c --argjson ph "$PHASES" '[has("id"), has("url"), has("state"), (.phase as $x | $ph | index($x) != null)] | all' 2>&1)" "true"
@@ -198,6 +203,7 @@ for f in providers/*.sh; do
     expect "$p: a second start right after a good one is refused, nothing written" "$([ "$rc2" != 0 ] && echo refused || echo started):$(grep -cE '^curl (POST|PUT|PATCH|DELETE) |start-job' "$CALLS")" "refused:0"
     rm -rf "$tmp/config-$p/locks" ;;
   esac
+  fi
   expect "$p: _url prints an address" "$(lib "$p" "${p}_url $CONTRACT_ID" | grep -c '^https://')" "1"
   doc="$(lib "$p" "${p}_doctor")"
   expect "$p: _doctor prints a JSON object" "$(echo "$doc" | jq -r type 2>&1)" "object"

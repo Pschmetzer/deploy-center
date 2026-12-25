@@ -1,14 +1,12 @@
 # Deno Deploy in Deploy Center
 
-Deno Deploy baut über seine GitHub-Integration (oder `deployctl` in deinem CI). Deploy Center zeigt die Projekte einer Organisation mit ihrem neuesten Deployment und kann **dieses Deployment als Produktion neu deployen**. Es baut nie einen anderen Commit und lädt nie Code hoch.
+Deno Deploy baut aus seiner GitHub-Anbindung (oder `deno deploy` in deiner CI). Deploy Center zeigt die Apps einer Organisation mit ihrer neuesten Revision, den Verlauf, das Build-Log und kann einen noch laufenden Build abbrechen. Es **kann nichts starten und nichts zurückrollen**: Die öffentliche API nimmt für ein neues Deploy nur hochgeladene Dateien und hat keinen Aufruf, der dein Repo baut, eine Revision neu deployt oder hochstuft.
 
-> **Eingestellt: nicht mehr neu einrichten.** Dieser Anbieter spricht nur `api.deno.com/v1`, die API von Deno Deploy Classic. Deno hat [angekündigt](https://docs.deno.com/deploy/migration_guide/), dass Classic und seine v1-API am 20. Juli 2026 abgeschaltet werden, rechne also damit, dass jeder Aufruf scheitert, und dass Deno Deploy insgesamt im April 2027 endet. Projekte im neuen Deno Deploy sind hier nie erschienen.
+Es spricht die API des neuen Deno Deploy (`console.deno.com/api/v2`). Deploy Classic und seine v1-API, die frühere Fassungen dieses Anbieters nutzten, sind abgeschaltet. **Noch nicht an einem echten Konto erprobt**: geschrieben nach dem offiziellen SDK von Deno und mit nachgestellten Antworten getestet.
 
 ## Was du brauchst
 
-Ein Organization Access Token aus dem Deno-Deploy-Dashboard und die ID dieser Organisation (die UUID in der Adresse des Dashboards). Das Token muss Projekte und Deployments lesen und neu deployen dürfen.
-
-Die Organisation setzt du mit `DENO_DEPLOY_ORG` oder mit `{"org":"<id>"}` in `~/.config/deploys/deno.json`.
+Ein Organisations-Token aus der Deno-Deploy-Konsole. Das Token nennt die Organisation. Damit die Konsolen-Links auf deine Apps zeigen, setze zusätzlich den Namen der Organisation: `DENO_DEPLOY_ORG` oder `{"org":"<name>"}` in `~/.config/deploys/deno.json`. Eine alte Organisations-ID (UUID) vom früheren Anbieter kann weg.
 
 ## Einschalten
 
@@ -24,24 +22,20 @@ pbpaste | deploys deno set-key
 
 ## Push-Deploys abschalten
 
-Nicht möglich. Die Git-Integration änderst du im Dashboard; `deploys deno autodeploy-off` sagt das und schickt nichts.
+Nicht möglich. Die Git-Anbindung änderst du in der Konsole; `deploys deno autodeploy-off` sagt das und sendet nichts.
 
-## Von Hand deployen
+## Deploys
 
-```bash
-deploys deno deploy <project> --yes
-```
-
-Das deployt das neueste Deployment des Produktions-Branches des Projekts neu als Produktion, nie das eines Vorschau-Branches. Die API von Deno nennt diesen Branch nicht: Er ist `main` (oder `master`, wenn nur dieser Deployments hat) oder was `{"branches":{"<project>":"<branch>"}}` in `deno.json` im Konfigurationsordner sagt. Ein Deployment ohne Branch (`deployctl`) zählt. Die Deploy-ID ist das neue Deployment; `deploys deno status <project> <deployment id>` verfolgt es: `pending` zählt als Bauen, `success` als fertig, `failed` als fehlgeschlagen. `--sha`, `--preview`, `--no-cache` und Abbrechen werden abgelehnt, bevor etwas gesendet wird. `deploys rollback <project>` setzt den neuesten früheren erfolgreichen Deploy des Produktions-Branches live (`--dry-run` nennt ihn; auch mit angegebener Deployment-ID), `deploys logs <project>` zeigt das Build-Log des neuesten Deployments.
+`deploys deploy` und `deploys rollback` werden für Deno Deploy abgelehnt und senden nichts. Pushe auf den Branch, führe `deno deploy` aus oder stufe in der Konsole eine frühere Revision hoch.
 
 ## Weitere Befehle
 
-`deploys deno list`, `deploys deno latest <project>`, `deploys deno doctor`, `deploys deno url <project> [--dashboard]`.
+`deploys deno list`, `deploys deno latest <app>`, `deploys deno status <app> <Revisions-ID>`, `deploys history <app>`, `deploys logs <app>` (das Build-Log), `deploys cancel <app> <Revisions-ID>`, `deploys deno doctor`, `deploys deno url <app> [--dashboard]`.
 
-## Grenzen und Ratenlimits
+## Grenzen
 
-Der Doctor meldet `expiresAt` und `rateLimit` als `null`. Nicht an einem echten Konto geprüft: Dieser Anbieter ist nach der API-Referenz geschrieben und mit Fixtures getestet; Feldnamen brauchen beim ersten Einsatz also vielleicht eine kleine Korrektur. Die "letzte Änderung" eines Projekts ist die Zeit, zu der sein neuestes Deployment angelegt wurde.
+Die Liste zeigt die neueste Revision, das kann eine Vorschau sein; die Revisionsliste der API nennt weder Branch noch Commit, deshalb gibt es keine Zahl wartender Commits. Die Adresse ist die Produktions-Domain, eine eigene zuerst. Der Doctor meldet `expiresAt` und `rateLimit` als `null`.
 
 ## Rückgängig machen
 
-Auf Deno Deploy wurde nichts geändert außer einem neuen Deploy. Widerrufe das Token im Dashboard oder entferne den Schlüsselbund-Eintrag `deploy-center-deno`, und führ `deploys providers disable deno` aus.
+Bei Deno Deploy ändert sich nichts außer einem Build, den du abbrichst. Widerrufe das Token in der Konsole oder entferne den Schlüsselbund-Eintrag `deploy-center-deno`, und führe `deploys providers disable deno` aus.

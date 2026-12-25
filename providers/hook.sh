@@ -250,7 +250,7 @@ hook_key_hosts() {
     VERCEL_TOKEN) echo api.vercel.com ;;
     NETLIFY_AUTH_TOKEN) echo api.netlify.com ;;
     CLOUDFLARE_API_TOKEN) echo api.cloudflare.com ;;
-    DENO_DEPLOY_TOKEN) echo api.deno.com ;;
+    DENO_DEPLOY_TOKEN) echo console.deno.com ;;
     DIGITALOCEAN_TOKEN) echo api.digitalocean.com ;;
     FIREBASE_ACCESS_TOKEN|GOOGLE_OAUTH_ACCESS_TOKEN) echo '*.googleapis.com' ;;
     FLY_API_TOKEN) echo "api.machines.dev api.fly.io" ;;

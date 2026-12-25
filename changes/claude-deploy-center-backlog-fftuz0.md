@@ -1,2 +1,3 @@
 - Bitbucket Cloud repos now show waiting commits, pull requests, comparison, risk and build status, as GitHub and GitLab do (`deploys bitbucket set-token`, docs/BITBUCKET.md; not yet tried against a real account).
 - Render: `deploys render blueprints`, `blueprint-sync <blueprint> off` and `env-groups` show Blueprints and environment groups and stop a Blueprint from syncing by itself.
+- Deno Deploy now uses the API of the new Deno Deploy (Classic is shut down): apps, revisions, build logs and cancel. Its API cannot start or roll back a deploy, so those are refused.

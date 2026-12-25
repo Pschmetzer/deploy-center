@@ -29,11 +29,11 @@ expect "koyeb_services joins big pages" "$n" "100"
 
 # shellcheck source=../../providers/deno.sh
 . ./providers/deno.sh
-deno_org() { echo org; }
-big2="$(printf '%s' "$big" | jq -c 'map(.name = "p" + .name)')"
-deno_call() { case "$2" in *page=2*) printf '%s' "$big2" ;; *) printf '%s' "$big" ;; esac; }
-n="$(deno_projects 2>&1 | jq 'length' 2>&1)"
-expect "deno_projects joins big pages" "$n" "300"  # the third page repeats the first: that one ends the read
+big2="$(printf '%s' "$big" | jq -c 'map(.slug = "p" + .name)')"
+# Two pages, the second named by the Link header the provider asked for.
+deno_call() { case "$2" in *cursor=c2*) printf '%s' "$big2" ;; *) printf 'link: </api/v2/apps?cursor=c2>; rel="next"\r\n' > "$HTTP_HEADERS"; printf '%s' "$big" ;; esac; }
+n="$(deno_apps 2>&1 | jq 'length' 2>&1)"
+expect "deno_apps joins big pages" "$n" "200"
 
 # shellcheck source=../../providers/northflank.sh
 . ./providers/northflank.sh

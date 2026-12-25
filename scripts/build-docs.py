@@ -164,7 +164,7 @@ PAGES = [
     ("northflank", "Northflank", "Hosts", "docs/providers/northflank.md",
      "Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand."),
     ("deno-deploy", "Deno Deploy", "Hosts", "docs/providers/deno.md",
-     "Deno Deploy in Deploy Center: the projects of one organization and redeploying a deployment as production by hand."),
+     "Deno Deploy in Deploy Center: the apps of one organization, their revisions and build logs, and cancelling a build."),
     ("ci", "Deploy from CI", "Using it", "examples/README.md",
      "Run the deploys CLI without a Mac: a daily deploy from GitHub Actions, the environment variables it needs."),
     ("architecture", "Architecture in ten minutes", "Reference", "docs/ARCHITECTURE.md",

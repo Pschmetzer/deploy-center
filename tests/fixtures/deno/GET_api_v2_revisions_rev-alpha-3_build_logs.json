@@ -1,0 +1,4 @@
+data: {"timestamp":"2026-03-04T10:00:01Z","level":"info","message":"Installing"}
+
+data: {"timestamp":"2026-03-04T10:00:02Z","level":"info","message":"Deployed \u001b[32mok\u001b[0m"}
+200
