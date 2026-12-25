@@ -1494,7 +1494,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/team.sh: Die Repo-Datei kann `approvals`, `ignored`, `window` und `observers` ändern; wer Schreibrechte hat, kann sich die Zwei-Personen-Regel selbst abschalten … (Status: PR, [dc-task:2981341977])
 - [x] lib/team.sh: GitLab-Repos können keine Approvals haben ("a GitLab repo cannot have them yet"); die MR-Approvals-API (`merge_requests/:iid/approvals`) und Labels sind … (Status: PR, [dc-task:2914914903])
 - [x] lib/githost.sh: Je GitLab-Projekt `compare`, `merge_base` und bis zu zwei weitere Aufrufe plus ein Aufruf je MR, ohne ETag/Cache (GitHub nutzt `gh api --cache 5m` … (Status: PR, [dc-task:1588806115]; Cache wie bei GitHub, kein ETag)
-- Git-Hosts jenseits GitHub/GitLab: `githost_of` (lib/githost.sh) kennt nur github.com und GitLab-Hosts; Bitbucket Cloud …
+- [x] Git-Hosts jenseits GitHub/GitLab: `githost_of` (lib/githost.sh) kennt nur github.com und GitLab-Hosts; Bitbucket Cloud … (Status: PR, [dc-task:3391243448]; Bitbucket Cloud: nur was wartet, mit Token)
 - lib/hooks.sh: `deploys hooks install --global` (setzt `init.templateDir` oder `core.hooksPath` im Home) schützt alle Repos; heute je Repo.
 - lib/rules.sh und deploys: Der Branch (`$ref`) geht unkodiert in `gh api …/compare/$last...$ref` und `…/commits/$ref`. [Rest offen]
 - lib/rules.sh: `paths`-Regeln lösen GitLab-Repos nie auf (`!= gitlab`

@@ -77,7 +77,7 @@ Each platform says where a project deploys from. Vercel's Git link has a type (`
 
 A host is GitLab when it is `gitlab.com`, the host in `GITLAB_HOST`, one listed in
 `DEPLOYS_GITLAB_HOSTS` (several hosts, spaces between), or has `gitlab` in its name. Any other
-host (Bitbucket, Gitea, ...) is neither: those projects stay "branch head unknown", as before.
+host (Gitea, ...; Bitbucket Cloud: see below) is neither: those projects stay "branch head unknown", as before.
 
 ## What is read
 
@@ -129,3 +129,14 @@ This looks up the project id on GitLab, so glab or `GITLAB_TOKEN` must work for 
 The GitLab code lives in `lib/githost.sh`, next to `deploys` (and inside the app, under
 `Contents/Resources/lib/`). An older copy of `deploys` alone, without that folder, still reads
 GitHub as before; GitLab projects then stay "branch head unknown".
+
+## Bitbucket Cloud
+
+Repos on bitbucket.org are read when a token is there: `BITBUCKET_TOKEN` (a repository or workspace access token with
+read access to repositories and pull requests), or on a Mac the keychain item `deploy-center-bitbucket`
+(`security add-generic-password -a "$USER" -s deploy-center-bitbucket -w`, which asks for it). Without a token such a
+project stays "the git host is not supported", as before. The token goes to `api.bitbucket.org` only.
+
+Read: the branch head, the waiting commits and the pull requests among them, ahead/behind, open pull requests and the
+default branch. Not read yet: CI, the risk of the diff, details, push counts for savings, and approvals (a project that
+asks for approvals is not deployed without `--force`).

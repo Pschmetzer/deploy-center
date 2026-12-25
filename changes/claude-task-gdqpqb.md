@@ -1,3 +1,4 @@
 - Team mode: a commit that loosens `approvals`, `observers`, `ignored` or `window` in a shared deploy-center.json no longer counts until you run `deploys team accept <owner/repo> --yes`.
 - Two-person rule for GitLab repos: merge request approvals and `deploy-approved-by:` labels now count.
 - GitLab: what waits is kept for five minutes, so a reload asks GitLab far less often.
+- Bitbucket Cloud: with BITBUCKET_TOKEN, waiting commits and open pull requests of bitbucket.org projects are shown.

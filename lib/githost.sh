@@ -14,6 +14,10 @@
 # and only to the host GITLAB_HOST names (gitlab.com by default): a repo URL from a platform
 # must not be able to send the token elsewhere. See docs/GITLAB.md.
 
+# Bitbucket Cloud: lib/bitbucket.sh (only with a token; without one a bitbucket.org repo stays unknown).
+# shellcheck source=lib/bitbucket.sh
+. "${BASH_SOURCE[0]%/*}/bitbucket.sh"
+
 # The GitLab host the token is for, without scheme or trailing slash.
 gitlab_host() { local h="${GITLAB_HOST:-gitlab.com}"; h="${h#*://}"; echo "${h%/}"; }
 
@@ -44,7 +48,7 @@ githost_split_v() {
   esac
 }
 
-# github | gitlab | unknown, from a repo URL or the slug in `.repo`.
+# github | gitlab | bitbucket | unknown, from a repo URL or the slug in `.repo`.
 # GitLab: gitlab.com, the host in GITLAB_HOST, a host in DEPLOYS_GITLAB_HOSTS (spaces between),
 # or a host with "gitlab" in its name that glab itself knows (its config.yml lists it): a name alone
 # is not enough, or a shared deploy-center.json could send project paths to any "gitlab.<other>" host
@@ -59,6 +63,7 @@ githost_of() {
   [ -n "$path" ] && [ "$path" != "$host" ] || { echo unknown; return; }
   case "$host" in
     github.com|www.github.com) echo github; return ;;
+    bitbucket.org) if [ -n "$(bitbucket_token)" ]; then echo bitbucket; else echo unknown; fi; return ;;
     gitlab.com|"$(gitlab_host)") echo gitlab; return ;;
   esac
   for h in ${DEPLOYS_GITLAB_HOSTS:-}; do [ "$host" = "$h" ] && { echo gitlab; return; }; done
@@ -76,7 +81,8 @@ GITHOST_VERCEL_LINK_JQ='(if .type == "gitlab" then
     (if .projectUrl then (.projectUrl | '"$GITHOST_SLUG_JQ"') elif .projectNamespace and .projectName
      then "gitlab.com/\(.projectNamespace)/\(.projectName)" else null end)
   elif (.type == "github" or .type == null) and .org and .repo then "\(.org)/\(.repo)"
-  # Bitbucket (owner/slug) and anything else: not a repo the git-host code can ask, so none.
+  elif .type == "bitbucket" and .owner and .slug then "bitbucket.org/\(.owner)/\(.slug)"
+  # Anything else: not a repo the git-host code can ask, so none.
   else null end)'
 
 # The GitLab token: GITLAB_TOKEN, else the keychain entry `deploys gitlab set-token` saved.
@@ -96,21 +102,21 @@ gitlab_token() {  # gitlab_token [host]
 
 # Whether any git host can be asked at all. Without one, `with_heads` adds no heads.
 githost_available() {
-  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]
+  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ] || [ -n "$(bitbucket_token)" ]
 }
 
 # ---------- dispatch: same arguments and output files as the GitHub functions ----------
 
 githost_head_of() {
-  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; bitbucket) bitbucket_head_of "$@" ;; esac
   return 0
 }
 githost_pending_of() {
-  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; bitbucket) bitbucket_pending_of "$@" ;; esac
   return 0
 }
 githost_open_prs_of() {
-  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; bitbucket) bitbucket_open_prs_of "$@" ;; esac
   return 0
 }
 

@@ -729,6 +729,8 @@ team_gate() {
   [ "$((10#$need))" -ge 1 ] || { [ -z "$sha" ] || echo "$sha"; return 0; }
   need="$((10#$need))"
   local hn=GitHub
+  ! declare -F githost_of >/dev/null || [ "$(githost_of "$repo")" != bitbucket ] \
+    || die "$p needs $need approval(s) ($from), and approvals cannot be read from Bitbucket yet. To deploy anyway: --force \"reason\""
   if team_on_gitlab "$repo"; then
     hn=GitLab; me="$(gitlab_user)"
     [ -n "$me" ] || die "$p needs $need approval(s) ($from), but GitLab cannot tell who you are. Run: glab auth login, or deploys gitlab set-token"

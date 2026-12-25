@@ -82,6 +82,9 @@ sv_pushes() {  # sv_pushes <owner/repo> <branch> <since epoch>
   if declare -F githost_of >/dev/null && [ "$(githost_of "$repo")" = gitlab ]; then
     sv_gitlab_pushes "$repo" "$ref" "$since"; return 0
   fi
+  if declare -F githost_of >/dev/null && [ "$(githost_of "$repo")" = bitbucket ]; then
+    echo '{"error":"pushes are not counted for Bitbucket yet"}'; return 0
+  fi
   type -P gh >/dev/null 2>&1 || { echo '{"error":"counting pushes on GitHub needs gh: install it and run gh auth login"}'; return 0; }
   age=$(( ($(date +%s) - since) / 86400 ))
   if [ "$age" -lt 1 ]; then period=day; elif [ "$age" -lt 7 ]; then period=week

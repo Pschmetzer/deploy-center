@@ -79,7 +79,7 @@ Jede Plattform sagt, woraus ein Projekt deployt. Der Git-Link von Vercel hat ein
 
 Ein Host ist GitLab, wenn er `gitlab.com` ist, der Host in `GITLAB_HOST`, einer aus
 `DEPLOYS_GITLAB_HOSTS` (mehrere Hosts, durch Leerzeichen getrennt) oder `gitlab` im Namen hat. Jeder andere
-Host (Bitbucket, Gitea, ...) ist keins von beidem: Diese Projekte bleiben „branch head unknown“, wie bisher.
+Host (Gitea, ...; Bitbucket Cloud: siehe unten) ist keins von beidem: Diese Projekte bleiben „branch head unknown“, wie bisher.
 
 ## Was gelesen wird
 
@@ -131,3 +131,15 @@ Das schlägt die Projekt-ID auf GitLab nach, also muss glab oder `GITLAB_TOKEN` 
 Der GitLab-Code liegt in `lib/githost.sh`, neben `deploys` (und in der App unter
 `Contents/Resources/lib/`). Eine ältere Kopie von `deploys` allein, ohne diesen Ordner, liest
 GitHub weiterhin wie bisher; GitLab-Projekte bleiben dann „branch head unknown“.
+
+## Bitbucket Cloud
+
+Repos auf bitbucket.org werden gelesen, wenn ein Token da ist: `BITBUCKET_TOKEN` (ein Repository- oder
+Workspace-Access-Token mit Lesezugriff auf Repositories und Pull Requests) oder auf dem Mac der Schlüsselbund-Eintrag
+`deploy-center-bitbucket` (`security add-generic-password -a "$USER" -s deploy-center-bitbucket -w`, fragt danach).
+Ohne Token bleibt ein solches Projekt „Git-Host nicht unterstützt“, wie bisher. Das Token geht nur an
+`api.bitbucket.org`.
+
+Gelesen werden: der Branch-Head, die wartenden Commits und die Pull Requests darin, voraus/zurück, offene Pull Requests
+und der Default-Branch. Noch nicht gelesen: CI, das Risiko des Diffs, Details, Pushes für die Ersparnis und Freigaben
+(ein Projekt, das Freigaben verlangt, wird ohne `--force` nicht deployt).
