@@ -152,12 +152,12 @@ struct Row: View {
                                   ?? L("The last build took longer than the builds before it usually did", "Der letzte Build dauerte länger als die Builds davor üblicherweise"))
                                   + (Demo.on ? "" : (Journal.recordsNow()["\(item.platform.rawValue)/\(item.name)"]?.slowHint.map { "\n" + $0 } ?? "")))
                     }
-                    // Only red is shown in the row; yellow and the reasons are in the details.
-                    if item.hasNewCommits, let r = item.risk, r.isRed {
+                    // Red, or a migration in a big queue, shows in the row; the reasons are in the details.
+                    if let word = RiskRank.chip(item), let r = item.risk {
                         // A shape and a word: a bare red dot looks like a colour tag and explains nothing.
-                        Label(Self.riskWord(r), systemImage: "exclamationmark.triangle.fill")
+                        Label(word, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption2).foregroundStyle(Color.dangerText)
-                            .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
+                            .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { !r.isRed || $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
                     }
                     if let repo = item.repo { CodexRowBadge(repo: repo) }
@@ -595,9 +595,9 @@ struct Row: View {
         parts += Self.stateTexts(item, unread: unread, slower: slower, mainRedSince: mainRedSince, waitWhy: waitWhy)
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
         if item.headUnknown { parts.append(item.unknownText) }
-        if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
+        if RiskRank.chip(item) != nil { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
         if let o = item.openPRs, o > 0 { parts.append(Self.openText(item, o)) }
-        if item.hasNewCommits, let r = item.risk, r.isRed { parts.append(contentsOf: r.reasons.prefix(3).map { r.text($0) }) }
+        if let r = item.risk, RiskRank.chip(item) != nil { parts.append(contentsOf: r.reasons.prefix(3).map { r.text($0) }) }
         if let at = item.lastAt {
             let s = item.lastState ?? ""
             parts.append(L("last deploy ", "zuletzt deployt ") + Self.ago(at) + (Self.look(s) == .ok ? "" : ", " + Self.stateText(s)))

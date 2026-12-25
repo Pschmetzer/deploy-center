@@ -3324,7 +3324,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Zahlenformat (Tausenderpunkt) folgt der Oberflächensprache.
 - "build 288 % longer": Tooltip mit Vergleichswert (Median der letzten 10 Builds) und langsamstem Schritt. [teilweise: Vergleichswert (Median) und Cache-Hinweis stehen im Tooltip, `Row.swift`; der langsamste Schritt fehlt, das Journal speichert keine Schritt-Zeiten] [dc-task:3385892293]
 - Bei langsamen Builds die wahrscheinliche Ursache nennen: neue Abhängigkeit, größeres Bundle, Cache-Miss.
-- Chip "Risiko": Migration plus große Warteschlange. [teilweise: der Risiko-Chip zeigt Migration als Grund, die Größe der Warteschlange fließt nicht ein]
+- [x] Chip "Risiko": Migration plus große Warteschlange. (Der Schnellfilter „Risiko“ zählte beides schon; der Chip in der Zeile zeigt jetzt auch eine Migration in großer Warteschlange und nennt sie, `RiskRank.chip`)
 - [x] (war schon gelöst: Vorschläge beim Tippen, SearchQuery.completions) Suche mit Autovervollständigung für `is:`, `platform:`, `group:`.
 - Eigene Gruppen per Drag & Drop statt nur nach GitHub-Organisation.
 - Klick auf "N open" öffnet die PR-Liste mit Alter, Konflikt-Status und "Jetzt mergen".
