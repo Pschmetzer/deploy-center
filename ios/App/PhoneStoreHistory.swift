@@ -75,6 +75,17 @@ extension PhoneStore {
         return Vercel(token: v, team: try await vercelTeam(v).id)
     }
 
+    /// The client a deploy or rollback of <p> goes out with: only in the team its row was read from. A reload during Face ID
+    /// or the undo wait may resolve another one (the MDM took the preset team away).
+    func vercel(for p: PhoneProject) async throws -> Vercel {
+        let c = try await vercel()
+        guard c.team == p.owner else {
+            throw APIError(status: 0, message: L("The Vercel team of \(p.shownName) changed. Nothing was started; refresh and try again.",
+                                                 "Das Vercel-Team von \(p.shownName) hat sich geändert. Es wurde nichts gestartet; aktualisiere und versuche es noch einmal."))
+        }
+        return c
+    }
+
     func status(_ p: PhoneProject, _ id: String) async throws -> String {
         switch p.provider {
         case .vercel: try await vercel().status(id)

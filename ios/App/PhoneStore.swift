@@ -928,7 +928,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     }
     func deployClient(_ p: PhoneProject) async throws -> any DeployClient {
         switch p.provider {
-        case .vercel: return try await vercel()
+        case .vercel: return try await vercel(for: p)
         case .render: return Render(key: token(.render) ?? "")
         }
     }
