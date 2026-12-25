@@ -72,6 +72,16 @@ struct ShaRow: View {
 
 /// "Possible cause" above a failed build's log; a documented one opens the troubleshooting guide in the app, a
 /// variable error leads to the variable names.
+/// The same help under every error message the app shows: the guide's section, when the message has one.
+struct ErrorHelpLink: View {
+    let message: String
+    var body: some View {
+        if let h = FailureHint.forMessage(message), let u = FailureHint.url(for: h, german: appIsGerman) {
+            Link(L("Open the troubleshooting guide", "Fehlerhilfe öffnen"), destination: u).font(.footnote)
+        }
+    }
+}
+
 struct HintCard: View {
     let hint: FailureHint.Hint
     var store: PhoneStore? = nil

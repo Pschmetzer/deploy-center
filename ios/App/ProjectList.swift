@@ -457,7 +457,7 @@ struct ProjectList: View {
     }
 
     /// An error with a way to copy it into a ticket and to try again (ui 31).
-    private func errorLine(_ text: String) -> some View {
+    @ViewBuilder private func errorLine(_ text: String) -> some View {
         Text(text).foregroundStyle(Color.errorText)
             .accessibilityLabel(L("Error: \(text)", "Fehler: \(text)"))    // the red alone says nothing to VoiceOver
             .contextMenu {
@@ -465,6 +465,7 @@ struct ProjectList: View {
                 Button { Task { await store.refreshByHand() } } label: { Label(L("Try again", "Erneut versuchen"), systemImage: "arrow.clockwise") }
             }
             .accessibilityAction(named: L("Copy", "Kopieren")) { Clip.copy(text, log: true) }
+        ErrorHelpLink(message: text)
     }
 
     /// Put away and remembered at once: after a crash or a quit from the switcher the old news does not come back (ui 102).

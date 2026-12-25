@@ -581,6 +581,11 @@ check(FailureHint.hint(for: "Error: Cannot find module 'left-pad'")?.en.contains
 check(FailureHint.hint(for: "npm ERR! code ERESOLVE")?.en.contains("versions") == true, "hint: a dependency conflict")
 check(FailureHint.hint(for: "sh: 1: next: command not found")?.de.contains("Befehl") == true, "hint: a missing command, in German")
 check(FailureHint.hint(for: "Compiled successfully") == nil, "hint: a good line has none")
+// Error messages of the app: the same guide sections, never a build cause.
+check(FailureHint.forMessage(APIError(status: 401, message: "bad credentials").localizedDescription)?.anchor == "http-401--403"
+      && FailureHint.forMessage("GitHub: HTTP 403: rate limit exceeded")?.anchor == "rate-limit-exceeded", "message help: a documented status")
+check(FailureHint.forMessage("Permission denied") == nil && FailureHint.forMessage("The request timed out.") == nil
+      && FailureHint.forMessage("") == nil, "message help: a build cause is no help for an app error")
 check(FailureHint.hint(for: "ERROR: ignored build step")?.anchor == "skipped-or-canceled-by-vercel-ignored-build-step", "hint: ErrorHelp's phrase")
 let hintLog = ["npm warn deprecated x", "Error: ENOSPC: no space left on device", "Error: Cannot find module 'a'"]
 check(FailureHint.hint(lines: hintLog, errorAt: 2)?.en.contains("missing") == true, "hint: the error line decides")
