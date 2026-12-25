@@ -1801,7 +1801,7 @@ case "${1:-}" in
       jq -nc --arg v "$(deploys_version)" --arg b "${BASH_VERSION%%(*}" --arg j "$(jq --version 2>/dev/null | sed 's/^jq-//')" \
         --arg p "${PROVIDERS[*]}" --argjson l "$([ -d "$(script_dir "$SELF")/lib" ] && echo true || echo false)" \
         '{version:$v, bash:$b, jq:$j, providers:($p | split(" ") | map(select(length > 0))), lib:$l}'
-    else deploys_version; fi
+    else deploys_version; ! declare -F selfupdate_hint >/dev/null || selfupdate_hint; fi
     exit 0 ;;
 esac
 # Is one of these flags an argument of its own? Not the text of `--question "what does --help show?"`
@@ -2491,7 +2491,8 @@ case "${1:-} ${2:-}" in
       printf '%s\n' "$dout"
       # --strict: a FIX line is a failed check (a gate for install tests and CI).
       if [ -n "$dstrict" ] && printf '%s\n' "$dout" | grep -q '^FIX'; then exit 1; fi
-    else printf '%s\n' "$dj"; fi ;;
+    else printf '%s\n' "$dj"; fi
+    ! declare -F selfupdate_hint >/dev/null || selfupdate_hint ;;
 
   "github-budget "*)
     [ $# -le 1 ] || die_usage "Unknown option $2. Usage: deploys github-budget [--json]"; github_budget | for_people "$BUDGET_TEXT" ;;

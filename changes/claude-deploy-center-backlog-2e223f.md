@@ -5,3 +5,4 @@
 - `deploys env <project> list|diff|set|rm`: see and change environment variables at Vercel, Render, Netlify and Coolify (DigitalOcean: list and diff). Values come from stdin and are never shown; nothing is deployed.
 - `deploys redeploy <project>` builds the live commit once more without a new push (`--no-cache` on Render and Coolify). It asks first.
 - `deploys domains <project>` shows each domain of a project: verified or not, DNS state and the records to set (Vercel, Render, Netlify).
+- At a terminal, `deploys --version` and `deploys doctor` say when a newer release is out (asked at most once a day; `DEPLOYS_UPDATE_HINT=off` turns it off).

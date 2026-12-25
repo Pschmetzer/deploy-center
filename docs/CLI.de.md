@@ -1024,6 +1024,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_CHANGELOG_URL` | wo der Extra `whatsnew` den Changelog liest, wenn neben `deploys` keine CHANGELOG.md liegt (Standard: die des Tags dieser Version auf GitHub) |
 | `DEPLOYS_BACKUP_DAYS` | nach wie vielen Tagen `doctor --text` die neueste Journal-Sicherung alt nennt (eine FIX-Zeile); Standard 14 |
 | `DEPLOYS_UPDATE_BASE` | wo `self-update --check` nach Releases sucht (ein anderer Ordner oder Mirror) |
+| `DEPLOYS_UPDATE_HINT` | `off`: `--version` und `doctor` fragen nie nach einem neueren Release (sonst höchstens einmal am Tag, nur am Terminal, Hinweis auf stderr) |
 | `DEPLOYS_PERF_GATE` | `0` schaltet den Performance-Hook von Claude Code aus |
 | `DEPLOYS_PERF_KILL_AFTER` | Sekunden zwischen TERM und KILL, wenn `perf clean` oder `perf reap` einen Prozess stoppen (Standard 10) |
 | `DEPLOYS_PERF_DB_WAIT` | Sekunden Wartezeit nach dem Start der Datenbanken eines Docker-Stacks (Standard 3) |

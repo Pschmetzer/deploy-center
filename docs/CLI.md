@@ -1062,6 +1062,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_CHANGELOG_URL` | where the `whatsnew` extra reads the changelog when there is no CHANGELOG.md next to `deploys` (default: the one of this version's tag on GitHub) |
 | `DEPLOYS_BACKUP_DAYS` | after how many days `doctor --text` calls the newest journal backup old (a FIX line); default 14 |
 | `DEPLOYS_UPDATE_BASE` | where `self-update --check` looks for releases (another folder or mirror) |
+| `DEPLOYS_UPDATE_HINT` | `off`: `--version` and `doctor` never ask for a newer release (they ask at most once a day, only at a terminal, and say it on stderr) |
 | `DEPLOYS_PERF_GATE` | `0` turns the Claude Code performance hook off |
 | `DEPLOYS_PERF_KILL_AFTER` | seconds between TERM and KILL when `perf clean` or `perf reap` stop a process (default 10) |
 | `DEPLOYS_PERF_DB_WAIT` | seconds to wait after starting a Docker stack's databases (default 3) |

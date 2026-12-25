@@ -283,6 +283,7 @@ since
 since-incident
 site-check
 sitemap-check
+siteshot
 sleep-session
 slo
 slowbuilds

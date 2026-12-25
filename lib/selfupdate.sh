@@ -52,6 +52,48 @@ selfupdate_how() {
   esac
 }
 
+# selfupdate_latest <seconds> <tries>: the newest CLI version of the release list, or nothing.
+selfupdate_latest() {
+  local base="${DEPLOYS_UPDATE_BASE:-$SELFUPDATE_DEFAULT_BASE}" sums latest ra=()
+  # --retry-all-errors: without it curl tries again only after a time-out or a 5xx of a few kinds; with it also after
+  # a refused connection or a reset (only where this curl knows the option: from 7.71).
+  curl --help all 2>/dev/null | grep -q -- '--retry-all-errors' && ra=(--retry-all-errors)
+  sums="$(curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout "$1" --max-time "$(($1 * 3))" --retry "$2" ${ra[@]+"${ra[@]}"} \
+    "$base/latest/download/checksums.txt" 2>/dev/null)" || sums=""
+  latest="$(printf '%s\n' "$sums" | sed -n 's/^[0-9a-f]\{64\}  deploys-cli-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz$/\1/p')"
+  # Exactly one CLI tarball, as install.sh requires: two lines (a release put together by hand) is no answer.
+  [ "$(printf '%s\n' "$latest" | grep -c .)" -le 1 ] || latest=""
+  printf '%s' "$latest"
+}
+
+# selfupdate_hint: one line on stderr when a newer release is out, for `--version` and `doctor`. Only for a person at
+# a terminal; the release list is asked at most once a day. DEPLOYS_UPDATE_HINT=off: never (always: also without a
+# terminal, for tests). Never fails and never writes to stdout.
+selfupdate_hint() {
+  case "${DEPLOYS_UPDATE_HINT:-}" in
+    off) return 0 ;;
+    always) ;;
+    *) [ -t 2 ] && [ -z "${DEPLOYS_TESTING:-}" ] || return 0 ;;
+  esac
+  command -v curl >/dev/null 2>&1 || return 0
+  local lf="$CONFIG_DIR/latest.json" tried="$CONFIG_DIR/latest.tried" cur latest="" n re='"latest":"([0-9]+\.[0-9]+\.[0-9]+)"'
+  cur="$(deploys_version)"
+  [[ "$cur" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
+  # No jq here: doctor runs without it.
+  [ -s "$lf" ] && [[ "$(cat "$lf" 2>/dev/null)" =~ $re ]] && latest="${BASH_REMATCH[1]}"
+  # The attempt has its own file: a failed one must not make the last answer look fresh.
+  if [ ! -e "$tried" ] || [ "$(( $(date +%s) - $(mtime "$tried" 2>/dev/null || echo 0) ))" -ge 86400 ]; then
+    mkdir -p "$CONFIG_DIR" 2>/dev/null && : > "$tried" 2>/dev/null || return 0
+    n="$(selfupdate_latest 1 0)"
+    if [ -n "$n" ]; then
+      latest="$n"; printf '{"latest":"%s","at":%s}\n' "$n" "$(date +%s)" | atomic_write "$lf" 2>/dev/null || true
+    fi
+  fi
+  [ -n "$latest" ] && selfupdate_newer "$latest" "$cur" || return 0
+  echo "A newer deploys is out: $latest (this is $cur). To update: $(selfupdate_how)" >&2
+  return 0
+}
+
 selfupdate_main() {
   # --json is a global option of deploys (it is removed from the arguments and sets $json before this runs).
   local check=0 a
@@ -66,16 +108,9 @@ selfupdate_main() {
     esac
   done
   [ "$check" = 1 ] || { echo "Usage: deploys self-update --check [--json]   (this command only checks; it never installs)" >&2; return 2; }
-  local base="${DEPLOYS_UPDATE_BASE:-$SELFUPDATE_DEFAULT_BASE}" cur sums latest err
+  local base="${DEPLOYS_UPDATE_BASE:-$SELFUPDATE_DEFAULT_BASE}" cur latest err
   cur="$(deploys_version)"
-  # --retry-all-errors: without it curl tries again only after a time-out or a 5xx of a few kinds; with it also after
-  # a refused connection or a reset (only where this curl knows the option: from 7.71).
-  local ra=(); curl --help all 2>/dev/null | grep -q -- '--retry-all-errors' && ra=(--retry-all-errors)
-  sums="$(curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 10 --max-time 30 --retry 2 ${ra[@]+"${ra[@]}"} \
-    "$base/latest/download/checksums.txt" 2>/dev/null)" || sums=""
-  latest="$(printf '%s\n' "$sums" | sed -n 's/^[0-9a-f]\{64\}  deploys-cli-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz$/\1/p')"
-  # Exactly one CLI tarball, as install.sh requires: two lines (a release put together by hand) is no answer.
-  [ "$(printf '%s\n' "$latest" | grep -c .)" -le 1 ] || latest=""
+  latest="$(selfupdate_latest 10 2)"
   local lf="$CONFIG_DIR/latest.json" known=""
   if [ -z "$latest" ]; then
     err="could not read the latest release from $base (offline, behind a proxy that blocks it, or no CLI release yet)"
