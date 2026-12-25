@@ -21,4 +21,7 @@ func suite_keep_awake_strain() {
     expect("strain: no battery, on the desk", strain(false, nil, .fair, true) == nil, true)
     expect("strain: hot and shut ends it", strain(false, 80, .serious, true) == .heat, true)
     expect("strain: hot and open goes on", strain(false, 80, .critical, false) == nil, true)
+    expect("time left: just under two hours is two hours", KeepAwake.span(seconds: 7199), "2 h 0 min")
+    expect("time left: an hour and a second", KeepAwake.span(seconds: 3601), "1 h 1 min")
+    expect("time left: never 0 min", KeepAwake.span(seconds: 0), "1 min")
 }

@@ -14,6 +14,13 @@ extension KeepAwake {
         return (from, now.timeIntervalSince(from) >= 300)
     }
 
+    /// "2 h 0 min", "1 min". Whole minutes, rounded up (the time shown moves every 30 s only, so seconds would jump);
+    /// rounded before the split into hours, or 1:59:30 would read "1 h 0 min".
+    nonisolated static func span(seconds: Int) -> String {
+        let minutes = max(1, (seconds + 59) / 60)
+        return minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min"
+    }
+
     /// Why the Mac must be let go now: the battery below 20 %, or too hot with the lid closed. Nil: carry on.
     enum Strain: Equatable { case battery, heat }
     nonisolated static func strain(onBattery: Bool, percent: Int?, thermal: ProcessInfo.ThermalState, lidClosed: Bool) -> Strain? {
