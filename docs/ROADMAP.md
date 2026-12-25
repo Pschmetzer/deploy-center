@@ -2069,7 +2069,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Laufzeit-Log eines fehlgeschlagenen Render-Dienstes.
 - [x] Log: Suche, Zeilenumbruch umschalten, "Zur Fehlerzeile springen". [Rest offen] (schon erledigt: alle drei in `BuildLogView`)
 - [x] `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen … (erledigt: klare Fehlerzeilen gehen vor)
-- Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
+- [rejected: das iPhone spricht zugesagt nur mit Vercel, Render und GitHub (`DataInventory`, Datenschutz); Anfragen an die eigenen Domains brächen das. Am Mac prüft `deploys site-check`] Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502". [dc-task:3285869494]
 - PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen]
 - [x] Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … (erledigt: Auswahl und eine Abfrage gab es schon; neu ist der Zwischenstand. Die Anfragen gehen weiter gleichzeitig raus, damit „Rückgängig“ alle zusammen trifft) (Status: PR, [dc-task:0227656169])
 - [x] Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen. (erledigt: "Erneut versuchen" im Hinweis öffnet die Deploy-Frage wieder) [dc-task:2994425724]
