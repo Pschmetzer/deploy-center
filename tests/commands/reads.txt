@@ -320,6 +320,7 @@ update
 updates
 uptime-badge
 user-view
+vercel-deployments
 video
 vitals
 vulns

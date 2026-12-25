@@ -208,7 +208,13 @@ GITLAB_JQ='def gldate: (. // null) | if . == null then null else sub("\\.[0-9]+"
   # A comparison with the .files GitHub gives ({filename, additions, deletions}), for RISK_DEF.
   def glfiles: .files = [(.diffs // [])[] | {filename:(.new_path // .old_path),
       additions:((.diff // "") | split("\n") | map(select(startswith("+"))) | length),
-      deletions:((.diff // "") | split("\n") | map(select(startswith("-"))) | length)}];'
+      deletions:((.diff // "") | split("\n") | map(select(startswith("-"))) | length)}];
+  # For both hosts. The commit that put the oldest waiting change on the branch ("waiting since" comes from it): the
+  # end of the first-parent line of $head in the comparison (a branch commit is older than the day it was merged).
+  # id and up name a commit and its first parent; null when the head or its parents are not known.
+  def landed($cm; $head; id; up): ($cm | map({key: id, value: .}) | from_entries) as $by
+    | def go: ($by[up // ""]) as $p | if $p then ($p | go) else . end;
+      if $head == null or ($head | up) == null then null else ($head | go) end;'
 # shellcheck disable=SC2090
 export GITLAB_JQ
 
@@ -275,7 +281,8 @@ gitlab_pending_of() {
           nums:[$c[] | .n // empty],
           # GitLab lists every commit of a comparison: the count is never a floor.
           partial:false,
-          oldestAt:(([.commits[].committed_date | gldate] | min) as $o
+          oldestAt:(((.commit.id as $h | landed(.commits; first(.commits[] | select(.id == $h)) // null; .id; .parent_ids[0]?)
+              | .committed_date | gldate) // ([.commits[].committed_date | gldate] | min)) as $o
             | if $o == null or $lv == "" then $o else [$o, ($lv | gldate)] | max end), risk:$risk,
           bare:([$c[] | select(.n == null) | .sha])}}' > "$f" 2>/dev/null || return 0
   # A squash or fast-forward merge often leaves no !number in the message. For a few such

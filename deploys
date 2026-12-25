@@ -14,7 +14,7 @@
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
 #   deploys setup [--offline] [--json]        a first-run checklist: tools, a platform, auto-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
 #   deploys star [<project>...] [--off] [--json]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
-#   deploys changed [--why] [--min-age 1d] [--sort age|commits|name] [--json]          what has commits on GitHub that are not live
+#   deploys changed [--why] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--json]  what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
@@ -731,7 +731,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ "$forced" = 1 ] && [ "${args[0]:-}" != main-check ] && { [ -z "${force_reason// /}" ] || [ "${force_reason:0:1}" = - ]; }; then   # main-check starts nothing
-  die '--force needs a reason. Say why with --force: --force "hotfix for the login page"'
+  die_usage '--force needs a reason. Say why with --force: --force "hotfix for the login page"'
 fi
 if [ "$json" = 1 ]; then
   if is_provider "${args[0]:-}"; then
@@ -1022,14 +1022,14 @@ pending_of() {
   fi
   rm -f "$f.err"
   # The risk of the diff comes from the same answer: no extra call.
-  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF$ROOT_DEF${SHIP_PR_DEF:-def shippr: [];}"' risk as $risk |
+  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF$ROOT_DEF${SHIP_PR_DEF:-def shippr: [];}${GITLAB_JQ:-def landed(\$c; \$h; i; u): null;}"' risk as $risk |
       [.commits[] | {sha, n:(first(.commit.message | (capture("\\(#(?<n>[0-9]+)\\)") // capture("Merge pull request #(?<n>[0-9]+)")) | .n) // null)}] as $c
       | {key:$k, value:({commits:.ahead_by, status:(.status // null), behindBy:(.behind_by // null),
           prs:([$c[] | .n // empty] | unique | length), nums:([$c[] | .n // empty] | unique), list:(shippr | .[0:100]),
           # GitHub lists 250 commits at most; past that the PR count is a floor.
           partial:(.ahead_by > (.commits | length)),
           # Waiting since: never before the live commit (an old branch merged later has old dates of its own).
-          oldestAt:(.base_commit.commit.committer.date as $b | .commits[0].commit.committer.date // null
+          oldestAt:(.base_commit.commit.committer.date as $b | (if .ahead_by > (.commits | length) then null else landed(.commits; .commits[-1]; .sha; .parents[0].sha?) end // .commits[0]).commit.committer.date // null
             | if . then [(. | fromdateiso8601), (($b // .) | fromdateiso8601)] | max else null end),
           bare:([$c[] | select(.n == null) | .sha]), risk:$risk} + rootpaths)}
       # Kept only when a few commits need asking about (below); else dropped here, not by a second jq per repo.
@@ -1203,7 +1203,7 @@ provider_json() {
 all_json() {
   local t rc=0 p why; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
-  for p in $(enabled_providers); do
+  for p in $(enabled_providers); do [ "$p" = "${DEPLOYS_ONLY_PLATFORM:-$p}" ] || continue
     if ! ( "${p}_ready" ) >/dev/null 2>&1; then
       if ! keychain_broken "$p"; then
         meta_flag "$p" defaultOn || echo "Warning: $(meta_str "$p" label) is on but not set up, so it was not read. See: deploys providers" >&2
@@ -3908,7 +3908,7 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do case "$1" in --watch) watch=1;; --no-github) nogh=1;; --interval) every="${2:-}"; case "$every" in *[!0-9]*) every="" ;; esac; case "$every" in *[1-9]*) ;; *) die_usage "--interval takes seconds, 1 or more";; esac; shift;; *) die "Unknown option $1. Usage: deploys status [--watch] [--interval <s>] [--no-github] [--json]";; esac; shift; done
     if [ "$watch" = 1 ]; then
       # A screen that refreshes is for a person; for a program, ask status --json in a loop.
-      [ "$json" = 0 ] || die "--watch draws a table for a person; for JSON, call deploys status --json again each time"
+      [ "$json" = 0 ] || die_usage "--watch draws a table for a person; for JSON, call deploys status --json again each time"
       round=0
       while :; do
         g="$nogh"; [ $((round % 10)) = 0 ] || g=1
@@ -4272,23 +4272,25 @@ case "${1:-} ${2:-}" in
 
   "changed "*)
     # Everything with commits on GitHub that are not live, and how many of them.
-    # changed [--json] [--platform <p>] [--min-age 1d] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
-    only=""; minage=0; csort=""; why=""; shift
+    # changed [--json] [--platform <p>] [--min-age 1d] [--since 6h] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
+    only=""; minage=0; csince=0; csort=""; why=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die_usage "--platform takes one of: ${PROVIDERS[*]}"; only="$2"; shift
           is_enabled "$only" || die "$(meta_str "$only" label) is off. Turn it on: deploys providers enable $only" ;;
         --min-age) minage="$(duration_s "${2:-}")" || die_usage "--min-age takes a time like 90m, 6h or 1d"; shift ;;
+        --since) csince="$(duration_s "${2:-}")" && [ "$csince" -gt 0 ] || die_usage "--since takes a time like 90m, 6h or 1d"; shift ;;
         --sort) csort="${2:-}"; case "$csort" in age|commits|name) ;; *) die_usage "--sort takes age, commits or name" ;; esac; shift ;;
         --why) why=1 ;;
         --starred) starred=1 ;;   # lib/x-star.sh
-        *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--sort age|commits|name] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--json]" ;;
       esac; shift
     done
     [ "$forced" = 0 ] || die "--force is for starting a deploy; changed only looks"
     rc=0; list="$(changed_json)" || rc=$?
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
     [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"; list="$(changed_filter "$minage" "$csort" <<<"$list")"   # lib/insights.sh
+    [ "$csince" = 0 ] || list="$(jq -c --argjson cut "$(($(date +%s) - csince))" 'map(select((.headAt // 0) >= $cut))' <<<"$list")"   # --since: the newest commit is not older
     [ -z "$why" ] || list="$(changed_why <<<"$list")"   # lib/x-now.sh
     ! declare -F memo_hint_list >/dev/null || memo_hint_list "$list"   # sticky notes of deploys memo, on stderr (lib/x-memo.sh)
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
@@ -4307,7 +4309,7 @@ case "${1:-} ${2:-}" in
     # Exit 0 green (or no checks), 1 red, 2 still pending or GitHub not reachable; with --json
     # always 0 (the verdict is in the answer, the app reads it) unless --exit-code is given.
     repo="$2"; ref=""; maxw=0; cexitcode=""; shift 2
-    case "$repo" in */*) ;; *) repo="$(all_json 2>/dev/null | jq -r --arg n "$repo" 'first(.[] | select(.name == $n or "\(.platform):\(.name)" == $n) | .repo // empty)' 2>/dev/null)" || true; [ -n "$repo" ] || die "Give the repo as owner/name, or a project with a known repo (deploys list)";; esac
+    case "$repo" in */*) ;; *) repo="$(all_json 2>/dev/null | jq -r --arg n "$repo" 'first(.[] | select(.name == $n or "\(.platform):\(.name)" == $n) | .repo // empty)' 2>/dev/null)" || true; [ -n "$repo" ] || die_usage "Give the repo as owner/name, or a project with a known repo (deploys list)";; esac
     while [ $# -gt 0 ]; do
       case "$1" in
         --exit-code) cexitcode=1 ;;

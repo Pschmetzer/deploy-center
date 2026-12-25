@@ -78,6 +78,7 @@ repos_list() {  # one absolute repo path per line
 }
 
 declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
+REPOS_N_JQ='def n(one; many): "\(.) \(if . == 1 then one else many end)"; '
 
 declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 repos_git() { git_net -c core.hooksPath=/dev/null -c advice.detachedHead=false "$@"; }
@@ -401,7 +402,7 @@ repos_main() {
   # A run over one repo is not "the last result": the app and the MCP server read that file as all of them.
   [ -n "$want" ] || { printf '%s\n' "$res" > "$CONFIG_DIR/repos-last.json.tmp" && mv -f "$CONFIG_DIR/repos-last.json.tmp" "$CONFIG_DIR/repos-last.json"; }
   if [ "$apply" = 1 ]; then
-    local s; s="$(printf '%s' "$res" | jq -r '.summary | "\(.updated) updated, \(.worktrees) worktrees removed, \(.needsHand) need you"')"
+    local s; s="$(printf '%s' "$res" | jq -r "$REPOS_N_JQ"'.summary | "\(.updated) updated, \(.worktrees | n("worktree"; "worktrees")) removed, \(.needsHand) need you"')"
     printf '%s' "$res" | jq -r '.repos[] | select(.state=="switched" or .state=="updated") | "\(.name): \(.action)"' | while IFS= read -r r; do
       journal_add cli repos live "$r" 2>/dev/null || true
     done
@@ -415,8 +416,8 @@ repos_main() {
     def icon: {current:"ok ", updated:"up ", switched:"up ", behind:"-> ", merged:"-> ", unmerged:".. ",
       detached:".. ", "no-remote":".. ", diverged:"!! ", "needs-hand":"!! ", error:"!! "}[.] // "   ";
     .repos[] | "\(.state|icon) \(.name)  [\(.branch // "-")]  \(.state)\(if .action != "" then "  " + .action else "" end)\(if .worktrees > 0 then "  worktrees: \(.worktrees)" else "" end)\(if .note != "" then "  (" + .note + ")" else "" end)"'
-  printf '%s' "$res" | jq -r 'if .applied then .summary | "\(.repos) repos: \(.updated) updated, \(.worktrees) worktrees removed, \(.needsHand) need you."
-    else .summary | "\(.repos) repos, \(.needsHand) need you. Nothing was changed. To do it: deploys repos sync --yes" end'
+  printf '%s' "$res" | jq -r "$REPOS_N_JQ"'if .applied then .summary | "\(.repos | n("repo"; "repos")): \(.updated) updated, \(.worktrees | n("worktree"; "worktrees")) removed, \(.needsHand) need you."
+    else .summary | "\(.repos | n("repo"; "repos")), \(.needsHand) need you. Nothing was changed. To do it: deploys repos sync --yes" end'
 }
 
 # Local branches with commits that are on no remote and not in origin's default branch: what a lost disk or
@@ -546,7 +547,7 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
     fi
     row branch "" "$b" merged 0 "$h"
   done < <(git -C "$repo" for-each-ref --format='%(refname:short)%09%(objectname)' refs/heads/ 2>/dev/null)
-  [ "$nb" = 0 ] || journal_add cli repos live "$nb merged branches of $(basename "$repo") deleted; names and commits in repos-clean-branches.log (git branch <name> <commit> brings one back)" 2>/dev/null || true
+  [ "$nb" = 0 ] || journal_add cli repos live "$nb merged $([ "$nb" = 1 ] && echo branch || echo branches) of $(basename "$repo") deleted; names and commits in repos-clean-branches.log (git branch <name> <commit> brings one back)" 2>/dev/null || true
   rm -rf "$REPOS_PR_CACHE"
 }
 
@@ -596,7 +597,7 @@ repos_clean() {
                      kb: ([.worktrees[].kb] | add // 0), rescued: $rescued}}' < "$rows")"
   rm -f "$rows"; job_unlock "$lock" 2>/dev/null || true; trap_pop
   printf '%s\n' "$res" > "$CONFIG_DIR/repos-clean-last.json.tmp" && mv -f "$CONFIG_DIR/repos-clean-last.json.tmp" "$CONFIG_DIR/repos-clean-last.json"
-  local sum; sum="$(jq -r '.summary | "\(.worktrees) worktrees and \(.branches) merged branches, \(.kb / 1048576 * 10 | round / 10) GB; \(.kept) worktrees kept"' <<<"$res")"
+  local sum; sum="$(jq -r "$REPOS_N_JQ"'.summary | "\(.worktrees | n("worktree"; "worktrees")) and \(.branches | n("merged branch"; "merged branches")), \(.kb / 1048576 * 10 | round / 10) GB; \(.kept | n("worktree"; "worktrees")) kept"' <<<"$res")"
   if [ "$yes" = 1 ]; then
     echo "$now" > "$stamp"
     journal_add cli repos live "Daily cleanup: removed $sum$([ "${rescued:-0}" = 0 ] || echo "; $rescued rescued first")" 2>/dev/null || true
@@ -619,7 +620,7 @@ repos_clean_schedule() {
         on_json [ -f "$(job_plist "$REPOS_CLEAN_LABEL")" ] | jq -c --slurpfile l <(cat "$CONFIG_DIR/repos-clean-last.json" 2>/dev/null || true) '. + {last:($l[0] | if . then {ranAt, summary} else null end)}'; return
       fi
       if [ -f "$(job_plist "$REPOS_CLEAN_LABEL")" ]; then echo "on (daily at 04:00)"; else echo "off"; fi
-      [ ! -f "$CONFIG_DIR/repos-clean-last.json" ] || jq -r '"last run \(.ranAt)\(if .applied then "" else " (dry run)" end): \(.summary.worktrees) worktrees, \(.summary.branches) branches"' "$CONFIG_DIR/repos-clean-last.json" 2>/dev/null || true ;;
+      [ ! -f "$CONFIG_DIR/repos-clean-last.json" ] || jq -r "$REPOS_N_JQ"'"last run \(.ranAt)\(if .applied then "" else " (dry run)" end): \(.summary.worktrees | n("worktree"; "worktrees")), \(.summary.branches | n("branch"; "branches"))"'"$CONFIG_DIR/repos-clean-last.json" 2>/dev/null || true ;;
     *) die "Usage: deploys repos clean schedule on|off|status" ;;
   esac
 }
