@@ -1,0 +1,3 @@
+- Mac app: your deploy groups are in the command palette. "Deploy group web …" opens Terminal, which shows the order and asks before anything starts.
+- Mac app: the list keeps its place when a reload re-sorts it, and Settings first opens beside the main window instead of on top of it.
+- Mac app: banners are easier to see in dark mode, long explanations under switches are visible without hovering, and the General tab gets a dot when notifications are blocked or an update failed.
