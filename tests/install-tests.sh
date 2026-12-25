@@ -48,6 +48,9 @@ if [ -d lib ]; then
   while IFS= read -r f; do want+="deploys-cli-$version/$f/ "; done < <(find lib -mindepth 1 -type d | LC_ALL=C sort)
   # The shortcut list `deploys shortcuts` reads.
   if [ -f app/ShortcutSheet.swift ]; then want+="deploys-cli-$version/app/ deploys-cli-$version/app/ShortcutSheet.swift "; fi
+  # The roles table of `deploys identity whoami` and the webhook code of `deploys notify`.
+  if [ -f docs/roles.json ]; then want+="deploys-cli-$version/docs/ deploys-cli-$version/docs/roles.json "; fi
+  if [ -f integrations/lib/post.sh ]; then want+="deploys-cli-$version/integrations/lib/ deploys-cli-$version/integrations/lib/post.sh "; fi
   want="$(printf '%s' "$want" | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' ')"
 fi
 expect "package: contents" "$listing" "$want"
