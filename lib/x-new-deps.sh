@@ -55,7 +55,7 @@ x_new_deps_main() {
   done
   [ -n "$p" ] || die_usage "$usage"
   s="$(twin_side "$p")" || exit 1; IFS=$'\t' read -r n r b ref <<<"$s"
-  changed="$(gh api --cache 5m "repos/$r/compare/$b...$ref" --jq '.files[] | select(.status != "removed") | .filename' 2>/dev/null)" \
+  changed="$(gh api --cache 5m "repos/$r/compare/$b...$(ref_enc "$ref")" --jq '.files[] | select(.status != "removed") | .filename' 2>/dev/null)" \
     || die "GitHub could not compare what is live with $ref for $n"
   files="$(grep -E '(^|/)package\.json$' <<<"$changed" | grep -vE '(^|/)node_modules/' || true)"
   locks="$(new_deps_lock_only <<<"$changed")"
@@ -63,7 +63,7 @@ x_new_deps_main() {
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     path="$(jq -rn --arg p "$path" '$p | split("/") | map(@uri) | join("/")')"
-    new="$(gh api "repos/$r/contents/$path?ref=$ref" -H 'Accept: application/vnd.github.raw' 2>/dev/null)" || die "GitHub did not give $path"
+    new="$(gh api "repos/$r/contents/$path?ref=$(ref_enc "$ref")" -H 'Accept: application/vnd.github.raw' 2>/dev/null)" || die "GitHub did not give $path"
     # a package.json that is new has no old side: then every package in it is new
     old="$(gh api "repos/$r/contents/$path?ref=$b" -H 'Accept: application/vnd.github.raw' 2>/dev/null)" || old=null
     while IFS=$'\t' read -r name range; do
