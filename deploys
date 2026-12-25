@@ -1750,12 +1750,6 @@ AF_NOT_FAILED=2; AF_BUSY=3; AF_CAP=4; AF_NO_ROUTINE=5; AF_LOCKED=6
 : "$AUTOFIX_PER_PROJECT" "$AUTOFIX_PER_DAY" "$AUTOFIX_REPORT_ONLY" "$AF_BUSY" "$AF_CAP" "$AF_LOCKED"   # read by autofix_run (lib/autofixrun.sh)
 
 af_state() { [ -s "$AUTOFIX_STATE" ] || { echo '{"fires":[]}'; return 0; }; jq -e 'type == "object"' "$AUTOFIX_STATE" >/dev/null 2>&1 || die "$AUTOFIX_STATE is damaged (no JSON object): fix it or move it away"; cat "$AUTOFIX_STATE"; }
-af_save() {  # the newest 1000 fires and the newest one of each project; older ones go
-  local s; s="$(jq 'if (.fires | type) == "array" and (.fires | length) > 1000 then ((.fires | length) - 1000) as $cut
-    | ([.fires | to_entries[] | {k:"\(.value.platform):\(.value.project)", i:.key}] | group_by(.k) | map(map(.i) | max | {key:tostring, value:true}) | from_entries) as $last
-    | .fires |= [to_entries[] | select(.key >= $cut or $last[.key | tostring]) | .value] else . end')" || return 1
-  printf '%s\n' "$s" | atomic_write "$AUTOFIX_STATE"
-}
 # A merged fix for a build that is still failed goes live at its own merge commit (af_sync_fires).
 af_deploy() { ! declare -F shafail_gate >/dev/null || shafail_gate "$1" "$2" "$3" || return 1; "$SELF" "$1" deploy-json "$2" --sha "$3"; }  # a commit that failed before is not built again (lib/shafail.sh)
 if [ -f "$LIB_DIR/prismaheal.sh" ]; then . "$LIB_DIR/prismaheal.sh" || . "$LIB_DIR/prismaheal.sh"; fi   # prisma_heal: a migration that only failed on objects that already existed
