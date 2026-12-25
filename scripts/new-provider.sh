@@ -65,6 +65,8 @@ EOF
   for f in $funcs; do
     case "$f" in
       ready) echo "${p}_ready() { return 1; }   # TODO: exit 0 when a key is set; never print it" ;;
+      # a capability the stub's meta says false to is refused with the words the contract test looks for
+      off|cancel|rollback|logs) echo "${p}_$f() { die \"$label cannot do \\\"$f\\\" yet\"; }   # TODO: see docs/PROVIDERS.md" ;;
       *) echo "${p}_$f() { die \"$label: $f is not implemented yet\"; }   # TODO: see docs/PROVIDERS.md" ;;
     esac
   done

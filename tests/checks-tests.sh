@@ -191,6 +191,8 @@ expect "new-provider: the files are there" "$(cd "$np" && ls providers/acme.sh t
 expect "new-provider: the scaffold's own test passes" "$(cd "$np" && bash tests/providers/acme.sh 2>&1 | tail -1)" "All acme tests passed."
 expect "new-provider: the scaffold's test sources tests/isolate.sh" "$(grep -c '^\. "$(dirname "${BASH_SOURCE\[0\]}")/../isolate.sh"$' "$np/tests/providers/acme.sh")" 1
 expect "new-provider: the stub's meta is valid, off by default" "$(cd "$np" && . providers/acme.sh && acme_meta | jq -c '[.id, .defaultOn, .keyEnv[0]]')" '["acme",false,"ACME_TOKEN"]'
+expect "new-provider: a missing capability is refused in the contract's words" "$(cd "$np" && die() { echo "$*"; }; . providers/acme.sh; acme_rollback; acme_logs)" 'Acme cannot do "rollback" yet
+Acme cannot do "logs" yet'
 
 # --- scripts/clean-worktrees.sh: lists first, keeps dirty, unpushed, busy and young worktrees ---
 cw="$tmp/cw"; mkdir -p "$cw"

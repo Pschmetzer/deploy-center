@@ -40,6 +40,7 @@ while [ "$i" -le "$runs" ]; do
   i=$((i + 1))
 done
 total="$(wc -l < "$tmp/run1" | tr -d ' ')"
+[ "$total" -gt 0 ] || { echo "flaky-check: no test line at all: nothing ran (a wrong --only name, or a crash at the start)" >&2; exit 2; }
 [ "$rc" = 0 ] && echo "No flaky tests in $runs runs ($total test lines compared)."
 if [ -n "$history" ]; then
   # the names of the flaky tests: the differing lines without their ok/FAIL, each once

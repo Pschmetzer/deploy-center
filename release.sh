@@ -252,6 +252,11 @@ if publishing; then
   tag_sha="$(gh api "repos/$REPO/commits/$TAG" -q .sha 2>/dev/null || true)"
   [[ "$tag_sha" =~ ^[0-9a-f]{40}$ ]] || tag_sha=""
   [ -z "$tag_sha" ] || [ "$tag_sha" = "$COMMIT" ] || die "$TAG exists already on another commit ($tag_sha): raise VERSION"
+  # A public release is refused here, not after building and waiting for Apple.
+  if [ -n "$tag_sha" ] && [ "$mode" != finish ] && [ -z "$republish" ]; then
+    [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft -q .isDraft 2>/dev/null || true)" != false ] \
+      || die "$TAG is published already; its files are not replaced. Appcast and tap only: --finish. Replace on purpose: --force-republish"
+  fi
   # The CLI tarball is packed from this commit after the slow part; fail now if it cannot be.
   git cat-file -e "$COMMIT:README-CLI.md" 2>/dev/null || die "$COMMIT has no README-CLI.md, which the CLI tarball needs"
   check_addons "$COMMIT"
@@ -413,12 +418,16 @@ if builds; then
     die "Apple refused the app ($1). The log is above."
   }
   wait_t0=$SECONDS
-  for try in $(seq 1 30); do
+  # Only the deadline ends this: without a network "wait" fails at once, and counted rounds would run out in minutes.
+  try=0
+  while :; do
+    try=$((try + 1))
     [ $((SECONDS - wait_t0)) -lt "$NOTARY_DEADLINE_S" ] \
       || die "NOTARY_DEADLINE (${NOTARY_DEADLINE:-6h}) is over and Apple has not answered; the submission $id keeps going. Run ./release.sh again to wait for it (or: xcrun notarytool info $id --keychain-profile $NOTARY_PROFILE)"
     wait_for_s=$((NOTARY_DEADLINE_S - (SECONDS - wait_t0))); [ "$wait_for_s" -le 1800 ] || wait_for_s=1800
     if xcrun notarytool wait "$id" --keychain-profile "$NOTARY_PROFILE" --timeout "${wait_for_s}s" >/dev/null 2>&1; then break; fi
-    status="$(xcrun notarytool info "$id" --keychain-profile "$NOTARY_PROFILE" --output-format json 2>/dev/null | jq -r '.status // "unknown"')"
+    status="$(xcrun notarytool info "$id" --keychain-profile "$NOTARY_PROFILE" --output-format json 2>/dev/null | jq -r '.status // "unknown"')" || status=unknown
+    [ -n "$status" ] || status=unknown
     case "$status" in
       Accepted) break ;;
       Invalid|Rejected) refused "$status" ;;

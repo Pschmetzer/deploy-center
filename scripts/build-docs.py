@@ -1960,7 +1960,7 @@ def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
     print(f"build-docs: {sub}/feed.xml with {len(posts)} post(s)")
 
 
-SECURITY_RE = re.compile(r"\b(security|secur\w*|keychain|secret\w*|token\w*|vulnerab\w*|CVE-\d+|leak\w*|mask\w*|passcode|Face ID|jailbr\w*|signature|signed)\b", re.I)
+SECURITY_RE = re.compile(r"\b(security|secur\w*|keychain|secret\w*|(?:api|access|auth|session|keychain|oauth)[ -]tokens?|tokens?(?= (?:leak|mask|stor|in the keychain|in (?:a |the )?(?:log|file|command)))|vulnerab\w*|CVE-\d+|leak\w*|mask\w*|passcode|Face ID|jailbr\w*|signature|signed)\b", re.I)
 
 
 def sync_changelog_feed(limit=20, security=False):

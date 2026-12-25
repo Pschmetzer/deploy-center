@@ -20,11 +20,10 @@ esac
 [[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "not a version: $new"
 [ "$new" != "$cur" ] || die "VERSION is $cur already"
 grep -q '^## Unreleased' CHANGELOG.md || die "CHANGELOG.md has no \"## Unreleased\""
-# The lines of the pull requests (changes/*.md) go under it first.
-[ ! -f scripts/changelog.py ] || python3 scripts/changelog.py || die "changelog fragments could not be merged"
 grep -q "^## \[\{0,1\}${new//./\\.}\]\{0,1\}\( \|$\)" CHANGELOG.md && die "CHANGELOG.md has \"## $new\" already"
+# The lines of the pull requests (changes/*.md) count too: they are merged in only after every check has passed.
 awk '/^## Unreleased/{f=1;next} /^## /{f=0} f&&/^- /{n++} END{exit n?0:1}' CHANGELOG.md \
-  || die "nothing under \"## Unreleased\" to release"
+  || grep -qs '^- ' changes/*.md || die "nothing under \"## Unreleased\" to release"
 # A minor or major release has many changes: the update window shows the whole section, so it should start with
 # "### Highlights" (three to five bullets, see CONTRIBUTING.md). Only a warning: a patch release needs none.
 case "$new" in
@@ -45,6 +44,8 @@ for jf in integrations/mcp/package.json integrations/claude-code/.claude-plugin/
   [ ! -f "$jf" ] || grep -q '"version": "[0-9.]*"' "$jf" || die "$jf has no \"version\""
 done
 cur_re="${cur//./\\.}"   # the dots of the old version are no wildcards in sed
+# Last, when nothing can stop this any more: it deletes the fragments.
+[ ! -f scripts/changelog.py ] || python3 scripts/changelog.py || die "changelog fragments could not be merged"
 
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 # The heading carries the date ("## 0.12.0 - 2027-01-05"); release.sh and the Sparkle notes accept it.
@@ -62,11 +63,11 @@ if [ -f site/llms.txt ]; then
   sed -i.bak -e "s/^- Version: $cur_re /- Version: $new /" site/llms.txt && rm -f site/llms.txt.bak
 fi
 # Workflow examples pin the action to a release tag; they must follow every release, or users copy an old one.
-{ grep -rlZE 'deploy-center/integrations/action@v[0-9]+\.[0-9]+\.[0-9]+' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
+{ grep -rlE --null 'deploy-center/integrations/action@v[0-9]+\.[0-9]+\.[0-9]+' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
   sed -i.bak -E "s#(deploy-center/integrations/action@v)[0-9]+\.[0-9]+\.[0-9]+#\1$new#" "$ex" && rm -f "$ex.bak"
 done
 # The same for the CLI version the examples install (DEPLOYS_VERSION: "x.y.z"); tests/welle10-tests.sh checks it.
-{ grep -rlZE 'DEPLOYS_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
+{ grep -rlE --null 'DEPLOYS_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
   sed -i.bak -E "s#(DEPLOYS_VERSION: \")[0-9]+\.[0-9]+\.[0-9]+\"#\1$new\"#" "$ex" && rm -f "$ex.bak"
 done
 # The MCP server and the Claude Code plugin ship inside the app, so they carry its version.
