@@ -4,7 +4,7 @@
 
 # cost_sum <day> <outfile>: that day's charges (FOCUS JSONL on stdin), summed: total, builds, and builds per project.
 cost_sum() {
-  jq -sc --arg d "$1" '{day:$d,
+  jq -sc --arg d "$1" '{day:$d, currency:([.[].BillingCurrency | strings] | unique | if length == 1 then .[0] else "USD" end),
         total:(map(.BilledCost) | add // 0),
         services:(group_by(.ServiceName // .ChargeDescription // "?")
           | map({name:(.[0].ServiceName // .[0].ChargeDescription // "?"), cost:(map(.BilledCost) | add // 0)})),

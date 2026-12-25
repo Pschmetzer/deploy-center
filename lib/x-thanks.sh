@@ -8,9 +8,9 @@
 # require_write, die, die_usage.
 # x-command: thanks | a heart on the approved pull requests the newest deploy took live, for whoever approved them (only with --yes) | deploys thanks <project> [--yes]
 
-# thanks_approvers: stdin is the list of reviews. The people whose newest verdict is an approval, bots left out. Pure.
+# thanks_approvers: stdin is the list of reviews, one array per page. The people whose newest verdict is an approval, bots left out. Pure.
 thanks_approvers() {
-  jq -r '[.[]? | select(.user.type != "Bot" and (.state | IN("APPROVED", "CHANGES_REQUESTED", "DISMISSED")))] | group_by(.user.login)
+  jq -rs '[.[][]? | select(.user.type != "Bot" and (.state | IN("APPROVED", "CHANGES_REQUESTED", "DISMISSED")))] | group_by(.user.login)
     | map(sort_by(.submitted_at) | last | select(.state == "APPROVED") | .user.login) | join(", ")'
 }
 
@@ -30,7 +30,7 @@ x_thanks_main() {
   l="$(live_last_or_die "$p")" || exit 1
   repo="$(jq -r .repo <<<"$l")"
   for n in $(jq -r '.prs[].n' <<<"$l"); do
-    who="$(gh api "repos/$repo/pulls/$n/reviews?per_page=100" 2>/dev/null </dev/null | thanks_approvers)" || { echo "The reviews of #$n could not be read." >&2; failed=1; continue; }
+    who="$(gh api --paginate "repos/$repo/pulls/$n/reviews?per_page=100" 2>/dev/null </dev/null | thanks_approvers)" || { echo "The reviews of #$n could not be read." >&2; failed=1; continue; }
     [ -n "$who" ] || continue
     any=1
     if [ "$yes" = 0 ]; then echo "Would thank $who with a heart on $repo#$n."; continue; fi

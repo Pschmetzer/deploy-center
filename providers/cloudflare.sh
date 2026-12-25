@@ -123,7 +123,7 @@ cf_call() {
   if [ -z "${CLOUDFLARE_HEADERS:-}" ] && declare -F http_call >/dev/null && [ "${1:-}" != -F ] && [ "${1:-}" != --form-string ]; then
     # shellcheck disable=SC2034  # read by http_call
     local HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys cloudflare set-key; the token needs ${CF_NEEDS:-Pages: Edit}"
-    # shellcheck disable=SC2034
+    # shellcheck disable=SC2034  # read by http_call
     [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || HTTP_FIX="check CLOUDFLARE_API_TOKEN in the environment; it needs ${CF_NEEDS:-Pages: Edit}"
     out="$( ( http_call Cloudflare "$method" "$CLOUDFLARE_API$path" "${1:-}" ) )" || exit 1
     if [ "$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" != true ]; then

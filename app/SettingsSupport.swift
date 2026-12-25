@@ -71,7 +71,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
 extension SettingsTab {
     /// Switches that protect the person or the projects; no "Reset to defaults" removes them.
-    static let protectedKeys: [String] = [OwnerCheck.key, MigrationCheck.key, "confirmSingleDeploy", "demoMode", "neutralNotifications"]
+    static let protectedKeys: [String] = [OwnerCheck.key, OwnerCheck.everyLiveKey, MigrationCheck.key, "confirmSingleDeploy", "demoMode", "neutralNotifications"]
 }
 
 /// Where Settings opens and which part it scrolls to. Set before opening the window.

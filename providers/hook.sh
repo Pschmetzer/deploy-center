@@ -155,8 +155,12 @@ hook_resolve() {  # hook_resolve <host>
 
 # For an https URL with a name in it: looks the name up, dies when an address is private or local
 # (a name like 127.0.0.1.nip.io, or one an attacker's DNS turns around later), and prints the curl
-# config line `resolve = "host:port:address"` that makes curl use the address that was checked
-# (no second lookup that could answer differently: DNS rebinding). Nothing for an address in the URL.
+# config line `connect-to = "host:port:address:port"` that makes curl use the address that was checked
+# (no second lookup that could answer differently: DNS rebinding). Not `resolve =`: with a proxy
+# (HTTPS_PROXY, ALL_PROXY, ~/.curlrc) curl would hand the proxy the name, and the proxy would look it
+# up itself; with connect-to the proxy is asked for the checked address (the certificate and Host stay
+# the name's). With private targets allowed nothing is being checked: `resolve =`, so a proxy that only
+# takes names works. Nothing for an address in the URL.
 hook_pin() {  # hook_pin <url>
   local u="$1" a h port=443 addrs ip pick=""
   case "$u" in https://*) ;; *) return 0 ;; esac
@@ -178,7 +182,8 @@ hook_pin() {  # hook_pin <url>
     fi
     case "$ip" in *:*) [ -n "$pick" ] || pick="[$ip]" ;; *) case "$pick" in ""|"["*) pick="$ip" ;; esac ;; esac
   done
-  printf 'resolve = "%s:%s:%s"\n' "$h" "$port" "$pick"
+  if [ -n "${HOOK_ALLOW_PRIVATE:-}" ]; then printf 'resolve = "%s:%s:%s"\n' "$h" "$port" "$pick"
+  else printf 'connect-to = "%s:%s:%s:%s"\n' "$h" "$port" "$pick" "$port"; fi
 }
 
 hook_check_url() {
@@ -495,7 +500,9 @@ hook_deploy_json() {
   now="$(date +%s)"
   # Nothing can have started when the call never left (no such host, no connection: curl 6, 7) or the host
   # refused it (4xx): the lock for a second try is not kept for a minute then. After a 5xx or a timeout it is.
-  case "$rc:$code" in 6:*|7:*|0:4[0-9][0-9]) [ -z "$lock" ] || rm -f "$lock" ;; esac
+  # A proxy that refused the tunnel: the request never reached the host.
+  local tunnel=""; [ "$rc" = 0 ] || ! grep -qE 'CONNECT tunnel failed|from proxy after CONNECT' "$errf" 2>/dev/null || tunnel=1
+  case "$tunnel$rc:$code" in 1*|6:*|7:*|0:4[0-9][0-9]) [ -z "$lock" ] || rm -f "$lock" ;; esac
   if [ "$rc" = 0 ] && [[ "$code" =~ ^2[0-9][0-9]$ ]]; then
     rec="$(jq -nc --argjson sha "$sha" --argjson msg "$msg" --argjson at "$now" --arg c "$code" '{ok:true, http:($c|tonumber), at:$at, sha:$sha, msg:$msg}')"
     hook_record "$n" "$rec"; rm -f "$errf"
@@ -513,6 +520,7 @@ hook_deploy_json() {
     || rec="$(jq -nc --argjson at "$now" --arg e "$err" '{ok:false, http:0, at:$at, error:$e}')"
   hook_record "$n" "$rec"
   # No answer (curl failed, a timeout): the host may have started a build anyway.
+  [ -z "$tunnel" ] || die "Hook $n did not start a build: $err. The proxy refused the connection. It is asked for the checked address, not the name; a proxy that only takes names needs the hook added with --allow-private (no address check)."
   case "$rc" in 6|7) die "Hook $n did not start a build: $err" ;; esac
   [ "$rc" = 0 ] || die "Hook $n: $err. Whether a build started is unknown: look at the host before triggering again"
   case "$code" in 3[0-9][0-9]|5[0-9][0-9]) die "Hook $n: $err. Whether a build started is unknown: look at the host before triggering again" ;; esac

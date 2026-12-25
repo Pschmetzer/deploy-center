@@ -29,6 +29,7 @@ build-in-public
 build-machines
 build-steps
 buildtimes
+bundles
 bursts
 by-platform
 cab
@@ -79,6 +80,7 @@ cpuhog
 creds
 crons
 decisions
+demo
 deploy-diff
 depmap
 deps-drift
@@ -144,6 +146,7 @@ idle
 idle-archive
 ignore
 image-check
+init
 invoice-check
 is-live
 issue-report
@@ -156,6 +159,7 @@ leak-check
 leaks
 ledger
 legal-check
+limits
 line-cost
 link-check
 lint
