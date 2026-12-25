@@ -1548,7 +1548,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskworktrees.sh — `git stash drop stash@{0}` nutzt den gemeinsamen Stash-Stapel; ein paralleler Stash des Nutzers kann verworfen werden
 - [x] lib/diskworktrees.sh — Scheitert lsof, ist die Liste der Arbeitsordner leer und Worktrees gelten als unbenutzt (schon gelöst: disk_wt_cwds scheitert dann, und kein Worktree wird angeboten; tests/disk-worktree-tests.sh) [dc-task:1874648349]
 - lib/diskworktrees.sh — Eine kaputte Session-JSON bricht jq für den restlichen xargs-Block ab, deren Worktrees gelten als inaktiv
-- lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht
+- [x] lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht (schon gelöst: disk_wt_used zählt auch Unterordner; tests/disk-worktree-tests.sh) [dc-task:1809406660]
 - lib/diskworktrees.sh — Fertige Worktrees ignorieren nicht archivierte Desktop-Sessions und achten nur auf 2 Tage Transkript
 - lib/diskworktrees.sh — „Zuletzt benutzt“ schaut nur auf die oberste Ebene, tiefe Änderungen zählen nicht
 - lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server)
