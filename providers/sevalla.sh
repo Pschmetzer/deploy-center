@@ -72,7 +72,7 @@ sevalla_apps() {
   while :; do
     out="$(sevalla_call GET "applications?limit=100&offset=$off")" || return 1
     printf '%s' "$out" | jq -e '(.data | type) == "array"' >/dev/null 2>&1 || { echo "Sevalla answered without an application list" >&2; return 1; }
-    all="$(printf '%s' "$out" | jq -c --argjson a "$all" '$a + [.data[] | select(.type != "previewApp") | {id, name:(.display_name // .name), source}]')"
+    all="$(printf '%s\n%s\n' "$all" "$out" | jq -s -c '.[0] + [.[1].data[] | select(.type != "previewApp") | {id, name:(.display_name // .name), source}]')"
     n="$(printf '%s' "$out" | jq '.data | length')"; total="$(printf '%s' "$out" | jq '.total // 0')"
     off=$((off + n))
     [ "$n" -gt 0 ] && [ "$off" -lt "$total" ] || break
@@ -141,9 +141,10 @@ sevalla_row() {
   if ! app="$(sevalla_app "$id" 2>&1)"; then err="$app"; app='{}'; fi
   if ! d="$(sevalla_deployments "$id" 2>&1)"; then err="${err:-$d}"; d='[]'; fi
   [ -n "$err" ] || dom="$(sevalla_domain "$id")"
-  jq -nc --argjson e "$entry" --argjson a "$app" --arg err "$err" --arg dom "$dom" \
-    --argjson d "$(printf '%s' "$d" | jq -c '[.[0], (first(.[] | select(.status == "success")) // null)]')" "$SEVALLA_JQ"'
-    ($d[0]) as $new | ($d[1]) as $live
+  d="$(printf '%s' "$d" | jq -c '[.[0], (first(.[] | select(.status == "success")) // null)]')"
+  printf '%s\n%s\n%s\n' "$entry" "$app" "$d" | jq -nc --arg err "$err" --arg dom "$dom" "$SEVALLA_JQ"'
+    input as $e | input as $a | input as $d
+    | ($d[0]) as $new | ($d[1]) as $live
     | {name:($a.name // $e.name), id:$e.id,
        auto:(if $a.source == null then null elif $a.source != "privateGit" then false else ($a.auto_deploy == true) end),
        deployable:($err == ""), paused:($a.is_suspended == true),
