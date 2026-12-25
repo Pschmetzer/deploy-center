@@ -1990,7 +1990,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved … (Seite `badge-generator`; ein Badge, das den Projekten folgt, macht weiter `integrations/badge`)
 - [x] GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac. (`integrations/worker/`)
 - Statusseite `integrations/statuspage` als Muster-Seite live. (offen: braucht einen Ort zum Ausliefern und Projekte, die öffentlich sein dürfen)
-- alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen]
+- [x] alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen] (erledigt: die Suche steht einmal in `find-cli.sh`, neben den Skripten, weil der Workflow sie flach kopiert; `build-workflow.sh` baut das `.alfredworkflow`) [dc-task:3364921891]
 - [x] Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht (im Digest gebaut; `plan` zeigt nur, was wartet, dort gibt es je Projekt genau einen Branch)
 - [x] Erste-Woche-Bilanz-Mitteilung aus `ledger`. (`deploys trial`: eine Woche ohne Auto-Deploy, danach die Bilanz)
 - `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen. (bewusst offen: nur `changed` weiß, ob ein Projekt ignoriert oder zurückgestellt ist, und die Rückfrage sagt das)
