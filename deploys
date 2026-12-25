@@ -1545,7 +1545,7 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
     ( umask 077; printf '%s\n' "$jline" | $hasher | cut -d' ' -f1 > "$f.head.$$" 2>/dev/null && mv -f "$f.head.$$" "$f.head" 2>/dev/null ) || rm -f "$f.head.$$" 2>/dev/null
   fi
   [ -z "$locked" ] || file_unlock "$f"
-  if [ "${DEPLOYS_JOURNAL_SYSLOG:-}" = 1 ] && [ -n "$jline" ]; then logger -t deploys -- "$jline" 2>/dev/null || true; fi
+  if [ "${DEPLOYS_JOURNAL_SYSLOG:-}" = 1 ] && [ -n "$jline" ]; then printf '%s\n' "$jline" | logger -t deploys 2>/dev/null || true; fi   # stdin: not in the process list
 }
 
 # The site of a project: its own domain first, then the platform address.
@@ -3818,9 +3818,9 @@ case "${1:-} ${2:-}" in
     # reader kept only the last one.
     pf=""; pn=""
     # Each one asks its host: all at once, so the wait is the slowest one and not their sum.
-    ddir="$(mktemp -d)"
-    for p in $(enabled_providers); do ( "${p}_doctor" 2>/dev/null | tr -d '\n' > "$ddir/$p" ) & done
-    wait
+    ddir="$(mktemp -d)"; dpids=()
+    for p in $(enabled_providers); do ( "${p}_doctor" 2>/dev/null | tr -d '\n' > "$ddir/$p" ) & dpids+=("$!"); done
+    wait ${dpids[@]+"${dpids[@]}"}
     for p in $(enabled_providers); do
       o="$(cat "$ddir/$p" 2>/dev/null)"
       case "$o" in '{'*'}') ;; *) continue ;; esac

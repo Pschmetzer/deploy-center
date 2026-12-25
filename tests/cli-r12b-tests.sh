@@ -176,7 +176,7 @@ expect "odd names: completion offers each as it is" "$(bcomp deploys deploy 'a';
 for n in 'my api' 'a*b' 'x+y=z' 'müller'; do ( safe_arg "$n" && journal_add vercel "$n" ok "odd name" ) >/dev/null 2>&1; done
 expect "odd names: the journal keeps them unchanged" "$(jq -r 'select(.detail == "odd name") | .name' "$DEPLOYS_JOURNAL" | tr '\n' '|')" 'my api|a*b|x+y=z|müller|'
 rm -f "$DEPLOYS_CONFIG/names"
-printf '#!/bin/bash\necho "$*" >> "%s/syslog"\n' "$tmp" > "$tmp/bin/logger"; chmod +x "$tmp/bin/logger"
+printf '#!/bin/bash\ncat >> "%s/syslog"\n' "$tmp" > "$tmp/bin/logger"; chmod +x "$tmp/bin/logger"
 ( journal_add vercel quiet ok "not mirrored"; DEPLOYS_JOURNAL_SYSLOG=1 journal_add vercel loud ok "mirrored" ) >/dev/null 2>&1
 expect "journal: DEPLOYS_JOURNAL_SYSLOG=1 mirrors the line to logger, nothing without it" "$(grep -c . "$tmp/syslog"):$(grep -c '"detail":"mirrored"' "$tmp/syslog")" "1:1"
 expect "help lists autofix engine" "$(env -u DEPLOYS_LIB bash ./deploys help | grep -c 'deploys autofix engine')" "1"
