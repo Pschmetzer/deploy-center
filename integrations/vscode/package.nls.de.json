@@ -49,5 +49,12 @@
   "walkthrough.failed.title": "Wenn ein Build fehlschlägt",
   "walkthrough.failed.description": "Das Build-Log öffnen und seine Fehler für eine KI kopieren.\n[Build-Log zeigen](command:deployCenter.showLog)",
   "task.command": "Der lesende deploys-Befehl der Aufgabe: changed, status, logs, site-check oder doctor.",
-  "task.project": "Ein Projekt (Plattform:Name). Nötig für logs."
+  "task.project": "Ein Projekt (Plattform:Name). Nötig für logs.",
+  "command.firstError": "Zum ersten Fehler",
+  "tool.deploysWaiting.name": "Wartende Deploys",
+  "tool.deploysWaiting.description": "Welche Projekte gemergte Commits haben, die nicht live sind",
+  "tool.deploysStatus.name": "Deploy-Status",
+  "tool.deploysStatus.description": "Der neueste Deploy jedes Projekts",
+  "tool.deploysLog.name": "Fehler im Build-Log",
+  "tool.deploysLog.description": "Der erste Fehler im neuesten Build-Log eines Projekts"
 }
