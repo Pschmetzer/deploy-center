@@ -327,12 +327,10 @@ dsess_tails() {  # stdin: cli session ids, one per line
 
 # The whole picture as JSON. Pure jq over the inputs, so the tests can feed it directly.
 dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> [tails] [activeAccount]
-  # The lists go in as files (--slurpfile), not as arguments: one argument list holds about 1 MB on macOS, and a
-  # thousand open sessions are more than that ("Argument list too long").
+  # Lists go in as files: an argument list holds about 1 MB on macOS, a thousand sessions are more.
   jq -nc --slurpfile files <(printf '%s' "$1") --slurpfile live <(printf '%s' "$2") --slurpfile agents <(printf '%s' "$3") \
     --arg org "$4" --argjson conf "$5" --argjson now "$6" --slurpfile tails <(printf '%s' "${7:-null}") --arg acct "${8:-}" '
-    $files[0] as $files | $live[0] as $live | $agents[0] as $agents | $tails[0] as $tails
-    | ($files | map(.account) | unique) as $ids
+    $files[0] as $files | $live[0] as $live | $agents[0] as $agents | $tails[0] as $tails | ($files | map(.account) | unique) as $ids
     | ($agents | map({key: .sessionId, value: .status}) | from_entries) as $ag
     | [ $files[] | . as $s
         | ([$live[] | select(.host == $s.id or (.sessionId as $x | $s.cli | index([$x]) != null))]) as $procs
@@ -428,8 +426,7 @@ dsess_accounts() {  # dsess_accounts <snapshot>: the snapshot with .claudeAccoun
   conf="$(dsess_desktop_conf)"; acct="$(dsess_desktop_account)"; now="$(dsess_now)"
   mem="$(cat "$DSESS_ACCTS" 2>/dev/null || echo '{}')"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$mem" || mem='{}'
   mem="$(jq -c --argjson c "$conf" --slurpfile s <(printf '%s' "$snap") --arg a "$acct" --argjson now "$now" '
-    $s[0] as $s
-    | (([$s.accounts[]?.id] + ([$c.preferences // {} | to_entries[] | select(.key | endswith("ByAccount")) | .value | objects | keys[]]))
+    $s[0] as $s | (([$s.accounts[]?.id] + ([$c.preferences // {} | to_entries[] | select(.key | endswith("ByAccount")) | .value | objects | keys[]]))
       | map(select(type == "string" and test("^[0-9a-fA-F-]{8,}$"))) | unique) as $ids
     | (.accounts // {}) as $old
     | {accounts: (reduce $ids[] as $i ($old; .[$i] = ((.[$i] // {firstSeen: $now}) + {lastSeen: $now})))}
@@ -585,10 +582,8 @@ dsess_archive_status() {  # dsess_archive_status <snapshot>
     if [ -z "$f" ]; then ids="$(jq -c --arg i "$id" '. + [$i]' <<<"$ids")"
     elif jq -e '.isArchived == true' "$f" >/dev/null 2>&1; then archived="$(jq -c --arg i "$id" '. + [$i]' <<<"$archived")"; fi
   done < <(jq -r '.[].id' <<<"$q")
-  jq -nc --slurpfile q <(printf '%s' "$q") --slurpfile snap <(printf '%s' "$1") --slurpfile gone <(printf '%s' "$ids") \
-    --slurpfile arch <(printf '%s' "$archived") '
-    $q[0] as $q | $snap[0] as $snap | $gone[0] as $gone | $arch[0] as $arch
-    | [$snap.accounts[] | {key: .id, value: .active}] | from_entries as $act
+  jq -nc --slurpfile q <(printf '%s' "$q") --slurpfile snap <(printf '%s' "$1") --slurpfile gone <(printf '%s' "$ids") --slurpfile arch <(printf '%s' "$archived") '
+    $q[0] as $q | $snap[0] as $snap | $gone[0] as $gone | $arch[0] as $arch | [$snap.accounts[] | {key: .id, value: .active}] | from_entries as $act
     | [$snap.accounts[].sessions[] | select(.state == "done") | .id] as $done
     | [$snap.accounts[].sessions[] | select(.busy or .waiting or (.pids | length) > 0) | .id] as $busy
     | [$q[] | . as $e
