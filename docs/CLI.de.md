@@ -309,6 +309,7 @@ deploys notify-rule set <project> all|failures|none [--until <date>] | remove <p
 deploys vacation start --until <date> [--owner <name> --deputy <name>] | [status] [--json] | end   # solange du weg bist: Beobachten-Modus an, keine Erinnerungen, und wer vertritt; das Ende schaltet den Beobachten-Modus nie selbst aus
 deploys notify "<text>" | check [--hours N] [--dry-run] | status   # Mitteilung am Mac und Push-Webhook; check meldet roten Build, abgemeldetes Claude-Konto, wartende Sitzung
 deploys stuck-checks [--json] [--min N] [--pid N] [--yes]   # zu lange laufende vitest/tsc/playwright-Läufe deiner Claude-Sitzungen; beendet nur mit --yes
+deploys mcp                                          # der MCP-Server über stdio, für den Eintrag eines MCP-Clients: claude mcp add deploys -- deploys mcp
 deploys mcp-shared on|off|status                     # ein MCP-Server für alle Claude-Code-Sitzungen statt je ein Node-Prozess
 deploys git-tune [--yes]                             # schnelleres git status in Repos über 200 MB (macht auch die wöchentliche Pflege)
 deploys cpuhog [--json]                              # Prozesse, die einen Kern 15 Min oder länger auslasten (auch in perf status)
@@ -669,6 +670,7 @@ deploys who shop [--limit 5] [--json]    # wer die letzten Deploys eines Projekt
 deploys thanks shop [--yes]              # ein Herz an jedem freigegebenen Pull Request, den der neueste Deploy live brachte, für die Person, die freigab; schreibt nur mit --yes
 deploys approval-wait [--hours 4] [--remind [--yes]] [--json]   # Deploys, die länger als das auf eine Freigabe warten, und auf wen; --remind --yes fragt im Team-Chat noch einmal (je Commit und Spanne einmal); Exit 1, wenn etwas wartet
 deploys comment-live shop [--yes]        # „Live auf … seit …" an jedem Pull Request, den der neueste Deploy live brachte, einmal je Pull Request und Commit; ohne --yes nur die Liste. Gleiche Prüfung wie tag-live
+deploys check-run shop [--name <name>] [--yes]       # ein GitHub-Check-Run auf dem Branch-Kopf: neutral „Not live, 3 commits waiting“, grün sobald live (auch frühere neutrale). Checks schreiben darf nur eine GitHub App: in Actions deren GITHUB_TOKEN mit `checks: write`, sonst ein Installations-Token in GH_TOKEN; ohne --yes sagt es nur, was es setzen würde
 deploys commit-status shop [--yes]       # der Commit-Status "deploy-center/live" auf dem Commit, den der neueste Deploy live brachte, für Branch-Regeln und Werkzeuge, die Status lesen (--context benennt um); ohne --yes sagt er nur, was er täte
 deploys comment-next shop [--yes]        # vor dem Deploy: „geht mit dem nächsten Deploy live" an jedem wartenden Pull Request, einmal; ohne --yes nur Liste
 deploys savings-card [--svg]             # übersprungene Builds und gespartes Geld seit Auto-Deploy aus ist (deploys ledger) als Karte zum Teilen; nur Summen, keine Namen
@@ -1017,6 +1019,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_NO_SHIP` | `1`: ein Start schreibt keine Pull-Request-Liste ins Journal (`deploys shipped`) |
 | `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: Sekunden, bevor die heutige Zahl neu gefragt wird (900), Sekunden zwischen zwei Aufrufen (2), `1`, um die lokalen Checkouts aus den Besitzern wegzulassen |
 | `DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_ALLOW_PROJECTS` | Der MCP-Server (`integrations/mcp`), nicht die CLI: was ein Agent deployen darf (siehe seine README). `deploys mcp-policy` engt es für jeden Client ein |
+| `DEPLOYS_MCP_SERVER` | Die `server.mjs`, die `deploys mcp` startet, statt der aus der App oder dem Klon |
 | `DEPLOYS_DISK_FIND_SECS` | Sekunden, die die Disk-Befehle für die Prüfung eines Ordners haben (Standard 20): ein Ordner, der nicht rechtzeitig beurteilt werden kann, gilt als in Benutzung und wird nicht gelöscht |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | Sekunden, die die Disk-Befehle für eine Größe (60) und für die Liste der offenen Dateien (30) haben: eine nicht rechtzeitig gemessene Größe steht als unbekannt da (`?`; im JSON `"kb": 0` mit `"sizeUnknown": true`), und ohne die Liste der offenen Dateien wird nichts gelöscht, was sie braucht |
 | `DEPLOYS_BG_MAX_SECS` | Sekunden, die ein Lauf im Hintergrund dauern darf (Standard 21600, 6 Stunden; geplante Jobs und `codex fix-all` 43200): danach werden er und alles, was er gestartet hat, beendet |

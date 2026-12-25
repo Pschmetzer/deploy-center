@@ -7,6 +7,7 @@ stays off: nothing here deploys unless a person asks for it.
 | Folder | What it does | Writes? |
 |---|---|---|
 | [action/](action/) | A GitHub Action that lists what has changes (`deploys changed --json`), and deploys only with `deploy: true`. It includes an example workflow for a `[deploy]` commit marker. | deploys only with `deploy: true` |
+| [protection-rule/](protection-rule/) | A GitHub deployment protection rule: asks `deploys preview` and the commit's checks, then approves, rejects or leaves the deployment waiting. Only comments unless started with `--yes`. | approves or rejects deployments, only with `--yes` |
 | [hooks/](hooks/) | A git `pre-push` hook. It warns how many builds a push would start on projects that still deploy on push. | no |
 | [gh-extension/](gh-extension/) | `gh deploys …`: the CLI as a GitHub CLI extension; every argument goes to `deploys` unchanged. |
 | [agent-rules/](agent-rules/) | Rules to copy for Cursor (`.cursor/rules`) and agents that read `AGENTS.md`: what to read with `deploys`, and to start nothing unasked. |
