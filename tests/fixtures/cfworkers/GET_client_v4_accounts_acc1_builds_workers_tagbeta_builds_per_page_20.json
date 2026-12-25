@@ -1,0 +1,2 @@
+{"success":true,"result":[{"build_uuid":"bld-beta-2","status":"running","created_on":"2026-03-03T10:00:00Z","running_on":"2026-03-03T10:00:00Z","preview_url":null,"build_trigger_metadata":{"branch":"main","commit_hash":"bbbbbbb1111111111111111111111111111111bb","commit_message":"change bld-beta-2\nmore","provider_type":"github","provider_account_name":"acme","repo_name":"worker-app","build_trigger_source":"push","environment_variables":{"SECRET_VALUE":{"value":"do-not-print"}}},"trigger":{"branch_includes":["main"]}}],"result_info":{"page":1,"total_pages":1}}
+200

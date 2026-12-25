@@ -185,8 +185,10 @@ for f in providers/*.sh; do
   expect "$p: _deploy_json prints id, url, state, phase" \
     "$(echo "$d" | jq -c --argjson ph "$PHASES" '[has("id"), has("url"), has("state"), (.phase as $x | $ph | index($x) != null)] | all' 2>&1)" "true"
   # A start that fails without a clear "no" (HTTP 502, a timed-out connection) may have gone through: its lock stays.
-  # (Vercel has its own suite, Hook starts nothing it can look up, Railway reads through POST too: its reads fail first.)
-  case "$p" in vercel|hook|railway) ;; *)
+  # (Vercel has its own suite, Hook starts nothing it can look up, Railway reads through POST too and Scalingo exchanges
+  # its token with one: their reads fail first. tests/providers/scalingo.sh checks the lock after a failed start itself.)
+  # Platform.sh logs in with a POST (the token exchange), so here the login fails before anything is started.
+  case "$p" in vercel|hook|railway|scalingo|platformsh) ;; *)
     : > "$CALLS"; rm -rf "$tmp/config-$p/locks"
     CURLFAIL_WRITES=502 AWSFAIL_WRITES=1 lib "$p" "${p}_deploy_json $CONTRACT_ID" >/dev/null 2>&1
     expect "$p: a start that failed without a clear answer keeps its lock" "$(find "$tmp/config-$p/locks" -mindepth 1 -maxdepth 1 ! -name '.*' 2>/dev/null | grep -c .)" "1"

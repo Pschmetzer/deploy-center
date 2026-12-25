@@ -1,0 +1,2 @@
+{"success":true,"result":{"build_uuid":"bld-alpha-9","status":"running","created_on":"2026-03-04T10:00:00Z","running_on":"2026-03-04T10:00:00Z","preview_url":null,"build_trigger_metadata":{"branch":"main","commit_hash":"fffffff1111111111111111111111111111111ff","commit_message":"change bld-alpha-9\nmore","provider_type":"github","provider_account_name":"acme","repo_name":"worker-app","build_trigger_source":"push","environment_variables":{"SECRET_VALUE":{"value":"do-not-print"}}},"trigger":{"branch_includes":["main"]}}}
+200

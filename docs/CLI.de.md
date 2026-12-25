@@ -464,7 +464,7 @@ deploys deploy my-project --force "hotfix"   # im geschlossenen Fenster; der Gru
 ## Plattformen
 
 Vercel und Render sind standardmäßig an; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App
-Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Deno Deploy, Koyeb, Northflank und Deploy-Hooks sind aus, bis `deploys providers enable <p>` sie einschaltet
+Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Deno Deploy, Koyeb, Northflank, Cloudflare Workers, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh und Deploy-Hooks sind aus, bis `deploys providers enable <p>` sie einschaltet
 ([PROVIDERS.md](PROVIDERS.md), und je eine Seite in [providers/](providers/)).
 
 ```bash

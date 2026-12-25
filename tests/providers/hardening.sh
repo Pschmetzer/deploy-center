@@ -15,8 +15,12 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 
 # --- an http:// (or other) API address is refused, https is kept ---
 for pv in cloudflare:CLOUDFLARE_API_BASE:CLOUDFLARE_API deno:DENO_API:DENO_API digitalocean:DIGITALOCEAN_API:DIGITALOCEAN_API \
-          firebase:FIREBASE_API:FIREBASE_API fly:FLY_API:FLY_API ghpages:GHPAGES_API:GHPAGES_API heroku:HEROKU_API:HEROKU_API \
-          koyeb:KOYEB_API:KOYEB_API netlify:NETLIFY_API:NETLIFY_API northflank:NORTHFLANK_API:NORTHFLANK_API railway:RAILWAY_API:RAILWAY_API; do
+          firebase:FIREBASE_API:FIREBASE_API fly:FLY_API:FLY_API ghpages:GHPAGES_API:GHPAGES_API \
+          heroku:HEROKU_API:HEROKU_API koyeb:KOYEB_API:KOYEB_API netlify:NETLIFY_API:NETLIFY_API \
+          northflank:NORTHFLANK_API:NORTHFLANK_API cfworkers:CFWORKERS_API:CFWORKERS_API scalingo:SCALINGO_API:SCALINGO_API \
+          scalingo:SCALINGO_AUTH:SCALINGO_AUTH railway:RAILWAY_API:RAILWAY_API azureswa:AZURESWA_API:AZURESWA_API \
+          cloudrun:CLOUDRUN_API:CLOUDRUN_API clevercloud:CLEVERCLOUD_API:CLEVERCLOUD_API platformsh:PLATFORMSH_API:PLATFORMSH_API \
+          platformsh:PLATFORMSH_AUTH:PLATFORMSH_AUTH; do
   p="${pv%%:*}"; rest="${pv#*:}"; env="${rest%%:*}"; var="${rest#*:}"
   got="$(env "$env=http://127.0.0.1:9/v1" bash -c ". ./providers/$p.sh 2>/dev/null; printf '%s' \"\${$var}\"")"
   expect "$p: an http:// address override is not used" "$got" "https://refused.invalid"

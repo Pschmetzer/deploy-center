@@ -5,3 +5,4 @@
 - Repos on Bitbucket Cloud show their branch head, waiting commits, pull requests and risk (`deploys bitbucket set-token` for private ones).
 - `deploys render blueprints` and `env-groups` list them; `blueprint-sync-off <name> --yes` stops one Blueprint from syncing on push.
 - Deno Deploy now uses Deno's v2 API (the old one was announced to end): apps, revisions, build logs and cancel. It can no longer start a deploy or roll back, because that API has no call for it. Not checked against a live account.
+- Six more hosts, off until turned on: Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh, Azure Static Web Apps (read-only) and Google Cloud Run. Not checked against live accounts yet.

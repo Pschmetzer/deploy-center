@@ -29,7 +29,9 @@ DNSC_HOSTS='{
   "deno": {"cname": ["deno.dev", "deno.net"], "a": ["34.120.54.55"]},
   "koyeb": {"cname": ["koyeb.app"], "a": []},
   "digitalocean": {"cname": ["ondigitalocean.app"], "a": []},
-  "northflank": {"cname": ["code.run", "northflank.app"], "a": []}
+  "northflank": {"cname": ["code.run", "northflank.app"], "a": []},
+  "cfworkers": {"cname": ["workers.dev"], "a": []},
+  "scalingo": {"cname": ["scalingo.io"], "a": []}
 }'
 
 # dnsc_lookup <name>: "cname<TAB>target" or "a<TAB>address" lines from the local resolver; nothing when the name has

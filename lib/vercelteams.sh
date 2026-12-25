@@ -5,6 +5,7 @@
 
 # The team the commands act on. Detected once and remembered; a personal account has none.
 # A team id goes into every API query string: letters, digits, _ and - only.
+vercel_cfg() { printf '%s' "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; }
 valid_team() { case "$1" in *[!A-Za-z0-9_-]*) return 1;; esac; }
 vercel_team() {
   if [ -n "${DEPLOYS_VERCEL_TEAM:-}" ]; then
@@ -13,11 +14,11 @@ vercel_team() {
   fi
   # A team is remembered for good. "No team" (a personal account) only for a day: one joined
   # later is then found without anyone deleting the file.
-  if [ -s "$CONFIG_DIR/vercel-team" ]; then
-    valid_team "$(cat "$CONFIG_DIR/vercel-team")" || die "$CONFIG_DIR/vercel-team does not hold a team id. Set it: deploys vercel team <id>"
-    cat "$CONFIG_DIR/vercel-team"; return
+  if [ -s "$(vercel_cfg)/vercel-team" ]; then
+    valid_team "$(cat "$(vercel_cfg)/vercel-team")" || die "$(vercel_cfg)/vercel-team does not hold a team id. Set it: deploys vercel team <id>"
+    cat "$(vercel_cfg)/vercel-team"; return
   fi
-  if [ -f "$CONFIG_DIR/vercel-team" ] && [ $(( $(date +%s) - $(mtime "$CONFIG_DIR/vercel-team") )) -lt 86400 ]; then echo ""; return; fi
+  if [ -f "$(vercel_cfg)/vercel-team" ] && [ $(( $(date +%s) - $(mtime "$(vercel_cfg)/vercel-team") )) -lt 86400 ]; then echo ""; return; fi
   local teams n ef e
   # The CLI's own words go along: "fetch failed" is not "not logged in", and must not send
   # people to `vercel login`. Only a login problem does.
@@ -32,9 +33,9 @@ vercel_team() {
   echo "$teams" | jq -e '.teams | type == "array"' >/dev/null 2>&1 || die "Vercel answered without a team list: $(printf '%s' "$teams" | head -c 200)"
   n="$(echo "$teams" | jq '.teams | length')"
   if [ "$n" = "0" ]; then
-    : > "$CONFIG_DIR/vercel-team"; echo ""
+    : > "$(vercel_cfg)/vercel-team"; echo ""
   elif [ "$n" = "1" ]; then
-    echo "$teams" | jq -r '.teams[0].id' | tr -d '\n' | tee "$CONFIG_DIR/vercel-team"
+    echo "$teams" | jq -r '.teams[0].id' | tr -d '\n' | tee "$(vercel_cfg)/vercel-team"
   else
     echo "$teams" | jq -r '.teams[] | "  \(.id)  \(.slug)"' >&2
     die "Several Vercel teams. Choose one: deploys vercel team <id>"
@@ -46,9 +47,9 @@ vercel_team() {
 # extra team a project belongs to, so that a command on it asks that team. Without extra teams
 # nothing below does anything.
 vercel_extra_teams() {
-  local f="$CONFIG_DIR/vercel-teams" main t
+  local f="$(vercel_cfg)/vercel-teams" main t
   [ -s "$f" ] || return 0
-  main="$(cat "$CONFIG_DIR/vercel-team" 2>/dev/null)" || main=""
+  main="$(cat "$(vercel_cfg)/vercel-team" 2>/dev/null)" || main=""
   while IFS= read -r t || [ -n "$t" ]; do
     { [ -n "$t" ] && valid_team "$t" && [ "$t" != "$main" ]; } || continue
     echo "$t"
@@ -56,7 +57,7 @@ vercel_extra_teams() {
 }
 # vercel_team_of <project>: the extra team it was last seen in, or nothing (the chosen team).
 vercel_team_of() {
-  local t f="$CONFIG_DIR/vercel-project-teams.json"
+  local t f="$(vercel_cfg)/vercel-project-teams.json"
   [ -n "${1:-}" ] && [ -s "$f" ] || return 0
   t="$(jq -r --arg p "$1" '.[$p] // empty' "$f" 2>/dev/null)" || return 0
   [ -n "$t" ] || return 0
@@ -65,7 +66,7 @@ vercel_team_of() {
 }
 # vercel_teams_note <{name: team id}> [<team whose entries it replaces>]
 vercel_teams_note() {
-  local f="$CONFIG_DIR/vercel-project-teams.json" tmp old
+  local f="$(vercel_cfg)/vercel-project-teams.json" tmp old
   old="$(jq -c 'objects' "$f" 2>/dev/null)" || old=""; [ -n "$old" ] || old='{}'
   tmp="$(mktemp "$f.XXXXXX")" || return 0
   { jq -n --argjson o "$old" --slurpfile n <(printf '%s' "$1") --arg gone "${2:-}" \
@@ -122,10 +123,10 @@ vercel_json() {
 
 # vercel team add|remove <id>: a further team shown side by side with the chosen one.
 vercel_cli_team_more() {  # add|remove <id> [check: 1|""]
-  local verb="$1" id="${2:-}" f="$CONFIG_DIR/vercel-teams"
+  local verb="$1" id="${2:-}" f="$(vercel_cfg)/vercel-teams"
   { [ -n "$id" ] && valid_team "$id"; } || die "Usage: deploys vercel team add|remove <team id> [--no-check] (letters, digits, _ and -)"
   if [ "$verb" = add ]; then
-    [ "$id" != "$(cat "$CONFIG_DIR/vercel-team" 2>/dev/null)" ] || die "Vercel: $id is the chosen team already"
+    [ "$id" != "$(cat "$(vercel_cfg)/vercel-team" 2>/dev/null)" ] || die "Vercel: $id is the chosen team already"
     ! grep -qxF -- "$id" "$f" 2>/dev/null || { echo "Vercel team $id is shown already"; return 0; }
     if [ -n "${3:-}" ]; then vercel_api_raw "/v2/teams/$id" >/dev/null 2>&1 || die "Vercel does not know team $id here (or could not be asked). Check the id (vercel teams ls), or keep it unchecked: deploys vercel team add $id --no-check"; fi
     [ "$(cat "$f" 2>/dev/null | grep -c .)" -lt 9 ] || die "Vercel: at most 9 extra teams"
@@ -146,7 +147,7 @@ vercel_cli_team() {
   if [ -n "$id" ]; then
     valid_team "$id" || die "A team id has letters, digits, _ and - only"
     if [ -n "$chk" ]; then vercel_api_raw "/v2/teams/$id" >/dev/null 2>&1 || die "Vercel does not know team $id here (or could not be asked). Check the id (vercel teams ls), or keep it unchecked: deploys vercel team $id --no-check"; fi
-    printf '%s' "$id" > "$CONFIG_DIR/vercel-team"; echo "Vercel team set to $id"
+    printf '%s' "$id" > "$(vercel_cfg)/vercel-team"; echo "Vercel team set to $id"
   else
     vercel_team; echo
     for t in $(vercel_extra_teams); do echo "also: $t"; done

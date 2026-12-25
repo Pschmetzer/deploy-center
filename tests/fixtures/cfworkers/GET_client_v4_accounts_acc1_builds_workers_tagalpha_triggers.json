@@ -1,0 +1,2 @@
+{"success":true,"result":[{"trigger_uuid":"trg-alpha-prod","trigger_name":"Deploy production","branch_includes":["main"],"branch_excludes":[],"deleted_on":null},{"trigger_uuid":"trg-alpha-prev","trigger_name":"Previews","branch_includes":["*"],"branch_excludes":["main"],"deleted_on":null}]}
+200

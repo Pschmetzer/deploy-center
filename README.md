@@ -157,7 +157,7 @@ settings: [docs/CLI.md](docs/CLI.md).
 - [x] Menu bar, notifications, English and German
 - [x] `deploys` CLI, GitHub Action, badges, daily webhook summary, pre-push hook, Docker image
 - [x] Autofix for failed builds
-- [x] Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy (opt-in)
+- [x] Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Cloudflare Workers, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno Deploy (opt-in)
 - [x] Generic deploy hook (any platform with a deploy URL)
 - [x] GitLab as a source next to GitHub
 - [x] MCP server for AI agents, Claude Code plugin, agent digest, VS Code extension
@@ -230,7 +230,7 @@ The full list (team, install and integration tests, the public-repo check): [CON
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Writing about it? [CITATION.cff](CITATION.cff) says how to cite it. Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub or GitLab.
+MIT, see [LICENSE](LICENSE). Writing about it? [CITATION.cff](CITATION.cff) says how to cite it. Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Cloudflare Workers, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno, GitHub or GitLab.
 Claude is a trademark of Anthropic; not affiliated.
 
 [Legal notice (Impressum)](https://deploycenter.app/impressum.html) · [Privacy policy](https://deploycenter.app/privacy.html) ([Datenschutz](https://deploycenter.app/datenschutz.html))

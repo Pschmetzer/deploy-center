@@ -142,7 +142,7 @@ pin_restore() {
   how="$id"
   case "$plat" in
     coolify) [ -z "$id" ] || how="$sha" ;;
-    deno|firebase|fly|ghpages|hook|koyeb|northflank) how="" ;;
+    deno|firebase|fly|ghpages|hook|koyeb|northflank|cfworkers|scalingo) how="" ;;
   esac
   if [ "$yes" != 1 ]; then
     if [ -n "$how" ]; then echo "deploys pin restore $p --yes would roll production back to deploy $how (commit ${sha:0:7}); nothing builds."

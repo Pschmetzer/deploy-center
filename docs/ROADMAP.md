@@ -1850,7 +1850,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `marketing/FACTS.md` nennt 0.11.0 (Idee 826 kennt das), neu: Zahlen "16 Hosts" und "Performance-Guard" fehlen ebenso in der Tabelle "What the app does" (für 0.7 …
 - Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort.
 - [x] Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (Status: PR; Render neu, Firebase war schon da; Koyeb und Northflank verworfen: ihre API kennt keine Vorschau je Pull Request) [dc-task:2987841378]
-- Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh.
+- [x] Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. [dc-task:3861424618] Azure nur lesend (die API hat keinen Redeploy). Offen: mit echten Konten prüfen, Mac-App.
 - [x] Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (Status: PR; Northflank über `GET /v1/auth`; Koyeb verworfen: die API sagt nicht, welche Zugangsdaten der benutzte Token sind) [dc-task:0414822398]
 - [x] Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (Status: PR, `deploys vercel team add <id>`) [dc-task:2055980632]
 - [x] GitLab/Bitbucket für Kopf, Vergleich und PRs. (Status: PR; Bitbucket Cloud in lib/bitbucket.sh) [dc-task:0671951715]

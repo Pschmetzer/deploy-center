@@ -30,6 +30,9 @@
     "github-pages",
     "koyeb",
     "northflank",
+    "cfworkers",
+    "scalingo","clever-cloud",
+    "platform-sh",
     "deno-deploy"
   ],
   "userConfig": {
