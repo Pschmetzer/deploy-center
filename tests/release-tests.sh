@@ -609,6 +609,23 @@ contains "release: says what a deadline looks like" "$out" "NOTARY_DEADLINE must
 contains "release: the pre-upload check is verify-app.sh" "$(cat release.sh)" 'scripts/verify-app.sh "$ZIP"'
 contains "release: the app is smoke-tested before the upload" "$(cat release.sh)" "deploys --version fails inside the app"
 contains "release: the stable zip name is an asset" "$(cat release.sh)" "DeployCenter-universal.zip"
+# build.sh --install: a second copy in /Applications is named, with both paths and which one is old.
+second_copy() {  # second_copy <version just installed> <version of the other copy, "" = none>
+  local d="$tmp/copies-$1-${2:-none}"
+  mkdir -p "$d/new.app/Contents"
+  printf '<key>CFBundleShortVersionString</key><string>%s</string>\n' "$1" > "$d/new.app/Contents/Info.plist"
+  if [ -n "$2" ]; then mkdir -p "$d/other.app/Contents"; printf '<key>CFBundleShortVersionString</key><string>%s</string>\n' "$2" > "$d/other.app/Contents/Info.plist"; fi
+  bash -c "set -euo pipefail; $(sed -n '/^app_version() {/,/^}/p;/^second_copy_note() {/,/^}/p' "$repo/build.sh")
+    second_copy_note '$d/new.app' '$d/other.app'" 2>&1
+}
+expect "build.sh: one copy, nothing to say" "$(second_copy 1.2.0 "")" ""
+out="$(second_copy 1.10.0 1.9.0)"
+contains "build.sh: a second copy names both paths" "$out" "also there:     $tmp/copies-1.10.0-1.9.0/other.app (1.9.0)"
+contains "build.sh: the older second copy is said" "$out" "the older one is $tmp/copies-1.10.0-1.9.0/other.app"
+contains "build.sh: an older local build is said" "$(second_copy 1.2.0 1.3.0)" "the older one is $tmp/copies-1.2.0-1.3.0/new.app"
+contains "build.sh: the same version: the other copy lacks this build" "$(second_copy 1.2.0 1.2.0)" "both say 1.2.0"
+contains "build.sh: --install looks in /Applications" "$(cat build.sh)" 'second_copy_note "$dest" "/Applications/Deploy Center.app"'
+
 # build.sh: one notarize function for both signing branches, a clean-up trap, the new options.
 expect "build.sh: notarize is defined once" "$(grep -c '^notarize() {' build.sh)" 1
 expect "build.sh: both branches call it" "$(grep -c '^    notarize$' build.sh)" 2

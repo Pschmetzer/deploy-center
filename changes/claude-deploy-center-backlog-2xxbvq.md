@@ -1,0 +1,1 @@
+- `build.sh --install` now says when there is also a copy in /Applications (Homebrew): both paths, both versions and which one is old.
