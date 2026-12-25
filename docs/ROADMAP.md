@@ -1070,7 +1070,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: es gibt schon je Projekt ein eigenes Fenster, Projekt-Tabelle und Wandanzeige; ein zweites Hauptfenster teilte sich Haken und Deploy-Ablauf] Mehrere Fenster (eins pro Plattform) / Split-View. (nicht gebaut) [dc-task:2820017950]
 - [x] Fortschrittsbalken mit echter Schätzung aus `usualMinutes` (heute nur Text).
 - [x] Onboarding-Rundgang (Vercel/Render/GitHub verbinden, Ersparnis zeigen). (schon da: app/FirstStart.swift)
-- Tooltips auf Deutsch/Englisch prüfen: manche Hilfetexte sind nur ein Satz lang und tragen die ganze Erklärung.
+- [x] Tooltips auf Deutsch/Englisch prüfen: manche Hilfetexte sind nur ein Satz lang und tragen die ganze Erklärung. (die langen Erklärungen bei Schaltern stehen jetzt sichtbar darunter; Status: PR) [dc-task:1131931518]
 - [x] Zeilen-Doppelklick öffnet Details.
 - [x] Drag & Drop eines Repo-URL ins Fenster → „Projekt zuordnen“ (Behebt „Repo unbekannt“ ohne Terminal).
 - [x] „Repo unbekannt“ in der App reparieren (Formular statt `deploys vercel map`). (schon da: „Repo verknüpfen“ in der Zeile)

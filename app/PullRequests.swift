@@ -317,7 +317,7 @@ struct PRsSettingsSection: View {
         Section(L("Pull requests", "Pull Requests")) {
             let s = watch.report?.settings
             Toggle(L("Resolve merge conflicts automatically", "Merge-Konflikte automatisch lösen"), isOn: bind(s?.autoResolve, "autoResolve"))
-                .help(L("Merges the base into the branch (Claude Code resolves what git cannot) and pushes once no conflict is left; no builds or tests first. A failed one is tried again after 30 minutes. Never a rebase or force push.",
+                .explained(L("Merges the base into the branch (Claude Code resolves what git cannot) and pushes once no conflict is left; no builds or tests first. A failed one is tried again after 30 minutes. Never a rebase or force push.",
                         "Mergt die Basis in den Branch (Claude Code löst, was git nicht kann) und pusht, sobald kein Konflikt mehr da ist; vorher keine Builds oder Tests. Ein gescheiterter wird nach 30 Minuten erneut versucht. Nie Rebase oder Force-Push."))
             Picker(L("Claude model for conflicts", "Claude-Modell für Konflikte"), selection: Binding(
                 get: { (s?.model ?? "").isEmpty ? "sonnet" : (s?.model ?? "sonnet") },
@@ -329,7 +329,7 @@ struct PRsSettingsSection: View {
                     "Haiku ist etwa dreimal günstiger und reicht für die meisten Konflikte; ein gescheiterter wird später erneut versucht."))
             PRsLastField(value: s?.last ?? "", busy: watch.busy) { v in Task { await watch.run(["set", "last", v]) } }
             Toggle(L("Hand conflicts this Mac cannot resolve to a Claude routine", "Konflikte, die dieser Mac nicht löst, an eine Claude-Routine geben"), isOn: bind(s?.cloudResolve, "cloudResolve"))
-                .help(L("When the merge here fails (git stops without conflicts, conflict markers are left, Claude has no answer or is at its limit), a Claude Code session in the cloud merges the base into the branch, resolves the conflicts and pushes. Never a rebase or force push; the next pass merges as usual.",
+                .explained(L("When the merge here fails (git stops without conflicts, conflict markers are left, Claude has no answer or is at its limit), a Claude Code session in the cloud merges the base into the branch, resolves the conflicts and pushes. Never a rebase or force push; the next pass merges as usual.",
                         "Scheitert der Merge hier (git bricht ohne Konflikte ab, Konfliktmarker bleiben, Claude antwortet nicht oder ist im Limit), mergt eine Claude-Code-Sitzung in der Cloud die Basis in den Branch, löst die Konflikte und pusht. Nie Rebase oder Force-Push; der nächste Durchlauf mergt wie gewohnt."))
             if s?.cloudResolve == true { PRsCloudSetup(watch: watch) }
             Toggle(L("Merge green pull requests automatically", "Grüne Pull Requests automatisch mergen"), isOn: bind(s?.autoMerge, "autoMerge"))

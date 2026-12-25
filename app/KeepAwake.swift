@@ -411,7 +411,7 @@ struct KeepAwakeToggles: View {
     var body: some View {
         Toggle(L("Keep this Mac awake and unlocked", "Mac wach und entsperrt halten"),
                isOn: Binding(get: { awake.on }, set: { awake.setOn($0) }))
-            .help(L("No sleep, no screen saver, no automatic lock while Deploy Center runs. Anyone at this Mac can use it. Also turns on “Open at login” once. Timed sessions are in the menu bar. Ends below 20 % battery, or when the Mac gets too hot with the lid closed.",
+            .explained(L("No sleep, no screen saver, no automatic lock while Deploy Center runs. Anyone at this Mac can use it. Also turns on “Open at login” once. Timed sessions are in the menu bar. Ends below 20 % battery, or when the Mac gets too hot with the lid closed.",
                     "Kein Ruhezustand, kein Bildschirmschoner, keine automatische Sperre, solange Deploy Center läuft. Jeder am Mac kann ihn benutzen. Schaltet einmalig „Beim Anmelden öffnen“ ein. Zeitlich begrenzte Sitzungen gibt es in der Menüleiste. Endet unter 20 % Akku oder wenn der Mac zugeklappt zu heiß wird."))
         if awake.on {
             Text(awake.statusLine).font(.caption).foregroundStyle(.secondary)

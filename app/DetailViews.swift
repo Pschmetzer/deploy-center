@@ -857,7 +857,7 @@ struct ProjectDetail: View {
             Toggle(L("Roll back if the check fails", "Zurückrollen, wenn der Check fehlschlägt"),
                    isOn: Binding(get: { store.rollsBack(item) }, set: { store.setRollsBack(item, $0) }))
                 .toggleStyle(.checkbox)
-                .help(L("After going live the site (or the page to check) is asked three times. If it answers 5xx or not at all, a notification counts down \(Store.rollbackSeconds) seconds – with Cancel – and production goes back to the deploy before.",
+                .explained(L("After going live the site (or the page to check) is asked three times. If it answers 5xx or not at all, a notification counts down \(Store.rollbackSeconds) seconds – with Cancel – and production goes back to the deploy before.",
                         "Nach dem Live-Gang wird die Seite (oder die Prüfseite) dreimal abgefragt. Antwortet sie mit 5xx oder gar nicht, zählt eine Mitteilung \(Store.rollbackSeconds) Sekunden herunter – mit Abbrechen – und Live geht auf den Deploy davor zurück."))
             if item.platform == .vercel, let repo = item.repo,
                // Vercel projects only: a Render backend in the same repo builds on Render, not here.

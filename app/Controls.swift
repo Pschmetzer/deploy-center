@@ -137,6 +137,22 @@ func uiNumber(_ v: Double, digits: ClosedRange<Int>) -> String {
 /// "5 minutes ago" / "vor 5 Minuten": a relative time in the app's language, not the Mac's.
 func uiRelative(_ d: Date) -> String { d.formatted(.relative(presentation: .named).locale(uiLocale)) }
 
+/// An explanation that is too much for a tooltip: under the control, where the keyboard and a
+/// glance find it too. A tooltip is for one short hint.
+struct Explained: ViewModifier {
+    let text: String
+    func body(content: Content) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            content
+            Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+extension View {
+    func explained(_ text: String) -> some View { modifier(Explained(text: text)) }
+}
+
 /// An error under a setting: a symbol as well as the colour, so it does not rely on red alone.
 struct ErrorText: View {
     let text: String

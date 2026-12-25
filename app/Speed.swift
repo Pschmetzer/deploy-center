@@ -414,12 +414,12 @@ struct SpeedSettings: View {
             CapRow(title: L("Workers per repo for conflicts (1 = off)", "Worker pro Repo für Konflikte (1 = aus)"), value: s?.shards, busy: watch.busy) { n in
                 Task { await watch.run(["set", "shards", String(max(n, 1))]) }
             }
-            .help(L("A repo with many conflicts is split: each worker resolves its share at the same time. Faster, but a little more Claude use: what was resolved against an older main can conflict again after the next merge.",
+            .explained(L("A repo with many conflicts is split: each worker resolves its share at the same time. Faster, but a little more Claude use: what was resolved against an older main can conflict again after the next merge.",
                     "Ein Repo mit vielen Konflikten wird aufgeteilt: jeder Worker löst seinen Teil gleichzeitig. Schneller, aber etwas mehr Claude-Verbrauch: was gegen einen älteren Stand gelöst wurde, kann nach dem nächsten Merge erneut kollidieren."))
             SpeedPriorityRow()
             Toggle(L("Step back when the Mac is overloaded", "Bei Überlast zurückschalten"), isOn: Binding(
                 get: { s?.loadGuard?.on ?? false }, set: { on in Task { await watch.run(["set", "loadguard", on ? "on" : "off"]) } }))
-                .help(L("While Performance says RED or memory gets tight: a quarter of the workers, conflicts go to the Claude routine (Pull requests) or wait, local checks wait. Full power again once the Mac has room.",
+                .explained(L("While Performance says RED or memory gets tight: a quarter of the workers, conflicts go to the Claude routine (Pull requests) or wait, local checks wait. Full power again once the Mac has room.",
                         "Solange Performance ROT meldet oder der Speicher knapp wird: ein Viertel der Worker, Konflikte gehen an die Claude-Routine (Pull Requests) oder warten, lokale Prüfungen warten. Volle Leistung, sobald der Mac wieder Luft hat."))
             if s?.loadGuard?.throttled == true {
                 Text(L("Stepped back now: ", "Gerade zurückgeschaltet: ") + (s?.loadGuard?.reasons ?? []).joined(separator: "; "))
@@ -427,7 +427,7 @@ struct SpeedSettings: View {
             }
             Toggle(L("Clear the Mac for the speed mode", "Mac freiräumen für Speed-Modus"), isOn: Binding(
                 get: { s?.focus?.active ?? false }, set: { on in Task { await watch.focus(on) } }))
-                .help(L("Quits the Claude app and every Claude Code session until the speed mode has worked off the backlog, then starts Claude again (deploys speed focus).",
+                .explained(L("Quits the Claude app and every Claude Code session until the speed mode has worked off the backlog, then starts Claude again (deploys speed focus).",
                         "Beendet die Claude-App und alle Claude-Code-Sitzungen, bis der Speed-Modus den Rückstau abgearbeitet hat, und startet Claude danach wieder (deploys speed focus)."))
             if let s, !SpeedText.focus(s).isEmpty { Text(SpeedText.focus(s)).font(.caption).foregroundStyle(.secondary) }
             if let s, s.active == true {

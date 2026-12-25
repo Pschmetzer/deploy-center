@@ -453,7 +453,7 @@ struct QuitAppsSettings: View {
             .onChange(of: q.config.enabled) { _, _ in q.save() }
             .task { q.settingsOpen = true; await q.refreshApps() }
             .onDisappear { q.settingsOpen = false }
-            .help(L("When red with memory pressure or with a high load for 5 minutes: only apps in the background, not used for a while, one at a time. Like ⌘Q: an app with unsaved documents stays open.",
+            .explained(L("When red with memory pressure or with a high load for 5 minutes: only apps in the background, not used for a while, one at a time. Like ⌘Q: an app with unsaved documents stays open.",
                     "Bei Rot mit Speicherdruck oder hoher Last seit 5 Minuten: nur Apps im Hintergrund, die eine Weile nicht benutzt wurden, eine nach der anderen. Wie ⌘Q: eine App mit ungesicherten Dokumenten bleibt offen."))
         if q.saveFailed {
             ErrorText(L("Not saved: perf.json cannot be read (a typo?). It was left unchanged; fix it in ~/.config/deploys.",
