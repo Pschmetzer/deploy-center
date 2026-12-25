@@ -1,3 +1,4 @@
 - MCP server: before a deploy it now asks the git host about that one project only, not about every project.
 - Alfred: `integrations/alfred/build-workflow.sh` builds a ready `.alfredworkflow` with every keyword set up.
 - Website: a sample status page with made-up projects at `/status-demo/`.
+- Example `examples/slack-app-home`: a read-only Slack App Home tab that lists what waits to go live.

@@ -1,0 +1,9 @@
+# Copy to wrangler.toml. The four secrets are not written here: `npx wrangler secret put NAME` asks for each.
+name = "slack-app-home"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+
+# npx wrangler kv namespace create WAITING   prints the id
+[[kv_namespaces]]
+binding = "WAITING"
+id = "REPLACE_WITH_THE_ID"
