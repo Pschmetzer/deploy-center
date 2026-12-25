@@ -261,8 +261,9 @@ enum SpeedText {
             guard await OwnerCheck.confirm(L("clear the Mac for the speed mode", "den Mac für den Speed-Modus freiräumen")) else { return }
             let a = NSAlert()
             a.messageText = L("Clear the Mac for the speed mode?", "Mac für den Speed-Modus freiräumen?")
-            a.informativeText = L("Deploy Center quits the Claude app and ends every Claude Code session on this Mac, running ones too (busy ones get up to 3 minutes to finish their turn; transcripts and files stay). The speed mode then merges and deploys without the load brake. When the backlog is worked off, Claude starts again by itself.",
-                                  "Deploy Center beendet die Claude-App und alle Claude-Code-Sitzungen auf diesem Mac, auch laufende (beschäftigte bekommen bis zu 3 Minuten für ihren Zug; Verläufe und Dateien bleiben). Der Speed-Modus mergt und deployt dann ohne Lastbremse. Ist der Rückstau abgearbeitet, startet Claude von selbst wieder.")
+            a.informativeText = L("Deploy Center quits the Claude app and ends every Claude Code session on this Mac, running ones too (busy ones get up to 3 minutes to finish their turn; transcripts and files stay). The speed mode then merges without the load brake. When the backlog is worked off, Claude starts again by itself.",
+                                  "Deploy Center beendet die Claude-App und alle Claude-Code-Sitzungen auf diesem Mac, auch laufende (beschäftigte bekommen bis zu 3 Minuten für ihren Zug; Verläufe und Dateien bleiben). Der Speed-Modus mergt dann ohne Lastbremse. Ist der Rückstau abgearbeitet, startet Claude von selbst wieder.")
+                + ((status?.deploy ?? true) ? L(" After each round everything changed is deployed to production.", " Nach jeder Runde wird alles Geänderte in Produktion deployt.") : "")
             // The safe answer is the default (Return): quitting every session is the second button.
             a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Clear the Mac", "Freiräumen")).hasDestructiveAction = true
             NSApp.activate(ignoringOtherApps: true)
