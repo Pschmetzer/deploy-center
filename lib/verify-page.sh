@@ -93,3 +93,25 @@ verify_console() {
     verify_page_put "$key" console "$now"
   fi
 }
+
+# verify_script <file> <address> <project>: a click path of your own (a short Playwright script: sign in, cart, form). It gets
+# DEPLOYS_URL and DEPLOYS_PROJECT and, for a .cjs or .js file, the browser driver of `deploys site-walk setup`. Exit 0: it
+# passed. Anything else: the check of the deploy failed, and verify goes on as for a site that does not answer. A script
+# that never got to run (a module or the browser is missing) is not a failed site: SCRIPT_STATE=notrun.
+# Sets SCRIPT_STATE (ok, failed, notrun), SCRIPT_RC, SCRIPT_WHY.
+verify_script() {
+  local file="$1" log run
+  case "$file" in /*) ;; *) file="./$file" ;; esac
+  case "$file" in *.js|*.mjs|*.cjs) run=(node "$file") ;; *) run=("$file") ;; esac
+  log="$(mktemp)"; SCRIPT_RC=0; SCRIPT_WHY=""; SCRIPT_STATE=ok
+  DEPLOYS_URL="$2" DEPLOYS_PROJECT="$3" NODE_PATH="$(verify_console_dir)/node_modules${NODE_PATH:+:$NODE_PATH}" \
+    with_timeout "${DEPLOYS_SCRIPT_TIMEOUT:-300}" "${run[@]}" > "$log" 2>&1 </dev/null || SCRIPT_RC=$?
+  tail -n 20 "$log" | sed 's/^/  click path: /' >&2
+  if [ "$SCRIPT_RC" != 0 ]; then
+    SCRIPT_STATE=failed; SCRIPT_WHY="the click path ${file##*/} failed (exit $SCRIPT_RC)"
+    if [ "$SCRIPT_RC" = 126 ] || [ "$SCRIPT_RC" = 127 ] || grep -qE "Cannot find (module|package)|ERR_MODULE_NOT_FOUND|Executable doesn't exist" "$log"; then
+      SCRIPT_STATE=notrun
+    fi
+  fi
+  rm -f "$log"
+}

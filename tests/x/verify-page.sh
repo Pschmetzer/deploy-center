@@ -70,4 +70,17 @@ if [ -n "$core" ] && [ -n "$browser" ]; then
     "$(jq -c '[.errors[] | select(test("boom|order"))]' <<<"$got")" '["TypeError: boom","order N lost for <mail>"]'
 else echo "skip: real browser (needs Node, Playwright and Chrome)"; fi
 
+# --script: a click path of your own.
+printf '#!/bin/bash\necho "clicked $DEPLOYS_PROJECT $DEPLOYS_URL"; exit "${PATH_RC:-0}"\n' > "$tmp/path.sh"; chmod +x "$tmp/path.sh"
+expect "a click path that passes" "$(vm --script "$tmp/path.sh")" "0"
+has "gets the project and the address" "$(cat "$tmp/err")" "clicked x https://site.example.test"
+expect "one that fails fails the check" "$(PATH_RC=1 vm --script "$tmp/path.sh")" "2"
+has "and is named" "$(cat "$tmp/out")" "the click path path.sh failed (exit 1)"
+PATH_RC=1 json=1 vm --script "$tmp/path.sh" >/dev/null; expect "--json" "$(jq -c '[.healthy, .rolledBack, .script]' "$tmp/out")" '[false,false,{"healthy":false,"exit":1}]'
+expect "a script that cannot run is not a failed site" "$(PATH_RC=127 json=1 vm --script "$tmp/path.sh") $(jq -r .reason "$tmp/out")" "3 script"
+printf '#!/bin/bash\necho "Error: Cannot find module x"; exit 1\n' > "$tmp/nomod.sh"; chmod +x "$tmp/nomod.sh"
+expect "nor one with a missing module" "$(vm --script "$tmp/nomod.sh")" "3"
+expect "a missing file is said before anything is waited for" "$(vm --script "$tmp/none.sh")" "3"
+expect "not run against a site that is down" "$(CODE=500 vm --script "$tmp/path.sh")$(grep -c clicked "$tmp/err")" "20"
+
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

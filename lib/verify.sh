@@ -207,7 +207,7 @@ verify_main() {
     # --expect 200 (or 2xx): only that answer is healthy, so a 401 from deployment protection fails
     # too; an expected 3xx is asked without following. --follow is the default now (kept for scripts).
     die() { echo "${ERED}Error:${EPLAIN} $*" >&2; exit 3; }
-    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; vjpath=""; vjeq=""; vbypass=""; certdays=""; warmup=0; retryconn=""; vnotify=""; vblank=""; vaccept=""; vconsole=""; PAGE_JSON=""; CONSOLE_JSON=""; shift 2
+    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; vjpath=""; vjeq=""; vbypass=""; certdays=""; warmup=0; retryconn=""; vnotify=""; vblank=""; vaccept=""; vconsole=""; PAGE_JSON=""; CONSOLE_JSON=""; vscript=""; SCRIPT_STATE=""; swhy=""; shift 2
     while [ $# -gt 0 ]; do
       case "$1" in
         --path) [ -n "${2:-}" ] || die "--path takes a path. Usage: deploys verify <project> --path /health"; path="$2"; shift ;;
@@ -243,6 +243,8 @@ verify_main() {
         --accept-page) vaccept=1 ;;
         # --console: the home page in a browser without a window; console errors the last good run did not have. It only reports.
         --console) vconsole=1 ;;
+        # --script <file>: a click path of your own, run once the site answers; when it fails, the check failed.
+        --script) [ -n "${2:-}" ] || die "--script takes a file"; vscript="$2"; shift ;;
         # --notify pagerduty: a failed check opens an incident, a healthy one resolves it. Nothing when nothing was checked.
         --notify) case "${2:-}" in pagerduty) vnotify=1 ;; pagerduty:*) die "The routing key does not belong on a command line: set DEPLOYS_PAGERDUTY_KEY (or the keychain item deploy-center-pagerduty) and use --notify pagerduty" ;; *) die "--notify takes pagerduty" ;; esac; shift ;;
         --header) vheader="${2:-}"; shift; case "$vheader" in *:*) ;; *) die "--header takes 'Name: part of the value'" ;; esac ;;
@@ -251,7 +253,7 @@ verify_main() {
         --retry-connrefused) retryconn=1 ;;
         # How long to wait for the build to finish before checking (default 30m): a stuck build must not hold this for ever.
         --watch-timeout) wto="${2:-}"; shift; duration_s "$wto" >/dev/null 2>&1 || die "--watch-timeout takes a time: 90s, 30m or 2h" ;;
-        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--json-path .status [--json-equals ok]] [--bypass] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--blank-check] [--console] [--accept-page] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--notify pagerduty] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--json-path .status [--json-equals ok]] [--bypass] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--blank-check] [--console] [--accept-page] [--script <file>] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--notify pagerduty] [--json]" ;;
       esac
       shift
     done
@@ -272,6 +274,10 @@ verify_main() {
       declare -F notify_post_lib >/dev/null && notify_post_lib || die "--notify needs integrations/lib/post.sh next to deploys"
     fi
     [ -z "$vconsole" ] || verify_console_ready || die "--console needs Node.js and the browser driver: deploys site-walk setup"
+    if [ -n "$vscript" ]; then
+      [ -f "$vscript" ] || die "No such script: $vscript"
+      case "$vscript" in *.js|*.mjs|*.cjs) command -v node >/dev/null 2>&1 || die "--script needs Node.js for $vscript" ;; *) [ -x "$vscript" ] || die "$vscript is not executable (chmod +x), and not a .js, .mjs or .cjs file" ;; esac
+    fi
     # A check while the build still runs would test what was live before.
     # nothing_checked <reason> <message>: exit 3 as before; --json says which of the ways to "nothing checked" it was.
     nothing_checked() {
@@ -419,10 +425,16 @@ verify_main() {
     # The page's own looks, only while it answers: compared with the last good run, told, never a reason to roll back.
     if [ "$failed" = 0 ] && [ -n "$vblank" ]; then verify_blank "$plat:$p $url" "$url" "$vaccept" ${bypasshdr[@]+"${bypasshdr[@]}"}; fi
     if [ "$failed" = 0 ] && [ -n "$vconsole" ]; then verify_console "$plat:$p $url" "$url" "$vaccept"; fi
+    # The click path runs only against a site that answers. Its failure is the deploy's failure: the countdown below.
+    if [ "$failed" = 0 ] && [ -n "$vscript" ]; then
+      verify_script "$vscript" "$url" "$p"
+      [ "$SCRIPT_STATE" != notrun ] || nothing_checked script "The click path $vscript could not run (a module, the browser or its interpreter is missing), so nothing was checked and nothing is rolled back"
+      if [ "$SCRIPT_STATE" = failed ]; then failed=1; swhy="; $SCRIPT_WHY"; fi
+    fi
     report() {  # report <healthy> <rolledBack> <cancelled> <exit code>
       if [ "$json" = 1 ]; then
-        jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" --argjson s "${SENTRY_NEW:-null}" --argjson pg "${PAGE_JSON:-null}" --argjson co "${CONSOLE_JSON:-null}" \
-          '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs} + (if $s == null then {} else {sentry:$s} end) + (if $pg == null then {} else {page:$pg} end) + (if $co == null then {} else {console:$co} end)'
+        jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" --argjson s "${SENTRY_NEW:-null}" --argjson pg "${PAGE_JSON:-null}" --argjson co "${CONSOLE_JSON:-null}" --arg ss "$SCRIPT_STATE" --argjson sr "${SCRIPT_RC:-0}" \
+          '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs} + (if $s == null then {} else {sentry:$s} end) + (if $pg == null then {} else {page:$pg} end) + (if $co == null then {} else {console:$co} end) + (if $ss == "" then {} else {script:{healthy:($ss == "ok"), exit:$sr}} end)'
       fi
       exit "$4"
     }
@@ -435,7 +447,7 @@ verify_main() {
       [ -z "$pdkey" ] || verify_alert resolve "$pdkey" "$p" "$codes" "$target"
       report true false false 0
     fi
-    [ "$json" = 1 ] || echo "${RED}$p fails its check${PLAIN} ($codes from $target)."
+    [ "$json" = 1 ] || echo "${RED}$p fails its check${PLAIN} ($codes from $target$swhy)."
     sentry_note
     if [ -n "$norb" ]; then
       [ -z "$pdkey" ] || verify_alert trigger "$pdkey" "$p" "$codes" "$target"
@@ -455,7 +467,7 @@ verify_main() {
       rlabel="$(meta_str "$plat" label 2>/dev/null)"; rlabel="${rlabel:-$plat}"
       rlink="$( ("${plat}_url" "$vid" --dashboard) 2>/dev/null | head -n 1 || true)"; case "$rlink" in https://*) ;; *) rlink="" ;; esac
       [ "$json" = 1 ] || echo "$rlabel cannot roll back from here, so you have to do it yourself${rlink:+: $rlink}" >&2
-      journal_add "$plat" "$p" failed "Check failed ($codes); $rlabel cannot roll back from here"
+      journal_add "$plat" "$p" failed "Check failed ($codes$swhy); $rlabel cannot roll back from here"
       report false false false 2
     fi
     stop=""; trap 'stop=1' INT TERM
@@ -470,16 +482,16 @@ verify_main() {
     [ "$after" = 0 ] || ! [ -t 2 ] || echo >&2
     if [ -n "$stop" ]; then
       [ "$json" = 1 ] || echo "Rollback stopped; $p stays on the deploy that failed its check."
-      journal_add "$plat" "$p" skipped "Check failed ($codes), rollback stopped by hand"
+      journal_add "$plat" "$p" skipped "Check failed ($codes$swhy), rollback stopped by hand"
       report false false true 2
     fi
     if out="$(DEPLOYS_NO_JOURNAL=1 "$SELF" "$plat" rollback "$vid" 2>&1)"; then
-      journal_add "$plat" "$p" other "Rolled back: $target answered $codes"
+      journal_add "$plat" "$p" other "Rolled back: $target answered $codes$swhy"
       [ "$json" = 1 ] || echo "Rolled back $p to the deploy before."
       report false true false 1
     fi
     echo "$out" >&2
-    journal_add "$plat" "$p" failed "Check failed ($codes) and the rollback failed too"
+    journal_add "$plat" "$p" failed "Check failed ($codes$swhy) and the rollback failed too"
     report false false false 2
 }
 
