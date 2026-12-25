@@ -38,6 +38,12 @@ struct GitHub {
         return v.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
+    /// The newest commit of a branch; nil when it cannot be read.
+    func head(repo: String, ref: String) async -> String? {
+        let ref = ref.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ref
+        return ((try? await http.get("/repos/\(repo)/commits/\(ref)")) as? JSON)?.str("sha")
+    }
+
     /// Head of the branch, and what waits between the live commit and it. `openPRs`: the count for this
     /// repo when it is already known (projects of one repo share it).
     func fill(_ p: inout PhoneProject, openPRs known: (Int, Bool)? = nil) async {
@@ -278,7 +284,7 @@ struct GitHub {
     }
 
     /// Check runs and commit statuses together; nil when there are none or they cannot be read.
-    private func checks(repo: String, sha: String) async -> OpenPull.Checks? {
+    func checks(repo: String, sha: String) async -> OpenPull.Checks? {
         let runs = ((try? await http.get("/repos/\(repo)/commits/\(sha)/check-runs?per_page=100")) as? JSON)?["check_runs"] as? [JSON] ?? []
         var states = runs.map { r -> OpenPull.Checks in
             if r.str("status") != "completed" { return .running }

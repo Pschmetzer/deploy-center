@@ -213,6 +213,7 @@ struct HTTP {
                 throw APIError(status: 0, message: NetGuard.captiveText)
             }
             if let http, let h = url.host { KeyHealth.note(host: h) { http.value(forHTTPHeaderField: $0) } }
+            ServerClock.note(http?.value(forHTTPHeaderField: "Date"))
             var code = http?.statusCode ?? 0
             var data = fresh
             // Unchanged since the last read: the answer kept in memory.
