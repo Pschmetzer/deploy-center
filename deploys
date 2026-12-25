@@ -4291,8 +4291,8 @@ case "${1:-} ${2:-}" in
       echo "Nothing to deploy: every project is on its newest commit."; exit 0
     fi
     if [ -n "$why" ]; then changed_why_print <<<"$list"; park_notes "$list"; exit "$rc"; fi
-    echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (.headMsg // "" | .[0:60])] | @tsv' \
-      | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tNEWEST COMMIT\n'; cat) | table
+    echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (if .openPRs == null then "?" else "\(.openPRs)\(if .openPartial then "+" else "" end)" end), (if .oldestPendingAt == null then "-" else ((now - .oldestPendingAt) | if . >= 86400 then "\(. / 86400 | floor)d" elif . >= 3600 then "\(. / 3600 | floor)h" else "\([. / 60 | floor, 0] | max)m" end) end), (.risk.level // "-"), (.headMsg // "" | .[0:60])] | @tsv' \
+      | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tOPEN\tAGE\tRISK\tNEWEST COMMIT\n'; cat) | table
     echo "$list" | jq -r '(map(.pendingCommits // 0) | add) as $c | (map(.pendingPRs // 0) | add) as $r | "\(length) project\(if length == 1 then "" else "s" end), \($c) commit\(if $c == 1 then "" else "s" end), \($r) pull request\(if $r == 1 then "" else "s" end) waiting."'
     exit "$rc" ;;
 

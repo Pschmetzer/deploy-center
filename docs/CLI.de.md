@@ -351,7 +351,7 @@ deploys changed --why                   # je Projekt, warum es wartet (Beobachte
 deploys prs-usage [--days 7] [--json]   # Claude-Läufe, Tokens und Kosten der Konfliktlösung von `prs`, je Repo
 deploys speed deploy-now [--yes]   # ausliefern, was gemergt und nicht live ist, ohne auf eine Speed-Runde zu warten (ohne --yes nur die Liste)
 deploys sessions --summary   # die heutigen Cloud-Sitzungen: gestartet, mit Pull Request, gemergt, live
-deploys changed [--min-age 1d] [--sort age|commits|name]   # was auf GitHub gemergt und nicht live ist: Commits und PRs je Projekt; --min-age behält, was so lange gewartet hat, --sort age stellt die längste Wartezeit nach vorn
+deploys changed [--min-age 1d] [--sort age|commits|name]   # was auf GitHub gemergt und nicht live ist: Commits, PRs, offene PRs, Alter und Risiko je Projekt; --min-age behält, was so lange gewartet hat, --sort age stellt die längste Wartezeit nach vorn
 deploys star [<project>...] [--off] [--clear] [--json]   # Favoriten: markierte Projekte stehen in changed, plan und deploy-changed vorn (sonst in ihrer Reihenfolge, `"starred": true` in --json); `--starred` zeigt bei diesen dreien nur sie. Die Mac-App heftet markierte Projekte oben an und markiert, was du dort anheftest. Liegt in stars.json; startet nichts
 deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste; mit --yes startet es
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
@@ -917,6 +917,13 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `deploy-changed --yes` mit einem Budget | `1` über dem Budget (oder, bei strengem Budget, unbekannte Ausgaben) ohne `--force "why"` |
 | ein Aufruf der GitHub- oder Vercel-CLI | `124`, wenn er innerhalb von `DEPLOYS_CLI_TIMEOUT` Sekunden keine Antwort gab (GitLab: `DEPLOYS_GITLAB_TIMEOUT`, insgesamt dreimal gefragt, dann 1) |
 | `with_timeout` (ein Hook, ein Anbieter-Aufruf) | `124`, wenn die Zeit ablief |
+
+## Eigene Zertifizierungsstelle, ein Proxy
+
+Die CLI spricht mit den Anbietern über `curl`, also gelten dessen Einstellungen. Für eine Instanz mit Firmenzertifikat
+(zum Beispiel ein Coolify-Server) `CURL_CA_BUNDLE=/pfad/zu/ca.pem` setzen; ein Proxy ist `HTTPS_PROXY`. Geplante Aufträge
+erben diese Variablen nicht: `cacert = /pfad/zu/ca.pem` oder `proxy = "http://proxy.example:3128"` in `~/.curlrc` eintragen.
+Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 
 ## Umgebungsvariablen
 
