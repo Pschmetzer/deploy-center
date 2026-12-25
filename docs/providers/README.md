@@ -19,12 +19,12 @@ Vercel and Render are on by default; the others are opt-in (`deploys providers e
 | [GitHub Pages](ghpages.md) | no | no | yes | yes | yes | no |
 | [Koyeb](koyeb.md) | no | no | yes | no | yes | no |
 | [Northflank](northflank.md) | no | yes | yes | no | yes | no |
-| [Deno Deploy](deno.md) | no | no | no | yes | yes | no |
+| [Deno Deploy](deno.md) | no | no | yes | no | yes | no |
 | [Deploy hook](hook.md) | no | no | no | no | no | no |
 
 `deploys history <name> [n]` lists the last deploys (time, state, commit, trigger, build time; `--json` too) on every host except Fly.io (its API keeps no release list) and deploy hooks (no API behind them).
 
-Fly.io, Heroku and Firebase Hosting have no build service behind their API: "deploy" restarts the machines or dynos (Fly.io, Heroku) or makes an existing version live (Firebase Hosting), and never builds or uploads code. Deno Deploy, Koyeb and Railway redeploy the newest deployment or the service, and GitHub Pages dispatches the site's workflow. Their pages say exactly what each does.
+Fly.io, Heroku and Firebase Hosting have no build service behind their API: "deploy" restarts the machines or dynos (Fly.io, Heroku) or makes an existing version live (Firebase Hosting), and never builds or uploads code. Koyeb and Railway redeploy the newest deployment or the service, and GitHub Pages dispatches the site's workflow. Their pages say exactly what each does.
 
 A "no" is what the host's API allows today or what Deploy Center has not checked against a live
 account; the page of each host says which. A deploy hook only starts a build: a 2xx answer counts as ready.

@@ -1859,7 +1859,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] GitLab/Bitbucket (alte #64). (Status: PR, wie oben) [dc-task:1559402904]
 - [x] Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (Status: PR, `deploys render blueprints|env-groups|blueprint-sync-off`) [dc-task:0318422878]
 - providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht)
-- providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht)
+- [x] providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht) [dc-task:1873838057]: auf `console.deno.com/api/v2` umgestellt (Lesen, Logs, Abbrechen; Deploy/Rollback gibt es in v2 nicht). Offen: mit echtem Konto prüfen.
 - providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`)
 - providers/netlify.sh — `wait` je Achterblock: ein hängender Eintrag bremst alle folgenden (gleiches Muster in coolify, DO, amplify, heroku, fly u. a.)
 - providers/northflank.sh — Builds (und Services je Projekt) werden einzeln nacheinander gelesen
