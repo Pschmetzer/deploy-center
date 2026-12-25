@@ -1930,7 +1930,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `integrations/action/`: Die Action liegt in einem Unterordner und kann deshalb nicht in den GitHub Marketplace; ein dünner Wrapper `<owner>/deploy-center-action` (nur …
 - [x] `action.yml`: Die Standardversion `65.12.1` der Vercel-CLI steckt in drei Dateien (Action, Dockerfile, Beispiele) und wird vom Test geprüft, aber von nichts angehoben. (`scripts/bump-vercel-cli.sh`)
 - [x] `approve-deploy.yml`: Die Freigabe hängt an der Repo-Variable `DEPLOYS_APPROVERS`, die jeder mit Admin-Recht im Repo ändert, ohne Prüfung. [Rest offen: ohne Prüfung] (schon gelöst: die Vorlage nennt ein Environment als zweites Schloss)
-- `statuspage.sh` (`public_url`): Prüft nur Host-Texte. [Rest offen]
+- `statuspage.sh` (`public_url`): Prüft nur Host-Texte. [Rest offen] (bewusst so und im Skript begründet: die erste Adresse wählt der Betreiber selbst, Weiterleitungen werden geprüft)
 - [x] `pre-push`: Kein Hinweis für Zweige, die nur Vorschauen bauen und dabei Kosten auslösen, wenn viele Commits gepusht werden (`n commits = n builds` bei Vercel ohne … (falsch: ein Build je Push, nicht je Commit; der Hook nennt die Vorschau-Builds schon)
 - [x] `examples/telegram-waiting-bot.sh`: Kein Signal-Fang und keine Pause zwischen Antworten.
 - Beispiele für Discord- und Slack-Bots (Slash-Befehl `/waiting`, Interaktionen über HTTP) fehlen; das Telegram-Beispiel ist das einzige mit Antwort auf Anfragen.
@@ -1983,8 +1983,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Dependabot-/Renovate-Konfiguration zum Ausliefern: `examples/renovate.json` mit Zeitplan "Wochenende" und Gruppen, damit die Bot-Commits (Idee 832) gar nicht erst … (gebaut: examples/renovate.json)
 - [x] `SECURITY.md` ("Autofix log masking"): "A Vercel token has no fixed prefix" ist (laut neuer Präfixe `vcp_`…) vermutlich überholt; die Liste der maskierten Muster und die … (gebaut: vcp_/vck_ genannt)
 - [x] `SECURITY.md`: Kein Abschnitt zur Lieferkette der Erweiterungen (npm-Pakete des MCP-Servers, Abhängigkeiten im `.vsix`, Raycast-Store-Prüfung) und zu "wer kann ein … (gebaut) [Rest offen: Raycast-Store-Prüfung, Schlüsselverlust]
-- `SECURITY.md`: Keine Beschreibung, wie ein Schlüsselverlust des Entwickler-Zertifikats oder ein Widerruf der Notarisierung behandelt wird (Sparkle-Update mit neuem …
-- `integrations/VERIFY.md`: Der Abschnitt zur CLI prüft nur die Prüfsumme; sobald Punkt 87 umgesetzt ist, gehört der `minisign`-/`cosign`-Befehl dazu. Fehlt: wie man … [Rest offen]
+- [x] `SECURITY.md`: Keine Beschreibung, wie ein Schlüsselverlust des Entwickler-Zertifikats oder ein Widerruf der Notarisierung behandelt wird (Sparkle-Update mit neuem …
+- `integrations/VERIFY.md`: Der Abschnitt zur CLI prüft nur die Prüfsumme; sobald Punkt 87 umgesetzt ist, gehört der `minisign`-/`cosign`-Befehl dazu. Fehlt: wie man … [Rest offen] (offen, bis die Release-Dateien der CLI signiert werden; die Prüfung der App, des `.vsix`, des Images und der Action steht dort)
 - [x] `CONTRIBUTING.md`: Kein Abschnitt "Neue Integration hinzufügen" (Ordnerstruktur, Pflichtdateien: README, Tests in `integrations/tests/run.sh`, Eintrag in … (gebaut, EN und DE)
 - Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved …
 - GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac.
@@ -2034,7 +2034,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - JetBrains-Plugin. Statusleisten-Widget und Tool-Window wie bei VS Code (dieselben CLI-Aufrufe); IntelliJ, WebStorm und PyCharm decken viele Backend-Teams ab. [Rest offen]
 - [x] (war schon gelöst: `context_servers` in `integrations/mcp/README.md`, ohne eigene Erweiterung) Zed-Erweiterung. Zed bindet MCP-Server als „context server“ ein; eine Erweiterung, die den gebündelten MCP-Server startet, bringt Deploy Center in den Zed-Agenten. [Rest offen]
 - [x] (war schon gebaut: `deploys ticket-status`) Linear/Jira: „deployed“ markieren. Issues, die in den gerade live gegangenen Commits stehen (`ABC-123`, `Fixes #12`), bekommen einen Kommentar bzw. einen Status …
-- Eine Seite „Verify a release“ mit Signatur. Steht der Signaturweg für install.sh, eine Seite zum Kopieren der Prüfbefehle (App: spctl/codesign, CLI: minisign/cosign). … [Rest offen]
+- Eine Seite „Verify a release“ mit Signatur. Steht der Signaturweg für install.sh, eine Seite zum Kopieren der Prüfbefehle (App: spctl/codesign, CLI: minisign/cosign). … [Rest offen] (die Prüfbefehle stehen in `integrations/VERIFY.md`; der Signaturweg der CLI fehlt noch)
 - Ein Raycast-Store-Eintrag. Die Startseite nennt Raycast, ein Eintrag im Raycast Store ist ein eigener Entdeckungskanal mit Link zurück. (Vermutung, dass er noch fehlt) … [Rest offen: fehlt]
 - [x] Kosten nach Urheber (Agent/Mensch). Trennt die Build-Kosten nach Commits mit und ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Agenten an der … (`deploys cost-per-pr --by-author`)
 - [x] Wartungsankündigung auf der Statusseite. Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den … [Rest offen]

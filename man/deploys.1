@@ -76,7 +76,7 @@ No key is ever printed.
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
   deploys domains\-expiry [\-\-warn 30] [\-\-exit\-zero] [\-\-json]   when the registration of each custom domain runs out (RDAP); exit 1 within \-\-warn
   deploys forecast [\-\-warn 80] [\-\-json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
-  deploys cost\-per\-pr [\-\-days 30] [\-\-project <p>] [\-\-top 10] [\-\-json]   build minutes and cost behind each pull request, the dearest first
+  deploys cost\-per\-pr [\-\-days 30] [\-\-project <p>] [\-\-top 10] [\-\-by\-author] [\-\-json]   build minutes and cost behind each pull request, the dearest first
   deploys env\-diff <p> [\-\-json] [\-\-cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
   deploys env\-age [<p>...] [\-\-days 180] [\-\-all] [\-\-json]   variable NAMES not changed for that long, a reminder to rotate keys (never values)
   deploys env\-check <p> [\-\-json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
@@ -677,6 +677,9 @@ the base address of the Anthropic API for deploys ai (default https://api.anthro
 .TP
 .B DEPLOYS_VERCEL_USD_PER_MIN, DEPLOYS_RENDER_USD_PER_MIN
 build\-minute prices for simulate and ledger
+.TP
+.B DEPLOYS_AGENT_AUTHORS, DEPLOYS_AGENT_LABELS, DEPLOYS_AGENT_BRANCHES
+who counts as an agent in cost\-per\-pr \-\-by\-author and in the digest: logins and co\-authors (* and ? allowed), labels, branch prefixes; each replaces its built\-in list
 .TP
 .B DEPLOYS_SAVINGS_TTL
 seconds simulate and ledger reuse the pushes and builds they read (default 3600, 0 reads again)

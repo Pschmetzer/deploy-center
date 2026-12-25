@@ -1044,6 +1044,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_ANTHROPIC_API_KEY` | der Schlüssel für `deploys ai`, vor `ANTHROPIC_API_KEY` und dem Schlüsselbund |
 | `DEPLOYS_ANTHROPIC_API` | die Basisadresse der Anthropic-API für `deploys ai` (Standard `https://api.anthropic.com/v1`); sie muss `https` sein, weil sie deinen Schlüssel bekommt |
 | `DEPLOYS_VERCEL_USD_PER_MIN`, `DEPLOYS_RENDER_USD_PER_MIN` | Preise je Build-Minute für `simulate` und `ledger` |
+| `DEPLOYS_AGENT_AUTHORS`, `DEPLOYS_AGENT_LABELS`, `DEPLOYS_AGENT_BRANCHES` | wer in `cost-per-pr --by-author` und im [Digest](../integrations/digest/README.de.md) als Agent zählt: Logins und Co-Autoren (`*` und `?` erlaubt), Labels, Branch-Anfänge; jede ersetzt ihre eingebaute Liste |
 | `DEPLOYS_SAVINGS_TTL` | Sekunden, die `simulate` und `ledger` die gelesenen Pushes und Builds wiederverwenden (Standard 3600, `0` liest neu) |
 | `DEPLOYS_TIMEOUT` | der ältere Name von `DEPLOYS_CLI_TIMEOUT`, benutzt, wo dieser nicht gesetzt ist |
 | `DEPLOYS_LOG_MAX_BYTES` | Größe, ab der ein Job-Log in `.1` umbenannt wird (Standard 1 MB); Läufe von launchd rotieren selbst, andere mit `DEPLOYS_LOG_ROTATE=1` |
