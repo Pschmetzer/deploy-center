@@ -8,7 +8,8 @@ struct GitHubBanner: View {
     @AppStorage("mainGithubHintHiddenAt") private var hintHiddenAt = 0.0
     private var hintClosed: Bool { Date().timeIntervalSince1970 - hintHiddenAt < 7 * 86400 }
     @Environment(\.colorSchemeContrast) private var contrast
-    private var ground: Color { Color.orange.opacity(contrast == .increased ? 0.2 : 0.08) }
+    @Environment(\.colorScheme) private var scheme
+    private var ground: Color { Color.orange.opacity(Tint.opacity(0.08, dark: scheme == .dark, highContrast: contrast == .increased)) }
 
     private var close: some View {
         Button { hintHiddenAt = Date().timeIntervalSince1970 } label: { Image(systemName: "xmark") }

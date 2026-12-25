@@ -1074,6 +1074,7 @@ struct AllowanceBanner: View {
     @ObservedObject var store: Store
     let allItems: [Item]
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     /// Its own function: as one expression in the body it was too long for the type checker on CI.
     static func text(_ on: [AutoDeployAllowance], until last: Date) -> String {
@@ -1092,7 +1093,7 @@ struct AllowanceBanner: View {
                 Spacer()
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(Color.orange.opacity(contrast == .increased ? 0.2 : 0.08))   // stronger with "Increase contrast"
+            .background(Color.orange.opacity(Tint.opacity(0.08, dark: scheme == .dark, highContrast: contrast == .increased)))
         }
     }
 }

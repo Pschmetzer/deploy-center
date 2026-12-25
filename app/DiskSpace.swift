@@ -860,6 +860,8 @@ struct DiskSpaceSection: View {
         r.categories.filter { actions.contains($0.action) && ($0.kb > 0 || ($0.id == "snapshots" && !($0.parts ?? []).isEmpty)) }.sorted { $0.kb > $1.kb }
     }
 
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             // How full: big number and bar.
@@ -912,7 +914,7 @@ struct DiskSpaceSection: View {
                     .disabled(disk.freeBlocked)
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.10)))
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(Tint.opacity(0.10, dark: scheme == .dark, highContrast: contrast == .increased))))
 
             if !disk.messageAtMap, let e = disk.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if let e = disk.measureError { Text(e).foregroundStyle(Color.dangerText).font(.callout) }

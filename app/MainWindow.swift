@@ -110,6 +110,7 @@ struct ContentView: View {
     @State var logItem: Item?
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
     /// A single deploy from the row menu, asked first like from the palette.
     @State var askDeployItem: Item?
     /// Deploy was clicked in the question: started once its sheet is gone.
@@ -144,8 +145,8 @@ struct ContentView: View {
     private var triggerRetry: Trigger? { store.triggers.first { $0.kind == "retry" } }   // nearly every read failed: grey, no alarm
     /// A failed deploy's line stays until it is closed; the store clears every line after 5 s.
     @State private var stickyError: Store.Toast?
-    /// Banner ground: stronger with "Increase contrast".
-    private func ground(_ c: Color, _ o: Double) -> Color { c.opacity(contrast == .increased ? min(1, o * 2.5) : o) }
+    /// Banner ground: stronger in dark mode and with "Increase contrast" (Tint.swift).
+    private func ground(_ c: Color, _ o: Double) -> Color { c.opacity(Tint.opacity(o, dark: scheme == .dark, highContrast: contrast == .increased)) }
 
     /// Read so the window redraws at once when demo mode is switched.
     @AppStorage("demoMode") private var demoMode = false

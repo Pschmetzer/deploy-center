@@ -1058,7 +1058,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Kompakte Zeile (eine Zeile, Details beim Hover) für 50+ Projekte. (schon da: „Kompakte Liste“, app/Row.swift)
 - [x] Tastatur-Navigation komplett: ↑↓, Leertaste anhaken, Return Details, ⌘A, ⌘⏎ deployen (teilweise da). (schon da)
 - [x] Statusfarben nicht nur durch Farbe (Form/Text zusätzlich; Rot/Grün-Schwäche). (schon da: eigenes Symbol und Wort je Zustand, Farbenblind-Option)
-- Dunkel/Hell prüfen (alte #66): blaue/orange Balken mit `opacity` sehen auf Dunkel anders aus.
+- [x] Dunkel/Hell prüfen (alte #66): blaue/orange Balken mit `opacity` sehen auf Dunkel anders aus. (Banner-Flächen sind im Dunkeln kräftiger (app/Tint.swift); am Mac noch nicht angesehen; Status: PR) [dc-task:3541697601]
 - [x] Dynamic Type/große Schrift testen; Zeilen haben feste `caption2`-Größen. (verworfen: `caption2` ist ein Textstil, keine feste Größe; macOS hat kein Dynamic Type)
 - [x] Mehrzeilige Zeilen kürzen: zu viele Abzeichen (Kosten, Commits, ältester, offen) (schon da: kompakte Ansicht, eine Zeile je Projekt)
 - [x] Ladezustand je Zeile (Skeleton) statt Gesamtspinner.
