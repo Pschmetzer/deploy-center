@@ -628,6 +628,7 @@ deploys control limit xcodebuild 60     # ein Bash-Aufruf, dessen Befehl das Wor
 deploys control count [--json]   # nur die Zahlen: „2 live · 1 stuck · 1 waiting“ für eine Statusleiste oder tmux; --json: live, working, waiting, asking, stuck, pending
 deploys notes my-project   # dasselbe als Release-Notes (Markdown)
 deploys notes my-project --format slack   # slack, markdown oder html, nach Art gruppiert (Features, Fixes, Sicherheit, Doku)
+deploys notes my-project --since v1.4.0  # alles seit diesem Commit oder Tag statt seit dem Live-Stand (für ein Release)
 deploys history my-project [n]   # die letzten n Deploys
 deploys history my-project 30 --failed   # nur die fehlgeschlagenen unter den letzten 30
 deploys logs my-project [lines] [--follow]  # das Ende des neuesten Build-Logs; --follow liest es erneut (DEPLOYS_FOLLOW_EVERY), bis der Build endet

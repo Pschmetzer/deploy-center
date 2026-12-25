@@ -220,6 +220,7 @@
 - [Deploy Center + Claude Code](https://deploycenter.app/claude-code/): Let the agent push, you decide what ships.
 - [Free tools](https://deploycenter.app/tools/): Calculator, ignore command generator, shut-off scripts and a demo, all in the browser.
 - [Ignore command generator](https://deploycenter.app/ignore-command-generator/): Writes a tested script for Vercel's ignoreCommand or Netlify's ignore: folders, branches, commit message, production only.
+- [Badge generator](https://deploycenter.app/badge-generator/): A README badge with what deploying on demand saved, as Markdown, HTML or an SVG file. Made in the browser.
 - [Demo](https://deploycenter.app/demo/): Push commits to made-up projects with auto-deploy on and off, and count the builds.
 - [Shutdown script generator](https://deploycenter.app/shutdown-script-generator/): Pick a host (Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify) and get a script that turns auto-deploy off and one that turns it back on. Made in the browser.
 - [Build cost calculator](https://deploycenter.app/vercel-build-cost-calculator/): What auto-deploy costs a month, and what deploying by hand would cost. A link can fill it in: ?p= projects, u= pushes per project per working day, c= cost per build in cents, d= deploys by hand per project per day, w= working days a month; dw=1 counts d per week, cur=eur shows the euro sign (nothing is converted).
@@ -358,3 +359,4 @@
 - [Dev container feature](https://deploycenter.app/docs/integrations/devcontainer/): Installs the deploys CLI in a dev container or Codespace, checked against the release's checksums.
 - [Rules for coding agents](https://deploycenter.app/docs/integrations/agent-rules/): Rules to copy for Cursor and agents that read AGENTS.md: what to read with deploys, and to start nothing unasked.
 - [gh deploys](https://deploycenter.app/docs/integrations/gh-extension/): The deploys CLI as a GitHub CLI extension; every argument goes to deploys unchanged.
+- [Receiver: what waits, without a Mac](https://deploycenter.app/docs/integrations/worker/): A webhook receiver for GitHub pushes, as a Cloudflare Worker or with Node: lists the commits not live yet, starts nothing.
