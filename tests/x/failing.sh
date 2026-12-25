@@ -24,6 +24,14 @@ cli failing --bad >/dev/null 2>&1; expect "cli: unknown option, usage" "$?" "2"
 echo "$j" > "$DEPLOYS_JOURNAL"
 cli failing >/dev/null 2>&1; expect "cli: a failing project exits 1" "$?" "1"
 expect "cli: --json" "$(cli failing --json | jq -c '.failing')" "3"
+# A project its host no longer has (names.json: the newest list read) is left out and named; --all shows it. A platform
+# that was never read leaves its projects in.
+printf '[{"name":"web","platform":"vercel","id":"p1"},{"name":"api","platform":"netlify","id":"n1"}]' > "$DEPLOYS_CONFIG/names.json"
+expect "gone at the host: left out" "$(cli failing --json | jq -c '[.failing, .gone]')" '[2,["vercel/docs"]]'
+has "text: names it" "$(cli failing)" "no longer at their host: vercel/docs"
+expect "--all: still there" "$(cli failing --all --json | jq -c '[.failing, .gone]')" '[3,null]'
+echo 'broken' > "$DEPLOYS_CONFIG/names.json"; expect "names.json unreadable: all stay" "$(cli failing --json | jq -c .failing)" "3"
+rm -f "$DEPLOYS_CONFIG/names.json"
 # owners and on call (IDEEN-21-cli-b #2)
 expect "no owners, nobody on call: null" "$(cli failing --json | jq -c '[(.projects | map(.owner) | unique), .onCall]')" '[[null],null]'
 printf '{"owners":{"web":"team-web"}}' > "$DEPLOYS_CONFIG/owners.json"
