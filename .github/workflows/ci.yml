@@ -356,6 +356,10 @@ jobs:
         run: /bin/bash tests/stranded-tests.sh
       - name: Left-over CLI fixes of the backlog
         run: /bin/bash tests/cli-backlog-tests.sh
+      - name: Global --dry-run
+        run: /bin/bash tests/dryrun-tests.sh
+      - name: Bitbucket as a source
+        run: /bin/bash tests/bitbucket-tests.sh
       - name: Deploy windows, cancel and --timeout
         run: /bin/bash tests/cli-deploy-safety-tests.sh
       - name: CLI safe words tests
@@ -759,6 +763,10 @@ jobs:
         run: bash tests/stranded-tests.sh
       - name: Left-over CLI fixes of the backlog
         run: bash tests/cli-backlog-tests.sh
+      - name: Global --dry-run
+        run: bash tests/dryrun-tests.sh
+      - name: Bitbucket as a source
+        run: bash tests/bitbucket-tests.sh
       - name: Deploy windows, cancel and --timeout
         run: bash tests/cli-deploy-safety-tests.sh
       - name: CLI safe words tests

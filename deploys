@@ -1149,15 +1149,20 @@ CHANGED_RULE='map(. + {building: (.phase == "queued" or .phase == "building")})
 # deploys cannot read (Bitbucket). noRepo says why; null for every other project. Such a project
 # has no branch head, so it is never "changed", and it is not "state unknown" either (UNKNOWN_RULE).
 with_norepo() {
-  local bad="" r
+  local bad="" nokey="" r bbt=""
   # One jq for the whole list (it was one per repo with a host that is not supported). The unsupported repos go in a file.
   while IFS= read -r r; do
     [ -n "$r" ] || continue
-    [ "$(githost_of "$r")" != unknown ] || bad="$bad$r"$'\n'
+    case "$(githost_of "$r")" in
+      unknown) bad="$bad$r"$'\n' ;;
+      bitbucket) [ -n "$bbt" ] || bbt="$(bitbucket_token)"; [ -n "$bbt" ] || nokey="$nokey$r"$'\n' ;;   # no token: not read
+    esac
   done < <(echo "$1" | jq -r '.[] | .repo // empty' | sort -u)
-  echo "$1" | jq --argjson bad "$(printf '%s' "$bad" | jq -R -s -c 'split("\n") | map(select(. != ""))')" 'map(. + {noRepo:(
+  echo "$1" | jq --argjson bad "$(printf '%s' "$bad" | jq -R -s -c 'split("\n") | map(select(. != ""))')" \
+    --argjson nokey "$(printf '%s' "$nokey" | jq -R -s -c 'split("\n") | map(select(. != ""))')" 'map(. + {noRepo:(
       if (.repo // null) == null then "no git repo"
       elif (.repo as $r | $bad | index($r)) then "the git host of \(.repo) is not supported"
+      elif (.repo as $r | $nokey | index($r)) then "Bitbucket needs a token: deploys bitbucket set-token"
       elif (.ref // null) == null then "no branch"
       else null end)})'
 }
@@ -2504,7 +2509,7 @@ scan_run() {  # scan_run <id> <owner/repo> <branch>: one scan, start to PR. Call
 
 sc_args() {  # sc_args <owner/repo> <branch>: refuses what is no repo or branch name
   case "$1" in [A-Za-z0-9]*/[A-Za-z0-9._-]*) ;; *) die "Usage: deploys scan|check start <owner/repo> [branch]";; esac
-  if [ "${3:-}" = any ]; then githost_checkable "$1" || die "not a GitHub or GitLab repo: $1"   # check reads both
+  if [ "${3:-}" = any ]; then githost_checkable "$1" || die "not a GitHub, GitLab or Bitbucket repo: $1"   # check reads both
   else case "$1" in *[!A-Za-z0-9._/-]*|*/*/*) die "not a GitHub repo: $1";; esac; fi
   git check-ref-format --branch "$2" >/dev/null 2>&1 || die "not a branch name: $2"
 }

@@ -167,9 +167,10 @@ dokploy_row() {
   id="$(printf '%s' "$entry" | jq -r '.id')"
   if ! app="$(dokploy_app "$id" 2>&1)"; then err="$app"; app='{}'; fi
   if ! d="$(dokploy_deployments "$id" 2>&1)"; then err="${err:-$d}"; d='[]'; fi
-  jq -nc --argjson e "$entry" --argjson a "$app" --arg err "$err" --arg base "$base" \
-    --argjson d "$(printf '%s' "$d" | jq -c '[.[0], (first(.[] | select(.status == "done")) // null)]')" "$DOKPLOY_JQ"'
-    ($d[0]) as $new | ($d[1]) as $live | ($a | repo_of) as $repo
+  d="$(printf '%s' "$d" | jq -c '[.[0], (first(.[] | select(.status == "done")) // null)]')"
+  printf '%s\n%s\n%s\n' "$entry" "$app" "$d" | jq -nc --arg err "$err" --arg base "$base" "$DOKPLOY_JQ"'
+    input as $e | input as $a | input as $d
+    | ($d[0]) as $new | ($d[1]) as $live | ($a | repo_of) as $repo
     | ([$a.domains[]? | select(.host != null and .host != "")][0]) as $dom
     | {name:($a.name // $e.name), id:$e.id,
        auto:(if $a.sourceType == null then null elif ($a.sourceType | . == "docker" or . == "drop") then false else ($a.autoDeploy == true) end),

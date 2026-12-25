@@ -10,7 +10,7 @@ Lege einen Access Token für das Repository oder den Workspace an, mit Lesezugri
 pbpaste | deploys bitbucket set-token     # deploys bitbucket forget-token entfernt ihn
 ```
 
-`BITBUCKET_TOKEN` geht auch und gilt vor dem Schlüsselbund (für CI oder Linux). Mit einem Atlassian-API-Token deines eigenen Kontos setze zusätzlich `BITBUCKET_EMAIL`. Ohne Token sind nur öffentliche Repositories lesbar.
+`BITBUCKET_TOKEN` geht auch und gilt vor dem Schlüsselbund (für CI oder Linux). Mit einem Atlassian-API-Token deines eigenen Kontos setze zusätzlich `BITBUCKET_EMAIL`. Ohne Token werden Bitbucket-Repositories nicht gelesen: die Listen zeigen „Bitbucket needs a token“.
 
 Der Token geht nur an `api.bitbucket.org` (und für die Kopie, die `deploys check` klont, an `bitbucket.org`), über stdin, er erscheint also nie in der Prozessliste. Die App startet das Skript selbst und sieht die Variablen deines Shell-Profils nicht: nutze in der App den Schlüsselbund.
 

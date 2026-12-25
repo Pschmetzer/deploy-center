@@ -106,15 +106,15 @@ githost_available() {
 # ---------- dispatch: same arguments and output files as the GitHub functions ----------
 
 githost_head_of() {
-  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; bitbucket) bitbucket_head_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; bitbucket) [ -z "$(bitbucket_token)" ] || bitbucket_head_of "$@" ;; esac
   return 0
 }
 githost_pending_of() {
-  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; bitbucket) bitbucket_pending_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; bitbucket) [ -z "$(bitbucket_token)" ] || bitbucket_pending_of "$@" ;; esac
   return 0
 }
 githost_open_prs_of() {
-  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; bitbucket) bitbucket_open_prs_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; bitbucket) [ -z "$(bitbucket_token)" ] || bitbucket_open_prs_of "$@" ;; esac
   return 0
 }
 

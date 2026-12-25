@@ -10,7 +10,7 @@ Create an access token for the repository or the workspace with read access to r
 pbpaste | deploys bitbucket set-token     # deploys bitbucket forget-token removes it
 ```
 
-`BITBUCKET_TOKEN` works too and wins over the keychain (for CI or Linux). With an Atlassian API token of your own account instead, also set `BITBUCKET_EMAIL`. Without any token only public repositories can be read.
+`BITBUCKET_TOKEN` works too and wins over the keychain (for CI or Linux). With an Atlassian API token of your own account instead, also set `BITBUCKET_EMAIL`. Without a token Bitbucket repositories are not read: lists show them with "Bitbucket needs a token".
 
 The token is sent only to `api.bitbucket.org` (and to `bitbucket.org` for the copy `deploys check` clones), on stdin, so it never shows in the process list. The app starts the script itself and does not see the variables of your shell profile: in the app, use the keychain.
 
