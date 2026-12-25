@@ -7,6 +7,7 @@ accounts. Run each one by hand once and read the log; please report what you fin
 
 | File | What it does |
 |---|---|
+| [starter/](starter/README.md) | Start here for a repo of your own: `deploy-center.json`, the daily deploy, "What this ships" and grouped dependency updates in one folder to copy. The workflows stay off until you switch them on. |
 | [daily-deploy.yml](daily-deploy.yml) | GitHub Actions: every weekday, deploy everything with commits that are not live (`deploys deploy-changed --yes`). Run by hand, it only shows the list. It downloads the CLI tarball of a pinned release and checks it against `checksums.txt`. |
 | [daily-deploy-action.yml](daily-deploy-action.yml) | GitHub Actions: the same daily deploy with [Deploy Center's Action](../integrations/action/), in fewer lines: it follows the builds and can tell your chat. |
 | [gitlab/daily-deploy.gitlab-ci.yml](gitlab/daily-deploy.gitlab-ci.yml) | GitLab CI: the same daily deploy as a pipeline schedule. Without the variable `DEPLOY=yes` it only shows the list. |

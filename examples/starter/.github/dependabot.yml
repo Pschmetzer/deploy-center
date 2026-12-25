@@ -1,0 +1,24 @@
+# Dependency updates once a week, grouped: one pull request (and one preview build) instead of one per package.
+# Keep this file or renovate.json, not both: two bots would open every update twice.
+# Change "npm" and "directory" to what your repo uses (pip, bundler, gomod, cargo, ...).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    # Minor and patch updates come together, a major one alone.
+    groups:
+      small:
+        update-types: ["minor", "patch"]

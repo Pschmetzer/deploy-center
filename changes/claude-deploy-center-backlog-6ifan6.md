@@ -1,0 +1,1 @@
+- New `examples/starter/`: `deploy-center.json`, the daily deploy, "What this ships" and grouped dependency updates in one folder to copy into your repo. The workflows stay off until you set their variable.
