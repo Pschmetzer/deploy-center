@@ -1193,6 +1193,21 @@ enum SessionControlText {
         return (stuck.filter { !seen.contains(stuckKey($0)) }, Set(stuck.map(stuckKey)))
     }
 
+    /// The ids under which the sessions as they are now would be announced as hanging, asking or waiting. Pure.
+    static func noteIds(_ all: [ControlSession]) -> Set<String> {
+        Set(all.filter(\.live).flatMap { s -> [String] in
+            var ids: [String] = []
+            if s.stuck { ids.append("control-stuck-" + stuckKey(s)) }
+            if s.asking?.kind == "permission" { ids.append("control-asking-" + s.session) }
+            else if s.state == "waiting" && !s.stuck { ids.append("control-wait-" + s.session) }
+            return ids
+        })
+    }
+    /// Of the delivered ids, the session notes that no longer hold; every other notification is left alone. Pure.
+    static func staleNoteIds(_ delivered: [String], current: Set<String>) -> [String] {
+        delivered.filter { id in ["control-stuck-", "control-asking-", "control-wait-"].contains { id.hasPrefix($0) } && !current.contains(id) }
+    }
+
     /// The calls "End calls" ends: those running 60 s or more (as `control abort` without --min-age), listed in its
     /// question and then named with --pid, so a call that starts while the question is open is never ended.
     static func abortCalls(_ s: ControlSession) -> [ControlCall] { s.calls.filter { $0.ageS >= 60 } }
@@ -1246,6 +1261,23 @@ final class SessionControlStore: ObservableObject {
     @Published private(set) var facts: [String: SessionFacts] = [:]
     private var startBranches: [String: String] = [:]
     private var readingFacts = false
+    /// Dev servers by folder (SessionPorts.swift), read while the window is open, at most every 20 seconds (lsof).
+    @Published private(set) var ports: PortsReport?
+    @Published private(set) var portsFailed = false
+    private var portsReadAt: Date?
+    private var readingPorts = false
+    private func readPorts() {
+        guard windowOpen, !readingPorts, portsReadAt.map({ Date().timeIntervalSince($0) >= 20 }) ?? true else { return }
+        readingPorts = true
+        Task {
+            // A failed read shows no ports rather than old ones: a stale one could open another session's page.
+            let r = try? await Tool.json(["ports", "--json"], as: PortsReport.self, timeout: 60, background: true)
+            if r != ports { ports = r }
+            if portsFailed != (r == nil) { portsFailed = r == nil }
+            portsReadAt = Date()
+            readingPorts = false
+        }
+    }
     private func readFacts(_ live: [ControlSession]) {
         guard windowOpen, !readingFacts else { return }
         readingFacts = true
@@ -1396,7 +1428,9 @@ final class SessionControlStore: ObservableObject {
             guard mine == generation else { return }
             if s != sessions { sessions = s }
             readFacts(SessionControlText.live(s))
+            readPorts()
             failed = nil; loaded = true; loadedAt = Date()
+            Notify.clearAnsweredSessionNotes(keeping: SessionControlText.noteIds(s))
             if lineOn {
                 tellEnded(s, muted: muted)
                 tellLongWaiting(s, muted: muted)
@@ -1641,7 +1675,7 @@ final class SessionControlStore: ObservableObject {
     func abort(_ s: ControlSession) async {
         guard !SessionControlText.abortCalls(s).isEmpty else { return }
         let a = NSAlert()
-        a.messageText = L("End the running test of “\(Demo.mask(s.folder))”?", "Laufenden Test von „\(Demo.mask(s.folder))“ abbrechen?")
+        a.messageText = L("End the running commands of “\(Demo.mask(s.folder))”?", "Laufende Befehle von „\(Demo.mask(s.folder))“ beenden?")
         a.informativeText = L("These Bash calls are ended (those running over 60 s) and the session is told why:\n\(SessionControlText.abortList(s))",
                               "Diese Bash-Aufrufe werden beendet (die länger als 60 s laufen) und die Sitzung erfährt den Grund:\n\(SessionControlText.abortList(s))")
         a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
@@ -1961,6 +1995,10 @@ struct SessionControlView: View {
                         }
                     }
                 }
+            }
+            if store.failed == nil && store.portsFailed {
+                Text(L("Dev-server ports could not be read. In the terminal: deploys ports", "Die Ports der Dev-Server ließen sich nicht lesen. Im Terminal: deploys ports"))
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if store.failed == nil, let m = SessionControlText.mutedNote(store.muted, live: store.live) {
                 HStack {
@@ -2339,6 +2377,9 @@ struct SessionControlView: View {
                     Text(f).font(.caption).foregroundStyle(.orange)
                         .help(L("Tool calls of this session that failed", "Fehlgeschlagene Werkzeugaufrufe dieser Sitzung"))
                 }
+                if let p = store.ports, s.live {
+                    SessionPortChips(chips: p.chips(cwd: s.cwd, all: store.live.map(\.cwd)))
+                }
                 if let o = SessionControlText.origin(s) {
                     Text(o).font(.caption2).padding(.horizontal, 4).padding(.vertical, 1)
                         .background(Capsule().fill(Color.secondary.opacity(0.15)))
@@ -2452,7 +2493,7 @@ struct SessionControlView: View {
                     Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s.session, folder: s.folder) } }
                         .help(L("Take back the messages this session has not read yet", "Die Nachrichten zurücknehmen, die diese Sitzung noch nicht gelesen hat"))
                 }
-                if !SessionControlText.abortCalls(s).isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
+                if !SessionControlText.abortCalls(s).isEmpty { Button(L("End command …", "Befehl beenden …")) { Task { await store.abort(s) } } }
                 Spacer()
                 if let u = SessionControlText.folderURL(s) {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }

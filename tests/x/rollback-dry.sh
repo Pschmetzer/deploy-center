@@ -37,9 +37,9 @@ case "$(cat "$FAKE_CALLS")" in *rollback*) fail "nothing was rolled back" "$(cat
 # observer mode: a dry run only reads, so it is allowed; a real rollback is not
 export DEPLOYS_READONLY=1
 c rollback fake-shop --dry-run >/dev/null; expect "observer mode allows --dry-run" "$?" "0"
-c rollback fake-shop >/dev/null; expect "observer mode refuses the real one" "$?" "1"
+c rollback fake-shop --yes >/dev/null; expect "observer mode refuses the real one" "$?" "1"
 unset DEPLOYS_READONLY
 # the real one still goes through
-c rollback fake-shop >/dev/null
+c rollback fake-shop --yes >/dev/null
 has "without --dry-run the rollback runs" "$(cat "$FAKE_CALLS")" "rollback s1"
 exit "$fails"

@@ -120,6 +120,7 @@ struct InsightsView: View {
                     } header: { Text(L("From your Mac", "Von deinem Mac")) }
                 }
             }
+            if let s = feed?.slo { SLOSection(slo: s, hideNames: NameMask.on) }
             if let c = feed?.costs, ManagedConfig.current.costs(user: true) { CostSection(costs: c, hideNames: NameMask.on) }
             if records.isEmpty {
                 // Nothing read yet: say how the page fills instead of zeros and an empty calendar.

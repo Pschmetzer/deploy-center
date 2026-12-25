@@ -41,7 +41,7 @@ struct RepoCareView: View {
                         "Jeder Lauf entfernt auch fertige Worktrees und ihre gemergten Branches; ignorierte Dateien werden vorher gesichert."))
                 .onChange(of: scheduled) { _, on in if let d = scheduleOnDisk, d != on { Task { await setSchedule(on) } } }
             if let e = error { Text(Demo.mask(e)).foregroundStyle(Color.dangerText).font(.callout) }
-            if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.good) }
+            if let d = done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText) }
             if report != nil {
                 List {
                     if !needsHand.isEmpty {

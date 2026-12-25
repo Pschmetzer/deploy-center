@@ -93,10 +93,10 @@ private final class StartCalls: @unchecked Sendable {
     held.release()
     spin { !held.with("cancel").isEmpty && st.running == 0 }
     spin(0.3)
-    expect("cancel while starting: one cancel after the answer", held.with("cancel"), [["vercel", "cancel", "dpl_1"]])
+    expect("cancel while starting: one cancel after the answer", held.with("cancel"), [["vercel", "cancel", "dpl_1", "--yes"]])
 
     // Vercel takes the deploy id alone, Render the service and the deploy.
-    for (p, want) in [(Platform.vercel, ["vercel", "cancel", "dpl_9"]), (.render, ["render", "cancel", "srv-1", "dpl_9"])] {
+    for (p, want) in [(Platform.vercel, ["vercel", "cancel", "dpl_9", "--yes"]), (.render, ["render", "cancel", "srv-1", "dpl_9", "--yes"])] {
         record(timeout: false)
         (st, row) = store(p)
         st.items[p]![0].deployId = "dpl_9"

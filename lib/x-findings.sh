@@ -3,14 +3,16 @@
 # what became of it. The data behind `deploys overview` (docs/SCAN.md, "Findings").
 #
 #   deploys findings <owner/repo> [--all] [--json]      what is open or being fixed; --all: also fixed and decided ones
+#   deploys findings set <owner/repo> <fp> ignored|falsePositive|accepted|open [--note <text>]
+#                                                       your decision on a package or code finding; open takes it back
 #
 # Fingerprints (fp) hold no line and no message, since both change while the finding stays:
 #   osv|<file>|<ecosystem>|<package>|<version>   sg|<rule>|<file>   lk|<rule>|<file>   cx|<file>|<first 8 words of the title>
 # <scan>/findings/<owner~repo>.json: what the checks found, with firstSeenAt, lastSeenAt and goneAt; written by every check.
 # findings-state.json: only decisions and the branch of a fix; open, fixing and fixed are worked out, never stored. A verdict
 # on a secret stays in leaks-state.json, one on a Codex finding in codex-fixall.json.
-# Sourced by deploys; uses SCAN_DIR, sc_*, atomic_write, job_lock_wait, codex_all_findings, leaks_state.
-# x-command: findings | Every finding of a repo with its fingerprint, since when, and what became of it | deploys findings <owner/repo> [--all] [--json]
+# Sourced by deploys; uses SCAN_DIR, sc_*, atomic_write, job_lock_wait, codex_all_findings, leaks_state, require_write.
+# x-command: findings | Every finding of a repo with its fingerprint, since when, and what became of it | deploys findings <owner/repo> [--all] [--json] | set <owner/repo> <fp> ignored|falsePositive|accepted|open [--note <text>]
 
 # jq: the fingerprints, and one word for the severities of all tools.
 FI_JQ='def fp_osv: "osv|\(.file)|\(.ecosystem // "")|\(.package)|\(.version)"; def fp_sg: "sg|\(.rule)|\(.file)"; def fp_lk: "lk|\(.rule)|\(.file)";
@@ -168,7 +170,30 @@ fi_all() {
   } | jq -s -c 'add // [] | sort_by([({"open": 0, "fixing": 1}[.status] // 2), ({"high": 0, "medium": 1}[.severity] // 2), .tool, .file])'
 }
 
+# fi_set <owner/repo> <fp> <status> [--note <text>]: only package and code findings. A secret and a Codex finding keep
+# their verdict where they always had it, so there is one word on each.
+fi_set() {
+  local use="deploys findings set <owner/repo> <fp> ignored|falsePositive|accepted|open [--note <text>]" repo="${1:-}" fp="${2:-}" st="${3:-}" note=""
+  case "$#" in 3) ;; 5) [ "$4" = --note ] || die_usage "$use"; note="$5" ;; *) die_usage "$use" ;; esac
+  case "$repo" in */*/*|*[!A-Za-z0-9._/-]*|/*|*/) die_usage "$use" ;; */*) ;; *) die_usage "$use" ;; esac
+  case "$st" in ignored|falsePositive|accepted|open) ;; *) die_usage "$use" ;; esac
+  case "$fp" in
+    "osv|"*|"sg|"*) ;;
+    "lk|"*) die "A secret is marked with: deploys leaks mark <owner/repo> <rule> <file> replaced|no-key|open" ;;
+    "cx|"*) die "A Codex finding is marked with: deploys codex mark <id> not-a-bug|accepted|open|later <YYYY-MM-DD>" ;;
+    *) die_usage "$use" ;;
+  esac
+  require_write "findings set"
+  fi_backfill
+  jq -e --arg f "$fp" '.items | has($f)' "$(fi_file "$repo")" >/dev/null 2>&1 || die "$repo has no such finding. The fingerprints: deploys findings $repo --all"
+  fi_change '.repos[$r] = ((.repos[$r] // {}) | .[$f] = ((.[$f] // {} | del(.status, .note, .at))
+      + (if $s == "open" then {} else {status: $s, at: $at} + (if $n == "" then {} else {note: $n} end) end)) | if .[$f] == {} then del(.[$f]) else . end)' \
+    --arg r "$(printf '%s' "$repo" | tr 'A-Z' 'a-z')" --arg f "$fp" --arg s "$st" --arg n "$note" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" || return 1
+  echo "Marked: $st."
+}
+
 x_findings_main() {
+  if [ "${1:-}" = set ]; then shift; fi_set "$@"; return; fi
   local repo="" all=0 out use="deploys findings <owner/repo> [--all] [--json]"
   while [ "$#" -gt 0 ]; do case "$1" in --json) json=1 ;; --all) all=1 ;; -*) die_usage "$use" ;; *) [ -z "$repo" ] || die_usage "$use"; repo="$1" ;; esac; shift; done
   case "$repo" in */*/*|*[!A-Za-z0-9._/-]*|/*|*/) die_usage "$use" ;; */*) ;; *) die_usage "$use" ;; esac
