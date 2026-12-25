@@ -1607,7 +1607,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/perfclean.sh — Im awk-END wird `a` (letzte Eingabezeile) statt `A[p]` auf --headed/--ui/PWDEBUG geprüft, die Ausnahme für Debug-Browser greift nicht
 - [x] lib/perfclean.sh — CPU-Fortschritt wird nur am obersten Prozess gemessen; arbeitende vitest/tsc-Läufe mit ausgelasteten Workern gelten als hängend und werden beendet (schon gelöst: tcpu summiert die CPU-Zeit des ganzen Prozessbaums) [dc-task:1632422098]
 - lib/perfclean.sh — Erneutes `perf install --yes` ohne Flags schaltet zuvor aktivierte clean/reap/shed/docker/stopFinished ab
-- lib/perfshed.sh — Der 24-h-Schutz für wiedergestartete Server vergleicht den vollen Befehl mit dem auf 200 Zeichen gekürzten; lange Befehle werden erneut gestoppt
+- [x] lib/perfshed.sh — Der 24-h-Schutz für wiedergestartete Server vergleicht den vollen Befehl mit dem auf 200 Zeichen gekürzten; lange Befehle werden erneut gestoppt (schon gelöst: beide Seiten des Vergleichs nutzen die auf 200 Zeichen gekürzten Argumente) [dc-task:2152845435]
 - lib/x-oncall.sh — Ist oncall.json beschädigt, liest der Loader `[]`, und das nächste `oncall set` überschreibt die ganze Rota samt Vertretungen
 - lib/x-settings.sh — SETTINGS_FILES fehlen u. a. slo.json, oncall.json, zones.json, merges.json, prs.json, speed.json und disk.json, ein Umzug verliert sie
 - lib/perfclean.sh — „Nutzloser“ Dev-Server wird über den Session-cwd in den Argumenten statt über den Prozess-cwd bestimmt, Fehlmeldungen trotz offener Session
