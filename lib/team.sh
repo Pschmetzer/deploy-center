@@ -282,17 +282,14 @@ if type != "object" then "the file must be a JSON object" else
      (select(has("projects")) | .projects | list("releaseTrain.projects"; str("releaseTrain.projects"))) end)
 end'
 
-# Names in the file that mean more than one project here (two accounts or workspaces, or Vercel and Render): the file
-# knows a project by its name only, so its rules apply to each. A note, never a problem of the file (names.json is this
-# computer's: CI has none and says nothing).
+# Entry names that mean several projects here (Vercel and Render, two workspaces): the rules apply to each. Only a note.
 team_validate_names() {  # stdin: the config
-  [ -s "$CONFIG_DIR/names.json" ] || { cat >/dev/null; return 0; }   # read on: the writer must not get SIGPIPE
+  [ -s "$CONFIG_DIR/names.json" ] || { cat >/dev/null; return 0; }   # read on: the writer must not get SIGPIPE; CI has no names.json
   jq -r --slurpfile n "$CONFIG_DIR/names.json" '(.projects // {}) | objects | to_entries[]
     | .key as $name | (.value | objects | .platform // null) as $p
     | [$n[0][]? | objects | select(.name == $name and (.platform | IN("vercel","render")) and ($p == null or .platform == $p))]
     | unique_by([.platform, .id]) | select(length > 1)
-    | "note: projects.\($name) applies to each of the \(length) projects named \"\($name)\" here (\(map("\(.platform) \(.id)") | join(", "))). "
-      + (if (map(.platform) | unique | length) > 1 then "Set \"platform\" to mean one of them." else "Rename one to give it rules of its own." end)' >&2 2>/dev/null || true
+    | "note: projects.\($name) applies to each of the \(length) projects named \"\($name)\" here (\(map("\(.platform) \(.id)") | join(", "))). " + (if (map(.platform) | unique | length) > 1 then "Set \"platform\" to mean one of them." else "Rename one to give it rules of its own." end)' >&2 2>/dev/null || true
 }
 
 # team_validate <file>: the problems of a deploy-center.json, before it is committed. Exit 1 when there are any.
