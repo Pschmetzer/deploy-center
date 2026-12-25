@@ -1908,7 +1908,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: ein Modul läuft mit den Host-Schlüsseln des Nutzers, ein Verzeichnis fremder Module müsste jede Version prüfen; neue Plattformen kommen per PR nach `providers/` und bestehen den Vertragstest] Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen. [dc-task:1166176247]
 - providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn … [Rest offen: `lastSha` stimmt, Phase und `latestId` kommen weiter vom neuesten Lauf nach `created_at`]
 - [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit. (schon gebaut in PR #2907, [dc-task:1251058516])
-- Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig).
+- [x] Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig). (schon gebaut in PR #2933: Team-Menü in den Einstellungen, [dc-task:3862568353])
 - Mehrere Render-Workspaces nach Inhaber getrennt anzeigen.
 - GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket]
 
