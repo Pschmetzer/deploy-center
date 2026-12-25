@@ -2081,7 +2081,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Intent "Jetzt aktualisieren". Liest die Konten (`openAppWhenRun = false`, `requiresAuthentication`) und antwortet mit dem frischen Stand; heute immer "Stand vor X Std.". … (schon erledigt: `RefreshAndAskIntent`)
 - [x] Siri-Snippet statt nur Text. `ShowsSnippetView` mit den ersten drei Zeilen der Liste. (ios/App/Intents.swift) (schon erledigt: `SiriCard`)
 - [x] Spotlight: Status in der Beschreibung und `keywords`. [Rest offen] (erledigt: auch Repo, Domain und Branch sind Stichwörter)
-- Build-Log: jede Zeile ein VoiceOver-Element. 55 Zeilen = 55 Wischer; als ein Textblock mit `accessibilityLabel` je Abschnitt und Aktion "Fehlerzeile vorlesen". …
+- [x] Build-Log: jede Zeile ein VoiceOver-Element. 55 Zeilen = 55 Wischer; als ein Textblock mit `accessibilityLabel` je Abschnitt und Aktion "Fehlerzeile vorlesen". … (erledigt: mit VoiceOver liest die App Blöcke mit Zeilennummern, Fehler und Warnungen einzeln, Aktion „Fehlerzeile vorlesen“) [dc-task:3869870052]
 - Zeilen ohne Hinweis auf Wischaktionen. `accessibilityHint("Wischen für Deployen")` und die vorhandenen `accessibilityActions` per Rotor ankündigen; Voice-Control-Namen … [Rest offen: ohne Hinweis auf Wischaktionen]
 - [x] Zustände nur über Farbe in `Stat`. Zahlen tragen Farbe (blau/rot), Label ist grau; bei "Unterschiede ohne Farbe" fehlt nichts (Symbole in der Zeile), in der … (schon erledigt: `Stat` hat ein Symbol)
 - Automatischer VoiceOver-Test. `XCUIApplication().performAccessibilityAudit()` (iOS 17) im Demo-Modus schließt IDEEN-6 #461 teilweise ohne Menschen. (ios/Tests …
