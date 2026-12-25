@@ -1718,13 +1718,13 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/rules.sh, lib/repos.sh, lib/prepare.sh, lib/savings.sh — weitere „1 commits“/„1 pushes“. (gebaut für repos, der Rest war schon gelöst)
 - deploys — `deploy`, `rollback` und `cancel` ohne `--yes` verweigern, wenn kein Terminal fragt (die App und die Integrationen geben `--yes` nach ihrer eigenen Rückfrage).
 - `deploys` ist ein Skript mit über 4000 Zeilen: Befehle in `lib/*.sh` auslagern (autofix, scan, guard, ai, allow).
-- Info Center v2: stabile Fingerprints (fp) je Fund, Konverter ng_migrate_fp für nightly-state.json im selben PR (lib/nightly.sh)
-- Info Center v2: overview --json v2 (nur neue Schlüssel: schemaVersion, urgency, urgencyReasons, Zähler je Tool, fixes) plus Fund-Detailabfrage (lib/x-overview.sh)
-- Info Center v2: Cache cache/overview.json, overview --cached und refresh in zwei Stufen (lokal, dann PRs) mit Sperre und PR-Index (lib/x-overview.sh)
-- Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links
-- Info Center v2: Verlauf history/overview/*.jsonl, nur bei Änderung, nach 31 Tagen gzip, nie löschen
-- Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity
-- Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo
+- [x] (gebaut) Info Center v2: stabile Fingerprints (fp) je Fund, Konverter ng_migrate_fp für nightly-state.json im selben PR (lib/nightly.sh)
+- [x] (gebaut) Info Center v2: overview --json v2 (nur neue Schlüssel: schemaVersion, urgency, urgencyReasons, Zähler je Tool, fixes) plus Fund-Detailabfrage (lib/x-overview.sh)
+- [x] (gebaut) Info Center v2: Cache cache/overview.json, overview --cached und refresh in zwei Stufen (lokal, dann PRs) mit Sperre und PR-Index (lib/x-overview.sh)
+- [ ] Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links [Rest offen: Fix-Links und Lesen sind gebaut; der Schreibbefehl `findings set` braucht einen Eintrag in der Claude-Freigabe (`deploys-call.sh`), das entscheidet der Eigentümer]
+- [x] (gebaut) Info Center v2: Verlauf history/overview/*.jsonl, nur bei Änderung, nach 31 Tagen gzip, nie löschen
+- [x] (gebaut) Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity
+- [x] (gebaut) Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo
 
 ## Anbieter (providers)
 

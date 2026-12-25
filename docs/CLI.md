@@ -715,6 +715,8 @@ deploys nightly schedule on [HH:MM]     # the check on every repo each night, on
 deploys nightly-tests on <owner/repo> | --all   # every night one cloud session per repo tests its branch fully (lint, typecheck, test, build), fixes real failures and opens a PR; times spread over 00:00-06:00 (`window`), sent by `deploys tasks` with the Claude account in use (list, sync, off, prompt, status --json; also `deploys nightly tests`)
 deploys check show <id>                 # the findings, secrets redacted
 deploys overview [--no-prs] [--json]    # what the checks found per repo and the fix pull requests (reads only)
+deploys overview refresh                # saves a new look: first what is on this Mac, then the pull requests; one at a time
+deploys findings owner/repo [--all] [--json]   # every finding of a repo with its fingerprint, since when, and what became of it (SCAN.md)
 deploys config [--json] [--refresh]     # every setting in effect (shared files, this Mac) and where each came from
 deploys ai ask my-project --question "will this run a migration?"   # your own question; its commits and log go along
 deploys ai slow my-project              # why its builds take long (ai risk = ai ship)
