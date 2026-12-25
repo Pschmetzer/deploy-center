@@ -368,6 +368,14 @@
   <url><loc>https://deploycenter.app/de/anleitungen/netlify-deploy-previews-und-branch-deploys-abschalten/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/commit-messages-that-skip-a-build/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/commit-nachrichten-die-builds-auslassen/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/turn-off-railway-autodeploy/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/railway-autodeploy-abschalten/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/publish-github-pages-only-by-hand/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/github-pages-nur-von-hand-veroeffentlichen/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/bitbucket-pipelines-manual-deploy/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/bitbucket-pipelines-deploy-von-hand/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/azure-static-web-apps-deploy-only-by-hand/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/azure-static-web-apps-nur-von-hand-deployen/</loc><lastmod>2026-12-25</lastmod></url>
   <!-- docs: written by scripts/build-docs.py -->
   <url><loc>https://deploycenter.app/docs/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/</loc><lastmod>2026-12-19</lastmod></url>
