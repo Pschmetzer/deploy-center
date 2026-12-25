@@ -1602,7 +1602,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/stranded.sh — Unbekannte Sichtbarkeit wird im manuellen Modus nicht gemeldet
 - lib/stranded.sh — Die Fehlermeldung von git push wird verschluckt
 - [x] lib/stranded.sh — Der Hinweisbefehl gibt den Pfad ungequotet aus (schon behoben: der Pfad wird mit printf %q ausgegeben) Status: PR [dc-task:4081881588]
-- lib/stranded.sh — perRun/perDay 0 blockiert alles, anderswo heißt 0 unbegrenzt
+- [x] lib/stranded.sh — perRun/perDay 0 blockiert alles, anderswo heißt 0 unbegrenzt (schon behoben: 0 heißt keine Grenze, wie bei prs und autofix) Status: PR [dc-task:2940316345]
 - lib/diskhistory.sh — 1) BESTÄTIGT, Fehlalarm: Der Trend rechnet jeden Sprung nach oben über 2 GB als „Aufräumen“ heraus, Rückgänge bleiben drin.
 - lib/perfclean.sh — Im awk-END wird `a` (letzte Eingabezeile) statt `A[p]` auf --headed/--ui/PWDEBUG geprüft, die Ausnahme für Debug-Browser greift nicht
 - lib/perfclean.sh — CPU-Fortschritt wird nur am obersten Prozess gemessen; arbeitende vitest/tsc-Läufe mit ausgelasteten Workern gelten als hängend und werden beendet
