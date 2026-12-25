@@ -17,6 +17,15 @@ deploys journal verify --json
 
 Jede Zeile trägt den SHA-256 der Zeile davor (`prevHash`). Eine geänderte oder entfernte Zeile zeigt sich als gebrochenes Glied, und der Befehl endet mit `1`. Die erste Zeile wird nicht geprüft, weil die App die Datei von vorn kürzt.
 
+Wer die ganze Datei neu schreibt, kann auch die Kette neu schreiben. Damit das auffällt, bewahre den neuesten Hash woanders auf und prüfe ihn später:
+
+```bash
+deploys journal head                      # der Hash der neuesten Zeile: in eine Notiz, ein Ticket oder eine Mail
+deploys journal verify --expect <hash>    # endet mit 1, wenn die Zeile mit diesem Hash fehlt
+```
+
+Zusammen mit der Prüfung der Kette deckt er die Zeilen bis zu diesem Hash ab. Spätere Zeilen deckt der nächste aufbewahrte Hash ab.
+
 ## Exportieren
 
 ```bash

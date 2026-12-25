@@ -373,6 +373,7 @@ deploys wrapped [--year 2026] [--markdown] [--json]   # the year in deploys, fro
 deploys note <project> "text"           # one line in the journal (result `note`, 200 characters); it shows in `timeline`. A text that looks like a secret is refused. Touches no platform.
 deploys when [--days 90] [--by weekday|hour] [--json]   # on which weekday or hour of the day your deploys failed more often (this machine's time, like the deploy window); a slot needs 5 tries to count
 deploys list --format tsv               # platform, project, auto or manual, last state: tabs, no header, for scripts without jq
+deploys list --fields name,platform,auto   # JSON with only these fields, in this order (implies --json; also on `changed`); a field no project has is null, with a warning
 deploys list --platform render --manual   # narrow it: one platform; --auto (a push builds by itself) or --manual
 deploys list --repo acme/shop            # only the projects that deploy from that repository
 deploys list --state failed --sort age --limit 5   # newest deploy failed (or building, live), newest first (or by name), at most 5
@@ -544,6 +545,7 @@ deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # lock the published deploy (later builds do not go live) or unlock it; without --yes it only says what it would do
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
+# An https hook is sent only to the public address its name had when checked, also through a proxy (it is asked for that address, not the name). A proxy that only takes names: add the hook with --allow-private, which turns the address check off.
 ```
 
 ## Team ([TEAM.md](TEAM.md))
@@ -563,7 +565,7 @@ deploys changes <project> [--days 90] [--json]   # one project's change history,
 deploys hygiene [--online] [--min-score <n>] [--json]   # one score for what needs tidying: projects (no deploy, no owner, no approval rule, failing), keys due, and with --online unprotected branches and stale previews (pull request merged or closed, or untouched for 30 days); no score when no section could be looked at; exit 1 below --min-score. Reads only
 deploys freeze ics > freezes.ics            # the closed times of window.json and the shared freezes and quiet days of deploy-center.json as a calendar (weekly rules repeat); reads only
 deploys team whoami                         # your GitHub login, teams, the role they give, phone and break-glass rights
-deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
+deploys journal verify [--expect <hash>] | head | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys audit verify <file> [--json]    # the hash chain of a journal or of an iPhone audit log (the phone writes the journal's format); exit 1 on a broken link
 deploys audit import <file>             # keep a log (an iPhone audit log, a journal or team journal of another Mac, or the file of export --logs) in <config>/audit (0700/0600): only when its chain holds and no text looks like a key; a log seen before is not added twice, a longer copy replaces the shorter
 deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # who did what, from the journal, the team journal (approvals, --force) and imported logs, oldest first; --csv defuses formulas, --ecs is one JSON line per entry with Elastic Common Schema names for a SIEM. `audit imports` lists the imported logs
@@ -1167,6 +1169,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_LAUNCH_DIR` | another folder for the launchd job files (default `~/Library/LaunchAgents`; for tests and sandboxed accounts) |
 | `NO_COLOR` | no color |
 | `--color=always`, `--color=never`, `--color=auto`, `--no-color` | on the command line, anywhere; the last one wins and beats `NO_COLOR` and `CLICOLOR_FORCE` (`auto` clears both: a terminal gets color, a pipe does not) |
+| `--plain` | on the command line, anywhere | tables as tab-separated lines: no header row, no padding, no color, and no summary line under `changed`, `status` and `idle`. For scripts (`deploys changed --plain \| cut -f2`); not `--no-header`, which `hook add` uses for an HTTP header |
 
 **Budget brake.** `budget.json` (`deploys budget set 50`) holds dollars a month of Vercel build
 charges. Before `deploy-changed --yes` starts anything it adds this month's charges up to yesterday
