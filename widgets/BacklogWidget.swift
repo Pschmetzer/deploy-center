@@ -46,7 +46,7 @@ struct BacklogContent: View {
             Header(snap: snap, date: date, compact: true)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(a?.openPRs.map(String.init) ?? "–").font(.largeTitle.weight(.bold).monospacedDigit()).contentTransition(reduceMotion ? .identity : .numericText())
-                Text(w("open PRs", "offene PRs")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(a?.openPRs == 1 ? w("open PR", "offener PR") : w("open PRs", "offene PRs")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Text(stale ? w("Out of date: open the app", "Veraltet: App öffnen") : line(a)).font(.caption2).foregroundStyle(.secondary).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.7)
             if family == .systemMedium, let t = a?.trend { TrendLine(values: t).frame(height: 28).accessibilityHidden(true) }

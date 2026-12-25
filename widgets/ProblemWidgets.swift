@@ -197,6 +197,12 @@ struct ProblemsView: View {
                 Label(snap.failureLine(stale: snap.isStale(at: date)), systemImage: "clock.badge.exclamationmark")
                     .font(.callout.weight(.medium)).warnText()
                 Spacer(minLength: 0)
+            } else if bad.isEmpty && snap.failed > 0 {
+                // A cut list can lack every failed row while the failures are still counted.
+                Spacer(minLength: 0)
+                Label(w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys")), systemImage: "xmark.octagon.fill")
+                    .font(.callout.weight(.medium)).badText().widgetAccentable()
+                Spacer(minLength: 0)
             } else if bad.isEmpty {
                 Spacer(minLength: 0)
                 Label(w("Nothing failed", "Nichts fehlgeschlagen"), systemImage: "checkmark.circle.fill")

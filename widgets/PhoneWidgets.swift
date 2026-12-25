@@ -125,7 +125,7 @@ struct PhoneTodayWidget: Widget {
                     } else {
                         Text(w("Deploys unknown", "Deploys unbekannt")).foregroundStyle(.secondary)
                     }
-                    Text(w("\(s.building) building", "\(s.building) bauen")).font(.caption).foregroundStyle(.secondary)
+                    Text(w("\(s.building) building", s.building == 1 ? "1 baut" : "\(s.building) bauen")).font(.caption).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
@@ -142,7 +142,7 @@ struct PhoneSessionsWidget: Widget {
             Framed(entry: entry) { s, w in
                 let c = s.today?.current(at: entry.date)?.sessions
                 let value: String = if let c, let waiting = c.waiting, let running = c.running {
-                    w("\(waiting) waiting · \(running) running", "\(waiting) warten · \(running) laufen")
+                    w("\(waiting) waiting", waiting == 1 ? "1 wartet" : "\(waiting) warten") + " · " + w("\(running) running", running == 1 ? "1 läuft" : "\(running) laufen")
                 } else { w("unknown", "unbekannt") }
                 Fact(symbol: "bubble.left", title: w("Claude sessions", "Claude-Sitzungen"), value: value)
             }
@@ -186,7 +186,7 @@ private struct LightSign {
     init(_ s: DeploySnapshot, at date: Date, _ w: Words) {
         if s.failed > 0 {
             (symbol, color, word) = ("xmark.octagon.fill", .red, w.n(s.failed, ("failed", "Fehler"), ("failed", "Fehler")))
-        } else if s.isStale(at: date) || !s.allRead {
+        } else if s.isStale(at: date) || !s.allRead || (s.unknownCount > 0 && s.building == 0 && s.waitingProjects == 0) {
             (symbol, color, word) = ("questionmark.circle.fill", .gray, w("Unknown", "Unbekannt"))
         } else if s.building > 0 {
             (symbol, color, word) = ("hammer.fill", .orange, w("Building", "Baut"))

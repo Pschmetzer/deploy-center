@@ -20,7 +20,7 @@ struct SmallView: View {
                 BigNumber(snap: snap, date: date, size: 44)
                 Text(snap.waitingPRs == 1 ? w("PR waiting", "PR wartet") : w("PRs waiting", "PRs warten")).font(.caption.weight(.medium))
                     .lineLimit(1).minimumScaleFactor(0.7)
-                Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
+                Text(snap.waitingUnknown ? w("not all read", "nicht alles gelesen") : w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 if snap.notListed {
                     Text(w.notListed).font(.caption2).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.7)
@@ -62,7 +62,7 @@ struct ListView: View {
                     BigNumber(snap: snap, date: date, size: 36)
                     Text(snap.waitingPRs == 1 ? w("PR waiting", "PR wartet") : w("PRs waiting", "PRs warten")).font(.caption.weight(.medium))
                         .lineLimit(1).minimumScaleFactor(0.7)
-                    Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
+                    Text(snap.waitingUnknown ? w("not all read", "nicht alles gelesen") : w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 if let end = snap.freezeUntil, end > date { FreezeLine(end: end) }
@@ -84,12 +84,12 @@ struct ListView: View {
                 if snap.projects.isEmpty {
                     Spacer()
                     // Only failed: a cut list can lack every failed row while the failures are still counted.
-                    Text(snap.onlyFailed != true ? (snap.notListed ? w.notListed : snap.unknownCount > 0 ? w.unknownState(snap.unknownCount) : w("Nothing waits.", "Nichts wartet."))
+                    Text(snap.onlyFailed != true ? (snap.notListed ? w.notListed : snap.unknownCount > 0 ? w.unknownState(snap.unknownCount) : !snap.allRead ? w("Not everything was read: open the app", "Nicht alles gelesen: App öffnen") : w("Nothing waits.", "Nichts wartet."))
                          : snap.failed > 0 ? w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
                          : snap.failureLine(stale: snap.isStale(at: date)))
                         .font(.callout).foregroundStyle(.secondary)
                     // All done: how many are up to date and when something last went live, as far as known.
-                    if snap.onlyFailed != true, !snap.notListed, snap.unknownCount == 0, !snap.isStale(at: date), let good = upToDateLine {
+                    if snap.onlyFailed != true, !snap.notListed, snap.unknownCount == 0, snap.allRead, !snap.isStale(at: date), let good = upToDateLine {
                         Text(good).font(.caption2).foregroundStyle(.secondary)
                     }
                     // Old data (iPhone only, see isStale): the app reads the list again, in the background where its keys
@@ -219,19 +219,19 @@ struct AccessoryView: View {
                     AccessoryWidgetBackground()
                     VStack(spacing: 0) {
                         Image(systemName: stale ? "clock.badge.exclamationmark" : worst(s)).font(.caption2).widgetAccentable()
-                        Text("\(s.waitingPRs)").font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
+                        Text(s.waitingUnknown ? "–" : "\(s.waitingPRs)").font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
                     }
                 }
                 .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
             case .accessoryInline:
-                Label(w("\(w.n(s.waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting", "\(w.n(s.waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(s.waitingPRs == 1 ? "wartet" : "warten")")
+                Label((s.waitingUnknown ? w("PRs unknown", "PRs unbekannt") : w("\(w.n(s.waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting", "\(w.n(s.waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(s.waitingPRs == 1 ? "wartet" : "warten")"))
                       + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : "") + age,
                       systemImage: stale ? "clock.badge.exclamationmark" : worst(s))
             default:
                 VStack(alignment: .leading, spacing: 1) {
-                    Label(w("\(s.waitingPRs) waiting", "\(s.waitingPRs) wartend") + age,
+                    Label((s.waitingUnknown ? w("PRs unknown", "PRs unbekannt") : w("\(s.waitingPRs) waiting", "\(s.waitingPRs) wartend")) + age,
                           systemImage: stale ? "clock.badge.exclamationmark" : "paperplane.fill").font(.headline).widgetAccentable()
-                    Text(w.n(s.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))
+                    Text((s.waitingUnknown ? w("not all read", "nicht alles gelesen") : w.n(s.waitingProjects, ("project", "Projekt"), ("projects", "Projekte")))
                          + (s.building > 0 ? w(" · \(s.building) building", " · \(s.building) im Bau") : "")
                          + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : ""))
                         .font(.caption)
@@ -254,7 +254,7 @@ struct AccessoryView: View {
         }
     }
     private func worst(_ s: DeploySnapshot) -> String {
-        s.failed > 0 ? "xmark.octagon.fill" : s.building > 0 ? "hammer.fill" : s.waitingPRs > 0 ? "arrow.up.circle.fill" : s.unknownCount > 0 ? "questionmark.circle.fill" : "checkmark.circle.fill"
+        s.failed > 0 ? "xmark.octagon.fill" : s.building > 0 ? "hammer.fill" : s.waitingPRs > 0 ? "arrow.up.circle.fill" : s.unknownCount > 0 || s.waitingUnknown ? "questionmark.circle.fill" : "checkmark.circle.fill"
     }
 }
 #endif
