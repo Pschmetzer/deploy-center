@@ -1905,7 +1905,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … (`deploys --dry-run <befehl>`, lib/dryrun.sh, Status: PR, [dc-task:1571960066])
 - Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) [Rest offen]
 - [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. (schon gelöst; unter Linux nachgeprüft, die letzte Stelle mit `column` in lib/perfdocker.sh: Status: PR, [dc-task:3024290123])
-- Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen.
+- [rejected: ein Modul läuft mit den Host-Schlüsseln des Nutzers, ein Verzeichnis fremder Module müsste jede Version prüfen; neue Plattformen kommen per PR nach `providers/` und bestehen den Vertragstest] Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen. [dc-task:1166176247]
 - providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn … [Rest offen: `lastSha` stimmt, Phase und `latestId` kommen weiter vom neuesten Lauf nach `created_at`]
 - providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
 - Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig).
