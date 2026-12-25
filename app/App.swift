@@ -124,8 +124,10 @@ struct SettingsView: View {
         }
         // A tab item cannot carry a red dot of its own: the title gets one.
         .tabItem {
-            Label(t.title + (SettingsText.needsLook(t, platforms: store.enabledProviders.map(\.id), doctor: store.doctor, autofix: store.autofix) ? " •" : ""),
-                  systemImage: t.symbol)
+            let dot = SettingsText.needsLook(t, platforms: store.enabledProviders.map(\.id), doctor: store.doctor, autofix: store.autofix,
+                                             notificationsBlocked: notificationsDenied, updateFailed: updates.failure != nil)
+            Label(t.title + (dot ? " •" : ""), systemImage: t.symbol)
+                .accessibilityLabel(dot ? L("\(t.title), needs a look", "\(t.title), bitte ansehen") : t.title)
         }.tag(t)
     }
     private func scroll(_ proxy: ScrollViewProxy, on t: SettingsTab) {

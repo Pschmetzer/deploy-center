@@ -21,6 +21,10 @@ import AppKit
     expect("filter per tab", [TabFilter.value(tabs, tab: "vercel", fallback: false), TabFilter.value(tabs, tab: "all", fallback: true),
                               TabFilter.value(tabs, tab: "render", fallback: true)], [true, false, true])
     expect("filter per tab: a new choice replaces the old", TabFilter.value(TabFilter.setting(tabs, tab: "vercel", on: false), tab: "vercel", fallback: true), false)
+    expect("dot: General when macOS blocks the notifications",
+           SettingsText.needsLook(.general, platforms: [], doctor: nil, autofix: nil, notificationsBlocked: true), true)
+    expect("dot: General when an update failed", SettingsText.needsLook(.general, platforms: [], doctor: nil, autofix: nil, updateFailed: true), true)
+    expect("dot: General otherwise none", SettingsText.needsLook(.general, platforms: [], doctor: nil, autofix: nil), false)
 
     // A dot on a settings tab where something is half set up.
     func half(_ routine: String?, _ token: Bool) -> Bool {
