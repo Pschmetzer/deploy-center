@@ -1396,7 +1396,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Swift-Tests ohne `main.swift`-Trick: ein Swift-Paket mit Testtarget (`swift test`).
 - [x] (schon gelöst: `SearchJournal` hält die Zeilen vor) app/MainWindow.swift — mit `pr:` in der Suche liest `visible` bei jedem Neuzeichnen alle Journal-Archive (`Journal.load(limit: 3000)`), mehrmals pro Durchgang, im …
 - [x] (schon gelöst: `SearchJournal`) app/MainWindow.swift — `pr:`-Suche liest alle Archive bei jedem Neuzeichnen (IDEEN-41).
-- Das Einstellungsfenster überdeckt das Hauptfenster. [Rest offen]
+- [x] Das Einstellungsfenster überdeckt das Hauptfenster. (beim ersten Öffnen steht es neben dem Hauptfenster, wenn dort Platz ist; danach merkt es sich seinen Ort; Status: PR) [dc-task:0425254946]
 - [x] (schon gelöst: Zeile je Plattform unter Plattformen) Verbindungsstatus pro Plattform in den Einstellungen. [Rest offen]
 - Hinweis-Punkte an den Tabs. Ein roter Punkt an „Plattformen“, wenn eine nicht verbunden ist, an „Claude“, wenn Autofix halb eingerichtet ist, an „Allgemein“, wenn …
 - [x] (schon gelöst: `SettingsSearchBar`) Suchfeld in den Einstellungen. Bei sechs Tabs und über 30 Optionen findet man „Budget“ oder „Hotkey“ schneller per Suche, die Tab und Abschnitt hervorhebt. (App.swift)

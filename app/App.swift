@@ -166,8 +166,19 @@ struct SettingsView: View {
         // Never taller than the screen (screen zoom): the form scrolls.
         .frame(minWidth: 560, minHeight: min(SettingsTab.resolve(tabRaw).height, Double(NSScreen.main?.visibleFrame.height ?? 900) - 80))
         .safeAreaInset(edge: .bottom, spacing: 0) { SettingsSearchBar() }
-        // The window keeps its place (it covered the main window's banners when it always opened on top of it).
-        .background(WindowAccessor { $0.setFrameAutosaveName("DeployCenterSettings") })
+        // The window keeps its place (it covered the main window's banners when it always opened on top of it);
+        // the first time, before there is a place to keep, it opens beside the main window.
+        .background(WindowAccessor { window in
+            let first = UserDefaults.standard.string(forKey: SettingsPlacement.savedKey) == nil
+            window.setFrameAutosaveName(SettingsPlacement.autosaveName)
+            guard first else { return }
+            DispatchQueue.main.async {   // after SwiftUI has sized and centred it
+                guard let main = NSApp.windows.first(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main") == true }),
+                      let screen = main.screen,
+                      let at = SettingsPlacement.origin(size: window.frame.size, main: main.frame, visible: screen.visibleFrame) else { return }
+                window.setFrameOrigin(at)
+            }
+        })
         .task {
             SettingsChoice.snapAll()
             // Fresh switches; a script without `deploys providers` was asked at start already.

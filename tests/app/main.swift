@@ -424,6 +424,7 @@ suite_ideen33_autopilot()
     suite_r9e()
     suite_dark_tint()
     suite_list_hold()
+    suite_settings_placement()
 }
 
 clearTestSuites()
