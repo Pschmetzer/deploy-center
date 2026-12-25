@@ -88,7 +88,7 @@
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
 #     [--expect 200|2xx] [--follow]          only that status is healthy; redirects: up to 5 (the default)
-#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--not-contains <text>] [--header 'Name: part'] [--cert-days n] [--url <address>] [--blank-check [--accept-page]]
+#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--not-contains <text>] [--header 'Name: part'] [--cert-days n] [--url <address>] [--blank-check] [--console] [--accept-page]
 #   deploys secrets <project>|--stdin [--json]  added lines that look like a key or token (exit 1: a gate for scripts)
 #   deploys risk <project> [--json]           green/yellow/red for what waits: migrations, lockfiles, config, size
 #   deploys ci <owner/repo>|<project> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none

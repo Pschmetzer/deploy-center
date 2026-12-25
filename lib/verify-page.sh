@@ -68,3 +68,28 @@ verify_blank() {
     verify_page_put "$key" shape "$now"
   fi
 }
+
+# verify_console_ready: says what is missing; the browser is the one `deploys site-walk setup` uses.
+verify_console_dir() { echo "$CONFIG_DIR/site-walk"; }
+verify_console_ready() {
+  command -v node >/dev/null 2>&1 && [ -d "$(verify_console_dir)/node_modules/playwright-core" ]
+}
+
+# verify_console <key> <address> <accept>: sets CONSOLE_JSON; says on stderr which console errors are new.
+verify_console() {
+  local key="$1" url="$2" accept="$3" out err tmp before now new
+  tmp="$(mktemp)"
+  out="$(with_timeout 90 node "$LIB_DIR/verify-console.mjs" "$(verify_console_dir)" "$url" 2>"$tmp" </dev/null)" || out=""
+  err="$(grep -m 1 -E 'Error|error' "$tmp" | cut -c1-200)"; rm -f "$tmp"
+  now="$(jq -ce '.errors | arrays' <<<"$out" 2>/dev/null)" || { echo "Console check: $url could not be looked at${err:+ ($err)}." >&2; CONSOLE_JSON='{"checked":false}'; return 0; }
+  before="$(verify_page_get "$key" | jq -c '.console // null')"
+  new='[]'; [ -n "$accept" ] || [ "$before" = null ] || new="$(jq -nc --argjson n "$now" --argjson b "$before" '$n - $b')"
+  CONSOLE_JSON="$(jq -nc --argjson n "$now" --argjson new "$new" --argjson b "$before" '{checked:true, errors:($n | length), new:$new, first:($b == null)}')"
+  if [ "$new" != "[]" ]; then
+    { echo "Warning: new errors in the browser console of $url:"; jq -r '.[] | "  " + .' <<<"$new"
+      echo "  Meant that way? deploys verify <project> --console --accept-page"; } >&2
+  else
+    [ "$before" != null ] || [ -n "$accept" ] || echo "Console check: first look at $url kept ($(jq length <<<"$now") error(s) there now); the next run reports new ones." >&2
+    verify_page_put "$key" console "$now"
+  fi
+}

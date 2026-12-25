@@ -207,7 +207,7 @@ verify_main() {
     # --expect 200 (or 2xx): only that answer is healthy, so a 401 from deployment protection fails
     # too; an expected 3xx is asked without following. --follow is the default now (kept for scripts).
     die() { echo "${ERED}Error:${EPLAIN} $*" >&2; exit 3; }
-    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; vjpath=""; vjeq=""; vbypass=""; certdays=""; warmup=0; retryconn=""; vnotify=""; vblank=""; vaccept=""; PAGE_JSON=""; shift 2
+    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; vjpath=""; vjeq=""; vbypass=""; certdays=""; warmup=0; retryconn=""; vnotify=""; vblank=""; vaccept=""; vconsole=""; PAGE_JSON=""; CONSOLE_JSON=""; shift 2
     while [ $# -gt 0 ]; do
       case "$1" in
         --path) [ -n "${2:-}" ] || die "--path takes a path. Usage: deploys verify <project> --path /health"; path="$2"; shift ;;
@@ -241,6 +241,8 @@ verify_main() {
         # --blank-check: did the home page lose most of its text or HTML since the last good run? It only reports.
         --blank-check) vblank=1 ;;
         --accept-page) vaccept=1 ;;
+        # --console: the home page in a browser without a window; console errors the last good run did not have. It only reports.
+        --console) vconsole=1 ;;
         # --notify pagerduty: a failed check opens an incident, a healthy one resolves it. Nothing when nothing was checked.
         --notify) case "${2:-}" in pagerduty) vnotify=1 ;; pagerduty:*) die "The routing key does not belong on a command line: set DEPLOYS_PAGERDUTY_KEY (or the keychain item deploy-center-pagerduty) and use --notify pagerduty" ;; *) die "--notify takes pagerduty" ;; esac; shift ;;
         --header) vheader="${2:-}"; shift; case "$vheader" in *:*) ;; *) die "--header takes 'Name: part of the value'" ;; esac ;;
@@ -249,7 +251,7 @@ verify_main() {
         --retry-connrefused) retryconn=1 ;;
         # How long to wait for the build to finish before checking (default 30m): a stuck build must not hold this for ever.
         --watch-timeout) wto="${2:-}"; shift; duration_s "$wto" >/dev/null 2>&1 || die "--watch-timeout takes a time: 90s, 30m or 2h" ;;
-        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--json-path .status [--json-equals ok]] [--bypass] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--blank-check] [--accept-page] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--notify pagerduty] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--json-path .status [--json-equals ok]] [--bypass] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--blank-check] [--console] [--accept-page] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--notify pagerduty] [--json]" ;;
       esac
       shift
     done
@@ -269,6 +271,7 @@ verify_main() {
       pdkey="$(verify_pd_key)" || die "--notify pagerduty needs the routing key of an Events API v2 integration: DEPLOYS_PAGERDUTY_KEY or the keychain item deploy-center-pagerduty"
       declare -F notify_post_lib >/dev/null && notify_post_lib || die "--notify needs integrations/lib/post.sh next to deploys"
     fi
+    [ -z "$vconsole" ] || verify_console_ready || die "--console needs Node.js and the browser driver: deploys site-walk setup"
     # A check while the build still runs would test what was live before.
     # nothing_checked <reason> <message>: exit 3 as before; --json says which of the ways to "nothing checked" it was.
     nothing_checked() {
@@ -415,10 +418,11 @@ verify_main() {
     done
     # The page's own looks, only while it answers: compared with the last good run, told, never a reason to roll back.
     if [ "$failed" = 0 ] && [ -n "$vblank" ]; then verify_blank "$plat:$p $url" "$url" "$vaccept" ${bypasshdr[@]+"${bypasshdr[@]}"}; fi
+    if [ "$failed" = 0 ] && [ -n "$vconsole" ]; then verify_console "$plat:$p $url" "$url" "$vaccept"; fi
     report() {  # report <healthy> <rolledBack> <cancelled> <exit code>
       if [ "$json" = 1 ]; then
-        jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" --argjson s "${SENTRY_NEW:-null}" --argjson pg "${PAGE_JSON:-null}" \
-          '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs} + (if $s == null then {} else {sentry:$s} end) + (if $pg == null then {} else {page:$pg} end)'
+        jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" --argjson s "${SENTRY_NEW:-null}" --argjson pg "${PAGE_JSON:-null}" --argjson co "${CONSOLE_JSON:-null}" \
+          '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs} + (if $s == null then {} else {sentry:$s} end) + (if $pg == null then {} else {page:$pg} end) + (if $co == null then {} else {console:$co} end)'
       fi
       exit "$4"
     }

@@ -1,1 +1,2 @@
 - `deploys verify --blank-check` says when a page answers 200 but lost most of its text, HTML or its title since the last good run. It only reports and never rolls back.
+- `deploys verify --console` opens the home page in a browser without a window and says which console errors are new since the last good run. It only reports.

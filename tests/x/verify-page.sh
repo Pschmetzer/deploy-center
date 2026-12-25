@@ -40,4 +40,34 @@ expect "--accept-page takes the page as it is" "$(grep -c Warning "$tmp/err")" "
 json=1 vm >/dev/null; expect "without the option no page key" "$(jq -c 'has("page")' "$tmp/out")" "false"
 expect "a failing site is not looked at" "$(CODE=500 json=1 vm --blank-check) $(jq -c 'has("page")' "$tmp/out")" "2 false"
 
+# --console: the browser is stood in for by a fake node that answers $ERRORS.
+printf '#!/bin/bash\n[ -z "${NODE_FAILS:-}" ] || { echo "Error: no browser" >&2; exit 1; }\nprintf %%s "{\\"errors\\":$ERRORS}"\n' > "$tmp/bin/node"; chmod +x "$tmp/bin/node"
+expect "--console without the browser driver checks nothing" "$(ERRORS='[]' vm --console)" "3"
+has "and says how to get it" "$(cat "$tmp/err")" "site-walk setup"
+mkdir -p "$DEPLOYS_CONFIG/site-walk/node_modules/playwright-core"
+export PAGE="$tmp/full"
+expect "the first look is kept, what is there now is not new" "$(ERRORS='["old"]' vm --console)$(grep -c Warning "$tmp/err")" "00"
+expect "a new error does not fail the check" "$(ERRORS='["old","TypeError: x is undefined"]' vm --console)" "0"
+has "but is told" "$(cat "$tmp/err")" "TypeError: x is undefined"
+ERRORS='["old","new one"]' json=1 vm --console >/dev/null; expect "--json names only the new ones" "$(jq -c '.console.new' "$tmp/out")" '["new one"]'
+ERRORS='["new one"]' vm --console --accept-page >/dev/null; ERRORS='["new one"]' vm --console >/dev/null
+expect "--accept-page takes them" "$(grep -c Warning "$tmp/err")" "0"
+expect "a browser that fails does not fail the check" "$(NODE_FAILS=1 ERRORS='[]' vm --console)" "0"
+has "and is said" "$(cat "$tmp/err")" "could not be looked at"
+rm "$tmp/bin/node"; hash -r
+
+# The real script against a page of our own, where Node, Playwright and a browser are at hand.
+core="$(node -e 'const p=require("path");console.log(p.dirname(require.resolve("playwright-core/package.json",{paths:[p.dirname(require.resolve("playwright/package.json"))]})))' 2>/dev/null)" || core=""
+browser="${CHROME_PATH:-}"; [ -n "$browser" ] || { [ ! -x /opt/pw-browsers/chromium ] || browser=/opt/pw-browsers/chromium; }
+if [ -n "$core" ] && [ -n "$browser" ]; then
+  mkdir -p "$tmp/pw/node_modules" "$tmp/www"; ln -s "$core" "$tmp/pw/node_modules/playwright-core"
+  echo '<html><body><script>console.error("order 4711 lost for a@b.example");fetch("/x",{method:"POST"});throw new TypeError("boom")</script></body></html>' > "$tmp/www/index.html"
+  python3 -u -m http.server 0 --bind 127.0.0.1 --directory "$tmp/www" > "$tmp/server" 2>&1 & server=$!
+  for _ in $(seq 1 50); do port="$(sed -n 's/.* port \([0-9]*\).*/\1/p' "$tmp/server")"; [ -z "$port" ] || break; sleep 0.1; done
+  got="$(CHROME_PATH="$browser" node lib/verify-console.mjs "$tmp/pw" "http://127.0.0.1:$port/" 2>&1)"
+  kill "$server"
+  expect "real browser: page and console errors, numbers and addresses taken out" \
+    "$(jq -c '[.errors[] | select(test("boom|order"))]' <<<"$got")" '["TypeError: boom","order N lost for <mail>"]'
+else echo "skip: real browser (needs Node, Playwright and Chrome)"; fi
+
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
