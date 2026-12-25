@@ -1,3 +1,4 @@
 - Admin: `changeClasses` in `deploy-center.json` sets your team's own size limits (`maxFiles`, `maxLines`) for a standard change, in `deploys cab` and in the iPhone's approvals.
 - `deploys render-cost` estimates what the running Render instances cost a month and so far this month, from instance type, count and time (a dated price table; check it against Render's page).
 - `deploys cost-per-pr --pr <n>` shows one pull request build by build.
+- `deploys preview-cost` shows what the previews cost since each project last went to production.
