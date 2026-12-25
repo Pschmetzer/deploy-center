@@ -1327,7 +1327,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
   in four reads or more fail, the check waits 20 s (`DEPLOYS_TRIGGERS_RETRY_S`), reads again and, still failing, gives one entry
   `{kind: "retry", where: "all", detail}` in place of the "unchecked" ones.
 - `deploys team add` takes `https://github.com/owner/repo(.git)` and `git@github.com:owner/repo.git` too.
-- `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live`, `no-address` or `network` (this Mac is offline).
+- `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live`, `no-address`, `network` (this Mac is offline) or `script` (`--script` could not run). With `--blank-check`, `--console` or `--script` the answer also holds `page`, `console` or `script`.
 - `deploys verify <p> --json`: `checks` `[{url, codes, healthy}]`, one per check asked. `url` and
   `codes` stay those of the first failing check (else the first).
 

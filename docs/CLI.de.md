@@ -1289,7 +1289,7 @@ ist bekannt als ruhig. Er wird nur genannt, wenn derselbe Ort auch beim Lauf dav
 von vier Lesevorgängen oder mehr, wartet der Check 20 s (`DEPLOYS_TRIGGERS_RETRY_S`), liest erneut und gibt bei weiterem Scheitern einen Eintrag
 `{kind: "retry", where: "all", detail}` statt der „unchecked“-Einträge.
 - `deploys team add` nimmt auch `https://github.com/owner/repo(.git)` und `git@github.com:owner/repo.git`.
-- `deploys verify <p> --json`, wenn nichts geprüft wurde (Exit 3, nachdem nach dem neuesten Deploy gesucht wurde): `{project, checked:false, reason}` mit `reason` `watch-timeout`, `unreachable`, `not-live`, `no-address` oder `network` (dieser Mac ist offline).
+- `deploys verify <p> --json`, wenn nichts geprüft wurde (Exit 3, nachdem nach dem neuesten Deploy gesucht wurde): `{project, checked:false, reason}` mit `reason` `watch-timeout`, `unreachable`, `not-live`, `no-address`, `network` (dieser Mac ist offline) oder `script` (`--script` konnte nicht laufen). Mit `--blank-check`, `--console` oder `--script` enthält die Antwort auch `page`, `console` oder `script`.
 - `deploys verify <p> --json`: `checks` `[{url, codes, healthy}]`, einer je gefragtem Check. `url` und
   `codes` bleiben die des ersten fehlgeschlagenen Checks (sonst des ersten).
 

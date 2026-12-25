@@ -85,6 +85,27 @@ Beispiel, nach einem Deploy aus einem Skript:
 deploys deploy web && deploys verify web --path /api/health
 ```
 
+### Eine Seite, die antwortet und trotzdem kaputt ist
+
+```bash
+deploys verify web --blank-check                  # Titel, Text oder HTML seit der letzten guten Prüfung fast weg
+deploys verify web --console                      # Fehler in der Browser-Konsole, die die letzte gute Prüfung nicht hatte
+deploys verify web --script ./click-path.cjs      # eigener Klickpfad: Login, Warenkorb, Formular
+```
+
+`--blank-check` und `--console` **melden nur**: Sie ändern nie den Exit-Code und rollen nie zurück. Sie vergleichen mit dem,
+was die letzte gute Prüfung gesehen hat (`page-checks.json` im Konfigurationsordner), der erste Lauf merkt sich also nur
+den Stand. Ein `verify` vor dem Deploy liefert den Vergleich. Ist eine Änderung gewollt, übernimmt `--accept-page` die Seite,
+wie sie jetzt ist. `--console` öffnet die Startseite in Chrome ohne Fenster; `deploys site-walk setup` installiert den
+Browser-Treiber. Anfragen außer GET, HEAD und OPTIONS verlassen diesen Browser nie.
+
+`--script` startet deine Datei, sobald die Seite antwortet, mit `DEPLOYS_URL` und `DEPLOYS_PROJECT` (eine `.cjs`- oder
+`.js`-Datei findet auch den Browser-Treiber von `site-walk setup`; siehe [examples/click-path.cjs](../examples/click-path.cjs)).
+Jeder Exit außer 0 ist eine **fehlgeschlagene Prüfung**, mit Countdown und Rollback wie in Schritt 4 (`--no-rollback` meldet
+nur). Konnte das Skript gar nicht laufen (Modul, Browser oder Interpreter fehlt), ist es Exit 3: nichts wird zurückgerollt.
+Es darf 5 Minuten laufen (`DEPLOYS_SCRIPT_TIMEOUT`, in Sekunden). Es handelt auf der Live-Seite, also nimm ein Testkonto.
+Es wird nur auf der Kommandozeile genannt: Eine geteilte `deploy-center.json` kann deinen Mac nie eine Datei starten lassen.
+
 **In der App** öffnest du die Details eines Projekts und setzt den Haken bei **Zurückrollen, wenn der Check fehlschlägt**. Das gilt
 pro Projekt und wird auf diesem Mac gespeichert. Die App prüft die Seite nach dem Live-Gang ohnehin, mit dem Pfad
 „Seiten für die Prüfung nach dem Deploy“. Ist der Haken gesetzt, startet ein 5xx oder keine Antwort einen 10-Sekunden-Countdown,
