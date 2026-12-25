@@ -662,6 +662,8 @@ struct JournalRowActions {
 struct JournalView: View {
     /// For "costliest failures" (an average build's price); nil leaves that part out.
     var costs: Costs? = nil
+    /// The result filter the sheet opens with; nil: all.
+    var initialKind: JournalEntry.Kind? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var stats = false
     /// The week digest (WeekDigest.swift); it and "Figures" replace the list, never both.
@@ -812,7 +814,7 @@ struct JournalView: View {
             }
         }
         .frame(minWidth: 560, idealWidth: 680, minHeight: 360, idealHeight: 520)
-        .task { reload() }
+        .task { kind = initialKind; reload() }
         .sheet(item: $noteFor) { e in noteSheet(e) }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in reload() }
     }

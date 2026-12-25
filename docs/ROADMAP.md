@@ -1421,7 +1421,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Eine PR- oder Commit-URL einfügen. Ein eingefügter GitHub-/GitLab-Link (PR oder Commit) findet das Projekt und sagt „wartet“ oder „ist seit 14:02 live“; beantwortet die … — GitHub links
 - [x] Verlauf der Palette löschen. Ein Eintrag „Zuletzt-Liste leeren“, z. B. vor Bildschirmfreigaben. (CommandPalette.swift) — already there: "Clear the “Recent” list"
 - [x] Hotkey frei wählbar. ⌥⌘K kollidiert mit anderen Apps; ein Rekorder-Feld im Tab „Erweitert“. (CommandPalette.swift) — solved by a choice of keys instead of a recorder
-- „Bereit-Ansicht“ beim Öffnen. Kommt man nach Stunden zurück, oben eine Karte „Seit gestern 18 Uhr: 3 live, 1 Fehler, 5 neu wartend“ mit einem Klick zu jeder Gruppe. …
+- [x] „Bereit-Ansicht“ beim Öffnen. Kommt man nach Stunden zurück, oben eine Karte „Seit gestern 18 Uhr: 3 live, 1 Fehler, 5 neu wartend“ mit einem Klick zu jeder Gruppe. … (Karte oben im Fenster, SinceDigest.swift; ersetzt den Toast) (Status: PR, [dc-task:3232867385])
 - [x] Leerer Zustand „Alles ist live“ mit Bilanz. Statt nur Häkchen: „Letzter Deploy vor 2 Std · heute 0 Builds außer deinen · Ersparnis diese Woche …“. (MainWindow.swift) — without the savings figure
 - Zeile zeigt, wer wartet. Ein kleines Avatar-Paar der Autoren wartender Commits (mit Demo-Platzhaltern), damit man sieht, wessen Arbeit noch nicht live ist. …
 - [x] „Seit dem letzten Öffnen neu“-Markierung. Ein Punkt an Zeilen, deren wartende Commits seit dem letzten Fensterbesuch dazukamen, wie ungelesen in Mail. (MainWindow.swift) — already there: the unread dot (SeenHeads)

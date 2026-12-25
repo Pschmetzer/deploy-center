@@ -99,6 +99,8 @@ struct ContentView: View {
     @State var budgetText = ""
     @State private var showMessages = false
     @State private var showJournal = false
+    /// The kind the history opens on (the card after a break); nil: all.
+    @State private var journalKind: JournalEntry.Kind?
     @State private var showFirstStart = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(FirstStart.key) private var firstStartDone = false
@@ -460,6 +462,7 @@ struct ContentView: View {
             header.toolbar { if compactHeader { ToolbarItem(placement: .principal) { tabPicker } } }
             operatorSuggestions
             Divider()
+            SinceCardView(waiting: store.waiting.projects, history: { journalKind = $0; showJournal = true }, showWaiting: { showAllNow = true; onlyChangedNow = true })
             DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
             ControlRoom(store: store, changedProjects: store.waiting.projects, openLog: { if store.provider($0.platform)?.caps.logs != false { logItem = $0 } })   // ControlRoom.swift
             noticeArea; UpdateNoticeLine()   // a found update stays as a line (UpdateNoticeLine.swift)
@@ -609,7 +612,7 @@ struct ContentView: View {
             if browser.docked { AppBrowserView(isDocked: true).frame(idealWidth: 700) }
         }
         .sheet(item: $logItem) { item in BuildLog(store: store, item: item) }
-        .sheet(isPresented: $showJournal) { JournalView(costs: store.costs) }
+        .sheet(isPresented: $showJournal, onDismiss: { journalKind = nil }) { JournalView(costs: store.costs, initialKind: journalKind) }
         .sheet(isPresented: $showShortcuts) { ShortcutSheet() }.sheet(isPresented: $showPreviews) { PreviewsSheet() }
         .sheet(item: $linkRepoItem) { i in
             VStack(alignment: .leading, spacing: 10) {

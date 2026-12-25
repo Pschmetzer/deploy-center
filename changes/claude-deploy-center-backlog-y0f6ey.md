@@ -1,0 +1,1 @@
+- Mac app: after a long break a card at the top says since when you were away and how much went live, failed and waits, each one click from its list.
