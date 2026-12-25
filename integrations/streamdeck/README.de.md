@@ -45,6 +45,6 @@ wartet also nie aufs Netz:
 3. Für eine Taste, die die App öffnet: die Aktion „Öffnen“ des Plugins mit `deploys-key.sh open`, oder die eingebaute
    Aktion „Öffnen“ mit der URL `deploycenter://`.
 
-Ein Deploy bleibt ein Klick in der App (oder ein Befehl mit `--yes`): Dafür gibt es absichtlich keine Taste.
+Das Skript hat absichtlich keine Taste, die deployt; das Plugin oben hat eine, die zwei Drücke braucht.
 
 Umgebung: `DEPLOYS_PROMPT_DIR`, `DEPLOYS_PROMPT_TTL`, `DEPLOYS` wie beim Prompt-Baustein.

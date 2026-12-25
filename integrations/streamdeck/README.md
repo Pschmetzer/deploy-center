@@ -45,6 +45,6 @@ waits for the network:
 3. For a key that opens the app, use the plugin's "Open" action with `deploys-key.sh open`, or the built-in Open action
    with the URL `deploycenter://`.
 
-A deploy stays a click in the app (or a command with `--yes`): there is no key for it on purpose.
+The script has no key that deploys, on purpose; the plugin above has one that needs two presses.
 
 Env: `DEPLOYS_PROMPT_DIR`, `DEPLOYS_PROMPT_TTL`, `DEPLOYS` as for the prompt segment.
