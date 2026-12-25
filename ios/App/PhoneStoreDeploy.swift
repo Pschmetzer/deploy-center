@@ -33,6 +33,9 @@ extension Render: DeployClient {
     /// The list has a newer commit of <p> than the one that was asked about: says so (and asks again); the older one
     /// would go back over it.
     func movedOn(_ p: PhoneProject, askAgain: Bool) -> Bool
+    /// Something else went live since the rollback question of <p> opened: says so. Its target was chosen against what was
+    /// live then, so going there now could skip past a deploy nobody was told about.
+    func liveMovedOn(_ p: PhoneProject) -> Bool
     /// Reads the branch once more before the question: true (and says so) when a commit came after the list was read.
     func headMoved(_ p: PhoneProject) async -> Bool
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?, quiet: Bool) async -> DeployGate.Outcome?
@@ -120,12 +123,13 @@ extension DeployStage {
             guard await waitOutUndo(p) else { return }
             await simulate(p, L("Rolling back (demo).", "Wird zurückgerollt (Demo)."), L("Rolled back (demo).", "Zurückgerollt (Demo).")); return
         }
-        guard requireOnline(missed: []) else { return }
+        guard requireOnline(missed: []), !liveMovedOn(p) else { return }
         // rollbackPolicy of deploy-center.json (off, or approvals of the commit it goes back to), before Face ID.
         guard await passGate(p, .rollback, sha: target.sha, count: 1, message: target.title, quiet: false) != nil else { return }
         guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
         guard await waitOutUndo(p) else { return }
-        guard !refusedByRole(.rollback, p, bulk: nil) else { return }
+        // Both again: the role and what is live may have changed while Face ID or the undo wait ran.
+        guard !refusedByRole(.rollback, p, bulk: nil), !liveMovedOn(p) else { return }
         rollbackConfirmed(p, to: target)
         let client: any DeployClient
         do { client = try await deployClient(p) } catch { rollbackFailed(p); say(describe(error, p.provider), error: true, project: nil, success: false, reload: false); return }

@@ -203,7 +203,7 @@ struct DeployQuestions: ViewModifier {
         var out: [String] = []
         // The locked ones first: they will not go out.
         let locked = fresh.filter { store.gateLocks[$0.key] != nil }.map(\.shownName).joined(separator: ", ")
-        if !locked.isEmpty { out.append(L("Note: Locked, will not be deployed: \(locked)", "Hinweis: Gesperrt, wird nicht deployt: \(locked)")) }
+        if !locked.isEmpty { out.append(L("Note: Locked: \(locked). While one is locked, none is deployed.", "Hinweis: Gesperrt: \(locked). Solange eines gesperrt ist, wird keines deployt.")) }
         if commits > 0 {
             out.append(prs > 0 ? L("\(plural(commits, ("commit", "Commit"), ("commits", "Commits"))) from \(plural(prs, ("PR", "PR"), ("PRs", "PRs"))) in all.",
                                    "Insgesamt \(plural(commits, ("commit", "Commit"), ("commits", "Commits"))) aus \(plural(prs, ("PR", "PR"), ("PRs", "PRs"))).")
