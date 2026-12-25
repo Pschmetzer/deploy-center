@@ -282,18 +282,19 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     nq="$(printf '%q' "$CONFIG_DIR/names")"; wq="$(printf '%q' "$CONFIG_DIR/waiting")"
     case "${2:-zsh}" in
       zsh) cat <<ZSH
+_deploys_names=$nq
 # The names are read again in the background when they are older than a day (DEPLOYS_COMPLETION_REFRESH hours, 0: never),
 # so a new project is completed without a command of your own. A list only reads.
 _deploys_fresh() {
   local h=\${DEPLOYS_COMPLETION_REFRESH:-24}
   [[ \$h == <-> ]] && (( h > 0 )) || return 0
-  [[ -e $nq && -z "\$(find $nq -mmin +\$(( h * 60 )) 2>/dev/null)" ]] && return 0
-  touch $nq 2>/dev/null || return 0
+  [[ -e "\$_deploys_names" && -z "\$(find "\$_deploys_names" -mmin +\$(( h * 60 )) 2>/dev/null)" ]] && return 0
+  touch "\$_deploys_names" 2>/dev/null || return 0
   ( command deploys list --json </dev/null >/dev/null 2>&1 & )
 }
 _deploys() {
   _deploys_fresh
-  local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
+  local -a names; names=(\${(f)"\$(cat "\$_deploys_names" 2>/dev/null)"})
   $zpre
   local pj=\$words[sub+1]; [[ \$pj == (rollback|logs|watch|verify) ]] && pj=\$words[sub+2]
   if [[ ( \$words[CURRENT-1] == --to && ( \$cmd == rollback || \$words[sub+1] == rollback ) ) || ( \$words[CURRENT-1] == --id && ( \$cmd == logs || \$words[sub+1] == logs ) ) || ( \$cmd == watch && \$pos == 4 && \$PREFIX != -* ) ]]; then
@@ -319,12 +320,13 @@ compdef _deploys deploys
 ZSH
       ;;
       bash) cat <<BASH
+_deploys_names=$nq
 _deploys_fresh() {
   local h=\${DEPLOYS_COMPLETION_REFRESH:-24}
   case \$h in ''|*[!0-9]*) return 0 ;; esac
   [ \$h -gt 0 ] || return 0
-  [ -e $nq ] && [ -z "\$(find $nq -mmin +\$((h * 60)) 2>/dev/null)" ] && return 0
-  touch $nq 2>/dev/null || return 0
+  [ -e "\$_deploys_names" ] && [ -z "\$(find "\$_deploys_names" -mmin +\$((h * 60)) 2>/dev/null)" ] && return 0
+  touch "\$_deploys_names" 2>/dev/null || return 0
   ( command deploys list --json </dev/null >/dev/null 2>&1 & )
 }
 _deploys() {
@@ -344,7 +346,7 @@ $bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --force" -- 
 ${bv}  else
     # Matched by hand, not with compgen -W: that expands each word, and a name is data.
     local n; COMPREPLY=()
-    while IFS= read -r n; do [[ \$n == "\$cur"* ]] && COMPREPLY+=("\$n"); done 2>/dev/null < $nq
+    while IFS= read -r n; do [[ \$n == "\$cur"* ]] && COMPREPLY+=("\$n"); done 2>/dev/null < "\$_deploys_names"
   fi
 }
 complete -F _deploys deploys

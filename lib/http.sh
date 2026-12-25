@@ -11,6 +11,11 @@
 #     HTTP_HEADERS  a file: the response headers of the last try go there (rate limits, Link)
 #     HTTP_MAX_TIME seconds for one try (default DEPLOYS_HTTP_TIMEOUT, else 60; a large upload needs more)
 #   DEPLOYS_RETRIES (--retries): how often a call is asked again (default 2, 0 to 10; a POST only when it never left).
+#     HTTP_ACCEPT   the Accept header (default application/json); HTTP_ARGS an array of further curl arguments
+#     HTTP_SHOW     what the error names instead of the URL's path; HTTP_SECRET_URL=1: the URL is a secret (stdin)
+#     HTTP_HINT_FN  <fn> <code> <message> <limited> <try>: prints its own " (…)" hint, or nothing for the one here
+#     HTTP_MSG_JQ   picks the message out of an error body (else the start of the body)
+#     HTTP_WAIT_FN  <fn> <try> <header file>: the seconds to wait after a 429
 #   A body "@<file>" is read from that file as it is (large or binary payloads); a JSON body
 #   never starts with "@".
 # Prints the body on 2xx; otherwise dies with "<label> <method> <path> -> HTTP <code> (<hint>) [E-…]: <body>".
@@ -139,9 +144,10 @@ http_call() {
   # A self-hosted instance on plain http that the user allowed on purpose (Coolify: DEPLOYS_COOLIFY_ALLOW_HTTP=1).
   [ -z "${DEPLOYS_COOLIFY_ALLOW_HTTP:-}" ] && [ -z "${DEPLOYS_ALLOW_HTTP:-}" ] || proto="=http,https"
   local tmax tries; tmax="${HTTP_MAX_TIME:-$(http_timeout)}"; tries="$(http_tries)"
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "$tmax" -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "$tmax" -X "$method" -H "Accept: ${HTTP_ACCEPT:-application/json}" -K - ${HTTP_ARGS[@]+"${HTTP_ARGS[@]}"})
   # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
   local ucfg="" uarg="$url"
+  [ -z "${HTTP_SECRET_URL:-}" ] || { ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg=""; }
   case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)
     ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg="" ;;
   esac
@@ -179,7 +185,7 @@ http_call() {
     # What is left of the whole budget limits this try (never below 10 s): three tries of 60 s do not make 180 s.
     local mt="$tmax" left=$(( deadline - ($(date +%s) - t0) ))
     [ "$left" -ge "$mt" ] || { mt="$left"; [ "$mt" -ge 10 ] || mt=10; }
-    out="$({ printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
+    out="$({ [ -z "$q" ] || printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
       | curl "${args[@]}" --max-time "$mt" -w "$wfmt" ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$url" "$code" "$ttot" "$try"; fi
@@ -189,7 +195,8 @@ http_call() {
     limited=""
     if [ "$code" = 403 ] && grep -qiE '^(x-ratelimit-remaining:[[:space:]]*0[[:space:]]*$|retry-after:)' <(tr -d '\r' < "$hdr" 2>/dev/null); then limited=1; fi
     case "$code${limited:+l}" in
-      429|403l) wait="$(http_retry_after "$hdr")"
+      429|403l) wait="$(if [ -n "${HTTP_WAIT_FN:-}" ]; then "$HTTP_WAIT_FN" "$try" "$hdr"; else http_retry_after "$hdr"; fi)"
+           [ "$wait" != stop ] || { wait="$(http_retry_after "$hdr")"; limit_hit="$wait"; break; }
            if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then limit_hit="$wait"; break; fi
            # No wait after the last try: it would only delay the error.
            if [ "$try" -lt "$tries" ]; then wait="${wait:-$((try * 3 + RANDOM % 3))}"; else wait=""; fi ;;
@@ -228,6 +235,11 @@ http_call() {
            else hint=" (rate limit: try again in a minute)"; fi ;;
       5*) hint=" ($label had a problem: try again later)" ;;
     esac
+    local msg=""
+    [ -z "${HTTP_MSG_JQ:-}" ] || msg="$(printf '%s' "$out" | jq -r "$HTTP_MSG_JQ" 2>/dev/null)" || msg=""
+    [ -z "$msg" ] || out="$msg"
+    if [ -n "${HTTP_HINT_FN:-}" ]; then msg="$("$HTTP_HINT_FN" "$code" "$out" "$limited" "$try")"; [ -z "$msg" ] || hint="$msg"; fi
+    [ -z "${HTTP_SHOW:-}" ] || path="$HTTP_SHOW"
     # One line, 300 characters: an error page (HTML) must not fill the terminal. A secret the
     # platform echoes back (a token in an error message) is masked like a log is.
     if declare -F af_mask >/dev/null 2>&1; then out="$(printf '%s' "$out" | af_mask 2>/dev/null)" || out="(the answer is not shown: it could not be masked)"; fi
@@ -236,6 +248,18 @@ http_call() {
   fi
   [ -z "$xt" ] || set -x  # secrets-ok: restores a trace the caller had on
   printf '%s' "$out"
+}
+
+# http_soft <label> <method> <url> [<body>]: http_call for a provider that answers a failure with "reason on stderr,
+# status 1" instead of ending the command: no "Error: " in front, the --debug trace lines kept.
+http_soft() {
+  local e rc=0 out
+  e="$(mktemp)" || return 1
+  # The answer is held: a die under --json writes its error object to stdout, which is not an answer.
+  out="$( http_call "$@" 2>"$e" )" || rc=$?
+  if [ "$rc" = 0 ]; then printf '%s' "$out"; [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2
+  else sed 's/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
+  rm -f "$e"; return "$rc"
 }
 
 # has_call <command…>: for a <p>_has that asks for one thing: its output on success; 1 when the answer was

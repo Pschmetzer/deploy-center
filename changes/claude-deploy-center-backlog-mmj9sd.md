@@ -5,3 +5,4 @@
 - A failed platform call now ends its message with an error code (`E-AUTH-401`, `E-RATE-429`), and `deploys explain-error <code>` says what it means and what to do.
 - Tab completion offers deploy ids for `rollback --to`, `logs --id` and `watch`, and paths for `verify --path`.
 - Tab completion reads the project names again in the background when they are a day old, so a new project shows up (`DEPLOYS_COMPLETION_REFRESH`).
+- The calls of Render, Netlify, Cloudflare, Heroku, DigitalOcean and Coolify go through the shared HTTP client: the same retries, timeouts, `--retries`/`--http-timeout` and error codes everywhere.
