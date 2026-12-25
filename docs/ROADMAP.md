@@ -2002,7 +2002,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Die Umgebungs-Allowlist `FOR_CLI` steht dreimal (`server.mjs`, `vscode/src/cli.ts`, `raycast/src/lib/text.ts`). (schon gelöst: run.sh prüft, dass die drei gleich bleiben)
 - [x] CLI: `deploys capabilities --json` (Version, Befehle, Flags, Provider mit `caps`). (gebaut)
 - [x] Ein Vertrags-Test: Die Stand-ins von MCP (`FAKE_*`), Alfred (`alfred/test.sh`), VS Code (`vscode/test/`) und Raycast antworten aus je eigenen Fixtures; weicht die echte … (schon gebaut im offenen PR #2905: `integrations/tests/run.sh` hält die Antworten der Stand-ins gegen `docs/schema`) (Status: PR, [dc-task:0407746787])
-- GitHub-Umgebungen: Eine eigene "Deployment protection rule" (GitHub App), die für einen Environment-Deploy `deploys freeze`, `risk` und CI abfragt und freigibt oder …
+- [x] GitHub-Umgebungen: Eine eigene "Deployment protection rule" (GitHub App), die für einen Environment-Deploy `deploys freeze`, `risk` und CI abfragt und freigibt oder … (gebaut: `integrations/protection-rule/`, gegen eine nachgestellte GitHub-API getestet; die App registrieren und betreiben macht der Besitzer) (Status: PR, [dc-task:3576294380])
 - Einbettbarer "Deploy-Ersparnis"-Badge-Generator auf der Website (SVG per URL-Parameter, wie shields.io), damit Nutzer ihre Ersparnis in READMEs zeigen …
 - [x] App Intents / Kurzbefehle: „Wartende PRs zählen“, „Projekt deployen“, „Alles Geänderte deployen“, Siri-fähig. (gebaut: „Alles Geänderte“; die anderen gab es)
 - [x] Widget (WidgetKit): Zahl wartender PRs, Mini-Verlauf. (schon gelöst: Backlog-Widget) [Rest offen: Verlauf]

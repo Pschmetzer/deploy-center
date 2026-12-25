@@ -1,0 +1,1 @@
+- A GitHub deployment protection rule (integrations/protection-rule): approves or rejects a workflow's deployment from the deploy window, risk and CI; it only comments unless started with --yes.

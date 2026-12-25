@@ -1849,6 +1849,7 @@ fi
 if part digest; then
 # --- the Backstage card: the pure part (needs node) ---
 if command -v node >/dev/null; then
+  node tests/protection-rule.test.mjs > "$tmp/protection-rule.log" 2>&1 && ok "protection rule: signature, input, decisions, comments only without --yes" || { cat "$tmp/protection-rule.log"; fail "protection rule" "node tests/protection-rule.test.mjs failed"; }
   node backstage/status.test.mjs >/dev/null && ok "backstage: card summary (waiting, last live, risk)" || fail "backstage: card summary" "node backstage/status.test.mjs failed"
 else
   skip "backstage: needs node"
