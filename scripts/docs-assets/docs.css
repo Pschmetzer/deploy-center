@@ -159,6 +159,9 @@ footer a{color:var(--muted)}
 .finder span{flex-basis:100%;color:var(--muted);font-size:14px}
 .finder span:empty{display:none}
 @media print{.top,.side,.toc,.copy,.theme,footer{display:none}.layout{display:block}}
+/* on paper: small tables, so that the cheat sheet fits on one page */
+@media print{body{font-size:9pt;line-height:1.3}h1{font-size:16pt!important;margin:0 0 2pt!important}h2{font-size:11pt!important;margin:7pt 0 2pt!important;padding-top:4pt!important;break-after:avoid}
+  p{margin:3pt 0!important}table{font-size:8.5pt}th,td{padding:2pt 6pt!important}td code{white-space:nowrap}tr{break-inside:avoid}.tablewrap{margin:3pt 0!important}}
 
 /* Windows high contrast and "more contrast": keep borders, links and focus visible */
 @media (forced-colors:active){

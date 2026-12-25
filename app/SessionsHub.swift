@@ -86,6 +86,21 @@ enum HubText {
         }
     }
 
+    /// The sessions Deploy Center handed out itself (`deploys dispatch status`), on every account.
+    struct Handed: Decodable {
+        struct Row: Decodable { let repo: String, session: String; let account: String?; let at: Double; let tasks: Int; let out: Bool }
+        let sessions: [Row]?
+    }
+    static func handed(_ h: Handed) -> [HubSession] {
+        (h.sessions ?? []).compactMap { r in
+            // A routine names its session cse_…; the page is the same as session_….
+            guard let u = URL(string: r.session.replacingOccurrences(of: "/cse_", with: "/session_")), u.scheme == "https", u.host == "claude.ai" else { return nil }
+            let what = r.tasks == 1 ? L("1 task", "1 Aufgabe") : L("\(r.tasks) tasks", "\(r.tasks) Aufgaben")
+            return HubSession(id: u.lastPathComponent, name: "\(r.repo.split(separator: "/").last.map(String.init) ?? r.repo) · \(what)", folder: "",
+                              status: r.out ? .working : .idle, job: nil, account: r.account ?? "", cloudURL: u, started: r.at)
+        }
+    }
+
     /// Those that ask first, then the working ones; the newest on top.
     static func sorted(_ l: [HubSession], search: String = "") -> [HubSession] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -260,7 +275,9 @@ enum HubText {
         do {
             if renew { _ = try await Tool.run(["desktop-sessions", "cloud", "refresh"], timeout: 300) }
             let s = try await Tool.json(["desktop-sessions", "--json"], as: HubText.Snapshot.self, timeout: 120)
-            cloud = HubText.cloud(s)
+            let handed = (try? await Tool.json(["dispatch", "status", "--json"], as: HubText.Handed.self, timeout: 60)).map(HubText.handed) ?? []
+            let known = Set(handed.map(\.id))
+            cloud = handed + HubText.cloud(s).filter { !known.contains($0.id) }
             cloudAt = s.cloud?.checkedAt.map { Date(timeIntervalSince1970: $0) }
             appLinks = Dictionary((s.accounts ?? []).flatMap { $0.sessions ?? [] }.compactMap { a in
                 a.openUrl.flatMap(URL.init(string:)).flatMap { $0.scheme == "claude" ? (a.title, $0) : nil }
@@ -494,18 +511,27 @@ struct WindowSightProbe: NSViewRepresentable {
 }
 
 struct SessionsHubView: View {
-    enum Pick: Hashable { case starter, new, session(String) }
+    enum Pick: Hashable { case chat(UUID?), starter, new, session(String) }
     @ObservedObject private var hub = SessionsHub.shared
-    @State private var pick: Pick? = .starter
+    @State private var pick: Pick? = .chat(DeployChatStore.shared.threads.first?.id)
+    @ObservedObject private var chats = DeployChatStore.shared
     @State private var search = ""
     @State private var allCloud = false
     @State private var unreadOnly = false
     @State private var sight = WindowSight()
-    private static let cloudShown = 30
 
     var body: some View {
         NavigationSplitView {
             List(selection: $pick) {
+                Label(L("New chat", "Neuer Chat"), systemImage: "bubble.left.and.text.bubble.right").tag(Pick.chat(nil))
+                if !chats.threads.isEmpty {
+                    Section(L("Chats", "Chats")) {
+                        ForEach(chats.threads) { t in
+                            Text(Demo.mask(t.title)).lineLimit(1).tag(Pick.chat(t.id))
+                                .contextMenu { Button(L("Delete", "Löschen"), role: .destructive) { if pick == .chat(t.id) { pick = .chat(nil) }; chats.delete(t.id) } }
+                        }
+                    }
+                }
                 Label(L("Hand out tasks", "Aufgaben verteilen"), systemImage: "square.stack.3d.up").tag(Pick.starter)
                 Label(L("New session", "Neue Sitzung"), systemImage: "plus").tag(Pick.new)
                 if unreadOnly || !hub.unread.isEmpty {
@@ -517,10 +543,12 @@ struct SessionsHubView: View {
                 section(L("Resting", "Ruht"), local.filter { $0.status == .idle })
                 // The cloud list carries no answer state, so it has no unread marks.
                 let cloud = unreadOnly ? [] : HubText.sorted(hub.cloud, search: search)
-                section("Cloud (\(cloud.count))", allCloud ? cloud : Array(cloud.prefix(Self.cloudShown)))
-                if !allCloud, cloud.count > Self.cloudShown {
-                    Button(L("Show all", "Alle zeigen")) { allCloud = true }.buttonStyle(.link)
+                let out = cloud.filter { $0.status != .idle }, rest = cloud.filter { $0.status == .idle }
+                section(L("Cloud, at work (\(out.count))", "Cloud, arbeitet (\(out.count))"), out)
+                if !rest.isEmpty {
+                    Button(allCloud ? L("Hide finished", "Fertige ausblenden") : L("Show \(rest.count) finished", "\(rest.count) fertige zeigen")) { allCloud.toggle() }.buttonStyle(.link)
                 }
+                if allCloud { section(L("Cloud, finished", "Cloud, fertig"), rest) }
             }
             .searchable(text: $search, placement: .sidebar, prompt: L("Search", "Suchen"))
             .navigationSplitViewColumnWidth(min: 240, ideal: 270)
@@ -530,6 +558,8 @@ struct SessionsHubView: View {
             if case .session(let id)? = pick {
                 if let s = (hub.local + hub.cloud).first(where: { $0.id == id }) { HubConversation(s: s).id(id) }
                 else { Text(L("The session has ended.", "Die Sitzung ist beendet.")).foregroundStyle(.secondary) }
+            } else if case .chat(let id)? = pick {
+                DeployChatView(id: id) { pick = .chat($0) }.id(id)
             } else if pick == .starter {
                 SessionStarterView()
             } else {
@@ -620,6 +650,7 @@ struct HubConversation: View {
     let s: HubSession
     @ObservedObject private var hub = SessionsHub.shared
     @State private var messages: [AgentMessage] = []
+    @State private var seen: String?
     @ObservedObject private var drafts = HubDrafts.shared
 
     var body: some View {
@@ -638,9 +669,7 @@ struct HubConversation: View {
             .padding(10)
             Divider()
             if s.isCloud {
-                Text(L("Cloud sessions run on claude.ai. Open it to read along and to answer.",
-                       "Cloud-Sitzungen laufen auf claude.ai. Öffne sie, um mitzulesen und zu antworten."))
-                    .foregroundStyle(.secondary).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+                CloudSessionView(s: s).id(s.id)
             } else {
                 ChatList(messages: messages, waiting: s.status == .working, withdraw: { Task { await SessionControlStore.shared.unsend(s.id, folder: s.project); await reload() } })
                 let silent = HubText.silent(s, reporting: hub.reporting)
@@ -675,7 +704,11 @@ struct HubConversation: View {
     }
 
     private func reload() async {
-        let id = s.id, cwd = s.folder, root = NewCloudSession.folder(s.account)
+        let id = s.id, cwd = s.folder, root = NewCloudSession.folder(s.account), before = seen
+        // Read again only when the transcript or the mailbox changed: a long one is many megabytes.
+        let now = await Task.detached { (Transcript.file(session: id, cwd: cwd, config: root).flatMap { Transcript.signature($0) } ?? "-") + " " + ChatMail.signature(id) }.value
+        guard now != before else { return }
+        seen = now
         let r = await Task.detached { (rows: Transcript.file(session: id, cwd: cwd, config: root).map { Transcript.messages($0, limit: 100) } ?? [], box: ChatMail.read(id)) }.value
         let m = ChatMail.add(r.box, to: r.rows, session: id)
         if m != messages { messages = m }

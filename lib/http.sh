@@ -9,6 +9,7 @@
 #     HTTP_AUTH  the header line, e.g. "Authorization: Bearer <key>" (a shell variable, not exported)
 #     HTTP_FIX   what to do on 401/403, e.g. "deploys render set-key"
 #     HTTP_HEADERS  a file: the response headers of the last try go there (rate limits, Link)
+#     HTTP_CACERT   a CA file for this host, when it has its own (curl --cacert)
 #     HTTP_MAX_TIME seconds for one try (default DEPLOYS_HTTP_TIMEOUT, else 60; a large upload needs more)
 #   DEPLOYS_RETRIES (0 to 5, default 2) says how often a call is asked again; HTTP_DEADLINE caps all tries together.
 #   A 429 is shared: every call to that host, also of a parallel reader, waits it out before it asks (http_backoff_*).
@@ -146,6 +147,8 @@ http_call() {
   case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)
     ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg="" ;;
   esac
+  # A CA of one's own for this host (a self-hosted instance); curl reads CURL_CA_BUNDLE and SSL_CERT_FILE by itself.
+  [ -z "${HTTP_CACERT:-}" ] || args+=(--cacert "$HTTP_CACERT")
   auth="${HTTP_AUTH:-}"
   # The key goes into a curl config line: a quote or line break must not add directives, and an
   # error must not print what was typed (a key with a line break is a paste mistake, but still a key).
@@ -169,7 +172,7 @@ http_call() {
   qf="$(printf '%q ' "$err" ${bodyf:+"$bodyf"} ${own:+"$hdr"})"
   # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f $qf; exit 130" INT
-  # shellcheck disable=SC2064
+  # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f $qf; exit 143" TERM
   t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-120}"
   local trace="${DEPLOYS_HTTP_TRACE:-}" wfmt='\n%{http_code}' ttot=0

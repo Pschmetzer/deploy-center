@@ -20,7 +20,7 @@ case "$2" in
 esac
 EOS
 chmod +x "$tmp/bin/fake"
-# shellcheck disable=SC2034
+# shellcheck disable=SC2034  # SELF is read by the function called here
 run() { ( DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/bin/fake"; all_json() { echo '[{"platform":"vercel","name":"web"},{"platform":"vercel","name":"new"}]'; }; meta_flag() { return 0; }; x_rollback_drill_main "$@" ); }
 rc=0; r="$(run --json)" || rc=$?
 expect "one ready, one without" "$(jq -c '[.projects[].state]' <<<"$r") $(jq .problems <<<"$r") $rc" '["ready","none"] 1 1'

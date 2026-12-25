@@ -190,8 +190,10 @@ disk_clear_more() {
   kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
-      jq -nc --arg i "$id" --argjson k "$kb" --argjson n "${n:-0}" --arg w "$(disk_clear_more_what "$id")" --arg l "$l" \
-        "$DISK_KB_JQ"'{deleted:false, id:$i, kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | {id:.[0]} + (.[1] | kbof) + {name:.[2]}))}'
+      # noAccess: macOS did not let this process look (Full Disk Access), so an empty list does not mean there is nothing.
+      local na=false; [ "$id" != mail-downloads ] || ! disk_mail_noaccess || na=true
+      jq -nc --arg i "$id" --argjson k "$kb" --argjson n "${n:-0}" --arg w "$(disk_clear_more_what "$id")" --arg l "$l" --argjson na "$na" \
+        "$DISK_KB_JQ"'{deleted:false, id:$i, kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | {id:.[0]} + (.[1] | kbof) + {name:.[2]}))} + (if $na then {noAccess:true} else {} end)'
     else
       echo "Would delete about $(disk_gb "$kb") GB$(printf '%s\n' "$l" | disk_kb_note 2): $(disk_clear_more_what "$id"). Nothing was deleted; add --yes."
       [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' "$DISK_GB_AWK"'{printf "  %s  %s\n", gb($2), $3}'

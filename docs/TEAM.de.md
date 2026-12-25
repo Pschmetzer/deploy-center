@@ -244,6 +244,15 @@ Jeder Wert wird als `{"value": …, "from": …}` angezeigt. `from` ist `owner/r
 Das JSON listet außerdem die gefundenen Dateien (`sources`, mit `stale` und `error`), die Gruppen, die
 Beobachter, wer du auf GitHub bist (`me`) und ob dieser Mac ein Beobachter ist (`readonly`).
 
+```bash
+deploys config --report
+```
+
+Der Prüfbericht nennt die gelesenen gemeinsamen Dateien samt Zeitpunkt und jede Einstellung, bei der dieser
+Mac vom Team abweicht, mit der Datei, aus der sie kommt (`overrides.json`, `window.json`, `ignored.json`,
+`vercel-repos.json`). Ein lockererer Wert für eine Regel, die dieser Mac nur verschärfen kann, zählt nicht
+und steht nicht darin. Die App zeigt dasselbe unter Einstellungen → Team.
+
 ### Die Datei schützen: CODEOWNERS
 
 In einem Monorepo sucht die iPhone-App zuerst im Ordner des Projekts (Root Directory bei Vercel, `rootDir` bei Render).
@@ -272,7 +281,7 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | ja | ja |
 | `freeze`, `window`, `quietDays` | ja | ja |
-| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (samt `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (samt `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen. Eine ältere iPhone-App kennt keine Regel, die neuer ist als sie selbst: erst aktualisieren, dann die Regel eintragen, oder bis dahin `iphone.allowDeploy: false` setzen |
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
 | `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja; `cooldownMinutes`: nicht geprüft (oben) |
@@ -352,6 +361,10 @@ Error: shop-web needs 1 approval(s) from someone other than you (a-login) before
 Dieselbe Prüfung läuft überall, wo Produktions-Deploys starten: `deploys deploy`, `deploy-changed --yes`,
 `vercel deploy`, `render deploy` und die Buttons der App. Die App zeigt das Ende der Meldung;
 die ganze Meldung steht in ihrem Protokoll (Einstellungen → Hilfe → Fehlerprotokoll öffnen).
+
+Sie gilt bei jedem Host, auch bei Netlify, Cloudflare Pages, einem Deploy-Hook und den anderen. Manchen lässt sich
+nicht sagen, welchen Commit sie bauen: Dort wird der Kopf des Branches geprüft, und ein Push zwischen Prüfung und
+Build wird mitgebaut.
 
 ### Von der Freigabe zum Deploy, Schritt für Schritt
 
@@ -472,6 +485,10 @@ das nächste `deploys deploy shop-web` zählt es (innerhalb von `approvalsValidH
 Request öffnet der Knopf den Commit, und die Nachricht nennt den Weg über das Label. Sind die Freigaben da, wird
 nichts geschickt.
 
+`deploys approval-wait` listet, was gefragt wurde und nach einigen Stunden noch wartet (`--hours 4`), und postet es mit
+`--remind --yes` noch einmal in den Chat. Ist es live, hinterlässt `deploys thanks shop-web --yes` ein Herz an den freigegebenen
+Pull Requests.
+
 Ein abgelehnter Deploy fragt von selbst: er steht im Journal (als skipped, mit den Freigaben, die er hat und braucht,
 und dem Pull Request), und `integrations/notify/watch.sh` schickt ihn als Ereignis `approval` in den Chat, einmal am
 Tag je Commit.
@@ -584,6 +601,8 @@ einschalten, nie aus (`production` wird dort ignoriert).
 | `maxDeploysPerDay: 4` | es heute (UTC) schon so viele Deploys des Projekts gab, gezählt im Journal dieses Macs |
 | `minMinutesBetweenDeploys: 15` | der letzte Deploy vor weniger als dieser Zeit startete |
 | `noDeployAfterFailureMinutes: 15` | ein Deploy vor weniger als dieser Zeit fehlschlug (ein Rollback wird nie aufgehalten) |
+| `requireLabel: "client-approved"` | ein Pull Request zwischen dem Live-Commit und diesem das Label nicht trägt (das Ja von Kunde oder Fachseite zur Vorschau); ein Commit ohne Pull Request hat keins; der Live-Commit lässt sich nicht lesen (lesbar ist er bei Vercel und Render) |
+| `requirePreviewWhenRed: true` | das Risiko des Wartenden rot ist (`deploys risk`: Migrationen) und derselbe Commit noch keine fertige Vorschau hat |
 | `quietDays: ["2026-12-24"]` | heute einer dieser Tage ist: die Kurzform eines Freeze für den ganzen Tag |
 
 Vercel und Render schreiben für ein verbundenes Repo GitHub-Deployments (Production, Preview und eigene Umgebungen wie
@@ -612,6 +631,10 @@ Diese Schlüssel ändern stattdessen die Freigaben:
 
 Zwei sind nur für Menschen: `escalation: ["team-web", "platform"]` (wen man anruft, der Reihe nach) und `sbomUrl` (wo
 die Software-Stückliste liegt). `deploys changes <projekt>` zeigt die Eskalationskette mit dem Verlauf.
+
+`budget: {"monthlyUsd": 50}` (nur oben) ist der Monatsbetrag des Teams für Vercel-Build-Kosten: `deploys budget` und der Plan
+vergleichen damit, und `deploy-changed` warnt darüber. Er hält nichts an. Ein Mac mit eigenem Budget (`deploys budget set`)
+nimmt dieses, und das stoppt `deploy-changed --yes`. Bei mehreren Dateien zählt der niedrigste.
 
 Vor dem Commit: `deploys team validate deploy-center.json`. Ein unbekannter Schlüssel ist dort ein Fehler; App und
 `deploys` ignorieren ihn, damit eine neuere Datei eine ältere Kopie nicht aussperrt, während `version` der Schalter für
@@ -722,7 +745,8 @@ Eine Agentur hält mehrere Kunden mit dem auseinander, was schon da ist, und das
   lässt ihn weg). Das ist auch der Bildschirm für einen Kundentermin: nichts von einem anderen Kunden ist zu sehen. Ein
   Kunde kann Face ID verlangen, bevor seine Projekte erscheinen (seine Zeile gedrückt halten). Die Zeile warnt, wenn
   derselbe Projektname bei zwei Kunden vorkommt. Solange Namen verborgen sind, ist auch die Zeile verborgen.
-- **Kosten und Berichte.** `deploys cost-centers` teilt Vercels Build-Kosten nach Kunden (bei Render die Deploys). Der
+- **Kosten und Berichte.** `deploys cost-centers` teilt Vercels Build-Kosten nach Kunden (bei Render die Deploys);
+  [`deploys clients`](SAVINGS.de.md#kunden-einer-agentur) ergänzt Aufschlag, vereinbarte Deploys und einen Monatsbericht. Der
   Code der App kann einen Bericht nur über die Deploys eines Kunden bauen (`ios/App/Tenants.swift`), aber noch bietet
   ihn kein Bildschirm an.
 - **Freeze und Freigaben je Kunde.** Das Repo jedes Kunden hat seine eigene `deploy-center.json`: `freeze`, `window` und

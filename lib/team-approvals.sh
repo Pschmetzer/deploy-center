@@ -153,3 +153,30 @@ team_groups() {
     | .groupsNeed = $g | .groupsHave = [$all[] | select(any(.value[]; IN($who[]))) | .key]
     | .groupsMissing = ([$all[] | .key] - .groupsHave)' <<< "$3"
 }
+
+# team_gate_start <platform> <name> <id> [<sha>]: the two-person rule (and every other rule of team_gate) for a
+# production start on the hosts whose provider does not call team_gate itself. Vercel and Render call it in their
+# own start, so their <sha> comes back as given. Prints the commit to start, or nothing when the provider cannot
+# be given one: such a host builds the newest commit, so the head of the branch is what is checked.
+team_gate_start() {
+  local plat="$1" name="$2" id="$3" sha="${4:-}" row repo ref got
+  case "$plat" in vercel|render) printf '%s' "$sha"; return 0 ;; esac
+  team_on && is_provider "$plat" || { printf '%s' "$sha"; return 0; }   # no host of providers/: nothing to ask
+  row="$(set -o pipefail; DEPLOYS_ONLY="$name" DEPLOYS_ONLY_ID="$id" "$SELF" "$plat" json </dev/null 2>/dev/null \
+    | jq -ce --arg p "$name" --arg id "$id" '[.[] | select(.id == $id or .name == $p)][0] // {}')" \
+    || die "$name could not be read from its host, so its approvals are unknown. Nothing was started."
+  name="$(jq -r --arg n "$name" '.name // $n' <<< "$row")"
+  repo="$(jq -r '.repo // ""' <<< "$row")"; ref="$(jq -r '.ref // "main"' <<< "$row")"
+  got="$(team_gate "$plat" "$name" "$repo" "$ref" "$sha")" || return 1
+  if meta_flag "$plat" sha; then printf '%s' "$got"; fi
+}
+
+# team_gate_words <platform> <name> <id> <the words of `<p> deploy`…>: team_gate_start for that command. Prints the commit
+# to add as --sha, nothing when there is none to add (Vercel and Render, or a --sha already among the words).
+team_gate_words() {
+  local p="$1" name="$2" id="$3" sha="" prev="" a got; shift 3
+  case "$p" in vercel|render) return 0 ;; esac
+  for a in "$@"; do [ "$prev" != --sha ] || sha="$a"; prev="$a"; done
+  got="$(team_gate_start "$p" "$name" "$id" "$sha")" || return 1
+  [ -n "$sha" ] || printf '%s' "$got"
+}

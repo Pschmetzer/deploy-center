@@ -104,13 +104,17 @@ enum TeamPolicy {
         let entry = (top["projects"] as? [String: Any])?[project] as? [String: Any] ?? [:]
         let cooldown = ((entry["cooldownMinutes"] ?? top["cooldownMinutes"]) as? NSNumber)?.doubleValue ?? 0
         let comment = (entry["approvalComment"] ?? top["approvalComment"]) as? Bool == true
+        // Only the CLI reads these two (lib/teampolicy.sh); the project's entry over the top one.
+        let label = (entry["requireLabel"] ?? top["requireLabel"]) as? String ?? ""
+        let preview = (entry["requirePreviewWhenRed"] ?? top["requirePreviewWhenRed"]) as? Bool == true
         let held: [(name: String, on: Bool)] = [("version", r.version > knownVersion), ("blockOnCriticalAlerts", r.blockOnCriticalAlerts),
                 ("requireGreenMain", r.requireGreenMain), ("requireNoOpenIncident", r.requireNoOpenIncident),
                 ("lockWhileBuilding", r.lockWhileBuilding != nil), ("requireStaging", r.requireStaging != nil),
                 ("maxDeploysPerDay", r.maxDeploysPerDay != nil), ("minMinutesBetweenDeploys", r.minMinutesBetweenDeploys != nil),
                 ("noDeployAfterFailureMinutes", r.noDeployAfterFailureMinutes != nil), ("sensitivePaths", !r.sensitivePaths.isEmpty),
                 ("requireCodeOwner", readExtras(data, project: project).requireCodeOwner),
-                ("cooldownMinutes", cooldown >= 1), ("approvalComment", comment)]
+                ("cooldownMinutes", cooldown >= 1), ("approvalComment", comment),
+                ("requireLabel", !label.isEmpty), ("requirePreviewWhenRed", preview)]
         return held.filter { $0.on }.map { $0.name }
     }
 
