@@ -47,6 +47,8 @@ Add `--scope user` to have it in every project. `claude mcp list` shows it.
 
 ### Claude Desktop
 
+As one file: `scripts/build-mcpb.sh` writes `dist/deploy-center-<version>.mcpb`; a double click installs it. It only reads and is not signed. By hand:
+
 `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json

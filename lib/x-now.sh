@@ -57,6 +57,7 @@ ref_sha() {
   [ "$(githost_of "$repo")" = github ] || die "--ref reads branches from GitHub only. For $repo give the commit with --sha."
   sha="$(gh api "repos/$repo/commits/$4" --jq .sha 2>/dev/null)" || sha=""
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "No branch or commit \"$4\" in $repo (or GitHub could not be asked). Nothing was started."
+  ref_behind_note "$repo" "$sha" "$4" >&2 || true
   echo "$sha"
 }
 

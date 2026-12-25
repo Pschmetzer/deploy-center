@@ -11,6 +11,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `build-docs.py` | Build site/docs/ from the repo's Markdown. |
 | `build-examples.py` | Writes the example outputs in docs/*.md that the deploys CLI can print itself, from tests/fixtures/examples. |
 | `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
+| `build-mcpb.sh` | Builds the Claude Desktop extension (.mcpb) of the MCP server: manifest, server and its locked packages in one file. |
 | `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
 | `changelog.py` | Moves the changelog fragments (changes/*.md, without README.md) under "## Unreleased" and removes the files. |
@@ -71,6 +72,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `precheck.sh` | The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a pull request. |
 | `publish-site.sh` | Publishes the website from this Mac, for when GitHub Actions is off (docs/RELEASING.md). |
 | `record-fixture.py` | Records one read-only answer of a host as a test fixture, with the names, ids and domains made up. |
+| `sbom.py` | Prints the SBOM (SPDX 2.3, JSON) of the unpacked CLI tarball: every file with its SHA-256 (scripts/package-cli.sh calls it). |
 | `sparkle.sh` | Fetches Sparkle's prebuilt release into vendor/ (not tracked) and prints the folder. |
 | `stamp-host-checked.py` | Adds "Checked against <host> docs on <date>" under the "Last updated" line of the English host guides. |
 | `swiftstrings.py` | The L("English", "Deutsch") pairs of a Swift source, for scripts/check-strings.py and scripts/export-strings.py. |

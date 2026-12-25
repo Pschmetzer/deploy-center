@@ -47,6 +47,8 @@ Mit `--scope user` ist er in jedem Projekt da. `claude mcp list` zeigt ihn.
 
 ### Claude Desktop
 
+Als eine Datei: `scripts/build-mcpb.sh` schreibt `dist/deploy-center-<version>.mcpb`; ein Doppelklick installiert sie. Sie liest nur und ist nicht signiert. Von Hand:
+
 `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
