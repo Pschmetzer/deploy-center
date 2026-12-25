@@ -1837,7 +1837,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `deploys diff <p> --stat|--files` (die Dateien des Vergleichs; `risk` nutzt sie intern, `RISK_DEF`), mit `--only risky`.
 - [x] `deploys who <p>`: wer hat den letzten Deploy gestartet (Journal `cli`/`app`, Anbieter-`creator`); "Wer hat" 0 Treffer.
 - [x] `deploys explain <p>` (MCP hat `deploys_explain`; im CLI nur `ai explain`, benötigt Schlüssel): lokale Regel-Erklärung ("warum ist `changed` gelb") ohne Modell. (geprüft: schon gelöst, `explain`, `why`, `changed --why`)
-- Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä. (in Arbeit in einer anderen Sitzung)
+- [x] Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä. (in Arbeit in einer anderen Sitzung) (Status: PR, `deploy --wait --verify`, ohne Rollback; die andere Sitzung hatte weder Branch noch PR) [dc-task:2567320710]
 - [x] `deploys groups --graph`: Reihenfolge und Abhängigkeiten als Text-Diagramm (`group list` zeigt nur die Liste). (`deploys group list --graph`)
 - [x] `deploys secrets --git-history` (Schlüssel in alten Commits der Projekt-Repos; `secrets` prüft Dateien, `gitleaks` läuft in `check`). (geprüft: schon gelöst, `deploys check` prüft die ganze Geschichte)
 - [x] `deploys cost <p>` für Netlify/Render/Cloudflare (nur Vercel hat `costs`, `deploys`; Render-/Netlify-Build-Minuten aus `price` schätzen: `savings.sh` kennt schon `price` … (`deploys price set <host>` gilt jetzt auch in `cost-per-pr` und `fail-cost` für jeden Host, mit `--project`)

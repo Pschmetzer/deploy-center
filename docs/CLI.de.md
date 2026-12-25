@@ -398,6 +398,7 @@ deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste;
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
 deploys deploy-changed --yes --max-concurrent 2   # der nächste Start wartet, solange 2 Builds dieses Laufs noch warten oder bauen
 deploys deploy my-project   # ein Projekt nach Produktion, auf welcher Plattform auch immer
+deploys deploy my-project --wait --verify   # sobald live, die Seite fragen (wie deploys verify --no-rollback): Exit 1, wenn sie durchfällt, zurückgerollt wird nichts
 deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
 deploys deploy-changed --skip-failed      # lässt auch einen gescheiterten Build aus, dessen Commit unbekannt ist. Immer: ein Commit, dessen Build scheiterte, wird nicht von selbst noch einmal gebaut (deploy, deploy-changed, Autofix, Autoship; failed-shas.json), ein neuerer Commit (ein Fix) geht trotzdem; --force "warum" baut ihn trotzdem

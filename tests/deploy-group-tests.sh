@@ -65,4 +65,33 @@ bash ./deploys deploy group:pair --force hotfix >/dev/null 2>&1
 expect "closed window: both journaled as forced" "$(of docs | grep -c '^forced|.*release week'):$(of web | grep -c '^forced|.*release week')" "1:1"
 
 echo
+# --verify: once live, the site is asked (verify --no-rollback); a bad answer ends the deploy with 1 and rolls nothing back.
+# Stand-ins: curl answers $SITE_CODE, the project's production domain is web.example.
+cat > "$tmp/bin/curl" <<'CURL'
+#!/bin/bash
+out=""; while [ $# -gt 0 ]; do [ "$1" != -o ] || out="$2"; shift; done
+[ -z "$out" ] || [ "$out" = /dev/null ] || : > "$out"
+printf '%s' "${SITE_CODE:-200}"
+CURL
+chmod +x "$tmp/bin/curl"
+cat > "$tmp/bin/vercel" <<'VC'
+#!/bin/bash
+[ "${1:-}" = api ] || exit 0
+d='{"id":"dpl_1","uid":"dpl_1","url":"x.vercel.app","readyState":"READY","state":"READY","target":"production","created":1,"createdAt":1}'
+case "$*" in
+  *"/v13/deployments/dpl_1"*) echo "$d" ;;
+  *"/v13/deployments"*) echo '{"id":"dpl_1","url":"x.vercel.app","readyState":"QUEUED"}' ;;
+  *"/deployments"*) echo "{\"deployments\":[$d]}" ;;
+  *"/v9/projects/"*) echo '{"name":"x","id":"p1","link":{"org":"acme","repo":"shop"},"targets":{"production":{"alias":["web.example"]}}}' ;;
+  *) exit 1 ;;
+esac
+VC
+rm -rf "$DEPLOYS_CONFIG"/*locks*; : > "$DEPLOYS_JOURNAL"
+out="$(SITE_CODE=200 bash ./deploys deploy web --verify --force t 2>&1)"; expect "--verify: a site that answers passes" "$?:$(grep -c 'web answers' <<<"$out")" "0:1"
+rm -rf "$DEPLOYS_CONFIG"/*locks*
+out="$(SITE_CODE=503 bash ./deploys deploy web --verify --force t 2>&1)"; expect "--verify: a failing site ends with 1" "$?:$(grep -c 'Nothing was rolled back' <<<"$out")" "1:1"
+rm -rf "$DEPLOYS_CONFIG"/*locks*
+out="$(SITE_CODE=503 bash ./deploys deploy group:pair --verify --force t 2>&1)"; expect "--verify: a group stops at the failing member" "$?:$(grep -c ' started ' <<<"$out"):$(grep -c 'the rest of the group was not started' <<<"$out")" "1:1:1"
+bash ./deploys deploy web --verify --preview >/dev/null 2>&1; expect "--verify with --preview is refused" "$?" "2"
+
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

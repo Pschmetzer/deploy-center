@@ -204,6 +204,19 @@ verify_live_errors() {
   done
 }
 
+# group_verify <project> <members> <position>: `deploy --verify`, once a member is live: `verify --no-rollback`.
+# A failed check ends the deploy (and a group) with 1, a check that could not be made with 3. It never rolls back.
+group_verify() {
+  local rc=0 out=1 rest=""
+  [ "$json" != 1 ] || out=2
+  "$SELF" verify "$1" --no-rollback >&"$out" || rc=$?
+  [ "$rc" != 0 ] || return 0
+  group_json_out "$2"
+  [ "$3" -ge "$2" ] || rest="; the rest of the group was not started"
+  [ "$rc" = 2 ] || { echo "${ERED}Error:${EPLAIN} $1 is live but could not be checked$rest" >&2; exit 3; }
+  die "$1 is live but fails its check$rest. Nothing was rolled back; to go back: deploys rollback $1"
+}
+
 verify_main() {
     # verify <project> [--path /health] [--rollback-after 10] [--no-rollback] [--url <address>]
     # Once the newest deploy is ready: ask the site three times, 5 s apart. When every answer is
