@@ -186,6 +186,7 @@
 #   deploys guard report [--days N] [--json]   how often the guard stepped in (default 7 days), per project and reason, from the history it keeps for 90 days
 #
 #   deploys config [--json] [--refresh | --diff]   the effective config and where each value came from; --diff: only what this Mac changes
+#   deploys config --report [--json]          which shared files were read and when, and where this Mac differs from the team
 #   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
@@ -3699,7 +3700,13 @@ case "${1:-} ${2:-}" in
   "config "*)
     # config [--json] [--refresh]: every value in effect here, and where it came from.
     team_on || die "Team mode needs lib/team.sh next to the script ($TEAM_LIB is missing)"
-    case "${2:-}" in "") ;; --refresh) export DEPLOYS_TEAM_REFRESH=1 ;; --diff) team_config_diff_show "$json"; exit 0 ;; *) die_usage "Unknown option $2. Usage: deploys config [--diff | --refresh] [--json] | export [<file>] | import <file> [--yes]" ;; esac
+    report=0
+    showdiff=0
+    for a in "${@:2}"; do
+      case "$a" in --refresh) export DEPLOYS_TEAM_REFRESH=1 ;; --report) report=1 ;; --diff) showdiff=1 ;; *) die_usage "Unknown option $a. Usage: deploys config [--report | --diff] [--refresh] [--json] | export [<file>] | import <file> [--yes]" ;; esac
+    done
+    [ "$report" = 0 ] || { team_report "$json"; exit $?; }
+    [ "$showdiff" = 0 ] || { team_config_diff_show "$json"; exit 0; }
     eff="$(team_effective)"
     if [ "$json" = 1 ]; then echo "$eff"; exit 0; fi
     echo "$eff" | jq -r '
