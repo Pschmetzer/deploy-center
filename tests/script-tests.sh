@@ -357,7 +357,7 @@ unset VSTUB
 fresh; mv "$e2e/bin/vercel" "$e2e/vercel.off"
 rc="$(run "$O" "$E" changed)"
 expect "vercel CLI missing: changed exits non-zero and says why" "$rc:$(grep -c 'could not read vercel' "$E")" "1:1"
-rc="$(run "$O" "$E" list --platform render --json)"
+rc="$(RENDER_API_KEY=rnd_test run "$O" "$E" list --platform render --json)"
 expect "list --platform: another platform that cannot be read does not fail it" "$rc:$(jq -r '[.[].platform] | unique | join(",")' "$O"):$(grep -c 'could not read vercel' "$E")" "0:render:0"
 mv "$e2e/vercel.off" "$e2e/bin/vercel"
 
