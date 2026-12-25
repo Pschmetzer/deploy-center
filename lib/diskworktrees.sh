@@ -311,7 +311,7 @@ disk_scratch_list() {
     case "$pat" in "~/"*) pat="$HOME/${pat#\~/}" ;; esac
     # Only globbing, no word splitting: a pattern with spaces names one folder, never its parts.
     local matches oifs="$IFS"; IFS=''
-    # shellcheck disable=SC2206
+    # shellcheck disable=SC2206  # the pattern expands here on purpose
     matches=($pat); IFS="$oifs"
     for d in "${matches[@]}"; do
       [ -d "$d" ] && [ ! -L "$d" ] || continue

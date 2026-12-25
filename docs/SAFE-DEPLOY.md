@@ -218,7 +218,9 @@ All opt-in, in **Settings → Deploy** unless the row menu is named:
   files, every live deploy of them asks first.
 - **Ask for Touch ID or the password before risky steps:** deploying several projects at once, a
   rollback by hand, and allowing auto-deploy. The automatic rollback after a failed check does not
-  wait for it.
+  wait for it. With "… and before every single live deploy", every live deploy from the app asks,
+  also from the menu bar, the palette, Shortcuts, a retry and a planned one. Links never deploy, and
+  the MCP server asks you in the client before an agent's deploy.
 - **Critical projects** (row menu → **Critical: type the name to go live**): going live asks for the
   project's name.
 - **A budget per project** (row menu → **Monthly budget …**): USD a month for its builds; a warning

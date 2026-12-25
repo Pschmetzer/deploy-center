@@ -279,6 +279,16 @@
           "type": "object"
         }
       },
+      "pendingAuthors": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "description": "Who wrote the waiting commits, newest first, each once, without bots (up to 10).",
+        "items": {
+          "type": "string"
+        }
+      },
       "oldestPendingAt": {
         "type": [
           "number",

@@ -41,7 +41,7 @@ case "$url" in https://api.netlify.com/build_hooks/*) touch "$FAKE_STATE/hooked"
 while read -r rm glob file status when; do
   case "$rm" in ''|'#'*) continue ;; esac
   [ "$rm" = "$m" ] || continue
-  # shellcheck disable=SC2053
+  # shellcheck disable=SC2053  # matched as a glob on purpose
   [[ "$url" == $glob ]] || continue
   [ "${when:-}" = hooked ] && [ ! -f "$FAKE_STATE/hooked" ] && continue
   printf '%s\n%s' "$(cat "$FIX/$file")" "${status:-200}"; exit 0

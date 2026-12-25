@@ -102,6 +102,75 @@ if os.path.exists(os.path.join(root, "app", "SettingsSupport.swift")):
             if not any(c.startswith(t) for c in first_cells):
                 problems.append(f"docs/README.md: the Settings table has no row for the tab '{t}'")
 
+# 4c. totals written in prose (digits or words, English and German) against what the code has. A count that changed
+# fails; a sentence that was reworded away only warns, so editing a text never breaks the check.
+NUMBER_WORDS = {}
+for _i, (_en, _de) in enumerate(zip(
+        "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(),
+        "eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn vierzehn fünfzehn sechzehn siebzehn achtzehn neunzehn zwanzig".split()), 1):
+    NUMBER_WORDS[_en] = NUMBER_WORDS[_de] = _i
+
+
+def number(word):
+    return int(word) if word.isdigit() else NUMBER_WORDS.get(word.lower())
+
+
+def count_claims():
+    """(what, the real number, [(file glob, regex whose group is the number), ...]) for every total the code knows."""
+    out = []
+    providers = glob.glob(os.path.join(root, "providers", "*.sh"))
+    if providers:
+        on = sum(1 for p in providers if re.search(r'"defaultOn"\s*:\s*true', open(p, encoding="utf-8").read()))
+        out.append(("hosts", len(providers), [("site/index.html", r"(\w+) hosts</span>"), ("site/de/index.html", r"(\w+) Hosts</span>")]))
+        out.append(("opt-in hosts", len(providers) - on, [("site/index.html", r"(\w+) more (?:hosts|opt-in)"),
+                                                          ("site/de/index.html", r"(\w+) weitere (?:Hosts|Anbieter|optional)")]))
+    skills = glob.glob(os.path.join(root, "integrations", "claude-code", "skills", "*", "SKILL.md"))
+    if skills:
+        commands = sum(1 for p in skills if "disable-model-invocation: true" in open(p, encoding="utf-8").read())
+        out.append(("Claude Code plugin commands", commands, [("site/index.html", r"skill and (\w+) commands"),
+                                                              ("site/de/index.html", r"Skill und (\w+) Befehle")]))
+        named = sum(1 for p in skills if os.path.basename(os.path.dirname(p)).startswith("deploys-"))
+        out.append(("deploys-* skills", named, [("integrations/README.md", r"(\w+) skills \(`/deploy-center:deploys-\*`\)"),
+                                                ("integrations/README.de.md", r"(\w+) Skills \(`/deploy-center:deploys-\*`\)")]))
+    raycast = os.path.join(root, "integrations", "raycast", "package.json")
+    if os.path.exists(raycast):
+        import json
+        out.append(("Raycast commands", len(json.loads(read("integrations/raycast/package.json"))["commands"]),
+                    [("integrations/README.md", r"Raycast extension with (\w+) commands"),
+                     ("integrations/README.de.md", r"Raycast-Erweiterung mit (\w+) Befehlen")]))
+    site_check = os.path.join(root, "lib", "x-site-check.sh")
+    if os.path.exists(site_check):
+        m = re.search(r"failed: \[(.*?)\] \| \[range", read("lib/x-site-check.sh"))
+        if m:
+            en = r"(\w+) (?:site checks|checks of (?:the|each) production sites?)"
+            de = r"(\w+) (?:Seiten-Checks|Checks (?:der|jeder) Produktions)"
+            out.append(("site checks", len(re.findall(r'\("[a-z-]+", \$', m.group(1))), [
+                (f, rx) for fs, rx in (
+                    (("README-CLI.md", "docs/FAQ.md", "integrations/claude-code/README.md", "integrations/alfred/README.md",
+                      "integrations/mcp/README.md", "site/blog/*/index.html"), en),
+                    (("README-CLI.de.md", "docs/FAQ.de.md", "integrations/claude-code/README.de.md", "integrations/alfred/README.de.md",
+                      "integrations/mcp/README.de.md", "site/de/blog/*/index.html"), de)) for f in fs]))
+    return out
+
+
+count_warnings = []
+for what, have, places in count_claims():
+    for pattern, rx in places:
+        files = sorted(glob.glob(os.path.join(root, pattern)))
+        found = False
+        for path in files:
+            rel = os.path.relpath(path, root)
+            for line_no, line in enumerate(read(rel).split("\n"), 1):
+                for m in re.finditer(rx, line):
+                    said = number(m.group(1))
+                    if said is None:
+                        continue
+                    found = True
+                    if said != have:
+                        problems.append(f'{rel}:{line_no}: says "{m.group(0)}", the code has {have} ({what})')
+        if files and not found and "*" not in pattern:
+            count_warnings.append(f"warning: {pattern}: the sentence with the number of {what} was not found (scripts/check-docs.py, count_claims)")
+
 # 4b. numbers in the iPhone docs come from the code: the QR code is refused after PhoneLink.qrMaxAge seconds
 pl = os.path.join(root, "shared", "PhoneLink.swift")
 if os.path.exists(pl):
@@ -127,16 +196,26 @@ if os.path.exists(readme_builder):
     if r.returncode != 0:
         problems.append("scripts/README.md is out of date: run python3 scripts/build-scripts-readme.py")
 
+# 5c. the facts to quote (site/facts.json, site/facts/, site/de/fakten/) come from the code
+facts_builder = os.path.join(root, "scripts", "build-facts.py")
+if os.path.exists(facts_builder) and os.path.exists(os.path.join(root, "site", "facts.json")):
+    r = subprocess.run([sys.executable, "-I", facts_builder, "--check", root], capture_output=True, text=True)
+    if r.returncode != 0:
+        problems.append("site/facts.json or a facts page is out of date: run python3 scripts/build-facts.py")
+
 # 6. a provider in providers/ must not be missing from the places that list hosts by hand
 PROVIDER_NAMES = {  # id -> the name the text must contain; a new provider has to be added here
     "vercel": "Vercel", "render": "Render", "netlify": "Netlify", "cloudflare": "Cloudflare",
     "amplify": "Amplify", "digitalocean": "DigitalOcean", "coolify": "Coolify", "fly": "Fly.io",
     "railway": "Railway", "heroku": "Heroku", "firebase": "Firebase", "ghpages": "GitHub Pages",
     "koyeb": "Koyeb", "northflank": "Northflank", "deno": "Deno", "hook": "deploy hook",
+    "argocd": "Argo CD",
+    "workers": "Cloudflare Workers",
 }
 HOST_LISTS = ["site/index.html", "site/llms.txt", "SECURITY.md", "README.md", "README-CLI.md",
               ".claude-plugin/marketplace.json", "integrations/claude-code/skills/deploys-status/SKILL.md",
               "integrations/claude-code/skills/deploys-waiting/SKILL.md"]
+KEYCHAIN_OF = {"workers": "cloudflare"}  # a provider that shares another one's key
 KEYCHAIN_LISTS = ["docs/UNINSTALL.md", "docs/UNINSTALL.de.md"]
 for path in sorted(glob.glob(os.path.join(root, "providers", "*.sh"))):
     pid = os.path.basename(path)[:-3]
@@ -150,12 +229,12 @@ for path in sorted(glob.glob(os.path.join(root, "providers", "*.sh"))):
     if pid in ("vercel", "hook"):
         continue
     for rel in KEYCHAIN_LISTS:
-        if os.path.exists(os.path.join(root, rel)) and "deploy-center-" + pid not in read(rel) and pid not in ("render",):
+        if os.path.exists(os.path.join(root, rel)) and "deploy-center-" + KEYCHAIN_OF.get(pid, pid) not in read(rel) and pid not in ("render",):
             problems.append(f"{rel}: no keychain item deploy-center-{pid}")
 
 # 7. every setting an integration reads is named in its README (or a docs page): DEPLOYS_*, STATUSPAGE_*, ...
 INTEGRATION_INTERNAL = {  # set by the integration itself, or only for its tests
-    "BADGE_NOW", "DEPLOYS_REPORT_NOW", "DEPLOYS_DIGEST_MAX_BODY", "DEPLOYS_MCP_TEST", "DEPLOYS_MCP_SUBSCRIBE_MS", "DEPLOYS_WAIT_S", "DIGEST_BOT", "DIGEST_TZ", "DEPLOYS_FZF_TTY", "DEPLOYS_ROFI_QUIET", "DEPLOYS_FEATURE_PREFIX",
+    "BADGE_NOW", "DEPLOYS_ASK_SHA", "DEPLOYS_REPORT_NOW", "DEPLOYS_DIGEST_MAX_BODY", "DEPLOYS_MCP_TEST", "DEPLOYS_MCP_SUBSCRIBE_MS", "DEPLOYS_WAIT_S", "DIGEST_BOT", "DIGEST_TZ", "DEPLOYS_FZF_TTY", "DEPLOYS_ROFI_QUIET", "DEPLOYS_FEATURE_PREFIX",
     "DEPLOYS_INSTALL_SH",
 }
 SKIP_DIRS = {"node_modules", "out", ".test-out", "test", "tests", "dist"}
@@ -189,7 +268,7 @@ if os.path.exists(mcp):
 
 # 8. release notes stay readable: they go into the update dialog and the GitHub release as they are
 LONG_ENTRY = 500
-warnings = []
+warnings = count_warnings
 # One head for every add-on README: a "# " title, and where a German twin exists, each one links the
 # other within its first lines, so a reader finds the other language without scrolling.
 for readme in sorted(glob.glob(os.path.join(root, "integrations", "*", "README.md"))):

@@ -29,6 +29,7 @@ expect "files and lines are shown" "$(jq -c '[.files,.lines]' <<<"$j")" '[3,40]'
 expect "red risk is careful" "$(preview_from "$proj" "$notes" "$red" '[]' "$open" null | jq -r .verdict)" "careful"
 expect "freeze blocks" "$(preview_from "$proj" "$notes" "$green" '[]' "$shut" null | jq -c '[.verdict, .blockers[0]]')" '["blocked","deploy window closed: Friday"]'
 expect "a hold rule blocks" "$(preview_from "$proj" "$notes" "$green" '[{"rule":"nofri","index":1,"matched":true,"action":"hold"}]' "$open" null | jq -r .verdict)" "blocked"
+expect "over the team's budget does not block, it only informs" "$(preview_from "$proj" "$notes" "$green" '[]' "$open" '{"monthlyUsd":10,"spentUsd":9,"over":true,"from":"acme/shop:deploy-center.json"}' | jq -c '[.verdict != "blocked", .blockers, .budget.over]')" "[true,[],true]"
 expect "over budget blocks" "$(preview_from "$proj" "$notes" "$green" '[]' "$open" '{"monthlyUsd":10,"spentUsd":9,"over":true}' | jq -r .verdict)" "blocked"
 expect "unmatched rule is ignored" "$(preview_from "$proj" "$notes" "$green" '[{"rule":"x","index":1,"matched":false,"action":"hold"}]' "$open" null | jq -r .rule)" "null"
 expect "nothing waits" "$(preview_from "$proj" '{"commits":[]}' "$green" '[]' "$open" null | jq -r .verdict)" "nothing-waits"

@@ -241,7 +241,7 @@ if type != "object" then "the file must be a JSON object" else
   unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities","budget"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
   # budget: the shared monthly amount of Vercel build charges to compare with (lib/plan.sh); it warns and stops nothing.
   (select(has("budget")) | .budget | if type != "object" then "budget: must be an object" else unknown(["monthlyUsd"]; "budget."),
-     (select((.monthlyUsd | type == "number" and . > 0) | not) | "budget.monthlyUsd: needed, dollars a month above 0") end),
+     (select((.monthlyUsd | type == "number" and . >= 0.01) | not) | "budget.monthlyUsd: needed, dollars a month, at least 0.01") end),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   # approverGroups: {"dev": ["login", …], "ops": […]}, logins only (a GitHub team is not read here).
   (select(has("approverGroups")) | .approverGroups | if type != "object" then "approverGroups: must be an object" else to_entries[] | .key as $g | .value

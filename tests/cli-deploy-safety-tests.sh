@@ -20,6 +20,9 @@ cat > "$tmp/bin/gh" <<'GH'
 #!/bin/bash
 case "$*" in
   auth*) exit 0 ;;
+  # A repo gh can read, with no team file: what real gh says, so no rule of the team applies.
+  *contents/*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  "api repos/acme/shop"|"api repos/acme/blog") echo '{"full_name":"x"}' ;;
   *check-runs*) echo '{"check_runs":[]}' ;;
   */status*) echo '{"state":"success","statuses":[]}' ;;
   */commits/main*) echo '{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","commit":{"committer":{"date":"2026-01-01T00:00:00Z"},"message":"change"}}' ;;

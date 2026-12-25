@@ -1,0 +1,1 @@
+- GitLab: with glab, too, a request that hits a rate limit (429) now waits as long as GitLab says (Retry-After, at most a minute) before it asks again.

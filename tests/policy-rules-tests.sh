@@ -290,6 +290,14 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   nofix repos/acme/shop/commits/c1/pulls; out="$(gate)"; rc=$?
   expect "requireLabel: unreadable pull requests refuse" "$rc:$(echo "$out" | grep -c 'could not be read completely')" "1:1"
 
+  team_live_deploy() { return 1; }; out="$(gate)"; rc=$?
+  expect "requireLabel: the live commit cannot be read: refused, although this commit has the label" "$rc:$(echo "$out" | grep -c 'live now could not be read')" "1:1"
+  team_live_deploy() { return 2; }; out="$(gate)"; rc=$?
+  expect "requireLabel: a first deploy: this commit alone counts" "$rc:$out" "0:$H"
+  live() { ( . lib/teamwindow.sh; VERCEL_META='def vsha: .sha; '; vercel_call() { [ -z "$1" ] || printf '%s' "$ANS"; [ -n "$ANS" ]; }; ANS="$1" team_live_deploy vercel shop >/dev/null; echo "$?" ); }
+  expect "live deploy: no answer, none yet, one" "$(live '') $(live '{"id":"p1","targets":{}}') $(live '{"id":"p1","targets":{"production":{"id":"d1","meta":{"sha":"abc"},"createdAt":1000}}}')" "1 2 0"
+  team_live_deploy() { echo "{\"sha\":\"$L\"}"; }
+
   # requirePreviewWhenRed: only a red diff asks for a finished preview of the same commit.
   rules '{"requirePreviewWhenRed":true}'
   out="$(gate)"; rc=$?; expect "requirePreviewWhenRed: a green diff goes" "$rc" 0
@@ -308,6 +316,8 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   expect "budget: the shared one" "$(lim)" '[40,false,"acme/shop:deploy-center.json"]'
   bc() { ( plan_facts() { echo '{}'; }; plan_from() { echo '{"total":{"usd":5}}'; }; budget_spent() { echo '{"spentUsd":39}'; }; budget_check '[]' 2>&1; echo "rc=$?" ); }
   out="$(bc)"; case "$out" in *"Warning: over the team's budget"*"rc=0") expect "budget: over the shared one warns only" 1 1 ;; *) expect "budget: over the shared one warns only" "$out" "a warning, rc=0" ;; esac
+  pp() { jq -nc --arg f "$1" '{projects:[], total:{builds:0, usd:0, unpriced:0}, window:{denied:false}, method:"", budget:{monthlyUsd:10, spentUsd:9, over:true, from:$f}}' | plan_print | grep '^Budget'; }
+  expect "budget: the plan asks for --force only over this Mac's own" "$(pp budget.json | grep -c -- --force):$(pp acme/shop:deploy-center.json | grep -c -- --force):$(pp acme/shop:deploy-center.json | grep -c 'stops nothing')" "1:0:1"
   echo '{"monthlyUsd":90}' > "$DEPLOYS_CONFIG/budget.json"; expect "budget: this Mac's own takes its place" "$(lim)" '[90,false,"budget.json"]'; expect "budget: under it nothing is said" "$(bc)" "rc=0"
   echo '{"monthlyUsd":10}' > "$DEPLOYS_CONFIG/budget.json"; case "$(bc)" in *"Over budget"*) expect "budget: over its own it stops" 1 1 ;; *) expect "budget: over its own it stops" "$(bc)" "Over budget" ;; esac
   rm -f "$DEPLOYS_CONFIG/budget.json"; rules '{}'; expect "budget: none" "$(rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; budget_limit)" null
