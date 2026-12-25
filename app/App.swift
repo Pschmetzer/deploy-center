@@ -799,6 +799,8 @@ struct SettingsView: View {
         SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); CloudCleaner.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start(); SelfWatch.start()
         ScheduledExports.shared.watch()
         KeepAwake.shared.start()
+        // After the launch is through, so the window is there behind the question.
+        DispatchQueue.main.async { Translocation.warnIfTemporary() }
     }
 
     func attach(_ s: Store) {

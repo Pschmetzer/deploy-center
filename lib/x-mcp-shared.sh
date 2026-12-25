@@ -41,6 +41,7 @@ mcpshared_on() {
   fi
   node="$(jq -r .command <<<"$entry")"; server="$(jq -r '.args[0]' <<<"$entry")"
   [ -x "$node" ] && [ -f "$server" ] && [ -f "${server%/*}/http.mjs" ] || die "The registered server has no shared mode (update Deploy Center): $server"
+  refuse_translocated "$server"
   mkdir -p "$CONFIG_DIR"
   [ -s "$token" ] || (umask 077; openssl rand -hex 32 > "$token") || die "Could not make a token."
   chmod 600 "$token"

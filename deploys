@@ -1826,10 +1826,16 @@ AUTOFIX_LABEL="app.deploycenter.autofix"
 job_plist() { echo "${DEPLOYS_LAUNCH_DIR:-$HOME/Library/LaunchAgents}/$1.plist"; }
 # Text for a plist <string>: & < > and quotes as entities (a path or PATH may hold any of them).
 xml_text() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g'; }
+# An app opened straight from Downloads runs from a random AppTranslocation folder: a job that names it is dead after
+# the next restart, without a word. The app says the same sentence at launch (app/Translocation.swift).
+refuse_translocated() {  # refuse_translocated <path a background job would name>
+  case "$1" in */AppTranslocation/*) die "Drag Deploy Center to Applications and open it again. macOS runs it from a temporary place, so a background job would stop working after a restart. Nothing was installed." ;; esac
+}
 job_on() {
   local label="$1" every="$2" log="$HOME/Library/Logs/$3.log" self plist a pargs="" new; shift 3
   [ -z "${DEPLOYS_PROFILE:-}" ] || die "Scheduled jobs run for the main config, not for the profile $DEPLOYS_PROFILE. Nothing was installed."
   self="$(cd "$(dirname "$SELF")" && pwd)/$(basename "$SELF")"
+  refuse_translocated "$self"
   # No launchd (Linux, a server): nothing is written; the cron line that does the same is printed.
   if ! command -v launchctl >/dev/null 2>&1; then
     local q="" m when

@@ -118,7 +118,7 @@ deployat_plan() {
     --argjson r "$row" --argjson at "$at" --arg s "$sha" --argjson g "$grace" --argjson now "$now" || die "Could not write $(deployat_file)"
   echo "Planned: $(jq -r '"\(.platform):\(.name)"' <<<"$row") deploys at $(deployat_fmt "$at")$([ -n "$sha" ] && echo " if the branch is still at ${sha:0:7}"). Cancel: deploys deploy-at cancel $p"
   # launchd checks every 5 minutes; without it (Linux, a server) job_on prints the cron line that does the same.
-  if command -v launchctl >/dev/null 2>&1; then job_on "$DEPLOY_AT_LABEL" 300 DeployCenter-deploy-at deploy-at tick >/dev/null 2>&1 || echo "The job could not be installed: run deploys deploy-at tick yourself."
+  if command -v launchctl >/dev/null 2>&1; then ( job_on "$DEPLOY_AT_LABEL" 300 DeployCenter-deploy-at deploy-at tick >/dev/null ) || echo "The job could not be installed: run deploys deploy-at tick yourself."
   else job_on "$DEPLOY_AT_LABEL" 300 DeployCenter-deploy-at deploy-at tick; fi
 }
 

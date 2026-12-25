@@ -16,6 +16,8 @@ import Foundation
            [PhoneLink.ownsLegacy(a, id: "1", own: a), PhoneLink.ownsLegacy(b, id: "1", own: a),
             PhoneLink.ownsLegacy(keys("a", "x", nil, at: 1), id: "1", own: a), PhoneLink.ownsLegacy(keys("z", "x", nil, at: 1), id: "1", own: a)],
            [true, false, true, false])
+    expect("translocated: only the temporary folder", [Translocation.isTemporary("/private/var/folders/x/AppTranslocation/1/d/Deploy Center.app"),
+                                                       Translocation.isTemporary("/Applications/Deploy Center.app")], [true, false])
     expect("paste key: a key with spaces around it", RenderKeyTest.pasted(" rnd_abcdefgh\n") ?? "", "rnd_abcdefgh")
     expect("paste key: other text is refused", RenderKeyTest.pasted("hello there") == nil && RenderKeyTest.pasted(nil) == nil, true)
     let reply =#"{"prs":[{"n":1,"branch":"a","open":2,"more":false,"text":"t"},{"n":2,"branch":"b","open":0},{"n":3,"branch":"","open":null}],"skipped":1}"#
