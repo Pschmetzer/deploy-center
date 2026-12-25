@@ -1735,7 +1735,7 @@ cost_day() {
   local cd="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; if [ -n "$team" ] && [ -d "$cd" ] && ! [[ "$to" > "$(days_ago 2)" ]]; then keep="$cd/cost-days/$(cache_name "$team")-$from.json"; ! cost_day_kept "$keep" || { cp "$keep" "$out/$from.json" && return 0; }; fi
   # A day that could not be read writes no file: it is missing (costs: missingDays), not $0.
   raw="$(vercel_cli api "/v1/billing/charges?from=${from}T00:00:00.000Z&to=${to}T00:00:00.000Z${team:+&teamId=$team}" 2>/dev/null)" || return 0
-  printf '%s' "$raw" | jq -sc --arg d "$from" '{day:$d,
+  printf '%s' "$raw" | jq -sc --arg d "$from" '{day:$d, currency:([.[].BillingCurrency | strings] | unique | if length == 1 then .[0] else "USD" end),
         total:(map(.BilledCost) | add // 0),
         services:(group_by(.ServiceName // .ChargeDescription // "?")
           | map({name:(.[0].ServiceName // .[0].ChargeDescription // "?"), cost:(map(.BilledCost) | add // 0)})),
@@ -4333,7 +4333,7 @@ case "${1:-} ${2:-}" in
         repo_hits "$tmp/repos.list" "$tmp"
         cat_all "$tmp"/*.jsonl
       fi
-    } | jq -s '.'; }
+    } | jq -s '.' | if declare -F own_hooks_out >/dev/null; then own_hooks_out; else cat; fi; }   # lib/x-own-hook.sh
     # Nearly every read failed (network down, Mac busy): one more try after a pause.
     all="$(trig_read)"
     # The reads: one per repo, plus the Vercel and Render lists.

@@ -80,9 +80,9 @@ costc_month_costs() {
   n="$(wc -l <<<"$days")"
   if [ "$(find "$tmp" -name '*.json' -size +0c | wc -l)" -ne "$n" ]; then rm -rf "$tmp"; return 1; fi
   cat "$tmp"/*.json | jq -sc '(map(.projects[]) | group_by(.name) | map({key: .[0].name, value: (map(.build) | add)}) | from_entries) as $b
-    | (map((.items // [])[]) | group_by(.project)) as $i
+    | (map((.items // [])[]) | group_by(.project)) as $i   # a build without a project is "?" in projects and null in items
     | ([$i[] | select(.[0].project != null) | {key: .[0].project, value: (map(.cost) | add)}] | from_entries) as $t
-    | {currency: "USD", projects: [($b + $t | keys[]) as $n | {name: $n, build: ($b[$n] // 0), total: ([$t[$n] // 0, $b[$n] // 0] | max)}],
+    | {currency: ([.[].currency // empty] | unique | if length == 1 then .[0] else "USD" end), projects: [($b + $t | keys[]) as $n | {name: $n, build: ($b[$n] // 0), total: ([$t[$n] // 0, $b[$n] // 0] | max)}],
        unassigned: ([$i[] | select(.[0].project == null) | .[].cost] | add // 0)}'
   rm -rf "$tmp"
 }
