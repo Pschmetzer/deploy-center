@@ -663,6 +663,12 @@ minutes a linked worktree must be unused before deploys repos sync removes it (d
 .B DEPLOYS_REPOS_NO_GH, DEPLOYS_REPOS_NO_LSOF
 1: deploys repos asks no gh for merged pull requests / no lsof for processes inside a worktree
 .TP
+.B DEPLOYS_HTTP_TIMEOUT
+seconds one try of a platform call may take (default 60)
+.TP
+.B DEPLOYS_RETRIES
+how often a platform call is asked again after a rate limit, a 5xx or no answer (0 to 5, default 2); a start that may have arrived is never sent again
+.TP
 .B HTTP_DEADLINE
 seconds one platform call may take in all, tries and waits included (default 120)
 .TP
