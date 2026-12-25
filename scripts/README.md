@@ -57,6 +57,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `command-versions.py` | Since which release each `deploys` command is there: docs/COMMAND-VERSIONS.md and its German twin. |
 | `coverage.py` | Line and function coverage of the bash code (deploys, lib/, providers/) from xtrace files. |
 | `coverage.sh` | Which lines of deploys, lib/ and providers/ the tests run: the suites run with a bash xtrace into files, and scripts/coverage.py counts the lines and lists the functions no test reaches. |
+| `dsym.sh` | Debug symbols of the app, so a crash report can still be read after build/ is gone. |
 | `export-strings.py` | Exports every L("English", "Deutsch") pair of the Swift sources for translators, and finds user-visible texts that are not in a pair. |
 | `flaky-check.sh` | Finds flaky tests: runs the suites twice (or --runs N times) and reports every test line that came out differently. |
 | `homebrew-cask.sh` | Prints the Homebrew cask for a release, or writes it into a clone of the tap repo (github.com/Pschmetzer/homebrew-tap, file Casks/deploy-center.rb). |

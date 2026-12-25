@@ -379,6 +379,9 @@ if builds; then
     # (App Group <TEAMID>.app.deploycenter, no profile needed on macOS).
     rm -rf build/mcp
     DEVELOPER_ID="$DEVELOPER_ID" NOTARY_PROFILE="" DEPLOYS_REQUIRE_MCP=1 DEPLOYS_REQUIRE_INTENTS=app ./build.sh --widgets
+    # Kept in dist/ (build.sh never touches it), before the wait for Apple: a resumed run has it already. Not uploaded.
+    scripts/dsym.sh zip build/dSYM "$DIST/DeployCenter-${VERSION}-dSYM.zip" \
+      || echo "release.sh: the debug symbols of $VERSION were not archived (above); going on" >&2
   fi
   # What the built app trusts for updates must be the built-in key and feed (see above).
   [ "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$plist" 2>/dev/null)" = "$want_key" ] \

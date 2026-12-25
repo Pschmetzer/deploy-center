@@ -688,6 +688,18 @@ FAKE_STATUS=Invalid PATH="$fake:$PATH" scripts/make-dmg.sh "$tmp/dmg/Deploy Cent
 expect "dmg: refused by Apple fails" "$?" 1
 expect "dmg: and leaves no image" "$([ -e "$tmp/dmg/b.dmg" ] && echo there)" ""
 
+# dsym.sh with fake tools: both slices end in one dSYM; a missing one is an error, not half a file.
+printf '#!/bin/sh\nshift; out=""; in=""\nwhile [ $# -gt 0 ]; do if [ "$1" = -output ]; then out="$2"; shift; else in="$in $1"; fi; shift; done\ncat $in > "$out"\n' > "$fake/lipo"
+chmod +x "$fake/lipo"
+for a in arm64 x86_64; do
+  d="$tmp/dsym/App-$a.dSYM/Contents"; mkdir -p "$d/Resources/DWARF"; echo "$a" > "$d/Resources/DWARF/App-$a"; echo plist > "$d/Info.plist"
+done
+PATH="$fake:$PATH" scripts/dsym.sh merge App "$tmp/dsym/out" "$tmp/dsym/App-arm64" "$tmp/dsym/App-x86_64"
+expect "dsym: both architectures" "$(tr '\n' ' ' < "$tmp/dsym/out/App.dSYM/Contents/Resources/DWARF/App")" "arm64 x86_64 "
+PATH="$fake:$PATH" scripts/dsym.sh merge App "$tmp/dsym/none" "$tmp/dsym/App-arm64" "$tmp/dsym/App-riscv" 2>/dev/null
+expect "dsym: a missing slice fails" "$?" 1
+expect "dsym: and writes nothing" "$([ -e "$tmp/dsym/none" ] && echo there)" ""
+
 # Product names are written as their owners write them (the pattern is split so this file does not match itself).
 wrong='(^|[^A-Za-z])Git''hub([^A-Za-z]|$)|Digital ?ocean([^A-Za-z.]|$)|Digital Ocean|Cloudflare pages|Aws Amplify|AWS amplify|Net''Lify|Ver''Cel'
 out="$(git -C "$repo" grep -nIE "$wrong" -- docs site app shared ios/App widgets '*.md' ':!CHANGELOG.md' ':!docs/ROADMAP.md' ':!site/appcast.xml' | grep -v 'not "Digitalocean"' | head -5)"

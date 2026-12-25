@@ -99,6 +99,15 @@ to Applications, so it is not started from Downloads, where Sparkle cannot updat
 and attached to the release also as `DeployCenter-universal.dmg`. The zip stays what Sparkle, Homebrew and the website use.
 If the image fails, the release goes on without it.
 
+## Debug symbols
+
+`release.sh` keeps `dist/DeployCenter-<version>-dSYM.zip` (not uploaded). Keep it with the release: without it a crash
+report of that version cannot be read. Unzip it, then:
+
+```bash
+atos -arch arm64 -o DeployCenter.dSYM/Contents/Resources/DWARF/DeployCenter -l <load address> <address>...
+```
+
 ## Download addresses without a version
 
 Every release carries the same zip a second time as `DeployCenter-universal.zip`: for scripts and for provisioning (MDM)
