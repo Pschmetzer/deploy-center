@@ -2066,7 +2066,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: Vercels Promote nimmt nur fertige Production-Builds und lehnt Vorschauen ab; eine Vorschau braucht einen neuen Production-Build, und genau den startet „Deploy“ am iPhone schon für den angezeigten Commit mit Face ID. Fertige, noch nicht aktive Production-Builds befördert `deploys vercel promote`] Vercel: Preview-Deploy zur Production befördern (Promote). [dc-task:3639133427]
 - [x] Verlauf: mehr als 15 Einträge nachladen und Dauer anzeigen. (schon erledigt: "Mehr laden" und die Dauer je Zeile)
 - [x] Durchschnittliche Build-Dauer pro Projekt im Detail. (schon erledigt: typische Bauzeit)
-- Laufzeit-Log eines fehlgeschlagenen Render-Dienstes.
+- [x] Laufzeit-Log eines fehlgeschlagenen Render-Dienstes. (iPhone: nach `pre_deploy_failed` und `update_failed` zeigt „Log“ das App-Log wie `deploys logs`; auf macOS noch nicht gebaut) (Status: PR, [dc-task:1237493044])
 - [x] Log: Suche, Zeilenumbruch umschalten, "Zur Fehlerzeile springen". [Rest offen] (schon erledigt: alle drei in `BuildLogView`)
 - [x] `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen … (erledigt: klare Fehlerzeilen gehen vor)
 - Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".

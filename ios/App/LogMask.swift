@@ -189,8 +189,12 @@ enum LogMask {
     }
 
     /// Render `/logs` read backward (newest first): oldest first, ANSI colours removed.
-    static func renderLines(_ json: Any?) -> [String] {
-        let logs = ((json as? [String: Any])?["logs"] as? [[String: Any]]) ?? []
+    /// `instanceLines` false leaves out what a running instance wrote (label "instance": request logs, with people's data).
+    static func renderLines(_ json: Any?, instanceLines: Bool = true) -> [String] {
+        var logs = ((json as? [String: Any])?["logs"] as? [[String: Any]]) ?? []
+        if !instanceLines {
+            logs.removeAll { (($0["labels"] as? [[String: Any]]) ?? []).contains { $0["name"] as? String == "instance" } }
+        }
         return logs.reversed().compactMap { $0["message"] as? String }.flatMap { lines(stripANSI($0)) }
     }
 }
