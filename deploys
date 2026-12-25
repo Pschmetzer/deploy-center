@@ -38,7 +38,8 @@
 #   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing)
 #   deploys pin <p> <sha>|--live ["note"] | <p> --remove | restore <p> [--yes] | [list]   a known-good commit per project; rollback --dry-run names it; restore goes back to it (only with --yes)
 #   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
-#   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
+#   deploys journal verify [--expect <hash>] [--json]   check the chain of the journal (each line holds the hash of the one before)
+#   deploys journal head [--json]             the hash of the newest line, to keep elsewhere and check with verify --expect
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
 #   deploys journal report [--month YYYY-MM]  the month as Markdown: results and projects
 #   deploys journal backup [--keep 30] | restore <file|latest> [--yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
@@ -3658,11 +3659,17 @@ case "${1:-} ${2:-}" in
             + "\n\n| Project | Platform | Entries |\n| --- | --- | ---: |\n"
             + ($l | group_by([.name, .platform]) | sort_by(-length) | map("| \(.[0].name | gsub("[|\n]"; " ")) | \(.[0].platform | gsub("[|\n]"; " ")) | \(length) |") | join("\n")) end' "$jf"
       exit 0 ;;
-    verify) ;;
+    verify) jexp=""
+      if [ $# -gt 2 ]; then
+        { [ $# = 4 ] && [ "$3" = --expect ] && [[ "$4" =~ ^[0-9a-f]{64}$ ]]; } || die_usage "Usage: deploys journal verify [--expect <hash from journal head>] [--json]"
+        jexp="$4"
+      fi ;;
+    head) [ $# = 2 ] || die_usage "Usage: deploys journal head [--json]"
+      declare -F journal_head_main >/dev/null || die "journal head needs lib/insights.sh next to deploys."; journal_head_main "$jf"; exit $? ;;
     backup|restore) declare -F journal_backup_main >/dev/null || die "journal $2 needs lib/insights.sh next to deploys."; "journal_${2}_main" "${@:3}"; exit $? ;;
-    *) die "Usage: deploys journal verify [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30]" ;;
+    *) die "Usage: deploys journal verify [--expect <hash>] [--json] | head [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30]" ;;
     esac
-    declare -F journal_verify_main >/dev/null || die "journal verify needs lib/insights.sh next to deploys."; journal_verify_main "$jf"; exit $? ;;
+    declare -F journal_verify_main >/dev/null || die "journal verify needs lib/insights.sh next to deploys."; journal_verify_main "$jf" "$jexp"; exit $? ;;
 
   "rollback "*|"cancel "*)
     # rollback|cancel <project> [<deploy>]: the project on whichever platform it is on; the provider's own

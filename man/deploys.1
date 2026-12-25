@@ -44,7 +44,8 @@ No key is ever printed.
   deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing)
   deploys pin <p> <sha>|\-\-live ["note"] | <p> \-\-remove | restore <p> [\-\-yes] | [list]   a known\-good commit per project; rollback \-\-dry\-run names it; restore goes back to it (only with \-\-yes)
   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
-  deploys journal verify [\-\-json]           check the chain of the journal (each line holds the hash of the one before)
+  deploys journal verify [\-\-expect <hash>] [\-\-json]   check the chain of the journal (each line holds the hash of the one before)
+  deploys journal head [\-\-json]             the hash of the newest line, to keep elsewhere and check with verify \-\-expect
   deploys journal export [\-\-since D] [\-\-project <p>]   the journal as CSV
   deploys journal report [\-\-month YYYY\-MM]  the month as Markdown: results and projects
   deploys journal backup [\-\-keep 30] | restore <file|latest> [\-\-yes]   a checked copy in config/backups (a broken chain: exit 1); back in place

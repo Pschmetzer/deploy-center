@@ -37,4 +37,17 @@ rm "$tmp"/data/journal-archive-*.jsonl
 expect "archives gone: the journal alone again" "$(names)" "now-web"
 expect "archives gone: the copy goes too" "$([ -e "$tmp/data/.journal-all.jsonl" ] && echo yes || echo no)" no
 
+# journal head, kept elsewhere, and verify --expect: a rewrite with a fresh chain shows.
+h="$(./deploys journal head 2>/dev/null)"
+expect "head: a SHA-256" "$(printf '%s' "$h" | grep -cE '^[0-9a-f]{64}$')" 1
+expect "verify --expect: the line is there" "$(./deploys journal verify --expect "$h" --json | jq -c .expected.found)" true
+mv "$DEPLOYS_JOURNAL" "$tmp/data/journal-archive-2026-03.jsonl"; line 2026-04-01T10:00:00Z new-web > "$DEPLOYS_JOURNAL"; echo >> "$DEPLOYS_JOURNAL"
+expect "verify --expect: found in an archive" "$(./deploys journal verify --expect "$h" >/dev/null 2>&1; echo $?)" 0
+rm "$tmp"/data/journal-archive-*.jsonl
+expect "verify --expect: a rewritten journal fails" "$(./deploys journal verify --expect "$h" >/dev/null 2>&1; echo $?)" 1
+rm "$DEPLOYS_JOURNAL"
+expect "verify --expect: a deleted journal fails" "$(./deploys journal verify --expect "$h" >/dev/null 2>&1; echo $?)" 1
+expect "verify --expect: not a hash is a usage error" "$(./deploys journal verify --expect abc >/dev/null 2>&1; echo $?)" 2
+expect "head: no journal" "$(./deploys journal head --json | jq -c .head)" null
+
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

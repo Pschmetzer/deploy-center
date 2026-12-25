@@ -524,9 +524,38 @@ journal_backup_doctor() {
 # journal_verify_main <journal file>: `deploys journal verify [--json]` — each line carries the SHA-256 of the line before it
 # (prevHash); a changed or removed line shows as a broken link. The first line is not checked (the app shortens the file from
 # the front). Exit 1 when a link is broken or the end was cut off (<journal>.head, see journal_add).
+# journal_head_main <journal file>: `deploys journal head [--json]` — the SHA-256 of the newest line. Kept somewhere else
+# (a note, a mail, a ticket), it shows later that nothing up to that line was rewritten: `journal verify --expect <hash>`.
+# Someone who rewrites the file can redo the chain and <journal>.head, but not a copy kept elsewhere.
+journal_head_main() {
+  local jf="$1" hasher h n at
+  [ -s "$jf" ] || { if [ "$json" = 1 ]; then echo '{"head":null,"lines":0,"at":null}'; else echo "No journal yet."; fi; return 0; }
+  hasher="$(journal_hasher)"; [ -n "$hasher" ] || die "No sha256sum or shasum here: the chain cannot be checked."
+  h="$(tail -n 1 "$jf" | $hasher | cut -d' ' -f1)"
+  n="$(wc -l < "$jf" | tr -d ' ')"; at="$(tail -n 1 "$jf" | jq -r '.at // empty' 2>/dev/null)" || at=""
+  if [ "$json" = 1 ]; then jq -nc --arg h "$h" --argjson n "$n" --arg at "$at" '{head:$h, lines:$n, at:(if $at == "" then null else $at end)}'
+  else printf '%s\n' "$h"; echo "Line $n${at:+, written $at}. Keep it outside this Mac; later: deploys journal verify --expect $h" >&2; fi
+}
+# journal_has_line <hash> <journal file>: whether the journal, or an archive beside it, holds the line with that SHA-256.
+journal_has_line() {
+  local want="$1" hasher f l; hasher="$(journal_hasher)"
+  for f in "$2" "$(dirname "$2")"/journal-archive-*.jsonl; do
+    [ -f "$f" ] || continue
+    while IFS= read -r l || [ -n "$l" ]; do
+      [ -z "$l" ] || [ "$(printf '%s\n' "$l" | $hasher | cut -d' ' -f1)" != "$want" ] || return 0
+    done < "$f"
+  done
+  return 1
+}
 journal_verify_main() {
+  local expect="${2:-}" efound=null
   local jf="$1" hasher n linked unlinked broken prevline jhead jfound jl ph want bj cut_end
-  [ -s "$jf" ] || { if [ "$json" = 1 ]; then echo '{"lines":0,"linked":0,"unlinked":0,"broken":[],"truncated":false}'; else echo "No journal yet."; fi; return 0; }
+  if [ -n "$expect" ]; then [ -n "$(journal_hasher)" ] || die "No sha256sum or shasum here: the chain cannot be checked."
+    efound=false; ! journal_has_line "$expect" "$jf" || efound=true; fi
+  [ -s "$jf" ] || {
+    if [ "$json" = 1 ]; then jq -nc --arg e "$expect" --argjson f "$efound" '{lines:0,linked:0,unlinked:0,broken:[],truncated:false} + (if $e == "" then {} else {expected:{hash:$e, found:$f}} end)'
+    else echo "No journal yet."; [ "$efound" != false ] || echo "Journal: the expected line is not there."; fi
+    [ "$efound" != false ]; return; }
   hasher=""; command -v sha256sum >/dev/null 2>&1 && hasher="sha256sum"; [ -n "$hasher" ] || { command -v shasum >/dev/null 2>&1 && hasher="shasum -a 256"; }
   [ -n "$hasher" ] || die "No sha256sum or shasum here: the chain cannot be checked."
   n=0; linked=0; unlinked=0; broken=""; prevline=""
@@ -562,13 +591,15 @@ journal_verify_main() {
   fi
   cut_end=false; [ -z "$jhead" ] || [ -n "$jfound" ] || cut_end=true
   bj="$(printf '%s\n' $broken | jq -R 'select(. != "") | tonumber' | jq -sc .)"
-  if [ "$json" = 1 ]; then jq -nc --argjson n "$n" --argjson l "$linked" --argjson u "$unlinked" --argjson b "$bj" --argjson t "$cut_end" '{lines:$n, linked:$l, unlinked:$u, broken:$b, truncated:$t}'
+  if [ "$json" = 1 ]; then jq -nc --argjson n "$n" --argjson l "$linked" --argjson u "$unlinked" --argjson b "$bj" --argjson t "$cut_end" --arg e "$expect" --argjson f "$efound" '{lines:$n, linked:$l, unlinked:$u, broken:$b, truncated:$t} + (if $e == "" then {} else {expected:{hash:$e, found:$f}} end)'
   else
     if [ -z "$broken" ]; then echo "Journal: $n line$([ "$n" = 1 ] || echo s), $linked linked to the line before, $unlinked without a link. No broken link."
     else echo "Journal: the link before line $(echo "$broken" | sed 's/ /, line /g') does not match: a line there was changed or removed."; fi
     [ "$cut_end" = false ] || echo "Journal: the end looks cut off: the last line this tool wrote ($jf.head) is not in the file any more."
+    [ "$efound" != true ] || echo "Journal: the expected line is there."
+    [ "$efound" != false ] || echo "Journal: the expected line is not there: the history up to it was rewritten or removed (or the hash is from another Mac)."
   fi
-  { [ -z "$broken" ] && [ "$cut_end" = false ]; } || return 1
+  { [ -z "$broken" ] && [ "$cut_end" = false ] && [ "$efound" != false ]; } || return 1
   return 0
 }
 

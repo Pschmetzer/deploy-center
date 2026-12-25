@@ -125,7 +125,7 @@ rules:check
 price:set unset
 nightly:on off review status
 budget:set off
-journal:verify export report backup restore
+journal:verify head export report backup restore
 audit:verify import imports list summary gaps approvals retention export --from --to --names --json --csv --ecs --days --since --until --by --project --action --source --month --exit-zero
 idle:--days --json
 local-sessions:stop set config --json --yes
