@@ -119,6 +119,7 @@ deploys vercel-budget [<project>] [--set <dollars>] [--yes]   # Vercel's Spend M
 deploys vercel-deployments [--json]   # Vercel deployments in the last 24 hours (all pages, approximate) next to the plan's documented daily limit; without a known plan the count alone
 deploys env-age [<project>...] [--days 180] [--all] [--json]   # environment variable NAMES not changed for --days (180) or more, per project, oldest first, from the hosts that say when a variable was last changed (Vercel); variables the host sets itself are left out; --all lists every variable with its age. Production variables changed after the live deploy are named too (they need a deploy to reach the site). A reminder to rotate keys; values are never read into output. The Mac app checks the same in Settings → Platforms, "Keys to rotate". Reads only
 deploys env-diff warn on|off|status     # off by default: deploys preview and deploys plan (and the app on the project) name each project whose production and preview variable names differ, before a deploy; never a value, never a stop (also deploys jobs env-diff on)
+deploys env shop [--json]               # the variables of a project by name and target, never a value (Vercel, Render). Reads only
 deploys env-check <project> [--json]   # names the waiting code reads (process.env.X, os.environ, os.Getenv, env::var, getenv …) that production does not have; names only, exit 1 as a gate, 3 when not every file could be searched (Vercel, Render)
 deploys group list [--graph] | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # your own ordered groups (groups.json in the config folder): `run` deploys one member after the other, waits until each is live and stops at the first failure. Without --yes it asks on a terminal and otherwise only shows the order. Team groups: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] | off | status | show | run   # a conditional morning job: it checks its conditions (CI green, no closed deploy window), saves what would go live (`prepare show`) and starts NOTHING, unless --yes is stored in the entry; then it runs `deploy-changed --yes`. It never uses --force through a closed window
@@ -126,6 +127,8 @@ deploys creds [--max-age 90] [--json]   # per platform: where its key comes from
 deploys keys [age] [--json]             # per platform that is on: where its key comes from (environment, keychain, the platform's login, missing) and how old a keychain key is; offline, never a value (whether a key is accepted: creds)
 deploys keys review [--every 90] [--max-age 90] [--json] [--exit-zero]   # the access review: that list, when it was last confirmed and by whom, what changed since; exit 1 when a review is due (never confirmed or --every days ago) or a keychain key is older than --max-age
 deploys keys confirm --yes [--note "..."]   # record that you looked at the list and it is right: who, when, which keys and how old, in access-review.json (0600, the last 50) and as a note in the journal. The iPhone app keeps the same rule
+deploys key-store [--json]              # where keys are kept, and the names of keys kept in files (delete the file to remove one). Without a macOS keychain, DEPLOYS_KEY_STORE=file deploys <host> set-key keeps a key in a file only you can read
+deploys profile [list] [--json]         # a second set of accounts, keys, rules and history: deploys profile create work, then DEPLOYS_PROFILE=work deploys ...; observer mode of the main config holds in each one, scheduled jobs run for the main config only
 deploys doctor --text                   # one line each (ok or the problem), with the fix; the settings files too, as the `lint` extra checks them, and the age of the newest journal backup
 deploys doctor --fix [--json]           # what to do about each problem, as commands for you to type (lock files a crashed run left in the settings folder, older than an hour, are named with the `rm` command, never removed); shows only, runs and changes nothing
 deploys setup [--offline] [--json]      # a first-run checklist in seven steps: tools, a platform, auto-deploy off, the guard, a deploy by hand, and (up to you) a deploy window and a daily deploy; each open step with the command for it. Reads only; Settings → Help shows the same
@@ -275,7 +278,7 @@ deploys answers [suggest] [add "<words>" "<answer>" | remove "<words>"] [--days 
 deploys line-cost [--days 14] [--top 10] [--json]   # tokens per merged line of each session, and the dearest ones with nothing merged (gh)
 deploys claude-md [<folder>] [--days 14] [--json]   # what your CLAUDE.md rules cost in tokens, lines written twice, possible contradictions, sections never used
 deploys ports [--json]   # which dev server of which session listens on which port; conflicts with .claude/launch.json and a free port
-deploys rate-check [--min-percent 10] [--json]   # how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
+deploys rate-check [--all] [--min-percent 10] [--json]   # --all: also what each host that is on says about its own limit; how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
 deploys webhook-check <domain> [--path /p]... [--save] [--json]   # does each webhook path refuse an unsigned POST (400, 401 or 403)? A 2xx is an alarm (exit 1); the paths can be saved per domain (webhook-check.json)
 deploys route-check <domain> [--save] [--path /p]... [--json]   # status codes of the main routes before (--save) and after a deploy, only what changed (exit 1); GET only, kept in route-check.json
 deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed or is still running (exit 1: hold, 2: unknown); starts and stops nothing
@@ -400,6 +403,7 @@ deploys render deploy my-service --no-cache  # build without the host's cache (R
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
 deploys deploy-changed --skip-failed      # also leave out a failed build whose commit is not known. Always: a commit that failed to build is not built again by itself (deploy, deploy-changed, autofix, autoship; failed-shas.json), a newer commit (a fix) still goes; --force "why" builds it anyway
 deploys deploy-changed --only-green-risk  # only what compares as green (no migration, lockfile or config change); what is left out is named. A selection for this run, not a rule
+deploys deploy-changed --yes --at-once 1  # never more than that many builds of this run at the same time, on all hosts together: the next start waits until one is over
 deploys deploy my-project --ref my-branch   # the newest commit of that GitHub branch, on platforms that deploy a given commit (also with --preview)
 deploys deploy-changed --between 03:00-05:00 --yes  # outside these local times --yes starts nothing and ends with exit 0
 deploys plan [--when-green] [--status] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time; --status: asks the public status pages of these hosts and GitHub and names an incident (incidents in --json), the plan stays as it is
@@ -743,6 +747,7 @@ deploys nightly history [--limit N]      # the last runs: when, repos, new findi
 deploys nightly schedule on [HH:MM]     # the check on every repo each night, only new findings count; `nightly fix on`: Claude opens fix PRs (SCAN.md)
 deploys nightly-tests on <owner/repo> | --all   # every night one cloud session per repo tests its branch fully (lint, typecheck, test, build), fixes real failures and opens a PR; times spread over 00:00-06:00 (`window`), sent by `deploys tasks` with the Claude account in use (list, sync, off, prompt, status --json; also `deploys nightly tests`)
 deploys check show <id>                 # the findings, secrets redacted
+deploys check-sarif <id> [--out f.sarif] # the same as SARIF 2.1.0 for GitHub code scanning; the places of leaked keys only with --with-secrets. Sends nothing
 deploys overview [--no-prs] [--json]    # what the checks found per repo and the fix pull requests (reads only)
 deploys overview refresh                # saves a new look: first what is on this Mac, then the pull requests; one at a time
 deploys findings owner/repo [--all] [--json]   # every finding of a repo with its fingerprint, since when, and what became of it (SCAN.md)
@@ -1019,6 +1024,8 @@ Certificate checks stay on; there is no switch to turn them off.
 | Variable | What |
 | --- | --- |
 | `DEPLOYS_CONFIG` | the config folder (default `~/.config/deploys`) |
+| `DEPLOYS_PROFILE` | the profile to use (`deploys profile`): its config folder is `<config>/profiles/<name>` |
+| `DEPLOYS_KEY_STORE` | `file`: keep keys in files (0600) where there is no macOS keychain. A keychain that exists is always used |
 | `DEPLOYS_DIR` | where `providers/` (and, without one next to the script, `lib/`) are |
 | `DEPLOYS_READONLY` | observer mode: any value but `0`, `false`, `no`, `off` turns it on |
 | `DEPLOYS_NO_GITHUB` | ask no git host (as `status --no-github`) |

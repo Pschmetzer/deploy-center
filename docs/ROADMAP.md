@@ -1742,12 +1742,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - deploys `journal_add` schreibt immer `seconds:null`: Dauer, Commit und Deploy-ID fehlen (die App-Idee 212 kennt das für die App). [Rest offen]
 - [x] deploys `watch --and`: Das Präfix `[<projekt>]` wird per `perl -pe` gesetzt; ohne perl (Alpine, minimale Container) bricht jeder Strang mit "perl: command not found" ab … [Rest offen: ohne perl (Alpine, minimale Container]
 - `logs` (deploys): Nur "die letzten n Zeilen". `--grep <regex>`, `--since 10m`, `--errors` (der Auszug von `ai_excerpt`, deploys), `--component`-Durchreichung und … [Rest offen]
-- Umgebungsvariablen: `deploys env <p> list|diff|set|rm` (Vercel/Render/Netlify/Coolify/DO) fehlt. "Variable fehlt in Production" ist die häufigste Build-Fehlerursache … [Rest offen: fehlt]
+- Umgebungsvariablen: `deploys env <p> list|diff|set|rm` (Vercel/Render/Netlify/Coolify/DO) fehlt. "Variable fehlt in Production" ist die häufigste Build-Fehlerursache … [Rest offen: fehlt] (lesen geht: `deploys env <p>`, `env-diff`, `env-age`; setzen und löschen offen, weil dafür erst die Rückfrage vor dem Ausführen in Claude Code den Befehl kennen muss)
 - [x] `deploys redeploy <p>`: den letzten Stand ohne neuen Commit (und mit `--no-cache`/`--clear-cache`) neu bauen; Render und Vercel haben die Wege, `deploy` nimmt aber immer … (ohne `--no-cache`: die Anbieter kennen es nicht einheitlich)
 - `deploys domains <p>`: Domains, Zuordnung, Verifizierungs- und DNS-Zustand (Vercel `/v9/projects/:id/domains` `verified`, Render `custom-domains`, Netlify … [Rest offen]
 - [x] Update-Hinweis in der CLI: `deploys --version` und `doctor` sagen nie, dass es eine neuere Version gibt (Brew/curl-Installationen); einmal am Tag `releases/latest` lesen … (`doctor --text`, aus dem Ergebnis des letzten `self-update --check`; von selbst fragt nichts das Netz)
 - deploys `active_providers`/`provider_on`/`key_of`/`key_of_env`: Jeder Aufruf liest `<p>_meta` mit grep|sed|grep und fragt den Schlüsselbund (`security`, 50 bis 100 ms) …
-- Schlüsselablage ohne macOS-Schlüsselbund: `key_of` (deploys) endet auf Linux mit `security: command not found`; nur hook.sh hat `DEPLOYS_HOOK_STORE=file` (hook.sh). [Rest offen: ohne macOS-Schlüsselbund: `key_of` (deploys]
+- [x] Schlüsselablage ohne macOS-Schlüsselbund: `key_of` (deploys) endet auf Linux mit `security: command not found`; nur hook.sh hat `DEPLOYS_HOOK_STORE=file` (hook.sh). (auf Wunsch: `DEPLOYS_KEY_STORE=file`)
 - [x] deploys `AI_DEFAULT_MODEL`/`AI_MODELS`: Modell-IDs sind fest im Skript; `ai model <id>` lehnt jede andere ab, neue Modelle brauchen ein CLI-Update.
 - [x] deploys `doctor --text`: Exit-Code ist immer 0, auch bei "FIX". [Rest offen]
 - [x] deploys `doctor`: Die `<p>_doctor`-Aufrufe laufen nacheinander und tun Netzwerk (vercel whoami = Node-Start, aws sts, Token-Prüfungen); bei acht Providern 5 bis 10 s.
@@ -1773,7 +1773,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys serve` (lokaler Empfänger für Webhooks von GitHub, Vercel, Render, Netlify): Statt jede 6 bis 15 s zu pollen (`watch`, deploys) und alle 15 Minuten die Heads zu …
 - [x] deploys `certs`: Hosts nacheinander, je `openssl s_client` (bis 10 s Zeitlimit) und doppelt, wenn `domain` und `url` verschieden sind. [Rest offen]
 - [x] `creds` (deploys): Nur Alter eines Schlüsselbundeintrags.
-- `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel …
+- [x] `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel … (`deploys rate-check --all`; `limits` gibt es schon für etwas anderes)
 - `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`.
 - [x] `server.mjs`: Die Allowlist `FOR_CLI` ist von Hand gepflegt.
 - `/facts/` plus `facts.json` als zitierbare Faktenquelle.
@@ -1792,15 +1792,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Eigene CA und Proxy dokumentieren und testen: `SSL_CERT_FILE`/`CURL_CA_BUNDLE` (0 Treffer) und `--cacert` für Coolify-Instanzen mit eigener CA (`providers/coolify.sh`).
 - [x] `deploys deploy --at 17:30` (einmalig, per `at`/launchd `StartCalendarInterval` einmalig) statt nur `schedule daily`; `--at` 0 Treffer.
 - [x] `deploys schedule daily` kennt genau einen Eintrag (`schedule.json` `.daily`, `deploys`).
-- `deploy --on-success '<cmd>'`/`--on-failure` direkt am Aufruf (neben `hooks.d`); `on-success` 0 Treffer.
-- `max concurrent` (0 Treffer): globale Obergrenze gleichzeitiger Starts über alle Anbieter (`deploy-changed --max` begrenzt nur die Anzahl, nicht die Parallelität …
+- `deploy --on-success '<cmd>'`/`--on-failure` direkt am Aufruf (neben `hooks.d`); `on-success` 0 Treffer. (bewusst offen: `deploys deploy p --wait && befehl` tut es schon, der Exit-Code sagt, wie es ausging)
+- [x] `max concurrent` (0 Treffer): globale Obergrenze gleichzeitiger Starts über alle Anbieter (`deploy-changed --max` begrenzt nur die Anzahl, nicht die Parallelität … (`deploy-changed --at-once <n>`)
 - [x] `deploys cache clear|status`: Die Caches (`names`, `team/`, `locks/`, `.ai-usage`, Ratenlimit) gibt es nur als Dateien; ein Befehl zum Leeren und Anzeigen (0 Treffer für …
 - `DEPLOYS_LANG=de`: Das CLI ist englisch, die App zweisprachig.
 - [x] Eine `--output-file <path>` für alle `--json`-Befehle, atomar mit 0600 geschrieben (nur `export` hat `--out`).
 - [x] `--since <date|duration>`/`--until` für `export`, `digest`, `timeline` statt nur `--days` (`--since` kommt in 8 Treffern für andere Befehle vor, nicht für …
-- `export --format sarif` für `deploys check` (Sicherheits-Funde; SARIF 0 Treffer) zum Hochladen in GitHub Code Scanning.
+- [x] `export --format sarif` für `deploys check` (Sicherheits-Funde; SARIF 0 Treffer) zum Hochladen in GitHub Code Scanning. (`deploys check-sarif <id>`)
 - [x] `journal` nach syslog/`logger` spiegeln (`DEPLOYS_JOURNAL_SYSLOG=1`); 0 Treffer für syslog.
-- Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt …
+- [x] Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt … (im CLI)
 - `deploys alias add api vercel:my-long-api-name` für kurze eigene Namen (0 Treffer für "deploys alias"), nützlich mit Completion. (bewusst offen: ein zweiter Name könnte Sperren, Limits und Rückfragen, die am Namen hängen, umgehen)
 - [x] `deploys prompt` (Starship/PS1): eine Zeile, aus dem Cache, ohne Netz (`starship` 1 Treffer, kein Befehl).
 - `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh). (bewusst offen: das CLI ist bash und läuft unter macOS und Linux; `completion install` gibt es für zsh, bash und fish)
@@ -1820,7 +1820,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys self-update --install` mit Prüfsumme (aktuell "only checks, never installs"): lädt das Tarball, prüft SHA-256 und ersetzt per `mv`; für Brew-Installationen …
 - Nix-Flake/`mise`-Plugin/`asdf` für das CLI (nix/mise je 2 Treffer, sonst nichts), `oh-my-zsh`-Plugin (0 Treffer).
 - [x] GitHub-Action `deploy-center/cli` (wrapper, `action.yml` hat 20 Treffer: meist `digest/examples`); eine Composite-Action, die das CLI installiert und `deploys` … (geprüft: schon gelöst, `integrations/action` mit `deploy: setup`)
-- `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer).
+- `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer). (bewusst offen: deploys liest nie die Werte von Variablen; `vercel env pull` kann es)
 - `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie …
 - `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks
 - [x] RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook.

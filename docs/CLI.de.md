@@ -118,6 +118,7 @@ deploys vercel-budget [<project>] [--set <dollars>] [--yes]   # Budget und Ausga
 deploys vercel-deployments [--json]   # Vercel-Deployments der letzten 24 Stunden (alle Seiten, ungefähr) neben dem dokumentierten Tageslimit des Tarifs; ohne bekannten Tarif nur die Zahl
 deploys env-age [<project>...] [--days 180] [--all] [--json]   # Umgebungsvariablen-NAMEN, die seit --days (180) Tagen oder länger nicht geändert wurden, je Projekt, älteste zuerst, von den Hosts, die sagen, wann eine Variable zuletzt geändert wurde (Vercel); Variablen, die der Host selbst setzt, fehlen; --all listet jede Variable mit ihrem Alter. Produktionsvariablen, die nach dem Live-Deploy geändert wurden, werden auch genannt (sie brauchen einen Deploy, um die Seite zu erreichen). Eine Erinnerung, Schlüssel zu erneuern; Werte werden nie gelesen. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Schlüssel zum Erneuern“. Nur lesend
 deploys env-diff warn on|off|status     # aus, bis du es einschaltest: deploys preview und deploys plan (und die App am Projekt) nennen vor einem Deploy jedes Projekt, dessen Variablennamen in Produktion und Vorschau sich unterscheiden; nie ein Wert, nie ein Stopp (auch deploys jobs env-diff on)
+deploys env shop [--json]               # die Variablen eines Projekts mit Namen und Ziel, nie ein Wert (Vercel, Render). Liest nur
 deploys env-check <project> [--json]   # Namen, die der wartende Code liest (process.env.X, os.environ, os.Getenv, env::var, getenv …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor, 3, wenn nicht jede Datei durchsucht werden konnte (Vercel, Render)
 deploys group list [--graph] | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # deine eigenen geordneten Gruppen (groups.json im Konfigordner): `run` deployt ein Mitglied nach dem anderen, wartet, bis jedes live ist, und stoppt beim ersten Fehler. Ohne --yes fragt es im Terminal und zeigt sonst nur die Reihenfolge. Team-Gruppen: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] | off | status | show | run   # ein Morgenjob mit Bedingungen: Er prüft seine Bedingungen (CI grün, kein gesperrtes Deploy-Fenster), speichert, was live ginge (`prepare show`), und startet NICHTS, außer --yes steht im Eintrag; dann führt er `deploy-changed --yes` aus. Er benutzt nie --force durch ein gesperrtes Fenster
@@ -125,6 +126,8 @@ deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kom
 deploys keys [age] [--json]             # je eingeschalteter Plattform: woher ihr Schlüssel kommt (Umgebung, Schlüsselbund, Login der Plattform, fehlt) und wie alt ein Schlüssel im Schlüsselbund ist; ohne Netz, nie ein Wert (ob er angenommen wird: creds)
 deploys keys review [--every 90] [--max-age 90] [--json] [--exit-zero]   # die Zugriffsprüfung: diese Liste, wann und von wem sie zuletzt bestätigt wurde, was sich seitdem geändert hat; Exit 1, wenn eine Prüfung fällig ist (nie bestätigt oder vor --every Tagen) oder ein Schlüssel älter als --max-age ist
 deploys keys confirm --yes [--note "..."]   # festhalten, dass die Liste angesehen wurde und stimmt: wer, wann, welche Schlüssel wie alt, in access-review.json (0600, die letzten 50) und als Notiz im Journal. Die iPhone-App hat dieselbe Regel
+deploys key-store [--json]              # wo Schlüssel liegen, und die Namen der in Dateien abgelegten (zum Entfernen die Datei löschen). Ohne macOS-Schlüsselbund legt DEPLOYS_KEY_STORE=file deploys <host> set-key einen Schlüssel in eine Datei, die nur du lesen kannst
+deploys profile [list] [--json]         # ein zweiter Satz Konten, Schlüssel, Regeln und Verlauf: deploys profile create work, dann DEPLOYS_PROFILE=work deploys ...; der Beobachtermodus der Hauptkonfiguration gilt in jedem, geplante Jobs laufen nur für die Hauptkonfiguration
 deploys doctor --text                   # eine Zeile je Prüfung (ok oder das Problem), mit der Lösung; auch die Einstellungsdateien, wie die Erweiterung `lint` sie prüft, und das Alter der neuesten Journal-Sicherung
 deploys doctor --fix [--json]           # was bei jedem Problem zu tun ist, als Befehle zum Selbsttippen; zeigt nur an, führt nichts aus und ändert nichts (Sperrdateien, die ein abgestürzter Lauf im Einstellungsordner ließ und die älter als eine Stunde sind, werden mit dem `rm`-Befehl genannt, nie entfernt)
 deploys setup [--offline] [--json]      # eine Checkliste für den Anfang in sieben Schritten: Werkzeuge, eine Plattform, Auto-Deploy aus, der Wächter, ein Deploy von Hand und (dir überlassen) ein Deploy-Fenster und ein täglicher Deploy; jeder offene Schritt mit dem Befehl dafür. Nur lesend; Einstellungen → Hilfe zeigt dasselbe
@@ -380,6 +383,7 @@ deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbiete
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
 deploys deploy-changed --skip-failed      # lässt auch einen gescheiterten Build aus, dessen Commit unbekannt ist. Immer: ein Commit, dessen Build scheiterte, wird nicht von selbst noch einmal gebaut (deploy, deploy-changed, Autofix, Autoship; failed-shas.json), ein neuerer Commit (ein Fix) geht trotzdem; --force "warum" baut ihn trotzdem
 deploys deploy-changed --only-green-risk  # nur was als grün gilt (keine Migration, kein Lockfile, keine Config-Änderung); was ausgelassen wird, wird genannt. Eine Auswahl für diesen Lauf, keine Regel
+deploys deploy-changed --yes --at-once 1  # nie mehr als so viele Builds dieses Laufs gleichzeitig, über alle Hosts zusammen: der nächste Start wartet, bis einer fertig ist
 deploys deploy my-project --ref my-branch   # der neueste Commit dieses GitHub-Branches, auf Plattformen, die einen bestimmten Commit deployen (auch mit --preview)
 deploys deploy-changed --between 03:00-05:00 --yes  # außerhalb dieser Ortszeiten startet --yes nichts und endet mit Exit 0
 deploys plan [--when-green] [--status] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]   # dieselbe Liste mit Schätzung je Build und Summe (startet nichts); --since: nur was sich in dieser Zeit geändert hat; --status: fragt die öffentlichen Statusseiten dieser Hosts und von GitHub und nennt eine Störung (incidents in --json), der Plan bleibt gleich
@@ -661,6 +665,7 @@ deploys share --copy                     # derselbe Text, zusätzlich in der Zwi
 deploys quiet-hours --apply [--yes]      # die vorgeschlagenen ruhigen Stunden als Sperrzeiten in window.json eintragen (nur mit --yes; eine Sperre macht Deploys seltener)
 deploys triggers                        # Builds, die niemand von hier gestartet hat, deployende Workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # ein Repo im Detail: Commits, die nicht live sind, ihre PRs und Dateien, CI, offene PRs, in den Commits genannte Issue-Schlüssel (ENG-123) (JSON)
+deploys rate-check --all [--json]        # was GitHub und jeder eingeschaltete Host noch an Aufrufen übrig lassen, soweit sie es sagen
 deploys github-budget                   # die GitHub-API-Aufrufe, die in dieser Stunde noch frei sind (ein Satz im Terminal; JSON bei Umleitung oder mit --json)
 deploys where                           # Konfigurationsordner, Version, Schlüsselquelle, Logins (--json: Version, Pfade, Anbieter, Logins als ein Objekt)
 deploys where --support                 # ein Markdown-Block für ein Issue: Versionen, System, welche Logins gehen; ohne Namen und Schlüssel
@@ -705,6 +710,7 @@ deploys nightly history [--limit N]   # die letzten Läufe: wann, Repos, neue Fu
 deploys nightly schedule on [HH:MM]   # der Check über jedes Repo jede Nacht, nur neue Funde zählen; `nightly fix on`: Claude öffnet Fix-PRs (SCAN.de.md)
 deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-Session: voller Test des Branches (Lint, Typecheck, Test, Build), echte Fehler fixen, ein PR; Zeiten verteilt über 00:00-06:00 (`window`), gesendet von `deploys tasks` mit dem gerade aktiven Claude-Account (list, sync, off, prompt, status --json; auch `deploys nightly tests`)
 deploys check show <id>   # die Funde, Geheimnisse geschwärzt
+deploys check-sarif <id> [--out f.sarif] # dasselbe als SARIF 2.1.0 für GitHub Code Scanning; die Stellen geleakter Schlüssel nur mit --with-secrets. Sendet nichts
 deploys overview [--no-prs] [--json]  # je Repo die Funde aller Prüfungen und die Fix-Pull-Requests (nur lesend)
 deploys overview refresh              # speichert einen neuen Blick: erst was auf diesem Mac liegt, dann die Pull Requests; nur einer gleichzeitig
 deploys findings owner/repo [--all] [--json]   # jeder Fund eines Repos mit Fingerabdruck, seit wann und was daraus wurde (SCAN.md)
@@ -981,6 +987,8 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | Variable | Was |
 | --- | --- |
 | `DEPLOYS_CONFIG` | der Konfigordner (Standard `~/.config/deploys`) |
+| `DEPLOYS_PROFILE` | das Profil (`deploys profile`): sein Konfigordner ist `<config>/profiles/<name>` |
+| `DEPLOYS_KEY_STORE` | `file`: Schlüssel in Dateien (0600) ablegen, wo es keinen macOS-Schlüsselbund gibt. Ein vorhandener Schlüsselbund wird immer benutzt |
 | `DEPLOYS_DIR` | wo `providers/` (und, wenn keiner neben dem Skript liegt, `lib/`) liegen |
 | `DEPLOYS_READONLY` | Beobachter-Modus: jeder Wert außer `0`, `false`, `no`, `off` schaltet ihn ein |
 | `DEPLOYS_NO_GITHUB` | keinen Git-Host fragen (wie `status --no-github`) |

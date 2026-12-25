@@ -44,6 +44,7 @@ change-log
 changed
 changelog
 changes
+check-sarif
 checklist
 checkpoint
 ci
@@ -100,6 +101,7 @@ dora
 double-builds
 effort
 emergency
+env
 env-age
 env-check
 env-diff
@@ -152,6 +154,7 @@ journal
 journal-ask
 journal-check
 journal-tail
+key-store
 launch-check
 leak-check
 leaks
@@ -221,6 +224,7 @@ preview
 preview-links
 price
 price-radar
+profile
 project-budget
 project-hygiene
 promise
