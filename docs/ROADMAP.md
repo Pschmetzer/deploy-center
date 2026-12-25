@@ -1870,7 +1870,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/ghpages.sh — `set-key` prüft nur `/rate_limit`, das jeder Token darf; fehlende Actions-Rechte fallen erst beim Deploy auf (geprüft: schon gelöst, `set-key` liest die Läufe der ersten Seite; Schreibrecht lässt sich ohne Schreiben nicht prüfen, [dc-task:0756491561])
 - providers/ghpages.sh — `add` prüft weder Workflow noch Branch
 - [x] providers/fly.sh — Jeder unbekannte oder `stopped`-Zustand nach Absturz gilt als `ready` (Verdacht) (geprüft: schon gelöst, ein unbekannter Zustand hat keine Phase) [dc-task:1966330087]
-- providers/railway.sh — Lese-Abfragen werden bei 429/5xx/Timeout nie wiederholt, weil alles POST ist
+- [x] providers/railway.sh — Lese-Abfragen werden bei 429/5xx/Timeout nie wiederholt, weil alles POST ist (geprüft: schon gelöst, `railway_gql` fragt Lese-Abfragen nach 429, 5xx und ohne Antwort erneut) [dc-task:3385192986]
 - providers/railway.sh — `services`, `environments`, `serviceInstances` ohne `pageInfo`; große Projekte werden evtl. abgeschnitten (Verdacht)
 - providers/northflank.sh — `dashboardUrl` setzt die Projekt-ID an die Team-Stelle `/t/…` (Verdacht)
 - providers/deno.sh — `auto:false`, obwohl Git-Integration weiter baut (auch heroku, koyeb, ghpages)
