@@ -75,10 +75,8 @@ prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(i
 
 prs_query() {
   cat <<'GRAPHQL'
-query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
- number title url isDraft labels(first:20){nodes{name}} files(first:100){totalCount nodes{path additions deletions changeType}} mergeable mergeStateStatus reviewDecision baseRefName baseRef{associatedPullRequests(first:1,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state mergedAt}}} headRefName headRefOid isCrossRepository createdAt updatedAt
 query($q:String!,$after:String,$first:Int=100){viewer{login} search(type:ISSUE,query:$q,first:$first,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
- number title url isDraft files(first:100){totalCount nodes{path additions deletions changeType}} mergeable mergeStateStatus reviewDecision baseRefName baseRef{associatedPullRequests(first:1,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state mergedAt}}} headRefName headRefOid isCrossRepository createdAt updatedAt
+ number title url isDraft labels(first:20){nodes{name}} files(first:100){totalCount nodes{path additions deletions changeType}} mergeable mergeStateStatus reviewDecision baseRefName baseRef{associatedPullRequests(first:1,states:[OPEN,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number state mergedAt}}} headRefName headRefOid isCrossRepository createdAt updatedAt
  repository{nameWithOwner defaultBranchRef{name} mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
 GRAPHQL
