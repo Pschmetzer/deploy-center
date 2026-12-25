@@ -1951,7 +1951,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: den Antrag stellt nur der Maintainer, und homebrew-core verlangt eine gewisse Bekanntheit] Ein Homebrew-Core-Antrag (`brew create`, `brew audit --new --formula`) für die Formel `deploys`; heute nur der eigene Tap und `brew trust` (Homebrew 6) als Hürde für … (bis dahin bleibt der eigene Tap) [dc-task:3051926846]
 - [x] Winget/Scoop/Nix: Die CLI läuft auf Linux/WSL, aber es gibt weder `flake.nix` (`nix run github:…/deploy-center#deploys`), noch einen AUR-Eintrag, noch ein Scoop-Manifest. (Status: PR #2938 bringt flake.nix; AUR, Scoop und Winget verworfen: jede Quelle braucht ein Konto und Pflege je Release, und die CLI braucht bash, also unter Windows WSL) [dc-task:2733936143]
 - Es gibt keinen Workflow für Release-Artefakte: `release.sh` läuft nur lokal.
-- `ci.yml`: Kein `merge_group`-Trigger und kein Sammel-Job ("all-green"), der alle Jobs bündelt. [Rest offen: kein Sammel-Job ("all-green"]
+- [x] `ci.yml`: Kein `merge_group`-Trigger und kein Sammel-Job ("all-green"), der alle Jobs bündelt. [Rest offen: kein Sammel-Job ("all-green"] (Status: PR #2906, Sammel-Job `ci-ok`) [dc-task:0224731442]
 - `ci.yml`: `brew install jq shellcheck actionlint` ohne Versionen; auf dem Linux-Läufer kommt `jq` aus dem Läufer-Image, auf macOS aus Homebrew, mit zwei Versionen von … [Rest offen: ohne Versionen]
 - `ci.yml`: `hadolint/hadolint:v2.12.0` per Tag, nicht per Digest; `--failure-threshold error` lässt Warnungen (DL3008 nicht gepinnte apt-Pakete, DL3016) durch.
 - `ci.yml`: Der Docker-Job baut nur `linux/amd64`; kein `--platform linux/arm64` (QEMU), kein Schwachstellen-Scan (`trivy image --severity HIGH,CRITICAL --exit-code 1`) …
