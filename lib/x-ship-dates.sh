@@ -3,9 +3,9 @@
 #
 #   deploys ship-dates [--json]     today's and overdue ones first; exit 1 when one is due
 #
-# `deploys prs` leaves such a pull request alone until that morning (state blocked, "goes out on …") and treats it like any
-# other from then on; a pull request with two dates waits for the later one. For campaigns and announcements. Reads the open
-# pull requests of `deploys prs` (GitHub), merges and deploys nothing. Sourced by deploys; uses prs_report, die_usage, json.
+# A list and nothing else: `deploys prs` merges such a pull request like any other, so keep one that must wait as a draft. With
+# two dates the later one counts. For campaigns and announcements. Reads the open pull requests of `deploys prs` (GitHub).
+# Sourced by deploys; uses prs_report, die_usage, json.
 # x-command: ship-dates | open pull requests with a day to go live on (label ship:YYYY-MM-DD), due ones first (exit 1: one is due) | deploys ship-dates [--json]
 
 # ship_dates_from <today>: stdin is the JSON of prs_report. Pure.
