@@ -2,3 +2,4 @@
 - The two-person rule and the other team rules now hold for a production deploy on every host, not only Vercel and Render (Netlify, Cloudflare Pages, deploy hooks and the others). As there, a deploy stops when the repo's team file cannot be read.
 - Scripts in hooks.d no longer get Deploy Center's own keys (host tokens, GitLab, AI and routine keys, and their _CMD commands). Hand one over with DEPLOYS_HOOK_KEEP="RENDER_API_KEY".
 - deploys deploy-changed --when-green --yes asks for the CI verdicts four at a time, as the preview does: a round with many projects is much quicker.
+- Bug scan and local fixes: DEPLOYS_SCAN_NO_RUN=1 (or a file scan-no-run in the config folder) lets Claude only read and edit, so no code of the repo runs on your computer.

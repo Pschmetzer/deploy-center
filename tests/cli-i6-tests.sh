@@ -182,6 +182,13 @@ expect "DEPLOYS_HOOK_KEEP hands a key over" "$(cat "$tmp/hookenv")" "k1 gone gon
 export want="$(grep -ho '"keyEnv":\[[^]]*\]' providers/*.sh | sed 's/.*\[//' | grep -o '[A-Z][A-Z0-9_]*' | grep -vx 'GH_TOKEN\|GITHUB_TOKEN' | sort -u)"
 expect "every provider's key is on the hook list" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; for v in $want; do case " $(echo $HOOK_SECRETS) " in *" $v "*) ;; *) echo "$v" ;; esac; done' 2>/dev/null)" ""
 rm -rf "$DEPLOYS_CONFIG/hooks.d"
+# DEPLOYS_SCAN_NO_RUN: Claude gets no command that runs code of the repo, only reading and read-only git.
+printf '#!/bin/bash\njq -nc --arg a "$*" "{result:\$a}"\n' > "$tmp/argclaude"; chmod 755 "$tmp/argclaude"
+args() { ( export ARGCLAUDE="$tmp/argclaude"; DEPLOYS_LIB=1 . ./deploys; export CONFIG_DIR="$DEPLOYS_CONFIG"; sc_claude_bin() { echo "$ARGCLAUDE"; }; sc_claude "$tmp" "fix it" ) 2>/dev/null; }
+x="$(args)"
+expect "scan: builds and tests are allowed as before" "$(echo "$x" | grep -c 'Bash(npm run \*)')" 1
+x="$(DEPLOYS_SCAN_NO_RUN=1 args)"
+expect "scan: with DEPLOYS_SCAN_NO_RUN nothing of the repo runs" "$(echo "$x" | grep -cE 'Bash\((npm|npx|pytest|cargo|pnpm|yarn|bun|python3|go|swift)'):$(echo "$x" | grep -c 'Bash(git diff\*)'):$(echo "$x" | grep -c 'cannot install, build or test')" "0:1:1"
 # #407: the end of deploy-changed is a notification only when nobody watches and something started.
 expect "407: nothing started, no notification" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat'; run_notify 0 0 | wc -c | tr -d ' ') )" 0
 expect "407: started and failed, one message" "$( (DEPLOYS_LIB=1 . ./deploys; export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD='cat > "$NT"' NT="$tmp/nt"; run_notify 2 1 >/dev/null; cat "$tmp/nt") )" "deploy-changed: 2 started, 1 failed to start"
