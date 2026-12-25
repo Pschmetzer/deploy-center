@@ -804,7 +804,6 @@ chmod 700 ~/.config/deploys/hooks.d/*
 
 - Ein `pre-deploy`-Hook mit Exit-Code ungleich null stoppt diesen Start (der Rest einer Gruppe läuft weiter); ein `post-deploy`-Hook kann nichts stoppen.
 - Ein Hook, der länger als `DEPLOYS_HOOK_TIMEOUT` Sekunden läuft (Standard 300, `0` kein Limit), wird gestoppt und gilt als fehlgeschlagen.
-- Ein Hook bekommt die Schlüssel der Hosts (`RENDER_API_KEY`, `VERCEL_TOKEN` ...) und von Deploy Center selbst nicht; `GH_TOKEN` und deine eigenen Variablen bleiben. Braucht einer einen Schlüssel: `DEPLOYS_HOOK_ENV="RENDER_API_KEY"`.
 - Eine Datei, die Gruppe oder andere beschreiben dürfen oder die einem anderen Konto gehört (root ausgenommen), läuft nie; die Zeile sagt, was zu `chmod`en ist.
 - Symlinks sowie Sicherungs- oder Restdateien (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) laufen ebenfalls nicht, und kein Hook läuft, solange der Ordner `hooks.d` für die Gruppe oder alle beschreibbar ist.
 - Hooks gehören dir: Sie werden nur aus deinem Konfigordner gelesen, nie aus einem Repo oder einer geteilten `deploy-center.json`.
@@ -1086,7 +1085,6 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_LIB` | `1`: `source deploys` lädt nur die Funktionen und führt nichts aus (so arbeiten `providers/hook.sh` und die Tests) |
 | `DEPLOYS_TARGET` | für `hooks.d`-Skripte gesetzt: `production` oder `preview` |
 | `DEPLOYS_HOOK_TIMEOUT` | Sekunden, die ein `hooks.d`-Skript laufen darf (Standard 300; `0` kein Limit; siehe „Hooks“ unten) |
-| `DEPLOYS_HOOK_ENV` | Namen der Host-Schlüssel, die `hooks.d`-Skripte doch bekommen, mit Leerzeichen getrennt |
 | `DEPLOYS_STATE_AUTO` | `off`: ein Deploy aus dem Terminal und ein gemergter Autofix-Pull-Request fügen dem Projektgedächtnis keine Zeile hinzu (`deploys state`, [STATE.md](STATE.md)) |
 | `DEPLOYS_ACCOUNTS_HINT` | `off`: das Claude-Code-Plugin gibt einer Sitzung zu Beginn keine Kontenliste mit (wie die Plugin-Option `accounts_hint`) |
 | `DEPLOYS_STATE_HINT` | `off`: das Claude-Code-Plugin gibt einer Sitzung zu Beginn kein Projektgedächtnis mit (wie die Plugin-Option `state_hint`) |

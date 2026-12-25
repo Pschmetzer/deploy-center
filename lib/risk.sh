@@ -84,28 +84,12 @@ export RISK_DEF
 # stops that start; a post-deploy hook cannot. A file that others or the group can write to, or that another account owns
 # (root excepted), is never run. A hook that runs longer than DEPLOYS_HOOK_TIMEOUT seconds (default 300, 0 = no limit)
 # is stopped and counts as failed. Their output goes to stderr.
-# The keys of the hosts and of Deploy Center itself are not handed to a hook, unless DEPLOYS_HOOK_ENV names them.
-hook_kept_keys() {  # the names of the set variables a hook does not get, one per line
-  local p v names=" GITLAB_TOKEN ANTHROPIC_API_KEY "
-  for p in ${PROVIDERS[@]+"${PROVIDERS[@]}"}; do
-    for v in $("${p}_meta" 2>/dev/null | jq -r '.keyEnv[]? // empty' 2>/dev/null); do names="$names$v "; done
-  done
-  while IFS= read -r v; do
-    case " ${DEPLOYS_HOOK_ENV:-} " in *" $v "*) continue ;; esac
-    case "$v" in
-      GH_TOKEN|GITHUB_TOKEN) ;;   # gh in a hook (examples/post-deploy-github-deployment.sh) signs in with it
-      DEPLOYS_*_KEY|DEPLOYS_*_TOKEN|DEPLOYS_*_SECRET) echo "$v" ;;
-      *) case "$names" in *" $v "*) echo "$v" ;; esac ;;
-    esac
-  done < <(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p')
-}
 hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [<sha>] [<state>] [<deploy id>]
   local d="$CONFIG_DIR/hooks.d" h perm rc owner me hto="${DEPLOYS_HOOK_TIMEOUT:-300}"
   # A production start from the terminal: one line in the project's memory (lib/x-state.sh); not for `deploys hooks test`.
   [ "$1" != post-deploy ] || [ -n "${HOOK_ONLY:-}" ] || [ "${DEPLOY_TARGET:-production}" = preview ] || ! declare -F state_note_deploy >/dev/null || state_note_deploy "$2" "$3" "${4:-}" "${6:-}"
   [ -d "$d" ] || return 0
   me="$(id -un 2>/dev/null)"
-  local kept="" keptv=() v; while IFS= read -r v; do [ -z "$v" ] || { keptv+=(-u "$v"); kept="$kept $v"; }; done < <(hook_kept_keys)
   local dperm; dperm="$(ls -ldH "$d" | cut -c1-10)"
   if [ "${dperm:5:1}" = w ] || [ "${dperm:8:1}" = w ]; then echo "hooks.d: the folder is writable by its group or by everyone; no hook was run (chmod go-w $d)" >&2; return 0; fi
   for h in "$d/$1"*; do
@@ -120,10 +104,9 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [
     owner="$(ls -ld "$h" | awk '{print $3}')"
     if [ -n "$me" ] && [ "$owner" != "$me" ] && [ "$owner" != root ]; then echo "hooks.d: $(basename "$h") belongs to $owner, not to you, and was not run" >&2; continue; fi
     rc=0
-    DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" env ${keptv[@]+"${keptv[@]}"} "$h" </dev/null >&2 || rc=$?
+    DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 || rc=$?
     if [ "$rc" != 0 ]; then
       case "$rc" in 124|142) echo "hooks.d: $(basename "$h") ran longer than ${hto}s (DEPLOYS_HOOK_TIMEOUT) and was stopped" >&2 ;; *) echo "hooks.d: $(basename "$h") exited $rc" >&2 ;; esac
-      [ -z "$kept" ] || echo "hooks.d: hooks do not get$kept; a hook that needs one: DEPLOYS_HOOK_ENV=\"NAME ...\"" >&2
       [ "$1" != pre-deploy ] || return 1
     fi
   done

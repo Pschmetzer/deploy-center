@@ -842,7 +842,6 @@ chmod 700 ~/.config/deploys/hooks.d/*
 
 - A `pre-deploy` hook that exits non-zero stops that start (the rest of a group goes on); a `post-deploy` hook cannot stop anything.
 - A hook that runs longer than `DEPLOYS_HOOK_TIMEOUT` seconds (default 300, `0` no limit) is stopped and counts as failed.
-- A hook does not get the keys of the hosts (`RENDER_API_KEY`, `VERCEL_TOKEN` ...) and of Deploy Center itself; `GH_TOKEN` and your own variables stay. One that needs a key: `DEPLOYS_HOOK_ENV="RENDER_API_KEY"`.
 - A file that the group or others can write to, or that belongs to another account (root excepted), is never run; the line says what to `chmod`.
 - Symlinks and backup or leftover files (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) are not run either, and no hook runs while the `hooks.d` folder is group- or world-writable.
 - Hooks are yours: they are read from your config folder only, never from a repo or a shared `deploy-center.json`.
@@ -1124,7 +1123,6 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_LIB` | `1`: `source deploys` only loads the functions and runs nothing (what `providers/hook.sh` and the tests do) |
 | `DEPLOYS_TARGET` | set for `hooks.d` scripts: `production` or `preview` |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |
-| `DEPLOYS_HOOK_ENV` | names of host keys that `hooks.d` scripts get after all, separated by spaces |
 | `DEPLOYS_STATE_AUTO` | `off`: a deploy from the terminal and a merged autofix PR add no line to the project's memory (`deploys state`, [STATE.md](STATE.md)) |
 | `DEPLOYS_ACCOUNTS_HINT` | `off`: the Claude Code plugin hands no account list to a session at its start (as the plugin option `accounts_hint`) |
 | `DEPLOYS_STATE_HINT` | `off`: the Claude Code plugin hands no project memory to a session at its start (as the plugin option `state_hint`) |

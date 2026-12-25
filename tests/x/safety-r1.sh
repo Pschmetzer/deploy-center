@@ -1,25 +1,8 @@
 #!/bin/bash
-# The keys hooks.d scripts do not get, the size of autofix.json, checks asked four at a time, journal verify and archive,
+# The size of autofix.json, checks asked four at a time, journal verify and archive,
 # deploy-at +2h. No network. Run: bash tests/x/safety-r1.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 lib() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; '"$1"; }
-
-# --- hooks.d ---
-h="$DEPLOYS_CONFIG/hooks.d"; mkdir -p "$h"; chmod 700 "$h"
-cat > "$h/pre-deploy-env" <<'H'
-#!/bin/sh
-echo "render=${RENDER_API_KEY-none} ai=${DEPLOYS_ANTHROPIC_API_KEY-none} gh=${GH_TOKEN-none} own=${MY_TOKEN-none} p=$DEPLOYS_PROJECT"
-[ -z "$FAIL" ]
-H
-chmod 700 "$h/pre-deploy-env"
-export RENDER_API_KEY=fake-r DEPLOYS_ANTHROPIC_API_KEY=fake-a GH_TOKEN=fake-g MY_TOKEN=fake-m
-run='hook_run pre-deploy render shop abc 2>&1'
-expect "a hook gets its own variables, no host key" "$(lib "$run")" "render=none ai=none gh=fake-g own=fake-m p=shop"
-expect "DEPLOYS_HOOK_ENV passes one on" "$(DEPLOYS_HOOK_ENV="RENDER_API_KEY" lib "$run")" "render=fake-r ai=none gh=fake-g own=fake-m p=shop"
-out="$(FAIL=1 lib "$run"'; echo "rc=$?"')"
-expect "a hook that fails still stops the start" "$(printf '%s\n' "$out" | tail -1)" "rc=1"
-expect "and is told which keys it did not get, not their values" "$(printf '%s\n' "$out" | grep 'do not get' | grep -c 'RENDER_API_KEY'),$(printf '%s\n' "$out" | grep -c 'fake-[ra]')" "1,0"
-unset RENDER_API_KEY DEPLOYS_ANTHROPIC_API_KEY GH_TOKEN MY_TOKEN; rm -r "$h"
 
 # --- autofix.json ---
 fires='jq -nc "{fires:([{platform:\"render\",project:\"old\",n:0},{platform:\"render\",project:\"old\",n:1}] + [range(2;1202) | {platform:\"vercel\",project:\"web\",n:.}]), last:5}" | af_save'
