@@ -6,8 +6,8 @@
 #
 #   deploys repo-access [--repo owner/name]... [--file deploy-center.json] [--json] [--exit-zero]
 #
-# Without --repo: the repos of the projects (`deploys list`). Exit 1 when a webhook sends to a host not on the list or a
-# deploy key can write (--exit-zero: 0 all the same). What gh may not read (admin only) is "not known", never zero.
+# Without --repo: the repos of the projects (`deploys list`). Exit 1 when a webhook sends to a host not on the list, a
+# deploy key can write or no repo could be read (--exit-zero: 0 all the same). What gh may not read (admin only) is "not known", never zero.
 # Reads only. Sourced by deploys; uses all_json, identity_file, die, die_usage, json.
 # x-command: repo-access | deploy keys, webhook hosts and installed GitHub Apps of the projects' repos, as counts; hosts not on allowedWebhookHosts | deploys repo-access [--repo owner/name]... [--file f] [--json] [--exit-zero]
 
@@ -62,5 +62,9 @@ x_repo_access_main() {
     echo "Counts and host names only. Reads only: nothing was changed."
   fi
   [ -z "$exit_zero" ] || return 0
+  # Neither the keys nor the webhooks of any repo could be read: nothing was checked, so it did not pass.
+  if jq -e 'all(.repos[]; .deployKeys == null and .webhookHosts == null)' <<<"$out" >/dev/null; then
+    echo "repo-access: no repository could be read" >&2; return 1
+  fi
   [ "$(jq '[.repos[] | (.foreignHosts | length) + (.writeKeys // 0)] | add // 0' <<<"$out")" -eq 0 ]
 }

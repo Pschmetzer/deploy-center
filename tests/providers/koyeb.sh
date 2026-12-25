@@ -132,5 +132,11 @@ out="$(cli deploy-json nope)"
 expect "cli deploy-json: an unknown name fails, nothing sent" "$?:$(grep -c '^curl POST' "$CALLS")" "1:0"
 has "cli deploy-json: and says so" "$out" 'No Koyeb service named "nope"'
 
+# A first deployment that failed was never live: its commit is not shown as the live one.
+lv="$( (koyeb_services() { echo '{"services":[{"id":"svc-new","name":"new","status":"UNHEALTHY","latest_deployment_id":"d1"}]}'; }
+  koyeb_call() { echo '{"deployments":[{"id":"d1","status":"ERROR","metadata":{"trigger":{"git":{"sha":"bad1234","message":"x"}}}}]}'; }
+  koyeb_json) | jq -c '.[0] | [.phase, .lastSha, .lastMsg]')"
+expect "json: no live commit without an active deployment that ran" "$lv" '["failed",null,null]'
+
 echo
 [ "$fails" = 0 ] && echo "All Koyeb tests passed." || { echo "$fails failed."; exit 1; }

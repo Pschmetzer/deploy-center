@@ -17,10 +17,14 @@ unrel_repo() {
   local r="$1" def rel tag="" kind="" date="" e cmp
   def="$(gh api "repos/$r" --jq .default_branch 2>/dev/null)" || return 0
   [ -n "$def" ] || return 0
-  if rel="$(gh api "repos/$r/releases/latest" --jq '[.tag_name, (.published_at // .created_at // "")] | join("\u001f")' 2>/dev/null)" && [ -n "$rel" ]; then
+  # Only "no release" (404, which gh says on stderr) falls back to the tags: any other failure is "not readable",
+  # not "never released" and not a comparison with an older tag.
+  if rel="$(gh api "repos/$r/releases/latest" --jq '[.tag_name, (.published_at // .created_at // "")] | join("\u001f")' 2>&1)" && [[ "$rel" == *$'\x1f'* ]]; then
     tag="${rel%%$'\x1f'*}"; date="${rel#*$'\x1f'}"; kind=release
-  elif tag="$(gh api "repos/$r/tags?per_page=1" --jq '.[0].name // empty' 2>/dev/null)" && [ -n "$tag" ]; then
-    kind=tag
+  else
+    case "$rel" in *"HTTP 404"*|*"Not Found"*) ;; *) return 0 ;; esac
+    tag="$(gh api "repos/$r/tags?per_page=1" --jq '.[0].name // empty' 2>/dev/null)" || return 0
+    [ -z "$tag" ] || kind=tag
   fi
   if [ -z "$tag" ]; then
     jq -nc --arg r "$r" --arg d "$def" '{repo: $r, default: $d, release: null, ahead: null, commits: []}'

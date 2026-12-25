@@ -167,6 +167,10 @@ koyeb_json() {
       | (if ($paths | length) == 0 then null else
            [($dom[$s.app_id // ""] // [])[] | select(.status == "ACTIVE" and ((.name // "") | test("^[A-Za-z0-9-]+([.][A-Za-z0-9-]+)+$")))]
            | sort_by(if .type == "CUSTOM" then 0 else 1 end) | (.[0].name // null) end) as $host
+      # The deployment whose commit is live: the active one; without one, the newest unless it failed or still runs.
+      | (if ($x.live | type) == "object" then $x.live
+         elif $x.live == "unreadable" or (($s.active_deployment_id // "") == "" and (($d.status // null) | phase | . == "failed" or . == "building")) then {}
+         else $d end) as $lv
       # A redeploy repeats a deployment: a service that never had one cannot be deployed from here.
       | {name:$s.name, id:$s.id, auto:null,
          deployable:((($s.latest_deployment_id // $s.active_deployment_id // "") | tostring) != ""),
@@ -176,8 +180,8 @@ koyeb_json() {
          fetchWarn:(if $al == null then "public domains could not be read" else null end),
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),
          lastAt:((($d.created_at) // $s.updated_at // $s.created_at) | t), lastState:(($d.status) // $s.status // null),
-         lastSha:(($x.live | if type == "object" then . elif . == "unreadable" then {} else $d end) | .metadata.trigger.git.sha // null),
-         lastMsg:(($x.live | if type == "object" then . elif . == "unreadable" then {} else $d end) | .metadata.trigger.git.message // null), liveId:($s.active_deployment_id // null),
+         lastSha:($lv.metadata.trigger.git.sha // null),
+         lastMsg:($lv.metadata.trigger.git.message // null), liveId:($s.active_deployment_id // null),
          fetchError:($x.err // (if $x.live == "unreadable" then "could not read which deployment is live" else null end)),
          phase:(if $x.err then null else ((($d.status) // $s.status // null) | phase) end),
          latestId:(($d.id) // $s.latest_deployment_id // null)}]

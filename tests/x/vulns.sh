@@ -64,6 +64,14 @@ G
 o="$(run 0)"; rc=$?
 has "nothing open" "$o" "No open security alert in the projects' repos."
 expect "exit 0 when nothing is open" "$rc" "0"
+cat > "$tmp/bin/gh" <<'G'
+#!/bin/bash
+exit 1
+G
+o="$(run 0)"; rc=$?
+has "nothing readable: said so" "$o" "this is not an all-clear"
+expect "nothing readable: exit 1" "$rc" "1"
+run 0 --exit-zero >/dev/null; expect "nothing readable with --exit-zero: exit 0" "$?" "0"
 
 # Alerts in CISA's catalog of exploited vulnerabilities come first (stand-in curl, never the real catalog).
 cat > "$tmp/bin/gh" <<'G'

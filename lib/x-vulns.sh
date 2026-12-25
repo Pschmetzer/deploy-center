@@ -6,13 +6,13 @@
 # For every project with a GitHub repo (`deploys list`), the repo's open Dependabot alerts are read once with gh
 # (repos/<repo>/dependabot/alerts?state=open). Per repo: how many of each severity, the packages, the fix version where
 # there is one, and since when the oldest is open. A repo whose alerts cannot be read (Dependabot off, or no access) is
-# "not readable", not a failure. --min leaves out alerts below that severity (low: all). Exit 1 when an alert is left
+# "not readable", not a failure. --min leaves out alerts below that severity (low: all). Exit 1 when an alert is left or no repo could be read
 # (--exit-zero: 0 all the same, what the Mac app reads). Reads only: no alert is dismissed, nothing is deployed.
 # An alert whose CVE is in CISA's catalog of known exploited vulnerabilities (KEV) is marked "being exploited" and listed
 # first, whatever its severity. The public catalog is downloaded at most once a day (kev-cache.json), only when an alert
 # has a CVE, with nothing of yours in the request. It is an order to work in, not a statement about CRA conformity.
 # Sourced by deploys; uses all_json, CONFIG_DIR, atomic_write, die, die_usage, json, DEPLOYS_NOW (tests).
-# x-command: vulns | the open Dependabot security alerts of each project's repo, exploited and worst first; exit 1 when one is open | deploys vulns [--min low|medium|high|critical] [--exit-zero] [--json]
+# x-command: vulns | the open Dependabot security alerts of each project's repo, exploited and worst first; exit 1 when one is open or none can be read | deploys vulns [--min low|medium|high|critical] [--exit-zero] [--json]
 
 # vulns_alerts <owner/repo>: the open alerts, shortened, as a JSON list; nothing when they cannot be read.
 vulns_alerts() {
@@ -71,12 +71,15 @@ vulns_from() {
        open: ([$repos[].open] | add // 0),
        exploited: ([$repos[].exploited] | add // 0),
        kev: (if $kev == null then null else {state: $kev.state, days: $kev.days} end),
+       readable: ([.[] | select(.alerts != null)] | length),
        unreadable: [.[] | select(.alerts == null and (.repo // "") != "") | .repo],
        noRepo: ([.[] | select((.repo // "") == "")] | length)}' <<<"$1"
 }
 
 vulns_print() {
-  if [ "$(jq .open <<<"$1")" = 0 ]; then
+  if jq -e '.readable == 0 and (.unreadable | length) > 0' <<<"$1" >/dev/null; then
+    echo "No repo's alerts could be read: this is not an all-clear."
+  elif [ "$(jq .open <<<"$1")" = 0 ]; then
     echo "No open security alert$(jq -r 'if .min != "low" then " at \(.min) or above" else "" end' <<<"$1") in the projects' repos."
   else
     if [ "$(jq .exploited <<<"$1")" = 0 ]; then echo "Open security alerts, worst first:"
@@ -125,5 +128,5 @@ x_vulns_main() {
   if jq -e 'any(.[].alerts[]?; .cve != null)' >/dev/null <<<"$rows"; then kev="$(vulns_kev "$now")"; fi
   out="$(vulns_from "$rows" "$now" "$min" "$kev")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else vulns_print "$out"; fi
-  [ "$zero" = 1 ] || [ "$(jq .open <<<"$out")" = 0 ] || return 1
+  [ "$zero" = 1 ] || jq -e '.open == 0 and (.readable > 0 or (.unreadable | length) == 0)' <<<"$out" >/dev/null || return 1
 }

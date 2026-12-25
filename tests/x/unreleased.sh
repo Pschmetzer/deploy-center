@@ -22,7 +22,7 @@ case "$u" in
   repos/acme/done/releases/latest) printf 'v1\x1f2026-11-01T00:00:00Z\n' ;;
   repos/acme/done/compare/v1...main) echo '{"ahead":0,"base":null,"commits":[]}' ;;
   repos/acme/new) echo main ;;
-  repos/acme/new/releases/latest) exit 1 ;;
+  repos/acme/new/releases/latest) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
   repos/acme/new/tags*) echo '' ;;
   *) echo '{"message":"Not Found"}' >&2; exit 1 ;;
 esac
@@ -52,6 +52,11 @@ has "text: a repo" "$o" "acme/shop  3 commits on main since v2.3.0 (29 days ago)
 has "text: a commit" "$o" "ccccccc  New cart (#44)"
 has "text: never" "$o" "Never released (no release, no tag): acme/new"
 has "markdown" "$(run 0 --markdown)" "| acme/shop | v2.3.0 (29 days) | 3 | #41, #44 |"
+# A releases or tags read that fails (not a 404) is "not readable", never "never released" or an older tag.
+cp "$tmp/bin/gh" "$tmp/gh.ok"
+sed 's|^  repos/acme/new/releases/latest).*|  repos/acme/new/releases/latest) echo "gh: HTTP 502" >\&2; exit 1 ;;|; s|^  repos/acme/api/tags\*).*|  repos/acme/api/tags*) echo "gh: HTTP 403" >\&2; exit 1 ;;|' "$tmp/gh.ok" > "$tmp/bin/gh"
+expect "failed reads are not readable" "$(run 1 | jq -c '[.neverReleased, (.unreadable | sort)]')" '[[],["acme/api","acme/gone","acme/new"]]'
+cp "$tmp/gh.ok" "$tmp/bin/gh"
 run 1 --min x >/dev/null 2>&1; expect "a bad --min" "$?" "2"
 run 1 --repo x >/dev/null 2>&1; expect "a bad --repo" "$?" "2"
 exit "$fails"

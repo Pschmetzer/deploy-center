@@ -138,12 +138,12 @@ group:list add remove run --yes --preview --json
 env-diff:--json --cached
 perf:status gate wait history export usage commands causes at builds gate-stats balance calibrate metrics advice selftest warn bench battery stacks cloud brake clean reap shed finished maint mcp consumers docker stop wake resume install uninstall hook
 secrets:--stdin --json
-plan:--only-green-risk --when-green --skip-failed --since --only --exclude --platform --max --json
-list:--platform --auto --manual --repo --format --json
+plan:--only-green-risk --when-green --skip-failed --since --only --exclude --platform --max --starred --json
+list:--platform --auto --manual --repo --state --sort --limit --format --json
 ignore:--list --undo --json
 readonly:on off
 config:--refresh export import
-doctor:--text --fix --json
+doctor:--text --strict --fix --json
 compact:status set off apply --json
 freeze:status add import remove clear ics --json
 lock:list --json
@@ -173,11 +173,11 @@ self-update:--check --json
 exit-codes:"
     # The flags of a command or provider verb (third place on): "<verb>:<flags>". Offered after a word that starts with -.
     flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --json
-deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
+deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --starred --force --json
 watch:--preview --timeout --interval --quiet --json --and --notify --then
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
 audit:--from --to --project --days --since --until --by --action --source --json --csv --ecs --names --month --exit-zero --prune --yes
-logs:--id --runtime --follow --grep --json
+logs:--id --runtime --follow --grep --errors --json
 rollback:--yes --dry-run --to --json
 promote:--yes --dry-run
 unpause:--yes
@@ -191,7 +191,7 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
-changed:--why --platform --min-age --since --sort --json
+changed:--why --platform --min-age --since --sort --starred --json
 notes:--format --json
 diff:--json
 costs:--json

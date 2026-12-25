@@ -196,7 +196,7 @@ railway_json() {
   # The newest deployment failed or still builds: what is live is the last one that succeeded (one more read each).
   local key live
   for key in $(printf '%s' "$items" | jq -r '.[] | select(.dep != null and .dep.status != "SUCCESS") | "\(.sid):\(.eid)"'); do
-    live="$(railway_deploys "$key" 2>/dev/null | jq -c 'map(select(.status == "SUCCESS")) | .[0].meta // empty' 2>/dev/null)" || live=""
+    live="$(railway_deploys "$key" 2>/dev/null | jq -c 'map(select(.status == "SUCCESS" or .status == "SLEEPING")) | .[0].meta // empty' 2>/dev/null)" || live=""
     [ -n "$live" ] || continue
     items="$(printf '%s' "$items" | jq -c --arg k "$key" --argjson m "$live" 'map(if "\(.sid):\(.eid)" == $k then .live = $m else . end)')"
   done
