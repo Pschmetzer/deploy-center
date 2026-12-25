@@ -3583,7 +3583,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Logos mit transparentem dunklem Motiv sind auf dem weißen Hintergrund manchmal schlecht zu sehen. (App-Teil: braucht macOS)
 - [x] `--dangerously-skip-permissions` beim Trennen hängt an einem CLI-Schalter, den Vercel ändern kann. (schon da: mit DEPLOYS_VERCEL_REST=1 geht der Aufruf ohne das Vercel-CLI und seinen Schalter)
 - Option „Nicht mehr fragen" für Vorschau-Deploys. (App-Teil: braucht macOS)
-- Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten. (erkannt werden sie (`deploys triggers`); das Abschalten braucht ein echtes Render-Konto)
+- [x] Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten. (gebaut: `deploys render blueprints`, `deploys render blueprint-off`; an einem echten Render-Konto noch nicht geprüft) [dc-task:4070930788]
 - Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen. (braucht ein echtes Vercel-Konto zum Prüfen)
 - GitHub Action, die beim Versions-Tag baut und den Release anlegt. (GitHub Actions sind hier mit Absicht aus)
 - Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping. (App-Teil: braucht macOS)

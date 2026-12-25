@@ -1,0 +1,1 @@
+- `deploys render blueprints` lists Render Blueprints with their auto-sync setting; `deploys render blueprint-off <name>` turns auto-sync off for one (`--dry-run` to look first).

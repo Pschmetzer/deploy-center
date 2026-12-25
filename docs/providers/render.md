@@ -27,6 +27,16 @@ This sets the service's auto-deploy to Off. If your services come from a Bluepri
 `autoDeployTrigger: off` on each service in `render.yaml`, or the next sync can switch it back on. Cron jobs are left out:
 a manual deploy of a cron job is refused by Render.
 
+You can also turn the auto-sync of the Blueprint itself off:
+
+```bash
+deploys render blueprints                  # name, auto-sync, branch, id
+deploys render blueprint-off <name>        # --dry-run only says what it would do
+```
+
+A push then no longer applies `render.yaml`: other changes in that file wait until you sync in the dashboard. Turn
+auto-sync on again in the dashboard. Not tried against a real Render account yet.
+
 ## Deploying
 
 ```bash

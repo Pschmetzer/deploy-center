@@ -551,6 +551,8 @@ deploys vercel map my-project me/my-repo main   # woraus ein Projekt deployt (--
 deploys vercel team [<id>]              # das Vercel-Team anzeigen oder setzen (bei Vercel geprüft)
 deploys vercel team --list              # deine Teams als JSON, das gewählte markiert (das Team-Menü der App)
 deploys render workspaces [--json]      # die Services nach dem Workspace (Inhaber), dem sie gehören; liest nur
+deploys render blueprints [--json]      # die Render-Blueprints und ob Auto-Sync an ist; liest nur
+deploys render blueprint-off <Name|exs-ID> [--dry-run]   # Auto-Sync für einen Blueprint aus, ein Push wendet render.yaml dann nicht mehr an; wieder an im Dashboard
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, ohne Build; `resume` einen pausierten fortsetzen, `run-cron <cron job>` einen Lauf jetzt; ohne --yes sagt jeder nur, was er täte
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
