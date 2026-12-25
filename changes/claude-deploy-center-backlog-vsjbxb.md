@@ -1,1 +1,2 @@
 - `settings backup schedule on` takes `--dir <folder>` and `--keep n`: the daily copies can go to a synced folder instead of staying next to the originals.
+- `deploys setup`: every suggested command is now one you can copy and run as it stands; the explanations moved into the step's text.
