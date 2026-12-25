@@ -361,6 +361,7 @@ deploys star [<project>...] [--off] [--clear] [--json]   # Favoriten: markierte 
 deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste; mit --yes startet es
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
 deploys deploy my-project   # ein Projekt nach Produktion, auf welcher Plattform auch immer
+deploys redeploy my-project   # den Live-Commit noch einmal bauen, ohne neuen Push; --no-cache (Render, Coolify): ohne Build-Cache. Fragt vorher (ohne Terminal --yes); die Sperren von deploy gelten. Hoster, die nur den neuesten Commit bauen können, werden abgelehnt
 deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
 deploys deploy-changed --skip-failed      # lässt auch einen gescheiterten Build aus, dessen Commit unbekannt ist. Immer: ein Commit, dessen Build scheiterte, wird nicht von selbst noch einmal gebaut (deploy, deploy-changed, Autofix, Autoship; failed-shas.json), ein neuerer Commit (ein Fix) geht trotzdem; --force "warum" baut ihn trotzdem

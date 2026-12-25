@@ -381,6 +381,7 @@ deploys star [<project>...] [--off] [--clear] [--json]   # favourites: starred p
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
 deploys deploy my-project               # one project to production, on whichever platform it is
+deploys redeploy my-project             # build the live commit once more, without a new push; --no-cache (Render, Coolify): without the build cache. Asks first (--yes without a terminal); the gates of deploy apply. Hosts that can only build the newest commit are refused
 deploys render deploy my-service --no-cache  # build without the host's cache (Render, Netlify, DigitalOcean, Coolify; other hosts refuse it)
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
 deploys deploy-changed --skip-failed      # also leave out a failed build whose commit is not known. Always: a commit that failed to build is not built again by itself (deploy, deploy-changed, autofix, autoship; failed-shas.json), a newer commit (a fix) still goes; --force "why" builds it anyway

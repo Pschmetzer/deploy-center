@@ -3,3 +3,4 @@
 - Two entries written at once no longer break the history's hash chain: one waits and is added right after.
 - `deploys logs <project> --component <name>` shows one component's build log (DigitalOcean).
 - `deploys env <project> list|diff|set|rm`: see and change environment variables at Vercel, Render, Netlify and Coolify (DigitalOcean: list and diff). Values come from stdin and are never shown; nothing is deployed.
+- `deploys redeploy <project>` builds the live commit once more without a new push (`--no-cache` on Render and Coolify). It asks first.
