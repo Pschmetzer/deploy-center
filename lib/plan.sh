@@ -104,6 +104,7 @@ plan_print() {  # stdin: plan JSON
          elif .ci then "deploys deploy-changed --when-green --only \(.name) --yes once its checks pass"
          else "deploys deploy \(.name)" end)),
     "Would start \(.total.builds) build\(if .total.builds == 1 then "" else "s" end), ≈ \(.total.usd | usd)\(if .total.unpriced > 0 then " (\(.total.unpriced) without a price)" else "" end).",
+    ((.incidents // [])[] | "\(.provider) reports an incident (\(.indicator)): \(.description). A build started now may fail for a reason that is not yours."),
     (if .window.denied then "The deploy window is closed now (\(.window.reason)): --yes needs --force \"why\"." else empty end),
     (if .budget then
        (if .budget.spentUsd == null then "Budget $\(.budget.monthlyUsd) a month: what was spent this month could not be read."

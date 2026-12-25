@@ -33,7 +33,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
     /// Which group a job is listed under in Settings: (sort order, title). A job this app does not know yet goes to "Other".
     var group: (order: Int, title: String) {
         switch name {
-        case "deploy-every", "deploy-daily", "prepare", "autoship", "speed", "loadguard", "guard", "env-diff":
+        case "deploy-every", "deploy-daily", "prepare", "autoship", "speed", "loadguard", "guard", "env-diff", "status-warn":
             return (0, L("Deploy", "Deploy"))
         case let n where n.hasPrefix("deploy-daily-"):
             return (0, L("Deploy", "Deploy"))
@@ -91,6 +91,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "disk": return L("Free caches when the disk is low", "Caches freigeben, wenn die Platte voll wird")
         case "disk-daily": return L("Daily cleanup of old Claude things", "Tägliches Aufräumen alter Claude-Dateien")
         case "wake": return L("Leave a \"weiter\" for stopped Claude sessions after the limit resets (does not start them)", "Stehen gebliebenen Claude-Sitzungen nach dem Limit-Reset ein „weiter“ hinterlegen (startet sie nicht)")
+        case "status-warn": return L("Before a deploy: name hosts with an incident on their status page", "Vor dem Deploy: Anbieter mit Störung auf der Statusseite nennen")
         case "env-diff": return L("Before a deploy: name differing production and preview variables", "Vor dem Deploy: abweichende Production- und Preview-Variablen nennen")
         case "warn-archive": return L("Warn when auto-archive is off in a Claude account", "Warnen, wenn Auto-Archiv in einem Claude-Konto aus ist")
         case "settings-backup": return L("Back up the settings every day", "Einstellungen täglich sichern")
