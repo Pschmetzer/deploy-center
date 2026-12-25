@@ -2280,7 +2280,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (schon vorhanden: Feed-Zeilen „wartet“ und „fertig“) (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt „wartet“ und „fertig“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: PR (iPhone zeigt jetzt auch die erledigten Sitzungen) [dc-task:0260878681] [dc-task:2381882564]
 - ✅ (schon vorhanden: TaskGroup in den Abrufen) Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
 - ✅ (schon vorhanden: `ETags` in `Clients.swift`) ETag/If-None-Match-Caching wo die APIs es können.
-- Bildcache für Icons mit Größenlimit.
+- [rejected: die App lädt keine Icons (Buchstaben-Avatare; ein Favicon-Abruf ginge an fremde Hosts, check-hosts.py), also gibt es nichts zu cachen] Bildcache für Icons mit Größenlimit. [dc-task:0964290713]
 - Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten).
 - ✅ (schon vorhanden: `ios/smoke.sh`, hell und dunkel, Vergleich mit `SMOKE_COMPARE`) Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
 - ✅ (schon vorhanden: `check-strings.py` ohne Befund) Lokalisierung: alle Texte in L(en, de), check-strings grün.
