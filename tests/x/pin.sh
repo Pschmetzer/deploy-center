@@ -37,9 +37,9 @@ cli pin restore >/dev/null 2>&1; expect "restore without a project: usage" "$?" 
 # with --yes it hands over to rollback / deploy: a stand-in deploys records the call
 printf '#!/bin/bash\necho "CALLED $*"\n' > "$tmp/self"; chmod +x "$tmp/self"
 out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=0; x_pin_main restore web --yes' _ "$tmp/self" 2>&1)"
-expect "restore --yes rolls back to the pinned deploy" "$out" "CALLED rollback vercel:web dpl_good"
+expect "restore --yes rolls back to the pinned deploy" "$out" "CALLED rollback vercel:web dpl_good --yes"
 out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=0; x_pin_main restore api --yes' _ "$tmp/self" 2>&1)"
-expect "restore --yes without deploy id builds the commit" "$out" "CALLED deploy api --sha abcdef1234"
+expect "restore --yes without deploy id builds the commit" "$out" "CALLED deploy api --sha abcdef1234 --yes"
 # rollback --dry-run names the pin
 out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; json=0; rollback_dry nosuch id1 web dpl_x' 2>&1)"
 has "rollback --dry-run names the pin" "$out" "known good  3333333"
@@ -63,10 +63,10 @@ has "the other platform has no pin" "$(cli pin restore render:web 2>&1)" "has no
 cli pin web --remove >/dev/null 2>&1; expect "remove by bare name takes the entry that matched" "$(jq -c keys "$DEPLOYS_CONFIG/pins.json")" '[]'
 cli pin --all --live >/dev/null 2>&1; expect "pin --all --live: one per platform" "$(jq -c 'keys' "$DEPLOYS_CONFIG/pins.json")" '["render:web","vercel:web"]'
 out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=0; forced=1 force_reason="hot fix"; x_pin_main restore render:web --yes' _ "$tmp/self" 2>&1)"
-expect "restore hands --force on" "$out" "CALLED rollback render:web dep-R --force hot fix"
+expect "restore hands --force on" "$out" "CALLED rollback render:web dep-R --yes --force hot fix"
 printf '{"api":{"sha":"9999999aaaaaaa","deployId":"uuid-1","platform":"Coolify","at":1}}' > "$DEPLOYS_CONFIG/pins.json"
 out="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=0; x_pin_main restore api --yes' _ "$tmp/self" 2>&1)"
-expect "Coolify rolls back to the commit" "$out" "CALLED rollback coolify:api 9999999aaaaaaa"
+expect "Coolify rolls back to the commit" "$out" "CALLED rollback coolify:api 9999999aaaaaaa --yes"
 printf '{"api":{"sha":"9999999aaaaaaa","deployId":"rel-1","platform":"Fly.io","at":1}}' > "$DEPLOYS_CONFIG/pins.json"
 has "no rollback there: the commit is built again" "$(cli pin restore api)" "would build commit 9999999 again"
 exit "$fails"

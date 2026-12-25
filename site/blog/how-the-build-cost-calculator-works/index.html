@@ -99,7 +99,7 @@
     "name": "Is my input sent anywhere?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "No. It stays in the page. The share link contains only the five slider values."
+     "text": "No. It stays in the page. The share link contains only the numbers and settings you chose on the page."
     }
    },
    {
@@ -171,10 +171,10 @@ saving       = auto-deploy − by hand</code></pre>
 <h2 id="limits">What it leaves out</h2>
 <p>Previews count only if you include them in the pushes. Included build minutes in a plan are not subtracted, so the result is an upper bound. Function, image and bandwidth costs do not change when you deploy less. And <code>deploys simulate</code> counts real pushes scaled to 30 days instead of an assumed 22 working days, so the two numbers can differ.</p>
 <h2 id="share">Share and embed</h2>
-<p>The five slider values are in the address, so a copied link shows the same result, and nothing leaves your browser. The page also has an embed snippet, and <code>?p=12&amp;u=8&amp;c=6&amp;d=1&amp;w=22</code> starts it with your own numbers.</p>
+<p>Your numbers and settings are in the address, so a copied link shows the same result, and nothing leaves your browser. The page also has an embed snippet, and <code>?p=12&amp;u=8&amp;c=6&amp;d=1&amp;w=22</code> starts it with your own numbers.</p>
 
 <h2 id="faq">Questions</h2>
-  <details><summary>Is my input sent anywhere?</summary><p>No. It stays in the page. The share link contains only the five slider values.</p></details>
+  <details><summary>Is my input sent anywhere?</summary><p>No. It stays in the page. The share link contains only the numbers and settings you chose on the page.</p></details>
   <details><summary>Why does my real bill differ?</summary><p>Included allowance, previews, failed builds and non-build costs. The calculator names these limits on its page.</p></details>
   <details><summary>Can I use it for Render or Netlify?</summary><p>The formula is host-neutral if you enter your own cost per build. The example scenarios and the "cost per build" help text are written for Vercel and Render.</p></details>
 

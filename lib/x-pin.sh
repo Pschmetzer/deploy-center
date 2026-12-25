@@ -142,7 +142,7 @@ pin_restore() {
   how="$id"
   case "$plat" in
     coolify) [ -z "$id" ] || how="$sha" ;;
-    deno|firebase|fly|ghpages|hook|koyeb|northflank) how="" ;;
+    deno|firebase|fly|ghpages|hook|koyeb|northflank|scalingo) how="" ;;
   esac
   if [ "$yes" != 1 ]; then
     if [ -n "$how" ]; then echo "deploys pin restore $p --yes would roll production back to deploy $how (commit ${sha:0:7}); nothing builds."
@@ -152,8 +152,8 @@ pin_restore() {
   # --force "why" was taken off the command line by deploys itself: hand it on.
   local force=()
   [ "${forced:-0}" != 1 ] || force=(--force "${force_reason:-}")
-  [ -z "$how" ] || exec "$SELF" rollback "$target" "$how" ${force[@]+"${force[@]}"}
-  exec "$SELF" deploy "$target" --sha "$sha" ${force[@]+"${force[@]}"}
+  [ -z "$how" ] || exec "$SELF" rollback "$target" "$how" --yes ${force[@]+"${force[@]}"}
+  exec "$SELF" deploy "$target" --sha "$sha" --yes ${force[@]+"${force[@]}"}
 }
 
 x_pin_main() {

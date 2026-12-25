@@ -895,6 +895,14 @@ check(MorningSummary.text(waiting: 2, failed: 0, asOf: "7:00", closed: true).map
       && MorningSummary.text(waiting: 0, failed: 1, asOf: "7:00", closed: true).map { !$0.contains(",") } == true
       && MorningSummary.text(waiting: 0, failed: 0, asOf: "7:00", closed: true) == nil
       && MorningSummary.text(waiting: 2, failed: 0, asOf: "7:00", closed: nil) == MorningSummary.text(waiting: 2, failed: 0, asOf: "7:00"), "summary: deploys closed only when something waits")
+check(NoteUrgency.timeSensitive(id: "failed:p", hasDomain: true, onCall: false, allowed: true)
+      && NoteUrgency.timeSensitive(id: "failed:p", hasDomain: false, onCall: true, allowed: true)
+      && !NoteUrgency.timeSensitive(id: "failed:p", hasDomain: false, onCall: false, allowed: true)
+      && !NoteUrgency.timeSensitive(id: "failed:p", hasDomain: true, onCall: true, allowed: false)
+      && !NoteUrgency.timeSensitive(id: "waiting:p", hasDomain: true, onCall: true, allowed: true)
+      && !NoteUrgency.timeSensitive(id: nil, hasDomain: true, onCall: true, allowed: true), "time-sensitive: failed with a domain or on call, only where allowed")
+check(["QUEUED", "created", "INITIALIZING"].allSatisfy { DeployStage.of($0) == 1 } && DeployStage.of("BUILDING") == 2 && DeployStage.of("build_in_progress") == 2
+      && DeployStage.of("update_in_progress") == 3 && DeployStage.of("READY") == nil && DeployStage.of("ERROR") == nil && DeployStage.of("service") == nil, "deploy stage: queue, build, going live")
 check(MorningSummary.next(after: rulesT0, minute: 8 * 60).map { $0 > rulesT0 && $0.timeIntervalSince(rulesT0) <= 25 * 3600 } == true, "summary: next 8 o'clock")
 check(RefreshPlan.delay(hour: 12, building: true, sinceChange: nil) == nil && RefreshPlan.delay(hour: 12, building: false, sinceChange: 60) == 900
       && RefreshPlan.delay(hour: 12, building: false, sinceChange: 5 * 3600) == 1800 && RefreshPlan.delay(hour: 2, building: false, sinceChange: 0) == 3600, "refresh plan")
@@ -1723,6 +1731,13 @@ do {
     check(feed != nil && feed?.deploys?.total == 3 && feed?.freeze?.closedNow == true && feed?.oncall?.name == "team-web", "feed: the golden file reads")
     check(feed?.health?.average == 71 && feed?.health?.projects?.first?.openOutage == true, "feed: the Mac's health scores read (IDEEN-74 1080)")
     check(feed?.actions?.writeAll == 1 && feed?.actions?.unpinned == 3 && feed?.actions?.list?.first?.repo == "demo/atlas", "feed: the Actions audit reads (write-all, unpinned)")
+    check(feed?.slo?.goalPercent == 99.9 && feed?.slo?.rows?.isEmpty == false, "feed: the Mac's deploy goal reads")
+    check(FeedWords.budgetUsed(goal: 99.9, deploys: 2499, failures: 1) == 40 && FeedWords.budgetUsed(goal: 100, deploys: 1, failures: 1) == nil
+          && FeedWords.budgetUsed(goal: 99, deploys: 0, failures: 0) == nil, "feed: the error budget used")
+    let slo = PhoneFeed.SLO(goalPercent: 99, rows: [.init(project: "Vercel/atlas", deploys: 48, failures: 2), .init(project: "Render/api-demo", deploys: 9, failures: 1),
+                                                    .init(project: "Render/docs-demo", deploys: 5, failures: 0)])
+    check(FeedWords.sloLine(slo, hideNames: false)?.text == "SLO 99 %: error budget used up (1000 %, Render/api-demo), 1 more project over"
+          && FeedWords.sloLine(slo, hideNames: true)?.text.contains("api-demo") == false && FeedWords.sloLine(nil, hideNames: false) == nil, "feed: the deploy goal line")
     check(PhoneFeed.read(Data("{}".utf8)) == nil && PhoneFeed.read(Data("nonsense".utf8)) == nil && PhoneFeed.read(Data(#"{"format":"other"}"#.utf8)) == nil, "feed: not ours or damaged is nil")
     check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1},"deploys":{"total":"x"}}"#.utf8)) == nil
           || PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1}}"#.utf8))?.version == 9, "feed: a newer version still reads")
@@ -1988,6 +2003,13 @@ runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74Sett
 runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks(); runUI74HistoryChecks()
 runUI74ListPartAChecks()
 runUI74SettingsC1Checks(); runUI74AppDataC1Checks()
+do {
+    let demo = DemoData.projects()
+    check(!Spoken.listed(demo, failed: true).isEmpty && Spoken.listed(demo, failed: true).allSatisfy(\.failed), "intent list: the failed projects")
+    check(!Spoken.listed(demo, failed: false).isEmpty && Spoken.listed(demo, failed: false).allSatisfy(\.waits), "intent list: the waiting projects")
+    check(Spoken.listed([], failed: true).isEmpty, "intent list: nothing read gives nothing")
+}
+runChangeEventsChecks()
 await runDeployRunChecks()
 
 // A list and a history saved by an older app, without the flags: read, not thrown away.

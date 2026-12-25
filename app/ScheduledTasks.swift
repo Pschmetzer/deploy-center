@@ -580,7 +580,7 @@ struct TasksSettings: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Text(a.title).bold()
-                        if a.id == status?.active { Text(L("signed in", "angemeldet")).font(.caption).foregroundStyle(.green) }
+                        if a.id == status?.active { Text(L("signed in", "angemeldet")).font(.caption).foregroundStyle(Color.successText) }
                         Spacer()
                         Button(L("Change …", "Ändern …")) { setupAccount = a.id; setupLabel = a.label ?? ""; showSetup = true }.buttonStyle(.link).disabled(busy)
                     }

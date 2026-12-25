@@ -161,7 +161,7 @@ const FOR_CLI = new RegExp(
     "(?:HTTPS?|NO|ALL)_PROXY|(?:https?|no|all)_proxy|SSL_CERT_(?:FILE|DIR)|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|" +
     "DEPLOYS_[A-Z0-9_]+|VERCEL_[A-Z0-9_]+|RENDER_[A-Z0-9_]+|NETLIFY_[A-Z0-9_]+|CLOUDFLARE_[A-Z0-9_]+|CF_[A-Z0-9_]+|" +
     "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN(?:_CMD)?|GITLAB_[A-Z0-9_]+|" +
-    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|ARGOCD_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
+    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|ARGOCD_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|AZURESWA_[A-Z0-9_]+|AZURE_ACCESS_TOKEN(?:_CMD)?|AZURE_SUBSCRIPTION_ID|CLOUDRUN_[A-Z0-9_]+|SCALINGO_[A-Z0-9_]+|CC_API_TOKEN(?:_CMD)?|CLEVERCLOUD_[A-Z0-9_]+|PLATFORMSH_[A-Z0-9_]+|UPSUN_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
     "FIREBASE_[A-Z0-9_]+|GOOGLE_OAUTH_ACCESS_TOKEN(?:_CMD)?|GITHUB_PAGES_[A-Z0-9_]+|" +
     // Of git's own variables only the harmless ones: GIT_ASKPASS, GIT_SSH_COMMAND and GIT_EXEC_PATH run programs.
     "GIT_TERMINAL_PROMPT|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_CONFIG_NOSYSTEM)$",
@@ -4656,7 +4656,7 @@ if (ALLOW_DEPLOY) {
               : `Roll back ${platform}:${name} now: production goes back to the deploy that was live before.${await recentDeploys(platform, name)}`,
           );
           sess().rolledBack.set(`${platform}:${name}`, Date.now());
-          const d = await startOne([platform, "rollback", name, ...(to ? [to] : [])], platform, name).catch((e) => {
+          const d = await startOne([platform, "rollback", name, ...(to ? [to] : []), "--yes"], platform, name).catch((e) => {
             // It surely started nothing: the next try is not "a second rollback".
             if (!e.maybeStarted) sess().rolledBack.delete(`${platform}:${name}`);
             throw e;
@@ -4695,7 +4695,7 @@ if (ALLOW_DEPLOY) {
           }
           await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
           // Not counted against the caps: stopping a build starts nothing.
-          const args = ["cancel", `${platform}:${name}`, id];
+          const args = ["cancel", `${platform}:${name}`, id, "--yes"];   // the person confirmed above
           listCache.clear();
           const r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS, queue: false });
           if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));

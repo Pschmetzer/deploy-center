@@ -95,8 +95,12 @@ enum Notes {
         c.relevanceScore = plan.relevance
         // A failure may interrupt a Focus that allows it; news that something waits or is live does not (IDEEN-12 C24).
         c.interruptionLevel = plan.level == .active ? .active : .passive
-        // On call: a production failure breaks through a Focus (needs the time-sensitive entitlement; without it iOS treats it as active).
-        if onCallFailure { c.interruptionLevel = .timeSensitive }
+        // A failure of a production domain, or any failure on call, breaks through a Focus where iOS allows time-sensitive notes.
+        if (id ?? "").hasPrefix("failed:") {
+            let hasDomain = await MainActor.run { PhoneStore.shared.projects.first { $0.key == project }?.domain != nil }
+            let allowed = await UNUserNotificationCenter.current().notificationSettings().timeSensitiveSetting == .enabled
+            if NoteUrgency.timeSensitive(id: id, hasDomain: hasDomain, onCall: onCallFailure, allowed: allowed) { c.interruptionLevel = .timeSensitive }
+        }
         c.categoryIdentifier = category ?? (project == nil ? generalCategory : id?.hasPrefix("live:") == true ? liveCategory : plan.waiting ? waitingCategory : plan.level == .active ? (plan.redeploy ? failedCategory : failedLockedCategory) : Self.category)
         // The stack's summary line: "3 more notifications from <project>".
         if let name = plan.summaryArgument { c.summaryArgument = name }

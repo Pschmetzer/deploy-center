@@ -1,0 +1,2 @@
+[{"slug": "preview", "partition": {"branch": "x"}, "context": {"slug": "Preview"}, "domains": [{"domain": "x.example.test"}]}, {"slug": "production", "partition": {}, "context": {"slug": "production"}, "domains": [{"domain": "alpha.example.test"}]}]
+200

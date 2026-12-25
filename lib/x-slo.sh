@@ -22,6 +22,9 @@ slo_percent() {
   jq -n --argjson p "$1" 'if $p > 0 and $p <= 100 then $p else error("out of range") end' 2>/dev/null || return 1
 }
 
+# slo_saved_goal: the goal of `deploys slo set`, or nothing (none set, or slo.json holds no goal).
+slo_saved_goal() { [ ! -f "$CONFIG_DIR/slo.json" ] || jq -c '.percent | select(type == "number" and . > 0 and . <= 100)' "$CONFIG_DIR/slo.json" 2>/dev/null || true; }
+
 # slo_from <now> <days> <goal or null> [<project>]: stdin is the journal.
 slo_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" --argjson goal "$3" --arg project "${4:-}" "$INSIGHTS_JQ"'
@@ -105,7 +108,7 @@ x_slo_main() {
   done
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   if [ "$goal" = null ] && [ -f "$f" ]; then
-    goal="$(jq -c '.percent | select(type == "number" and . > 0 and . <= 100)' "$f" 2>/dev/null)" || goal=""
+    goal="$(slo_saved_goal)"
     [ -n "$goal" ] || { echo "Warning: $f holds no goal between 0 and 100; set one with deploys slo set 95" >&2; goal=null; }
   fi
   jf="$(journal_all_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
