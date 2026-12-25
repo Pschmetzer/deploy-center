@@ -46,6 +46,7 @@ struct MenuBarProjectActions: View {
             + store.confirmMarks([i])
         guard SafeAlert.confirm(L("Put \(Demo.mask(i.name)) live now?", "\(Demo.mask(i.name)) jetzt live schalten?"), text,
                                 action: Wording.goLive) else { return }
+        store.arm(i, .menubar)
         store.deployOne(i, preview: false)
     }
 }

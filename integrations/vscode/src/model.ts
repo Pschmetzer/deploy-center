@@ -12,7 +12,7 @@ export function safeExternalUrl(u: unknown): string | null {
 export type Platform = string;
 
 const LABELS: Record<string, string> = {
-  vercel: "Vercel", render: "Render", netlify: "Netlify", cloudflare: "Cloudflare", amplify: "AWS Amplify",
+  vercel: "Vercel", render: "Render", netlify: "Netlify", cloudflare: "Cloudflare", amplify: "AWS Amplify", workers: "Cloudflare Workers", argocd: "Argo CD",
   digitalocean: "DigitalOcean", coolify: "Coolify", hook: "Deploy hook",
 };
 /** "Vercel", "AWS Amplify"; an unknown provider id as it is, first letter upper case. */

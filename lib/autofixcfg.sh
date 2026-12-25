@@ -316,3 +316,10 @@ af_ask_prs() {
   [ "$n" != 3 ] || [ -n "${dry:-}" ] || af_notify "Autofix: GitHub could not be asked about $2 three runs in a row ($why). A red build of it is not handed over until that works."
   return 1
 }
+
+# autofix.json, on its way to the file (af_save): the newest 500 hand-overs stay, and older ones that still pause a
+# project; the list grew for ever. A jq that fails writes nothing, which atomic_write refuses for a .json file.
+af_trim() {
+  jq 'if (.fires | type) == "array" and (.fires | length) > 500
+      then .fires |= ((.[:-500] | map(select(.paused == true))) + .[-500:]) else . end'
+}

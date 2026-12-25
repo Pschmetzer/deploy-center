@@ -432,6 +432,9 @@ schedule daily|schedule daily 09:00
 schedule every|schedule every 4
 schedule skip|schedule skip 2026-01-01
 schedule skip-next|schedule skip-next
+handover --issue|handover --issue acme/notes --yes
+preview-label --yes|preview-label --yes
+own-hook api|own-hook
 thanks|thanks web --yes
 approval-wait|approval-wait --remind --yes
 trial start|trial start --yes
@@ -498,6 +501,10 @@ netlify lock web
 render restart web
 tag-live web
 rollback-prs web --revert 12
+handover
+handover --issue acme/notes
+preview-label
+own-hook --json
 thanks web
 approval-wait --remind
 trial start

@@ -1,0 +1,1 @@
+- **Your list**: everything that waits for a person, to tick off in one window (`deploys todo`): your own points, live errors no code change settles, pull requests that wait for a review, and expired sign-ins. Settled ones go by themselves. See docs/LIVE-ERRORS.md.

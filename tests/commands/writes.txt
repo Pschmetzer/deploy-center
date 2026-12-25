@@ -1,4 +1,5 @@
 agents
+all-clear
 apple
 approval-wait
 attack-mode
@@ -16,6 +17,7 @@ comment-next
 commit-status
 config
 config-read
+currency
 deploy
 deploy-at
 deploy-changed
@@ -33,8 +35,12 @@ logins
 maintenance
 night-queue
 nightly
+notify-rule
+openapi-check
 otel
+own-hook
 preflight
+preview-label
 purge
 render
 render-job
@@ -43,12 +49,15 @@ rollback
 rollback-prs
 scan
 sentry
+site-regress
 speed
+suggest-checks
 tag-live
 thanks
 ticket-status
 trial
 unlock
+vacation
 vercel
 vercel-budget
 verify

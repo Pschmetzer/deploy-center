@@ -1,6 +1,8 @@
 #!/bin/bash
 # deploys oncall at <date>: who is on call on a given day, a swap counted (lib/x-oncall.sh, IDEEN-23-cli-b #3).
 . "$(dirname "$0")/lib.sh"
+# A fixed day: a swap for a day that is over is refused.
+export DEPLOYS_NOW="tue 10:00 2026-12-01"
 has "nobody" "$(cli oncall at 2026-12-24 2>&1)" "Nobody is on call on 2026-12-24."
 cli oncall set Alex --from 2026-12-01 >/dev/null 2>&1
 cli oncall set Kim --from 2026-12-20 >/dev/null 2>&1
