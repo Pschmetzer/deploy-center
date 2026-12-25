@@ -32,6 +32,8 @@ Eine Anleitung: [Aus VS Code, Cursor oder Windsurf deployen](https://deploycente
   „Deploy Center“ behält seine Warnungen und Deploy-Ergebnisse). **Für KI kopieren** kopiert den ersten Fehler und die Zeilen
   drumherum, mit maskierten Tokens und Schlüsseln. Schlägt ein Build fehl, während du arbeitest, meldet die Erweiterung
   das einmal, egal wer ihn gestartet hat.
+- **Ein Log mit Farben:** Fehler, Warnungen und Links heben sich ab, und das Log eines fehlgeschlagenen Builds öffnet beim ersten Fehler (nach der Regel von **Für KI kopieren**). **Zum ersten Fehler** in der Titelleiste des Logs springt dorthin zurück.
+- **Werkzeuge für den Agenten des Editors:** siehe [unten](#werkzeuge-für-den-agenten-des-editors).
 
 ## Befehle
 
@@ -41,6 +43,7 @@ Eine Anleitung: [Aus VS Code, Cursor oder Windsurf deployen](https://deploycente
 | Deploy Center: Aktualisieren | Die Projekte neu lesen |
 | Deploy Center: Aktionen zeigen | Die Schnellauswahl der Statusleiste |
 | Deploy Center: Build-Log zeigen / Build-Fehler für KI kopieren / Release Notes kopieren / Seite öffnen / Dashboard öffnen | Für ein Projekt |
+| Deploy Center: Zum ersten Fehler | In einem offenen Build-Log: setzt den Cursor auf die erste Fehlerzeile |
 | Deploy Center: Wartende Änderungen zeigen | Für ein Projekt, bei dem etwas wartet: warum es als geändert zählt und die Commits und Dateien, die noch nicht live sind (`deploys explain`, `deploys diff`), als schreibgeschütztes Dokument. Liest nur |
 | Deploy Center: Wartendes Projekt zurückstellen | Nimmt ein wartendes Projekt für 6 Stunden bis eine Woche aus „wartend“ und aus `deploy-changed` heraus (`deploys snooze`); es kommt von selbst zurück, und die Meldung hat Rückgängig. Deployt nichts |
 | Deploy Center: Vorschau deployen | Wo die Plattform Vorschauen hat (Vercel, Cloudflare Pages, AWS Amplify): den neuesten Commit unter einer Vorschau-Adresse, nach einer Bestätigung; die Produktion bleibt |
@@ -57,6 +60,20 @@ Eine Anleitung: [Aus VS Code, Cursor oder Windsurf deployen](https://deploycente
 Welche Plattform was kann (Vorschau, Rollback, einen Build stoppen, genau den Commit deployen), kommt aus
 `deploys providers --json`, einmal gelesen (lokal, ohne Netz). Mit einer CLI, die dafür zu alt ist, antwortet eine eingebaute
 Liste der Plattformen, die mit Deploy Center kommen.
+
+## Werkzeuge für den Agenten des Editors
+
+Ab VS Code 1.95 kann der Agent-Modus von Copilot drei Werkzeuge nutzen, ohne dass du einen MCP-Server einrichtest
+(andere Editoren, wo sie dieselbe Schnittstelle `vscode.lm` anbieten). Im Chat kannst du sie auch nennen:
+
+| Werkzeug | Was der Agent bekommt |
+|---|---|
+| `#deploysWaiting` | Die Projekte, deren gemergte Commits noch nicht live sind, mit dem neuesten Commit |
+| `#deploysStatus` | Jedes Projekt mit dem Stand seines neuesten Deploys |
+| `#deploysLog` | Den ersten Fehlerblock im neuesten Build-Log eines Projekts, Tokens und Schlüssel maskiert |
+
+Sie lesen nur; keines kann deployen oder zurückrollen. Was sie liefern, geht an das Modell deines Editors:
+Projektnamen, Commit-Nachrichten und beim Log Zeilen aus dem Build. Der [MCP-Server](../mcp/README.de.md) kann mehr.
 
 ## Aufgaben
 

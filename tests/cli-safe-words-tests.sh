@@ -108,6 +108,8 @@ refused speed off --dryrun
 refused nightly run --dryrun
 refused nightly start extra
 refused guard schedule on --dryrun
+refused guard schedule on --every 5
+refused guard schedule on --every 10 now
 refused prepare off --dry-run
 refused schedule every off --dryrun
 refused autoship off --dryrun
