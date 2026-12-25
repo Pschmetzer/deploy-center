@@ -932,6 +932,7 @@ check(HistoryOutage.steps([oRec("READY", 0)], rollbacks: oBack) == nil, "outage:
 check(ActivityWords.batch(live: 3, failed: 0, total: 5).hasPrefix("3 ") && ActivityWords.batch(live: 3, failed: 0, total: 5).hasSuffix("5 live")
       && !ActivityWords.batch(live: 3, failed: 0, total: 5).contains(","), "deploy all: 3 of 5 live, no failures named")
 check(ActivityWords.batch(live: 3, failed: 2, total: 5).contains("5 live, 2 "), "deploy all: the failures follow the count")
+check(ActivityWords.startedWords(3, of: 5).hasPrefix("3 ") && ActivityWords.startedWords(3, of: 5).contains(" 5 "), "deploy all: 3 of 5 started")
 // Siri: the freeze and who is on call, from the Mac's feed (IDEEN-73 146).
 do {
     let now = Date(timeIntervalSince1970: 1_800_000_000)

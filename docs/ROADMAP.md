@@ -2070,7 +2070,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen … (erledigt: klare Fehlerzeilen gehen vor)
 - Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
 - PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen]
-- Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … [Rest offen]
+- [x] Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … (erledigt: Auswahl und eine Abfrage gab es schon; neu ist der Zwischenstand. Die Anfragen gehen weiter gleichzeitig raus, damit „Rückgängig“ alle zusammen trifft) (Status: PR, [dc-task:0227656169])
 - Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen.
 - [x] Der iCloud-Eintrag hat keine Schemaversion. `LinkedKeys` wird ohne `version` geschrieben (der QR-Text hat `:1:`); ein späteres inkompatibles Format kann nur über "neue … (erledigt: `LinkedKeys.version`)
 - Kopplungs-Assistent statt Textblock. Der Dialog erklärt 3 Schritte als Fließtext; ein Schritt-für-Schritt-Bildschirm mit Statuspunkten (Mac an, iCloud-Keychain an …
