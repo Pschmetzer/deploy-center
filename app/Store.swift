@@ -346,24 +346,27 @@ final class Store: ObservableObject {
         c.httpAdditionalHeaders = ["Accept": "application/json"]
         return URLSession(configuration: c)
     }()
+    /// How a status page is asked; the tests answer themselves.
+    var statusFetch: @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await Store.statusSession.data(for: $0) }
     /// The last status check: which feeds, and when; and when each feed was last read.
     private var providerChecked: (feeds: String, at: Date)?
     private var providerReadAt: [String: Date] = [:]
     /// Rows whose build failed during a provider's problem: provider → row key → name (StoreOutage.swift).
     var failedInOutage: [String: [String: String]] = [:]
-    func checkProviders() async {
+    func checkProviders(now: Date = Date()) async {
         let feeds = enabledProviders.compactMap { p in p.statusFeed.map { (p.label, $0.absoluteString) } }
             + ProviderInfo.watchedGitHosts(repos: allItems.map(\.repo)).map { ($0.label, $0.feed) }
         // Every refresh and ⌘R ends here: the same pages at most every two minutes.
         let asked = feeds.map { $0.1 }.joined(separator: " ")
-        if let c = providerChecked, c.feeds == asked, Date().timeIntervalSince(c.at) < 120 { return }
-        providerChecked = (asked, Date())
+        if let c = providerChecked, c.feeds == asked, now.timeIntervalSince(c.at) < 120 { return }
+        providerChecked = (asked, now)
+        let fetch = statusFetch
         // (index, the issue text, or nil when fine; `failed`: the page itself could not be read)
         let found = await withTaskGroup(of: (Int, String?, Bool).self) { group -> [(Int, String?, Bool)] in
             for (k, feed) in feeds.enumerated() {
                 group.addTask {
                     guard let url = URL(string: feed.1),
-                          let (data, resp) = try? await Self.statusSession.data(for: URLRequest(url: url, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 10)),
+                          let (data, resp) = try? await fetch(URLRequest(url: url, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 10)),
                           (resp as? HTTPURLResponse)?.statusCode == 200,
                           let st = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["status"] as? [String: Any],
                           let indicator = st["indicator"] as? String else { return (k, nil, true) }
@@ -371,7 +374,7 @@ final class Store: ObservableObject {
                     guard indicator != "none", indicator != "maintenance" else { return (k, nil, false) }
                     // "minor" is often a part no deploy needs (email, the dashboard): the components say which.
                     if indicator == "minor", let parts = URL(string: feed.1.replacingOccurrences(of: "/status.json", with: "/components.json")),
-                       let (body, answer) = try? await Self.statusSession.data(for: URLRequest(url: parts, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 10)),
+                       let (body, answer) = try? await fetch(URLRequest(url: parts, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 10)),
                        (answer as? HTTPURLResponse)?.statusCode == 200, Self.onlyForeignComponents(body) { return (k, nil, false) }
                     return (k, "\(feed.0): \(st["description"] as? String ?? indicator)", false)
                 }
@@ -381,8 +384,8 @@ final class Store: ObservableObject {
             return out
         }
         // A status page that could not be read says nothing: what it said before stays, for 30 minutes.
-        for r in found where !r.2 { providerReadAt[feeds[r.0].0] = Date() }
-        let recent = found.filter { $0.2 && Date().timeIntervalSince(providerReadAt[feeds[$0.0].0] ?? .distantPast) < 1800 }
+        for r in found where !r.2 { providerReadAt[feeds[r.0].0] = now }
+        let recent = found.filter { $0.2 && now.timeIntervalSince(providerReadAt[feeds[$0.0].0] ?? .distantPast) < 1800 }
         let kept = recent.compactMap { r in providerIssues.first { $0.hasPrefix(feeds[r.0].0 + ":") }.map { (r.0, $0) } }
         let issues = (found.compactMap { r in r.1.map { (r.0, $0) } } + kept).sorted { $0.0 < $1.0 }.map(\.1)
         if providerIssues != issues { providerIssues = issues }

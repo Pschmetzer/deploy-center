@@ -1001,7 +1001,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Model.swift – `AutoDeployAllowance.expiry` ohne Zeitzone (prüfen). (geprüft: das Skript schickt Epoch-Sekunden, Text ohne Zone wird abgelehnt)
 - [x] Model.swift – `covers` case-sensitiv. (falsch: das Skript vergleicht exakt, `allow_covers`)
 - Model.swift – `Costs.perBuild` bei unvollständiger Woche als „≈ (unvollständig)“.
-- Tests für: Toast-Nachrücken/`tell` (je eine Zeile), Journal.rewrite/withNote, merge mit `.done` und `decodeLossy` 25 %, `checkProviders` (injizierbar) …
+- [x] Tests für: Toast-Nachrücken/`tell` (je eine Zeile), Journal.rewrite/withNote, merge mit `.done` und `decodeLossy` 25 %, `checkProviders` (injizierbar) … (Status: PR, [dc-task:2259357812]; `tests/app/store-gaps.swift`; `rewrite`/`withNote` gibt es nicht mehr, die Kommentare testet #2875)
 - [x] app/HealthCard.swift – `Health`-Regeln ohne Tests. (schon gelöst: tests/app/rows.swift)
 - Kundentext-Changelog via app/ClaudeAI.swift, Statusseite.
 - [x] Notify.swift – Snooze-Aktion „In 1 Stunde erinnern“. (schon gelöst: 15 Min, 1 h, morgen früh)
