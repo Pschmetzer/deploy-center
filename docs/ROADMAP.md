@@ -2762,7 +2762,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (12 Stunden) Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). (`Intents.swift`)
 - [x] (vibrant ohne Hintergrund, nur kleine Widgets) StandBy-Ansicht ohne Namen nachts (Teamzimmer). (`widgets/`)
 - Widget-Konfiguration per MDM vorbelegen? ⏭ iOS erlaubt das nicht.
-- Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac.
+- [rejected: macOS lässt eine App eine Mitteilung nicht lauter stellen (nur mit Apples Critical-Alerts-Berechtigung), und der Mac weiß nicht, wer Bereitschaft hat (oncall.json ist Freitext); Töne je Art gibt es schon unter Einstellungen → Mitteilungen] Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac. [dc-task:0831020270]
 - Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). (`app/`)
 - Mac schreibt Besitzer und Kostenstelle je Projekt.
 - [x] (schon da: `deploys phone-feed` schreibt savings, costs und budget) Mac schreibt Ersparnis- und Kostenblock (941).
