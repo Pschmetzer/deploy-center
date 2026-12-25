@@ -546,9 +546,7 @@ disk_free_run() {
         {deleted:false, freeKB:$f, estimateKB:(($total | tonumber?) // ($s | map(.kb) | add // 0)), steps:$s, untouched:$keep}'
     else
       echo "Would free (nothing was deleted; add --yes):"
-      printf '%s\n' "$steps" | awk -F'\t' "$DISK_GB_AWK"' NF { printf "  %s  %s\n", gb($2), $3 }'
-      # The one figure to decide on; with --top it stays that of all steps, as in --json.
-      printf '%s\n' "$steps" | awk -F'\t' -v all="$total" "$DISK_GB_AWK"' { s += $2 } END { printf "  %s  in all, estimated\n", gb(all == "" ? s + 0 : all + 0) }'
+      printf '%s\n' "$steps" | awk -F'\t' -v all="$total" "$DISK_GB_AWK"' NF { printf "  %s  %s\n", gb($2), $3; s += $2 } END { printf "  %s  in all, estimated\n", gb(all == "" ? s + 0 : all + 0) }'   # with --top: all steps
       echo "Left alone (only you decide):"
       jq -r '.[] | select(.kb > 0) | "  \(.kb / 1048576 * 10 | round / 10) GB  \(.label)\(if .hint != "" then "  – " + .hint else "" end)"' <<<"$keep"
     fi
