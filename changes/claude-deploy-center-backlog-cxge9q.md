@@ -1,3 +1,4 @@
 - iPhone accessibility: red, green and faint texts use the colours that keep 4.5:1, the buttons in the message bar and the waiting chips are 44 pt high, and VoiceOver can copy a SHA and open a commit title.
 - iPhone: an error message with a known cause (a refused key, a spent rate limit) links the troubleshooting guide in the list too, not only on a project's page.
 - iPhone list: in the standard order, each section shows what is new since your last visit first, with a line under it.
+- A failed build an autofix is working on says so in its iPhone list row (needs the iPhone link and an updated Mac app).

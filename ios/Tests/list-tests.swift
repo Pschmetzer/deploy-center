@@ -77,6 +77,10 @@ func runListTests() {
     check(split.rows.map(\.key) == [fresh.key, stale.key] && split.divider == stale.key, "divider: new first, the line before the seen one")
     check(SinceVisit.divided([stale], since: visit).divider == nil && SinceVisit.divided([fresh], since: visit).divider == nil
           && SinceVisit.divided([stale, fresh], since: nil).rows.map(\.key) == [stale.key, fresh.key], "divider: none when all new, all seen or no visit")
+    // The autofix mark: only for a listed project and while the Mac's note is fresh.
+    check(DetailStatus.autofixing(["Vercel/a"], key: "Vercel/a", noteAt: now, now: now)
+          && !DetailStatus.autofixing(["Vercel/a"], key: "Vercel/b", noteAt: now, now: now) && !DetailStatus.autofixing(nil, key: "Vercel/a", noteAt: now, now: now)
+          && !DetailStatus.autofixing(["Vercel/a"], key: "Vercel/a", noteAt: now.addingTimeInterval(-90_000), now: now), "autofix mark: listed and fresh")
     // Many projects (-demoProjects 200): every row its own, and what the list and its cache hold stays small.
     let many = DemoData.projects(count: 200, now: now)
     check(many.count == 200 && Set(many.map(\.key)).count == 200 && Set(many.map(\.shownName)).count == 200, "200 projects: each its own key and name")

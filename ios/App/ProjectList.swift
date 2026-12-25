@@ -777,7 +777,7 @@ struct ProjectList: View {
         Row(p: p, running: store.running[p.key], sameAs: same[p.key], stale: store.stale.contains(p.provider),
             hiddenUntil: hidden[p.key], density: density, showHost: store.mixedHosts, pinned: pins.contains(p.key),
             approvals: store.gateLocks[p.key].flatMap { $0.lock != nil && $0.need > 0 ? "\($0.have.count)/\($0.need)" : nil },
-            risk: risk(of: p), hasNote: !ProjectNotes.get(p.key).isEmpty)
+            risk: risk(of: p), hasNote: !ProjectNotes.get(p.key).isEmpty, autofixing: autofixing(p))
             .offset(x: nudged == p.key ? -44 : 0).tag(p.key)
             .contextMenu { menu(p) } preview: { ProjectPeek(p: p) }
             .swipeActions(edge: .leading) {
@@ -823,6 +823,12 @@ struct ProjectList: View {
     private func risk(of p: PhoneProject) -> String? {
         guard p.changed, !store.demo, !store.ignoreLink, let s = store.autopilot else { return nil }
         return DetailStatus.risk(risks: s.autopilot.risks, key: DetailStatus.riskKey(provider: p.provider, name: p.name, id: p.id), noteAt: s.at, staleAfter: AutopilotCard.staleAfter)?.level
+    }
+
+    /// The Mac's autofix is on this failed build (iPhone link).
+    private func autofixing(_ p: PhoneProject) -> Bool {
+        guard p.failed, !store.demo, !store.ignoreLink, let s = store.autopilot else { return false }
+        return DetailStatus.autofixing(s.autopilot.autofixing, key: DetailStatus.riskKey(provider: p.provider, name: p.name, id: p.id), noteAt: s.at, staleAfter: AutopilotCard.staleAfter)
     }
 
     /// Waiting and failed projects can be hidden for a while; a failed old test branch need not shout all day (ui 125).

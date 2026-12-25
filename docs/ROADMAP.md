@@ -2320,7 +2320,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Logik „neu seit“: Vergleich zweier Listen-Schnappschüsse (rein).
 - [x] Leerer Zustand „Alles live“ mit Zeit seit dem letzten Fehler.
 - [x] Filter „nur Produktion mit Domain“. Ort: `ListQuery.swift`, Chips.
-- Zeile zeigt „autofix arbeitet“ (Feld `autofix` gibt es im Snapshot schon).
+- [x] Zeile zeigt „autofix arbeitet“ (Feld `autofix` gibt es im Snapshot schon). (Der Mac schickt dem iPhone die Schlüssel als `autopilot.autofixing`; die Zeile eines fehlgeschlagenen Builds zeigt es. Mac-Teil nicht gebaut: kein Mac.) [dc-task:1110633958]
 - [x] Zeile zeigt Risiko-Punkt aus `autopilot.risks`.
 - [x] Projekt-Notiz als Symbol in der Zeile, wenn eine offen ist.
 - [x] Pull-to-refresh nennt, welcher Anbieter langsam war.

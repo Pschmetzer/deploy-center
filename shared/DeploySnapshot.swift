@@ -167,6 +167,8 @@ struct DeploySnapshot: Codable, Equatable {
         var risks: [String: String]? = nil
         /// How busy the Mac is (DeploySnapshotMac.swift): only in what goes to the paired iPhone. Nil from older apps.
         var mac: MacState? = nil
+        /// Failed projects an autofix is working on, keyed as `risks`. Nil from older apps and when none is.
+        var autofixing: [String]? = nil
 
         func mergedToday(at date: Date, calendar: Calendar = .current) -> Int? {
             calendar.isDate(day, inSameDayAs: date) ? mergedToday : nil

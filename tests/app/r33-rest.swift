@@ -27,4 +27,5 @@ import Foundation
     expect("autofix minutes: a known one adds nothing", AutofixChoice.minutes(including: 30), [10, 15, 30, 60, 120])
     expect("autofix minutes: an odd one is kept, in order", AutofixChoice.minutes(including: 45), [10, 15, 30, 45, 60, 120])
     expect("no rated project, nothing to the phone", RiskShare.risks([]) == nil, true)
+    expect("no autofix at work, nothing to the phone", RiskShare.autofixing([]) == nil, true)
 }
