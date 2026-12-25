@@ -43,6 +43,11 @@ printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
 expect "history --failed keeps only failures" "$(fake history shop --failed --json | jq -r '[.[].commit] | join(" ")')" "abc1234 9999999"
 expect "history --failed table" "$(fake history shop --failed | grep -c -e READY -e 40s)" 0
 expect "history --failed table has both" "$(fake history shop 3 --failed | grep -c -i -e error -e failed)" 2
+# --plain leaves the header row out of what is printed, not out of the host's table that --failed and --json read.
+sed 's/^zfake_history() \(.*\); }$/zfake_history() \1 | table; }/' "$app/providers/zfake.sh" > "$tmp/z" && cp "$app/providers/zfake.sh" "$tmp/z.keep" && cp "$tmp/z" "$app/providers/zfake.sh"
+expect "history --failed --plain: the rows, no header" "$(fake history shop --failed --plain | cut -f2,3 | tr '\t\n' '  ')" "ERROR abc1234 build_failed 9999999 "
+expect "history --json --plain: the fields keep their names" "$(fake history shop --json --plain | jq -r '[.[].commit] | join(" ")')" "abc1234 def5678 9999999"
+cp "$tmp/z.keep" "$app/providers/zfake.sh"
 
 # --- logs --grep ---
 expect "logs --errors: from before the first error line, secrets masked" "$(fake logs shop --errors | tr '\n' ' ' | cut -c1-34)|$(fake logs shop --errors | grep -c abcdefghijklmnop)" "installing Error: module not found|0"
