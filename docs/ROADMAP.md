@@ -2583,7 +2583,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - GitHub-Org-Audit-Log (`/orgs/<o>/audit-log`, Enterprise) für Deploy-relevante Ereignisse. (`ClientGitHub.swift`)
 - [x] Auto-Deploy wieder eingeschaltet (vom Guard bekannt)
 - [x] Audit-Ansicht „Wer hat zuletzt deployt“ je Projekt aus Anbieter-Daten (`creator`). (`DeployHistory.swift`)
-- Audit-Eintrag bei Rate-Limit-Sperre? ⏭ kein Sicherheitsbezug.
+- [rejected: kein Sicherheitsbezug, eine Rate-Limit-Sperre ist keine Handlung einer Person und würde das Audit-Log nur füllen] Audit-Eintrag bei Rate-Limit-Sperre? [dc-task:0268724946]
 - [x] Export nur mit Face ID. (`AuditLogView`)
 - Kurzbefehl „Audit-Log exportieren“ ⏭ (Export ohne Face ID wäre ein Abflussweg).
 - [x] Größe des Audit-Logs in „Daten dieser App“. (`AppDataView.swift`)
