@@ -1489,13 +1489,13 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 ## CLI
 
 - [x] (gebaut) Completion (deploys): Nur das zweite Wort wird ergänzt.
-- deploys `all_json`: Jeder Provider wird als eigener `$SELF`-Prozess gestartet, der Skript, lib/ und alle providers/*.sh neu parst (rund 12 000 Zeilen) und …
+- [rejected: ein eigener Prozess je Provider hält `set -e` wirksam (all_json läuft oft in `|| rc=1`, dort wäre es auch in Subshells aus und ein halb gelesener Host sähe aktuell aus); lib/x-*.sh im Kindprozess wegzulassen bricht Schlüssel- und Sperr-Funktionen; gemessen 0,5 s statt 0,34 s Start je Provider, parallel] deploys `all_json`: Jeder Provider wird als eigener `$SELF`-Prozess gestartet, der Skript, lib/ und alle providers/*.sh neu parst (rund 12 000 Zeilen) und … [dc-task:0292952745]
 - [x] (gebaut) lib/team.sh `team_approvals`: `gh api --paginate repos/$repo/issues?state=open` lädt alle offenen Issues und PRs samt Beschreibung bei jedem Approval-Check.
-- lib/team.sh: Die Repo-Datei kann `approvals`, `ignored`, `window` und `observers` ändern; wer Schreibrechte hat, kann sich die Zwei-Personen-Regel selbst abschalten …
-- lib/team.sh: GitLab-Repos können keine Approvals haben ("a GitLab repo cannot have them yet"); die MR-Approvals-API (`merge_requests/:iid/approvals`) und Labels sind …
-- lib/githost.sh: Je GitLab-Projekt `compare`, `merge_base` und bis zu zwei weitere Aufrufe plus ein Aufruf je MR, ohne ETag/Cache (GitHub nutzt `gh api --cache 5m` …
-- Git-Hosts jenseits GitHub/GitLab: `githost_of` (lib/githost.sh) kennt nur github.com und GitLab-Hosts; Bitbucket Cloud …
-- lib/hooks.sh: `deploys hooks install --global` (setzt `init.templateDir` oder `core.hooksPath` im Home) schützt alle Repos; heute je Repo.
+- [x] lib/team.sh: Die Repo-Datei kann `approvals`, `ignored`, `window` und `observers` ändern; wer Schreibrechte hat, kann sich die Zwei-Personen-Regel selbst abschalten … (Status: PR: verhindern lässt sich das nur mit Branch-Schutz und CODEOWNERS (docs/TEAM.md, `team doctor` prüft es); neu: jeder Mac meldet, wenn die Datei weniger verlangt als zuvor) [dc-task:2981341977]
+- [x] lib/team.sh: GitLab-Repos können keine Approvals haben ("a GitLab repo cannot have them yet"); die MR-Approvals-API (`merge_requests/:iid/approvals`) und Labels sind … (Status: PR: MR-Approvals und Labels zählen für GitLab-Repos, lib/team-gitlab.sh; mit erfundenem GitLab getestet, nicht gegen ein echtes) [dc-task:2914914903]
+- [x] lib/githost.sh: Je GitLab-Projekt `compare`, `merge_base` und bis zu zwei weitere Aufrufe plus ein Aufruf je MR, ohne ETag/Cache (GitHub nutzt `gh api --cache 5m` … (Status: PR: Vergleiche, merge_base, der Live-Commit und die offenen MRs werden wie bei GitHub 5 Minuten gemerkt) [dc-task:1588806115]
+- [rejected: wie bei dc-task:1670447360: Bitbucket, Gitea und Forgejo ließen sich ohne echtes Konto nicht prüfen und werden nicht ungeprüft gebaut; unbekannte Hosts bleiben "unknown" und zählen nie als wartend; die Schnittstelle steht in docs/GITHOSTS.md] Git-Hosts jenseits GitHub/GitLab: `githost_of` (lib/githost.sh) kennt nur github.com und GitLab-Hosts; Bitbucket Cloud … [dc-task:3391243448]
+- [x] lib/hooks.sh: `deploys hooks install --global` (setzt `init.templateDir` oder `core.hooksPath` im Home) schützt alle Repos; heute je Repo. (Status: PR: über `init.templateDir`, für neue Repos; `core.hooksPath` bewusst nicht) [dc-task:1240860062]
 - [x] (gebaut) lib/rules.sh und deploys: Der Branch (`$ref`) geht unkodiert in `gh api …/compare/$last...$ref` und `…/commits/$ref`.
 - [x] (gebaut) lib/rules.sh: `paths`-Regeln lösen GitLab-Repos nie auf (`!= gitlab`
 - [x] (gebaut) lib/plan.sh und lib/savings.sh: `plan` und `deploy-changed --yes` mit Budget starten `deploys costs` zwei- bis dreimal (`plan_facts` mit 7 Tagen, `budget_spent` mit bis …

@@ -88,7 +88,7 @@ deploys release-train [--file deploy-center.json] [--next 4] [--json]   # wann d
 deploys actions-audit [--repo <owner/repo>]... [--exit-zero] [--json]   # riskante Muster in den GitHub-Actions-Workflows der Repos deiner Projekte (oder des angegebenen --repo; gh). Probleme: permissions: write-all, pull_request_target mit Checkout des Pull-Request-Codes (ein „Pwn-Request“) und Event-Text (Titel, Body, Branch-Name, Commit-Nachricht) direkt in einem run:-Skript. Warnungen: kein permissions:-Block, Actions von Dritten ohne Commit-SHA (actions/* und github/* bleiben draußen). Befunde bleiben in actions-audit-cache.json, solange eine Datei gleich bleibt. Die meisten Probleme zuerst; Exit 1 bei einem Problem (--exit-zero: trotzdem 0). Die Mac-App prüft es unter Einstellungen → Plattformen. Nur lesend
 deploys ci-health [--days 14] [--repo <owner/repo>]... [--markdown] [--exit-zero] [--json]   # die GitHub-Actions-Workflows auf dem Standard-Branch der Repos deiner Projekte (oder des angegebenen --repo) in den letzten --days Tagen (gh, höchstens 300 Läufe): der Zustand jedes Workflows jetzt (sein letzter fertiger Lauf), wie lange er schon rot ist, der Anteil bestandener Läufe und wackelige Läufe (ein Fehlschlag, der später auf demselben Commit bestand). Rote zuerst; Exit 1, wenn einer gerade rot ist oder ein Repo sich nicht lesen ließ (--exit-zero: trotzdem 0). Die Befehlspalette kopiert es als Markdown. Nur lesend: nichts wird neu gestartet
 deploys unreleased [--repo <owner/repo>]... [--min 1] [--markdown] [--json]   # wie viele Commits seit dem letzten Release (sonst dem neuesten Tag) auf dem Standard-Branch jedes Repos gelandet sind, seit wann, die neuesten davon und die Pull Requests darunter, die meisten zuerst (gh). Bei mehr als 250 Commits (GitHubs Grenze je Antwort) werden die neuesten 200 gelesen, die Pull Requests darunter sind dann ein Mindestwert („at least“). --min lässt Repos mit weniger Commits weg; ein Repo ohne Release und Tag ist „nie veröffentlicht“. Die Befehlspalette kopiert es als Markdown. Nur lesend: nichts wird getaggt
-deploys forecast [--warn 80] [--json]   # die Build-Kosten dieses Monats bisher, hochgerechnet bis Monatsende (eine Schätzung: Vercel-Abrechnung, auf die Deploys des Journals verteilt; Render hat keine Abrechnungs-API), mit Warnung nahe am `budget`-Limit; Exit 1 bei Überschreitung
+deploys forecast [--warn 80] [--json]   # die Build-Kosten dieses Monats bisher, hochgerechnet bis Monatsende (eine Schätzung: Vercel-Abrechnung, auf die Deploys des Journals verteilt; Renders Build-Minuten zählen nur mit `deploys price set render`), mit Warnung nahe am `budget`-Limit; Exit 1 bei Überschreitung
 deploys clients [list] | set <client> [--markup <percent>] [--included <n>] [--contact <mail>] [--lang <xx>] | remove <client> | invoice|quota|time [--month YYYY-MM] | report|mail <client> [--month YYYY-MM] | notes <client>   # je Kunde (Kostenstelle): Vercel-Kosten mit deinem Aufschlag, Deploys gegen die vereinbarte Zahl (Exit 1: darüber), ein Monatsbericht, Zeiteinträge für Toggl oder Harvest, ein Mail-Entwurf, Release-Notes in seiner Sprache ([SAVINGS.de.md](SAVINGS.de.md#kunden-einer-agentur))
 deploys cost-centers [--by cost|deploys] [--days 30|--month YYYY-MM] [--json|--csv] | set <project> <center> | remove <project> | list   # Vercels Build-Kosten je Kostenstelle (cost-centers.json: ein genauer Name oder ein Präfix mit *), mit dem Anteil jeder Kostenstelle in Prozent; --by deploys teilt stattdessen nach den Deploys im Journal (Render, ohne Preis). Eine Zelle, die mit = + - @ beginnt, wird in der CSV entschärft
 deploys cost-per-pr [--days 30] [--project <p>] [--top 10] [--by-author] [--json]   # die Build-Minuten hinter jedem Pull Request, die teuersten zuerst: ein Start, der seine Pull Requests im Journal nennt (`deploys shipped`), verteilt seine Build-Sekunden (auch fehlgeschlagene) gleich auf sie, bepreist mit deinem Preis einer Build-Minute (`deploys price`, DEPLOYS_<P>_USD_PER_MIN), wo einer gesetzt ist; die Summe, der Wert je Pull Request und die Builds ohne. Die Mac-App zeigt die fünf teuersten im Kosten-Fenster. Nur lesend; `--by-author` fragt GitHub, wer jeden geschrieben hat, und zählt Agenten und Menschen getrennt
@@ -246,6 +246,7 @@ deploys prs claude auto on|off|status               # zum Claude-Konto mit Platz
 deploys prs drop-check <owner/repo> <branch> <check> --yes   # einen Pflicht-Check, der nie läuft, aus dem Branch-Schutz nehmen (nur von Hand)
 deploys cloud-move [--yes] | on|off                   # Sitzungen, die nichts von diesem Mac brauchen, bitten, in der Cloud weiterzumachen; die Liste zeigt, was noch zu committen oder zu pushen ist
 deploys best-account [--json]            # das Claude-Konto mit dem meisten freien 7-Tage-Limit: neue Sitzungen dort starten
+deploys limit-plan [--json]              # je Claude-Konto: wohin das 7-Tage-Limit läuft, wann voll, Sonnet oder Opus; schaltet nichts um
 deploys waiting-sessions [--json] [--archive|--nudge --yes]   # Sitzungen, die auf dich warten: mit gemergtem/geschlossenem PR archivieren, „weiter“ an die, die noch einen Schritt machen (wessen Zug endete, liest eine Nachricht erst, wenn du dort tippst); wer dich etwas fragt, bleibt dir überlassen
 deploys done-check [--hours 72] [--json] [--nudge --yes]   # Sitzungen, die „fertig“ melden, aber Dateien uncommittet, ungepusht oder ohne Pull Request hinterließen (Exit 1)
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # welche Deploys und Commits live gingen, bevor ein Fehler gemeldet wurde
@@ -682,7 +683,7 @@ deploys ledger                          # Schätzung: gesparte Builds und Geld s
 deploys ledger --project web   # nur ein Projekt (simulate und ledger; auch --platform vercel)
 deploys ledger --card saved.svg         # die Summen als Karte zum Teilen (SVG, 1200×630, ohne Projektnamen)
 deploys price set vercel 0.008          # dein Preis für eine Build-Minute, wo keine Abrechnung ihn nennt (prices.json)
-deploys budget set 50 [--strict]        # deploy-changed --yes stoppt, bevor es 50 $ im Monat überschreitet; ohne eins warnt `budget` in deploy-center.json nur
+deploys budget set 50 [--strict]        # deploy-changed --yes stoppt, bevor es 50 $ im Monat überschreitet (Vercel-Abrechnung, dazu Renders Build-Minuten, wenn `deploys price set render` gesetzt ist); ohne eins warnt `budget` in deploy-center.json nur
 deploys team-budget set team_abc123 20 --name "Shop team"   # eine Monatsgrenze je Vercel-Team neben dem gemeinsamen Budget; `deploys team-budget` zeigt Ausgaben und Prognose je Team, warnt nahe (--warn 80) und darüber, Exit 1 darüber (nur eine Warnung: hält nichts an)
 deploys project-budget set shop 10       # eine monatliche Warnlinie je Projekt, aus der Prognose von `deploys forecast`; `deploys project-budget [--warn 80] [--json]` zeigt jede, Exit 1 darüber (nur eine Warnung: hält nichts an); `set group:acme 15` ist eine Linie für alle Mitglieder dieser `deploys group` (ein Kunde)
 deploys share [--project shop] [--demo]  # was rot ist und was wartet als ein maskierter Markdown-Block für Chat oder Ticket; --demo ersetzt die Projektnamen, --offline liest nur das Journal
@@ -805,6 +806,7 @@ deploys autofix never add|remove <platform> <project> | list [--json]   # ein Pr
 deploys autofix main on | off | status [--json]   # Preview-Build von main nach Merges, ein roter geht an Autofix (an; kostet Build-Minuten, aus stoppt sie)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # vor jedem Push: welche Builds er starten würde (integrations/hooks); --hook pre-commit stoppt einen Commit, der einen Schlüssel hinzufügt
 deploys hooks uninstall | status [<repo>]   # vor jedem Push: welche Builds er starten würde (ein Git-Hook, nicht hooks.d)
+deploys hooks install --global [--yes]  # für jedes ab jetzt geklonte oder angelegte Repo (gits init.templateDir); uninstall/status --global
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # ein hooks.d-Skript mit Beispielumgebung; ohne --yes zeigt es nur, was liefe
 deploys self-update --check              # gibt es ein neueres Release? (DEPLOYS_UPDATE_BASE: ein anderer Release-Ordner oder Mirror) gibt den Befehl zum Aktualisieren aus und was sich seit deinem geändert hat (der Extra `whatsnew --since`) (`--json`: `command`, `whatsnew`), installiert nichts
 deploys self-update --install            # aktualisiert eine Kopie aus install.sh: lädt das Release-Tarball, prüft seine SHA-256 gegen checksums.txt und tauscht dann den Ordner per mv; bei Homebrew, Mac-App, Docker und Git-Checkouts ändert es nichts und nennt deren eigenen Befehl
@@ -1125,6 +1127,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_HOOK_STORE` | `keychain` oder `file`: wo Deploy-Hook-URLs aufbewahrt werden (Standard: Schlüsselbund auf einem Mac) |
 | `DEPLOYS_GITLAB_TIMEOUT` | Sekunden, die ein `glab`-Aufruf dauern darf, bevor neu gefragt wird (Standard 60) |
 | `DEPLOYS_GITLAB_CURL` | `1` benutzt curl für GitLab, auch wenn `glab` installiert ist |
+| `DEPLOYS_GITLAB_CACHE_SECS` | Sekunden, die GitLab-Vergleiche und Listen offener MRs gemerkt werden (Standard 300; `0` fragt jedes Mal) |
 | `DEPLOYS_VERCEL_NO_KEYCHAIN` | jeder Wert: das Vercel-Token des Schlüsselbunds kommt nicht in die Umgebung der CLI |
 | `DEPLOYS_VERCEL_ANY_SHA` | `1` lässt `vercel deploy --sha` einen Commit nehmen, der nicht auf dem Branch des Projekts liegt |
 | `DEPLOYS_CHANGELOG_URL` | wo der Extra `whatsnew` den Changelog liest, wenn neben `deploys` keine CHANGELOG.md liegt (Standard: die des Tags dieser Version auf GitHub) |
@@ -1243,6 +1246,12 @@ summiert je Monat (`months`).
 `core.hooksPath`). Ein vorhandener `pre-push` bleibt als `pre-push.local` erhalten und läuft zuerst; sein
 „Nein“ stoppt den Push weiterhin. `deploys hooks uninstall` stellt ihn wieder her. Mit Husky gibt es stattdessen die Zeile aus,
 die in `.husky/pre-push` gehört; mit lefthook, pre-commit oder simple-git-hooks die Zeilen für deren eigene Konfiguration. Der Check selbst liest nur GitHub-Remotes.
+
+`deploys hooks install --global --yes` legt die Prüfung in gits Vorlagen-Ordner (`init.templateDir`; hast du keinen,
+wird `<config>/git-template` gesetzt), sodass jedes Repo, das du ab dann klonst oder mit `git init` anlegst, sie hat.
+Vorhandene Repos bleiben wie sie sind: `git init` darin ausführen (ein vorhandener Hook bleibt), oder
+`deploys hooks install <repo>`. Ein globales `core.hooksPath` wird nicht benutzt, es schaltet die eigenen Hooks jedes
+Repos ab; ist eines gesetzt, wird nichts installiert. `uninstall --global` nimmt sie wieder heraus.
 
 `window.json` kann eine Zeitzone nennen: `{"tz":"Europe/Berlin","deny":[…]}`. `deploys window` warnt
 vor Schlüsseln und Zeiten, die es nicht versteht. Eine Regel über Mitternacht (`"from":"22:00","to":"06:00"`)

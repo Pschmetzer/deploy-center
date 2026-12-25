@@ -283,6 +283,11 @@ wenn der Default-Branch nicht geschützt ist oder keine CODEOWNERS-Zeile die Dat
 ([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
 zeigt, was die Änderung für welches Projekt bedeutet.
 
+Jeder Mac sagt außerdem einmal, wenn eine neuere Fassung der Datei weniger verlangt als die zuvor gelesene (weniger
+Freigaben, ein Beobachter oder das Deploy-Fenster weg oder geändert, ein Projekt neu ignoriert, die Datei entfernt);
+`deploys team doctor` behält die letzten zehn davon. Es ist nur ein Hinweis, damit niemand überrascht wird: es gelten die
+Regeln der neuen Datei.
+
 ### iPhone und Mac: wer liest was
 
 | Regel | Mac (`deploys`, App) | iPhone-App |
