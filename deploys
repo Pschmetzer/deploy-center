@@ -1316,7 +1316,7 @@ github_budget() { gh api rate_limit --jq '.resources.core | {remaining, limit, r
 
 # "30m", "90s", "1h" or plain seconds, as seconds. Anything else is refused.
 duration_s() {
-  [[ "${1:-}" =~ ^([0-9]+)([smhd]?)$ ]] || return 1
+  [[ "${1:-}" =~ ^([0-9]{1,9})([smhd]?)$ ]] || return 1   # more digits run over in the multiplication
   # 10#: "08m" is eight minutes, not a bad octal number.
   local n=$((10#${BASH_REMATCH[1]}))
   case "${BASH_REMATCH[2]}" in d) echo $(( n * 86400 ));; h) echo $(( n * 3600 ));; m) echo $(( n * 60 ));; *) echo "$n";; esac
