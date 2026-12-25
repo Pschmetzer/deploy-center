@@ -3028,7 +3028,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: ein Relay braucht Apple-Push-Schlüssel und einen Betreiber; das Projekt hat bewusst keinen Server] Optionales Relay für echte Pushs (selbst gehostet). [dc-task:2762063745]
 - [x] (Fingerabdruck-Prüfung mit gpg in integrations/docker/Dockerfile) `Dockerfile:15-20`: Der GitHub-CLI-Schlüssel wird per `curl` geladen und nicht gegen einen Fingerabdruck geprüft (STATUS-round-7 nennt es als offen, weil kein Netz; der …
 - [rejected: Image und Action kommen aus demselben Tag wie die App; eine zweite Versionsreihe würde nur verwirren] Kein `CHANGELOG`-Eintrag und keine Versionsnummer für das Docker-Image und die Action getrennt von der App; `SECURITY.md` verlangt "das neueste Release".
-- `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen … [Offen: Offen: wer als Eigentümer genannt wird, entscheidet der Inhaber]
+- [rejected: wer als Eigentümer genannt wird, entscheidet der Inhaber; bis dahin bleibt der Projektname] `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen … [dc-task:4036952223]
 - [x] Teilübersetzungen sind nicht als solche markiert. [Rest offen] [[REPOS.de.md ist als gekürzte Fassung markiert, andere Teilübersetzungen gibt es nicht]]
 - [x] „Related“ auf den Guides ist fest verdrahtet. `site/guides/cloudflare-pages-stop-builds/index.html` verlinkt nur Vercel/Render-Guides (gleiches bei Amplify …
 - [x] Der Footer bringt 17 Guide-Links auf jede Seite.
