@@ -17,6 +17,9 @@ cat > "$T/fx/ps" <<'P'
  400     1 502    09:00:00     0:10.00  50000 /h2/.local/share/claude/versions/2.1.5
  410   400 502    09:00:00     0:10.00  50000 vitest run
  420   100 501    40:00     0:10.00  50000 grep vitest /x
+ 430   100 501    03:00:00     0:10.00  50000 tsc -w -p .
+ 431   100 501    03:00:00     0:10.00  50000 node /p/node_modules/.bin/vitest --watch
+ 432   100 501    03:00:00     0:10.00  50000 node /p/node_modules/.bin/playwright show-report
 P
 printf 501 > "$T/fx/uid"
 S="bash $ROOT/deploys stuck-checks"

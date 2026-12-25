@@ -27,6 +27,7 @@ enum StalePreviews {
         switch s.why {
         case "merged": return L("PR #\(s.pr ?? "?") is merged", "PR #\(s.pr ?? "?") ist gemergt")
         case "closed": return L("PR #\(s.pr ?? "?") is closed", "PR #\(s.pr ?? "?") ist geschlossen")
+        case "unknown": return L("PR #\(s.pr ?? "?"): state unknown, it may still be open", "PR #\(s.pr ?? "?"): Zustand unbekannt, vielleicht noch offen")
         default:
             guard let d = s.days else { return L("untouched for a long time", "lange nicht angefasst") }
             return L("untouched for \(d) days", "seit \(d) Tagen nicht angefasst")

@@ -34,7 +34,8 @@ stale_from() {
     [.[] | .platform as $p | .name as $n | (.previews // [])[]
       | (if .at then (($now - .at) / 86400 | floor) else null end) as $age
       | (if .prState == "merged" then "merged" elif .prState == "closed" then "closed"
-         elif .prState != "open" and $age != null and $age >= $d then "old" else null end) as $why
+         elif .prState != "open" and $age != null and $age >= $d then
+           (if .pr != null and (.prState // "") == "" then "unknown" else "old" end) else null end) as $why
       | select($why != null)
       | {project:$n, platform:$p, pr:(if .pr == null then null else (.pr | tostring) end), branch, url, at, why:$why, days:$age}]
     | sort_by(.at // 0)' <<<"$1"
@@ -49,6 +50,7 @@ stale_print() {
     case "$why" in
       merged) line="PR #$pr is merged" ;;
       closed) line="PR #$pr is closed" ;;
+      unknown) line="PR #$pr: state unknown (gh could not say), it may still be open" ;;
       *) ago="$(plinks_ago "${at:-0}" "$now")"; line="untouched${ago:+ since $ago}" ;;
     esac
     printf '  %s (%s)%s  %s\n    %s\n' "$p" "$pl" "${br:+  $br}" "$line" "${url:-no address}"

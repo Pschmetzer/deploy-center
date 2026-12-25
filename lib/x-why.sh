@@ -74,6 +74,7 @@ why_online() {
   e="$("$SELF" explain "$p" 2>&1 | tail -n 1)" || e=""
   case "$e" in
     yes:*) why_row changed false "there is something new to deploy (${e#yes: })" ;;
+    no:*"is the branch head"*|no:*"nothing under its folder"*) why_row changed false "$p is up to date: nothing new to deploy" ;;
     no:*) why_row changed true "nothing to deploy: ${e#no: }" ;;
     unknown:*) why_row changed true "not known whether there is anything new: ${e#unknown: }" "deploys doctor" ;;
     *) why_row changed true "the platform could not be asked: ${e:-no answer}" "deploys doctor" ;;
@@ -114,7 +115,8 @@ x_why_main() {
   echo "Why $p is not live:"
   jq -r '.[] | if .check == "recurring" then "  ↺ \(.says)  → \(.clear)" else (if .holds then "  ✗ " else "  ✓ " end) + .says + (if .holds and .clear then "  → \(.clear)" else "" end) end' <<<"$rows"
   if [ "$held" = 0 ]; then
-    if [ "$offline" = 1 ]; then echo "Nothing on this Mac holds it back. Is there anything new? deploys why $p (without --offline)"
+    if jq -e 'any(.[]; .check == "changed" and (.says | contains("is up to date")))' >/dev/null <<<"$rows"; then :
+    elif [ "$offline" = 1 ]; then echo "Nothing on this Mac holds it back. Is there anything new? deploys why $p (without --offline)"
     else echo "Nothing holds it back: deploy it with deploys deploy $p (or tick it in the app)."; fi
   else echo "$held thing(s) hold it back."; fi
 }

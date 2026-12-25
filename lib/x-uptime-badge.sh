@@ -45,6 +45,9 @@ x_uptime_badge_main() {
   [ -n "$p" ] || die_usage "$usage"
   safe_name "$p"
   jf="$(journal_all_file)"; now="$(date +%s)"
+  # A typo must not read as 100 %: without a single deploy or failure line there is nothing to measure.
+  { [ -s "$jf" ] && jq -eRn --arg p "$p" "$INSIGHTS_JQ"' any(inputs | fromjson? | objects | . + {t: ts}; (started or .result == "failed") and ((.name // "") | tostring) == $p)' "$jf" >/dev/null 2>&1; } \
+    || die "no data: the journal has no deploy or failure line for $p"
   if [ -s "$jf" ]; then o="$(badge_outages "$now" "$days" "$p" < "$jf")"; else o="$(badge_outages "$now" "$days" "$p" < /dev/null)"; fi
   out="$(badge_from "$o" "$days")" || die "The journal could not be read."
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"

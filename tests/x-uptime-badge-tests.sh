@@ -18,4 +18,6 @@ expect "longer down than the window stays at 0 %" "$(lib badge_from '{"project":
 j='{"at":"2026-01-01T00:00:00Z","platform":"vercel","name":"shop","result":"failed","detail":"x"}'
 expect "a failure before the window with no deploy since counts for the whole window" "$(lib badge_outages 1767916800 7 shop <<<"$j" | jq -c '[.outages[].seconds]')" '[604800]'
 expect "another project is not counted" "$(lib badge_outages 1767916800 7 other <<<"$j" | jq -c '.outages')" '[]'
+rc=0; o="$(lib x_uptime_badge_main nosuchproject 2>&1)" || rc=$?
+expect "an unknown project is no data, not 100 %" "$rc $(grep -c 'no data' <<<"$o") $(grep -c '100' <<<"$o")" '1 1 0'
 exit "$fails"

@@ -29,8 +29,17 @@ unrel_repo() {
   e="$(jq -rn --arg a "$tag" --arg b "$def" '"\($a | @uri)...\($b | @uri)"')"
   cmp="$(gh api "repos/$r/compare/$e" --jq '{ahead: .ahead_by, base: (.merge_base_commit.commit.committer.date // null),
       commits: [.commits[] | {sha: .sha[0:7], title: (.commit.message | split("\n")[0] | .[0:120]), date: .commit.committer.date}] | reverse}' 2>/dev/null)" || return 0
-  jq -c --arg r "$r" --arg d "$def" --arg t "$tag" --arg k "$kind" --arg dt "$date" \
-    '{repo: $r, default: $d, release: {tag: $t, kind: $k, date: (if $dt == "" then .base else $dt end)}, ahead, commits}' <<<"$cmp"
+  # GitHub gives 250 commits, oldest first: past that the newest are on the last page.
+  local n last partial=false
+  n="$(jq -r '.ahead // 0' <<<"$cmp" 2>/dev/null)" || n=0
+  if [ "${n:-0}" -gt 250 ]; then
+    partial=true
+    last="$(gh api "repos/$r/compare/$e?per_page=100&page=$(( (n + 99) / 100 ))" \
+      --jq '[.commits[] | {sha: .sha[0:7], title: (.commit.message | split("\n")[0] | .[0:120]), date: .commit.committer.date}] | reverse' 2>/dev/null)" || last=""
+    [ -z "$last" ] || cmp="$(jq -c --argjson c "$last" '.commits = $c' <<<"$cmp")"
+  fi
+  jq -c --arg r "$r" --arg d "$def" --arg t "$tag" --arg k "$kind" --arg dt "$date" --argjson partial "$partial" \
+    '{repo: $r, default: $d, release: {tag: $t, kind: $k, date: (if $dt == "" then .base else $dt end)}, ahead, commits, partial: $partial}' <<<"$cmp"
 }
 
 # unrel_from <rows> <now> <min>: the report. Pure.
@@ -52,7 +61,7 @@ unrel_from() {
 unrel_print() {
   jq -r 'if (.repos | length) == 0 then "Nothing unreleased: every repo'"'"'s default branch is at its last release."
     else "Since the last release, most commits first:",
-      (.repos[] | select(.release != null) | "  \(.repo)  \(.ahead) commit\(if .ahead == 1 then "" else "s" end) on \(.default) since \(.release.tag)\(if .releaseDays != null then " (\(.releaseDays) day\(if .releaseDays == 1 then "" else "s" end) ago)" else "" end)\(if (.pullRequests | length) > 0 then ", \(.pullRequests | length) pull request\(if (.pullRequests | length) == 1 then "" else "s" end)" else "" end)",
+      (.repos[] | select(.release != null) | "  \(.repo)  \(.ahead) commit\(if .ahead == 1 then "" else "s" end) on \(.default) since \(.release.tag)\(if .releaseDays != null then " (\(.releaseDays) day\(if .releaseDays == 1 then "" else "s" end) ago)" else "" end)\(if (.pullRequests | length) > 0 then ", \(if .partial == true then "at least " else "" end)\(.pullRequests | length) pull request\(if (.pullRequests | length) == 1 then "" else "s" end)" else "" end)",
         (.commits[0:5][] | "    \(.sha)  \(.title)"),
         (if .ahead > 5 then "    … https://github.com/\(.repo)/compare/\(.release.tag)...\(.default)" else empty end)),
       (if (.neverReleased | length) > 0 then "Never released (no release, no tag): \(.neverReleased | join(", "))" else empty end)

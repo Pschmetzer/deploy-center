@@ -66,6 +66,8 @@ stuck_list() {
         while ((q in P) && h < 40) { if (CMD[q] ~ /claude-code\/[^ ]*\/claude( |$)|\/claude\/versions\/[0-9][^ \/]*( |$)|@anthropic-ai\/claude-code\/cli\.js|\/bin\/claude( |$)|Claude\.app\/[^ ]*\/claude( |$)|^claude( |$)/ && U[q] == me) live = 1
           q = P[q]; h++ }
         if (!live) continue
+        # watchers and report servers run long on purpose (-w means watch for tsc only: jest takes it as workers)
+        if (CMD[pid] ~ / (--watch|--ui|show-report|test-server)( |$)/ || (t == "tsc" && CMD[pid] ~ / -w( |$)/)) continue
         MATCH[pid] = t }
       for (j = 1; j <= np; j++) { pid = ids[j]; if (!(pid in MATCH)) continue
         q = P[pid]; h = 0; dup = 0
