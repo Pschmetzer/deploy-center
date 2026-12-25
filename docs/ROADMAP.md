@@ -1561,16 +1561,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten (schon gelöst: repack -A, unerreichbare Objekte bleiben lose) [dc-task:0966130115]
 - [x] lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert (schon gelöst: job_lock mit PID, ein toter Lauf wird übernommen) [dc-task:1264869307]
 - [x] lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht) (Status: PR: auch disk clear räumt nach Strg-C auf; der volle Report tat es schon) [dc-task:2583391454]
-- [x] (schon gelöst) lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report
-- [x] (schon gelöst) lib/diskjunk.sh — Alter nur nach mtime: ein frischer Download mit altem Zeitstempel landet im Papierkorb (Verdacht)
-- [x] (schon gelöst) lib/diskjunk.sh — Die Installer-Suche erfasst eigene Build-Ergebnisse in Projektordnern, auch in der Automatik
-- [x] (schon gelöst) lib/diskjunk.sh — mdfind-Timeout oder Spotlight aus gilt als „nicht installiert“, Daten installierter Apps werden angeboten
-- lib/diskjunk.sh — Mail-Downloads wirken ohne Zugriffsrecht einfach leer [Rest offen: `--json` sagt jetzt `noAccess`; die Anzeige in der App fehlt]
-- lib/diskjunk.sh — Per mv in den Papierkorb fehlt „Zurücklegen“
-- [x] (gebaut) lib/diskidle.sh — Datumsendungen wie _20250101 zählen als Checkpoints, verschiedene Modelle gelten als verzichtbar
-- [x] (schon gelöst) lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft
-- [x] (gebaut) lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber
-- lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt
+- [x] lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report (pip, bun, docker, caches und trash messen schon nur das Gewählte; jetzt bauen auch worktrees-merged, worktrees-idle und git-repack keinen vollen Report mehr) [dc-task:3185071196]
+- [x] lib/diskjunk.sh — Alter nur nach mtime: ein frischer Download mit altem Zeitstempel landet im Papierkorb (Verdacht) („date added“ aus Spotlight zählte schon; ohne dieses Datum zählt jetzt die ctime statt nur der mtime) [dc-task:1334349951]
+- [x] lib/diskjunk.sh — Die Installer-Suche erfasst eigene Build-Ergebnisse in Projektordnern, auch in der Automatik (schon da: `disk_junk_in_repo` lässt alles in Git-Checkouts aus, auch in der Automatik; jetzt mit Test) [dc-task:2593855367]
+- [x] lib/diskjunk.sh — mdfind-Timeout oder Spotlight aus gilt als „nicht installiert“, Daten installierter Apps werden angeboten (schon da: ein fehlgeschlagenes oder abgelaufenes mdfind zählt als installiert, bei abgeschaltetem Spotlight wird nichts angeboten; jetzt mit Test) [dc-task:1498988176]
+- [x] lib/diskjunk.sh — Mail-Downloads wirken ohne Zugriffsrecht einfach leer (`--json` sagt `noAccess`, und die App zeigt jetzt den Grund statt einer leeren Kategorie) [dc-task:1154881387]
+- [x] lib/diskjunk.sh — Per mv in den Papierkorb fehlt „Zurücklegen“ (schon da: jedes Verschieben steht in `trashed.jsonl`, `deploys disk putback` legt zurück; der Finder-Menüpunkt „Zurücklegen“ bleibt ohne Finder-Automation nicht möglich) [dc-task:2245351395]
+- [x] lib/diskidle.sh — Datumsendungen wie _20250101 zählen als Checkpoints, verschiedene Modelle gelten als verzichtbar (schon da: ein Datum wie _20250101 gilt nicht als Schritt; jetzt mit Test) [dc-task:1358513687]
+- [x] lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft (schon da: die Suche nach `.git` hat keine Tiefengrenze, läuft die Zeit ab, bleibt der Ordner; jetzt mit Test) [dc-task:1579377713]
+- [x] lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber (Fehler von git status und git rev-list hielten den Ordner schon; jetzt auch ein kaputtes .git in einem anderen Checkout) [dc-task:1868952248]
+- [x] lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt (Hardlinks auf Dateien außerhalb des Ordners gehen nicht mehr und zählen nicht; APFS-Klone bleiben unerkannt (ginge nur über einen macOS-Aufruf, der hier nicht prüfbar ist): ihr Löschen verliert nichts, die GB-Zahl kann aber zu hoch sein, steht so in docs/CLI) [dc-task:3865212681]
 - [x] lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen (schon da: `idle-same.tsv` merkt sich das Ergebnis je Gerät, Inode, Größe und mtime; Test „idle: the next run uses the kept answer“) [dc-task:2018819416]
 - [x] lib/diskidle.sh — Lange Suche ohne Fortschritt (gebaut: die CLI nennt jede Suchphase und jeden bewerteten Ordner auf stderr; die App zeigt wie bisher Laufzeit und Abbrechen) [dc-task:0222301729]
 - [x] lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet (schon da: `disk_busy` in `disk_archive_one` direkt vor dem Löschen; ohne lsof-Liste gilt der Ordner als benutzt) [dc-task:0553989451]
