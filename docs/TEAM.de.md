@@ -281,7 +281,7 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | ja | ja |
 | `freeze`, `window`, `quietDays` | ja | ja |
-| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (samt `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (samt `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen. Eine ältere iPhone-App kennt keine Regel, die neuer ist als sie selbst: erst aktualisieren, dann die Regel eintragen, oder bis dahin `iphone.allowDeploy: false` setzen |
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
 | `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja; `cooldownMinutes`: nicht geprüft (oben) |
@@ -601,7 +601,7 @@ einschalten, nie aus (`production` wird dort ignoriert).
 | `maxDeploysPerDay: 4` | es heute (UTC) schon so viele Deploys des Projekts gab, gezählt im Journal dieses Macs |
 | `minMinutesBetweenDeploys: 15` | der letzte Deploy vor weniger als dieser Zeit startete |
 | `noDeployAfterFailureMinutes: 15` | ein Deploy vor weniger als dieser Zeit fehlschlug (ein Rollback wird nie aufgehalten) |
-| `requireLabel: "client-approved"` | ein Pull Request zwischen dem Live-Commit und diesem das Label nicht trägt (das Ja von Kunde oder Fachseite zur Vorschau); ein Commit ohne Pull Request hat keins |
+| `requireLabel: "client-approved"` | ein Pull Request zwischen dem Live-Commit und diesem das Label nicht trägt (das Ja von Kunde oder Fachseite zur Vorschau); ein Commit ohne Pull Request hat keins; der Live-Commit lässt sich nicht lesen (lesbar ist er bei Vercel und Render) |
 | `requirePreviewWhenRed: true` | das Risiko des Wartenden rot ist (`deploys risk`: Migrationen) und derselbe Commit noch keine fertige Vorschau hat |
 | `quietDays: ["2026-12-24"]` | heute einer dieser Tage ist: die Kurzform eines Freeze für den ganzen Tag |
 

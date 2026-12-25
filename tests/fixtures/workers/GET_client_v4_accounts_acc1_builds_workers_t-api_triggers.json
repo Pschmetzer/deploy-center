@@ -1,0 +1,2 @@
+{"success":true,"errors":[],"messages":[],"result":[{"trigger_uuid":"tr-api","trigger_name":"Deploy default branch","branch_includes":["main"],"branch_excludes":[],"root_directory":"/","repo_connection":{"provider_type":"github","provider_account_name":"example","repo_name":"api"},"deleted_on":null},{"trigger_uuid":"tr-pre","trigger_name":"Previews","branch_includes":["*"],"branch_excludes":["main"],"root_directory":"/","repo_connection":{"provider_type":"github","provider_account_name":"example","repo_name":"api"},"deleted_on":null}]}
+200

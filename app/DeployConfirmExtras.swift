@@ -24,6 +24,8 @@ extension Store {
             // The sheet is closing: a typed-name question must not be lost behind it.
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard confirmLater(items) else { return }
+            // A planned deploy goes live by itself later: the owner check is now.
+            guard await OwnerCheck.confirmLive(items.count, critical: items.contains(where: isCritical)) else { return }
             var planned: [String] = [], failed: [String] = []
             for (n, i) in items.enumerated() {
                 if items.count > 1 { show(Toast(text: L("Planning \(n + 1) of \(items.count) …", "Plane \(n + 1) von \(items.count) …"), ok: true)) }

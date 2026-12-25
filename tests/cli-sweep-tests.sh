@@ -67,7 +67,7 @@ odd=('two words' "it's" 'say "hi"' '-dash' 'ünï cödé' 'a;b' '$(x)' 'tab	name
 bad=""
 for n in "${odd[@]}"; do
   for cmd in "star" "snooze" "ignore" "pin" "deploy --dry-run" "watch" "risk"; do
-    # shellcheck disable=SC2086
+    # shellcheck disable=SC2086  # the words of the command
     out="$(timeout 30 bash "$d" $cmd "$n" 2>&1)"; rc=$?
     case "$out" in *": line "[0-9]*": "*|*"unbound variable"*|*"syntax error"*|*"command not found"*) bad="$bad [$cmd $n]" ;; esac
     [ "$rc" -le 3 ] || bad="$bad [$cmd $n exit $rc]"

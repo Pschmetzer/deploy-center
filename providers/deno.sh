@@ -69,7 +69,7 @@ deno_call() {
 deno_valid() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac; }
 deno_valid_id() { case "$1" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac; }
 
-# shellcheck disable=SC2016
+# shellcheck disable=SC2016  # the $ are jq variables
 DENO_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null

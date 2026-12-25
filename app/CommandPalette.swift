@@ -741,7 +741,7 @@ struct CommandPaletteHost: ViewModifier {
             }
             .alert(L("Preview deploy?", "Vorschau-Deploy?"), isPresented: Binding(get: { previewItem != nil }, set: { if !$0 { previewItem = nil } })) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { previewItem = nil }
-                Button(L("Build a preview", "Vorschau bauen")) { if let i = previewItem, !store.observer { store.deployOne(i, preview: true) }; previewItem = nil }
+                Button(L("Build a preview", "Vorschau bauen")) { if let i = previewItem, !store.observer { store.arm(i, .palette); store.deployOne(i, preview: true) }; previewItem = nil }
             } message: {
                 // The same line as in the deploy question: what such a build costs, about, when the week's builds tell.
                 let cost = previewItem.map { i in Store.costNote(perBuild: [i.platform == .vercel ? store.costs?.perBuild(i.name) : nil],
@@ -883,7 +883,7 @@ struct CommandPaletteHost: ViewModifier {
             switch v {
             case .deploy:
                 guard i.deployable && !i.state.isActive && !store.observer else { refuse(i); return }
-                if i.hasNewCommits || i.headSha == nil { if confirmSingle { deployItem = i } else { store.pendingDeploy = i } }
+                if i.hasNewCommits || i.headSha == nil { if confirmSingle { deployItem = i } else { store.arm(i, .palette); store.pendingDeploy = i } }
                 else { unchangedItem = i }
             case .rollback:
                 guard i.deployable && !i.state.isActive && !store.observer else { refuse(i); return }
@@ -954,13 +954,13 @@ private struct PaletteQuestions: ViewModifier {
         content
             // The window's own question, checkbox included; the window deploys once the sheet is gone.
             .sheet(item: $deployItem, onDismiss: {
-                if let i = confirmed { confirmed = nil; store.pendingDeploy = i }
+                if let i = confirmed { confirmed = nil; store.arm(i, .palette); store.pendingDeploy = i }
                 else if let g = lastGreen { lastGreen = nil; store.deployOne(g.item, preview: false, sha: g.sha) }
             }) { i in DeployConfirmSheet(items: [i], platforms: false, costNote: store.costNote(for:), marks: store.confirmMarks, onDeploy: { confirmed = i }, atHead: true, onLater: { store.deployLater($0) },
                                          onLastGreen: { lastGreen = Store.Job(item: $0, sha: $1) }, critical: { store.isCritical($0) }) }
             .alert(L("Nothing new to deploy", "Nichts Neues zu deployen"), isPresented: binding($unchangedItem)) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { unchangedItem = nil }
-                Button(L("Build anyway", "Trotzdem bauen")) { if let i = unchangedItem { store.pendingDeploy = i }; unchangedItem = nil }
+                Button(L("Build anyway", "Trotzdem bauen")) { if let i = unchangedItem { store.arm(i, .palette); store.pendingDeploy = i }; unchangedItem = nil }
             } message: {
                 Text(L("\(shown(unchangedItem)) is already on the newest commit. A build costs build minutes and changes nothing.",
                        "\(shown(unchangedItem)) ist schon auf dem neuesten Stand. Ein Build kostet Build-Minuten und ändert nichts."))
