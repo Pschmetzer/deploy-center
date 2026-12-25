@@ -1630,11 +1630,11 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon gelöst) lib/speedfocus.sh — Der Probelauf zeigt nur Anzahlen
 - [x] (schon gelöst) lib/x-speed.sh — speed_kick beendet einen normalen Lauf womöglich mitten im Merge oder Deploy (Verdacht)
 - [x] lib/x-speed.sh — mktemp -d ohne trap; bei Abbruch bleiben Reste und Versuchszähler gehen verloren (schon gelöst: speed_round meldet direkt nach mktemp speed_abandon als Ausgangs-Trap an; sie sammelt die Zähler ein und löscht den Ordner) [dc-task:2550539308]
-- [x] (schon gelöst) lib/x-speed.sh — Deploy-Anzahl wird aus dem Text „N started“ geparst
-- [x] (schon gelöst) lib/x-waiting.sh — `--out` schreibt nicht atomar, Leser sehen halbe Dateien
-- [x] (schon gelöst) lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst
-- [x] (schon gelöst) lib/x-calendar.sh — TZID ohne VTIMEZONE-Block kann von manchen Kalendern falsch gelesen werden (Verdacht)
-- [x] (schon gelöst) lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung
+- [x] (schon gelöst) lib/x-speed.sh — Deploy-Anzahl wird aus dem Text „N started“ geparst [dc-task:4277527088]
+- [x] (schon gelöst) lib/x-waiting.sh — `--out` schreibt nicht atomar, Leser sehen halbe Dateien [dc-task:1985817438]
+- [x] (schon gelöst) lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst [dc-task:0257151486]
+- [x] (schon gelöst) lib/x-calendar.sh — TZID ohne VTIMEZONE-Block kann von manchen Kalendern falsch gelesen werden (Verdacht) [dc-task:0572085694]
+- [x] (schon gelöst) lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung [dc-task:2030818655]
 - [x] lib/x-deploy-at.sh — Ein übersprungener Termin erzeugt keine Mitteilung (schon gelöst: deployat_tell)
 - [x] lib/x-deploy-at.sh — `cancel <name>` streicht Termine beider Plattformen (schon gelöst: fragt nach platform:name)
 - [x] lib/x-control.sh — control_rows startet je Session-Datei mehrere jq und wird pro Befehl zweimal aufgerufen (schon gelöst: ein jq, einmal gelesen)
@@ -1654,7 +1654,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/x-env-check.sh — Für ein Projekt wird die ganze Plattformliste geladen (schon gelöst: DEPLOYS_ONLY, nur eine Plattform)
 - [x] lib/x-env-check.sh — Go, Rust, PHP und Java werden nicht durchsucht (os.Getenv, env::var, getenv) (schon gelöst)
 - [x] lib/x-compare.sh — Beide Projekte werden nacheinander abgefragt (schon gelöst: parallel)
-- [x] (gebaut) lib/x-failing.sh — Ignorierte oder entfernte Projekte mit letztem Fehler bleiben für immer „failing“ und halten Exit 1
+- [x] (gebaut) lib/x-failing.sh — Ignorierte oder entfernte Projekte mit letztem Fehler bleiben für immer „failing“ und halten Exit 1 [dc-task:3561129854]
 - [x] lib/prscheck.sh — Der Prüf-Klon borgt Objekte vom Scan-Klon; räumt dessen gc Objekte weg, ist er kaputt, geprüft wird nur die Existenz des Ordners (Verdacht) (schon gelöst: fsck, neuer Klon)
 - [x] (gebaut) lib/prs.sh — files(first:100) für bis zu 100 PRs je Seite macht die GraphQL-Antwort schwer und timeoutanfällig (Verdacht)
 - [x] lib/prs.sh — Jedes "prs --json" startet zusätzlich "claude auth status" (bis 10 s) (schon gelöst: eine Minute gemerkt)
@@ -1709,14 +1709,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit …
 - [x] Das Skript hat 2184 Zeilen. Autofix, ai, guard/allow und Savings in `lib/autofix.sh`, `lib/ai.sh`, `lib/guard.sh` auslagern (wie team/githost), damit Reviews und … (schon gelöst bzw. mit diesem Punkt erledigt: lib/autofix*.sh, lib/ai.sh, lib/guard.sh, lib/savings.sh) 
 - `deploys self-update` für reine CLI-Installationen. [Rest offen]
-- [x] Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … (Status: PR: Kennzeichen „nur Doku“ und „Heute nicht“ in den Details, Hinweis beim Überfahren; Kommentare zählen nicht als Doku; die App wurde ohne Mac nicht übersetzt) [dc-task:3008809020]
-- [x] (gebaut) lib/x-maintenance.sh — `off` und `on` ohne `--url` senden `uri:""`; ob Render damit eine eigene Seite aus dem Dashboard ersetzt, ist ungeprüft.
-- [x] (⏭ so gewollt und im Kopf der Datei beschrieben: den Ausfall meldet `dns-check`) lib/x-notfound-check.sh, lib/x-redirect-check.sh — „keine Antwort“ zählt nicht als Problem (Exit 0); das sagt `dns-check`.
+- [x] (gebaut: „nur Doku“ in der App und in `deploys changed`; Kommentar-Erkennung bewusst nicht, zu unsicher) Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … (Status: PR: Kennzeichen „nur Doku“ und „Heute nicht“ in den Details, Hinweis beim Überfahren; Kommentare zählen nicht als Doku; die App wurde ohne Mac nicht übersetzt) [dc-task:3302798076] [dc-task:3008809020]
+- [x] (gebaut) lib/x-maintenance.sh — `off` und `on` ohne `--url` senden `uri:""`; ob Render damit eine eigene Seite aus dem Dashboard ersetzt, ist ungeprüft. [dc-task:1236004746]
+- [x] (⏭ so gewollt und im Kopf der Datei beschrieben: den Ausfall meldet `dns-check`) lib/x-notfound-check.sh, lib/x-redirect-check.sh — „keine Antwort“ zählt nicht als Problem (Exit 0); das sagt `dns-check`. [dc-task:3489074612]
 - [x] lib/clean.sh — `git merge-tree … | head -n 1` mit sehr vielen Konflikten kann SIGPIPE geben; dann gilt der Zweig als nicht prüfbar (harmlos: es wird nichts gelöscht). (gebaut)
 - [x] lib/autofixlocal.sh — ein Projektname mit Leerzeichen (Render erlaubt ihn) wird Teil des Branch-Namens, git lehnt ab. (schon gelöst: tr im Branch-Namen)
 - [x] lib/prepare.sh — ein kaputtes `window.json` gilt beim vorbereiteten Deploy als „nicht gesperrt“; der Deploy selbst prüft das Fenster erneut, nur die Meldung irrt. (schon gelöst: gilt als gesperrt)
 - [x] lib/rules.sh, lib/repos.sh, lib/prepare.sh, lib/savings.sh — weitere „1 commits“/„1 pushes“. (gebaut für repos, der Rest war schon gelöst)
-- deploys — `deploy`, `rollback` und `cancel` ohne `--yes` verweigern, wenn kein Terminal fragt (die App und die Integrationen geben `--yes` nach ihrer eigenen Rückfrage).
+- [x] (gebaut: im Terminal wird gefragt, ohne Terminal verweigert; deploy-json bleibt für Programme) deploys — `deploy`, `rollback` und `cancel` ohne `--yes` verweigern, wenn kein Terminal fragt (die App und die Integrationen geben `--yes` nach ihrer eigenen Rückfrage). [dc-task:3874374716]
 - [x] `deploys` ist ein Skript mit über 4000 Zeilen: Befehle in `lib/*.sh` auslagern (autofix, scan, guard, ai, allow). (Status: PR: autofix, scan, guard/allow und ai stehen jetzt in lib/autofix.sh, lib/scan.sh, lib/guard.sh und lib/ai.sh; deploys hat rund 4000 Zeilen) [dc-task:0262044899]
 - [x] (gebaut) Info Center v2: stabile Fingerprints (fp) je Fund, Konverter ng_migrate_fp für nightly-state.json im selben PR (lib/nightly.sh)
 - [x] (gebaut) Info Center v2: overview --json v2 (nur neue Schlüssel: schemaVersion, urgency, urgencyReasons, Zähler je Tool, fixes) plus Fund-Detailabfrage (lib/x-overview.sh)

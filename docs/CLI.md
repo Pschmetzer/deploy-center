@@ -22,7 +22,7 @@ To pick one from a list instead of typing it, the [fzf picker](../integrations/f
 | follow a build until it ends | `deploys watch my-project` |
 | read why a build failed | `deploys logs my-project 200 --grep error` |
 | see the last deploys, or only the failed ones | `deploys history my-project 30 --failed` |
-| go back to the deploy before | `deploys rollback my-project --dry-run` shows which one; without `--dry-run` it starts at once |
+| go back to the deploy before | `deploys rollback my-project --dry-run` shows which one; without `--dry-run` it asks first (without a terminal it needs `--yes`) |
 | stop a running build | `deploys cancel my-project` |
 | close the weekend for deploys | `deploys freeze add sat,sun 0 --reason "weekend"` |
 | see what builds cost | `deploys costs` (Vercel) or `deploys cost-per-pr` (`deploys fail-cost`: only the failed ones) |
@@ -410,7 +410,7 @@ deploys changed --why                   # per project why it waits (observer, cl
 deploys prs-usage [--days 7] [--json]   # Claude runs, tokens and cost of the conflict fixes of `prs`, per repo
 deploys speed deploy-now [--yes]        # ship what is merged and not live without waiting for a speed round (without --yes only the list)
 deploys sessions --summary              # today's cloud sessions: started, with a pull request, merged, live
-deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # what is merged on GitHub and not live: commits, PRs, open PRs, age and risk per project; --since keeps what got a commit in that time, --min-age keeps what has waited that long, --sort age puts the longest wait first
+deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # what is merged on GitHub and not live: commits, PRs, open PRs, age and risk per project ("docs only" when every waiting file is a docs file; in --json: risk.docsOnly); --since keeps what got a commit in that time, --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys plain [--lang en|de] [--json]   # how things stand in short sentences without technical words, and the one thing to do next (for whoever does not know what a build is)
 deploys readiness [<project>...] [--min-score <n>] [--json]   # how well each project is protected, 0 to 100: a health path, a way back, a deploy window, a budget, an approval (20 points each), with the next step; read from this Mac only. exit 1 below --min-score
 deploys saved [--coffee <usd>] [--domain <usd>] [--watts <n>] [--grid <g per kWh>] | --by-repo   # the savings of the ledger as coffees or domain years, a rough CO2 figure with its method, or which repos (never people) skipped the most builds
@@ -666,7 +666,7 @@ deploys notes my-project --since v1.4.0  # everything since that commit or tag i
 deploys history my-project [n]          # the last n deploys
 deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
-deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (starts at once: the command is the yes; run --dry-run first)
+deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (asks [y/N] first; a script passes --yes; run --dry-run first)
                                         # a rollback notes the commit it took off (rolled-back.json): deploy-changed, the schedules, autoship and "Deploy all" leave exactly that commit out until there is a newer one; `deploys deploy my-project` still starts it
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)
 deploys pin my-project --live ["before the refactor"]   # remember the commit of the newest production deploy that worked as known good (or `pin my-project <sha>`); `rollback --dry-run` and the app's rollback question name it; `pin` lists them, `pin my-project --remove` forgets one (pins.json)

@@ -67,10 +67,10 @@ JSON
     [ -n "${DEPLOYS_FAKE_OLD_PROVIDERS:-}" ] && { echo "Error: unknown option --json" >&2; exit 1; }
     # caps as the CLI reports them; "hook" can do none of it, "netlify" rolls back and cancels
     echo '[{"id":"vercel","caps":{"sha":true,"cancel":true,"rollback":true,"preview":true}},{"id":"render","caps":{"sha":true,"cancel":true,"rollback":true,"preview":false}},{"id":"netlify","caps":{"sha":false,"cancel":true,"rollback":true,"preview":false}},{"id":"hook","caps":{"sha":false,"cancel":false,"rollback":false,"preview":false}},{"id":"newhost","caps":{"sha":false,"cancel":true,"rollback":true,"preview":true}}]' ;;
-  "vercel cancel docs") [ -n "${DEPLOYS_FAKE_CANCEL_FAIL:-}" ] && { echo "Error: docs has no running build" >&2; exit 1; }; echo '{"id":"dpl_b","state":"CANCELED","phase":"canceled"}' ;;
-  "netlify rollback nl") echo '{"id":"d_prev","state":"ready","phase":"ready"}' ;;
-  "vercel rollback app-web") [ -n "${DEPLOYS_FAKE_ROLLBACK_EMPTY:-}" ] && { echo '{}'; exit 0; }; echo '{"id":"dpl_0","state":"READY"}' ;;
-  "render rollback api") echo "Error: no earlier deploy of api" >&2; exit 1 ;;
+  "vercel cancel docs --yes") [ -n "${DEPLOYS_FAKE_CANCEL_FAIL:-}" ] && { echo "Error: docs has no running build" >&2; exit 1; }; echo '{"id":"dpl_b","state":"CANCELED","phase":"canceled"}' ;;
+  "netlify rollback nl --yes") echo '{"id":"d_prev","state":"ready","phase":"ready"}' ;;
+  "vercel rollback app-web --yes") [ -n "${DEPLOYS_FAKE_ROLLBACK_EMPTY:-}" ] && { echo '{}'; exit 0; }; echo '{"id":"dpl_0","state":"READY"}' ;;
+  "render rollback api --yes") echo "Error: no earlier deploy of api" >&2; exit 1 ;;
   "render deploy-json api") echo "Error: render-x is being started already (wait a minute)" >&2; exit 1 ;;
   "logs worker 200") printf 'Cloning\nInstalling\n\033[31mnpm ERR! missing script: build\033[0m\nnpm ERR! A complete log is in /tmp/x\n' ;;
   "logs worker 2000") echo "src/a.ts: error TS2304: Cannot find name 'first'"; for i in $(seq 1 300); do echo "step $i"; done; echo "Error: exited with 1" ;;
