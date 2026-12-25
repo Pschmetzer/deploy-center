@@ -1,0 +1,5 @@
+- New `integrations/worker`: a small receiver for GitHub's push webhook that lists which commits are not live yet, without a Mac (Cloudflare Worker, or Node on your own server). It starts nothing.
+- `deploys notes <project> --since v1.4.0`: release notes since a commit or tag instead of since what is live.
+- Website: a badge generator for a README badge with what deploying on demand saved.
+- Security: the MCP server masks secrets in the text of every tool.
+- `deploys cost-per-pr` and `deploys fail-cost` use the price you set for any host (`deploys price set netlify 0.01`), not only for Vercel and Render.

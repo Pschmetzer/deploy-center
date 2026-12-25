@@ -1746,8 +1746,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `deploys redeploy <p>`: den letzten Stand ohne neuen Commit (und mit `--no-cache`/`--clear-cache`) neu bauen; Render und Vercel haben die Wege, `deploy` nimmt aber immer …
 - `deploys domains <p>`: Domains, Zuordnung, Verifizierungs- und DNS-Zustand (Vercel `/v9/projects/:id/domains` `verified`, Render `custom-domains`, Netlify … [Rest offen]
 - [x] Update-Hinweis in der CLI: `deploys --version` und `doctor` sagen nie, dass es eine neuere Version gibt (Brew/curl-Installationen); einmal am Tag `releases/latest` lesen … (`doctor --text`, aus dem Ergebnis des letzten `self-update --check`; von selbst fragt nichts das Netz)
-- deploys `active_providers`/`provider_on`/`key_of`/`key_of_env`: Jeder Aufruf liest `<p>_meta` mit grep|sed|grep und fragt den Schlüsselbund (`security`, 50 bis 100 ms) …
-- Schlüsselablage ohne macOS-Schlüsselbund: `key_of` (deploys) endet auf Linux mit `security: command not found`; nur hook.sh hat `DEPLOYS_HOOK_STORE=file` (hook.sh). [Rest offen: ohne macOS-Schlüsselbund: `key_of` (deploys]
+- [x] deploys `active_providers`/`provider_on`/`key_of`/`key_of_env`: Jeder Aufruf liest `<p>_meta` mit grep|sed|grep und fragt den Schlüsselbund (`security`, 50 bis 100 ms) … (die Schlüsselnamen werden ohne Programmstart gelesen)
+- [x] Schlüsselablage ohne macOS-Schlüsselbund: `key_of` (deploys) endet auf Linux mit `security: command not found`; nur hook.sh hat `DEPLOYS_HOOK_STORE=file` (hook.sh). (auf Wunsch: `DEPLOYS_KEY_STORE=file`)
 - [x] deploys `AI_DEFAULT_MODEL`/`AI_MODELS`: Modell-IDs sind fest im Skript; `ai model <id>` lehnt jede andere ab, neue Modelle brauchen ein CLI-Update.
 - [x] deploys `doctor --text`: Exit-Code ist immer 0, auch bei "FIX". [Rest offen]
 - [x] deploys `doctor`: Die `<p>_doctor`-Aufrufe laufen nacheinander und tun Netzwerk (vercel whoami = Node-Start, aws sts, Token-Prüfungen); bei acht Providern 5 bis 10 s.
@@ -1765,12 +1765,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `deploys deploy` mit Verzögerung: `--at 18:00`/`--in 2h` und `--wait-for-window` (nur `deploy-changed` hat es, deploys). (`deploys deploy-at <p> 18:00` oder `+2h`; auf das Fenster wartet `deploy-changed --only <p> --wait-for-window 3h`)
 - [x] deploys `changed` (Tabelle): Nur PLATFORM, PROJECT, WAITING, PRS, NEWEST COMMIT, obwohl Alter (`oldestPendingAt`), Risiko (`risk.level`) und `openPRs` im JSON sind. [Rest offen]
 - [x] `--jq '<Filter>'` für Ausgaben (jq ist ohnehin Pflicht): `deploys list --jq '.[].name'`, `changed --jq`; spart `| jq` und die Frage, ob stdout reines JSON ist.
-- `notes` (deploys): Flache Liste. `--format slack|markdown|html`, Gruppierung nach Conventional-Commit-Typ (`feat:`, `fix:`) oder PR-Label, Autor-Namen/PR-Links, `--since` … [Rest offen]
-- deploys `deploy-changed`: Reihenfolge nur nach "Frontend nach Backend im selben Repo" (Vercel ans Ende).
+- [x] `notes` (deploys): Flache Liste. `--format slack|markdown|html`, Gruppierung nach Conventional-Commit-Typ (`feat:`, `fix:`) oder PR-Label, Autor-Namen/PR-Links, `--since` … (`--format` war da, `--since <Commit oder Tag>` ist neu)
+- [x] deploys `deploy-changed`: Reihenfolge nur nach "Frontend nach Backend im selben Repo" (Vercel ans Ende). (die Reihenfolge der eigenen Gruppen zählt jetzt)
 - [x] `deploys approve <p> [<sha>]` / `deploys approvals <p>`: Die Zwei-Personen-Regel zeigt den Stand erst, wenn `deploy` scheitert (team.sh). (geprüft: schon gelöst, `deploys team ask <p>` nennt gefundene und fehlende Freigaben)
-- team.sh `team_gate` + deploys `start`: Ein Projekt, dem Approvals fehlen, endet in `deploy-changed --yes` als "failed to start" (Exit 1 für den ganzen Lauf, auch bei … [Rest offen: kein Fehler]
-- `status --watch` (deploys): Fest 10 s, `clear` bei jedem Bild (Flackern), GitHub nur jede zehnte Runde. [Rest offen]
-- `deploys serve` (lokaler Empfänger für Webhooks von GitHub, Vercel, Render, Netlify): Statt jede 6 bis 15 s zu pollen (`watch`, deploys) und alle 15 Minuten die Heads zu …
+- [x] team.sh `team_gate` + deploys `start`: Ein Projekt, dem Approvals fehlen, endet in `deploy-changed --yes` als "failed to start" (Exit 1 für den ganzen Lauf, auch bei …
+- [x] `status --watch` (deploys): Fest 10 s, `clear` bei jedem Bild (Flackern), GitHub nur jede zehnte Runde.
+- `deploys serve` (lokaler Empfänger für Webhooks von GitHub, Vercel, Render, Netlify): Statt jede 6 bis 15 s zu pollen (`watch`, deploys) und alle 15 Minuten die Heads zu … (offen: `integrations/worker/local.mjs` nimmt GitHub-Pushes an; `watch` liest weiter bei den Hosts, deren Webhooks je anders signiert sind)
 - [x] deploys `certs`: Hosts nacheinander, je `openssl s_client` (bis 10 s Zeitlimit) und doppelt, wenn `domain` und `url` verschieden sind. [Rest offen]
 - [x] `creds` (deploys): Nur Alter eines Schlüsselbundeintrags.
 - [x] `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel … (Status: PR, [dc-task:0578507031])
@@ -1798,66 +1798,66 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: jede Meldung der CLI (rund 70000 Zeilen Shell) doppelt zu schreiben und zu pflegen lohnt nicht; Scripts, App und MCP lesen die englische Ausgabe, und eine halb übersetzte CLI wäre schlechter als eine englische. Deutsch gibt es in der App und gezielt in einzelnen Befehlen] `DEPLOYS_LANG=de`: Das CLI ist englisch, die App zweisprachig. (Status: PR, [dc-task:3756699647])
 - [x] Eine `--output-file <path>` für alle `--json`-Befehle, atomar mit 0600 geschrieben (nur `export` hat `--out`). (Status: PR, gebaut in #2908, [dc-task:2811112928])
 - [x] `--since <date|duration>`/`--until` für `export`, `digest`, `timeline` statt nur `--days` (`--since` kommt in 8 Treffern für andere Befehle vor, nicht für … (Status: PR, gebaut in #2908, [dc-task:0341393115])
-- `export --format sarif` für `deploys check` (Sicherheits-Funde; SARIF 0 Treffer) zum Hochladen in GitHub Code Scanning.
+- [x] `export --format sarif` für `deploys check` (Sicherheits-Funde; SARIF 0 Treffer) zum Hochladen in GitHub Code Scanning. (`deploys check-sarif <id>`)
 - [x] `journal` nach syslog/`logger` spiegeln (`DEPLOYS_JOURNAL_SYSLOG=1`); 0 Treffer für syslog.
-- Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt …
+- [x] Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt … (im CLI)
 - `deploys alias add api vercel:my-long-api-name` für kurze eigene Namen (0 Treffer für "deploys alias"), nützlich mit Completion. (bewusst offen: ein zweiter Name könnte Sperren, Limits und Rückfragen, die am Namen hängen, umgehen)
 - [x] `deploys prompt` (Starship/PS1): eine Zeile, aus dem Cache, ohne Netz (`starship` 1 Treffer, kein Befehl).
 - `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh). (bewusst offen: das CLI ist bash und läuft unter macOS und Linux; `completion install` gibt es für zsh, bash und fish)
 - [x] Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions"). (zsh und fish)
 - [x] `zsh -n`, `bash -n` auf der Completion-Ausgabe läuft (geprüft: beide gültig); `fish --no-execute` fehlt in den Tests (fish nicht installiert, Test mit `command -v fish` …
-- `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel.
-- `providers/koyeb.sh`: Alle `caps` sind `false`.
-- `providers/northflank.sh`: `rollback` `false` (die API kennt dafür nur das veraltete `POST /deployment` oder ein PATCH am Dienst).
-- `providers/fly.sh`: `logs`/`rollback` fehlen; `fly releases` und Machines-API kennen frühere Image-Versionen (API prüfen).
-- `providers/heroku.sh`: `cancel:false`, obwohl Builds sich abbrechen lassen (API prüfen); `sha:false` (Heroku baut aus dem Slug-Quell-URL, daher nur mit GitHub-Quelle …
-- `providers/railway.sh`: `off:false`; Railway kann Auto-Deploy-Trigger über die GraphQL-API ausschalten (API prüfen).
+- `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel. (offen: braucht ein echtes Konto zum Prüfen)
+- `providers/koyeb.sh`: Alle `caps` sind `false`. (offen: braucht ein echtes Konto zum Prüfen)
+- `providers/northflank.sh`: `rollback` `false` (die API kennt dafür nur das veraltete `POST /deployment` oder ein PATCH am Dienst). (offen: braucht ein echtes Konto zum Prüfen)
+- `providers/fly.sh`: `logs`/`rollback` fehlen; `fly releases` und Machines-API kennen frühere Image-Versionen (API prüfen). (offen: braucht ein echtes Konto zum Prüfen)
+- `providers/heroku.sh`: `cancel:false`, obwohl Builds sich abbrechen lassen (API prüfen); `sha:false` (Heroku baut aus dem Slug-Quell-URL, daher nur mit GitHub-Quelle … (offen: braucht ein echtes Konto zum Prüfen)
+- `providers/railway.sh`: `off:false`; Railway kann Auto-Deploy-Trigger über die GraphQL-API ausschalten (API prüfen). (offen: braucht ein echtes Konto zum Prüfen)
 - [x] `providers/netlify.sh`: `logs:false`, obwohl `netlify.sh` Deploys kennt; der Build-Log eines Deploys ist über die API lesbar (API prüfen). (geprüft: schon gelöst, die API hat keinen Build-Log; `logs` nennt Zustand und Link)
 - [x] `providers/deno.sh`: nur Lesen/Starten; `logs:false`. (geprüft: schon gelöst)
 - [x] Render: Cron-Jobs und Background-Worker als eigene Art von Dienst (`noun`); `deploys render list` zeigt nur Web-Dienste/Static Sites (`render.sh`; prüfen).
-- Statusseite des Anbieters vor dem Deploy prüfen ("Vercel meldet eine Störung", `plan`): `status page` 8 Treffer im CHANGELOG, aber nicht für Provider-Störungen …
+- [x] Statusseite des Anbieters vor dem Deploy prüfen ("Vercel meldet eine Störung", `plan`): `status page` 8 Treffer im CHANGELOG, aber nicht für Provider-Störungen … (`plan --status`; auf Wunsch, weil es Seiten im Netz fragt)
 - [x] Test mit Projektnamen, die ein Leerzeichen, `*`, `+`, `=` oder Nicht-ASCII enthalten (`safe_arg` erlaubt sie, `deploys`): Gruppen (`:3074`), Completion-`names`, Journal …
-- `deploys self-update --install` mit Prüfsumme (aktuell "only checks, never installs"): lädt das Tarball, prüft SHA-256 und ersetzt per `mv`; für Brew-Installationen …
-- Nix-Flake/`mise`-Plugin/`asdf` für das CLI (nix/mise je 2 Treffer, sonst nichts), `oh-my-zsh`-Plugin (0 Treffer).
+- `deploys self-update --install` mit Prüfsumme (aktuell "only checks, never installs"): lädt das Tarball, prüft SHA-256 und ersetzt per `mv`; für Brew-Installationen … (bewusst offen: `self-update` prüft nur; Homebrew und das Installationsskript ersetzen das Programm)
+- Nix-Flake/`mise`-Plugin/`asdf` für das CLI (nix/mise je 2 Treffer, sonst nichts), `oh-my-zsh`-Plugin (0 Treffer). (offen: Nix lässt sich hier nicht bauen, und jeder Eintrag braucht Pflege bei jedem Release)
 - [x] GitHub-Action `deploy-center/cli` (wrapper, `action.yml` hat 20 Treffer: meist `digest/examples`); eine Composite-Action, die das CLI installiert und `deploys` … (geprüft: schon gelöst, `integrations/action` mit `deploy: setup`)
-- `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer).
-- `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie …
-- `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks
+- `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer). (bewusst offen: deploys liest nie die Werte von Variablen; `vercel env pull` kann es)
+- `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie … (bewusst offen: der Befehl ändert etwas beim Host, und das Rückfrage-Tor für Agenten kennt ihn noch nicht; erst dort aufnehmen)
+- [x] `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks (`integrations/worker/local.mjs` für GitHub-Pushes; die Webhooks der Anbieter sind je anders signiert und bleiben draußen)
 - [x] RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook.
-- `watch --notify` (#429 nennt es) und zusätzlich `terminal-notifier`/`notify-send`/`ntfy` als automatische Auswahl (terminal-notifier 0 Treffer, ntfy 2).
-- `deploys bundle-size`-Vergleich im `risk` (Größe des `.next`/`dist` zwischen den Deploys; 0 Treffer "bundle size").
-- GitHub Deployments API: Beim Start `POST /repos/{repo}/deployments` und `statuses` setzen, damit PRs den Stand zeigen (1 Treffer; `commit status` 0 in IDEEN).
-- Git-Tag nach Erfolg (`deploys deploy --tag v1.2.3` oder `release-YYYY-MM-DD`); `git tag` 2 Treffer (nur Release-Skript).
-- Canary/gestaffelt: Anbieter mit Prozent-Traffic (Vercel Rolling Releases) über `deploy --rollout 10,50,100 --every 10m` (canary 2 Treffer, kein Befehl).
+- [x] `watch --notify` (#429 nennt es) und zusätzlich `terminal-notifier`/`notify-send`/`ntfy` als automatische Auswahl (terminal-notifier 0 Treffer, ntfy 2). (geprüft: schon da, `osascript` oder `notify-send` von selbst, `DEPLOYS_NOTIFY_CMD` für alles andere)
+- [x] `deploys bundle-size`-Vergleich im `risk` (Größe des `.next`/`dist` zwischen den Deploys; 0 Treffer "bundle size"). (geprüft: `deploys page-weight` vergleicht, was die Seite nach dem Deploy ausliefert; den Build-Ordner gibt kein Host heraus)
+- [x] GitHub Deployments API: Beim Start `POST /repos/{repo}/deployments` und `statuses` setzen, damit PRs den Stand zeigen (1 Treffer; `commit status` 0 in IDEEN). (geprüft: schon da, die Action mit `github-deployments`; ohne Action `deploys commit-status`)
+- Git-Tag nach Erfolg (`deploys deploy --tag v1.2.3` oder `release-YYYY-MM-DD`); `git tag` 2 Treffer (nur Release-Skript). (bewusst offen: ein Hook in `hooks.d` kann es, ein Tag aus dem CLI würde in fremde Repos schreiben)
+- Canary/gestaffelt: Anbieter mit Prozent-Traffic (Vercel Rolling Releases) über `deploy --rollout 10,50,100 --every 10m` (canary 2 Treffer, kein Befehl). (bewusst offen: der Befehl ändert etwas beim Host, und das Rückfrage-Tor für Agenten kennt ihn noch nicht; erst dort aufnehmen; dazu braucht es ein Pro-Konto)
 - `deploys redeploy <p>` (gleicher Commit noch einmal, ohne neuen Push; `redeploy` 6 Treffer, aber nur Teil von `rollback`).
-- `deploys promote <p> [<id>]` (Vorschau-Deploy nach Production befördern, Vercel `promote`, Netlify "publish deploy"); `promote` 6 Treffer als Idee, kein Befehl.
+- `deploys promote <p> [<id>]` (Vorschau-Deploy nach Production befördern, Vercel `promote`, Netlify "publish deploy"); `promote` 6 Treffer als Idee, kein Befehl. (bewusst offen: der Befehl ändert etwas beim Host, und das Rückfrage-Tor für Agenten kennt ihn noch nicht; erst dort aufnehmen; für Vercel gibt es `deploys vercel promote`)
 - [x] Token-Ablauf auslesen: GitHub liefert `github-authentication-token-expiration` im Header; `creds` kann so das Datum zeigen (`expiration` 3 Treffer, `creds` kennt nur das … (`deploys gh-token`, `doctor --text`)
 - [x] Berechtigungen (Scopes) des Schlüssels prüfen: `creds --scopes` fragt `GET /v2/tokens` bei Vercel, `X-OAuth-Scopes` bei GitHub und warnt bei zu weiten Rechten (scope 9 … (für GitHub: `deploys gh-token`; für Vercel braucht es ein echtes Konto)
 - [x] `deploys changed --since <duration>` und `--watch` (Dauerlauf mit Benachrichtigung bei neuen Änderungen); `status --watch` zeigt nur Builds.
 - [x] `deploys diff <p> --stat|--files` (die Dateien des Vergleichs; `risk` nutzt sie intern, `RISK_DEF`), mit `--only risky`.
-- `deploys who <p>`: wer hat den letzten Deploy gestartet (Journal `cli`/`app`, Anbieter-`creator`); "Wer hat" 0 Treffer.
+- [x] `deploys who <p>`: wer hat den letzten Deploy gestartet (Journal `cli`/`app`, Anbieter-`creator`); "Wer hat" 0 Treffer.
 - [x] `deploys explain <p>` (MCP hat `deploys_explain`; im CLI nur `ai explain`, benötigt Schlüssel): lokale Regel-Erklärung ("warum ist `changed` gelb") ohne Modell. (geprüft: schon gelöst, `explain`, `why`, `changed --why`)
-- Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä.
-- `deploys groups --graph`: Reihenfolge und Abhängigkeiten als Text-Diagramm (`group list` zeigt nur die Liste).
+- Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä. (in Arbeit in einer anderen Sitzung)
+- [x] `deploys groups --graph`: Reihenfolge und Abhängigkeiten als Text-Diagramm (`group list` zeigt nur die Liste). (`deploys group list --graph`)
 - [x] `deploys secrets --git-history` (Schlüssel in alten Commits der Projekt-Repos; `secrets` prüft Dateien, `gitleaks` läuft in `check`). (geprüft: schon gelöst, `deploys check` prüft die ganze Geschichte)
-- `deploys cost <p>` für Netlify/Render/Cloudflare (nur Vercel hat `costs`, `deploys`; Render-/Netlify-Build-Minuten aus `price` schätzen: `savings.sh` kennt schon `price` …
+- [x] `deploys cost <p>` für Netlify/Render/Cloudflare (nur Vercel hat `costs`, `deploys`; Render-/Netlify-Build-Minuten aus `price` schätzen: `savings.sh` kennt schon `price` … (`deploys price set <host>` gilt jetzt auch in `cost-per-pr` und `fail-cost` für jeden Host, mit `--project`)
 - [x] OpenTelemetry-Export (OTLP/HTTP-JSON) für Deploy-Ereignisse (OpenTelemetry 2 Treffer; Prometheus-Ausgabe gibt es: `deploys`). (geprüft: schon gebaut, `deploys otel`, [dc-task:3492406392])
 - [x] Alerting an PagerDuty/Opsgenie bei `verify` rot (PagerDuty 1 Treffer); `DEPLOYS_NOTIFY_CMD` genügt für Eigenbau, aber ein `--notify pagerduty:<routing key>` ohne Shell. (Status: PR, `deploys verify --notify pagerduty`; Opsgenie nicht: Atlassian stellt es 2027 ein, bis dahin eigene Vorlage, [dc-task:3438562199])
-- `deploys report --month` als PDF/HTML-Seite mit Diagrammen (`journal report` ist Markdown): `--format html`.
+- [x] `deploys report --month` als PDF/HTML-Seite mit Diagrammen (`journal report` ist Markdown): `--format html`. (`report --html`, ohne PDF: der Browser druckt es)
 - [rejected: `deploys setup` zeigt die Schritte mit dem Befehl je Schritt, `deploys init` ist in PR #2904 für Repos vergeben; kein zweiter Assistent] Beim ersten Start ohne Schlüssel: `deploys init` (Assistent: Anbieter wählen, Schlüssel per Pipe, `guard schedule on`). [dc-task:1490504347]
 - [rejected: Stände kommen nie ungeprüft aus einem Cache; ohne GitHub ist der Head leer und `changed` meldet den Zustand schon als unbekannt] `deploys status --json` und `changed --json` mit einem Feld `stale:true`, wenn Daten aus dem Cache stammen (Offline-Betrieb, `DEPLOYS_NO_GITHUB`). [dc-task:2237190375]
-- Seite "Alle Hosts" mit Vergleichstabelle (Schalter, Rollback, Logs, Kosten, getestet seit Version) aus `providers/*.sh`; `site/docs/hosts/index.html` ist nur Liste, die …
+- [x] Seite "Alle Hosts" mit Vergleichstabelle (Schalter, Rollback, Logs, Kosten, getestet seit Version) aus `providers/*.sh`; `site/docs/hosts/index.html` ist nur Liste, die … (geprüft: schon da, die Tabelle steht auf `docs/providers`)
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/FACTS.md` nennt 0.11.0 (Idee 826 kennt das), neu: Zahlen "16 Hosts" und "Performance-Guard" fehlen ebenso in der Tabelle "What the app does" (für 0.7 … [dc-task:3876294169]
 - [rejected: Paging ist laut Fly-Changelog opt-in über limit/cursor, ohne sie kommt alles (Stand aus der Websuche, fly.io war nicht erreichbar)] Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort. [dc-task:2441471652]
-- Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle).
-- Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh.
-- Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert.
-- Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`).
-- GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket]
-- Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten.
-- Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto.
-- GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket]
-- Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten.
+- Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (offen: braucht ein echtes Konto zum Prüfen)
+- Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. (offen: braucht ein echtes Konto zum Prüfen)
+- Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (offen: braucht ein echtes Konto zum Prüfen)
+- Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (offen: zwei Teams in EINER Liste brauchen eine Team-Angabe an jedem Projekt; getrennt geht es mit `deploys profile`)
+- GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
+- [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (`deploys profile`: je Profil ein eigenes Team, zwei Terminals nebeneinander)
+- [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (`deploys profile` mit `GH_CONFIG_DIR` je Konto; das Limit ist dann das des Kontos)
+- GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
+- Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (offen: braucht ein echtes Konto zum Prüfen)
 - [x] providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht) (geprüft: schon gelöst, die Suche beginnt hinter dem geklonten Deploy)
 - providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht) (offen: die neue API braucht ein echtes Konto zum Prüfen)
 - [x] providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`) (geprüft: schon gelöst, einmal je Liste, [dc-task:4275762716])
@@ -1874,7 +1874,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/railway.sh — `services`, `environments`, `serviceInstances` ohne `pageInfo`; große Projekte werden evtl. abgeschnitten (Verdacht) (geprüft: schon gelöst)
 - providers/northflank.sh — `dashboardUrl` setzt die Projekt-ID an die Team-Stelle `/t/…` (Verdacht) (offen: ohne Konto nicht prüfbar)
 - [x] providers/deno.sh — `auto:false`, obwohl Git-Integration weiter baut (auch heroku, koyeb, ghpages) (geprüft: schon gelöst, `auto` ist `null`)
-- providers/northflank.sh — `repo:null` bei Northflank/Koyeb/Heroku, daher nie "wartende Commits"
+- providers/northflank.sh — `repo:null` bei Northflank/Koyeb/Heroku, daher nie "wartende Commits" (offen: braucht ein echtes Konto zum Prüfen)
 - [x] providers/netlify.sh — Netlify hat kein `autodeploy-on` (Build-Hook und netlify.toml-Regel bleiben) (geprüft: schon gelöst)
 - [x] providers/coolify.sh — `autodeploy-on` ohne `--all`/`--dry-run` (auch digitalocean, amplify, cloudflare), nur vercel/render haben beides (geprüft: schon gelöst, `on_many`)
 - [x] providers/amplify.sh — doctor-Felder heißen je Provider `tokenOk`, `keyOk`, `tokenValid`, `credentialsValid`, `key` vs. (geprüft: schon gelöst, `deploys doctor` gibt je Anbieter `keyOk` aus)
@@ -1890,27 +1890,27 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/ghpages.sh — nur die neuesten 5 Läufe; fünf Fehlschläge in Folge machen den Live-Commit unbekannt (geprüft: schon gelöst, danach werden 30 gelesen)
 - [x] providers/railway.sh — ein Rollback kann einen älteren Deploy desselben Commits wählen (ändert keinen Code, stellt aber dessen Variablen wieder her); vielleicht gewollt. (geprüft: schon gelöst, nur ein anderer Commit zählt)
 - Übrige Standalone-Teile in den neuen Providern. [Rest offen]
-- `--json` für `history`, `watch`, `costs`-Tabelle, `logs`. [Rest offen]
+- [x] `--json` für `history`, `watch`, `costs`-Tabelle, `logs`. (`logs --json` war der Rest)
 - `*_id_of` liest bei jedem Aufruf die ganze Liste. [Rest offen]
 - [x] Amplify löst Projekte bei jedem Aufruf auf. `amp_resolve` ruft `list-apps` und `list-branches` auf (je ein Start der Python-CLI, etwa 1 s); `watch` zahlt das alle 6 s. (`watch` sucht das Projekt nur noch einmal)
 - [x] Drei Regeln für „fehlgeschlagener Check“. `CI_RULE` (deploys), `details.checks` (deploys, ohne `action_required`/`startup_failure`) und die … (geprüft: schon gelöst, `details` zählt alles außer success/neutral/skipped)
-- Vercel Custom Environments (z. B. staging). `vercel_start` kennt nur production und preview; `customEnvironmentSlugOrId` in `/v13/deployments` erlauben, `--env staging`. …
-- Render-Preview-Environments und Pull-Request-Previews.
+- [x] Vercel Custom Environments (z. B. staging). `vercel_start` kennt nur production und preview; `customEnvironmentSlugOrId` in `/v13/deployments` erlauben, `--env staging`. … (`deploy --env <name>`; die Regel für Production bleibt)
+- Render-Preview-Environments und Pull-Request-Previews. (offen: braucht ein echtes Konto zum Prüfen)
 - [x] Prüfung der ignore-Regel auch für GitLab. `netlify_rule_in_repo` liest nur über `gh`; GitLab-Repos brauchen immer `--rule-added`.
-- Mehrere Coolify-Instanzen. Heute geht nur eine pro Setup (`coolify.json url`); viele betreiben getrennte Server für Staging und Produktion.
+- [x] Mehrere Coolify-Instanzen. Heute geht nur eine pro Setup (`coolify.json url`); viele betreiben getrennte Server für Staging und Produktion. (`deploys profile`: je Instanz ein Profil mit eigener Adresse und eigenem Schlüssel)
 - Ein Hook bleibt nach 2xx für immer „ready“. Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. [Rest offen: bleibt nach 2xx für immer „ready“]
-- Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon.
-- Google Cloud Build/Cloud Run. Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro …
-- Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit.
-- Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse]
+- Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon. (offen: braucht ein echtes Konto zum Prüfen)
+- Google Cloud Build/Cloud Run. Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro … (offen: braucht ein echtes Konto zum Prüfen)
+- Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit. (offen: braucht ein echtes Konto zum Prüfen)
+- Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse] (offen: die Aufrufe der Hosts laufen nicht durch eine gemeinsame Stelle; je Befehl gibt es `--dry-run`)
 - [x] Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) (jeder Job von `job_on`, mit `DEPLOYS_SYSTEMD=1`)
 - [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. (geprüft: schon gelöst)
-- Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen.
+- Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen. (bewusst offen: ein Modul läuft mit den Schlüsseln des Nutzers; ein Verzeichnis fremder Module bräuchte eine Prüfung je Fassung)
 - [x] providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn …
 - [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
-- Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig).
-- Mehrere Render-Workspaces nach Inhaber getrennt anzeigen.
-- GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket]
+- Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig). (offen: braucht macOS; im CLI gibt es `deploys profile`)
+- Mehrere Render-Workspaces nach Inhaber getrennt anzeigen. (offen: die Inhaber-Angabe muss an einem echten Konto mit mehreren Workspaces geprüft werden)
+- GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
 
 ## Integrationen
 
@@ -1918,7 +1918,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `server.mjs`: Beim Ende von stdin ruft `shutdown` sofort `process.exit` nach SIGTERM an die Kinder. (falsch: die Kinder sind eigene Prozessgruppen, beenden sich selbst; Warten hielte nur den Host auf)
 - [x] `server.mjs`: `withStartsLock` wartet mit `Atomics.wait` bis 2 s und blockiert dabei die Event-Loop (Abbruch und Ping bleiben liegen).
 - [x] `server.mjs`: Resources ohne `subscribe` und `listChanged`; `deploys://status` mit Abo (Abfrage alle 30 s, nur Änderungen melden) gäbe Agenten Push statt Polling.
-- `server.mjs`: Drei Muster für Rückgaben (`jsonListOf`, `textOf` ohne Maske, `untrusted(textOf(mask))`) stehen von Hand an jedem Werkzeug. [Rest offen: ohne Maske, `untrusted(textOf(mask]
+- [x] `server.mjs`: Drei Muster für Rückgaben (`jsonListOf`, `textOf` ohne Maske, `untrusted(textOf(mask))`) stehen von Hand an jedem Werkzeug. (`textOf` maskiert jetzt immer, ein neues Werkzeug muss nichts angeben; `untrusted` bleibt eine bewusste Wahl je Werkzeug)
 - [x] `server.mjs`: `checkProject` und `NAME_RE` prüfen dasselbe wie `projectProp.pattern`, einmal als Regex, einmal als Schema; `checkArgs` ruft `new RegExp(p.pattern)` bei … (kein Fehler: das Schema kann keine Lookaheads, `checkProject` ist mit Absicht strenger)
 - [x] Werkzeug `deploys_verify` (Seite nach dem Deploy prüfen, `deploys verify`, nur Lesen): schließt die Schleife "starten, warten, prüfen" im Agenten, ohne dass er `curl` … [Rest offen: ohne dass er `curl` braucht]
 - [x] `mcp/deploys.mcp.json`: Der Pfad steht fest auf `/Applications/…`. (schon gelöst: optionale Datei, die README nennt den Pfad unter ~/Applications)
@@ -1927,71 +1927,71 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `action.yml`: `npm install … vercel@$CLI_VERSION` ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`. (`--ignore-scripts`; npm prüft jede Datei gegen die Prüfsumme der Registry. `npm audit signatures` bewusst nicht: braucht weitere Hosts)
 - [x] Die Action kann keine GitHub-Deployment-Einträge schreiben (`gh api repos/…/deployments` und Status `in_progress`/`success`), obwohl `wait` den Endzustand kennt (`:373`).
 - [x] `action.yml`: `wait` kennt kein `wait-for-url`/`verify`; nach "live" könnte ein Aufruf von `deploys verify` die Seite prüfen und bei Fehler den Schritt rot machen …
-- `integrations/action/`: Die Action liegt in einem Unterordner und kann deshalb nicht in den GitHub Marketplace; ein dünner Wrapper `<owner>/deploy-center-action` (nur …
+- `integrations/action/`: Die Action liegt in einem Unterordner und kann deshalb nicht in den GitHub Marketplace; ein dünner Wrapper `<owner>/deploy-center-action` (nur … (offen: braucht ein Konto zum Veröffentlichen)
 - [x] `action.yml`: Die Standardversion `65.12.1` der Vercel-CLI steckt in drei Dateien (Action, Dockerfile, Beispiele) und wird vom Test geprüft, aber von nichts angehoben. (`scripts/bump-vercel-cli.sh`)
 - [x] `approve-deploy.yml`: Die Freigabe hängt an der Repo-Variable `DEPLOYS_APPROVERS`, die jeder mit Admin-Recht im Repo ändert, ohne Prüfung. [Rest offen: ohne Prüfung] (schon gelöst: die Vorlage nennt ein Environment als zweites Schloss)
 - `statuspage.sh` (`public_url`): Prüft nur Host-Texte. [Rest offen] (bewusst so und im Skript begründet: die erste Adresse wählt der Betreiber selbst, Weiterleitungen werden geprüft)
 - [x] `pre-push`: Kein Hinweis für Zweige, die nur Vorschauen bauen und dabei Kosten auslösen, wenn viele Commits gepusht werden (`n commits = n builds` bei Vercel ohne … (falsch: ein Build je Push, nicht je Commit; der Hook nennt die Vorschau-Builds schon)
 - [x] `examples/telegram-waiting-bot.sh`: Kein Signal-Fang und keine Pause zwischen Antworten.
-- Beispiele für Discord- und Slack-Bots (Slash-Befehl `/waiting`, Interaktionen über HTTP) fehlen; das Telegram-Beispiel ist das einzige mit Antwort auf Anfragen.
+- Beispiele für Discord- und Slack-Bots (Slash-Befehl `/waiting`, Interaktionen über HTTP) fehlen; das Telegram-Beispiel ist das einzige mit Antwort auf Anfragen. (offen: Discord braucht eine angemeldete App; das Slack-Beispiel ist in einem eigenen Pull Request)
 - [x] Ein wiederverwendbarer Workflow (`on: workflow_call`) `Pschmetzer/deploy-center/.github/workflows/daily.yml@vX` mit `secrets: inherit`, damit Anwender nicht 70 Zeilen … (statt dessen `examples/daily-deploy-action.yml`: ein Schritt mit der eigenen Action)
 - [x] Beispiele für GitLab CI (`.gitlab-ci.yml` mit dem Docker-Image), Jenkins (Jenkinsfile) und CircleCI; das Image und die Linux-CI-Versprechen (`ci.yml`) nennen sie … [Rest offen]
 - [x] Eine Dev-Container-Funktion (`devcontainer-feature.json`) `ghcr.io/…/deploys`, die `deploys` und `jq` installiert; für Codespaces und Gitpod (Open VSX wird schon … (`integrations/devcontainer/`, zum Kopieren; in einer Registry liegt sie noch nicht)
-- `release.sh`: Vor `--publish` laufen nur vier Suiten (`script`, `team`, `savings`, `install`), CI läuft 13 plus Integrationen und App-Tests.
+- `release.sh`: Vor `--publish` laufen nur vier Suiten (`script`, `team`, `savings`, `install`), CI läuft 13 plus Integrationen und App-Tests. (offen: das Release läuft nur auf dem Mac mit den Schlüsseln und ist hier nicht prüfbar)
 - [x] `release.sh`: `npm ci --omit=dev` läuft auf dem Mac mit Entwickler-Zertifikat und Notarisierungs-Profil im Schlüsselbund und führt Installationsskripte der …
 - [x] `release.sh`: Nur `--publish-only` entpackt das Zip und prüft `stapler validate`. [Rest offen] (schon gelöst: `scripts/verify-app.sh` prüft jedes veröffentlichte Zip)
 - [x] `release.sh`: Keine Vorabprüfung vor dem langen Bau: Läuft das Zertifikat bald ab (`security find-identity -v -p codesigning`, Ablaufdatum), antwortet `xcrun notarytool` … [Rest offen]
 - [x] `release.sh`: `ADDON_VERSION_FILES` kennt Raycast und `.claude-plugin/marketplace.json` nicht; `check_addons` sagt für Raycast, das eigene Versionen hat, nie "geändert … (falsch: diese beiden Dateien tragen keine Version)
-- `release.sh`: `gh release create` erzeugt ein leichtgewichtiges, unsigniertes Tag.
-- `release.sh`: Die Tap-Änderung wird nur ausgedruckt (Branch, Commit, PR von Hand).
+- `release.sh`: `gh release create` erzeugt ein leichtgewichtiges, unsigniertes Tag. (offen: das Release läuft nur auf dem Mac mit den Schlüsseln und ist hier nicht prüfbar)
+- `release.sh`: Die Tap-Änderung wird nur ausgedruckt (Branch, Commit, PR von Hand). (offen: das Release läuft nur auf dem Mac mit den Schlüsseln und ist hier nicht prüfbar)
 - [x] `build.sh`: `CFBundleVersion` ist `x.y.z` ohne Build-Nummer. (kein Fehler: jedes Release hat eine neue Version, nach der Sparkle ordnet)
 - [x] `build.sh`: `YEAR="$(date +%Y)"` und die Zip-Zeitstempel machen zwei Builds desselben Commits unterschiedlich. (nicht sinnvoll: signierte Builds sind durch den Zeitstempel nie bytegleich)
 - [x] Kein `THIRD-PARTY-NOTICES.md` und kein Lizenz-Ordner im App-Bundle: Sparkle (MIT mit eingebetteten Fremdlizenzen), `@modelcontextprotocol/sdk` und alle `node_modules` … (`scripts/third-party-notices.py`; `build.sh` legt die Liste und die Lizenz von Sparkle in die App)
 - [x] `ci.yml`: `npm audit --audit-level=high` bricht nur bei hoch/kritisch, das Ergebnis geht nicht in einen Bericht. (alle Stufen stehen jetzt in der Zusammenfassung des Laufs)
-- Ein Homebrew-Core-Antrag (`brew create`, `brew audit --new --formula`) für die Formel `deploys`; heute nur der eigene Tap und `brew trust` (Homebrew 6) als Hürde für …
-- Winget/Scoop/Nix: Die CLI läuft auf Linux/WSL, aber es gibt weder `flake.nix` (`nix run github:…/deploy-center#deploys`), noch einen AUR-Eintrag, noch ein Scoop-Manifest.
+- Ein Homebrew-Core-Antrag (`brew create`, `brew audit --new --formula`) für die Formel `deploys`; heute nur der eigene Tap und `brew trust` (Homebrew 6) als Hürde für … (offen: braucht ein Konto zum Veröffentlichen)
+- Winget/Scoop/Nix: Die CLI läuft auf Linux/WSL, aber es gibt weder `flake.nix` (`nix run github:…/deploy-center#deploys`), noch einen AUR-Eintrag, noch ein Scoop-Manifest. (offen: Nix, AUR und Scoop lassen sich hier nicht bauen, und jeder Eintrag braucht jemanden, der ihn bei jedem Release pflegt)
 - Es gibt keinen Workflow für Release-Artefakte: `release.sh` läuft nur lokal. (bewusst offen: Signatur und Notarisierung brauchen die Schlüssel des Mac, auf dem veröffentlicht wird)
 - [x] `ci.yml`: Kein `merge_group`-Trigger und kein Sammel-Job ("all-green"), der alle Jobs bündelt. (Sammel-Job: `ci-ok`)
 - [x] `ci.yml`: `brew install jq shellcheck actionlint` ohne Versionen; auf dem Linux-Läufer kommt `jq` aus dem Läufer-Image, auf macOS aus Homebrew, mit zwei Versionen von … (brew kann keine Version festhalten; die Versionen stehen jetzt im Protokoll)
 - [x] `ci.yml`: `hadolint/hadolint:v2.12.0` per Tag, nicht per Digest; `--failure-threshold error` lässt Warnungen (DL3008 nicht gepinnte apt-Pakete, DL3016) durch. (per Digest; Warnungen bleiben Warnungen: apt-Versionen festzunageln bricht den Build, sobald Debian ein Paket ersetzt)
 - `ci.yml`: Der Docker-Job baut nur `linux/amd64`; kein `--platform linux/arm64` (QEMU), kein Schwachstellen-Scan (`trivy image --severity HIGH,CRITICAL --exit-code 1`) … (offen: braucht laufende GitHub Actions; das Image wird nicht veröffentlicht)
-- `ci.yml`: Kein Format-/Stil-Prüfer für Swift (`swift-format lint` oder SwiftLint mit kleiner Regelmenge) und für Shell (`shfmt -d -i 2`); `shellcheck` allein sieht … [Rest offen]
-- `ci.yml`: `npm ci --no-audit` zweimal (im `test`- und im `integrations`-Job) plus `vscode`- und `raycast`-Jobs; `cache: npm` hilft, aber die Jobs `test` und …
+- `ci.yml`: Kein Format-/Stil-Prüfer für Swift (`swift-format lint` oder SwiftLint mit kleiner Regelmenge) und für Shell (`shfmt -d -i 2`); `shellcheck` allein sieht … [Rest offen] (offen: `shfmt` würde fast jede Zeile anfassen, während viele Pull Requests offen sind)
+- `ci.yml`: `npm ci --no-audit` zweimal (im `test`- und im `integrations`-Job) plus `vscode`- und `raycast`-Jobs; `cache: npm` hilft, aber die Jobs `test` und … (GitHub Actions ist für dieses Repo aus)
 - [x] `pages.yml`: `cancel-in-progress: true` bricht einen laufenden `deploy-pages` ab, wenn ein neuer Lauf startet; GitHub rät davon ab (halb veröffentlichte Seite).
 - [x] `pages.yml`: Der IndexNow-Schlüssel steht im Workflow (`INDEXNOW_KEY`), ist nach IndexNow-Regeln öffentlich (liegt als Datei auf der Seite), aber `check-public.sh` hat … (so gewollt: der Schlüssel ist nach den IndexNow-Regeln öffentlich)
 - Kein `dependency-review-action` auf Pull Requests (Idee 59 nennt es nur zusammen mit CodeQL/zizmor und wartet auf SHAs). (offen: GitHub Actions ist für dieses Repo aus)
 - [x] `ci.yml`: `public-commits` prüft nur Commit-Nachrichten, nicht Titel und Beschreibung des PR (`github.event.pull_request.title/body`), die beim Squash-Merge zur …
 - [x] Kein Geheimnis-Scanner über die Git-Historie (`gitleaks detect` oder `trufflehog git file://.`); `check-public.sh` liest nur den Arbeitsbaum und Commit-Nachrichten eines … (schon gelöst: `scripts/check-public.sh --history` prüft jeden Commit und Tag)
 - [x] `ci.yml` u. a.: Es gibt keinen Check, dass jede Action-Version im Workflow denselben Kommentar `# vX.Y.Z` trägt, den der Hash hat; ein manuell eingefügter SHA mit … (`scripts/check-workflows.py`, ohne Netz: derselbe SHA trägt überall denselben Kommentar)
-- Kein Veröffentlichungs-Workflow für Erweiterungen: VS Code (`vsce`, `ovsx`), Raycast (`ray publish`), MCP (`npm`?) laufen laut `PUBLISHING.md` von Hand mit persönlichen …
+- Kein Veröffentlichungs-Workflow für Erweiterungen: VS Code (`vsce`, `ovsx`), Raycast (`ray publish`), MCP (`npm`?) laufen laut `PUBLISHING.md` von Hand mit persönlichen … (offen: braucht ein Konto zum Veröffentlichen)
 - [x] `Dockerfile:9`: Die Basis ist `node`, auch bei `WITH_VERCEL=0` (`:12`).
 - [x] `Dockerfile:36-37`: `HEALTHCHECK` fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "startet"), und `ENTRYPOINT ["deploys"]` mit `CMD ["doctor"]` … [Rest offen: fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "sta] (schon gelöst: beide Dockerfiles haben HEALTHCHECK)
 - [x] `Dockerfile:18-19`: `npm install -g vercel@…` ohne Lockfile und `--ignore-scripts`; Pakete laufen als root im Build. (`--ignore-scripts`: kein Paket führt beim Bauen Code aus)
 - [x] `integrations/tests/run.sh` (973 Zeilen, ein Skript): Keine Zeitmessung je Abschnitt und keine Parallelisierung; ein Abschnittsfilter (`run.sh --only mcp,action`) …
 - [x] Kein Fuzz-Test für die Maskierer (zufällige Zeilen, lange Wiederholungen von `a.a.a.`, Unicode): Der Fall der quadratischen Laufzeit (`server.mjs`) wurde von Hand … (gebaut: Fuzz-Test für af_mask) [Rest offen: server.mjs, log.ts]
-- `integrations/vscode/test/fake-vscode.ts`: Der Test läuft gegen eine eigene VS-Code-Attrappe; kein Test mit `@vscode/test-electron` (Aktivierung, Baum, Statusleiste).
+- `integrations/vscode/test/fake-vscode.ts`: Der Test läuft gegen eine eigene VS-Code-Attrappe; kein Test mit `@vscode/test-electron` (Aktivierung, Baum, Statusleiste). (offen: `@vscode/test-electron` lädt VS Code herunter, das geht hier nicht)
 - [x] `integrations/tests/run.sh`: Prüft eine Version der Vercel-CLI an drei Stellen, aber keine Mindestversion von Node für den MCP-Server (`package.json:"engines":">=22"`) … (gebaut: Test, dass die READMEs die Version aus package.json nennen)
-- Stream Deck: Plugin (`@elgato/streamdeck`, TypeScript) mit Tasten "Waiting (n)", "Failed (n)" und "Deploy …" (mit Doppeldruck-Bestätigung); ruft `deploys changed --json` …
+- Stream Deck: Plugin (`@elgato/streamdeck`, TypeScript) mit Tasten "Waiting (n)", "Failed (n)" und "Deploy …" (mit Doppeldruck-Bestätigung); ruft `deploys changed --json` … (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`)
 - [x] Warp: Eine Warp-Workflow-Datei (`.warp/workflows/deploys-*.yaml`) und eine Warp-Drive-Sammlung für `deploys changed`, `deploys notes`, `deploys deploy-changed`; ohne … (gebaut: examples/warp)
 - [x] Terraform/OpenTofu: Ein Datenquellen-Provider ("deploycenter_projects", nur Lesen) oder ein `external`-Datenquellen-Beispiel; Infrastruktur-Pipelines können Deploys nur … (gebaut: examples/terraform)
 - [x] GitHub CLI-Erweiterung `gh deploys`: Ein Repo `gh-deploys` (Bash-Skript, das den Treffer im aktuellen Repo zeigt: "3 Commits warten auf app-web") installiert mit `gh` … (schon gelöst: integrations/gh-extension) [Rest offen: eigenes Repo veröffentlichen]
-- Cloudflare-Worker-Vorlage (`integrations/worker/`): empfängt GitHub-`push`-Webhooks, ruft `deploys changed` nicht auf (kein CLI), sondern schreibt "Waiting" in ein KV …
-- OpenTelemetry-Ereignis: `deploys deploy-json` (oder die Action) sendet einen OTLP-HTTP-Span/Event `deployment` mit `deployment.environment`, `vcs.revision` …
+- [x] Cloudflare-Worker-Vorlage (`integrations/worker/`): empfängt GitHub-`push`-Webhooks, ruft `deploys changed` nicht auf (kein CLI), sondern schreibt "Waiting" in ein KV … (`integrations/worker/`, auch mit Node auf dem eigenen Server)
+- [x] OpenTelemetry-Ereignis: `deploys deploy-json` (oder die Action) sendet einen OTLP-HTTP-Span/Event `deployment` mit `deployment.environment`, `vcs.revision` … (geprüft: schon gebaut, `deploys otel --send --yes`)
 - [x] IFTTT/Zapier/n8n-Auslöser: Ein eigenes Webhook-Format `generic-json` mit festem, dokumentiertem Schema (`{"event":"waiting","projects":[…],"at":…}`) und … [Rest offen]
 - [x] Raycast-AI-Erweiterung / Alfred-Workflow-Datei: Raycast hat `ai`-Werkzeuge für Erweiterungen (`tools` im Manifest); `waiting-deploys` als KI-Werkzeug ("Was wartet auf … (Raycast gebaut; die Alfred-Datei steht unter „Alfred: `integrations/alfred/build-workflow.sh`“)
-- Slack-Bot mit "App Home" (nur Lesen) als Cloudflare Worker oder `bolt`-Beispiel unter `examples/`; abgegrenzt von Idee 130 (Slash-Befehl): Der Home-Tab zeigt die Liste …
+- Slack-Bot mit "App Home" (nur Lesen) als Cloudflare Worker oder `bolt`-Beispiel unter `examples/`; abgegrenzt von Idee 130 (Slash-Befehl): Der Home-Tab zeigt die Liste … (offen: braucht eine Slack-App mit Token zum Prüfen)
 - [x] Dependabot-/Renovate-Konfiguration zum Ausliefern: `examples/renovate.json` mit Zeitplan "Wochenende" und Gruppen, damit die Bot-Commits (Idee 832) gar nicht erst … (gebaut: examples/renovate.json)
 - [x] `SECURITY.md` ("Autofix log masking"): "A Vercel token has no fixed prefix" ist (laut neuer Präfixe `vcp_`…) vermutlich überholt; die Liste der maskierten Muster und die … (gebaut: vcp_/vck_ genannt)
 - [x] `SECURITY.md`: Kein Abschnitt zur Lieferkette der Erweiterungen (npm-Pakete des MCP-Servers, Abhängigkeiten im `.vsix`, Raycast-Store-Prüfung) und zu "wer kann ein … (gebaut) [Rest offen: Raycast-Store-Prüfung, Schlüsselverlust]
 - [x] `SECURITY.md`: Keine Beschreibung, wie ein Schlüsselverlust des Entwickler-Zertifikats oder ein Widerruf der Notarisierung behandelt wird (Sparkle-Update mit neuem …
 - `integrations/VERIFY.md`: Der Abschnitt zur CLI prüft nur die Prüfsumme; sobald Punkt 87 umgesetzt ist, gehört der `minisign`-/`cosign`-Befehl dazu. Fehlt: wie man … [Rest offen] (offen, bis die Release-Dateien der CLI signiert werden; die Prüfung der App, des `.vsix`, des Images und der Action steht dort)
 - [x] `CONTRIBUTING.md`: Kein Abschnitt "Neue Integration hinzufügen" (Ordnerstruktur, Pflichtdateien: README, Tests in `integrations/tests/run.sh`, Eintrag in … (gebaut, EN und DE)
-- Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved …
-- GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac.
-- Statusseite `integrations/statuspage` als Muster-Seite live.
+- [x] Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved … (Seite `badge-generator`; ein Badge, das den Projekten folgt, macht weiter `integrations/badge`)
+- [x] GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac. (`integrations/worker/`)
+- Statusseite `integrations/statuspage` als Muster-Seite live. (offen: braucht einen Ort zum Ausliefern und Projekte, die öffentlich sein dürfen)
 - alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen]
 - [x] Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht (im Digest gebaut; `plan` zeigt nur, was wartet, dort gibt es je Projekt genau einen Branch)
-- Erste-Woche-Bilanz-Mitteilung aus `ledger`.
+- [x] Erste-Woche-Bilanz-Mitteilung aus `ledger`. (`deploys trial`: eine Woche ohne Auto-Deploy, danach die Bilanz)
 - `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen. (bewusst offen: nur `changed` weiß, ob ein Projekt ignoriert oder zurückgestellt ist, und die Rückfrage sagt das)
 - [x] `server.mjs`: Die Rückfrage ist ein einzelnes Häkchen "Yes, do it".
 - Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner. (bewusst offen: der Server liegt nicht im Plugin-Ordner und braucht npm-Pakete; `claude mcp add` steht in der README)
@@ -2002,8 +2002,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Die Umgebungs-Allowlist `FOR_CLI` steht dreimal (`server.mjs`, `vscode/src/cli.ts`, `raycast/src/lib/text.ts`). (schon gelöst: run.sh prüft, dass die drei gleich bleiben)
 - [x] CLI: `deploys capabilities --json` (Version, Befehle, Flags, Provider mit `caps`). (gebaut)
 - [x] Ein Vertrags-Test: Die Stand-ins von MCP (`FAKE_*`), Alfred (`alfred/test.sh`), VS Code (`vscode/test/`) und Raycast antworten aus je eigenen Fixtures; weicht die echte … (gebaut: `integrations/tests/run.sh` hält die Antworten der Stand-ins gegen `docs/schema`)
-- GitHub-Umgebungen: Eine eigene "Deployment protection rule" (GitHub App), die für einen Environment-Deploy `deploys freeze`, `risk` und CI abfragt und freigibt oder …
-- Einbettbarer "Deploy-Ersparnis"-Badge-Generator auf der Website (SVG per URL-Parameter, wie shields.io), damit Nutzer ihre Ersparnis in READMEs zeigen …
+- GitHub-Umgebungen: Eine eigene "Deployment protection rule" (GitHub App), die für einen Environment-Deploy `deploys freeze`, `risk` und CI abfragt und freigibt oder … (offen: braucht eine angemeldete GitHub App)
+- [x] Einbettbarer "Deploy-Ersparnis"-Badge-Generator auf der Website (SVG per URL-Parameter, wie shields.io), damit Nutzer ihre Ersparnis in READMEs zeigen … (Seite `badge-generator`: Markdown, HTML oder eine eigene SVG-Datei)
 - [x] App Intents / Kurzbefehle: „Wartende PRs zählen“, „Projekt deployen“, „Alles Geänderte deployen“, Siri-fähig. (gebaut: „Alles Geänderte“; die anderen gab es)
 - [x] Widget (WidgetKit): Zahl wartender PRs, Mini-Verlauf. (schon gelöst: Backlog-Widget) [Rest offen: Verlauf]
 - [x] `deploys doctor --fix`: bietet an, `jq`/`gh` zu installieren, Version zu aktualisieren. (schon gelöst: nennt den Befehl und führt absichtlich nichts aus)
@@ -2016,8 +2016,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - MCP-Pfad zeigt aus dem Plugin heraus. `deploys.mcp.json` nennt `/path/to/...`, und `server.mjs` liegt außerhalb von `integrations/claude-code`. [Rest offen]
 - [x] Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … (Raycast nutzt `deploy-changed`, das das Backend schon zuerst startet; VS Code jetzt auch)
 - [x] MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … (als `commit` an `deploys_deploy`: der Commit aus dem Plan, sonst startet nichts)
-- VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. …
-- Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä]
+- VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. … (offen: `@vscode/test-electron` lädt VS Code herunter, das geht hier nicht)
+- Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä] (bewusst offen: drei Pakete mit eigenen Läden, der gemeinsame Teil ist nur der Aufruf der CLI)
 - [x] `daily-deploy.yml` nutzt die eigene Action nicht. (`examples/daily-deploy-action.yml`)
 - [x] MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … (schon gelöst: Ressourcen und ship-check) [Rest offen: Abonnieren]
 - Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen] (Guard: `examples/guard-hourly.yml`; Autofix offen: braucht eine Claude-Anmeldung und das Gedächtnis früherer Läufe auf dem Runner)
@@ -2026,20 +2026,20 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Raycast: AI-Tools. `tools` im Manifest (`get-waiting`, `get-status`, `deploy` mit `confirmation`), damit Raycast AI „was wartet?“ beantworten kann und vor dem Deploy die …
 - [x] VS Code: Language-Model-Tools. `vscode.lm.registerTool` für „waiting“, „status“ und „logs“, damit Copilot-Agent und Cursor ohne extra MCP-Konfiguration Zugriff haben …
 - [x] VS Code: Log als Dokument mit Fehlersprung. Ein virtuelles Dokument `deploycenter-log:` mit Syntax-Hervorhebung und „Go to first error“, gleiche Regel wie …
-- MCP-Server als npm-Paket. `npx -y deploys-mcp` statt `/path/to/…/server.mjs`; die Einrichtung in Claude Code, Cursor und Desktop wird ein Einzeiler. …
-- Docker-Image auf GHCR, multi-arch. Beim Release `linux/amd64,arm64` bauen und taggen; die Beispiele nutzen dann `container:` statt Downloads. …
-- Release automatisiert auch die Integrationen. VS Code (`vsce publish`, `ovsx publish`) und Raycast als manueller Workflow mit Secrets, ausgelöst durch einen Tag …
-- GitHub App mit Check-Run „Waiting to deploy“. Am Merge-Commit ein neutraler Check „nicht live, 3 Commits warten“, der grün wird, sobald der Stand live ist.
-- Stream-Deck-Plugin. Eine Taste zeigt die Zahl wartender Projekte und den Build-Status (rot/gelb/grün); Lang-Drücken deployt die Gruppe nach Bestätigung auf dem Mac.
-- JetBrains-Plugin. Statusleisten-Widget und Tool-Window wie bei VS Code (dieselben CLI-Aufrufe); IntelliJ, WebStorm und PyCharm decken viele Backend-Teams ab. [Rest offen]
+- MCP-Server als npm-Paket. `npx -y deploys-mcp` statt `/path/to/…/server.mjs`; die Einrichtung in Claude Code, Cursor und Desktop wird ein Einzeiler. … (offen: braucht ein Konto zum Veröffentlichen)
+- Docker-Image auf GHCR, multi-arch. Beim Release `linux/amd64,arm64` bauen und taggen; die Beispiele nutzen dann `container:` statt Downloads. … (offen: braucht ein Konto zum Veröffentlichen)
+- Release automatisiert auch die Integrationen. VS Code (`vsce publish`, `ovsx publish`) und Raycast als manueller Workflow mit Secrets, ausgelöst durch einen Tag … (offen: braucht ein Konto zum Veröffentlichen)
+- GitHub App mit Check-Run „Waiting to deploy“. Am Merge-Commit ein neutraler Check „nicht live, 3 Commits warten“, der grün wird, sobald der Stand live ist. (offen: braucht eine angemeldete GitHub App)
+- Stream-Deck-Plugin. Eine Taste zeigt die Zahl wartender Projekte und den Build-Status (rot/gelb/grün); Lang-Drücken deployt die Gruppe nach Bestätigung auf dem Mac. (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`)
+- JetBrains-Plugin. Statusleisten-Widget und Tool-Window wie bei VS Code (dieselben CLI-Aufrufe); IntelliJ, WebStorm und PyCharm decken viele Backend-Teams ab. [Rest offen] (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`)
 - [x] (war schon gelöst: `context_servers` in `integrations/mcp/README.md`, ohne eigene Erweiterung) Zed-Erweiterung. Zed bindet MCP-Server als „context server“ ein; eine Erweiterung, die den gebündelten MCP-Server startet, bringt Deploy Center in den Zed-Agenten. [Rest offen]
 - [x] (war schon gebaut: `deploys ticket-status`) Linear/Jira: „deployed“ markieren. Issues, die in den gerade live gegangenen Commits stehen (`ABC-123`, `Fixes #12`), bekommen einen Kommentar bzw. einen Status …
 - Eine Seite „Verify a release“ mit Signatur. Steht der Signaturweg für install.sh, eine Seite zum Kopieren der Prüfbefehle (App: spctl/codesign, CLI: minisign/cosign). … [Rest offen] (die Prüfbefehle stehen in `integrations/VERIFY.md`; der Signaturweg der CLI fehlt noch)
-- Ein Raycast-Store-Eintrag. Die Startseite nennt Raycast, ein Eintrag im Raycast Store ist ein eigener Entdeckungskanal mit Link zurück. (Vermutung, dass er noch fehlt) … [Rest offen: fehlt]
+- Ein Raycast-Store-Eintrag. Die Startseite nennt Raycast, ein Eintrag im Raycast Store ist ein eigener Entdeckungskanal mit Link zurück. (Vermutung, dass er noch fehlt) … [Rest offen: fehlt] (offen: braucht ein Konto zum Veröffentlichen)
 - [x] Kosten nach Urheber (Agent/Mensch). Trennt die Build-Kosten nach Commits mit und ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Agenten an der … (`deploys cost-per-pr --by-author`)
 - [x] Wartungsankündigung auf der Statusseite. Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den … [Rest offen]
 - [x] Zapier, Make und n8n. Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten. [Rest offen]
-- JetBrains- und Zed-Erweiterung. Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed. [Rest offen]
+- JetBrains- und Zed-Erweiterung. Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed. [Rest offen] (offen: ein eigenes Projekt mit Gerät oder IDE zum Prüfen; bis dahin die Vorlagen in `integrations`)
 - [x] Kurzbefehle-Aktion (Apple Shortcuts) „Alles mit Änderungen deployen". (gebaut: öffnet die Rückfrage)
 
 ## iPhone/iPad
