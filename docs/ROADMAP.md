@@ -2684,7 +2684,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - iPhone: Ticketfeld im Deploy-Dialog, wenn `requireTicket`. (`Asks.swift`)
 - [x] iPhone: Vermerk erfassen.
 - [x] iPhone-Hinweis beim Deploy eigener Commits („du bist Autor von 3 der 4 Commits“). (`Asks.swift`)
-- Compliance-Abzeichen auf der Website? ⏭ keine Zertifizierung, kein Abzeichen.
+- [rejected: keine Zertifizierung, kein Abzeichen] Compliance-Abzeichen auf der Website. [dc-task:3462693118]
 - [x] Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. (`ProjectDetail.swift`) (gab es schon: die Deploy-Frage hat dann keinen Bestätigen-Knopf und nennt `Freeze.banner`)
 - [x] Freeze-Countdown im Widget. (`widgets/`)
 - Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel.
