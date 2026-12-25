@@ -536,6 +536,8 @@ vercel_has() {
 }
 
 vercel_project_ok() { case "${1:-}" in ''|*[!A-Za-z0-9._-]*) die "Vercel: \"${1:-}\" is not a project name or id" ;; esac; }
+# shellcheck source=../lib/vercelextra.sh
+[ ! -f "${BASH_SOURCE[0]%/*}/../lib/vercelextra.sh" ] || . "${BASH_SOURCE[0]%/*}/../lib/vercelextra.sh"
 
 # vercel_env_names <project id>: [{key, targets}] of the project's variables. The answer may carry values: only key and
 # target are taken, in the same pipe, so nothing else is kept (lib/envdiff.sh). Optional function of the provider contract.

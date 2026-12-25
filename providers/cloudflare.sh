@@ -505,6 +505,29 @@ cloudflare_cli_previews() {
       url:(.url // null), phase:cf_phase, at:(.created_on | cf_t)}] | group_by(.branch // .id) | map(max_by(.at // 0)) | sort_by(-(.at // 0))'
 }
 
+# cloudflare_previews <project>: [{id, createdAt, url, branch, protected}] of the finished preview deployments, for
+# `deploys prune`. A deployment with an alias (the newest of its branch) is protected.
+cloudflare_previews() {
+  local page=1 out all="" proj
+  proj="$(cf_proj "${1:?project}")" || return 1
+  while :; do
+    out="$(cf_call GET "$proj/deployments?env=preview&page=$page&per_page=25")" || return 1
+    printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Cloudflare: no deployment list in the answer" >&2; return 1; }
+    all="$all$(printf '%s' "$out" | jq -c "$CF_PHASE"'.[] | select(.environment == "preview" and (cf_phase | IN("ready", "failed", "canceled")))
+      | {id, createdAt:(.created_on | cf_t), url:(.url // null), branch:(.deployment_trigger.metadata.branch // null), protected:((.aliases // []) | length > 0)}')"$'\n'
+    [ "$(printf '%s' "$out" | jq length)" -ge 25 ] && [ "$page" -lt 40 ] || break
+    page=$((page + 1))
+  done
+  printf '%s' "$all" | jq -sc .
+}
+
+# cloudflare_preview_delete <project> <deployment id>: 0 deleted, 1 failed. Without force: an aliased one is refused.
+cloudflare_preview_delete() {
+  case "${2:-}" in ''|*[!A-Za-z0-9-]*) echo "Cloudflare: \"${2:-}\" is not a deployment id" >&2; return 1 ;; esac
+  local proj; proj="$(cf_proj "${1:?project}")" || return 1
+  ( cf_call DELETE "$proj/deployments/$2" ) >/dev/null
+}
+
 # cloudflare_history <project> [n]: the last n deployments (production and preview) as a table
 # for `deploys history`. The API pages by 25, so n above 25 takes up to four pages.
 cloudflare_history() {

@@ -163,6 +163,8 @@ deploys_write_cmd() {
     tag-live|comment-live|comment-next|commit-status|check-run) [ "$yes" = 0 ] || text="$w1" ;;
     agents) case "$w2" in install|update|remove|sync|learn) [ "$yes" = 0 ] || text="agents $w2" ;; esac ;;
     balances) [ "$w2" != key ] || text="balances key" ;;
+    env) [ "$w2" != push ] || [ "$yes" = 0 ] || text="env push" ;;   # pull only reads from the host
+    prune) [ "$yes" = 0 ] || text="prune" ;;   # deletes old preview deployments
     build-cache) case "$w2" in setup|set-token) text="build-cache $w2" ;; esac ;;   # on|off: above
     claude)
       case "$all" in
