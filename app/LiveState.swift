@@ -75,6 +75,15 @@ extension Store {
         guard !used.isEmpty else { return L("Nothing read yet", "Noch nichts gelesen") }
         return LiveDoubt.text(unread: unreadPlatforms(used).map(\.rawValue), asOf: nil, unknown: [])
     }
+    /// What the widgets' snapshot has to admit. `unread`: platforms in use that were not read and have no rows at all
+    /// (all enabled ones while none is in use: nothing was read). `copyFrom`: the oldest list whose old rows are still
+    /// shown (a failed read, a saved copy, offline); the snapshot is only vouched for from that time.
+    func snapshotReads() -> (unread: [String], copyFrom: Date?) {
+        let used = usedPlatforms(Platform.allCases), notRead = unreadPlatforms(used)
+        let bare = used.isEmpty ? Platform.allCases.filter { isEnabled($0) } : notRead.filter { (items[$0] ?? []).isEmpty }
+        let copies = used.filter { !(items[$0] ?? []).isEmpty && (notRead.contains($0) || fromCache.contains($0) || !online) }
+        return (bare.map(\.rawValue), copies.compactMap { loadedAt[$0] }.min())
+    }
     /// `LiveDoubt` for these platforms. In use: connected, or read before (a saved list): one never used does not count.
     /// `dated: false` where the answer names its own time (Shortcuts). Hidden projects stay out, as in the counts.
     func liveDoubt(_ platforms: [Platform] = Platform.allCases, dated: Bool = true) -> String? {

@@ -38,4 +38,20 @@ import Foundation
     st.loadedAt[.render] = Date()
     expect("live: a used platform that is logged out is not read", st.liveDoubt() ?? "-", L("Render not read", "Render nicht gelesen"))
     expect("live: nothing read at all is not live", Store().liveDoubt() == nil, false)
+
+    // The widgets' snapshot: a list that was not read is unknown, old rows do not count as fresh.
+    st.loadedAt[.render] = nil
+    st.lastLoadError[.vercel] = Store.LoadFailure(message: "boom", at: Date())
+    let read = st.loadedAt[.vercel]
+    expect("widgets: old rows are not unread", st.snapshotReads().unread, [])
+    expect("widgets: old rows are vouched for from their own time", st.snapshotReads().copyFrom, read)
+    st.items[.vercel] = []
+    expect("widgets: a failed list without rows is unread", st.makeSnapshot().unread ?? [], ["Vercel"])
+    expect("widgets: and counts as unknown", st.makeSnapshot().unknownOn ?? [], ["Vercel"])
+    expect("widgets: nothing read at all is unread", Store().makeSnapshot().unread?.isEmpty == false, true)
+    let now = Date(), old = now.addingTimeInterval(-3 * 3600)
+    expect("widgets: an old list is already out of date", Store.vouched(copyFrom: old, now: now) < now, true)
+    expect("widgets: a fresh one is not", Store.vouched(copyFrom: nil, now: now), now.addingTimeInterval(Store.validity))
+    expect("widgets: the same old time is not written again", Store.writesAgain(last: old, new: old, now: now), false)
+    expect("widgets: a later one is", Store.writesAgain(last: old, new: now, now: now), true)
 }
