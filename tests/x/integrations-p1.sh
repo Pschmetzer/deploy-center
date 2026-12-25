@@ -32,7 +32,7 @@ expect "fzf: no pin where the host cannot" "$(bash integrations/fzf/deploys-fzf.
 echo y > "$tmp/ans"; : > "$tmp/log"
 o="$(DEPLOYS_FZF_TTY="$tmp/ans" bash integrations/fzf/deploys-fzf.sh --deploy vercel:a 2>&1)"
 has "fzf: question names the commit" "$o" "abc1234"
-has "fzf: deploy passes --sha" "$(cat "$tmp/log")" "vercel deploy a --sha abc1234def"
+has "fzf: deploy passes --sha" "$(cat "$tmp/log")" "vercel deploy a --yes --sha abc1234def"
 echo y > "$tmp/ans"; : > "$tmp/log"
 DEPLOYS_FZF_TTY="$tmp/ans" bash integrations/fzf/deploys-fzf.sh --deploy netlify:b >/dev/null 2>&1
 has "fzf: no --sha without support" "$(grep deploy "$tmp/log")" "netlify deploy b"

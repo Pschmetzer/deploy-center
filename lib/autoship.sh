@@ -185,7 +185,7 @@ autoship_one() {
   st="$(autoship_state "$(date +%Y-%m-%d)")" || return 1
   jq -c --arg k "$key" --arg h "$head" '.counts[$k] = ((.counts[$k] // 0) + 1) | .tried[$k] = $h' <<<"$st" \
     | atomic_write "$(autoship_state_file)" || { autoship_say "$key" ERROR "the count could not be written; nothing was started"; return 1; }
-  if out="$("$SELF" deploy "$plat:$name" --sha "$head" </dev/null 2>&1)"; then
+  if out="$("$SELF" deploy "$plat:$name" --sha "$head" --yes </dev/null 2>&1)"; then
     [ "${json:-0}" = 1 ] || printf '%s\n' "$out"
     autoship_log "$key" deploy "$detail" "$reason (${head:0:7})"
     af_notify "Autoship: $name is being deployed ($reason)" >/dev/null

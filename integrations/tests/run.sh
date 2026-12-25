@@ -332,13 +332,13 @@ case "\$*" in
     echo '{"id":"dpl_1","url":"https://app-web-x.vercel.app","state":"QUEUED"}' ;;
   "vercel deploy-json app-web --sha "*) echo '{"id":"dpl_2","url":"https://app-web-y.vercel.app","state":"QUEUED"}' ;;
   "netlify deploy-json shop") echo '{"id":"nd-1","url":"https://shop.netlify.app","state":"new"}' ;;
-  "netlify rollback shop") echo '{"id":"nd-0","state":"ready"}' ;;
+  "netlify rollback shop --yes") echo '{"id":"nd-0","state":"ready"}' ;;
   "render deploy-json api") echo '{"id":"dep-1","serviceId":"srv-1","state":"created"}' ;;
-  "vercel rollback app-web") [ -z "\${FAKE_RB_FAIL:-}" ] || { echo "Vercel: no earlier deploy to go back to" >&2; exit 1; }; echo '{"id":"dpl_0","state":"READY"}' ;;
-  "vercel rollback app-web dpl_old") echo '{"id":"dpl_old","state":"READY"}' ;;
-  "cancel vercel:app-web dpl_1") echo '{"state":"CANCELED"}' ;;
-  "cancel vercel:app-web dpl_done") echo "Vercel: dpl_done is already READY, there is nothing to cancel" >&2; exit 1 ;;
-  "render rollback api") echo '{"id":"dep-0","state":"live"}' ;;
+  "vercel rollback app-web --yes") [ -z "\${FAKE_RB_FAIL:-}" ] || { echo "Vercel: no earlier deploy to go back to" >&2; exit 1; }; echo '{"id":"dpl_0","state":"READY"}' ;;
+  "vercel rollback app-web dpl_old --yes") echo '{"id":"dpl_old","state":"READY"}' ;;
+  "cancel vercel:app-web dpl_1 --yes") echo '{"state":"CANCELED"}' ;;
+  "cancel vercel:app-web dpl_done --yes") echo "Vercel: dpl_done is already READY, there is nothing to cancel" >&2; exit 1 ;;
+  "render rollback api --yes") echo '{"id":"dep-0","state":"live"}' ;;
   "details me/app aaaa111 main"|"details gitlab.com/grp/sub/app aaaa111 main") cat "$tmp/details-web.json" ;;
   "details gitlab.com/grp/sub/app bbbb222 main") cat "$tmp/details-api.json" ;;
   "details me/app bbbb222 main") cat "$tmp/details-api.json" ;;
@@ -973,7 +973,7 @@ contains "fzf: the list in German" "$(DEPLOYS="$fz/deploys" DEPLOYS_LANG=de fzf/
 printf 'n\n' > "$fz/no"; printf 'yes\n' > "$fz/yes"
 expect "fzf: deploy answered no starts nothing" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/no" fzf/deploys-fzf.sh --deploy vercel:shop-web 2>&1; [ -f "$fz/calls" ] && cat "$fz/calls")" "Deploy shop-web (vercel) to production now? [y/N] Nothing was started.
 Press Enter to go back."
-expect "fzf: deploy answered yes runs the host's deploy" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/yes" fzf/deploys-fzf.sh --deploy vercel:shop-web >/dev/null 2>&1; cat "$fz/calls")" "vercel deploy shop-web"
+expect "fzf: deploy answered yes runs the host's deploy" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/yes" fzf/deploys-fzf.sh --deploy vercel:shop-web >/dev/null 2>&1; cat "$fz/calls")" "vercel deploy shop-web --yes"
 expect "fzf: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false fzf/deploys-fzf.sh --list 2>&1; echo "rc=$?")" "Could not read the projects (run deploys status in a terminal to see why).
 rc=1"
 if command -v fzf >/dev/null 2>&1; then
@@ -994,7 +994,7 @@ Yes, deploy shop-web (vercel) to production now"
 ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	no" rr rofi/deploys-rofi.sh x >/dev/null
 expect "rofi: no starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
 contains "rofi: without notifications the answer is shown in rofi" "$(ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	yes" rr rofi/deploys-rofi.sh x)" "|message^shop-web: the deploy was started."
-expect "rofi: yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
+expect "rofi: yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web --yes"
 w="$(ROFI_RETV=1 ROFI_INFO="action	vercel:shop-web	why" rr rofi/deploys-rofi.sh x)"
 contains "rofi: why is one message line (R40)" "$w" "|message^Not live: 4 commits wait. · Auto-deploy is off."
 expect "rofi: no line of why becomes a row (R40)" "$(grep -c '^Auto-deploy is off' <<<"$w")" 0
@@ -1012,7 +1012,7 @@ MENU_PICKS="shop-web Deploy No" MENU_STATE="$fz/mst" DEPLOYS_MENU="$fz/menu" rr 
 expect "rofi --menu: No starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
 rm -f "$fz/mst"
 MENU_PICKS="shop-web Deploy Yes" MENU_STATE="$fz/mst" DEPLOYS_MENU="$fz/menu" rr rofi/deploys-rofi.sh --menu >/dev/null 2>&1
-expect "rofi --menu: Yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
+expect "rofi --menu: Yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web --yes"
 expect "rofi: without deploys-fzf.sh it says where to get it" "$(DEPLOYS="$fz/deploys" DEPLOYS_ROFI_QUIET=1 DEPLOYS_FZF_SCRIPT="$fz/no-such-script" rofi/deploys-rofi.sh --menu 2>&1; echo "rc=$?")" "deploys-rofi: deploys-fzf.sh was not found. Copy integrations/fzf/deploys-fzf.sh next to this script.
 rc=127"
 
@@ -1922,6 +1922,19 @@ expect "claude-code hook: never deploys" "$(cat "$tmp/deploy.log" 2>/dev/null | 
 expect "mcp: package-lock.json matches package.json" "$(jq -cS '.packages[""] | [.version, .dependencies]' mcp/package-lock.json)" "$(jq -cS '[.version, .dependencies]' mcp/package.json)"
 fi
 if part mcp; then
+# --- the Slack slash command: signature, words, answer address ---
+if command -v node >/dev/null; then
+  node --test tests/chat-command.test.mjs >"$tmp/slash.log" 2>&1 && ok "chat-command: signature, words and answer address" || fail "chat-command" "$(grep -m 3 -E 'not ok|Error' "$tmp/slash.log")"
+fi
+# --- the Claude Desktop extension: read-only, the version of the server, the same bytes twice ---
+if command -v zip >/dev/null && command -v unzip >/dev/null; then
+  mkdir -p "$tmp/mods/x"; echo '{}' > "$tmp/mods/x/package.json"
+  ../scripts/build-mcpb.sh --modules "$tmp/mods" --out "$tmp/a.mcpb" >/dev/null; ../scripts/build-mcpb.sh --modules "$tmp/mods" --out "$tmp/b.mcpb" >/dev/null
+  expect "mcpb: the version of the server" "$(unzip -p "$tmp/a.mcpb" manifest.json | jq -r .version)" "$(jq -r .version mcp/package.json)"
+  expect "mcpb: it turns no deploy tool on" "$(unzip -p "$tmp/a.mcpb" manifest.json | grep -c DEPLOYS_MCP_ALLOW)" 0
+  expect "mcpb: server and packages are in it" "$(unzip -l "$tmp/a.mcpb" | grep -cE ' (server.mjs|http.mjs|node_modules/x/package.json)$')" 3
+  cmp -s "$tmp/a.mcpb" "$tmp/b.mcpb" && ok "mcpb: the same bytes twice" || fail "mcpb: the same bytes twice" "they differ"
+fi
 # --- the MCP server (needs node and `npm ci` in mcp/) ---
 if command -v node >/dev/null && [ -d mcp/node_modules/@modelcontextprotocol/sdk ]; then
   DEPLOYS_BIN="$tmp/bin/deploys" FAKE_MCP_CALLS="$tmp/mcp-calls.log" node tests/mcp.test.mjs || fails=$((fails+1))

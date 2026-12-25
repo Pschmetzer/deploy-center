@@ -22,6 +22,8 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     var approved: String?
     var faceID = true
     var whileAsking: (() async -> Void)?
+    var retries: [String] = []
+    func offerRetry(_ p: PhoneProject) { retries.append(p.key) }
     var said: [(text: String, error: Bool, reload: Bool)] = []
     var followed: [String] = []
     var sent: [String?] = []
@@ -70,6 +72,7 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
 
     s = FakeStage(); s.faceID = false
     await s.deploy(web)
+    check(s.retries == [web.key], "deploy run: a canceled Face ID offers to ask again")
     await s.rollback(web, to: RollbackTarget(id: "dpl_old", sha: "old"))
     check(s.host.sent.isEmpty && s.host.rolledBack.isEmpty && s.running.isEmpty, "deploy run: without Face ID nothing is sent")
 

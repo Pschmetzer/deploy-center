@@ -252,7 +252,7 @@ function M.deploy(ref)
       return notify(L("Nothing was started.", "Nichts wurde gestartet."))
     end
     notify(L("Starting ", "Starte ") .. p.name .. " …")
-    run({ p.platform, "deploy", p.name, sha and "--sha" or nil, sha }, function(code, out, err)
+    run({ p.platform, "deploy", p.name, "--yes", sha and "--sha" or nil, sha }, function(code, out, err)
       if code == 0 then
         notify(L("Started: ", "Gestartet: ") .. p.name .. ". " .. L("Refresh with r in :Deploys.", "Mit r in :Deploys neu laden."))
       elseif code == 124 then
