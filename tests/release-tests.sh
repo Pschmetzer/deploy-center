@@ -468,7 +468,7 @@ case "$min_os" in 14) sym=sonoma ;; 15) sym=sequoia ;; 26) sym=tahoe ;; *) sym="
 contains "cask: depends_on macos follows MIN_OS ($min_os)" "$cask_out" "depends_on macos: :$sym"
 contains "cask: a fork asks its own releases, not this feed" "$cask_out" "strategy :github_latest"
 contains "cask: a fork release names its own repo" "$cask_out" "github.com/fork/deploy-center/releases"
-contains "cask: uninstall removes the launchd jobs" "$cask_out" '"app.deploycenter.guard"'
+contains "cask: uninstall removes the launchd jobs" "$cask_out" '"app.deploycenter.*"'
 
 # check-site.py: a German page with fewer FAQ questions than its English twin fails; English text there is a warning.
 s2="$tmp/s2"; mkdir -p "$s2/de"; touch "$s2/favicon.ico"
