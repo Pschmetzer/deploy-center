@@ -2358,7 +2358,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Protokoll „vom iPhone gestartet“ in den Mac-Journal (über Deploy-Metadaten, kein Server).
 - ⏭ (braucht erst 69: das iPhone schreibt noch kein `source` in die Deploy-Metadaten) CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta).
 - [rejected: schon einmal als „geringer Nutzen“ abgelehnt (unten, „Kein Deploy während Gespräch“). Jeder Deploy braucht ohnehin Tipp, Frage und Face ID; ein Anruf sagt nicht, dass er nicht gewollt ist, und wer im Vorfall telefoniert, muss gerade dann zurückrollen können] Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv). [dc-task:3529952608]
-- Rückgängig-Fenster zeigt Countdown in der Dynamic Island.
+- [rejected: wäre nie zu sehen: die Dynamic Island zeigt die Activity der App nicht, solange die App vorn ist, und das Verlassen der App beendet das Fenster ohne Start (`cancelUndoOnLeave`). Der Countdown steht schon in der Leiste mit „Deploy abbrechen“ (`UndoBar`)] Rückgängig-Fenster zeigt Countdown in der Dynamic Island. [dc-task:3482752621]
 - Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. [Rest offen]
 - [x] ✅ (`docs/IPHONE.md` „What each key is used for“) Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
 - [x] Hinweis, wenn das Gerät keinen Code hat (vor dem ersten Deploy, nicht erst beim Tipp). (schon da: `device.passcode` in `Policy`, im Detail und in der Frage vor dem Tipp)
