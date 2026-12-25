@@ -155,8 +155,9 @@ inputs:
     description: >-
       "true": with deploy: true, a GitHub deployment (environment "Production – <project>") for the commit of every
       started project, so the repo's "Deployments" list and the pull request show it; with wait it ends as success or
-      failure. Needs `deployments: write` for the github-token. It is a record, never a gate: one that cannot be
-      written warns and does not fail the run. Leave it off when another service starts builds on GitHub deployments.
+      failure (a build whose end is not known stays "in progress"). Needs `deployments: write` for the github-token.
+      It is a record, never a gate: one that cannot be written, or whose commit the host does not name, warns and does
+      not fail the run. Leave it off when another service starts builds on GitHub deployments.
     required: false
     default: "false"
   verify:
@@ -537,7 +538,7 @@ runs:
               [ "$SECONDS" -lt "$end" ] || { kids="$(pgrep -P "$pid" 2>/dev/null || true)"; kill "$pid" 2>/dev/null; [ -z "$kids" ] || kill $kids 2>/dev/null; break; }
               sleep 1
             done
-            wait "$pid"; rc=$?
+            rc=0; wait "$pid" || rc=$?   # the runner uses bash -e
             case "$rc" in 0) st=ready ;; 1) st=failed ;; 3) st=unknown ;; *) st=timeout ;; esac
           fi
           echo "$plat $name: $st"
@@ -617,8 +618,9 @@ runs:
       if: ${{ !cancelled() && inputs.github-deployments == 'true' && steps.deploy.outputs.started != '' && steps.deploy.outputs.started != '0' }}
       shell: bash
       env:
+        VERCEL_TOKEN: ${{ inputs.vercel-token }}
+        RENDER_API_KEY: ${{ inputs.render-api-key }}
         GH_TOKEN: ${{ inputs.github-token }}
-        CHANGED: ${{ steps.changed.outputs.projects }}
         STARTED: ${{ steps.deploy.outputs.started-json }}
         STATES: ${{ steps.wait.outputs.states }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -626,13 +628,18 @@ runs:
         set -uo pipefail
         # A record of what started, after the fact: it starts nothing, and never fails the job.
         st="${STATES:-}"; printf '%s' "$st" | jq -e 'type == "object"' >/dev/null 2>&1 || st='{}'
-        # The commit and repo come from deploys changed, read before the start. Only GitHub repos, plain names, whole ids.
-        rows="$(jq -nc --argjson c "${CHANGED:-[]}" --argjson s "${STARTED:-[]}" --argjson st "$st" '
-          $s[] | . as $d | ($c | map(select(.platform == $d.platform and .name == $d.name)) | first // {}) as $p
+        # The commit is the one the host names for this very deploy id, never the head read before the start: a push in
+        # between would put a success on a commit that is not live. Only GitHub repos, plain names, whole ids.
+        T=(); ! command -v timeout >/dev/null 2>&1 || T=(timeout "${DEPLOYS_ACTION_TIMEOUT:-900}")
+        now="$(${T[@]+"${T[@]}"} "$DEPLOYS" list --json </dev/null 2>/dev/null)" || true
+        printf '%s' "$now" | jq -e 'type == "array"' >/dev/null 2>&1 || now='[]'
+        rows="$(printf '%s' "$now" | jq -c --argjson s "${STARTED:-[]}" --argjson st "$st" '
+          . as $c | $s[] | . as $d
+          | ($c | map(select(.platform == $d.platform and .name == $d.name and $d.id != null and .latestId == $d.id)) | first // {}) as $p
           | (($p.repo // "") | sub("^github\\.com/"; "")) as $repo
-          | select(($repo | test("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")) and (($p.headSha // "") | test("^[0-9a-f]{40}$")) and ($d.name | test("^[A-Za-z0-9._-]{1,100}$")))
+          | select(($repo | test("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")) and (($p.latestSha // "") | test("^[0-9a-f]{40}$")) and ($d.name | test("^[A-Za-z0-9._-]{1,100}$")))
           | ($st["\($d.platform):\($d.name)"] // $st[$d.name] // "") as $x
-          | {repo: $repo, name: $d.name, sha: $p.headSha, platform: ($d.platform | gsub("[^a-z0-9-]"; "")),
+          | {repo: $repo, name: $d.name, sha: $p.latestSha, platform: ($d.platform | gsub("[^a-z0-9-]"; "")),
              state: (if $x == "ready" then "success" elif $x == "failed" then "failure" else "in_progress" end),
              url: (if (($d.url // "") | test("^https://[^ \"\\\\<>]+$")) then $d.url else "" end)}' 2>/dev/null)" || rows=""
         n=0
@@ -647,6 +654,9 @@ runs:
             | gh api -X POST "repos/$repo/deployments/$id/statuses" --input - >/dev/null 2>&1; then n=$((n + 1))
           else echo "::warning::github-deployments: the state of $name could not be written."; fi
         done <<<"$rows"
+        all="$(jq -n --argjson s "${STARTED:-[]}" '$s | length' 2>/dev/null)" || all=0
+        got="$(printf '%s' "$rows" | grep -c .)" || true
+        [ "$got" -ge "${all:-0}" ] || echo "::warning::github-deployments: $((all - got)) started project(s) without a record: not on GitHub, or the host does not name the commit of that deploy."
         echo "github-deployments: $n written."
         exit 0
 

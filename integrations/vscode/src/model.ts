@@ -1,4 +1,5 @@
 import { count, t } from "./i18n";
+import { repoKey } from "./repo";
 // What the deploys CLI prints, read into one list of projects. No vscode here, so it is tested
 // with plain node.
 
@@ -171,7 +172,8 @@ export function summarize(projects: Project[]): Summary {
  * the list comes last, so the backend starts first. The same rule as `deploys deploy-changed`; otherwise as given.
  */
 export function backendsFirst<T extends Pick<Project, "platform" | "repo">>(list: T[]): T[] {
-  const late = (p: T): number => Number(p.platform === "vercel" && !!p.repo && list.some((o) => o.platform !== "vercel" && o.repo === p.repo));
+  const key = (repo: string): string => repoKey(repo) ?? repo;   // "Me/App" and "github.com/me/app" are one repo
+  const late = (p: T): number => Number(p.platform === "vercel" && !!p.repo && list.some((o) => o.platform !== "vercel" && !!o.repo && key(o.repo) === key(p.repo!)));
   return [...list].sort((a, b) => late(a) - late(b));
 }
 

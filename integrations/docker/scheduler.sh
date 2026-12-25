@@ -239,9 +239,14 @@ running=()   # per job the pid of its run, while it runs next to others (start_j
 # Children first: without `timeout` (which signals its group) a job's own child would live on.
 kill_tree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done; kill -TERM "$1" 2>/dev/null || true; }
 cleanup() {
-  local p
+  local p i rc
   for p in "${running[@]}"; do [ -z "$p" ] || kill_tree "$p"; done
-  for p in "${running[@]}"; do [ -z "$p" ] || wait "$p" 2>/dev/null || true; done
+  # A job that had ended before the stop keeps its result (its day is marked, so it does not run again); 143 was stopped.
+  for i in "${!running[@]}"; do
+    p="${running[$i]}"; [ -n "$p" ] || continue
+    rc=0; wait "$p" 2>/dev/null || rc=$?
+    [ "$rc" = 143 ] || note_run "$i" "$rc"
+  done
   running=()
   [ -z "$cur_job" ] || { kill_tree "$cur_job"; wait "$cur_job" 2>/dev/null || true; }
   [ -z "$cur_tmp" ] || rm -f "$cur_tmp"
@@ -255,6 +260,8 @@ start_job() {
     run_job "$1" ) &
   running[$1]=$!
 }
+hold="" stopped=""
+on_stop() { if [ -n "$hold" ]; then stopped="$1"; else cleanup; exit "$1"; fi; }  # on_stop <exit status>
 # Jobs that ended: their result goes into the state. Sets busy, the number still running.
 reap() {
   local i=0 rc
@@ -262,13 +269,19 @@ reap() {
   while [ "$i" -lt "$n" ]; do
     if [ -n "${running[$i]:-}" ]; then
       if [ "${1:-}" != all ] && kill -0 "${running[$i]}" 2>/dev/null; then busy=$((busy + 1))
-      else rc=0; wait "${running[$i]}" || rc=$?; running[i]=""; note_run "$i" "$rc"; fi
+      else
+        # A stop between taking the result and writing it down waits for the write (on_stop).
+        rc=0; [ "${1:-}" = all ] || hold=1
+        wait "${running[$i]}" || rc=$?
+        hold=1; running[i]=""; note_run "$i" "$rc"; hold=""
+        [ -z "$stopped" ] || on_stop "$stopped"
+      fi
     fi
     i=$((i + 1))
   done
 }
-trap 'cleanup; exit 143' TERM
-trap 'cleanup; exit 130' INT
+trap 'on_stop 143' TERM
+trap 'on_stop 130' INT
 trap 'cleanup' EXIT
 # daily and weekly jobs keep the day of their last run in a file, so a restart after their time does not run them again
 # (notify would post twice). One line per job: the job as written, a tab, the day. Not writable: kept in memory only.
@@ -317,6 +330,18 @@ fi
 par="${DEPLOYS_SCHEDULER_PARALLEL:-}"; case "$par" in ''|*[!0-9]*) par=2; [ -z "$virtual" ] || par=1 ;; esac
 par=$((10#$par)); [ "$par" -ge 1 ] || par=1
 count=0
+# Jobs that are due and wait for a place, the oldest first; waits holds the day each was due on. So a job that repeats
+# quickly cannot take every free place, and one due at 23:59 still runs when its turn comes after midnight.
+queue=() waits=()
+# out_taken <index>: a job that writes the same out= file is running or stands before it. The later one waits, so its
+# result is the one that stays.
+out_taken() {
+  local j
+  [ -n "${outs[$1]}" ] || return 1
+  for j in "${!running[@]}"; do [ -z "${running[$j]}" ] || [ "${outs[$j]}" != "${outs[$1]}" ] || return 0; done
+  for j in "${left[@]}"; do [ "${outs[$j]}" != "${outs[$1]}" ] || return 0; done
+  return 1
+}
 while :; do
   now="$(clock)"
   beat "$now"
@@ -324,15 +349,21 @@ while :; do
   read -r hhmm wd day <<<"$(TZ="$tz" jq -nr --argjson t "$now" '$t | strflocaltime("%H%M %u %Y%m%d")')"
   i=0
   while [ "$i" -lt "$n" ]; do
-    if [ -z "${running[$i]:-}" ] && due "$i" "$now" "$((10#$hhmm))" "$wd" "$day"; then
-      # Every place taken: it stays due and is looked at again in a second.
-      if [ "$par" -gt 1 ] && [ "$busy" -ge "$par" ]; then held=1; i=$((i + 1)); continue; fi
-      case "${kinds[$i]}" in every) lasts[i]="$now" ;; *) lasts[i]="$day"; save_lasts ;; esac
-      if [ "$par" -gt 1 ]; then start_job "$i"; busy=$((busy + 1)); else run_job "$i" || true; fi
+    if [ -z "${running[$i]:-}" ] && [ -z "${waits[$i]:-}" ] && due "$i" "$now" "$((10#$hhmm))" "$wd" "$day"; then
+      queue+=("$i"); waits[i]="$day"
     fi
     i=$((i + 1))
   done
-  if [ "$held" = 1 ]; then sleep 1 & nap=$!; wait "$nap" || true; nap=""; continue; fi
+  left=()
+  for i in "${queue[@]}"; do
+    # No place, or its file is being written: it keeps its turn and is looked at again in a second.
+    if [ "$par" -gt 1 ] && { [ "$busy" -ge "$par" ] || out_taken "$i"; }; then held=1; left+=("$i"); continue; fi
+    case "${kinds[$i]}" in every) lasts[i]="$now" ;; *) lasts[i]="${waits[$i]}"; save_lasts ;; esac
+    waits[i]=""
+    if [ "$par" -gt 1 ]; then start_job "$i"; busy=$((busy + 1)); else run_job "$i" || true; fi
+  done
+  queue=("${left[@]}")
+  if [ "$held" = 1 ]; then [ -z "$virtual" ] || virtual=$((virtual + ${SCHEDULER_STEP:-1})); sleep 1 & nap=$!; wait "$nap" || true; nap=""; continue; fi
   count=$((count + 1))
   [ "$ticks" = 0 ] || [ "$count" -lt "$ticks" ] || { reap all; break; }
   if [ -n "$virtual" ]; then virtual=$((virtual + ${SCHEDULER_STEP:-$tick})); else

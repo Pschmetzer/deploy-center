@@ -456,7 +456,8 @@ enum Journal {
         let sep = semicolon ? ";" : ","
         // Quoted, and a cell that a spreadsheet would read as a formula starts with ' instead.
         func q(_ s: String) -> String {
-            let safe = s.first.map { "=+-@\t\r".contains($0) } == true ? "'" + s : s
+            // By the first code point: "\r\n" and "=" with a combining mark are one Character and would slip through.
+            let safe = s.unicodeScalars.first.map { "=+-@\t\r".unicodeScalars.contains($0) } == true ? "'" + s : s
             return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         func usd(_ e: JournalEntry) -> String {
