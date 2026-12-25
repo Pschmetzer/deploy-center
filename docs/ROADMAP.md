@@ -2390,7 +2390,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Rollback-Activity in Orange statt Blau. Ort: `LiveActivityWidget.swift`.
 - [x] Live Activity zeigt die Zahl der Commits, die live gehen.
 - [x] ✅ (schon da: `LiveDeploy.content` setzt `staleDate` 90 s nach jeder Aktualisierung, `DeployActivity.staleAfter`) Stale-Date setzen, damit eine hängende Activity nicht …
-- ⏭ (absichtlich nicht: das Stale-Date heißt „die App verfolgt nicht mehr“ und kommt 90 s nach der letzten Aktualisierung; aus der Bauzeit × 3 bliebe eine nicht mehr …
+- [rejected: Entscheidung steht in der Zeile: das Stale-Date ist 90 s nach der letzten Aktualisierung] ⏭ (absichtlich nicht: das Stale-Date heißt „die App verfolgt nicht mehr“ und kommt 90 s nach der letzten Aktualisierung; aus der Bauzeit × 3 bliebe eine nicht mehr … [dc-task:3338172617]
 - Incident-Activity: ein Fehler in Produktion bleibt als Activity, bis er grün ist (wie Better Stack).
 - [x] Smart-Stack-Relevanz der Activity bei Fehler höher.
 - Activity auf dem iPad und Mac (iOS-App auf Apple-Silicon-Mac).
