@@ -672,7 +672,7 @@ struct SettingsView: View {
         ]
         // Never the group's id: it holds the team id.
         let widgets = DeploySnapshot.appGroup == nil ? "no app group" : DeploySnapshot.groupURL == nil ? "no container" : "ok"
-        return base + "\n" + (extra + ["widgets: " + widgets]).joined(separator: "\n")
+        return base + "\n" + (extra + ["widgets: " + widgets, BuildStamp.current]).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     // MARK: Help
