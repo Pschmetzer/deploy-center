@@ -31,6 +31,7 @@ export KOYEB_TOKEN="kyb_secret_token_123"
 expect "meta is one valid line with the token variable" "$(koyeb_meta | jq -c '[.id, .keyEnv[0], .defaultOn]')" '["koyeb","KOYEB_TOKEN",false]'
 expect "json: phases from the newest deployment" "$(koyeb_json | jq -c 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"gamma":"failed"}'
 expect "json: id, dashboard and the newest deployment" "$(koyeb_json | jq -r '.[] | select(.name == "alpha") | "\(.id) \(.dashboardUrl) \(.latestId)"')" "svc-alpha https://app.koyeb.com/services/svc-alpha dep-alpha-3"
+expect "json: repo and branch from the deployment's Git source" "$( (koyeb_call() { printf '%s' '{"deployments":[{"id":"d1","definition":{"git":{"repository":"github.com/acme/shop","branch":"main"}}}]}'; }; koyeb_services() { printf '%s' '{"services":[{"id":"s1","name":"shop"}]}'; }; koyeb_json) | jq -c '.[0] | [.repo, .ref]')" '["acme/shop","main"]'
 expect "json: a service without a state has no phase" "$(koyeb_json | jq -c '.[] | select(.name == "delta") | [.phase, .fetchError]')" "[null,null]"
 expect "json: a service without any deployment is not deployable" "$(koyeb_json | jq -c 'map({(.name): .deployable}) | add')" '{"alpha":true,"beta":true,"delta":false,"gamma":true}'
 expect "json: lastSha is the active deployment, not a failed newest one" "$(koyeb_json | jq -c '.[] | select(.name == "gamma") | [.lastSha, .lastMsg, .latestId, .liveId, .fetchError]')" '["900d001","good change","dep-gamma-2","dep-gamma-1",null]'

@@ -171,7 +171,10 @@ koyeb_json() {
       | {name:$s.name, id:$s.id, auto:null,
          deployable:((($s.latest_deployment_id // $s.active_deployment_id // "") | tostring) != ""),
          paused:(($s.status // "") | test("^(PAUSED|PAUSING)$")),
-         repo:null, ref:null, domain:$host,
+         # From the Git source of the live (else newest) deployment; a Docker service has none.
+         repo:((($x.live | objects) // $d // {}).definition.git.repository // null
+           | if . then sub("^https?://";"") | sub("^github\\.com/";"") | sub("\\.git$";"") | sub("/$";"") else null end),
+         ref:((($x.live | objects) // $d // {}).definition.git.branch // null), domain:$host,
          url:(if $host == null then null else "https://\($host)\(if ($paths | index("/")) then "" else $paths[0] end)" end),
          fetchWarn:(if $al == null then "public domains could not be read" else null end),
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),
