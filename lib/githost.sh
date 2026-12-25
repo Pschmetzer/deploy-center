@@ -447,3 +447,23 @@ project_repo_url() {
   [ -n "$r" ] || die "$3 has no known repo"
   case "$(githost_of "$r")" in github) echo "https://github.com/$r" ;; *) echo "https://$r" ;; esac
 }
+
+# gh_key_row: the row of `deploys creds` for the GitHub token gh uses, or nothing without one (no gh, not logged in, no
+# network). GitHub names the end of an expiring token in the header github-authentication-token-expiration of every answer
+# ("2027-01-05 10:00:00 UTC", or with +0100); a token without an end has no such header. Only headers are read, never a key.
+gh_key_row() {
+  local head status exp src=login
+  type -P gh >/dev/null 2>&1 || return 0
+  head="$(gh api -i user 2>/dev/null | tr -d '\r' | sed '/^$/q')" || true
+  status="$(printf '%s\n' "$head" | sed -n '1s|^HTTP/[0-9.]* \([0-9]\{3\}\).*|\1|p')"
+  case "$status" in 200|401) ;; *) return 0 ;; esac
+  [ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] || src=environment
+  exp="$(printf '%s\n' "$head" | grep -i '^github-authentication-token-expiration:' | head -n 1 | cut -d: -f2- | sed 's/^ *//; s/ *$//')" || exp=""
+  jq -nc --arg s "$src" --arg st "$status" --arg e "$exp" '
+    def when: (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}) (?<t>[0-9]{2}:[0-9]{2}:[0-9]{2}) (?:UTC|(?<sg>[+-])(?<h>[0-9]{2})(?<m>[0-9]{2}))$") // null)
+      | if . == null then null else ("\(.d)T\(.t)Z" | fromdateiso8601) - (if .sg == null then 0 else ((.h | tonumber) * 3600 + (.m | tonumber) * 60) * (if .sg == "-" then -1 else 1 end) end) end;
+    ($e | when) as $at
+    | {platform:"github", label:"GitHub", source:$s, accepted:($st == "200"), state:(if $st == "200" then "ok" else "rejected" end),
+       keyAgeDays:null, rotate:false, expiresAt:(if $at == null then null else ($at | todate) end),
+       expiresInDays:(if $at == null then null else (($at - now) / 86400 | floor) end)}'
+}

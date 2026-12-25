@@ -1,1 +1,2 @@
 - New: `deploys redeploy <project>` builds the live commit once more, without a push (asks first).
+- New: `deploys creds` shows the GitHub token too, with the date it expires.

@@ -5064,7 +5064,7 @@ case "${1:-} ${2:-}" in
   "creds "*)
     # creds [--max-age 90] [--json]: for each platform that is on: where its key comes from (environment, keychain, the
     # platform's own login), whether the platform accepts it (asked through <p>_doctor, all at once), and how old a keychain
-    # key is (older than --max-age days: rotate it). Reads only; the key is never shown.
+    # key is (older than --max-age days: rotate it). GitHub's token has a row too, with its end date. Reads only; no key is shown.
     cmax=90; shift
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -5093,9 +5093,10 @@ case "${1:-} ${2:-}" in
         '. + [{platform:$p, label:$l, source:$s} + $cs + {keyAgeDays:(if $a == "" then null else ($a | tonumber) end), rotate:$old}]')"
     done
     rm -rf "$cdir"
+    ! declare -F gh_key_row >/dev/null || { ghrow="$(gh_key_row)" || ghrow=""; [ -z "$ghrow" ] || { cj="$(jq -c --argjson r "$ghrow" '. + [$r]' <<<"$cj")"; [ "$(jq -r .accepted <<<"$ghrow")" = true ] || crc=1; }; }
     if [ "$json" = 1 ]; then echo "$cj"; exit "$crc"; fi
-    echo "$cj" | jq -r --argjson m "$cmax" '.[] | [.label, .source, ({ok:"ok", missing:"not set up", rejected:"NOT accepted", unreachable:"not reachable", incomplete:"setup incomplete"}[.state]), (if .keyAgeDays == null then "-" else "\(.keyAgeDays) day\(if .keyAgeDays == 1 then "" else "s" end)" end), (if .rotate then "older than \($m) days: rotate it" else "" end)] | @tsv' \
-      | (printf 'PLATFORM\tKEY FROM\tSTATE\tKEY AGE\tNOTE\n'; cat) | table
+    echo "$cj" | jq -r --argjson m "$cmax" '.[] | [.label, .source, ({ok:"ok", missing:"not set up", rejected:"NOT accepted", unreachable:"not reachable", incomplete:"setup incomplete"}[.state]), (if .keyAgeDays == null then "-" else "\(.keyAgeDays) day\(if .keyAgeDays == 1 then "" else "s" end)" end), ((.expiresAt // "-")[0:10]), ([(if .rotate then "older than \($m) days: rotate it" else empty end), (if .expiresInDays == null or .expiresInDays > 14 then empty elif .expiresInDays < 0 then "expired: make a new one" else "expires in \(.expiresInDays) day\(if .expiresInDays == 1 then "" else "s" end)" end)] | join("; "))] | @tsv' \
+      | (printf 'PLATFORM\tKEY FROM\tSTATE\tKEY AGE\tEXPIRES\tNOTE\n'; cat) | table
     exit "$crc" ;;
 
   "idle "*)

@@ -35,6 +35,7 @@ VC
 cat > "$tmp/bin/gh" <<'GH'
 #!/bin/bash
 [ "${1:-}" = api ] || exit 1
+if [ "$*" = "api -i user" ]; then [ -n "${GH_HEAD:-}" ] || exit 1; printf '%b\r\n\r\n{}\n' "$GH_HEAD"; case "$GH_HEAD" in *" 200"*) exit 0 ;; *) exit 1 ;; esac; fi
 case "$*" in
   *contents/deploy-center.json*) a='{"sha":"f1x","content":"eyJ2ZXJzaW9uIjoxLCJhcHByb3ZhbHMiOjB9"}' ;;
   *" user"*) a='{"login":"dev-one"}' ;;
@@ -62,6 +63,21 @@ out="$(run redeploy web --yes)"; rc=$?
 expect "redeploy --yes starts one build" "$rc:$(posts)" "0:1"
 has "redeploy --yes says it started" "$out" "web started"
 expect "redeploy is in the journal with the commit" "$(jq -r 'select(.name == "web") | .detail' "$DEPLOYS_JOURNAL" | grep -c 'at 1111111')" 1
+
+# ---- creds: the GitHub token and its end date ----
+gh_head() { export GH_HEAD="HTTP/2.0 $1\r\nContent-Type: application/json\r\n$2"; }
+gh_row() { VERCEL_TOKEN=made-up bash ./deploys creds --json 2>/dev/null | jq -c '.[] | select(.platform == "github")'; }
+gh_head "200 OK" "Github-Authentication-Token-Expiration: 2030-03-01 10:00:00 +0100"
+expect "creds: GitHub's end date from the header, in UTC" "$(gh_row | jq -r '"\(.state) \(.expiresAt)"')" "ok 2030-03-01T09:00:00Z"
+has "creds: the table shows the date" "$(VERCEL_TOKEN=made-up run creds)" "2030-03-01"
+gh_head "200 OK" "github-authentication-token-expiration: 2001-01-01 00:00:00 UTC"
+has "creds: an end in the past is named" "$(VERCEL_TOKEN=made-up run creds)" "expired: make a new one"
+gh_head "200 OK" "X-Other: 1"
+expect "creds: no header, no date" "$(gh_row | jq -r '.expiresAt')" "null"
+gh_head "401 Unauthorized" "X-Other: 1"
+expect "creds: a refused GitHub token" "$(gh_row | jq -r '.state')" "rejected"
+unset GH_HEAD
+expect "creds: without a gh login no GitHub row" "$(gh_row)" ""
 
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
