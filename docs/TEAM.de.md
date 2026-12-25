@@ -324,6 +324,9 @@ braucht dann so viele Freigaben für genau den Commit, der deployt wird, von and
 der, die deployt. Der geprüfte Commit ist im Deploy festgenagelt, sodass ein Push, der während der Prüfung eintrifft,
 nicht ohne Freigabe live geht.
 
+Das gilt bei jedem Host (auch bei Netlify, Cloudflare Pages, Coolify und den übrigen). Ein Host, der keinen bestimmten
+Commit bauen kann, baut den Kopf des Branches, also den Commit, der kurz davor geprüft wurde.
+
 Jedes davon zählt einmal pro Person:
 
 - **Ein zustimmendes PR-Review** an einem Pull Request, zu dem der Commit gehört. Nur das neueste Review

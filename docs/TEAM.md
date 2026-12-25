@@ -318,6 +318,9 @@ then needs that many approvals of the exact commit being deployed, from people o
 deployer. The commit checked is pinned in the deploy, so a push that lands during the check does
 not go live unapproved.
 
+This holds on every host (Netlify, Cloudflare Pages, Coolify and the others too). A host that cannot build a given
+commit builds the head of the branch, the commit that was checked a moment before.
+
 Each of these counts once per person:
 
 - **An approving PR review** on a pull request the commit belongs to. Only that person's newest
