@@ -1,0 +1,1 @@
+- `deploys disk idle` says which search is running (on stderr) before it rates the folders, so a long search no longer looks stuck.
