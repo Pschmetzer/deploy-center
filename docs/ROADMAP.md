@@ -305,16 +305,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] [CLI|S] Einstellungen-Export vergisst die Team-Repos. deploys settings export und import nehmen team-repos und readonly nicht mit. Ziehst du auf einen neuen Mac um, werden Teamdateien, die nur per team add bekannt waren, nicht mehr gelesen. Freigaben und Beobachterlisten fehlen dann ohne Hinweis. Lösung: team-repos (Textdatei, kein JSON) und den Beobachter-Schalter (nur verschärfend) in Export, Import und diff aufnehmen. Beim Import sagen, welche Repos dazukommen. (`lib/x-settings.sh:19`) [dc-task:2226116411]
 - [x] [CLI|S] Tägliche Sicherung lässt kaputte Dateien still weg und löscht die gute Kopie. Ist z. B. rules.json beschädigt, schreibt die Sicherung nur 'Left out' ins Log und endet erfolgreich. Neue Sicherungen enthalten die Datei nicht. Nach 14 weiteren Ständen ist die letzte Kopie mit dieser Datei gelöscht. Lösung: Übernimm für eine ausgelassene Datei den Stand aus der letzten Sicherung. Melde das sichtbar (Benachrichtigung und doctor) und ende mit einem Fehlercode. (`lib/x-settings.sh:38`) [dc-task:1931642713]
 - [x] [CLI|S] settings import: zweiter Import zerstört die Original-Sicherung. Jede ersetzte Datei wird nach <name>.bak kopiert. Ein zweiter Import überschreibt das .bak, dein ursprünglicher Stand ist weg. Bricht der Import mittendrin ab, hast du eine Mischung aus alt und neu. Lösung: Mach es wie lib/configio.sh: erst alle temporären Dateien und Sicherungen mit Zeitstempel schreiben, dann alles umbenennen. (`lib/x-settings.sh:63`) [dc-task:0143440377]
-- [CLI|S] Geplante Sicherung bleibt immer im Config-Ordner. 'settings backup schedule on' nimmt kein --dir. Die täglichen Kopien liegen in config/backups. Löschst du den Ordner oder geht die Platte kaputt, sind Original und Sicherung zusammen weg. Heute musst du von Hand 'settings backup --dir' aufrufen. Lösung: Erlaube 'settings backup schedule on [HH:MM] --dir <Ordner> [--keep n]' (z. B. ein iCloud-Drive-Ordner) und gib die Werte an den Job weiter. (`lib/x-settings.sh:172`)
-- [CLI|S] Kopieren-Knopf der Einrichtungsliste liefert Befehle, die nicht laufen. Die Schritte geben als Befehl auch Erklärtext mit, zum Beispiel „vercel login (or: deploys render set-key, deploys providers)“ oder „deploys deploy-changed (shows the list; add --yes to start it)“ (Zeilen 30, 39, 51). Die App kopiert die ganze Zeile. Im Terminal gibt das in zsh einen Fehler. Lösung: Im Feld next nur den reinen Befehl ausgeben. Die Erklärung in ein eigenes Feld oder in says schreiben. Ein Test: kein next enthält „(“. (`lib/x-setup.sh:30`)
-- [CLI|S] `site-check` lädt die Projektliste 14-mal gleichzeitig. Jeder der 15 Teil-Checks startet `deploys` neu und ruft `x_all_json` auf. Fast alle fragen dabei alle Hosts gleichzeitig ab. Das kostet viele Prozesse und API-Aufrufe und kann Rate Limits auslösen. `repo-check` macht es 7-mal. Lösung: Einmal `all_json` holen, in eine Datei legen und per Umgebungsvariable an die Teil-Checks geben. (`lib/x-site-check.sh:76`)
-- [CLI|S] Vorher/Nachher-Bilder für Claude lesbar machen. Die Bilder liegen nur im App-Ordner. Eine Claude-Sitzung kann nach einem Deploy nicht selbst schauen, ob die Seite kaputt aussieht. Visual-Tools bieten dafür inzwischen MCP an. Lösung: deploys siteshot <project> --json gibt die Pfade und Zeiten der zwei Bilder aus. Als Lese-Werkzeug im MCP-Server ergänzen. Kein Upload. (`lib/x-siteshot.sh`) Quelle: https://argos-ci.com/changelog
-- [CLI|S] `Vorschauen zum Aufräumen` meldet offene PRs als löschbar. Kann `gh` den PR-Zustand nicht lesen (nicht angemeldet, Rate-Limit), ist er leer. Leer gilt als `nicht offen`. Nach 14 Tagen steht die Vorschau eines offenen PRs unter `kann weg`. Die Hilfe verspricht: nur wenn der PR nicht offen ist. Lösung: Hat eine Vorschau eine PR-Nummer und der Zustand ist unbekannt, sie getrennt als `Zustand unbekannt` führen. (`lib/x-stale-previews.sh:27`)
-- [CLI|S] `stuck-checks --yes` beendet auch Watch-Prozesse. Nur der Programmname zählt. Ein `tsc --watch`, `vitest --watch` oder `playwright show-report` aus einer Session läuft mit Absicht lange. Er steht nach 30 Minuten als hängend da und `--yes` beendet ihn. Lösung: Aufrufe mit `--watch`, `-w`, `--ui`, `show-report` oder `test-server` nicht listen (oder als "watch" markieren und nur mit `--pid` beenden). (`lib/x-stuck-checks.sh:42`)
-- [CLI|S] `subs`: Verlängerung am 29.–31. rutscht dauerhaft auf den Monatsanfang. Die Rechnung addiert Monate nacheinander auf das schon verschobene Datum. Aus dem 31.01. wird am 01.05. der 03.05. statt 31.05. (ausprobiert). Du siehst falsche Verlängerungstage. Lösung: Immer vom gespeicherten Datum aus k Monate addieren und den Tag auf das Monatsende begrenzen. (`lib/x-subs.sh:38`)
-- [CLI|S] Verpasste Aufgaben-Zeiten verschwinden ohne Hinweis. Eine tägliche Aufgabe um 02:00 (Standard) wird nur bis 6 Stunden später nachgeholt. Öffnest du den Mac um 09:00, fällt sie weg. Es gibt keinen Eintrag und keine Mitteilung; 'last' zeigt den alten Erfolg. Die Doku nennt das Fenster, du merkst den Ausfall aber nicht. Lösung: Verpasste Slots als status 'missed' speichern, in list und App zeigen und einmal am Tag gesammelt melden, mit dem Befehl 'deploys tasks run <id> --yes'. Nichts von selbst nachsenden. (`lib/x-tasks.sh:173`)
-- [CLI|S] `unreleased` zeigt bei über 250 Commits nicht die neuesten. GitHubs compare liefert höchstens 250 Commits, die ältesten zuerst. `reverse` zeigt dann alte Commits als neueste, und die PR-Liste ist unvollständig. Die Zahl `ahead` stimmt. Lösung: Bei `ahead > 250` die letzte Seite holen (`per_page`/`page`) oder die Commits des Default-Branch laden. PR-Zahl dann als Mindestwert kennzeichnen. (`lib/x-unreleased.sh:30`)
-- [CLI|S] `uptime-badge` zeigt 100 % für ein unbekanntes Projekt. Bei einem Tippfehler oder einem Projekt ohne Journal-Zeile kommt "100 %, 0 outages". Den Wert kopierst du vielleicht weiter, obwohl es keine Daten gibt. Lösung: Gibt es im Journal keine Deploy- oder Fehlerzeile für den Namen, "no data" melden und mit Exit 1 enden. (`lib/x-uptime-badge.sh:47`)
+- [x] [CLI|S] Geplante Sicherung bleibt immer im Config-Ordner. 'settings backup schedule on' nimmt kein --dir. Die täglichen Kopien liegen in config/backups. Löschst du den Ordner oder geht die Platte kaputt, sind Original und Sicherung zusammen weg. Heute musst du von Hand 'settings backup --dir' aufrufen. Lösung: Erlaube 'settings backup schedule on [HH:MM] --dir <Ordner> [--keep n]' (z. B. ein iCloud-Drive-Ordner) und gib die Werte an den Job weiter. (`lib/x-settings.sh:172`) (Status: PR, [dc-task:3217242914])
+- [x] [CLI|S] Kopieren-Knopf der Einrichtungsliste liefert Befehle, die nicht laufen. Die Schritte geben als Befehl auch Erklärtext mit, zum Beispiel „vercel login (or: deploys render set-key, deploys providers)“ oder „deploys deploy-changed (shows the list; add --yes to start it)“ (Zeilen 30, 39, 51). Die App kopiert die ganze Zeile. Im Terminal gibt das in zsh einen Fehler. Lösung: Im Feld next nur den reinen Befehl ausgeben. Die Erklärung in ein eigenes Feld oder in says schreiben. Ein Test: kein next enthält „(“. (`lib/x-setup.sh:30`) (Status: PR, [dc-task:1950034331])
+- [x] [CLI|S] `site-check` lädt die Projektliste 14-mal gleichzeitig. Jeder der 15 Teil-Checks startet `deploys` neu und ruft `x_all_json` auf. Fast alle fragen dabei alle Hosts gleichzeitig ab. Das kostet viele Prozesse und API-Aufrufe und kann Rate Limits auslösen. `repo-check` macht es 7-mal. Lösung: Einmal `all_json` holen, in eine Datei legen und per Umgebungsvariable an die Teil-Checks geben. (`lib/x-site-check.sh:76`) (Status: PR, [dc-task:0013275502])
+- [x] [CLI|S] Vorher/Nachher-Bilder für Claude lesbar machen. Die Bilder liegen nur im App-Ordner. Eine Claude-Sitzung kann nach einem Deploy nicht selbst schauen, ob die Seite kaputt aussieht. Visual-Tools bieten dafür inzwischen MCP an. Lösung: deploys siteshot <project> --json gibt die Pfade und Zeiten der zwei Bilder aus. Als Lese-Werkzeug im MCP-Server ergänzen. Kein Upload. (`lib/x-siteshot.sh`) Quelle: https://argos-ci.com/changelog (Status: PR, [dc-task:2417470978])
+- [x] [CLI|S] `Vorschauen zum Aufräumen` meldet offene PRs als löschbar. Kann `gh` den PR-Zustand nicht lesen (nicht angemeldet, Rate-Limit), ist er leer. Leer gilt als `nicht offen`. Nach 14 Tagen steht die Vorschau eines offenen PRs unter `kann weg`. Die Hilfe verspricht: nur wenn der PR nicht offen ist. Lösung: Hat eine Vorschau eine PR-Nummer und der Zustand ist unbekannt, sie getrennt als `Zustand unbekannt` führen. (`lib/x-stale-previews.sh:27`) (Status: PR, [dc-task:1267559076])
+- [x] [CLI|S] `stuck-checks --yes` beendet auch Watch-Prozesse. Nur der Programmname zählt. Ein `tsc --watch`, `vitest --watch` oder `playwright show-report` aus einer Session läuft mit Absicht lange. Er steht nach 30 Minuten als hängend da und `--yes` beendet ihn. Lösung: Aufrufe mit `--watch`, `-w`, `--ui`, `show-report` oder `test-server` nicht listen (oder als "watch" markieren und nur mit `--pid` beenden). (`lib/x-stuck-checks.sh:42`) (Status: PR, [dc-task:1901437425])
+- [x] [CLI|S] `subs`: Verlängerung am 29.–31. rutscht dauerhaft auf den Monatsanfang. Die Rechnung addiert Monate nacheinander auf das schon verschobene Datum. Aus dem 31.01. wird am 01.05. der 03.05. statt 31.05. (ausprobiert). Du siehst falsche Verlängerungstage. Lösung: Immer vom gespeicherten Datum aus k Monate addieren und den Tag auf das Monatsende begrenzen. (`lib/x-subs.sh:38`) (Status: PR, [dc-task:0316245550])
+- [x] [CLI|S] Verpasste Aufgaben-Zeiten verschwinden ohne Hinweis. Eine tägliche Aufgabe um 02:00 (Standard) wird nur bis 6 Stunden später nachgeholt. Öffnest du den Mac um 09:00, fällt sie weg. Es gibt keinen Eintrag und keine Mitteilung; 'last' zeigt den alten Erfolg. Die Doku nennt das Fenster, du merkst den Ausfall aber nicht. Lösung: Verpasste Slots als status 'missed' speichern, in list und App zeigen und einmal am Tag gesammelt melden, mit dem Befehl 'deploys tasks run <id> --yes'. Nichts von selbst nachsenden. (`lib/x-tasks.sh:173`) (Status: PR, [dc-task:0845145046])
+- [x] [CLI|S] `unreleased` zeigt bei über 250 Commits nicht die neuesten. GitHubs compare liefert höchstens 250 Commits, die ältesten zuerst. `reverse` zeigt dann alte Commits als neueste, und die PR-Liste ist unvollständig. Die Zahl `ahead` stimmt. Lösung: Bei `ahead > 250` die letzte Seite holen (`per_page`/`page`) oder die Commits des Default-Branch laden. PR-Zahl dann als Mindestwert kennzeichnen. (`lib/x-unreleased.sh:30`) (Status: PR, [dc-task:3118581759])
+- [x] [CLI|S] `uptime-badge` zeigt 100 % für ein unbekanntes Projekt. Bei einem Tippfehler oder einem Projekt ohne Journal-Zeile kommt "100 %, 0 outages". Den Wert kopierst du vielleicht weiter, obwohl es keine Daten gibt. Lösung: Gibt es im Journal keine Deploy- oder Fehlerzeile für den Namen, "no data" melden und mit Exit 1 enden. (`lib/x-uptime-badge.sh:47`) (Status: PR, [dc-task:0510907450])
 - [x] [CLI|S] Aktiv ausgenutzte Sicherheitslücken in vulns zuerst zeigen. vulns sortiert nur nach Schwere. Eine 'mittlere' Lücke, die gerade ausgenutzt wird, steht unten. Die cve_id wird verworfen. Der CRA verlangt seit September 2026 bei ausgenutzten Lücken in seinem Geltungsbereich eine Meldung in 24 Stunden. Lösung: Behalte cve_id. Lade den öffentlichen KEV-Katalog von CISA höchstens einmal am Tag (dabei gehen keine Daten von dir raus). Markiere Treffer als 'wird ausgenutzt' und sortiere sie nach oben. Es ist eine Reihenfolge, keine Aussage zur CRA-Konformität. (`lib/x-vulns.sh:19`) Quelle: https://www.cisa.gov/known-exploited-vulnerabilities-catalog (Status: PR, [dc-task:1699806524])
 - [x] [CLI|S] `why` sagt bei aktuellem Projekt "hält es zurück". Ist alles live, steht da "Why X is not live", ein ✗ "nothing to deploy" und "1 thing(s) hold it back". Das liest sich wie ein Problem, obwohl nichts zu tun ist. Lösung: Nur die Antworten "live commit … is the branch head" und "nothing under its folder" als "X is up to date: nothing new to deploy" zeigen und nicht zählen. Die anderen `no:`-Fälle (Build läuft, pausiert, Branch hinter live, nicht deploybar) bleiben Blockaden. (`lib/x-why.sh:77`) (Status: PR, [dc-task:0178453819])
 - [x] [Anbieter|S] Amplify zeigt 'manuell', obwohl andere Branches weiter bei jedem Push bauen. `auto` schaut nur auf den Production-Branch. Feature-Branches mit Auto-Build und 'neue Branches automatisch' bauen weiter und kosten Build-Minuten. Liste und Guard sagen trotzdem 'aus'. Nur beim Ausschalten gibt es einmal einen Hinweis. Cloudflare zählt Previews bei `auto` mit. Lösung: Ein Feld liefern, z. B. `fetchWarn`: 'N other branches still build on push (deploys amplify off <app> --all)'. Die Daten aus `list-branches` sind schon da. (`providers/amplify.sh:227`) (Status: PR, [dc-task:2840900645])
@@ -784,11 +784,11 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `JournalStats.postmortem`, `monthReport`, `grid` (Zeitzone, Sommerzeitwechsel, `firstWeekday`) haben keine Tests; `heat` rechnet Blöcke aus Stunden, hier ist ein …
 - [x] `JournalStats.dora` mit Sequenz `failed → rollback → live` (Bug 22) und mit gleichzeitigen Fehlern mehrerer Projekte; `cause()` mit „ES2022“, „node20“, UUIDs.
 - `Journal.withNote` bei doppelten IDs (Bug 23) und bei Zeilen mit unbekannten Schlüsseln (Byte-genaue Erhaltung); `csv` mit Formelzeichen am Anfang, Zeilenumbruch …
-- `Journal.append` Nebenläufigkeit: zwei Prozesse (App und Skript) hängen gleichzeitig an; Sperrordner `.lock` wird nicht gestohlen, Trimmen bei > 550 Zeilen.
+- [x] `Journal.append` Nebenläufigkeit: zwei Prozesse (App und Skript) hängen gleichzeitig an; Sperrordner `.lock` wird nicht gestohlen, Trimmen bei > 550 Zeilen. (Status: PR, [dc-task:3028164887]; `tests/journal-archive-tests.sh`, `tests/app/journal-append.swift`)
 - [x] `CostInsights.trend` mit heutigem Teiltag (Bug 3), `onceADaySaving` mit Builds an wenigen Tagen (Bug 4), `light` bei Grenzwerten 0,8 und 1,0, `report` mit `names: false`.
 - [x] `CostsSheet.axisLabel` (0 Treffer): Monatserster, erste Säule, ungültiger String, UTC-Mitternacht in Zeitzone UTC−8.
 - [x] `Team.ownerRepo` mit GitLab-/Bitbucket-URLs (Bug 19), `git@host:o/r.git`, `…/tree/main`, Unicode-Namen, führendem Bindestrich im Besitzer.
-- `SiteLog` mit mehreren Projekten gleichzeitig (Bug 66), `keep` gegen die 30-Tage-Grenze, `uptime` zeitgewichtet (nach Fix).
+- [x] `SiteLog` mit mehreren Projekten gleichzeitig (Bug 66), `keep` gegen die 30-Tage-Grenze, `uptime` zeitgewichtet (nach Fix). (Status: PR, [dc-task:2915272597]; `tests/app/site-log.swift`; dabei behoben: eine Watch-Serie zählte als ein Augenblick)
 - [x] `TokenAge.update` mit flackerndem `signedIn` (Bug 9); `Health.checks` mit Grenzfall `remaining == limit * 0.1`, `d.perl == nil`, `jobsMissing` leer/gefüllt.
 - [x] `QuietDigest.seconds(until:)` über den Sommerzeitwechsel und bei Ruhezeit über Mitternacht; `adding` mit > 50 Zeilen (Bug 12), `note(neutral:)`.
 - [x] `WeekGoals.thisWeek` an der Wochengrenze (Montag 00:00, Sonntag 23:59), `.last`-Schwelle (Bug 24), `idle` mit leerem Journal und Einträgen ohne `platform`.
@@ -803,12 +803,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - CostsSheet.swift: `NSPasteboard.general` direkt statt `Pasteboard.copy`; so fehlt eine zentrale Stelle für Sonderbehandlung (Markierung, spätere Auto-Löschung).
 - [x] (gab es schon: der Kopfkommentar nennt `DeployWindowConfig.swift`) DeployWindowSettings.swift: Der Kopfkommentar nennt „DeployWindowConfig in Model.swift“; die Datei heißt `DeployWindowConfig.swift`.
 - Hardcodierte Adressen verstreut: `console.anthropic.com` (ClaudeAI.swift), `claude.ai/code/routines` (Autofix.swift), `dashboard.render.com` (SetupViews.swift) …
-- „USD“ ist an vielen Stellen als Literal (CostInsights, CostsSheet, Savings, Guard).
-- Zwei Tagesformatierer für UTC-Tage (`CostsSheet.dayFormat` und `SavingsFormat.dayParser`) mit denselben Einstellungen; zusammenlegen.
+- [x] „USD“ ist an vielen Stellen als Literal (CostInsights, CostsSheet, Savings, Guard). (Status: PR, [dc-task:1933988343]; `CostMoney.base`; in Savings und Guard stehen nur noch Texte für den Menschen)
+- [x] Zwei Tagesformatierer für UTC-Tage (`CostsSheet.dayFormat` und `SavingsFormat.dayParser`) mit denselben Einstellungen; zusammenlegen. (Status: PR, [dc-task:3204985193]; `UTCDay.formatter`, auch für den dritten im Guard)
 - [x] Magische Zahlen (90 Tage TokenAge, 1800 s Cache, 20 h Ruhezeit, 300 Checks, 500 Einträge, 12 h Neuladen) verstreut. (schon gelöst: benannt in `Timing`, `TokenAge.limitDays`, `QuietDigest.maxAge`, `Journal.maxEntries`, `SiteLog`)
 - [x] Journal.swift `private600` doppelt `PrivateFile`: ein Weg für „nur-lesbar-für-Benutzer“ (siehe Fund 36). (schon gelöst: nur noch `PrivateFile`)
 - ClaudeConnect.swift ist 669 Zeilen mit Konfig, Dateien, Umgebung, Prozess, Zustand, Ansicht und Hinweiszeile.
-- Wiederholtes Muster „busy/message/failed/run/reload“ in Guard, Autofix, Team, ClaudeAISettings (je ~25 Zeilen).
+- [x] Wiederholtes Muster „busy/message/failed/run/reload“ in Guard, Autofix, Team, ClaudeAISettings (je ~25 Zeilen). (Status: PR, [dc-task:1161913718]; `app/ScriptJob.swift`)
 - [x] `TeamConfig.observers` (Team.swift) ist dekodiert, aber ungenutzt; entweder anzeigen oder entfernen.
 - [x] `Speech.say` nutzt `AVSpeechSynthesizer` statisch; ein Test-Ersatz (`protocol Voice`) würde die Logik (VoiceOver/Stimme/Sprache) testbar machen.
 - [x] CostsSheet.swift: „≈ … im Monat bei diesem Tempo“ rechnet immer mit 30 Tagen (`average * 30`), während `budgetLine` die echte Monatslänge nutzt (`daysInMonth`). (schon gelöst: Hochrechnung aus `CostForecast`, sonst `daysInMonth`)
@@ -820,7 +820,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Team.swift: Das Feld „Weiteres Repo“ prüft nicht, ob das Repo existiert/lesbar ist, bevor „Hinzufügen“ den Aufruf startet; ein Tippfehler zeigt erst den Skriptfehler.
 - [x] Tips.swift: Der Tipp „⇧⌘U liest die Zusammenfassung vor“ erscheint auch, wenn der Nutzer VoiceOver nutzt (dann wird per Ansage gelesen, Speech.swift); Tipps an den …
 - [x] Render-Schlüssel hat volle Rechte, die Mac-UI sagt es nicht.
-- Ein Vercel-Token pro Gerät statt eines geteilten.
+- [x] Ein Vercel-Token pro Gerät statt eines geteilten. (schon gelöst, [dc-task:1364261385]: auf jedem iPhone/iPad lässt sich unter Einstellungen → Schlüssel ein eigenes Vercel-Token eintragen; es bleibt `ThisDeviceOnly` auf dem Gerät und gilt vor dem des Macs, `PhoneStore.token`)
 - [x] Vercel-Token auf dem Mac vor dem Sichern prüfen. "Sichern" speichert ungeprüft; einmal `/v2/user` aufrufen und "Angemeldet als …" oder den Fehler zeigen, bevor es aufs …
 - [x] Jeder neue Ersparnis-Wert startet drei Prozesse. [Rest offen]
 - [x] "Alle Geräte trennen" erzeugt neue Tokens. Ausschalten entfernt nur das iCloud-Element; per QR übernommene Schlüssel bleiben gültig. Status: PR (Hinweis in der Fußzeile unter Einstellungen → iPhone) [dc-task:3953237095] (schon gelöst: die Fußzeile in PhoneLinkMac.swift sagt es)
@@ -832,7 +832,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Live-Activity-Status nur per Symbol/Farbe in der Insel (kompakt). [Rest offen: ohne Farbe]
 - [x] Node-Version steht viermal verschieden da. `app/ClaudeConnect.swift` sagt „Node.js 18“, `site/claude-code/index.html` „Node 18+“, `integrations/mcp/README.md` „Node 20“ …
 - [x] „Update now“ in den Einstellungen gibt es nicht mehr. (schon gelöst: „Jetzt suchen …“ unter Einstellungen → Allgemein)
-- Eine dritte und vierte Sprache gezielt vorbereiten. [Rest offen]
+- [rejected: eine weitere Sprache ändert `L(en, de)` an über 12 000 Stellen und lohnt erst, wenn jemand die Übersetzung pflegt (CONTRIBUTING.md → Translations). Vorbereitet ist: `export-strings.py --json`, `--pseudo-locale`, docs/i18n/TERMS.md] Eine dritte und vierte Sprache gezielt vorbereiten. [dc-task:2588247287]
 - [x] FirstStart.swift – „\(autoOn.count) projects“ ohne Einzahl; `plural()` aus Controls.swift nutzen. (schon gelöst: eigene Einzahl)
 - [x] FirstStart.swift/:43 – nur „Überspringen“/„Fertig“ setzen `done`; Esc/Schließen nicht, Erste Schritte erscheint erneut (prüfen). (schon gelöst: `onDisappear` setzt `done`)
 - [x] FirstStart.swift – Schrittwechsel per `AccessibilityNotification.Announcement` ansagen, Titel `.isHeader`. (schon gelöst)
@@ -1001,12 +1001,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Model.swift – `AutoDeployAllowance.expiry` ohne Zeitzone (prüfen). (geprüft: das Skript schickt Epoch-Sekunden, Text ohne Zone wird abgelehnt)
 - [x] Model.swift – `covers` case-sensitiv. (falsch: das Skript vergleicht exakt, `allow_covers`)
 - Model.swift – `Costs.perBuild` bei unvollständiger Woche als „≈ (unvollständig)“.
-- Tests für: Toast-Nachrücken/`tell` (je eine Zeile), Journal.rewrite/withNote, merge mit `.done` und `decodeLossy` 25 %, `checkProviders` (injizierbar) …
+- [x] Tests für: Toast-Nachrücken/`tell` (je eine Zeile), Journal.rewrite/withNote, merge mit `.done` und `decodeLossy` 25 %, `checkProviders` (injizierbar) … (Status: PR, [dc-task:2259357812]; `tests/app/store-gaps.swift`; `rewrite`/`withNote` gibt es nicht mehr, die Kommentare testet #2875)
 - [x] app/HealthCard.swift – `Health`-Regeln ohne Tests. (schon gelöst: tests/app/rows.swift)
 - Kundentext-Changelog via app/ClaudeAI.swift, Statusseite.
 - [x] Notify.swift – Snooze-Aktion „In 1 Stunde erinnern“. (schon gelöst: 15 Min, 1 h, morgen früh)
 - [x] Zeitleiste im Verlauf – dieselbe Sicht wie `deploys timeline` als Seite im Verlaufsfenster, Filter je Projekt. (schon gelöst: Verlaufsliste nach Tagen mit `DayTimeline`, Suche je Projekt)
-- Erholungszeit-Karte im Wochenbericht („typisch 1 h 20 m, 1 offen“).
+- [x] Erholungszeit-Karte im Wochenbericht („typisch 1 h 20 m, 1 offen“). (Status: PR, [dc-task:0175297603])
 - [x] Shortcuts/Intents „Status teilen“ und „Was wartet?“ (nur lesen; ein Deploy bleibt ein Klick mit Bestätigung).
 - [x] DetailViews.swift (Menü „Kopieren") – Mit gehaltener ⌥-Taste wird das Log mit Tokens kopiert; die Option ist nur im Menütext versteckt und lässt sich unbeabsichtigt … (schon gelöst: die ⌥-Kopie gibt es nicht mehr)
 - [x] Store.swift – Fällt eine Statusseite aus, bleibt ihre alte Meldung stehen (`kept`), auch wenn der Ausfall seit Stunden vorbei ist; ohne Zeitstempel kann die Meldung … (schon gelöst: höchstens 30 Minuten, `providerReadAt`)
@@ -1050,7 +1050,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung. (schon da: app/FirstStart.swift)
 - [x] Spalten-Ansicht (Table) mit sortierbaren Spalten: Name, Commits, PRs, letzter Deploy, Kosten.
 - [x] ✗ (die Listen kennen keine Umgebung, nur Production) Farbe nach Umgebung: Production rot umrandet, Staging grün. (verworfen: Voraussetzung fehlt)
-- Dunkel/Hell prüfen, besonders der blaue Balken und die Logos auf Weiß.
+- [rejected: Sichtprüfung am Mac, die eine Cloud-Sitzung nicht machen kann (die App läuft dort nicht); nicht angesehen. Im Code: helle Logos auf transparentem Grund bekommen eine dunkle Kachel (`Logo`, `isLightOnClear`, mit Test), dunkel eine graue; die Kostenbalken nutzen die Akzentfarbe des Systems] Dunkel/Hell prüfen, besonders der blaue Balken und die Logos auf Weiß. [dc-task:4213900712]
 - [x] Gruppen/Etiketten („Kunde A“, „intern“) mit Farbe; Filter und Sammel-Auswahl pro Etikett. (Gruppen-Filter und Sammel-Haken gab es, die Farbe ist neu)
 - [x] Gespeicherte Ansichten („Nur Prod + Änderungen“). (schon da: gespeicherte Suchen)
 - [x] Pins per Ziehen sortieren.
@@ -1438,7 +1438,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Laufende Deploys nach Neustart weiter verfolgen. — already there: followed deploys resume
 - Journal mit Commit, Deploy-ID und Auslöser. Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette …
 - Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum.
-- Settings-Bereiche wiederholen `busy/message/failed/run()`.
+- [x] Settings-Bereiche wiederholen `busy/message/failed/run()`. (Status: PR, [dc-task:1161913718]; Guard, Autofix, Team, ClaudeAISettings)
 - Magische Statuswörter. `"READY"`, `"live"`, `"canceled"`, `"build_failed"` stehen verstreut als Strings; ein Enum pro Plattform (oder das `phase` des Skripts) verhindert …
 - [x] Feste Plattformliste in Guard, Savings und Diagnose. [Rest offen] — already uses all platforms
 - [x] Eigene Grenze pro Plattform. `maxParallel` gilt für alle zusammen; Vercel-Tarif erlaubt z. B. 1 gleichzeitigen Build, Render mehrere.
@@ -1551,16 +1551,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht (schon gelöst: disk_wt_used zählt auch Unterordner; tests/disk-worktree-tests.sh) [dc-task:1809406660]
 - [x] lib/diskworktrees.sh — Fertige Worktrees ignorieren nicht archivierte Desktop-Sessions und achten nur auf 2 Tage Transkript (schon gelöst: disk_done_worktrees prüft nicht archivierte Sessions; die 2 Tage Transkript sind Absicht und per DEPLOYS_WT_IDLE_DAYS änderbar) [dc-task:0136449128]
 - lib/diskworktrees.sh — „Zuletzt benutzt“ schaut nur auf die oberste Ebene, tiefe Änderungen zählen nicht
-- lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server)
-- lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen
-- lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt
-- lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt
-- lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert
-- lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt
-- lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht
-- lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten
-- lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert
-- lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht)
+- [x] lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server) (schon gelöst: Ordner mit laufendem Prozess bleiben, ohne lsof wird nichts gelöscht) [dc-task:1702483838]
+- [x] lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen (schon gelöst: der Probelauf listet jeden Ordner und Worktree) [dc-task:0926146090]
+- [x] lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt (schon gelöst: gemessen am ersten Root, den es gibt, sonst an HOME) [dc-task:2779291527]
+- [x] lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt (schon gelöst: git status -z) [dc-task:4081787262]
+- [x] lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert (schon gelöst: unbekannte Wörter brechen mit der Aufrufhilfe ab) [dc-task:1888048467]
+- [x] lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt (schon gelöst: Projekte mit laufendem Prozess bleiben) [dc-task:0979436917]
+- [x] lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht (Status: PR: auch Namen über 16 Zeichen; der Vergleich mit App-Namen war schon da) [dc-task:0574497105]
+- [x] lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten (schon gelöst: repack -A, unerreichbare Objekte bleiben lose) [dc-task:0966130115]
+- [x] lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert (schon gelöst: job_lock mit PID, ein toter Lauf wird übernommen) [dc-task:1264869307]
+- [x] lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht) (Status: PR: auch disk clear räumt nach Strg-C auf; der volle Report tat es schon) [dc-task:2583391454]
 - lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report
 - lib/diskjunk.sh — Alter nur nach mtime: ein frischer Download mit altem Zeitstempel landet im Papierkorb (Verdacht)
 - lib/diskjunk.sh — Die Installer-Suche erfasst eigene Build-Ergebnisse in Projektordnern, auch in der Automatik
@@ -1571,16 +1571,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft
 - lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber
 - lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt
-- lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen
-- lib/diskidle.sh — Lange Suche ohne Fortschritt
-- lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet
-- lib/diskcopies.sh — Zwischen Anzeige und Löschen keine erneute Prüfung auf Aktivität
-- lib/diskarchive.sh — DISK_REBUILD_RE schließt jeden Pfadteil out/build/dist/target vom Backup ignorierter Dateien aus, echte Nutzerdaten darin gehen verloren
-- lib/diskarchive.sh — Tags werden nur nach Namen verglichen; ein lokaler Tag auf anderem Objekt geht verloren
-- lib/diskcopies.sh — Derselbe Namensvergleich für Tags
-- lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren
-- lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner
-- lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt
+- [x] lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen (schon da: `idle-same.tsv` merkt sich das Ergebnis je Gerät, Inode, Größe und mtime; Test „idle: the next run uses the kept answer“) [dc-task:2018819416]
+- [x] lib/diskidle.sh — Lange Suche ohne Fortschritt (gebaut: die CLI nennt jede Suchphase und jeden bewerteten Ordner auf stderr; die App zeigt wie bisher Laufzeit und Abbrechen) [dc-task:0222301729]
+- [x] lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet (schon da: `disk_busy` in `disk_archive_one` direkt vor dem Löschen; ohne lsof-Liste gilt der Ordner als benutzt) [dc-task:0553989451]
+- [x] lib/diskcopies.sh — Zwischen Anzeige und Löschen keine erneute Prüfung auf Aktivität (schon da: `clean_recent` und `disk_busy` direkt vor dem Löschen, für app-copies erneut `ps` und Alter; Tests „repo-copies: a change/a process after the list keeps the clone“) [dc-task:3552897018]
+- [x] lib/diskarchive.sh — DISK_REBUILD_RE schließt jeden Pfadteil out/build/dist/target vom Backup ignorierter Dateien aus, echte Nutzerdaten darin gehen verloren (schon da: `disk_ignored_keep` überspringt dist, build, target, coverage und out nur neben einem Manifest; Test „rebuild: by manifest“) [dc-task:0640917032]
+- [x] lib/diskarchive.sh — Tags werden nur nach Namen verglichen; ein lokaler Tag auf anderem Objekt geht verloren (schon da: `disk_tags_on_remote` vergleicht Objekt und Name; Test „tags: another object under the same name“) [dc-task:4288225356]
+- [x] lib/diskcopies.sh — Derselbe Namensvergleich für Tags (schon da: repo-copies nutzt dasselbe `disk_tags_on_remote`) [dc-task:2084821791]
+- [x] lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren (schon da: `disk_bundle_own` nimmt jeden Ref außer refs/remotes mit eigenen Commits; Test „bundle: reflog commit and note“) [dc-task:2335179298]
+- [x] lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner (schon da: `disk_bundle_own` legt Reflog-Commits ins Bundle; Test „bundle: reflog commit and note“) [dc-task:0315702663]
+- [x] lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt (schon da: `deploys disk backups` listet sie mit Größe und Alter, `disk backups trash <name> --yes` legt sie in den Papierkorb; tests/disk-trash-tests.sh) [dc-task:3711780063]
 - [rejected: diskcopies schreibt nur nach <config>/disk/backup/; <config>/backups sind die getrennten Journal-Sicherungen, disk/backups.tsv ist nur das Verzeichnis. Umbenennen würde vorhandene Sicherungen unauffindbar machen] lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/` (geprüft) [dc-task:4105906461]
 - [x] lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m)) (schon gelöst: die offenen Dateien werden in einem awk-Durchlauf abgeglichen) [dc-task:1949835915]
 - lib/diskdedupe.sh — Gleiches beim Deduplizieren
@@ -1718,13 +1718,13 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/rules.sh, lib/repos.sh, lib/prepare.sh, lib/savings.sh — weitere „1 commits“/„1 pushes“. (gebaut für repos, der Rest war schon gelöst)
 - deploys — `deploy`, `rollback` und `cancel` ohne `--yes` verweigern, wenn kein Terminal fragt (die App und die Integrationen geben `--yes` nach ihrer eigenen Rückfrage).
 - `deploys` ist ein Skript mit über 4000 Zeilen: Befehle in `lib/*.sh` auslagern (autofix, scan, guard, ai, allow).
-- Info Center v2: stabile Fingerprints (fp) je Fund, Konverter ng_migrate_fp für nightly-state.json im selben PR (lib/nightly.sh)
-- Info Center v2: overview --json v2 (nur neue Schlüssel: schemaVersion, urgency, urgencyReasons, Zähler je Tool, fixes) plus Fund-Detailabfrage (lib/x-overview.sh)
-- Info Center v2: Cache cache/overview.json, overview --cached und refresh in zwei Stufen (lokal, dann PRs) mit Sperre und PR-Index (lib/x-overview.sh)
-- Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links
-- Info Center v2: Verlauf history/overview/*.jsonl, nur bei Änderung, nach 31 Tagen gzip, nie löschen
-- Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity
-- Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo
+- [x] (gebaut) Info Center v2: stabile Fingerprints (fp) je Fund, Konverter ng_migrate_fp für nightly-state.json im selben PR (lib/nightly.sh)
+- [x] (gebaut) Info Center v2: overview --json v2 (nur neue Schlüssel: schemaVersion, urgency, urgencyReasons, Zähler je Tool, fixes) plus Fund-Detailabfrage (lib/x-overview.sh)
+- [x] (gebaut) Info Center v2: Cache cache/overview.json, overview --cached und refresh in zwei Stufen (lokal, dann PRs) mit Sperre und PR-Index (lib/x-overview.sh)
+- [ ] Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links [Rest offen: Fix-Links und Lesen sind gebaut; der Schreibbefehl `findings set` braucht einen Eintrag in der Claude-Freigabe (`deploys-call.sh`), das entscheidet der Eigentümer]
+- [x] (gebaut) Info Center v2: Verlauf history/overview/*.jsonl, nur bei Änderung, nach 31 Tagen gzip, nie löschen
+- [x] (gebaut) Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity
+- [x] (gebaut) Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo
 
 ## Anbieter (providers)
 
@@ -1916,13 +1916,13 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 
 - [x] deploys `logs`: Ohne perl scheitert `af_mask` mit Fehler und `logs` zeigt gar nichts (auch nicht die Zeilen ohne Geheimnis). [Rest offen: ohne Geheimnis] (falsch: ohne perl wird nichts maskiert, deshalb zeigt `logs` absichtlich nichts)
 - [x] `server.mjs`: Beim Ende von stdin ruft `shutdown` sofort `process.exit` nach SIGTERM an die Kinder. (falsch: die Kinder sind eigene Prozessgruppen, beenden sich selbst; Warten hielte nur den Host auf)
-- `server.mjs`: `withStartsLock` wartet mit `Atomics.wait` bis 2 s und blockiert dabei die Event-Loop (Abbruch und Ping bleiben liegen).
-- `server.mjs`: Resources ohne `subscribe` und `listChanged`; `deploys://status` mit Abo (Abfrage alle 30 s, nur Änderungen melden) gäbe Agenten Push statt Polling.
+- [x] `server.mjs`: `withStartsLock` wartet mit `Atomics.wait` bis 2 s und blockiert dabei die Event-Loop (Abbruch und Ping bleiben liegen).
+- [x] `server.mjs`: Resources ohne `subscribe` und `listChanged`; `deploys://status` mit Abo (Abfrage alle 30 s, nur Änderungen melden) gäbe Agenten Push statt Polling.
 - `server.mjs`: Drei Muster für Rückgaben (`jsonListOf`, `textOf` ohne Maske, `untrusted(textOf(mask))`) stehen von Hand an jedem Werkzeug. [Rest offen: ohne Maske, `untrusted(textOf(mask]
 - [x] `server.mjs`: `checkProject` und `NAME_RE` prüfen dasselbe wie `projectProp.pattern`, einmal als Regex, einmal als Schema; `checkArgs` ruft `new RegExp(p.pattern)` bei … (kein Fehler: das Schema kann keine Lookaheads, `checkProject` ist mit Absicht strenger)
 - [x] Werkzeug `deploys_verify` (Seite nach dem Deploy prüfen, `deploys verify`, nur Lesen): schließt die Schleife "starten, warten, prüfen" im Agenten, ohne dass er `curl` … [Rest offen: ohne dass er `curl` braucht]
 - [x] `mcp/deploys.mcp.json`: Der Pfad steht fest auf `/Applications/…`. (schon gelöst: optionale Datei, die README nennt den Pfad unter ~/Applications)
-- `hooks/hooks.json`: Kein Hook für `SubagentStop`/`Stop`, der nach einem Lauf mit vielen Pushes eine Sammelzeile "3 Projekte warten" ausgibt statt eine Zeile pro Push.
+- [x] `hooks/hooks.json`: Kein Hook für `SubagentStop`/`Stop`, der nach einem Lauf mit vielen Pushes eine Sammelzeile "3 Projekte warten" ausgibt statt eine Zeile pro Push. (Option `push_summary`)
 - `action.yml`: Der Vercel-CLI-Cache (`runner.temp/vercel-cli`) wird wiederhergestellt und danach mit `VERCEL_TOKEN` ausgeführt.
 - `action.yml`: `npm install … vercel@$CLI_VERSION` ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`. [Rest offen: ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`]
 - Die Action kann keine GitHub-Deployment-Einträge schreiben (`gh api repos/…/deployments` und Status `in_progress`/`success`), obwohl `wait` den Endzustand kennt (`:373`).
@@ -1967,7 +1967,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `Dockerfile:9`: Die Basis ist `node`, auch bei `WITH_VERCEL=0` (`:12`).
 - [x] `Dockerfile:36-37`: `HEALTHCHECK` fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "startet"), und `ENTRYPOINT ["deploys"]` mit `CMD ["doctor"]` … [Rest offen: fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "sta] (schon gelöst: beide Dockerfiles haben HEALTHCHECK)
 - `Dockerfile:18-19`: `npm install -g vercel@…` ohne Lockfile und `--ignore-scripts`; Pakete laufen als root im Build.
-- `integrations/tests/run.sh` (973 Zeilen, ein Skript): Keine Zeitmessung je Abschnitt und keine Parallelisierung; ein Abschnittsfilter (`run.sh --only mcp,action`) …
+- [x] `integrations/tests/run.sh` (973 Zeilen, ein Skript): Keine Zeitmessung je Abschnitt und keine Parallelisierung; ein Abschnittsfilter (`run.sh --only mcp,action`) …
 - [x] Kein Fuzz-Test für die Maskierer (zufällige Zeilen, lange Wiederholungen von `a.a.a.`, Unicode): Der Fall der quadratischen Laufzeit (`server.mjs`) wurde von Hand … (gebaut: Fuzz-Test für af_mask) [Rest offen: server.mjs, log.ts]
 - `integrations/vscode/test/fake-vscode.ts`: Der Test läuft gegen eine eigene VS-Code-Attrappe; kein Test mit `@vscode/test-electron` (Aktivierung, Baum, Statusleiste).
 - [x] `integrations/tests/run.sh`: Prüft eine Version der Vercel-CLI an drei Stellen, aber keine Mindestversion von Node für den MCP-Server (`package.json:"engines":">=22"`) … (gebaut: Test, dass die READMEs die Version aus package.json nennen)
@@ -1977,8 +1977,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] GitHub CLI-Erweiterung `gh deploys`: Ein Repo `gh-deploys` (Bash-Skript, das den Treffer im aktuellen Repo zeigt: "3 Commits warten auf app-web") installiert mit `gh` … (schon gelöst: integrations/gh-extension) [Rest offen: eigenes Repo veröffentlichen]
 - Cloudflare-Worker-Vorlage (`integrations/worker/`): empfängt GitHub-`push`-Webhooks, ruft `deploys changed` nicht auf (kein CLI), sondern schreibt "Waiting" in ein KV …
 - OpenTelemetry-Ereignis: `deploys deploy-json` (oder die Action) sendet einen OTLP-HTTP-Span/Event `deployment` mit `deployment.environment`, `vcs.revision` …
-- IFTTT/Zapier/n8n-Auslöser: Ein eigenes Webhook-Format `generic-json` mit festem, dokumentiertem Schema (`{"event":"waiting","projects":[…],"at":…}`) und … [Rest offen]
-- Raycast-AI-Erweiterung / Alfred-Workflow-Datei: Raycast hat `ai`-Werkzeuge für Erweiterungen (`tools` im Manifest); `waiting-deploys` als KI-Werkzeug ("Was wartet auf …
+- [x] IFTTT/Zapier/n8n-Auslöser: Ein eigenes Webhook-Format `generic-json` mit festem, dokumentiertem Schema (`{"event":"waiting","projects":[…],"at":…}`) und … [Rest offen]
+- [x] Raycast-AI-Erweiterung / Alfred-Workflow-Datei: Raycast hat `ai`-Werkzeuge für Erweiterungen (`tools` im Manifest); `waiting-deploys` als KI-Werkzeug ("Was wartet auf … (Raycast gebaut; die Alfred-Datei steht unter „Alfred: `integrations/alfred/build-workflow.sh`“)
 - Slack-Bot mit "App Home" (nur Lesen) als Cloudflare Worker oder `bolt`-Beispiel unter `examples/`; abgegrenzt von Idee 130 (Slash-Befehl): Der Home-Tab zeigt die Liste …
 - [x] Dependabot-/Renovate-Konfiguration zum Ausliefern: `examples/renovate.json` mit Zeitplan "Wochenende" und Gruppen, damit die Bot-Commits (Idee 832) gar nicht erst … (gebaut: examples/renovate.json)
 - [x] `SECURITY.md` ("Autofix log masking"): "A Vercel token has no fixed prefix" ist (laut neuer Präfixe `vcp_`…) vermutlich überholt; die Liste der maskierten Muster und die … (gebaut: vcp_/vck_ genannt)
@@ -1992,10 +1992,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen]
 - Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht [Rest offen: offen: das Journal kennt keinen Branch]
 - Erste-Woche-Bilanz-Mitteilung aus `ledger`.
-- `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen.
-- `server.mjs`: Die Rückfrage ist ein einzelnes Häkchen "Yes, do it".
-- Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner.
-- Plugin-Feld `monitors` (Hintergrund-Monitor, dessen Zeilen als Benachrichtigung in die Sitzung kommen, prüfen gegen die Plugin-Doku): ein Monitor auf `deploys status` …
+- `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen. (bewusst offen: nur `changed` weiß, ob ein Projekt ignoriert oder zurückgestellt ist, und die Rückfrage sagt das)
+- [x] `server.mjs`: Die Rückfrage ist ein einzelnes Häkchen "Yes, do it".
+- Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner. (bewusst offen: der Server liegt nicht im Plugin-Ordner und braucht npm-Pakete; `claude mcp add` steht in der README)
+- [x] Plugin-Feld `monitors` (Hintergrund-Monitor, dessen Zeilen als Benachrichtigung in die Sitzung kommen, prüfen gegen die Plugin-Doku): ein Monitor auf `deploys status` … (startet mit `/deploys-ship`)
 - `scheduler.sh`: Jobs laufen nacheinander; ein `statuspage` mit 480 s Prüfbudget verspätet jeden `every 30m`-Job.
 - [x] `lib/post.sh`: Kein Format für Grafana-Annotationen (`POST /api/annotations`: `text`, `tags`, Zeit). (schon gelöst: examples/post-deploy-grafana-annotation.sh)
 - [x] `raycast/src/lib/deploys.ts`: `deployChanged` vergleicht nur Namen und startet dann `deploy-changed --yes` ohne `--sha`; ein Push dazwischen liefert neuere Commits aus. (gebaut: vergleicht die Köpfe) [Rest offen: Push zwischen Vorschau und Start]
@@ -2015,30 +2015,30 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Alfred: `integrations/alfred/build-workflow.sh` baut ein `.alfredworkflow` (Rest von IDEEN-12 E #8). (offen: ohne Alfred hier nicht prüfbar)
 - MCP-Pfad zeigt aus dem Plugin heraus. `deploys.mcp.json` nennt `/path/to/...`, und `server.mjs` liegt außerhalb von `integrations/claude-code`. [Rest offen]
 - Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … [Rest offen: ohne Reihenfolge]
-- MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … [Rest offen: kein Einmal-Token zwischen deploys_plan und deploys_deploy, da die Rückfrag]
+- [x] MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … (als `commit` an `deploys_deploy`: der Commit aus dem Plan, sonst startet nichts)
 - VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. …
 - Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä]
 - `daily-deploy.yml` nutzt die eigene Action nicht.
 - [x] MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … (schon gelöst: Ressourcen und ship-check) [Rest offen: Abonnieren]
 - Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen]
-- Freigabe auf SHA festnageln. Der Digest schreibt pro Projekt den Kopf-SHA in den Marker, und `approve-deploy` deployt mit `--sha`.
-- Raycast: Menüleisten-Befehl. `mode: "menu-bar"` mit der Zahl wartender Projekte und Schnell-Deploy nach Bestätigung, als Alternative für Leute ohne die App im … [Rest offen: ohne die App im Hintergrund]
-- Raycast: AI-Tools. `tools` im Manifest (`get-waiting`, `get-status`, `deploy` mit `confirmation`), damit Raycast AI „was wartet?“ beantworten kann und vor dem Deploy die …
-- VS Code: Language-Model-Tools. `vscode.lm.registerTool` für „waiting“, „status“ und „logs“, damit Copilot-Agent und Cursor ohne extra MCP-Konfiguration Zugriff haben …
-- VS Code: Log als Dokument mit Fehlersprung. Ein virtuelles Dokument `deploycenter-log:` mit Syntax-Hervorhebung und „Go to first error“, gleiche Regel wie … [Rest offen]
+- [x] Freigabe auf SHA festnageln. Der Digest schreibt pro Projekt den Kopf-SHA in den Marker, und `approve-deploy` deployt mit `--sha`.
+- [x] (war schon gebaut: `menu-bar`; gestartet wird in „Waiting Deploys“ nach der Rückfrage) Raycast: Menüleisten-Befehl. `mode: "menu-bar"` mit der Zahl wartender Projekte und Schnell-Deploy nach Bestätigung, als Alternative für Leute ohne die App im … [Rest offen: ohne die App im Hintergrund]
+- [x] Raycast: AI-Tools. `tools` im Manifest (`get-waiting`, `get-status`, `deploy` mit `confirmation`), damit Raycast AI „was wartet?“ beantworten kann und vor dem Deploy die …
+- [x] VS Code: Language-Model-Tools. `vscode.lm.registerTool` für „waiting“, „status“ und „logs“, damit Copilot-Agent und Cursor ohne extra MCP-Konfiguration Zugriff haben …
+- [x] VS Code: Log als Dokument mit Fehlersprung. Ein virtuelles Dokument `deploycenter-log:` mit Syntax-Hervorhebung und „Go to first error“, gleiche Regel wie …
 - MCP-Server als npm-Paket. `npx -y deploys-mcp` statt `/path/to/…/server.mjs`; die Einrichtung in Claude Code, Cursor und Desktop wird ein Einzeiler. …
 - Docker-Image auf GHCR, multi-arch. Beim Release `linux/amd64,arm64` bauen und taggen; die Beispiele nutzen dann `container:` statt Downloads. …
 - Release automatisiert auch die Integrationen. VS Code (`vsce publish`, `ovsx publish`) und Raycast als manueller Workflow mit Secrets, ausgelöst durch einen Tag …
 - GitHub App mit Check-Run „Waiting to deploy“. Am Merge-Commit ein neutraler Check „nicht live, 3 Commits warten“, der grün wird, sobald der Stand live ist.
 - Stream-Deck-Plugin. Eine Taste zeigt die Zahl wartender Projekte und den Build-Status (rot/gelb/grün); Lang-Drücken deployt die Gruppe nach Bestätigung auf dem Mac.
 - JetBrains-Plugin. Statusleisten-Widget und Tool-Window wie bei VS Code (dieselben CLI-Aufrufe); IntelliJ, WebStorm und PyCharm decken viele Backend-Teams ab. [Rest offen]
-- Zed-Erweiterung. Zed bindet MCP-Server als „context server“ ein; eine Erweiterung, die den gebündelten MCP-Server startet, bringt Deploy Center in den Zed-Agenten. [Rest offen]
-- Linear/Jira: „deployed“ markieren. Issues, die in den gerade live gegangenen Commits stehen (`ABC-123`, `Fixes #12`), bekommen einen Kommentar bzw. einen Status …
+- [x] (war schon gelöst: `context_servers` in `integrations/mcp/README.md`, ohne eigene Erweiterung) Zed-Erweiterung. Zed bindet MCP-Server als „context server“ ein; eine Erweiterung, die den gebündelten MCP-Server startet, bringt Deploy Center in den Zed-Agenten. [Rest offen]
+- [x] (war schon gebaut: `deploys ticket-status`) Linear/Jira: „deployed“ markieren. Issues, die in den gerade live gegangenen Commits stehen (`ABC-123`, `Fixes #12`), bekommen einen Kommentar bzw. einen Status …
 - Eine Seite „Verify a release“ mit Signatur. Steht der Signaturweg für install.sh, eine Seite zum Kopieren der Prüfbefehle (App: spctl/codesign, CLI: minisign/cosign). … [Rest offen]
 - Ein Raycast-Store-Eintrag. Die Startseite nennt Raycast, ein Eintrag im Raycast Store ist ein eigener Entdeckungskanal mit Link zurück. (Vermutung, dass er noch fehlt) … [Rest offen: fehlt]
 - Kosten nach Urheber (Agent/Mensch). Trennt die Build-Kosten nach Commits mit und ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Agenten an der … [Rest offen: ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Ag]
-- Wartungsankündigung auf der Statusseite. Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den … [Rest offen]
-- Zapier, Make und n8n. Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten. [Rest offen]
+- [x] Wartungsankündigung auf der Statusseite. Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den … [Rest offen]
+- [x] Zapier, Make und n8n. Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten. [Rest offen]
 - JetBrains- und Zed-Erweiterung. Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed. [Rest offen]
 - [x] Kurzbefehle-Aktion (Apple Shortcuts) „Alles mit Änderungen deployen". (gebaut: öffnet die Rückfrage)
 

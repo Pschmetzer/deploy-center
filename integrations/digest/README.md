@@ -37,6 +37,7 @@ No server of ours is involved. The approval is a GitHub workflow in a repo of yo
   projects the message lists, or `all`.
 - **Issue:** the digest opens one issue per day, "Deploys waiting – <date>", and updates it
   during the day. Add the label `deploy-approved` and the projects listed in that issue deploy.
+  A project whose branch moved after the digest was posted is left out and named in the run: nobody saw those commits.
   The run comments the result, takes the label off and closes the issue when every deploy started.
   The digest closes the issues of earlier days, so an old list cannot be approved.
 
