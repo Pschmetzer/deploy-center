@@ -258,7 +258,11 @@ struct SettingsView: View {
     func guarded(_ b: Binding<Bool>, _ reason: String) -> Binding<Bool> {
         Binding(get: { b.wrappedValue }, set: { on in
             if on { b.wrappedValue = true; return }
-            Task { if await store.authenticate(reason) { b.wrappedValue = false } }
+            Task {
+                if await store.authenticate(reason) { b.wrappedValue = false }
+                // Cancelled: the switch jumps back, so say why. A lockout has said it already.
+                else if store.lockout.remaining() == nil { store.say(L("Still on: it was not confirmed.", "Bleibt an: Es wurde nicht bestätigt.")) }
+            }
         })
     }
 
