@@ -353,6 +353,7 @@ deploys wrapped [--year 2026] [--markdown] [--json]   # das Jahr in Deploys aus 
 deploys note <project> "text"           # eine Zeile im Journal (Ergebnis `note`, 200 Zeichen); sie erscheint in `timeline`. Ein Text, der wie ein Geheimnis aussieht, wird abgelehnt. Berührt keine Plattform.
 deploys when [--days 90] [--by weekday|hour] [--json]   # an welchem Wochentag oder zu welcher Stunde Deploys öfter scheitern (Ortszeit, wie das Deploy-Fenster); ein Fenster braucht 5 Versuche, um zu zählen
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
+deploys list --fields name,platform,auto   # JSON nur mit diesen Feldern, in dieser Reihenfolge (heißt auch --json; ebenso bei `changed`); ein Feld, das kein Projekt hat, ist null, mit Warnung
 deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (ein Push baut von selbst) oder --manual
 deploys list --repo acme/shop             # nur die Projekte, die aus diesem Repository deployen
 deploys list --state failed --sort age --limit 5   # letzter Deploy fehlgeschlagen (oder building, live), neueste zuerst (oder nach Name), höchstens 5
@@ -456,6 +457,7 @@ deploys verify my-project [--path /health] [--no-rollback]   # die Seite fragen;
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # 10 Sekunden vor dem Rollback herunterzählen (Strg-C stoppt es); höchstens 30 Minuten warten, bis der neueste Deploy fertig ist, bevor geprüft wird
 deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # Inhalt (muss vorkommen, darf nicht vorkommen), Header, Zertifikat, ein frischer Dienst; jede Anfrage fragt an einem CDN-Cache vorbei (Cache-Control: no-cache)
 deploys verify my-project --path /health --json-path .status --json-equals ok --bypass   # die Antwort ist JSON mit "ok" bei .status; --bypass sendet das Token des Deployment-Schutzes (DEPLOYS_BYPASS_TOKEN oder Schlüsselbund-Eintrag deploy-center-bypass-<Projekt>), damit eine geschützte Seite wirklich geprüft wird
+deploys verify my-project --no-rollback --notify pagerduty   # ein fehlgeschlagener Check öffnet einen PagerDuty-Incident, der nächste gesunde schließt ihn; Routing-Key aus DEPLOYS_PAGERDUTY_KEY oder dem Schlüsselbund-Eintrag deploy-center-pagerduty (nie auf der Kommandozeile); EU-Konten setzen DEPLOYS_PAGERDUTY_URL=https://events.eu.pagerduty.com/v2/enqueue
 deploys risk my-project   # grün/gelb/rot für das, was wartet: rot bei Migrationen und zerstörerischem SQL darin (DROP, TRUNCATE, DELETE FROM, eine NOT-NULL-Spalte ohne Default); gelb bei Abhängigkeiten, einem Lockfile ohne geändertes Manifest, Laufzeit, Env-Dateien, Konfiguration, einem neuen CI-Schritt, der selbst deployt (vercel --prod, eine Deploy-Hook-URL), einer API-Beschreibung, die Zeilen verliert, einem Commit, der den Live-Commit zurücknimmt, und einem großen Diff
 deploys secrets my-project              # hinzugefügte Zeilen, die wie ein Schlüssel oder Token aussehen; Exit 1, wenn es welche gibt (ein Tor), 3, wenn GitHub für eine Datei keinen Patch schickte (nicht geprüft)
 git diff A..B | deploys secrets --stdin # dasselbe an einem Diff, den du hineinleitest (für GitLab oder jedes Repo)
@@ -524,12 +526,14 @@ deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # den veröffentlichten Deploy sperren (spätere Builds gehen nicht live) oder entsperren; ohne --yes nur die Ansage
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add und list nennen jede Variable, die die Header eines Hooks senden, und an welchen Host; $DEPLOYS_*-Einstellungen werden nie gesendet
+# Ein https-Hook geht nur an die öffentliche Adresse, die sein Name bei der Prüfung hatte, auch über einen Proxy (er wird nach der Adresse gefragt, nicht nach dem Namen). Ein Proxy, der nur Namen annimmt: den Hook mit --allow-private hinzufügen, das schaltet die Adressprüfung ab.
 ```
 
 ## Team ([TEAM.de.md](TEAM.de.md))
 
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
+deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys config --diff [--json]          # nur, was dieser Mac anders einstellt als die geteilten Dateien: geteilter Wert, Wert hier, welche Datei
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # welche Freigaben ein Deploy noch braucht, zum Schicken an die, die sie geben können; --no-journal schaut nur nach, ins Team-Journal kommt nichts
@@ -542,7 +546,7 @@ deploys changes <project> [--days 90] [--json]   # der Change-Verlauf eines Proj
 deploys hygiene [--online] [--min-score <n>] [--json]   # eine Punktzahl für das, was Aufräumen braucht: Projekte (kein Deploy, kein Besitzer, keine Freigaberegel, fehlschlagend), fällige Schlüssel, mit --online ungeschützte Branches und veraltete Previews (Pull Request gemergt oder geschlossen, oder 30 Tage unberührt); keine Punktzahl, wenn kein Abschnitt angesehen werden konnte; Exit 1 unter --min-score. Liest nur
 deploys freeze ics > freezes.ics            # die gesperrten Zeiten aus window.json und die gemeinsamen Freezes und quietDays aus deploy-center.json als Kalender (Wochenregeln wiederholen sich); liest nur
 deploys team whoami   # dein GitHub-Login, Teams, die Rolle, die sie geben, Handy- und Break-Glass-Rechte
-deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
+deploys journal verify [--expect <hash>] | head | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
 deploys audit verify <file> [--json]   # die Hash-Kette eines Journals oder eines iPhone-Audit-Logs (das Handy schreibt das Journal-Format); Exit 1 bei einer Lücke
 deploys audit import <file>   # ein Log (iPhone-Audit-Log, Journal oder Team-Journal eines anderen Macs oder die Datei von export --logs) in <config>/audit aufbewahren (0700/0600): nur wenn die Kette hält und kein Text wie ein Schlüssel aussieht; ein schon bekanntes Log kommt nicht doppelt, eine längere Kopie ersetzt die kürzere
 deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # wer was getan hat, aus Journal, Team-Journal (Freigaben, --force) und importierten Logs, älteste zuerst; --csv entschärft Formeln, --ecs ist eine JSON-Zeile je Eintrag mit Feldnamen des Elastic Common Schema für ein SIEM. `audit imports` listet die importierten Logs
@@ -705,6 +709,7 @@ deploys overview [--no-prs] [--json]  # je Repo die Funde aller Prüfungen und d
 deploys overview refresh              # speichert einen neuen Blick: erst was auf diesem Mac liegt, dann die Pull Requests; nur einer gleichzeitig
 deploys findings owner/repo [--all] [--json]   # jeder Fund eines Repos mit Fingerabdruck, seit wann und was daraus wurde (SCAN.md)
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
+deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys ai ask my-project --question "will this run a migration?"   # deine eigene Frage; ihre Commits und das Log gehen mit
 deploys ai slow my-project   # warum seine Builds lange dauern (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # was eine Übergabe senden würde; sendet nichts
@@ -1129,6 +1134,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_LAUNCH_DIR` | ein anderer Ordner für die launchd-Jobdateien (Standard `~/Library/LaunchAgents`; für Tests und Konten in einer Sandbox) |
 | `NO_COLOR` | keine Farbe |
 | `--color=always`, `--color=never`, `--color=auto`, `--no-color` | auf der Kommandozeile, überall; der letzte gilt und schlägt `NO_COLOR` und `CLICOLOR_FORCE` (`auto` löscht beide: ein Terminal bekommt Farbe, eine Pipe nicht) |
+| `--plain` | auf der Kommandozeile, überall | Tabellen als Zeilen mit Tabs: keine Kopfzeile, keine Auffüllung, keine Farbe und keine Summenzeile unter `changed`, `status` und `idle`. Für Skripte (`deploys changed --plain \| cut -f2`); nicht `--no-header`, das bei `hook add` einen HTTP-Header meint |
 
 **Budgetbremse.** `budget.json` (`deploys budget set 50`) hält die Dollar im Monat an Vercel-Build-Kosten.
 Bevor `deploy-changed --yes` etwas startet, addiert es die Kosten dieses Monats bis gestern
