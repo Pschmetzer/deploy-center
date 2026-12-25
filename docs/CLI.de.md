@@ -233,6 +233,7 @@ deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48
 deploys questions [--json] [--answer <id> "text" --yes]   # jede offene Frage deiner Sitzungen, die längste Wartezeit zuerst. Eine Antwort wird für die Sitzung gespeichert, in die Zwischenablage gelegt und die Sitzung geöffnet: Eine ruhende Sitzung liest sie erst, wenn du dort etwas schickst
 deploys new-errors <project> [--json]               # Laufzeitfehler, die vor dem Live-Release nie gesehen wurden (Exit 1); der erste Lauf zeichnet auf
 deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|run|schedule [on|off]|fix [on|off]] [--json]   # Fehler der laufenden Seiten als Liste (LIVE-ERRORS.de.md)
+deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # was auf dich wartet, zum Abhaken (LIVE-ERRORS.de.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # jede Seite öffnen, alles anklicken, Kaputtes auflisten
 deploys twin-check <web> <api> [--json]             # nutzt das wartende Frontend Routen oder Felder, die dem Live-Backend fehlen (Exit 1: erst das Backend)
 deploys diff-check <project> [--json]                # Debug-Reste, neue externe Hosts, Test-Keys und Cron-Änderungen im wartenden Code (Exit 1)
