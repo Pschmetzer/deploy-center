@@ -554,6 +554,7 @@ deploys change sod [--days 90] [--json]  # deploys of a commit of one's own with
 deploys change tickets [--days 90] [--json]   # the approved and forced deploys of the team journal grouped by ticket
 deploys deploy <p> --ticket OPS-123     # name the change ticket of a deploy (or DEPLOYS_TICKET): written into the team journal; needed when deploy-center.json says requireTicket
 deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # read the journal live like tail -f: one coloured line per entry (time, result, platform/project, detail), filtered; for a second screen. Reads only
+deploys journal archive [--keep 500] [--yes]   # move all but the newest lines to journal-archive-YYYY-MM.jsonl beside the journal, as the Mac app does (for servers without it); every report still counts them, the hash chain stays
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal (with its monthly archives and the app's comments) in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place, with any archive that is missing or cut off: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
 deploys compliance [--days 90] [--json] [--exit-zero]   # how the deploy controls stand: approvals needed and expiring, freeze or window, journal chain and copy, who ran each line, --force deploys, production deploys with no approval near them; each with its SOC 2 / ISO 27001 control; exit 1 when one fails. A help for an audit, not a certification
@@ -726,7 +727,7 @@ deploys schedule skip-next [--days 3]   # the next run (or the next 3) of the da
 deploys schedule skip 2026-12-24 2026-12-31   # fixed days (holidays) start nothing, the job stays on; `--undo` takes a day back, `schedule skip-clear` all
 deploys agenda [--days 7] [--json]      # everything planned, soonest first: the daily deploy (with skipped days), prepare, deploy-at, the nightly check; a run that would deploy while the deploy window is closed is marked CLOSED with the rule
 deploys agenda --zones [America/New_York,Asia/Tokyo]   # each time in those zones too (without names: the ones of zones.json); --json: zones
-deploys deploy-at shop 18:00 --yes        # one production deploy later today (or "2026-12-24 18:00", at most 7 days ahead): the --yes now agrees to the commit at the head now; a moved branch or a missed time (--grace 30m) starts nothing, a host that cannot be read is asked again until then; list, cancel <p>, --any-commit
+deploys deploy-at shop 18:00 --yes        # one production deploy later today (or +2h, or "2026-12-24 18:00", at most 7 days ahead): the --yes now agrees to the commit at the head now; a moved branch or a missed time (--grace 30m) starts nothing, a host that cannot be read is asked again until then; list, cancel <p>, --any-commit
 deploys autoship on | off | status          # deploy by itself when every waiting commit matches your patterns (autoship.json; off by default)
 deploys autoship run --dry-run              # one check now: what would start, and why the rest waits (run --yes deploys)
 deploys schedule every 30m [--skip-failed] [--wait-for-window 3h]   # deploy-changed --yes every 15 minutes to 24 hours instead, with the options of schedule daily (off by default; replaces the daily one, and the daily one replaces it); `schedule every off`, `schedule every status [--json]`
@@ -841,6 +842,7 @@ chmod 700 ~/.config/deploys/hooks.d/*
 
 - A `pre-deploy` hook that exits non-zero stops that start (the rest of a group goes on); a `post-deploy` hook cannot stop anything.
 - A hook that runs longer than `DEPLOYS_HOOK_TIMEOUT` seconds (default 300, `0` no limit) is stopped and counts as failed.
+- A hook does not get the keys of the hosts (`RENDER_API_KEY`, `VERCEL_TOKEN` ...) and of Deploy Center itself; `GH_TOKEN` and your own variables stay. One that needs a key: `DEPLOYS_HOOK_ENV="RENDER_API_KEY"`.
 - A file that the group or others can write to, or that belongs to another account (root excepted), is never run; the line says what to `chmod`.
 - Symlinks and backup or leftover files (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) are not run either, and no hook runs while the `hooks.d` folder is group- or world-writable.
 - Hooks are yours: they are read from your config folder only, never from a repo or a shared `deploy-center.json`.
@@ -1122,6 +1124,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_LIB` | `1`: `source deploys` only loads the functions and runs nothing (what `providers/hook.sh` and the tests do) |
 | `DEPLOYS_TARGET` | set for `hooks.d` scripts: `production` or `preview` |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |
+| `DEPLOYS_HOOK_ENV` | names of host keys that `hooks.d` scripts get after all, separated by spaces |
 | `DEPLOYS_STATE_AUTO` | `off`: a deploy from the terminal and a merged autofix PR add no line to the project's memory (`deploys state`, [STATE.md](STATE.md)) |
 | `DEPLOYS_ACCOUNTS_HINT` | `off`: the Claude Code plugin hands no account list to a session at its start (as the plugin option `accounts_hint`) |
 | `DEPLOYS_STATE_HINT` | `off`: the Claude Code plugin hands no project memory to a session at its start (as the plugin option `state_hint`) |

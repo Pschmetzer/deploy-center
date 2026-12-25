@@ -1730,15 +1730,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 
 - Vertragstest: alle Zustände, die `providers/*.sh` für `status` und `json` ausgeben, müssen in `DeployState.known`/`Row.look`/`Store.ended` vorkommen; sonst endet ein …
 - Approvals (Zwei-Personen-Regel) greifen nur bei Vercel und Render: `team_gate` wird allein in providers/vercel.sh und providers/render.sh aufgerufen.
-- deploys `hook_run`: Die Hooks aus hooks.d erben die ganze Umgebung (`RENDER_API_KEY`, `GITLAB_TOKEN`, `DEPLOYS_ANTHROPIC_API_KEY`, `*_CMD`).
-- deploys `job_on`: Das launchd-Plist übernimmt nur `DEPLOYS_CONFIG`, `DEPLOYS_NOTIFY_CMD` und `DEPLOYS_DIR` (und PATH).
-- deploys `--when-green --yes`: `ci_of` pro Projekt nacheinander in der Runde (je 2 bis 3 gh-Aufrufe), die Vorschau (`with_ci_preview`, deploys) fragt dagegen vier …
+- [x] deploys `hook_run`: Die Hooks aus hooks.d erben die ganze Umgebung (`RENDER_API_KEY`, `GITLAB_TOKEN`, `DEPLOYS_ANTHROPIC_API_KEY`, `*_CMD`). (ohne die Schlüssel der Hosts, `DEPLOYS_HOOK_ENV` nennt Ausnahmen)
+- [x] deploys `job_on`: Das launchd-Plist übernimmt nur `DEPLOYS_CONFIG`, `DEPLOYS_NOTIFY_CMD` und `DEPLOYS_DIR` (und PATH). (geprüft: so gewollt, auch `DEPLOYS_JOURNAL` geht mit; alles andere kommt aus den Einstellungsdateien)
+- [x] deploys `--when-green --yes`: `ci_of` pro Projekt nacheinander in der Runde (je 2 bis 3 gh-Aufrufe), die Vorschau (`with_ci_preview`, deploys) fragt dagegen vier …
 - deploys `SCAN_TOOLS`: `npm run *`, `npm install*`, `npx …`, `pytest*`, `cargo test*` führen Code aus dem nicht vertrauenswürdigen Repo mit den Rechten des Nutzers aus …
-- deploys `.fires` in autofix.json wächst ohne Grenze (jede Fire-Zeile bleibt; nur 20 werden gezeigt).
+- [x] deploys `.fires` in autofix.json wächst ohne Grenze (jede Fire-Zeile bleibt; nur 20 werden gezeigt). (die neuesten 1000 und je Projekt der letzte bleiben)
 - [x] deploys `verify`: Prüft nur Statuscodes. `--contains "text"`/`--not-contains`, `--header "k: v"` (Vercel-Bypass `x-vercel-protection-bypass`, Basic-Auth für Vorschauen) … [Rest offen]
-- deploys `journal verify`: Pro Zeile ein `jq` und ein `shasum` (zwei Forks je Zeile); bei 50 000 Zeilen dauert das Minuten.
-- deploys `journal_add`: Das Journal wächst ewig (die App kürzt es, die CLI unter Linux nicht); `journal prune --before 2026-01-01`/Archiv mit Anker-Hash (die Kette bleibt …
-- deploys `journal_add`: Scheitert `file_lock "$f" 0` (Lock gehalten, 2 s), schreibt die Funktion trotzdem und berechnet `prevHash` ohne Lock: Zwei gleichzeitige Einträge … [Rest offen: ohne Lock: Zwei gleichzeitige Einträge bekommen denselben `prevHash`, `jour]
+- [x] deploys `journal verify`: Pro Zeile ein `jq` und ein `shasum` (zwei Forks je Zeile); bei 50 000 Zeilen dauert das Minuten.
+- [x] deploys `journal_add`: Das Journal wächst ewig (die App kürzt es, die CLI unter Linux nicht); `journal prune --before 2026-01-01`/Archiv mit Anker-Hash (die Kette bleibt … (`deploys journal archive`, wie die App)
+- [x] deploys `journal_add`: Scheitert `file_lock "$f" 0` (Lock gehalten, 2 s), schreibt die Funktion trotzdem und berechnet `prevHash` ohne Lock: Zwei gleichzeitige Einträge … (geprüft: schon gelöst: zweimal gewartet, dann mit Warnung geschrieben; ein verlorener Eintrag wäre schlimmer)
 - deploys `journal_add` schreibt immer `seconds:null`: Dauer, Commit und Deploy-ID fehlen (die App-Idee 212 kennt das für die App). [Rest offen]
 - [x] deploys `watch --and`: Das Präfix `[<projekt>]` wird per `perl -pe` gesetzt; ohne perl (Alpine, minimale Container) bricht jeder Strang mit "perl: command not found" ab … [Rest offen: ohne perl (Alpine, minimale Container]
 - `logs` (deploys): Nur "die letzten n Zeilen". `--grep <regex>`, `--since 10m`, `--errors` (der Auszug von `ai_excerpt`, deploys), `--component`-Durchreichung und … [Rest offen]
@@ -1753,7 +1753,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] deploys `doctor`: Die `<p>_doctor`-Aufrufe laufen nacheinander und tun Netzwerk (vercel whoami = Node-Start, aws sts, Token-Prüfungen); bei acht Providern 5 bis 10 s.
 - Listen-Refresh ist N+1: `render_json` (render.sh, ein Aufruf je Dienst, 8 parallel), `netlify_json` (Deploys je Site, netlify.sh) und `cloudflare`/`vercel` fragen jeden …
 - deploys `costs`: Ein Billing-Aufruf je Tag (bis 90, vier parallel) plus zwei `date`-Forks je Tag.
-- providers/hook.sh `hook_expand`: `--header 'X: $NAME'` löst jede Umgebungsvariable auf, auch `$RENDER_API_KEY` oder `$GITLAB_TOKEN`; wer `hooks.json` ändert (oder einen … [Rest offen]
+- [x] providers/hook.sh `hook_expand`: `--header 'X: $NAME'` löst jede Umgebungsvariable auf, auch `$RENDER_API_KEY` oder `$GITLAB_TOKEN`; wer `hooks.json` ändert (oder einen … (geprüft: schon gelöst: `hook add` und `list` nennen jede Variable und ihren Host, `$DEPLOYS_*` geht nie mit)
 - [x] providers/hook.sh: Hooks kennen keinen Status. (geprüft: schon gelöst, `--status-url`)
 - Cloudflare Workers (Workers Builds, Git-Integration, `workers/scripts`, `builds` API): Pages ist für neue Projekte durch Workers ersetzt worden; der Provider …
 - AWS App Runner (Auto-Deployment je Dienst `AutoDeploymentsEnabled`, `start-deployment`, `list-operations`): derselbe aws-CLI-Weg wie providers/amplify.sh …
@@ -1761,8 +1761,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Vercel über die REST-API mit `VERCEL_TOKEN` statt der `vercel`-CLI: providers/vercel.sh braucht Node und startet je Aufruf einen Node-Prozess (1 s, deploys Kommentar) …
 - providers/amplify.sh: Nur eine Region (`AWS_REGION`).
 - `schedule` auf Linux: Ohne launchd druckt `job_on` nur eine Cron-Zeile (deploys) und installiert nichts; ein `systemd --user`-Timer (`deploys-daily.timer` …
-- `ignore` ohne Grund und ohne Ablauf (deploys): `ignore <p> --for 7d "Grund"`/`--until 2026-12-24` und `ignore --list` mit Datum, Grund, Rest; heute bleibt ein Projekt … [Rest offen: ohne Grund und ohne Ablauf (deploys]
-- `deploys deploy` mit Verzögerung: `--at 18:00`/`--in 2h` und `--wait-for-window` (nur `deploy-changed` hat es, deploys). [Rest offen]
+- [x] `ignore` ohne Grund und ohne Ablauf (deploys): `ignore <p> --for 7d "Grund"`/`--until 2026-12-24` und `ignore --list` mit Datum, Grund, Rest; heute bleibt ein Projekt … (geprüft: schon gelöst mit `deploys snooze <p> 7d` oder `--until`; ein Grund steht in `deploys note`)
+- [x] `deploys deploy` mit Verzögerung: `--at 18:00`/`--in 2h` und `--wait-for-window` (nur `deploy-changed` hat es, deploys). (`deploys deploy-at <p> 18:00` oder `+2h`; auf das Fenster wartet `deploy-changed --only <p> --wait-for-window 3h`)
 - [x] deploys `changed` (Tabelle): Nur PLATFORM, PROJECT, WAITING, PRS, NEWEST COMMIT, obwohl Alter (`oldestPendingAt`), Risiko (`risk.level`) und `openPRs` im JSON sind. [Rest offen]
 - [x] `--jq '<Filter>'` für Ausgaben (jq ist ohnehin Pflicht): `deploys list --jq '.[].name'`, `changed --jq`; spart `| jq` und die Frage, ob stdout reines JSON ist.
 - `notes` (deploys): Flache Liste. `--format slack|markdown|html`, Gruppierung nach Conventional-Commit-Typ (`feat:`, `fix:`) oder PR-Label, Autor-Namen/PR-Links, `--since` … [Rest offen]
@@ -1782,7 +1782,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [I] Idee: im Code als Lücke erkennbar oder Feature; die Schlüsselwörter haben 0 bis 1 Treffer in IDEEN/CHANGELOG, nicht ausgeführt.
 - [T] Teilweise bereits notiert: der Punkt ist enger oder anders als der genannte IDEEN-Eintrag (Nummer genannt).
 - `deploys`, `:675-680` `key_of`/`key_of_env`/`key_env_names`: Jeder Aufruf startet `<p>_meta | grep | sed | grep` (4 Prozesse), und ein `*_CMD` läuft bei jedem Aufruf neu …
-- `providers/hook.sh` `hook_pin`: Ist `HTTPS_PROXY`/`ALL_PROXY` gesetzt, löst der Proxy den Namen selbst auf; die `resolve =`-Zeile und die Prüfung gegen private Adressen …
+- `providers/hook.sh` `hook_pin`: Ist `HTTPS_PROXY`/`ALL_PROXY` gesetzt, löst der Proxy den Namen selbst auf; die `resolve =`-Zeile und die Prüfung gegen private Adressen … (bewusst offen: hinter einem Proxy löst nur er den Namen auf; die eigene Prüfung davor bleibt)
 - [x] `deploys` und `:2631-2645`: Die Aufrufe an die Routine-API und Anthropic setzen `--proto`/`--max-redirs` ebenfalls nicht; Aufruf mit `-K -` aber ohne `--proto =https`.
 - `deploys` `journal_add`: Die Hash-Kette (`prevHash`) schützt nur gegen Einzelzeilen-Änderung; wer die Datei neu schreibt, schreibt auch die Kette neu. Das Ende der Kette …
 - [x] `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0.

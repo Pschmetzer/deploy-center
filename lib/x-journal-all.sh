@@ -18,3 +18,30 @@ journal_all_file() {
   echo "Warning: the older history could not be read in; only $f counts" >&2
   echo "$f"
 }
+
+# `deploys journal archive [--keep 500] [--yes]`: all but the newest lines move to journal-archive-YYYY-MM.jsonl beside the
+# journal, as the app does it (Journal.trim). Byte for byte, so the hash chain stays; the reading commands count both. Nothing
+# leaves the journal before it is in the archive. Without --yes it only says what would move.
+journal_archive_main() {
+  local keep=500 yes="" f n move arch d t u="Usage: deploys journal archive [--keep 500] [--yes]"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --keep) case "${2:-}" in ''|*[!0-9]*|0*|????????*) die_usage "--keep takes a number of lines, 1 or more" ;; esac; keep="$2"; shift ;;
+      --yes) yes=1 ;;
+      *) die_usage "Unknown option $1. $u" ;;
+    esac
+    shift
+  done
+  f="$(journal_file)"; [ -s "$f" ] || { echo "No journal yet."; return 0; }
+  [ -z "$yes" ] || file_lock "$f" 30 || { sleep 1; file_lock "$f" 30; } || die "The journal is locked by another run; nothing was moved. Try again."
+  n="$(awk 'END { print NR }' "$f")"; move=$((n - keep)); d="$(dirname "$f")"; arch="$d/journal-archive-$(date +%Y-%m).jsonl"
+  if [ "$move" -le 0 ]; then [ -z "$yes" ] || file_unlock "$f"; echo "The journal has $n lines: nothing to move (--keep $keep)."; return 0; fi
+  if [ -z "$yes" ]; then echo "Would move the $move oldest of $n lines to $arch. Run again with --yes."; return 0; fi
+  if [ -L "$arch" ]; then file_unlock "$f"; die "$arch is a symbolic link; nothing was moved."; fi
+  t="$(umask 077; mktemp "$d/.journal.XXXXXX")" || { file_unlock "$f"; die "Could not write in $d; nothing was moved."; }
+  # awk ends a cut-off last line. The archive is written whole into a new file, then moved: never half an archive.
+  if { { [ ! -f "$arch" ] || awk 1 "$arch"; } && awk -v m="$move" 'NR <= m' "$f"; } > "$t" && mv -f "$t" "$arch" \
+    && t="$(umask 077; mktemp "$d/.journal.XXXXXX")" && awk -v m="$move" 'NR > m' "$f" > "$t" && mv -f "$t" "$f"; then
+    file_unlock "$f"; echo "Moved $move lines to $arch; $keep stay in the journal."
+  else rm -f "$t"; file_unlock "$f"; die "Could not move the lines ($d: the disk may be full); no line was lost."; fi
+}

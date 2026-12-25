@@ -1,0 +1,5 @@
+- Security: `hooks.d` scripts no longer get the keys of the hosts; `DEPLOYS_HOOK_ENV="NAME"` passes one on.
+- `deploys journal archive --yes` moves the oldest journal lines to a monthly archive, as the Mac app does. For servers.
+- `deploys journal verify` checks a long journal in seconds.
+- `deploys deploy-changed --when-green` asks for the checks of four projects at a time.
+- `deploys deploy-at shop +2h --yes` plans a deploy from now on; before it took only a clock time.

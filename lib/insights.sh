@@ -523,6 +523,24 @@ journal_backup_doctor() {
   else printf 'FIX  the newest journal backup is %s days old   -> deploys journal backup\n' "$days"; fi
 }
 
+# journal_links <journal file> <head hash>: "lines|linked|unlinked|broken line numbers|1 when a line has the head hash" in one
+# jq and one perl, instead of three processes a line (50 000 lines took minutes). Fails without Digest::SHA: the caller then
+# goes line by line.
+journal_links() {
+  perl -MDigest::SHA -e 1 2>/dev/null || return 1
+  # Digits and letters only: a hash with anything else in it is no hash of a line, whatever it is.
+  jq -Rr 'try (fromjson | .prevHash // "") catch "" | tostring | gsub("[^0-9A-Za-z]"; "?")' "$1" 2>/dev/null | perl -MDigest::SHA=sha256_hex -e '
+    my ($f, $head) = @ARGV; open(my $j, "<:raw", $f) or exit 1;
+    my ($n, $l, $u, $found, $before, @b) = (0, 0, 0, "", "");
+    while (my $line = <$j>) {
+      my $p = <STDIN>; exit 1 unless defined $p; chomp $p; chomp $line; $n++;
+      if ($n > 1) { if ($p eq "") { $u++ } elsif ($p eq $before) { $l++ } else { push @b, $n } }
+      $before = sha256_hex("$line\n"); $found = 1 if $head ne "" && $before eq $head;
+    }
+    exit 1 if defined(my $more = <STDIN>);
+    print join("|", $n, $l, $u, "@b", $found), "\n";' "$1" "$2" 2>/dev/null
+}
+
 # journal_verify_main <journal file>: `deploys journal verify [--json]` — each line carries the SHA-256 of the line before it
 # (prevHash); a changed or removed line shows as a broken link. The first line is not checked (the app shortens the file from
 # the front). Exit 1 when a link is broken or the end was cut off (<journal>.head, see journal_add).
@@ -535,26 +553,31 @@ journal_verify_main() {
   # <journal>.head holds the hash of the line journal_add wrote last: when no line of the file has that hash, the end was cut
   # off (the lines before a cut still link, so the chain cannot show it). The app adds lines without it: that is no cut.
   jhead=""; [ ! -s "$jf.head" ] || jhead="$(head -n 1 "$jf.head" 2>/dev/null | tr -cd '0-9a-f')"; jfound=""
-  while IFS= read -r jl || [ -n "$jl" ]; do
-    n=$((n + 1))
-    if [ -n "$jhead" ] && [ -z "$jfound" ] && [ "$n" -gt 1 ] && [ "$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)" = "$jhead" ]; then jfound=1; fi
-    if [ "$n" -gt 1 ]; then
-      ph="$(printf '%s' "$jl" | jq -r '.prevHash // empty' 2>/dev/null)" || ph=""
-      if [ -z "$ph" ]; then unlinked=$((unlinked + 1))
-      else
-        want="$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)"
-        if [ "$ph" = "$want" ]; then linked=$((linked + 1)); else broken="${broken:+$broken }$n"; fi
+  local fast=""; fast="$(journal_links "$jf" "$jhead")" || fast=""
+  if [ -n "$fast" ]; then IFS='|' read -r n linked unlinked broken jfound <<<"$fast"
+  else
+    while IFS= read -r jl || [ -n "$jl" ]; do
+      n=$((n + 1))
+      if [ -n "$jhead" ] && [ -z "$jfound" ] && [ "$n" -gt 1 ] && [ "$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)" = "$jhead" ]; then jfound=1; fi
+      if [ "$n" -gt 1 ]; then
+        ph="$(printf '%s' "$jl" | jq -r '.prevHash // empty' 2>/dev/null)" || ph=""
+        if [ -z "$ph" ]; then unlinked=$((unlinked + 1))
+        else
+          want="$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)"
+          if [ "$ph" = "$want" ]; then linked=$((linked + 1)); else broken="${broken:+$broken }$n"; fi
+        fi
       fi
-    fi
-    prevline="$jl"
-  done < "$jf"
-  # The last line is the one the loop above never hashed.
-  if [ -n "$jhead" ] && [ -z "$jfound" ] && [ "$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)" = "$jhead" ]; then jfound=1; fi
+      prevline="$jl"
+    done < "$jf"
+    # The last line is the one the loop above never hashed.
+    if [ -n "$jhead" ] && [ -z "$jfound" ] && [ "$(printf '%s\n' "$prevline" | $hasher | cut -d' ' -f1)" = "$jhead" ]; then jfound=1; fi
+  fi
   # The app moves old lines (byte for byte) into journal-archive-*.jsonl beside the journal: the line this tool wrote last
   # may have gone there since. Only when no archive holds it either, the end was cut off.
   if [ -n "$jhead" ] && [ -z "$jfound" ]; then
     for jl in "$(dirname "$jf")"/journal-archive-*.jsonl; do
       [ -f "$jl" ] || continue
+      if fast="$(journal_links "$jl" "$jhead")"; then [ "${fast##*|}" != 1 ] || { jfound=1; break; }; continue; fi
       while IFS= read -r ph || [ -n "$ph" ]; do
         [ -n "$ph" ] || continue
         if [ "$(printf '%s\n' "$ph" | $hasher | cut -d' ' -f1)" = "$jhead" ]; then jfound=1; break; fi
