@@ -1,1 +1,2 @@
 - Builds per pull request: the same number in two repositories no longer mixes up the rows, and each row names its repository.
+- Build costs: the button asks "Why more expensive?" only when the costs rose, else "Where does the money go?", and the question to Claude matches.

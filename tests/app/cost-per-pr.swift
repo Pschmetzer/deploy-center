@@ -12,4 +12,8 @@ func suite_cost_per_pr() {
     let pr = { (repo: String) in CostPerPRReport.PR(repo: repo, number: 12, title: "t", builds: 1, failedBuilds: 0, minutes: 1, usd: nil) }
     expect("cost per pr: the same number in two repos is two rows", pr("acme/api").rowID == pr("acme/web").rowID, false)
     expect("cost per pr: the row names the repo", pr("acme/api").repoName(demo: false), "api")
+    expect("cost question: rose only above +5 %", [CostExtras.costsRose(40), CostExtras.costsRose(3), CostExtras.costsRose(-40), CostExtras.costsRose(nil)], [true, false, false, false])
+    let cheap = CostExtras.whyPrompt([(name: "api", build: 1, builds: 2)], rose: false)
+    expect("cost question: no rise is not claimed", cheap.contains(L("went up", "gestiegen")), false)
+    expect("cost question: a rise is said", CostExtras.whyPrompt([], rose: true).contains(L("went up", "gestiegen")), true)
 }
