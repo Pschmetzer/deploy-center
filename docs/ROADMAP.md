@@ -1629,7 +1629,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/speedfocus.sh — Scheitert lsess_snapshot, gelten alle Sessions als untätig und werden sofort geschlossen
 - lib/speedfocus.sh — Der Probelauf zeigt nur Anzahlen
 - lib/x-speed.sh — speed_kick beendet einen normalen Lauf womöglich mitten im Merge oder Deploy (Verdacht)
-- lib/x-speed.sh — mktemp -d ohne trap; bei Abbruch bleiben Reste und Versuchszähler gehen verloren
+- [x] lib/x-speed.sh — mktemp -d ohne trap; bei Abbruch bleiben Reste und Versuchszähler gehen verloren (schon gelöst: speed_round meldet direkt nach mktemp speed_abandon als Ausgangs-Trap an; sie sammelt die Zähler ein und löscht den Ordner) [dc-task:2550539308]
 - lib/x-speed.sh — Deploy-Anzahl wird aus dem Text „N started“ geparst
 - lib/x-waiting.sh — `--out` schreibt nicht atomar, Leser sehen halbe Dateien
 - lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst
