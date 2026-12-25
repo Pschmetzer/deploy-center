@@ -6,7 +6,15 @@
 # so a clean result is never an all-clear over it (the dispatcher in deploys reads the mark).
 x_partial() { [ -z "${X_PARTIAL:-}" ] || : > "$X_PARTIAL"; }
 # x_all_json: all_json for the extra checks; a platform that cannot be read is named on stderr (all_json) and marked.
-x_all_json() { all_json || { x_partial; return 1; }; }
+x_all_json() {
+  if [ -s "${DEPLOYS_ALL_SHARED:-}" ]; then cat "$DEPLOYS_ALL_SHARED"; return 0; fi
+  all_json || { x_partial; return 1; }
+}
+# x_share_all <folder>: a command that runs many checks reads the list once for all of them. A read that failed is
+# not handed on: each check then asks itself and says what it could not read.
+x_share_all() {
+  if all_json > "$1/all" 2>/dev/null; then export DEPLOYS_ALL_SHARED="$1/all"; fi
+}
 
 # The platforms' own addresses: nobody's custom domain.
 PROBE_OWN_HOSTS='(\.vercel\.app|\.onrender\.com|\.netlify\.app|\.pages\.dev|\.workers\.dev|\.fly\.dev|\.herokuapp\.com|\.railway\.app|\.amplifyapp\.com|\.web\.app|\.firebaseapp\.com|\.deno\.dev|\.koyeb\.app|\.ondigitalocean\.app|\.github\.io|\.code\.run|\.northflank\.app|localhost)$'

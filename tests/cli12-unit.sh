@@ -206,6 +206,9 @@ tl="$(mktemp -d)"; mkdir -p "$tl/AppTranslocation"
 o="$( (SELF="$tl/AppTranslocation/deploys"; job_on app.deploycenter.test 600 test list) 2>&1 )" || true
 case "$o" in *"Applications folder"*) ok "a job is refused from AppTranslocation" ;; *) fail "a job is refused from AppTranslocation" "$o" ;; esac
 rm -rf "${tl:?}"
+sh1="$(mktemp -d)"; echo '[{"name":"shared"}]' > "$sh1/all"
+expect "a list shared by site-check is read, not asked again" "$(DEPLOYS_ALL_SHARED="$sh1/all" x_all_json)" '[{"name":"shared"}]'
+rm -rf "${sh1:?}"
 fx="$(fixes_from "$dj")"
 expect "fixes_from: problems and commands" "$(jq -c '[.[] | .command]' <<<"$fx")" \
   '["gh auth login","install curl","deploys autofix schedule on","deploys netlify set-key","deploys render set-key","deploys readonly off"]'

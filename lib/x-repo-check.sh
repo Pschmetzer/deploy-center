@@ -75,6 +75,7 @@ x_repo_check_main() {
     shift
   done
   t="$(mktemp -d)"
+  ! declare -F x_share_all >/dev/null || x_share_all "$t"
   "$SELF" vulns --json --exit-zero > "$t/v" 2>"$t/v.err" &
   "$SELF" scan-alerts --json --exit-zero > "$t/s" 2>"$t/s.err" &
   "$SELF" branch-protection --json --exit-zero > "$t/b" 2>"$t/b.err" &
