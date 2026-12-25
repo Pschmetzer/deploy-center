@@ -33,6 +33,22 @@ team_label_fresh() {
   jq -en --arg a "$4" --arg h "$hd" '($a | fromdateiso8601) >= ($h | fromdateiso8601)' >/dev/null 2>&1
 }
 
+# team_labeled_issues <repo>: the open issues and pull requests with a deploy-approved-by label, as GitHub's pages. Asked
+# label by label (the repo's own list of labels names them), so a repo with thousands of open issues does not send them all,
+# with their texts, for each check. Labels GitHub does not list now: every open issue, as before; the caller filters both alike.
+team_labeled_issues() {
+  local names l
+  if ! names="$(gh api --paginate "repos/$1/labels?per_page=100" 2>/dev/null | jq -s -r '
+      if length > 0 and all(.[]; type == "array") then add | .[].name | select(startswith("deploy-approved-by:")) else error("no list") end' 2>/dev/null)"; then
+    gh api --paginate "repos/$1/issues?state=open&per_page=100" 2>/dev/null; return
+  fi
+  while IFS= read -r l; do
+    # A comma separates labels in the address; no login has one.
+    case "$l" in ""|*,*) continue ;; esac
+    gh api --paginate "repos/$1/issues?state=open&per_page=100&labels=$(jq -rn --arg l "$l" '$l | @uri')" 2>/dev/null
+  done <<< "$names"
+}
+
 team_approvals() {
   local repo="$1" sha="$2" me="$3" stale="${4:-false}" why="${5:-false}" mo="${6:-false}" prs issues have='[]' n raw e short
   # GitHub not readable is not "no approvals": the answer says so ({error}), and team_gate stops.
@@ -73,7 +89,7 @@ team_approvals() {
   # Labels: on those PRs, and on open issues that name the commit.
   # An issue names the commit by at least 12 characters (7 collide too easily).
   short="${sha:0:12}"
-  issues="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" 2>/dev/null | jq -s -c --arg s "$short" \
+  issues="$(team_labeled_issues "$repo" | jq -s -c --arg s "$short" \
     '[add // [] | .[] | select(((.title // "") + " " + (.body // "")) | contains($s)) | {number, url:.html_url, labels:[.labels[]?.name]}]' 2>/dev/null)" || issues='[]'
   [ -n "$issues" ] || issues='[]'
   local item num lbl who by at

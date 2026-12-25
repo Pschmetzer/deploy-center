@@ -40,7 +40,7 @@ deployat_epoch() {
 deployat_parse() {
   local t="$1" now="$2" day e
   t="${t/T/ }"
-  if [[ "$t" =~ ^\+[0-9]+[mh]$ ]]; then echo $((now + $(duration_s "${t#+}"))); return 0; fi   # +2h, +30m: from now
+  if [[ "$t" =~ ^\+[0-9]{1,5}[mh]$ ]]; then echo $((now + $(duration_s "${t#+}"))); return 0; fi   # +2h, +30m: from now
   if [[ "$t" =~ ^([0-2][0-9]):([0-5][0-9])$ ]]; then
     [ "$((10#${BASH_REMATCH[1]}))" -le 23 ] || return 1
     day="$(date -r "$now" '+%Y-%m-%d' 2>/dev/null || date -d "@$now" '+%Y-%m-%d')" || return 1

@@ -5,14 +5,24 @@
 lib() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; '"$1"; }
 
 # --- systemd timers: only where there is no launchctl ---
-if ! type -P launchctl >/dev/null 2>&1; then
+# tests/stubs has a launchctl of its own (isolate.sh): these checks run without it, or they would never run on Linux.
+cp -R tests/stubs "$tmp/stubs"; rm -f "$tmp/stubs/launchctl"
+with_stubs="$PATH"; PATH="${PATH//"$PWD/tests/stubs"/$tmp/stubs}"
+if type -P launchctl >/dev/null 2>&1; then
+  [ "$(uname)" = Darwin ] && echo "skip systemd timers: this Mac has launchd" || fail "systemd timers" "a launchctl is still in PATH, so they were not checked"
+else
   mkdir -p "$tmp/sbin"; units="$HOME/.config/systemd/user"; unset XDG_CONFIG_HOME
   cat > "$tmp/sbin/systemctl" <<'H'
 #!/bin/sh
 echo "$*" >> "$SYSD_LOG"
-case "$*" in *is-active*) [ ! -e "$SYSD_LOG.stopped" ] ;; *ExecMainStatus*) echo 3 ;; *"enable --now"*) [ ! -e "$SYSD_LOG.refuse" ] ;; esac
+case "$*" in
+  *is-active*) [ ! -e "$SYSD_LOG.away" ] || exit 1; [ -e "$SYSD_LOG.stopped" ] && { echo inactive; exit 3; }; case "$*" in *--quiet*) ;; *) echo active ;; esac ;;
+  *disable*) [ ! -e "$SYSD_LOG.stuck" ] && [ ! -e "$SYSD_LOG.away" ] && : > "$SYSD_LOG.stopped" ;;
+  *"enable --now"*) [ ! -e "$SYSD_LOG.refuse" ] && rm -f "$SYSD_LOG.stopped" ;;
+  *ExecMainStatus*) echo 3 ;;
+esac
 H
-  chmod +x "$tmp/sbin/systemctl"; export SYSD_LOG="$tmp/sysd.log"
+  chmod +x "$tmp/sbin/systemctl"; export SYSD_LOG="$tmp/sysd.log"; : > "$SYSD_LOG.stopped"
   s() { PATH="$tmp/sbin:$PATH" bash ./deploys "$@" 2>&1; }
   expect "without DEPLOYS_SYSTEMD: the cron line, as before" "$(s schedule daily 09:05 | grep -c 'crontab -e'),$(ls "$units" 2>/dev/null | wc -l | tr -d ' ')" "1,0"
   expect "with it: a timer" "$(DEPLOYS_SYSTEMD=1 s schedule daily 09:05 --weekdays | grep -c 'every weekday')" 1
@@ -22,7 +32,16 @@ H
   expect "later runs know it without the variable: status" "$(s schedule status --json | jq -c '[.. | objects | select(has("scheduled")) | .scheduled] | any')" true
   expect "status: the exit code of the last run" "$(PATH="$tmp/sbin:$PATH" lib 'sched_last app.deploycenter.daily DeployCenter-daily' | jq .lastExit)" 3
   expect "timers: listed" "$(s timers --json | jq -c '.[0] | [.label, .active, .when]')" '["app.deploycenter.daily",true,"Mon,Tue,Wed,Thu,Fri *-*-* 09:05:00"]'
-  s schedule daily off >/dev/null
+  # A timer systemd does not stop, or a systemd that cannot be asked: the files stay, and it is said.
+  for w in stuck away; do
+    touch "$SYSD_LOG.$w"
+    expect "off, $w: said, and the units stay" "$(s schedule off | grep -c 'Could not unload app.deploycenter.daily'),$(ls "$units" | grep -c '^app.deploycenter.daily.\(timer\|service\|plist\)$')" "1,3"
+    rm "$SYSD_LOG.$w"
+  done
+  mv "$units/app.deploycenter.daily.timer" "$tmp/t"
+  expect "a timer that runs without its file is still seen" "$(PATH="$tmp/sbin:$PATH" lib 'sysd_launchctl print gui/1/app.deploycenter.daily' | head -1)" app.deploycenter.daily
+  mv "$tmp/t" "$units/app.deploycenter.daily.timer"
+  : > "$SYSD_LOG"; s schedule off >/dev/null
   expect "off: stopped and removed" "$(grep -c 'disable --now app.deploycenter.daily.timer' "$SYSD_LOG"),$(ls "$units" | wc -l | tr -d ' ')" "1,0"
   # Text in the job file is data: nothing of it becomes a specifier, a variable or a second line.
   cat > "$tmp/j.plist" <<'H'
@@ -37,8 +56,9 @@ StandardOutput=append:/tmp/a%%b.log'
   sed -i.bak 's/StartInterval/KeepAlive/' "$tmp/j.plist"
   expect "units: a server that is kept alive is no timer" "$(lib 'sysd_units "'"$tmp/j.plist"'" app.deploycenter.u'; ls "$units" | grep -c '\.u\.')" 0
   rm "$units"/app.deploycenter.t.*; touch "$SYSD_LOG.refuse"
-  expect "a timer systemd refuses leaves no units and says so" "$(DEPLOYS_SYSTEMD=1 s schedule daily 09:05 | grep -c 'did not take'),$(ls "$units" | grep -c 'service\|timer$')" "1,0"
+  expect "a timer systemd refuses leaves no units and says so" "$(DEPLOYS_SYSTEMD=1 s schedule daily 09:05 | grep -c 'systemd did not take'),$(ls "$units" | grep -c 'service\|timer$')" "1,0"
 fi
+PATH="$with_stubs"
 
 # --- gh-token ---
 tok() { TOK="$1" lib 'gh() { printf "$TOK"; }; json=1 x_gh_token_main; echo "rc=$?"'; }
@@ -61,6 +81,10 @@ expect "diff --files" "$(df 'json=0 diff_files_main shop --files' | paste -sd, -
 expect "diff --only risky" "$(df 'json=0 diff_files_main shop --only risky')" "package-lock.json"
 expect "diff --stat: the sum" "$(df 'json=0 diff_files_main shop --stat' | tail -1 | tr -s ' ')" "2 files +7 -1"
 expect "diff --files --json" "$(df 'json=1 diff_files_main shop --files' | jq -c '.[1]')" '{"file":"a.md","status":"added","additions":2,"deletions":0,"risky":false}'
+# 300 files are all GitHub lists: said on stderr, whatever is left of them after --only.
+big() { DEPLOYS_LIB=1 N="$1" J="$2" bash -c '. ./deploys 2>/dev/null; set +e; SELF="$0"; safe_repo() { :; }; safe_ref() { :; }; resolve() { PLAT=vercel; PID=1; PNAME=shop; }
+  gh() { jq -nc --argjson n "$N" "{files:[range(\$n) | {filename:\"a\(.).md\"}]}"; }; json="$J"; diff_files_main shop --only risky' "$tmp/self" 2>&1 >/dev/null | grep -c '300 files at most.*compare/abc1234...main'; }
+expect "diff --files: a cut list is said, as text and with --json" "$(big 300 0),$(big 300 1),$(big 299 0)" "1,1,0"
 expect "diff --only takes risky" "$(df 'diff_files_main shop --only big' 2>&1 | grep -c 'takes risky')" 1
 
 # --- changed --watch ---
@@ -78,10 +102,10 @@ chmod +x "$tmp/self2"
 out="$(N="$tmp/n" A="$a" B="$b" DEPLOYS_WATCH_ROUNDS=3 lib 'SELF="'"$tmp/self2"'"; af_notify() { echo "NOTE $1"; }; changed_watch --watch --every 1' | sed 's/[0-9][0-9]:[0-9][0-9]  //')"
 expect "changed --watch: a look that failed is no news" "$(sed 1d <<<"$out")" "NOTE vercel:web: 3 commits not live
 NOTE fly:new: 1 commit not live
-render:api: up to date"
+render:api: no longer waiting (live, or being built)"
 
 # --- export --format atom ---
-printf '%s\n' '{"at":"2026-03-01T10:00:00Z","platform":"Vercel","name":"<a>&b","result":"live","detail":"x > y"}' '{"at":"2026-03-02T10:00:00Z","platform":"Render","name":"api","result":"failed","detail":""}' > "$DEPLOYS_JOURNAL"
+printf '%s\n' '{"at":"2026-03-01T10:00:00Z","platform":"Vercel","name":"<a>&b","result":"live","detail":"x \ufffe\uffff> y"}' '{"at":"2026-03-02T10:00:00Z","platform":"Render","name":"api","result":"failed","detail":""}' > "$DEPLOYS_JOURNAL"
 cli export --format atom --since 2026-03-01 --until 2026-03-02 > "$tmp/feed.xml"
 expect "atom: well-formed, the newest first" "$(python3 -c '
 import sys, xml.etree.ElementTree as E

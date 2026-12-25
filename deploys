@@ -495,7 +495,7 @@ cat_all() { cat "$@" 2>/dev/null || true; }
 # With --plain: the tabs as they are, no padding, and without the header row (a first line in capitals only).
 table() {
   if [ -n "${PLAIN_OUT:-}" ]; then LC_ALL=C awk 'NR == 1 && /[A-Z]/ && !/[a-z]/ { next } 1'; return; fi
-  local _tw; _tw="$(! declare -F table_width >/dev/null || table_width)"; if [ -n "$_tw" ]; then table_fit "$_tw" | COLUMNS='' _table; else _table; fi
+  local _tw=""; [ ! -t 1 ] || _tw=tty; _tw="$(! declare -F table_width >/dev/null || table_width "$_tw")"; if [ -n "$_tw" ]; then table_fit "$_tw" | COLUMNS='' _table; else _table; fi
 }
 _table() {
   if command -v column >/dev/null 2>&1; then awk -F'\t' -v OFS='\t' '{ for (i = 1; i <= NF; i++) if ($i == "") $i = " " } 1' | column -t -s $'\t'; return; fi   # BSD column runs tabs together
@@ -1274,7 +1274,7 @@ all_json() {
     # For `metrics`: which platforms were asked and whether each one answered ("<id> 1|0" per line).
     [ -z "${ALL_UP_FILE:-}" ] || echo "$p $([ -f "$t/$p.failed" ] && echo 0 || echo 1)" >> "$ALL_UP_FILE"
     [ -f "$t/$p.failed" ] || continue
-    rc=1; rm -f "$t/$p.json"
+    rc=1; rm -f "$t/$p.json"; [ -z "${DEPLOYS_OUT_PARTIAL:-}" ] || : > "$DEPLOYS_OUT_PARTIAL"   # --output-file keeps the old file
     why="$(grep 'Error' "$t/$p.err" | tail -n 1)" || why="$(grep -v '^[[:space:]]*$' "$t/$p.err" | tail -n 1)" || why=""
     echo "Error: could not read $p: $(printf '%s' "${why:-no answer within ${DEPLOYS_PROVIDER_TIMEOUT:-600}s or no readable list}" | sed 's/^Error: //' | cut -c1-300)" >&2
   done
@@ -1322,7 +1322,7 @@ github_budget() { gh api rate_limit --jq '.resources.core | {remaining, limit, r
 
 # "30m", "90s", "1h" or plain seconds, as seconds. Anything else is refused.
 duration_s() {
-  [[ "${1:-}" =~ ^([0-9]+)([smhd]?)$ ]] || return 1
+  [[ "${1:-}" =~ ^([0-9]{1,9})([smhd]?)$ ]] || return 1   # more digits run over in the multiplication
   # 10#: "08m" is eight minutes, not a bad octal number.
   local n=$((10#${BASH_REMATCH[1]}))
   case "${BASH_REMATCH[2]}" in d) echo $(( n * 86400 ));; h) echo $(( n * 3600 ));; m) echo $(( n * 60 ));; *) echo "$n";; esac
@@ -3820,7 +3820,7 @@ case "${1:-} ${2:-}" in
       # Each provider draws its table with `column`; without it the rows stay TSV under their
       # header, so every provider's history reads as data: [{when, at, state, commit, ...}], "-" = null.
       column() { cat; }
-      h="$("${PLAT}_history" "$PID" "$n" | jq -R -s -c --arg pl "$PLAT" 'split("\n") | map(select(length > 0) | split("\t"))
+      h="$(PLAIN_OUT="" DEPLOYS_TABLE_FIT="" "${PLAT}_history" "$PID" "$n" | jq -R -s -c --arg pl "$PLAT" 'split("\n") | map(select(length > 0) | split("\t"))
         | (.[0] | map(ascii_downcase | sub(" *\\(utc\\)$"; "") | gsub("[^a-z0-9]+"; "_"))) as $h
         | .[1:] | map([$h, .] | transpose | map({(.[0]): (if .[1] == "-" then null else .[1] end)}) | add
           | . + {platform:$pl, at:(try ((.when | sub(" "; "T")) + ":00Z" | fromdateiso8601) catch null)})')"

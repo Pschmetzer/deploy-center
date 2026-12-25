@@ -196,7 +196,7 @@ ghpages_json() {
          domain:(($x.pages.cname // (($x.pages.html_url // "") | sub("^https?://";"") | sub("/.*$";""))) | if . == "" then null else . end),
          url:($x.pages.html_url // null),
          dashboardUrl:("https://github.com/" + $s.repo + "/actions/workflows/" + $s.workflow),
-         lastAt:($new.created_at | t), lastState:($new | if . then state else null end),
+         lastAt:(($new.run_started_at // $new.created_at) | t), lastState:($new | if . then state else null end),
          lastSha:($live.head_sha // null), lastMsg:(($live.head_commit.message // null) | if . then split("\n")[0] else null end),
          fetchError:($x.err // null),
          fetchWarn:(if $x.err == null and $x.pages == null then "GitHub Pages is not readable for this repository (not enabled, or the token lacks Pages: read)" else null end),
