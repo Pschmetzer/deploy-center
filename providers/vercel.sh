@@ -74,7 +74,7 @@ with_team() {
 VERCEL_TIMEOUT="${DEPLOYS_VERCEL_TIMEOUT:-${DEPLOYS_CLI_TIMEOUT:-60}}"
 # Not a whole number above 0 would switch the limit off (alarm 0): the default then.
 case "$VERCEL_TIMEOUT" in ''|*[!0-9]*|0) VERCEL_TIMEOUT=60 ;; esac
-VERCEL_KEYCHAIN="deploy-center-vercel"
+VERCEL_KEYCHAIN="deploy-center-vercel${KC_SUFFIX:-}"
 # The token for the CLI: VERCEL_TOKEN, else the keychain item, else nothing (then the CLI login).
 # Never an argument (--token would show in ps); the caller hands it on in the environment.
 # Read once per run (not exported, set in this shell, not a subshell): one keychain read, not one
@@ -390,11 +390,12 @@ vercel_start() {
   # FEA-042: a production build of a given commit must be on the remembered branch, not on a
   # fork or another branch (its code would go live under the project's name).
   [ -n "$preview" ] || [ -z "$sha" ] || vercel_sha_on_ref "$target" "$repos" "$sha" || exit 1
+  local cenv=""; [ -z "$preview" ] || [ -z "${DEPLOYS_VERCEL_ENV:-}" ] || cenv="$(vercel_custom_env "$target" "$DEPLOYS_VERCEL_ENV")" || exit 1
   lock="$(start_lock "vercel-$target")" || exit 1
   # Removed by hand on every way out: a `trap … RETURN` would stay set and fire on later returns.
   body="$(mktemp)"
-  jq --arg p "$target" --arg prev "$preview" --arg sha "$sha" '.[$p] as $r | {name:$p, project:$p}
-    + (if $prev == "" then {target:"production"} else {} end)
+  jq --arg p "$target" --arg prev "$preview" --arg sha "$sha" --arg ce "$cenv" '.[$p] as $r | {name:$p, project:$p}
+    + (if $prev == "" then {target:"production"} elif $ce != "" then {customEnvironmentSlugOrId:$ce} else {} end)
     + {gitSource:(if $r.type == "gitlab" then {type:"gitlab", ref:($r.ref // "main"), projectId:$r.projectId}
                   else {type:"github", ref:($r.ref // "main")} + (if $r.repoId then {repoId:$r.repoId} else {org:$r.org, repo:$r.repo} end) end
                   + (if $sha != "" then {sha:$sha} else {} end))}' <<< "$repos" > "$body"
@@ -499,7 +500,8 @@ vercel_json() {
      latestState:($recent[.name].state // null),
      # Not among the newest builds read: the production deploy is the newest one known.
      latestId:($recent[.name].id // .targets.production.id // null),
-     latestSha:($recent[.name].sha // (.targets.production.meta // {} | vsha)),
+     # Its own commit, or null: the commit of the live deploy only when that is the deploy latestId names.
+     latestSha:($recent[.name] as $n | $n.sha // (if $n == null or $n.id == .targets.production.id then (.targets.production.meta // {} | vsha) else null end)),
      fetchError:null}
     + (if $partial then {partial:true} else {} end)
     # A finished production build that does not serve yet (readySubstate STAGED). "?": the newest build is not the

@@ -9,6 +9,7 @@ bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 | Ordner | Was er tut | Schreibt? |
 |---|---|---|
 | [action/](action/) | Eine GitHub Action, die auflistet, was Änderungen hat (`deploys changed --json`), und nur mit `deploy: true` deployt. Dabei ist ein Beispiel-Workflow für eine `[deploy]`-Markierung im Commit. | deployt nur mit `deploy: true` |
+| [protection-rule/](protection-rule/) | Eine GitHub-Deployment-Protection-Rule: fragt `deploys preview` und die Checks des Commits und gibt frei, lehnt ab oder lässt warten. Ohne `--yes` kommentiert sie nur. | gibt Deployments frei oder lehnt sie ab, nur mit `--yes` |
 | [hooks/](hooks/) | Ein git-`pre-push`-Hook. Er warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen. | nein |
 | [gh-extension/](gh-extension/) | `gh deploys …`: das CLI als Erweiterung der GitHub CLI; jedes Argument geht unverändert an `deploys`. |
 | [agent-rules/](agent-rules/) | Regeln zum Kopieren für Cursor (`.cursor/rules`) und Agenten, die `AGENTS.md` lesen: was sie mit `deploys` lesen, und dass sie ungefragt nichts starten. |
@@ -29,6 +30,7 @@ bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
 | [ide/](ide/) | External Tools für JetBrains-IDEs (IntelliJ IDEA, WebStorm, PyCharm und die übrigen) Tasks für Zed und ein Build-System für Sublime Text: was baut, fehlschlug und wartet, warum ein Projekt nicht live ist, sein Build-Log und „ist HEAD live?“, für das Projekt des offenen Ordners. Nur lesend. | nein |
 | [fzf/](fzf/) | Eine Projektauswahl fürs Terminal mit fzf: Fehlgeschlagenes, Bauendes, Wartendes und Live in einer Liste, `deploys why` in der Vorschau, Build-Log und Website auf einer Taste; Enter gibt `plattform:name` für andere Befehle aus. Strg-D deployt erst nach einer j/N-Frage. | deployt nach einer y/N-Frage |
 | [rofi/](rofi/) | Dieselbe Liste in rofi, wofi, fuzzel, bemenu oder dmenu unter Linux: Projekt wählen, dann warum es nicht live ist, die Seite, das Build-Log im Terminal oder ein Deploy hinter einem zweiten Menü, das auf „Nein“ steht. | deployt hinter einem zweiten Menü |
+| [worker/](worker/) | Was wartet, ohne Mac: ein kleiner Empfänger für GitHubs Push-Webhook, als Cloudflare Worker oder mit Node auf dem eigenen Server. Er listet die Commits, die noch nicht live sind, und startet nichts. | die eigene Liste |
 | [digest/](digest/) | Ein täglicher Überblick über das, was wartet, Commits von Agenten und von Menschen getrennt, als Markdown, als Issue und als Webhook-Nachricht. Ein Mensch gibt mit einem Knopf oder dem Label `deploy-approved` frei; ein Beispiel-Workflow deployt dann nur die freigegebenen Projekte. | ein Issue und eine Nachricht; deployt nur, was ein Mensch freigab |
 | [docker/](docker/) | Ein Linux-Image mit `deploys` und seinen Werkzeugen, für CI, und ein zweites (`Dockerfile.cron`), das lesende Aufgaben nach Zeitplan auf einem Server ausführt (Berichte, Statusseite, notify). | nein |
 | [devcontainer/](devcontainer/) | Ein Dev-Container-Feature, das `deploys` installiert, für Codespaces und andere Dev-Container. | nein |

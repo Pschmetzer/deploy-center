@@ -145,3 +145,14 @@ x_provider_status_main() {
   fi
   ! jq -e 'any(.[]; .indicator | IN("minor", "major", "critical"))' <<<"$rows" >/dev/null
 }
+
+# plan_status: stdin is the answer of `plan`; the same with {incidents: [{provider, indicator, description}]} of the hosts it
+# would build on and GitHub, each said on stderr. A page that does not answer is no incident. The plan stays as it is.
+plan_status() {
+  local out hosts=() h inc; out="$(cat)"
+  while IFS= read -r h; do if pstatus_url "$h" >/dev/null; then hosts+=("$h"); fi; done < <(jq -r '[.projects[]?.platform // empty] | unique | .[]' <<<"$out")
+  inc="$( ( json=1 x_provider_status_main github ${hosts[@]+"${hosts[@]}"} ) 2>/dev/null | jq -c '[.. | objects | select(.indicator? | IN("minor", "major", "critical")) | {provider, indicator, description}]' 2>/dev/null)" || true
+  [ -n "$inc" ] || inc='[]'
+  jq -r '.[] | "Note: \(.provider) reports trouble now (\(.indicator)): \(.description)"' <<<"$inc" >&2
+  jq -c --argjson i "$inc" '. + {incidents:$i}' <<<"$out"
+}
