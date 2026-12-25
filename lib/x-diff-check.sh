@@ -63,7 +63,7 @@ x_diff_check_main() {
   done
   [ -n "$p" ] || die_usage "$usage"
   s="$(twin_side "$p")" || exit 1; IFS=$'\t' read -r n r b ref <<<"$s"
-  c="$(gh api --cache 5m "repos/$r/compare/$b...$ref" 2>/dev/null)" || die "GitHub could not compare what is live with $ref for $n"
+  c="$(gh api --cache 5m "repos/$r/compare/$b...$(ref_enc "$ref")" 2>/dev/null)" || die "GitHub could not compare what is live with $ref for $n"
   out="$(diff_check_from "$c")" || die "The waiting changes could not be read."
   # a line of code can hold a key; masked line by line, a long single line would be cut
   out="$(jq --arg p "$n" '{project: $p} + .' <<<"$out" | af_mask | jq -c .)" || die "The findings could not be masked."

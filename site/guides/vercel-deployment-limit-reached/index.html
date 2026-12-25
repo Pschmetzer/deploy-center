@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vercel deployment limit reached: what now?</title>
+<meta name="description" content="Vercel limits deployments per day and per hour. What counts, when the limit resets, why skipped builds count too, and how to start fewer deployments.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/vercel-deployment-limit-reached/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/vercel-deployment-limit-reached/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-deployment-limit-erreicht/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/vercel-deployment-limit-reached/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-25">
+<meta property="article:published_time" content="2026-12-25">
+<meta property="og:title" content="Vercel deployment limit reached: what now?">
+<meta property="og:description" content="Vercel limits deployments per day and per hour. What counts, when the limit resets, why skipped builds count too, and how to start fewer deployments.">
+<meta property="og:url" content="https://deploycenter.app/guides/vercel-deployment-limit-reached/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Vercel deployment limit reached: what now?">
+<meta name="twitter:description" content="Vercel limits deployments per day and per hour. What counts, when the limit resets, why skipped builds count too, and how to start fewer deployments.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Vercel deployment limit reached: what now?",
+  "description": "Vercel limits deployments per day and per hour. What counts, when the limit resets, why skipped builds count too, and how to start fewer deployments.",
+  "url": "https://deploycenter.app/guides/vercel-deployment-limit-reached/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/vercel-deployment-limit-reached/",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "When does the limit reset?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The windows are 86,400 seconds (a day) and 3,600 seconds (an hour). Vercel's API answers with the time of the reset in its rate limit headers."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Do failed deployments count?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The limit is on creating deployments, so plan for a failed one to count like any other."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does a paid plan solve it?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "It raises the numbers, and builds are then billed. If most deployments come from pushes nobody looks at, starting fewer of them helps on every plan."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Vercel deployment limit reached",
+    "item": "https://deploycenter.app/guides/vercel-deployment-limit-reached/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Vercel deployment limit reached: what now?</h1>
+<p class="answer">Wait for the window to pass: the limits run per day and per hour. On Hobby it is 100 deployments per day and 100 per hour, on Pro 6,000 per day and 450 per hour. Until then, stop what creates deployments: pushes of agents and bots, and every extra project on the same repository.</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-deployment-limit-erreicht/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+
+<h2 id="limits">What the limits are</h2>
+<p>As Vercel's limits page stated on 25 December 2026:</p>
+<div class="tablewrap" tabindex="0" role="region" aria-label="Table: What the limits are"><table>
+<tr><th scope="col">Limit</th><th scope="col">Hobby</th><th scope="col">Pro</th></tr>
+<tr><td>deployments per day</td><td>100</td><td>6,000</td></tr>
+<tr><td>deployments per hour</td><td>100</td><td>450</td></tr>
+<tr><td>builds at the same time</td><td>1</td><td>up to 500 with on-demand concurrency</td></tr>
+<tr><td>build time per deployment</td><td>45 minutes</td><td>45 minutes</td></tr>
+</table></div>
+<p>The day and hour limits apply to the owner, which means the team or the account, not to one project. Ten projects on one repository use ten deployments per push.</p>
+
+<h2 id="counts">What counts, although nothing was built</h2>
+<p>A build that an <a href="/guides/vercel-ignored-build-step/">Ignored Build Step</a> cancels still counts: Vercel says builds canceled by that step count toward deployment and concurrency limits. So a skip script saves build minutes, but not deployments.</p>
+
+<h2 id="now">1. Get the urgent change out</h2>
+<p>There is no switch that resets the window. If the live version is broken, a rollback does not need a new build: <code>deploys vercel rollback &lt;project&gt;</code> puts the previous deployment back.</p>
+<p>Do not push again to "retry". Every push asks for another deployment.</p>
+
+<h2 id="stop">2. Stop creating deployments</h2>
+<ol>
+  <li>Turn off deployments for branches nobody looks at. In <code>vercel.json</code>:</li>
+</ol>
+<pre tabindex="0" role="region" aria-label="Code example: Stop creating deployments"><code class="language-json">{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": { "deploymentEnabled": { "dependabot/**": false, "renovate/**": false } }
+}</code></pre>
+<ol>
+  <li>Disconnect projects you no longer need from the repository.</li>
+  <li>Turn auto-deploy off where production may go live once or twice a day: <code>deploys vercel autodeploy-off --all</code>. A push then creates no deployment at all.</li>
+</ol>
+
+<h2 id="batch">3. Deploy the rest in one go</h2>
+<p><code>deploys changed</code> lists which projects have commits waiting. <code>deploys deploy-changed --yes</code> deploys each of them once, however many commits are waiting.</p>
+<div class="note"><p><b>Trade-offs.</b> With auto-deploy off there are no automatic previews for these projects. A branch rule keeps them for people and drops them for bots.</p></div>
+
+<h2 id="undo">Undo it</h2>
+<p>Remove the branch rules from <code>vercel.json</code>, or run <code>deploys vercel autodeploy-on --all</code> for projects that were switched off here.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>When does the limit reset?</summary><p>The windows are 86,400 seconds (a day) and 3,600 seconds (an hour). Vercel's API answers with the time of the reset in its rate limit headers.</p></details>
+  <details><summary>Do failed deployments count?</summary><p>The limit is on creating deployments, so plan for a failed one to count like any other.</p></details>
+  <details><summary>Does a paid plan solve it?</summary><p>It raises the numbers, and builds are then billed. If most deployments come from pushes nobody looks at, starting fewer of them helps on every plan.</p></details>
+
+<div class="ctabox">
+  <h2>Do it for every project in one click.</h2>
+  <p>Deploy Center is a free, open-source Mac app. It turns off auto-deploy on Vercel, Render, Netlify, Cloudflare Pages and more, shows the commits and PRs waiting to go live, and deploys what changed when you decide.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+  <p class="cli">Linux, WSL or CI? <a href="/docs/install-cli/">Install the CLI</a></p>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="https://vercel.com/docs/limits">Vercel: limits</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/stop-vercel-building-every-push/">How to stop Vercel building on every push</a></li>
+  <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for Dependabot and AI agents</a></li>
+  <li><a href="/guides/monorepo-skip-unchanged-builds/">Monorepo ignore rules: build only the app that changed</a></li>
+  <li><a href="/guides/vercel-on-demand-concurrent-builds-or-queue/">Vercel on-demand concurrent builds: when they are worth it</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/tools/">Free tools</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -12,6 +12,7 @@
 
 # setup_row <id> <state: done|todo|optional|unknown> <title> <says> [<next command>] [<detail>]: detail is the variable part
 # of says (the platforms, a count, a missing tool), so the app can say it in its own language.
+# <next command> is copied and run as it stands (the app's copy button): a command only, never words around it.
 setup_row() { jq -nc --arg i "$1" --arg s "$2" --arg t "$3" --arg w "$4" --arg n "${5:-}" --arg d "${6:-}" '{id:$i, state:$s, title:$t, says:$w, next:(if $n == "" then null else $n end), detail:(if $d == "" then null else $d end)}'; }
 
 # setup_steps [offline]: one JSON line per step.
@@ -27,16 +28,20 @@ setup_steps() {
   n="$(jq -r '[(if .vercelLoggedIn == true then "Vercel" else empty end), (if .renderKeyOk == true or (.renderKeyOk == null and .renderKey == true) then "Render" else empty end),
       ((.providers // {}) | to_entries[] | select(.key != "vercel" and .key != "render" and .value.keyOk == true) | .key)] | unique | join(", ")' <<<"$d" 2>/dev/null)" || n=""
   if [ -n "$n" ]; then setup_row platform "done" "A platform" "connected: $n" "" "$n"
-  else setup_row platform todo "A platform" "no platform is connected yet" "vercel login   (or: deploys render set-key, deploys providers)"; fi
+  else setup_row platform todo "A platform" "no platform is connected yet: log in to Vercel, or see deploys render set-key and deploys providers" "vercel login"; fi
   # 3. auto-deploy off
   if [ -n "$off" ]; then setup_row autodeploy unknown "Auto-deploy off" "not asked (--offline)" "deploys list --auto" offline
   elif [ -z "$n" ]; then setup_row autodeploy unknown "Auto-deploy off" "connect a platform first" "" no-platform
   else
-    w="$("$SELF" list --auto --json 2>/dev/null | jq -r 'if type == "array" then length else "?" end' 2>/dev/null)" || w="?"
+    local auto cmd
+    auto="$("$SELF" list --auto --json 2>/dev/null)" || auto=""
+    w="$(jq -r 'if type == "array" then length else "?" end' <<<"$auto" 2>/dev/null)" || w="?"
+    # one command per platform that still has such a project, joined so the whole line runs
+    cmd="$(jq -r '[.[] | .platform // "" | ascii_downcase | select(test("^[a-z0-9-]+$"))] | unique | map("deploys \(.) autodeploy-off --all") | join(" && ")' <<<"$auto" 2>/dev/null)" || cmd=""
     case "$w" in
       0) setup_row autodeploy "done" "Auto-deploy off" "no project builds on every push any more" ;;
       ''|'?') setup_row autodeploy unknown "Auto-deploy off" "the platforms could not be asked" "deploys list --auto" ;;
-      *) setup_row autodeploy todo "Auto-deploy off" "$w project(s) still build on every push" "deploys vercel autodeploy-off --all   (each platform: deploys <platform> autodeploy-off --all)" "$w" ;;
+      *) setup_row autodeploy todo "Auto-deploy off" "$w project(s) still build on every push" "${cmd:-deploys list --auto}" "$w" ;;
     esac
   fi
   # 4. the guard
@@ -49,7 +54,7 @@ setup_steps() {
   if [ -s "$jf" ] && jq -Rne 'any(inputs | fromjson? | objects; (.platform | IN("cli", "claude", "disk") | not) and (.result == "live" or .result == "forced"
       or (.result == "other" and (.detail // "" | tostring | startswith("Started")))))' "$jf" >/dev/null 2>&1; then
     setup_row first-deploy "done" "A deploy by hand" "the journal has deploys from here"
-  else setup_row first-deploy todo "A deploy by hand" "nothing was deployed from here yet: see what waits, then deploy it" "deploys deploy-changed   (shows the list; add --yes to start it)"; fi
+  else setup_row first-deploy todo "A deploy by hand" "nothing was deployed from here yet: see what waits, then deploy it (the command only shows the list; add --yes to start it)" "deploys deploy-changed"; fi
   # 6. a deploy window (yours to choose)
   if [ -s "$CONFIG_DIR/window.json" ]; then setup_row window "done" "A deploy window" "window.json says when deploys are closed"
   else setup_row window optional "A deploy window" "up to you: close deploys at times nobody watches (Friday afternoon, the night)" "deploys freeze add fri 15:00"; fi

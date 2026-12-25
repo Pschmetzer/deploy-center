@@ -41,22 +41,18 @@ struct CostsSheet: View {
     /// What the week's failed builds cost; the history is read off the main thread, not in the body.
     @State private var failedCost: (count: Int, usd: Double)?
     /// The display currency, for everything on the sheet. Budgets are entered in USD.
-    @AppStorage(CostMoney.key) private var currency = "USD"
+    @AppStorage(CostMoney.key) private var currency = CostMoney.base
     private var rate: Double { CostMoney.rate(currency, prices: PlatformSwitch.pricesData()) }
     private func money(_ usd: Double) -> String { uiMoney(usd * rate, code: CostMoney.code(currency)) }
     /// Settings → Costs; 0 = no budget, then neither the line nor the sentence.
     @AppStorage("monthlyBudget") private var budget = 0.0
-    private static let dayFormat: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.calendar = Calendar(identifier: .gregorian)
-        f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC"); return f
-    }()
     /// Today as the billing data names days (UTC).
-    static func today() -> String { dayFormat.string(from: Date()) }
+    static func today() -> String { UTCDay.formatter.string(from: Date()) }
     private var last7: [Costs.Day] { Array(costs.days.suffix(7)) }
 
     /// "2026-11-01" → "Nov 1" on a month's first day (and for the first bar), else "2".
     static func axisLabel(_ day: String, first: Bool) -> String {
-        guard let d = dayFormat.date(from: day) else { return String(day.suffix(2)) }
+        guard let d = UTCDay.formatter.date(from: day) else { return String(day.suffix(2)) }
         var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
         let n = cal.component(.day, from: d)
         guard first || n == 1 else { return "\(n)" }
@@ -77,7 +73,7 @@ struct CostsSheet: View {
     /// Days in the month of `today` ("yyyy-MM-dd", UTC like the billing data); 30 when unreadable.
     static func daysInMonth(_ today: String) -> Int {
         var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC") ?? .current
-        guard let d = dayFormat.date(from: today), let r = cal.range(of: .day, in: .month, for: d) else { return 30 }
+        guard let d = UTCDay.formatter.date(from: today), let r = cal.range(of: .day, in: .month, for: d) else { return 30 }
         return r.count
     }
 
@@ -111,7 +107,7 @@ struct CostsSheet: View {
             HStack {
                 Text(L("Costs", "Kosten")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if CostMoney.code(currency) != "USD" {
+                if CostMoney.code(currency) != CostMoney.base {
                     Text(CostMoney.isEstimated(currency, prices: PlatformSwitch.pricesData())
                          ? L("1 USD ≈ \(decimal(rate, 2)) \(currency) (rough built-in rate; set \(currency.lowercased())PerUsd in prices.json)", "1 USD ≈ \(decimal(rate, 2)) \(currency) (grober eingebauter Kurs; \(currency.lowercased())PerUsd in prices.json setzen)")
                          : L("1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd in prices.json)", "1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd aus prices.json)"))
@@ -451,13 +447,13 @@ struct SavingCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 24) {
                 VStack(alignment: .leading) {
                     Text(L("before", "vorher")).font(.caption).foregroundStyle(ink.opacity(0.6))
-                    Text(before, format: .currency(code: "USD").locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(.red.opacity(0.9))
+                    Text(before, format: .currency(code: CostMoney.base).locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(.red.opacity(0.9))
                     Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(ink.opacity(0.6))
                 }
                 Image(systemName: "arrow.right").foregroundStyle(ink.opacity(0.5))
                 VStack(alignment: .leading) {
                     Text(L("now", "jetzt")).font(.caption).foregroundStyle(ink.opacity(0.6))
-                    Text(after, format: .currency(code: "USD").locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
+                    Text(after, format: .currency(code: CostMoney.base).locale(uiLocale)).font(.title.weight(.bold).monospacedDigit()).foregroundStyle(Color.good)
                     Text(L("a day", "pro Tag")).font(.caption).foregroundStyle(ink.opacity(0.6))
                 }
             }

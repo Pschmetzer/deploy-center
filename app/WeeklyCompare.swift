@@ -49,7 +49,7 @@ enum WeeklyCompare {
         if let c = costs, let t = CostInsights.trend(c.days, today: CostsSheet.today()) {
             // Both weeks in dollars, the same days the trend compares (today left out).
             let days = c.days.filter { $0.day != CostsSheet.today() }
-            let usd = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(uiLocale)
+            let usd = FloatingPointFormatStyle<Double>.Currency(code: CostMoney.base).locale(uiLocale)
             out.append(Row(title: L("Build cost", "Build-Kosten"), now: days.suffix(7).map(\.build).reduce(0, +).formatted(usd),
                            before: days.suffix(14).prefix(7).map(\.build).reduce(0, +).formatted(usd),
                            arrow: CostInsights.arrow(t), better: t > 5 ? false : (t < -5 ? true : nil)))
