@@ -148,6 +148,8 @@ handover_held() {
 # sums, or null without a budget or when the spend cannot be read.
 handover_budget() {
   local spent limit
+  # lib/plan.sh is loaded on demand: without it there was never a budget line.
+  declare -F budget_limit >/dev/null || ! declare -F load_savings >/dev/null || load_savings 2>/dev/null
   declare -F forecast_from >/dev/null && declare -F budget_spent >/dev/null || { echo null; return 0; }
   limit="$(DEPLOYS_NO_GITHUB=1 budget_limit 2>/dev/null | jq -c '.monthlyUsd // empty' 2>/dev/null)" || limit=""
   [ -n "$limit" ] || { echo null; return 0; }
