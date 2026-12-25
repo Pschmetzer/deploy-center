@@ -15,7 +15,7 @@
 # The token goes to curl on stdin (lib/http.sh), never as an argument. Organization id:
 # DENO_DEPLOY_ORG, else "org" in <config>/deno.json.
 
-DENO_KEYCHAIN="deploy-center-deno"
+DENO_KEYCHAIN="deploy-center-deno${KC_SUFFIX:-}"
 DENO_API="${DENO_API:-https://api.deno.com/v1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
@@ -105,21 +105,12 @@ deno_meta() {
 deno_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && deno_key >/dev/null 2>&1 && deno_org >/dev/null 2>&1; }
 
 # deno_projects: every project as one array, 100 per page (limit/page). A page that
-# repeats the first project of the one before (an API that ignores page) ends the read.
+# repeats the one before (an API that ignores page) ends the read.
 deno_projects() {
-  local org out pages="" page=1 n first prev=""
+  local org
   org="$(deno_org)" || return 1
-  while :; do
-    out="$(deno_call GET "/organizations/$org/projects?limit=100$([ "$page" = 1 ] || printf '&page=%s' "$page")")" || return 1
-    printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Deno Deploy answered without a project list" >&2; return 1; }
-    n="$(printf '%s' "$out" | jq 'length')"
-    first="$(printf '%s' "$out" | jq -r '.[0].name // ""')"
-    [ -z "$prev" ] || [ "$first" != "$prev" ] || break
-    pages="$pages$(printf '%s' "$out" | jq -c '.')"$'\n'  # joined through stdin below: --argjson is capped near 128 KiB
-    [ "$n" -ge 100 ] || break
-    prev="$first"; page=$((page + 1))
-  done
-  printf '%s' "$pages" | jq -cs 'add // []'
+  PAGE_SIZE=100 PAGE_REPEAT=stop http_paginate page "/organizations/$org/projects?limit=100" deno_call \
+    || { echo "Deno Deploy: the project list could not be read" >&2; return 1; }
 }
 
 deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unless n is given)

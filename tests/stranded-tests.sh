@@ -126,6 +126,9 @@ DEPLOYS_READONLY=1 D repos rescue "$root/w1" --yes >/dev/null 2>&1; expect "obse
 expect "clean: nothing to rescue" "$(D repos rescue "$root/clean" --yes --json | jq -r .state)" nothing
 GH_VIS=PUBLIC; export GH_VIS
 case "$(D repos rescue "$root/w1" 2>&1; D repos rescue "$root/wt/.claude/worktrees/w1")" in *"PUBLIC"*) ok "public repo warned" ;; *) fail "public repo warned" "no warning" ;; esac
+export GH_VIS=UNKNOWN
+case "$(D repos rescue "$root/wt/.claude/worktrees/w1")" in *"could not be read"*) ok "unknown visibility: the plan says so" ;; *) fail "unknown visibility: plan" "no warning" ;; esac
+case "$(D repos rescue "$root/wt/.claude/worktrees/w1" --yes --json | jq -r .note)" in *"Pushed "*"could not be read"*) ok "unknown visibility: said after --yes too" ;; *) fail "unknown visibility: --yes" "no warning" ;; esac
 D repos rescue "$root/dirty/sub" >/dev/null 2>&1; expect "missing folder" "$?" 1
 
 # ---- the key and token patterns (fake values, put together here so no scanner takes them for real ones) ----

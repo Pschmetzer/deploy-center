@@ -1,8 +1,8 @@
 # Publishing the extension
 
 Two registries: the **VS Code Marketplace** (VS Code) and **Open VSX** (Cursor, Windsurf,
-VSCodium, Gitpod). Publish the same `.vsix` to both. Nothing here publishes by itself: there is
-no workflow for it, and the steps below are done by hand by a maintainer.
+VSCodium, Gitpod). Publish the same `.vsix` to both. Publishing is started by a maintainer: with the workflow below, or
+by hand with the steps after it.
 
 ## Before every release
 
@@ -15,6 +15,10 @@ no workflow for it, and the steps below are done by hand by a maintainer.
    npm test
    npm run package
    ```
+
+   Then once in a real VS Code (`npm run test:host`; it downloads VS Code, or takes `VSCODE_PATH=/usr/share/code/code`; on
+   Linux without a screen put `xvfb-run -a` before it): activation, the status bar text, the tree's context values, and
+   that it stays off in an untrusted folder, with a stand-in `deploys`.
 
    `npm run package` runs `vsce package`, which runs `vscode:prepublish` first (type check and a
    minified bundle). The result is `deploy-center-<version>.vsix`.
@@ -71,8 +75,9 @@ npx ovsx publish deploy-center-<version>.vsix -p <token>
 
 Cursor and Windsurf read Open VSX; a new version shows up there within a day.
 
-## Tokens in CI (later, optional)
+## With the workflow
 
-If publishing is ever automated, store the tokens as repository secrets (`VSCE_PAT`,
-`OVSX_PAT`), run it only on a tag push, and pass them as environment variables
-(`vsce publish -p "$VSCE_PAT"`, `ovsx publish -p "$OVSX_PAT"`), never in the workflow text.
+`.github/workflows/integrations-release.yml` (**Publish integrations**) builds, tests, packages and publishes. It starts
+from a tag `vscode-v<version in package.json>` or by hand (**Run workflow**, target `vscode`). Set the repository
+secrets `VSCE_PAT` and `OVSX_PAT` once; a registry without its secret is skipped with a notice. The `.vsix` is attached
+to the run either way. GitHub Actions has to be on for the repository.

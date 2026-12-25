@@ -6,6 +6,15 @@ Die deutsche Fassung von [GITHOSTS.md](GITHOSTS.md). Verlinkte Seiten ohne eigen
 
 Der Code ist `lib/githost.sh` (GitLab und die Dispatcher) und, für GitHub, die Funktionen `head_of`, `pending_of` und `open_prs_of` in `deploys`. Lies zuerst [GITLAB.de.md](GITLAB.de.md), was ein Benutzer sieht.
 
+## GitHub Enterprise Server
+
+```bash
+gh auth login --hostname github.example.com
+deploys github host github.example.com   # --clear geht zurück zu github.com
+```
+
+Ein `owner/name` ohne Host ist dann ein Repo auf diesem Server, und jeder `gh`-Aufruf geht dorthin (`GH_HOST`, das vorgeht, wenn du es selbst setzt). Es gilt ein GitHub zur selben Zeit: Eine Repo-URL auf github.com ist dann `unknown`. Das Token ist das von `gh` für diesen Host. Noch bei github.com: die Links in der Mac- und iPhone-App, die eigenen Pull-Request-Listen der App und GitHub Pages als Plattform.
+
 ## Wie ein Repo geschrieben wird
 
 Jedes Plattform-JSON hat ein Feld `repo`, den Slug des Repos:

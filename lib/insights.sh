@@ -30,7 +30,7 @@ PRMERGE_JQ='def prmerge_failed: .result == "failed" and .platform == "github" an
 INSIGHTS_JQ="$PRMERGE_JQ"'
   def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
   def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
-  def started: (.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started")));
+  def started: .followUp != true and ((.result == "live" and (.platform | IN("cli", "claude", "disk") | not)) or (.result == "other" and ((.detail // "") | tostring | test("^Started"))));
   def kind: if started then "deploy" else (.result // "other" | clean) end;
   # The starts from a terminal (result other) that no later line of that project on that host says the end of. Platform
   # "cli" is the upkeep of Deploy Center itself (disk, repos), never a deploy.
@@ -689,7 +689,7 @@ keyage_doctor() {
   command -v security >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
   now="$(date +%s)"
   for p in $(enabled_providers); do
-    out="$(security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$p" 2>/dev/null)" || continue
+    out="$(security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$p${KC_SUFFIX:-}" 2>/dev/null)" || continue
     m="$(printf '%s\n' "$out" | sed -n 's/.*"mdat"<timedate>=[^"]*"\([0-9]\{14\}\)Z.*/\1/p' | head -n 1)"
     [ -n "$m" ] || continue
     ts="$(jq -nr --arg m "$m" '$m | strptime("%Y%m%d%H%M%S") | mktime' 2>/dev/null)" || continue

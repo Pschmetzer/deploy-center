@@ -1,4 +1,4 @@
-// Deploy Center — The risk of what waits, for the iPhone: it cannot work it out itself.
+// Deploy Center — The risk of what waits and the autofix at work, for the iPhone: it cannot work them out itself.
 
 import Foundation
 
@@ -12,5 +12,11 @@ enum RiskShare {
             return ("\(i.platform.rawValue)/\(i.id)", r.isRed, r.level + "|" + String(why.prefix(120)))
         }.sorted { ($0.1 ? 0 : 1, $0.0) < ($1.1 ? 0 : 1, $1.0) }.prefix(30)
         return rated.isEmpty ? nil : Dictionary(rated.map { ($0.0, $0.2) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// The keys of the failed projects an autofix is on, at most 30.
+    static func autofixing(_ items: [Item]) -> [String]? {
+        let keys = items.map { "\($0.platform.rawValue)/\($0.id)" }.sorted().prefix(30)
+        return keys.isEmpty ? nil : Array(keys)
     }
 }

@@ -366,6 +366,9 @@ Sie gilt bei jedem Host, auch bei Netlify, Cloudflare Pages, einem Deploy-Hook u
 nicht sagen, welchen Commit sie bauen: Dort wird der Kopf des Branches geprüft, und ein Push zwischen Prüfung und
 Build wird mitgebaut.
 
+In `deploy-changed --yes` ist ein Projekt, dem Freigaben fehlen, kein fehlgeschlagener Start: Es wird als
+übersprungen aufgeführt, die anderen starten, und der Lauf endet mit 0 (mit `--strict` mit 2).
+
 ### Von der Freigabe zum Deploy, Schritt für Schritt
 
 Was `deploys deploy <projekt>` vor einem Produktions-Deploy prüft, in dieser Reihenfolge (`team_gate` in

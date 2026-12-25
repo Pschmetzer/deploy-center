@@ -29,6 +29,12 @@ case "$body" in *serviceInstanceRedeploy*|*serviceInstanceDeployV2*|*deploymentR
 case "$body" in *'"a":"c2"'*) [ ! -f "${PAGE2:-/nonexistent}" ] || { cat "$PAGE2"; exit 0; } ;; esac
 # SVC2: the answer for the query that reads a project's services after the first page.
 case "$body" in *'project(id:'*) [ ! -f "${SVC2:-/nonexistent}" ] || { cat "$SVC2"; exit 0; } ;; esac
+# TRIG: the deployment triggers of the service (a file); deleting empties it, creating is noted in the log.
+case "$body" in
+  *deploymentTriggerDelete*) echo '{"data":{"deploymentTriggers":{"edges":[]}}}' > "$TRIG"; printf '%s\n200' '{"data":{"deploymentTriggerDelete":true}}'; exit 0 ;;
+  *deploymentTriggerCreate*) printf '%s\n200' '{"data":{"deploymentTriggerCreate":{"id":"trig-new"}}}'; exit 0 ;;
+  *'deploymentTriggers('*) [ ! -f "${TRIG:-/nonexistent}" ] || { cat "$TRIG"; printf '\n200'; exit 0; } ;;
+esac
 printf '%s' "$cfg" | "$REAL_CURL" "$@"
 CURL
 cat > "$tmp/bin/security" <<'SEC'
@@ -48,7 +54,7 @@ export RAILWAY_API_TOKEN="rw_secret_token_123"
 
 W=a0000000-0000-4000-8000-000000000002; E=7e3b1d20-2222-4c4d-8e1f-1a2b3c4d5e6f; ID="$W:$E"
 
-expect "meta: one line, the token variable, no push switch" "$(railway_meta | jq -c '[.id, .keyEnv[0], .defaultOn, .caps.off, .caps.sha, .caps.rollback]')" '["railway","RAILWAY_API_TOKEN",false,false,true,true]'
+expect "meta: one line, the token variable, a push switch" "$(railway_meta | jq -c '[.id, .keyEnv[0], .defaultOn, .caps.off, .caps.sha, .caps.rollback]')" '["railway","RAILWAY_API_TOKEN",false,true,true,true]'
 j="$(railway_json)"
 expect "json: phases" "$(echo "$j" | jq -cS 'map({(.name): .phase}) | add')" '{"api":null,"cron":"failed","demo/web":"ready","other/web":"ready","worker":"building"}'
 expect "json: the production environment is used, not the first one" "$(echo "$j" | jq -r '.[] | select(.name == "worker") | .id')" "$ID"
@@ -164,7 +170,28 @@ expect "url: an unknown service is an error, not an empty line" "$( (railway_url
 expect "url: an id that is not <service>:<env> never reaches the API" "$(: > "$CALLS"; (railway_url 'x y') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 expect "status: an odd deployment id is refused before a call" "$(: > "$CALLS"; (railway_status "$ID" '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "2:0"
 expect "cli status: a deployment that is not listed is an error, not an empty answer" "$( (railway_cli_status "$ID" dep-nope) >/dev/null 2>&1; echo $?)" "1"
-expect "off is refused" "$( (railway_off "$ID") 2>&1 | grep -c 'Railway cannot')" "1"
+export TRIG="$tmp/triggers.json"
+echo '{"data":{"deploymentTriggers":{"edges":[{"node":{"id":"trig-1","provider":"github","repository":"example/shop","branch":"main","checkSuites":true}}]}}}' > "$TRIG"
+: > "$CALLS"
+out="$(railway_off "$ID" 2>&1)"; rc=$?
+expect "off: exit 0" "$rc" 0
+has "off: says so and how to undo it" "$out" "does not deploy on push any more"
+expect "off: the trigger is deleted by its id" "$(bodies | jq -r 'select(.query | test("deploymentTriggerDelete")) | .variables.id')" "trig-1"
+expect "off: what was there is noted first" "$(jq -c --arg i "$ID" '.[$i]' "$DEPLOYS_CONFIG/railway-triggers.json")" '[{"provider":"github","repository":"example/shop","branch":"main","checkSuites":true}]'
+expect "off: the list says auto false" "$(railway_json 2>/dev/null | jq -r --arg i "$ID" '.[] | select(.id == $i) | .auto')" false
+has "off again: already off" "$(railway_off "$ID" 2>&1)" "already does not deploy on push"
+: > "$CALLS"
+out="$(railway_on "$ID" --dry-run 2>&1)"
+has "on --dry-run: says what it would do" "$out" "would turn on"
+expect "on --dry-run: nothing sent" "$(bodies | wc -l | tr -d ' ')" 0
+out="$(railway_on "$ID" 2>&1)"; rc=$?
+expect "on: exit 0" "$rc" 0
+expect "on: the trigger is made again" "$(bodies | jq -c 'select(.query | test("deploymentTriggerCreate")) | .variables.i | [.repository, .branch, .checkSuites, .serviceId]')" "[\"example/shop\",\"main\",true,\"$W\"]"
+expect "on: the note is gone" "$(jq -c 'keys' "$DEPLOYS_CONFIG/railway-triggers.json")" "[]"
+has "on a service never switched off: nothing to do" "$(railway_on "$ID" 2>&1)" "was not switched off by this tool"
+echo '{"errors":[{"message":"Not Authorized"}]}' > "$TRIG"
+( railway_off "$ID" ) >/dev/null 2>&1; expect "off: an error from Railway exits 1" "$?" 1
+rm -f "$TRIG" "$DEPLOYS_CONFIG/railway-triggers.json"
 
 # history: the deployments as a table
 : > "$CALLS"

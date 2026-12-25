@@ -1,0 +1,1 @@
+- Mac app: enter the usage credit your plan includes (Vercel Pro: $20) under Settings → Costs, and the costs sheet says how much of this month's usage is over it.
