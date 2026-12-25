@@ -114,6 +114,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             await MainActor.run { store.logKey = key }
             return
         }
+        // The project's own https page; without one (or before the list is read) the project opens instead.
+        if response.actionIdentifier == Notes.siteAction, let key {
+            await MainActor.run {
+                if let d = store.projects.first(where: { $0.key == key })?.domain,
+                   let u = URL(string: d.contains("://") ? d : "https://" + d), case .open = SafeLink.verdict(u, known: [d]) {
+                    UIApplication.shared.open(u)
+                } else { store.openKey = key }
+            }
+            return
+        }
         // Only opens the rollback question; its button and Face ID start it.
         if response.actionIdentifier == Notes.rollbackAction, let key {
             await MainActor.run { store.rollbackKey = key }

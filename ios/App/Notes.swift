@@ -15,6 +15,8 @@ enum Notes {
     static let rollbackAction = "roll-back"
     static let mutedKey = "notesMutedUntil"
     static let keyCategory = "deploy-center.key", settingsAction = "open-settings"
+    /// "X is live": the site is one tap away.
+    static let liveCategory = "deploy-center.live", siteAction = "open-site"
 
     static func registerActions() {
         let open = UNNotificationAction(identifier: openAction, title: L("Open", "Öffnen"), options: [.foreground])
@@ -36,6 +38,7 @@ enum Notes {
         func category(_ id: String, _ actions: [UNNotificationAction], _ placeholder: String) -> UNNotificationCategory {
             UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: placeholder, options: [])
         }
+        let site = UNNotificationAction(identifier: siteAction, title: L("Open site", "Seite öffnen"), options: [.foreground])
         let news = L("Deploy Center news", "Neuigkeit von Deploy Center")
         UNUserNotificationCenter.current().setNotificationCategories([
             category(self.category, [open, seen, muteProject, mute], news),
@@ -44,7 +47,8 @@ enum Notes {
             // A rule would refuse the deploy: the same actions without "Deploy again" (the note says why).
             category(failedLockedCategory, [log, rollback, open, seen, muteHour, muteProject, mute], news),
             category(waitingCategory, [deploy, open, seen, muteProject, mute], L("A project is waiting", "Ein Projekt wartet")),
-            category(keyCategory, [settings, seen, mute], news)
+            category(keyCategory, [settings, seen, mute], news),
+            category(liveCategory, [site, open, seen, muteProject, mute], news)
         ])
     }
     /// The same switch as "Notify for this project" in the project's detail, where it is undone.
@@ -93,7 +97,7 @@ enum Notes {
         c.interruptionLevel = plan.level == .active ? .active : .passive
         // On call: a production failure breaks through a Focus (needs the time-sensitive entitlement; without it iOS treats it as active).
         if onCallFailure { c.interruptionLevel = .timeSensitive }
-        c.categoryIdentifier = category ?? (project == nil ? generalCategory : plan.waiting ? waitingCategory : plan.level == .active ? (plan.redeploy ? failedCategory : failedLockedCategory) : Self.category)
+        c.categoryIdentifier = category ?? (project == nil ? generalCategory : id?.hasPrefix("live:") == true ? liveCategory : plan.waiting ? waitingCategory : plan.level == .active ? (plan.redeploy ? failedCategory : failedLockedCategory) : Self.category)
         // The stack's summary line: "3 more notifications from <project>".
         if let name = plan.summaryArgument { c.summaryArgument = name }
         // The commit the note was made for: its deploy action must not ship a newer one (TeamDaily.action).
