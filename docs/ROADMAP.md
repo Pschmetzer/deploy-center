@@ -1804,7 +1804,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: ein zweiter Name könnte Sperren, Limits und Rückfragen, die am Namen hängen, umgehen] `deploys alias add api vercel:my-long-api-name` für kurze eigene Namen (0 Treffer für "deploys alias"), nützlich mit Completion. (nicht gebaut) [dc-task:1586251008]
 - [x] `deploys prompt` (Starship/PS1): eine Zeile, aus dem Cache, ohne Netz (`starship` 1 Treffer, kein Befehl).
 - [rejected: powershell, nushell und elvish wären drei weitere Generatoren für eine bash-CLI, die unter macOS und Linux läuft und zsh, bash und fish schon bedient; der Nutzen trägt die Pflege nicht] `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh). (`completion install` für zsh, bash und fish gibt es schon) [dc-task:0592482811]
-- Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions").
+- [x] Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions"). (gebaut: zsh `_describe` und fish `-d` mit einer Zeile je Befehl) [dc-task:3557964756]
 - [x] `zsh -n`, `bash -n` auf der Completion-Ausgabe läuft (geprüft: beide gültig); `fish --no-execute` fehlt in den Tests (fish nicht installiert, Test mit `command -v fish` …
 - `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel.
 - `providers/koyeb.sh`: Alle `caps` sind `false`.

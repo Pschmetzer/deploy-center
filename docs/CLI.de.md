@@ -719,7 +719,7 @@ deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # vor jedem Push: w
 deploys hooks uninstall | status [<repo>]   # vor jedem Push: welche Builds er starten würde (ein Git-Hook, nicht hooks.d)
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # ein hooks.d-Skript mit Beispielumgebung; ohne --yes zeigt es nur, was liefe
 deploys self-update --check              # gibt es ein neueres Release? (DEPLOYS_UPDATE_BASE: ein anderer Release-Ordner oder Mirror) gibt den Befehl zum Aktualisieren aus und was sich seit deinem geändert hat (der Extra `whatsnew --since`) (`--json`: `command`, `whatsnew`), installiert nichts
-eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` fügt diese Zeile in ~/.zshrc oder ~/.bashrc ein (fish: schreibt seine Completions-Datei; ohne --yes: zeigt sie nur); `deploys completion uninstall [--yes]` nimmt sie wieder heraus
+eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch: bash; fish: deploys completion fish | source), in zsh und fish mit einer Zeile zu jedem Befehl (auf Englisch); `deploys completion install [zsh|bash|fish] [--yes]` fügt diese Zeile in ~/.zshrc oder ~/.bashrc ein (fish: schreibt seine Completions-Datei; ohne --yes: zeigt sie nur); `deploys completion uninstall [--yes]` nimmt sie wieder heraus
 deploys deploy --help   # die Hilfezeilen eines Befehls
 ```
 `DEPLOYS_CLAUDE_HOME` (Standard `~/.claude`): der Claude-Code-Ordner, in den `deploys compact` neben den gespeicherten Konten schreibt.
