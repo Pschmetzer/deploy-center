@@ -71,5 +71,12 @@ func suite_session_logins() {
     expect("automatic: log is private", (try? FileManager.default.attributesOfItem(atPath: log.path))?[.posixPermissions] as? Int, 0o600)
     try? FileManager.default.removeItem(at: log.deletingLastPathComponent())
     expect("session state: signed in without a cookie", SessionAccess.state(host: "shop.example.com", cookies: [], seenBefore: true, inStorage: true, now: now), "connected")
+    expect("central sign-in: Google and Shopify", ["ads.google.com", "console.cloud.google.com", "admin.shopify.com"].map { SessionAccess.central(for: $0) ?? "-" },
+           ["accounts.google.com", "accounts.google.com", "accounts.shopify.com"])
+    expect("central sign-in: not for the page itself or a look-alike", ["accounts.google.com", "accounts.shopify.com", "google.com.example.com", "notgoogle.com", "shop.example.com"]
+        .compactMap { SessionAccess.central(for: $0) }, [String]())
+    let central = SavedLogin(host: "accounts.google.com", user: "Ads@example.com")
+    expect("central sign-in: the same account, or an entry without one", ["ads@example.com", "", "Owner"].allSatisfy { SessionAccess.fits(central, account: $0) }, true)
+    expect("central sign-in: never as another account", SessionAccess.fits(central, account: "cloud@example.com"), false)
     expect("automatic: the script never reads a password", AutoLogins.submit.contains("pw[0].value"), false)
 }
