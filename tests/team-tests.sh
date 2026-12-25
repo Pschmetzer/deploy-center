@@ -765,6 +765,48 @@ GH2
   exit "$fails"
 ); fails=$?
 
+# --- deploys team pin: the file is read from one commit ---
+(
+  mkdir -p "$tmp/bin-pin"; export PATH="$tmp/bin-pin:$PATH" PINNED=1111111111111111111111111111111111111111
+  cat > "$tmp/bin-pin/gh" <<'GH3'
+#!/bin/bash
+echo "gh $*" >> "$CALLS"
+path=""; jqx=""; shift
+while [ $# -gt 0 ]; do case "$1" in --jq) jqx="$2"; shift ;; -H|--cache) shift ;; -*) ;; *) path="$1" ;; esac; shift; done
+answer() { if [ -n "$jqx" ]; then jq -r "$jqx"; else cat; fi; }
+file() { jq -n --arg c "$1" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0; }
+case "$path" in
+  repos/acme/pinned) echo '{}' | answer ;;
+  repos/acme/pinned/commits/HEAD|repos/acme/pinned/commits/1111111) echo "{\"sha\":\"$PINNED\"}" | answer ;;
+  "repos/acme/pinned/contents/deploy-center.json?ref=$PINNED") [ -z "${GONE:-}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }; file '{"approvals":2}' ;;
+  repos/acme/pinned/contents/deploy-center.json) file '{"approvals":0}' ;;
+  repos/acme/pinned/commits/*) [ -z "${GONE:-}" ] && [[ "$path" == */$PINNED ]] && echo '{}' && exit 0; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+esac
+GH3
+  chmod +x "$tmp/bin-pin/gh"
+  export DEPLOYS_CONFIG="$tmp/pin"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/pinned > "$DEPLOYS_CONFIG/team-repos"
+  seen() { jq -r '[.config.approvals, .pinned // "-"] | map(tostring) | join(" ")' "$DEPLOYS_CONFIG"/team-cache/acme*.json; }
+  "${D[@]}" team refresh >/dev/null 2>&1
+  expect "no pin: the file of the default branch" "$(seen)" "0 -"
+  out="$("${D[@]}" team pin acme/pinned 2>&1)"; rc=$?
+  expect "pin: the head of the default branch, as a full hash" "$rc:$(cat "$DEPLOYS_CONFIG/team-pins")" "0:acme/pinned $PINNED"
+  out="$("${D[@]}" team refresh 2>&1)"
+  has "pin: refresh names the commit" "$out" "acme/pinned: deploy-center.json (pinned to 111111111111)"
+  expect "pin: the file of that commit counts" "$(seen)" "2 $PINNED"
+  has "pin: list names it" "$("${D[@]}" team list)" "acme/pinned (pinned to 111111111111)"
+  GONE=1 "${D[@]}" team refresh >/dev/null 2>&1
+  expect "pin: a commit that cannot be read keeps the good copy, never 'no file'" "$(seen)" "2 $PINNED"
+  rm -f "$DEPLOYS_CONFIG"/team-cache/acme*
+  out="$(GONE=1 "${D[@]}" team refresh 2>&1)"
+  has "pin: without a good copy the error says what to do" "$out" "the pinned commit 111111111111 cannot be read"
+  out="$("${D[@]}" team pin acme/pinned main 2>&1)"; rc=$?
+  expect "pin: a branch name is refused" "$rc:$(cat "$DEPLOYS_CONFIG/team-pins")" "1:acme/pinned $PINNED"
+  "${D[@]}" team pin acme/pinned --remove >/dev/null 2>&1; "${D[@]}" team refresh >/dev/null 2>&1
+  expect "pin --remove: the default branch again" "$(seen):$(cat "$DEPLOYS_CONFIG/team-pins")" "0 -:"
+  exit "$fails"
+); fails=$?
+
 # --- freezeExempt and requireRollbackPlan (docs/CHANGE-MANAGEMENT.md) ---
 (
   export DEPLOYS_CONFIG="$tmp/cm" DEPLOYS_JOURNAL="$tmp/cm/journal.jsonl"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/freeze > "$DEPLOYS_CONFIG/team-repos"

@@ -508,7 +508,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
 deploys config --diff [--json]          # nur, was dieser Mac anders einstellt als die geteilten Dateien: geteilter Wert, Wert hier, welche Datei
-deploys team add|remove owner/repo | list | refresh | journal | ask <project>
+deploys team add|remove owner/repo | pin owner/repo [commit|--remove] | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # welche Freigaben ein Deploy noch braucht, zum Schicken an die, die sie geben können; --no-journal schaut nur nach, ins Team-Journal kommt nichts
 deploys team validate deploy-center.json    # unbekannte Schlüssel und falsche Typen, bevor du die Datei committest
 deploys team validate owner/repo            # dieselbe Prüfung für die Datei, die GitHub auf dem Standard-Branch hat

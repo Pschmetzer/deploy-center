@@ -9,6 +9,8 @@
 # window.json, overrides.json). Two values this Mac can only tighten, never loosen: `approvals` (a local number counts
 # only when it is higher) and `observers` (all lists are joined). --force is the way past a missing approval, and it is
 # journaled.
+# `deploys team pin` holds one repo's file at a commit (team-pins, "owner/repo <sha>"): a push to the default branch then
+# changes no rule on this Mac until the pin is moved.
 
 TEAM_CACHE="$CONFIG_DIR/team-cache"
 TEAM_TTL="${DEPLOYS_TEAM_TTL:-600}"; case "$TEAM_TTL" in ''|*[!0-9]*) TEAM_TTL=600 ;; esac   # "10m" is not seconds
@@ -44,17 +46,18 @@ team_fetch_one() {
   [ -z "$only" ] || return 0
   type -P gh >/dev/null 2>&1 || return 0
   err="$(mktemp)"
+  local pin q=""; pin="$(team_pin_of "${dir%/*}" "$repo")"; [ -z "$pin" ] || q="?ref=$pin"
   for p in deploy-center.json .deploy-center.json; do
-    if out="$(team_get "$dir" "repos/$repo/contents/$p" 2>"$err")"; then
+    if out="$(team_get "$dir" "repos/$repo/contents/$p$q" 2>"$err")"; then
       # Over 1 MB the contents API sends no "content" (encoding "none"): the file is asked again as raw text
       # (the raw media type goes up to 100 MB) and put in as base64, so the parse below stays the same.
       if [ "$(printf '%s' "$out" | jq -r '((.content // "") == "") and ((.size // 0) > 0)' 2>/dev/null)" = true ]; then
-        if raw="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/$p" 2>"$err")"; then
+        if raw="$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$repo/contents/$p$q" 2>"$err")"; then
           out="$(printf '%s' "$out" | jq -c --arg c "$(printf '%s' "$raw" | base64 | tr -d '\n')" '.content = $c')"
         fi
       fi
-      printf '%s' "$out" | jq -c --arg r "$repo" --arg p "$p" --argjson now "$now" '
-          {repo:$r, path:$p, sha:(.sha // null), fetchedAt:$now}
+      printf '%s' "$out" | jq -c --arg r "$repo" --arg p "$p" --arg pin "$pin" --argjson now "$now" '
+          {repo:$r, path:$p, sha:(.sha // null), fetchedAt:$now} + (if $pin == "" then {} else {pinned:$pin} end)
           + ((try (.content // "" | gsub("\\s"; "") | @base64d | fromjson) catch null) as $c
              | if ($c | type) == "object" then {config:$c} else {error:"\($p) is not a JSON object"} end)' \
         > "$f.$$" 2>/dev/null && team_keep_good "$f" "$f.$$" && mv "$f.$$" "$f" && rm -f "$f.err"
@@ -64,7 +67,7 @@ team_fetch_one() {
     : > "$err"
     # One listing of the root says whether the other name is there, and proves the repo can be read:
     # two requests for a repo without the file instead of three.
-    if [ "$p" = deploy-center.json ] && out="$(team_get "$dir" "repos/$repo/contents" 2>/dev/null)" \
+    if [ "$p" = deploy-center.json ] && out="$(team_get "$dir" "repos/$repo/contents$q" 2>/dev/null)" \
        && printf '%s' "$out" | jq -e 'type == "array" and (any(.[]; .name == ".deploy-center.json") | not)' >/dev/null 2>&1; then
       printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err" "$err"; return 0
     fi
@@ -80,12 +83,44 @@ team_fetch_one() {
     # GitHub answers 404 for a private repo the token cannot see, too: that is no proof the file is absent, and
     # "none" would drop approvals and the observer list without a word. Not cached: the next read asks again.
     echo "the repo cannot be read (HTTP 404): wrong name, or no access with this token" > "$f.err"
+  elif [ -n "$pin" ] && ! gh api "repos/$repo/commits/$pin" >/dev/null 2>&1; then
+    # A commit that is gone (a rewritten history) answers 404 too: "no file" would drop every rule.
+    echo "the pinned commit ${pin:0:12} cannot be read: deploys team pin $repo (or --remove)" > "$f.err"
   else
     printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err"
   fi
   rm -f "$err"
 }
-par_fn team_fetch_one team_keep_good team_get cache_name cache_name_v
+par_fn team_fetch_one team_keep_good team_get team_pin_of cache_name cache_name_v
+
+# The commit this Mac pinned <owner/repo> to, or nothing.
+team_pin_of() {  # team_pin_of <config dir> <owner/repo>
+  [ -f "$1/team-pins" ] || return 0
+  awk -v r="$2" '$1 == r && $2 ~ /^[0-9a-f]+$/ && length($2) == 40 { s = $2 } END { print s }' "$1/team-pins" 2>/dev/null || true
+}
+
+# team_pin <owner/repo> <commit|""|--remove>: write or drop the pin, and drop the cached copy so the next read asks again.
+team_pin() {
+  local r="$1" c="${2:-}" sha="" lk="" kept="" grc=0
+  if [ "$c" != --remove ]; then
+    case "$c" in *[!0-9a-fA-F]*) die "A commit is given as its hash (7 to 40 hex digits), not a branch or tag name." ;; esac
+    [ -z "$c" ] || [ "${#c}" -ge 7 ] || die "A commit hash needs at least 7 characters."
+    sha="$(gh api "repos/$r/commits/${c:-HEAD}" --jq .sha 2>/dev/null)" || sha=""
+    case "$sha" in *[!0-9a-f]*) sha="" ;; esac
+    [ "${#sha}" = 40 ] || die "GitHub did not give the commit ${c:-at the head of the default branch} of $r (gh auth login? a typo?): nothing was pinned."
+  fi
+  config_lock "$CONFIG_DIR/team-pins"; lk=1
+  [ ! -f "$CONFIG_DIR/team-pins" ] || kept="$(awk -v r="$r" '$1 != r' "$CONFIG_DIR/team-pins")" || grc=$?
+  [ "$grc" = 0 ] || { file_unlock "$CONFIG_DIR/team-pins"; die "Could not read $CONFIG_DIR/team-pins; nothing was changed."; }
+  [ -z "$sha" ] || kept="${kept:+$kept
+}$r $sha"
+  { [ -z "$kept" ] || printf '%s\n' "$kept"; } | atomic_write "$CONFIG_DIR/team-pins" || die "Could not write $CONFIG_DIR/team-pins."
+  [ -z "$lk" ] || file_unlock "$CONFIG_DIR/team-pins"
+  rm -f "$TEAM_CACHE/$(cache_name "$r").json"*
+  team_eff_forget
+  if [ -n "$sha" ]; then echo "$r is pinned to ${sha:0:12}: its deploy-center.json is read from that commit. A newer one counts after: deploys team pin $r"
+  else echo "$r is not pinned: its deploy-center.json is read from the default branch."; fi
+}
 
 # The repos whose shared file counts here: every remembered Vercel repo, the repos added with
 # `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).

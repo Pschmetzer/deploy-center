@@ -1,0 +1,1 @@
+- `deploys team pin <owner/repo> [<commit>]` reads a repo's shared `deploy-center.json` from one commit, so a later push changes no rule on this Mac until you move the pin.
