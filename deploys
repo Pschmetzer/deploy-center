@@ -16,7 +16,7 @@
 #   deploys star [<project>...] [--off] [--json]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
 #   deploys changed [--why] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--json]  what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
-#     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
+#     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at (--max-concurrent <n>: at most n of its builds at once)
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
 #     [--when-green [--wait 30m] [--strict]] [--wait-for-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
@@ -4541,7 +4541,7 @@ case "${1:-} ${2:-}" in
     # Only what is known to have changes is started; what could not be read is named and left out.
     # --when-green: only commits whose CI passed; pending checks are waited for (--wait, default 30m).
     log_rotate "$(sched_log_name 2>/dev/null || echo DeployCenter-daily)"; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
-    yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""; greenrisk=""
+    yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""; greenrisk=""; capn=""
     shift
     while [ $# -gt 0 ]; do
       # shellcheck disable=SC2034  # read by star_first (lib/x-star.sh), through changed_json below
@@ -4559,6 +4559,7 @@ case "${1:-} ${2:-}" in
         --exclude) [ -n "${2:-}" ] || die_usage "--exclude takes a project name"; safe_name "$2"; excl+=("$2"); shift ;;
         --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; platf="$2"; shift ;;
         --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; maxn="$2"; shift ;;
+        --max-concurrent) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max-concurrent takes a number of builds, 1 or more" ;; esac; capn="$2"; shift ;;
         --wait-for-window) wfw="$(duration_s "${2:-}")" || die_usage "--wait-for-window takes a time like 3h, 90m or 30m"; shift ;;
         --wait) maxw="$(duration_s "${2:-}")" || die_usage "--wait takes a time like 30m, 90s or 1h"; shift ;;
         *) die "Unknown option $1. Usage: deploys deploy-changed [--yes | --dry-run] [--when-green [--wait 30m] [--strict]] [--by-rules] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--skip-failed] [--only-green-risk] [--between 03:00-05:00] [--wait-for-window 3h] [--force \"why\"] [--json]" ;;
@@ -4624,7 +4625,7 @@ case "${1:-} ${2:-}" in
       else echo "Would deploy $([ "$n" = 1 ] && echo this one || echo "these $n"). Run again with --yes to start them."; fi
       park_notes "$list"; exit "$rc"
     fi
-    freeze_check
+    freeze_check; ! declare -F cap_init >/dev/null || cap_init "$capn"
     # The budget brake (budget.json): over it, this run needs --force "why" as a closed window does.
     if [ -f "$CONFIG_DIR/budget.json" ]; then load_savings; budget_check "$(echo "$list" | jq -c 'map(. + {action:"would-deploy"})')"; fi
     res="$(mktemp)"; ok=0; bad=0; skip=0
@@ -4645,6 +4646,7 @@ case "${1:-} ${2:-}" in
     }
     start() {  # start <platform> <name> <sha or empty> <reason> [<id>]
       local st sha="$3" why="$4" note shut w="" frozen="$frozen"   # what is closed for this project is not the next one's
+      ! declare -F cap_wait >/dev/null || cap_wait "$2" || { skip=$((skip+1)); say "$1" "$2" skipped "$CAP_N build(s) still running, the most that may run at once; the next run takes it"; return 0; }
       # The shared deploy window of this project (deploy-center.json): closed means skipped, unless --force.
       shut="$(team_window_denied "$2")"
       # A window.json rule that names this project (with frozen set, the window as a whole is closed and forced).
@@ -4661,7 +4663,7 @@ case "${1:-} ${2:-}" in
         why="${why:+$why; }$note"; sha=""
         [ "$json" = 1 ] || echo "Note: $2: $note." >&2
       fi
-      if st="$(deploy_one "$1" "$2" "$sha" "${5:-}" </dev/null)"; then ok=$((ok+1)); say "$1" "$2" started "$why" "$(echo "$st" | jq -c .)"; journal_forced "$1" "$2"
+      if st="$(deploy_one "$1" "$2" "$sha" "${5:-}" </dev/null)"; then ok=$((ok+1)); say "$1" "$2" started "$why" "$(echo "$st" | jq -c .)"; journal_forced "$1" "$2"; ! declare -F cap_add >/dev/null || cap_add "$1" "$([ "${5:--}" = - ] && echo "$2" || echo "$5")" "$st"
         if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi; elif [ $? = 75 ]; then skip=$((skip+1)); say "$1" "$2" skipped "another start of it is under way (start lock), not a build failure"
       else bad=$((bad+1)); say "$1" "$2" failed "$why"; journal_forced "$1" "$2" failed; [ -z "${budget_over:-}" ] || [ "${DEPLOYS_CALLER:-}" = app ] || journal_add "$1" "$2" forced "Tried to deploy $budget_over and it did not start: $force_reason"; fi
     }

@@ -357,6 +357,7 @@ deploys capabilities [--json]                        # für Skripte und Agenten:
 deploys star [<project>...] [--off] [--clear] [--json]   # Favoriten: markierte Projekte stehen in changed, plan und deploy-changed vorn (sonst in ihrer Reihenfolge, `"starred": true` in --json); `--starred` zeigt bei diesen dreien nur sie. Die Mac-App heftet markierte Projekte oben an und markiert, was du dort anheftest. Liegt in stars.json; startet nichts
 deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste; mit --yes startet es
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
+deploys deploy-changed --yes --max-concurrent 2   # der nächste Start wartet, solange 2 Builds dieses Laufs noch warten oder bauen
 deploys deploy my-project   # ein Projekt nach Produktion, auf welcher Plattform auch immer
 deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
@@ -1059,6 +1060,8 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_TIMEOUT` | der ältere Name von `DEPLOYS_CLI_TIMEOUT`, benutzt, wo dieser nicht gesetzt ist |
 | `DEPLOYS_LOG_MAX_BYTES` | Größe, ab der ein Job-Log in `.1` umbenannt wird (Standard 1 MB); Läufe von launchd rotieren selbst, andere mit `DEPLOYS_LOG_ROTATE=1` |
 | `DEPLOYS_CLI_TIMEOUT` | Sekunden, die ein `gh api`- oder `vercel api`-Aufruf dauern darf (Standard 90; `0` kein Limit; dreimal so lang für `gh pr create`, `merge` und ähnliche; `glab api` folgt `DEPLOYS_GITLAB_TIMEOUT`). Die Vercel-CLI fragt zuerst `DEPLOYS_VERCEL_TIMEOUT` (Standard 60), dann diesen |
+| `DEPLOYS_MAX_CONCURRENT` | höchstens so viele Builds eines `deploy-changed`-Laufs gleichzeitig, über alle Plattformen (`--max-concurrent` gilt zuerst; sonst die Zahl in `~/.config/deploys/max-concurrent`, die auch der geplante Job liest; `0` keine Grenze) |
+| `DEPLOYS_MAX_CONCURRENT_WAIT` | Sekunden, die `deploy-changed` unter dieser Grenze auf einen freien Platz wartet, bevor es ein Projekt überspringt (Standard 1800) |
 | `DEPLOYS_PROVIDER_TIMEOUT` | Sekunden, die ein Anbieter zum Auflisten seiner Projekte für `changed`, `plan` und die App brauchen darf (Standard 600; `0` kein Limit); danach wird er als nicht lesbar genannt, und die anderen zählen trotzdem |
 | `DEPLOYS_CONFIRM_TIMEOUT` | Sekunden, die die Frage vor einer Live-Änderung im Terminal auf eine Antwort wartet (Standard: kein Limit); danach ist die Antwort „nein“, und nichts wird geändert |
 | `DEPLOYS_JOURNAL_STRICT` | `1`: Lässt sich eine Zeile nicht in den Verlauf schreiben (volle Platte, schreibgeschützte Datei), bricht der Befehl mit einem Fehler ab statt mit einer Warnung, für Setups, die ein lückenloses Protokoll brauchen |

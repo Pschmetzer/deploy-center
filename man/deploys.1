@@ -22,7 +22,7 @@ No key is ever printed.
   deploys star [<project>...] [\-\-off] [\-\-json]   favourites: first in changed, plan and deploy\-changed (\-\-starred: only them), pinned in the app
   deploys changed [\-\-why] [\-\-min\-age 1d] [\-\-since 6h] [\-\-sort age|commits|name] [\-\-json]  what has commits on GitHub that are not live
   deploys deploy\-changed [\-\-yes]            deploy all of those (shows the list without \-\-yes; \-\-dry\-run says so too)
-    [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at
+    [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at (\-\-max\-concurrent <n>: at most n of its builds at once)
     [\-\-by\-rules]                            only what a "deploy" rule matches; "hold" rules always count
     [\-\-when\-green [\-\-wait 30m] [\-\-strict]] [\-\-wait\-for\-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
     [\-\-skip\-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
@@ -695,6 +695,12 @@ size past which a job log is renamed to .1 (default 1 MB); runs from launchd rot
 .TP
 .B DEPLOYS_CLI_TIMEOUT
 seconds a gh api or vercel api call may take (default 90; 0 no limit; three times that for gh pr create, merge and the like; glab api follows DEPLOYS_GITLAB_TIMEOUT). The Vercel CLI asks DEPLOYS_VERCEL_TIMEOUT first (default 60), then this one
+.TP
+.B DEPLOYS_MAX_CONCURRENT
+at most this many builds of one deploy\-changed run at once, over all platforms (\-\-max\-concurrent wins; else the number in ~/.config/deploys/max\-concurrent, which the scheduled job reads too; 0 none)
+.TP
+.B DEPLOYS_MAX_CONCURRENT_WAIT
+seconds deploy\-changed waits for a free place under that cap before it skips a project (default 1800)
 .TP
 .B DEPLOYS_PROVIDER_TIMEOUT
 seconds one provider may take to list its projects for changed, plan and the app (default 600; 0 no limit); after that it is named as unreadable and the others still count

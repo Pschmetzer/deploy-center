@@ -176,6 +176,46 @@ on_result_run() {  # on_result_run <the arguments as they were typed>
   return "$rc"
 }
 
+# The cap on builds running at once, over all platforms (deploy-changed): --max-concurrent, else DEPLOYS_MAX_CONCURRENT,
+# else the number in <config>/max-concurrent (the scheduled job reads that too). It counts the builds this run started:
+# before the next start it asks each one's platform, and waits while that many are still queued or building. After
+# DEPLOYS_MAX_CONCURRENT_WAIT seconds (1800) without a free place the project is skipped, and so is every later one that
+# finds no free place. A platform that cannot be asked keeps its build counted: the cap is never guessed away.
+CAP_N=0; CAP_RUNNING=""; CAP_GAVE_UP=""
+cap_init() {  # cap_init <value of --max-concurrent or "">
+  local v="${1:-${DEPLOYS_MAX_CONCURRENT:-}}"
+  [ -n "$v" ] || [ ! -f "$CONFIG_DIR/max-concurrent" ] || IFS=$' \t\r' read -r v < "$CONFIG_DIR/max-concurrent" || true
+  case "$v" in ''|0) CAP_N=0 ;; *[!0-9]*|??????*) die_usage "The cap on builds at once (--max-concurrent, DEPLOYS_MAX_CONCURRENT or $CONFIG_DIR/max-concurrent) is a number, 0 for none; got \"$v\"" ;; *) CAP_N=$((10#$v)) ;; esac
+}
+cap_refresh() {  # drop the builds that are over
+  local p id d phase left=""
+  while IFS=$'\t' read -r p id d; do
+    [ -n "$p" ] || continue
+    phase="$( ("${p}_status" "$id" "$d") </dev/null 2>/dev/null | head -n 1 | cut -f2)" || phase=""
+    case "$phase" in ready|failed|canceled) ;; *) left="$left$p"$'\t'"$id"$'\t'"$d"$'\n' ;; esac
+  done <<< "$CAP_RUNNING"
+  CAP_RUNNING="$left"
+}
+cap_count() { local n=0 l; while IFS= read -r l; do [ -z "$l" ] || n=$((n + 1)); done <<< "$CAP_RUNNING"; echo "$n"; }
+cap_wait() {  # cap_wait <project>: 0 when one more may start, 1 when no place came free in time
+  [ "$CAP_N" -gt 0 ] || return 0
+  local waited=0 every="${DEPLOYS_WATCH_EVERY:-10}" max="${DEPLOYS_MAX_CONCURRENT_WAIT:-1800}" said=""
+  case "$every" in ''|0|*[!0-9]*) every=10 ;; esac; case "$max" in ''|*[!0-9]*) max=1800 ;; esac
+  while :; do
+    [ "$(cap_count)" -ge "$CAP_N" ] || return 0
+    cap_refresh
+    [ "$(cap_count)" -ge "$CAP_N" ] || return 0
+    [ -z "$CAP_GAVE_UP" ] && [ "$waited" -lt "$max" ] || { CAP_GAVE_UP=1; return 1; }
+    [ -n "$said" ] || [ "${json:-0}" = 1 ] || echo "$1 waits: $CAP_N build(s) running, the most that may run at once." >&2
+    said=1; sleep "$every"; waited=$((waited + every))
+  done
+}
+cap_add() {  # cap_add <platform> <project id> <start JSON>: a started build takes a place
+  [ "$CAP_N" -gt 0 ] || return 0
+  local d; d="$(printf '%s' "$3" | jq -r '.id // empty' 2>/dev/null)" || d=""
+  [ -z "$d" ] || CAP_RUNNING="$CAP_RUNNING$1"$'\t'"$2"$'\t'"$d"$'\n'
+}
+
 # Monorepos: a project that builds from a folder of its repo (rootDir: Vercel's root directory, Render's rootDir,
 # Netlify's base directory) waits only for commits that touch that folder, or shared code: a path under no project
 # folder of the repo (a package, the lockfile, CI). Used by pending_of (the paths of a compare) and with_heads.
