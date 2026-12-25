@@ -1622,6 +1622,26 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   if [ "${DEPLOYS_JOURNAL_SYSLOG:-}" = 1 ] && [ -n "$jline" ]; then printf '%s\n' "$jline" | logger -t deploys 2>/dev/null || true; fi   # stdin: not in the process list
 }
 
+# What happens beside the deploys (the guard, allowances, autofix hand-overs, settings) is kept in events.jsonl next to
+# the journal. Only `deploys timeline` reads it: every other view of the journal keeps counting deploys alone.
+events_file() { local f; f="$(journal_file)"; echo "$(dirname "$f")/events.jsonl"; }
+event_add() {  # event_add <platform> <name> <guard|allow|revoke|handover|settings> <detail>; never stops the command
+  [ -z "${DEPLOYS_NO_JOURNAL:-}" ] || return 0
+  local f p="$1" name="$2" det="$4" line
+  f="$(events_file)"
+  if is_provider "$1"; then p="$(meta_str "$1" label 2>/dev/null)" || p="$1"; fi
+  if declare -F af_mask >/dev/null; then
+    det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
+    name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
+  fi
+  line="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, detail:$d} + (if $by == "" then {} else {by:$by} end)' 2>/dev/null)" || return 0
+  mkdir -p "$(dirname "$f")" 2>/dev/null && printf '%s\n' "$line" >> "$f" 2>/dev/null || { echo "Warning: could not write $f; the timeline misses this entry" >&2; return 0; }
+  # Kept short: past 4000 lines the newest 2000 stay.
+  if [ "$(wc -l < "$f" 2>/dev/null || echo 0)" -gt 4000 ]; then tail -n 2000 "$f" | atomic_write "$f" || true; fi
+  return 0
+}
+
 # The site of a project: its own domain first, then the platform address.
 site_url_of() {  # site_url_of <project> <platform>
   if [ "$2" = vercel ]; then
@@ -3466,8 +3486,8 @@ case "${1:-} ${2:-}" in
 
   "guard schedule")
     case "${3:-}" in
-      on) guard_every_arg "${@:4}"; guard_schedule_on "$GUARD_EVERY"; if command -v launchctl >/dev/null 2>&1; then echo "The guard runs every $(guard_every) minutes (log: ~/Library/Logs/DeployCenter-guard.log). Its first run only reports."; fi ;;
-      off) guard_schedule_off; echo "The guard no longer runs by itself." ;;
+      on) guard_every_arg "${@:4}"; guard_schedule_on "$GUARD_EVERY"; event_add cli guard settings "Guard schedule on, every $(guard_every) minutes"; if command -v launchctl >/dev/null 2>&1; then echo "The guard runs every $(guard_every) minutes (log: ~/Library/Logs/DeployCenter-guard.log). Its first run only reports."; fi ;;
+      off) guard_schedule_off; event_add cli guard settings "Guard schedule off"; echo "The guard no longer runs by itself." ;;
       *) guard_reload; on_json guard_scheduled || if guard_scheduled; then echo on; else echo off; fi ;;
     esac ;;
   "guard status")
@@ -3687,6 +3707,7 @@ case "${1:-} ${2:-}" in
           | split("\n") | map(select(. != "")) | unique | {enabled: sort_by(. as $p | $o | index($p))}' > "$tmp" && mv "$tmp" "$PROVIDERS_FILE" \
           || { rm -f "$tmp"; job_unlock "$pl"; die "Could not write $PROVIDERS_FILE; nothing was changed."; }
         job_unlock "$pl"
+        event_add "$p" "" settings "Provider $(meta_str "$p" label) switched $([ "$2" = enable ] && echo on || echo off)"
         if [ "$2" = enable ]; then
           echo "$(meta_str "$p" label) is on."
           ! declare -F "${p}_notice" >/dev/null || "${p}_notice"   # a host that is ending says so here

@@ -751,7 +751,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Backup-Verwaltung: „Letzte Sicherung der Claude-Konfiguration wiederherstellen“ (die drei `.bak-*`-Dateien existieren, ClaudeConnect.swift, sind aber nirgends …
 - [x] Claude-Aktionen im Journal kenntlich machen: Deploys und Rollbacks per MCP bekommen ein Symbol und einen Filter „von Claude gestartet“ (Quelle, IDEEN-6 576, aber … (Status: PR, [dc-task:0936231063])
 - [x] (drei Stufen über `mcp-policy`, nicht je Werkzeug) Rechte-Übersicht „Was darf Claude?“ mit Schalter je Werkzeug (nur lesen / Vorschau / Produktion) statt eines einzigen „deployen“-Schalters (ClaudeConnect.swift).
-- Einheitliche Zeitleiste: Deploys, Guard-Eingriffe, Allowances, Autofix-Übergaben, Regel-Treffer, Einstellungsänderungen in einem Strom.
+- [x] Einheitliche Zeitleiste: Deploys, Guard-Eingriffe, Allowances, Autofix-Übergaben, Regel-Treffer, Einstellungsänderungen in einem Strom. (`deploys timeline`; Regel-Treffer standen schon im Journal, der Rest kommt aus `events.jsonl`; Änderungen nur in der Mac-App stehen nicht darin) (Status: PR, [dc-task:2419330301])
 - [x] „Wackelige Builds“: derselbe Commit scheitert und läuft beim Wiederholen durch (Fehler (Status: schon da – `deploys flaky`, lib/x-flaky.sh, tests/x/flaky.sh; [dc-task:1893792247])
 - [x] Wochentag-Hinweis aus der Heatmap: „Freitags scheitern 3× mehr Deploys“ als Satz (die Daten liegen in `JournalStats.grid`, nur die Kacheln werden gezeigt). (Status: PR, [dc-task:4272577016])
 - [x] (gab es schon: ältere Zeilen wandern in Monatsarchive, die `Journal.load` mitliest; nichts geht verloren) Aufbewahrung einstellbar (heute fest 500 Einträge, Journal.swift) mit Archivdatei für ältere Monate; monatliche Berichte bleiben dann vollständig.
@@ -1934,16 +1934,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `statuspage.sh` (`public_url`): Prüft nur Host-Texte. (die erste Adresse wählt der Betreiber selbst; Weiterleitungsziele werden jetzt auch per Namensauflösung geprüft und auf die geprüfte Adresse festgelegt) Status: PR [dc-task:0655062518] [dc-task:0434780068]
 - [x] `pre-push`: Kein Hinweis für Zweige, die nur Vorschauen bauen und dabei Kosten auslösen, wenn viele Commits gepusht werden (`n commits = n builds` bei Vercel ohne … (falsch: ein Build je Push, nicht je Commit; der Hook nennt die Vorschau-Builds schon)
 - [x] `examples/telegram-waiting-bot.sh`: Kein Signal-Fang und keine Pause zwischen Antworten.
-- [x] Beispiele für Discord- und Slack-Bots (Slash-Befehl `/waiting`, Interaktionen über HTTP) fehlen; das Telegram-Beispiel ist das einzige mit Antwort auf Anfragen. (Discord: `integrations/discord-command/`; Slack: in Pull Request #2916) Status: PR [dc-task:0802662746]
+- [x] Beispiele für Discord- und Slack-Bots (Slash-Befehl `/waiting`, Interaktionen über HTTP) fehlen; das Telegram-Beispiel ist das einzige mit Antwort auf Anfragen. (Discord: `integrations/discord-command/`, schon in offenem Pull Request #2959; Slack: in Pull Request #2916) Status: PR [dc-task:0811475001] [dc-task:0802662746]
 - [x] Ein wiederverwendbarer Workflow (`on: workflow_call`) `Pschmetzer/deploy-center/.github/workflows/daily.yml@vX` mit `secrets: inherit`, damit Anwender nicht 70 Zeilen … (statt dessen `examples/daily-deploy-action.yml`: ein Schritt mit der eigenen Action)
 - [x] Beispiele für GitLab CI (`.gitlab-ci.yml` mit dem Docker-Image), Jenkins (Jenkinsfile) und CircleCI; das Image und die Linux-CI-Versprechen (`ci.yml`) nennen sie … [Rest offen]
 - [x] Eine Dev-Container-Funktion (`devcontainer-feature.json`) `ghcr.io/…/deploys`, die `deploys` und `jq` installiert; für Codespaces und Gitpod (Open VSX wird schon … (`integrations/devcontainer/`, zum Kopieren; in einer Registry liegt sie noch nicht) [dc-task:0976575354]
-- [x] `release.sh`: Vor `--publish` laufen nur vier Suiten (`script`, `team`, `savings`, `install`), CI läuft 13 plus Integrationen und App-Tests. (`tests/all.sh`; ein echter Lauf auf dem Release-Mac steht noch aus) Status: PR [dc-task:3595185542]
+- [x] `release.sh`: Vor `--publish` laufen nur vier Suiten (`script`, `team`, `savings`, `install`), CI läuft 13 plus Integrationen und App-Tests. (`tests/all.sh`; ein echter Lauf auf dem Release-Mac steht noch aus; schon in offenem Pull Request #2959) Status: PR [dc-task:3595185542] [dc-task:3899149382]
 - [x] `release.sh`: `npm ci --omit=dev` läuft auf dem Mac mit Entwickler-Zertifikat und Notarisierungs-Profil im Schlüsselbund und führt Installationsskripte der …
 - [x] `release.sh`: Nur `--publish-only` entpackt das Zip und prüft `stapler validate`. [Rest offen] (schon gelöst: `scripts/verify-app.sh` prüft jedes veröffentlichte Zip)
 - [x] `release.sh`: Keine Vorabprüfung vor dem langen Bau: Läuft das Zertifikat bald ab (`security find-identity -v -p codesigning`, Ablaufdatum), antwortet `xcrun notarytool` … [Rest offen]
 - [x] `release.sh`: `ADDON_VERSION_FILES` kennt Raycast und `.claude-plugin/marketplace.json` nicht; `check_addons` sagt für Raycast, das eigene Versionen hat, nie "geändert … (falsch: diese beiden Dateien tragen keine Version)
-- [x] `release.sh`: `gh release create` erzeugt ein leichtgewichtiges, unsigniertes Tag. (annotiertes Tag, mit Signaturschlüssel signiert, vor dem Veröffentlichen gepusht; ein echter Lauf auf dem Release-Mac steht noch aus) Status: PR [dc-task:0534203059]
+- [x] `release.sh`: `gh release create` erzeugt ein leichtgewichtiges, unsigniertes Tag. (annotiertes Tag, mit Signaturschlüssel signiert, vor dem Veröffentlichen gepusht; ein echter Lauf auf dem Release-Mac steht noch aus; schon in offenem Pull Request #2959) Status: PR [dc-task:0534203059] [dc-task:3454480377]
 - `release.sh`: Die Tap-Änderung wird nur ausgedruckt (Branch, Commit, PR von Hand). (offen: das Release läuft nur auf dem Mac mit den Schlüsseln und ist hier nicht prüfbar)
 - [x] `build.sh`: `CFBundleVersion` ist `x.y.z` ohne Build-Nummer. (kein Fehler: jedes Release hat eine neue Version, nach der Sparkle ordnet)
 - [x] `build.sh`: `YEAR="$(date +%Y)"` und die Zip-Zeitstempel machen zwei Builds desselben Commits unterschiedlich. (nicht sinnvoll: signierte Builds sind durch den Zeitstempel nie bytegleich)
@@ -2055,18 +2055,18 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Erste Fehlerzeile in der Mitteilung "… fehlgeschlagen". (schon erledigt: `noteCause`/`CauseMemo`)
 - [x] Ruhezeiten für Hinweise. Es gibt nur "Heute stumm"; ein Zeitfenster (22–7 Uhr) und Wochenende im Hintergrundlauf unterdrücken. (ios/App/PhoneStore.swift) (schon erledigt: `QuietHours`)
 - [x] Fokus-Filter (`SetFocusFilterIntent`). Im Fokus "Arbeit" Hinweise zeigen, im Fokus "Frei" Badge und Mitteilungen aus. (iOS-App; die Mac-Idee IDEEN-4 #106 meint macOS) (schon erledigt: `NotesFocusFilter`)
-- `interruptionLevel` pro Ereignis. Fehlgeschlagene Produktion `.timeSensitive`, "wartet" `.passive`, zusammengefasste `.passive` plus `relevanceScore`. … [Rest offen]
+- [x] `interruptionLevel` pro Ereignis. Fehlgeschlagene Produktion `.timeSensitive`, "wartet" `.passive`, zusammengefasste `.passive` plus `relevanceScore`. … [Rest offen] (schon gelöst: `NotePlan` gibt "wartet" und Zusammenfassungen `.passive` mit `relevanceScore`; `.timeSensitive` für fehlgeschlagene Produktion gibt es mit „Ich habe Bereitschaft“. Ohne diese Zustimmung soll eine Mitteilung keinen Fokus durchbrechen) [dc-task:3158541601]
 - [x] Hinweis nach Stromsparmodus/Hintergrund aus beim App-Start. (erledigt: ein Hinweis beim Start, wenn Mitteilungen an sind)
-- Hintergrundlauf als `BGProcessingTask` zusätzlich.
+- [rejected: iOS startet einen `BGProcessingTask` erst, wenn das iPhone ungenutzt ist, meist nachts am Ladegerät; ein Fehler würde dadurch nicht früher gemeldet, und der Lauf passt schon in die Zeit des `BGAppRefreshTask`] Hintergrundlauf als `BGProcessingTask` zusätzlich. [dc-task:3777546444]
 - [x] Offline: Verlauf und Logs zuletzt gesehener Projekte lokal halten. [Rest offen: ohne Backup] (erledigt: der Verlauf liegt in `history-cache.json`, nicht im Backup)
 - [x] "Ich bin wieder online"-Hinweis für Deploys, die wegen Offline nicht liefen. [erledigt: `OfflineMissed`, `PhoneStore.requireOnline(missed:)`; ein Deploy oder Sammel-Deploy offline wird gemerkt und beim Netz-Wechsel einmal genannt] [dc-task:0215321340]
 - [x] Vor Face ID den Head-Commit neu lesen. Die Bestätigung zeigt einen bis zu 5 Minuten alten Stand; kam inzwischen ein Push, deployt die App den älteren, gepinnten Commit. (erledigt: `headMoved`, ein neuerer Commit startet nichts)
 - [x] CI-Status des Head-Commits in der Bestätigung. (erledigt: `headChecks` in der Deploy-Frage)
 - [x] Bestätigung: Autor und letzte Deploy-Zeit. "Letzter Deploy vor 3 Minuten" (Mac-Idee IDEEN-10 #14 existiert nur für den Mac) und Autoren der wartenden Commits. … [Rest offen] (erledigt: die Zeit stand schon da, die Autoren nennt `WaitingAuthors`)
-- Vercel: Preview-Deploy zur Production befördern (Promote).
+- [rejected: Vercels Promote nimmt nur fertige Production-Builds und lehnt Vorschauen ab; eine Vorschau braucht einen neuen Production-Build, und genau den startet „Deploy“ am iPhone schon für den angezeigten Commit mit Face ID. Fertige, noch nicht aktive Production-Builds befördert `deploys vercel promote`] Vercel: Preview-Deploy zur Production befördern (Promote). [dc-task:3639133427]
 - [x] Verlauf: mehr als 15 Einträge nachladen und Dauer anzeigen. (schon erledigt: "Mehr laden" und die Dauer je Zeile)
 - [x] Durchschnittliche Build-Dauer pro Projekt im Detail. (schon erledigt: typische Bauzeit)
-- Laufzeit-Log eines fehlgeschlagenen Render-Dienstes.
+- [x] Laufzeit-Log eines fehlgeschlagenen Render-Dienstes. (iPhone: nach `pre_deploy_failed` und `update_failed` zeigt „Log“ das App-Log wie `deploys logs`; auf macOS noch nicht gebaut) (Status: PR, [dc-task:1237493044])
 - [x] Log: Suche, Zeilenumbruch umschalten, "Zur Fehlerzeile springen". [Rest offen] (schon erledigt: alle drei in `BuildLogView`)
 - [x] `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen … (erledigt: klare Fehlerzeilen gehen vor)
 - Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
@@ -2359,7 +2359,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ⏭ (braucht erst 69: das iPhone schreibt noch kein `source` in die Deploy-Metadaten) CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta).
 - [rejected: schon einmal als „geringer Nutzen“ abgelehnt (unten, „Kein Deploy während Gespräch“). Jeder Deploy braucht ohnehin Tipp, Frage und Face ID; ein Anruf sagt nicht, dass er nicht gewollt ist, und wer im Vorfall telefoniert, muss gerade dann zurückrollen können] Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv). [dc-task:3529952608]
 - [rejected: wäre nie zu sehen: die Dynamic Island zeigt die Activity der App nicht, solange die App vorn ist, und das Verlassen der App beendet das Fenster ohne Start (`cancelUndoOnLeave`). Der Countdown steht schon in der Leiste mit „Deploy abbrechen“ (`UndoBar`)] Rückgängig-Fenster zeigt Countdown in der Dynamic Island. [dc-task:3482752621]
-- Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. [Rest offen]
+- [x] Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. [Rest offen] (iPhone: GitHub nennt im Kopf der Antwort das nötige Recht, der Fehlertext zeigt es; Vercel- und Render-Schlüssel haben keine Scopes. Auf macOS noch nicht gebaut) (Status: PR, [dc-task:0376049833])
 - [x] ✅ (`docs/IPHONE.md` „What each key is used for“) Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
 - [x] Hinweis, wenn das Gerät keinen Code hat (vor dem ersten Deploy, nicht erst beim Tipp). (schon da: `device.passcode` in `Policy`, im Detail und in der Frage vor dem Tipp)
 - [rejected: getestet: Vercel lehnt das Befördern einer Vorschau ab (422), siehe „Production-Beförderung“ weiter unten] Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID). [dc-task:1273074408]
@@ -2600,7 +2600,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet.
 - Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager.
 - [x] Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)
-- App-Integrität: App Attest? ⏭ braucht Server.
+- [rejected: App Attest braucht einen eigenen Server, der die Bestätigung prüft; Deploy Center hat keinen, das iPhone spricht direkt mit den Hosts] App-Integrität: App Attest? ⏭ braucht Server. [dc-task:2000677942]
 - Debugger-Erkennung? ⏭ kaum Nutzen gegen gezielte Angriffe, stört Entwicklung.
 - [x] Fein granulares Token: Repos ohne Zugriff erkennen (404 bei bekanntem Repo vom Mac-Snapshot). (`ClientGitHub.swift`)
 - [x] Vercel-Token-Bereich (Team vs. persönlich) aus `/v5/user/tokens/current` lesen, wenn erlaubt. (`ClientVercel.swift`)
