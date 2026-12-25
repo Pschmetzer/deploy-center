@@ -510,6 +510,9 @@ deploys verify my-project [--path /health] [--no-rollback]   # ask the site; rol
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # count down 10 seconds before the rollback (Ctrl-C stops it); wait at most 30 minutes for the newest deploy to finish before checking
 deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # body (must have, must not have), header, certificate, a fresh service; each request asks past a CDN cache (Cache-Control: no-cache)
 deploys verify my-project --path /health --json-path .status --json-equals ok --bypass   # the answer is JSON with "ok" at .status; --bypass sends the deployment-protection token (DEPLOYS_BYPASS_TOKEN or keychain entry deploy-center-bypass-<project>) so a protected page is really checked
+deploys verify my-project --blank-check   # also say when the home page answers 200 but lost most of its text or HTML (or its title) since the last good run; it only reports, --accept-page keeps the page as it is now
+deploys verify my-project --console   # also open the home page in a browser without a window and say which console errors are new since the last good run (needs deploys site-walk setup); it only reports and changes nothing on the site
+deploys verify my-project --script ./click-path.cjs   # once the site answers, run a click path of your own (sign in, cart, form; it gets DEPLOYS_URL and DEPLOYS_PROJECT): a failure is a failed check, with the same countdown and rollback (--no-rollback: only say it)
 deploys verify my-project --no-rollback --notify pagerduty   # a failed check opens a PagerDuty incident, the next healthy one resolves it; routing key from DEPLOYS_PAGERDUTY_KEY or the keychain item deploy-center-pagerduty (never on the command line); EU accounts set DEPLOYS_PAGERDUTY_URL=https://events.eu.pagerduty.com/v2/enqueue
 deploys risk my-project                 # green/yellow/red for what waits: red for migrations and destructive SQL in them (DROP, TRUNCATE, DELETE FROM, a NOT NULL column without a default); yellow for dependencies, a lockfile changed without its manifest, runtime, env files, config, an added CI step that deploys by itself (vercel --prod, a deploy hook URL), an API description that loses lines, a commit that reverts the live one, and a large diff
 deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate), 3 when GitHub sent no patch for a file (not scanned)
@@ -1326,7 +1329,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
   in four reads or more fail, the check waits 20 s (`DEPLOYS_TRIGGERS_RETRY_S`), reads again and, still failing, gives one entry
   `{kind: "retry", where: "all", detail}` in place of the "unchecked" ones.
 - `deploys team add` takes `https://github.com/owner/repo(.git)` and `git@github.com:owner/repo.git` too.
-- `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live`, `no-address` or `network` (this Mac is offline).
+- `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live`, `no-address`, `network` (this Mac is offline) or `script` (`--script` could not run). With `--blank-check`, `--console` or `--script` the answer also holds `page`, `console` or `script`.
 - `deploys verify <p> --json`: `checks` `[{url, codes, healthy}]`, one per check asked. `url` and
   `codes` stay those of the first failing check (else the first).
 
