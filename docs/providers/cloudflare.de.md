@@ -139,8 +139,7 @@ deploys cloudflare on <project>
 ```
 
 (Beide an, Vorschauen "all", wenn nichts gemerkt war.) Dasselbe geht im Dashboard:
-**Workers & Pages > Projekt > Settings > Builds & deployments > Configure Production deployments /
-Preview deployments**.
+**Workers & Pages > Projekt > Settings > Build > Branch control**.
 
 Token und Gemerktes entfernen:
 

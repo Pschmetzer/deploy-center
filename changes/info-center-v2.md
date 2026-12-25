@@ -1,0 +1,3 @@
+- `deploys findings <owner/repo>`: every finding of a repo with a lasting fingerprint, since when it is there and what became of it.
+- `deploys overview --json` names an urgency per repo with its reasons and the state of each tool; `overview refresh` saves a look in two steps and keeps a history of what changed.
+- The security check keeps every finding, advisory and message instead of the first ones, a CVSS score per package, and the newest check of each repo for good. A new advisory for a package that was vulnerable before is still reported.

@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-10">
 <meta property="og:title" content="Vercel nicht bei jedem Push bauen · Deploy Center">
 <meta property="og:description" content="Warum Vercel bei jedem Push baut und wie du weniger baust: Vorschauen für Bots auslassen, unveränderte Apps überspringen, selbst deployen.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -194,8 +194,10 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>So baut Vercel nicht mehr bei jedem Push</h1>
 <p class="answer">Vercel baut jedes verbundene Projekt für jeden Commit, den du pushst, auf jedem Branch: Produktion auf dem Produktions-Branch, überall sonst eine Vorschau. Um weniger zu bauen, lass Vorschauen weg, die niemand ansieht, überspringe Projekte, die ein Commit nicht berührt hat, und bündle viele Commits in einem Deploy statt einem Build je Push.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/stop-vercel-building-every-push/" hreflang="en" lang="en">English version</a></p>
+
+<figure class="flow"><img src="/img/auto-deploy-on-off-de.svg" width="720" height="250" alt="Mit Auto-Deploy baut jeder Push. Ohne warten die Pushes, und ein Deploy nimmt alle mit."></figure>
 
 <h2 id="was-baut">1. Sieh nach, was gebaut wird</h2>
 <p>Öffne den Tab <b>Deployments</b> des Projekts und filtere nach <b>Preview</b>. Achte auf die teuersten Muster: Bot-Branches (Dependabot, Renovate), Agenten-Branches und mehrere Projekte, die bei einem Push ins selbe Repository bauen.</p>
@@ -203,7 +205,7 @@
 vercel ls my-project</code></pre>
 
 <h2 id="bot-branches">2. Vorschauen für Bot- und Agenten-Branches auslassen</h2>
-<p>Trage das als Ignored Build Step ein (Settings → Git, oder <code>ignoreCommand</code> in vercel.json). Exit 0 überspringt, Exit 1 baut.</p>
+<p>Trage das als <a href="/de/docs/glossary/#ignored-build-step">Ignored Build Step</a> ein (Settings → Git, oder <code>ignoreCommand</code> in vercel.json). Exit 0 überspringt, Exit 1 baut.</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Vorschauen für Bot- und Agenten-Branches auslassen"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
 <p>Passe die Branch-Präfixe an die deiner Werkzeuge an. Für diese Branches gibt es dann keine Vorschauen mehr; Pull Requests von Menschen bekommen weiter eine.</p>
 
@@ -211,7 +213,7 @@ vercel ls my-project</code></pre>
 <p>In einem Monorepo baut ein Push jedes Projekt, das mit dem Repository verbunden ist. So überspringst du die unveränderten:</p>
 <ul>
   <li>Mit npm-, yarn- oder pnpm-Workspaces: Schalte in Vercel die Option ein, die Deployments überspringt, wenn sich Root Directory und Abhängigkeiten des Projekts nicht geändert haben (in den Build-Einstellungen des Projekts, unter Root Directory).</li>
-  <li>Mit Turborepo: Setze den Ignored Build Step auf <code>npx turbo-ignore</code>.</li>
+  <li>Mit Turborepo: Setze den Ignored Build Step auf <code>turbo query affected</code>: <a href="/de/anleitungen/vercel-ignored-build-step/#turborepo">der Befehl und seine Exit-Codes</a>.</li>
   <li>Ohne beides: Vergleiche den Ordner selbst. Siehe die <a href="/de/anleitungen/vercel-ignored-build-step/">Anleitung zum Ignored Build Step</a>.</li>
 </ul>
 
@@ -270,25 +272,14 @@ deploys deploy-changed --yes</code></pre>
   <div class="cols">
     <div><h2>Anleitungen</h2><ul>
       <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
-      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
       <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
       <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
-      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
-      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
-      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
       <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
-      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
       <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
       <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
       <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
-      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
-      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
-      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
       <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

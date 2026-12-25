@@ -1,0 +1,2 @@
+- Website: free tools in one place (`/tools/`): a generator for Vercel's `ignoreCommand` and Netlify's `ignore`, and a demo that shows auto-deploy on and off with made-up projects. English and German.
+- `deploys config --diff` shows only what this Mac sets differently from the shared `deploy-center.json`; `deploys team validate <owner/repo>` checks the file GitHub has.

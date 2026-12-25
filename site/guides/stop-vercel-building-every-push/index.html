@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-10">
 <meta property="og:title" content="Stop Vercel building on every push · Deploy Center">
 <meta property="og:description" content="Why Vercel builds on every push, and how to build less: skip bot and agent previews, skip unchanged monorepo apps, batch pushes, deploy on your schedule.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/stop-vercel-building-every-push/",
   "mainEntityOfPage": "https://deploycenter.app/guides/stop-vercel-building-every-push/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -150,8 +150,10 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>How to stop Vercel building on every push</h1>
 <p class="answer">Vercel builds every connected project for every commit you push, on every branch: production on the production branch, a preview everywhere else. To build less, skip previews nobody looks at, skip projects a commit did not touch, and let one deploy cover many commits instead of one build per push.</p>
-<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<figure class="flow"><img src="/img/auto-deploy-on-off.svg" width="720" height="250" alt="With auto-deploy every push builds. Without it pushes wait, and one deploy takes them all."></figure>
 
 <h2>1. See what is building</h2>
 <p>Open the project's <b>Deployments</b> tab and filter by <b>Preview</b>. Look for the patterns that cost the most: bot branches (Dependabot, Renovate), agent branches, and several projects building from one push to the same repository.</p>
@@ -159,7 +161,7 @@
 vercel ls my-project</code></pre>
 
 <h2>2. Skip previews for bot and agent branches</h2>
-<p>Add this as the Ignored Build Step (Settings → Git, or <code>ignoreCommand</code> in vercel.json). Exit 0 skips, exit 1 builds.</p>
+<p>Add this as the <a href="/docs/glossary/#ignored-build-step">Ignored Build Step</a> (Settings → Git, or <code>ignoreCommand</code> in vercel.json). Exit 0 skips, exit 1 builds.</p>
 <pre tabindex="0" role="region" aria-label="Code example: Skip previews for bot and agent branches"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
 <p>Change the branch prefixes to the ones your tools use. Previews for those branches stop; pull requests from people still get one.</p>
 
@@ -167,7 +169,7 @@ vercel ls my-project</code></pre>
 <p>In a monorepo one push builds every project connected to the repository. Two ways to skip the ones that did not change:</p>
 <ul>
   <li>With npm, yarn or pnpm workspaces, turn on Vercel's option to skip deployments when the project's root directory and its dependencies did not change (in the project's build settings, under Root Directory).</li>
-  <li>With Turborepo, set the Ignored Build Step to <code>npx turbo-ignore</code>.</li>
+  <li>With Turborepo, set the Ignored Build Step to <code>turbo query affected</code>: <a href="/guides/vercel-ignored-build-step/#turborepo">the command and its exit codes</a>.</li>
   <li>Without either, compare the folder yourself; see the <a href="/guides/vercel-ignored-build-step/">Ignored Build Step guide</a>.</li>
 </ul>
 
@@ -226,25 +228,14 @@ deploys deploy-changed --yes</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

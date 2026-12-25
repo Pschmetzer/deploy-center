@@ -384,14 +384,9 @@ enum SavingsFormat {
         return method
     }
 
-    /// Made once: the ledger asks for every skipped push.
-    private static let dayParser: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC"); f.locale = Locale(identifier: "en_US_POSIX")
-        return f
-    }()
     static func day(_ s: String?) -> String {
         guard let s else { return "–" }
-        guard let d = dayParser.date(from: s) else { return s }
+        guard let d = UTCDay.formatter.date(from: s) else { return s }
         var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
         style.timeZone = TimeZone(identifier: "UTC")!
         style.locale = uiLocale
