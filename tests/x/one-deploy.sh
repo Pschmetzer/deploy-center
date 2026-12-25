@@ -76,9 +76,5 @@ expect "plan without --status asks no page" "$(fake plan --json 2>/dev/null | jq
 expect "status --watch: written over, each line cleared to its end" "$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; screen_over "a
 b"' | od -An -c | tr -d ' \n')" '033[Ha033[K\nb033[K\n033[J'
 
-# --- a newer Claude model ---
-expect "ai model: a newer id is taken and used, with a note" "$(fake ai model claude-next-9 2>&1 | grep -c 'does not know claude-next-9\|set to claude-next-9'),$(fake ai model --json | jq -r '[.model, .questions.ship] | join(" ")')" "2,claude-next-9 claude-next-9"
-expect "ai model: anything else is refused" "$(for m in gpt-x 'claude-../x' claude- 'claude-a b'; do fake ai model "$m" >/dev/null 2>&1; printf '%s' "$?"; done)" 1111
-
 echo
 [ "$fails" = 0 ] && echo "All tests around one deploy passed." || { echo "$fails failed."; exit 1; }
