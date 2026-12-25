@@ -644,6 +644,11 @@ contains "check-links: a passing failure is asked again" "$out" "flaky [] 2"
 contains "check-links: a dead link stays dead" "$out" "dead 1"
 contains "check-links: an allowed address is skipped" "$out" "skipped []"
 
+# Product names are written as their owners write them (the pattern is split so this file does not match itself).
+wrong='(^|[^A-Za-z])Git''hub([^A-Za-z]|$)|Digital ?ocean([^A-Za-z.]|$)|Digital Ocean|Cloudflare pages|Aws Amplify|AWS amplify|Net''Lify|Ver''Cel'
+out="$(git -C "$repo" grep -nIE "$wrong" -- docs site app shared ios/App widgets '*.md' ':!CHANGELOG.md' ':!docs/ROADMAP.md' ':!site/appcast.xml' | grep -v 'not "Digitalocean"' | head -5)"
+expect "brands: GitHub, DigitalOcean, Cloudflare Pages and the others are spelled right" "$out" ""
+
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All release tests passed."

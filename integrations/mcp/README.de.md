@@ -336,7 +336,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_providers` | `deploys providers --json` | Die Plattformen, die `deploys` kennt, mit dem, was jede kann: off, sha, cancel, rollback, logs, preview. Vor dem Vorschlag einer Vorschau oder eines Rollbacks auf einer Plattform lesen. |
 | `deploys_simulate(days?)` | `deploys simulate --days <n> --json` | Schätzung: was Auto-Deploy im Monat kosten würde (Builds, Minuten, USD) gegenüber einem Deploy am Tag. `days` 1–90, Standard 30. |
 | `deploys_ledger` | `deploys ledger --json` | Schätzung: übersprungene Builds und gesparte Minuten und USD, seit Auto-Deploy aus ist. |
-| `deploys_deploy(project, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (oder `preview`). Jede Plattform, die `deploys` kennt; die CLI prüft Deploy-Fenster und Freigaben. Gibt `id`, `url`, `state` zurück. Keine Vorschau auf Render. Ein Produktions-Deploy eines Projekts, bei dem nichts wartet, braucht `force: true`. |
+| `deploys_deploy(project, commit?, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (oder `preview`). Jede Plattform, die `deploys` kennt; die CLI prüft Deploy-Fenster und Freigaben. Gibt `id`, `url`, `state` zurück. Keine Vorschau auf Render. Ein Produktions-Deploy eines Projekts, bei dem nichts wartet, braucht `force: true`. |
 | `deploys_rollback(project, id?)` | `deploys <platform> rollback <p> [<id>]` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Produktion zurück auf den Deploy, der davor live war, oder auf den Deploy, den `id` nennt (die Frage an den Menschen nennt ihn). |
 | `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id>` | Nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (oder `preview`). Stoppt einen Build, der in der Warteschlange steht oder baut, über die `id`, die `deploys_deploy` zurückgab; was live ist, bleibt live. Fragt den Menschen wie bei einem Deploy; zählt nicht gegen die Grenzen (es startet nichts). Abgelehnt auf einer Plattform, deren `caps.cancel` false ist. Mit `preview` nur ein Build, den dieser Server selbst gestartet hat. |
 
@@ -375,7 +375,9 @@ und haben ihr eigenes Timeout (`DEPLOYS_MCP_SLOW_TIMEOUT`, Standard 300 s).
   `deploys list` vervollständigt (zuerst Namen, die mit dem Getippten beginnen, dann solche, die es enthalten; ein Name
   auf zwei Plattformen als `platform:name`).
 - Ressourcen **`deploys://changed`** und **`deploys://status`**: das JSON von `deploys changed --json` und
-  `deploys status --json`, für Clients, die Ressourcen ohne Werkzeugaufruf anhängen.
+  `deploys status --json`, für Clients, die Ressourcen ohne Werkzeugaufruf anhängen. Ein Client kann beide
+  abonnieren: Solange er das tut, liest der Server sie erneut (`changed` alle 5 Minuten, `status` alle 30 Sekunden ohne
+  GitHub) und meldet nur eine Änderung. Ohne Abo wird nichts gelesen.
 - Ressourcen-Vorlagen **`deploys://project/{name}/status|notes|history|risk|logs`**: Build-Zustand (JSON), Release
   Notes, neueste Deploys, Risiko und die letzten 80 Zeilen des neuesten Build-Logs eines Projekts. Alle außer `status`
   sind maskiert und als nicht vertrauenswürdige Daten markiert, wie bei den Werkzeugen.
@@ -422,10 +424,13 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
 - **Standardmäßig nur lesend.** `deploys_deploy` und `deploys_rollback` stehen nicht einmal in der Liste, außer der
   Server startet mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` (genau `1`). Ein Aufruf ohne das wird abgelehnt.
 - **Der Server fragt dich selbst.** Bevor ein Deploy oder Rollback startet, schickt der Server eine MCP-Elicitation
-  (eine Frage mit einem Kästchen „Yes, do it“) an deinen Client, mit Projekt, Plattform und der Zahl wartender Commits, vor einem Produktions-Deploy auch mit Risiko-Prüfung, Deploy-Fenster und CI-Stand des Commits, soweit lesbar.
+  (eine Frage mit einem Kästchen wie „Yes: Deploy vercel:app-web“) an deinen Client, mit Projekt, Plattform und der Zahl wartender Commits, vor einem Produktions-Deploy auch mit Risiko-Prüfung, Deploy-Fenster und CI-Stand des Commits, soweit lesbar.
   Ablehnen, abbrechen oder kein Haken, und nichts startet. Das gilt auch, wenn die Werkzeugaufrufe des Agenten
   automatisch genehmigt werden oder ein Build-Log versucht, dem Agenten einen Deploy einzureden. Ein überredeter Agent
   kann nicht für dich antworten.
+- **Live geht der Plan, den du gesehen hast.** Ein Agent kann `commit` (aus `deploys_plan`) an `deploys_deploy` geben. Hat
+  der Branch dann einen anderen neuesten Commit, startet nichts, und der Agent muss dir den neuen Plan zeigen. Auf einer
+  Plattform, die keinen bestimmten Commit deployen kann, sagt die Frage, dass der neueste gebaut wird.
 - **Ein Client, der nicht fragen kann, wird abgelehnt.** Claude Code kann Elicitation (seit 2.1.76). Ein Client ohne sie
   bekommt standardmäßig eine Ablehnung, und nichts startet. Ob Claude Desktop sie kann, ist nicht bestätigt; antwortet
   ein Deploy dort „This client cannot ask the human to confirm“ und fragt der Client dich ohnehin vor jedem
