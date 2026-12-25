@@ -52,6 +52,7 @@
 - [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.app/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/): The status bar says how many merged commits are not live yet. Deploy one project after a confirmation, read a failed build log and copy the error back to your agent.
 - [Deploy status and deploys by hand in Neovim](https://deploycenter.app/guides/deploy-status-and-deploys-in-neovim/): A Neovim plugin for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a statusline count and a deploy that asks.
 - [rofi, wofi and dmenu](https://deploycenter.app/docs/integrations/rofi/): Your projects in a Linux launcher menu: why it is not live, the site, the build log, and a deploy behind a second menu that starts on No.
+- [oh-my-zsh plugin](https://deploycenter.app/docs/integrations/oh-my-zsh/): Tab completion for deploys and three read-only aliases.
 - [Deploy status and deploys by hand in Emacs](https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/): An Emacs package for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a mode-line count and a deploy that asks.
 - [Deploy status in JetBrains IDEs and Zed](https://deploycenter.app/guides/deploy-status-in-jetbrains-ides-and-zed/): External Tools for IntelliJ IDEA, WebStorm, PyCharm and the other JetBrains IDEs, and tasks for Zed: status, why a project is not live, its build log, is HEAD live.
 - [Deploy status on Linux: Waybar, rofi and tmux](https://deploycenter.app/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/): The deploys CLI on Linux with a count in Waybar, Polybar or i3blocks, every project in rofi, wofi or dmenu, and the same count in tmux and your prompt.
@@ -262,6 +263,7 @@
 - [Roadmap](https://deploycenter.app/roadmap/): what is built, what is open and what is not planned.
 - [FAQ](https://deploycenter.app/docs/faq/)
 - [Claude in the app](https://deploycenter.app/docs/claude/): explain a failure, release notes, ship check, with your own key.
+- [Chat in the app](https://deploycenter.app/docs/chat/): The chat in the Deploy Center Mac app: model menu, work shared over your Claude accounts, cloud sessions without a sign-in; it cannot deploy.
 - [Safe deploys](https://deploycenter.app/docs/safe-deploy/)
 - [Bug scan and security check](https://deploycenter.app/docs/scan/): Claude Code looks for bugs and opens one fix PR; OSV-Scanner, gitleaks and Semgrep run locally.
 - [The iPhone app](https://deploycenter.app/docs/iphone/): connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri.
@@ -357,6 +359,8 @@
 - [vercel shim](https://deploycenter.app/docs/integrations/vercel-shim/): A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser.
 - [Docker image](https://deploycenter.app/docs/integrations/docker/): A Linux image with the deploys CLI, jq, curl, git and gh, for CI and a read-only cron job.
 - [Dev container feature](https://deploycenter.app/docs/integrations/devcontainer/): Installs the deploys CLI in a dev container or Codespace, checked against the release's checksums.
+- [Deployment protection rule](https://deploycenter.app/docs/integrations/protection-rule/): A GitHub custom deployment protection rule that asks Deploy Center before a workflow may deploy to an environment.
+- [Live errors](https://deploycenter.app/docs/live-errors/): `deploys live-errors` lists what breaks on the running sites, from their logs, from visitors' browsers and from a daily walk through every page.
 - [Rules for coding agents](https://deploycenter.app/docs/integrations/agent-rules/): Rules to copy for Cursor and agents that read AGENTS.md: what to read with deploys, and to start nothing unasked.
 - [gh deploys](https://deploycenter.app/docs/integrations/gh-extension/): The deploys CLI as a GitHub CLI extension; every argument goes to deploys unchanged.
 - [Receiver: what waits, without a Mac](https://deploycenter.app/docs/integrations/worker/): A webhook receiver for GitHub pushes, as a Cloudflare Worker or with Node: lists the commits not live yet, starts nothing.

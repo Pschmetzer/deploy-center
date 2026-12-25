@@ -222,12 +222,12 @@ The Mac app ships it ready to run (with its packages) in its bundle, so no clone
 are needed. Add it yourself once:
 
 ```bash
-claude mcp add deploys -- node "/Applications/Deploy Center.app/Contents/Resources/mcp/server.mjs"
+claude mcp add deploys -- deploys mcp
 ```
 
-(`~/Applications/…` when the app is there), or put [`mcp/deploys.mcp.json`](mcp/deploys.mcp.json)
-into a project's `.mcp.json`. Without the app, use a clone: `node /path/to/deploy-center/integrations/mcp/server.mjs`
-after `npm ci` there. The skill and commands work without it: they call the CLI.
+`deploys mcp` finds the server itself: in the Mac app's bundle, or in a clone after `npm ci` in `integrations/mcp`. Or put
+[`mcp/deploys.mcp.json`](mcp/deploys.mcp.json) into a project's `.mcp.json` (it names the app in `/Applications`). When `deploys` is not on your `PATH`, give
+its full path, for example `"/Applications/Deploy Center.app/Contents/Resources/deploys"`. The skill and commands work without it: they call the CLI.
 
 ## Files
 

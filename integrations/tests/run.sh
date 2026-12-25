@@ -690,6 +690,21 @@ expect "notify: a Feishu refusal in a 200 fails" "$rc" 1
 contains "notify: the Feishu refusal is shown" "$out" "Key Words Not Found"
 FAKE_CURL_RESP='{"errcode":310000,"errmsg":"sign not match"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a DingTalk refusal in a 200 fails" "$?" 1
 FAKE_CURL_RESP='{"errcode":0,"errmsg":"ok"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: DingTalk errcode 0 is sent" "$?" 0
+
+# WeCom, Mattermost, Zulip, LINE.
+expect "notify: WeCom by host" "$(webhook_format 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc')" wecom
+expect "notify: LINE by host" "$(webhook_format 'https://api.line.me/v2/bot/message/broadcast')" line
+expect "notify: Zulip by its Slack hook" "$(webhook_format 'https://org.example.test/api/v1/external/slack_incoming?api_key=abc')" zulip
+webhook_body wecom "hi"; expect "post: WeCom text message" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"msgtype":"text","text":{"content":"hi"}}'
+webhook_body mattermost "@channel [x](y)" "https://example.test/x" "Open"
+expect "post: Mattermost attachment, nobody pinged" "$(jq -r '.attachments[0] | [(.text | test("@channel") | tostring), (.text | test("\\[") | tostring), .title_link] | join(" ")' <<<"$WEBHOOK_BODY")" "false false https://example.test/x"
+webhook_body zulip "@**all** done" "https://example.test/x" "Open"
+expect "post: Zulip text, nobody pinged" "$(jq -r '[(.text | test("@\\*") | tostring), (.text | split("\n")[1])] | join(" ")' <<<"$WEBHOOK_BODY")" "false Open: https://example.test/x"
+webhook_body line "hi"; expect "post: LINE message" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"messages":[{"type":"text","text":"hi"}]}'
+FAKE_CURL_RESP='{"errcode":93000,"errmsg":"invalid webhook url"}' DEPLOYS_NOTIFY_URL='https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a WeCom refusal in a 200 fails" "$?" 1
+out="$(DEPLOYS_NOTIFY_URL='https://api.line.me/v2/bot/message/broadcast' notify/notify.sh 2>&1)"; expect "notify: LINE without a token fails" "$?" 1
+contains "notify: and says which setting" "$out" "DEPLOYS_NOTIFY_TOKEN"
+out="$(DEPLOYS_NOTIFY_TOKEN=abc DEPLOYS_NOTIFY_URL='https://api.line.me/v2/bot/message/push' notify/notify.sh 2>&1)"; expect "notify: LINE push without a receiver fails" "$?" 1
 expect "notify event: Webex gets the facts as text" "$(DEPLOYS_NOTIFY_FORMAT=webex DEPLOYS_NOTIFY_URL=https://webexapis.com/v1/webhooks/incoming/abc notify/notify.sh --event "$tmp/event-by.json" --dry-run | sed -n 2p | jq -r '.text | split("\n")[0]')" "app-web is Live"
 # WeCom, LINE, Mattermost, Zulip.
 expect "notify: WeCom by host" "$(webhook_format 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc')" wecom
@@ -814,6 +829,21 @@ expect "plan comment: not a plan is refused" "$(../examples/plan-comment.sh <<<'
 # --- Alfred script filter ---
 # find-cli.sh: one search for every Alfred script (IDEEN-12 E #8): DEPLOYS first, then the app in ~/Applications, then PATH.
 mkdir -p "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources"; printf '#!/bin/bash\n' > "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"; chmod +x "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
+# build-workflow.sh: a zip with a readable info.plist whose every script is in it and every connection leads to an object.
+if command -v zip >/dev/null && command -v python3 >/dev/null; then
+  awf="$(alfred/build-workflow.sh "$tmp/alfred-wf")"
+  expect "alfred workflow: built, plist and connections hold" "$(python3 -I -c '
+import plistlib, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); p = plistlib.loads(z.read("info.plist"))
+ids = {o["uid"] for o in p["objects"]}
+assert all(s in ids and c["destinationuid"] in ids for s, l in p["connections"].items() for c in l), "connection"
+scripts = [o["config"]["script"].split()[0][2:] for o in p["objects"] if "script" in o["config"]]
+assert all(n in z.namelist() for n in scripts + ["find-cli.sh"]), "script"
+keys = sorted(o["config"]["keyword"] for o in p["objects"] if "keyword" in o["config"])
+print(len(scripts), " ".join(keys))' "$awf" 2>&1)" "11 dc dcc dcg dcj dcp dcr dcs dct"
+else
+  skip "alfred workflow: needs zip and python3"
+fi
 expect "alfred find-cli: DEPLOYS wins" "$(DEPLOYS=/x/deploys bash -c '. alfred/find-cli.sh; alfred_cli')" "/x/deploys"
 expect "alfred find-cli: then the app in ~/Applications" "$(DEPLOYS='' HOME="$tmp/afhome" bash -c '. alfred/find-cli.sh; alfred_cli')" "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
 expect "alfred: no script searches on its own" "$(grep -l 'Contents/Resources/deploys' alfred/deploys-*.sh | wc -l | tr -d ' ')" 0
@@ -1907,11 +1937,20 @@ if command -v node >/dev/null && [ -d mcp/node_modules/@modelcontextprotocol/sdk
 else
   skip "mcp: needs node and (cd integrations/mcp && npm ci)"
 fi
+# The npm package (deploys-mcp): publishable, and every file server.mjs imports from this folder is in it.
+expect "mcp package: publishable, with its bin and what it imports" "$(jq -r '[(.private // false), .bin["deploys-mcp"], .publishConfig.access] | join(" ")' mcp/package.json)" "false server.mjs public"
+missing=""
+for f in $( { echo server.mjs; grep -ho 'from "\./[^"]*"\|import("\./[^"]*")' mcp/server.mjs mcp/http.mjs | grep -o '\./[^"]*' | sed 's|^\./||'; } | sort -u); do
+  jq -e --arg f "$f" '.files | index($f)' mcp/package.json >/dev/null || missing="$missing $f"
+done
+expect "mcp package: nothing it needs is left out" "$missing" ""
+expect "mcp package: the licence is the repository's" "$(cmp -s mcp/LICENSE ../LICENSE && echo same)" "same"
 
 fi
 if part digest; then
 # --- the Backstage card: the pure part (needs node) ---
 if command -v node >/dev/null; then
+  node tests/protection-rule.test.mjs > "$tmp/protection-rule.log" 2>&1 && ok "protection rule: signature, input, decisions, comments only without --yes" || { cat "$tmp/protection-rule.log"; fail "protection rule" "node tests/protection-rule.test.mjs failed"; }
   node backstage/status.test.mjs >/dev/null && ok "backstage: card summary (waiting, last live, risk)" || fail "backstage: card summary" "node backstage/status.test.mjs failed"
 else
   skip "backstage: needs node"

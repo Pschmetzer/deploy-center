@@ -7,7 +7,11 @@
 # "<service id>:<environment id>". A deploy builds a commit of the service's repository (the given one, else
 # the branch's newest); without a repository it is a "redeploy" of the newest deployment. It is not a preview.
 #
-# Contract (docs/PROVIDERS.md): railway_meta, _ready, _json, _has, _off, _deploy_json, _status,
+# autodeploy-off deletes the service's deployment trigger (the branch whose pushes Railway builds) after noting
+# it in railway-triggers.json; autodeploy-on makes it again from there. Deploys from here name the commit
+# themselves, so they need no trigger.
+#
+# Contract (docs/PROVIDERS.md): railway_meta, _ready, _json, _has, _off, _on, _deploy_json, _status,
 # _latest, _cancel, _rollback, _logs, _url, _set_key, _doctor. Phases: queued | building | ready | failed | canceled.
 #
 # Token: RAILWAY_API_TOKEN (an account or workspace token; a project token cannot list projects),
@@ -111,7 +115,7 @@ RAILWAY_JQ='
 '
 
 railway_meta() {
-  printf '{"id":"railway","label":"Railway","noun":"service","defaultOn":false,"keyEnv":["RAILWAY_API_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$RAILWAY_KEYCHAIN"
+  printf '{"id":"railway","label":"Railway","noun":"service","defaultOn":false,"keyEnv":["RAILWAY_API_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$RAILWAY_KEYCHAIN"
 }
 
 railway_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && railway_key >/dev/null 2>&1; }
@@ -200,12 +204,20 @@ railway_json() {
     [ -n "$live" ] || continue
     items="$(printf '%s' "$items" | jq -c --arg k "$key" --argjson m "$live" 'map(if "\(.sid):\(.eid)" == $k then .live = $m else . end)')"
   done
+  # Switched off from here: whether a trigger is there again is asked (one read each). An answer that cannot be
+  # read leaves auto as it was, so "off" is never claimed without one.
+  local tr
+  for key in $(railway_off_keys); do
+    printf '%s' "$items" | jq -e --arg k "$key" 'any(.[]; "\(.sid):\(.eid)" == $k)' >/dev/null || continue
+    tr="$(railway_triggers "$key" "$(printf '%s' "$items" | jq -r --arg k "$key" '[.[] | select("\(.sid):\(.eid)" == $k)][0].projectId')" 2>/dev/null)" || continue
+    items="$(printf '%s' "$items" | jq -c --arg k "$key" --argjson t "$tr" 'map(if "\(.sid):\(.eid)" == $k then .triggers = ($t | length) else . end)')"
+  done
   printf '%s' "$items" | jq "$RAILWAY_JQ"'
     (map(.sname) | group_by(.) | map({(.[0]): length}) | add // {}) as $c
     | map(. as $i | ($i.dep // {}) as $d | ($d.meta // {}) as $m
       | ($d.status | phase) as $ph
       | {name:(if $c[$i.sname] > 1 then $i.project + "/" + $i.sname else $i.sname end),
-         id:($i.sid + ":" + $i.eid), auto:(($m.repo // null) != null), deployable:($d.id != null), paused:false,
+         id:($i.sid + ":" + $i.eid), auto:(if $i.triggers != null then $i.triggers > 0 else ($m.repo // null) != null end), deployable:($d.id != null), paused:false,
          repo:($m.repo // null), ref:($m.branch // null),
          domain:host($d), url:(host($d) | if . then "https://" + . else null end),
          dashboardUrl:("https://railway.com/project/" + $i.projectId + "/service/" + $i.sid + "?environmentId=" + $i.eid),
@@ -217,9 +229,98 @@ railway_json() {
     | sort_by(.name | ascii_downcase)'
 }
 
-# Railway pushes deploy when a service is connected to a repository; switching that off is done
-# in the service settings (a deployment trigger), not from here.
-railway_off() { die "Railway cannot turn auto-deploy off from here: disconnect the branch in the service settings"; }
+railway_off_file() { echo "${DEPLOYS_CONFIG:-${CONFIG_DIR:-$HOME/.config/deploys}}/railway-triggers.json"; }
+railway_off_state() {  # the whole file as an object, {} when there is none or it is not readable
+  jq -ce 'select(type == "object")' "$(railway_off_file)" 2>/dev/null || echo '{}'
+}
+railway_off_keys() { railway_off_state | jq -r 'keys[] | select(test("^[A-Za-z0-9-]+:[A-Za-z0-9-]+$"))'; }
+# railway_off_write <jq filter> [jq args...]: the file changed under a lock (0600).
+railway_off_write() {
+  local f filter="$1" out rc=0; shift
+  f="$(railway_off_file)"; mkdir -p "$(dirname "$f")" || return 1
+  file_lock "$f" 60 || { echo "Railway: $f is locked by another run" >&2; return 1; }
+  out="$(railway_off_state | jq -c "$@" "$filter")" && ( umask 077; printf '%s\n' "$out" > "$f.tmp.$$" ) && mv -f "$f.tmp.$$" "$f" || rc=1
+  file_unlock "$f"; return "$rc"
+}
+
+RAILWAY_TRIGGERS_Q='query($p: String!, $e: String!, $s: String!) { deploymentTriggers(projectId: $p, environmentId: $e, serviceId: $s, first: 50) { edges { node { id provider repository branch checkSuites } } } }'
+# railway_triggers <id> <project id>: the triggers of a service instance, as a JSON array.
+railway_triggers() {
+  local d
+  railway_ids "$1" || { echo "Railway: \"$1\" is not a service id (<service id>:<environment id>)" >&2; return 1; }
+  d="$(railway_gql "$RAILWAY_TRIGGERS_Q" "$(jq -nc --arg p "$2" --arg e "$RW_E" --arg s "$RW_S" '{p:$p, e:$e, s:$s}')")" || return 1
+  printf '%s' "$d" | jq -ce '.deploymentTriggers.edges | select(type == "array") | map(.node)' || { echo "Railway answered without deployment triggers" >&2; return 1; }
+}
+
+# railway_one <name or id>: sets RW_ID, RW_P (project id) and RW_NAME from the list of services.
+railway_one() {
+  local id items
+  case "$1" in *:*) id="$1" ;; *) id="$(railway_has "$1")" || die "Railway service $1 not found" ;; esac
+  railway_ids "$id" || die "Railway: \"$id\" is not a service id (<service id>:<environment id>)"
+  items="$(railway_items)" || die "Railway: could not list the services"
+  RW_ID="$id"
+  RW_P="$(printf '%s' "$items" | jq -r --arg k "$id" '[.[] | select("\(.sid):\(.eid)" == $k)][0].projectId // empty')"
+  RW_NAME="$(printf '%s' "$items" | jq -r --arg k "$id" '[.[] | select("\(.sid):\(.eid)" == $k)][0] | "\(.project)/\(.sname)" // empty')"
+  [ -n "$RW_P" ] || die "Railway service $1 not found"
+}
+
+# railway_off <id|name>|--all
+railway_off() {
+  [ -n "${1:-}" ] || die "Give a name or --all"
+  if [ "$1" = --all ]; then
+    local ids id bad=0
+    ids="$(railway_items)" || die "Railway: could not list the services"
+    ids="$(printf '%s' "$ids" | jq -r '.[] | select(.dep.meta.repo != null) | "\(.sid):\(.eid)"')"
+    for id in $ids; do ( railway_off_one "$id" ) || bad=$((bad + 1)); done
+    [ "$bad" = 0 ] || die "$bad Railway service(s) could not be switched off (see above); the others are done"
+    echo "Done. No Railway service with a repository deploys on push any more."
+    return 0
+  fi
+  case "$1" in -*) die "Unknown option $1. Usage: deploys railway autodeploy-off <service>|--all" ;; esac
+  railway_off_one "$1"
+}
+railway_off_one() {
+  local t tid left
+  railway_one "$1"
+  t="$(railway_triggers "$RW_ID" "$RW_P")" || die "Railway: could not read the triggers of $RW_NAME"
+  # Noted before anything is deleted; a second run keeps what an earlier one noted.
+  railway_off_write '.[$k] = (((.[$k] // []) + $t) | unique_by([.provider, .repository, .branch]))' --arg k "$RW_ID" \
+    --argjson t "$(printf '%s' "$t" | jq -c 'map({provider, repository, branch, checkSuites})')" \
+    || die "Railway: could not note the triggers of $RW_NAME; nothing was changed"
+  if [ "$(printf '%s' "$t" | jq length)" = 0 ]; then echo "Railway: $RW_NAME already does not deploy on push."; return 0; fi
+  for tid in $(printf '%s' "$t" | jq -r '.[].id | select(test("^[A-Za-z0-9-]+$"))'); do
+    railway_gql 'mutation($id: String!) { deploymentTriggerDelete(id: $id) }' "$(jq -nc --arg id "$tid" '{id:$id}')" \
+      | jq -e '.deploymentTriggerDelete == true' >/dev/null || die "Railway did not remove the trigger of $RW_NAME"
+  done
+  left="$(railway_triggers "$RW_ID" "$RW_P")" || die "Railway: could not read back the triggers of $RW_NAME"
+  [ "$(printf '%s' "$left" | jq length)" = 0 ] || die "Railway: $RW_NAME still has a deployment trigger"
+  echo "Railway: $RW_NAME does not deploy on push any more (undo: deploys railway autodeploy-on $RW_NAME)."
+}
+
+# railway_on <id|name>|--all [--dry-run]
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || [ ! -f "${BASH_SOURCE[0]%/*}/../lib/onmany.sh" ] || . "${BASH_SOURCE[0]%/*}/../lib/onmany.sh"
+railway_on() { on_many railway "Railway" railway_on_one "$(railway_off_keys)" "$@"; }
+railway_cli_autodeploy_on() { railway_on "$@"; }
+railway_on_one() {
+  local saved now body
+  railway_one "$1"
+  saved="$(railway_off_state | jq -c --arg k "$RW_ID" '.[$k] // empty')"
+  [ -n "$saved" ] || { echo "Railway: $RW_NAME was not switched off by this tool; nothing to do."; return 0; }
+  now="$(railway_triggers "$RW_ID" "$RW_P")" || die "Railway: could not read the triggers of $RW_NAME"
+  railway_ids "$RW_ID"
+  # One already there for the same repository and branch (made by hand meanwhile) is not made twice.
+  while IFS= read -r body; do
+    [ -n "$body" ] || continue
+    railway_gql 'mutation($i: DeploymentTriggerCreateInput!) { deploymentTriggerCreate(input: $i) { id } }' "$body" \
+      | jq -e '.deploymentTriggerCreate.id | strings' >/dev/null || die "Railway did not make the trigger of $RW_NAME again"
+  done < <(printf '%s' "$saved" | jq -c --argjson now "$now" --arg p "$RW_P" --arg e "$RW_E" --arg s "$RW_S" '
+    .[] | . as $t | select(any($now[]; .repository == $t.repository and .branch == $t.branch) | not)
+    | {i:{projectId:$p, environmentId:$e, serviceId:$s, provider, repository, branch, checkSuites:(.checkSuites // false)}}')
+  railway_off_write 'del(.[$k])' --arg k "$RW_ID" || die "Railway: could not update $(railway_off_file)"
+  if [ "$(printf '%s' "$saved" | jq length)" = 0 ]; then echo "Railway: $RW_NAME had no trigger before; nothing to make again."
+  else echo "Railway: $RW_NAME deploys on push again."; fi
+}
 
 # The newest deployments of a service, newest first, as a JSON array of nodes.
 railway_deploys() {  # railway_deploys <id>
