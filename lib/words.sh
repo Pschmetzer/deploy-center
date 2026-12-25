@@ -15,6 +15,9 @@ words_guard() {  # words_guard <the command line, without the global options>
     "prepare off "*|"autoship off "*) max=2; use="$p off" ;;
     "schedule every off "*) max=3; use="schedule every off" ;;
     "morning schedule off "*|"codex schedule off "*) max=3; use="$p schedule off" ;;
+    "prs schedule on "*|"prs schedule off "*) max=3; use="prs schedule on|off" ;;
+    "clean schedule off "*) max=3; use="clean schedule off" ;;
+    "clean schedule worktrees "*) max=4; use="clean schedule worktrees on|off" ;;
     "deploy-at cancel "*) max=3; use="deploy-at cancel <project>" ;;
     "unlock "*) max=2; use="unlock <project>" ;;
     "freeze remove --match "*|"freeze rm --match "*) max=4; use='freeze remove --match "fri 15:00"' ;;
