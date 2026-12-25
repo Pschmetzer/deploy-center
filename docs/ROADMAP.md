@@ -1856,7 +1856,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen) (Status: PR #2984, dort gebaut, noch nicht gemergt; nicht an einem echten Konto geprüft) [dc-task:4267687562]
 - [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (`deploys profile`: je Profil ein eigenes Team, zwei Terminals nebeneinander)
 - [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (`deploys profile` mit `GH_CONFIG_DIR` je Konto; das Limit ist dann das des Kontos)
-- GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
+- [x] GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen) (Status: PR #2984, dort gebaut, noch nicht gemergt; nicht an einem echten Konto geprüft) [dc-task:1981135295]
 - Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (offen: braucht ein echtes Konto zum Prüfen)
 - [x] providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht) (geprüft: schon gelöst, die Suche beginnt hinter dem geklonten Deploy)
 - providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht) (offen: die neue API braucht ein echtes Konto zum Prüfen)
