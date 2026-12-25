@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Siri phrases of the iPhone app: every phrase in ios/App/Intents.swift is in AppShortcuts.xcstrings in English and
-German, and contains ${applicationName} (iOS rejects a phrase without it)."""
+German, contains ${applicationName} (iOS rejects a phrase without it) and keeps its placeholders; ten App Shortcuts at most."""
 import json, re, sys
 from pathlib import Path
 
@@ -25,11 +25,18 @@ for p in phrases:
     for lang in ("en", "de"):
         if not loc.get(lang, {}).get("stringUnit", {}).get("value"):
             problems.append(f"phrase missing in {lang}: {p}")
+# iOS takes ten App Shortcuts at most; an eleventh fails the build's metadata step.
+shortcuts = len(re.findall(r"\bAppShortcut\(", swift))
+if shortcuts > 10:
+    problems.append(f"{shortcuts} App Shortcuts, iOS allows 10")
 for k, v in catalog.items():
     for lang in ("en", "de"):
         val = v.get("localizations", {}).get(lang, {}).get("stringUnit", {}).get("value", "")
         if "${applicationName}" not in val:
             problems.append(f"{lang} text of '{k}' has no ${{applicationName}}")
+        # A translation that drops or renames ${project} is a phrase Siri cannot fill.
+        if val and sorted(re.findall(r"\$\{\w+\}", val)) != sorted(re.findall(r"\$\{\w+\}", k)):
+            problems.append(f"{lang} text of '{k}' has other placeholders")
     if k not in phrases:
         problems.append(f"catalog entry not used in Intents.swift: {k}")
 for p in problems:

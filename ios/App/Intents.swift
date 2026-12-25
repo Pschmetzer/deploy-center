@@ -142,15 +142,15 @@ struct PrepareDeployIntent: AppIntent {
 
 struct DeployCenterShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: WaitingIntent(), phrases: ["What waits in \(.applicationName)", "What is waiting in \(.applicationName)", "What waits at \(.applicationName)"],
+        AppShortcut(intent: WaitingIntent(), phrases: ["What waits in \(.applicationName)", "What is waiting in \(.applicationName)", "What waits at \(.applicationName)", "What is ready to deploy in \(.applicationName)"],
                     shortTitle: "What waits", systemImageName: "clock")
-        AppShortcut(intent: FailuresIntent(), phrases: ["Failed deploys in \(.applicationName)", "What failed in \(.applicationName)"],
+        AppShortcut(intent: FailuresIntent(), phrases: ["Failed deploys in \(.applicationName)", "What failed in \(.applicationName)", "What is broken in \(.applicationName)"],
                     shortTitle: "Failed deploys", systemImageName: "exclamationmark.triangle")
-        AppShortcut(intent: LiveTodayIntent(), phrases: ["What went live today in \(.applicationName)", "Live today in \(.applicationName)"],
+        AppShortcut(intent: LiveTodayIntent(), phrases: ["What went live today in \(.applicationName)", "Live today in \(.applicationName)", "What shipped today in \(.applicationName)"],
                     shortTitle: "Live today", systemImageName: "checkmark.circle")
-        AppShortcut(intent: RefreshAndAskIntent(), phrases: ["Check \(.applicationName) now"],
+        AppShortcut(intent: RefreshAndAskIntent(), phrases: ["Check \(.applicationName) now", "Refresh \(.applicationName)"],
                     shortTitle: "Read now", systemImageName: "arrow.clockwise")
-        AppShortcut(intent: IsLiveIntent(), phrases: ["Is \(\.$project) live in \(.applicationName)"],
+        AppShortcut(intent: IsLiveIntent(), phrases: ["Is \(\.$project) live in \(.applicationName)", "Is \(\.$project) deployed in \(.applicationName)"],
                     shortTitle: "Is it live?", systemImageName: "dot.radiowaves.left.and.right")
         AppShortcut(intent: MacStatusIntent(), phrases: ["How is the Mac in \(.applicationName)", "How is my Mac in \(.applicationName)"],
                     shortTitle: "How is the Mac", systemImageName: "desktopcomputer")

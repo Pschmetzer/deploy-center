@@ -1,3 +1,4 @@
 - iPhone: a failed project with a domain is time-sensitive, so the note comes through a Focus that allows such notes.
 - iPhone: while a deploy runs, the Dynamic Island shows a ring for queue, build and going live.
 - iPhone: a failed deploy of a project with a domain stays as a Live Activity until the project is green again.
+- iPhone: Siri understands more wordings, such as "What is broken in Deploy Center" and "Refresh Deploy Center".
