@@ -3364,7 +3364,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (vorhanden: `deploys support`) Support-Paket-Knopf in der App/CLI. `deploys support-bundle` schreibt `doctor`, Version, Providerliste, Logtail (maskiert, ohne Projektnamen) in eine Datei zum Anhängen …
 - [rejected: in `.github/FUNDING.yml` ist jede Zeile auskommentiert, GitHub zeigt also keinen Knopf; aktivieren (mit eigenem Konto) oder löschen entscheidet der Eigentümer] Sponsoren-Knopf aktivieren oder die Datei entfernen. (Entscheidung eines Menschen) [dc-task:0638482151]
 - [x] (Prüfung in tests/release-tests.sh) Schreibweisenprüfung der Marken. „Vercel“, „Render“, „Netlify“, „Cloudflare Pages“, „AWS Amplify“, „DigitalOcean“ (ein Wort, großes O), „GitHub“ (nicht „Github“) …
-- Labels und Auto-Labeler. `.github/labeler.yml` ordnet Pfade zu Labels (`site/` (ein Labeler braucht GitHub Actions, die hier mit Absicht aus sind)
+- [rejected: ein Labeler läuft nur in GitHub Actions, die für dieses Repo aus sind] Labels und Auto-Labeler. `.github/labeler.yml` ordnet Pfade zu Labels (`site/` (ein Labeler braucht GitHub Actions, die hier mit Absicht aus sind) [dc-task:2171193721]
 - Ein Prüfer für Marken, Zahlen und Fakten bündeln. (zu unscharf für einen kleinen Schritt: welche Fakten, steht nirgends)
 - [x] (der deutsche Lauf nutzt de_DE) tests/app-tests.sh – auch `-AppleLocale de_DE` (Dezimalkomma).
 - [x] (Swift, lokale Session) Test-Ziel im Package – die App-Tests als zweites Ziel, damit Xcode sie ausführen kann (braucht eine Bibliothek ohne `@main`). Status: PR (Bibliothek `DeployCenterCore`, Ziel `AppTests` in `Package.swift`) [dc-task:2024625531]
