@@ -783,11 +783,13 @@ in dessen Branch pushen kann, gehört dazu.
 
 ## Hooks: Skripte rund um einen Start (`hooks.d`)
 
-Ausführbare Dateien namens `pre-deploy*`, `post-deploy*` oder `on-failure*` in `~/.config/deploys/hooks.d` (der Konfigordner,
+Ausführbare Dateien namens `pre-deploy*`, `post-deploy*`, `on-failure*`, `on-rollback*` oder `on-freeze*` in `~/.config/deploys/hooks.d` (der Konfigordner,
 siehe `DEPLOYS_CONFIG`) laufen um jeden Start aus dem Terminal, `deploy-changed` und den
 geplanten Job herum. Sie bekommen `DEPLOYS_HOOK` (`pre-deploy`, `post-deploy` oder `on-failure`), `DEPLOYS_PLATFORM`,
 `DEPLOYS_PROJECT`, `DEPLOYS_SHA` und, nach dem Start, `DEPLOYS_STATE` und `DEPLOYS_DEPLOY_ID` (die Id des Deploys
-beim Host). `on-failure` läuft, wenn ein Start von `deploy-changed` selbst fehlschlug, mit `DEPLOYS_STATE=failed`. Ihre Ausgabe geht nach stderr.
+beim Host). `on-failure` läuft, wenn ein Start von `deploy-changed` selbst fehlschlug, mit `DEPLOYS_STATE=failed`.
+`on-rollback` läuft nach einem gelungenen Rollback (`DEPLOYS_STATE=rolledback`). `on-freeze` läuft, nachdem `deploys freeze` die Sperrzeiten geändert hat,
+mit `DEPLOYS_STATE` als `add`, `remove`, `match`, `clear` oder `import` und ohne Projekt. Ihre Ausgabe geht nach stderr.
 
 ```bash
 mkdir -p ~/.config/deploys/hooks.d
@@ -806,7 +808,8 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - Ein `pre-deploy`-Hook mit Exit-Code ungleich null stoppt diesen Start (der Rest einer Gruppe läuft weiter); ein `post-deploy`-Hook kann nichts stoppen.
 - Ein Hook, der länger als `DEPLOYS_HOOK_TIMEOUT` Sekunden läuft (Standard 300, `0` kein Limit), wird gestoppt und gilt als fehlgeschlagen.
 - Eine Datei, die Gruppe oder andere beschreiben dürfen oder die einem anderen Konto gehört (root ausgenommen), läuft nie; die Zeile sagt, was zu `chmod`en ist.
-- Symlinks sowie Sicherungs- oder Restdateien (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) laufen ebenfalls nicht, und kein Hook läuft, solange der Ordner `hooks.d` für die Gruppe oder alle beschreibbar ist.
+- Symlinks sowie Sicherungs- oder Restdateien (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) laufen ebenfalls nicht, und kein Hook läuft, solange der Ordner `hooks.d` für die Gruppe oder alle beschreibbar ist. Eine Zugriffsliste (ACL) auf macOS, die andere schreiben lässt, zählt genauso.
+- **Festschreiben (freiwillig):** Mit einer Datei `hooks.d/sha256sums` laufen nur die Dateien, die dort mit ihrem Hash stehen, und ein `pre-deploy`-Hook, der nicht passt, stoppt den Start. Nach jeder eigenen Änderung neu schreiben: `cd ~/.config/deploys/hooks.d && shasum -a 256 pre-* post-* on-* > sha256sums`
 - Hooks gehören dir: Sie werden nur aus deinem Konfigordner gelesen, nie aus einem Repo oder einer geteilten `deploy-center.json`.
 
 **Nicht dasselbe wie `deploys hooks install`.** Das legt einen Git-`pre-push`-Hook in ein Repo (er zeigt, welche Builds ein Push starten würde). `hooks.d` hat nichts mit Git zu tun: Es enthält Skripte, die um einen hier gestarteten Deploy herum laufen.
@@ -860,6 +863,7 @@ Sie liegen auch unter `https://deploycenter.app/schema/<name>.schema.json`.
 Globale Optionen, vor oder nach dem Befehl: `--json` (die Antwort als JSON), `--quiet` (Fortschrittszeilen aus: nur das Ergebnis),
 `--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
 `deploys exit-codes` gibt die Tabelle unten in Kurzform aus; `deploys exit-codes 3` erklärt einen Code und die Befehle, die ihn benutzen; `--json` gibt dasselbe als `{general, commands}` aus.
+`deploys explain-error 429` (oder die ganze Meldung in Anführungszeichen) sagt, was ein Fehler eines Hosts bedeutet und was zu tun ist; ohne Angabe eine Liste, `--json` für Skripte.
 
 `deploys config export [<file>]` schreibt die Einstellungen dieses Macs (Preise, Regeln, Budget, Fenster, Anbieter, Overrides, Vercel-
 Repos) als eine JSON-Datei, ohne Schlüssel, Journal oder Hook-URLs; `deploys config import <file> [--yes]` prüft sie (jeder Teil
@@ -1041,6 +1045,8 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_REPOS_PARALLEL` | wie viele Repos `deploys repos` gleichzeitig ansieht (Standard 6) |
 | `DEPLOYS_REPOS_IDLE_MIN` | Minuten, die ein verknüpfter Worktree unbenutzt sein muss, bevor `deploys repos sync` ihn entfernt (Standard 1440) |
 | `DEPLOYS_REPOS_NO_GH`, `DEPLOYS_REPOS_NO_LSOF` | `1`: `deploys repos` fragt kein `gh` nach gemergten Pull Requests / kein `lsof` nach Prozessen in einem Worktree |
+| `DEPLOYS_HTTP_TIMEOUT` | Sekunden, die ein Versuch eines Plattform-Aufrufs dauern darf (Standard 60) |
+| `DEPLOYS_RETRIES` | wie oft ein Plattform-Aufruf nach Ratenlimit, 5xx oder keiner Antwort wiederholt wird (0 bis 5, Standard 2); ein Start, der angekommen sein kann, wird nie noch einmal geschickt |
 | `HTTP_DEADLINE` | Sekunden, die ein Plattform-Aufruf insgesamt dauern darf, Versuche und Wartezeiten eingerechnet (Standard 120) |
 | `DEPLOYS_CLOUDFLARE_PER_PAGE` | Seitengröße der Cloudflare-Projektliste (Standard 10) |
 | `DEPLOYS_ANTHROPIC_API_KEY` | der Schlüssel für `deploys ai`, vor `ANTHROPIC_API_KEY` und dem Schlüsselbund |

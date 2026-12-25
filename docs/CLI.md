@@ -821,11 +821,13 @@ every waiting commit, and a wrong value is never ignored: a bad `authors` list d
 
 ## Hooks: scripts around a start (`hooks.d`)
 
-Executable files named `pre-deploy*`, `post-deploy*` or `on-failure*` in `~/.config/deploys/hooks.d` (the config
+Executable files named `pre-deploy*`, `post-deploy*`, `on-failure*`, `on-rollback*` or `on-freeze*` in `~/.config/deploys/hooks.d` (the config
 folder, see `DEPLOYS_CONFIG`) run around every start from the terminal, `deploy-changed` and the
 scheduled job. They get `DEPLOYS_HOOK` (`pre-deploy`, `post-deploy` or `on-failure`), `DEPLOYS_PLATFORM`,
 `DEPLOYS_PROJECT`, `DEPLOYS_SHA` and, after the start, `DEPLOYS_STATE` and `DEPLOYS_DEPLOY_ID` (the host's id of
-the deploy). `on-failure` runs when a start of `deploy-changed` itself failed, with `DEPLOYS_STATE=failed`. Their output goes to stderr.
+the deploy). `on-failure` runs when a start of `deploy-changed` itself failed, with `DEPLOYS_STATE=failed`.
+`on-rollback` runs after a rollback went through (`DEPLOYS_STATE=rolledback`). `on-freeze` runs after `deploys freeze` changed the closed times,
+with `DEPLOYS_STATE` as `add`, `remove`, `match`, `clear` or `import` and no project. Their output goes to stderr.
 
 ```bash
 mkdir -p ~/.config/deploys/hooks.d
@@ -844,7 +846,8 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - A `pre-deploy` hook that exits non-zero stops that start (the rest of a group goes on); a `post-deploy` hook cannot stop anything.
 - A hook that runs longer than `DEPLOYS_HOOK_TIMEOUT` seconds (default 300, `0` no limit) is stopped and counts as failed.
 - A file that the group or others can write to, or that belongs to another account (root excepted), is never run; the line says what to `chmod`.
-- Symlinks and backup or leftover files (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) are not run either, and no hook runs while the `hooks.d` folder is group- or world-writable.
+- Symlinks and backup or leftover files (`*~`, `.bak`, `.orig`, `.swp`, `.disabled`, `.dpkg-*`, `.rpmsave`, `.rpmnew`) are not run either, and no hook runs while the `hooks.d` folder is group- or world-writable. An access control list on macOS that lets others write counts the same.
+- **Pin them (optional):** with a file `hooks.d/sha256sums` only the files listed there with their hash run, and a `pre-deploy` hook that does not match stops the start. Write it again after each change of yours: `cd ~/.config/deploys/hooks.d && shasum -a 256 pre-* post-* on-* > sha256sums`
 - Hooks are yours: they are read from your config folder only, never from a repo or a shared `deploy-center.json`.
 
 **Not the same as `deploys hooks install`.** That puts a Git `pre-push` hook into one repo (it shows which builds a push would start). `hooks.d` has nothing to do with Git: it holds scripts that run around a deploy started here.
@@ -898,6 +901,7 @@ They are also at `https://deploycenter.app/schema/<name>.schema.json`.
 Global options, before or after the command: `--json` (the answer as JSON), `--quiet` (progress lines off: only the result),
 `--debug` (the calls to the platforms as a trace, secrets masked), `--force "why"` (a deploy inside a closed window).
 `deploys exit-codes` prints the table below in short; `deploys exit-codes 3` explains one code and the commands that use it; `--json` gives the same as `{general, commands}`.
+`deploys explain-error 429` (or the whole message in quotes) says what an error of a host means and what to do; without an argument it lists them, `--json` for scripts.
 
 `deploys config export [<file>]` writes this Mac's settings (prices, rules, budget, window, providers, overrides, Vercel
 repos) as one JSON file, without keys, journal or hook URLs; `deploys config import <file> [--yes]` checks it (every part
@@ -1079,6 +1083,8 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_REPOS_PARALLEL` | how many repos `deploys repos` looks at at once (default 6) |
 | `DEPLOYS_REPOS_IDLE_MIN` | minutes a linked worktree must be unused before `deploys repos sync` removes it (default 1440) |
 | `DEPLOYS_REPOS_NO_GH`, `DEPLOYS_REPOS_NO_LSOF` | `1`: `deploys repos` asks no `gh` for merged pull requests / no `lsof` for processes inside a worktree |
+| `DEPLOYS_HTTP_TIMEOUT` | seconds one try of a platform call may take (default 60) |
+| `DEPLOYS_RETRIES` | how often a platform call is asked again after a rate limit, a 5xx or no answer (0 to 5, default 2); a start that may have arrived is never sent again |
 | `HTTP_DEADLINE` | seconds one platform call may take in all, tries and waits included (default 120) |
 | `DEPLOYS_CLOUDFLARE_PER_PAGE` | page size of the Cloudflare project list (default 10) |
 | `DEPLOYS_ANTHROPIC_API_KEY` | the key for `deploys ai`, before `ANTHROPIC_API_KEY` and the keychain |
