@@ -23,7 +23,7 @@ SHIP_PR_DEF='def shippr: [(.commits // [])[] | (.commit.message // "" | split("\
         | {n: ($n | tonumber), title: (($parts[0:-1] | join("(#\($n))") | sub("\\s+$"; "")) + $parts[-1])}
       else empty end
     | .title |= (gsub("^\\s+|\\s+$"; "") | .[0:200])] | reverse | unique_by(.n) | sort_by(-.n) | .[0:200];'
-# shellcheck disable=SC2090
+# shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export SHIP_PR_DEF
 
 # ship_compare <repo> <from sha> <to sha>: {repo, fromSha, sha, prs, prsPartial} on stdout; nothing when GitHub

@@ -39,9 +39,9 @@ if [ -n "${FAKE_STATUS:-}" ]; then printf '%s\n%s' "$(cat "$FIX/error-$FAKE_STAT
 while read -r rm glob dglob file status when sets; do
   case "$rm" in ''|'#'*) continue ;; esac
   [ "$rm" = "$m" ] || continue
-  # shellcheck disable=SC2053
+  # shellcheck disable=SC2053  # matched as a glob on purpose
   [[ "$url" == $glob ]] || continue
-  # shellcheck disable=SC2053
+  # shellcheck disable=SC2053  # matched as a glob on purpose
   [ "$dglob" = - ] || [[ "$data" == $dglob ]] || continue
   case "$when" in -|'') ;; '!'*) [ -f "$FAKE_STATE/${when#!}" ] && continue ;; *) [ -f "$FAKE_STATE/$when" ] || continue ;; esac
   case "$sets" in -|'') ;; *) touch "$FAKE_STATE/$sets" ;; esac
@@ -261,6 +261,13 @@ expect "status" "$(coolify_status_json dep-shop-3 | jq -c '[.id, .phase, .sha[0:
 expect "status: app and deployment" "$(coolify_status_json shop dep-shop-3 | jq -r .id)" dep-shop-3
 expect "status: the contract line" "$(coolify_status shop dep-shop-3 | cut -f1,2)" "dep-shop-3	building"
 expect "latest: skips the PR preview" "$(coolify_latest_json shop | jq -r .id)" dep-shop-3
+u=abcdefghij0123456789klmn   # the shape of a Coolify uuid
+cp tests/fixtures/coolify/routes "$tmp/routes"; ufix="$tmp/ufix"; cp -R tests/fixtures/coolify "$ufix"
+printf 'GET */api/v1/deployments/applications/%s?* - deployments-shop.json 200 - -\n' "$u" | cat - "$tmp/routes" > "$ufix/routes"
+: > "$CALLS"; got="$(FIX="$ufix" coolify_latest "$u" | cut -f1)"
+expect "latest by uuid: its deployments, without listing every application" "$got|$(calls 'curl GET .*/api/v1/applications ')" "dep-shop-3|0"
+: > "$CALLS"; (coolify_latest zzzzzzzzzzzzzzzzzzzzzzzz) >/dev/null 2>&1; rc=$?
+expect "latest: nothing under a uuid-shaped name, the list is asked" "$rc|$(calls 'curl GET .*/api/v1/applications ')" "1|1"
 expect "latest: the contract line" "$(coolify_latest shop | cut -f1,2)" "dep-shop-3	building"
 expect "has: gives the id" "$(coolify_has shop)" "app-shop"
 expect "latest: HEAD is no sha" "$(coolify_latest_json cache | jq -c '[.id, .phase, .sha]')" '["dep-cache-1","canceled",null]'

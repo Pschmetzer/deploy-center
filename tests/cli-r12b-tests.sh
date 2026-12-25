@@ -80,7 +80,8 @@ expect "hook_check_url: https://user:pw@example.com/x is refused" "$( ( hook_che
 hook_resolve() { case "$1" in rebind.example.com) echo 127.0.0.1 ;; ok.example.com) printf '2606:4700::1\n93.184.216.34\n' ;; esac; }
 expect "hook_check_url: a name that resolves to 127.0.0.1 is refused" "$( ( hook_check_url 'https://rebind.example.com/x' ) 2>&1 | grep -c 'private or local')" "1"
 expect "hook_check_url: --allow-private lets it through" "$( ( HOOK_ALLOW_PRIVATE=1 hook_check_url 'https://rebind.example.com/x' ) >/dev/null 2>&1; echo $?)" "0"
-expect "hook_pin: pins the address that was checked (IPv4 first)" "$(hook_pin 'https://ok.example.com:8443/x')" 'resolve = "ok.example.com:8443:93.184.216.34"'
+expect "hook_pin: pins the address that was checked (IPv4 first)" "$(hook_pin 'https://ok.example.com:8443/x')" 'connect-to = "ok.example.com:8443:93.184.216.34:8443"'
+expect "hook_pin: with private targets allowed nothing is checked, so the name stays (resolve)" "$(HOOK_ALLOW_PRIVATE=1 hook_pin 'https://ok.example.com/x')" 'resolve = "ok.example.com:443:93.184.216.34"'
 expect "hook_pin: nothing for an address in the URL" "$(hook_pin 'https://93.184.216.34/x')" ""
 export DEPLOYS_HOOK_STORE=file
 hook_add h1 'https://ok.example.com/hook/secret' --status-url 'https://ok.example.com/status' >/dev/null
@@ -93,8 +94,14 @@ C
 : > "$hlog"; export HTTP_LOG="$hlog"
 expect "hook status: a statusUrl says building" "$(hook_status h1 | cut -f2)" "building"
 : > "$hlog"
-expect "hook deploy: the config pins the checked address" "$( ( HOOK_CODE=200 hook_deploy_json h1 ) >/dev/null 2>&1; grep -c 'resolve = "ok.example.com:443:93.184.216.34"' "$hlog")" "1"
+expect "hook deploy: the config pins the checked address" "$( ( HOOK_CODE=200 hook_deploy_json h1 ) >/dev/null 2>&1; grep -c 'connect-to = "ok.example.com:443:93.184.216.34:443"' "$hlog")" "1"
 rm -rf "$DEPLOYS_CONFIG/locks"
+cp "$tmp/bin/curl" "$tmp/curl.keep"
+printf '#!/bin/bash\ncat >/dev/null; echo "curl: (56) CONNECT tunnel failed, response 403" >&2; exit 56\n' > "$tmp/bin/curl"
+o="$( ( hook_deploy_json h1 ) 2>&1 )"
+expect "hook deploy: a proxy that refuses the address started nothing, and says what to do" "$(printf '%s' "$o" | grep -c 'did not start a build.*--allow-private')" "1"
+expect "hook deploy: ... and leaves no one-minute lock" "$(ls "$DEPLOYS_CONFIG/locks" 2>/dev/null | wc -l | tr -d ' ')" "0"
+cp "$tmp/curl.keep" "$tmp/bin/curl"
 ( HOOK_CODE=401 hook_deploy_json h1 ) >/dev/null 2>&1
 expect "hook deploy: a 401 leaves no one-minute lock" "$(ls "$DEPLOYS_CONFIG/locks" 2>/dev/null | wc -l | tr -d ' ')" "0"
 ( HOOK_CODE=503 hook_deploy_json h1 ) >/dev/null 2>&1

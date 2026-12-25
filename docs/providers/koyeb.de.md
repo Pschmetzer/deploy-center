@@ -1,6 +1,6 @@
 # Koyeb in Deploy Center
 
-Koyeb baut über seine Git-Integration (oder aus einem Container-Image). Deploy Center zeigt deine Services mit dem Zustand ihres neuesten Deployments und kann **einen Service neu deployen**, mit seiner aktuellen Definition. Es baut nie einen anderen Commit und lädt nie Code hoch.
+Koyeb baut über seine Git-Integration (oder aus einem Container-Image). Deploy Center zeigt deine Services mit dem Zustand ihres neuesten Deployments und kann **einen Service neu deployen**, mit seiner aktuellen Definition. Einen Commit wählen kann es nicht, und es lädt nie Code hoch.
 
 ## Was du brauchst
 
@@ -21,6 +21,10 @@ pbpaste | deploys koyeb set-key
 ## Seitenadresse
 
 Ein Web-Dienst mit Route bekommt die Adresse seiner App: die erste aktive eigene Domain, sonst die `koyeb.app`-Adresse, dazu der Pfad der Route. Damit greifen `verify`, Zertifikats-, DNS- und Seiten-Checks. Ein Worker hat keine Adresse.
+
+## Wartende Commits und gemeinsame Regeln
+
+Ein aus Git gebauter Dienst ohne festen Commit nennt Repository und Branch, damit `deploys changed` den Branch mit dem laufenden Commit vergleicht (ein Redeploy baut dann den Branch, wie er jetzt ist). Ein fester Commit oder ein Image liefert kein Repository. Die gemeinsamen Regeln des Repositorys (`deploy-center.json`: Freigaben, Beobachter, Sperrzeiten) gelten für einen solchen Dienst, und ein Deploy wird abgelehnt, wenn das Repository nicht gelesen werden kann (`gh` oder `glab` einrichten; `--force "warum"` geht daran vorbei).
 
 ## Push-Deploys abschalten
 

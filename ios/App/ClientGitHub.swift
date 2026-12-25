@@ -327,9 +327,9 @@ extension GitHub: ApprovalSource {
         } catch let e as URLError {
             switch e.code {
             case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .timedOut, .cannotConnectToHost, .dnsLookupFailed: return .offline
-            default: return .failed(e.localizedDescription)
+            default: return .failed(explain(e))
             }
-        } catch { return .failed(error.localizedDescription) }
+        } catch { return .failed(explain(error)) }
     }
 
     /// The teams of the token's account (needs read:org), for the approvals list (ApprovalInbox.swift).

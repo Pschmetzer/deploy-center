@@ -47,6 +47,7 @@ struct SettingsView: View {
     @AppStorage("reminderWeekdays") private var reminderWeekdays = false
     @AppStorage("summaryHour") private var summaryHour = 0
     @AppStorage("weeklySummary") private var weeklySummary = false
+    @AppStorage(WeekReportFile.enabledKey) private var weeklyReportFile = false
     @AppStorage(Speech.resultsKey) private var speakResults = false
     @AppStorage("quietFrom") private var quietFrom = 0
     @AppStorage(FocusRule.defaultsKey) private var focusRuleData: Data?
@@ -75,8 +76,10 @@ struct SettingsView: View {
     @AppStorage("undoSeconds") private var undoSeconds = 8
     @AppStorage("staleDays") private var staleDays = 0
     @AppStorage("monthlyBudget") private var monthlyBudget = 0.0
+    @AppStorage("includedCredit") private var includedCredit = 0.0
     /// The checkbox of the deploy confirmation, here too, so the remembered state can be seen.
     @AppStorage(OwnerCheck.key) private var ownerCheck = false
+    @AppStorage(OwnerCheck.everyLiveKey) private var ownerCheckEveryLive = false
     @AppStorage("neutralNotifications") private var neutralNotifications = false
     @AppStorage("watchMinutes") private var watchMinutes = 0
     @AppStorage(Store.siteCheckKey) private var siteCheckMinutes = 0
@@ -136,7 +139,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: tab) {
-            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings(); StartupItemsCard(); SettingsTransferSection(store: store) }
+            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings(); StartupItemsCard(); SettingsTransferSection(store: store); if !store.observer && !Demo.on { PracticeSection(store: store) } }
             page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store).id("certs"); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard().id("previews"); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard().id("siteChecks");RuntimesCard(); VulnsCard(); BotPRsCard(); RepoAgentsCard(); ScanAlertsCard(); ActionsSecretsCard(); BranchProtectionCard(); RepoHygieneCard(); ActionsAuditCard(); LoginsCard() }
             page(.projects) { _ in projectsSection; SiteShotSettings().id("siteShot") }
             page(.deploy) { _ in
@@ -349,6 +352,16 @@ struct SettingsView: View {
             if speakResults { SpeechSettings() }
             Toggle(L("Week in review on Mondays", "Wochenrückblick am Montag"), isOn: $weeklySummary)
                 .onChange(of: weeklySummary) { _, on in if on { Notify.ask() } }
+            Toggle(L("Week report as a file on Mondays", "Wochenbericht als Datei am Montag"), isOn: $weeklyReportFile)
+                .help(L("Costs and this month's history as Markdown in ~/.config/deploys/reports. It stays on this Mac.",
+                        "Kosten und Verlauf des Monats als Markdown in ~/.config/deploys/reports. Bleibt auf diesem Mac."))
+                .onChange(of: weeklyReportFile) { _, on in if on { Notify.ask(); store.weekReportFileIfDue() } }
+            if weeklyReportFile {
+                Button(L("Show the report files", "Berichtsdateien zeigen")) {
+                    try? FileManager.default.createDirectory(at: WeekReportFile.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+                    NSWorkspace.shared.open(WeekReportFile.folder)
+                }.buttonStyle(.link).font(.caption)
+            }
             // An explicit switch for what the stored hours say (the same hour twice is "off"): off keeps the hours, on gives 22:00 to 07:00 when there were none.
             Toggle(L("Quiet hours", "Ruhezeit"), isOn: Binding(
                 get: { quietFrom != quietTo },
@@ -623,6 +636,16 @@ struct SettingsView: View {
                 }))
                 .help(L("Deploying several projects at once, a rollback by hand, and allowing auto-deploy. The automatic rollback after a failed check does not wait.",
                         "Mehrere Projekte auf einmal deployen, ein Rollback von Hand und Auto-Deploy erlauben. Das automatische Zurückrollen nach einem fehlgeschlagenen Check wartet nicht."))
+            if ownerCheck {
+                Toggle(L("… and before every single live deploy", "… und vor jedem einzelnen Live-Deploy"), isOn: Binding(
+                    get: { ownerCheckEveryLive },
+                    set: { on in
+                        if on { ownerCheckEveryLive = true; return }
+                        Task { if await OwnerCheck.confirm(L("switch the check before every deploy off", "die Prüfung vor jedem Deploy ausschalten")) { ownerCheckEveryLive = false } }
+                    }))
+                    .help(L("From a row, the menu bar, the palette, Shortcuts, a retry and a planned deploy. Previews never ask.",
+                            "Aus einer Zeile, der Menüleiste, der Palette, Kurzbefehlen, bei „Nochmal“ und beim Planen. Vorschauen fragen nie."))
+            }
             if ownerCheck, !OwnerCheck.available {
                 Text(L("This Mac cannot ask for Touch ID or a password, so nothing is asked.", "Dieser Mac kann nicht nach Touch ID oder Passwort fragen, daher wird nichts abgefragt."))
                     .font(.caption).foregroundStyle(Color.warningText)
@@ -646,6 +669,17 @@ struct SettingsView: View {
             Text(SettingsText.budgetHint(budget: monthlyBudget, pace: store.costs.flatMap { Store.monthPace($0.days, today: CostsSheet.today()) }))
                 .font(.caption).foregroundStyle(.secondary)
             if let s = store.staleNote("costs") { Text(s).font(.caption).foregroundStyle(Color.warningText) }
+            HStack {
+                Text(L("Usage credit in your plan per month (0 = none)", "Guthaben im Tarif pro Monat (0 = keins)"))
+                Spacer()
+                TextField("0", value: $includedCredit, format: .currency(code: CostMoney.base).precision(.fractionLength(0...2)).locale(uiLocale))
+                    .frame(width: 90).multilineTextAlignment(.trailing)
+                    .accessibilityLabel(L("Included usage credit per month in dollars", "Inklusiv-Guthaben pro Monat in Dollar"))
+                    .onChange(of: includedCredit) { _, v in if v < 0 || !v.isFinite { includedCredit = 0 } }
+            }
+            Text(L("Vercel Pro includes $20. The costs sheet then says what is left to pay after it (an estimate; the invoice counts).",
+                   "Vercel Pro enthält 20 $. Die Kosten-Ansicht sagt dann, was darüber hinaus anfällt (Schätzung; es zählt die Rechnung)."))
+                .font(.caption).foregroundStyle(.secondary)
         }
         GoalsSection(store: store)
         Section(L("Savings", "Ersparnis")) { SavingsLink() }

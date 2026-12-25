@@ -60,5 +60,18 @@ for p in render heroku netlify digitalocean cloudflare; do
   expect "$p: no temp file left after Ctrl-C" "$left" "0"
 done
 
+# --- the folder of parallel reads goes too when the command ends early ---
+par_case() {  # par_case <what happens after the folder was made>: "<files left> <entries left for the end>"
+  rm -rf "$tmp/par"; mkdir "$tmp/par"
+  env PATH="$tmp/bin:/usr/bin:/bin" TMPDIR="$tmp/par" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" DEPLOYS_LIB=1 \
+    bash -c '. ./deploys; . lib/standalone.sh; n=${#EXIT_CMDS[@]}
+      f() { local d=""; par_tmp d; [ -d "$d" ] || echo none; : > "$d/1"; '"$1"'; par_tmp_rm "$d"; }
+      f; echo "$((${#EXIT_CMDS[@]} - n))"' 2>/dev/null
+  echo "left $(ls -A "$tmp/par" | wc -l | tr -d ' ')"
+}
+expect "parallel reads: the folder is removed, nothing stays for the end" "$(par_case : | tr '\n' ' ')" "0 left 0 "
+expect "parallel reads: also when the command fails halfway" "$(par_case 'exit 3' | tr '\n' ' ')" "left 0 "
+expect "parallel reads: also when it is killed" "$(par_case 'kill -TERM $$; sleep 1' | tr '\n' ' ')" "left 0 "
+
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }
 echo "all ok"

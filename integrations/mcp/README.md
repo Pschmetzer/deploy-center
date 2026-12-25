@@ -31,21 +31,25 @@ lockfile pins it (`@modelcontextprotocol/sdk` 1.32.2). Every agent host that spe
 starts Node servers, and the tests drive it over stdio from `integrations/tests/run.sh` with the
 same stand-in `deploys` as the other add-ons.
 
+`deploys mcp` runs this server from wherever your `deploys` has it (the Mac app's bundle, or a clone after `npm ci`), so no path to `server.mjs` is needed. A client with a window (Claude Desktop, an editor) may not find `deploys` on its short `PATH`: put the full path there (`which deploys`). Without `deploys mcp` (an older version), use `"command": "node"` with the path to `integrations/mcp/server.mjs`.
+
 ### Claude Code
 
 ```bash
-claude mcp add deploys -- node /path/to/deploy-center/integrations/mcp/server.mjs
+claude mcp add deploys -- deploys mcp
 ```
 
 With deploys allowed (see [Safety](#safety)):
 
 ```bash
-claude mcp add deploys -e DEPLOYS_MCP_ALLOW_DEPLOY=1 -- node /path/to/deploy-center/integrations/mcp/server.mjs
+claude mcp add deploys -e DEPLOYS_MCP_ALLOW_DEPLOY=1 -- deploys mcp
 ```
 
 Add `--scope user` to have it in every project. `claude mcp list` shows it.
 
 ### Claude Desktop
+
+As one file: `scripts/build-mcpb.sh` writes `dist/deploy-center-<version>.mcpb`; a double click installs it. It only reads and is not signed. By hand:
 
 `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
@@ -53,8 +57,8 @@ Add `--scope user` to have it in every project. `claude mcp list` shows it.
 {
   "mcpServers": {
     "deploys": {
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"],
+      "command": "deploys",
+      "args": ["mcp"],
       "env": { "DEPLOYS_MCP_ALLOW_DEPLOY": "0" }
     }
   }
@@ -76,8 +80,8 @@ its folder in the `PATH` of the server's `env`. A `DEPLOYS_MCP_ALLOW_DEPLOY` oth
 {
   "mcpServers": {
     "deploys": {
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+      "command": "deploys",
+      "args": ["mcp"]
     }
   }
 }
@@ -92,8 +96,8 @@ its folder in the `PATH` of the server's `env`. A `DEPLOYS_MCP_ALLOW_DEPLOY` oth
   "servers": {
     "deploys": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+      "command": "deploys",
+      "args": ["mcp"]
     }
   }
 }
@@ -105,8 +109,8 @@ Codex, in `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.deploys]
-command = "node"
-args = ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+command = "deploys"
+args = ["mcp"]
 ```
 
 Gemini CLI, in `~/.gemini/settings.json` (all projects) or `.gemini/settings.json` (one project):
@@ -115,8 +119,8 @@ Gemini CLI, in `~/.gemini/settings.json` (all projects) or `.gemini/settings.jso
 {
   "mcpServers": {
     "deploys": {
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+      "command": "deploys",
+      "args": ["mcp"]
     }
   }
 }
@@ -129,8 +133,8 @@ Zed, in its `settings.json` (Zed: Open Settings):
   "context_servers": {
     "deploys": {
       "source": "custom",
-      "command": "node",
-      "args": ["/path/to/deploy-center/integrations/mcp/server.mjs"]
+      "command": "deploys",
+      "args": ["mcp"]
     }
   }
 }
@@ -551,3 +555,17 @@ once, a timed-out start, and masked logs.
 
 Not tested yet: a real deploy through each host (Claude Code, Claude Desktop, Cursor, VS Code).
 All add-ons at a glance: [what is tested](../README.md#what-is-tested-and-what-is-not).
+
+## Publishing to npm
+
+The folder is ready to be the npm package `deploys-mcp`; it is **not on npm yet**. Once it is, a client needs no clone
+and no app: `claude mcp add deploys -- npx -y deploys-mcp` (the `deploys` CLI itself is still needed). Publishing is a
+maintainer's step, after `npm ci` and the tests:
+
+```bash
+cd integrations/mcp
+npm pack --dry-run     # what would be published
+npm publish
+```
+
+The workflow **Publish integrations** does the same from a tag `mcp-v<version>`, with the secret `NPM_TOKEN`.

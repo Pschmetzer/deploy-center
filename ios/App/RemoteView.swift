@@ -52,7 +52,7 @@ struct RemoteView: View {
                 NavigationLink(L("Mac screen", "Mac-Bildschirm")) { RemoteScreenView() }
                 NavigationLink(L("Videos", "Videos")) { RemoteVideosView() }
             }
-            if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
+            if let e = box.problem { Section { Text(e).foregroundStyle(Color.errorText) } }
             Section(L("Sent", "Gesendet")) {
                 if box.log.entries.isEmpty { Text(L("Nothing sent yet.", "Noch nichts gesendet.")).foregroundStyle(.secondary) }
                 ForEach(box.log.entries) { e in NavigationLink { RemoteResultView(entryID: e.id) } label: { RemoteRow(entry: e) } }
@@ -142,7 +142,7 @@ struct RemoteSessionsView: View {
                     }
                 } footer: { Text(L("Swipe a row: message or stop. Hold: show. Face ID is asked before each.", "Zeile wischen: Nachricht oder Stopp. Halten: anzeigen. Vor jedem wird Face ID gefragt.")) }
             }
-            if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
+            if let e = box.problem { Section { Text(e).foregroundStyle(Color.errorText) } }
         }
         .navigationTitle(L("Sessions", "Sessions"))
         .remoteAnswer($answer)

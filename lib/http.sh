@@ -9,6 +9,7 @@
 #     HTTP_AUTH  the header line, e.g. "Authorization: Bearer <key>" (a shell variable, not exported)
 #     HTTP_FIX   what to do on 401/403, e.g. "deploys render set-key"
 #     HTTP_HEADERS  a file: the response headers of the last try go there (rate limits, Link)
+#     HTTP_CACERT   a CA file for this host, when it has its own (curl --cacert)
 #     HTTP_MAX_TIME seconds for one try (default DEPLOYS_HTTP_TIMEOUT, else 60; a large upload needs more)
 #   DEPLOYS_RETRIES (0 to 5, default 2) says how often a call is asked again; HTTP_DEADLINE caps all tries together.
 #   A 429 is shared: every call to that host, also of a parallel reader, waits it out before it asks (http_backoff_*).
@@ -65,6 +66,82 @@ parallel_limit() {  # parallel_limit <default>
   case "$n" in ""|*[!0-9]*) n="$1" ;; esac
   [ "$n" -ge 1 ] 2>/dev/null || n="$1"; [ "$n" -le 32 ] || n=32
   printf '%s' "$n"
+}
+
+# http_paginate <page|link|cursor> <path or URL> <call...>: every page of a list as one JSON array.
+# Each page is read with "<call...> GET <path>", so it works with a provider's own <p>_call and with
+# http_call ("http_paginate link <url> http_call Label").
+#   page    page=2, 3, ... (PAGE_PARAM, default "page"); an empty page ends it, or one with fewer
+#           than PAGE_SIZE items when that is set
+#   link    the Link header's rel="next" (the call must honour HTTP_HEADERS, as http_call does); the
+#           next address must start with PAGE_BASE (default: the scheme and host of the first
+#           address), so the key is never sent to another host. PAGE_BASE is cut off the path.
+#   cursor  PAGE_NEXT (jq on the whole answer, default .cursor) gives the next cursor, sent as
+#           PAGE_PARAM (default "cursor"); no cursor ends it
+#   PAGE_ITEMS  jq: the list inside one answer (default ".")
+#   PAGE_REPEAT "stop": a pointer that does not move ends the read instead of failing it
+# Guards: a pointer that does not move, more than PAGE_MAX (default 100) pages, and an answer that
+# is not a list all fail with a reason (status 1).
+http_paginate() {
+  local mode="$1" path="$2"; shift 2
+  local items="${PAGE_ITEMS:-.}" param="${PAGE_PARAM:-}" max="${PAGE_MAX:-100}" base="${PAGE_BASE:-}"
+  case "$mode" in page) param="${param:-page}" ;; cursor) param="${param:-cursor}" ;; link) ;;
+    *) echo "http_paginate: unknown mode $mode" >&2; return 1 ;; esac
+  local url="$path" page=1 all="" out list n hdr="" cursor="" prev="" next sep nl=$'\n'
+  case "$path" in *\?*) sep="&" ;; *) sep="?" ;; esac
+  if [ "$mode" = link ]; then
+    hdr="$(umask 077; mktemp)" || return 1
+    if [ -z "$base" ]; then case "$path" in *://*) base="${path#*://}"; base="${path%%://*}://${base%%/*}" ;; esac; fi
+  fi
+  local rc=0
+  while :; do
+    if [ "$mode" = link ]; then : > "$hdr"; out="$(HTTP_HEADERS="$hdr"; "$@" GET "$url")" || { rc=1; break; }
+    else out="$("$@" GET "$url")" || { rc=1; break; }; fi
+    list="$(printf '%s' "$out" | jq -c "$items" 2>/dev/null)" && printf '%s' "$list" | jq -e 'type == "array"' >/dev/null 2>&1 \
+      || { echo "A page of ${path%%\?*} is not a list" >&2; rc=1; break; }
+    n="$(printf '%s' "$list" | jq 'length')"
+    # page mode: the same page twice means the host ignores the parameter.
+    if [ "$mode" = page ] && [ "$page" -gt 1 ] && [ "$list" = "$prev" ]; then
+      [ "${PAGE_REPEAT:-}" = stop ] || { echo "${path%%\?*} repeats a page; not everything was read" >&2; rc=1; }
+      break
+    fi
+    all="$all$list$nl"
+    next=""
+    case "$mode" in
+      page)
+        [ "$n" -gt 0 ] || break
+        [ -z "${PAGE_SIZE:-}" ] || [ "$n" -ge "$PAGE_SIZE" ] || break
+        prev="$list"; next="$path$sep$param=$((page + 1))" ;;
+      cursor)
+        next="$(printf '%s' "$out" | jq -r "(${PAGE_NEXT:-.cursor}) // empty" 2>/dev/null)"
+        [ -n "$next" ] || break
+        if [ "$next" = "$cursor" ]; then
+          [ "${PAGE_REPEAT:-}" = stop ] || { echo "${path%%\?*} repeats a cursor; not everything was read" >&2; rc=1; }
+          break
+        fi
+        cursor="$next"; next="$path$sep$param=$(jq -rn --arg c "$next" '$c|@uri')" ;;
+      link)
+        next="$(tr -d '\r' < "$hdr" | awk 'tolower($0) ~ /^link:/ { sub(/^[^:]*:/, ""); n = split($0, a, /,[ \t]*</)
+            for (i = 1; i <= n; i++) if (a[i] ~ /rel="?next"?([;,]|[ \t]*$)/) { u = a[i]; sub(/^[ \t]*</, "", u); sub(/>.*/, "", u); print u; exit } }' | tail -n 1)"
+        [ -n "$next" ] || break
+        if [ -n "$base" ]; then
+          case "$next" in //*) ;; /*) next="$base$next" ;; esac   # a relative address is on the same host
+          case "$next" in "$base"/*|"$base"\?*) ;; *) echo "${path%%\?*}: the next page is on another address; not followed" >&2; rc=1; break ;; esac
+          case "$path" in *://*) ;; *) next="${next#"$base"}" ;; esac
+        else
+          case "$next" in /*) ;; *) echo "${path%%\?*}: the next page is on another address; not followed" >&2; rc=1; break ;; esac
+        fi
+        if [ "$next" = "$url" ]; then
+          [ "${PAGE_REPEAT:-}" = stop ] || { echo "${path%%\?*} repeats a page; not everything was read" >&2; rc=1; }
+          break
+        fi ;;
+    esac
+    [ "$page" -lt "$max" ] || { echo "${path%%\?*}: more than $max pages; not everything was read" >&2; rc=1; break; }
+    url="$next"; page=$((page + 1))
+  done
+  [ -z "$hdr" ] || rm -f "$hdr"
+  [ "$rc" = 0 ] || return 1
+  printf '%s' "$all" | jq -cs 'add // []'   # through stdin: --argjson is capped near 128 KiB
 }
 
 # The seconds a Retry-After header asks for: a number ("30") or a date ("Wed, 21 Oct 2026 07:28:00
@@ -170,6 +247,8 @@ http_call() {
   case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)
     ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg="" ;;
   esac
+  # A CA of one's own for this host (a self-hosted instance); curl reads CURL_CA_BUNDLE and SSL_CERT_FILE by itself.
+  [ -z "${HTTP_CACERT:-}" ] || args+=(--cacert "$HTTP_CACERT")
   auth="${HTTP_AUTH:-}"
   # The key goes into a curl config line: a quote or line break must not add directives, and an
   # error must not print what was typed (a key with a line break is a paste mistake, but still a key).
@@ -193,7 +272,7 @@ http_call() {
   qf="$(printf '%q ' "$err" ${bodyf:+"$bodyf"} ${own:+"$hdr"})"
   # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f $qf; exit 130" INT
-  # shellcheck disable=SC2064
+  # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f $qf; exit 143" TERM
   # The budget of all tries: 120 s, or two full tries when one try alone may take longer than a minute.
   t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-$(( maxt > 60 ? maxt * 2 : 120 ))}"
@@ -295,4 +374,27 @@ has_call() {
   if [ "$rc" = 0 ]; then rm -f "$e"; return 0; fi
   if grep -qE 'HTTP 404' "$e"; then rm -f "$e"; return 1; fi
   cat "$e" >&2; rm -f "$e"; return 2
+}
+
+# http_paginate <label> <what> <jq: the rows of an answer> <jq: true while more pages follow> <command…>
+# Every page of a list whose pages are numbered, joined to one array. <command…> gets the page number (from 1) as its last
+# argument and prints the answer. There is no page limit; what ends the read instead of looping, with a reason and status 1,
+# is an answer whose rows are not a list and a page that starts with the same id as the one before (a host that ignores the
+# page number): a list with a hole must not pass for the whole one.
+http_paginate() {
+  local label="$1" what="$2" rows="$3" more="$4" page=1 pages="" out list first prev=""
+  shift 4
+  while :; do
+    out="$("$@" "$page")" || return 1
+    list="$(printf '%s' "$out" | jq -c "($rows) | if type == \"array\" then . else error(\"no list\") end" 2>/dev/null)" && [ -n "$list" ] \
+      || { echo "$label: page $page of the $what is not a list" >&2; return 1; }
+    first="$(printf '%s' "$list" | jq -r '.[0].id? // ""')"
+    [ -z "$prev" ] || [ "$first" != "$prev" ] || { echo "$label: the list of $what repeats page $((page - 1)); not all of them were read" >&2; return 1; }
+    prev="$first"
+    pages="$pages$list"$'\n'
+    [ "$(printf '%s' "$out" | jq -r "($more) // false | . != false" 2>/dev/null)" = true ] || break
+    page=$((page + 1))
+  done
+  # Joined once at the end, not page by page (that grows with every page).
+  printf '%s' "$pages" | jq -sc 'add // []'
 }

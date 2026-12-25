@@ -97,8 +97,24 @@ cp build.sh "$tmp/cb/build.sh"; sed 's/needs macOS 15/needs macOS 14/;s/^| macOS
 expect "check-build: a README naming another minimum macOS fails" "$(python3 -I scripts/check-build.py "$tmp/cb" >/dev/null 2>&1; echo $?)" 1
 rm "$tmp/cb/README.md"
 
+# --- scripts/sparkle.sh --latest: asks the release page, downloads nothing ---
+mkdir -p "$tmp/sp"; spv="$(sed -n 's/^SPARKLE_VERSION=//p' scripts/sparkle.sh)"
+sparkle_at() { printf '#!/bin/sh\nprintf "%%s" "%s"\n' "$1" > "$tmp/sp/curl"; chmod +x "$tmp/sp/curl"; PATH="$tmp/sp:$PATH" bash scripts/sparkle.sh --latest >/dev/null 2>&1; echo $?; }
+rel="https://github.com/sparkle-project/Sparkle/releases/tag"
+expect "sparkle --latest: the pinned one is the newest" "$(sparkle_at "$rel/$spv")" 0
+expect "sparkle --latest: a newer one is exit 1" "$(sparkle_at "$rel/99.10.0")" 1
+expect "sparkle --latest: an older one marked latest" "$(sparkle_at "$rel/1.27.3")" 0
+expect "sparkle --latest: no answer is exit 2" "$(sparkle_at "")" 2
+
+# --- scripts/third-party-notices.py: what the app carries, from the pins ---
+tpn="$(python3 -I scripts/third-party-notices.py)"
+expect "third-party-notices: Sparkle at its pinned version" "$(grep -c "Sparkle) | $(sed -n 's/^SPARKLE_VERSION=//p' scripts/sparkle.sh) |" <<<"$tpn")" 1
+expect "third-party-notices: every package the app carries, no development ones" "$(grep -c '| the MCP server |$' <<<"$tpn")" "$(jq '[.packages | to_entries[] | select(.key != "" and (.value.dev | not)) | "\(.key | split("node_modules/") | last) \(.value.version)"] | unique | length' integrations/mcp/package-lock.json)"
+expect "third-party-notices: every license is named" "$(grep -c 'see the package' <<<"$tpn")" 0
+
 # --- scripts/check-workflows.py: pinned actions, timeouts, checkout without credentials ---
 expect "check-workflows: the repo passes" "$(python3 -I scripts/check-workflows.py >/dev/null 2>&1; echo $?)" 0
+expect "the text of a pull request is checked again after an edit" "$(grep -c 'types: \[edited\]\|check-public.sh --stdin' .github/workflows/pr-text.yml)" 2
 mkdir -p "$tmp/cw/.github/workflows"
 printf 'name: X\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n' > "$tmp/cw/.github/workflows/x.yml"
 expect "check-workflows: a clean workflow passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
@@ -108,6 +124,14 @@ rm "$tmp/cw/.github/workflows/y.yml"; grep -v timeout-minutes "$tmp/cw/.github/w
 expect "check-workflows: a job without timeout fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
 grep -v persist-credentials "$tmp/cw/.github/workflows/x.yml" > "$tmp/cw/.github/workflows/y.yml"
 expect "check-workflows: checkout keeping credentials fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+# The version comment and the SHA agree wherever the action is used.
+sed 's/@3d3c[0-9a-f]*/& # v7.0.1/' "$tmp/cw/.github/workflows/x.yml" > "$tmp/cw/.github/workflows/y.yml"; cp "$tmp/cw/.github/workflows/y.yml" "$tmp/cw/.github/workflows/z.yml"
+expect "check-workflows: the same SHA with the same comment passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+sed 's/# v7.0.1/# v6.0.0/' "$tmp/cw/.github/workflows/y.yml" > "$tmp/cw/.github/workflows/z.yml"
+expect "check-workflows: one SHA called two versions fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'the SHA 3d3c42e5aac5 is v6.0.0 (.github/workflows/z.yml) and v7.0.1')" 1
+sed 's/@3d3c/@4d4d/' "$tmp/cw/.github/workflows/y.yml" > "$tmp/cw/.github/workflows/z.yml"
+expect "check-workflows: one version with two SHAs fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'actions/checkout: v7.0.1 is the SHA 3d3c42e5aac5 (.github/workflows/y.yml) and the SHA 4d4d42e5aac5')" 1
+rm "$tmp/cw/.github/workflows/z.yml"
 # A composite action: its outside actions are pinned, and Dependabot watches its folder (else no update ever).
 mkdir -p "$tmp/cw/act/one"; rm -f "$tmp/cw/.github/workflows/y.yml"
 printf 'runs:\n  using: composite\n  steps:\n    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n' > "$tmp/cw/act/one/action.yml"
@@ -168,6 +192,26 @@ printf 'enum SettingsTab: String {\n    case general, team\n}\n' > "$cd_root/app
 printf '# A\n\n```bash\necho hi\n' > "$cd_root/docs/a.md"
 expect "check-docs: a code block never closed fails" "$(python3 -I scripts/check-docs.py "$cd_root" | grep -c 'docs/a.md:3: a code block that is never closed')" 1
 
+# --- scripts/build-facts.py: the facts to quote follow VERSION and providers/ ---
+bf="$tmp/bf"; mkdir -p "$bf/providers"
+printf '1.2.3\n' > "$bf/VERSION"; printf 'MIN_OS="15.0"\n' > "$bf/build.sh"
+printf 'vercel_meta() { echo \047{"label":"Vercel","defaultOn":true}\047; }\n' > "$bf/providers/vercel.sh"
+python3 -I scripts/build-facts.py "$bf" >/dev/null
+expect "build-facts: version and hosts come from the code" "$(jq -c '[.version, .hostCount, .hosts[0].name, .platforms.macApp]' "$bf/site/facts.json")" '["1.2.3",1,"Vercel","macOS 15 or later"]'
+expect "build-facts: --check passes after writing" "$(python3 -I scripts/build-facts.py --check "$bf" >/dev/null 2>&1; echo $?)" 0
+printf '1.2.4\n' > "$bf/VERSION"
+expect "build-facts: --check fails when VERSION moved on" "$(python3 -I scripts/build-facts.py --check "$bf" >/dev/null 2>&1; echo $?)" 1
+
+# --- scripts/check-docs.py: totals written in prose follow the code ---
+cn="$tmp/cnroot"; mkdir -p "$cn/docs" "$cn/providers" "$cn/site/de"
+printf '# Docs\n' > "$cn/docs/README.md"; printf '# X\n' > "$cn/README.md"; cp "$cn/README.md" "$cn/README.de.md"
+for p in vercel render; do printf '{"label":"x","defaultOn":true}\n' > "$cn/providers/$p.sh"; done
+printf '<b><span>2 hosts</span></b>\n' > "$cn/site/index.html"; printf '<b><span>drei Hosts</span></b>\n' > "$cn/site/de/index.html"
+out="$(python3 -I scripts/check-docs.py "$cn" 2>&1)"
+expect "check-docs: a right count passes" "$(printf '%s\n' "$out" | grep -c '^site/index.html:1: says')" 0
+expect "check-docs: a wrong count written as a German word fails" "$(printf '%s\n' "$out" | grep -c 'site/de/index.html:1: says "drei Hosts</span>", the code has 2')" 1
+expect "check-docs: a sentence that is gone only warns" "$(printf '%s\n' "$out" | grep -c '^warning: site/index.html: the sentence with the number of opt-in hosts')" 1
+
 # --- scripts/check-script-flags.py: every scripts/*.sh sets -e or -u, unless it says why not ---
 expect "check-script-flags: the repo passes" "$(python3 -I scripts/check-script-flags.py >/dev/null 2>&1; echo $?)" 0
 mkdir -p "$tmp/sf/scripts"; printf '#!/bin/bash\nset -euo pipefail\n' > "$tmp/sf/scripts/a.sh"
@@ -190,6 +234,12 @@ expect "new-provider: scaffolds a host" "$(cd "$np" && bash scripts/new-provider
 expect "new-provider: the files are there" "$(cd "$np" && ls providers/acme.sh tests/providers/acme.sh tests/fixtures/acme/env tests/fixtures/acme/expect.json 2>&1 | wc -l | tr -d ' ')" 4
 expect "new-provider: the scaffold's own test passes" "$(cd "$np" && bash tests/providers/acme.sh 2>&1 | tail -1)" "All acme tests passed."
 expect "new-provider: the scaffold's test sources tests/isolate.sh" "$(grep -c '^\. "$(dirname "${BASH_SOURCE\[0\]}")/../isolate.sh"$' "$np/tests/providers/acme.sh")" 1
+# Every capability is off on a fresh scaffold, so each stub says "<Label> cannot ..." (tests/providers/contract.sh).
+npout="$(cd "$np" && . providers/acme.sh && for c in off:"acme_off x" cancel:"acme_cancel x y" rollback:"acme_rollback x" \
+  logs:"acme_logs x 5" sha:"acme_deploy_json x --sha abc1234" preview:"acme_deploy_json x --preview"; do
+    said="$( (${c#*:}) 2>&1 )"; printf '%s' "$said" | grep -q "Acme cannot" || echo "${c%%:*}"; done)"
+expect "new-provider: a capability that is off says \"cannot\"" "$npout" ""
+expect "new-provider: a plain deploy says it is not implemented" "$(cd "$np" && . providers/acme.sh; (acme_deploy_json x) 2>&1 | grep -c 'deploy_json is not implemented')" 1
 expect "new-provider: the stub's meta is valid, off by default" "$(cd "$np" && . providers/acme.sh && acme_meta | jq -c '[.id, .defaultOn, .keyEnv[0]]')" '["acme",false,"ACME_TOKEN"]'
 
 # --- scripts/clean-worktrees.sh: lists first, keeps dirty, unpushed, busy and young worktrees ---

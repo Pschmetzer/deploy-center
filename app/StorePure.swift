@@ -3,6 +3,17 @@
 import Foundation
 
 extension Store {
+    nonisolated static func refreshDue(since last: Date, minutes: Int, now: Date = Date()) -> Bool {
+        now.timeIntervalSince(last) >= Double(minutes) * 60
+    }
+
+    /// The last 100 keys, and always those of rows still showing a merged fix, so one is not ticked again.
+    nonisolated static func keepPreselected(_ seen: [String], current: Set<String>) -> [String] {
+        let recent = Set(seen.suffix(100))
+        return seen.filter { recent.contains($0) || current.contains($0) }
+    }
+    nonisolated static func retryDelay(attempt: Int) -> Int { attempt >= 5 ? 0 : min(25 << attempt, 400) }
+
     /// Minutes until a queued build starts: it waits for ceil(place / parallel) - 1 rounds of builds.
     /// Nil when it starts at once or the usual time is unknown.
     nonisolated static func queueETA(place: Int, parallel: Int, usualMinutes: Double?) -> Int? {

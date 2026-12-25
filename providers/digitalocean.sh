@@ -20,6 +20,8 @@
 #   do-specs/<app-id>.json   the spec as it was before the last `off` that changed something
 
 # Run on its own, without deploys: lib/http.sh's helper for how many reads run at once (deploys has the full one).
+# shellcheck source=../lib/http.sh
+declare -F http_paginate >/dev/null || { _do_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_do_h" ] || { . "$_do_h"; unset -f http_call; }; unset _do_h; }  # only the helpers: its own call stays (see digitalocean_call)
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "${DEPLOYS_PARALLEL:-$1}"; }
 # shellcheck source=../lib/http.sh
 declare -F http_soft >/dev/null || { _do_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_do_h" ] || . "$_do_h"; unset _do_h; }
@@ -31,7 +33,7 @@ DIGITALOCEAN_API="${DIGITALOCEAN_API:-https://api.digitalocean.com}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$DIGITALOCEAN_API" in https://*) ;; *) echo "DigitalOcean: DIGITALOCEAN_API must be an https:// address; it is not used" >&2; DIGITALOCEAN_API="https://refused.invalid" ;; esac
-DIGITALOCEAN_KEYCHAIN="deploy-center-digitalocean"
+DIGITALOCEAN_KEYCHAIN="deploy-center-digitalocean${KC_SUFFIX:-}"
 DIGITALOCEAN_DASHBOARD="https://cloud.digitalocean.com/apps"
 
 # ---------- small helpers ----------
@@ -110,19 +112,9 @@ digitalocean_fetch() {
 
 # Every app, all pages (links.pages.next is set while there are more).
 digitalocean_apps() {
-  local page=1 pages="" chunk
-  while :; do
-    chunk="$(digitalocean_call GET "/v2/apps?page=$page&per_page=100")" || return 1
-    # An HTML error page with status 200 is no list: a reason, not an empty list.
-    echo "$chunk" | jq -e 'type == "object" and ((.apps // []) | type == "array")' >/dev/null 2>&1 || { echo "DigitalOcean: page $page of the apps is not a list" >&2; return 1; }
-    pages="$pages$(echo "$chunk" | jq -c '.apps // []')"$'\n'
-    [ "$(echo "$chunk" | jq -r '.links.pages.next // empty')" = "" ] && break
-    page=$((page + 1))
-    [ "$page" -le 50 ] || { echo "DigitalOcean: more than 50 pages of apps; the list stops here" >&2; break; }
-  done
-  # Joined once at the end, not page by page (that grows with every page).
-  printf '%s' "$pages" | jq -sc 'add // []'
+  http_paginate DigitalOcean apps 'if type == "object" then .apps // [] else null end' '.links.pages.next' digitalocean_apps_page
 }
+digitalocean_apps_page() { digitalocean_call GET "/v2/apps?page=$1&per_page=100"; }
 
 # An app by name (spec.name), id, live domain or one of its domains.
 digitalocean_id_of() {
@@ -202,7 +194,7 @@ digitalocean_app() { digitalocean_call GET "/v2/apps/$1"; }
 # doctor). Contract fields: id, label, noun, defaultOn, keyEnv (an array), keychain, caps
 # (docs/PROVIDERS.md). Off by default.
 digitalocean_meta() {
-  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
+  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","onDryRun":true,"componentLogs":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against DigitalOcean).
@@ -234,7 +226,7 @@ digitalocean_json() {
   _DIGITALOCEAN_KEY="$(digitalocean_key)" || die "Could not list DigitalOcean apps"
   # The app list has the active and the in-progress deployment, not a failed one: ask for the
   # newest, eight apps at a time (one after another took seconds for many apps), a file each.
-  tmpd="$(mktemp -d)"
+  par_tmp tmpd
   local lim; lim="$(parallel_limit 8)"   # once, not per app
   while IFS= read -r a; do
     [ -n "$a" ] || continue
@@ -247,8 +239,8 @@ digitalocean_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   # (no file at all is an empty list; an answer jq cannot read is an error, not "no deploys")
-  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { rm -rf "$tmpd"; die "DigitalOcean: could not read the answers"; }
-  rm -rf "$tmpd"
+  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { par_tmp_rm "$tmpd"; die "DigitalOcean: could not read the answers"; }
+  par_tmp_rm "$tmpd"
   echo "$out" | jq "$DIGITALOCEAN_JQ"'
     [ .[] | (.spec // {}) as $s
       | ([$s | components[] | git_of] | .[0]) as $git

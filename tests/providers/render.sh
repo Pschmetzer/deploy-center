@@ -217,5 +217,14 @@ expect "forget-key: nothing in the keychain" "$(RENDER_API_KEY='' lib 'render_cl
 out="$(lib 'render_call() { echo "[{\"event\":{\"type\":\"deploy_ended\",\"details\":{\"deployId\":\"dep-9\",\"reason\":{\"failure\":{\"nonZeroExit\":137}}}}}]"; }
 render_fail_reasons "{\"srv-a\":{\"lastState\":\"update_failed\",\"latestId\":\"dep-9\"},\"srv-b\":{\"lastState\":\"live\",\"latestId\":\"dep-8\"}}"')"
 expect "list: failReason of the update_failed service only" "$(echo "$out" | jq -c '[.["srv-a"].failReason, .["srv-b"].failReason]')" '["oom (exit 137)",null]'
+# --- pull request previews: the services whose parentServer is this one ---
+out="$(lib 'render_cli_previews web')"
+expect "previews: newest first, the suspended one and other services left out, the PR number from the name" "$(echo "$out" | jq -c 'map([.id, .pr, .branch, .phase])')" '[["srv-p2","9","feature-y",null],["srv-p1","7","feature-x","ready"]]'
+expect "previews: address and time of the newest deploy" "$(echo "$out" | jq -c '.[1] | [.url, .at]')" '["https://web-pr-7.example.com",1772445900]'
+expect "previews: only reads" "$(grep -c '^curl \(POST\|PATCH\|PUT\|DELETE\)' "$CALLS")" 0
+expect "previews: an unknown service is an error" "$(lib '(render_cli_previews nope) >/dev/null 2>&1; echo $?')" "1"
+out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys render previews web 2>"$tmp/err" </dev/null)"
+expect "previews: through deploys render previews" "$(echo "$out" | jq -c length 2>&1)" 2
+
 echo
 [ "$fails" = 0 ] && echo "All Render tests passed." || { echo "$fails Render test(s) failed."; exit 1; }

@@ -31,9 +31,9 @@
 #   DEPLOYS_NOTIFY_LINK    the same as --link.
 #   DEPLOYS_NOTIFY_FAILED_DAYS how long a failed newest build is named under "Failed" (default 7 days).
 #   DEPLOYS_NOTIFY_FORMAT  discord | slack | ntfy | telegram | teams | googlechat | matrix | pushover |
-#                          gotify | webex | feishu (also Lark) | dingtalk | signal | bark |
+#                          gotify | webex | feishu (also Lark) | dingtalk | wecom | mattermost | zulip | line | signal | bark |
 #                          pagerduty (DEPLOYS_PAGERDUTY_KEY: a failed deploy opens an incident, live resolves it) |
-#                          plain ({"text":…} only, for Mattermost, Rocket.Chat, Zulip-style hooks) |
+#                          plain ({"text":…} only, for Rocket.Chat and other plain hooks) |
 #                          json (one stable shape for Zapier, Make, n8n: event.schema.json) |
 #                          custom (your own jq program in DEPLOYS_NOTIFY_TEMPLATE). Default: guessed from
 #                          the host, anything unknown is sent Slack-style (with blocks when there is a link).
@@ -144,6 +144,10 @@ if [ -n "$ask" ]; then
   # button. An approval given there counts for the next deploy, by a person; this message starts nothing.
   aj="$("$DEPLOYS" team ask "$ask" --json </dev/null 2>/dev/null)" && jq -e '.project' >/dev/null 2>&1 <<<"$aj" \
     || { echo "deploys team ask $ask gave no answer; nothing posted." >&2; exit 1; }
+  # DEPLOYS_ASK_SHA (deploys approval-wait): only for this commit. Exit 3: nothing posted, it is ready or the branch moved on.
+  if [ -n "${DEPLOYS_ASK_SHA:-}" ] && [ "$(jq -r '.ready == true or .sha != env.DEPLOYS_ASK_SHA' <<<"$aj")" = true ]; then
+    echo "$ask does not wait for an approval of ${DEPLOYS_ASK_SHA:0:7} any more; nothing posted."; exit 3
+  fi
   if [ "$(jq -r '.ready' <<<"$aj")" = true ]; then
     echo "$ask needs no more approvals$(jq -r 'if (.have // []) | length > 0 then " (" + ([.have[].user] | join(", ")) + ")" else "" end' <<<"$aj"); nothing posted."; exit 0
   fi

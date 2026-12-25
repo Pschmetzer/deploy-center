@@ -158,10 +158,10 @@ printf '#!/bin/bash\necho hello\n' > "$tmp/tb/hello"; chmod +x "$tmp/tb/hello"
 # shellcheck disable=SC2123  # a PATH without perl is the point
 expect "with_timeout: no perl, timeout is used" "$( (PATH="$tmp/tb"; with_timeout 5 hello) )" "timeout 5 hello"
 rm "$tmp/tb/timeout"; printf '#!/bin/bash\necho "gtimeout $*"\n' > "$tmp/tb/gtimeout"; chmod +x "$tmp/tb/gtimeout"
-# shellcheck disable=SC2123
+# shellcheck disable=SC2123  # a PATH without perl is the point
 expect "with_timeout: no perl and no timeout, gtimeout is used" "$( (PATH="$tmp/tb"; with_timeout 5 hello) )" "gtimeout 5 hello"
 rm "$tmp/tb/gtimeout"
-# shellcheck disable=SC2123
+# shellcheck disable=SC2123  # a PATH without perl is the point
 expect "with_timeout: none of them, the command runs as it is" "$( (PATH="$tmp/tb"; with_timeout 5 hello) )" "hello"
 
 # --- terminal escapes in a log never reach a terminal ---
@@ -194,9 +194,9 @@ expect "no user-facing message points at docs/providers/ (a path a curl or Homeb
   "$(grep -hn 'docs/providers/' deploys providers/*.sh lib/*.sh | grep -vc '^[0-9]*:[[:space:]]*#')" "0"
 
 # --- the bug scan never runs the repo's own hooks, and its report is masked ---
-expect "scan: commit and push skip hooks of the scanned repo" "$(grep -c 'core.hooksPath=/dev/null' deploys)" "2"
-expect "scan: both pass --no-verify" "$(grep -c -- '--no-verify' deploys)" "2"
-expect "scan: the report goes through af_mask before the PR" "$(grep -c 'af_mask < "\$log"' deploys)" "1"
+expect "scan: commit and push skip hooks of the scanned repo" "$(grep -c 'core.hooksPath=/dev/null' lib/scan.sh)" "2"
+expect "scan: both pass --no-verify" "$(grep -c -- '--no-verify' lib/scan.sh)" "2"
+expect "scan: the report goes through af_mask before the PR" "$(grep -c 'af_mask < "\$log"' lib/scan.sh)" "1"
 
 # --- CI, owners and examples agree with the repo ---
 miss=""
@@ -229,6 +229,9 @@ expect "all.sh --changed: no change, no suite" "$(CHANGED_FILES='' bash tests/al
 expect "all.sh --changed refuses an unknown base" "$(CHANGED_BASE=no-such-ref bash tests/all.sh --changed --list >/dev/null 2>&1; echo $?)" "2"
 expect "flaky-check.sh: a wrong call exits 2" "$(bash scripts/flaky-check.sh --runs 1 >/dev/null 2>&1; echo $?)" "2"
 expect "flaky-check.sh: two runs of a small suite agree" "$(bash scripts/flaky-check.sh --only clean-tests >/dev/null 2>&1; echo $?)" "0"
+printf 'echo "=== tests/a.sh"\nexit 1\n' > "$tmp/fake-none.sh"
+expect "flaky-check.sh: no test line at all exits 2" "$(FLAKY_ALL_SH="$tmp/fake-none.sh" bash scripts/flaky-check.sh --history "$tmp/fk-none" >/dev/null 2>&1; echo $?)" "2"
+expect "flaky-check.sh: and records no calm run" "$([ -e "$tmp/fk-none" ] && echo written || echo none)" "none"
 # flaky-check --history: one line per run, the last --weeks as a table (a made-up all.sh whose second run differs)
 cat > "$tmp/fake-all.sh" <<'EOF2'
 n=$(($(cat "$FLAKY_COUNTER" 2>/dev/null || echo 0) + 1)); echo "$n" > "$FLAKY_COUNTER"

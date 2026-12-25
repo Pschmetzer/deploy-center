@@ -30,6 +30,7 @@ def limits(src):
         return m.group(1)
     return {
         "prefix": one(r'static let qrPrefix = "([^"]+)"', "qrPrefix"),
+        "locked": one(r'static let qrLockedPrefix = "([^"]+)"', "qrLockedPrefix"),
         "max_age": float(one(r"static let qrMaxAge: TimeInterval = (\d+(?:\.\d+)?)", "qrMaxAge")),
         "max_ahead": float(one(r"static let qrMaxAhead: TimeInterval = (\d+(?:\.\d+)?)", "qrMaxAhead")),
     }
@@ -39,6 +40,8 @@ def read(qr, now, lim):
     """PhoneLink.read(qr:now:) in Python; `now` in seconds since 1970."""
     if not qr.startswith("deploycenter-link:"):
         return "notOurs"
+    if qr.startswith(lim["locked"]):
+        return "locked"
     if not qr.startswith(lim["prefix"]):
         return "newerVersion"
     try:
@@ -92,7 +95,8 @@ def main():
     case("exactly qrMaxAhead ahead is taken", code(lim, now + lim["max_ahead"]), "keys")
     case("a second past qrMaxAhead is refused", code(lim, now + lim["max_ahead"] + 1), "expired")
     case("a web address", "https://example.com/deploycenter-link:1:", "notOurs")
-    case("a newer format", code(lim, now).replace(lim["prefix"], "deploycenter-link:2:", 1), "newerVersion")
+    case("a newer format", code(lim, now).replace(lim["prefix"], "deploycenter-link:3:", 1), "newerVersion")
+    case("a code locked with a password", code(lim, now).replace(lim["prefix"], lim["locked"], 1), "locked")
     case("not base64", lim["prefix"] + "%%%", "notOurs")
     padded = next(c for c in (code(lim, now, once="x" * n) for n in range(1, 4)) if c.endswith("="))
     case("base64 without its padding", padded.rstrip("="), "notOurs")
@@ -106,6 +110,7 @@ def main():
     # The Swift still decides in this order, so the mirror above is the rule the phone runs.
     body = src[src.find("static func read(qr: String"):]
     order = ['guard qr.hasPrefix(ours) else { return .notOurs }',
+             'if qr.hasPrefix(qrLockedPrefix) { return .locked }',
              'guard qr.hasPrefix(qrPrefix) else { return .newerVersion }',
              'try? JSONDecoder().decode(LinkedKeys.self', 'else { return .notOurs }',
              'let age = now.timeIntervalSince(k.updated)',

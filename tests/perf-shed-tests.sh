@@ -188,4 +188,19 @@ rm -f "$rf"
 relief_cleanup
 trap 'rm -rf "$tmp"' EXIT
 
+# --- the cache sizes in the background: the lock names the shell that measures, so a second tick starts no second du ---
+cat > "$tmp/du-slow" <<'DU'
+#!/bin/sh
+echo run >> "$DU_LOG"; sleep 2; echo "1 x"
+DU
+mkdir -p "$tmp/dubin" "$HOME/.cache"; cp "$tmp/du-slow" "$tmp/dubin/du"; chmod +x "$tmp/dubin/du"
+rm -f "$DEPLOYS_CONFIG/perf/caches.json"
+measure() { DU_LOG="$tmp/du.log" PATH="$tmp/dubin:$PATH" bash -c 'PERF_DIR="$1/perf"; . lib/x-joblock.sh; . lib/perf.sh; . lib/perfdocker.sh; perf_caches measure >/dev/null 2>&1 &' _ "$DEPLOYS_CONFIG"; }
+measure   # the shell that started it is gone at once, as the agent's tick is
+for _ in $(seq 1 100); do [ -s "$tmp/du.log" ] && break; sleep 0.05; done
+measure; sleep 0.5
+expect "one measurement at a time, also after the tick has ended" "$(grep -c run "$tmp/du.log")" "1"
+for _ in $(seq 1 100); do [ -d "$DEPLOYS_CONFIG/perf/caches.lock" ] || break; sleep 0.1; done
+expect "the lock is given back" "$([ -d "$DEPLOYS_CONFIG/perf/caches.lock" ] && echo locked || echo free)" "free"
+
 [ "$fails" = 0 ] && echo "perf-shed: all passed" || { echo "perf-shed: $fails failed"; exit 1; }

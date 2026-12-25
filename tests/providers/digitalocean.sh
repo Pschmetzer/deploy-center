@@ -71,7 +71,7 @@ fi
 while read -r rm glob file status; do
   case "$rm" in ''|'#'*) continue ;; esac
   [ "$rm" = "$m" ] || continue
-  # shellcheck disable=SC2053
+  # shellcheck disable=SC2053  # matched as a glob on purpose
   [[ "$url" == $glob ]] || continue
   printf '%s\n%s' "$(cat "$FIX/$file")" "${status:-200}"; exit 0
 done < "$FIX/routes"
@@ -268,6 +268,10 @@ cli() { DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" DIGITALOCEAN_TOKEN=x /bin/bash 
 cli providers enable digitalocean >/dev/null
 out="$(cli logs digitalocean:shop --runtime)"; rc=$?
 expect "logs --runtime: refused where the provider has no runtime log" "$rc:$(echo "$out" | grep -c 'no runtime log')" "1:1"
+reset
+out="$(cli logs digitalocean:shop --component web)"; rc=$?
+expect "deploys logs --component: only that component's log is read" "$rc:$(calls 'components/.*/logs'):$(calls 'components/web/logs')" "0:1:1"
+out="$(cli logs digitalocean:shop --component 'we b')"; expect "deploys logs --component: a bad name is refused" "$?" 2
 reset
 out="$(digitalocean_logs shop 2>&1)"; rc=$?
 expect "logs: exit 0" "$rc" 0

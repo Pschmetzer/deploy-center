@@ -16,7 +16,8 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # A run that is publishing is never cut off half way (GitHub advises against it); the newest waiting one follows.
+  cancel-in-progress: false
 
 jobs:
   build:
