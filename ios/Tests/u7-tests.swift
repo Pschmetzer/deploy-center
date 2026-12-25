@@ -38,6 +38,9 @@ import Foundation
     check(ListAge.of([shared], times: ["Vercel": old], fileDate: file) == old && ListAge.of([shared], times: [:], fileDate: file) == file,
           "list age: the oldest host, else the file")
 
+    check(WaitingAuthors.line([]) == nil && WaitingAuthors.line(["ada", "ada", "bo"])?.hasSuffix("ada, bo") == true
+              && WaitingAuthors.line(["ada", "bo", "cy", "di"])?.contains("1") == true, "deploy question: each author once, the rest counted")
+
     // Next.js, Vite and Docker lines with what must not be shown, and one endless line.
     let raw = ["[ 12:00:01 ] ▲ Next.js 15 build", "> cookie: session=abc123secretvalue; path=/", "Authorization: Bearer abcdefghijklmnop123456",
                "#8 [deps 3/4] RUN git clone https://user:hunter2pass@git.example.test/a.git", "vite v6 building for production…",

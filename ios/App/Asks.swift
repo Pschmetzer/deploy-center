@@ -243,6 +243,8 @@ private struct DeploySheet: View {
     @ObservedObject var store: PhoneStore
     let p: PhoneProject
     let close: () -> Void
+    /// The checks of the commit that would go live, once GitHub answered.
+    @State private var checks: OpenPull.Checks?
 
     var body: some View {
         // Already on the newest commit: say so, as the Mac app does; a build changes nothing and costs minutes.
@@ -268,7 +270,10 @@ private struct DeploySheet: View {
         }
         // Who is on call today, from the Mac's feed; a name, so not while names are hidden.
         let oncall = store.feed.flatMap { f in f.fresh() && !NameMask.on ? f.oncall?.name : nil }.map { L("On call today: \($0)", "Bereitschaft heute: \($0)") }
-        let question = summary + [own, budget, oncall].compactMap { $0 } + checked
+        // Who wrote what waits, and what CI says about the newest commit: both only hints.
+        let authors = nothingNew || NameMask.on ? nil : WaitingAuthors.line((p.pendingInfo?.commits ?? []).map(\.author))
+        let ci = checks.map(WaitingAuthors.checks)
+        let question = summary + [authors, ci, own, budget, oncall].compactMap { $0 } + checked
         // The usual reason for building the same commit again on Render: a stale build cache.
         var cache: (String, () -> Void)?
         if nothingNew && p.provider == .render && locked == nil {
@@ -285,6 +290,7 @@ private struct DeploySheet: View {
                         }) {
             close(); Task { await store.deploy(p) }
         } cancel: { close() }
+        .task { checks = await store.headChecks(p) }
     }
 }
 
