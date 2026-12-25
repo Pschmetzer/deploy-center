@@ -2,7 +2,7 @@
 
 What you see the first time Deploy Center opens, and what each step does. Nothing here changes a project until you press a button and confirm.
 
-The tour has three steps: **Skip** closes it, **Back** and **Next** move between steps, and you can show it again with **Show the first-start guide again** in Settings → Help.
+The tour has four steps (three in observer mode). If nothing is connected yet, **Connect your platforms** comes first. The fourth step is the autopilot: speed mode (merges a backlog of pull requests without pauses), autofix (lets Claude fix a failed build) and the morning report (a daily summary) are optional, and each is off until you switch it on. **Skip** closes it, **Back** and **Next** move between steps, and you can show it again with **Show the first-start guide again** in Settings → Help.
 
 ## Pick by goal
 

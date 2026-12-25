@@ -6,8 +6,8 @@ Each platform `deploys` can deploy to is one file: `providers/<p>.sh`. Today the
 (`ls providers` is the list). `deploys` sources every `providers/*.sh` at start. There is no
 list to edit: adding the file adds the provider, and its id is the file name without `.sh`.
 The shared commands (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
-`doctor`, `where`, `list`) call only the functions below. A new provider changes nothing outside
-its own file, its fixtures and its tests.
+`doctor`, `where`, `list`) call only the functions below. A few fixed lists of hosts are kept elsewhere:
+see the [checklist](#checklist-for-a-new-provider).
 
 The script finds the folder next to itself, following symlinks (a `~/bin/deploys` link keeps
 working). `DEPLOYS_DIR` overrides this; the Docker image sets it to `/usr/local/lib/deploys`.
@@ -326,5 +326,9 @@ team id, domain or key.
 
 - `providers/<p>.sh` with every function, `"defaultOn":false` in `_meta`.
 - `tests/fixtures/<p>/`, and `bash tests/script-tests.sh` passes.
-- A line in `CHANGELOG.md` under Unreleased.
-- The app (A2) reads `deploys providers --json` and needs no change for a new provider.
+- A `- ` line in `changes/<branch>.md`.
+- The app reads `deploys providers --json`. These places name hosts by hand; add the new one where it applies:
+  `lib/x-dns-check.sh`, `lib/x-probe.sh`, `lib/x-redirect-check.sh`, `lib/x-provider-status.sh`, `lib/x-pin.sh`,
+  `lib/names.sh`, the docs address in `deploys`, the environment variables in `app/Tool.swift`,
+  `app/Providers.swift`, and the docs scripts (`scripts/build-docs.py`, `scripts/check-docs.py`,
+  `scripts/check-site.py`).

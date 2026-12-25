@@ -4,7 +4,7 @@ Die deutsche Fassung von [FIRST-START.md](FIRST-START.md). Verlinkte Seiten ohne
 
 Was beim ersten Öffnen von Deploy Center zu sehen ist und was jeder Schritt tut. Nichts davon ändert ein Projekt, bevor du einen Knopf drückst und bestätigst.
 
-Der Rundgang hat drei Schritte: **Überspringen** schließt ihn, **Zurück** und **Weiter** wechseln den Schritt, und du zeigst ihn mit **Erststart-Anleitung wieder zeigen** in Einstellungen → Hilfe erneut an.
+Der Rundgang hat vier Schritte (drei im Beobachter-Modus). Ist noch nichts verbunden, kommt zuerst **Plattformen verbinden**. Der vierte Schritt ist der Autopilot: Speed-Modus (mergt einen Rückstau von Pull Requests ohne Pausen), Autofix (lässt Claude einen fehlgeschlagenen Build reparieren) und der Morgenbericht (eine tägliche Übersicht) sind freiwillig, und jedes ist aus, bis du es einschaltest. **Überspringen** schließt ihn, **Zurück** und **Weiter** wechseln den Schritt, und du zeigst ihn mit **Erststart-Anleitung wieder zeigen** in Einstellungen → Hilfe erneut an.
 
 ## Nach Ziel wählen
 

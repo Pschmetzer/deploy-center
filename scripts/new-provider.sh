@@ -125,5 +125,5 @@ Scaffolded $p:
   providers/$p.sh            fill in each function (docs/PROVIDERS.md, one table row each)
   tests/providers/$p.sh      its own test (passes now: functions exist, meta valid)
   tests/fixtures/$p/         env, expect.json, HOST and one file per API call for tests/lib/fake-curl.sh
-Next: docs/providers/$p.md, a line in docs/PROVIDERS.md, CHANGELOG.md; then bash tests/providers/contract.sh
+Next: docs/providers/$p.md, a line in docs/PROVIDERS.md, changes/<branch>.md; then bash tests/providers/contract.sh
 EOF
