@@ -65,7 +65,8 @@ final class WindowRef {
 struct PrivacyCovers: ViewModifier {
     @ObservedObject var store: PhoneStore
     @Environment(\.scenePhase) private var phase
-    @State private var captured = UIScreen.main.isCaptured
+    /// What the scenes say at start; the window probe below keeps it current for this window.
+    @State private var captured = UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.traitCollection.sceneCaptureState == .active }
 
     private var lockShown: Bool {
         // Not while Face ID asks: its sheet makes the app inactive too, and the cover would flicker over the question (IDEEN-12 C8).

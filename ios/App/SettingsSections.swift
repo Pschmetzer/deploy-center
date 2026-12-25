@@ -100,6 +100,12 @@ extension SettingsView {
                     store.writeSnapshot()               // the widget catalog drops the names at once
                 }
             if held.contains(.lock) { heldNote(managed) }
+            // Without a code `unlock()` lets everyone in: said, not silently "on".
+            if (lockOnOpen || held.contains(.lock)) && !LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) {
+                Label(L("This device has no passcode, so the lock protects nothing. Set one in the iOS Settings.",
+                        "Dieses Gerät hat keinen Code, die Sperre schützt daher nichts. Lege einen in den iOS-Einstellungen fest."),
+                      systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.warningText)
+            }
             if lockOnOpen || held.contains(.lock) {
                 // A longer wait protects less: it asks first, like switching the lock off.
                 Picker(L("Lock after", "Sperren nach"), selection: Binding(get: { lockGrace }, set: { new in
