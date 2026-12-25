@@ -58,7 +58,8 @@ extension PhoneStore {
                 }
             }
         } catch { return LogCache.load(p.key, deploy: wanted) ?? .init(problem: describe(error, p.provider)) }
-        guard let masked = LogMask.mask(raw) else {
+        // A dozen patterns over thousands of lines: not on the main thread.
+        guard let masked = await Task.detached(priority: .userInitiated, operation: { LogMask.mask(raw) }).value else {
             return .init(problem: L("The log cannot be masked on this device, so it is not shown.",
                                     "Das Log kann auf diesem Gerät nicht maskiert werden, daher wird es nicht gezeigt."))
         }
