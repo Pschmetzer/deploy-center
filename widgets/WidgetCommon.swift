@@ -100,7 +100,7 @@ extension DeploySnapshot {
                            : failureLine(stale: isStale(at: date))
         } else {
             if notListed && waitingPRs == 0 { return w.notListed + spokenAge(stale: isStale(at: date)) }
-            s = w("\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))",
+            s = waitingUnknown ? w("Not everything was read", "Nicht alles gelesen") : w("\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))",
                   "\(w.n(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(waitingPRs == 1 ? "wartet" : "warten") in \(w.n(waitingProjects, ("project", "Projekt"), ("projects", "Projekten")))")
             if building > 0 { s += w(", \(building) building", ", \(building) im Bau") }
             if failed > 0 { s += w(", \(failed) failed", ", \(failed) fehlgeschlagen") }
@@ -182,7 +182,7 @@ struct BigNumber: View {
         // The "only failed" widget counts failures, in red even when old: a failure stays one.
         let failures = snap.onlyFailed == true
         // No row found in a cut list: unknown, not 0.
-        Text(failures ? "\(snap.failed)" : (snap.notListed || !snap.allRead) && snap.waitingPRs == 0 ? "–" : "\(snap.waitingPRs)")
+        Text(failures ? "\(snap.failed)" : snap.waitingUnknown ? "–" : "\(snap.waitingPRs)")
             .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.6)
             .contentTransition(reduceMotion ? .identity : .numericText())

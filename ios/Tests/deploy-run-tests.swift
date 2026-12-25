@@ -35,6 +35,8 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     func refusedByRole(_ a: Roles.Action, _ p: PhoneProject?, bulk: Int?) -> Bool { roleTaken }
     func requireOnline(missed: [String]) -> Bool { true }
     func movedOn(_ p: PhoneProject, askAgain: Bool) -> Bool { false }
+    var liveNewer = false
+    func liveMovedOn(_ p: PhoneProject) -> Bool { liveNewer }
     var newer = false
     func headMoved(_ p: PhoneProject) async -> Bool { newer }
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?, quiet: Bool) async -> DeployGate.Outcome? {
@@ -82,6 +84,14 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     s.whileAsking = { [s] in s.roleTaken = true }
     await s.rollback(web, to: RollbackTarget(id: "dpl_old", sha: "old"))
     check(s.host.rolledBack.isEmpty && s.running.isEmpty, "rollback run: a role taken away during Face ID sends nothing")
+
+    s = FakeStage(); s.liveNewer = true
+    await s.rollback(web, to: RollbackTarget(id: "dpl_old", sha: "old"))
+    check(s.host.rolledBack.isEmpty && s.running.isEmpty, "rollback run: a deploy that went live after the question sends nothing")
+
+    s = FakeStage(); s.whileAsking = { [s] in s.liveNewer = true }
+    await s.rollback(web, to: RollbackTarget(id: "dpl_old", sha: "old"))
+    check(s.host.rolledBack.isEmpty, "rollback run: nor one that went live during Face ID")
 
     s = FakeStage(); s.newer = true
     await s.deploy(web)

@@ -467,6 +467,11 @@ check(!fCut.filtered(platform: "Render", onlyFailed: false).matching("zzz").notL
 var fUnknown = fWithSplit; fUnknown.unknownOn = ["Vercel"]
 check(fUnknown.filtered(platform: "Render", onlyFailed: false).unknownCount == 0 && fUnknown.filtered(platform: "Vercel", onlyFailed: false).unknownCount == 1,
       "filtered: unknown projects count for their own platform only")
+check(fCut.filtered(platform: nil, onlyFailed: false).matching("zzz").waitingUnknown, "waiting: a cut list without a row is unknown, not 0")
+var fUnread = fWithSplit.filtered(platform: nil, onlyFailed: false).matching("zzz")
+check(!fUnread.waitingUnknown, "waiting: a list read in full can say 0")
+fUnread.unread = ["Vercel"]
+check(fUnread.waitingUnknown, "waiting: with a platform not read, 0 is unknown")
 // The "only failed" widget counts failures; it never says "0 PRs waiting" or "Nothing waits".
 let fFailed = fWithSplit.filtered(platform: nil, onlyFailed: true)
 check(fFailed.onlyFailed == true && fSnap.filtered(platform: nil, onlyFailed: false).onlyFailed == nil, "filtered: only failed is marked for its own view")
