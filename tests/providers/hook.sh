@@ -299,5 +299,24 @@ rm -f "$CALLS.seen."*; : > "$CURLCFG.all"; : > "$CALLS.seen.two"
 hook_status one >/dev/null
 expect "status of one hook: 20 s" "$(grep -c '^max-time = 20$' "$CURLCFG.all")" "1"
 
+# The hook's headers go to a status address of the same origin only, and a list answer is read.
+cat > "$tmp/bin/curl" <<'CURL'
+#!/bin/bash
+cat > "$CURLCFG"; printf '%s\n' "${ANSWER:-}"
+CURL
+export STAT_TOKEN=tok-s3cr3t
+hook_cli add same "https://ci.example.com/hook/x" --header 'Authorization: Bearer $STAT_TOKEN' --status-url "https://ci.example.com/runs" >/dev/null 2>&1
+hook_cli add away "https://ci.example.com/hook/y" --header 'Authorization: Bearer $STAT_TOKEN' --status-url "https://status.example.com/runs" >/dev/null 2>&1
+export ANSWER='{"workflow_runs":[{"status":"completed","conclusion":"failure"},{"status":"completed","conclusion":"success"}]}'
+expect "status: the newest run of a list, a completed one by its conclusion" "$(hook_status same | cut -f2)" "failed"
+expect "status: same origin gets the hook's header" "$(grep -c '^header = "Authorization: Bearer tok-s3cr3t"' "$CURLCFG")" "1"
+export ANSWER='{"deployments":[{"phase":"PENDING_BUILD"}]}'
+expect "status: DigitalOcean's words" "$(hook_status away | cut -f2)" "queued"
+expect "status: another origin gets no header" "$(grep -c 'Authorization' "$CURLCFG")" "0"
+export ANSWER='[{"state":"ready"}]'
+expect "status: a bare list" "$(hook_status away | cut -f2)" "ready"
+export ANSWER='[]'
+expect "status: an empty list keeps the trigger's own answer" "$(hook_status away | cut -f1,3)" "$(printf 'none\tnever triggered')"
+
 echo
 if [ "$fails" = 0 ]; then echo "All hook provider tests passed."; else echo "$fails failed."; exit 1; fi

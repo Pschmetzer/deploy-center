@@ -524,25 +524,50 @@ hook_deploy_json() {
 hook_status_grace() {
   case "${HOOK_STATUS_GRACE:-}" in ''|*[!0-9]*) echo 30 ;; *) echo "$HOOK_STATUS_GRACE" ;; esac
 }
-hook_remote_phase() {  # hook_remote_phase <statusUrl>
+# scheme://host:port of a URL, lower case.
+hook_origin() { local a="${1#*://}"; [ "$a" != "$1" ] || return 0; hook_lc "${1%%://*}://${a%%[/?#]*}"; }
+# The hook's own headers go to a status address on the same origin as the hook itself (the host that
+# already gets them), and nowhere else. A header that cannot be filled in is left out.
+hook_status_headers() {  # hook_status_headers <name> <statusUrl>  (curl config lines)
+  local e hurl h hv
+  e="$(hook_entry "$1")"
+  [ "$(printf '%s' "$e" | jq -r '(.headers // {}) | length' 2>/dev/null || echo 0)" != 0 ] || return 0
+  hurl="$(hook_url_get "$1")" || return 0
+  [ -n "$hurl" ] && [ "$(hook_origin "$hurl")" = "$(hook_origin "$2")" ] || return 0
+  while IFS=$'\t' read -r h hv; do
+    [ -n "$h" ] || continue
+    hv="$(hook_expand "$hv" "$2" 2>/dev/null)" || continue
+    printf 'header = %s\n' "$(hook_cq "$h: $hv")"
+  done <<<"$(printf '%s' "$e" | jq -r '(.headers // {}) | to_entries[] | "\(.key)\t\(.value)"')"
+}
+# The build a status address reports: a top-level field, or that of the first (newest) entry of a
+# list: [..], deployments (DigitalOcean), workflow_runs (GitHub, whose "completed" has a conclusion).
+HOOK_STATUS_JQ='(if type == "array" then .[0]
+    elif type == "object" and (.workflow_runs | type) == "array" then .workflow_runs[0]
+    elif type == "object" and (.deployments | type) == "array" then .deployments[0]
+    else . end) // {}
+  | (.phase // .status // .state // .deployment.status // "") as $s
+  | (if $s == "completed" and (.conclusion // null) != null then .conclusion else $s end) | tostring | ascii_downcase'
+hook_remote_phase() {  # hook_remote_phase <statusUrl> [<hook name, for its headers>]
   local u="$1" pin body v
   pin="$(hook_pin "$u" 2>/dev/null)" || return 0
   body="$({ printf 'url = %s\n' "$(hook_cq "$u")"; [ -z "$pin" ] || printf '%s\n' "$pin"
+    [ -z "${2:-}" ] || hook_status_headers "$2" "$u"
     printf 'silent\nfail\nmax-time = %s\nproto = "=https,http"\nheader = "Accept: application/json"\n' "${HOOK_STATUS_MAXTIME:-20}"; } | curl -K - 2>/dev/null)" || return 0
-  v="$(printf '%s' "$body" | jq -r '(.phase // .status // .state // .deployment.status // "") | tostring | ascii_downcase' 2>/dev/null)" || return 0
+  v="$(printf '%s' "$body" | jq -r "$HOOK_STATUS_JQ" 2>/dev/null)" || return 0
   case "$v" in
-    ready|success|succeeded|live|deployed|completed|passed) echo ready ;;
-    building|in_progress|running|deploying|started|initializing) echo building ;;
-    queued|pending) echo queued ;;
-    failed|failure|error|errored) echo failed ;;
-    canceled|cancelled) echo canceled ;;
+    ready|success|succeeded|live|active|deployed|completed|passed) echo ready ;;
+    building|in_progress|running|deploying|started|initializing|pending_deploy) echo building ;;
+    queued|pending|pending_build) echo queued ;;
+    failed|failure|error|errored|timed_out|startup_failure) echo failed ;;
+    canceled|cancelled|skipped) echo canceled ;;
   esac
 }
 hook_status() {
   local n="${1:-}" su ph; hook_known "$n" || die "No hook named \"$n\""
   su="$(hook_entry "$n" | jq -r '.statusUrl // empty')"
   [ "$(hook_entry "$n" | jq -r '.allowPrivate // false')" != true ] || local HOOK_ALLOW_PRIVATE=1
-  if [ -n "$su" ] && ph="$(hook_remote_phase "$su")" && [ -n "$ph" ]; then
+  if [ -n "$su" ] && ph="$(hook_remote_phase "$su" "$n")" && [ -n "$ph" ]; then
     # Right after a trigger the address may still report the build before it.
     case "$ph" in ready|failed|canceled) [ "$(hook_state | jq -r --arg n "$n" --argjson now "$(date +%s)" --argjson g "$(hook_status_grace)" '(.[$n] // null) | . != null and .ok == true and ($now - .at) < $g')" != true ] || ph=queued ;; esac
     hook_state | jq -r --arg n "$n" --arg p "$ph" '(.[$n] // null) as $s | ["\($n)@\($s.at // 0)", $p, "reported by the status address"] | @tsv'
