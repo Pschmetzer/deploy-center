@@ -36,7 +36,7 @@ expect "rollback --dry-run: looks and starts nothing" "$rc:$(starts)" "0:0"
 expect "rollback --dry-run: names the deploy it would go back to" "$(grep -c 'dpl_old' <<<"$out")" "1"
 expect "rollback --dry-run: no history entry" "$(grep -c . "$DEPLOYS_JOURNAL")" "0"
 expect "rollback --dry-run: nothing noted as rolled back" "$(grep -l 'bbbbbbbbbb' "$DEPLOYS_CONFIG"/* 2>/dev/null | wc -l | tr -d ' ')" "0"
-reset; bash ./deploys vercel rollback web --to dpl_old >/dev/null 2>&1
+reset; bash ./deploys vercel rollback web --to dpl_old --yes >/dev/null 2>&1
 expect "rollback --to <id>: that deploy" "$(grep -c '/rollback/dpl_old' "$CALLS")" "1"
 reset; out="$(bash ./deploys vercel rollback web --force-it 2>&1)"; rc=$?
 expect "rollback: an unknown option starts nothing" "$(starts):$(grep -c 'Unknown option --force-it' <<<"$out")" "0:1"

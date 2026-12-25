@@ -475,11 +475,11 @@ export function rollbackDryArgs(p: { ref: string }): string[] {
 }
 
 export function rollbackArgs(p: { platform: string; name: string }): string[] {
-  return [p.platform, "rollback", p.name];
+  return [p.platform, "rollback", p.name, "--yes"];
 }
 
 export function cancelArgs(p: { platform: string; name: string }): string[] {
-  return [p.platform, "cancel", p.name];
+  return [p.platform, "cancel", p.name, "--yes"];
 }
 
 /** logs, notes and open take the name, or platform:name when it is on two platforms. */

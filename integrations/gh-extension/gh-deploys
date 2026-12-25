@@ -5,7 +5,7 @@
 #   gh deploys pr 42 [--repo owner/name]   where pull request 42 stands: `deploys pr-lead owner/name#42` (the repo is this
 #                                          folder's: gh's own answer, else the origin remote). Read-only.
 # It finds deploys on PATH, else in DEPLOYS_BIN, else inside Deploy Center.app. It adds nothing of its own and
-# asks nothing: `gh deploys deploy web` starts at once, as `deploys deploy web` does (look first with --dry-run).
+# passes --yes on as given: `gh deploys deploy web` asks at a terminal and refuses without one, as `deploys deploy web` does.
 set -u
 bin="${DEPLOYS_BIN:-}"
 if [ -z "$bin" ]; then

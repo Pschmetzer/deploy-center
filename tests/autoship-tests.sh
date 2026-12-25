@@ -107,7 +107,7 @@ expect "run --dry-run: nothing starts, nothing is written" "$(started):$([ -e "$
 autoship_run >/dev/null 2>&1
 expect "run without --yes: nothing starts" "$(started)" "0"
 autoship_run --yes >/dev/null 2>&1
-expect "run --yes: starts exactly the checked commit" "$(cat "$tmp/deploys.log" 2>/dev/null)" "deploy vercel:site --sha $head"
+expect "run --yes: starts exactly the checked commit" "$(cat "$tmp/deploys.log" 2>/dev/null)" "deploy vercel:site --sha $head --yes"
 expect "run --yes: counted" "$(jq -r '.counts["vercel/site"]' "$(autoship_state_file)")" "1"
 autoship_run --yes >/dev/null 2>&1; autoship_run --yes >/dev/null 2>&1
 expect "run again: not the same commit twice" "$(started)" "1"

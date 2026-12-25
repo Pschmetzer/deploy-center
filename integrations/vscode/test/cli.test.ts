@@ -209,7 +209,7 @@ test("caps: what the CLI said wins over the built-in list; an unknown platform c
     // a platform the CLI did not list falls back to the built-in list
     assert.equal(canRollback({ platform: "render" }), true);
   } finally { setCaps(null); }
-  assert.deepEqual(cancelArgs({ platform: "render", name: "api" }), ["render", "cancel", "api"]);
+  assert.deepEqual(cancelArgs({ platform: "render", name: "api" }), ["render", "cancel", "api", "--yes"]);
   assert.ok(Object.keys(KNOWN_CAPS).length >= 10);
 });
 

@@ -71,6 +71,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
        elif $sized > 500 or $n > 30 then {kind:"size", level:"yellow", files:[], text:"a large diff: \($n) files, \($sized) lines"} else empty end) ] as $r
   | {level:(if any($r[]; .level == "red") then "red" elif ($r | length) > 0 then "yellow" else "green" end),
      reasons:$r, files:$n, lines:$lines,
+     docsOnly:only_docs,
      # GitHub lists 300 files of a comparison at most: from there the picture is a floor, not the whole diff.
      partial:($n >= 300)};'
 # The deploy commands go into the program as a jq string (backslashes and quotes escaped), once at load.
@@ -88,6 +89,23 @@ export RISK_DEF
 # there with its hash runs, and a pre-deploy hook that does not match stops the start: a check that was changed or added
 # behind your back must not pass for yours. A hook that runs longer than DEPLOYS_HOOK_TIMEOUT seconds (default 300, 0 =
 # no limit) is stopped and counts as failed. Their output goes to stderr.
+
+# Environment: deploys' own keys (DEPLOYS_*_TOKEN, _KEY) are not passed on. DEPLOYS_HOOK_ENV=minimal passes only the basics
+# (PATH, HOME, locale, proxy, DEPLOYS_*) and the names in DEPLOYS_HOOK_KEEP.
+# Only the export is taken away, never the variable: compgen also lists a local of hook_run that shares its name with an
+# exported variable, and unsetting that would change which file runs.
+hook_env_trim() {  # in the subshell that runs a hook
+  local v mode="${DEPLOYS_HOOK_ENV:-}" keep=" ${DEPLOYS_HOOK_KEEP:-} "
+  keep="${keep//,/ }"
+  for v in $(compgen -e); do
+    case "$keep" in *" $v "*) continue ;; esac
+    case "$v" in
+      DEPLOYS_*_TOKEN|DEPLOYS_*_KEY|DEPLOYS_*_SECRET) export -n "${v?}" ;;  # bash32-ok: export -n, no nameref
+      PATH|HOME|USER|LOGNAME|SHELL|TERM|TMPDIR|TZ|PWD|LANG|LC_*|XDG_*|DEPLOYS_*|SSH_AUTH_SOCK|[Hh][Tt][Tt][Pp]_[Pp][Rr][Oo][Xx][Yy]|[Hh][Tt][Tt][Pp][Ss]_[Pp][Rr][Oo][Xx][Yy]|[Nn][Oo]_[Pp][Rr][Oo][Xx][Yy]) ;;
+      *) [ "$mode" != minimal ] || export -n "${v?}" 2>/dev/null || true ;;  # bash32-ok
+    esac
+  done
+}
 
 # What opens an account of Deploy Center's own: the providers' keys (keyEnv), the AI, routine and task keys, and the
 # commands that print them (<NAME>_CMD). A hook does not get them; DEPLOYS_HOOK_KEEP="RENDER_API_KEY …" hands
@@ -152,7 +170,7 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freez
       continue
     fi
     rc=0
-    ( hook_scrub_env
+    ( hook_env_trim; hook_scrub_env
       DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 ) || rc=$?
     if [ "$rc" != 0 ]; then
       case "$rc" in 124|142) echo "hooks.d: $n ran longer than ${hto}s (DEPLOYS_HOOK_TIMEOUT) and was stopped" >&2 ;; *) echo "hooks.d: $n exited $rc" >&2 ;; esac

@@ -22,7 +22,7 @@ Wer lieber aus einer Liste wählt, statt zu tippen: Die [fzf-Auswahl](../integra
 | einen Build bis zum Ende verfolgen | `deploys watch my-project` |
 | lesen, warum ein Build scheiterte | `deploys logs my-project 200 --grep error` |
 | die letzten Deploys sehen, oder nur die fehlgeschlagenen | `deploys history my-project 30 --failed` |
-| zum Deploy davor zurückgehen | `deploys rollback my-project --dry-run` zeigt, welcher es ist; ohne `--dry-run` startet es sofort |
+| zum Deploy davor zurückgehen | `deploys rollback my-project --dry-run` zeigt, welcher es ist; ohne `--dry-run` fragt es erst (ohne Terminal braucht es `--yes`) |
 | einen laufenden Build stoppen | `deploys cancel my-project` |
 | das Wochenende für Deploys sperren | `deploys freeze add sat,sun 0 --reason "weekend"` |
 | sehen, was Builds kosten | `deploys costs` (Vercel) oder `deploys cost-per-pr` (`deploys fail-cost`: nur die fehlgeschlagenen) |
@@ -137,7 +137,7 @@ deploys keys confirm --yes [--note "..."]   # festhalten, dass die Liste angeseh
 deploys key-store [--json]              # wo Schlüssel liegen, und die Namen der in Dateien abgelegten (zum Entfernen die Datei löschen). Ohne macOS-Schlüsselbund legt DEPLOYS_KEY_STORE=file deploys <host> set-key einen Schlüssel in eine Datei, die nur du lesen kannst
 deploys profile [list] [--json]         # ein zweiter Satz Konten, Schlüssel, Regeln und Verlauf: deploys profile create work, dann DEPLOYS_PROFILE=work deploys ...; der Beobachtermodus der Hauptkonfiguration gilt in jedem, geplante Jobs laufen nur für die Hauptkonfiguration
 deploys doctor --text                   # eine Zeile je Prüfung (ok oder das Problem), mit der Lösung; auch die Einstellungsdateien, wie die Erweiterung `lint` sie prüft, und das Alter der neuesten Journal-Sicherung
-deploys doctor --fix [--json]           # was bei jedem Problem zu tun ist, als Befehle zum Selbsttippen; zeigt nur an, führt nichts aus und ändert nichts (Sperrdateien, die ein abgestürzter Lauf im Einstellungsordner ließ und die älter als eine Stunde sind, werden mit dem `rm`-Befehl genannt, nie entfernt)
+deploys doctor --fix [--yes] [--json]   # was bei jedem Problem zu tun ist, als Befehle zum Selbsttippen; zeigt nur an (Sperrdateien, die ein abgestürzter Lauf im Einstellungsordner ließ und die älter als eine Stunde sind, werden mit dem `rm`-Befehl genannt, nie entfernt). --yes führt die zwei harmlosen Arten aus: `chmod go-w` im Einstellungsordner und `hooks install` in dem gemerkten Repo, in dem du stehst
 deploys demo [list|changed|why] [--json]   # die alltäglichen Befehle mit ausgedachten Projekten: ein Blick ohne Konto; fragt niemanden und kann nichts starten
 deploys init [<folder>] [--json]        # ein Repo vorbereiten: was von deploy-center.json und der AGENTS.md-Regel fehlt, und der Befehl, der es anlegt; schreibt selbst nichts
 deploys init config [<folder>] | agents   # der Text der beiden Dateien auf stdout
@@ -372,7 +372,7 @@ deploys agents eval [<name>] [--live] [--json]   # Vorlagen: Front Matter, Model
 deploys agents suggest [<repo>] [--json]      # Vorlagen, die die Dateien eines Repos nahelegen: Schema -> migration-check, Locales -> copy-check, Routen -> route-check
 deploys streak [--days 90] [--project <name>] [--json]   # Deploys in Folge ohne Fehlschlag je Projekt: jetzt und am längsten, und die runde Zahl (10, 25, 50, 100 …), die es gerade erreicht hat (aus dem Journal; nur lesend)
 deploys dora [--days 30] [--project <p>] [--offline] [--markdown] [--json]   # die vier DORA-Kennzahlen mit ihrer Stufe (elite, high, medium, low): Deploy-Häufigkeit (live gegangene Deploys am Tag), Vorlaufzeit (Median vom Merge eines Pull Requests bis zum Deploy, der ihn live brachte: die Pull Requests aus dem Journal, ihre Merge-Zeit über gh, in dora-cache.json gemerkt; --offline fragt gh nicht und nimmt nur die gemerkten Zeiten), Fehlerquote (live gegangene Deploys, die vor dem nächsten zurückgerollt wurden), Wiederherstellungszeit (Median von einem fehlgeschlagenen Deploy bis zum nächsten, der live ging). Die Mac-App kopiert sie aus der Befehlspalette (⌘K). Nur lesend
-deploys wrapped [--year 2026] [--markdown] [--json]   # das Jahr in Deploys aus dem Journal: wie viele live gingen, im Terminal gestartet wurden (Ausgang nicht im Journal), fehlschlugen und zurückgerollt wurden, das häufigste Projekt, der stärkste Tag, Monat und Wochentag, der schnellste und langsamste Build, die Build-Zeit gesamt, die längste Serie ohne Fehler, der erste und der letzte Deploy (lokale Daten; ohne --year das laufende Jahr). Die Mac-App kopiert es aus dem Markdown-Menü des Journals. Nur lesend
+deploys wrapped [--year 2026] [--compare] [--markdown] [--json]   # --compare: neben dem Jahr davor (ein laufendes Jahr: bis zum selben Tag); das Jahr in Deploys aus dem Journal: wie viele live gingen, im Terminal gestartet wurden (Ausgang nicht im Journal), fehlschlugen und zurückgerollt wurden, das häufigste Projekt, der stärkste Tag, Monat und Wochentag, der schnellste und langsamste Build, die Build-Zeit gesamt, die längste Serie ohne Fehler, der erste und der letzte Deploy (lokale Daten; ohne --year das laufende Jahr). Die Mac-App kopiert es aus dem Markdown-Menü des Journals. Nur lesend
 deploys note <project> "text"           # eine Zeile im Journal (Ergebnis `note`, 200 Zeichen); sie erscheint in `timeline`. Ein Text, der wie ein Geheimnis aussieht, wird abgelehnt. Berührt keine Plattform.
 deploys when [--days 90] [--by weekday|hour] [--json]   # an welchem Wochentag oder zu welcher Stunde Deploys öfter scheitern (Ortszeit, wie das Deploy-Fenster); ein Fenster braucht 5 Versuche, um zu zählen
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
@@ -390,7 +390,7 @@ deploys changed --why                   # je Projekt, warum es wartet (Beobachte
 deploys prs-usage [--days 7] [--json]   # Claude-Läufe, Tokens und Kosten der Konfliktlösung von `prs`, je Repo
 deploys speed deploy-now [--yes]   # ausliefern, was gemergt und nicht live ist, ohne auf eine Speed-Runde zu warten (ohne --yes nur die Liste)
 deploys sessions --summary   # die heutigen Cloud-Sitzungen: gestartet, mit Pull Request, gemergt, live
-deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # was auf GitHub gemergt und nicht live ist: Commits, PRs, offene PRs, Alter und Risiko je Projekt; --since behält, was in dieser Zeit einen Commit bekam, --min-age behält, was so lange gewartet hat, --sort age stellt die längste Wartezeit nach vorn
+deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # was auf GitHub gemergt und nicht live ist: Commits, PRs, offene PRs, Alter und Risiko je Projekt („docs only“, wenn jede wartende Datei Doku ist; in --json: risk.docsOnly); --since behält, was in dieser Zeit einen Commit bekam, --min-age behält, was so lange gewartet hat, --sort age stellt die längste Wartezeit nach vorn
 deploys plain [--lang en|de] [--json]   # wie es steht, in kurzen Sätzen ohne Fachwörter, und das eine, was als Nächstes zu tun ist (für alle, die nicht wissen, was ein Build ist)
 deploys readiness [<project>...] [--min-score <n>] [--json]   # wie gut jedes Projekt abgesichert ist, 0 bis 100: Prüfpfad, Weg zurück, Deploy-Fenster, Budget, Freigabe (je 20 Punkte), mit dem nächsten Schritt; nur von diesem Mac gelesen. Exit 1 unter --min-score
 deploys saved [--coffee <usd>] [--domain <usd>] [--watts <n>] [--grid <g per kWh>] | --by-repo   # die Ersparnis des Ledgers als Kaffee oder Domain-Jahre, eine grobe CO2-Zahl mit ihrer Methode, oder welche Repos (nie Personen) die meisten Builds gespart haben
@@ -569,7 +569,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
 deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys config --diff [--json]          # nur, was dieser Mac anders einstellt als die geteilten Dateien: geteilter Wert, Wert hier, welche Datei
-deploys team add|remove owner/repo | list | refresh | journal | ask <project>
+deploys team add|remove owner/repo | pin owner/repo [commit|--remove] | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # welche Freigaben ein Deploy noch braucht, zum Schicken an die, die sie geben können; --no-journal schaut nur nach, ins Team-Journal kommt nichts
 deploys team validate deploy-center.json    # unbekannte Schlüssel und falsche Typen, bevor du die Datei committest
 deploys team validate owner/repo            # dieselbe Prüfung für die Datei, die GitHub auf dem Standard-Branch hat
@@ -646,7 +646,7 @@ deploys notes my-project --since v1.4.0  # alles seit diesem Commit oder Tag sta
 deploys history my-project [n]   # die letzten n Deploys
 deploys history my-project 30 --failed   # nur die fehlgeschlagenen unter den letzten 30
 deploys logs my-project [lines] [--follow]  # das Ende des neuesten Build-Logs; --follow liest es erneut (DEPLOYS_FOLLOW_EVERY), bis der Build endet
-deploys rollback my-project [<id>]   # Produktion auf den Deploy davor zurück, auf welcher Plattform auch immer (startet sofort: der Befehl ist das Ja; zuerst --dry-run ausführen)
+deploys rollback my-project [<id>]   # Produktion auf den Deploy davor zurück, auf welcher Plattform auch immer (fragt erst [y/N]; ein Skript gibt --yes mit; zuerst --dry-run ausführen)
                                         # ein Rollback merkt sich den abgelösten Commit (rolled-back.json): deploy-changed, die Zeitpläne, Autoship und „Alles deployen“ lassen genau diesen Commit aus, bis ein neuer da ist; `deploys deploy my-project` startet ihn trotzdem
 deploys rollback my-project --dry-run   # auf welchen Deploy es zurückginge (ID, Commit, Alter, ob er live war) und was jetzt live ist; nichts geht zurück, auch im Beobachter-Modus (--json)
 deploys pin my-project --live ["before the refactor"]   # den Commit des neuesten Live-Deploys, der geklappt hat, als bekannt gut merken (oder `pin mein-projekt <sha>`); `rollback --dry-run` und die Rollback-Frage der App nennen ihn; `pin` listet alle, `pin mein-projekt --remove` vergisst einen (pins.json)
@@ -900,6 +900,11 @@ chmod 700 ~/.config/deploys/hooks.d/*
 
 **Nur für einen Aufruf:** `deploys deploy mein-projekt --wait --on-success './melde.sh ok' --on-failure './melde.sh fehlgeschlagen'`. Erfolg heißt Exit 0 (mit `--wait`: live; ohne: der Start wurde angenommen); Fehlschlag ist jedes andere Ende des Befehls, auch ein abgelehnter Start, aber kein falscher Aufruf und kein Strg-C. Der Befehl läuft mit `bash`, sieht `DEPLOYS_PROJECT` und `DEPLOYS_EXIT`, schreibt nach stderr und ändert den Exit-Status nicht. `--dry-run` führt keinen aus. Die `hooks.d`-Skripte laufen zusätzlich.
 
+**Was ein Skript sieht.** Deine Umgebung, ohne die eigenen Schlüssel von deploys (`DEPLOYS_*_TOKEN`, `DEPLOYS_*_KEY`,
+`DEPLOYS_*_SECRET`). Schlüssel der Hoster (`VERCEL_TOKEN` und Ähnliche) werden weitergegeben, weil Skripte sie nutzen. Mit
+`DEPLOYS_HOOK_ENV=minimal` bekommt ein Skript nur `PATH`, `HOME`, die Sprache, Proxy-Einstellungen, `DEPLOYS_*` und die
+Variablen aus `DEPLOYS_HOOK_KEEP="SLACK_WEBHOOK_URL GH_TOKEN"`.
+
 **Nicht dasselbe wie `deploys hooks install`.** Das legt einen Git-`pre-push`-Hook in ein Repo (er zeigt, welche Builds ein Push starten würde). `hooks.d` hat nichts mit Git zu tun: Es enthält Skripte, die um einen hier gestarteten Deploy herum laufen.
 
 ## JSON
@@ -949,7 +954,7 @@ Sie liegen auch unter `https://deploycenter.app/schema/<name>.schema.json`.
 `deploys <platform> json --one <project>` fragt den Git-Host nur zu diesem einen Projekt (das „Dieses Projekt neu laden“ der App); die Antwort enthält nur dieses Projekt (die App behält ihre anderen Zeilen).
 
 Globale Optionen, vor oder nach dem Befehl: `--json` (die Antwort als JSON), `--quiet` (Fortschrittszeilen aus: nur das Ergebnis),
-`--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
+`--debug` (die Aufrufe an die Plattformen als Trace, Geheimnisse maskiert), `--retries <n>` und `--http-timeout <Sekunden>` (wie oft ein Plattform-Aufruf wiederholt wird und wie lange ein Versuch dauern darf), `--force "why"` (ein Deploy innerhalb eines gesperrten Fensters).
 Jeder Befehl mit JSON-Antwort nimmt außerdem `--jq '<Filter>'` (die Antwort durch jq, Text ohne Anführungszeichen), `--fields name,phase`
 (nur diese Felder jedes Eintrags; ein unbekanntes ist ein Fehler, der die anderen nennt) und `--output-file list.json` (die Antwort in
 eine Datei, ganz oder gar nicht, Modus 600; scheitert der Befehl oder war ein Host nicht lesbar, bleibt die alte Datei). `--json` gilt dabei von selbst, der Exit-Code
@@ -1151,8 +1156,11 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_REPOS_PARALLEL` | wie viele Repos `deploys repos` gleichzeitig ansieht (Standard 6) |
 | `DEPLOYS_REPOS_IDLE_MIN` | Minuten, die ein verknüpfter Worktree unbenutzt sein muss, bevor `deploys repos sync` ihn entfernt (Standard 1440) |
 | `DEPLOYS_REPOS_NO_GH`, `DEPLOYS_REPOS_NO_LSOF` | `1`: `deploys repos` fragt kein `gh` nach gemergten Pull Requests / kein `lsof` nach Prozessen in einem Worktree |
-| `DEPLOYS_HTTP_TIMEOUT` | Sekunden, die ein Versuch eines Plattform-Aufrufs dauern darf (Standard 60) |
-| `DEPLOYS_RETRIES` | wie oft ein Plattform-Aufruf nach Ratenlimit, 5xx oder keiner Antwort wiederholt wird (0 bis 5, Standard 2); ein Start, der angekommen sein kann, wird nie noch einmal geschickt |
+| `DEPLOYS_COMPLETION_REFRESH` | Stunden, nach denen die Tab-Vervollständigung die Projektnamen im Hintergrund neu liest (Standard 24; `0` nie) |
+| `DEPLOYS_HOOK_ENV` | `minimal`: ein `hooks.d`-Skript bekommt nur das Nötigste deiner Umgebung (siehe „Hooks“ unten) |
+| `DEPLOYS_HOOK_KEEP` | Namen der Variablen, die ein `hooks.d`-Skript trotzdem bekommt, mit Leerzeichen oder Komma getrennt |
+| `DEPLOYS_HTTP_TIMEOUT` | Sekunden, die ein Versuch eines Plattform-Aufrufs dauern darf (Standard 60); `--http-timeout` setzt es |
+| `DEPLOYS_RETRIES` | wie oft ein Plattform-Aufruf nach Ratenlimit, 5xx oder keiner Antwort wiederholt wird (0 bis 5, Standard 2); ein Start, der angekommen sein kann, wird nie noch einmal geschickt; `--retries` setzt es |
 | `HTTP_DEADLINE` | Sekunden, die ein Plattform-Aufruf insgesamt dauern darf, Versuche und Wartezeiten eingerechnet (Standard 120) |
 | `DEPLOYS_CLOUDFLARE_PER_PAGE` | Seitengröße der Cloudflare-Projektliste (Standard 10) |
 | `DEPLOYS_ANTHROPIC_API_KEY` | der Schlüssel für `deploys ai`, vor `ANTHROPIC_API_KEY` und dem Schlüsselbund |

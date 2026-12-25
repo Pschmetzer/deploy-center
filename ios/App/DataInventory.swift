@@ -20,7 +20,7 @@ enum DataInventory {
     }
 
     /// The files the app writes; a new one must be added here and to docs/IPHONE-DATA.md.
-    static let files = ["last-projects.json", "history-cache.json", "failed-logs.json", "snapshot.json", "approvals.json"]
+    static let files = ["last-projects.json", "history-cache.json", "failed-logs.json", "crash-reports.json", "snapshot.json", "approvals.json"]
 
     static let kinds: [Kind] = [
         Kind(id: "keys", en: "Your API keys (Vercel, Render, GitHub)", de: "Deine API-Schlüssel (Vercel, Render, GitHub)",
@@ -31,6 +31,8 @@ enum DataInventory {
              personal: true, place: "history-cache.json", pageWord: "history", pageWordDE: "Verlauf"),
         Kind(id: "logs", en: "The last failed build logs, masked", de: "Die letzten fehlgeschlagenen Build-Logs, maskiert",
              personal: true, place: "failed-logs.json", pageWord: "log", pageWordDE: "Log"),
+        Kind(id: "crashes", en: "Crash and hang reports of this app, from iOS", de: "Absturz- und Hänger-Berichte dieser App, von iOS",
+             personal: false, place: "crash-reports.json", pageWord: "crash", pageWordDE: "Absturz"),
         Kind(id: "widget", en: "Widget snapshot (names and states) and the number of approvals waiting for you", de: "Widget-Schnappschuss (Namen und Status) und die Zahl der Freigaben, die auf dich warten",
              personal: false, place: "snapshot.json, approvals.json (App Group)", pageWord: "widget", pageWordDE: "Widget"),
         Kind(id: "notes", en: "Notification history and your notes per project", de: "Mitteilungsverlauf und deine Notizen je Projekt",
