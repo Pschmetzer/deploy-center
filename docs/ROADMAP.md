@@ -1968,24 +1968,24 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `Dockerfile:36-37`: `HEALTHCHECK` fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "startet"), und `ENTRYPOINT ["deploys"]` mit `CMD ["doctor"]` … [Rest offen: fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "sta] (schon gelöst: beide Dockerfiles haben HEALTHCHECK)
 - `Dockerfile:18-19`: `npm install -g vercel@…` ohne Lockfile und `--ignore-scripts`; Pakete laufen als root im Build.
 - `integrations/tests/run.sh` (973 Zeilen, ein Skript): Keine Zeitmessung je Abschnitt und keine Parallelisierung; ein Abschnittsfilter (`run.sh --only mcp,action`) …
-- Kein Fuzz-Test für die Maskierer (zufällige Zeilen, lange Wiederholungen von `a.a.a.`, Unicode): Der Fall der quadratischen Laufzeit (`server.mjs`) wurde von Hand …
+- [x] Kein Fuzz-Test für die Maskierer (zufällige Zeilen, lange Wiederholungen von `a.a.a.`, Unicode): Der Fall der quadratischen Laufzeit (`server.mjs`) wurde von Hand … (gebaut: Fuzz-Test für af_mask) [Rest offen: server.mjs, log.ts]
 - `integrations/vscode/test/fake-vscode.ts`: Der Test läuft gegen eine eigene VS-Code-Attrappe; kein Test mit `@vscode/test-electron` (Aktivierung, Baum, Statusleiste).
-- `integrations/tests/run.sh`: Prüft eine Version der Vercel-CLI an drei Stellen, aber keine Mindestversion von Node für den MCP-Server (`package.json:"engines":">=22"`) …
+- [x] `integrations/tests/run.sh`: Prüft eine Version der Vercel-CLI an drei Stellen, aber keine Mindestversion von Node für den MCP-Server (`package.json:"engines":">=22"`) … (gebaut: Test, dass die READMEs die Version aus package.json nennen)
 - Stream Deck: Plugin (`@elgato/streamdeck`, TypeScript) mit Tasten "Waiting (n)", "Failed (n)" und "Deploy …" (mit Doppeldruck-Bestätigung); ruft `deploys changed --json` …
-- Warp: Eine Warp-Workflow-Datei (`.warp/workflows/deploys-*.yaml`) und eine Warp-Drive-Sammlung für `deploys changed`, `deploys notes`, `deploys deploy-changed`; ohne …
-- Terraform/OpenTofu: Ein Datenquellen-Provider ("deploycenter_projects", nur Lesen) oder ein `external`-Datenquellen-Beispiel; Infrastruktur-Pipelines können Deploys nur …
-- GitHub CLI-Erweiterung `gh deploys`: Ein Repo `gh-deploys` (Bash-Skript, das den Treffer im aktuellen Repo zeigt: "3 Commits warten auf app-web") installiert mit `gh` …
+- [x] Warp: Eine Warp-Workflow-Datei (`.warp/workflows/deploys-*.yaml`) und eine Warp-Drive-Sammlung für `deploys changed`, `deploys notes`, `deploys deploy-changed`; ohne … (gebaut: examples/warp)
+- [x] Terraform/OpenTofu: Ein Datenquellen-Provider ("deploycenter_projects", nur Lesen) oder ein `external`-Datenquellen-Beispiel; Infrastruktur-Pipelines können Deploys nur … (gebaut: examples/terraform)
+- [x] GitHub CLI-Erweiterung `gh deploys`: Ein Repo `gh-deploys` (Bash-Skript, das den Treffer im aktuellen Repo zeigt: "3 Commits warten auf app-web") installiert mit `gh` … (schon gelöst: integrations/gh-extension) [Rest offen: eigenes Repo veröffentlichen]
 - Cloudflare-Worker-Vorlage (`integrations/worker/`): empfängt GitHub-`push`-Webhooks, ruft `deploys changed` nicht auf (kein CLI), sondern schreibt "Waiting" in ein KV …
 - OpenTelemetry-Ereignis: `deploys deploy-json` (oder die Action) sendet einen OTLP-HTTP-Span/Event `deployment` mit `deployment.environment`, `vcs.revision` …
 - IFTTT/Zapier/n8n-Auslöser: Ein eigenes Webhook-Format `generic-json` mit festem, dokumentiertem Schema (`{"event":"waiting","projects":[…],"at":…}`) und … [Rest offen]
 - Raycast-AI-Erweiterung / Alfred-Workflow-Datei: Raycast hat `ai`-Werkzeuge für Erweiterungen (`tools` im Manifest); `waiting-deploys` als KI-Werkzeug ("Was wartet auf …
 - Slack-Bot mit "App Home" (nur Lesen) als Cloudflare Worker oder `bolt`-Beispiel unter `examples/`; abgegrenzt von Idee 130 (Slash-Befehl): Der Home-Tab zeigt die Liste …
-- Dependabot-/Renovate-Konfiguration zum Ausliefern: `examples/renovate.json` mit Zeitplan "Wochenende" und Gruppen, damit die Bot-Commits (Idee 832) gar nicht erst …
-- `SECURITY.md` ("Autofix log masking"): "A Vercel token has no fixed prefix" ist (laut neuer Präfixe `vcp_`…) vermutlich überholt; die Liste der maskierten Muster und die …
-- `SECURITY.md`: Kein Abschnitt zur Lieferkette der Erweiterungen (npm-Pakete des MCP-Servers, Abhängigkeiten im `.vsix`, Raycast-Store-Prüfung) und zu "wer kann ein … [Rest offen]
+- [x] Dependabot-/Renovate-Konfiguration zum Ausliefern: `examples/renovate.json` mit Zeitplan "Wochenende" und Gruppen, damit die Bot-Commits (Idee 832) gar nicht erst … (gebaut: examples/renovate.json)
+- [x] `SECURITY.md` ("Autofix log masking"): "A Vercel token has no fixed prefix" ist (laut neuer Präfixe `vcp_`…) vermutlich überholt; die Liste der maskierten Muster und die … (gebaut: vcp_/vck_ genannt)
+- [x] `SECURITY.md`: Kein Abschnitt zur Lieferkette der Erweiterungen (npm-Pakete des MCP-Servers, Abhängigkeiten im `.vsix`, Raycast-Store-Prüfung) und zu "wer kann ein … (gebaut) [Rest offen: Raycast-Store-Prüfung, Schlüsselverlust]
 - `SECURITY.md`: Keine Beschreibung, wie ein Schlüsselverlust des Entwickler-Zertifikats oder ein Widerruf der Notarisierung behandelt wird (Sparkle-Update mit neuem …
 - `integrations/VERIFY.md`: Der Abschnitt zur CLI prüft nur die Prüfsumme; sobald Punkt 87 umgesetzt ist, gehört der `minisign`-/`cosign`-Befehl dazu. Fehlt: wie man … [Rest offen]
-- `CONTRIBUTING.md`: Kein Abschnitt "Neue Integration hinzufügen" (Ordnerstruktur, Pflichtdateien: README, Tests in `integrations/tests/run.sh`, Eintrag in …
+- [x] `CONTRIBUTING.md`: Kein Abschnitt "Neue Integration hinzufügen" (Ordnerstruktur, Pflichtdateien: README, Tests in `integrations/tests/run.sh`, Eintrag in … (gebaut, EN und DE)
 - Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved …
 - GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac.
 - Statusseite `integrations/statuspage` als Muster-Seite live.
@@ -1997,21 +1997,21 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner.
 - Plugin-Feld `monitors` (Hintergrund-Monitor, dessen Zeilen als Benachrichtigung in die Sitzung kommen, prüfen gegen die Plugin-Doku): ein Monitor auf `deploys status` …
 - `scheduler.sh`: Jobs laufen nacheinander; ein `statuspage` mit 480 s Prüfbudget verspätet jeden `every 30m`-Job.
-- `lib/post.sh`: Kein Format für Grafana-Annotationen (`POST /api/annotations`: `text`, `tags`, Zeit).
-- `raycast/src/lib/deploys.ts`: `deployChanged` vergleicht nur Namen und startet dann `deploy-changed --yes` ohne `--sha`; ein Push dazwischen liefert neuere Commits aus.
-- Die Umgebungs-Allowlist `FOR_CLI` steht dreimal (`server.mjs`, `vscode/src/cli.ts`, `raycast/src/lib/text.ts`).
-- CLI: `deploys capabilities --json` (Version, Befehle, Flags, Provider mit `caps`).
+- [x] `lib/post.sh`: Kein Format für Grafana-Annotationen (`POST /api/annotations`: `text`, `tags`, Zeit). (schon gelöst: examples/post-deploy-grafana-annotation.sh)
+- [x] `raycast/src/lib/deploys.ts`: `deployChanged` vergleicht nur Namen und startet dann `deploy-changed --yes` ohne `--sha`; ein Push dazwischen liefert neuere Commits aus. (gebaut: vergleicht die Köpfe) [Rest offen: Push zwischen Vorschau und Start]
+- [x] Die Umgebungs-Allowlist `FOR_CLI` steht dreimal (`server.mjs`, `vscode/src/cli.ts`, `raycast/src/lib/text.ts`). (schon gelöst: run.sh prüft, dass die drei gleich bleiben)
+- [x] CLI: `deploys capabilities --json` (Version, Befehle, Flags, Provider mit `caps`). (gebaut)
 - Ein Vertrags-Test: Die Stand-ins von MCP (`FAKE_*`), Alfred (`alfred/test.sh`), VS Code (`vscode/test/`) und Raycast antworten aus je eigenen Fixtures; weicht die echte …
 - GitHub-Umgebungen: Eine eigene "Deployment protection rule" (GitHub App), die für einen Environment-Deploy `deploys freeze`, `risk` und CI abfragt und freigibt oder …
 - Einbettbarer "Deploy-Ersparnis"-Badge-Generator auf der Website (SVG per URL-Parameter, wie shields.io), damit Nutzer ihre Ersparnis in READMEs zeigen …
-- App Intents / Kurzbefehle: „Wartende PRs zählen“, „Projekt deployen“, „Alles Geänderte deployen“, Siri-fähig.
-- Widget (WidgetKit): Zahl wartender PRs, Mini-Verlauf.
-- `deploys doctor --fix`: bietet an, `jq`/`gh` zu installieren, Version zu aktualisieren.
-- `--quiet`/`--verbose` und konsistentes Protokollformat (JSON Lines) für Skripte.
-- release.sh — `npm ci --omit=dev` räumt die Dev-Pakete im Arbeitsbaum ab
+- [x] App Intents / Kurzbefehle: „Wartende PRs zählen“, „Projekt deployen“, „Alles Geänderte deployen“, Siri-fähig. (gebaut: „Alles Geänderte“; die anderen gab es)
+- [x] Widget (WidgetKit): Zahl wartender PRs, Mini-Verlauf. (schon gelöst: Backlog-Widget) [Rest offen: Verlauf]
+- [x] `deploys doctor --fix`: bietet an, `jq`/`gh` zu installieren, Version zu aktualisieren. (schon gelöst: nennt den Befehl und führt absichtlich nichts aus)
+- [x] `--quiet`/`--verbose` und konsistentes Protokollformat (JSON Lines) für Skripte. (schon gelöst: --quiet, --debug, --json) [Rest offen: JSON Lines]
+- [x] release.sh — `npm ci --omit=dev` räumt die Dev-Pakete im Arbeitsbaum ab (schon gelöst: build.sh installiert in einen Stage-Ordner)
 - integrations/raycast — Raycast ohne Autopilot
 - integrations/digest/classify.sh — Benachrichtigung ohne Ruhe für Wiederholungen
-- integrations/badge/badge.sh — Badge nur Status
+- [x] integrations/badge/badge.sh — Badge nur Status (schon gelöst: Badge zeigt „N commits waiting“)
 - Alfred: `integrations/alfred/build-workflow.sh` baut ein `.alfredworkflow` (Rest von IDEEN-12 E #8). (offen: ohne Alfred hier nicht prüfbar)
 - MCP-Pfad zeigt aus dem Plugin heraus. `deploys.mcp.json` nennt `/path/to/...`, und `server.mjs` liegt außerhalb von `integrations/claude-code`. [Rest offen]
 - Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … [Rest offen: ohne Reihenfolge]
@@ -2019,7 +2019,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. …
 - Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä]
 - `daily-deploy.yml` nutzt die eigene Action nicht.
-- MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … [Rest offen]
+- [x] MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … (schon gelöst: Ressourcen und ship-check) [Rest offen: Abonnieren]
 - Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen]
 - Freigabe auf SHA festnageln. Der Digest schreibt pro Projekt den Kopf-SHA in den Marker, und `approve-deploy` deployt mit `--sha`.
 - Raycast: Menüleisten-Befehl. `mode: "menu-bar"` mit der Zahl wartender Projekte und Schnell-Deploy nach Bestätigung, als Alternative für Leute ohne die App im … [Rest offen: ohne die App im Hintergrund]
@@ -2040,7 +2040,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Wartungsankündigung auf der Statusseite. Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den … [Rest offen]
 - Zapier, Make und n8n. Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten. [Rest offen]
 - JetBrains- und Zed-Erweiterung. Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed. [Rest offen]
-- Kurzbefehle-Aktion (Apple Shortcuts) „Alles mit Änderungen deployen".
+- [x] Kurzbefehle-Aktion (Apple Shortcuts) „Alles mit Änderungen deployen". (gebaut: öffnet die Rückfrage)
 
 ## iPhone/iPad
 
