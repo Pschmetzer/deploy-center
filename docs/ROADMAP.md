@@ -1588,7 +1588,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskdedupe.sh — Ein shasum-Prozess je Datei (schon behoben: disk_dedupe_hash gibt viele Dateien über xargs an ein shasum) Status: PR [dc-task:2283584113]
 - [x] lib/diskapps.sh — wt-deps prüft Arbeitsordner nur beim Auflisten (schon behoben: disk_wtdeps_run fragt je Worktree direkt vor dem Verschieben mit disk_busy nach) Status: PR [dc-task:3595768195]
 - [x] lib/diskmap.sh — `head -100` nimmt die ersten 100 Treffer, nicht die größten (schon behoben: erst nach Größe sortiert, dann die ersten 100) Status: PR [dc-task:4037853178]
-- lib/diskmap.sh — du-Timeout liefert Teildaten ohne Kennzeichen
+- [x] lib/diskmap.sh — du-Timeout liefert Teildaten ohne Kennzeichen (schon behoben: das Ergebnis trägt timedOut, die Ausgabe nennt die Größen Untergrenzen) Status: PR [dc-task:2636074357]
 - lib/diskmap.sh — Scheitert die erste Messung, läuft jq auf eine fehlende Datei
 - lib/diskdupes.sh — Abgebrochene Messung wird nicht als unvollständig markiert
 - lib/diskdupes.sh — Duplikate werden nur gemeldet
