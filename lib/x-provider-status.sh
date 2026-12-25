@@ -11,9 +11,7 @@
 # "not checked" with its page, never left out. Your own pages (a database, auth, mail or AI API your projects use):
 # `provider-status add <name> <url>`, `remove <name>`, `pages`, `suggest` (names from `balances scan`). Sourced by
 # deploys; uses enabled_providers, die_usage, json, CONFIG_DIR, atomic_write.
-# With `provider-status warn on` (status-warn.json), `deploys plan` also names the incidents of the hosts it would
-# build on (and of GitHub), before anything is started.
-# x-command: provider-status | is a host in trouble now? asks the public status pages of your providers, GitHub and Claude (no key; exit 1 on an incident) | deploys provider-status [<provider>...] [--all] [--components [--uses Builds,Git]] [--json] | deploys provider-status add|remove|pages|suggest|warn ...
+# x-command: provider-status | is a host in trouble now? asks the public status pages of your providers, GitHub and Claude (no key; exit 1 on an incident) | deploys provider-status [<provider>...] [--all] [--components [--uses Builds,Git]] [--json] | deploys provider-status add|remove|pages|suggest ...
 
 PSTATUS_PAGES="github=https://www.githubstatus.com vercel=https://www.vercel-status.com render=https://status.render.com netlify=https://www.netlifystatus.com cloudflare=https://www.cloudflarestatus.com fly=https://status.flyio.net digitalocean=https://status.digitalocean.com claude=https://status.claude.com"
 # Hosts with a status page but no Statuspage feed this can read: only the link, shown as "not checked".
@@ -96,38 +94,8 @@ pstatus_components() {
       else null end'
 }
 
-pstatus_warn_on() { [ "$(jq -r '.warn // false' "$CONFIG_DIR/status-warn.json" 2>/dev/null)" = true ]; }
-pstatus_warn() {  # on | off | status
-  local say="Before a deploy, name hosts whose status page reports an incident" v=true
-  case "${1:-status}" in
-    on|off)
-      [ "$1" = on ] || v=false
-      jq -nc --argjson v "$v" '{warn: $v}' | atomic_write "$CONFIG_DIR/status-warn.json" || die "Cannot write $CONFIG_DIR/status-warn.json"
-      echo "$say: $1" ;;
-    status)
-      v=false; ! pstatus_warn_on || v=true
-      if [ "${json:-0}" = 1 ]; then echo "{\"warn\":$v}"; else echo "$say: $(pstatus_warn_on && echo on || echo off)"; fi ;;
-    *) die_usage "Usage: deploys provider-status warn on|off|status" ;;
-  esac
-}
-# pstatus_incidents <provider id>...: a JSON array of {provider, indicator, description} of those with an open incident;
-# GitHub is always asked. A host without a feed and a page that does not answer say nothing: it never stops a plan.
-pstatus_incidents() {
-  local p u body rows=""
-  command -v curl >/dev/null 2>&1 || { echo '[]'; return 0; }
-  for p in $(printf '%s\n' github "$@" | awk 'NF && !s[$0]++'); do
-    u="$(pstatus_url "$p")" || continue
-    body="$(curl -fsS --connect-timeout 4 --max-time 6 -A deploys-provider-status "$u/api/v2/status.json" 2>/dev/null)" || continue
-    rows="$rows$(pstatus_row "$p" "$body")"$'\n'
-  done
-  printf '%s' "$rows" | jq -sc 'map(select(.indicator | IN("minor", "major", "critical")))'
-}
-
 x_provider_status_main() {
-  case "${1:-}" in
-    add|remove|pages|suggest) pstatus_manage "$@"; return $? ;;
-    warn) shift; [ "$#" -le 1 ] || die_usage "Usage: deploys provider-status warn on|off|status"; pstatus_warn "${1:-status}"; return $? ;;
-  esac
+  case "${1:-}" in add|remove|pages|suggest) pstatus_manage "$@"; return $? ;; esac
   local names=() all=0 comps=0 uses="" cbody cl p e u body rows="[]" row usage="Usage: deploys provider-status [<provider>...] [--all] [--components [--uses Builds,Git]] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in

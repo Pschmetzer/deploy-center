@@ -1,5 +1,5 @@
 #!/bin/bash
-# deploys env pull|push (lib/x-env.sh): made-up variables, stand-in provider calls. No network, no account.
+# deploys env pull|push (lib/envfile.sh): made-up variables, stand-in provider calls. No network, no account.
 . "$(dirname "$0")/lib.sh"
 set +e
 . lib/x-env.sh

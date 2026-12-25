@@ -4545,11 +4545,6 @@ case "${1:-} ${2:-}" in
     ! declare -F envdiff_rows >/dev/null || out="$(echo "$out" | jq -c --argjson p "$(echo "$out" | jq -c .projects | envdiff_rows)" '.projects = $p')"
     out="$(echo "$out" | jq -c --argjson w "$(window_json)" --argjson b "$(budget_json "$(echo "$out" | jq .total.usd)")" \
       '. + {window:{denied:($w.denied // false), reason:($w.reason // null)}, budget:$b}')"
-    # With provider-status warn on: the incidents of the hosts this plan would build on (lib/x-provider-status.sh).
-    if declare -F pstatus_warn_on >/dev/null && pstatus_warn_on && [ "$(echo "$out" | jq '.total.builds')" != 0 ]; then
-      pl=(); read -ra pl <<<"$(echo "$out" | jq -r '[.projects[] | select(.action | test("skip|held") | not) | .platform] | unique | join(" ")')"
-      out="$(echo "$out" | jq -c --argjson i "$(pstatus_incidents ${pl[@]+"${pl[@]}"})" '. + {incidents: $i}')"
-    fi
     if [ "$json" = 1 ]; then echo "$out" | jq .
     elif [ "$(echo "$out" | jq '.projects | length')" = 0 ]; then echo "Nothing to deploy."
     else echo "$out" | plan_print; park_notes "$list"; fi

@@ -59,23 +59,4 @@ echo 'anthropic=https://status.claude.com' > "$DEPLOYS_CONFIG/status-pages.txt"
 o="$(PATH="$tmp/bin:$PATH" cli provider-status --json 2>&1)"
 expect "the same page under your name: no second row" "$(jq -r '[.providers[].provider | select(. == "claude" or . == "anthropic")] | join(",")' <<<"$o")" "anthropic"
 
-
-# warn: off by default; plan asks only with it on (lib/x-provider-status.sh, `deploys plan`).
-rm -f "$DEPLOYS_CONFIG/status-pages.txt"
-expect "warn: off at first" "$(cli provider-status warn status --json)" '{"warn":false}'
-has "warn on" "$(cli provider-status warn on)" ": on"
-expect "warn: on" "$(cli provider-status warn status --json)" '{"warn":true}'
-cli provider-status warn maybe >/dev/null 2>&1; expect "warn: an odd word exits 2" "$?" "2"
-cat > "$tmp/bin/curl" <<'C'
-#!/bin/bash
-case "${*: -1}" in
-  *vercel-status*) echo '{"status":{"indicator":"major","description":"Major System Outage"}}' ;;
-  *githubstatus*) echo '{"status":{"indicator":"none","description":"ok"}}' ;;
-  *) exit 22 ;;
-esac
-C
-i="$(PATH="$tmp/bin:$PATH" bash -c '. lib/x-provider-status.sh; CONFIG_DIR="$DEPLOYS_CONFIG"; pstatus_incidents vercel vercel heroku netlify')"
-expect "incidents: only the open ones, once; a silent page and a host without feed say nothing" "$(jq -c '[.[] | [.provider, .indicator]]' <<<"$i")" '[["vercel","major"]]'
-has "plan_print names the incident" "$(bash -c '. lib/plan.sh 2>/dev/null; plan_print' <<<"{\"projects\":[],\"total\":{\"builds\":1,\"usd\":1,\"unpriced\":0},\"window\":{},\"budget\":null,\"method\":\"m\",\"incidents\":$i}")" "vercel reports an incident (major): Major System Outage."
-
 exit "$fails"
