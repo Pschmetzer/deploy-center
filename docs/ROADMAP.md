@@ -1891,7 +1891,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - providers/railway.sh — ein Rollback kann einen älteren Deploy desselben Commits wählen (ändert keinen Code, stellt aber dessen Variablen wieder her); vielleicht gewollt.
 - Übrige Standalone-Teile in den neuen Providern. [Rest offen]
 - `--json` für `history`, `watch`, `costs`-Tabelle, `logs`. [Rest offen]
-- `*_id_of` liest bei jedem Aufruf die ganze Liste. [Rest offen]
+- [x] `*_id_of` liest bei jedem Aufruf die ganze Liste. (Netlify und DigitalOcean: keine Liste bei einer Id auf den abgefragten Wegen; Render: Namen 60 s gemerkt; Coolify `latest` jetzt auch ohne Liste) [dc-task:0161725192]
 - Amplify löst Projekte bei jedem Aufruf auf. `amp_resolve` ruft `list-apps` und `list-branches` auf (je ein Start der Python-CLI, etwa 1 s); `watch` zahlt das alle 6 s. [Rest offen]
 - Drei Regeln für „fehlgeschlagener Check“. `CI_RULE` (deploys), `details.checks` (deploys, ohne `action_required`/`startup_failure`) und die … [Rest offen: ohne `action_required`/`startup_failure`]
 - Vercel Custom Environments (z. B. staging). `vercel_start` kennt nur production und preview; `customEnvironmentSlugOrId` in `/v13/deployments` erlauben, `--env staging`. …
