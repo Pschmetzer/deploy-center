@@ -640,6 +640,14 @@ expect "release: no network while waiting for Apple goes on past 30 tries" "$(wa
 out="$(wait_loop 100000 600)"; expect "release: without a network the deadline ends the wait" "$?" 1
 contains "release: the end is said, not silent" "$out" "is over and Apple has not answered"
 
+# check-tests.py: a suite without a floor in tests/ok-baseline.txt is named; `nook` and `mac` suites are not asked.
+fd="$tmp/floors"; mkdir -p "$fd/tests"
+printf '# list\ntests/a.sh\ntests/b.sh tag:cli\ntests/c.sh mac\ntests/d.sh nook\n' > "$fd/tests/suites.txt"
+printf 'tests/a.sh 5\n' > "$fd/tests/ok-baseline.txt"
+out="$(python3 -I -c 'import runpy,sys; print("\n".join(runpy.run_path(sys.argv[1])["suites_without_floor"](sys.argv[2])))' "$repo/scripts/check-tests.py" "$fd")"
+contains "check-tests: a suite without a floor is named" "$out" "tests/b.sh: no line in tests/ok-baseline.txt"
+expect "check-tests: only that one" "$(grep -c . <<<"$out")" 1
+
 # build.sh --install: a second copy in /Applications is named, with both paths and which one is old.
 second_copy() {  # second_copy <version just installed> <version of the other copy, "" = none>
   local d="$tmp/copies-$1-${2:-none}"
