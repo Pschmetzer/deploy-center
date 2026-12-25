@@ -327,6 +327,7 @@ deploys notify-rule set <project> all|failures|none [--until <date>] | remove <p
 deploys vacation start --until <date> [--owner <name> --deputy <name>] | [status] [--json] | end   # while you are away: observer mode on, no reminders, and who stands in; the end never turns observer mode off by itself
 deploys notify "<text>" | check [--hours N] [--dry-run] | status   # a notice on this Mac and a push webhook; check tells about a red build, a signed-out Claude account, a waiting session
 deploys stuck-checks [--json] [--min N] [--pid N] [--yes]  # vitest, tsc, playwright ... of your Claude sessions that run too long; ends them only with --yes
+deploys mcp                                          # the MCP server over stdio, for an MCP client's entry: claude mcp add deploys -- deploys mcp
 deploys mcp-shared on|off|status                     # one MCP server for all Claude Code sessions instead of a node process each
 deploys git-tune [--yes]                             # faster git status in repos over 200 MB (also done by the weekly upkeep)
 deploys cpuhog [--json]                              # processes that keep a core busy for 15 min or more (also in perf status)
@@ -1032,6 +1033,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_NO_SHIP` | `1`: a start writes no pull request list into the journal (`deploys shipped`) |
 | `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: seconds before today's count is asked again (900), seconds between two calls (2), `1` to leave the local checkouts out of the owners |
 | `DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_ALLOW_PROJECTS` | The MCP server (`integrations/mcp`), not the CLI: what an agent may deploy (see its README). `deploys mcp-policy` narrows it for every client |
+| `DEPLOYS_MCP_SERVER` | The `server.mjs` that `deploys mcp` runs, instead of the one of the app or the checkout |
 | `DEPLOYS_DISK_FIND_SECS` | seconds the disk commands give one folder check (default 20): a folder that cannot be judged in time counts as in use and is not deleted |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | seconds the disk commands give one size (60) and the list of open files (30): a size not measured in time is shown as unknown (`?`; in JSON `"kb": 0` with `"sizeUnknown": true`), and without the list of open files nothing is deleted that needs it |
 | `DEPLOYS_BG_MAX_SECS` | seconds a run in the background may take (default 21600, 6 hours; scheduled jobs and `codex fix-all` 43200): then it and everything it started is ended |

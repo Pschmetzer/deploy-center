@@ -1,2 +1,3 @@
 - A GitHub deployment protection rule (integrations/protection-rule): approves or rejects a workflow's deployment from the deploy window, risk and CI; it only comments unless started with --yes.
 - Alfred: integrations/alfred/build-workflow.sh builds DeployCenter.alfredworkflow with all eight keywords.
+- `deploys mcp` runs the MCP server, so a client's entry needs no path to server.mjs: claude mcp add deploys -- deploys mcp.

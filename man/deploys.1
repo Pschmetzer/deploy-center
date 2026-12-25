@@ -360,6 +360,9 @@ deploys merges: seconds before today's count is asked again (900), seconds betwe
 .B DEPLOYS_MCP_ALLOW_DEPLOY, DEPLOYS_MCP_ALLOW_PROJECTS
 The MCP server (integrations/mcp), not the CLI: what an agent may deploy (see its README). deploys mcp\-policy narrows it for every client
 .TP
+.B DEPLOYS_MCP_SERVER
+The server.mjs that deploys mcp runs, instead of the one of the app or the checkout
+.TP
 .B DEPLOYS_DISK_FIND_SECS
 seconds the disk commands give one folder check (default 20): a folder that cannot be judged in time counts as in use and is not deleted
 .TP
