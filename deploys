@@ -1175,13 +1175,9 @@ with_heads() {  # with_heads <list> [<provider it is from>]
   opens="$(git_merge "$tmp/o" "$OPENS_JQ")"
   [ -n "$pend" ] || pend='{}'; [ -n "$opens" ] || opens='{}'
   printf '%s' "$pend" > "$tmp/pend.json"; printf '%s' "$opens" > "$tmp/opens.json"
-  # The root folders of all projects of a repo (lib/risk.sh, ROOT_DEF): this list, and what is remembered of the other
-  # hosts. For all_json (DEPLOYS_ROOTS_DIR) only this list: it has the fresh lists of the others and looks again.
-  if [ -n "${DEPLOYS_ROOTS_DIR:-}" ] && [ -n "${2:-}" ]; then ask=1; echo '[]' > "$tmp/cached.json"; else roots_cached > "$tmp/cached.json"; fi
-  echo "$full" | jq -c --arg p "${2:-}" --slurpfile c "$tmp/cached.json" '(map(.platform // $p) | unique) as $own
-    | map(select(.repo and .rootDir) | {repo, rootDir}) + ($c[0] | map(select(.platform as $q | $own | index([$q]) | not)))' > "$tmp/roots.json" \
-    || echo '[]' > "$tmp/roots.json"
-  [ -z "$ask" ] || cp "$tmp/roots.json" "$DEPLOYS_ROOTS_DIR/$2.roots"
+  # The root folders of all projects of a repo (lib/risk.sh); for all_json (DEPLOYS_ROOTS_DIR) of this host: it looks again.
+  [ -z "${DEPLOYS_ROOTS_DIR:-}" ] || ask="${2:-}"
+  roots_known "$full" "${2:-}" "$ask" > "$tmp/roots.json"
   echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" --slurpfile r "$tmp/roots.json" --arg ask "$ask" "$ROOT_DEF"'($r[0] | rootsof) as $roots | map(
       (if .lastSha and .headSha and .lastSha == .headSha then {commits:0, prs:0} else ($p[0]["\(.repo)@\(.lastSha)@\(.ref)"] // {}) end) as $x
       | ($o[0][.repo // ""] // {}) as $op
@@ -1212,7 +1208,7 @@ provider_json() {
 # an empty list must never stand for "all up to date". One you turned on that is not set up is
 # named too (a warning, same exit code); Vercel and Render, on by default, are not.
 all_json() {
-  local t rc=0 p why got; t="$(mktemp -d)"
+  local t rc=0 p why; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
   for p in $(enabled_providers); do [ "$p" = "${DEPLOYS_ONLY_PLATFORM:-$p}" ] || continue
     if ! ( "${p}_ready" ) >/dev/null 2>&1; then
@@ -1240,13 +1236,7 @@ all_json() {
     echo "Error: could not read $p: $(printf '%s' "${why:-no answer within ${DEPLOYS_PROVIDER_TIMEOUT:-600}s or no readable list}" | sed 's/^Error: //' | cut -c1-300)" >&2
   done
   cat_all "$t"/*.json | jq -s 'add // []' > "$t/all"
-  # Projects that wait only because of shared code: is it shared for the projects of the other hosts too? Their folders
-  # come from the lists just read; a host that was not read (failed, --platform) counts with what is remembered.
-  if grep -q '"rootPaths"' "$t/all"; then
-    got=""; for p in "${PROVIDERS[@]}"; do [ ! -f "$t/$p.roots" ] || got="$got $p"; done
-    roots_cached "$got" > "$t/cached.roots"
-    jq --slurpfile r <(cat_all "$t"/*.roots) "$ROOT_DEF"'($r | add | rootsof) as $roots | rootagain($roots)' "$t/all" 2>/dev/null || jq 'map(del(.rootPaths))' "$t/all"
-  else cat "$t/all"; fi
+  roots_again "$t"
   rm -rf "$t"
   return "$rc"
 }

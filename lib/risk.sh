@@ -189,3 +189,24 @@ roots_cached() {
   fi
   printf '%s\n' "${out:-[]}"
 }
+# roots_known <list> <its provider, or ""> <provider when all_json asks, or "">: [{repo, rootDir}] of every project known: the
+# list itself and what is remembered of the other hosts. all_json has the fresh lists of the others: it gets only this
+# one (in DEPLOYS_ROOTS_DIR) and looks again.
+roots_known() {
+  local c='[]' out
+  [ -n "$3" ] || c="$(roots_cached)"
+  out="$(printf '%s\n%s\n' "$1" "$c" | jq -cs --arg p "$2" '.[1] as $c | .[0] | (map(.platform // $p) | unique) as $own
+    | map(select(.repo and .rootDir) | {repo, rootDir}) + ($c | map(select(.platform as $q | $own | index([$q]) | not)))')" || out='[]'
+  [ -z "$3" ] || printf '%s\n' "$out" > "$DEPLOYS_ROOTS_DIR/$3.roots"
+  printf '%s\n' "$out"
+}
+# roots_again <folder of all_json>: its list ("all"), where the projects that wait only because of shared code are looked at
+# again: is it shared for the projects of the other hosts too? Their folders come from the lists just read (<p>.roots); a
+# host that was not read (failed, --platform) counts with what is remembered.
+roots_again() {
+  local t="$1" f got=""
+  if ! grep -q '"rootPaths"' "$t/all"; then cat "$t/all"; return; fi
+  for f in "$t"/*.roots; do [ ! -f "$f" ] || { f="${f##*/}"; got="$got ${f%.roots}"; }; done
+  roots_cached "$got" > "$t/cached.roots"
+  jq --slurpfile r <(cat "$t"/*.roots) "$ROOT_DEF"'($r | add | rootsof) as $roots | rootagain($roots)' "$t/all" 2>/dev/null || jq 'map(del(.rootPaths))' "$t/all"
+}
