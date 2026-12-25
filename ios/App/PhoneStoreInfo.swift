@@ -3,7 +3,10 @@
 import Foundation
 import UIKit
 
-/// The public repository: docs, issues, licence. One place, so a move does not leave dead links in a shipped app. enum ProjectRepo { static let url = "https://github.com/Pschmetzer/deploy-center" }  extension PhoneStore {
+/// The public repository: docs, issues, licence. One place, so a move does not leave dead links in a shipped app.
+enum ProjectRepo { static let url = "https://github.com/Pschmetzer/deploy-center" }
+
+extension PhoneStore {
     /// "0.11.0 (42)".
     var versionText: String {
         let i = Bundle.main.infoDictionary
