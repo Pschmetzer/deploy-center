@@ -71,8 +71,8 @@ Stattdessen:
    deploybar, sobald es die Regel findet. Bis dahin lehnt `deploys netlify deploy <site>` ab: Ohne die
    Regel würde jeder Push weiter bauen.
 
-   Liegt dein Repo nicht auf GitHub oder kann `gh` es nicht lesen, prüf die Datei selbst und trag
-   es von Hand ein:
+   GitLab-Repos werden über `glab` oder `GITLAB_TOKEN` gelesen. Liegt dein Repo woanders oder lässt
+   es sich nicht lesen, prüf die Datei selbst und trag es von Hand ein:
 
    ```bash
    deploys netlify autodeploy-off <site> --rule-added

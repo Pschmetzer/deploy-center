@@ -70,8 +70,8 @@ What it does instead:
    the site as deployable. Until then `deploys netlify deploy <site>` refuses: without the rule,
    every push would still build.
 
-   If your repo is not on GitHub, or `gh` cannot read it, check the file yourself and record
-   it by hand:
+   GitLab repos are read through `glab` or `GITLAB_TOKEN`. If your repo is elsewhere, or cannot be
+   read, check the file yourself and record it by hand:
 
    ```bash
    deploys netlify autodeploy-off <site> --rule-added

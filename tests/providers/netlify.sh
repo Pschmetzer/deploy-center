@@ -207,6 +207,11 @@ reset; ( netlify_rule_in_repo() { echo unknown; }; netlify_json >/dev/null )
 expect "json: an unreadable repo keeps the rule" "$(jq -c '."site-blog".rule' "$hf")" true
 expect "rule in repo: a server error is not a no" "$(gh() { case "$*" in (*contents*) echo "gh: Server Error (HTTP 502)" >&2; return 1 ;; esac; }; netlify_rule_in_repo me/blog trunk site)" unknown
 cp "$tmp/hf.keep" "$hf"
+# A GitLab repo's netlify.toml is read through GitLab's API.
+glrule="$(. lib/githost.sh; b64="$(jq -r .content "$FIX/gh-contents-shop.json" | tr -d '\n')"
+  gitlab_api() { case "$2" in ("projects/group%2Fshop/repository/files/netlify.toml?ref=main") printf '{"content":"%s"}' "$b64" ;; (*) echo "HTTP 404" >&2; return 1 ;; esac; }
+  netlify_rule_in_repo gitlab.com/group/shop main)"
+expect "rule in repo: GitLab" "$glrule" yes
 # PRV-043: the deploys of all four sites are read (in parallel), each one once, every site listed.
 reset; out="$(netlify_json)"
 expect "json: every site's deploys read once" "$(calls '/deploys?production=true'):$(echo "$out" | jq -c '[.[].name]')" '4:["blog","Paused","shop","static"]'

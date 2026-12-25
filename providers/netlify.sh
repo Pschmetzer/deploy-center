@@ -279,11 +279,16 @@ netlify_rule_in_build() {
 
 # Look for our ignore line in the repo's netlify.toml (base directory first). yes | no | unknown.
 netlify_rule_in_repo() {
-  local repo="$1" ref="$2" base="${3:-}" p raw got=0 flaky=0
-  type -P gh >/dev/null 2>&1 || { echo unknown; return; }
+  local repo="$1" ref="$2" base="${3:-}" p raw got=0 flaky=0 kind=github host="" id="" enc
+  # A GitLab repo is read through GitLab's file API (lib/githost.sh), which answers in the same shape.
+  ! declare -F githost_of >/dev/null || [ "$(githost_of "$repo")" != gitlab ] || kind=gitlab
+  if [ "$kind" = gitlab ]; then read -r host id < <(gitlab_project "$repo")
+  else type -P gh >/dev/null 2>&1 || { echo unknown; return; }; fi
+  enc="$(jq -rn --arg r "$ref" '$r|@uri')"
   for p in ${base:+"${base%/}/netlify.toml"} netlify.toml; do
     # Only "not there" (404) says the file is missing; any other failure leaves the answer open.
-    raw="$(gh api "repos/$repo/contents/$p?ref=$(jq -rn --arg r "$ref" '$r|@uri')" 2>&1)" \
+    if [ "$kind" = gitlab ]; then raw="$(gitlab_api "$host" "projects/$id/repository/files/$(gitlab_enc "$p")?ref=$enc" 2>&1)"
+    else raw="$(gh api "repos/$repo/contents/$p?ref=$enc" 2>&1)"; fi \
       || { case "$raw" in *"HTTP 404"*) ;; *) flaky=1 ;; esac; continue; }
     got=1
     if echo "$raw" | jq -r '.content // empty' | tr -d '\n' | b64d 2>/dev/null \
@@ -291,8 +296,9 @@ netlify_rule_in_repo() {
   done
   # Not found in a readable file is "no"; nothing readable at all may still be a gh problem.
   [ "$flaky" = 0 ] || { echo unknown; return; }
-  if [ "$got" = 1 ]; then echo no; else
-    gh api "repos/$repo" >/dev/null 2>&1 && echo no || echo unknown
+  if [ "$got" = 1 ]; then echo no
+  elif [ "$kind" = gitlab ]; then gitlab_api "$host" "projects/$id" >/dev/null 2>&1 && echo no || echo unknown
+  else gh api "repos/$repo" >/dev/null 2>&1 && echo no || echo unknown
   fi
 }
 
