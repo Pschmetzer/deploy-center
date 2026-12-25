@@ -68,7 +68,7 @@ narrow_list() {
      | if $max > 0 then (sort_by(.oldestPendingAt // 9999999999999) | .[0:$max]) else . end' <<<"$1"
 }
 
-# The integrations pass a project's display name, but Koyeb, Railway and Northflank take ids: the
+# The integrations pass a project's display name, but Koyeb, Railway, Northflank and others take ids: the
 # name is looked up here (<p>_has) and SVC_ID set. An unknown or ambiguous name ends the command.
 # Verbs that take no service, and options or nothing in its place, pass as they are.
 resolve_service() {  # resolve_service <provider> <verb> <name or id>
@@ -83,6 +83,10 @@ resolve_service() {  # resolve_service <provider> <verb> <name or id>
     koyeb) [[ "$3" =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]] && return 0 ;;
     railway) railway_ids "$3" && return 0 ;;
     northflank) northflank_valid "$3" && return 0 ;;
+    azureswa) azureswa_id "$3" && return 0 ;;
+    cloudrun) cloudrun_id "$3" && return 0 ;;
+    clevercloud) [[ "$3" =~ ^app_[A-Za-z0-9-]+$ ]] && return 0 ;;
+    platformsh) [[ "$3" =~ ^[a-z0-9]{13}$ ]] && return 0 ;;
     *) return 0 ;;
   esac
   err="$(mktemp)"

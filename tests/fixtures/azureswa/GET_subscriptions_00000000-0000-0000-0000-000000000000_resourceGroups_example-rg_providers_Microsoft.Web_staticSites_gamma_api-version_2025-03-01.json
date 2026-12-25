@@ -1,0 +1,11 @@
+{
+ "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/example-rg/providers/Microsoft.Web/staticSites/gamma",
+ "name": "gamma",
+ "properties": {
+  "defaultHostname": "gamma-example.azurestaticapps.net",
+  "customDomains": [],
+  "repositoryUrl": "https://github.com/example-org/gamma",
+  "branch": "main"
+ }
+}
+200

@@ -15,7 +15,7 @@
     "macApp": "macOS 15 or later",
     "cli": "bash on macOS, Linux, WSL and in CI"
   },
-  "hostCount": 18,
+  "hostCount": 23,
   "hosts": [
     {
       "id": "render",
@@ -35,6 +35,21 @@
     {
       "id": "amplify",
       "name": "AWS Amplify Hosting",
+      "onByDefault": false
+    },
+    {
+      "id": "azureswa",
+      "name": "Azure Static Web Apps",
+      "onByDefault": false
+    },
+    {
+      "id": "clevercloud",
+      "name": "Clever Cloud",
+      "onByDefault": false
+    },
+    {
+      "id": "cloudrun",
+      "name": "Cloud Run",
       "onByDefault": false
     },
     {
@@ -98,8 +113,18 @@
       "onByDefault": false
     },
     {
+      "id": "platformsh",
+      "name": "Platform.sh",
+      "onByDefault": false
+    },
+    {
       "id": "railway",
       "name": "Railway",
+      "onByDefault": false
+    },
+    {
+      "id": "scalingo",
+      "name": "Scalingo",
       "onByDefault": false
     },
     {

@@ -820,3 +820,7 @@ render_cli_restart() { render_svc_action restart "/services/@ID@/restart" "$@"; 
 render_cli_resume() { render_svc_action resume "/services/@ID@/resume" "$@"; }
 render_cli_suspend() { render_svc_action suspend "/services/@ID@/suspend" "$@"; }
 render_cli_run_cron() { render_svc_action run-cron "/cron-jobs/@ID@/runs" "$@"; }
+
+# Environment groups (its own file: the line ceiling).
+# shellcheck source=../lib/render-envgroups.sh
+. "${BASH_SOURCE[0]%/*}/../lib/render-envgroups.sh"

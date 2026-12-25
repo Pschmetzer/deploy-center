@@ -1,0 +1,2 @@
+{"items": [{"resource_type": "project", "resource_id": "gamma", "organization_id": "org-1", "user_id": "user-1"}, {"resource_type": "project", "resource_id": "delta", "organization_id": "org-1", "user_id": "user-1"}], "_links": {"ref:projects:0": {"href": "/ref/projects?in=gamma,delta"}}}
+200
