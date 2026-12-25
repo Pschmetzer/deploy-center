@@ -58,6 +58,19 @@ in a freeze or without approvals) and change the team file. Observers are viewer
   SIEM ([COMPLIANCE.md](COMPLIANCE.md))
 - [ ] A break-glass team named, and who looks at its use afterwards
 
+## Own CA and proxy
+
+The CLI talks to the platforms with `curl`, so curl's variables work:
+
+| What | Set |
+| --- | --- |
+| A TLS inspection proxy or an internal CA | `CURL_CA_BUNDLE=/path/ca.pem` (or `SSL_CERT_FILE`). The file replaces curl's own list, so it needs the public roots as well |
+| Git clones of `scan` and `check` | `GIT_SSL_CAINFO=/path/ca.pem` |
+| A proxy | `HTTPS_PROXY=http://proxy.example.com:8080`, and `NO_PROXY` for hosts to reach directly |
+| One Coolify instance with its own CA | `deploys coolify set-url https://coolify.example.com --cacert /path/ca.pem` |
+
+A scheduled job (launchd) does not see the variables of your shell; `--cacert` is kept in the settings and works there too. `gh` and the `vercel` CLI are programs of their own with their own settings (Node: `NODE_EXTRA_CA_CERTS`).
+
 ## Known limits
 
 - **No server, no central admin console.** Rules are a file in your repos; there is nothing to log in to and no place
