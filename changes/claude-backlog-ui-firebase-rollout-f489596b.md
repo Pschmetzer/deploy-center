@@ -1,0 +1,1 @@
+- The guides, the glossary and the Mac app now point to Settings → Build and Deployment for Vercel's Ignored Build Step, where the field is today.

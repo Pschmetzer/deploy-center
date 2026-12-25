@@ -864,8 +864,8 @@ struct ProjectDetail: View {
                (store.items[.vercel] ?? []).filter({ $0.repo == repo }).count > 1 {
                 DisclosureGroup(isExpanded: $monorepoOpen) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(L("In Vercel's project settings, Git → Ignored Build Step, this command skips a build when nothing in the project's folder changed:",
-                           "In Vercels Projekteinstellungen unter Git → Ignored Build Step überspringt dieser Befehl einen Build, wenn sich im Ordner des Projekts nichts geändert hat:"))
+                    Text(L("In Vercel's project settings, Build and Deployment → Ignored Build Step, this command skips a build when nothing in the project's folder changed:",
+                           "In Vercels Projekteinstellungen unter Build and Deployment → Ignored Build Step überspringt dieser Befehl einen Build, wenn sich im Ordner des Projekts nichts geändert hat:"))
                         .font(.caption).foregroundStyle(.secondary)
                     HStack {
                         Text(Self.ignoredBuildStep).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
