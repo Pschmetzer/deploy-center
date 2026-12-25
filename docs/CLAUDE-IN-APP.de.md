@@ -56,6 +56,7 @@ deploys ai notes my-project --lang de # plain release notes, English (default) o
 deploys ai ship my-project            # Risk: low, medium or high, and what to check
 deploys ai model claude-sonnet-5-5    # ein Modell für alle Fragen: claude-haiku-5-5, claude-sonnet-5-5, claude-opus-5-5
 deploys ai model ship claude-opus-5-5 # eigenes Modell für eine Frage (explain, notes, ship, ask, slow); `auto` hebt es auf
+deploys ai ask my-project --question "warum war der Build gestern langsamer?"
 deploys ai cap 500000                 # tokens per month
 deploys ai status                     # key set (never the key) and from where, model, cap, used this month
 deploys ai forget-key

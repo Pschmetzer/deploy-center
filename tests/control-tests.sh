@@ -297,6 +297,19 @@ omsg deploy-center stop "halt-long-build" 3700
 expect "old: an hour-old stop still ends a turn that runs" "$(ohook PreToolUse | jq -r .hookSpecificOutput.permissionDecision)" "deny"
 omsg auto note "fresh-nudge" 60
 expect "old: a fresh nudge arrives, without an age" "$(ohook PostToolUse | jq -r .hookSpecificOutput.additionalContext | tail -n 1)" "- fresh-nudge"
+# A half-written line does not take the messages next to it with it; it is kept, not deleted.
+omsg deploy-center note "before-the-broken-line" 10
+printf '{"at": 1, "text": "half\n' >> "$obox"
+expect "broken line: the other message still arrives" "$(ohook PostToolUse | jq -r .hookSpecificOutput.additionalContext | tail -n 1)" "- before-the-broken-line"
+expect "broken line: kept aside" "$(grep -c '"half' "$obox.refused")" "1"
+rm -f "$obox.refused"
+# A turn that ends on a stop: a note typed beside it waits for the next prompt.
+omsg deploy-center note "for-later" 10
+omsg deploy-center stop "halt" 10
+ohook Stop >/dev/null
+expect "stop at turn end: the note stays" "$(jq -r .text "$obox" 2>/dev/null)" "for-later"
+expect "stop at turn end: the note is not logged as delivered" "$(grep -c 'for-later' "$old/control/delivered-old1.log")" "0"
+expect "stop at turn end: and arrives with the next prompt" "$(ohook UserPromptSubmit | jq -r .hookSpecificOutput.additionalContext | tail -n 1)" "- for-later"
 "$D" control send "$sid" "typed" >/dev/null
 expect "send: what you type is not marked automatic" "$(jq -r .from "$DEPLOYS_CONFIG/control/inbox/$sid.jsonl")" "deploy-center"
 "$D" control unsend "$sid" >/dev/null

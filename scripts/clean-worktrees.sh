@@ -42,7 +42,9 @@ while IFS= read -r wt; do
   real="$(cd "$wt" && pwd -P)"
   why=""
   case "$here/" in "$real/"*) why="this is the folder the script runs in" ;; esac
-  if [ -z "$why" ] && [ -n "$cwds" ] && printf '%s\n' "$cwds" | grep -F -x -e "$real" -e "$wt" >/dev/null 2>&1; then why="a running process works in it"; fi
+  # No list at all (no lsof, or it failed) is not "nobody works here": this script alone has a working directory.
+  [ -n "$why" ] || [ -n "$cwds" ] || why="the running processes could not be read (lsof)"
+  if [ -z "$why" ] && printf '%s\n' "$cwds" | grep -F -x -e "$real" -e "$wt" >/dev/null 2>&1; then why="a running process works in it"; fi
   if [ -z "$why" ] && printf '%s\n' "$cwds" | grep -F "$real/" >/dev/null 2>&1; then why="a running process works in it"; fi
   if [ -z "$why" ] && [ -n "$(git -C "$wt" status --porcelain 2>/dev/null)" ]; then why="uncommitted changes or untracked files"; fi
   if [ -z "$why" ]; then

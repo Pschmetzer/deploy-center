@@ -252,7 +252,7 @@ Nicht jede Plattform lässt eine API einen Build aus einem Commit starten. Die P
 
 | Provider | `deploy` ist | Abgelehnt |
 |---|---|---|
-| `fly` | ein Neustart der gestarteten Maschinen auf ihrem aktuellen Image | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
+| `fly` | ein Neustart der gestarteten Maschinen auf ihrem aktuellen Image (läuft keine, ein Start der gestoppten); `--group <process group>` begrenzt ihn auf eine Gruppe, `FLY_WAIT_SECS` (1 bis 600, Standard 60) ist die Zeit, die jede Maschine zum Wiederstarten hat; eine gestartete Maschine mit kritischem Health-Check zählt als fehlgeschlagen | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
 | `railway` | `serviceInstanceDeployV2` mit dem neuesten Commit des Branches (oder `--sha`); ohne Repository ein Redeploy des neuesten Deployments | `--preview`, `--no-cache`, `off` |
 | `heroku` | ein Neustart der Dynos (eine Deploy-ID ist eine Release-ID; `status` sieht auch auf die Dynos) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` |
 | `firebase` | die neueste fertige Version freigeben, die neuer ist als die live | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |

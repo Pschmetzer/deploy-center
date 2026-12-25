@@ -108,10 +108,10 @@ waybar() {
         (if .building > 0 then "\(.building) " + w("building"; if .building == 1 then "baut" else "bauen" end) else empty end),
         (if .waiting > 0 then "\(.waiting) " + w("waiting"; if .waiting == 1 then "wartet" else "warten" end) else empty end) ] as $t
     | {text: (($p | join(" ")) + (if ($p | length) > 0 and ($now - (.at // $now)) > ($ttl * 3) then "?" else "" end)),
-       tooltip: ("Deploy Center: " + (if ($t | length) == 0 then w("everything is live"; "alles ist live") else ($t | join(", ")) end)
+       tooltip: ("Deploy Center: " + (if ($t | length) > 0 then ($t | join(", ")) elif .known == false then w("nothing failed or building"; "nichts fehlgeschlagen oder im Bau") else w("everything is live"; "alles ist live") end)
                  + (if .known == false then w(" (waiting not read)"; " (Wartendes nicht gelesen)") else "" end)
                  + (if ($now - (.at // $now)) > ($ttl * 3) then w(" (as of \(($now - .at) / 60 | floor) min ago)"; " (Stand vor \(($now - .at) / 60 | floor) Min.)") else "" end)),
-       class: (if .failed > 0 then "failed" elif .building > 0 then "building" elif .waiting > 0 then "waiting" else "live" end)}' "$cache" 2>/dev/null \
+       class: (if .failed > 0 then "failed" elif .building > 0 then "building" elif .waiting > 0 then "waiting" elif .known == false then "unknown" else "live" end)}' "$cache" 2>/dev/null \
     || echo '{"text":"","class":"unknown"}'
 }
 
@@ -135,7 +135,7 @@ genmon() {
         (if .building > 0 then "\(.building) " + w("building"; if .building == 1 then "baut" else "bauen" end) else empty end),
         (if .waiting > 0 then "\(.waiting) " + w("waiting"; if .waiting == 1 then "wartet" else "warten" end) else empty end) ] as $t
     | "<txt>" + (if .failed > 0 then "<span foreground=\"#e5534b\">\($s)</span>" else $s end) + "</txt>"
-      + "<tool>Deploy Center: " + (if ($t | length) == 0 then w("everything is live"; "alles ist live") else ($t | join(", ")) end)
+      + "<tool>Deploy Center: " + (if ($t | length) > 0 then ($t | join(", ")) elif .known == false then w("nothing failed or building"; "nichts fehlgeschlagen oder im Bau") else w("everything is live"; "alles ist live") end)
       + (if .known == false then w(" (waiting not read)"; " (Wartendes nicht gelesen)") else "" end)
       + (if ($now - (.at // $now)) > ($ttl * 3) then w(" (as of \(($now - .at) / 60 | floor) min ago)"; " (Stand vor \(($now - .at) / 60 | floor) Min.)") else "" end) + "</tool>"
       + (if $click == "" then "" else "<txtclick>\($click)</txtclick>" end)' "$cache" 2>/dev/null \

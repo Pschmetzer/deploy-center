@@ -271,6 +271,26 @@ deploys answers [suggest] [add "<words>" "<answer>" | remove "<words>"] [--days 
 deploys line-cost [--days 14] [--top 10] [--json]   # Tokens je gemergter Zeile jeder Sitzung, und die teuersten ohne etwas Gemergtes (gh)
 deploys claude-md [<folder>] [--days 14] [--json]   # was deine CLAUDE.md-Regeln an Tokens kosten, doppelt geschriebene Zeilen, mögliche Widersprüche, nie benutzte Abschnitte
 deploys ports [--json]   # welcher Dev-Server welcher Sitzung auf welchem Port lauscht; Konflikte mit .claude/launch.json und ein freier Port
+deploys rate-check [--min-percent 10] [--json]   # wie viele GitHub-Aufrufe je Budget übrig sind und welche Jobs warten können, wenn eines knapp wird (Exit 1: knapp, 2: GitHub antwortet nicht); hält nichts an
+deploys webhook-check <domain> [--path /p]... [--save] [--json]   # lehnt jeder Webhook-Pfad einen unsignierten POST ab (400, 401 oder 403)? Ein 2xx ist ein Alarm (Exit 1); die Pfade lassen sich je Domain speichern (webhook-check.json)
+deploys route-check <domain> [--save] [--path /p]... [--json]   # Statuscodes der wichtigsten Routen vor (--save) und nach einem Deploy, nur was sich geändert hat (Exit 1); nur GET, gemerkt in route-check.json
+deploys sibling-hold <backend> <web> [--json]   # ob das Web aus der Warteschlange bleibt, weil der neueste Build des Backends fehlschlug oder noch läuft (Exit 1: halten, 2: unbekannt); startet und stoppt nichts
+deploys undo-window <project> [--seconds 60] [--json]   # ob der gerade gestartete Deploy noch zurückzunehmen ist, cancel während des Builds oder rollback innerhalb des Fensters; zeigt den Befehl, führt nichts aus (Exit 1: zu, 2: unbekannt)
+deploys launch-check <domain> [--json]   # die Ampel vor dem Start einer neuen Seite: Impressum, Datenschutz, Favicon, ein echtes 404, Analytics, robots.txt, Sitemap (Exit 1: rot)
+deploys dns-watch [<domain>...] [--save] [--json]   # DNS-Einträge (A, AAAA, CNAME, MX, TXT, NS) jeder eigenen Domain (bei einem Namen mit CNAME nur der CNAME) gegen die gespeicherte Kopie, vorher und nachher; --save übernimmt eine Änderung (Exit 1: geändert)
+deploys release-name [<seed>] [--days 7] [--json]   # ein kurzer, stabiler Name (wie "Calm Heron") für einen Deploy oder eine beliebige SHA, aus dem Journal; derselbe Seed ergibt immer denselben Namen
+deploys move-cost --minutes N --gb N --current-min R --current-gb R --target-min R --target-gb R [--json]   # derselbe Monat bei einem anderen Host mit deinen Preisen, Differenz und Prozent (Exit 1: das Ziel kostet mehr); ohne Netz
+deploys api-shape [<url>] [--save] [--json]   # antwortet jeder gespeicherte JSON-Endpunkt noch mit denselben Feldern und Typen? --save merkt sich die Form (Namen und Typen, keine Werte); ein fehlendes Feld oder geänderter Typ ist Exit 1
+deploys rollback-drill [<project>...] [--json]   # ein Probelauf des Rollbacks jedes Projekts: gibt es einen Deploy, zu dem man zurück kann? Rollt nichts zurück (Exit 1: ein Projekt hat nichts); monatlich laufen lassen
+deploys uptime-badge <project> [--days 7] [--json]   # der Anteil der letzten Tage ohne offenen fehlgeschlagenen Deploy, wie 99.98 %, aus dem Journal (Deploys, keine Prüfung der Seite); sendet nichts
+deploys release-page <project> [--days 30] [--title "..."] [--out <file>] [--json]   # eine statische HTML-Seite "Was ist neu" für ein Projekt aus den Pull Requests, die seine Deploys live gebracht haben (nur Titel, maskiert); als Datei hier geschrieben, nie hochgeladen
+deploys build-in-public [<project>] [--days 7] [--json]   # ein Beitragsentwurf über das, was diese Woche live ging, aus dem Journal; nur ausgegeben, nichts wird gepostet
+deploys user-view [--range <from>..<to>] [--json]   # wartende Commits in höchstens drei Sätzen darüber, was der Nutzer merkt; chore, docs, ci, tests und Bumps bleiben weg (ohne --range Betreffzeilen auf stdin)
+deploys task-export "<line>" [--to text|reminders|things|linear] [--link <https url>] [--json]   # eine Problemzeile als Aufgabe: Markdown-Checkbox, osascript-Befehl, things:///-URL oder Linear-Adresse für ein neues Issue; nur ausgegeben, nichts wird angelegt
+deploys beta-invite <project> --link <https url> [--to Ann,Ben] [--ask "..."] [--json]   # Entwürfe, die Testern einen Vorschau-Link geben und um Rückmeldung bitten; nur ausgegeben, nichts wird gesendet
+deploys idea-dice <file>... [--seed N] [--any] [--json]   # eine kleine offene Idee aus deinen Ideen-Dateien für einen ruhigen Tag, mit einem "fertig, wenn" (der Tag des Jahres würfelt, außer --seed ist angegeben)
+deploys backlog-check <file> [--root <dir>] [--json]   # eine Ideenliste gegen die vorhandenen Befehle: was erledigt aussieht (eine Schätzung) und der Rest nach Priorität und Aufwand; die Datei wird nie geändert
+deploys mute-error add|check|list|clear <project> "<error>" [--sha <commit>] [--json]   # einen bekannten Fehler eines Projekts bis zu seinem nächsten Commit stumm schalten (check endet mit 0, wenn stumm, sonst 1)
 deploys start-day [--json]               # erster Blick des Tages: Anmeldungen, fehlgeschlagene Builds, Fix-PRs, Konto mit Reserve (nur lesen)
 deploys fix-job <platform> <project> [--json]   # ein fehlgeschlagener Build als ein Auftrag für Claude: Log-Link, Fehlertext, Projekt und Konto (startet nichts)
 deploys opus-saver [--yes] [--json] | on|off|status   # standardmäßig an: Liegt die Wochennutzung über dem verstrichenen Anteil + 10 Punkten (oder 70 %), bittet es untätige Opus-Sitzungen, Sonnet zu nutzen, und danach zurück
@@ -644,6 +664,24 @@ deploys autodeploy allowed | revoke vercel my-project   # Auto-Deploy befristet 
 deploys guard [--dry-run] | status | schedule on|off   # Auto-Deploy aus, wo er ohne Freigabe an ist
 deploys guard report [--days N] [--json]   # wie oft der Wächter eingegriffen hat, aus dem Verlauf der 90 Tage (nur Zähler, keine Kosten)
 deploys perf status [--json]   # wie voll der Mac ist: grün, gelb, rot, und die größten Verbraucher (PERF.de.md)
+deploys perf history [--since 6h] [--json|--csv|--summary]   # Minuten grün, gelb und rot, Spitzen und was den Mac gefüllt hat (PERF.de.md)
+deploys perf export [--day YYYY-MM-DD] [--out <file>|-] [--lang en|de]   # ein Tag als statische HTML-Seite, ohne Namen oder Pfade
+deploys perf usage [--today|--days 7] [--json]   # die Claude-Code-Sitzungen, Projekte und Apps mit der meisten Mac-Zeit (CPU, GB-Stunden, Testläufe)
+deploys perf commands [--days 7] [--json]   # tsc, vitest, next build …: Median und P95 der Zeit, CPU, Spitzen-RAM und das Gewicht der Bremse gegen das gemessene
+deploys perf causes [--since 24h] [--json]   # was die roten Minuten und Lastspitzen verursacht hat
+deploys perf at 14:32 [--json]          # was damals lief: Prüfläufe, Ursachen, Stopps, Journal (auch "2027-01-31 14:32")
+deploys perf builds [--days 7] [--json]   # Deploys und Builds aus dem Journal mit der Last des Macs bei ihrem Start
+deploys perf gate-stats [--days 7] [--json]   # die Lastbremse: Befehle pro Tag, wie viele wie lange warteten, heute verlorene Zeit, die Schlange, ein Vorschlag für maxChecks
+deploys perf balance [--days 7] [--json]   # was gestoppt, pausiert und beendet wurde und was es brachte, ungenutzte MCP-Server, belegte Kerne, Nachtanteil
+deploys perf calibrate [--days 14] [--json]   # waren Prüfläufe auf gelbem oder rotem Mac wirklich langsamer? Grenzen, die passen würden
+deploys perf metrics                    # die Last des Macs im Textformat von Prometheus, ohne Namen
+deploys perf advice [--json]            # einen vollen Testlauf jetzt oder später, und warum
+deploys perf warn [--json]              # was gleich schiefgeht (bald rot, Drosselung, ein Leck, volle Platte), mit Ursache; on|off, quiet 22-7|off, red-message on|off
+deploys perf bench [--pad on|off] [--json]   # 50 Sekunden Volllast und eine Punktzahl, nur bei grünem Mac; history: das Beste aus 90 Tagen, mit und ohne Kühlpad; monthly on|off
+deploys perf battery [--json]           # Ladezyklen und Kapazität je Woche, und ob er am Netz leer läuft
+deploys perf stacks [--days 7] [--json]   # Speicher jedes Docker-Stacks über die Zeit, die virtuelle Maschine, offene Simulatoren, Trefferquote des Build-Caches
+deploys perf cloud [--days 30] [--json]   # in die Cloud verschobene Sitzungen, Build-Zeit hier und beim Host, Strom in kWh (Preis 0.30), welche Sitzungen umziehen sollten
+deploys perf selftest [--json]          # unsere Zahlen neben dem, was `top` sagt; Exit 1, wenn eine daneben liegt
 deploys perf gate -- npm run verify   # einen schweren Befehl nur starten, wenn Platz ist (perf wait: ohne Befehl)
 deploys night-queue add -- xcodebuild -scheme MyApp test   # schwere lokale Läufe warten aufs Nachtfenster (01:00-06:00) und laufen nacheinander mit voller Last (`schedule on`, `run --yes`); Ergebnisse ins Journal, ein Fehler wird zur Fix-Aufgabe (list, remove, clear, window, autofix; PERF.de.md)
 deploys perf brake pause 30m   # schwere Befehle für eine Weile sofort starten lassen (perf brake on: now)

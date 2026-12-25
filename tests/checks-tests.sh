@@ -212,6 +212,9 @@ expect "clean-worktrees: uncommitted work is kept" "$(echo "$cwl_out" | grep -c 
 expect "clean-worktrees: an unpushed commit is kept" "$(echo "$cwl_out" | grep -c '^kept   unpushed: 1 commit')" 1
 expect "clean-worktrees: listing removes nothing" "$(ls "$cw/repo/.claude/worktrees" | tr '\n' ' ')" "dirty old unpushed "
 expect "clean-worktrees: --hours 100000 keeps even the old one" "$(cwl --hours 100000 | grep -c '^stale')" 0
+mkdir -p "$cw/nolsof"; printf '#!/bin/sh\nexit 1\n' > "$cw/nolsof/lsof"; chmod +x "$cw/nolsof/lsof"
+expect "clean-worktrees: without the process list nothing is stale" "$(PATH="$cw/nolsof:$PATH" cwl --remove | grep -c '^kept   old: the running processes could not be read')" 1
+expect "clean-worktrees: and nothing was removed" "$(ls "$cw/repo/.claude/worktrees" | tr '\n' ' ')" "dirty old unpushed "
 cwl --remove >/dev/null
 expect "clean-worktrees: --remove takes only the stale one" "$(ls "$cw/repo/.claude/worktrees" | tr '\n' ' ')" "dirty unpushed "
 expect "clean-worktrees: its merged branch goes with it" "$(git -C "$cw/repo" branch --list wt-old | wc -l | tr -d ' ')" 0

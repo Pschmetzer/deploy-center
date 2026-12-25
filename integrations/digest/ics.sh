@@ -53,4 +53,5 @@ ics="$(jq -r --argjson d "$details" '
       (if $d == 1 and ((.detail // "") != "") then "DESCRIPTION:\(.detail | esc)" else empty end),
       "END:VEVENT"),
   "END:VCALENDAR"' <<<"$json" | awk '{ printf "%s\r\n", $0 }')"
-if [ -n "$out" ]; then printf '%s' "$ics" > "$out"; echo "Wrote $out ($(printf '%s' "$ics" | grep -c '^BEGIN:VEVENT') events)." >&2; else printf '%s' "$ics"; fi
+# $(...) took the last line's LF: every line ends in CRLF, the last one too (RFC 5545).
+if [ -n "$out" ]; then printf '%s\n' "$ics" > "$out"; echo "Wrote $out ($(printf '%s' "$ics" | grep -c '^BEGIN:VEVENT') events)." >&2; else printf '%s\n' "$ics"; fi

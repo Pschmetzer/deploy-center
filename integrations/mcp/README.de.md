@@ -504,6 +504,10 @@ dir, du sollst in Deploy Center oder mit `deploys vercel deploy app-web` deploye
 | `DEPLOYS_MCP_WRITE_TIMEOUT` | `300` | Sekunden für den Start eines Deploys oder Rollbacks. |
 | `DEPLOYS_BIN` | Suche | Das `deploys`, das ausgeführt wird. |
 | `DEPLOYS_MCP_TIMEOUT` | `90` | Sekunden je Befehl. |
+| `DEPLOYS_MCP_PORT` | `47613` | Der Port des gemeinsamen Servers (`--http`); er hört nur auf 127.0.0.1. |
+| `DEPLOYS_MCP_MAX_SESSIONS` | `64` | Offene Sitzungen, die der gemeinsame Server gleichzeitig annimmt; weitere bekommen HTTP 429. Er startet auch nicht, wenn `mcp-token` für andere lesbar ist, und sperrt nach 20 falschen Token in einer Minute für 30 Sekunden. |
+| `DEPLOYS_MCP_TOKEN_FILE` | `<config>/mcp-token` | Wo der gemeinsame Server sein Token liest (Modus 600). |
+| `DEPLOYS_MCP_WATCH_MS` | `30000` | Millisekunden zwischen den Prüfungen des gemeinsamen Servers auf ein Update oder eine geänderte Regeldatei; er endet, wenn kein Schreibvorgang läuft, und launchd startet den neuen. |
 | `DEPLOYS_MCP_SLOW_TIMEOUT` | `300` | Sekunden für die langsamen Abfragen: `deploys_simulate`, `deploys_ledger`, `deploys_plan`, `deploys_costs`, `deploys_repos` mit `refresh` und die anderen Aufrufe, die GitHub oder alle Hosts auf einmal fragen. |
 | `DEPLOYS_MCP_SESSION_CONTROL` | aus | `1` (oder `on`, `true`, `yes`) fügt `deploys_control_send`, `deploys_control_abort`, `deploys_desktop_close` und `deploys_desktop_archive` hinzu. Jedes fragt den Menschen, bevor es handelt. Die Beispielkonfiguration des Claude-Code-Plugins (`integrations/claude-code/mcp/deploys.mcp.json`) schaltet es ein; lass es weg, um diese Werkzeuge fernzuhalten. |
 | `DEPLOYS_MCP_PROGRESS_MS` | `10000` | Wenn der Client ein `progressToken` schickt: wie oft (Millisekunden) ein laufender Aufruf `notifications/progress` sendet („… still running (40 s)“), damit ein langsamer Aufruf (merges, simulate, ein Deploy-Start, die Antwort des Menschen) nicht aufgegeben wird. |

@@ -337,7 +337,8 @@ case "\$1 \$2" in
   "issue list") [ -n "\${FAKE_GH_FAIL:-}" ] && { echo "HTTP 401: Bad credentials" >&2; exit 1; }; cat "$tmp/issues.json" 2>/dev/null || echo '[]' ;;
   "api repos/me/ops/issues/5/comments") cat "$tmp/comments.json" 2>/dev/null || echo '[]' ;;
   "issue create") [ -n "\${FAKE_GH_CREATE_FAIL:-}" ] && { echo "HTTP 410: Issues are disabled" >&2; exit 1; }; echo "https://github.com/me/ops/issues/7" ;;
-  "label create"|"issue edit"|"issue close"|"issue comment") ;;
+  "issue close") [ -z "\${FAKE_GH_CLOSE_FAIL:-}" ] || exit 1 ;;
+  "label create"|"issue edit"|"issue comment") ;;
   *) echo "unexpected gh: \$*" >&2; exit 1 ;;
 esac
 SH
@@ -782,7 +783,10 @@ expect "prompt: --waybar before the first read" "$(DEPLOYS=/usr/bin/false DEPLOY
 expect "prompt: --genmon gives red counts and a tooltip" "$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --genmon)" '<txt><span foreground="#e5534b">✗1 ⏳1</span></txt><tool>Deploy Center: 1 failed, 1 waiting</tool>'
 expect "prompt: --genmon in German, with a click command" "$(DEPLOYS_LANG=de DEPLOYS_GENMON_CLICK='deploys-rofi.sh --menu' DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --genmon)" '<txt><span foreground="#e5534b">✗1 ⏳1</span></txt><tool>Deploy Center: 1 fehlgeschlagen, 1 wartet</tool><txtclick>deploys-rofi.sh --menu</txtclick>'
 expect "prompt: --genmon while everything is live leaves the text empty" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --genmon)" '<txt></txt><tool>Deploy Center: everything is live</tool>'
-expect "prompt: --genmon before the first read" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --genmon)" '<txt></txt><tool>Deploy Center: not read yet</tool>'
+mkdir -p "$tmp/prompt-unread"; printf '{"failed":0,"building":0,"waiting":0,"known":false,"at":%s}\n' "$(date +%s)" > "$tmp/prompt-unread/prompt.json"
+expect "prompt: --waybar does not call an unread list live" "$(DEPLOYS_PROMPT_DIR="$tmp/prompt-unread" prompt/deploys-prompt.sh --waybar)" '{"text":"","tooltip":"Deploy Center: nothing failed or building (waiting not read)","class":"unknown"}'
+expect "prompt: --genmon does not call an unread list live" "$(DEPLOYS_PROMPT_DIR="$tmp/prompt-unread" prompt/deploys-prompt.sh --genmon)" '<txt></txt><tool>Deploy Center: nothing failed or building (waiting not read)</tool>'
+expect "prompt: --genmon before the first read""$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --genmon)" '<txt></txt><tool>Deploy Center: not read yet</tool>'
 prom="$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --prometheus)"
 expect "prompt: --prometheus gives the counts by state" "$(printf '%s\n' "$prom" | grep '^deploycenter_prompt_projects')" 'deploycenter_prompt_projects{state="failed"} 1
 deploycenter_prompt_projects{state="building"} 0
@@ -1864,6 +1868,10 @@ contains "digest issue: the list goes into a comment of the digest" "$(cat "$tmp
 : > "$tmp/gh.log"; FAKE_NOTHING=1 RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue >/dev/null
 contains "digest issue: nothing waiting closes today's open digest" "$(cat "$tmp/gh.log")" "issue close 5 -R me/ops --comment Nothing is waiting any more"
 case "$(cat "$tmp/gh.log")" in *"issue edit"*|*"issue create"*) fail "digest issue: nothing waiting, nothing written" "$(cat "$tmp/gh.log")" ;; *) ok "digest issue: nothing waiting, nothing written" ;; esac
+out="$(FAKE_GH_CLOSE_FAIL=1 FAKE_NOTHING=1 RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue 2>&1; echo "rc=$?")"
+contains "digest issue: a close that failed is said" "$out" "Could not close issue #5"
+contains "digest issue: a close that failed fails the run" "$out" "rc=1"
+case "$out" in *"Closed issue"*) fail "digest issue: not called closed" "$out" ;; *) ok "digest issue: not called closed" ;; esac
 rm -f "$tmp/issues.json"
 # A body over GitHub's limit is cut; the approval part stays. gh failing stops the run, no post.
 out="$(RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops DEPLOYS_DIGEST_MAX_BODY=200 digest/digest.sh --issue --dry-run)"
@@ -2039,6 +2047,7 @@ case "$ics" in *Boom*) fail "ics: detail left out by default" "found" ;; *) ok "
 contains "ics: --details escapes ; and ," "$(digest/ics.sh --days 5 --details)" 'DESCRIPTION:Boom\; secret\, path'
 expect "ics: UIDs are stable" "$(digest/ics.sh --days 5 | grep '^UID' | md5sum | cut -c1-8)" "$(grep '^UID' <<<"$ics" | md5sum | cut -c1-8)"
 expect "ics: bad --days refused" "$(digest/ics.sh --days x 2>&1 | head -1)" "--days takes a number of days, 1 or more."
+expect "ics: the last line ends in CRLF too" "$(digest/ics.sh --days 5 | tail -c 2 | od -An -c | tr -d ' ')" '\r\n'
 
 # --- streamdeck/deploys-key.sh: a key's text from the prompt cache ---
 sd="$tmp/sd"; mkdir -p "$sd"

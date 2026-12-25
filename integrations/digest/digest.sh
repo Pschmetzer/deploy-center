@@ -239,8 +239,11 @@ elif [ "$issue" = 1 ] && [ -z "$names_csv" ]; then
     command -v gh >/dev/null 2>&1 || { echo "--issue needs gh (GitHub CLI)" >&2; exit 1; }
     open="$(gh issue list -R "$repo" --state open --label deploys-digest --limit 50 --json number,title,url)"
     for old in $(jq -r '.[] | select(.title | startswith("Deploys waiting – ")) | .number' <<<"$open"); do
-      gh issue close "$old" -R "$repo" --comment "Nothing is waiting any more; closed so its label cannot approve an old list." >/dev/null 2>&1 || true
-      echo "Closed issue #$old (nothing waiting)."
+      if gh issue close "$old" -R "$repo" --comment "Nothing is waiting any more; closed so its label cannot approve an old list." >/dev/null 2>&1; then
+        echo "Closed issue #$old (nothing waiting)."
+      else
+        echo "Could not close issue #$old: it is still open with its old list. Close it in $repo." >&2; post_rc=1
+      fi
     done
   fi
 elif [ "$issue" = 1 ]; then

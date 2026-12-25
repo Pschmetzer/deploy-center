@@ -71,6 +71,13 @@ lesend); `refresh: true` lässt vorher `deploys repos status` laufen.
 
 ## Liegengebliebene Arbeit retten
 
+```bash
+deploys repos stranded [--json]          # Ordner mit nicht committeten Änderungen oder Commits auf keinem Remote (nur lesen)
+deploys repos stranded --cached --json   # das letzte Ergebnis, ohne git
+deploys repos rescue <ordner>            # was eine Rettung tun würde
+deploys repos rescue <ordner> --yes      # ausführen: neuer Branch rescue/<ordner>-<zeit> und eine Entwurfs-PR
+```
+
 `deploys repos stranded` listet Ordner (auch `.claude/worktrees`) mit nicht committeten Änderungen oder Commits, die
 auf keinem Remote sind, zuerst die aus archivierten Sitzungen. `deploys repos rescue <ordner> --yes` schiebt sie auf
 einen neuen Branch `rescue/<ordner>-<zeit>` und öffnet eine Entwurfs-PR; der Ordner selbst bleibt unverändert.

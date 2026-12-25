@@ -135,7 +135,8 @@ agedef='def age: if (.at | type) == "number" then $now - .at else 0 end;
     elif .kind == "stop" then age > 86400 or ($ev == "UserPromptSubmit" and age > 3600) else false end;
   def written: age as $a | if $a >= 172800 then "(written \($a / 86400 | floor) days ago) " elif $a >= 86400 then "(written 1 day ago) "
     elif $a >= 3600 then "(written \($a / 3600 | floor) h ago) " else "" end;'
-jqbox() { jq -sr --argjson now "$now" --arg ev "$ev" "$agedef $1" "$2" 2>/dev/null; }
+# One line that does not parse (half written) must not take the others with it.
+jqbox() { jq -Rc 'fromjson? | objects' "$2" 2>/dev/null | jq -sr --argjson now "$now" --arg ev "$ev" "$agedef $1" 2>/dev/null; }
 stops="$(jqbox '[.[] | select(.kind == "stop" and (stale | not))] | length' "$box")" || stops=0
 case "$ev" in
   PreToolUse) [ "${stops:-0}" -gt 0 ] || exit 0 ;;
@@ -147,10 +148,21 @@ esac
 # Claim the file first, so two hooks of one session never hand the same message over twice.
 claim="$box.$$"
 mv -f "$box" "$claim" 2>/dev/null || exit 0
-text="$(jqbox '[.[] | select(stale | not) | written as $w | (.text // "") | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; " ") | .[0:2000]
+bad="$(jq -Rr 'select(test("\\S") and ((try (fromjson | type) catch "") != "object"))' "$claim" 2>/dev/null)"
+# A turn that ends on a stop takes the stop only: what else was typed waits for the next prompt.
+only='true'
+if [ "$ev" = Stop ] && [ "${stops:-0}" -gt 0 ]; then
+  only='.kind == "stop"'
+  jq -Rc 'fromjson? | objects | select(.kind != "stop")' "$claim" >> "$box" 2>/dev/null
+fi
+text="$(jqbox '[.[] | select((stale | not) and ('"$only"')) | written as $w | (.text // "") | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; " ") | .[0:2000]
   | select(length > 0) | $w + .] | join("\n- ")' "$claim")"
-old="$(jqbox '[.[] | select(stale) | written + (.text // "")] | join("; ")' "$claim")"
+old="$(jqbox '[.[] | select(stale and ('"$only"')) | written + (.text // "")] | join("; ")' "$claim")"
 rm -f "$claim"
+if [ -n "$bad" ]; then
+  { printf '%s\n' "$bad" >> "$box.refused"; printf '%s\t%s\t%s\n' "$now" "$ev" "unreadable inbox line(s), kept in $box.refused" >> "$base/delivered-$sid.log"; } 2>/dev/null
+fi
+[ -s "$box" ] || rm -f "$box"
 [ -z "$old" ] || { printf '%s\t%s\t%s\n' "$now" "$ev" "$(printf 'dropped as too old: %s' "$old" | tr '\n\t' '  ' | cut -c1-300)" >> "$base/delivered-$sid.log"; } 2>/dev/null
 [ -n "$text" ] || exit 0
 { printf '%s\t%s\t%s\n' "$now" "$ev" "$(printf '%s' "$text" | tr '\n\t' '  ' | cut -c1-300)" >> "$base/delivered-$sid.log"; } 2>/dev/null
