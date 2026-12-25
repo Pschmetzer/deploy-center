@@ -500,7 +500,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     /// The Vercel teams and Render workspaces the keys reach, read only when the MDM lists allowed ones (DC-P011).
     var reachedTeams: [String] = [], reachedOwners: [String] = []
     func vercelTeam(_ v: String) async throws -> (id: String?, teams: Int) {
-        if let t = vercelTeamToken() { return (t, 1) }
+        if let t = vercelTeamToken() { return (t, 1) } else if let t = ManagedConfig.current.presetVercelTeam { teamCache = (v, t, 1); return (t, 1) }   // cached: the listed rows' actions keep it
         if let c = teamCache, c.token == v { return (c.team, c.teams) }
         let r = try await Vercel.resolveTeam(token: v)
         teamCache = (v, r.id, r.teams)
@@ -928,7 +928,7 @@ final class PhoneStore: ObservableObject, DeployStage {
     }
     func deployClient(_ p: PhoneProject) async throws -> any DeployClient {
         switch p.provider {
-        case .vercel: return try await vercel()
+        case .vercel: return try await vercel(for: p)
         case .render: return Render(key: token(.render) ?? "")
         }
     }
