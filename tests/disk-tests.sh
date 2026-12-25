@@ -431,6 +431,9 @@ echo side >> "$tmp/code/oldproj-side/a.txt"
 find "$tmp/code/oldproj-side" -mindepth 1 -maxdepth 1 -exec touch -h -t 202001010000 {} +; touch -t 202001010000 "$O/.git/worktrees/oldproj-side/HEAD" "$O/.git/worktrees/oldproj-side/logs/HEAD"
 cli disk free --yes >/dev/null 2>&1
 expect "named worktree stays with the button" "$([ -d "$tmp/code/oldproj-side" ] && echo kept)" kept
+rm -f "$DEPLOYS_CONFIG/disk/report.json"
+json=1 cli disk clear worktrees-idle --json >/dev/null 2>&1; cli disk clear git-repack >/dev/null 2>&1
+expect "disk clear: an id with its own list builds no full report" "$([ -e "$DEPLOYS_CONFIG/disk/report.json" ] && echo built || echo none)" none
 expect "named worktree listed" "$(json=1 cli disk clear worktrees-idle --json | jq -r .count)" 1
 # A size that cannot be measured (du hangs) is {kb:0, sizeUnknown:true}, not a jq error.
 mkdir -p "$tmp/slowdu"; printf '#!/bin/bash\nexec sleep 30\n' > "$tmp/slowdu/du"; chmod +x "$tmp/slowdu/du"

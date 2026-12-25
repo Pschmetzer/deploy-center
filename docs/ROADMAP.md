@@ -1561,7 +1561,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten
 - lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert
 - lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht)
-- lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report
+- [x] lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report (pip, bun, docker, caches und trash messen schon nur das Gewählte; jetzt bauen auch worktrees-merged, worktrees-idle und git-repack keinen vollen Report mehr) [dc-task:3185071196]
 - lib/diskjunk.sh — Alter nur nach mtime: ein frischer Download mit altem Zeitstempel landet im Papierkorb (Verdacht)
 - lib/diskjunk.sh — Die Installer-Suche erfasst eigene Build-Ergebnisse in Projektordnern, auch in der Automatik
 - lib/diskjunk.sh — mdfind-Timeout oder Spotlight aus gilt als „nicht installiert“, Daten installierter Apps werden angeboten

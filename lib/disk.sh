@@ -752,7 +752,7 @@ disk_clear_run() {
   esac
 }
 disk_clear_main() {
-  local id="" yes=0 a rep kb before after freed
+  local id="" yes=0 a rep="" kb before after freed
   # lib/diskjunk.sh: installers, app leftovers, Mail, iOS, logs (through disk_clear_more), backups and AI models.
   case " $* " in *" ios-backups "*) disk_ios_backups_main "$@"; return ;; *" android-avds "*) disk_avds_main "$@"; return ;; *" derived-data "*) disk_dd_main "$@"; return ;; *" ai-models "*) disk_ai_models_main "$@"; return ;; esac
   for a in "$@"; do case "$a" in -*) ;; *) if declare -F disk_junk_is >/dev/null && disk_junk_is "$a"; then disk_clear_more "$@"; return; fi ;; esac; done
@@ -767,8 +767,7 @@ disk_clear_main() {
         local one; one="$(mktemp -d)"; (disk_measure_one "$id" "${DEPLOYS_DISK_TIMEOUT:-120}" "$one") >/dev/null 2>&1 || true
         rep="$(jq -sc '{categories:.}' "$one/$id.json" 2>/dev/null || echo '{"categories":[]}')"; rm -rf "$one"
       fi ;;
-    *) rep="$(disk_report 0)" ;;
-  esac
+  esac   # worktrees-* and git-repack measure their own list below: no report
   if [ "$id" = worktrees-idle ]; then
     local l; l="$(disk_old_worktrees named | grep '^go-' || true)"
     n="$(printf '%s' "$l" | grep -c . || true)"

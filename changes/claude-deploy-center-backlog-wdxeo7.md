@@ -1,0 +1,1 @@
+- `deploys disk clear worktrees-merged`, `worktrees-idle` and `git-repack` no longer measure the whole disk first.
