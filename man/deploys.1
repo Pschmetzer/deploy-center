@@ -58,6 +58,7 @@ No key is ever printed.
   deploys logs <project> [lines] [\-\-id <d>] the end of the newest build log (or of deploy <d>), keys masked
   deploys logs <project> \-\-errors           the part around the first error line of that log
     [\-\-grep <text>]                       only the lines with that text (case does not count); exit 1: none
+    [\-\-component <name>]                  one component's build log (DigitalOcean)
     [\-\-runtime]                             the running service's log instead (providers with runtimeLogs)
     [\-\-follow]                              read it again every few seconds, print what is new, until the build ends
   deploys history <p> [n] [\-\-failed] [\-\-json]   the last n deploys (default 10); \-\-failed: only the failed ones among them
