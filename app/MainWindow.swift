@@ -1715,6 +1715,8 @@ struct ContentView: View {
             let complete = store.costs?.buildsComplete == true
             let found = SearchQuery(appliedSearch).text
             let failedLists = Set(store.lastLoadError.keys)
+            let held = ListHold.State(keys: shownRows.map(Store.key),
+                                      view: [showsAll ? "all" : currentId, sortOrder, appliedSearch, "\(onlyChanged)", "\(showParked)", collapsedReposRaw].joined(separator: "\n"))
             // One timer for the whole list: "3 minutes ago" in every row moves on once a minute.
             TimelineView(.everyMinute) { _ in
             ScrollViewReader { proxy in
@@ -1738,6 +1740,12 @@ struct ContentView: View {
                 if parked > 0 { ParkedToggle(count: parked, shown: $showParked) }
             }
             .listStyle(.inset)
+            // A reload that re-sorts the rows must not lose the place being read (ListHold.swift).
+            .onChange(of: held) { old, new in
+                guard let t = ListHold.target(old: old, new: new, onScreen: onScreen.keys, cursor: cursor),
+                      let i = shownRows.first(where: { Store.key($0) == t.key }) else { return }
+                DispatchQueue.main.async { proxy.scrollTo(i.id, anchor: t.toTop ? .top : nil) }
+            }
             // Right click shows the row's menu, a double click opens its details.
             .contextMenu(forSelectionType: String.self) { keys in
                 if let i = ListKeys.item(keys.first, in: visible) { rowMenu(i) }
@@ -1855,6 +1863,7 @@ struct ContentView: View {
 
     /// The row the keyboard highlight is on (`Store.key`).
     @State private var cursor: String?
+    @State private var onScreen = OnScreenRows()
     private func keyTick() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canTick(i) else { return .ignored }
         tick(i); return .handled
@@ -2247,6 +2256,8 @@ struct ContentView: View {
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
             .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
             .tag(Store.key(item))
+            .onAppear { onScreen.keys.insert(Store.key(item)) }
+            .onDisappear { onScreen.keys.remove(Store.key(item)) }
             // Drag a row onto a group chip above the list to put it in that group (ProjectGroups).
             .draggable(RowDrag.make(item))
             // Pinned rows are sorted by dragging one onto another.
