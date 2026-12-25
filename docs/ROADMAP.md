@@ -2613,7 +2613,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: Installations-Tokens brauchen den privaten Schlüssel der App, also einen Server; in docs/KEYS.md begründet] GitHub-App-Installation statt Token (kurzlebige Tokens)? [dc-task:2515423202]
 - [x] OAuth-Device-Flow für GitHub (kein Kopieren von Tokens). (`GitHubDeviceFlow.swift`)
 - [x] Token-Widerruf beim Abmelden über API (GitHub OAuth `DELETE /applications/<id>/token` braucht Secret [Rest offen] (nicht gebaut: das Client-Secret darf nicht in die App; Löschen mit Widerrufsseite ist da)
-- [rejected: API-Rechte für „Sign in with Vercel“ sind laut Doku-Stand der Websuche noch private Beta; ohne sie weist das Token nur die Person aus] Vercel-OAuth („Sign in with Vercel“) für Integrationen? [dc-task:3282229777]
+- [rejected: API-Rechte für „Sign in with Vercel“ sind noch private Beta (Stand Dezember 2026); ohne sie weist das Token nur die Person aus] Vercel-OAuth („Sign in with Vercel“) für Integrationen? [dc-task:3282229777]
 - [x] Schlüssel-Sperre: falsches Token dreimal (`SettingsView.swift`)
 - [rejected: die App kennt keine HR-Daten; den Austritt deckt docs/KEYS.md „Wenn jemand geht“ ab] Hinweis, wenn Schlüssel kurz nach Mitarbeiter-Wechsel des Owners noch gilt? [dc-task:3730567989]
 - [x] Token mit SSO-Pflicht ohne Autorisierung erkennen (`X-GitHub-SSO: required; url=…`) und Link zum Autorisieren zeigen. (`ClientGitHub.swift`)
