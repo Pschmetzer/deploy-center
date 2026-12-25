@@ -1911,7 +1911,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
 - Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig). (offen: braucht macOS; im CLI gibt es `deploys profile`)
 - [x] Mehrere Render-Workspaces nach Inhaber getrennt anzeigen. (`deploys render workspaces`; ohne lesbare Namen mit den IDs; an einem echten Konto mit mehreren Workspaces noch nicht geprüft) [dc-task:2348522177]
-- [rejected: GitLab ist da; Bitbucket ließe sich ohne echtes Konto nicht prüfen, es wird nicht ungeprüft gebaut] GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen) [dc-task:1670447360]
+- [-] [rejected: GitLab ist da; Bitbucket ließe sich ohne echtes Konto nicht prüfen, es wird nicht ungeprüft gebaut] GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen) [dc-task:1670447360] [dc-task:1472928076]
 
 ## Integrationen
 
