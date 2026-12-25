@@ -180,7 +180,7 @@ lastSha, lastMsg, fetchError, phase}`. Jeder Schlüssel ist vorhanden; unbekannt
 - `repo` ist `owner/name` auf GitHub, `ref` der Branch. Beide braucht „changed“.
 - `rootDir` (optional): der Ordner eines Monorepos, aus dem das Projekt baut (Vercels Root Directory, Renders
   `rootDir`, Netlifys Base Directory). Wo die verglichenen Commits ihre Pfade nennen, zählt ein Projekt damit nur
-  als geändert, wenn ein Pfad unter seinem Ordner liegt oder unter keinem Projektordner dieses Repos (gemeinsamer
+  als geändert, wenn ein Pfad unter seinem Ordner liegt oder unter keinem Projektordner dieses Repos, egal bei welchem Host (gemeinsamer
   Code, die Lockdatei); sonst bekommt es `rootUntouched:true` und wartet auf nichts. `null` für ein Projekt oben im Repo.
 - `lastSha`, `lastMsg`: was live ist. `lastAt` (Unix-Sekunden): wann der Live-Deploy auf Vercel erstellt wurde; bei den
   anderen Hosts, wann der neueste Versuch war, was die App neben seinem Status zeigt. `liveAt` (optional,
@@ -281,7 +281,8 @@ innerhalb von `render.sh`.
 `deploys logs web` findet den Provider über, der Reihe nach:
 
 1. `p:name` ausgeschrieben (`render:web`);
-2. `names.json` im Konfigurationsordner, `[{name, platform, id}]`, geschrieben bei jedem Lesen einer Liste. Ein
+2. `names.json` im Konfigurationsordner, `[{name, platform, id}]` (dazu `repo` und `rootDir` mit der Zeit des
+   Lesens, was die Listen anderer Hosts einen Tag lang nutzen), geschrieben bei jedem Lesen einer Liste. Ein
    Name, der bei zwei eingeschalteten Providern vorkommt, wird abgelehnt, mit dem `p:name`, das stattdessen zu nutzen ist;
 3. `<p>_has <name>` bei jedem Provider, der an und bereit ist.
 

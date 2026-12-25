@@ -56,7 +56,7 @@ CPP_AGENT_BRANCHES='claude/ cursor/ codex/ copilot/ devin/'
 cpp_list() { printf '%s' "$1" | tr ',' ' ' | jq -Rsc 'ascii_downcase | [splits("[[:space:]]+") | select(length > 0)]'; }
 
 # cpp_kind <authors> <labels> <branches> (JSON lists): stdin is {pr: <pull request>, commits: [<commit>]} as GitHub
-# answers; prints agent or human. Pure.
+# answers; prints agent or human, or unknown when commits are missing (GitHub lists at most 250). Pure.
 cpp_kind() {
   jq -r --argjson authors "$1" --argjson labels "$2" --argjson branches "$3" '
     def glob_re: "^" + (gsub("(?<c>[.+^$(){}|\\[\\]\\\\])"; "\\\(.c)") | gsub("\\*"; ".*") | gsub("\\?"; ".")) + "$";
@@ -68,6 +68,7 @@ cpp_kind() {
       elif any($c[] | .commit.message // "" | capture("(?im)^co-authored-by:[ \\t]*(?<n>[^<\\n]*?)[ \\t]*<(?<e>[^>\\n]*)>"; "g"); (.n | hit($names)) or (.e | hit($emails))) then "agent"
       elif any(($pr.labels // [])[]; (.name // "" | ascii_downcase) as $x | $labels | index($x)) then "agent"
       elif (($pr.head.ref // "" | ascii_downcase) as $b | any($branches[]; . as $x | $b | startswith($x))) then "agent"
+      elif ($pr.commits | type) == "number" and $pr.commits > ($c | length) then "unknown"
       else "human" end'
 }
 
@@ -76,8 +77,8 @@ cpp_authors() {
   local pr c k="" repo="$1" n="$2"
   if [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] && [[ "$n" =~ ^[0-9]+$ ]] \
      && pr="$(gh api --cache 168h "repos/$repo/pulls/$n" 2>/dev/null </dev/null)" \
-     && c="$(gh api --cache 168h "repos/$repo/pulls/$n/commits?per_page=100" 2>/dev/null </dev/null)"; then
-    k="$(printf '%s\n%s' "$pr" "$c" | jq -cs '{pr: .[0], commits: .[1]}' 2>/dev/null | cpp_kind "$CPP_A" "$CPP_L" "$CPP_B" 2>/dev/null)" || k=""
+     && c="$(gh api --paginate --cache 168h "repos/$repo/pulls/$n/commits?per_page=100" 2>/dev/null </dev/null)"; then
+    k="$(printf '%s\n%s' "$pr" "$c" | jq -cs '{pr: .[0], commits: (.[1:] | add // [])}' 2>/dev/null | cpp_kind "$CPP_A" "$CPP_L" "$CPP_B" 2>/dev/null)" || k=""
   fi
   printf '%s#%s\t%s\n' "$repo" "$n" "${k:-unknown}"
 }
@@ -87,8 +88,8 @@ cpp_by_author() {
   local who
   CPP_A="$(cpp_list "${DEPLOYS_AGENT_AUTHORS:-$CPP_AGENT_AUTHORS}")"; CPP_L="$(cpp_list "${DEPLOYS_AGENT_LABELS:-$CPP_AGENT_LABELS}")"
   CPP_B="$(cpp_list "${DEPLOYS_AGENT_BRANCHES:-$CPP_AGENT_BRANCHES}")"
-  export CPP_A CPP_L CPP_B; export -f cpp_authors cpp_kind
-  who="$(jq -r '.list[] | "\(.repo) \(.number)"' <<<"$1" | xargs -P 6 -n 2 bash -c 'cpp_authors "$1" "$2"' _)" || true
+  export CPP_A CPP_L CPP_B; par_fn cpp_authors cpp_kind   # xargs_par: with the time limit of gh
+  who="$(jq -r '.list[] | "\(.repo) \(.number)"' <<<"$1" | xargs_par -P 6 -n 2 bash -c 'cpp_authors "$1" "$2"' _)" || true
   jq -c --arg who "$who" '
     def r2: . * 100 | round / 100;
     ($who | split("\n") | map(split("\t") | select(length == 2) | {key: .[0], value: .[1]}) | from_entries) as $k

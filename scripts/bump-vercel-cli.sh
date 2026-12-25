@@ -13,10 +13,15 @@ if [ -z "$want" ] || [ "$want" = latest ]; then want="$(npm view vercel version)
 [[ "$want" =~ $plain ]] || { echo "Not a version: $want" >&2; exit 2; }
 if [ "$want" = "$old" ]; then echo "The Vercel CLI is pinned to $old already."; exit 0; fi
 if [ "$check" = 1 ]; then echo "The Vercel CLI is pinned to $old; $want is out (scripts/bump-vercel-cli.sh $want)."; exit 1; fi
+# action.yml, which says what is pinned, goes last: a run that broke off is simply repeated.
+src=integrations/action/action.yml
+files="$(grep -rlF --exclude-dir=node_modules -- "$old" integrations/action integrations/docker integrations/tests/run.sh examples | { grep -vxF "$src" || true; })"
+files="${files:+$files$'\n'}$src"
 n=0
 while IFS= read -r f; do
   # Only the version itself: 65.12.1 is not part of 165.12.10.
-  sed -i.bak -E "s/(^|[^0-9.])${old//./\\.}([^0-9.]|\$)/\1$want\2/g" "$f" && rm -f "$f.bak"
+  sed -i.bak -E "s/(^|[^0-9.])${old//./\\.}([^0-9.]|\$)/\1$want\2/g" "$f"
+  rm -f "$f.bak"
   echo "  $f"; n=$((n + 1))
-done < <(grep -rlF --exclude-dir=node_modules -- "$old" integrations/action integrations/docker integrations/tests/run.sh examples)
+done <<<"$files"
 echo "Vercel CLI $old -> $want in $n files. Next: integrations/tests/run.sh"

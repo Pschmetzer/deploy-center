@@ -244,6 +244,15 @@ Jeder Wert wird als `{"value": …, "from": …}` angezeigt. `from` ist `owner/r
 Das JSON listet außerdem die gefundenen Dateien (`sources`, mit `stale` und `error`), die Gruppen, die
 Beobachter, wer du auf GitHub bist (`me`) und ob dieser Mac ein Beobachter ist (`readonly`).
 
+```bash
+deploys config --report
+```
+
+Der Prüfbericht nennt die gelesenen gemeinsamen Dateien samt Zeitpunkt und jede Einstellung, bei der dieser
+Mac vom Team abweicht, mit der Datei, aus der sie kommt (`overrides.json`, `window.json`, `ignored.json`,
+`vercel-repos.json`). Ein lockererer Wert für eine Regel, die dieser Mac nur verschärfen kann, zählt nicht
+und steht nicht darin. Die App zeigt dasselbe unter Einstellungen → Team.
+
 ### Die Datei schützen: CODEOWNERS
 
 In einem Monorepo sucht die iPhone-App zuerst im Ordner des Projekts (Root Directory bei Vercel, `rootDir` bei Render).
