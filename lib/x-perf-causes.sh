@@ -151,7 +151,7 @@ perfbuilds_tick() {
     ($have | map({key: ., value: true}) | from_entries) as $seen
     | [inputs | fromjson? | select(type == "object") | (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null) as $at | select($at != null)
       | select(.result == "live" or .result == "failed" or .result == "rollback" or (.result == "other" and ((.detail // "") | tostring | test("^Started"))))
-      | select(.platform != "cli" and .platform != "claude" and .platform != "github")
+      | select(.followUp != true and .platform != "cli" and .platform != "claude" and .platform != "github")
       | {id: "\(.at) \(.platform) \(.name)", t: ($at - ((.seconds | numbers) // 0) | floor), p: .platform, n: .name, r: .result, s: ((.seconds | numbers) // null)} | select(.id as $i | $seen | has($i) | not)
       | . as $e | ($h | map(select((.t - $e.t | fabs) <= 90)) | min_by(.t - $e.t | fabs)) as $m | select($m) | . + {lvl: ($m.lr // $m.lvl), lpc: $m.lpc, checks: $m.checks}] | .[]')" || return 0
   [ -z "$new" ] || ( umask 077; printf '%s\n' "$new" >> "$f" )

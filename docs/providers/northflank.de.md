@@ -22,6 +22,10 @@ pbpaste | deploys northflank set-key
 
 Der erste öffentliche HTTP-Port liefert die Adresse: eine eigene Domain darauf, sonst sein `code.run`-Name (nicht, wenn dieses Routing abgeschaltet ist). Damit greifen `verify`, Zertifikats-, DNS- und Seiten-Checks. Dafür werden die Ports jedes Dienstes einmal zusätzlich gelesen (`GET …/services/{id}/ports`).
 
+## Wartende Commits und gemeinsame Regeln
+
+Git-Adresse und Branch des Dienstes werden gelesen (ein Lesevorgang mehr je Combined Service), damit `deploys changed` den Branch mit dem laufenden Commit vergleicht. Damit gelten die gemeinsamen Regeln des Repositorys (`deploy-center.json`: Freigaben, Beobachter, Sperrzeiten) auch für diese Dienste, und ein Deploy wird abgelehnt, wenn das Repository nicht gelesen werden kann (`gh` oder `glab` einrichten; `--force "warum"` geht daran vorbei).
+
 ## Push-Deploys abschalten
 
 Nicht möglich. Die Build-Regeln eines Services änderst du in der Northflank-Konsole; `deploys northflank autodeploy-off` sagt das und schickt nichts.

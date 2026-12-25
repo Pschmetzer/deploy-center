@@ -10,6 +10,17 @@ die() { echo "Error: $*" >&2; exit 1; }
 . lib/standalone.sh
 . providers/coolify.sh; . providers/netlify.sh; . providers/cloudflare.sh
 
+# A provider file sourced on its own has the helpers of deploys its commands call.
+for f in providers/*.sh; do
+  miss="$(env -i PATH="$PATH" HOME="$tmp" bash -c '. "$1" >/dev/null 2>&1 || { echo "not loaded"; exit; }
+    body="$(declare -f)"
+    for n in die table has_call; do
+      printf "%s\n" "$body" | grep -qE "(^|[|(;&]|then|do)[[:space:]]*$n([[:space:];)]|$)" || continue
+      declare -F "$n" >/dev/null || printf "%s " "$n"
+    done' _ "$f")"
+  expect "$(basename "$f" .sh) on its own: no helper of deploys is missing" "$miss" ""
+done
+
 # 60 previews fill the first page: the production deploy on the second page is found.
 out="$( coolify_call() { case "$2" in
     (*skip=50*) echo '{"deployments":[{"status":"finished","pull_request_id":0,"deployment_uuid":"prod"}]}' ;;

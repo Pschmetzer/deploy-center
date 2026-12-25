@@ -142,6 +142,9 @@ Nothing else leaves the Mac: no telemetry, no crash reports.
 | The CLI with `install.sh` | the script from `deploycenter.app` (GitHub Pages), `checksums.txt` and the tarball from `github.com` releases |
 | The CLI with Homebrew (`brew install pschmetzer/tap/deploys`) | the formula from the tap, the tarball from `github.com` releases |
 
+At a terminal, `deploys --version` and `deploys doctor` read the newest release's `checksums.txt` from
+`github.com` at most once a day, to say that an update is out. `DEPLOYS_UPDATE_HINT=off` turns this off.
+
 GitHub sees the IP address and time of each download, as for any download from GitHub.
 
 ## Keys and secrets

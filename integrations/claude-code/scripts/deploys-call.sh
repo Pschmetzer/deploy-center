@@ -106,6 +106,7 @@ deploys_write_cmd() {
         off) kind=weaken; text="removes a start limit" ;;
         */*) text="limit $w2" ;;
       esac ;;
+    env) case "$w3" in set|rm) text="env $w3" ;; esac ;;
     verify) case "$w2" in ''|-*) ;; *) [ "$norb" = 1 ] || text="verify (it may roll back)" ;; esac ;;
     autoship)
       case "$w2" in
@@ -245,7 +246,7 @@ deploys_verbs() {
     pos+=("$a"); [ "${#pos[@]}" -lt 4 ] || break
   done
   for a in ${pos[@]+"${pos[@]}"}; do
-    case "$a" in deploy|deploy-json|deploy_json|deploy-changed|rollback) sub="$a"; break ;; esac
+    case "$a" in deploy|deploy-json|deploy_json|deploy-changed|rollback|redeploy) sub="$a"; break ;; esac
   done
   if [ -z "$sub" ]; then
     deploys_write_cmd ${args[@]+"${args[@]}"}
@@ -254,7 +255,7 @@ deploys_verbs() {
   # `deploys <p> deploy`: the CLI knows no dry run for that form.
   local platform=0; [ "${pos[0]}" = "$sub" ] || platform=1
   local verb="$sub"
-  case "$sub" in deploy-json|deploy_json) sub=deploy ;; esac
+  case "$sub" in deploy-json|deploy_json|redeploy) sub=deploy ;; esac
   local rest=() seen=0
   for a in "$@"; do
     if [ "$seen" = 0 ]; then [ "$a" != "$verb" ] || seen=1; continue; fi
