@@ -9,4 +9,7 @@ func suite_cost_per_pr() {
     expect("cost per pr: minutes alone", CostPerPRReport.amount(minutes: 10, usd: nil), "10 min")
     expect("cost per pr: no figure", CostPerPRReport.amount(minutes: nil, usd: nil), "–")
     expect("cost per pr: the headline names the count", r?.headline.hasPrefix(L("3 pull requests, last 30 days: ", "3 Pull Requests, letzte 30 Tage: ")) ?? false, true)
+    let pr = { (repo: String) in CostPerPRReport.PR(repo: repo, number: 12, title: "t", builds: 1, failedBuilds: 0, minutes: 1, usd: nil) }
+    expect("cost per pr: the same number in two repos is two rows", pr("acme/api").rowID == pr("acme/web").rowID, false)
+    expect("cost per pr: the row names the repo", pr("acme/api").repoName(demo: false), "api")
 }
