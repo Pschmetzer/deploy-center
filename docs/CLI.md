@@ -265,6 +265,9 @@ deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project
 deploys new-deps <project> [--json]                  # new npm packages in the waiting code, with licence and age (exit 1: very new or risky licence, or a lockfile changed without any package.json)
 deploys affected <package>[@version] [--json]       # which live projects hold an npm package: resolved versions, direct or indirect, from the npm or pnpm lockfile at the live commit (gh; exit 1: found, 3: none found but a project could not be checked)
 deploys build-machines [--json]                     # the build machine of each Vercel project and on-demand concurrent builds, the costly settings marked with their settings page (reads only; the app marks them in the Costs sheet)
+deploys build-machines --compare [--days 30]        # the measured builds of each project priced on the other machine sizes (list price), and how much faster a size would have to be to cost less (one request per project; --json)
+deploys ignored-builds [--days 30] [--json]         # how often the Ignored Build Step of a Vercel project skipped a build, and about how many build minutes that saved (reads only)
+deploys runtime-jump [--days 14] [--factor 1.5]     # production deploys after which billed invocations, bandwidth or runtime dollars jumped: one billing day before against one after (--json; reads only, a hint and no proof)
 deploys claude-perms [--accept] [--json]            # did Claude Code's permissions get looser: a deny rule gone, Bash(*) or mcp__* allowed for good, bypass as the default mode (user and project settings files, only read; exit 1: found; --accept takes the present state as meant)
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # the services you pay for, per month and by renewal date
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # tokens spent re-reading long sessions after the prompt cache went cold

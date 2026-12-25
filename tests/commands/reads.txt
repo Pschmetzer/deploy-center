@@ -147,6 +147,7 @@ identity
 idle
 idle-archive
 ignore
+ignored-builds
 image-check
 init
 invoice-check
@@ -276,6 +277,7 @@ risk
 rollback-drill
 route-check
 rules
+runtime-jump
 runtimes
 saved
 savings-card
