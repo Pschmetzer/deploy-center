@@ -1,0 +1,1 @@
+{"id":"trg-api","name":"api","disabled":true,"repositoryEventConfig":{"repository":"projects/example-project/locations/europe-west1/connections/gh/repositories/api","push":{"branch":"^release\\/v1$"}}}

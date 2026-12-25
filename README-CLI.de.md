@@ -4,7 +4,7 @@ Die deutsche Fassung von [README-CLI.md](README-CLI.md).
 
 `deploys` schaltet Auto-Deploy bei Vercel und Render ab (und, wenn du es einschaltest, bei Netlify, Cloudflare Pages,
 AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb,
-Northflank, Dokploy, Argo CD, Cloudflare Workers, Deno Deploy und jedem Deploy-Hook) und deployt dann von Hand: was sich geändert hat, wenn du es sagst. Es
+Northflank, Google Cloud Build, Dokploy, Argo CD, Cloudflare Workers, Deno Deploy und jedem Deploy-Hook) und deployt dann von Hand: was sich geändert hat, wenn du es sagst. Es
 ist dasselbe Skript, das die Mac-App ausführt, und es läuft allein auf macOS, Linux, WSL und in CI. MIT-Lizenz.
 Website: [deploycenter.app](https://deploycenter.app/).
 

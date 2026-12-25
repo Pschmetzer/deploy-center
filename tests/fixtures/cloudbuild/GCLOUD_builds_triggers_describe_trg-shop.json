@@ -1,0 +1,1 @@
+{"id":"trg-shop","name":"shop","createTime":"2026-01-01T00:00:00Z","github":{"owner":"example-org","name":"shop","push":{"branch":"^main$"}},"substitutions":{"_SERVICE_NAME":"shop","_DEPLOY_REGION":"europe-west1"},"filename":"cloudbuild.yaml"}

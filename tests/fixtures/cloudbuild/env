@@ -1,0 +1,5 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+export DEPLOYS_GCP_PROJECT=example-project DEPLOYS_GCP_REGION=europe-west1
+CONTRACT_ID=trg-shop CONTRACT_NAME=shop CONTRACT_DEPLOY=bld-shop-2
+# A running build turns into a finished one for the `deploys watch` check.
+CONTRACT_DONE='s/"WORKING"/"SUCCESS"/g'

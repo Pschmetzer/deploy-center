@@ -4,3 +4,4 @@
 - Northflank and Koyeb show waiting commits: repo and branch are read from the service. Their deploys now follow the repo's shared deploy-center.json, so read access to the repo is needed. The Northflank console links have the team in the right place.
 - `deploys render previews <service>` lists the pull request previews Render made of a service; preview-links and stale-previews include them.
 - New host Dokploy (opt-in): list applications, turn Auto Deploy off and on, deploy, build logs, stop a build. Not yet tried against a real instance.
+- New host Google Cloud Build (opt-in, through gcloud): disable and enable triggers, run one by hand or for a commit, logs, cancel, Cloud Run address. Not yet tried against a real project.

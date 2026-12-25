@@ -15,7 +15,7 @@
     "macApp": "macOS 15 or later",
     "cli": "bash on macOS, Linux, WSL and in CI"
   },
-  "hostCount": 19,
+  "hostCount": 20,
   "hosts": [
     {
       "id": "render",
@@ -80,6 +80,11 @@
     {
       "id": "ghpages",
       "name": "GitHub Pages",
+      "onByDefault": false
+    },
+    {
+      "id": "cloudbuild",
+      "name": "Google Cloud Build",
       "onByDefault": false
     },
     {

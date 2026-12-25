@@ -1,0 +1,1 @@
+{"id":"trg-night","name":"nightly","sourceToBuild":{"uri":"https://github.com/example-org/nightly","ref":"refs/heads/main"}}

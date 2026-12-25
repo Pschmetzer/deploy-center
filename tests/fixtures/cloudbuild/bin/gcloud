@@ -1,0 +1,29 @@
+#!/bin/bash
+# A stand-in for the gcloud CLI, as providers/cloudbuild.sh calls it: logs "gcloud ..." to $CALLS and answers from
+# $FIXTURES/cloudbuild/GCLOUD_<command words>[_<name>].json. --project, --region, --format and --quiet are left out
+# of the file name. No fixture: an error on stderr and exit 1. Never reaches Google.
+words=""; name=""; n=0
+for a in "$@"; do
+  case "$a" in --filter=buildTriggerId=*) name="${a#*=*=}" ;; -*) ;; *)
+    n=$((n + 1))
+    case "$a" in
+      builds|triggers|list|describe|import|run|cancel|log|repositories|services|config|get-value) words="${words:+${words}_}$a" ;;
+      *) [ -n "$name" ] || name="$a" ;;
+    esac ;;
+  esac
+done
+echo "gcloud $*" >> "${CALLS:-/dev/null}"
+# AWSFAIL_WRITES=1 (the contract test): a run fails like a timed-out connection (the build may have started).
+[ -z "${AWSFAIL_WRITES:-}" ] || [ "$words" != builds_triggers_run ] || { echo "ERROR: (gcloud.builds.triggers.run) UNAVAILABLE: Connection timed out" >&2; exit 1; }
+# GCFAIL=1: every call is refused.
+[ -z "${GCFAIL:-}" ] || { echo "ERROR: (gcloud) PERMISSION_DENIED: no access" >&2; exit 1; }
+if [ "$words" = builds_triggers_import ]; then
+  for a in "$@"; do case "$a" in --source=*) cp "${a#--source=}" "${IMPORTED:-/dev/null}" ;; esac; done
+  exit 0
+fi
+[ "$words" != builds_cancel ] || exit 0
+for f in "${FIXTURES:?}/cloudbuild/GCLOUD_${words}_$name.json" "${FIXTURES:?}/cloudbuild/GCLOUD_$words.json"; do
+  [ -f "$f" ] && { cat "$f"; exit 0; }
+done
+echo "ERROR: NOT_FOUND: no fixture" >&2
+exit 1

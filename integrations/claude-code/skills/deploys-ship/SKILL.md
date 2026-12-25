@@ -34,7 +34,7 @@ If no project was given, run `deploys changed --json`, list what is waiting, and
    this command is not the confirmation. Only a clear yes in the user's next message is.
 4. On yes, deploy exactly this one project, on whichever platform it is (Vercel, Render, Netlify,
    Cloudflare, Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase, GitHub Pages,
-   Koyeb, Northflank, Dokploy, Deno Deploy, a deploy hook):
+   Koyeb, Northflank, Google Cloud Build, Dokploy, Deno Deploy, a deploy hook):
    `deploys deploy $ARGUMENTS --wait --sha <headSha>`
    (`deploys deploy <platform>:<name> --wait --sha <headSha>` when the name is on two platforms), with
    `headSha` of the entry you showed in step 2 (from `deploys changed --json`): a push between the

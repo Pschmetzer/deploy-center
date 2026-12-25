@@ -15,6 +15,7 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [Argo CD](argocd.de.md) | ja | ja | ja | ja | nein | nein |
 | [AWS Amplify](amplify.de.md) | ja | ja | ja | ja | ja | ja |
 | [DigitalOcean App Platform](digitalocean.de.md) | ja | nein | ja | ja | ja | nein |
+| [Google Cloud Build](cloudbuild.de.md) | ja | ja | ja | nein | ja | nein |
 | [Coolify](coolify.de.md) | ja | ja | ja | ja | ja | nein |
 | [Dokploy](dokploy.de.md) | ja | nein | ja | nein | ja | nein |
 | [Fly.io](fly.de.md) | nein | nein | nein | nein | nein | nein |

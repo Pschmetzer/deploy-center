@@ -13,6 +13,7 @@ Vercel and Render are on by default; the others are opt-in (`deploys providers e
 | [Argo CD](argocd.md) | yes | yes | yes | yes | no | no |
 | [AWS Amplify](amplify.md) | yes | yes | yes | yes | yes | yes |
 | [DigitalOcean App Platform](digitalocean.md) | yes | no | yes | yes | yes | no |
+| [Google Cloud Build](cloudbuild.md) | yes | yes | yes | no | yes | no |
 | [Coolify](coolify.md) | yes | yes | yes | yes | yes | no |
 | [Dokploy](dokploy.md) | yes | no | yes | no | yes | no |
 | [Fly.io](fly.md) | no | no | no | no | no | no |

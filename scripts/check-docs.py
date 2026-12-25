@@ -210,6 +210,7 @@ PROVIDER_NAMES = {  # id -> the name the text must contain; a new provider has t
     "railway": "Railway", "heroku": "Heroku", "firebase": "Firebase", "ghpages": "GitHub Pages",
     "koyeb": "Koyeb", "northflank": "Northflank", "deno": "Deno", "hook": "deploy hook",
     "argocd": "Argo CD",
+    "cloudbuild": "Google Cloud Build",
     "dokploy": "Dokploy",
     "workers": "Cloudflare Workers",
 }
@@ -227,7 +228,7 @@ for path in sorted(glob.glob(os.path.join(root, "providers", "*.sh"))):
     for rel in HOST_LISTS:
         if os.path.exists(os.path.join(root, rel)) and name.lower() not in read(rel).lower():
             problems.append(f"{rel}: does not name {name} (providers/{pid}.sh)")
-    if pid in ("vercel", "hook"):
+    if pid in ("vercel", "hook", "cloudbuild"):  # no key of its own
         continue
     for rel in KEYCHAIN_LISTS:
         if os.path.exists(os.path.join(root, rel)) and "deploy-center-" + KEYCHAIN_OF.get(pid, pid) not in read(rel) and pid not in ("render",):

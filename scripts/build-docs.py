@@ -40,7 +40,7 @@ BRANCH = "main"
 # site/img/og.png (1200 x 630), the same picture as on the home page
 OG_ALT = "Deploy Center: stop paying for a build on every push. Free Mac app for manual deploys."
 # The footer line on every docs page; the home page lists the same names.
-TRADEMARKS = ("Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Dokploy, Deno, "
+TRADEMARKS = ("Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Google Cloud Build, Dokploy, Deno, "
               "GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.")
 
 # slug, nav label, group, source file, description. Order = sidebar order.
@@ -163,6 +163,8 @@ PAGES = [
      "Koyeb in Deploy Center: your services and their newest deployment, and redeploying a service by hand."),
     ("dokploy", "Dokploy", "Hosts", "docs/providers/dokploy.md",
      "Dokploy in Deploy Center: your instance address and API key, auto-deploy off, deploys, build logs and stopping a build."),
+    ("google-cloud-build", "Google Cloud Build", "Hosts", "docs/providers/cloudbuild.md",
+     "Google Cloud Build and Cloud Run in Deploy Center: disable build triggers, run one by hand or for a commit, logs and cancel."),
     ("northflank", "Northflank", "Hosts", "docs/providers/northflank.md",
      "Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand."),
     ("deno-deploy", "Deno Deploy", "Hosts", "docs/providers/deno.md",
@@ -637,6 +639,7 @@ DESC_DE = {
     "integrations/docker": "Ein Linux-Image mit der CLI deploys, jq, curl, git und gh, für CI, und eine Cron-Variante, die nur lesende Jobs ausführt.",
     "netlify": "Netlify in Deploy Center: einschalten, Token, Builds bei jedem Push stoppen, von Hand deployen und zurückrollen.",
     "dokploy": "Dokploy in Deploy Center: Instanz und API-Key, Auto Deploy aus, deployen, Build-Logs und Build abbrechen.",
+    "google-cloud-build": "Google Cloud Build und Cloud Run in Deploy Center: Trigger deaktivieren, von Hand oder für einen Commit starten, Logs.",
     "coolify": "Coolify in Deploy Center: einschalten, Instanz und Token, Auto Deploy aus, von Hand deployen und zurückrollen.",
     "auto-deploy": "Auto-Deploy bei Vercel, Render und anderen Hosts ausschalten, damit nicht jeder Push baut, und wieder einschalten.",
     "autofix": "Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-Pull-Request öffnet. Nichts wird von selbst gemergt.",
@@ -1307,7 +1310,7 @@ def footer_de():
             '\n    <div><h2>Rechtliches</h2><ul>\n      <li><a href="/impressum.html">Impressum</a></li>'
             '\n      <li><a href="/datenschutz.html">Datenschutz</a></li>\n    </ul></div>\n  </div>'
             '\n  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, '
-            'Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Dokploy, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>'
+            'Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Google Cloud Build, Dokploy, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>'
             '\n</div></footer>')
 
 

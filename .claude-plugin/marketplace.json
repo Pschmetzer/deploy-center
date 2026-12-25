@@ -9,7 +9,7 @@
     {
       "name": "deploy-center",
       "source": "./integrations/claude-code",
-      "description": "Skill, slash commands, a git push reminder and MCP notes for the deploys CLI (Vercel, Render, Netlify, Cloudflare Pages, Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase, GitHub Pages, Koyeb, Northflank, Dokploy, Argo CD, Cloudflare Workers, Deno Deploy, deploy hooks; auto-deploy off).",
+      "description": "Skill, slash commands, a git push reminder and MCP notes for the deploys CLI (Vercel, Render, Netlify, Cloudflare Pages, Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase, GitHub Pages, Koyeb, Northflank, Google Cloud Build, Dokploy, Argo CD, Cloudflare Workers, Deno Deploy, deploy hooks; auto-deploy off).",
       "category": "deployment",
       "tags": ["vercel", "render", "deploy", "ci"]
     }
