@@ -180,7 +180,7 @@
 <h2 id="export">1. On the old Mac</h2>
 <pre tabindex="0" role="region" aria-label="Code example: On the old Mac"><code class="language-bash">deploys settings export --out ~/Desktop/deploys-settings.json   # settings, no keys, no journal
 deploys journal backup --dir /Volumes/Backup/deploys             # a checked copy of the journal</code></pre>
-<p>The export holds no keys, so the file is safe to copy. <code>deploys settings list</code> names the files that travel. Deploy hooks, webhook URLs, your own login pages, balance accounts, Claude accounts, team repos and the journal do not travel.</p>
+<p>The export holds no keys, so the file is safe to copy. <code>deploys settings list</code> names the files that travel. <a href="/docs/glossary/#deploy-hook">Deploy hooks</a>, webhook URLs, your own login pages, balance accounts, Claude accounts, team repos and the journal do not travel.</p>
 <h2 id="import">2. On the new Mac</h2>
 <pre tabindex="0" role="region" aria-label="Code example: On the new Mac"><code class="language-bash">deploys settings diff ~/Desktop/deploys-settings.json          # field by field, what would change
 deploys settings import ~/Desktop/deploys-settings.json --yes   # write it (the old files stay as .bak)
@@ -227,25 +227,14 @@ pbpaste | deploys vercel set-key   # a key into the keychain, read from stdin</c
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

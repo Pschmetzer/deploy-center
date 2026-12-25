@@ -1,48 +1,14 @@
 const DE=document.documentElement.lang==='de';
-// theme: follows the system until you choose; the choice stays in this browser only
-(function(){
-  const root=document.documentElement;
-  let saved=null; try{saved=localStorage.getItem('theme')}catch(e){}
-  if(saved==='light'||saved==='dark') root.setAttribute('data-theme',saved);
-  const current=()=>root.getAttribute('data-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
-  function swapImages(){
-    const t=current();
-    document.querySelectorAll('img[data-light]').forEach(img=>{
-      const pic=img.parentElement;
-      if(pic&&pic.tagName==='PICTURE') pic.querySelectorAll('source').forEach(s=>s.remove());
-      img.src=img.dataset[t];
-    });
-  }
-  // the browser bar follows a manual choice: one theme-color without a media query replaces the two
-  const COLORS={dark:'#0b0d12',light:'#fbfbfd'};
-  function paintBar(th){const m=document.querySelectorAll('meta[name="theme-color"]');if(!m.length||!COLORS[th])return;for(let i=1;i<m.length;i++)m[i].remove();m[0].removeAttribute('media');m[0].setAttribute('content',COLORS[th])}
-  // a saved choice: the bar follows it from the start (the head script only sets data-theme)
-  if(root.hasAttribute('data-theme'))paintBar(root.getAttribute('data-theme'));
-  // another tab changed the theme
-  addEventListener('storage',e=>{if(e.key!=='theme'||(e.newValue!=='light'&&e.newValue!=='dark'&&e.newValue!==null))return;if(e.newValue===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',e.newValue);paintBar(current());swapImages();label()});
-  const label=()=>document.querySelectorAll('.theme').forEach(b=>b.setAttribute('aria-label',current()==='light'?(DE?'Zum dunklen Modus wechseln':'Switch to dark mode'):(DE?'Zum hellen Modus wechseln':'Switch to light mode')));
-  if(root.hasAttribute('data-theme')) swapImages();
-  label();
-  matchMedia('(prefers-color-scheme: light)').addEventListener('change',label);
-  document.querySelectorAll('.theme').forEach(btn=>btn.addEventListener('click',()=>{
-    const next=current()==='light'?'dark':'light';
-    // back to what the system shows: the choice is forgotten and the page follows the system again
-    const system=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
-    if(next===system)root.removeAttribute('data-theme');else root.setAttribute('data-theme',next);
-    try{if(next===system)localStorage.removeItem('theme');else localStorage.setItem('theme',next)}catch(e){}
-    paintBar(next); swapImages(); label();
-  }));
-})();
+// The theme switch and the copy fallback are in site.js, which the home page loads first.
 // copy buttons, with a fallback and a message for screen readers
 (function(){
   const live=document.getElementById('copied');
   // the shortcut of this system: Cmd-C on a Mac or an iPhone, Ctrl-C elsewhere (the CLI tab is for Linux, WSL and CI)
   const plat=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';
   const copyKey=/mac|iphone|ipad|ipod/i.test(plat)?'Cmd-C':'Ctrl-C';
-  function fallback(text){const t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}t.remove();return ok}
   document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{
     const text=b.dataset.copy; let ok=false;
-    try{await navigator.clipboard.writeText(text);ok=true}catch(e){ok=fallback(text)}
+    try{await navigator.clipboard.writeText(text);ok=true}catch(e){ok=window.dcCopyFallback(text)}
     if(!ok){const pre=b.parentElement.querySelector('pre');if(pre){const r=document.createRange();r.selectNodeContents(pre);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}}
     b.textContent=ok?(DE?'Kopiert':'Copied'):(DE?'Markiert: ':'Selected: press ')+(DE?copyKey.replace('Ctrl','Strg'):copyKey);
     // Cleared first and set in the next tick: a second copy has the same text, and a live region says nothing for an unchanged one.
