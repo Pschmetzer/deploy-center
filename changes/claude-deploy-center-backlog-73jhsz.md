@@ -1,1 +1,2 @@
 - `deploys prs`: when GitHub does not answer a page of 100 pull requests in time, it is asked again with 50, then 25, instead of showing no list.
+- `deploys prs`: the perDay cap counts all of the last 24 hours, also when more than 300 events were recorded.

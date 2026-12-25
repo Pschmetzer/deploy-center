@@ -232,6 +232,7 @@ midnight=$(( $(date +%s) - 10#$(date +%H) * 3600 - 10#$(date +%M) * 60 - 10#$(da
 jq --argjson at $((midnight - 60)) '.events = [{at: $at, kind: "merge", result: "merged", key: "old"}] + .events' <<<"$state" > "$tmp/day.json"
 expect "report: not yesterday's" "$(DEPLOYS_PRS_STATE_FILE="$tmp/day.json" cli prs --json | jq '.summary.mergedToday')" 2
 expect "ring: all of today's stay, older ones go" "$(bash -c '. lib/prs.sh; jq -n --argjson now "$(prs_now)" "$PRS_KEEP"'\''[{at: 0}] + [range(400) | {at: $now}] | keep($now) | length'\')" 400
+expect "ring: all of the last 24 hours stay, yesterday's too, for the perDay cap" "$(bash -c '. lib/prs.sh; jq -n "$PRS_KEEP"'\''("2026-01-15T00:10:00Z" | fromdate) as $now | [range(400) | {at: ($now - 3600)}] + [{at: ($now - 90000)}] | reverse | keep($now) | length'\')" 400
 
 # --- Claude fails: nothing is pushed; the day cap ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; echo fail > "$tmp/claude-mode"
