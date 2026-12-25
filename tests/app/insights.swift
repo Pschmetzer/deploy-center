@@ -52,6 +52,13 @@ func insightsAppTests(_ expect: (String, Any, Any) -> Void) {
         expect("credit: no whole day", CostInsights.creditLine(credit: 20, days: [], today: "2026-06-08", money: money) == nil, true)
     }
 
+    // The saving card without amounts.
+    expect("share: percent left", SavingCard.remaining(before: 4, after: 1), 25)
+    expect("share: no cost before", SavingCard.remaining(before: 0, after: 1), 100)
+    let shared = SavingCard.text(before: 4, after: 1, percentOnly: true)
+    expect("share: percent sentence says the share saved", shared.contains("75 %"), true)
+    expect("share: percent sentence has no amount", shared.contains("$") || shared.contains("4.00") || shared.contains("4,00"), false)
+
     // The cause store.
     let d = UserDefaults(suiteName: testSuite("insights-test"))!
     let now = Date()
