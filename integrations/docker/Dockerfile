@@ -14,11 +14,14 @@ ARG WITH_VERCEL=1
 
 # bsdextrautils has `column`, used by the table output of status and the lists.
 # gh comes from GitHub's own apt repo (Debian's is far behind), as cli/cli's docs/install_linux.md says.
+# The downloaded keyring may hold only the two signing keys that page lists (gpg checks it); a new one stops the build.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends bash jq curl ca-certificates git bsdextrautils \
+ && apt-get install -y --no-install-recommends bash jq curl ca-certificates git bsdextrautils gnupg \
  && mkdir -p -m 755 /etc/apt/keyrings \
  && curl -fsSL -o /etc/apt/keyrings/githubcli-archive-keyring.gpg https://cli.github.com/packages/githubcli-archive-keyring.gpg \
  && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && keys="$(gpg --show-keys --with-colons /etc/apt/keyrings/githubcli-archive-keyring.gpg | awk -F: '$1=="pub"{p=1} $1=="fpr"&&p{print $10; p=0}')" \
+ && [ -n "$keys" ] && ! echo "$keys" | grep -vxF -e 2C6106201985B60E6C7AC87323F3D4EA75716059 -e 7F38BBB59D064DBCB3D84D725612B36462313325 \
  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
  && apt-get update \
  && apt-get install -y --no-install-recommends gh \
