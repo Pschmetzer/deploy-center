@@ -82,6 +82,8 @@ replaced by hand. So, once and again after every change of Mac:
 - Changing the key is a release of its own: Sparkle accepts an update signed with a new key only when the app also carries the
   Developer ID team that signed it (the app pins the team). Ship one release signed with the old key that carries the new public
   key (`PUBLIC_ED_KEY`), then sign the following ones with the new key. Never change both in the same release.
+  `release.sh` does not support that first release yet: it stops when the key in the keychain is not the one in `build.sh`. Until it does, a new
+  key means replacing the app by hand once.
 
 ## The update settings in the app
 
