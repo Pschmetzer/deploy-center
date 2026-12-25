@@ -89,6 +89,21 @@ export RISK_DEF
 # behind your back must not pass for yours. A hook that runs longer than DEPLOYS_HOOK_TIMEOUT seconds (default 300, 0 =
 # no limit) is stopped and counts as failed. Their output goes to stderr.
 
+# What opens an account of Deploy Center's own: the providers' keys (keyEnv), the AI, routine and task keys, and the
+# commands that print them (<NAME>_CMD). A hook does not get them; DEPLOYS_HOOK_KEEP="RENDER_API_KEY …" hands
+# some over on purpose. GH_TOKEN and GITHUB_TOKEN stay: a hook that calls gh needs them.
+HOOK_SECRETS="CLOUDFLARE_API_TOKEN COOLIFY_TOKEN DENO_DEPLOY_TOKEN DIGITALOCEAN_TOKEN FIREBASE_ACCESS_TOKEN GOOGLE_OAUTH_ACCESS_TOKEN
+  FLY_API_TOKEN GITHUB_PAGES_TOKEN HEROKU_API_KEY KOYEB_TOKEN NETLIFY_AUTH_TOKEN NORTHFLANK_TOKEN RAILWAY_API_TOKEN RENDER_API_KEY
+  VERCEL_TOKEN GITLAB_TOKEN ANTHROPIC_API_KEY DEPLOYS_ANTHROPIC_API_KEY DEPLOYS_ROUTINE_TOKEN DEPLOYS_PRS_ROUTINE_TOKEN
+  DEPLOYS_TASKS_TOKEN DEPLOYS_BUILD_CACHE_TOKEN DEPLOYS_BYPASS_TOKEN"
+hook_scrub_env() {  # in the hook's own subshell
+  local v
+  for v in $HOOK_SECRETS; do
+    case " ${DEPLOYS_HOOK_KEEP:-} " in *" $v "*) continue ;; esac
+    unset "$v" "${v}_CMD"
+  done
+}
+
 # hook_file_no <path>: why this file or folder must not be trusted, or nothing. Rights and owner come from one ls, so they
 # belong to the same moment; after it only the owner (you or root) can change the file. A "+" behind the rights is an ACL:
 # Linux shows its mask as the group's rights (covered above), macOS lists the entries with ls -e.
@@ -137,7 +152,8 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freez
       continue
     fi
     rc=0
-    DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 || rc=$?
+    ( hook_scrub_env
+      DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 ) || rc=$?
     if [ "$rc" != 0 ]; then
       case "$rc" in 124|142) echo "hooks.d: $n ran longer than ${hto}s (DEPLOYS_HOOK_TIMEOUT) and was stopped" >&2 ;; *) echo "hooks.d: $n exited $rc" >&2 ;; esac
       [ "$1" != pre-deploy ] || return 1
