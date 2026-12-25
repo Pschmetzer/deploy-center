@@ -1489,7 +1489,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 ## CLI
 
 - [x] (gebaut) Completion (deploys): Nur das zweite Wort wird ergänzt.
-- deploys `all_json`: Jeder Provider wird als eigener `$SELF`-Prozess gestartet, der Skript, lib/ und alle providers/*.sh neu parst (rund 12 000 Zeilen) und …
+- [rejected: ein eigener Prozess je Provider hält `set -e` wirksam (all_json läuft oft in `|| rc=1`, dort wäre es auch in Subshells aus und ein halb gelesener Host sähe aktuell aus); lib/x-*.sh im Kindprozess wegzulassen bricht Schlüssel- und Sperr-Funktionen; gemessen 0,5 s statt 0,34 s Start je Provider, parallel] deploys `all_json`: Jeder Provider wird als eigener `$SELF`-Prozess gestartet, der Skript, lib/ und alle providers/*.sh neu parst (rund 12 000 Zeilen) und … [dc-task:0292952745]
 - [x] (gebaut) lib/team.sh `team_approvals`: `gh api --paginate repos/$repo/issues?state=open` lädt alle offenen Issues und PRs samt Beschreibung bei jedem Approval-Check.
 - lib/team.sh: Die Repo-Datei kann `approvals`, `ignored`, `window` und `observers` ändern; wer Schreibrechte hat, kann sich die Zwei-Personen-Regel selbst abschalten …
 - lib/team.sh: GitLab-Repos können keine Approvals haben ("a GitLab repo cannot have them yet"); die MR-Approvals-API (`merge_requests/:iid/approvals`) und Labels sind …
@@ -1706,7 +1706,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] CLI-Tarball und Homebrew-Formel liefern `lib/` nicht mit. [Rest offen: ohne lib/ fehlt noch] (schon gelöst: package-cli.sh und Formel nehmen lib/ mit)
 - Fünf Kopien desselben HTTP-Clients. `render_call`, `netlify_call`, `cf_call`, `coolify_call` und `digitalocean_call` wiederholen Retry, Timeout, `-K -` und … [Rest offen]
 - Vervollständigung für Flags und `p:name`. `--preview`, `--sha`, `--wait`, `--json`, `--platform <p>` und Namen mit Plattformpräfix (aus names.json) fehlen; außerdem … [Rest offen]
-- `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit …
+- [rejected: wie beim Punkt zu all_json oben] `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit …
 - [x] Das Skript hat 2184 Zeilen. Autofix, ai, guard/allow und Savings in `lib/autofix.sh`, `lib/ai.sh`, `lib/guard.sh` auslagern (wie team/githost), damit Reviews und … (schon gelöst bzw. mit diesem Punkt erledigt: lib/autofix*.sh, lib/ai.sh, lib/guard.sh, lib/savings.sh) 
 - `deploys self-update` für reine CLI-Installationen. [Rest offen]
 - [x] Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … (Status: PR: Kennzeichen „nur Doku“ und „Heute nicht“ in den Details, Hinweis beim Überfahren; Kommentare zählen nicht als Doku; die App wurde ohne Mac nicht übersetzt) [dc-task:3008809020]
