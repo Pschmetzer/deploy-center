@@ -1903,7 +1903,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon. (offen: braucht ein echtes Konto zum Prüfen)
 - Google Cloud Build/Cloud Run. Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro … (offen: braucht ein echtes Konto zum Prüfen)
 - Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit. (offen: braucht ein echtes Konto zum Prüfen)
-- [rejected: die Hosts werden über die vercel-CLI, eigene curl-Aufrufe und lib/http.sh angesprochen; ein globaler Schalter, der einen Weg übersieht, würde unter --dry-run wirklich deployen. Schreibende Befehle haben eigene --dry-run] Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse] (offen: die Aufrufe der Hosts laufen nicht durch eine gemeinsame Stelle; je Befehl gibt es `--dry-run`) [dc-task:1409633085]
+- [-] [rejected: die Hosts werden über die vercel-CLI, eigene curl-Aufrufe und lib/http.sh angesprochen; ein globaler Schalter, der einen Weg übersieht, würde unter --dry-run wirklich deployen. Schreibende Befehle haben eigene --dry-run] Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse] (offen: die Aufrufe der Hosts laufen nicht durch eine gemeinsame Stelle; je Befehl gibt es `--dry-run`) [dc-task:1409633085] [dc-task:1694494193]
 - [x] Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) (jeder Job von `job_on`, mit `DEPLOYS_SYSTEMD=1`)
 - [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. (geprüft: schon gelöst)
 - [rejected: ein Modul läuft mit den Schlüsseln des Nutzers; ohne Prüfung jeder Fassung darf hier keine Liste „geprüfter“ Module stehen] Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen. (bewusst offen: ein Modul läuft mit den Schlüsseln des Nutzers; ein Verzeichnis fremder Module bräuchte eine Prüfung je Fassung) [dc-task:0373043978]
@@ -1911,7 +1911,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
 - Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig). (offen: braucht macOS; im CLI gibt es `deploys profile`)
 - [x] Mehrere Render-Workspaces nach Inhaber getrennt anzeigen. (`deploys render workspaces`; ohne lesbare Namen mit den IDs; an einem echten Konto mit mehreren Workspaces noch nicht geprüft) [dc-task:2348522177]
-- [rejected: GitLab ist da; Bitbucket ließe sich ohne echtes Konto nicht prüfen, es wird nicht ungeprüft gebaut] GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen) [dc-task:1670447360]
+- [-] [rejected: GitLab ist da; Bitbucket ließe sich ohne echtes Konto nicht prüfen, es wird nicht ungeprüft gebaut] GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen) [dc-task:1670447360] [dc-task:1472928076]
 
 ## Integrationen
 
@@ -2723,7 +2723,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. (`Intents.swift`)
 - [x] Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). (`Spoken.swift`) (Kurzbefehle-Aktion ohne eigenen Siri-Satz: iOS erlaubt zehn)
 - Live Activity für offenen Vorfall (Dauer läuft). (`DeployActivity.swift`)
-- Health-Check der Live-URL (72-B45 ⏭) bleibt ⏭; stattdessen Mac-Ergebnis `deploys health` im Snapshot. [Rest offen: bleibt ⏭]
+- [-] [rejected: die iPhone-App spricht nur mit den Anbieter-Hosts; der Stand kommt aus `deploys health` auf dem Mac] Health-Check der Live-URL (72-B45 ⏭) bleibt ⏭; stattdessen Mac-Ergebnis `deploys health` im Snapshot. [Rest offen: bleibt ⏭] [dc-task:3870789328]
 - [x] Teilen an Slack/Teams über das iOS-Teilen-Blatt (Text, keine API). (gab es schon: `IncidentViews.swift`)
 - [x] Text-Formate für Slack (mrkdwn) und Teams (Markdown) wählbar. (`ChatFormat.swift`) (gab es schon)
 - [x] Reine Logik Formatwandlung (Fett, Links, Listen, Escaping von `<`, `&`). (`ChatFormat.swift`) (gab es schon)
@@ -2736,10 +2736,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Reine Logik Status-JSON (stabiles Schema, Version). (`StatusExport.swift`) (gab es schon)
 - [x] Schema-Datei für Status-JSON im Repo. (`docs/`) (gab es schon: `docs/status-export.schema.json`)
 - [x] Prüfung: Swift-Ausgabe passt zum Schema (Fixture). (gab es schon: `integration-tests.swift`)
-- Webhook vom Handy? ⏭ neuer Host je Firma = Schlüsselabfluss-Risiko; nur über Mac.
-- Teilen-Text mit Prüfsumme der Zahlen (Empfänger erkennt Bearbeitung grob)? ⏭ ohne Signatur wertlos; stattdessen Export-Hash im Kopf (266).
-- Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch).
-- Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit).
+- [-] [rejected: jeder neue Host je Firma ist ein Risiko, dass Schlüssel abfließen; nur über den Mac] Webhook vom Handy? ⏭ neuer Host je Firma = Schlüsselabfluss-Risiko; nur über Mac. [dc-task:2300566711]
+- [-] [rejected: eine Prüfsumme ohne Signatur beweist nichts, wer den Text ändert, rechnet sie neu] Teilen-Text mit Prüfsumme der Zahlen (Empfänger erkennt Bearbeitung grob)? ⏭ ohne Signatur wertlos; stattdessen Export-Hash im Kopf (266). [dc-task:0038973079]
+- [x] (schon da: `deploys calendar` schreibt die geplanten Läufe samt `deploy-at` als .ics, nur auf Wunsch und ohne Kalenderrecht) Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch). [dc-task:1515120804]
+- [-] [rejected: eine offene Freigabe meldet sich schon (integrations/notify/watch.sh, Ereignis approval); eine Erinnerung bliebe nach der Freigabe liegen, bräuchte ein neues Recht und wäre hier ohne macOS nicht zu prüfen] Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit). [dc-task:3075213700]
 - [x] (schon da: docs/IPHONE.md, Idee 6 „status in the company chat“) Shortcuts-Beispiele in Doku (Firmen-Automation: jeden Morgen Bericht in Teams teilen). (`docs/IPHONE.md`)
 - [x] (schon da: `deploys_audit_list` in server.mjs) MCP-Server: Audit-Ereignisse lesbar (`audit_list` Tool, nur lesen). (`integrations/mcp`)
 - [x] (schon da: `deploys_approval_status` in server.mjs) MCP-Server: Freigabe-Status-Tool (`approval_status`). (`integrations/mcp`)
@@ -2748,8 +2748,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (falsch übersprungen: iOS nimmt App-Konfiguration per MDM-Befehl, nicht per .mobileconfig; der AppConfig-Teil ist docs/examples/managed-app-config.plist) Konfigurationsprofil-Beispiel (mobileconfig) nur mit AppConfig-Teil (keine Zertifikate). (`docs/examples`)
 - Kunden-Archiv: Konto „beendet“, nur noch Audit, keine Abrufe. (`Accounts.swift`) [Rest offen: fehlt noch]
 - Mandanten-Farben im Widget. (`widgets/`)
-- CLI: `deploys --account <label>` (Mac-Konten) – Gleichstand? ⏭ Mac nutzt CLI-Logins; eigener Umbau.
-- Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20).
+- [-] [rejected: der Mac nutzt die Logins der CLIs; Mac-Konten in der CLI wären ein eigener Umbau ohne klaren Nutzen] CLI: `deploys --account <label>` (Mac-Konten) – Gleichstand? ⏭ Mac nutzt CLI-Logins; eigener Umbau. [dc-task:3650023789]
+- [-] [rejected: ein Snapshot mit Kontofeld reicht (A20)] Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20). [dc-task:2303400329]
 - [x] (gebaut: Einstellungen → Team, `deploys policy explain`) (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. Status: PR
 - [x] (gebaut: Einstellungen → Team, „Geltende Regeln“ = `deploys config` mit Quellen) (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). Status: PR
 - UI-Tests (Mac) für gesperrte Knöpfe je Rolle.
