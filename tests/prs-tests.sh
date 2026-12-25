@@ -24,6 +24,26 @@ export GIT_CONFIG_NOSYSTEM=1
 mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin" "$tmp/sessions" "$tmp/remotes/acme"
 printf '{"enabled":[]}' > "$DEPLOYS_CONFIG/providers.json"
 
+# --- a page GitHub does not answer in time is asked again half as large ---
+cat > "$tmp/bin/gh" <<'GH'
+#!/bin/bash
+size="$(printf '%s' "$*" | sed -n 's/.*first:\([0-9]*\),after.*/\1/p')"; echo "$size" >> "$GH_SIZES"
+[ "$size" -le "${GH_MAX:-25}" ] || { echo "${GH_ERR:-gh: HTTP 504}" >&2; exit 1; }
+case "$*" in
+  *after=c1*) echo '{"data":{"viewer":{"login":"octo"},"search":{"issueCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"number":2}]}}}' ;;
+  *) echo '{"data":{"viewer":{"login":"octo"},"search":{"issueCount":2,"pageInfo":{"hasNextPage":true,"endCursor":"c1"},"nodes":[{"number":1}]}}}' ;;
+esac
+GH
+chmod +x "$tmp/bin/gh"; export GH_SIZES="$tmp/sizes"
+fq() { ( . lib/prs.sh; PATH="$tmp/bin:$PATH" prs_fetch_query "q" ); }
+: > "$GH_SIZES"; got="$(fq)"
+expect "prs fetch: a timeout halves the page and both pages are read" "$(jq -c '[.search.nodes[].number, .search.pageInfo.hasNextPage, .pageError]' <<<"$got")" '[1,2,false,null]'
+expect "prs fetch: page sizes asked" "$(tr '\n' ' ' < "$GH_SIZES")" "100 50 25 25 "
+: > "$GH_SIZES"; got="$(GH_ERR="gh: Bad credentials (HTTP 401)" fq)"
+expect "prs fetch: another error is not asked again" "$(tr '\n' ' ' < "$GH_SIZES")$(jq -r .error <<<"$got")" "100 gh: Bad credentials (HTTP 401)"
+: > "$GH_SIZES"; got="$(GH_MAX=1 fq)"
+expect "prs fetch: stops at 25 and says the error" "$(tr '\n' ' ' < "$GH_SIZES")$(jq -r .error <<<"$got")" "100 50 25 gh: HTTP 504"
+
 # --- the remote: acme/web with a main and one branch per case ---
 G() { "$realgit" "$@"; }
 G init -q --bare -b main "$tmp/remotes/acme/web.git"

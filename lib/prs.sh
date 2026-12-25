@@ -86,15 +86,21 @@ GRAPHQL
 # read so far are kept), or {"error": "…"} when the first failed. Oldest first (sort:created-asc), so a pull request
 # updated while the pages are read does not jump to a page already read, and a new one lands on the last page.
 prs_iso() { jq -rn --argjson t "$1" '$t | todate'; }   # epoch seconds -> 2026-01-01T00:00:00Z
+# Each pull request brings up to 100 files, so a page of 100 can be more than GitHub answers in time: after a
+# timeout or gateway error the same page is asked again half as large (100, 50, 25), and the smaller size stays
+# for the rest of this search. Up to PRS_PAGES times 100 pull requests, whatever the page size.
 prs_fetch_query() {  # <search query>
-  local page all="" after="" i=0 err=""
-  while [ "$i" -lt "${PRS_PAGES:-10}" ]; do
-    if page="$(gh api graphql -f query="$(prs_query)" -f q="$1" ${after:+-f after="$after"} 2>&1)" \
+  local page all="" after="" err="" got=0 size=100 query
+  while [ "$got" -lt $(( ${PRS_PAGES:-10} * 100 )) ]; do
+    query="$(prs_query)"; query="${query/first:100,after/first:$size,after}"
+    if page="$(gh api graphql -f query="$query" -f q="$1" ${after:+-f after="$after"} 2>&1)" \
        && jq -e '.data.search' >/dev/null 2>&1 <<<"$page"; then
       if [ -z "$all" ]; then all="$(jq -c '.data' <<<"$page")"
-      else all="$(printf '%s\n%s\n' "$all" "$page" | jq -sc '.[0].search.nodes += .[1].data.search.nodes | .[0]')"; fi
+      else all="$(printf '%s\n%s\n' "$all" "$page" | jq -sc '.[0].search.nodes += .[1].data.search.nodes
+        | .[0].search.pageInfo = .[1].data.search.pageInfo | .[0]')"; fi
       jq -e '.data.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$page" || break
-      after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; i=$((i + 1))
+      after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; got=$((got + size))
+    elif [ "$size" -gt 25 ] && grep -qiE 'time(d)? ?out|HTTP 50[234]|something went wrong' <<<"$page"; then size=$((size / 2))
     else err="${page:0:300}"; [ -n "$err" ] || err="no answer from gh"; break; fi
   done
   if [ -z "$all" ]; then jq -cn --arg e "${err:-no answer from gh}" '{error: $e}'

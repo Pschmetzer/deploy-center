@@ -1656,7 +1656,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/x-compare.sh — Beide Projekte werden nacheinander abgefragt (schon gelöst: parallel)
 - lib/x-failing.sh — Ignorierte oder entfernte Projekte mit letztem Fehler bleiben für immer „failing“ und halten Exit 1
 - [x] lib/prscheck.sh — Der Prüf-Klon borgt Objekte vom Scan-Klon; räumt dessen gc Objekte weg, ist er kaputt, geprüft wird nur die Existenz des Ordners (Verdacht) (schon gelöst: fsck, neuer Klon)
-- lib/prs.sh — files(first:100) für bis zu 100 PRs je Seite macht die GraphQL-Antwort schwer und timeoutanfällig (Verdacht)
+- [x] lib/prs.sh — files(first:100) für bis zu 100 PRs je Seite macht die GraphQL-Antwort schwer und timeoutanfällig (Verdacht) (Status: PR, [dc-task:0694540138]: nach Timeout/502–504 dieselbe Seite mit 50, dann 25 PRs)
 - [x] lib/prs.sh — Jedes "prs --json" startet zusätzlich "claude auth status" (bis 10 s) (schon gelöst: eine Minute gemerkt)
 - [x] deploys — Von einem gescheiterten Provider-Lesen bleibt nur die letzte stderr-Zeile (schon gelöst: die Error-Zeile geht vor)
 - [x] deploys — repos.json-Grundgerüst wird mit ">" angelegt (schon gelöst: Temp-Datei und mv)
