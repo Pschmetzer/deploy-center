@@ -188,6 +188,7 @@ enum ClaudeAI {
 // MARK: - Settings > Claude in the app
 
 struct ClaudeAISettings: View {
+    @StateObject private var job = SectionJob()
     @AppStorage(ClaudeAI.enabledKey) private var enabled = false
     @State private var status: ClaudeAIStatus?
     @State private var unread = false
@@ -200,9 +201,6 @@ struct ClaudeAISettings: View {
     init(status: ClaudeAIStatus? = nil, items: [Item] = []) { _status = State(initialValue: status); self.items = items }
     @State private var key = ""
     @State private var cap = ""
-    @State private var busy = false
-    @State private var message: String?
-    @State private var failed = false
 
     var body: some View {
         Section {
@@ -214,7 +212,7 @@ struct ClaudeAISettings: View {
                 HStack {
                     SecureField(L("API key", "API-Schlüssel"), text: $key, prompt: Text("sk-ant-…"))
                     Button(L("Save", "Speichern")) { Task { await saveKey() } }
-                        .disabled(!key.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("sk-ant-") || busy)   // saveKey trims too
+                        .disabled(!key.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("sk-ant-") || job.busy)   // saveKey trims too
                     Image(systemName: status?.key == true ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(status?.key == true ? Color.good : .secondary)
                         .accessibilityLabel(status?.key == true ? L("Key saved", "Schlüssel gespeichert") : L("No key", "Kein Schlüssel"))
@@ -230,11 +228,11 @@ struct ClaudeAISettings: View {
                 }
                 HStack {
                     Button(L("Verify", "Prüfen")) { Task { await run(["ai", "verify"], show: true) } }
-                        .disabled(status?.key != true || busy)
+                        .disabled(status?.key != true || job.busy)
                         .help(L("Looks up the chosen model with the key; costs nothing", "Fragt mit dem Schlüssel das gewählte Modell ab; kostet nichts"))
                     Button(L("Get a key", "Schlüssel holen")) { NSWorkspace.shared.open(URL(string: "https://console.anthropic.com/settings/keys")!) }
                     Spacer()
-                    if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                    if job.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                     if status?.source == "keychain" {
                         Button(L("Forget key …", "Schlüssel löschen …"), role: .destructive) { askForget = true }
                             .confirmationDialog(L("Delete the saved key?", "Den gespeicherten Schlüssel löschen?"), isPresented: $askForget) {
@@ -259,7 +257,7 @@ struct ClaudeAISettings: View {
                     HStack {
                         TextField(L("Monthly cap (tokens)", "Monatslimit (Tokens)"), text: $cap, prompt: Text("\(s.cap)"))
                             .onSubmit { Task { await saveCap() } }
-                        Button(L("Set", "Setzen")) { Task { await saveCap() } }.disabled(ClaudeAI.parseCap(cap) == nil || busy)
+                        Button(L("Set", "Setzen")) { Task { await saveCap() } }.disabled(ClaudeAI.parseCap(cap) == nil || job.busy)
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: Double(min(s.used, s.cap)), total: Double(max(s.cap, 1)))
@@ -276,8 +274,8 @@ struct ClaudeAISettings: View {
                 if unread {
                     ErrorText(L("The state of the key could not be read (deploys ai status).", "Der Stand des Schlüssels ließ sich nicht lesen (deploys ai status)."))
                 }
-                if let message {
-                    if failed { ErrorText(Demo.scrub(message, items: items)) }
+                if let message = job.message {
+                    if job.failed { ErrorText(Demo.scrub(message, items: items)) }
                     else { Text(Demo.scrub(message, items: items)).font(.caption).textSelection(.enabled).foregroundStyle(.secondary) }
                 }
             }
@@ -297,14 +295,14 @@ struct ClaudeAISettings: View {
     }
 
     private func saveKey() async {
-        busy = true; defer { busy = false }
+        job.busy = true; defer { job.busy = false }
         do {
             _ = try await Tool.run(["ai", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
-            key = ""; message = L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert."); failed = false
+            key = ""; job.message = L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert."); job.failed = false
             // Another key in place of one: "a key is there" does not change, the kept answers go all the same.
             ClaudeAI.forgetAnswers()
             await PhoneLinkModel.shared.pushIfOn()
-        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
+        } catch { job.message = LogTools.maskSecrets(error.localizedDescription); job.failed = true }
         await reload()
     }
 
@@ -314,12 +312,7 @@ struct ClaudeAISettings: View {
     }
 
     private func run(_ args: [String], show: Bool = false) async {
-        busy = true; defer { busy = false }
-        do {
-            let out = String(data: try await Tool.run(args, timeout: 30), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            message = show ? out : nil; failed = false
-        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
-        await reload()
+        await job.run(args, timeout: 30, show: show) { await reload() }
     }
 }
 

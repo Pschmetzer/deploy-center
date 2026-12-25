@@ -213,6 +213,7 @@ struct AutoshipStatus: Decodable {
 }
 
 struct AutoshipSettings: View {
+    @StateObject private var job = SectionJob()
     @State private var showAllRuns = false
     @State private var projectFilter = ""
     /// The last "Check now", one row per project (nothing was deployed).
@@ -227,9 +228,6 @@ struct AutoshipSettings: View {
     @State private var readError: String?
     @State private var fileBad = false
     @State private var saveError: String?
-    @State private var message: String?
-    @State private var failed = false
-    @State private var busy = false
 
     private var dirty: Bool { config != saved }
 
@@ -258,12 +256,12 @@ struct AutoshipSettings: View {
                     await run(["autoship", on ? "on" : "off"])
                 } }))
                 // Switching off always works; switching on waits until what is on screen is saved.
-                .disabled(busy || status == nil || (dirty && status?.scheduled != true))
+                .disabled(job.busy || status == nil || (dirty && status?.scheduled != true))
             if dirty && status?.scheduled != true {
                 Text(L("Save first; then it can be switched on.", "Erst sichern, dann lässt es sich einschalten.")).font(.caption).foregroundStyle(.secondary)
             }
             if let s = status, s.scheduled, !s.pathMissing.isEmpty {
-                PathMissingLine(missing: s.pathMissing, busy: busy) { Task { await run(["autoship", "on"]) } }
+                PathMissingLine(missing: s.pathMissing, busy: job.busy) { Task { await run(["autoship", "on"]) } }
             }
             if saved.projects.isEmpty || saved.patterns.isEmpty {
                 Text(L("Nothing is deployed until at least one project and one pattern are saved.",
@@ -322,12 +320,12 @@ struct AutoshipSettings: View {
             else if let saveError { ErrorText(saveError) }
             if problem == nil, let w = config.warning { Text(w).font(.caption).foregroundStyle(Color.warningText) }
             HStack {
-                Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || problem != nil || busy)
+                Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || problem != nil || job.busy)
                 Button(L("Revert", "Zurücksetzen")) { config = saved; patternText = saved.patterns.joined(separator: "\n"); saveError = nil }.disabled(!dirty)
                 Spacer()
                 Button(L("Check now (deploys nothing)", "Jetzt prüfen (deployt nichts)")) { Task { await runDry() } }
-                    .disabled(busy || dirty)
-                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                    .disabled(job.busy || dirty)
+                if job.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the autoship status: ", "Autoship-Status nicht lesbar: ") + Demo.scrub(readError, items: allItems))
@@ -346,8 +344,8 @@ struct AutoshipSettings: View {
                     }
                 }
             }
-            if let message {
-                if failed { ErrorText(message) }
+            if let message = job.message {
+                if job.failed { ErrorText(message) }
                 else { Text(message).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
             }
 
@@ -412,29 +410,22 @@ struct AutoshipSettings: View {
 
     /// `deploys autoship run --dry-run --json`: one JSON line per project. Anything that is not such a line is shown as text.
     private func runDry() async {
-        busy = true; defer { busy = false }
-        dryRows = []; message = nil
+        job.busy = true; defer { job.busy = false }
+        dryRows = []; job.message = nil
         do {
             let out = String(data: try await Tool.run(["autoship", "run", "--dry-run", "--json"], timeout: 300), encoding: .utf8) ?? ""
             dryRows = AutoshipDryRow.parse(out)
             if dryRows.isEmpty {
                 let t = out.trimmingCharacters(in: .whitespacesAndNewlines)
-                message = t.isEmpty ? nil : Demo.scrub(LogTools.maskSecrets(t), items: allItems)
+                job.message = t.isEmpty ? nil : Demo.scrub(LogTools.maskSecrets(t), items: allItems)
             }
-            failed = false
-        } catch { message = Demo.scrub(LogTools.maskSecrets(error.localizedDescription), items: allItems); failed = true }
+            job.failed = false
+        } catch { job.message = Demo.scrub(LogTools.maskSecrets(error.localizedDescription), items: allItems); job.failed = true }
         await reload()
     }
 
     private func run(_ args: [String], show: Bool = false) async {
-        busy = true; defer { busy = false }
         dryRows = []
-        do {
-            let out = String(data: try await Tool.run(args, timeout: 300), encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            message = show && !out.isEmpty ? Demo.scrub(LogTools.maskSecrets(out), items: allItems) : nil
-            failed = false
-        } catch { message = Demo.scrub(LogTools.maskSecrets(error.localizedDescription), items: allItems); failed = true }
-        await reload()
+        await job.run(args, timeout: 300, show: show, clean: { Demo.scrub(LogTools.maskSecrets($0), items: allItems) }) { await reload() }
     }
 }

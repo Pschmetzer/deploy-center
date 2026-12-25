@@ -1438,7 +1438,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Laufende Deploys nach Neustart weiter verfolgen. — already there: followed deploys resume
 - [x] Journal mit Commit, Deploy-ID und Auslöser. Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette … (Feld trigger neben sha und deployId, DeployTrigger.swift) (Status: PR, [dc-task:1268870843])
 - [x] Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum. (nur-Lese-Liste für die übrigen Plattformen, OtherPlatformList.swift; Vercel und Render behalten ihren Lader) (Status: PR, [dc-task:3280711654])
-- Settings-Bereiche wiederholen `busy/message/failed/run()`.
+- [x] Settings-Bereiche wiederholen `busy/message/failed/run()`. (gemeinsames SectionJob in sechs Settings-Bereichen) (Status: PR, [dc-task:3305918824])
 - Magische Statuswörter. `"READY"`, `"live"`, `"canceled"`, `"build_failed"` stehen verstreut als Strings; ein Enum pro Plattform (oder das `phase` des Skripts) verhindert …
 - [x] Feste Plattformliste in Guard, Savings und Diagnose. [Rest offen] — already uses all platforms
 - [x] Eigene Grenze pro Plattform. `maxParallel` gilt für alle zusammen; Vercel-Tarif erlaubt z. B. 1 gleichzeitigen Build, Render mehrere.
