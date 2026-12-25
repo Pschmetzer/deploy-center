@@ -41,8 +41,9 @@ struct MacLoadWidgetView: View {
     var body: some View {
         Group {
             if let s = entry.snap {
-                MacLoadContent(snap: s, mac: s.isStale(at: entry.date) ? nil : s.today?.current(at: entry.date)?.mac,
-                               control: s.today?.current(at: entry.date)?.control, fullInDays: s.autopilot?.diskFullInDays,
+                let stale = s.isStale(at: entry.date)    // old: nothing of it is said, to VoiceOver either
+                let today = stale ? nil : s.today?.current(at: entry.date)
+                MacLoadContent(snap: s, mac: today?.mac, control: today?.control, fullInDays: stale ? nil : s.autopilot?.diskFullInDays,
                                date: entry.date, family: family)
             } else {
                 NoSnapshotView(problem: entry.problem)
