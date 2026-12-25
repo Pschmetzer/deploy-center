@@ -19,9 +19,8 @@ struct AutofixSettings: View {
     @State private var readError: String?
     @State private var routineId = ""
     @State private var token = ""
-    @State private var busy = false
-    @State private var message: String?
-    @State private var failed = false
+    @StateObject private var job = ScriptJob()
+    private var busy: Bool { job.busy }
 
     private var ready: Bool { status?.ready == true }
 
@@ -117,8 +116,8 @@ struct AutofixSettings: View {
             if let readError {
                 ErrorText(L("Could not read the autofix status: ", "Autofix-Status nicht lesbar: ") + Demo.scrub(readError, items: items))
             }
-            if let message {
-                if failed { ErrorText(Demo.scrub(message, items: items)) }
+            if let message = job.message {
+                if job.failed { ErrorText(Demo.scrub(message, items: items)) }
                 else { Text(Demo.scrub(message, items: items)).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
             }
 
@@ -231,14 +230,14 @@ struct AutofixSettings: View {
         let text: String
         do {
             guard let t = String(data: try await Tool.run(["autofix", "prompt"], timeout: 10), encoding: .utf8), !t.isEmpty else {
-                message = L("The prompt came back empty.", "Der Prompt kam leer zurück."); failed = true; return
+                job.say(L("The prompt came back empty.", "Der Prompt kam leer zurück."), failed: true); return
             }
             text = t
         } catch {
-            message = L("Could not copy the prompt: ", "Prompt ließ sich nicht kopieren: ") + error.localizedDescription; failed = true; return
+            job.say(L("Could not copy the prompt: ", "Prompt ließ sich nicht kopieren: ") + error.localizedDescription, failed: true); return
         }
         Pasteboard.copy(text)
-        message = L("Prompt copied. Paste it into the new routine.", "Prompt kopiert. Füge ihn in die neue Routine ein."); failed = false
+        job.say(L("Prompt copied. Paste it into the new routine.", "Prompt kopiert. Füge ihn in die neue Routine ein."))
     }
 
     private func saveRoutine() async { await run(["autofix", "routine", routineId.trimmingCharacters(in: .whitespaces)]) }
@@ -252,31 +251,29 @@ struct AutofixSettings: View {
     }
 
     private func saveToken() async {
-        busy = true; defer { busy = false }
-        do {
+        await job.run {
             _ = try await Tool.run(["autofix", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
-            token = ""; message = L("Token saved in the keychain.", "Token im Schlüsselbund gespeichert."); failed = false
-        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
-        await reload()
+            token = ""
+            return L("Token saved in the keychain.", "Token im Schlüsselbund gespeichert.")
+        } then: {
+            await reload()
+        }
     }
 
     /// A script call; with `show` its output is shown under the buttons.
     private func run(_ args: [String], show: Bool = false) async {
-        busy = true; defer { busy = false }
         // A real hand-over takes the script's lock: the rows wait for it (Store.autofixBusy).
         let handsOver = args == ["autofix"]
         if handsOver { store.autofixRunning.insert(Store.autofixAllKey) }
         defer { if handsOver { store.autofixRunning.remove(Store.autofixAllKey) } }
-        do {
-            let out = String(data: try await Tool.run(args, timeout: 300), encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        await job.run {
             // A platform error may carry a token: masked before it is shown (IDEEN-11 213).
-            let safe = LogTools.maskSecrets(out)
-            message = show ? (safe.isEmpty ? L("Nothing to do: no failed build.", "Nichts zu tun: kein fehlgeschlagener Build.") : safe) : (safe.isEmpty ? nil : safe)
-            failed = false
-        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
-        await reload()
-        // The rows show the new hand-over now, not at the next refresh (a dry run changes nothing).
-        if !args.contains("--dry-run") { await store.loadAgentStatus() }
+            let out = try await ScriptJob.output(args, timeout: 300)
+            return show ? (out.isEmpty ? L("Nothing to do: no failed build.", "Nichts zu tun: kein fehlgeschlagener Build.") : out) : (out.isEmpty ? nil : out)
+        } then: {
+            await reload()
+            // The rows show the new hand-over now, not at the next refresh (a dry run changes nothing).
+            if !args.contains("--dry-run") { await store.loadAgentStatus() }
+        }
     }
 }

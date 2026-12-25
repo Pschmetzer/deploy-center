@@ -87,6 +87,10 @@ an dich als Hinweis (`systemMessage`) und an Claude als Kontext, mit „do not d
   oder die CLI nicht antwortet. Es endet immer mit 0 und steht einem Push nie im Weg.
 - **Abschaltbar.** Mit der Plugin-Option `push_reminder` (`/plugin` > Installed > deploy-center >
   Configure options) oder `DEPLOYS_PUSH_REMINDER=off`.
+- **Auf Wunsch eine Zeile je Runde.** Mit der Plugin-Option `push_summary` (standardmäßig aus) oder
+  `DEPLOYS_PUSH_REMINDER=turn` merkt sich ein Push nur Repo und Branch; wenn Claude fertig ist, kommt eine Zeile für
+  alle zusammen, und die Hoster werden einmal gefragt. Diese Zeile siehst nur du, Claude nicht. Die Notizen liegen in
+  `~/.config/deploys/push-turn/` und werden beim Lesen gelöscht.
 - **Auf Wunsch auch beim Sitzungsstart.** Die Plugin-Option `session_hint` (standardmäßig aus, weil sie bei
   jedem Start GitHub fragt) gibt dieselbe Zeile aus, wenn eine Sitzung in einem Repository mit wartenden
   Commits beginnt. `DEPLOYS_SESSION_HINT=off` schaltet sie für eine Shell ab.
@@ -161,6 +165,16 @@ Zwei weitere Hooks, beide nur lesend, beide standardmäßig an und jeder mit eig
 Der Projektname aus dem Befehl kommt nur in diese Zeilen, wenn er ein einfaches Wort aus Buchstaben, Ziffern und
 `. _ : -` ist. Wer im Terminal von Hand deployt, wird nicht gefragt: Die Hooks sehen nur, was Claude ausführt.
 
+### Nach dem Ship-Befehl: eine Zeile, wenn der Build fertig ist
+
+Wenn du `/deploys-ship` zum ersten Mal in einer Sitzung startest, startet Claude Code
+[`scripts/build-watch.sh`](scripts/build-watch.sh) im Hintergrund (ein Plugin-Monitor,
+[`monitors/monitors.json`](monitors/monitors.json)). Es liest alle 30 Sekunden `deploys status --json --no-github` und
+gibt Claude eine Zeile, wenn ein Build startet, fertig ist oder fehlschlägt, damit niemand nachfragen muss. Es startet
+und wiederholt keinen Deploy und endet 20 Minuten nach dem letzten Build, spätestens nach zwei Stunden.
+`DEPLOYS_BUILD_WATCH=off` schaltet es ab; `DEPLOYS_BUILD_WATCH_EVERY` und `DEPLOYS_BUILD_WATCH_IDLE` setzen die Sekunden.
+Claude Code startet Monitore nur in interaktiven Sitzungen.
+
 ## Sitzungssteuerung
 
 Die Option `session_control` (standardmäßig aus; `DEPLOYS_SESSION_CONTROL=1` in der Umgebung tut dasselbe) schaltet zwei
@@ -226,7 +240,7 @@ nach `npm ci` dort. Skill und Befehle funktionieren auch ohne ihn: Sie rufen die
 ```text
 .claude-plugin/marketplace.json        (Repo-Wurzel) der Marketplace: deploy-center
 integrations/claude-code/
-├── .claude-plugin/plugin.json         das Manifest (Name, Version, die Optionen push_reminder, session_hint, state_hint, deploy_gate, failure_hint, session_control)
+├── .claude-plugin/plugin.json         das Manifest (Name, Version, die Optionen push_reminder, push_summary, session_hint, state_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      der Skill, den Claude von selbst lädt
 ├── skills/deploys-*/SKILL.md          die Befehle (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog, cost)
@@ -238,7 +252,9 @@ integrations/claude-code/
 ├── agents/build-learner.md            der Subagent, der aus fehlgeschlagenen Builds lernt
 ├── agents/prepush-coach.md            der Subagent, der einen Branch vor dem Push prüft
 ├── hooks/hooks.json                   PreToolUse und PostToolUse(Failure), Matcher Bash (die Skripte finden den Befehl); SessionStart
+├── monitors/monitors.json             startet scripts/build-watch.sh mit dem ersten /deploys-ship
 ├── scripts/after-push.sh              der Push-Hook (--session-start für den Sitzungshinweis)
+├── scripts/build-watch.sh             eine Zeile, wenn ein Build startet, fertig ist oder fehlschlägt
 ├── scripts/before-deploy.sh           fragt vor einem Deploy, mit Risiko und Fenster
 ├── scripts/after-failure.sh           weist nach einem fehlgeschlagenen Deploy auf die nur lesende Diagnose hin
 ├── scripts/deploys-call.sh            findet einen Deploy in einem Bash-Befehl (von den beiden oben eingebunden)
