@@ -1406,8 +1406,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon gelöst: Fußzeile „↑ ↓ wählen · ↩ ausführen · esc schließen“) Paletten-Zeilen ohne Hinweis auf die Tastatur.
 - [x] `autofixState` zweimal pro Zeile. Für Zeile und Hintergrund getrennt abgefragt; einmal lesen und weiterreichen. (MainWindow.swift) — (Welle 4: schon erledigt: `row()` …
 - MainWindow.swift ist zu groß (1716 Zeilen). `CostsSheet`/`SavingShare`/`SavingCard`, `Row`/`AgentChips`, `Setup`/`RenderKeySetup` und die Hinweise in eigene Dateien; der … [Rest offen]
-- Die Einrichtung ist fest auf Vercel und Render verdrahtet.
-- `Platform` mit zwei Fällen blockiert neue Provider.
+- [x] Die Einrichtung ist fest auf Vercel und Render verdrahtet. (Status: PR, [dc-task:2810015809]; der Leerzustand nennt jetzt auch die anderen eingeschalteten Plattformen, deren Schlüssel setzt weiter deploys <plattform> set-key)
+- [x] `Platform` mit zwei Fällen blockiert neue Provider. (schon auf main: andere Plattformen erscheinen ohne App-Änderung als Tabs, OtherPlatformList; deployen geht für sie im Terminal) [dc-task:2119364808]
 - [x] Pfade zu den Einstellungen stehen als freier Text. [Rest offen] — tab paths now come from the tab list; other apps' and system settings stay text
 - „Fokus weg“ per `makeFirstResponder(nil)` nach 200 ms.
 - [x] Dateipfade im Log anklickbar. `src/app/page.tsx:42` erkennen und die Datei beim Live-Commit im Repo öffnen. (DetailViews.swift)
