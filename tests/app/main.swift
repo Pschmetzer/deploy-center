@@ -428,6 +428,7 @@ suite_ideen33_autopilot()
     suite_r8d()
     suite_r9a()
     suite_r9e()
+    suite_journal_figures()
 }
 
 clearTestSuites()
