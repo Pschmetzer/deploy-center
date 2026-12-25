@@ -3,6 +3,7 @@
 The app is a window over one bash script, `deploys`. You can use it on its own. It is inside the
 app at `Deploy Center.app/Contents/Resources/deploys`, and `./deploys` in this repo.
 `deploys --help` prints every command, and at its end the commands of each provider that is on.
+A command of this page your `deploys` does not know? [Which version has what](VERSIONS.md) (`deploys --version` says yours).
 There is a manual page too: `man deploys` after a Homebrew or `install.sh` install, `man man/deploys.1` in a checkout (written by `scripts/build-man.py` from this help and the table below).
 A mistyped command gets one line with the nearest ones (`Unknown command "chaged". Did you mean: changed?`).
 

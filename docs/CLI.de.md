@@ -3,6 +3,7 @@
 Die App ist ein Fenster über einem bash-Skript, `deploys`. Du kannst es auch allein benutzen. Es steckt in der
 App unter `Deploy Center.app/Contents/Resources/deploys` und als `./deploys` in diesem Repo.
 `deploys --help` zeigt jeden Befehl, und an seinem Ende die Befehle jedes Anbieters, der eingeschaltet ist.
+Kennt dein `deploys` einen Befehl dieser Seite nicht? [Welche Version was kann](VERSIONS.de.md) (`deploys --version` nennt deine).
 Es gibt auch eine Man-Page: `man deploys` nach einer Homebrew- oder `install.sh`-Installation, `man man/deploys.1` in einem Checkout (geschrieben von `scripts/build-man.py` aus dieser Hilfe und der Tabelle unten).
 Ein vertippter Befehl bekommt eine Zeile mit den nächstliegenden (`Unknown command "chaged". Did you mean: changed?`).
 

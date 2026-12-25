@@ -70,6 +70,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `precheck.sh` | The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a pull request. |
 | `publish-site.sh` | Publishes the website from this Mac, for when GitHub Actions is off (docs/RELEASING.md). |
 | `record-fixture.py` | Records one read-only answer of a host as a test fixture, with the names, ids and domains made up. |
+| `since.py` | Which version added which command and option of the CLI, for docs/VERSIONS.md and VERSIONS.de.md. |
 | `sparkle.sh` | Fetches Sparkle's prebuilt release into vendor/ (not tracked) and prints the folder. |
 | `stamp-host-checked.py` | Adds "Checked against <host> docs on <date>" under the "Last updated" line of the English host guides. |
 | `swiftstrings.py` | The L("English", "Deutsch") pairs of a Swift source, for scripts/check-strings.py and scripts/export-strings.py. |

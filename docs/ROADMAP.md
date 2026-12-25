@@ -1506,9 +1506,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Kein Test für die Tabellenränder der Journal-Kette bei gleichzeitigen Einträgen (deploys), für Retry-After über 60 s und HTTP-Datum (lib/http.sh), für `hook_run` mit … [Rest offen] (tests/x/journal-hooks-edges.sh, tests/providers/http.sh) Status: PR [dc-task:0155729948]
 - [x] deploys (4598 Zeilen in einer Datei, `case`-Zweige mit 100 bis 300 Zeilen: `deploy-changed` 160, `doctor`, `details` 60): Die großen Zweige nach lib/commands/<name>.sh … [Rest offen] (doctor und details liegen in lib/cmd-doctor.sh und lib/cmd-details.sh, weitere Zweige folgen demselben Muster; flach in lib/, weil build.sh und die Prüfungen lib/*.sh lesen) Status: PR [dc-task:2208591950]
 - [x] `lib/post.sh`: Kein Format für Mattermost-Anhänge, Zulip, Feishu/Lark, DingTalk, WeCom, Webex, Gotify, Bark oder LINE; `custom` (`:89`) deckt sie nur mit eigenem … [Rest offen] (mattermost, zulip, wecom, line; die übrigen gab es schon) Status: PR [dc-task:2175755816]
-- `marketing/FACTS.md` ist gegen den Stand 0.11 nicht mehr verlässlich.
-- Guide „Auto-Deploy für alle Vercel-Projekte per Shell-Schleife ausschalten“.
-- Versionsmarken in der Doku. Seiten beschreiben die neueste Version; wer 0.9 hat, sucht `deploys certs`/`plan --since` vergeblich.
+- [x] `marketing/FACTS.md` ist gegen den Stand 0.11 nicht mehr verlässlich. [rejected: marketing/ liegt nicht mehr in diesem Repo] [dc-task:3859720683]
+- [x] Guide „Auto-Deploy für alle Vercel-Projekte per Shell-Schleife ausschalten“. (steht in PR #2900: turn-off-auto-deploy-for-all-vercel-projects-with-a-script, EN und DE) [dc-task:3443391587]
+- [x] Versionsmarken in der Doku. Seiten beschreiben die neueste Version; wer 0.9 hat, sucht `deploys certs`/`plan --since` vergeblich. (docs/VERSIONS.md: je Release die neuen Befehle und Optionen, von scripts/since.py aus der Hilfe erzeugt) Status: PR [dc-task:2507627625]
 - Spickzettel `deploys` als Einzelblatt (Druck/PDF).
 - Selbsttest-Seite „Does it work?“. Fünf Befehle (`deploys doctor`, `deploys check`, `deploys creds`, `deploys certs`, `deploys providers`) mit erwarteter Ausgabe … [Rest offen]
 - Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und …
