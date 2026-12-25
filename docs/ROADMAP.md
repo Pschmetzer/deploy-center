@@ -2657,7 +2657,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Reine Logik Rechteprüfung unmittelbar vor dem POST (nicht nur beim Anzeigen). (`Roles.swift`)
 - [x] Test: Rechte entzogen zwischen Anzeige und Bestätigung
 - [x] Doku `SECURITY-MODEL.md`: Rolle ist UI-Schranke, echte Grenze ist der Anbieter. (schon da: Abschnitt zu Rollen, „keine Zugriffskontrolle“)
-- Firmen-Kennzeichnung im App-Icon? ⏭ alternatives Icon für verwaltete Geräte (rotes Band)
+- [rejected: iOS meldet jeden Icon-Wechsel mit einem Systemdialog, ein verwaltetes Gerät bekäme ihn ungefragt; wer kennzeichnen will, verteilt einen eigenen Build] Firmen-Kennzeichnung im App-Icon. [dc-task:3002828208]
 - [x] Verwaltete Geräte: Demo-Modus aus und Hinweis. (`ManagedConfig.swift`) (gab es schon: `allowDemoMode`)
 - [x] Reine Logik Repo-Filter nach Org (Groß/Klein egal). (`AccountScope.swift`) (gab es schon: `ManagedConfig.repoAllowed`)
 - [x] Teamdatei in privatem Repo zentral (`teamFileRepo`) mit Fallback auf Repo-Datei? (`TeamFile.swift`) (gab es schon: ohne `teamFileRepo` gilt die Repo-Datei)
