@@ -11,7 +11,7 @@
 # Token: SEVALLA_API_KEY (or SEVALLA_API_TOKEN), else the keychain item deploy-center-sevalla. It goes to curl
 # on stdin (lib/http.sh), never as an argument.
 
-SEVALLA_KEYCHAIN="deploy-center-sevalla"
+SEVALLA_KEYCHAIN="deploy-center-sevalla${KC_SUFFIX:-}"
 SEVALLA_API="${SEVALLA_API:-https://api.sevalla.com/v3}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.

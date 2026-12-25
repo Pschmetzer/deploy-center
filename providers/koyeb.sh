@@ -12,7 +12,7 @@
 # Token: KOYEB_TOKEN (an API token), else the keychain item deploy-center-koyeb. It goes to curl
 # on stdin (lib/http.sh), never as an argument.
 
-KOYEB_KEYCHAIN="deploy-center-koyeb"
+KOYEB_KEYCHAIN="deploy-center-koyeb${KC_SUFFIX:-}"
 KOYEB_API="${KOYEB_API:-https://app.koyeb.com/v1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.

@@ -15,7 +15,7 @@
 # The token goes to curl on stdin (lib/http.sh), never as an argument. Answers about an application hold its
 # environment variables: only the fields used here are taken out of them, and they are never printed.
 
-DOKPLOY_KEYCHAIN="deploy-center-dokploy"
+DOKPLOY_KEYCHAIN="deploy-center-dokploy${KC_SUFFIX:-}"
 
 _sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh

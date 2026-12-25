@@ -13,7 +13,7 @@
 # The token goes to curl on stdin (lib/http.sh), never as an argument. The organization is the token's;
 # DENO_DEPLOY_ORG (or "org" in <config>/deno.json) is only its name in console links.
 
-DENO_KEYCHAIN="deploy-center-deno"
+DENO_KEYCHAIN="deploy-center-deno${KC_SUFFIX:-}"
 DENO_API="${DENO_API:-https://console.deno.com/api/v2}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.

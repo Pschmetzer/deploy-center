@@ -152,7 +152,7 @@
 #   deploys sessions [--hours 6] [--json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck, orphaned
 #   deploys prs [--json] | run --yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt-in)
 #   deploys weeks [--days 7] [--project <p>|--by-project] the last days against the same number before: deploys, failure rate, recovery
-#   deploys export [--format csv|json|ndjson|sql|atom] [--what journal|costs|all] [--days 30|--since D [--until D]] [--project <p>] [--platform <p>] [--result <r>] [--out <file>]   journal and costs, fixed columns, secrets masked
+#   deploys export [--format csv|json|ndjson|sql|atom|sarif] [--what journal|costs|all] [--days 30|--since D [--until D]] [--project <p>] [--platform <p>] [--result <r>] [--out <file>]   journal and costs, fixed columns, secrets masked; --format sarif --check <id>: a check's findings for code scanning
 #   deploys doctor --fix [--json]             what to do about each problem (shown only, nothing is run)
 #   --force "why"                             deploy inside a closed window; the reason goes to the journal
 #
@@ -170,7 +170,7 @@
 #   deploys repo-match <p>...|--all [--json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
 #   deploys vercel map <p> <owner/repo> [br] [--no-check]   say where a project deploys from
 #                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
-#   deploys vercel team [<id>] [--no-check]   show or set the Vercel team
+#   deploys vercel team [<id>] [--no-check]   show or set the Vercel team; team --list prints your teams as JSON
 #   deploys vercel set-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
 #   deploys render list                       services and their auto-deploy setting
 #   deploys render autodeploy-off <s>|--all
@@ -179,6 +179,7 @@
 #   deploys render rollback <service>         back to the deploy that was live before
 #   deploys render suspend|resume <s> [--yes] a service off the air and back on
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
+#   deploys github host [<host>|--clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 #   deploys bitbucket set-token | forget-token   a Bitbucket token in the keychain (read from stdin; docs/BITBUCKET.md)
 #
@@ -243,7 +244,7 @@
 #   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
 #   deploys logins list|check|account|open|mark|watch|request|page|click|type|handover | test list|show|suggest|init|create|remove|approve <project>|--all   where you are signed in; a test account per project, its password only in the keychain
 #   deploys where [--support] [--json]        config folder, version, key source, logins; --support: a block for an issue
-#   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
+#   deploys self-update --check|--install [--json]  is a newer release out? (--check exits 10); --install updates a copy made by install.sh, SHA-256 checked
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
 #                                             fish: deploys completion fish | source; completion install|uninstall [--yes]: into or out of ~/.zshrc)
 #   deploys <command> --help                  the help lines of one command
@@ -289,7 +290,8 @@ _lc="${LC_ALL:-}"; LC_ALL=C
 # this user only. Files that must be readable by others are not made here.
 umask 077
 
-CONFIG_DIR="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"
+CONFIG_BASE="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"
+CONFIG_DIR="$CONFIG_BASE"
 # A test run (DEPLOYS_TESTING=1, tests/isolate.sh) never touches this account's real files; REAL_HOME is set only then.
 REAL_HOME=""
 if [ "${DEPLOYS_TESTING:-}" = 1 ]; then
@@ -302,11 +304,15 @@ if [ "${DEPLOYS_TESTING:-}" = 1 ]; then
     echo "Error: a test run must not write the real history ($DEPLOYS_JOURNAL)" >&2; exit 1 ;;
   esac
 fi
+# DEPLOYS_PROFILE=<name>: a second account per platform, with its own <config>/profiles/<name> and keychain items
+# deploy-center-<p>@<name>. No fallback to the default ones: a missing key must not act on the other account.
+KC_SUFFIX=""
 if [ -n "${DEPLOYS_PROFILE:-}" ]; then   # a second set of accounts (lib/x-profile.sh)
   [[ "$DEPLOYS_PROFILE" =~ ^[a-z0-9][a-z0-9-]{0,30}$ ]] && { [ "${DEPLOYS_BASE_CONFIG:+$DEPLOYS_BASE_CONFIG/profiles/$DEPLOYS_PROFILE}" = "$CONFIG_DIR" ] || [ -d "$CONFIG_DIR/profiles/$DEPLOYS_PROFILE" ]; } \
     || { echo "Error: no profile \"$DEPLOYS_PROFILE\". Make it: env -u DEPLOYS_PROFILE deploys profile create <name>" >&2; exit 2; }
   [ -n "${DEPLOYS_BASE_CONFIG:-}" ] || { export DEPLOYS_BASE_CONFIG="$CONFIG_DIR"; CONFIG_DIR="$CONFIG_DIR/profiles/$DEPLOYS_PROFILE"; export DEPLOYS_CONFIG="$CONFIG_DIR" DEPLOYS_JOURNAL="${DEPLOYS_JOURNAL:-$CONFIG_DIR/journal.jsonl}"; }
   [ ! -e "$DEPLOYS_BASE_CONFIG/readonly" ] || export DEPLOYS_READONLY=1
+  KC_SUFFIX="@$DEPLOYS_PROFILE"
 else unset DEPLOYS_BASE_CONFIG; fi
 REPOS="$CONFIG_DIR/vercel-repos.json"
 # launchd and cron start without $USER; under set -u the keychain lookups would stop the script.
@@ -871,7 +877,7 @@ key_of() {
     case "$k" in *[\"\\]*) echo "Error: $c printed a key with a character that cannot be in one (quote or backslash)." >&2; return 1;; esac
     printf '%s' "$k"; return 0
   done
-  security find-generic-password -a "$USER" -s "deploy-center-$p" -w 2>/dev/null
+  security find-generic-password -a "$USER" -s "deploy-center-$p${KC_SUFFIX:-}" -w 2>/dev/null
 }
 # Whether the keychain could not be read at all (locked under launchd or SSH, access denied), as
 # opposed to "no such item": 0 is found, 44 not found, 127 no `security` (Linux). Anything else
@@ -880,7 +886,7 @@ keychain_broken() {  # keychain_broken <p>: true when its key is not in the envi
   local p="$1" rc=0
   "${p}_meta" | grep -q '"keychain":"' || return 1
   key_of_env "$p" && return 1
-  security find-generic-password -a "$USER" -s "deploy-center-$p" -w >/dev/null 2>&1 || rc=$?
+  security find-generic-password -a "$USER" -s "deploy-center-$p${KC_SUFFIX:-}" -w >/dev/null 2>&1 || rc=$?
   case "$rc" in 0|44|127) return 1 ;; esac
   return 0
 }
@@ -888,7 +894,7 @@ keychain_broken() {  # keychain_broken <p>: true when its key is not in the envi
 # there is no keychain item or no date. A key in the environment has no age we can read.
 keychain_age_days() {
   local out ts t now
-  out="$(security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$1" 2>/dev/null)" || return 0
+  out="$(security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$1${KC_SUFFIX:-}" 2>/dev/null)" || return 0
   # mdat (last change), not cdat (created): a key set again with -U keeps its creation date. cdat only without mdat.
   ts="$(printf '%s\n' "$out" | grep -Eo '"mdat"<timedate>=[^"]*"[0-9]{14}' | grep -Eo '[0-9]{14}$')" \
     || ts="$(printf '%s\n' "$out" | grep -Eo '"cdat"<timedate>=[^"]*"[0-9]{14}' | grep -Eo '[0-9]{14}$')" || return 0
@@ -1116,6 +1122,7 @@ if [ -f "$LIB_DIR/githost.sh" ]; then
   # shellcheck source=lib/githost.sh
   . "$LIB_DIR/githost.sh" || . "$LIB_DIR/githost.sh" || . "$LIB_DIR/githost.sh"
 else
+  GITHUB_WEB_HOST=github.com
   githost_of() { case "${1:-}" in *:*|*/*/*) echo unknown ;; */*) echo github ;; *) echo unknown ;; esac; }
   githost_available() { type -P gh >/dev/null 2>&1; }
   githost_head_of() { [ "$(githost_of "$1")" != github ] || head_of "$@"; }
@@ -1623,7 +1630,7 @@ deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
   # By its id when known (Render: srv-…): a name may hold characters an API path cannot (safe_arg refuses them).
   local id="${4:--}" out sha="${3:-}"; [ "$id" != "-" ] || id="$2"
   park_note "$1" "$2" "${3:-}" "" >&2; hook_run pre-deploy "$1" "$2" "${3:-}" || { echo "A pre-deploy hook refused $2: nothing was started." >&2; return 1; }
-  { ! team_on || sha="$(team_gate_start "$1" "$2" "$id" "$sha")"; } && out="$( "${1}_deploy_json" "$id" ${sha:+--sha "$sha"} )" || { local busy=""; ! declare -F start_busy_is >/dev/null || ! start_busy_is || busy=1; if team_refused_take 2>/dev/null; then return 76; fi; [ -n "$busy" ] || hook_run on-failure "$1" "$2" "${3:-}" failed || true; journal_start_failed "$1" "$2" "deploy-changed: the start failed${3:+ (${3:0:7})}" || true; [ -z "$busy" ] || return 75; return 1; }
+  { ! team_on || sha="$(team_gate_start "$1" "$2" "$id" "$sha")"; } && out="$( "${1}_deploy_json" "$id" ${sha:+--sha "$sha"} )" || { local busy=""; ! declare -F start_busy_is >/dev/null || ! start_busy_is || busy=1; ! team_refused_take 2>/dev/null || return 76; [ -n "$busy" ] || hook_run on-failure "$1" "$2" "${3:-}" failed || true; journal_start_failed "$1" "$2" "deploy-changed: the start failed${3:+ (${3:0:7})}" || true; [ -z "$busy" ] || return 75; return 1; }
   local ex=""; ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(ship_for "$1" "$2" "${3:-}" 2>/dev/null)"   # the PRs it takes live (lib/x-shipped.sh)
   journal_cli "$1" "$2" other "Started by deploy-changed from the terminal${3:+ at ${3:0:7}} ($(printf '%s' "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(printf '%s' "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
   printf '%s\n' "$out"
@@ -2033,7 +2040,7 @@ job_on() {
          fi ;;
     esac
     local envc="" ev
-    for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD DEPLOYS_JOURNAL; do
+    for ev in DEPLOYS_CONFIG DEPLOYS_PROFILE DEPLOYS_NOTIFY_CMD DEPLOYS_JOURNAL; do
       [ -z "${!ev:-}" ] || envc="$envc $ev='$(printf '%s' "${!ev}" | sed "s/'/'\\\\''/g")'"
     done
     # cron reads a bare % as a line break: each one is escaped (\%), in the arguments and the paths alike.
@@ -2060,7 +2067,7 @@ job_on() {
   # The DEPLOYS_* settings of whoever turns it on go along: a job that reads the default
   # configuration instead of the DEPLOYS_CONFIG in use would run against other settings.
   local envx="" ev
-  for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD DEPLOYS_JOURNAL; do
+  for ev in DEPLOYS_CONFIG DEPLOYS_PROFILE DEPLOYS_NOTIFY_CMD DEPLOYS_JOURNAL; do
     [ -z "${!ev:-}" ] || envx="$envx<key>$ev</key><string>$(xml_text "${!ev}")</string>"
   done
   [[ "$(declare -p DEPLOYS_DIR 2>/dev/null)" == "declare -x"* ]] && [ -n "${DEPLOYS_DIR:-}" ] && envx="$envx<key>DEPLOYS_DIR</key><string>$(xml_text "$DEPLOYS_DIR")</string>"
@@ -3714,10 +3721,10 @@ case "${1:-} ${2:-}" in
   "team "*)
     # FEA-052: owner/name, or a GitHub address as copied from the browser or `git remote`.
     team_repo_arg() {
-      local r="$1"
+      local r="$1" h="$GITHUB_WEB_HOST"
       case "$r" in
-        https://github.com/*|http://github.com/*|git@github.com:*|ssh://git@github.com/*|github.com/*)
-          r="$(printf '%s' "$r" | sed -E 's#^(https?://|ssh://git@)?(git@)?github\.com[:/]##; s#[?\#].*$##; s#/+$##; s#\.git$##' | cut -d/ -f1-2)" ;;
+        "https://$h/"*|"http://$h/"*|"git@$h:"*|"ssh://git@$h/"*|"$h/"*)
+          r="$(printf '%s' "$r" | sed -E "s#^(https?://|ssh://git@)?(git@)?${h//./\\.}[:/]##; "'s#[?\#].*$##; s#/+$##; s#\.git$##' | cut -d/ -f1-2)" ;;
         *://*|git@*) die "Shared configs are read from GitHub repos only: give it as owner/name or https://github.com/owner/name" ;;
       esac
       case "$r" in */*/*|*[!A-Za-z0-9._/-]*|/*|*/) die "Give the repo as owner/name";; */*) ;; *) die "Give the repo as owner/name";; esac
@@ -3865,7 +3872,7 @@ case "${1:-} ${2:-}" in
     done
     rm -rf "$ddir"
     pf="$pf,\"providers\":{${pn#,}}"
-    glogin=false; gh auth status >/dev/null 2>&1 && glogin=true
+    glogin=false; gh auth status --hostname "$GITHUB_WEB_HOST" >/dev/null 2>&1 && glogin=true
     # FEA-078: GitHub's hourly budget (gh shapes it, so no jq is needed here); null when not logged in.
     grl=null; [ "$glogin" = false ] || grl="$(gh api rate_limit --jq '.resources.core | {remaining, limit, resetAt:.reset}' 2>/dev/null | tr -d '\n')"
     case "$grl" in '{'*'}') ;; *) grl=null ;; esac
@@ -3926,20 +3933,13 @@ case "${1:-} ${2:-}" in
 
   "status "*)
     # status [--watch] [--no-github]
-    # --no-github leaves GitHub out: what is building needs only the platforms. --watch asks
-    # GitHub once, then every tenth round (about every 100 s), not every 10 s.
+    # --no-github leaves GitHub out: what is building needs only the platforms.
     watch=0; nogh=""; every="${DEPLOYS_WATCH_EVERY:-10}"; case "$every" in ''|*[!0-9]*) every=10 ;; *[1-9]*) ;; *) every=10 ;; esac; shift
     while [ $# -gt 0 ]; do case "$1" in --watch) watch=1;; --no-github) nogh=1;; --interval) every="${2:-}"; case "$every" in *[!0-9]*) every="" ;; esac; case "$every" in *[1-9]*) ;; *) die_usage "--interval takes seconds, 1 or more";; esac; shift;; *) die "Unknown option $1. Usage: deploys status [--watch] [--interval <s>] [--no-github] [--json]";; esac; shift; done
     if [ "$watch" = 1 ]; then
       # A screen that refreshes is for a person; for a program, ask status --json in a loop.
       [ "$json" = 0 ] || die_usage "--watch draws a table for a person; for JSON, call deploys status --json again each time"
-      round=0
-      while :; do
-        g="$nogh"; [ $((round % 10)) = 0 ] || g=1
-        out="$("$SELF" status ${g:+--no-github} 2>&1)" || true   # asked first, so the old table stays while it loads
-        # A terminal: written over the old table, not cleared first (that flickered). A pipe or file gets no control characters.
-        if [ -t 1 ]; then [ "$round" != 0 ] || clear 2>/dev/null || true; screen_over "$out"; else printf '%s\n' "$out"; fi; round=$((round + 1)); sleep "$every"
-      done
+      status_watch "$every" "$nogh"
     fi
     # What is building right now, on every platform, and what the newest attempt said.
     rc=0; all="$(DEPLOYS_NO_GITHUB="$nogh" all_json)" || rc=$?
@@ -4716,8 +4716,10 @@ case "${1:-} ${2:-}" in
         [ "$json" = 1 ] || echo "Note: $2: $note." >&2
       fi
       if st="$(deploy_one "$1" "$2" "$sha" "${5:-}" </dev/null)"; then ok=$((ok+1)); say "$1" "$2" started "$why" "$(echo "$st" | jq -c .)"; journal_forced "$1" "$2"; ! declare -F cap_add >/dev/null || cap_add "$1" "$([ "${5:--}" = - ] && echo "$2" || echo "$5")" "$st"
-        if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi; else case $? in 75) skip=$((skip+1)); say "$1" "$2" skipped "another start of it is under way (start lock), not a build failure"; return 0 ;;
-          76) skip=$((skip+1)); say "$1" "$2" skipped "its approvals are missing (deploys team ask $2)"; return 0 ;; esac
+        if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi
+      else local drc=$?   # 75: a start of it is under way; 76: the approval rule holds it. Neither is a failed start.
+        if [ "$drc" = 75 ]; then skip=$((skip+1)); say "$1" "$2" skipped "another start of it is under way (start lock), not a build failure"; return 0; fi
+        if [ "$drc" = 76 ]; then skip=$((skip+1)); say "$1" "$2" skipped "held by the approval rule (see above; deploys team ask $2 says what it needs), not a build failure"; return 0; fi
         bad=$((bad+1)); say "$1" "$2" failed "$why"; journal_forced "$1" "$2" failed; [ -z "${budget_over:-}" ] || [ "${DEPLOYS_CALLER:-}" = app ] || journal_add "$1" "$2" forced "Tried to deploy $budget_over and it did not start: $force_reason"; fi
     }
     # Held by a rule: named and counted as skipped, never started.
@@ -5146,7 +5148,7 @@ case "${1:-} ${2:-}" in
     for p in $(enabled_providers); do
       src="login"; age=""
       if key_of_env "$p"; then src="environment"
-      elif "${p}_meta" | grep -q '"keychain":"' && security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$p" >/dev/null 2>&1; then src="keychain"; age="$(keychain_age_days "$p")"
+      elif "${p}_meta" | grep -q '"keychain":"' && security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$p${KC_SUFFIX:-}" >/dev/null 2>&1; then src="keychain"; age="$(keychain_age_days "$p")"
       elif "${p}_meta" | grep -q '"keychain":"'; then src="missing"; fi
       ready=false; ( "${p}_ready" ) >/dev/null 2>&1 && ready=true
       [ "$src" != missing ] || [ "$ready" != true ] || src="keychain (older name)"
@@ -5194,6 +5196,8 @@ case "${1:-} ${2:-}" in
   "rules "*) declare -F rules_main >/dev/null || die "lib/rules.sh is not next to deploys."; rules_main "${@:2}" ;;
   "price "*) load_savings; price_main "${@:2}" ;;
   "budget "*) load_savings; budget_main "${@:2}" ;;
+
+  "github "*) declare -F github_host_cmd >/dev/null || die "lib/githost.sh is not next to deploys."; github_host_cmd "${@:2}" ;;
 
   "gitlab "*)
     # gitlab set-token: a GitLab token (read_api) from stdin into the keychain, instead of a
