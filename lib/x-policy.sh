@@ -26,6 +26,7 @@ mdm.rollback.off|mdm|mdm|Your organization does not allow rollbacks from this iP
 mdm.project.blocked|mdm|mdm|Your organization blocks this project on an iPhone.|Use a Mac for this project.
 mdm.bulk.max|mdm|mdm|More projects at once than your organization allows.|Pick fewer projects.
 role.viewer|role|mdm|This iPhone is set to look only.|Ask your IT for the deployer role.
+mac.observer|role|app|Your Mac is in observer mode.|Turn it off on the Mac (deploys readonly off), then pull to refresh.
 role.observer|role|team|You are an observer in deploy-center.json.|Ask a team admin to take you off the observers.
 login.unknown|role|team|The team lists observers, and this iPhone does not know your GitHub login.|Add a GitHub token.
 role.team|role|team|deploy-center.json does not let your GitHub login do this from the iPhone (roles, phoneUsers).|Add a GitHub token, or ask a team admin for a role.
@@ -52,7 +53,7 @@ policy_codes_json() {
 
 # The decision table, as Policy.combine: facts in, the reason codes in order out. Unknown keys are refused.
 POLICY_DECIDE_JQ='
-def known: ["kind","count","passcode","auditUnwritable","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","loginUnknown","teamRoleDenied","commitUnverified",
+def known: ["kind","count","passcode","auditUnwritable","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","macObserver","loginUnknown","teamRoleDenied","commitUnverified",
   "fileProblems","teamStale","phoneOff","rollbackAllowed","noRollbackTarget","bulkMax","freeze","windowOpen","hoursOpen","previewWindow","need","previewNeed",
   "rollbackNeed","bulkNeed","have","groupsNeed","groupsHave","approvalsUnreadable","approvalsBlocked","ticketRequired","ticketPresent","excepted","failed"];
 def decide:
@@ -70,6 +71,7 @@ def decide:
           (if $k == "bulk" and $f.mdmBulkMax != null and ($f.count // 1) > $f.mdmBulkMax then "mdm.bulk.max" else empty end)
         elif $s == "role" then
           (if $f.mdmViewer then "role.viewer" else empty end),
+          (if $f.macObserver then "mac.observer" else empty end),
           (if $f.observer then "role.observer" elif $f.loginUnknown then "login.unknown" else empty end),
           (if $f.teamRoleDenied then "role.team" else empty end)
         elif $s == "projects" then

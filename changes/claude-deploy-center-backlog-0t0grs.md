@@ -1,0 +1,1 @@
+- iPhone: while the linked Mac is in observer mode, the iPhone refuses deploys, rollbacks and cancels, and says how to turn it off.

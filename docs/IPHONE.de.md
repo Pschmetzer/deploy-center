@@ -255,7 +255,10 @@ Release-Manager (Produktion, ein Projekt nach dem anderen), Deployer (alles auß
 Rolle vom MDM deiner Organisation (`role`: `viewer`, `deployer` oder `admin`); ohne MDM deployt das iPhone wie bisher.
 Jeder Deploy, Rollback, Abbruch und jede Render-Dienstaktion fragt sie vor Face ID, und eine Ablehnung nennt Rolle und
 Herkunft. In den Einstellungen kann dieses iPhone außerdem auf „Nur ansehen (Beobachter)“ gestellt werden: sofort an,
-wieder aus nur nach Face ID. Die Knöpfe verschwinden, und eine Zeile über der Liste sagt es. Sobald das iPhone `deploy-center.json` liest und in den Einstellungen eine Rolle anbietet, gewinnt die strengste
+wieder aus nur nach Face ID. Die Knöpfe verschwinden, und eine Zeile über der Liste sagt es. Ist dein Mac im Beobachter-Modus (`deploys readonly on`,
+`DEPLOYS_READONLY`, `deploys vacation` oder die Beobachter-Liste des Teams) und das iPhone mit ihm gekoppelt, lehnt auch
+das iPhone Deploys, Rollbacks und Abbrüche ab. Das Wort des Macs gilt einen Tag; Modus am Mac abschalten und zum
+Aktualisieren ziehen. Sobald das iPhone `deploy-center.json` liest und in den Einstellungen eine Rolle anbietet, gewinnt die strengste
 davon: jede kann nur Rechte wegnehmen.
 
 Die Rolle ist keine Zugriffskontrolle: der Schlüssel kann, was seine Rolle beim Anbieter erlaubt. Ein iPhone, das nur

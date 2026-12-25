@@ -240,6 +240,9 @@ your organization's MDM (`role`: `viewer`, `deployer` or `admin`); without one t
 rollback, cancel and Render service action asks it before Face ID, and a refusal says which role and where it came from.
 In Settings you can also make this iPhone look only ("Look only (observer)"): on at once, off again only after Face ID.
 The buttons are gone, and a line above the list says so.
+While your Mac is in observer mode (`deploys readonly on`, `DEPLOYS_READONLY`, `deploys vacation` or the team's observer
+list) and the iPhone is linked to it, the phone refuses deploys, rollbacks and cancels too. The Mac's word counts for
+a day; turn the mode off on the Mac and pull to refresh.
 When the phone reads `deploy-center.json` and offers a role in its settings, the strictest of them will win: each can
 only take rights away.
 

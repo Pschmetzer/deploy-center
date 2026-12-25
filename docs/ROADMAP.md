@@ -2348,7 +2348,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Detail-Kopf zeigt die Gesundheitsnote mit Erklärung beim Tippen.
 - Notiz-Vorlage „Post-Mortem“ nach einem Rollback.
 - [x] Deploy-Frage nennt Freeze und Bereitschaft („Bereitschaft heute: A“).
-- Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus).
+- [x] Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus). (Status: PR; ohne neues Feld: das vorhandene `readonly` sperrt jetzt im Deploy-Tor, Code `mac.observer`) [dc-task:3297380049]
 - [x] ✅ (`pf_readonly` in `lib/x-phone-feed.sh`: `readonly: {on, by}`; `PhoneFeed.ReadOnly`; das Sperren auf dem iPhone ist 62 (Mac)) Feed-Feld `readonly` (Mac im …
 - [x] Face ID mit `LAContext.localizedFallbackTitle` leer bei „Nur Biometrie“.
 - [x] (schon da: `BiometryState.swift`, genutzt in `PhoneStore.authenticate`) `LAContext.evaluatedPolicyDomainState` merken: neue Gesichter/Finger

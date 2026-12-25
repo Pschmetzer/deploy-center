@@ -17,7 +17,7 @@ The checks always run in this order, and all of them run: a refusal lists every 
 | --- | --- | --- |
 | device | a passcode on the iPhone | the device |
 | mdm | deploys or rollbacks switched off, blocked projects, at most N projects at once | the company's device management ([MDM](IPHONE.md)) |
-| role | the viewer role, observers, a GitHub login | MDM and `deploy-center.json` |
+| role | the viewer role, observers, a GitHub login, observer mode on the Mac | MDM, `deploy-center.json` and the Mac link |
 | projects | errors in the team file, team rules older than an hour, `iphone.allowDeploy`, `rollbackPolicy`, `bulkPolicy` | `deploy-center.json` |
 | freeze | a shared freeze | `deploy-center.json` |
 | window | the shared window, the iPhone hours | `deploy-center.json` |
@@ -74,6 +74,7 @@ The codes are stable: the audit log, support and scripts use them. `deploys poli
 | `mdm.project.blocked` | mdm | mdm | Your organization blocks this project on an iPhone. | Use a Mac for this project. |
 | `mdm.bulk.max` | mdm | mdm | More projects at once than your organization allows. | Pick fewer projects. |
 | `role.viewer` | role | mdm | This iPhone is set to look only. | Ask your IT for the deployer role. |
+| `mac.observer` | role | app | Your Mac is in observer mode. | Turn it off on the Mac (deploys readonly off), then pull to refresh. |
 | `role.observer` | role | team | You are an observer in deploy-center.json. | Ask a team admin to take you off the observers. |
 | `login.unknown` | role | team | The team lists observers, and this iPhone does not know your GitHub login. | Add a GitHub token. |
 | `role.team` | role | team | deploy-center.json does not let your GitHub login do this from the iPhone (roles, phoneUsers). | Add a GitHub token, or ask a team admin for a role. |
