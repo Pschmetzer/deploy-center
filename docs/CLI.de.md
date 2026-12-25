@@ -113,6 +113,7 @@ deploys render-expiry [--days <n>] [--json]   # deine kostenlosen Render-Postgre
 deploys render-failures [<service>...] [--days <n>] [--json]   # was bei Render in den letzten 7 Tagen abgestürzt ist (Zeit und Grund), gesperrte Dienste und verbrauchte Build-Minuten; eine Ursache, die Render nicht nennt, ist „nicht bekannt“
 deploys render-maintenance [--json]   # Wartungen, die Render für deine Dienste und Datenbanken plant oder gerade durchführt
 deploys comments <project> [--branch <name>]   # die offenen Vercel-Vorschaukommentare eines Projekts (vercel comments), zum Lesen vor dem Ausliefern; nur lesend
+deploys comments <project> --repo <owner/repo> --prs 12,13 [--json]   # offene Threads je Pull-Request-Branch (höchstens 10); „nicht gelesen“ (null), wenn eine Zahl nicht lesbar ist. Die App zeigt das in der Deploy-Frage
 deploys retention [<project>...] [--json]   # wie lange Vercel die Deployments jedes Projekts aufhebt, je Art (Retention-Einstellungen); nur lesend, geändert wird bei Vercel
 deploys purge <project> [--type cdn|data] [--yes]   # CDN- und Data-Cache eines Vercel-Projekts ohne Deploy leeren (vercel cache purge); fragt vorher
 deploys maintenance <service> [on|off] [--url <page>] [--yes]   # Renders Wartungsmodus eines Web-Dienstes: zeigt ihn oder schaltet ihn (fragt vorher; --url: eigene Seite)

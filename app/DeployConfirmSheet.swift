@@ -80,6 +80,7 @@ struct DeployConfirmSheet: View {
             EnvChangedConfirm(items: kept)
             DeployChecklist(items: kept)
             ConfirmExtras(items: kept, atHead: atHead)
+            if atHead { PreviewCommentsNote(items: kept) }
             if atHead, kept.count == 1, let one = kept.first, critical(one), ClaudeAI.enabled, ShipVerdict.auto {
                 ShipVerdictView(item: one)
             }

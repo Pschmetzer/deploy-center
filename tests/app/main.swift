@@ -433,6 +433,7 @@ suite_ideen33_autopilot()
     suite_r9a()
     suite_r9e()
     suite_journal_figures()
+    suite_backlog_dec25()
 }
 
 clearTestSuites()
