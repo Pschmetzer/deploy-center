@@ -106,6 +106,7 @@ deploys_write_cmd() {
         off) kind=weaken; text="removes a start limit" ;;
         */*) text="limit $w2" ;;
       esac ;;
+    env) case "$w3" in set|rm) text="env $w3" ;; esac ;;
     verify) case "$w2" in ''|-*) ;; *) [ "$norb" = 1 ] || text="verify (it may roll back)" ;; esac ;;
     autoship)
       case "$w2" in
@@ -160,9 +161,11 @@ deploys_write_cmd() {
     ci-rerun|purge|render-scale|render-job) [ -z "$w2" ] || text="$w1" ;;
     vercel-budget) case "$all" in *" --set "*|*" --set="*) text="vercel-budget --set" ;; esac ;;
     maintenance|attack-mode) case "$all" in *" on "*|*" off "*) text="$w1" ;; esac ;;
-    tag-live|comment-live|comment-next|commit-status) [ "$yes" = 0 ] || text="$w1" ;;
+    tag-live|comment-live|comment-next|commit-status|check-run) [ "$yes" = 0 ] || text="$w1" ;;
     agents) case "$w2" in install|update|remove|sync|learn) [ "$yes" = 0 ] || text="agents $w2" ;; esac ;;
     balances) [ "$w2" != key ] || text="balances key" ;;
+    env) [ "$w2" != push ] || [ "$yes" = 0 ] || text="env push" ;;   # pull only reads from the host
+    prune) [ "$yes" = 0 ] || text="prune" ;;   # deletes old preview deployments
     build-cache) case "$w2" in setup|set-token) text="build-cache $w2" ;; esac ;;   # on|off: above
     claude)
       case "$all" in
@@ -243,7 +246,7 @@ deploys_verbs() {
     pos+=("$a"); [ "${#pos[@]}" -lt 4 ] || break
   done
   for a in ${pos[@]+"${pos[@]}"}; do
-    case "$a" in deploy|deploy-json|deploy_json|deploy-changed|rollback) sub="$a"; break ;; esac
+    case "$a" in deploy|deploy-json|deploy_json|deploy-changed|rollback|redeploy) sub="$a"; break ;; esac
   done
   if [ -z "$sub" ]; then
     deploys_write_cmd ${args[@]+"${args[@]}"}
@@ -252,7 +255,7 @@ deploys_verbs() {
   # `deploys <p> deploy`: the CLI knows no dry run for that form.
   local platform=0; [ "${pos[0]}" = "$sub" ] || platform=1
   local verb="$sub"
-  case "$sub" in deploy-json|deploy_json) sub=deploy ;; esac
+  case "$sub" in deploy-json|deploy_json|redeploy) sub=deploy ;; esac
   local rest=() seen=0
   for a in "$@"; do
     if [ "$seen" = 0 ]; then [ "$a" != "$verb" ] || seen=1; continue; fi

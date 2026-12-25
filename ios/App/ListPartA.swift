@@ -230,6 +230,8 @@ enum RowWords {
         let open = L("Opens the project", "Öffnet das Projekt")
         return more.isEmpty ? open : open + L(". In the actions: ", ". In den Aktionen: ") + more.joined(separator: ", ")
     }
+    /// Under a failed build the Mac's autofix works on.
+    static var autofix: String { L("Autofix is on it", "Autofix arbeitet") }
     /// The first line of a commit message, at most 80 characters (ui 213).
     static func firstLine(_ message: String, limit: Int = 80) -> String {
         let line = message.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""

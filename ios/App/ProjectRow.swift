@@ -190,6 +190,8 @@ struct Row: View {
     var risk: String?
     /// An own note is kept for this project; only its symbol, never its text.
     var hasNote = false
+    /// The Mac's autofix works on this failed build.
+    var autofixing = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
@@ -243,6 +245,10 @@ struct Row: View {
                         Image(systemName: "circle.fill").font(.caption2).foregroundStyle(risk == "red" ? Color.errorText : Color.warningText)
                             .accessibilityLabel(risk == "red" ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel"))
                     }
+                    // Compact rows have no room for the words: the symbol says it.
+                    if autofixing && density == .compact {
+                        Image(systemName: "wrench.and.screwdriver").font(.caption).foregroundStyle(.secondary).accessibilityLabel(RowWords.autofix)
+                    }
                     if hasNote {
                         Image(systemName: "note.text").font(.caption).foregroundStyle(.secondary).accessibilityLabel(L("has a note", "hat eine Notiz"))
                     }
@@ -257,6 +263,9 @@ struct Row: View {
                 }
                 if density == .comfortable {
                     styledLine.font(.caption).foregroundStyle(.secondary).help(hover(line))
+                    if autofixing {
+                        Label(RowWords.autofix, systemImage: "wrench.and.screwdriver").font(.caption2).foregroundStyle(.secondary)
+                    }
                     // The first words of the likely cause, from the log saved on this iPhone (ui 212).
                     if let cause = RowWords.cause(p) { Text(cause).font(.caption2).foregroundStyle(Color.errorText).lineLimit(1) }
                 } else if p.building || p.failed {

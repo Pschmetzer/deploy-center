@@ -30,6 +30,21 @@ build.
 | newest release (see [Releases](https://github.com/Pschmetzer/deploy-center/releases/latest)) | yes |
 | anything older | no, update first |
 
+## If a signing key is lost or revoked
+
+Updates carry two signatures: the Developer ID that Apple issues, and an EdDSA key of the app's updater. What you would see:
+
+- **The Developer ID certificate is replaced** (expired, or its key is lost): the next release is signed with a new certificate of
+  the same Apple team. The app updates as usual, and the checks in [integrations/VERIFY.md](integrations/VERIFY.md) show the same team id.
+- **A certificate is revoked** because its key may be in other hands: macOS refuses to open apps signed with it. A new
+  release and an advisory in this repo's Security tab say which versions are affected and how to replace the app by hand
+  (download from the releases page, check it, move it over the old one). Your settings stay.
+- **The updater's key is lost or changed**: updates stop, and the app has to be replaced by hand once; the release notes say so.
+  (An update could bring a new key along while the old one still exists, but the release script does not publish such a release yet.)
+
+An update the app refuses is a reason to stop, not to work around: compare the download with VERIFY.md, and report it as above.
+For maintainers, the steps are in [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Threat model
 
 Deploy Center runs as you, on your Mac (or in your CI job), with your Vercel, Render and GitHub
@@ -126,6 +141,9 @@ Nothing else leaves the Mac: no telemetry, no crash reports.
 | The app with Homebrew (`brew install --cask`) | the tap `Pschmetzer/homebrew-tap` on GitHub, the zip from `github.com` releases. Homebrew itself may send its own analytics; `brew analytics off` turns them off. |
 | The CLI with `install.sh` | the script from `deploycenter.app` (GitHub Pages), `checksums.txt` and the tarball from `github.com` releases |
 | The CLI with Homebrew (`brew install pschmetzer/tap/deploys`) | the formula from the tap, the tarball from `github.com` releases |
+
+At a terminal, `deploys --version` and `deploys doctor` read the newest release's `checksums.txt` from
+`github.com` at most once a day, to say that an update is out. `DEPLOYS_UPDATE_HINT=off` turns this off.
 
 GitHub sees the IP address and time of each download, as for any download from GitHub.
 

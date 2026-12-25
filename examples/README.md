@@ -8,6 +8,7 @@ accounts. Run each one by hand once and read the log; please report what you fin
 | File | What it does |
 |---|---|
 | [daily-deploy.yml](daily-deploy.yml) | GitHub Actions: every weekday, deploy everything with commits that are not live (`deploys deploy-changed --yes`). Run by hand, it only shows the list. It downloads the CLI tarball of a pinned release and checks it against `checksums.txt`. |
+| [daily-deploy-action.yml](daily-deploy-action.yml) | GitHub Actions: the same daily deploy with [Deploy Center's Action](../integrations/action/), in fewer lines: it follows the builds and can tell your chat. |
 | [gitlab/daily-deploy.gitlab-ci.yml](gitlab/daily-deploy.gitlab-ci.yml) | GitLab CI: the same daily deploy as a pipeline schedule. Without the variable `DEPLOY=yes` it only shows the list. |
 | [jenkins/Jenkinsfile](jenkins/Jenkinsfile) | Jenkins: the same, with a `DEPLOY` build parameter. |
 | [circleci/daily-deploy.yml](circleci/daily-deploy.yml) | CircleCI: the same, with a `deploy` pipeline parameter. |
@@ -26,6 +27,7 @@ accounts. Run each one by hand once and read the log; please report what you fin
 | [dependency-updates-weekly.yml](dependency-updates-weekly.yml) + [bot-only.sh](bot-only.sh) | GitHub Actions: projects that wait only for bot commits (Dependabot, Renovate) go live every Monday. Add `examples/bot-only.sh --hold` as a step before the deploy in `daily-deploy.yml`, and the daily run leaves them out. A project with any human commit still ships daily. |
 | [ansible/](ansible/README.md) | An Ansible role `deploy_center_deploys` for build servers: installs the CLI from the release tarball (SHA-256 checked) or Homebrew, config folder `0700`. Starts no build. |
 | [telegram-waiting-bot.sh](telegram-waiting-bot.sh) | A read-only Telegram bot: `/waiting` and `/failed` in the chats you list (`DEPLOYS_BOT_CHATS`). Long polling, no webhook or open port; it has no command that deploys. |
+| [slack-home/](slack-home/README.md) | A Slack app's Home tab that shows what fails and what waits, to the members you list. Read-only: no button, no command that deploys. |
 | [claude-session-start.sh](claude-session-start.sh) | A Claude Code `SessionStart` hook you install yourself (it changes no setting): the branch and how far it is behind `origin/main`, `deploys perf status`, and with `DEPLOYS_SESSION_CONFLICTS=1` the pull requests with conflicts, as a few lines of context. Read-only. |
 | [scheduled/](scheduled/README.md) | A nightly check, a weekly cleanup proposal and a day report as launchd files (all `Disabled`) and as prompts for a Claude scheduled task, with how to switch each on. They look, write a report and send a notice; they delete and deploy nothing. |
 | [plan-pr-comment.yml](plan-pr-comment.yml) + [plan-comment.sh](plan-comment.sh) | GitHub Actions in your app's repo: when a PR is merged, it comments what the next deploy would start and what it would cost (`deploys plan --json`, an estimate), and updates that comment on later merges. Read-only. `plan-comment.sh` turns the plan JSON into Markdown and escapes project names. |

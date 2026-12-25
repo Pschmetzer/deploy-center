@@ -1,0 +1,25 @@
+# Slack app manifest (api.slack.com/apps → Create New App → From a manifest). Put your own address in request_url.
+display_information:
+  name: Deploy Center
+  description: What fails and what waits. Read-only.
+features:
+  app_home:
+    home_tab_enabled: true
+    messages_tab_enabled: false
+  bot_user:
+    display_name: deploy-center
+    always_online: false
+oauth_config:
+  scopes:
+    # The app calls only views.publish, which needs no scope. Slack installs an app only with at least one bot scope,
+    # so this one is here; the code never uses it.
+    bot:
+      - users:read
+settings:
+  event_subscriptions:
+    request_url: https://deploys.example.com/slack/events
+    bot_events:
+      - app_home_opened
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

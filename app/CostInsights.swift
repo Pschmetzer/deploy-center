@@ -29,6 +29,21 @@ enum CostInsights {
         }
     }
 
+    /// The month's usage (all services, not only builds) against the usage credit the plan includes, which the
+    /// billing data does not subtract (Vercel Pro: $20). An estimate at the pace of the last 7 whole days; nil
+    /// without a credit set or a whole day to go by.
+    static func creditLine(credit: Double, days: [Costs.Day], today: String,
+                           money: (Double) -> String = { uiMoney($0) }) -> (text: String, over: Bool)? {
+        let usage = days.map { Costs.Day(day: $0.day, total: $0.total, build: $0.total) }
+        guard credit > 0, credit.isFinite, let month = CostForecast.monthEstimate(usage, today: today), month.isFinite else { return nil }
+        if month > credit {
+            return (L("After the included credit: ≈ \(money(month - credit)) over it this month (usage ≈ \(money(month)), credit \(money(credit)))",
+                      "Nach Guthaben: ≈ \(money(month - credit)) über dem Inklusivbetrag in diesem Monat (Nutzung ≈ \(money(month)), Guthaben \(money(credit)))"), true)
+        }
+        return (L("Within the included credit: usage ≈ \(money(month)) of \(money(credit)) this month",
+                  "Im Inklusivbetrag: Nutzung ≈ \(money(month)) von \(money(credit)) in diesem Monat"), false)
+    }
+
     /// What this Mac's history knows about a project on the day its cost jumped (`day` in UTC, "2026-11-01").
     static func spikeWhy(_ list: [JournalEntry], project: String?, day: String) -> String? {
         guard let project else { return nil }

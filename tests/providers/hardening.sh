@@ -24,8 +24,13 @@ for pv in cloudflare:CLOUDFLARE_API_BASE:CLOUDFLARE_API deno:DENO_API:DENO_API d
   expect "$p: an https:// address override is kept" "$got" "https://api.example.test/v1"
 done
 
-# --- every curl a provider starts itself asks for https only ---
-for p in cloudflare digitalocean heroku netlify railway render; do
+# --- every curl a provider starts itself asks for https only; the calls of the others are lib/http.sh's ---
+grep -qF -- '--proto "$proto" --proto-redir "=https"' lib/http.sh && ok "http_call: curl asks for https only" || fail "http_call: curl asks for https only" "no --proto"
+for p in cloudflare heroku netlify; do
+  n="$(grep -c 'curl -' providers/$p.sh)"
+  [ "$n" = 0 ] && ok "$p: no curl of its own" || fail "$p: no curl of its own" "$n lines"
+done
+for p in digitalocean railway render; do
   n="$(grep -cE -- '--proto "?=https"? --proto-redir "?=https"?' providers/$p.sh)"
   [ "$n" -ge 1 ] && ok "$p: curl asks for https only" || fail "$p: curl asks for https only" "no --proto =https"
 done
@@ -54,6 +59,19 @@ for p in render heroku netlify digitalocean cloudflare; do
   left="$(ls -A "$tmp/tmp" | wc -l | tr -d ' ')"
   expect "$p: no temp file left after Ctrl-C" "$left" "0"
 done
+
+# --- the folder of parallel reads goes too when the command ends early ---
+par_case() {  # par_case <what happens after the folder was made>: "<files left> <entries left for the end>"
+  rm -rf "$tmp/par"; mkdir "$tmp/par"
+  env PATH="$tmp/bin:/usr/bin:/bin" TMPDIR="$tmp/par" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" DEPLOYS_LIB=1 \
+    bash -c '. ./deploys; . lib/standalone.sh; n=${#EXIT_CMDS[@]}
+      f() { local d=""; par_tmp d; [ -d "$d" ] || echo none; : > "$d/1"; '"$1"'; par_tmp_rm "$d"; }
+      f; echo "$((${#EXIT_CMDS[@]} - n))"' 2>/dev/null
+  echo "left $(ls -A "$tmp/par" | wc -l | tr -d ' ')"
+}
+expect "parallel reads: the folder is removed, nothing stays for the end" "$(par_case : | tr '\n' ' ')" "0 left 0 "
+expect "parallel reads: also when the command fails halfway" "$(par_case 'exit 3' | tr '\n' ' ')" "left 0 "
+expect "parallel reads: also when it is killed" "$(par_case 'kill -TERM $$; sleep 1' | tr '\n' ' ')" "left 0 "
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }
 echo "all ok"

@@ -22,6 +22,10 @@ pbpaste | deploys northflank set-key
 
 The first public HTTP port gives the address: a custom domain on it, else its `code.run` name (not when that routing is turned off). `verify`, the certificate, DNS and site checks then cover the service. This reads the ports of each service once more (`GET …/services/{id}/ports`).
 
+## Waiting commits and shared rules
+
+The service's Git address and branch are read (one more read per combined service), so `deploys changed` compares the branch with the commit that is live. The repository's shared rules (`deploy-center.json`: approvals, observers, freezes) therefore apply to these services too, and a deploy is refused when that repository cannot be read (`gh` or `glab` set up; `--force "why"` goes past it).
+
 ## Turn push-deploys off
 
 Not available. The build rules of a service are changed in the Northflank console; `deploys northflank autodeploy-off` says so and sends nothing.

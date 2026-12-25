@@ -55,6 +55,15 @@ with its own keyword and an **Open URL** action with `{query}` for ↵ (the cost
 
 ## Set it up
 
+Build the whole workflow and double-click it (all eight keywords, `dc`, `dcp`, `dcr`, `dcc`, `dct`, `dcj`, `dcg`,
+`dcs`, with the ⌘, ⌥ and ⌃ actions):
+
+```bash
+integrations/alfred/build-workflow.sh     # writes build/alfred/DeployCenter.alfredworkflow
+```
+
+Or build it by hand:
+
 1. Alfred Preferences → Workflows → **+** → Blank Workflow, name it "Deploy Center".
 2. Add **Inputs → Script Filter**: keyword `dc`, Language `/bin/bash`, "with input as argv", and as
    script `"/path/to/deploy-center/integrations/alfred/deploys-filter.sh" "$1"`.
@@ -75,4 +84,4 @@ Deploy Center, the terminal or Raycast, where it asks first. The search is in `f
 from its own folder: a script copied into the workflow folder needs `find-cli.sh` next to it.
 
 Tested here: the filter's JSON against a stand-in `deploys` (`integrations/tests/run.sh`), and the costs, journal
-and guard filters with `integrations/alfred/test.sh`. Not tested: inside Alfred.
+and guard filters with `integrations/alfred/test.sh`. The built workflow's plist and connections are checked too. Not tested: inside Alfred.

@@ -6,6 +6,21 @@ import TipKit
 import UniformTypeIdentifiers
 import UserNotifications
 
+/// Between the rows that are new since the last visit and the ones seen then. Not a row to pick.
+private struct SeenDivider: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            line
+            Text(L("Above: new since your last visit", "Darüber: neu seit deinem letzten Besuch"))
+                .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).layoutPriority(1)
+            line
+        }
+        .accessibilityElement(children: .combine)
+        .selectionDisabled()
+    }
+    private var line: some View { Rectangle().fill(.quaternary).frame(height: 1).accessibilityHidden(true) }
+}
+
 struct ProjectList: View {
     @ObservedObject var store: PhoneStore
     @ObservedObject var asks: Asks
@@ -107,9 +122,18 @@ struct ProjectList: View {
         let pinned = Pins.inOrder(visible)
         let rest = visible.filter { !pins.contains($0.key) }
         var byGroup: [PhoneProject.Group: [PhoneProject]] = [:]
-        if !byRepo { for g in PhoneProject.Group.allCases { byGroup[g] = sort.sorted(rest.filter { $0.group == g }) } }
+        let frozen = frozenKeys(visible)
+        // "New since your last visit" on top of each section, with a line under it: only in the list's own order (a chosen
+        // sort stays as chosen) and not while searching.
+        var seenFrom: [PhoneProject.Group: String] = [:]
+        if !byRepo {
+            for g in PhoneProject.Group.allCases {
+                let split = SinceVisit.divided(sort.sorted(rest.filter { $0.group == g }, frozen: frozen), since: sort == .standard && query.isEmpty ? since : nil)
+                byGroup[g] = split.rows; seenFrom[g] = split.divider
+            }
+        }
         // Pinned ones stay in their group as a line pointing up, so the group counts all its projects (ui 133).
-        let repos: [RepoGroups.Group] = byRepo ? RepoGroups.groups(sort.sorted(visible)) : []
+        let repos: [RepoGroups.Group] = byRepo ? RepoGroups.groups(sort.sorted(visible, frozen: frozen)) : []
         // "Same changes as …" on the order the screen shows, section by section (ui 103, 104).
         let sections: [[PhoneProject]] = [pinned] + PhoneProject.Group.allCases.compactMap { byGroup[$0] } + repos.map { $0.projects.filter { !pins.contains($0.key) } }
         let same = SameChanges.firstOf(sections: sections)
@@ -126,7 +150,7 @@ struct ProjectList: View {
             if byRepo {
                 ForEach(repos, id: \.repo) { g in repoSection(g, same: sameNames) }
             }
-            ForEach(byRepo ? [] : PhoneProject.Group.allCases, id: \.self) { g in groupSection(g, byGroup[g] ?? [], same: sameNames) }
+            ForEach(byRepo ? [] : PhoneProject.Group.allCases, id: \.self) { g in groupSection(g, byGroup[g] ?? [], seenFrom: seenFrom[g], same: sameNames) }
             // A search or a picked number with no hit says so instead of an empty list.
             if !store.projects.isEmpty && visible.isEmpty { noHits }
             hiddenLine
@@ -287,6 +311,20 @@ struct ProjectList: View {
             if phase == .background && store.loadedAt != nil { UserDefaults.standard.set(Date(), forKey: SinceVisit.defaultsKey) }
             else if old == .background { since = UserDefaults.standard.object(forKey: SinceVisit.defaultsKey) as? Date }
         }
+    }
+
+    /// The waiting projects a freeze holds now (the MDM's, the Mac's or their repository's team file), worked out only
+    /// while the list is sorted by what needs attention.
+    private func frozenKeys(_ rows: [PhoneProject]) -> Set<String> {
+        guard sort == .urgent else { return [] }
+        let now = Date(), mdm = ManagedConfig.current.freezeCalendar ?? []
+        var mac: Date?
+        if !store.demo, !store.ignoreLink, let f = store.feed, f.closed(at: now) == true {
+            mac = f.freeze?.changesAt.flatMap { ISO8601DateFormatter().date(from: $0) } ?? .distantFuture
+        }
+        return Set(rows.filter { p in
+            p.waits && Freeze.active(Freeze.timeline(mdm: mdm, team: store.demo ? [] : store.cachedTeamFreezes(p), macUntil: mac, now: now).spans, now: now) != nil
+        }.map(\.key))
     }
 
     // MARK: The first section
@@ -457,7 +495,7 @@ struct ProjectList: View {
     }
 
     /// An error with a way to copy it into a ticket and to try again (ui 31).
-    private func errorLine(_ text: String) -> some View {
+    @ViewBuilder private func errorLine(_ text: String) -> some View {
         Text(text).foregroundStyle(Color.errorText)
             .accessibilityLabel(L("Error: \(text)", "Fehler: \(text)"))    // the red alone says nothing to VoiceOver
             .contextMenu {
@@ -465,6 +503,7 @@ struct ProjectList: View {
                 Button { Task { await store.refreshByHand() } } label: { Label(L("Try again", "Erneut versuchen"), systemImage: "arrow.clockwise") }
             }
             .accessibilityAction(named: L("Copy", "Kopieren")) { Clip.copy(text, log: true) }
+        ErrorHelpLink(message: text)
     }
 
     /// Put away and remembered at once: after a crash or a quit from the switcher the old news does not come back (ui 102).
@@ -553,7 +592,7 @@ struct ProjectList: View {
         }
     }
 
-    @ViewBuilder private func groupSection(_ g: PhoneProject.Group, _ all: [PhoneProject], same: [String: String]) -> some View {
+    @ViewBuilder private func groupSection(_ g: PhoneProject.Group, _ all: [PhoneProject], seenFrom: String?, same: [String: String]) -> some View {
         // A long "Up to date" list is cut to its first rows until asked for (IDEEN-12 C52); a search shows everything it finds.
         let cut = g == .live && all.count > Self.collapseAbove && !showAllLive && query.isEmpty
         let rows = cut ? Array(all.prefix(Self.collapseTo)) : all
@@ -562,7 +601,10 @@ struct ProjectList: View {
         if !rows.isEmpty {
             Section {
                 if !folded {
-                    ForEach(rows) { row($0, same: same) }
+                    ForEach(rows) { p in
+                        if p.key == seenFrom { SeenDivider() }
+                        row(p, same: same)
+                    }
                     if cut {
                         let more = all.count - rows.count
                         Button(L("Show \(more) more", "\(more) weitere zeigen")) { showAllLive = true }
@@ -748,10 +790,10 @@ struct ProjectList: View {
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject, same: [String: String]) -> some View {
         Row(p: p, running: store.running[p.key], sameAs: same[p.key], stale: store.stale.contains(p.provider),
-            hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1,
+            hiddenUntil: hidden[p.key], density: density, showHost: store.mixedHosts,
             canDeploy: asks.canDeploy(p, store), canRollBack: asks.canRollBack(p, store), pinned: pins.contains(p.key),
             approvals: store.gateLocks[p.key].flatMap { $0.lock != nil && $0.need > 0 ? "\($0.have.count)/\($0.need)" : nil },
-            risk: risk(of: p), hasNote: !ProjectNotes.get(p.key).isEmpty)
+            risk: risk(of: p), hasNote: !ProjectNotes.get(p.key).isEmpty, autofixing: autofixing(p))
             .offset(x: nudged == p.key ? -44 : 0).tag(p.key)
             .contextMenu { menu(p) } preview: { ProjectPeek(p: p) }
             .swipeActions(edge: .leading) {
@@ -797,6 +839,12 @@ struct ProjectList: View {
     private func risk(of p: PhoneProject) -> String? {
         guard p.changed, !store.demo, !store.ignoreLink, let s = store.autopilot else { return nil }
         return DetailStatus.risk(risks: s.autopilot.risks, key: DetailStatus.riskKey(provider: p.provider, name: p.name, id: p.id), noteAt: s.at, staleAfter: AutopilotCard.staleAfter)?.level
+    }
+
+    /// The Mac's autofix is on this failed build (iPhone link).
+    private func autofixing(_ p: PhoneProject) -> Bool {
+        guard p.failed, !store.demo, !store.ignoreLink, let s = store.autopilot else { return false }
+        return DetailStatus.autofixing(s.autopilot.autofixing, key: DetailStatus.riskKey(provider: p.provider, name: p.name, id: p.id), noteAt: s.at, staleAfter: AutopilotCard.staleAfter)
     }
 
     /// Waiting and failed projects can be hidden for a while; a failed old test branch need not shout all day (ui 125).
