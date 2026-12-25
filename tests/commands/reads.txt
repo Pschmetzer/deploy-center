@@ -326,6 +326,7 @@ task-export
 tasks
 team
 team-budget
+team-chat
 timeline
 timers
 tips

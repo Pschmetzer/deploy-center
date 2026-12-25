@@ -38,7 +38,7 @@ struct TeamChatSettings: View {
                        Task { await run(v ? ["team-chat", "on", "--lang", lang] : ["team-chat", "off"]) }
                    }))
                 .disabled(busy || status == nil || status?.set != true && status?.on != true)
-            SecureField(L("Webhook address", "Webhook-Adresse"), text: $address, prompt: Text("https://…"))
+            SecureField(L("Webhook address", "Webhook-Adresse"), text: $address, prompt: Text(verbatim: "https://…"))
                 .onSubmit { save() }
             HStack {
                 Button(L("Save address", "Adresse speichern")) { save() }.disabled(busy || address.isEmpty)
