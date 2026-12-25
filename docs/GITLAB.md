@@ -77,7 +77,8 @@ Each platform says where a project deploys from. Vercel's Git link has a type (`
 
 A host is GitLab when it is `gitlab.com`, the host in `GITLAB_HOST`, one listed in
 `DEPLOYS_GITLAB_HOSTS` (several hosts, spaces between), or has `gitlab` in its name. Any other
-host (Bitbucket, Gitea, ...) is neither: those projects stay "branch head unknown", as before.
+host (Gitea, Bitbucket Data Center, ...) is neither: those projects stay "branch head unknown", as before.
+Repos on bitbucket.org are read too (below).
 
 ## What is read
 
@@ -129,3 +130,13 @@ This looks up the project id on GitLab, so glab or `GITLAB_TOKEN` must work for 
 The GitLab code lives in `lib/githost.sh`, next to `deploys` (and inside the app, under
 `Contents/Resources/lib/`). An older copy of `deploys` alone, without that folder, still reads
 GitHub as before; GitLab projects then stay "branch head unknown".
+
+## Bitbucket Cloud
+
+Repos on bitbucket.org show the branch head, the commits and pull requests that wait, and the risk, like GitLab
+repos (`changed`, `list`, `details`, `risk`). Public repos need nothing. For private ones set `BITBUCKET_TOKEN`
+(a repository or workspace access token with read access to repositories and pull requests; with an API token of
+your account also set `BITBUCKET_EMAIL`), or save it: `pbpaste | deploys bitbucket set-token`.
+
+Not read for Bitbucket: the CI state (shown as unknown), `secrets`, `check` and autofix, and Bitbucket Data
+Center. Not checked against a live account: written from the API description and tested with stand-ins.

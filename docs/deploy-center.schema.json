@@ -294,6 +294,9 @@
     "cooldownMinutes": {
       "$ref": "#/$defs/cooldownMinutes"
     },
+    "changeClasses": {
+      "$ref": "#/$defs/changeClasses"
+    },
     "exceptions": {
       "type": "array",
       "description": "Exceptions with an end: lift the window, the iPhone hours or the ticket rule for one project (or \"*\") until a day. A freeze and approvals cannot be lifted. Without a reason an exception does not count.",
@@ -648,6 +651,9 @@
         "cooldownMinutes": {
           "$ref": "#/$defs/cooldownMinutes"
         },
+        "changeClasses": {
+          "$ref": "#/$defs/changeClasses"
+        },
         "blockOnCriticalAlerts": {
           "$ref": "#/$defs/p_blockOnCriticalAlerts"
         },
@@ -986,6 +992,25 @@
       "type": "integer",
       "minimum": 0,
       "description": "A production deploy waits until the newest commit is this many minutes old (time to look once more, for a team of one); --force goes past it with a reason."
+    },
+    "changeClasses": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The team's own size limits for the change class (deploys cab, the iPhone's approvals). A larger change is a normal change, not a standard one. A project's block replaces the top one. Nothing is stopped.",
+      "properties": {
+        "maxFiles": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000,
+          "description": "More changed files than this make a normal change (default 30)."
+        },
+        "maxLines": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000,
+          "description": "More added and removed lines than this make a normal change (default 500); lockfiles and generated files do not count."
+        }
+      }
     },
     "p_blockOnCriticalAlerts": {
       "type": "boolean",

@@ -60,6 +60,7 @@ only. A central `teamFileRepo` (MDM) is read at its root only.
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
 | `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
 | `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
+| `changeClasses` | Your own size limits for a standard change: `{"maxFiles": 80, "maxLines": 2000}`, at the top or per project. A larger change is a normal one. `maxFiles` is 30 and `maxLines` 500 when left out; lockfiles and generated files do not count as lines. Read by `deploys cab` and the iPhone's approvals; nothing is stopped, and `overrides.json` does not count here |
 | `cooldownMinutes` | A production deploy waits until the newest commit is that many minutes old; `--force` with a reason goes past it (`deploys change`) |
 | `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | What previews, rollbacks and many projects at once need, a ticket in the change, and exceptions with an end ([POLICY.md](POLICY.md)) |
 

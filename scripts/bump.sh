@@ -29,11 +29,19 @@ for pill in "site/index.html:New in" "site/de/index.html:Neu in"; do
   done
 done
 grep -q '^## Unreleased' CHANGELOG.md || die "CHANGELOG.md has no \"## Unreleased\""
-# The lines of the pull requests (changes/*.md) go under it first.
-[ ! -f scripts/changelog.py ] || python3 scripts/changelog.py || die "changelog fragments could not be merged"
+# The lines of the pull requests (changes/*.md) go under it, but only after every check below: merging them removes the files.
+[ ! -f scripts/changelog.py ] || python3 scripts/changelog.py --check || die "changelog fragments could not be merged"
 grep -q "^## \[\{0,1\}${new//./\\.}\]\{0,1\}\( \|$\)" CHANGELOG.md && die "CHANGELOG.md has \"## $new\" already"
+fragment_lines() {  # whether a changes/*.md (not README.md) has a "- " line
+  local f
+  [ -f scripts/changelog.py ] || return 1
+  for f in changes/*.md; do
+    [ -f "$f" ] && [ "$f" != changes/README.md ] && grep -q '^- ' "$f" && return 0
+  done
+  return 1
+}
 awk '/^## Unreleased/{f=1;next} /^## /{f=0} f&&/^- /{n++} END{exit n?0:1}' CHANGELOG.md \
-  || die "nothing under \"## Unreleased\" to release"
+  || fragment_lines || die "nothing under \"## Unreleased\" to release"
 # A minor or major release has many changes: the update window shows the whole section, so it should start with
 # "### Highlights" (three to five bullets, see CONTRIBUTING.md). Only a warning: a patch release needs none.
 case "$new" in
@@ -53,6 +61,10 @@ fi
 for jf in integrations/mcp/package.json integrations/claude-code/.claude-plugin/plugin.json; do
   [ ! -f "$jf" ] || grep -q '"version": "[0-9.]*"' "$jf" || die "$jf has no \"version\""
 done
+[ ! -f integrations/mcp/package-lock.json ] || jq empty integrations/mcp/package-lock.json 2>/dev/null \
+  || die "jq could not read integrations/mcp/package-lock.json"
+# Every check passed: now the first change.
+[ ! -f scripts/changelog.py ] || python3 scripts/changelog.py || die "changelog fragments could not be merged"
 cur_re="${cur//./\\.}"   # the dots of the old version are no wildcards in sed
 
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT

@@ -13,6 +13,14 @@ struct CostPerPRReport: Decodable, Equatable {
         let failedBuilds: Int
         let minutes: Double
         let usd: Double?
+
+        /// Numbers repeat across repositories: the list's identity is both.
+        var rowID: String { "\(repo)#\(number)" }
+        /// The repository's name without its owner, masked in demo mode. Pure.
+        func repoName(demo: Bool = Demo.on) -> String {
+            let name = String(repo.split(separator: "/").last ?? Substring(repo))
+            return demo ? Demo.mask(name) : name
+        }
     }
     struct Per: Decodable, Equatable { let minutes: Double?; let usd: Double? }
     let days: Int
@@ -50,9 +58,10 @@ struct CostPerPRCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(L("Builds per pull request", "Builds je Pull Request")).font(.caption).foregroundStyle(.secondary)
                 Text(r.headline).font(.callout)
-                ForEach(r.list.prefix(5), id: \.number) { p in
+                ForEach(r.list.prefix(5), id: \.rowID) { p in
                     HStack {
-                        Text("#\(p.number) " + (Demo.on ? Demo.mask(p.title) : p.title)).lineLimit(1)
+                        Text("\(p.repoName())#\(p.number)").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+                        Text(Demo.on ? Demo.mask(p.title) : p.title).lineLimit(1)
                         Spacer()
                         Text(CostPerPRReport.amount(minutes: p.minutes, usd: p.usd)).monospacedDigit()
                     }

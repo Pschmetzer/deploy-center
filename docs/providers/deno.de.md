@@ -1,47 +1,32 @@
 # Deno Deploy in Deploy Center
 
-Deno Deploy baut über seine GitHub-Integration (oder `deployctl` in deinem CI). Deploy Center zeigt die Projekte einer Organisation mit ihrem neuesten Deployment und kann **dieses Deployment als Produktion neu deployen**. Es baut nie einen anderen Commit und lädt nie Code hoch.
+Deno Deploy baut über seine GitHub-Anbindung (oder `deno deploy` in der CI). Deploy Center listet die Apps deiner Organisation mit der neuesten Revision, zeigt Build-Logs und kann **einen Build abbrechen**. Es startet nichts: Denos v2-API hat keinen Aufruf, der eine vorhandene Revision neu ausrollt oder befördert.
 
-> **Eingestellt: nicht mehr neu einrichten.** Dieser Anbieter spricht nur `api.deno.com/v1`, die API von Deno Deploy Classic. Deno hat [angekündigt](https://docs.deno.com/deploy/migration_guide/), dass Classic und seine v1-API am 20. Juli 2026 abgeschaltet werden, rechne also damit, dass jeder Aufruf scheitert, und dass Deno Deploy insgesamt im April 2027 endet. Projekte im neuen Deno Deploy sind hier nie erschienen.
+> Geschrieben nach Denos eigenem Client (`@deno/sandbox` 0.13.2) und mit Fixtures getestet, **nicht mit einem echten Konto geprüft**. Die ältere Deploy-Classic-API, die Deploy Center vorher nutzte, sollte laut Ankündigung am 20. Juli 2026 abgeschaltet werden.
 
 ## Was du brauchst
 
-Ein Organization Access Token aus dem Deno-Deploy-Dashboard und die ID dieser Organisation (die UUID in der Adresse des Dashboards). Das Token muss Projekte und Deployments lesen und neu deployen dürfen.
-
-Die Organisation setzt du mit `DENO_DEPLOY_ORG` oder mit `{"org":"<id>"}` in `~/.config/deploys/deno.json`.
+Ein Organisations-Token (`ddo_…`) aus der Deno-Deploy-Konsole. Eine andere Token-Art braucht zusätzlich die Organisation: `DENO_DEPLOY_ORG` setzen oder `{"org":"<id>"}` in `~/.config/deploys/deno.json`.
 
 ## Einschalten
 
 ```bash
 deploys providers enable deno
-```
-
-```bash
 pbpaste | deploys deno set-key
 ```
 
-`set-key` probiert das Token zuerst an der API aus und speichert es nur dann im Schlüsselbund (`deploy-center-deno`), wenn Deno Deploy es annimmt. `DENO_DEPLOY_TOKEN` in der Umgebung gewinnt vor dem Schlüsselbund. Das Token geht über stdin an curl, nie als Argument.
+`set-key` probiert das Token erst gegen die API und speichert es nur dann im Schlüsselbund (`deploy-center-deno`), wenn Deno Deploy es annimmt. `DENO_DEPLOY_TOKEN` in der Umgebung hat Vorrang. Das Token geht über stdin an curl, nie als Argument.
 
-## Push-Deploys abschalten
+## Befehle
 
-Nicht möglich. Die Git-Integration änderst du im Dashboard; `deploys deno autodeploy-off` sagt das und schickt nichts.
+`deploys deno list`, `deploys deno latest <app>`, `deploys deno status <app> <revision id>`, `deploys deno logs <app> [Zeilen] [revision id]`, `deploys deno cancel <app> <revision id>`, `deploys deno history <app>`, `deploys deno url <app>`, `deploys deno doctor`.
 
-## Von Hand deployen
-
-```bash
-deploys deno deploy <project> --yes
-```
-
-Das deployt das neueste Deployment des Produktions-Branches des Projekts neu als Produktion, nie das eines Vorschau-Branches. Die API von Deno nennt diesen Branch nicht: Er ist `main` (oder `master`, wenn nur dieser Deployments hat) oder was `{"branches":{"<project>":"<branch>"}}` in `deno.json` im Konfigurationsordner sagt. Ein Deployment ohne Branch (`deployctl`) zählt. Die Deploy-ID ist das neue Deployment; `deploys deno status <project> <deployment id>` verfolgt es: `pending` zählt als Bauen, `success` als fertig, `failed` als fehlgeschlagen. `--sha`, `--preview`, `--no-cache` und Abbrechen werden abgelehnt, bevor etwas gesendet wird. `deploys rollback <project>` setzt den neuesten früheren erfolgreichen Deploy des Produktions-Branches live (`--dry-run` nennt ihn; auch mit angegebener Deployment-ID), `deploys logs <project>` zeigt das Build-Log des neuesten Deployments.
-
-## Weitere Befehle
-
-`deploys deno list`, `deploys deno latest <project>`, `deploys deno doctor`, `deploys deno url <project> [--dashboard]`.
+Eine Revision ist `queued`, `building`, `succeeded` (zählt als fertig), `failed` oder `skipped` (zählt als abgebrochen). Die API sagt nicht, aus welchem Branch eine Revision stammt, „neueste“ kann also ein Vorschau-Build sein. `deploy`, `rollback`, Auto-Deploy ausschalten, `--sha` und Vorschauen werden abgelehnt, bevor etwas gesendet wird: nimm `deno deploy` oder die Konsole.
 
 ## Grenzen und Ratenlimits
 
-Der Doctor meldet `expiresAt` und `rateLimit` als `null`. Nicht an einem echten Konto geprüft: Dieser Anbieter ist nach der API-Referenz geschrieben und mit Fixtures getestet; Feldnamen brauchen beim ersten Einsatz also vielleicht eine kleine Korrektur. Die "letzte Änderung" eines Projekts ist die Zeit, zu der sein neuestes Deployment angelegt wurde.
+Der Doctor meldet `expiresAt` und `rateLimit` als `null`. Die Adresse einer App ist die Domain ihrer Production-Timeline, falls sie eine hat.
 
-## Rückgängig machen
+## Rückgängig
 
-Auf Deno Deploy wurde nichts geändert außer einem neuen Deploy. Widerrufe das Token im Dashboard oder entferne den Schlüsselbund-Eintrag `deploy-center-deno`, und führ `deploys providers disable deno` aus.
+Deploy Center ändert bei Deno Deploy nichts außer einem Abbruch, den du verlangst. Widerrufe das Token in der Konsole oder entferne den Schlüsselbund-Eintrag `deploy-center-deno` und führe `deploys providers disable deno` aus.

@@ -82,7 +82,7 @@ deploys_write_cmd() {
     prev="$a"
   done
   # Any platform (deploys <p> <verb>): the verbs that start, stop or switch something. No list of platforms here.
-  case "$w2" in cancel|off|on|autodeploy-off|autodeploy-on|map|selftest|unpause) text="$w1 $w2" ;; esac
+  case "$w2" in cancel|off|on|autodeploy-off|autodeploy-on|map|selftest|unpause|blueprint-off|blueprint_off) text="$w1 $w2" ;; esac
   # A host's own switches (netlify lock, render restart): without --yes they only say what they would do.
   case "$w2" in lock|unlock|restart|suspend|resume|run-cron) [ "$yes" = 0 ] || text="$w1 $w2" ;; esac
   # promote puts a finished build live (its --yes skips the CLI's own question); a dry run starts nothing.
@@ -181,6 +181,7 @@ deploys_write_cmd() {
     incident) case "$w2" in start|end) [ "$yes" = 0 ] || text="incident $w2" ;; esac ;;
     keys) [ "$w2" != confirm ] || [ "$yes" = 0 ] || text="keys confirm" ;;
     leaks) [ "$w2" != mark ] || text="leaks mark" ;;
+    findings) [ "$w2" != set ] || text="findings set" ;;   # a decision takes a finding off the open list
     rollback-prs) case "$all" in *" --revert "*|*" --revert="*) [ "$yes" = 0 ] || text="rollback-prs --revert" ;; esac ;;
     own-hook) case "$w2" in ""|-*) ;; *) text="own-hook" ;; esac ;;
     preview-label) [ "$yes" = 0 ] || text="preview-label --yes" ;;
