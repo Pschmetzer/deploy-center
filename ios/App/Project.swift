@@ -157,11 +157,16 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     }
 
     /// The search of the list: what is on screen. With "Hide names" the stand-in is found and the hidden
-    /// name, repository and domain are not.
+    /// name, repository, domain, commit titles and commits are not.
     func matches(_ query: String, masked: Bool = NameMask.on) -> Bool {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return true }
-        let texts = masked ? [NameMask.alias(key), provider.rawValue] : [name, repo ?? "", domain ?? "", provider.rawValue]
+        var texts = [NameMask.alias(key), provider.rawValue]
+        if !masked {
+            texts = [name, repo ?? "", domain ?? "", provider.rawValue, headMsg ?? "", liveMsg ?? ""] + (pendingTitles ?? [])
+            // A commit by its start, from the 7 characters git shows.
+            if q.count >= 7 && [headSha, liveSha].contains(where: { $0?.lowercased().hasPrefix(q.lowercased()) == true }) { return true }
+        }
         return texts.contains { $0.localizedCaseInsensitiveContains(q) }
     }
 

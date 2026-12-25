@@ -168,3 +168,17 @@ enum ActivityWords {
         L("\(live) of \(total) live", "\(live) von \(total) live") + (failed > 0 ? L(", \(failed) failed", ", \(failed) fehlgeschlagen") : "")
     }
 }
+
+/// What is behind a "waiting" note: " (3 commits, 2 PRs, since 2 days)"; empty when nothing is known. No names.
+enum WaitingDetail {
+    static func text(commits: Int?, prs: Int?, since: Date?, now: Date = Date()) -> String {
+        var parts: [String] = []
+        if let c = commits, c > 0 { parts.append(plural(c, ("commit", "Commit"), ("commits", "Commits"))) }
+        if let n = prs, n > 0 { parts.append(plural(n, ("PR", "PR"), ("PRs", "PRs"))) }
+        if let s = since, now.timeIntervalSince(s) >= 86_400 {
+            let days = Int(now.timeIntervalSince(s) / 86_400)
+            parts.append(L("for \(plural(days, ("day", "Tag"), ("days", "Tagen")))", "seit \(plural(days, ("day", "Tag"), ("days", "Tagen")))"))
+        }
+        return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
+    }
+}
