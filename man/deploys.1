@@ -60,6 +60,7 @@ No key is ever printed.
   deploys logs <project> [lines] [\-\-id <d>] [\-\-json] the end of the newest build log (or of deploy <d>), keys masked
   deploys logs <project> \-\-errors           the part around the first error line of that log
     [\-\-grep <text>]                       only the lines with that text (case does not count); exit 1: none
+    [\-\-component <name>]                  one component's build log (DigitalOcean)
     [\-\-runtime]                             the running service's log instead (providers with runtimeLogs)
     [\-\-follow]                              read it again every few seconds, print what is new, until the build ends
   deploys history <p> [n] [\-\-failed] [\-\-json]   the last n deploys (default 10); \-\-failed: only the failed ones among them
@@ -76,6 +77,7 @@ No key is ever printed.
   deploys snooze <p> <2d|6h|30m> | \-\-undo   the same for a while; it comes back by itself (\-\-list)
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
+  deploys domains <p> [\-\-json]              the domains of one project: verified, DNS, records to set (Vercel, Render, Netlify); exit 1 when one is not right
   deploys domains\-expiry [\-\-warn 30] [\-\-exit\-zero] [\-\-json]   when the registration of each custom domain runs out (RDAP); exit 1 within \-\-warn
   deploys forecast [\-\-warn 80] [\-\-json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
   deploys cost\-per\-pr [\-\-days 30] [\-\-project <p>] [\-\-top 10] [\-\-by\-author] [\-\-json]   build minutes and cost behind each pull request, the dearest first
@@ -585,6 +587,9 @@ after how many days doctor \-\-text calls the newest journal backup old (a FIX l
 .TP
 .B DEPLOYS_UPDATE_BASE
 where self\-update \-\-check looks for releases (another folder or mirror)
+.TP
+.B DEPLOYS_UPDATE_HINT
+off: \-\-version and doctor never ask for a newer release (they ask at most once a day, only at a terminal, and say it on stderr)
 .TP
 .B DEPLOYS_PERF_GATE
 0 turns the Claude Code performance hook off
