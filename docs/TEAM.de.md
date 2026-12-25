@@ -272,7 +272,7 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | ja | ja |
 | `freeze`, `window`, `quietDays` | ja | ja |
-| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (samt `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (samt `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen. Eine ältere iPhone-App kennt keine Regel, die neuer ist als sie selbst: erst aktualisieren, dann die Regel eintragen, oder bis dahin `iphone.allowDeploy: false` setzen |
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
 | `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja; `cooldownMinutes`: nicht geprüft (oben) |
