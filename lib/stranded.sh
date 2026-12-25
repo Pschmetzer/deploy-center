@@ -372,7 +372,8 @@ stranded_rescue() {
     '$cur + {($p): {key: $k, branch: $b, pr: $pr, at: $at}}' > "$rec.tmp" 2>/dev/null && mv -f "$rec.tmp" "$rec"
   journal_add cli repos live "rescued $(basename "$t") to $branch${pr:+ ($pr)}" 2>/dev/null || true
   local tail="; draft pull request: $pr"; [ -n "$pr" ] || tail=" (no pull request: gh failed; open one for $branch by hand)"
-  say rescued "Pushed $what to $branch$tail" "$pr"
+  # With --yes there was no plan to carry the warning.
+  say rescued "Pushed $what to $branch$tail${warn:+$'\n'${warn# }}" "$pr"
 }
 
 # ---- The automatic rescue ----------------------------------------------------------------------------------------

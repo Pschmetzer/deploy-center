@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# lib/x-deploy-at.sh — `deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> --yes`: one production deploy, once, later.
+# lib/x-deploy-at.sh — `deploys deploy-at <project> <18:00|+2h|YYYY-MM-DD HH:MM> --yes`: one production deploy, once, later.
 #
 # The consent is the --yes given now, and it covers exactly what was seen now: this project, the commit at the head of its
 # branch at this moment, and a start between the time and the grace after it (30m by default, --grace up to 6h). When the
@@ -15,7 +15,7 @@
 #
 # Sourced by deploys; uses CONFIG_DIR, SELF, resolve, PLAT, PID, PNAME, duration_s, require_write, job_on, job_off,
 # journal_add, file_lock, file_unlock, atomic_write, die, die_usage, json.
-# x-command: deploy-at | one production deploy at a later time, agreed to now with --yes for the commit seen now | deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes] | list | cancel <project>
+# x-command: deploy-at | one production deploy at a later time, agreed to now with --yes for the commit seen now | deploys deploy-at <project> <18:00|+2h|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes] | list | cancel <project>
 
 DEPLOY_AT_LABEL="app.deploycenter.deploy-at"
 deployat_file() { echo "$CONFIG_DIR/deploy-at.json"; }
@@ -40,6 +40,7 @@ deployat_epoch() {
 deployat_parse() {
   local t="$1" now="$2" day e
   t="${t/T/ }"
+  if [[ "$t" =~ ^\+[0-9]{1,5}[mh]$ ]]; then echo $((now + $(duration_s "${t#+}"))); return 0; fi   # +2h, +30m: from now
   if [[ "$t" =~ ^([0-2][0-9]):([0-5][0-9])$ ]]; then
     [ "$((10#${BASH_REMATCH[1]}))" -le 23 ] || return 1
     day="$(date -r "$now" '+%Y-%m-%d' 2>/dev/null || date -d "@$now" '+%Y-%m-%d')" || return 1
@@ -91,17 +92,17 @@ deployat_plan() {
       --yes) yes=1 ;;
       --any-commit) anyc=1 ;;
       --grace) grace="$(duration_s "${2:-}")" || die_usage "--grace takes a time like 30m or 2h"; shift ;;
-      -*) die_usage "Unknown option $1. Usage: deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes]" ;;
+      -*) die_usage "Unknown option $1. Usage: deploys deploy-at <project> <18:00|+2h|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes]" ;;
       *) if [ -z "$p" ]; then p="$1"; elif [ -z "$when" ]; then when="$1"; else die_usage "Usage: deploys deploy-at <project> <time> [--yes] (a date and a time go in quotes: \"2026-12-24 18:00\")"; fi ;;
     esac
     shift
   done
-  [ -n "$p" ] && [ -n "$when" ] || die_usage "Usage: deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes]"
+  [ -n "$p" ] && [ -n "$when" ] || die_usage "Usage: deploys deploy-at <project> <18:00|+2h|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes]"
   [ "$grace" -ge 300 ] && [ "$grace" -le 21600 ] || die_usage "--grace is 5m at least and 6h at most"
   # An observer is refused before anything is looked up or asked of a host (the preview without --yes stays open to look at).
   [ "$yes" = 0 ] || require_write "deploy-at $p"
   now="$(deployat_now)"
-  at="$(deployat_parse "$when" "$now")" || die_usage "\"$when\" is no time. Use 18:00 or \"2026-12-24 18:00\" (local time)."
+  at="$(deployat_parse "$when" "$now")" || die_usage "\"$when\" is no time. Use 18:00, +2h or \"2026-12-24 18:00\" (local time)."
   [ "$at" -gt "$now" ] || die "$(deployat_fmt "$at") is over; plan a time to come"
   [ "$at" -le $((now + 7 * 86400)) ] || die "Plan at most 7 days ahead (the consent should be fresh). For every day: deploys schedule daily"
   row="$(deployat_row "$p")" || exit $?

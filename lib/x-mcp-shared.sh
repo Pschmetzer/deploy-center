@@ -48,9 +48,9 @@ mcpshared_on() {
   printf '%s\n' "$entry" | atomic_write "$CONFIG_DIR/mcp-shared-prev.json"
   plist="$(job_plist "$MCPSHARED_LABEL")"; mkdir -p "${plist%/*}" "$HOME/Library/Logs"
   jq -n --arg l "$MCPSHARED_LABEL" --arg n "$node" --arg s "$server" --arg port "$(mcpshared_port)" --arg log "$HOME/Library/Logs/deploys-mcp.log" \
-    --arg cfg "$CONFIG_DIR" --argjson e "$entry" '{Label: $l, ProgramArguments: [$n, $s, "--http"], RunAtLoad: true, KeepAlive: true,
+    --arg cfg "${CONFIG_BASE:-$CONFIG_DIR}" --arg prof "${DEPLOYS_PROFILE:-}" --argjson e "$entry" '{Label: $l, ProgramArguments: [$n, $s, "--http"], RunAtLoad: true, KeepAlive: true,
       ThrottleInterval: 30, StandardOutPath: $log, StandardErrorPath: $log,
-      EnvironmentVariables: (($e.env // {}) + {DEPLOYS_MCP_PORT: $port, DEPLOYS_CONFIG: $cfg})}' > "$plist"
+      EnvironmentVariables: (($e.env // {}) + {DEPLOYS_MCP_PORT: $port, DEPLOYS_CONFIG: $cfg} + (if $prof == "" then {} else {DEPLOYS_PROFILE: $prof} end))}' > "$plist"
   plutil -convert xml1 "$plist" >/dev/null 2>&1 || true
   launchctl bootout "gui/$(id -u)/$MCPSHARED_LABEL" >/dev/null 2>&1 || true
   launchctl bootstrap "gui/$(id -u)" "$plist" || { mcpshared_stop; die "The LaunchAgent did not load; nothing was registered."; }

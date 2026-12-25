@@ -121,6 +121,8 @@ watch_main() {
     done
     [ "$json" != 1 ] || wquiet=1
     resolve "$p"; plat="$PLAT"
+    # A provider that needs calls to find the project (Amplify) finds it once; without an answer the loop asks as before.
+    if declare -F "${plat}_pin" >/dev/null; then wpin="$("${plat}_pin" "$PID" 2>/dev/null)" || wpin=""; [ -z "$wpin" ] || PID="$wpin"; fi
     first=1; misses=0; wstaged=0; waited=0; t0=$SECONDS; poll="$wpoll"; werr="$(mktemp)"; trap_fn exit_rm "$werr"; wlast=""
     while :; do
       if [ -n "$maxw" ] && [ "$waited" -ge "$maxw" ]; then
@@ -270,7 +272,7 @@ verify_main() {
     bypasshdr=()
     if [ -n "$vbypass" ]; then
       btok="${DEPLOYS_BYPASS_TOKEN:-}"
-      [ -n "$btok" ] || btok="$(security find-generic-password -a "$USER" -s "deploy-center-bypass-$p" -w 2>/dev/null)" || btok=""
+      [ -n "$btok" ] || btok="$(security find-generic-password -a "$USER" -s "deploy-center-bypass-$p${KC_SUFFIX:-}" -w 2>/dev/null)" || btok=""
       [ -n "$btok" ] || die "--bypass needs a token: set DEPLOYS_BYPASS_TOKEN or store one in the keychain (service deploy-center-bypass-$p)"
       case "$btok" in *[!A-Za-z0-9._~-]*) die "The bypass token has characters a header cannot carry" ;; esac
     fi

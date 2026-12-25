@@ -1,0 +1,3 @@
+- iPhone: when several projects are deployed at once, the note now counts the ones on their way ("3 of 5 started").
+- iPhone: the accent colour keeps better contrast in light mode, with a darker variant for Increase Contrast.
+- iPhone: a project now says when the DNS of one of its domains does not point at its host (read on the Mac, `deploys phone-feed`).

@@ -45,6 +45,11 @@ printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
 expect "history --failed keeps only failures" "$(fake history shop --failed --json | jq -r '[.[].commit] | join(" ")')" "abc1234 9999999"
 expect "history --failed table" "$(fake history shop --failed | grep -c -e READY -e 40s)" 0
 expect "history --failed table has both" "$(fake history shop 3 --failed | grep -c -i -e error -e failed)" 2
+# --plain leaves the header row out of what is printed, not out of the host's table that --failed and --json read.
+sed 's/^zfake_history() \(.*\); }$/zfake_history() \1 | table; }/' "$app/providers/zfake.sh" > "$tmp/z" && cp "$app/providers/zfake.sh" "$tmp/z.keep" && cp "$tmp/z" "$app/providers/zfake.sh"
+expect "history --failed --plain: the rows, no header" "$(fake history shop --failed --plain | cut -f2,3 | tr '\t\n' '  ')" "ERROR abc1234 build_failed 9999999 "
+expect "history --json --plain: the fields keep their names" "$(fake history shop --json --plain | jq -r '[.[].commit] | join(" ")')" "abc1234 def5678 9999999"
+cp "$tmp/z.keep" "$app/providers/zfake.sh"
 
 # --- logs --grep ---
 expect "logs --errors: from before the first error line, secrets masked" "$(fake logs shop --errors | tr '\n' ' ' | cut -c1-34)|$(fake logs shop --errors | grep -c abcdefghijklmnop)" "installing Error: module not found|0"
@@ -123,6 +128,12 @@ case "$*" in *check-runs*) exit 1 ;; *status*) echo '{"state":"success","statuse
 GH
 chmod +x "$tmp/bin/gh"
 expect "ci: check runs unreadable is unknown, not green" "$(cli ci acme/shop abc1234 --json 2>/dev/null | jq -r .state)" "unknown"
+# notes --since: compared from that commit or tag instead of from what is live.
+printf '#!/bin/bash\necho "$*" >> "$GHCALLS"\ncase "$*" in *compare*) echo "{}" ;; *) exit 1 ;; esac\n' > "$tmp/bin/gh"; export GHCALLS="$tmp/ghcalls"; : > "$GHCALLS"
+fake notes shop --since v1.4.0 >/dev/null 2>&1; expect "notes --since: compared from the tag" "$(grep -c 'compare/v1\.4\.0\.\.\.' "$GHCALLS" | sed 's/^[1-9][0-9]*$/yes/')" yes
+fake notes shop >/dev/null 2>&1; fake notes shop --since >/dev/null 2>&1; expect "notes --since without a value is refused" "$?" 2
+: > "$GHCALLS"; fake notes shop --since '../x?y' >/dev/null 2>&1; expect "notes --since: an odd name is refused before anything is asked" "$?,$(wc -l < "$GHCALLS" | tr -d ' ')" "1,0"
+fake diff shop --since v1 >/dev/null 2>&1; expect "diff: --since is notes only" "$?" 2
 rm -f "$tmp/bin/gh"
 # DEPLOYS_NOW counts only in tests: a stray one in a shell is not read.
 expect "DEPLOYS_NOW outside tests is not read" "$(DEPLOYS_TESTING="" DEPLOYS_NOW="fri 15:30 2026-11-13" bash -c '. lib/prs.sh 2>/dev/null; prs_now' | grep -c '^[0-9][0-9]*$')" 1

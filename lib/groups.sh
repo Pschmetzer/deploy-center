@@ -26,11 +26,17 @@ groups_print() {  # stdin: groups JSON
   jq -r 'if length == 0 then "No groups yet: deploys group add <name> <first> <then>..." else to_entries[] | "\(.key): \(.value | join(" -> "))" end'
 }
 
+groups_graph() {  # stdin: groups JSON; what waits for what
+  jq -r 'if length == 0 then "No groups yet: deploys group add <name> <first> <then>..." else to_entries[] | .value as $m | .key,
+    ($m | to_entries[] | "  " + ("   " * .key) + (if .key == 0 then "" else "└─ " end) + .value + (if .key == 0 then "" else "  (after \($m[.key - 1]) is live)" end)) end'
+}
+
 groups_main() {
   local cmd="${1:-list}" name g
   [ "$#" -eq 0 ] || shift
   case "$cmd" in
-    list) groups_read | { if [ "${json:-0}" = 1 ]; then jq .; else groups_print; fi; } ;;
+    list) case "${1:-}" in "") ;; --graph) groups_read | groups_graph; return 0 ;; *) die_usage "Unknown option $1. Usage: deploys group list [--graph] [--json]" ;; esac
+      groups_read | { if [ "${json:-0}" = 1 ]; then jq .; else groups_print; fi; } ;;
     add)
       json_keep "$GROUPS_FILE"
       name="${1:-}"; [ "$#" -ge 3 ] || die_usage "Usage: deploys group add <name> <project> <project>..."

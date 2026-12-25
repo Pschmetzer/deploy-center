@@ -66,6 +66,9 @@ they exist). Where a capability is `false` in `_meta`, the function still exists
 
 Optional flag `--no-cache` on `<p>_deploy_json`: build without the host's cache (Render `clearCache`, Netlify `clear_cache=true` on the hook, DigitalOcean `force_build`, Coolify `force=true`). A host that cannot refuses it with `die` before sending anything; never ignore it silently.
 
+Optional: `<p>_pin <id>` for a provider that needs calls to find a project (Amplify): the id `_status` and `_latest`
+can use without looking it up again. `deploys watch` asks for it once.
+
 Optional: `<p>_where` (lines for `deploys where`), `<p>_history <id> <n>` (a table for
 `deploys history`, header `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` and `-` for what the host does not say; every
 provider but Fly.io and the hook has one), `<p>_usage <argc> <verb>` (usage lines for verbs with more arguments), and
@@ -80,8 +83,12 @@ they only read and print what they would switch back on, one line each, or with 
 (`autodeploy-on --all --dry-run`: `deploys` checks the third word as a name). Their `_meta` says
 `"onDryRun":true`; a caller checks that first, because an older provider ignores `--dry-run` and
 really switches everything on.
+`<p>_env_values <id> <production|preview>` (Vercel, Render; optional) prints `{vars:[{key, value}], unreadable:[key]}` for `deploys env pull`; values go from pipe to pipe, never into an argument. `<p>_env_targets <id>` and `<p>_env_set <id> <file>` (Vercel; optional) are what `deploys env push` needs: `[{key, type, branch, targets}]`, and creating or updating the `[{key, value, type, target}]` of the file.
+
+`<p>_previews <id>` and `<p>_preview_delete <id> <deployId>` (Vercel, Netlify, Cloudflare Pages; optional) are what `deploys prune` needs: `[{id, createdAt, url, branch, protected}]` of the finished preview deployments, never production; delete exits 0, 3 (left alone: in use) or 1.
+
 `<p>_env_ages <id>` (Vercel; optional) prints `[{key, targets, type, updatedAt, createdAt}]` (Unix seconds) of the project's environment variables for `deploys env-age`. Names and dates only: the function keeps just these fields in the same pipe as the request, so a value never leaves it.
-`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase preview channels; optional) prints `[{id, pr, branch, url, phase, at, …}]`: the newest preview deployment per pull request, or per branch where the host names no PR. It only reads, and the host does not say whether a PR is still open.
+`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase preview channels, Render preview instances; optional) prints `[{id, pr, branch, url, phase, at, …}]`: the newest preview deployment per pull request, or per branch where the host names no PR. It only reads, and the host does not say whether a PR is still open.
 Platform extras that are not part of the contract stay where they are: `vercel unpause` (resume a paused project; asks first), `vercel promote` (a finished build that is not live yet, `readySubstate` STAGED; asks first and warns when a Deployment Check has not passed; `watch` waits for running checks), `vercel map`,
 `vercel team`, `costs`, `triggers`.
 
@@ -129,6 +136,11 @@ They keep their own code where `http_call` would lose something:
 `<p>_call`'s promise stays the same: Coolify and DigitalOcean return 1 with the reason on
 stderr (without `Error:`), Cloudflare ends the command. `tests/fixtures/http/stub.sh` gives the
 provider tests an `http_call` (the real one when `lib/http.sh` is there).
+
+A list that comes in pages is read with `http_paginate <page|link|cursor> <path> <call…>` (`lib/http.sh`), which
+runs `<call…> GET <path>` for each page and prints one array. It fails on a pointer that does not move, on more than
+100 pages and on an answer that is not a list, and in `link` mode it never follows an address on another host. The
+comment above the function names its settings; `deno_projects` is an example.
 
 ### Capabilities and rate limits
 

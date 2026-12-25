@@ -3,6 +3,8 @@
 # Pinned to one version and its SHA-256 (the digest GitHub lists for the release asset).
 # The tarball is cached and checked again on every use; a mismatch is never used.
 #   scripts/sparkle.sh            prints e.g. vendor/Sparkle-2.10.1 (has Sparkle.framework and bin/)
+#   scripts/sparkle.sh --latest   is the pinned version still the newest release? Exit 1 when there is a newer one, 2 when it
+#                                 could not be asked. Downloads and changes nothing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,6 +20,18 @@ fi
 dir="vendor/Sparkle-${SPARKLE_VERSION}"
 die() { echo "sparkle.sh: $*" >&2; exit 1; }
 sha_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
+
+if [ "${1:-}" = --latest ]; then
+  # The release page's own redirect (…/releases/tag/2.10.1): no API, no login.
+  tag="$(curl -sS --proto '=https' --max-time 20 -o /dev/null -w '%{redirect_url}' https://github.com/sparkle-project/Sparkle/releases/latest)" || tag=""
+  tag="${tag##*/tag/}"; tag="${tag#v}"
+  [[ "$tag" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "sparkle.sh: the newest Sparkle release could not be read" >&2; exit 2; }
+  if [ "$tag" = "$SPARKLE_VERSION" ]; then echo "Sparkle $SPARKLE_VERSION is the newest release."; exit 0; fi
+  if [ "$(printf '%s\n%s\n' "$tag" "$SPARKLE_VERSION" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$SPARKLE_VERSION" ]; then echo "Sparkle $SPARKLE_VERSION is newer than the release marked latest ($tag)."; exit 0; fi
+  echo "Sparkle $tag is out, $SPARKLE_VERSION is pinned. Read what it fixes: https://github.com/sparkle-project/Sparkle/releases/tag/$tag and https://github.com/sparkle-project/Sparkle/security/advisories"
+  exit 1
+fi
+[ "$#" = 0 ] || die "unknown option: $1"
 
 mkdir -p vendor
 if [ ! -f "$tarball" ] || [ "$(sha_of "$tarball")" != "$SPARKLE_SHA256" ]; then

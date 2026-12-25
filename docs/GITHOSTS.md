@@ -4,6 +4,15 @@
 
 The code is `lib/githost.sh` (GitLab and the dispatchers) and, for GitHub, the functions `head_of`, `pending_of` and `open_prs_of` in `deploys`. Read [GITLAB.md](GITLAB.md) first for what a user sees.
 
+## GitHub Enterprise Server
+
+```bash
+gh auth login --hostname github.example.com
+deploys github host github.example.com   # --clear goes back to github.com
+```
+
+A bare `owner/name` then means a repo on that server, and every `gh` call goes there (`GH_HOST`, which wins when you set it yourself). It is one GitHub at a time: a repo URL on github.com is then `unknown`. The token is `gh`'s own for that host. Still on github.com: the links in the Mac and iPhone app, the app's own pull request lists, and GitHub Pages as a platform.
+
 ## How a repo is written
 
 Every platform JSON has a `repo` field, the slug of the repo:

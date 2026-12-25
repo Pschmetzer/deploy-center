@@ -68,6 +68,9 @@ es sie gibt). Wo eine Fähigkeit in `_meta` `false` ist, existiert die Funktion 
 
 Optionales Flag `--no-cache` bei `<p>_deploy_json`: ohne den Cache des Hosts bauen (Render `clearCache`, Netlify `clear_cache=true` am Hook, DigitalOcean `force_build`, Coolify `force=true`). Ein Host, der das nicht kann, lehnt es mit `die` ab, bevor etwas gesendet wird; nie stillschweigend ignorieren.
 
+Optional: `<p>_pin <id>` für einen Anbieter, der ein Projekt erst mit Aufrufen findet (Amplify): die ID, mit der
+`_status` und `_latest` ohne neue Suche auskommen. `deploys watch` fragt einmal danach.
+
 Optional: `<p>_where` (Zeilen für `deploys where`), `<p>_history <id> <n>` (eine Tabelle für
 `deploys history`, Kopfzeile `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` und `-` für das, was der Host nicht sagt; jeder
 Provider außer Fly.io und dem Hook hat eine), `<p>_usage <argc> <verb>` (Hilfezeilen für Verben mit mehr Argumenten) und
@@ -82,7 +85,7 @@ sie lesen nur und geben aus, was sie wieder einschalten würden, je eine Zeile, 
 (`autodeploy-on --all --dry-run`: `deploys` prüft das dritte Wort als Namen). Ihr `_meta` sagt
 `"onDryRun":true`; ein Aufrufer prüft das zuerst, denn ein älterer Provider ignoriert `--dry-run` und
 schaltet wirklich alles ein.
-`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase-Vorschaukanäle; optional) gibt `[{id, pr, branch, url, phase, at, …}]` aus: das neueste Preview-Deployment je Pull Request, oder je Branch, wo der Host keinen PR nennt. Es liest nur, und der Host sagt nicht, ob ein PR noch offen ist.
+`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase-Vorschaukanäle, Render-Vorschau-Instanzen; optional) gibt `[{id, pr, branch, url, phase, at, …}]` aus: das neueste Preview-Deployment je Pull Request, oder je Branch, wo der Host keinen PR nennt. Es liest nur, und der Host sagt nicht, ob ein PR noch offen ist.
 Plattform-Extras, die nicht zum Vertrag gehören, bleiben, wo sie sind: `vercel unpause` (ein pausiertes Projekt wieder aufnehmen; fragt vorher), `vercel promote` (einen fertigen Build, der noch nicht live ist, `readySubstate` STAGED, live stellen; fragt vorher), `vercel map`,
 `vercel team`, `costs`, `triggers`.
 
@@ -130,6 +133,11 @@ Sie behalten ihren eigenen Code, wo `http_call` etwas verlieren würde:
 Das Versprechen von `<p>_call` bleibt gleich: Coolify und DigitalOcean geben 1 zurück, mit dem Grund auf
 stderr (ohne `Error:`), Cloudflare beendet den Befehl. `tests/fixtures/http/stub.sh` gibt den
 Provider-Tests ein `http_call` (das echte, wenn `lib/http.sh` da ist).
+
+Eine Liste in Seiten liest `http_paginate <page|link|cursor> <Pfad> <Aufruf…>` (`lib/http.sh`): Es führt für jede Seite
+`<Aufruf…> GET <Pfad>` aus und gibt ein Array aus. Es bricht ab, wenn sich der Zeiger nicht bewegt, bei mehr als
+100 Seiten und wenn eine Antwort keine Liste ist; im Modus `link` folgt es nie einer Adresse auf einem anderen Host.
+Die Einstellungen stehen im Kommentar über der Funktion; `deno_projects` ist ein Beispiel.
 
 ### Fähigkeiten und Ratenlimits
 

@@ -24,7 +24,7 @@ CLOUDFLARE_API="${CLOUDFLARE_API_BASE:-https://api.cloudflare.com/client/v4}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
 case "$CLOUDFLARE_API" in https://*) ;; *) echo "Cloudflare: CLOUDFLARE_API_BASE must be an https:// address; it is not used" >&2; CLOUDFLARE_API="https://refused.invalid" ;; esac
-CLOUDFLARE_KEYCHAIN="deploy-center-cloudflare"
+CLOUDFLARE_KEYCHAIN="deploy-center-cloudflare${KC_SUFFIX:-}"
 CONFIG_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
 CLOUDFLARE_STATE="$CONFIG_DIR/cloudflare.json"
 USER="${USER:-$(id -un)}"
@@ -34,6 +34,9 @@ USER="${USER:-$(id -un)}"
 _sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"
 # shellcheck source=../lib/standalone.sh
 [ ! -f "$_sl" ] || . "$_sl"; unset _sl
+# has_call (lib/http.sh) for cloudflare_has on its own; only the helpers: without deploys its own call stays.
+# shellcheck source=../lib/http.sh
+declare -F has_call >/dev/null || { _cf_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_cf_h" ] || { . "$_cf_h"; unset -f http_call; }; unset _cf_h; }
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
 # file_lock / file_unlock come from deploys; run alone, this stand-in does the same (noclobber lock file).
 # A second start of the same project within a minute is refused (as in `deploys`).
@@ -112,77 +115,37 @@ cf_ratelimit() {
     END { if (r == "") print "null"; else printf "{\"remaining\":%s,\"resetAt\":%s}\n", r, (t == "" ? "null" : now + t) }'
 }
 
+# shellcheck source=../lib/http.sh
+declare -F http_soft >/dev/null || { _cf_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_cf_h" ] || . "$_cf_h"; unset _cf_h; }
 # cf_call METHOD PATH [json body | -F|--form-string field=value ...]: the API, `result` on success.
 # The token goes to curl on stdin, never into the process list. Reads are retried on 429/5xx.
 cf_call() {
-  local method="$1" path="$2" key out code try err; shift 2
+  local method="$1" path="$2" key out; shift 2
   key="$(cloudflare_key)" || exit 1
-  # PRV-130: deploys' shared http_call (lib/http.sh) for JSON calls when deploys has it; a form
-  # (-F/--form-string) and this file run on its own take the code below. Its die ends the
-  # command, as cf_call's own does; .success and .result are read the same way after it.
-  if [ -z "${CLOUDFLARE_HEADERS:-}" ] && declare -F http_call >/dev/null && [ "${1:-}" != -F ] && [ "${1:-}" != --form-string ]; then
-    # shellcheck disable=SC2034  # read by http_call
-    local HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys cloudflare set-key; the token needs ${CF_NEEDS:-Pages: Edit}"
-    # shellcheck disable=SC2034  # read by http_call
-    [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || HTTP_FIX="check CLOUDFLARE_API_TOKEN in the environment; it needs ${CF_NEEDS:-Pages: Edit}"
-    out="$( ( http_call Cloudflare "$method" "$CLOUDFLARE_API$path" "${1:-}" ) )" || exit 1
-    if [ "$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" != true ]; then
-      # No errors[] (only messages, or no JSON): the start of the answer is the cause, never an empty line.
-      local emsg; emsg="$(printf '%s' "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")' 2>/dev/null)" || emsg=""
-      die "Cloudflare $method $path: ${emsg:-$(printf '%s' "$out" | head -c 300)}"
-    fi
-    printf '%s' "$out" | jq "${CF_JQ:-.result}"; return
-  fi
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
-  if [ "${1:-}" = -F ] || [ "${1:-}" = --form-string ]; then args+=("$@"); fi
-  # The body from a 0600 file, like http_call: not an argument `ps` shows.
-  local bodyf=""
-  if [ "${1:-}" != -F ] && [ "${1:-}" != --form-string ] && [ -n "${1:-}" ]; then
-    bodyf="$(mktemp)"; chmod 600 "$bodyf"; printf '%s' "$1" > "$bodyf"
-    args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
-  # The doctor asks for the headers (rate limit) with CLOUDFLARE_HEADERS=<file>.
-  [ -z "${CLOUDFLARE_HEADERS:-}" ] || args+=(-D "$CLOUDFLARE_HEADERS")
-  err="$(mktemp)"
-  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
-  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
-  # (single quotes: the handler runs inside this function, where the locals are still set)
-  trap 'rm -f "$err" "$bodyf"; exit 130' INT
-  trap 'rm -f "$err" "$bodyf"; exit 143' TERM
-  local hdr own="" w
-  hdr="${CLOUDFLARE_HEADERS:-}"; [ -n "$hdr" ] || { hdr="$(mktemp)"; own=1; }
-  args+=(-D "$hdr")
-  for try in 1 2 3; do
-    out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$CLOUDFLARE_API$path" 2>"$err")" || out=$'\n000'
-    code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    case "$code" in
-      429) w="$(! declare -F http_retry_after >/dev/null || http_retry_after "$hdr" 2>/dev/null)" || w=""
-           # Retry-After is waited out up to 60 s; a longer one is reported at once.
-           [ "$try" -lt 3 ] && [ "${w:-0}" -le 60 ] && { sleep "${w:-$((try * 3))}"; continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
-    esac
-    break
-  done
-  [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  [ -z "$own" ] || rm -f "$hdr"
-  rm -f "$err" ${bodyf:+"$bodyf"}
-  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
-  # `|| ok=""`: an answer that is not JSON (an HTML 502, a curl error) must reach the message
-  # below, not end the script without a word under set -e.
-  local ok; ok="$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" || ok=""
-  if [[ "$code" != 2* ]] || [ "$ok" != true ]; then
-    local hint="" fix="deploys cloudflare set-key" msg
-    [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && fix="check CLOUDFLARE_API_TOKEN in the environment"
-    msg="$(printf '%s' "$out" | jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")' 2>/dev/null)" || msg=""
-    case "$code" in
-      000) hint=" (no answer: network or timeout)";;
-      401|403) hint=" (the Cloudflare token is wrong, expired or lacks ${CF_NEEDS:-Pages: Edit}: $fix)";;
-      404) hint=" (not found: renamed or deleted?)";;
-      429) hint=" (rate limit: try again in a minute)";;
-      5*) hint=" (Cloudflare had a problem: try again later)";;
-    esac
-    die "Cloudflare $method $path -> HTTP $code$hint: ${msg:-$(printf '%s' "$out" | head -c 300)}"
+  # The request is http_call's (lib/http.sh, PRV-130); a form goes along as curl arguments. The doctor asks for the
+  # headers (rate limit) with CLOUDFLARE_HEADERS=<file>.
+  # shellcheck disable=SC2034  # read by http_call
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_HEADERS="${CLOUDFLARE_HEADERS:-}" HTTP_FIX="deploys cloudflare set-key; the token needs ${CF_NEEDS:-Pages: Edit}" HTTP_HINT_FN=cf_hint HTTP_SHOW="$path" \
+    HTTP_MSG_JQ='[.errors[]? | "\(.code): \(.message)"] | join("; ") | select(. != "")'
+  local HTTP_ARGS=() body="${1:-}"
+  if [ "${1:-}" = -F ] || [ "${1:-}" = --form-string ]; then HTTP_ARGS=("$@"); body=""; fi
+  out="$( ( http_call Cloudflare "$method" "$CLOUDFLARE_API$path" "$body" ) )" || exit 1
+  if [ "$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" != true ]; then
+    # No errors[] (only messages, or no JSON): the start of the answer is the cause, never an empty line.
+    local emsg; emsg="$(printf '%s' "$out" | jq -r "$HTTP_MSG_JQ" 2>/dev/null)" || emsg=""
+    die "Cloudflare $method $path: ${emsg:-$(printf '%s' "$out" | head -c 300)}"
   fi
   printf '%s' "$out" | jq "${CF_JQ:-.result}"
+}
+cf_hint() {  # cf_hint <code>
+  local fix="deploys cloudflare set-key"
+  [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || fix="check CLOUDFLARE_API_TOKEN in the environment"
+  case "$1" in
+    401|403) echo " (the Cloudflare token is wrong, expired or lacks Pages: Edit: $fix)" ;;
+    404) echo " (not found: renamed or deleted?)" ;;
+    429) echo " (rate limit: try again in a minute)" ;;
+    5*) echo " (Cloudflare had a problem: try again later)" ;;
+  esac
 }
 
 # The account: environment, remembered, or the only one the token can see.
@@ -503,6 +466,29 @@ cloudflare_cli_previews() {
   local out; out="$(cf_call GET "$(cf_proj "${1:?project}")/deployments?env=preview&per_page=50")" || exit 1
   printf '%s' "$out" | jq "$CF_PHASE"'[.[] | select(.environment == "preview") | {id, branch:(.deployment_trigger.metadata.branch // null),
       url:(.url // null), phase:cf_phase, at:(.created_on | cf_t)}] | group_by(.branch // .id) | map(max_by(.at // 0)) | sort_by(-(.at // 0))'
+}
+
+# cloudflare_previews <project>: [{id, createdAt, url, branch, protected}] of the finished preview deployments, for
+# `deploys prune`. A deployment with an alias (the newest of its branch) is protected.
+cloudflare_previews() {
+  local page=1 out all="" proj
+  proj="$(cf_proj "${1:?project}")" || return 1
+  while :; do
+    out="$(cf_call GET "$proj/deployments?env=preview&page=$page&per_page=25")" || return 1
+    printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Cloudflare: no deployment list in the answer" >&2; return 1; }
+    all="$all$(printf '%s' "$out" | jq -c "$CF_PHASE"'.[] | select(.environment == "preview" and (cf_phase | IN("ready", "failed", "canceled")))
+      | {id, createdAt:(.created_on | cf_t), url:(.url // null), branch:(.deployment_trigger.metadata.branch // null), protected:((.aliases // []) | length > 0)}')"$'\n'
+    [ "$(printf '%s' "$out" | jq length)" -ge 25 ] && [ "$page" -lt 40 ] || break
+    page=$((page + 1))
+  done
+  printf '%s' "$all" | jq -sc .
+}
+
+# cloudflare_preview_delete <project> <deployment id>: 0 deleted, 1 failed. Without force: an aliased one is refused.
+cloudflare_preview_delete() {
+  case "${2:-}" in ''|*[!A-Za-z0-9-]*) echo "Cloudflare: \"${2:-}\" is not a deployment id" >&2; return 1 ;; esac
+  local proj; proj="$(cf_proj "${1:?project}")" || return 1
+  ( cf_call DELETE "$proj/deployments/$2" ) >/dev/null
 }
 
 # cloudflare_history <project> [n]: the last n deployments (production and preview) as a table

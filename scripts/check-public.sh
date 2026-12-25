@@ -62,8 +62,8 @@ tokens=(
 )
 key_block='-----BEGIN ([A-Z]+ )*PRIVATE KEY-----'
 fake_token='FAKE|EXAMPLE|NOTAREAL|LEAKED|SECRET|ABCDEFG|AAAAAAAA|BBBBBBBB'
-# The masker of `deploys` (af_mask: logs, autofix, ai) knows more prefixes than the list above. Its list is read from
-# deploys itself, so a prefix added there is checked here the same day: one source (tests/cli-r12b-tests.sh runs a
+# The masker (af_mask in deploys: logs, autofix, ai) knows more prefixes than the list above. Its list is read from
+# that file itself, so a prefix added there is checked here the same day: one source (tests/cli-r12b-tests.sh runs a
 # sample of every prefix through both). Needs perl, which the masker needs too.
 mask_re="$( [ -f deploys ] && sed -n -e 's#^    s/\\b(\(sk-.*\))/\[masked\]/g;$#\1#p' -e 's#^    s/\\b(\(hf_.*\))\\b/\[masked\]/g;$#\1#p' deploys | paste -sd'|' - || true)"
 is_test_path() { case "$1" in tests/*|*/tests/*|*/Tests/*|*/test/*) return 0 ;; *) return 1 ;; esac; }

@@ -1,0 +1,3 @@
+- `deploys repos rescue --yes` and the app say when the visibility of the repo could not be read.
+- A PR check clone that borrowed git objects before now protects them from the scan clone's `git gc` on its next use.
+- `deploys speed` does not end a running `disk clear git-share` to take the PR pass lock.

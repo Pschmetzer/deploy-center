@@ -200,9 +200,9 @@ expect "no user-facing message points at docs/providers/ (a path a curl or Homeb
   "$(grep -hn 'docs/providers/' deploys providers/*.sh lib/*.sh | grep -vc '^[0-9]*:[[:space:]]*#')" "0"
 
 # --- the bug scan never runs the repo's own hooks, and its report is masked ---
-expect "scan: commit and push skip hooks of the scanned repo" "$(grep -c 'core.hooksPath=/dev/null' deploys)" "2"
-expect "scan: both pass --no-verify" "$(grep -c -- '--no-verify' deploys)" "2"
-expect "scan: the report goes through af_mask before the PR" "$(grep -c 'af_mask < "\$log"' deploys)" "1"
+expect "scan: commit and push skip hooks of the scanned repo" "$(grep -c 'core.hooksPath=/dev/null' lib/scan.sh)" "2"
+expect "scan: both pass --no-verify" "$(grep -c -- '--no-verify' lib/scan.sh)" "2"
+expect "scan: the report goes through af_mask before the PR" "$(grep -c 'af_mask < "\$log"' lib/scan.sh)" "1"
 
 # --- CI, owners and examples agree with the repo ---
 miss=""

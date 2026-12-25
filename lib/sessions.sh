@@ -131,7 +131,7 @@ sessions_local() {
   declare -F lsess_snapshot >/dev/null || { echo '[]'; return 0; }
   local cwd repo b
   { lsess_snapshot 2>/dev/null | jq -r '.sessions[]?.cwd // empty' | sort -u | while IFS= read -r cwd; do
-      repo="$(git -C "$cwd" remote get-url origin 2>/dev/null | sed -E -n 's#^(https://|git@|ssh://git@)github\.com[:/]([^/]+/[^/]+)$#\2#p' | sed 's/\.git$//')"
+      repo="$(git -C "$cwd" remote get-url origin 2>/dev/null | sed -E -n "s#^(https://|git@|ssh://git@)${GITHUB_WEB_HOST:-github.com}[:/]([^/]+/[^/]+)\$#\2#p" | sed 's/\.git$//')"
       b="$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)" || continue
       [ -n "$repo" ] && [ "$b" != HEAD ] && printf '%s#%s\n' "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')" "$b"
     done; } | jq -Rsc 'split("\n") | map(select(length > 0)) | unique'
