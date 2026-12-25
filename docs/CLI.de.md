@@ -1058,6 +1058,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_MCP_SERVER` | Die `server.mjs`, die `deploys mcp` startet, statt der aus der App oder dem Klon |
 | `DEPLOYS_DISK_FIND_SECS` | Sekunden, die die Disk-Befehle für die Prüfung eines Ordners haben (Standard 20): ein Ordner, der nicht rechtzeitig beurteilt werden kann, gilt als in Benutzung und wird nicht gelöscht |
 | `DEPLOYS_DISK_DU_SECS`, `DEPLOYS_DISK_LSOF_SECS` | Sekunden, die die Disk-Befehle für eine Größe (60) und für die Liste der offenen Dateien (30) haben: eine nicht rechtzeitig gemessene Größe steht als unbekannt da (`?`; im JSON `"kb": 0` mit `"sizeUnknown": true`), und ohne die Liste der offenen Dateien wird nichts gelöscht, was sie braucht |
+| `DEPLOYS_DOCKER_PRUNE_SECS` | Sekunden, die ein Docker-Prune von `clean`, `disk free` und `perf maint` dauern darf (Standard 600); eine hängende Engine wird danach abgebrochen |
 | `DEPLOYS_BG_MAX_SECS` | Sekunden, die ein Lauf im Hintergrund dauern darf (Standard 21600, 6 Stunden; geplante Jobs und `codex fix-all` 43200): danach werden er und alles, was er gestartet hat, beendet |
 | `DEPLOYS_GIT_NET_SECS` | Sekunden, die ein `git fetch`, `push` oder `ls-remote` in `prs`, `repos`, `scan`, `autofix` und ähnlichen dauern darf (Standard 900; `0` kein Limit) |
 | `DEPLOYS_GIT_CLONE_SECS` | dasselbe für einen Clone (Standard 14400, 4 Stunden) |
