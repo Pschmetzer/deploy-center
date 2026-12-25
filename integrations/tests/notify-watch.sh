@@ -445,8 +445,8 @@ expect "ntfy: cut by bytes" "$(jq -rn --arg t "$WEBHOOK_BODY" '$t | utf8byteleng
 
 # `deploys notify`'s webhook file is the fallback, with `plain` as ntfy's bare text and the same permission check.
 mkdir -p "$tmp/hookcfg"; printf 'https://push.example.test/topic\nplain\n' > "$tmp/hookcfg/notify-webhook"; chmod 600 "$tmp/hookcfg/notify-webhook"
-expect "notify-webhook: used when no variable is set" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL= webhook_urls)" https://push.example.test/topic
-expect "notify-webhook: plain means ntfy" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL= webhook_format https://push.example.test/topic)" ntfy
+expect "notify-webhook: used when no variable is set" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL='' webhook_urls)" https://push.example.test/topic
+expect "notify-webhook: plain means ntfy" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL='' webhook_format https://push.example.test/topic)" ntfy
 expect "notify-webhook: a variable wins" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL=https://hooks.example.test/x webhook_urls)" https://hooks.example.test/x
 chmod 644 "$tmp/hookcfg/notify-webhook"
 expect "notify-webhook: readable by others is refused" "$(DEPLOYS_CONFIG="$tmp/hookcfg" DEPLOYS_NOTIFY_URL='' webhook_urls >/dev/null 2>&1; echo $?)" 1
