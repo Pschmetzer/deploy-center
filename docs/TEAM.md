@@ -193,7 +193,7 @@ deploy is refused when the file is in the project's repo or in a repo named on t
 
 The deploy gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) read only these shared files, never a `deploy-center.json` in the folder you run `deploys` from: a checkout of the code to deploy could otherwise switch its own rules off. `deploys team whoami` and the other identity commands still accept a file in the current folder. With several shared files one cannot switch off what another asks for: any file can require signed commits or a ticket, the longest cooldown counts, and `--force` uses `breakGlassTeams` of the deployed repo's own file, or else you must pass every file that has the list.
 
-`deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong.
+`deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong. On a computer that knows two projects of one name (Vercel and Render, or two Render workspaces), `validate` also notes that the file's entry applies to both.
 
 `deploys team invite` prints the three lines to send a new teammate (install the CLI, `deploys team add` for each shared repo, `deploys team doctor`). It installs nothing and names no one.
 
