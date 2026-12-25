@@ -42,3 +42,9 @@ extension DeploySnapshot {
         return s
     }
 }
+
+extension DeploySnapshot {
+    /// No waiting PR is known, but the list is not complete (a platform was not read, or the rows were cut): the count
+    /// is unknown then, never "0".
+    var waitingUnknown: Bool { (notListed || !allRead) && waitingPRs == 0 }
+}

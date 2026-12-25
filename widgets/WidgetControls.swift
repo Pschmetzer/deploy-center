@@ -40,7 +40,7 @@ struct WaitingControl: ControlWidget {
         var previewValue: Int { 3 }
         /// -1: not known (no snapshot yet, no account, or an old one): never "0 PRs" then.
         func currentValue() async throws -> Int {
-            guard let s = DeploySnapshot.read(), s.connected != false, !s.isStale(at: Date()) else { return -1 }
+            guard let s = DeploySnapshot.read(), s.connected != false, !s.isStale(at: Date()), !s.waitingUnknown else { return -1 }
             return s.waitingPRs
         }
     }

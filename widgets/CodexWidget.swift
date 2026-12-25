@@ -35,7 +35,7 @@ struct CodexWidgetView: View {
             }
             .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             Text(c.map { "\($0.open)" } ?? "–").font(.largeTitle.weight(.bold).monospacedDigit())
-            Text(stale ? w("Out of date: open the app", "Veraltet: App öffnen") : c == nil ? w("No reading yet: open Deploy Center", "Noch kein Stand: Deploy Center öffnen") : w("open findings", "offene Funde")).font(.caption).foregroundStyle(.secondary)
+            Text(stale ? w("Out of date: open the app", "Veraltet: App öffnen") : c == nil ? w("No reading yet: open Deploy Center", "Noch kein Stand: Deploy Center öffnen") : c?.open == 1 ? w("open finding", "offener Fund") : w("open findings", "offene Funde")).font(.caption).foregroundStyle(.secondary)
             Spacer(minLength: 0)
             if let c { Text(w("\(c.high) high", "\(c.high) hoch")).font(.caption.weight(.semibold)).foregroundStyle(c.high > 0 ? Color.red : Color.secondary) }
         }

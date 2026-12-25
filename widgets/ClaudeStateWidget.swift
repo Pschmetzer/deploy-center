@@ -88,7 +88,7 @@ struct ClaudeStateContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Claude. " + (stale ? w("Out of date: open the app", "Veraltet: App öffnen") : accounts.map(line).joined(separator: ". ")) + ". " + sessionsLine + ".")
+        .accessibilityLabel("Claude. " + (stale ? w("Out of date: open the app", "Veraltet: App öffnen") : accounts.isEmpty ? w("No account reading yet", "Noch keine Kontowerte") : accounts.map(line).joined(separator: ". ")) + ". " + sessionsLine + ".")
     }
 }
 #endif
