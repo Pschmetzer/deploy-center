@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/x-changed-watch.sh — `deploys changed --watch [--every 5m]`: looks again and again, and says (with a notification) which
-# project got new commits that are not live, and which one is up to date again. Ctrl-C ends it. It starts no deploy.
-# A look that fails changes nothing: the projects it could not read are not called up to date.
+# project got new commits that are not live, and which one no longer waits (live, being built or taken out of the list). Ctrl-C ends it. It starts no deploy.
+# A look that fails changes nothing: the projects it could not read are not called done.
 # Sourced by deploys; uses SELF, af_notify, duration_s, die, die_usage.
 
 # changed_news <before JSON> <now JSON>: one line per news: "+<name><TAB><commits>" or "-<name>".
@@ -30,7 +30,7 @@ changed_watch() {  # changed_watch [the filters of changed] [--every 5m]
         while IFS= read -r l; do
           [ -n "$l" ] || continue
           n="${l#?}"; c="${n#*$'\t'}"; n="${n%%$'\t'*}"
-          if [ "${l:0:1}" = + ]; then af_notify "$(date +%H:%M)  $n: $c commit$([ "$c" = 1 ] || echo s) not live"; else echo "$(date +%H:%M)  $n: up to date"; fi
+          if [ "${l:0:1}" = + ]; then af_notify "$(date +%H:%M)  $n: $c commit$([ "$c" = 1 ] || echo s) not live"; else echo "$(date +%H:%M)  $n: no longer waiting (live, or being built)"; fi
         done <<< "$(changed_news "$old" "$new")"
       fi
       old="$new"

@@ -105,6 +105,7 @@ expect "third-party-notices: every license is named" "$(grep -c 'see the package
 
 # --- scripts/check-workflows.py: pinned actions, timeouts, checkout without credentials ---
 expect "check-workflows: the repo passes" "$(python3 -I scripts/check-workflows.py >/dev/null 2>&1; echo $?)" 0
+expect "the text of a pull request is checked again after an edit" "$(grep -c 'types: \[edited\]\|check-public.sh --stdin' .github/workflows/pr-text.yml)" 2
 mkdir -p "$tmp/cw/.github/workflows"
 printf 'name: X\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n' > "$tmp/cw/.github/workflows/x.yml"
 expect "check-workflows: a clean workflow passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0

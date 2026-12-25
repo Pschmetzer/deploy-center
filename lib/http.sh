@@ -255,3 +255,26 @@ has_call() {
   if grep -qE 'HTTP 404' "$e"; then rm -f "$e"; return 1; fi
   cat "$e" >&2; rm -f "$e"; return 2
 }
+
+# http_paginate <label> <what> <jq: the rows of an answer> <jq: true while more pages follow> <command…>
+# Every page of a list whose pages are numbered, joined to one array. <command…> gets the page number (from 1) as its last
+# argument and prints the answer. There is no page limit; what ends the read instead of looping, with a reason and status 1,
+# is an answer whose rows are not a list and a page that starts with the same id as the one before (a host that ignores the
+# page number): a list with a hole must not pass for the whole one.
+http_paginate() {
+  local label="$1" what="$2" rows="$3" more="$4" page=1 pages="" out list first prev=""
+  shift 4
+  while :; do
+    out="$("$@" "$page")" || return 1
+    list="$(printf '%s' "$out" | jq -c "($rows) | if type == \"array\" then . else error(\"no list\") end" 2>/dev/null)" && [ -n "$list" ] \
+      || { echo "$label: page $page of the $what is not a list" >&2; return 1; }
+    first="$(printf '%s' "$list" | jq -r '.[0].id? // ""')"
+    [ -z "$prev" ] || [ "$first" != "$prev" ] || { echo "$label: the list of $what repeats page $((page - 1)); not all of them were read" >&2; return 1; }
+    prev="$first"
+    pages="$pages$list"$'\n'
+    [ "$(printf '%s' "$out" | jq -r "($more) // false | . != false" 2>/dev/null)" = true ] || break
+    page=$((page + 1))
+  done
+  # Joined once at the end, not page by page (that grows with every page).
+  printf '%s' "$pages" | jq -sc 'add // []'
+}
