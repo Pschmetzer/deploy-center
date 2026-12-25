@@ -1,0 +1,2 @@
+{"apps":[{"id":"app-alpha","domains":[{"name":"alpha-acme.koyeb.app","type":"AUTOASSIGNED","status":"ACTIVE"},{"name":"www.example.com","type":"CUSTOM","status":"ACTIVE"},{"name":"new.example.com","type":"CUSTOM","status":"PENDING"}]},{"id":"app-beta","domains":[{"name":"beta-acme.koyeb.app","type":"AUTOASSIGNED","status":"ACTIVE"}]},{"id":"app-gamma","domains":[{"name":"gamma-acme.koyeb.app","type":"AUTOASSIGNED","status":"ACTIVE"}]}],"limit":100,"offset":0,"count":3,"has_next":false}
+200

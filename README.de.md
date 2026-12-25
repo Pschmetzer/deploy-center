@@ -14,7 +14,7 @@ Passt bestens zu Claude Code: Der Agent pusht, du entscheidest, was live geht.</
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-green"></a>
 </p>
 
-<p align="center"><img src="docs/images/app.png" width="900" alt="Deploy Center: 149 PRs warten aufs Deploy, die Vercel-Buildkosten der letzten 7 Tage und die Projekte mit wartenden Commits"></p>
+<p align="center"><img src="docs/images/app.png" width="900" alt="Hauptfenster von Deploy Center: wartende PRs und die Vercel-Buildkosten der Woche"></p>
 <p align="center"><sub>Die echte Build-Rechnung des Autors: 99 $ in 7 Tagen. Projektnamen im Demo-Modus ausgeblendet.</sub></p>
 
 <details>
@@ -22,9 +22,9 @@ Passt bestens zu Claude Code: Der Agent pusht, du entscheidest, was live geht.</
 
 | | |
 |---|---|
-| <img src="docs/images/main-dark.webp" width="430" alt="Hauptfenster im Dunkelmodus: Projekte mit wartenden Commits und die Buildkosten der letzten 14 Tage"><br><sub>Was wartet, und was Builds kosten</sub> | <img src="docs/images/details-dark.webp" width="430" alt="Detailfenster eines Projekts: der Commit, der live ist, der CI-Status und die drei wartenden Commits"><br><sub>Details: was live ist, was wartet, CI-Status</sub> |
-| <img src="docs/images/log-dark.webp" width="430" alt="Build-Log mit hervorgehobenem ersten Fehler und den Knöpfen Zum ersten Fehler springen und Für Claude kopieren"><br><sub>Build-Log: zum ersten Fehler springen, für Claude kopieren</sub> | <img src="docs/images/settings-dark.webp" width="430" alt="Einstellungen, Bereich Autofix: Routine, API-Token, Prüfung alle 10 Minuten, Test ohne Senden"><br><sub>Autofix: Ein fehlgeschlagener Build wird zum Fix-PR</sub> |
-| <img src="docs/images/menu-dark.webp" width="300" alt="Menüleisten-Menü: wartende Commits pro Projekt, Deploy Center öffnen, Alles mit Änderungen deployen"><br><sub>Die Menüleiste: was wartet, auf einen Blick</sub> | |
+| <img src="docs/images/main-dark.webp" width="430" alt="Hauptfenster: Projekte mit wartenden Commits, Buildkosten von 14 Tagen"><br><sub>Was wartet, und was Builds kosten</sub> | <img src="docs/images/details-dark.webp" width="430" alt="Projektdetails: Live-Commit, CI-Status, drei wartende Commits"><br><sub>Details: was live ist, was wartet, CI-Status</sub> |
+| <img src="docs/images/log-dark.webp" width="430" alt="Build-Log mit hervorgehobenem ersten Fehler"><br><sub>Build-Log: zum ersten Fehler springen, für Claude kopieren</sub> | <img src="docs/images/settings-dark.webp" width="430" alt="Einstellungen, Bereich Autofix"><br><sub>Autofix: Ein fehlgeschlagener Build wird zum Fix-PR</sub> |
+| <img src="docs/images/menu-dark.webp" width="300" alt="Menüleisten-Menü mit den wartenden Commits je Projekt"><br><sub>Die Menüleiste: was wartet, auf einen Blick</sub> | |
 
 <sub>Demo-Modus: Die Projektnamen sind Platzhalter.</sub>
 </details>

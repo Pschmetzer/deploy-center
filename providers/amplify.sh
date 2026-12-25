@@ -223,6 +223,15 @@ amp_project() {
     ($brs | map(select(.branchName == $b)) | .[0] // {}) as $branch
     | ($jobs[0] // null) as $new | ([$jobs[] | select(.status == "SUCCEED")][0] // {}) as $live
     | (if $b == "" then null else amp_domain($b; $assoc) end) as $dom
+    # `auto` is the production branch alone: with it off, what still builds on a push is said.
+    | (if $b == "" or $err != "" or $branch.enableAutoBuild == true then ""
+       else ([$brs[] | select(.branchName != $b and .enableAutoBuild == true)] | length) as $n
+         | ([(if $n > 0 then "\($n) other branch\(if $n == 1 then "" else "es" end)" else empty end),
+             (if .enableBranchAutoBuild == true then "new branches" else empty end)]) as $who
+         | if ($who | length) == 0 then "" else
+             "\($who | join(" and ")) still build\(if $n == 1 and ($who | length) == 1 then "s" else "" end) on push (deploys amplify off \(.name | if test("^[A-Za-z0-9._-]+$") then . else @sh end) --all)" end
+       end) as $still
+    | ([$warn, $still] | map(select(. != "")) | join(" · ")) as $warns
     | {name, id:(if $b == "" then .appId else "\(.appId)/\($b)" end),
        auto:($branch.enableAutoBuild == true),
        # Git-connected and the branch is known: StartJob RELEASE builds whether auto-build is on or not.
@@ -240,7 +249,7 @@ amp_project() {
        lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), liveAt:($live | (.endTime // .startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
        lastSha:($live.commitId // null), lastMsg:($live.commitMessage | amp_msg),
        fetchError:(if $err == "" then null else $err end),
-       fetchWarn:(if $warn == "" then null else $warn end),
+       fetchWarn:(if $warns == "" then null else $warns end),
        phase:(if $new then ($new | amp_phase) else null end),
        latestId:(($new // {}).jobId // null), latestSha:(($new // {}).commitId // null)}'
 }
@@ -288,6 +297,11 @@ amplify_off() {
     got="$(amp_set_auto "$AMP_APP" "$AMP_BRANCH" --no-enable-auto-build)" || exit 1
     [ "$got" = false ] || die "Amplify: asked to turn off auto-build for $AMP_BRANCH of $p, but it still shows it on"
     echo "Amplify: $AMP_BRANCH of $p no longer builds on push"
+    # Written down for `on --all`, also after a plain off or the guard. Only for the production branch: `on` turns that
+    # one back on. What an earlier --all wrote stays.
+    if [ "$(echo "$branches" | jq -r --argjson app "$AMP_APPJSON" "$AMP_JQ"' amp_prod($app) // empty')" = "$AMP_BRANCH" ]; then
+      amp_off_edit --arg a "$AMP_APP" '.[$a] = (.[$a] // {branches: [], newBranches: false})' || exit 1
+    fi
   fi
   others="$(echo "$branches" | jq -r --arg b "$AMP_BRANCH" '.[] | select(.branchName != $b and .enableAutoBuild == true) | .branchName')"
   if [ "$all" = --all ]; then
@@ -310,7 +324,8 @@ amplify_off() {
   fi
 }
 
-# The branches and the new-branch setting `off --all` turned off, per app id: amplify-off.json.
+# The apps `off` switched off, and the other branches and the new-branch setting `off --all` turned off with them, per
+# app id: amplify-off.json.
 AMP_OFF_FILE="$CONFIG_DIR/amplify-off.json"
 amp_off_edit() {
   local tmp lk=""; mkdir -p "$CONFIG_DIR"; [ -s "$AMP_OFF_FILE" ] || (umask 077; echo '{}' > "$AMP_OFF_FILE")
