@@ -1503,7 +1503,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Fünf Kopien desselben HTTP-Clients: Nur cloudflare (4 Aufrufe), coolify (5) und digitalocean (6) nutzen `http_call` (lib/http.sh); render.sh, netlify.sh, amplify.sh … [Rest offen]
 - [x] lib/http.sh: Keine Hilfe für Seiten (`http_paginate`: `page=`, `Link: rel=next`, Cursor) mit den Guards (Zeiger bewegt sich nicht, höchstens 100 Seiten, Seite ist kein … (`http_paginate` in lib/http.sh, von Deno genutzt) Status: PR [dc-task:3787305821]
 - [x] lib/http.sh und render.sh: Bis zu sechs bis acht parallele Jobs (xargs -P 8, `rules_facts` 6) laufen bei 429 jeder für sich in den Backoff; ohne gemeinsame Sperre … (gemeinsame Abkühlzeit je Host nach 429) Status: PR [dc-task:2694312410]
-- Kein Test für die Tabellenränder der Journal-Kette bei gleichzeitigen Einträgen (deploys), für Retry-After über 60 s und HTTP-Datum (lib/http.sh), für `hook_run` mit … [Rest offen]
+- [x] Kein Test für die Tabellenränder der Journal-Kette bei gleichzeitigen Einträgen (deploys), für Retry-After über 60 s und HTTP-Datum (lib/http.sh), für `hook_run` mit … [Rest offen] (tests/x/journal-hooks-edges.sh, tests/providers/http.sh) Status: PR [dc-task:0155729948]
 - deploys (4598 Zeilen in einer Datei, `case`-Zweige mit 100 bis 300 Zeilen: `deploy-changed` 160, `doctor`, `details` 60): Die großen Zweige nach lib/commands/<name>.sh … [Rest offen]
 - `lib/post.sh`: Kein Format für Mattermost-Anhänge, Zulip, Feishu/Lark, DingTalk, WeCom, Webex, Gotify, Bark oder LINE; `custom` (`:89`) deckt sie nur mit eigenem … [Rest offen]
 - `marketing/FACTS.md` ist gegen den Stand 0.11 nicht mehr verlässlich.
