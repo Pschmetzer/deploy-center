@@ -1575,7 +1575,12 @@ echo "glab $*" >> "$CALLS"
 [ "$1 $2" = "auth status" ] && exit "${GLAB_AUTH:-0}"
 [ "$1 $2" = "api --hostname" ] || exit 1
 out="$("$(dirname "$0")/../answer.sh" "$4")"; rc=$?
-case "$rc" in 0) echo "$out" ;; 44) echo "glab: 404 Not Found (HTTP 404)" >&2; exit 1 ;; *) echo "glab: 429 Too Many Requests (HTTP 429)" >&2; exit 1 ;; esac
+# --include: status line, headers and an empty line before the body, as glab writes them (also for an error).
+inc() { [[ " $* " != *" --include "* ]] || { printf 'HTTP/2.0 %s\n' "$1"; [ -z "${2:-}" ] || printf '%s\r\n' "$2"; printf 'Content-Type: application/json\r\n\r\n'; }; }
+flag="${5:-}"
+case "$rc" in 0) inc "200 OK" "" " $flag "; echo "$out" ;;
+  44) inc "404 Not Found" "" " $flag "; echo "glab: 404 Not Found (HTTP 404)" >&2; exit 1 ;;
+  *) inc "429 Too Many Requests" "${GLAB_RA:+Retry-After: $GLAB_RA}" " $flag "; echo "glab: 429 Too Many Requests (HTTP 429)" >&2; exit 1 ;; esac
 GLAB
 cat > "$gl/curl/curl" <<'CURL'
 #!/bin/bash
@@ -1630,6 +1635,13 @@ PATH="$gl/glab:$PATH" gitlab_pending_of gitlab.com/me/app dead main "$gpd"
 expect "glab: compare 404 is a rewritten branch" "$(jq -c .value "$gpd"/gitlab.com_me_app_dead_main.json 2>/dev/null)" '{"rewritten":true}'
 PATH="$gl/glab:$PATH" gitlab_pending_of gitlab.com/me/app rate main "$gpd"
 expect "glab: a rate limit is not" "$(find "$gpd" -name '*rate*' | wc -l | tr -d ' ')" "0"
+# The waits between the three tries after a 429: Retry-After when glab shows one (at most 60 s), else 2 s and 4 s.
+glwaits() { ( sleep() { printf '%s ' "$1"; }; PATH="$gl/glab:$PATH" gitlab_api gitlab.com "projects/x/repository/compare?from=rate&to=main" 2>/dev/null ); }
+expect "glab: a 429 waits as long as Retry-After says" "$(GLAB_RA=7 glwaits)" "7 7 "
+expect "glab: a long Retry-After is capped at a minute" "$(GLAB_RA=3600 glwaits)" "60 60 "
+expect "glab: without Retry-After 2 s, then 4 s" "$(glwaits)" "2 4 "
+expect "glab: only the body comes back, not the headers" \
+  "$(PATH="$gl/glab:$PATH" gitlab_api gitlab.com "projects/x/user" 2>&1)" '{"username":"me"}'
 
 # curl with GITLAB_TOKEN against a self-managed host: the same answers, the token only on stdin
 # and only to GITLAB_HOST.
