@@ -19,7 +19,7 @@ func suite_since_digest() {
     expect("since: a short break says nothing", SinceDigest.due(last: now.addingTimeInterval(-3600), now: now), false)
     expect("since: a long one does", SinceDigest.due(last: now.addingTimeInterval(-9 * 3600), now: now), true)
     expect("since: never away, nothing", SinceDigest.due(last: nil, now: now), false)
-    expect("since card: every group with something in it", SinceDigest.groups(c, waiting: 5), [.live(2), .failed(2), .waiting(5)])
-    expect("since card: empty groups are left out", SinceDigest.groups(SinceDigest.Counts(), waiting: 1), [.waiting(1)])
+    expect("since card: every group with something in it", SinceDigest.groups(c, waiting: 5), [.live(2), .failed(2), .waiting(5)] as [SinceDigest.Group])
+    expect("since card: empty groups are left out", SinceDigest.groups(SinceDigest.Counts(), waiting: 1), [.waiting(1)] as [SinceDigest.Group])
     expect("since card: nothing at all, no card", SinceDigest.groups(SinceDigest.Counts(), waiting: 0).isEmpty, true)
 }

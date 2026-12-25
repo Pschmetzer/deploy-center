@@ -40,7 +40,7 @@ import Foundation
     expect("r9e csv: they are in the row", comma[1].hasSuffix(",\"abc1234\",\"dpl_1\",\"mcp\",\"menubar\",0.13"), true)
     let semi = Journal.csv([e], perBuild: { _ in 0.126 }, semicolon: true).components(separatedBy: "\n")
     expect("r9e csv: semicolons", semi[0].hasPrefix("time;platform;project;"), true)
-    expect("journal: a trigger is kept and named", e.started(by: "palette").trigger.flatMap(DeployTrigger.init(rawValue:)), .palette)
+    expect("journal: a trigger is kept and named", e.started(by: "palette").trigger.flatMap(DeployTrigger.init(rawValue:)), DeployTrigger.palette)
     expect("journal: an entry without one stays without", e.started(by: nil).trigger == nil, true)
     expect("r9e csv: a decimal comma with them", semi[1].hasSuffix(";\"mcp\";\"menubar\";0,13"), true)
 }

@@ -258,14 +258,14 @@ struct AutofixSettings: View {
         await reload()
     }
 
-    /// A script call; with `show` its output is shown under the buttons.
+    /// A script call; its output is shown under the buttons, with `show` also when there is none.
     private func run(_ args: [String], show: Bool = false) async {
         // A real hand-over takes the script's lock: the rows wait for it (Store.autofixBusy).
         let handsOver = args == ["autofix"]
         if handsOver { store.autofixRunning.insert(Store.autofixAllKey) }
         defer { if handsOver { store.autofixRunning.remove(Store.autofixAllKey) } }
         // A platform error may carry a token: masked before it is shown (IDEEN-11 213).
-        await job.run(args, timeout: 300, show: show, empty: L("Nothing to do: no failed build.", "Nichts zu tun: kein fehlgeschlagener Build.")) {
+        await job.run(args, timeout: 300, show: true, empty: show ? L("Nothing to do: no failed build.", "Nichts zu tun: kein fehlgeschlagener Build.") : nil) {
             await reload()
             // The rows show the new hand-over now, not at the next refresh (a dry run changes nothing).
             if !args.contains("--dry-run") { await store.loadAgentStatus() }

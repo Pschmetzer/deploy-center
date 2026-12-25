@@ -1,7 +1,7 @@
 // Deploy Center — what every Settings section with a script call keeps: busy while it runs, then one line that says
 // what came back, red when it failed.
 
-import Foundation
+import SwiftUI
 
 @MainActor final class SectionJob: ObservableObject {
     @Published var busy = false
