@@ -33,6 +33,8 @@ expect "import of a backup" "$(jq -c . "$DEPLOYS_CONFIG/budget.json")" '{"budget
 cli settings backup --dir "$tmp/elsewhere" >/dev/null 2>&1
 expect "--dir" "$(ls "$tmp/elsewhere" | awk '/^settings-/{n++} END{print n+0}')" "1"
 has "the schedule" "$(cli settings backup schedule on 02:15 2>&1)" "every day at 02:15"
+has "the schedule takes a folder and a count" "$(cli settings backup schedule on 02:15 --dir "$tmp/cloud drive" --keep 5 2>&1)" "every day at 02:15"
+has "and hands both to the job" "$(cat "$HOME"/Library/LaunchAgents/*settings*.plist 2>/dev/null)" "cloud drive"
 cli settings backup --keep 0 >/dev/null 2>&1; expect "--keep 0: exit 2" "$?" "2"
 cli settings backup schedule on 25:00 >/dev/null 2>&1; expect "a bad time: exit 2" "$?" "2"
 exit "$fails"

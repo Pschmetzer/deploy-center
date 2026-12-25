@@ -8,7 +8,7 @@
 #   deploys settings backup [--dir <d>] [--keep 14]   the export as a dated file in a folder (config/backups by default);
 #                                                the oldest over --keep go; nothing is written when nothing changed
 #   deploys settings backups [--dir <d>] [--json]     the backups, newest first (back with: settings import <file>)
-#   deploys settings backup schedule on [HH:MM] | off   once a day (launchd, or the cron line)
+#   deploys settings backup schedule on [HH:MM] [--dir <d>] [--keep <n>] | off   once a day (launchd, or the cron line)
 #   deploys settings diff <file> [--json]        field by field: what an import of <file> would change here
 #
 # The team repos (a text file, one owner/name per line) and the observer switch travel too: an import adds the repos it
@@ -271,13 +271,23 @@ x_settings_main() {
       local dir="$CONFIG_DIR/backups" keep=14 at="03:30"
       if [ "$sub" = backup ] && [ "${1:-}" = schedule ]; then
         case "${2:-}" in
-          on) [ -z "${3:-}" ] || at="$3"
-              [[ "$at" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die_usage "Usage: deploys settings backup schedule on [HH:MM]"
+          on) local job=(settings backup) usage="Usage: deploys settings backup schedule on [HH:MM] [--dir <folder>] [--keep <n>] | off" d
+              shift 2
+              while [ "$#" -gt 0 ]; do
+                case "$1" in
+                  # the job runs from another folder: a relative one is written out in full
+                  --dir) [ -n "${2:-}" ] || die_usage "$usage"; d="$2"; case "$d" in /*) ;; *) d="$PWD/$d" ;; esac; job+=(--dir "$d"); shift ;;
+                  --keep) [[ "${2:-}" =~ ^[1-9][0-9]{0,4}$ ]] || die_usage "$usage"; job+=(--keep "$2"); shift ;;
+                  *) at="$1" ;;
+                esac
+                shift
+              done
+              [[ "$at" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die_usage "$usage"
               require_write "settings backup schedule on"
-              job_on "$SETTINGS_BACKUP_LABEL" "@$at" DeployCenter-settings-backup settings backup
+              job_on "$SETTINGS_BACKUP_LABEL" "@$at" DeployCenter-settings-backup "${job[@]}"
               command -v launchctl >/dev/null 2>&1 && echo "The settings are backed up every day at $at (log: ~/Library/Logs/DeployCenter-settings-backup.log)." ;;
           off) job_off "$SETTINGS_BACKUP_LABEL"; echo "The settings are no longer backed up by themselves." ;;
-          *) die_usage "Usage: deploys settings backup schedule on [HH:MM] | off" ;;
+          *) die_usage "Usage: deploys settings backup schedule on [HH:MM] [--dir <folder>] [--keep <n>] | off" ;;
         esac
         return 0
       fi
