@@ -24,8 +24,13 @@ for pv in cloudflare:CLOUDFLARE_API_BASE:CLOUDFLARE_API deno:DENO_API:DENO_API d
   expect "$p: an https:// address override is kept" "$got" "https://api.example.test/v1"
 done
 
-# --- every curl a provider starts itself asks for https only ---
-for p in cloudflare digitalocean heroku netlify railway render; do
+# --- every curl a provider starts itself asks for https only; the calls of the others are lib/http.sh's ---
+grep -qF -- '--proto "$proto" --proto-redir "=https"' lib/http.sh && ok "http_call: curl asks for https only" || fail "http_call: curl asks for https only" "no --proto"
+for p in cloudflare heroku netlify; do
+  n="$(grep -c 'curl -' providers/$p.sh)"
+  [ "$n" = 0 ] && ok "$p: no curl of its own" || fail "$p: no curl of its own" "$n lines"
+done
+for p in digitalocean railway render; do
   n="$(grep -cE -- '--proto "?=https"? --proto-redir "?=https"?' providers/$p.sh)"
   [ "$n" -ge 1 ] && ok "$p: curl asks for https only" || fail "$p: curl asks for https only" "no --proto =https"
 done
