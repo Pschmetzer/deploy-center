@@ -1,0 +1,7 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+export PLATFORMSH_CLI_TOKEN=psh_fixture
+# The token exchange is answered from the same folder as the API.
+export PLATFORMSH_AUTH=https://api.upsun.com
+CONTRACT_ID=alpha CONTRACT_NAME=Alpha CONTRACT_DEPLOY=act3
+# A running activity turns into a successful one for the `deploys watch` check.
+CONTRACT_DONE='s/"state": *"in_progress"/"state": "complete", "result": "success"/g'

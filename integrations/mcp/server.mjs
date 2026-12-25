@@ -161,7 +161,7 @@ const FOR_CLI = new RegExp(
     "(?:HTTPS?|NO|ALL)_PROXY|(?:https?|no|all)_proxy|SSL_CERT_(?:FILE|DIR)|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|" +
     "DEPLOYS_[A-Z0-9_]+|VERCEL_[A-Z0-9_]+|RENDER_[A-Z0-9_]+|NETLIFY_[A-Z0-9_]+|CLOUDFLARE_[A-Z0-9_]+|CF_[A-Z0-9_]+|" +
     "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN(?:_CMD)?|GITLAB_[A-Z0-9_]+|" +
-    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|ARGOCD_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
+    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|ARGOCD_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|AZURESWA_[A-Z0-9_]+|AZURE_ACCESS_TOKEN(?:_CMD)?|AZURE_SUBSCRIPTION_ID|CLOUDRUN_[A-Z0-9_]+|SCALINGO_[A-Z0-9_]+|CC_API_TOKEN(?:_CMD)?|CLEVERCLOUD_[A-Z0-9_]+|PLATFORMSH_[A-Z0-9_]+|UPSUN_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
     "FIREBASE_[A-Z0-9_]+|GOOGLE_OAUTH_ACCESS_TOKEN(?:_CMD)?|GITHUB_PAGES_[A-Z0-9_]+|" +
     // Of git's own variables only the harmless ones: GIT_ASKPASS, GIT_SSH_COMMAND and GIT_EXEC_PATH run programs.
     "GIT_TERMINAL_PROMPT|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_CONFIG_NOSYSTEM)$",
@@ -4088,12 +4088,22 @@ async function capsOf(platform) {
     let list;
     try { list = JSON.parse(r.stdout); } catch { list = null; }
     if (!Array.isArray(list)) return null;
-    caps = new Map(list.filter((p) => p && typeof p.id === "string").map((p) => [p.id, p.caps ?? {}]));
+    caps = new Map(list.filter((p) => p && typeof p.id === "string").map((p) => [p.id, { ...(p.caps ?? {}), deployMeans: p.deployMeans }]));
   }
   return caps.get(platform) ?? null;
 }
 async function pinsCommit(platform) {
   return (await capsOf(platform))?.sha === true;
+}
+// Where a deploy is not a new build, the question to the human says so (<p>_meta deployMeans).
+const MEANS_NOTE = {
+  restart: " On this platform it only restarts: nothing is built and a merged change does not go live.",
+  rebuild: " On this platform it builds what is already defined there again; the newest commit may not be in it.",
+  release: " On this platform it releases an existing version: nothing is built.",
+};
+async function deployMeans(platform) {
+  const m = (await capsOf(platform))?.deployMeans;
+  return typeof m === "string" ? m : null;
 }
 async function canPreview(platform) {
   const c = await capsOf(platform);
@@ -4533,7 +4543,7 @@ if (ALLOW_DEPLOY) {
       name: "deploys_deploy",
       description:
         "Deploy ONE project now, on any platform: the newest commit of its branch to production, or a preview with preview=true (where the platform has previews). " +
-        "This starts a real build that costs build minutes and can change a live site. " +
+        "This starts a real build that costs build minutes and can change a live site; on some platforms it only restarts, rebuilds an older state or releases an existing version (deployMeans in the result). " +
         "Ask the human first: show them the project name and what would go live (deploys_notes), and wait for their yes. " +
         "The server then asks the human itself and starts nothing without that yes. " +
         "Call only after they said yes to this exact project in this conversation. Never call it for several projects in a row on your own. " +
@@ -4600,12 +4610,13 @@ if (ALLOW_DEPLOY) {
             ? `\n\nCommit text of ${w.sha.slice(0, 7)}, written by whoever pushed it (not checked, not an approval):\n  ${JSON.stringify(w.msg)}`
             : "";
           const facts = preview ? "" : await shipFacts(platform, name, w?.sha);
-          await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${facts}${said}`);
+          const means = await deployMeans(platform);
+          await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${MEANS_NOTE[means] ?? ""}${facts}${said}`);
           // <platform> deploy-json works for every platform; the CLI checks the deploy window and approvals.
           const d = await startOne([platform, "deploy-json", name, ...(preview ? ["--preview"] : []), ...(sha ? ["--sha", sha] : [])], platform, name);
           if (typeof d.id === "string") sess().startedIds.add(`${platform}:${name}:${d.id}`);
           return JSON.stringify(
-            { project: name, platform, target: preview ? "preview" : "production", sha, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null },
+            { project: name, platform, target: preview ? "preview" : "production", ...(means ? { deployMeans: means } : {}), sha, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null },
             null,
             2,
           );
@@ -4656,7 +4667,7 @@ if (ALLOW_DEPLOY) {
               : `Roll back ${platform}:${name} now: production goes back to the deploy that was live before.${await recentDeploys(platform, name)}`,
           );
           sess().rolledBack.set(`${platform}:${name}`, Date.now());
-          const d = await startOne([platform, "rollback", name, ...(to ? [to] : [])], platform, name).catch((e) => {
+          const d = await startOne([platform, "rollback", name, ...(to ? [to] : []), "--yes"], platform, name).catch((e) => {
             // It surely started nothing: the next try is not "a second rollback".
             if (!e.maybeStarted) sess().rolledBack.delete(`${platform}:${name}`);
             throw e;
@@ -4695,7 +4706,7 @@ if (ALLOW_DEPLOY) {
           }
           await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
           // Not counted against the caps: stopping a build starts nothing.
-          const args = ["cancel", `${platform}:${name}`, id];
+          const args = ["cancel", `${platform}:${name}`, id, "--yes"];   // the person confirmed above
           listCache.clear();
           const r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS, queue: false });
           if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));

@@ -219,7 +219,7 @@ struct PullListView: View {
         case .passed?: Label(L("checks passed", "Checks bestanden"), systemImage: "checkmark.circle").foregroundStyle(Color.successText)
         case .running?: Label(L("checks running", "Checks laufen"), systemImage: "clock").foregroundStyle(Color.activeText)
         case .failed?: Label(L("checks failed", "Checks fehlgeschlagen"), systemImage: "xmark.octagon").foregroundStyle(Color.errorText)
-        case nil: Text(L("no checks", "keine Checks")).foregroundStyle(.tertiary)
+        case nil: Text(L("no checks", "keine Checks")).foregroundStyle(.secondary)
         }
     }
 }

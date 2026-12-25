@@ -47,6 +47,11 @@ enum DetailStatus {
         return (level, parts.count > 1 ? parts[1] : nil)
     }
 
+    /// Whether the Mac said an autofix is on this project; a note older than `staleAfter` says nothing.
+    static func autofixing(_ keys: [String]?, key: String, noteAt: Date, now: Date = Date(), staleAfter: TimeInterval = 86_400) -> Bool {
+        now.timeIntervalSince(noteAt) < staleAfter && keys?.contains(key) == true
+    }
+
     /// SF Symbol that stands for the platform.
     /// A provider's domain as a link: https is added only when it names no scheme of its own. Nil for anything but a web address.
     static func domainURL(_ domain: String) -> URL? {

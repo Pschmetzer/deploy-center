@@ -41,7 +41,7 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
   env var, secret, quota or outage, change nothing and tell me what to set. Never paste secrets.
 - Why auto-deploy is off: every push would start a paid build; I deploy the batch once instead.
 - Numbers look odd (a project counted as changed or not): run `deploys explain <project>`.
-- When I say deploy: `deploys deploy <project> --wait` (any platform; it checks deploy windows,
+- When I say deploy: `deploys deploy <project> --wait --yes` (any platform; it checks deploy windows,
   CI and team approvals, and follows the build until live or failed). One project, then report.
 ```
 
@@ -190,6 +190,7 @@ den Repos an, die `deploys sessions` beobachtet, und fasst sie nach Modell und n
 deploys claude-quality                          # nach Modell und nach Art der Aufgabe
 deploys claude-quality --days 7 --repo acme/web # ein anderer Zeitraum, ein anderes Repo (auch ein nicht beobachtetes)
 deploys claude-quality --prs                    # und jeder Pull Request mit seinen Markierungen
+deploys claude-quality --sessions               # je Sitzung: gemergt, live, zurückgerollt, Kosten je gelieferter Änderung
 deploys claude-quality --json                   # {days, repos, total, models, tasks, modelTasks, prs, errors}
 ```
 
@@ -202,6 +203,11 @@ deploys claude-quality --json                   # {days, repos, total, models, t
 | zurückgedreht | ein Commit auf dem Standard-Branch sagt `This reverts commit <sein Merge-Commit>`, oder ein Pull Request heißt `Revert "<sein Titel>"` oder sagt `Reverts <repo>#<n>` |
 | Autofix | Deploy Centers Autofix bekam einen fehlgeschlagenen Build seines Merge-Commits oder eines Deploys, der ihn live gebracht hat |
 | Nachbesserungen | Commits, die mehr als zwei Minuten nach dem Öffnen des Pull Requests gepusht wurden: Korrekturen nach roten Checks oder einem Review |
+
+`--sessions` fasst stattdessen je Sitzung zusammen (aus der Zeile `Claude-Session: <url>` der Commits): wie viele Pull
+Requests, gemergt, live, zurückgerollt und zurückgedreht, die Build-Minuten (und Kosten, mit `deploys price`) aller
+zusammen und das je gelieferter Änderung (gemergt, nicht zurückgedreht, nicht zurückgerollt). Live, zurückgerollt und
+Build-Zeit kommen aus dem Journal, also von den Builds, die Deploy Center auf diesem Mac gestartet hat.
 
 Das Modell eines geschlossenen Pull Requests und das Ergebnis beendeter Checks bleiben in `claude-quality-cache.json` im
 Konfigurationsordner, so fragt ein zweiter Lauf GitHub nur nach dem, was sich noch ändern kann. Nur lesend: nichts wird

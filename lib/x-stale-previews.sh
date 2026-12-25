@@ -6,7 +6,7 @@
 # A preview counts when its pull request is merged or closed (asked with gh, for a project whose repo is on GitHub)
 # or when its newest deploy is older than --days (14 by default) and it has no pull request. An old one whose pull
 # request state cannot be read (gh not logged in, rate limit, not GitHub) is listed apart as "unknown". Only the hosts
-# with previews are asked (Vercel, Netlify, Cloudflare Pages, Firebase preview channels; lib/x-preview-links.sh).
+# with previews are asked (Vercel, Netlify, Cloudflare Pages, Render, Firebase preview channels; lib/x-preview-links.sh).
 # Reads only: it deletes nothing and names where to tidy up. Sourced by deploys; uses SELF, die_usage, json,
 # githost_of, plinks_projects, plinks_rows, plinks_ago.
 # x-command: stale-previews | previews whose pull request is merged or closed, or that nobody touched for days (reads only) | deploys stale-previews [--days 14] [--project <p>]... [--json]

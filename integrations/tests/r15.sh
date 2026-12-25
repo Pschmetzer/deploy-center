@@ -383,6 +383,7 @@ codex similar|codex similar 1
 comment-live|comment-live web --yes
 comment-next|comment-next web --yes
 check-run|check-run web --yes
+ignore-step $p|ignore-step web --yes
 commit-status|commit-status web --yes
 config import --yes|config import f --yes
 deploy-at $p|deploy-at web 18:00 --yes
@@ -400,6 +401,7 @@ incident|incident start outage --yes;incident end --yes
 journal restore|journal restore latest --yes
 keys confirm|keys confirm --yes
 leaks mark|leaks mark o/r rule file open
+findings set|findings set o/r FINGERPRINT ignored
 limit $p|limit web 3/h
 logins $sub|logins request github;logins click github Save;logins type github user bot
 logins account|logins account github bot

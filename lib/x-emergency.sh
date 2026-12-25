@@ -40,6 +40,6 @@ x_emergency_main() {
     "## Is it down?", "Open the site. Then: `deploys logs \(.project)`", "",
     "## Roll back to the deploy before",
     "1. See what it would do: `deploys rollback \(.project) --dry-run`",
-    "2. Roll back (starts at once): `deploys rollback \(.project)`",
+    "2. Roll back (asks first): `deploys rollback \(.project)`",
     "Without the CLI: sign in at \(.platform), open the project, pick the last deploy that worked and make it live again."' <<<"$out"
 }

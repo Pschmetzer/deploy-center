@@ -132,6 +132,8 @@ jobs:
         run: /bin/bash tests/cli12-unit.sh
       - name: Render workspaces tests
         run: /bin/bash tests/render-workspaces-tests.sh
+      - name: Render Blueprints tests (bash 3.2)
+        run: /bin/bash tests/render-blueprints-tests.sh
       - name: Team mode tests
         run: /bin/bash tests/team-tests.sh
       - name: Policy rules tests
@@ -283,6 +285,9 @@ jobs:
           /bin/bash tests/x-idea-dice-tests.sh
           /bin/bash tests/x-launch-check-tests.sh
           /bin/bash tests/x-move-cost-tests.sh
+          /bin/bash tests/x-branch-cost-tests.sh
+          /bin/bash tests/x-ignore-step-tests.sh
+          /bin/bash tests/x-render-usage-tests.sh
           /bin/bash tests/x-mute-error-tests.sh
           /bin/bash tests/x-rate-check-tests.sh
           /bin/bash tests/x-release-name-tests.sh
@@ -657,6 +662,8 @@ jobs:
         run: bash tests/cli12-unit.sh
       - name: Render workspaces tests
         run: bash tests/render-workspaces-tests.sh
+      - name: Render Blueprints tests
+        run: bash tests/render-blueprints-tests.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
       - name: Policy rules tests

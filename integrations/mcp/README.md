@@ -49,6 +49,8 @@ Add `--scope user` to have it in every project. `claude mcp list` shows it.
 
 ### Claude Desktop
 
+As one file: `scripts/build-mcpb.sh` writes `dist/deploy-center-<version>.mcpb`; a double click installs it. It only reads and is not signed. By hand:
+
 `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
@@ -338,8 +340,8 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_simulate(days?)` | `deploys simulate --days <n> --json` | Estimate: what auto-deploy would cost per month (builds, minutes, USD) vs. deploying once a day. `days` 1–90, default 30. |
 | `deploys_ledger` | `deploys ledger --json` | Estimate: builds skipped and minutes and USD saved since auto-deploy was turned off. |
 | `deploys_deploy(project, commit?, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Any platform `deploys` knows; the CLI checks the deploy window and approvals. Returns `id`, `url`, `state`. No preview on Render. A production deploy of a project with nothing waiting needs `force: true`. |
-| `deploys_rollback(project, id?)` | `deploys <platform> rollback <p> [<id>]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Production back to the deploy that was live before, or to the deploy `id` names (the question to the human names it). |
-| `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Stops one build that is queued or building, by the `id` `deploys_deploy` returned; what is live stays live. Asks the human like a deploy; not counted against the limits (it starts nothing). Refused on a platform whose `caps.cancel` is false. With `preview`, only a build this server started itself. |
+| `deploys_rollback(project, id?)` | `deploys <platform> rollback <p> [<id>] --yes` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Production back to the deploy that was live before, or to the deploy `id` names (the question to the human names it). |
+| `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id> --yes` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Stops one build that is queued or building, by the `id` `deploys_deploy` returned; what is live stays live. Asks the human like a deploy; not counted against the limits (it starts nothing). Refused on a platform whose `caps.cancel` is false. With `preview`, only a build this server started itself. |
 
 `deploys_simulate` and `deploys_ledger` answer "what does auto-deploy cost us?" and "what did
 turning it off save?". Their numbers are estimates from pushes on GitHub and each project's average

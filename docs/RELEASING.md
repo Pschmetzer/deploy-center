@@ -28,7 +28,9 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
    notarize it (the first answer can take an hour), staples the ticket and zips it into `dist/`. Then it makes the
    GitHub release as a draft with the zip, the CLI tarball and `checksums.txt`, downloads them again and compares
    every byte, unpacks the zip, quarantines it as a browser would and asks Gatekeeper; only then is the release made
-   public. Apple's notarization log is kept as `dist/notarization-<version>.json`, also when it accepted.
+   public. Before building it runs `scripts/precheck.sh` and every test suite (`tests/all.sh`). Just before making the
+   release public it pushes the tag `v<version>` as an annotated tag, signed when git has a signing key
+   (`git config user.signingkey`); without one it says so and the tag is annotated only. Apple's notarization log is kept as `dist/notarization-<version>.json`, also when it accepted.
 5. **Appcast.** `release.sh` signs the zip for Sparkle and writes `site/appcast.xml` (the minimum macOS comes from
    the app in the zip). It prints the commands for an `appcast-<version>` pull request; installed copies see the update
    once that is merged and the website is published (see below; `./release.sh --publish --open-prs` opens that pull request and the tap's
@@ -134,7 +136,7 @@ is the simple and safe choice.
 
 | What you see | What to do |
 | --- | --- |
-| "Still waiting for Apple" for a long time | Normal on the first submission of a new certificate. The script waits up to 30 rounds, or until `NOTARY_DEADLINE` (default 6h) is over; if the network drops, run `./release.sh --publish` again: it resumes the same submission of the same commit instead of sending a new one. `xcrun notarytool history --keychain-profile deploy-center` shows what Apple has. |
+| "Still waiting for Apple" for a long time | Normal on the first submission of a new certificate. The script waits until `NOTARY_DEADLINE` (default 6h) is over, also while the network is down; if the network drops, run `./release.sh --publish` again: it resumes the same submission of the same commit instead of sending a new one. `xcrun notarytool history --keychain-profile deploy-center` shows what Apple has. |
 | "Apple refused the app (Invalid)" | The log is printed. Usual causes: a binary without the Hardened Runtime, a helper signed without a timestamp, a debugging entitlement. Fix, then run again. |
 | "is signed with com.apple.security.get-task-allow" | A debugging entitlement got into `build/app.entitlements` or the widgets' file. A release refuses it. |
 | "does not pass Gatekeeper once quarantined" | The uploaded zip lost its ticket or seal on the way. The release stays a draft; `./release.sh --publish-only` uploads the zip in `dist/` again. |

@@ -6,8 +6,8 @@ func suite_dora() {
     let r = DoraReport.parse(Data(json.utf8))
     expect("dora: read", "\(r?.deploys ?? 0) \(r?.bands.leadTime ?? "")", "4 elite")
     expect("dora: a broken answer is nil", DoraReport.parse(Data("[]".utf8)) == nil, true)
-    expect("dora: durations", [DoraReport.duration(600), DoraReport.duration(45000), DoraReport.duration(300_000)], ["10m", "12.5h", "3.5d"])
-    expect("dora: the line", r?.line ?? "", L("DORA: 4 live · lead time 12.5h · failure rate 25% · restore 1.2h", "DORA: 4 live · Vorlaufzeit 12.5h · Fehlerquote 25% · Wiederherstellung 1.2h"))
+    expect("dora: durations", [DoraReport.duration(600), DoraReport.duration(45000), DoraReport.duration(300_000)], [L("10 min", "10 Min."), L("12.5 h", "12,5 Std."), L("3.5 days", "3,5 Tage")])
+    expect("dora: the line", r?.line ?? "", L("DORA: 4 live · lead time 12.5 h · failure rate 25% · restore 1.2 h", "DORA: 4 live · Durchlaufzeit 12,5 Std. · Fehlerquote 25% · Wiederherstellung 1,2 Std."))
     let empty = DoraReport.parse(Data(#"{"days":30,"deploys":0,"perDay":0,"leadTime":null,"changeFailureRate":null,"timeToRestore":null,"bands":{"frequency":null,"leadTime":null,"changeFailureRate":null,"timeToRestore":null}}"#.utf8))
     expect("dora: nothing yet", empty?.line ?? "", "DORA: " + L("0 live", "0 live"))
     MainActor.assumeIsolated {

@@ -179,15 +179,36 @@ struct Render: Sendable {
                                 sha: d.str("commit.id"), title: firstLine(d.str("commit.message")), current: state == "live")
         }
     }
-    /// The build output of one deploy, oldest line first. Render's logs have no deploy filter: the deploy's
-    /// own time window stands in for it (as in `deploys logs`). Not masked yet.
+    /// The log of one deploy, oldest line first. Render's logs have no deploy filter: the deploy's
+    /// own time window stands in for it (as in `deploys logs`). A failure after the build (pre_deploy_failed,
+    /// update_failed) writes to the service's app log, not the build log: that one is read first. Not masked yet.
     func buildLog(_ p: PhoneProject, _ d: DeployRecord) async throws -> [String] {
         var owner = p.owner
         if owner == nil { owner = (try await http.get("/services/\(p.id)") as? JSON)?.str("ownerId") }
         guard let owner else { throw APIError(status: 0, message: L("Render did not name the workspace of \(p.shownName).", "Render hat den Workspace von \(p.shownName) nicht genannt.")) }
         func q(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? s }
-        let base = "/logs?ownerId=\(q(owner))&resource=\(q(p.id))&type=build&limit=200&direction=backward"
         let iso = ISO8601DateFormatter()
+        let state = d.state.lowercased()
+        if state == "pre_deploy_failed" || state == "update_failed" {
+            var window = ""
+            if let a = d.at { window = "&startTime=" + q(iso.string(from: a.addingTimeInterval(-5))) }
+            if let f = d.finishedAt { window += "&endTime=" + q(iso.string(from: f.addingTimeInterval(5))) }
+            // The running instance's lines can fill most of a page: up to ten pages, at most 200 lines kept.
+            // After update_failed the new instance's own output (a crash) is the cause, so it stays.
+            var app: [String] = []
+            for _ in 0..<10 {
+                guard let json = try? await http.get("/logs?ownerId=\(q(owner))&resource=\(q(p.id))&type=app&limit=100&direction=backward" + window) else { break }
+                app = LogMask.renderLines(json, instanceLines: state == "update_failed") + app
+                guard app.count < 200, let page = json as? JSON, page["hasMore"] as? Bool == true,
+                      let from = page["nextStartTime"] as? String, let to = page["nextEndTime"] as? String else { break }
+                let next = "&startTime=" + q(from) + "&endTime=" + q(to)
+                if next == window { break }
+                window = next
+            }
+            // Nothing there (or it could not be read): the build log, as for every other deploy.
+            if !app.isEmpty { return Array(app.suffix(200)) }
+        }
+        let base = "/logs?ownerId=\(q(owner))&resource=\(q(p.id))&type=build&limit=200&direction=backward"
         var start = ""
         if let a = d.at { start = "&startTime=" + q(iso.string(from: a.addingTimeInterval(-5))) }
         var end = d.finishedAt.map { iso.string(from: $0.addingTimeInterval(5)) }

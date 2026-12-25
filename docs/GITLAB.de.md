@@ -79,7 +79,8 @@ Jede Plattform sagt, woraus ein Projekt deployt. Der Git-Link von Vercel hat ein
 
 Ein Host ist GitLab, wenn er `gitlab.com` ist, der Host in `GITLAB_HOST`, einer aus
 `DEPLOYS_GITLAB_HOSTS` (mehrere Hosts, durch Leerzeichen getrennt) oder `gitlab` im Namen hat. Jeder andere
-Host (Bitbucket, Gitea, ...) ist keins von beidem: Diese Projekte bleiben „branch head unknown“, wie bisher.
+Host (Gitea, Bitbucket Data Center, ...) ist keins von beidem: Diese Projekte bleiben „branch head unknown“, wie bisher.
+Repos auf bitbucket.org werden auch gelesen (unten).
 
 ## Was gelesen wird
 
@@ -99,9 +100,10 @@ oder curl.
 
 ## Unterschiede zu GitHub
 
-- **Kein Cache.** gh hält Vergleiche fünf Minuten im Cache; glab und die API-Aufrufe nicht. Ein Neuladen
-  fragt GitLab erneut. GitLab begrenzt Anfragen pro Minute, nicht pro Stunde; ein Neuladen von ein paar Dutzend
-  Projekten bleibt weit darunter.
+- **Cache.** Wie gh bei GitHub werden Vergleiche und die Liste der offenen MRs fünf Minuten gemerkt
+  (`<config>/cache/gitlab-api`, nur für dich lesbar), ein Commit mit vollem SHA einen Tag; ein zweites Neuladen
+  kostet so wenige Anfragen. `DEPLOYS_GITLAB_CACHE_SECS=0` fragt GitLab jedes Mal. Branch-Heads,
+  Freigaben und Pipelines werden nie gemerkt.
 - **Kein eigenes Budget.** GitLab hat kein Stundenbudget wie GitHub. Die einzige Prüfung, die es gibt,
   ist die von GitHub: Sind in der Stunde weniger als 300 GitHub-Anfragen übrig, liest ein Neuladen nur noch die
   Branch-Heads, auch für GitLab-Repos.
@@ -112,6 +114,22 @@ oder curl.
 - **Bots** werden am Namen erkannt, da GitLab in diesen Antworten nur wenige Benutzer als Bots markiert.
 - `.gitlab-ci.yml` zählt in den Details als riskante Datei, neben `.github/workflows/`.
 - `deploys triggers` liest `.gitlab-ci.yml` auf dem Standard-Branch; eingebundene Dateien (`include`) werden nicht verfolgt.
+
+## Freigaben (Vier-Augen-Regel)
+
+`approvals` (docs/TEAM.de.md) geht auch für ein GitLab-Repo: nenne es als Repo des Projekts (`gitlab.com/group/name`, in
+`overrides.json` oder in einer Team-Datei in einem GitHub-Repo), oder Deploy Center nimmt den GitLab-Link, den Vercel
+nennt. `deploys team ask` und der Deploy lesen die Merge Requests zum Head des Branches:
+
+- eine Freigabe eines Merge Requests, oder das Label `deploy-approved-by:<Benutzername>`, von diesem Benutzer am Merge
+  Request oder an einem offenen Issue gesetzt, das den Commit nennt (12 Zeichen);
+- nicht deine eigene, nicht die des MR-Autors, nicht die eines Bots, und nur von Mitgliedern ab Developer;
+- `dismissStale`: nur Freigaben nach dem neuesten Push; `approvalComment`: nur mit geschriebenem Kommentar dort;
+  `blockOnChangesRequested`: ein Reviewer, der Änderungen verlangt hat (GitLab 17 oder neuer);
+- GitLabs Freigaben haben keine Uhrzeit, es zählt die der Notiz „approved this merge request“ (`approvalsValidHours`).
+
+Was sich nicht lesen lässt, stoppt den Deploy. `requireCodeOwner` wird für GitLab noch nicht geprüft und stoppt ihn
+auch. Die Team-Datei selbst wird nur von GitHub gelesen, und die iPhone-App zählt Freigaben nur auf GitHub.
 
 ## Vercel-Projekte auf GitLab
 
@@ -131,3 +149,13 @@ Das schlägt die Projekt-ID auf GitLab nach, also muss glab oder `GITLAB_TOKEN` 
 Der GitLab-Code liegt in `lib/githost.sh`, neben `deploys` (und in der App unter
 `Contents/Resources/lib/`). Eine ältere Kopie von `deploys` allein, ohne diesen Ordner, liest
 GitHub weiterhin wie bisher; GitLab-Projekte bleiben dann „branch head unknown“.
+
+## Bitbucket Cloud
+
+Repos auf bitbucket.org zeigen Branch-Kopf, wartende Commits und Pull Requests und das Risiko wie GitLab-Repos
+(`changed`, `list`, `details`, `risk`). Öffentliche Repos brauchen nichts. Für private setze `BITBUCKET_TOKEN`
+(ein Repository- oder Workspace-Access-Token mit Lesezugriff auf Repositories und Pull Requests; mit einem
+API-Token deines Kontos zusätzlich `BITBUCKET_EMAIL`) oder speichere ihn: `pbpaste | deploys bitbucket set-token`.
+
+Für Bitbucket nicht gelesen: der CI-Stand (unbekannt), `secrets`, `check` und Autofix sowie Bitbucket Data
+Center. Nicht gegen ein echtes Konto geprüft: nach der API-Beschreibung gebaut und mit Attrappen getestet.

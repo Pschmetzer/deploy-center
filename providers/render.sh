@@ -20,7 +20,7 @@ RENDER_LEGACY_KEYCHAIN_SERVICE="render-api-key${KC_SUFFIX:-}"
 export RENDER_KEYCHAIN_SERVICE RENDER_LEGACY_KEYCHAIN_SERVICE
 
 render_meta() {
-  printf '%s\n' '{"id":"render","label":"Render","noun":"service","defaultOn":true,"keyEnv":["RENDER_API_KEY"],"keychain":"deploy-center-render","auth":"API key","runtimeLogs":true,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}'
+  printf '%s\n' '{"id":"render","label":"Render","noun":"service","deployMeans":"build","defaultOn":true,"keyEnv":["RENDER_API_KEY"],"keychain":"deploy-center-render","auth":"API key","runtimeLogs":true,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}'
 }
 
 render_key() {
@@ -59,50 +59,30 @@ render_wait() {
 }
 par_fn render_wait
 
+# shellcheck source=../lib/http.sh
+declare -F http_soft >/dev/null || { _re_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_re_h" ] || . "$_re_h"; unset _re_h; }
+# `render blueprints` and `blueprint-off`.
+_re_b="${BASH_SOURCE[0]%/*}/../lib/render-blueprints.sh"
+# shellcheck source=../lib/render-blueprints.sh
+[ ! -f "$_re_b" ] || . "$_re_b"; unset _re_b
 # The key goes to curl on stdin so it never shows in the process list.
 render_call() {
-  local method="$1" path="$2" body="${3:-}" key out code
+  local method="$1" path="$2" key
   key="$(render_key_safe)" || exit 1
-  # A hung connection must not hang the app: 10 s to connect, 60 s in all.
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
-  # The body through a file (0600), not --data on the command line: it can hold an environment
-  # variable's value, and `ps` shows every argument to every account on this Mac.
-  local try err hdr w bodyf=""; err="$(mktemp)"; hdr="$(mktemp)"
-  if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
-  args+=(-D "$hdr")
-  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
-  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
-  # (single quotes: the handler runs inside this function, where the locals are still set)
-  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 130' INT
-  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
-  for try in 1 2 3; do
-    : > "$hdr"
-    # A curl failure (no network, timeout) is code 000 here, not a silent stop under set -e.
-    out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$RENDER_API$path" 2>"$err")" || out=$'\n000'
-    code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    # 429 (rate limit), 5xx and network errors: wait and ask again. Only reads are repeated:
-    # a POST that timed out may have started a build already.
-    case "$code" in
-      429) if [ "$try" -lt 3 ]; then w="$(render_wait "$try" "$hdr")"; [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
-    esac
-    break
-  done
-  [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  # The doctor asks for the headers (rate limit) with RENDER_HEADERS=<file>.
-  [ -z "${RENDER_HEADERS:-}" ] || cp "$hdr" "$RENDER_HEADERS" 2>/dev/null || true
-  rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
-  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
-  if [[ "$code" != 2* ]]; then
-    local hint="" fix="deploys render set-key"
-    [ -n "${RENDER_API_KEY:-}" ] && fix="check RENDER_API_KEY in the environment"
-    case "$code" in 000) hint=" (no answer: network or timeout)";; 401|403) hint=" (the Render key is wrong or expired: $fix)";; 404) hint=" (not found: renamed or deleted?)";; 429) hint=" (rate limit, asked ${try:-3} time(s): try again in a minute)";; 5*) hint=" (Render had a problem${try:+, asked $try times}: try again later)";; esac
-    # One line of at most 200 characters: a proxy's HTML page must not fill the screen.
-    local msg; msg="$(printf '%s' "$out" | jq -r '.message // .error // empty' 2>/dev/null | head -n 1)" || msg=""
-    [ -n "$msg" ] || msg="$out"
-    die "Render $method $path -> HTTP $code$hint: $(printf '%s' "$msg" | tr '\r\n\t' '   ' | cut -c1-200)"
-  fi
-  printf '%s' "$out"
+  # Retries, time limits, temp files and Ctrl-C: http_call (lib/http.sh, PRV-130); only the wording is Render's.
+  # shellcheck disable=SC2034  # read by http_call
+  local HTTP_GET_ONLY=1 HTTP_AUTH="Authorization: Bearer $key" HTTP_FIX="deploys render set-key" HTTP_HEADERS="${RENDER_HEADERS:-}" HTTP_WAIT_FN=render_wait HTTP_HINT_FN=render_hint HTTP_MSG_JQ='.message // .error // empty' HTTP_SHOW="${path%%\?*}"
+  http_call Render "$method" "$RENDER_API$path" "${3:-}"
+}
+render_hint() {  # render_hint <code> <message> <limited> <tries>
+  local fix="deploys render set-key"
+  [ -z "${RENDER_API_KEY:-}" ] || fix="check RENDER_API_KEY in the environment"
+  case "$1" in
+    401|403) echo " (the Render key is wrong or expired: $fix)" ;;
+    404) echo " (not found: renamed or deleted?)" ;;
+    429) echo " (rate limit, asked $4 time(s): try again in a minute)" ;;
+    5*) echo " (Render had a problem, asked $4 times: try again later)" ;;
+  esac
 }
 
 render_services() {  # render_services [<more query, starting with &>]
@@ -840,3 +820,7 @@ render_cli_restart() { render_svc_action restart "/services/@ID@/restart" "$@"; 
 render_cli_resume() { render_svc_action resume "/services/@ID@/resume" "$@"; }
 render_cli_suspend() { render_svc_action suspend "/services/@ID@/suspend" "$@"; }
 render_cli_run_cron() { render_svc_action run-cron "/cron-jobs/@ID@/runs" "$@"; }
+
+# Environment groups (its own file: the line ceiling).
+# shellcheck source=../lib/render-envgroups.sh
+. "${BASH_SOURCE[0]%/*}/../lib/render-envgroups.sh"

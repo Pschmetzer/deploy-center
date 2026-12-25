@@ -86,7 +86,7 @@ struct WeeklyCompareCard: View {
                 ForEach(rows, id: \.title) { r in
                     GridRow {
                         Text(r.title)
-                        Text(r.now + " " + r.arrow).bold().foregroundStyle(r.better == true ? Color.good : (r.better == false ? Color.warningText : Color.primary))
+                        Text(r.now + " " + r.arrow).bold().foregroundStyle(r.better == true ? Color.successText : (r.better == false ? Color.warningText : Color.primary))
                         Text(r.before).foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)

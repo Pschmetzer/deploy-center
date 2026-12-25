@@ -278,6 +278,8 @@ test("historyLine: 7 characters of the commit, the state, and the time", () => {
 });
 
 test("parseCaps reads providers --json; junk is null", () => {
+  assert.equal(parseCaps('[{"id":"fly","deployMeans":"restart","caps":{}}]')?.get("fly")?.means, "restart");
+  assert.equal(parseCaps('[{"id":"vercel","deployMeans":"build","caps":{}}]')?.get("vercel")?.means, undefined);
   const m = parseCaps('[{"id":"x","caps":{"rollback":true,"cancel":"yes"}},{"id":7},null]');
   assert.deepEqual(m?.get("x"), { preview: false, rollback: true, cancel: false, sha: false });
   assert.equal(m?.size, 1);

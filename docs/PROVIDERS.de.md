@@ -4,7 +4,7 @@ Die deutsche Fassung von [PROVIDERS.md](PROVIDERS.md). Verlinkte Seiten ohne eig
 
 Jede Plattform, auf die `deploys` deployen kann, ist eine Datei: `providers/<p>.sh`. Heute sind das
 `vercel.sh` und `render.sh` (standardmäßig an) sowie `netlify.sh`, `cloudflare.sh`, `workers.sh` (Cloudflare Workers Builds, mit dem Token von Cloudflare), `argocd.sh`, `amplify.sh`,
-`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy, ein Redeploy des neuesten erfolgreichen Deployments), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
+`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy: Apps, Revisionen, Logs und Abbrechen; startet nichts), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes), `scalingo.sh` (Scalingo, ein Deployment des verknüpften Branches), `azureswa.sh` (Azure Static Web Apps, nur lesend), `cloudrun.sh` (Cloud Run, eine neue Revision), `clevercloud.sh` (Clever Cloud, ein Deployment der Anwendung), `platformsh.sh` (Platform.sh / Upsun, ein Redeploy der Produktionsumgebung) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
 (`ls providers` zeigt die Liste). `deploys` lädt beim Start jede `providers/*.sh` per `source`. Es gibt keine
 Liste zu bearbeiten: die Datei hinzuzufügen fügt den Provider hinzu, und seine ID ist der Dateiname ohne `.sh`.
 Die gemeinsamen Befehle (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
@@ -47,9 +47,11 @@ zeigt Reiter nur für die eingeschalteten und einen Schalter in den Einstellunge
 es sie gibt). Wo eine Fähigkeit in `_meta` `false` ist, existiert die Funktion trotzdem und ruft
 `die "<label> cannot …"` auf, ohne etwas zu senden.
 
+Ein Host, dessen API gar nichts starten kann (Azure Static Web Apps), sagt `"deploy":false` in `caps`; `_deploy_json` lehnt dann wie die anderen ab.
+
 | Funktion | Gibt aus / tut |
 |---|---|
-| `<p>_meta` | Ein JSON-Objekt: `{id, label, noun, defaultOn, keyEnv:[…], keychain, caps:{off, sha, cancel, rollback, logs, preview}}`. `noun` ist, wie ein Eintrag heißt („project“, „service“), genutzt in Hilfezeilen und Fehlern. **Eine Zeile, mit `printf` geschrieben, nicht mit jq**: `deploys` greift es mit grep ab (`meta_flag`, `meta_str`, `key_of`), auch wo jq fehlt. `contract.sh` prüft, dass es eine gültige Zeile ist. Zusätzliche Schlüssel sind erlaubt: Cloudflare und Amplify fügen `name`, `default`, `billing`, `needs`, `profileEnv` hinzu; `auth` sagt, wie sich Vercel anmeldet; `runtimeLogs` und `onDryRun` sind Flags, die `deploys` liest. |
+| `<p>_meta` | Ein JSON-Objekt: `{id, label, noun, deployMeans, defaultOn, keyEnv:[…], keychain, caps:{off, sha, cancel, rollback, logs, preview}}`. `noun` ist, wie ein Eintrag heißt („project“, „service“), genutzt in Hilfezeilen und Fehlern. `deployMeans` (Pflicht) sagt, was `deploy` tut: `build` (neuer Code aus dem Repository wird gebaut oder synchronisiert), `rebuild` (was dort schon festgelegt oder deployt ist, wird noch einmal gebaut: Koyeb, Deno Deploy), `restart` (der laufende Code wird neu gestartet: Fly.io, Heroku) oder `release` (eine vorhandene Version geht live: Firebase Hosting). `deploy --dry-run`, dessen `--json` und die Integrationen zeigen es; ein Provider, der nicht `build` ist, sagt es beim Start auch auf stderr. **Eine Zeile, mit `printf` geschrieben, nicht mit jq**: `deploys` greift es mit grep ab (`meta_flag`, `meta_str`, `key_of`), auch wo jq fehlt. `contract.sh` prüft, dass es eine gültige Zeile ist. Zusätzliche Schlüssel sind erlaubt: Cloudflare und Amplify fügen `name`, `default`, `billing`, `needs`, `profileEnv` hinzu; `auth` sagt, wie sich Vercel anmeldet; `runtimeLogs` und `onDryRun` sind Flags, die `deploys` liest. |
 | `<p>_ready` | Exit 0, wenn dieser Mac dafür eingerichtet ist (ein Schlüssel, eine CLI-Anmeldung). Gibt nie einen Schlüssel aus. |
 | `<p>_json` | Ein JSON-Array, ein Eintrag je Projekt (Felder unten), nach Namen sortiert. Keine GitHub-Aufrufe: der Kern ergänzt die Branch-Köpfe und `changed`. |
 | `<p>_has <name>` | Exit 0 und **die ID ausgeben** (was die anderen Funktionen nehmen), wenn ein Projekt dieses Namens (oder dieser ID) existiert: `lookup` nutzt diese Ausgabe, ein `_has`, das nur den Exit-Code setzt, bricht `deploys deploy p:name`. Beispiel: `netlify_has shop` gibt `site-shop` aus. Exit 1, wenn es keins gibt; Vercel endet mit 2, wenn es nicht gefragt werden konnte. |
@@ -59,7 +61,7 @@ es sie gibt). Wo eine Fähigkeit in `_meta` `false` ist, existiert die Funktion 
 | `<p>_latest <id> [--preview]` | Dieselbe Zeile für den neuesten Deploy (Produktion, oder mit `--preview` jedes Ziel); `none<TAB><TAB>none`, wenn es keinen gibt (kein Fehler: `watch` sagt „no deploy“). |
 | `<p>_cancel <id> <deployId>` | Abbrechen; `{id, state, phase}` ausgeben (eine `message` für Menschen darf dazukommen). |
 | `<p>_rollback_target <id>` | Optional, nur lesend: der Deploy, auf den `_rollback` zurückginge, `{id, sha, createdAt (Epoch-Sekunden), wasLive, liveId}`; `deploys rollback <p> --dry-run` zeigt ihn. Lass `_rollback` sie aufrufen, damit beide nie verschiedene Deploys wählen. Ohne sie zeigt der Probelauf stattdessen die letzten Deploys. Vercel, Render, Netlify, Cloudflare Pages, Amplify, Coolify, Heroku, Railway und Firebase Hosting haben sie (Amplify und Coolify bauen den Commit dieses Deploys neu oder deployen ihn neu). |
-| `<p>_rollback <id>` | Produktion zurück auf den Deploy, der vorher live war; `{id, state}` ausgeben (und `phase`, `message`). Die App liest es aus `deploys <p> rollback <id>`, darum kein `_cli_rollback` mit Fließtext. |
+| `<p>_rollback <id>` | Produktion zurück auf den Deploy, der vorher live war; `{id, state}` ausgeben (und `phase`, `message`). Die App liest es aus `deploys <p> rollback <id> --yes`, darum kein `_cli_rollback` mit Fließtext. |
 | `<p>_logs <id> <lines> [deployId]` | Das Ende eines Build-Logs, als reiner Text. Alle drei positional: `deploys logs` übergibt für den neuesten eine leere `deployId`. Ein Provider, dessen `_meta` `"runtimeLogs":true` sagt (Vercel, Render, Coolify), nimmt an dritter Stelle `--runtime` für das eigene Log der laufenden App. |
 | `<p>_env_names <id>` | Optional, nur lesend: `[{key, targets}]` der Namen der Umgebungsvariablen des Projekts, nie ein Wert (nur den Schlüssel in derselben jq-Pipe wie die Anfrage nehmen). `env-check` nutzt es (Vercel, Render). Ein Host mit einer Umgebung ohne Preview definiert zusätzlich `<p>_env_single`, damit `env-diff` sie nicht mit einer Preview vergleicht, die es nicht gibt. |
 | `<p>_url <id> [--dashboard]` | Die Adresse der Seite oder die Projektseite bei der Plattform. |
@@ -98,7 +100,8 @@ Plattform-Extras, die nicht zum Vertrag gehören, bleiben, wo sie sind: `vercel 
 | DigitalOcean | null | `ratelimit-remaining`, `ratelimit-reset` von `GET /v2/account` (je Stunde) |
 | Coolify | null | `X-RateLimit-Remaining`; `resetAt` null (Laravel sendet einen Reset nur bei einem 429) |
 | Amplify | null (das Ende einer SSO-Sitzung bräuchte ausgelesene Zugangsdaten) | null |
-| Fly.io, Railway, Firebase Hosting, Deno Deploy, Koyeb, Northflank | null | null (die API sendet beides nicht in einer Form, die hier gelesen wird) |
+| Fly.io, Railway, Firebase Hosting, Deno Deploy, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh | null | null (die API sendet beides nicht in einer Form, die hier gelesen wird) |
+| Scalingo | null | null |
 | Heroku | null | `RateLimit-Remaining` (`resetAt` null: Heroku sendet keinen Reset) |
 | GitHub Pages | null | `resources.core` von `GET /rate_limit` (`remaining`, `reset`) |
 | Vercel, Render, Hook | weggelassen: ihre Felder kommen auch auf die oberste Ebene von `deploys doctor` | weggelassen |
@@ -119,7 +122,7 @@ Ein Provider, der mit einer HTTP-API per Bearer-Schlüssel spricht, nutzt `http_
 `deploys` es geladen hat (`declare -F http_call`), mit `HTTP_AUTH` und `HTTP_FIX` als lokalen Variablen,
 sonst seinen eigenen curl-Code (die Datei allein ausgeführt). Der Schlüssel geht in beiden Fällen auf stdin an curl.
 Heute tun das Coolify, DigitalOcean (Aufrufe ohne Body), Cloudflare (JSON-Aufrufe), Fly.io, Deno Deploy, Koyeb,
-Northflank, Firebase Hosting und GitHub Pages. Heroku, Railway, Netlify und Render haben für jeden Aufruf eigenen
+Northflank, Scalingo, Clever Cloud, Platform.sh (der Tokentausch hat eigenen curl-Code), Firebase Hosting und GitHub Pages. Heroku, Railway, Netlify und Render haben für jeden Aufruf eigenen
 curl-Code, DigitalOcean (Aufrufe mit Body) und Cloudflare (Formular-Uploads) für diese (unten). Alle verlangen nur
 `https` (`--proto =https --proto-redir =https`; außer Coolify, das absichtlich auch über http laufen darf), senden
 `deploy-center-cli` als Namen und entfernen ihre temporären Dateien, wenn Strg-C oder `kill` einen Aufruf beendet.
@@ -246,9 +249,11 @@ Für Tests und ungewöhnliche Aufbauten; im normalen Gebrauch ist keine nötig.
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify-Apps, die in einer Liste gleichzeitig gelesen werden (4) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | Bytes, die vom Ende jedes Amplify-Log-Schritts gelesen werden (262144) |
 | `DEPLOYS_HOOK_STORE` | `keychain` oder `file`: wo Hook-URLs gehalten werden (file: Tests, Linux) |
-| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API` | Eine andere API-Adresse (Testserver); nur `https://`, wie die drei oben |
+| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API`, `SCALINGO_API`, `SCALINGO_AUTH`, `AZURESWA_API`, `CLOUDRUN_API`, `CLEVERCLOUD_API`, `PLATFORMSH_API`, `PLATFORMSH_AUTH` | Eine andere API-Adresse (Testserver); nur `https://`, wie die drei oben |
 | `DENO_DEPLOY_ORG` | Die Deno-Deploy-Organisations-ID (oder `{"org":"<id>"}` in `deno.json` im Konfigurationsordner) |
 | `FLY_ORG`, `FIREBASE_PROJECT` | Die Fly.io-Organisation (Standard `personal`) und das Firebase-Projekt, dessen Sites gelistet werden |
+| `AZURE_SUBSCRIPTION_ID` | Die Azure-Subscription, deren Static Web Apps gelistet werden (oder `{"subscription":"<id>"}` in `azureswa.json` im Konfigurationsordner) |
+| `CLOUDRUN_PROJECT`, `CLOUDRUN_REGIONS` | Das Google-Cloud-Projekt und die Regionen (Leerzeichen oder Kommas), deren Cloud-Run-Services gelistet werden (oder `project` und `regions` in `cloudrun.json`) |
 | `DEPLOYS_GHPAGES_SITES` | GitHub-Pages-Sites, `owner/repo[:workflow.yml[@branch]]`, durch Leerzeichen getrennt (oder `deploys ghpages add`) |
 | `DEPLOYS_RAILWAY_POLLS`, `DEPLOYS_GHPAGES_POLLS` | Wie oft ein Railway-Redeploy oder ein GitHub-Workflow-Dispatch nach seinem neuen Deployment oder Lauf sucht (5, 6) |
 
@@ -266,7 +271,12 @@ Nicht jede Plattform lässt eine API einen Build aus einem Commit starten. Die P
 | `firebase` | die neueste fertige Version freigeben, die neuer ist als die live | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | ein Redeploy des Dienstes mit seiner aktuellen Definition | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` bricht einen noch laufenden Deploy ab; `logs` liest das Build-Log, `--runtime` das Dienst-Log) |
 | `northflank` | ein Build des Branches des Dienstes (oder `--sha`); ein Dienst nur aus einem Image hat keinen Build | `--preview`, `--no-cache`, `off`, `rollback` (`cancel` bricht einen noch laufenden Build ab; `logs` liest das Build-Log) |
-| `deno` | ein Redeploy des neuesten erfolgreichen Deployments als Produktion (ein neueres gescheitertes oder unfertiges wird genannt, nicht gestartet) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` (`rollback` setzt den früheren erfolgreichen Deploy des Produktions-Branches wieder live; `logs` liest das Build-Log) |
+| `clevercloud` | ein Deployment des Commits, den Clever Cloud hat (oder `--sha`, eine volle Commit-ID) | `--preview`, `off`, `rollback`, `logs` (`cancel` bricht ein noch laufendes Deployment ab) |
+| `platformsh` | ein Redeploy der Produktionsumgebung mit dem Code, den sie hat | `--sha`, `--preview`, `--no-cache`, `off`, `rollback` (`cancel` und `logs` arbeiten mit Aktivitäten) |
+| `cloudrun` | eine neue Revision aus der Vorlage, die Images festgenagelt auf die Digests der neuesten Revision | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` (`rollback` legt den ganzen Traffic auf eine frühere bereite Revision) |
+| `azureswa` | nicht möglich (`caps.deploy` ist false: der Provider liest nur) | `deploy`, `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
+| `scalingo` | ein manuelles Deployment des Branches des verknüpften Repositorys; eine App ohne eines deployt man mit `git push` | `--sha`, `--preview`, `--no-cache`, `cancel`, `rollback` (`off` schaltet das Auto-Deploy der Verknüpfung ab; `logs` liest die Ausgabe des Deployments) |
+| `deno` | nichts (die API hat keinen Redeploy) | `deploy`, `rollback`, `--sha`, `--preview`, `off` (`cancel` bricht einen Build ab; `logs` liest das Build-Log) |
 | `ghpages` | ein `workflow_dispatch` des Workflows der Site auf ihrem Branch | `--sha`, `--preview`, `--no-cache`, `off`, `rollback`, `logs` |
 
 Eine GraphQL-API (Railway) hat für jeden Aufruf eine URL, darum beantwortet `tests/fixtures/railway/POST_graphql_v2.json`
