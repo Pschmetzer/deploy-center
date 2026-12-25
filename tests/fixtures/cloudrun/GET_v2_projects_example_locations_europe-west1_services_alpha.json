@@ -1,0 +1,41 @@
+{
+ "name": "projects/example/locations/europe-west1/services/alpha",
+ "etag": "\"etag-alpha\"",
+ "uri": "https://alpha-example-uc.a.run.app",
+ "updateTime": "2026-03-03T10:00:00.123456Z",
+ "latestCreatedRevision": "projects/example/locations/europe-west1/services/alpha/revisions/alpha-00002-abc",
+ "latestReadyRevision": "projects/example/locations/europe-west1/services/alpha/revisions/alpha-00002-abc",
+ "reconciling": false,
+ "terminalCondition": {
+  "type": "Ready",
+  "state": "CONDITION_SUCCEEDED"
+ },
+ "template": {
+  "revision": "alpha-00002-abc",
+  "containers": [
+   {
+    "image": "europe-docker.pkg.dev/example/images/app:latest",
+    "env": [
+     {
+      "name": "GREETING",
+      "value": "hello-from-env"
+     }
+    ]
+   }
+  ]
+ },
+ "traffic": [
+  {
+   "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST",
+   "percent": 100
+  }
+ ],
+ "trafficStatuses": [
+  {
+   "type": "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST",
+   "revision": "alpha-00002-abc",
+   "percent": 100
+  }
+ ]
+}
+200

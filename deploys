@@ -183,6 +183,7 @@
 #   deploys render deploy <service>           deploy the newest commit
 #   deploys render rollback <service>         back to the deploy that was live before
 #   deploys render suspend|resume <s> [--yes] a service off the air and back on
+#   deploys render env-groups [--json]        environment groups and their services
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
 #   deploys github host [<host>|--clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
@@ -1148,6 +1149,7 @@ default_branch_of() {
   case "$(githost_of "$1")" in
     github) gh api --cache 1h "repos/$1" --jq '.default_branch // empty' 2>/dev/null | head -n 1 || true ;;
     gitlab) if declare -F gitlab_default_branch >/dev/null; then gitlab_default_branch "$1"; fi ;;
+    bitbucket) if declare -F bitbucket_default_branch >/dev/null; then bitbucket_default_branch "$1"; fi ;;
   esac
 }
 
@@ -1162,7 +1164,8 @@ CHANGED_RULE='map(. + {building: (.phase == "queued" or .phase == "building")})
   and (.compareStatus != "behind")
   # Without commits to compare, the time of what is live (liveAt), not of the newest attempt: a failed later attempt
   # must not make the head look deployed.
-  and (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.liveAt // .lastAt // 0) end))})'
+  # A hook whose status address says the triggered build failed (buildFailed): the trigger is not what is live.
+  and (.buildFailed == true or (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.liveAt // .lastAt // 0) end)))})'
 
 # Projects without a git repo to compare with: a service built from an image, or a repo on a host
 # deploys cannot read (Bitbucket). noRepo says why; null for every other project. Such a project
@@ -1404,7 +1407,7 @@ ci_of() {  # ci_of <owner/repo> <sha or branch>: the verdict as one line of JSON
     gitlab) if declare -F gitlab_ci_of >/dev/null; then gitlab_ci_of "$1" "$2"
             else echo '{"state":"unknown","final":true,"reason":"CI of GitLab repos needs lib/githost.sh next to deploys"}'; fi
             return 0 ;;
-    unknown) jq -nc --arg r "$1" '{state:"unknown", final:true, reason:"the CI of \($r) cannot be read (only GitHub and GitLab)"}'; return 0 ;;
+    unknown|bitbucket) jq -nc --arg r "$1" '{state:"unknown", final:true, reason:"the CI of \($r) cannot be read (only GitHub and GitLab)"}'; return 0 ;;
   esac
   local t rc=0; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
@@ -3140,6 +3143,7 @@ case "${1:-} ${2:-}" in
       base="$(echo "$j" | jq -r '.lastSha // empty')"; ref="$(echo "$j" | jq -r '.ref // empty')"
       [ -n "$base" ] || die "The live commit of $p is not known, so there is nothing to compare."
       if [ -z "$ref" ]; then ref="$(default_branch_of "$repo")"; [ -n "$ref" ] || die "$p has no known branch"; fi
+      [ "$(githost_of "$repo")" != bitbucket ] || die "secrets reads GitHub compare data; for Bitbucket pipe a diff in: git diff A..B | deploys secrets --stdin"
       [ "$(githost_of "$repo")" != gitlab ] || die "secrets reads GitHub compare data; for GitLab pipe a diff in: git diff A..B | deploys secrets --stdin"
       gh api --cache 5m "repos/$repo/compare/$base...$(ref_enc "$ref")" 2>/dev/null > "$smask" && jq -r '.files[]? | .filename as $f | (.patch // "") | split("\n")[] | select(startswith("+")) | "\($f)\t\(.[1:])"' "$smask" > "$sfile" \
         || die "GitHub could not compare what is live with $ref (rewritten branch, or gh not logged in?)"
@@ -3178,6 +3182,8 @@ case "${1:-} ${2:-}" in
     if [ -z "$ref" ]; then ref="$(default_branch_of "$repo")"; [ -n "$ref" ] || die "$p has no known branch, and the default branch of $repo could not be read"; fi
     if [ -z "$base" ]; then r='{"level":"unknown","reasons":[],"files":0,"lines":0,"why":"the live commit is not known"}'
     elif [ "$base" = "$(echo "$j" | jq -r '.headSha // empty')" ]; then r='{"level":"green","reasons":[],"files":0,"lines":0,"why":"nothing waits"}'
+    elif [ "$(githost_of "$repo")" = bitbucket ]; then
+      r="$(bitbucket_risk_of "$repo" "$base" "$ref")" || die "Bitbucket could not compare what is live with $ref (rewritten branch, or no token: deploys bitbucket set-token)"
     elif [ "$(githost_of "$repo")" = gitlab ]; then
       declare -F gitlab_risk_of >/dev/null || die "Risk for GitLab repos needs lib/githost.sh next to deploys"
       r="$(gitlab_risk_of "$repo" "$base" "$ref")" || die "GitLab could not compare what is live with $ref (rewritten branch, or no GitLab login: glab auth login or deploys gitlab set-token)"

@@ -618,6 +618,49 @@ out="$(bash scripts/verify-app.sh "$tmp/rel.zip" --sha256 xyz 2>&1)"; expect "ve
 out="$(bash scripts/verify-app.sh --help 2>&1)"; expect "verify-app: --help works" "$?" 0
 contains "verify-app: says what it checks" "$out" "Hardened Runtime"
 
+# release.sh: a release runs every suite, and its tag is an annotated one that git made, not the lightweight one of gh.
+contains "release: publishing runs every suite" "$(cat release.sh)" 'bash tests/all.sh > "$pre_log"'
+rt="$(mktemp -d)"
+git init -q --bare "$rt/origin.git"; git init -q "$rt/w"
+mkdir -p "$rt/w/scripts" "$rt/bin"; printf '#!/bin/bash\nexit "${PUBLIC_RC:-0}"\n' > "$rt/w/scripts/check-public.sh"; chmod +x "$rt/w/scripts/check-public.sh"
+printf '#!/bin/bash\nexit "${TAG_THERE:-1}"\n' > "$rt/bin/gh"; chmod +x "$rt/bin/gh"
+git -C "$rt/w" -c user.name=t -c user.email=t@users.noreply.github.com commit -q --allow-empty -m one
+git -C "$rt/w" remote add origin "https://github.com/acme/app.git"
+# The stand-in for GitHub: the address is exchanged only when git connects.
+printf '[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$rt/origin.git" > "$rt/gitconfig"
+rel_tag() {  # rel_tag <owner/repo>: release_tag of release.sh in the stand-in clone
+  ( cd "$rt/w" && PATH="$rt/bin:$PATH" GIT_CONFIG_GLOBAL="$rt/gitconfig" GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@users.noreply.github.com \
+    bash -c 'die() { echo "$*" >&2; exit 1; }; eval "$(sed -n "/^release_tag() {/,/^}/p" "$1")"; REPO="$2" TAG=v9.9.9 VERSION=9.9.9 COMMIT="$(git rev-parse HEAD)"; release_tag' _ "$repo/release.sh" "$1" ) 2>&1
+}
+out="$(PUBLIC_RC=1 rel_tag acme/app)"; expect "release_tag: a tag with personal data is not pushed, and not left behind" \
+  "$?:$(git -C "$rt/origin.git" tag | wc -l | tr -d ' '):$(git -C "$rt/w" tag | wc -l | tr -d ' ')" "1:0:0"
+out="$(rel_tag acme/app)"; expect "release_tag: succeeds" "$?" 0
+expect "release_tag: the pushed tag is annotated and on the commit" \
+  "$(git -C "$rt/origin.git" cat-file -t v9.9.9):$(git -C "$rt/origin.git" rev-parse 'v9.9.9^{commit}')" "tag:$(git -C "$rt/w" rev-parse HEAD)"
+contains "release_tag: without a signing key it says so" "$out" "not signed"
+expect "release_tag: a tag that is on GitHub already is left alone" "$(TAG_THERE=0 rel_tag acme/app >/dev/null; echo $?)" 0
+git -C "$rt/w" config user.signingkey ABCD1234
+out="$(rel_tag acme/app)"; contains "release_tag: an unsigned tag left from before is not pushed once there is a key" "$out" "is not signed"
+git -C "$rt/w" config --unset user.signingkey
+git -C "$rt/w" remote set-url origin "https://github.com/xacme/app.git"
+printf '[url "%s"]\n\tinsteadOf = https://github.com/xacme/app.git\n[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$rt/other.git" "$rt/origin.git" > "$rt/gitconfig"
+git init -q --bare "$rt/other.git"; git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null
+rel_tag acme/app >/dev/null
+expect "release_tag: an origin that only ends like the repository gets no tag" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
+git -C "$rt/w" remote set-url origin "https://github.com/acme/app.git"
+git -C "$rt/w" remote set-url --push origin "https://github.com/xacme/app.git"
+git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null
+rel_tag acme/app >/dev/null
+expect "release_tag: a push address elsewhere gets no tag" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
+for evil in "https://evil.example/path@github.com/acme/app.git" "https://evil.example?@github.com/acme/app.git" "https://evil.example#@github.com/acme/app.git" 'https://evil.example\@github.com/acme/app.git'; do
+  git -C "$rt/w" remote set-url --push origin "$evil"
+  printf '[url "%s"]\n\tinsteadOf = %s\n[url "%s"]\n\tinsteadOf = https://github.com/acme/app.git\n' "$rt/other.git" "${evil//\\/\\\\}" "$rt/origin.git" > "$rt/gitconfig"
+  git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null 2>&1
+  rel_tag acme/app >/dev/null
+  expect "release_tag: another host before the @ gets no tag ($evil)" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
+done
+rm -rf "$rt"
+
 # release.sh: --open-prs belongs to publishing, a deadline is a number of time, the pre-upload check is verify-app.sh.
 out="$(./release.sh --open-prs --dry-run 2>&1)"; expect "release: --open-prs without --publish is refused" "$?" 1
 out="$(NOTARY_DEADLINE=soon ./release.sh --dry-run 2>&1)"; expect "release: a wrong NOTARY_DEADLINE is refused" "$?" 1

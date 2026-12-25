@@ -62,7 +62,10 @@ Eine Prüfung zählt nach ihrem Gewicht, in Einheiten einer gewöhnlichen Prüfu
 mit Worker-Pool (`vitest`, `jest`, `playwright`, `next build`) wiegt Worker / 4, aus `--maxWorkers`, `--workers` oder
 `-w`, sonst aus den Node-Prozessen darunter, sonst aus der Vorgabe des Runners (Kerne - 1, bei playwright Kerne / 2); ein
 `tsc` mit 4 GB Heap oder mehr und jeder Lauf über 4 GB Speicher wiegen mindestens 2, alles andere 1. Ein Lauf ist der
-ganze Baum: `npm run test` mit Shell und vitest zählt einmal. `deploys perf status` zeigt die Läufe mit Gewicht.
+ganze Baum: `npm run test` mit Shell und vitest zählt einmal. `deploys perf status` zeigt die Läufe mit Gewicht. Ebenso zählen
+Compiler- und Testläufe außerhalb von node (`cargo build|test|check|clippy|nextest`, `swift build|test`,
+`go build|test|vet`, `pytest`, `docker build`), nicht aber die Hintergrund-Builds eines Editors; sie werden nur gezählt,
+nie beendet, angehalten oder heruntergestuft.
 
 ### Claude-Code-Hook
 

@@ -189,6 +189,7 @@ No key is ever printed.
   deploys render deploy <service>           deploy the newest commit
   deploys render rollback <service>         back to the deploy that was live before
   deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
+  deploys render env\-groups [\-\-json]        environment groups and their services
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
   deploys github host [<host>|\-\-clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
@@ -301,7 +302,10 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .nf
   amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on regions
   argocd       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on set\-url
+  azureswa     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
+  clevercloud  list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   cloudflare   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on account previews selftest
+  cloudrun     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url unpin
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   digitalocean list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
@@ -313,8 +317,10 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   koyeb        list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on lock previews unlock
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
+  platformsh   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
-  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on blueprint\-off blueprints forget\-key previews restart resume run\-cron suspend workspaces
+  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on blueprint\-off blueprints env\-groups forget\-key previews restart resume run\-cron suspend workspaces
+  scalingo     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
   workers      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
 .fi
