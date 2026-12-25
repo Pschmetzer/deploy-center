@@ -78,7 +78,7 @@ sysd_launchctl() {  # the launchctl calls of job_on, job_off and the status comm
     print)
       # systemd is asked even when the file is gone. When it cannot be asked, a timer that has its file counts as there.
       st="$(sysd_state "$label")"
-      case "$st" in active|activating|reloading) ;; "") [ -f "$d/$label.timer" ] || return 1 ;; *) return 1 ;; esac
+      case "$st" in active|activating|reloading|deactivating) ;; "") [ -f "$d/$label.timer" ] || return 1 ;; *) return 1 ;; esac
       echo "$label"; a="$(systemctl --user show "$label.service" -p ExecMainStatus --value 2>/dev/null)" || a=""
       [ -z "$a" ] || printf '\tlast exit code = %s\n' "$a" ;;
     kickstart) systemctl --user start --no-block "$label.service" ;;
