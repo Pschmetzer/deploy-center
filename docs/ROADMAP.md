@@ -3283,7 +3283,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] docs/TROUBLESHOOTING.md — die Überschrift zitiert „(not found: renamed or deleted?)“, der Code sagt „(not found: no <kind> "<id>"; renamed or deleted?)“; die Überschrift …
 - [x] Die Datenschutzerklärung und SECURITY.md sind veraltet. [Rest offen]
 - [x] README und FAQ nennen fertige Funktionen „fehlt noch“ (MCP, Netlify, GitLab, „no undo“), und die Website zeigt Version 0.9.0. (README.md, site/index.html) [Rest offen: fehlt noch“ (MCP, Netlify, GitLab, „no undo“]
-- /trap; Herkunftsprüfung offen, es gibt noch keinen Signaturschlüssel) install.sh prüft nur die Prüfsumme, nicht die Herkunft. [Rest offen: fehlt ein `main(] [Offen: braucht einen Signaturschlüssel oder Attestierung im Release, Entscheidung des Maintainers]
+- [rejected: main() gibt es schon; die Herkunftsprüfung braucht einen Signaturschlüssel, und Attestierungen brauchen GitHub Actions, das hier aus ist] /trap; Herkunftsprüfung offen, es gibt noch keinen Signaturschlüssel) install.sh prüft nur die Prüfsumme, nicht die Herkunft. [dc-task:0258526976]
 - [x] JSON-Schemas für `changed`, `status`, `list` und `deploy`. docs/deploy-center.schema.json gibt es nur für die Team-Datei; ein `schemaVersion` im JSON und Schemas in … [[docs/schema/, ohne schemaVersion im JSON]]
 - VoiceOver-Durchgang vor der Einreichung. APP-STORE.md sagt „VoiceOver not yet checked“; Accessibility-Inspector-Audit im Simulator und Ergebnis dokumentieren. … [Offen: braucht ein iPhone und eine Person]
 - Verfügbarkeit auf Apple-Silicon-Macs abschalten. [Rest offen] [Offen: Schalter in App Store Connect, steht als Schritt in docs/APP-STORE.md]
