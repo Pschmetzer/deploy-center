@@ -1,6 +1,6 @@
 # Koyeb in Deploy Center
 
-Koyeb baut über seine Git-Integration (oder aus einem Container-Image). Deploy Center zeigt deine Services mit dem Zustand ihres neuesten Deployments und kann **einen Service neu deployen**, mit seiner aktuellen Definition. Es baut nie einen anderen Commit und lädt nie Code hoch.
+Koyeb baut über seine Git-Integration (oder aus einem Container-Image). Deploy Center zeigt deine Services mit dem Zustand ihres neuesten Deployments und kann **einen Service neu deployen**, mit seiner aktuellen Definition. Einen Commit wählen kann es nicht, und es lädt nie Code hoch.
 
 ## Was du brauchst
 
