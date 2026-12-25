@@ -873,6 +873,14 @@ expect "app-leftovers: no app found, nothing offered" "$(DEPLOYS_APP_ROOTS="$tmp
 cli disk clear app-leftovers --yes >/dev/null 2>&1
 expect "app-leftovers: in the Trash" "$([ -d "$HOME/.Trash/com.gone.app" ] && [ -f "$HOME/.Trash/com.gone.app.plist" ] && [ ! -e "$LB/Application Support/com.gone.app" ] && echo yes)" yes
 expect "app-leftovers: the rest stays" "$(for p in "Application Support/com.acme.kept.helper" "Application Support/com.apple.thing" "Application Support/Some Name" "Caches/com.gone.busy" "Containers/com.spotlit.app" "Application Support/com.gone.keepme" "WebKit/com.gone.fresh" Preferences/com.acme.Kept.plist "Group Containers/group.is.workflow.shortcuts" "Group Containers/systemgroup.com.apple.x" "Application Support/com.vercel.cli" "Application Support/dev.tools.acmectl" "Application Support/org.acmectl.data"; do [ -e "$LB/$p" ] || echo "gone: $p"; done)" ""
+# A Spotlight search that fails, or Spotlight switched off, is no proof that an app is gone.
+fill "$LB/Application Support/com.gone.later" 8; old "$LB/Application Support/com.gone.later"
+offered() { json=1 cli disk clear app-leftovers --json 2>/dev/null | jq '[.items[] | select(.name | endswith("com.gone.later"))] | length'; }
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/mdfind"; expect "app-leftovers: an empty Spotlight answer offers it" "$(offered)" 1
+printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/mdfind"; expect "app-leftovers: a failed Spotlight search keeps it" "$(offered)" 0
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/mdfind"; printf '#!/bin/bash\necho "Indexing disabled."\n' > "$tmp/bin/mdutil"; chmod +x "$tmp/bin/mdutil"
+expect "app-leftovers: Spotlight off keeps it" "$(offered)" 0
+rm -rf "$tmp/bin/mdutil" "$LB/Application Support/com.gone.later"
 unset DEPLOYS_APP_ROOTS; rm -f "$tmp/bin/mdfind"
 
 # mail-downloads: entries older than 30 days.
