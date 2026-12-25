@@ -79,7 +79,8 @@ Jede Plattform sagt, woraus ein Projekt deployt. Der Git-Link von Vercel hat ein
 
 Ein Host ist GitLab, wenn er `gitlab.com` ist, der Host in `GITLAB_HOST`, einer aus
 `DEPLOYS_GITLAB_HOSTS` (mehrere Hosts, durch Leerzeichen getrennt) oder `gitlab` im Namen hat. Jeder andere
-Host (Bitbucket, Gitea, ...) ist keins von beidem: Diese Projekte bleiben „branch head unknown“, wie bisher.
+Host (Gitea, Bitbucket Data Center, ...) ist keins von beidem: Diese Projekte bleiben „branch head unknown“, wie bisher.
+Repos auf bitbucket.org werden auch gelesen (unten).
 
 ## Was gelesen wird
 
@@ -131,3 +132,13 @@ Das schlägt die Projekt-ID auf GitLab nach, also muss glab oder `GITLAB_TOKEN` 
 Der GitLab-Code liegt in `lib/githost.sh`, neben `deploys` (und in der App unter
 `Contents/Resources/lib/`). Eine ältere Kopie von `deploys` allein, ohne diesen Ordner, liest
 GitHub weiterhin wie bisher; GitLab-Projekte bleiben dann „branch head unknown“.
+
+## Bitbucket Cloud
+
+Repos auf bitbucket.org zeigen Branch-Kopf, wartende Commits und Pull Requests und das Risiko wie GitLab-Repos
+(`changed`, `list`, `details`, `risk`). Öffentliche Repos brauchen nichts. Für private setze `BITBUCKET_TOKEN`
+(ein Repository- oder Workspace-Access-Token mit Lesezugriff auf Repositories und Pull Requests; mit einem
+API-Token deines Kontos zusätzlich `BITBUCKET_EMAIL`) oder speichere ihn: `pbpaste | deploys bitbucket set-token`.
+
+Für Bitbucket nicht gelesen: der CI-Stand (unbekannt), `secrets`, `check` und Autofix sowie Bitbucket Data
+Center. Nicht gegen ein echtes Konto geprüft: nach der API-Beschreibung gebaut und mit Attrappen getestet.

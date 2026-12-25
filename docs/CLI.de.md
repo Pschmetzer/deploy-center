@@ -530,7 +530,7 @@ deploys deploy my-project --force "hotfix"   # im geschlossenen Fenster; der Gru
 ## Plattformen
 
 Vercel und Render sind standardmäßig an; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App
-Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Deno Deploy, Koyeb, Northflank und Deploy-Hooks sind aus, bis `deploys providers enable <p>` sie einschaltet
+Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Deno Deploy, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh und Deploy-Hooks sind aus, bis `deploys providers enable <p>` sie einschaltet
 ([PROVIDERS.md](PROVIDERS.md), und je eine Seite in [providers/](providers/)).
 
 ```bash
@@ -563,6 +563,7 @@ deploys vercel team --list              # deine Teams als JSON, das gewählte ma
 deploys render workspaces [--json]      # die Services nach dem Workspace (Inhaber), dem sie gehören; liest nur
 deploys render blueprints [--json]      # die Render-Blueprints und ob Auto-Sync an ist; liest nur
 deploys render blueprint-off <Name|exs-ID> [--dry-run]   # Auto-Sync für einen Blueprint aus, ein Push wendet render.yaml dann nicht mehr an; wieder an im Dashboard
+deploys render env-groups [--json]      # Umgebungsgruppen und die Dienste, die sie nutzen; liest nur
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, ohne Build; `resume` einen pausierten fortsetzen, `run-cron <cron job>` einen Lauf jetzt; ohne --yes sagt jeder nur, was er täte
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
@@ -670,6 +671,7 @@ deploys repo-match my-project | --all [--json]   # aus welchem deiner GitHub-Rep
 deploys cancel my-project [<id>]        # einen laufenden Build stoppen, auf jeder Plattform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # wartende Commits, Alter, Fehler als Prometheus-Text
 deploys github host [<host>|--clear]    # der GitHub Enterprise Server, den jeder gh-Aufruf fragt; ohne Angabe: der gerade benutzte (GITHOSTS.md)
+deploys bitbucket set-token              # ein Bitbucket-Token in den Schlüsselbund (liest von stdin; GITLAB.de.md; forget-token entfernt ihn)
 deploys gitlab set-token                 # ein GitLab-Token in den Schlüsselbund (liest von stdin; GITLAB.de.md)
 deploys costs [days]   # Vercel-Kosten pro Tag (nur Vercel); nennt je Dienst und Projekt, was deutlich über dem Üblichen liegt (3-fach des Medians der 14 Tage davor und $1 mehr; braucht 8 Tage), ebenso `deploys morning`
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe SAVINGS.de.md)

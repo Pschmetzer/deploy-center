@@ -549,7 +549,7 @@ deploys deploy my-project --force "hotfix"   # inside a closed window; the reaso
 ## Platforms
 
 Vercel and Render are on by default; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App
-Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Deno Deploy, Koyeb, Northflank and deploy hooks are off until `deploys providers enable <p>`
+Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Deno Deploy, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh and deploy hooks are off until `deploys providers enable <p>`
 ([PROVIDERS.md](PROVIDERS.md), and one page each in [providers/](providers/)).
 
 ```bash
@@ -582,6 +582,7 @@ deploys vercel team --list              # your teams as JSON, the chosen one mar
 deploys render workspaces [--json]      # the services grouped by the workspace (owner) that owns them; reads only
 deploys render blueprints [--json]      # Render Blueprints and whether auto-sync is on; reads only
 deploys render blueprint-off <name|exs-id> [--dry-run]   # auto-sync off for one Blueprint, so a push no longer applies render.yaml; on again in the dashboard
+deploys render env-groups [--json]      # environment groups and the services that use them; reads only
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # the running service again without a build; `resume` a suspended one, `run-cron <cron job>` one run now; without --yes each only says what it would do
 deploys render suspend my-service [--yes]   # the service off the air (Render stops billing it) until `resume`
@@ -689,6 +690,7 @@ deploys repo-match my-project | --all [--json]   # which of your GitHub repos (a
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
 deploys github host [<host>|--clear]    # the GitHub Enterprise Server every gh call asks; without an argument, the one in use (GITHOSTS.md)
+deploys bitbucket set-token             # a Bitbucket token into the keychain, read from stdin (GITLAB.md; forget-token removes it)
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
 deploys costs [days]                    # Vercel charges per day (Vercel only); names each service and project far above usual (3 times the median of the 14 days before and $1 more; needs 8 days), as does `deploys morning`
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md

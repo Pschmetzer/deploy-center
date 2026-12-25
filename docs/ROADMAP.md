@@ -1849,17 +1849,17 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Seite "Alle Hosts" mit Vergleichstabelle (Schalter, Rollback, Logs, Kosten, getestet seit Version) aus `providers/*.sh`; `site/docs/hosts/index.html` ist nur Liste, die … (geprüft: schon da, die Tabelle steht auf `docs/providers`)
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/FACTS.md` nennt 0.11.0 (Idee 826 kennt das), neu: Zahlen "16 Hosts" und "Performance-Guard" fehlen ebenso in der Tabelle "What the app does" (für 0.7 … [dc-task:3876294169]
 - [rejected: Paging ist laut Fly-Changelog opt-in über limit/cursor, ohne sie kommt alles (Stand aus der Websuche, fly.io war nicht erreichbar)] Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort. [dc-task:2441471652]
-- Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (offen: braucht ein echtes Konto zum Prüfen)
-- Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. (offen: braucht ein echtes Konto zum Prüfen)
-- Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (offen: braucht ein echtes Konto zum Prüfen)
-- [rejected: jedes Projekt und jeder schreibende Aufruf müsste sein Team mittragen, ein falsches Team träfe ein fremdes Projekt; `deploys profile` zeigt mehrere Teams getrennt] Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (offen: zwei Teams in EINER Liste brauchen eine Team-Angabe an jedem Projekt; getrennt geht es mit `deploys profile`) [dc-task:1375425859]
-- GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
-- [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (`deploys profile`: je Profil ein eigenes Team, zwei Terminals nebeneinander)
-- [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (`deploys profile` mit `GH_CONFIG_DIR` je Konto; das Limit ist dann das des Kontos)
-- GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
-- Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (offen: braucht ein echtes Konto zum Prüfen)
+- [x] Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (Render und Firebase sind da; Koyeb und Northflank haben in ihrer API keine Vorschau je Pull Request) [dc-task:2987841378]
+- [x] Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. (Workers war schon da; die anderen fünf neu, Azure nur lesend; offen: mit echten Konten prüfen) [dc-task:3861424618]
+- [x] Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (Northflank gebaut; bei Koyeb sagt die API nicht, welches Token benutzt wird) [dc-task:0414822398]
+- [rejected: jedes Projekt und jeder schreibende Aufruf müsste sein Team mittragen, ein falsches Team träfe ein fremdes Projekt; `deploys profile` zeigt mehrere Teams getrennt] Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (offen: zwei Teams in EINER Liste brauchen eine Team-Angabe an jedem Projekt; getrennt geht es mit `deploys profile`) [dc-task:1375425859] [dc-task:2055980632]
+- [x] GitLab/Bitbucket für Kopf, Vergleich und PRs. (GitLab war da; Bitbucket Cloud neu; offen: mit echtem Konto prüfen) [dc-task:0671951715]
+- [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (`deploys profile`: je Profil ein eigenes Team, zwei Terminals nebeneinander) [dc-task:3442417699]
+- [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (`deploys profile` mit `GH_CONFIG_DIR` je Konto; das Limit ist dann das des Kontos) [dc-task:0136753815]
+- [x] GitLab/Bitbucket (alte #64). (GitLab war da; Bitbucket Cloud neu; offen: mit echtem Konto prüfen) [dc-task:1559402904]
+- [x] Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (Blueprints: `deploys render blueprints|blueprint-off`; Umgebungsgruppen: `deploys render env-groups`; offen: mit echtem Konto prüfen) [dc-task:0318422878]
 - [x] providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht) (geprüft: schon gelöst, die Suche beginnt hinter dem geklonten Deploy)
-- providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht) (offen: die neue API braucht ein echtes Konto zum Prüfen)
+- [x] providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht) (auf die v2-API umgestellt: Lesen, Logs, Abbrechen; Deploy/Rollback gibt es dort nicht; offen: mit echtem Konto prüfen) [dc-task:1873838057]
 - [x] providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`) (geprüft: schon gelöst, einmal je Liste, [dc-task:4275762716])
 - [x] providers/netlify.sh — `wait` je Achterblock: ein hängender Eintrag bremst alle folgenden (gleiches Muster in coolify, DO, amplify, heroku, fly u. a.) (geprüft: schon gelöst, `par_room`)
 - [x] providers/northflank.sh — Builds (und Services je Projekt) werden einzeln nacheinander gelesen

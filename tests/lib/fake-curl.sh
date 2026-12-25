@@ -48,6 +48,8 @@ for d in "${FIXTURES:?}"/*/; do
   [ -f "$d/${m}_$key.json" ] || continue
   # A fixture that ends in 302 is a redirect: its body is the Location, written to the -D file when the caller asked for headers.
   if [ -n "$hdr" ] && [ "$(tail -n 1 "$d/${m}_$key.json")" = 302 ]; then printf 'HTTP/2 302\r\nLocation: %s\r\n\r\n' "$(sed '$d' "$d/${m}_$key.json")" > "$hdr"; fi
+  # <fixture>.headers, when there is one, is what the -D file gets (a Link header, say).
+  [ -z "$hdr" ] || [ ! -f "$d/${m}_$key.headers" ] || cat "$d/${m}_$key.headers" > "$hdr"
   if [ -n "$out" ]; then answer "$(cat "$d/${m}_$key.json")"; else cat "$d/${m}_$key.json"; fi
   exit 0
 done
