@@ -151,6 +151,12 @@ inputs:
       Empty: guessed.
     required: false
     default: ""
+  verify:
+    description: >-
+      "true": with deploy: true and wait, ask the live site of every build that went live
+      (deploys verify --no-rollback, so nothing is rolled back). A failed check fails the step.
+    required: false
+    default: "false"
   vercel-cli-version:
     description: The vercel CLI version to install when none is on the runner.
     required: false
@@ -293,6 +299,7 @@ runs:
         WHEN_GREEN: ${{ inputs.when-green }}
         STRICT: ${{ inputs.strict }}
         BY_RULES: ${{ inputs.by-rules }}
+        VERIFY: ${{ inputs.verify }}
       run: |
         set -euo pipefail
         # A typo in deploy: ("True", "yes", "1") only reports; say so instead of looking like a success.
@@ -302,7 +309,7 @@ runs:
         if [ "$low" = true ] && [ "$DEPLOY_IN" != true ]; then echo "::error::deploy: write true in lower case, not \"$DEPLOY_IN\". Nothing was deployed."; exit 1; fi
         # A switch that limits a deploy must be read as meant: "yes" for dry-run or when-green would deploy everything.
         if [ "${DEPLOY_IN:-}" = true ]; then
-          for pair in "dry-run=${DRY_RUN:-}" "when-green=${WHEN_GREEN:-}" "strict=${STRICT:-}" "by-rules=${BY_RULES:-}"; do
+          for pair in "dry-run=${DRY_RUN:-}" "when-green=${WHEN_GREEN:-}" "strict=${STRICT:-}" "by-rules=${BY_RULES:-}" "verify=${VERIFY:-}"; do
             case "${pair#*=}" in true|false|"") ;; *) echo "::error::${pair%%=*} must be true or false (lower case), not \"${pair#*=}\". Nothing was deployed."; exit 1 ;; esac
           done
         fi
@@ -503,13 +510,14 @@ runs:
         VERCEL_TOKEN: ${{ inputs.vercel-token }}
         RENDER_API_KEY: ${{ inputs.render-api-key }}
         GH_TOKEN: ${{ inputs.github-token }}
+        VERIFY: ${{ inputs.verify }}
       run: |
         set -uo pipefail
         f="$RUNNER_TEMP/deploys-started.json"
         [ -s "$f" ] || { echo "::warning::no started deploy to follow"; echo "live=false" >> "$GITHUB_OUTPUT"; exit 0; }
         # One deadline for all: the builds run side by side, so following them one after the other
         # costs no extra time. No timeout(1): it is not on every runner.
-        end=$((SECONDS + ${DEPLOYS_WAIT_S:-1200})); states='{}'
+        end=$((SECONDS + ${DEPLOYS_WAIT_S:-1200})); states='{}'; ready=()
         while IFS=$'\t' read -r plat name id; do
           left=$((end - SECONDS))
           if [ "$left" -le 0 ]; then st=timeout
@@ -524,6 +532,7 @@ runs:
             case "$rc" in 0) st=ready ;; 1) st=failed ;; 3) st=unknown ;; *) st=timeout ;; esac
           fi
           echo "$plat $name: $st"
+          [ "$st" != ready ] || ready+=("$plat:$name")
           # Keyed by name; two projects of the same name on two platforms get "platform:name".
           key="$name"; [ "$(echo "$states" | jq --arg k "$name" 'has($k)')" = true ] && key="$plat:$name"
           states="$(echo "$states" | jq -c --arg k "$key" --arg v "$st" '. + {($k): $v}')"
@@ -532,8 +541,18 @@ runs:
         live="$(echo "$states" | jq -r 'if (to_entries | all(.value == "ready")) then "true" else "false" end')"
         { echo "states=$states"; echo "failed-builds=$bad"; echo "live=$live"; } >> "$GITHUB_OUTPUT"
         { echo "### Builds"; echo "$states" | jq -r 'to_entries[] | "- **\(.key)**: \(.value)"'; } >> "$GITHUB_STEP_SUMMARY"
-        [ -z "$bad" ] || { echo "::error::build failed: $bad"; exit 1; }
         [ "$live" = true ] || echo "::warning::not every build was live in time: $(echo "$states" | jq -r 'to_entries | map(select(.value != "ready") | "\(.key) \(.value)") | join(", ")')"
+        # verify: what went live is asked over HTTP. --no-rollback: a workflow never changes what is live.
+        down=""
+        if [ "${VERIFY:-}" = true ]; then
+          for ref in ${ready[@]+"${ready[@]}"}; do
+            "$DEPLOYS" verify "$ref" --no-rollback --watch-timeout 60s </dev/null; rc=$?
+            case "$rc" in 0) ;; 3) echo "::warning::$ref: the live site could not be checked" ;; *) down="$down $ref" ;; esac
+          done
+        fi
+        [ -z "$down" ] || echo "::error::live check failed:$down"
+        [ -z "$bad" ] || { echo "::error::build failed: $bad"; exit 1; }
+        [ -z "$down" ] || exit 1
 
     - name: Tell the chat
       id: notify

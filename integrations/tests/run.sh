@@ -189,6 +189,8 @@ case "\$*" in
     exit "\${FAKE_RC:-0}" ;;
   "watch vercel:app-web dpl_1") [ -n "\${FAKE_WATCH_SLOW:-}" ] && sleep 5; exit "\${FAKE_WATCH_WEB:-0}" ;;
   "watch render:api dep-1") exit "\${FAKE_WATCH_API:-0}" ;;
+  "verify render:api --no-rollback"*) exit "\${FAKE_VERIFY_API:-0}" ;;
+  "verify vercel:app-web --no-rollback"*) exit 0 ;;
   "deploy-changed --yes") echo "\$*" >> "$tmp/deploy.log"; echo "\$*" >> "$tmp/example.log"
     if [ -n "\${FAKE_NO_SUMMARY:-}" ]; then :; elif [ "\${FAKE_RC:-0}" = 0 ]; then echo "2 started, 0 failed to start."; else echo "1 started, 1 failed to start."; fi
     exit "\${FAKE_RC:-0}" ;;
@@ -1395,6 +1397,12 @@ if command -v ruby >/dev/null; then
   expect "action wait: the started ids are kept for the wait step" "$(jq -c 'map(.id)' "$tmp/rt/deploys-started.json")" '["dpl_1","dep-1"]'
   DEPLOYS_WAIT_S=60 RUNNER_TEMP="$tmp/rt" run_step wait.sh
   expect "action wait: both live" "$?:$(tr '\n' ' ' < "$tmp/out")" '0:states={"app-web":"ready","api":"ready"} failed-builds= live=true '
+  VERIFY=true FAKE_VERIFY_API=2 DEPLOYS_WAIT_S=60 RUNNER_TEMP="$tmp/rt" run_step wait.sh
+  expect "action verify: a site that fails its check fails the step" "$?:$(grep '^live=' "$tmp/out")" "1:live=true"
+  VERIFY=true FAKE_VERIFY_API=3 DEPLOYS_WAIT_S=60 RUNNER_TEMP="$tmp/rt" run_step wait.sh
+  expect "action verify: nothing checked only warns" "$?" 0
+  FAKE_VERIFY_API=2 DEPLOYS_WAIT_S=60 RUNNER_TEMP="$tmp/rt" run_step wait.sh
+  expect "action verify: not asked without verify" "$?" 0
   FAKE_WATCH_API=1 DEPLOYS_WAIT_S=60 RUNNER_TEMP="$tmp/rt" run_step wait.sh
   expect "action wait: a failed build fails the step and is named" "$?:$(grep '^failed-builds=' "$tmp/out")" "1:failed-builds=api"
   FAKE_WATCH_API=3 DEPLOYS_WAIT_S=60 RUNNER_TEMP="$tmp/rt" run_step wait.sh
