@@ -3343,7 +3343,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Bestätigung zeigt, wer den neuesten Commit geschrieben hat (nur Vorname, abschaltbar). (App-Teil: braucht macOS)
 - Kosten der Auswahl in der Bestätigung mit Bandbreite (min/max der letzten 7 Tage). (App-Teil: braucht macOS)
 - tests/app-tests.swift: `CertificateProbe` hat keinen Test. (App-Teil: braucht macOS)
-- tests/script-tests.sh (1796 Zeilen) bleibt eine Datei mit `expect`-Zeilen ohne Namensräume; ein Fehlschlag nennt nur die Zeilennummer des Falls. (jede Prüfung nennt schon ihren Namen; das Aufteilen der Datei ist ein eigener Umbau)
+- [rejected: ein Fehlschlag nennt heute den Namen der Prüfung (`FAIL <Name>: ...`), die Begründung mit der Zeilennummer stimmt nicht mehr; das Aufteilen der Datei allein bringt Nutzern nichts und kollidiert mit parallelen Pull Requests] tests/script-tests.sh (1796 Zeilen) bleibt eine Datei mit `expect`-Zeilen ohne Namensräume; ein Fehlschlag nennt nur die Zeilennummer des Falls. (jede Prüfung nennt schon ihren Namen; das Aufteilen der Datei ist ein eigener Umbau) [dc-task:1387876664]
 - `PhoneStore.sorted`, `waitingPRCount`, `stateWord`, `plural` in beiden Sprachen. [Rest offen] (App-Teil: braucht macOS)
 - [x] `tests/welle10-tests.sh` lässt `tests/fixtures/mask/secrets-new.txt` nur durch `af_mask` laufen. (gebaut: tests/x/mask-parity.sh prüft den MCP-Maskierer mit denselben Beispielen)
 - [x] (Namen sind gesäubert und jetzt als Daten gekennzeichnet) `scripts/after-push.sh`: Projektnamen aus `deploys changed` gehen ungefiltert in `additionalContext` für das Modell. [Rest offen]
