@@ -27,6 +27,7 @@ deploys autodeploy revoke vercel my-project   # jetzt zurücknehmen (und ausscha
 deploys guard --dry-run                       # was er ausschalten würde; ändert nichts
 deploys guard                                 # ein Lauf
 deploys guard schedule on|off                 # alle 30 Minuten über launchd
+deploys guard schedule on --every 10          # oder alle 10, 15 oder 60 Minuten
 deploys guard status [--json]                 # an/aus, letzter Lauf, was er tat, Freigaben
 deploys guard report [--days N] [--json]       # wie oft der Wächter eingegriffen hat (Standard 7 Tage), je Projekt und Grund
 ```
@@ -44,7 +45,7 @@ In der App hat **Einstellungen → Deploy → Auto-Deploy-Wächter** dasselbe: d
 - Vor jedem Umschalten nimmt der Wächter eine Sperre, die er mit `allow` und `revoke` teilt, und liest die Freigaben noch einmal. Eine Freigabe von eben gewinnt.
 - Abgelaufene Freigaben werden zu Beginn jedes Laufs entfernt (nicht im Probelauf).
 - Eine Plattform, die sich nicht lesen lässt, ist ein Fehler (Exit 1, Mitteilung), nie „nichts ist an“. Die andere Plattform wird trotzdem geprüft. Ein Projekt, das sich nicht umschalten lässt, stoppt den Rest nicht.
-- Der erste Lauf nach `guard schedule on` ist ein Probelauf: eine Mitteilung sagt, was er ausschalten würde, ab dem nächsten Lauf tut er es. Der Job läuft alle 30 Minuten, solange dieser Mac wach ist; Log: `~/Library/Logs/DeployCenter-guard.log`.
+- Der erste Lauf nach `guard schedule on` ist ein Probelauf: eine Mitteilung sagt, was er ausschalten würde, ab dem nächsten Lauf tut er es. Der Job läuft alle 30 Minuten (oder im Abstand, den du mit `--every` wählst), solange dieser Mac wach ist; Log: `~/Library/Logs/DeployCenter-guard.log`.
 - `revoke` ist nie ein Probelauf: Es entfernt die Freigabe und schaltet aus, was es allein angelassen hat. Wer `vercel my-project` zurücknimmt, während eine `all --all`-Freigabe läuft, lässt das Projekt an.
 
 Plattformen, die der Wächter ansieht: Vercel, wenn die `vercel`-CLI da ist (oder Projekte gemerkt sind), Render, wenn ein Schlüssel gesetzt ist, und jeder andere Host, den du zugeschaltet hast (`deploys providers`), der eingerichtet ist und Auto-Deploy ausschalten kann: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean und Coolify. Hosts ohne einen solchen Schalter (Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy, Deploy-Hooks) sieht er nicht an. Netlify braucht zuerst eine Zeile in `netlify.toml`; bis sie da ist, zählt das Ausschalten als fehlgeschlagen. Die Zeile wird nur gesucht, bis sie einmal gefunden ist: Nimmt sie später jemand heraus, gilt die Site weiter als aus, und der Wächter sieht es nicht. Schau nach Änderungen an `netlify.toml` selbst nach. `deploys list --json` zeigt je Projekt das Feld `auto`.
@@ -63,7 +64,7 @@ Plattformen, die der Wächter ansieht: Vercel, wenn die `vercel`-CLI da ist (ode
 
 ## JSON für die App
 
-`deploys autodeploy allowed --json` und `deploys guard status --json` haben die Form, die [GUARD.md](GUARD.md#json-for-the-app) zeigt. `action` ist `off` (ausgeschaltet), `wouldOff` (Probelauf), `failed` (ließ sich nicht umschalten; `error` sagt warum) oder `error` (die Plattform ließ sich nicht lesen; `project` ist null). `reason` (bei `off` und `wouldOff`, sonst null): `its allowance ended` (die Freigabe ist abgelaufen) oder `auto-deploy was on and no allowance covers it` (Auto-Deploy war an, und keine Freigabe deckt es). `platform` ist eine Host-ID (`vercel`, `render`, `netlify` …) oder `all`, `project` ein Name oder `*`; `allowed --json` ist nach `expiresAt` sortiert. `lastRun` ist vor dem ersten Lauf null.
+`deploys autodeploy allowed --json` und `deploys guard status --json` haben die Form, die [GUARD.md](GUARD.md#json-for-the-app) zeigt. `action` ist `off` (ausgeschaltet), `wouldOff` (Probelauf), `failed` (ließ sich nicht umschalten; `error` sagt warum) oder `error` (die Plattform ließ sich nicht lesen; `project` ist null). `reason` (bei `off` und `wouldOff`, sonst null): `its allowance ended` (die Freigabe ist abgelaufen) oder `auto-deploy was on and no allowance covers it` (Auto-Deploy war an, und keine Freigabe deckt es). `platform` ist eine Host-ID (`vercel`, `render`, `netlify` …) oder `all`, `project` ein Name oder `*`; `allowed --json` ist nach `expiresAt` sortiert. `lastRun` ist vor dem ersten Lauf null. `everyMinutes`: in welchem Abstand der Job läuft. `notOffable`: Hosts, die bei einem Push bauen und hier keinen Schalter haben. `pathMissing`: Werkzeuge, die der Job nicht mehr findet.
 
 ## Exit-Codes
 
