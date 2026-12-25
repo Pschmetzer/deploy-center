@@ -3411,7 +3411,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `checkBudget` vergleicht nur Build-Kosten mit dem Budget, nicht die Gesamtrechnung (`days.map(\.build)`). (App-Teil: braucht macOS)
 - Die Hochrechnung nimmt 7 Tage × 30. Ein Montag nach einem ruhigen Wochenende oder ein Release-Tag verzerren stark. (App-Teil: braucht macOS)
 - `Row`: `onTapGesture` auf der ganzen Zeile + Button im Inneren. (App-Teil: braucht macOS)
-- `render_services` und `vercel_projects` laden bei jedem Befehl neu. `changed`, `status`, `completion` und die App rufen sie je mehrfach pro Minute. … (ein gemeinsamer Zwischenspeicher zeigt leicht alte Stände vor einem Deploy; das ist ein eigener Umbau)
+- [rejected: die Listen fragen mit Absicht immer den Host, ein gemeinsamer Zwischenspeicher zeigte alte Stände vor einem Deploy; die wiederholten Namensabfragen puffert render_names schon] `render_services` und `vercel_projects` laden bei jedem Befehl neu. `changed`, `status`, `completion` und die App rufen sie je mehrfach pro Minute. … (ein gemeinsamer Zwischenspeicher zeigt leicht alte Stände vor einem Deploy; das ist ein eigener Umbau) [dc-task:3250957973]
 - [x] (vorhanden: ohne jq sagt doctor das zuerst im Klartext) `doctor` schreibt `jq`-freies JSON mit `printf`, aber `github-budget` und `changed` brauchen `jq`.
 - [x] (vorhanden: die Meldung nennt `deploys vercel map`) `vercel_deploy_json` bricht mit „no remembered repo“, wenn `auto` noch an ist und kein Eintrag existiert.
 - [x] `triggers` zählt Render-Deploys mit `deploy_hook` als „fremd“, obwohl der Nutzer selbst einen Hook (Siri-Kurzbefehl, Cron) angelegt haben kann. (gebaut: `deploys own-hook`)
