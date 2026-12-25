@@ -38,7 +38,7 @@ No key is ever printed.
   deploys preview\-links [\-\-pr <n>|\-\-branch <b>] [\-\-all] [\-\-markdown] [\-\-json]   the preview address of every project in one list (reads only)
   deploys stale\-previews [\-\-days 14] [\-\-json]   previews whose pull request is merged or closed, or untouched for days (reads only)
   deploys review\-queue [\-\-all] [\-\-no\-drafts] [\-\-markdown] [\-\-json]   open pull requests with a ready preview, newest first, with their addresses
-  deploys deploy <p>|<group> [\-\-preview | \-\-env <name>] [\-\-sha <c> | \-\-ref <branch>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"] [\-\-on\-success|\-\-on\-failure '<cmd>'] [\-\-yes]
+  deploys deploy <p>|<group> [\-\-preview | \-\-env <name>] [\-\-sha <c> | \-\-ref <branch>] [\-\-wait [\-\-timeout 30m]] [\-\-verify] [\-\-dry\-run] [\-\-force "reason"] [\-\-on\-success|\-\-on\-failure '<cmd>'] [\-\-yes]
                                             deploy one project, or a group in its order (docs/TEAM.md);
                                             \-\-dry\-run says what would start and starts nothing
   deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing; else it asks, \-\-yes in a script)
@@ -205,12 +205,13 @@ No key is ever printed.
   deploys team add|remove <owner/repo> | pin <owner/repo> [<commit>|\-\-remove] | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>] | ack <at|last> "note"   shared repos; pin: read its file from that commit only (default: the newest one now); ack: a follow\-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks test <name> [\-\-project P \-\-sha S \-\-target T \-\-yes]  one hooks.d script with a sample environment (shows it; \-\-yes runs it)
-  deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
+  deploys hooks install|uninstall|status [<repo>|\-\-global]  the pre\-push check (integrations/hooks) in a repo, or new ones,
                                             after a pre\-push that is there already (core.hooksPath counts)
   deploys readonly [on|off]                 observer mode: commands that change something are refused
                                             (a guard against slips, not access control: docs/TEAM.md)
 
   deploys autofix [\-\-dry\-run] [\-\-only <platform> <p> [\-\-again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR; once merged, a still\-failed build is deployed at the fix commit
+  deploys autofix merge <platform> <project> [\-\-pr <n>] [\-\-dry\-run] [\-\-yes]   merge its fix PR when it is green and small (asks first)
   deploys autofix dismiss <platform> <project>   no more automatic hand\-overs until it is green
   deploys autofix groups [\-\-json]   the failed builds that fail the same way (same error line without paths, hashes, numbers), several projects in one group = one cause; reads only
   deploys autofix never add|remove <platform> <project> | list [\-\-json]   a project that is never handed over automatically (stays after green; `\-\-only` still works)
@@ -582,6 +583,9 @@ seconds a glab call may take before it is asked again (default 60)
 .TP
 .B DEPLOYS_GITLAB_CURL
 1 uses curl for GitLab even when glab is installed
+.TP
+.B DEPLOYS_GITLAB_CACHE_SECS
+seconds GitLab comparisons and open\-MR lists are kept (default 300; 0 asks every time)
 .TP
 .B DEPLOYS_VERCEL_NO_KEYCHAIN
 any value: the Vercel token of the keychain is not put in the CLI's environment

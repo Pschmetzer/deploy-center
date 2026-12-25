@@ -83,7 +83,7 @@ FIREBASE_JQ='
 '
 
 firebase_meta() {
-  printf '{"id":"firebase","label":"Firebase Hosting","noun":"site","defaultOn":false,"keyEnv":["FIREBASE_ACCESS_TOKEN","GOOGLE_OAUTH_ACCESS_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":true,"logs":false,"preview":false}}\n' "$FIREBASE_KEYCHAIN"
+  printf '{"id":"firebase","label":"Firebase Hosting","noun":"site","deployMeans":"release","defaultOn":false,"keyEnv":["FIREBASE_ACCESS_TOKEN","GOOGLE_OAUTH_ACCESS_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":true,"logs":false,"preview":false}}\n' "$FIREBASE_KEYCHAIN"
 }
 
 firebase_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && firebase_project >/dev/null 2>&1 && firebase_key >/dev/null 2>&1; }
@@ -202,6 +202,7 @@ firebase_deploy_json() {
       | sort_by(.createTime) | last.name // empty' 2>/dev/null)" \
     || { rm -f "$lock"; die "Firebase answered without a version list for $site"; }
   [ -n "$new" ] || { rm -f "$lock"; die "Firebase: $site has no finished version newer than the live one that was live before; nothing to roll forward to (upload with \`firebase deploy\`; a preview channel's version is not put live)"; }
+  echo "Firebase: releasing an existing version of $site (nothing is built or uploaded)" >&2
   out="$(start_post firebase_release "$site" "$new")" || { start_unlock "$lock"; die "Firebase did not release $new for $site"; }
   printf '%s' "$out" | jq -ce --arg u "https://$site.web.app" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
     | {id:rid, url:$u, state:(.version.status // "CLONING"), phase:((.version.status // "CLONING") | phase)}' \

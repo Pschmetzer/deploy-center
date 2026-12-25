@@ -98,9 +98,10 @@ or curl.
 
 ## Differences from GitHub
 
-- **No cache.** gh caches comparisons for five minutes; glab and the API calls do not. A reload
-  asks GitLab again. GitLab limits requests per minute, not per hour; a reload of a few dozen
-  projects stays well below that.
+- **Cache.** As gh does for GitHub, comparisons and the list of open MRs are kept for five minutes
+  (`<config>/cache/gitlab-api`, only you can read it), and a commit asked for by its full sha for a day, so a
+  second reload costs few requests. `DEPLOYS_GITLAB_CACHE_SECS=0` asks GitLab every time. Branch heads,
+  approvals and pipelines are never cached.
 - **No budget of its own.** GitLab has no hourly budget like GitHub's. The one check that exists
   is GitHub's: when fewer than 300 GitHub requests are left in the hour, a reload reads only the
   branch heads, for GitLab repos too.
@@ -111,6 +112,22 @@ or curl.
 - **Bots** are told by name, since GitLab marks few users as bots in these answers.
 - `.gitlab-ci.yml` counts as a risky file in the details, next to `.github/workflows/`.
 - `deploys triggers` reads `.gitlab-ci.yml` on the default branch; files it includes are not followed.
+
+## Approvals (two-person rule)
+
+`approvals` (docs/TEAM.md) works for a GitLab repo too: name it as the project's repo (`gitlab.com/group/name`, in
+`overrides.json` or in a team file in a GitHub repo), or let Deploy Center take the GitLab link Vercel names.
+`deploys team ask` and the deploy read the merge requests of the branch's head:
+
+- an approval of a merge request, or the label `deploy-approved-by:<username>` added by that user on the merge request or
+  on an open issue that names the commit (12 characters);
+- not yours, not the merge request author's, not a bot's, and only from members with Developer or higher;
+- `dismissStale`: only approvals given after the newest push; `approvalComment`: only with a written comment there;
+  `blockOnChangesRequested`: a reviewer who asked for changes (GitLab 17 or newer);
+- GitLab's approvals carry no time, so it is that of the "approved this merge request" note (`approvalsValidHours`).
+
+What cannot be read stops the deploy. `requireCodeOwner` is not checked for GitLab yet and stops it too. The team file
+itself is read from GitHub only, and the iPhone app counts approvals on GitHub only.
 
 ## Vercel projects on GitLab
 

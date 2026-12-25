@@ -3,6 +3,10 @@
 # two-person rule of lib/team.sh (team_gate, team_ask), which sources it. Kept apart so team.sh stays under its line ceiling
 # (scripts/check-size.sh). ios/App/TeamRules.swift counts the same way (tests/ios-rule-tests.sh holds both to one set of cases).
 
+# GitLab repos: merge request approvals instead of reviews (lib/team-gitlab.sh).
+# shellcheck source=lib/team-gitlab.sh
+. "${BASH_SOURCE[0]%/*}/team-gitlab.sh"
+
 # Whether <login> may push to <repo> (admin, maintain or write). An approval from a triage or
 # read-only account is no approval. 1: may not push (404 too); 2: GitHub did not say.
 team_can_write() {
@@ -51,6 +55,7 @@ team_labeled_issues() {
 
 team_approvals() {
   local repo="$1" sha="$2" me="$3" stale="${4:-false}" why="${5:-false}" mo="${6:-false}" prs issues have='[]' n raw e short
+  ! team_is_gitlab "$repo" || { team_gl_approvals "$repo" "$sha" "$me" "$stale" "$why"; return; }
   # GitHub not readable is not "no approvals": the answer says so ({error}), and team_gate stops.
   e="$(mktemp)"
   if ! raw="$(gh api "repos/$repo/commits/$sha/pulls" 2>"$e")" || ! prs="$(jq -c '[.[] | {number, url:.html_url, head:(.head.sha // null), labels:[.labels[]?.name]}]' <<< "$raw" 2>/dev/null)"; then
@@ -131,6 +136,18 @@ team_approvals() {
     | {have:$ok, prs:[$prs[] | {number, url}], blocked:($blocked | unique_by(.user | ascii_downcase))}
     + (if $why then {unexplained:([$have[] | select(.nr) | del(.nr) | select((.user | ascii_downcase) as $u | [$ok[].user | ascii_downcase] | index($u) | not)]
          | unique_by(.user | ascii_downcase))} else {} end)'
+}
+
+# team_expire <effective> <project> <approvals>: with approvalsValidHours, the approvals older than that move
+# from .have to .expired (with ageHours), and those whose time is not known (ageHours null).
+team_expire() {
+  local valid; valid="$(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.value // empty' <<< "$1")"
+  [ -n "$valid" ] || { printf '%s\n' "$3"; return 0; }
+  case "$valid" in *[!0-9]*|0) die "\"approvalsValidHours\" for $2 is \"$valid\" ($(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.from' <<< "$1")): it must be a whole number of hours (1 or more). Fix the file; until then $2 is not deployed." ;; esac
+  jq -c --argjson now "$(team_now)" --argjson h "$valid" '
+    def age: (.at | strings | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null | numbers | $now - .) // null;
+    .validHours = $h | .expired = [.have[] | age as $a | select($a == null or $a > $h * 3600) | . + {ageHours:($a | if . then . / 3600 | floor else null end)}]
+    | .have = [.have[] | age as $a | select($a != null and $a <= $h * 3600)]' <<< "$3"
 }
 
 # team_groups <effective> <project> <approvals> (IDEEN-74 item 189): with "approvalsFromGroups": N, the approvals that

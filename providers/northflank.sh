@@ -106,7 +106,7 @@ NORTHFLANK_JQ='
 '
 
 northflank_meta() {
-  printf '{"id":"northflank","label":"Northflank","noun":"service","defaultOn":false,"keyEnv":["NORTHFLANK_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":true,"cancel":true,"rollback":false,"logs":true,"preview":false}}\n' "$NORTHFLANK_KEYCHAIN"
+  printf '{"id":"northflank","label":"Northflank","noun":"service","deployMeans":"build","defaultOn":false,"keyEnv":["NORTHFLANK_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":true,"cancel":true,"rollback":false,"logs":true,"preview":false}}\n' "$NORTHFLANK_KEYCHAIN"
 }
 
 northflank_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && northflank_key >/dev/null 2>&1; }

@@ -1608,7 +1608,8 @@ struct ContentView: View {
                 await store.recheckSetup { $0.jq }
             }
         } else if showsAll && nothingConnected {
-            NothingConnectedView(store: store, platforms: providers.compactMap(\.platform)) { select(.provider($0.cli)) }
+            NothingConnectedView(store: store, platforms: providers.compactMap(\.platform), others: providers.filter { $0.platform == nil },
+                                 show: { select(.provider($0)) }) { select(.provider($0.cli)) }
         } else if !showsAll && platform == nil {
             // A platform the app has no own loader for: its list from the script, to read.
             OtherPlatformList(id: currentId, label: currentLabel)

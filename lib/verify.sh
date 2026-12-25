@@ -192,6 +192,31 @@ watch_main() {
 # watch_prefix <name>: each line of stdin as "[<name>] <line>", as it arrives. Plain bash: not every system has perl.
 watch_prefix() { local l; while IFS= read -r l || [ -n "$l" ]; do printf '[%s] %s\n' "$1" "$l"; done; }
 
+# verify_live_errors: each check of verify_main (vtargets, vd, vn, badlimit, plat, p) into `live-errors check`.
+verify_live_errors() {
+  local i t path code cbad c
+  for ((i = 1; i <= vn; i++)); do
+    t="${vtargets[i]}"; path="${t#*://}"; case "$path" in */*) path="/${path#*/}" ;; *) path=/ ;; esac
+    cbad="$(cat "$vd/$i.bad" 2>/dev/null)"; code=""
+    if [ "${cbad:-$tries}" -lt "$badlimit" ]; then [ ! -s "$CONFIG_DIR/live-errors.json" ] || code=ok
+    else for c in $(cat "$vd/$i.codes" 2>/dev/null); do [ "$c" = 000 ] || code="$c"; done; fi
+    [ -z "$code" ] || "$SELF" live-errors check "$plat:$p" "$path" "$code" </dev/null >/dev/null 2>&1 || true
+  done
+}
+
+# group_verify <project> <members> <position>: `deploy --verify`, once a member is live: `verify --no-rollback`.
+# A failed check ends the deploy (and a group) with 1, a check that could not be made with 3. It never rolls back.
+group_verify() {
+  local rc=0 out=1 rest=""
+  [ "$json" != 1 ] || out=2
+  "$SELF" verify "$1" --no-rollback >&"$out" || rc=$?
+  [ "$rc" != 0 ] || return 0
+  group_json_out "$2"
+  [ "$3" -ge "$2" ] || rest="; the rest of the group was not started"
+  [ "$rc" = 2 ] || { echo "${ERED}Error:${EPLAIN} $1 is live but could not be checked$rest" >&2; exit 3; }
+  die "$1 is live but fails its check$rest. Nothing was rolled back; to go back: deploys rollback $1"
+}
+
 # The blank page, console and click path checks.
 # shellcheck source=lib/verify-page.sh
 . "$(dirname "${BASH_SOURCE[0]}")/verify-page.sh"
@@ -300,6 +325,7 @@ verify_main() {
       *) nothing_checked not-live "The newest deploy of $p is not live; nothing to check" ;;
     esac
     # A failed lookup is "no address known", with the hint below, not a silent stop.
+    local urlgiven="$url"
     [ -n "$url" ] || url="$(site_url_of "$vid" "$plat")" || url=""
     [ -n "$url" ] || nothing_checked no-address "No address known for $p (give one with --url)"
     # FEA-033: without --path, the project's `checks` in deploy-center.json (["/health",
@@ -436,6 +462,10 @@ verify_main() {
         jq -n --arg p "$p" --arg u "$target" --arg c "$codes" --argjson h "$1" --argjson r "$2" --argjson x "$3" --argjson cs "$cjson" --argjson s "${SENTRY_NEW:-null}" --argjson pg "${PAGE_JSON:-null}" --argjson co "${CONSOLE_JSON:-null}" --arg ss "$SCRIPT_STATE" --argjson sr "${SCRIPT_RC:-0}" \
           '{project:$p, url:$u, codes:($c | split(" ") | map(tonumber)), healthy:$h, rolledBack:$r, cancelled:$x, checks:$cs} + (if $s == null then {} else {sentry:$s} end) + (if $pg == null then {} else {page:$pg} end) + (if $co == null then {} else {console:$co} end) + (if $ss == "" then {} else {script:{healthy:($ss == "ok"), exit:$sr}} end)'
       fi
+      # What the live site answered goes to `deploys live-errors`: a failed check can then become a fix pull request the
+      # same way an error in the log does. Only the project's own address (not --url), and only real answers: no answer
+      # at all may be this Mac's network. At the end, so a rollback never waits for it.
+      [ -n "$urlgiven" ] || verify_live_errors
       exit "$4"
     }
     # New Sentry issues since the live deploy (lib/x-sentry.sh): asked before any rollback, decides nothing.

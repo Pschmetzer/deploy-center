@@ -100,9 +100,10 @@ oder curl.
 
 ## Unterschiede zu GitHub
 
-- **Kein Cache.** gh hält Vergleiche fünf Minuten im Cache; glab und die API-Aufrufe nicht. Ein Neuladen
-  fragt GitLab erneut. GitLab begrenzt Anfragen pro Minute, nicht pro Stunde; ein Neuladen von ein paar Dutzend
-  Projekten bleibt weit darunter.
+- **Cache.** Wie gh bei GitHub werden Vergleiche und die Liste der offenen MRs fünf Minuten gemerkt
+  (`<config>/cache/gitlab-api`, nur für dich lesbar), ein Commit mit vollem SHA einen Tag; ein zweites Neuladen
+  kostet so wenige Anfragen. `DEPLOYS_GITLAB_CACHE_SECS=0` fragt GitLab jedes Mal. Branch-Heads,
+  Freigaben und Pipelines werden nie gemerkt.
 - **Kein eigenes Budget.** GitLab hat kein Stundenbudget wie GitHub. Die einzige Prüfung, die es gibt,
   ist die von GitHub: Sind in der Stunde weniger als 300 GitHub-Anfragen übrig, liest ein Neuladen nur noch die
   Branch-Heads, auch für GitLab-Repos.
@@ -113,6 +114,22 @@ oder curl.
 - **Bots** werden am Namen erkannt, da GitLab in diesen Antworten nur wenige Benutzer als Bots markiert.
 - `.gitlab-ci.yml` zählt in den Details als riskante Datei, neben `.github/workflows/`.
 - `deploys triggers` liest `.gitlab-ci.yml` auf dem Standard-Branch; eingebundene Dateien (`include`) werden nicht verfolgt.
+
+## Freigaben (Vier-Augen-Regel)
+
+`approvals` (docs/TEAM.de.md) geht auch für ein GitLab-Repo: nenne es als Repo des Projekts (`gitlab.com/group/name`, in
+`overrides.json` oder in einer Team-Datei in einem GitHub-Repo), oder Deploy Center nimmt den GitLab-Link, den Vercel
+nennt. `deploys team ask` und der Deploy lesen die Merge Requests zum Head des Branches:
+
+- eine Freigabe eines Merge Requests, oder das Label `deploy-approved-by:<Benutzername>`, von diesem Benutzer am Merge
+  Request oder an einem offenen Issue gesetzt, das den Commit nennt (12 Zeichen);
+- nicht deine eigene, nicht die des MR-Autors, nicht die eines Bots, und nur von Mitgliedern ab Developer;
+- `dismissStale`: nur Freigaben nach dem neuesten Push; `approvalComment`: nur mit geschriebenem Kommentar dort;
+  `blockOnChangesRequested`: ein Reviewer, der Änderungen verlangt hat (GitLab 17 oder neuer);
+- GitLabs Freigaben haben keine Uhrzeit, es zählt die der Notiz „approved this merge request“ (`approvalsValidHours`).
+
+Was sich nicht lesen lässt, stoppt den Deploy. `requireCodeOwner` wird für GitLab noch nicht geprüft und stoppt ihn
+auch. Die Team-Datei selbst wird nur von GitHub gelesen, und die iPhone-App zählt Freigaben nur auf GitHub.
 
 ## Vercel-Projekte auf GitLab
 

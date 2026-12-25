@@ -23,6 +23,15 @@
       ],
       "description": "The deploy's id, for watch, logs and cancel."
     },
+    "deployMeans": {
+      "enum": [
+        "build",
+        "rebuild",
+        "restart",
+        "release"
+      ],
+      "description": "What a deploy does on this host: build the newest commit, rebuild what is there, restart or release. Missing where the host does not say."
+    },
     "serviceId": {
       "type": "string",
       "description": "Render: the service."

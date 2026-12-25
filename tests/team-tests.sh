@@ -935,5 +935,27 @@ GH3
   exit "$fails"
 ); fails=$?
 
+# --- a shared file that asks less than before is said once, and kept for doctor ---
+(
+  export DEPLOYS_CONFIG="$tmp/cfg-loose" FIX="$tmp/fixl"; export DEPLOYS_JOURNAL="$DEPLOYS_CONFIG/journal.jsonl"
+  mkdir -p "$DEPLOYS_CONFIG" "$FIX/files/acme/loose"; f="$FIX/files/acme/loose/deploy-center.json"
+  echo '{"approvals":2,"observers":["Dev-Watcher"],"window":{"days":["mon"]},"projects":{"a":{"approvals":3},"b":{}}}' > "$f"
+  "${D[@]}" team add acme/loose >/dev/null 2>&1
+  out="$("${D[@]}" team refresh 2>&1)"; hasnt "loosened: nothing to say the first time" "$out" "asks less"
+  echo '{"approvals":1,"projects":{"a":{"approvals":3},"b":{"ignored":true}}}' > "$f"
+  out="$("${D[@]}" team refresh 2>&1)"
+  has "loosened: approvals" "$out" "team file of acme/loose now asks less: approvals 2 -> 1"
+  hasnt "loosened: a project that follows the default is covered by the first line" "$out" "b: approvals"
+  has "loosened: an observer gone" "$out" "observer dev-watcher removed"
+  has "loosened: the window" "$out" "the deploy window was removed"
+  has "loosened: newly ignored" "$out" "b is now ignored"
+  hasnt "loosened: a project that kept its number is not named" "$out" "a: approvals"
+  out="$("${D[@]}" team refresh 2>&1)"; hasnt "loosened: said once" "$out" "asks less"
+  has "loosened: doctor keeps it" "$("${D[@]}" team doctor 2>&1)" "acme/loose: asks less since"
+  rm "$f"; out="$("${D[@]}" team refresh 2>&1)"
+  has "loosened: the file taken away" "$out" "the file is gone"
+  exit "$fails"
+); fails=$?
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
