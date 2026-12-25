@@ -1859,7 +1859,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen) (Status: PR #2984, dort gebaut, noch nicht gemergt; nicht an einem echten Konto geprüft) [dc-task:1981135295]
 - [x] Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (offen: braucht ein echtes Konto zum Prüfen) (Status: PR #2984, dort gebaut, noch nicht gemergt; nicht an einem echten Konto geprüft) [dc-task:1454422088]
 - [x] providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht) (geprüft: schon gelöst, die Suche beginnt hinter dem geklonten Deploy)
-- providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht) (offen: die neue API braucht ein echtes Konto zum Prüfen)
+- [x] providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht) (offen: die neue API braucht ein echtes Konto zum Prüfen) (Status: PR #2984, dort gebaut, noch nicht gemergt; nicht an einem echten Konto geprüft) [dc-task:2758543663]
 - [x] providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`) (geprüft: schon gelöst, einmal je Liste, [dc-task:4275762716])
 - [x] providers/netlify.sh — `wait` je Achterblock: ein hängender Eintrag bremst alle folgenden (gleiches Muster in coolify, DO, amplify, heroku, fly u. a.) (geprüft: schon gelöst, `par_room`)
 - [x] providers/northflank.sh — Builds (und Services je Projekt) werden einzeln nacheinander gelesen
