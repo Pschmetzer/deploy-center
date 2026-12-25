@@ -291,8 +291,8 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     # zsh and fish show a line about each command; bash has no place for one.
     local described="" zdesc="" fdesc="" fbare="" _n _d
     case "${2:-zsh}" in zsh|fish)
-      # shellcheck disable=SC2086  # one word per command
-      described="$(completion_described $cmds)"
+      local _all; read -r -a _all <<< "$cmds"   # one word per command
+      described="$(completion_described "${_all[@]}")"
       while IFS=$'\t' read -r _n _d; do
         if [ -n "$_d" ]; then zdesc="$zdesc '$_n:$_d'"; fdesc="$fdesc"$'\n'"complete -c deploys -n __fish_use_subcommand -a '$_n' -d '$_d'"
         else zdesc="$zdesc '$_n'"; fbare="$fbare $_n"; fi
