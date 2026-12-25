@@ -1052,6 +1052,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_GHPAGES_POLLS` | wie oft `ghpages deploy` nach seinem Lauf sucht (Standard 6, 3 s Abstand) |
 | `DEPLOYS_RAILWAY_POLLS` | wie oft `railway deploy` nach dem neuen Deployment sucht (Standard 5) |
 | `CLOUDBUILD_PROJECT`, `CLOUDBUILD_LOCATION` | Das Google-Cloud-Projekt und die Region seiner Build-Trigger (`global`); `CLOUDBUILD_API`, `CLOUDBUILD_STORAGE_API`: andere API-Adressen für Testserver, nur `https://` |
+| `SEVALLA_API_TOKEN`, `SEVALLA_API` | [Sevalla](providers/sevalla.de.md): API-Token; API-Basis-URL (nur https) |
 | `DOKPLOY_URL`, `DEPLOYS_DOKPLOY_POLLS` | die Dokploy-Instanz (sonst was `dokploy set-url` vermerkt hat), und wie oft `dokploy deploy` nach dem neuen Deployment sucht (Standard 5) |
 | `RAILWAY_ENVIRONMENT` | die Railway-Umgebung, für die ein Dienst steht (Standard `production`, sonst die erste des Projekts) |
 | `DEPLOYS_RENDER_NAME_TTL` | Sekunden, die die Render-Namensliste behalten wird (Standard 60) |

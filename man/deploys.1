@@ -308,6 +308,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron suspend
+  sevalla      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
 .fi
 .SH AUDIT
@@ -541,6 +542,9 @@ how often railway deploy looks for the new deployment (default 5)
 .TP
 .B CLOUDBUILD_PROJECT, CLOUDBUILD_LOCATION
 The Google Cloud project and the region of its build triggers (global); CLOUDBUILD_API, CLOUDBUILD_STORAGE_API: other API addresses for test servers, https:// only
+.TP
+.B SEVALLA_API_TOKEN, SEVALLA_API
+Sevalla: API token; API base URL (https only)
 .TP
 .B DOKPLOY_URL, DEPLOYS_DOKPLOY_POLLS
 the Dokploy instance (else what dokploy set\-url kept), and how often dokploy deploy looks for the new deployment (default 5)

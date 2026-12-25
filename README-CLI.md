@@ -2,7 +2,7 @@
 
 `deploys` turns off auto-deploy on Vercel and Render (and, opt-in, on Netlify, Cloudflare Pages,
 AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting,
-GitHub Pages, Dokploy, Google Cloud Build, Koyeb, Northflank, Deno Deploy and any deploy hook), then deploys by hand: what
+GitHub Pages, Dokploy, Google Cloud Build, Sevalla, Koyeb, Northflank, Deno Deploy and any deploy hook), then deploys by hand: what
 changed, when you say so. It is the same script the Mac app runs, and it works on its own on macOS, Linux,
 WSL and in CI. MIT licensed. Website: [deploycenter.app](https://deploycenter.app/).
 
@@ -99,7 +99,7 @@ checks work the same on Linux, in WSL and in Git Bash-like shells that have thos
 | `costs`, `ledger`, `price`, `budget` | [docs/SAVINGS.md](docs/SAVINGS.md), [docs/CLI.md](docs/CLI.md) |
 | `journal`, `triggers`, `certs`, `metrics`, `creds`, `schedule`, `watch` | [docs/CLI.md](docs/CLI.md), [docs/JOURNAL.md](docs/JOURNAL.md) |
 | `team`, `config` | [docs/TEAM.md](docs/TEAM.md) |
-| `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `fly`, `railway`, `heroku`, `firebase`, `ghpages`, `dokploy`, `cloudbuild`, `koyeb`, `northflank`, `deno`, `hook` | [docs/PROVIDERS.md](docs/PROVIDERS.md), [docs/providers/](docs/providers/README.md) |
+| `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `fly`, `railway`, `heroku`, `firebase`, `ghpages`, `dokploy`, `cloudbuild`, `sevalla`, `koyeb`, `northflank`, `deno`, `hook` | [docs/PROVIDERS.md](docs/PROVIDERS.md), [docs/providers/](docs/providers/README.md) |
 | `gitlab` | [docs/GITLAB.md](docs/GITLAB.md) |
 | `hooks install` (a Git hook in one repo) and the `hooks.d` folder (scripts around a deploy) | [docs/CLI.md](docs/CLI.md) |
 | `control` (Claude Code sessions: list, send, abort, clean) | [Claude Code sessions](#claude-code-sessions) below |

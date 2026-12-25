@@ -2,7 +2,7 @@
 
 Each platform `deploys` can deploy to is one file: `providers/<p>.sh`. Today these are
 `vercel.sh` and `render.sh` (on by default), and `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
-`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy, a redeploy of the newest successful deployment), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch), `cloudbuild.sh` (Google Cloud Build, a run of a build trigger), `dokploy.sh` (Dokploy, a deploy of the application's branch) and `hook.sh` (a generic deploy hook), each off until turned on
+`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployed by a workflow dispatch), `deno.sh` (Deno Deploy, a redeploy of the newest successful deployment), `koyeb.sh` (Koyeb, a redeploy of the service), `northflank.sh` (Northflank, a build of the service's branch), `cloudbuild.sh` (Google Cloud Build, a run of a build trigger), `sevalla.sh` (Sevalla, a deploy of the default branch or a commit), `dokploy.sh` (Dokploy, a deploy of the application's branch) and `hook.sh` (a generic deploy hook), each off until turned on
 (`ls providers` is the list). `deploys` sources every `providers/*.sh` at start. There is no
 list to edit: adding the file adds the provider, and its id is the file name without `.sh`.
 The shared commands (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
@@ -58,7 +58,7 @@ they exist). Where a capability is `false` in `_meta`, the function still exists
 | `<p>_cancel <id> <deployId>` | Cancel; print `{id, state, phase}` (a `message` for people may come along). A `deployId` that goes into an API path is checked first (letters, digits, `-`, `_`): `deploys cancel <name> <id>` checks only the name, and `../x` must never reach a POST. `contract.sh` tries `../x` and `a/b?c` on `_cancel`, `_status` and `_cli_status`. |
 | `<p>_rollback <id>` | Production back to the deploy that was live before; print `{id, state}` (and `phase`, `message`). The app reads it from `deploys <p> rollback <id>`, so no `_cli_rollback` with prose. |
 | `<p>_rollback_target <id>` | Optional, reads only: the deploy `_rollback` would go back to, `{id, sha, createdAt (epoch seconds), wasLive, liveId}`; `deploys rollback <p> --dry-run` shows it. Let `_rollback` call it, so the two never pick different deploys. Without it the dry run shows the last deploys instead. Vercel, Render, Netlify, Cloudflare Pages, Amplify, Coolify, Heroku, Railway and Firebase Hosting have it (Amplify and Coolify rebuild or redeploy that deploy's commit). |
-| `<p>_logs <id> <lines> [deployId]` | The end of a build log, plain text. All three positional: `deploys logs` passes an empty `deployId` for the newest. A provider whose `_meta` says `"runtimeLogs":true` (Vercel, Render, Coolify) takes `--runtime` in the third place for the running app's own log instead. |
+| `<p>_logs <id> <lines> [deployId]` | The end of a build log, plain text. All three positional: `deploys logs` passes an empty `deployId` for the newest. A provider whose `_meta` says `"runtimeLogs":true` (Vercel, Render, Coolify, Sevalla) takes `--runtime` in the third place for the running app's own log instead. |
 | `<p>_env_names <id>` | Optional, reads only: `[{key, targets}]` of the project's environment variable names, never a value (take only the key inside the same jq pipe as the request). `env-check` uses it (Vercel, Render). A host with one environment and no preview also defines `<p>_env_single`, so `env-diff` does not compare it with a preview that does not exist. |
 | `<p>_url <id> [--dashboard]` | The site's address, or the project's page at the platform. |
 | `<p>_set_key` | Read a key from stdin, try it, save it in the keychain as `deploy-center-<p>`. |
@@ -240,6 +240,7 @@ For tests and unusual setups; none is needed in normal use.
 | `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API` | Another API address (test servers); `https://` only, like the three above |
 | `DOKPLOY_URL`, `DEPLOYS_DOKPLOY_POLLS` | The Dokploy instance, and how often a start looks for its new deployment (5) |
 | `CLOUDBUILD_PROJECT`, `CLOUDBUILD_LOCATION` | The Google Cloud project and the region of its build triggers (`global`); `CLOUDBUILD_API`, `CLOUDBUILD_STORAGE_API`: other API addresses for test servers, `https://` only |
+| `SEVALLA_API_TOKEN`, `SEVALLA_API` | [Sevalla](providers/sevalla.md): API token; API base URL (https only) |
 | `DENO_DEPLOY_ORG` | The Deno Deploy organization id (or `{"org":"<id>"}` in `deno.json` in the config folder) |
 | `FLY_ORG`, `FIREBASE_PROJECT` | The Fly.io organization (default `personal`) and the Firebase project whose sites are listed |
 | `DEPLOYS_GHPAGES_SITES` | GitHub Pages sites, `owner/repo[:workflow.yml[@branch]]` separated by spaces (or `deploys ghpages add`) |

@@ -159,6 +159,8 @@ PAGES = [
      "Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand."),
     ("google-cloud-build", "Google Cloud Build", "Hosts", "docs/providers/cloudbuild.md",
      "Google Cloud Build in Deploy Center: your triggers, disabling push builds (Cloud Run too), and running a trigger for a branch or commit by hand."),
+    ("sevalla", "Sevalla", "Hosts", "docs/providers/sevalla.md",
+     "Sevalla (and Kinsta application hosting) in Deploy Center: your applications, turning automatic deployment off, and deploying a branch or commit by hand."),
     ("dokploy", "Dokploy", "Hosts", "docs/providers/dokploy.md",
      "Dokploy in Deploy Center: your instance and API key, Auto Deploy off, and deploys, rollback and build logs by hand."),
     ("deno-deploy", "Deno Deploy", "Hosts", "docs/providers/deno.md",

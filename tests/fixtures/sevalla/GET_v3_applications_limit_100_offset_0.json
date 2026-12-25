@@ -1,0 +1,2 @@
+{"data": [{"id": "app-alpha", "name": "alpha-x1", "display_name": "alpha", "source": "privateGit", "type": "app"}, {"id": "app-beta", "name": "beta-x1", "display_name": "beta", "source": "privateGit", "type": "app"}, {"id": "app-gamma", "name": "gamma-x1", "display_name": "gamma", "source": "dockerImage", "type": "app"}, {"id": "app-preview", "display_name": "alpha-pr-1", "source": "privateGit", "type": "previewApp"}], "total": 4, "limit": 100, "offset": 0}
+200

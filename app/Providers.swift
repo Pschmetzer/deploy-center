@@ -97,7 +97,7 @@ struct ProviderInfo: Decodable, Identifiable, Equatable, Sendable {
         labelLock.lock(); for p in list { seenLabels[p.id] = p.label }; labelLock.unlock()
     }
     private static let known = ["vercel": "Vercel", "render": "Render", "netlify": "Netlify", "cloudflare": "Cloudflare Pages",
-                                "coolify": "Coolify", "cloudbuild": "Google Cloud Build", "dokploy": "Dokploy", "digitalocean": "DigitalOcean App Platform", "amplify": "AWS Amplify Hosting"]
+                                "coolify": "Coolify", "sevalla": "Sevalla", "cloudbuild": "Google Cloud Build", "dokploy": "Dokploy", "digitalocean": "DigitalOcean App Platform", "amplify": "AWS Amplify Hosting"]
     private static let labelLock = NSLock()
     nonisolated(unsafe) private static var seenLabels: [String: String] = [:]
 

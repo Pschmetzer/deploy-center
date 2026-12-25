@@ -1,0 +1,2 @@
+{"id": "app-beta", "name": "beta-x1", "display_name": "beta", "source": "privateGit", "auto_deploy": false, "default_branch": "main", "git_type": "gitlab", "repo_url": "https://gitlab.com/example/beta.git", "is_suspended": false}
+200

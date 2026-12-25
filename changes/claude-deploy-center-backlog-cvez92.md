@@ -1,2 +1,3 @@
 - New host: Dokploy (`deploys providers enable dokploy`): Auto Deploy off, deploys, cancel, rollback and build logs by hand.
 - New host: Google Cloud Build (`deploys providers enable cloudbuild`): disable push triggers, run one for a branch or commit, cancel and build logs.
+- Sevalla (and with it Kinsta application hosting) is a new opt-in host: turn automatic deployment off per application and deploy the default branch or a given commit by hand, with cancel, rollback and build or runtime logs.
