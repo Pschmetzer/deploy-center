@@ -2,3 +2,4 @@
 - `deploy --wait` now records how the deploy ended in the history, with how long it took, its deploy id and commit.
 - Two entries written at once no longer break the history's hash chain: one waits and is added right after.
 - `deploys logs <project> --component <name>` shows one component's build log (DigitalOcean).
+- `deploys env <project> list|diff|set|rm`: see and change environment variables at Vercel, Render, Netlify and Coolify (DigitalOcean: list and diff). Values come from stdin and are never shown; nothing is deployed.
