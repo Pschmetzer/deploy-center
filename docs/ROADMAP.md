@@ -3418,7 +3418,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `costs` rechnet Tage in UTC, die App zeigt sie als lokale Tage. (App-Teil: braucht macOS; Vercel rechnet selbst in UTC-Tagen ab)
 - [x] (vorhanden: Kommentarzeilen zählen nicht, lib/triggers.sh) `workflow_hits` liest Workflows ohne Seitenwechsel und ohne Unterordner (`contents/.github/workflows` listet bis 1000, ok; aber `grep` auf Kommentarzeilen ignoriert …
 - [x] `DEPLOYS_CONFIG` ist nur eine Umgebungsvariable. (so gewollt und in docs/CLI.md beschrieben: eine Datei, die den Ordner nennt, müsste selbst irgendwo liegen)
-- Zwischenspeicher für den Live-Check nach dem Deploy: Commit-Kennung prüfen. (gehört zur Prüfung nach dem Deploy, an der eine andere Sitzung arbeitet)
+- [x] (vorhanden: `deploys verify` sendet Cache-Control: no-cache und prüft eine Commit-Kennung mit --match, --header oder --json-path/--json-equals) Zwischenspeicher für den Live-Check nach dem Deploy: Commit-Kennung prüfen. (gehört zur Prüfung nach dem Deploy, an der eine andere Sitzung arbeitet) [dc-task:3909401746]
 - Pro Projekt eine Standardart wählen: „Vorschau zuerst“, „mit leerem Cache“, „nur freitags nicht“. (App-Teil: braucht macOS)
 - Deploy mit Kommentar: ein Textfeld „Warum?“ im Bestätigungsdialog, das ins Journal und in die Release-Notes wandert. (App-Teil: braucht macOS)
 - Live-Vorschau-Vergleich: Vorschau-URL und Production nebeneinander im Fenster (iFrame/Screenshot), bevor man produktiv geht. (App-Teil: braucht macOS)
