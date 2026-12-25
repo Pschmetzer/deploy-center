@@ -3592,5 +3592,5 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: die Posts schreibt und veröffentlicht der Maintainer selbst, kein Code] Launch: Show HN, Product Hunt, Posts in der Vercel- und Render-Community. (Entscheidung eines Menschen) [dc-task:2785174431]
 - [rejected: daran arbeitet laut Eintrag eine andere Sitzung; hier nicht doppelt gebaut] Später: weitere Agenten (Codex, Gemini CLI u. a.) gleichwertig im Leitstand (daran arbeitet eine andere Sitzung) [dc-task:2186450404]
 - Später: Team-Leitstand mit gemeinsamen Regeln, baut auf dem Team-Modus auf (Oberfläche auf dem Mac: braucht macOS)
-- Später: Rezepte (Hooks, Regeln, Routinen) als Paket exportieren und bei anderen einrichten (Regeln gehen schon mit `deploys settings export`; Hooks sind fremder Code und werden mit Absicht nicht importiert)
+- [rejected: Regeln gehen schon mit `deploys settings export`, Hooks werden mit Absicht nicht importiert; ein eigenes Paketformat lohnt für den Rest nicht] Später: Rezepte (Hooks, Regeln, Routinen) als Paket exportieren und bei anderen einrichten (Regeln gehen schon mit `deploys settings export`; Hooks sind fremder Code und werden mit Absicht nicht importiert) [dc-task:1020275826]
 - Später: Linux- und Windows-Oberfläche (CLI läuft dort schon) (eigenes Projekt, kein kleiner Schritt)
