@@ -1,1 +1,2 @@
 - iPhone: while the linked Mac is in observer mode, the iPhone refuses deploys, rollbacks and cancels, and says how to turn it off.
+- iPad: a wide window (from 1100 points) now starts with groups, list and project side by side, until you choose the columns yourself.
