@@ -360,6 +360,14 @@
   <url><loc>https://deploycenter.app/de/blog/warum-die-cli-bei-bash-3-2-bleibt/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://deploycenter.app/blog/updates-without-telemetry-or-a-server/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://deploycenter.app/de/blog/updates-ohne-telemetrie-und-ohne-server/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/turn-off-render-pull-request-previews/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/render-pull-request-previews-abschalten/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/turn-off-vercel-preview-deployments-per-branch/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-previews-je-branch-abschalten/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/turn-off-netlify-deploy-previews-and-branch-deploys/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/netlify-deploy-previews-und-branch-deploys-abschalten/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/commit-messages-that-skip-a-build/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/commit-nachrichten-die-builds-auslassen/</loc><lastmod>2026-12-25</lastmod></url>
   <!-- docs: written by scripts/build-docs.py -->
   <url><loc>https://deploycenter.app/docs/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/</loc><lastmod>2026-12-19</lastmod></url>

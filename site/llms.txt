@@ -171,6 +171,10 @@
 - [Several accounts per host](https://deploycenter.app/guides/several-accounts-per-host-on-one-mac/): Switch between two Vercel, Render or Netlify accounts with one click. Every key stays in the keychain.
 - [Common build errors and their fix](https://deploycenter.app/guides/common-build-errors-and-what-fixes-them/): Lockfile, memory, Node version, missing variable: the line in the log, what it means and the command.
 - [Live Activity, Siri and Shortcuts for deploys](https://deploycenter.app/guides/iphone-live-activity-shortcuts-and-focus-for-deploys/): Follow a deploy on the lock screen, ask Siri what waits, and stay quiet unless something failed.
+- [Turn off Render PR previews](https://deploycenter.app/guides/turn-off-render-pull-request-previews/): Manual mode, the render.yaml field and the title phrases that skip one preview.
+- [Vercel previews per branch](https://deploycenter.app/guides/turn-off-vercel-preview-deployments-per-branch/): git.deploymentEnabled in vercel.json, with patterns for whole groups of branches.
+- [Netlify previews and branch deploys](https://deploycenter.app/guides/turn-off-netlify-deploy-previews-and-branch-deploys/): Two switches on one page, plus the commit phrases that skip one deploy.
+- [Commit messages that skip a build](https://deploycenter.app/guides/commit-messages-that-skip-a-build/): The phrase for Netlify, Render, Cloudflare Pages and GitHub Actions, and what Vercel does instead.
 
 ## Comparisons
 
