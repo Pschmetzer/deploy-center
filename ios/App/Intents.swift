@@ -243,7 +243,9 @@ enum Spotlight {
         let projects = all.filter { !hidden.contains($0.key) }
         // No key (or "Remove all keys"): nothing of the account may stay in the system-wide index.
         let off = demo || projects.isEmpty || keptOut || PhoneStore.hideNames
-        let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") + "|" + $0.stateText }
+        let labels = Tenants.labels(), sensitive = Tenants.sensitive()
+        func label(_ p: PhoneProject) -> String? { Tenants.spotlightLabel(key: p.key, labels: labels, sensitive: sensitive) }
+        let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") + "|" + $0.stateText + "|" + (label($0) ?? "") }
         guard keys != indexed else { return }
         let firstOfLaunch = indexed == nil
         indexed = keys
@@ -260,9 +262,10 @@ enum Spotlight {
         let items = projects.map { p in
             let a = CSSearchableItemAttributeSet(contentType: .text)
             a.title = p.name
-            a.contentDescription = p.stateText + " · " + p.provider.rawValue + (p.domain.map { " · " + $0 } ?? "")
+            let client = label(p)
+            a.contentDescription = (client.map { $0 + " · " } ?? "") + p.stateText + " · " + p.provider.rawValue + (p.domain.map { " · " + $0 } ?? "")
             // Found by "deploy", "vercel" or the like too, not only by the name (IDEEN-12 C36).
-            a.keywords = ["deploy", p.provider.rawValue, "Deploy Center"] + [p.repo, p.domain, p.branch].compactMap { $0 }
+            a.keywords = ["deploy", p.provider.rawValue, "Deploy Center"] + [client, p.repo, p.domain, p.branch].compactMap { $0 }
             let item = CSSearchableItem(uniqueIdentifier: p.key, domainIdentifier: "projects", attributeSet: a)
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
             item.associateAppEntity(ProjectEntity(id: p.key, name: p.name, platform: p.provider.rawValue), priority: 1)

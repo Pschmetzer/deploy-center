@@ -198,7 +198,8 @@ gekappt werden Projekte, der Teamblock bleibt.
   Gerät.
 - **Siri und Kurzbefehle** antworten auf dem Gerät aus den Daten der App. iOS verarbeitet womöglich, was du zu Siri
   sagst; die App gibt dafür nichts weiter.
-- **Spotlight**: der Index liegt auf dem Gerät (nicht in iCloud) und enthält Projektname, Plattform und Domain, keinen
+- **Spotlight**: der Index liegt auf dem Gerät (nicht in iCloud) und enthält Projektname, Plattform, Domain und ein von dir
+  gesetztes Kunden-Etikett (keines, das Face ID verlangt), keinen
   Commit-Text. Abschalten unter Einstellungen → Datenschutz (`noSpotlight`) oder per MDM; verborgene Namen entfernen ihn.
 - **Handoff** und das Antippen einer Mitteilung tragen nur den Projektschlüssel (`userInfo` = `project`), geprüft von
   `check-gates.py`.
