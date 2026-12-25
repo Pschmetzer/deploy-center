@@ -20,7 +20,9 @@ export function summarize(status, name, nowSec = Math.floor(Date.now() / 1000)) 
   if (!status || status.schema !== 1 || !Array.isArray(status.projects)) return { found: false, reason: 'schema' };
   const p = status.projects.find((x) => x && x.name === name);
   if (!p) return { found: false, reason: 'project' };
-  const waiting = Array.isArray(p.next) ? p.next.length : p.waiting ? 1 : 0;
+  // next can be empty while something waits (the commits could not be listed): never show 0 then.
+  const listed = Array.isArray(p.next) ? p.next.length : 0;
+  const waiting = p.waiting ? Math.max(listed, 1) : listed;
   const live = p.state === 'live' || p.state === 'live-failed';
   const lastLiveAt = live && Number.isInteger(p.at) ? p.at : null;
   const reasons = [];

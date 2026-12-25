@@ -1,0 +1,37 @@
+# Example: the daily deploy from CircleCI. The same as gitlab/daily-deploy.gitlab-ci.yml.
+# Copy to .circleci/config.yml of a repo of your own. Without the pipeline parameter deploy=true it only shows
+# what would be deployed. Set VERCEL_TOKEN, RENDER_API_KEY and GH_TOKEN in the project's environment variables,
+# and commit deploys-config/vercel-repos.json next to it. Add a scheduled pipeline in the project settings.
+version: 2.1
+parameters:
+  deploy: { type: boolean, default: false }
+jobs:
+  daily-deploy:
+    docker: [{ image: "debian:bookworm-slim" }]
+    environment:
+      DEPLOYS_SOURCE: circleci
+      DEPLOYS_VERSION: "0.18.0"   # pin a release; update it by hand
+      VERCEL_CLI_VERSION: "65.12.1"
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends curl jq ca-certificates git nodejs npm >/dev/null
+      - checkout
+      - run:
+          name: deploys
+          command: |
+            set -euo pipefail
+            npm install -g --no-fund --no-audit "vercel@${VERCEL_CLI_VERSION}" >/dev/null
+            project="$PWD"
+            base="https://github.com/Pschmetzer/deploy-center/releases/download/v${DEPLOYS_VERSION}"
+            file="deploys-cli-${DEPLOYS_VERSION}.tar.gz"
+            mkdir -p /tmp/deploys-dl && cd /tmp/deploys-dl
+            curl -fsSL "$base/$file" -o "$file"
+            curl -fsSL "$base/checksums.txt" -o checksums.txt
+            awk -v f="$file" '$2 == f' checksums.txt | sha256sum -c -
+            tar -xzf "$file"
+            export PATH="/tmp/deploys-dl/deploys-cli-${DEPLOYS_VERSION}:$PATH"
+            export DEPLOYS_CONFIG="$project/deploys-config"
+            deploys doctor
+            if [ "<< pipeline.parameters.deploy >>" = "true" ]; then deploys deploy-changed --yes; else deploys deploy-changed; fi
+workflows:
+  daily:
+    jobs: [daily-deploy]

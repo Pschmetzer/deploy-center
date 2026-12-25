@@ -87,7 +87,7 @@ if [ "$typecheck" = 0 ] && [ -f integrations/mcp/server.mjs ] && { [ "$install" 
     echo "build.sh: installing the MCP server's packages ($MCP_STAGE) ..." >&2
     rm -rf "$MCP_STAGE"; mkdir -p "$MCP_STAGE"
     cp integrations/mcp/package.json integrations/mcp/package-lock.json "$MCP_STAGE/"
-    if command -v npm >/dev/null && (cd "$MCP_STAGE" && npm ci --omit=dev --no-audit --no-fund >&2); then
+    if command -v npm >/dev/null && (cd "$MCP_STAGE" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >&2); then
       echo "$want_mcp" > "$MCP_STAGE/.hash"
     else
       rm -rf "$MCP_STAGE"

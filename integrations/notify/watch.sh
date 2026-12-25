@@ -374,7 +374,7 @@ while IFS='|' read -r rid rto rformat; do
       # failure in it would open no incident and a live deploy would close none.
       if [ "$lang" = de ]; then text="Deploy Center: $n Deploys"; else text="Deploy Center: $n deploys"; fi
       while IFS= read -r ev; do text="$text
-- $(title "$ev")"; done < <(jq -c '.[]' <<<"$batch")
+- $(title "$ev")$(jq -r 'if (.url // "") | startswith("https://") then " " + .url else "" end' <<<"$ev")"; done < <(jq -c '.[]' <<<"$batch")
       # The pull requests come after every line: a list too long for the target is cut there, never a failure.
       shipped="$(jq -r --arg lang "$lang" "$WEBHOOK_SHIPPED_DEF"'
         .[] | shipped($lang) as $s | select($s != [])

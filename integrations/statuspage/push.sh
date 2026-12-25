@@ -14,7 +14,7 @@
 #                                          //   also major_outage, degraded_performance; Instatus the same in its own spelling)
 #     "failAfter": 2,                      // optional: a project goes to the outage only after this many runs in a row
 #                                          //   saw its newest build failed (default 1: at once). A live build resets it.
-#     "components": { "app-web": "cmp1", "api": "cmp2" } }   // project name -> component id
+#     "components": { "app-web": "cmp1", "api": "cmp2" } }   // project name or platform/name -> component id
 #
 # Env: STATUSPAGE_PUSH_KEY  the API key (Statuspage: the page's API key; Instatus: an API token). Read from the
 #                           environment and handed to curl on stdin, never on its command line.
@@ -65,10 +65,12 @@ status_word() {  # status_word <operational|failed-kind>
 }
 
 list="$(all_projects)" || exit 1
-# project<TAB>component<TAB>status for each configured project whose newest state is clear.
+# project<TAB>component<TAB>status for each configured project whose newest state is clear. A key is a project name
+# or platform/name; a component two projects share gets the worse of their states.
 plan="$(jq -r --slurpfile c "$config" --arg f "$failed_as" '
   $c[0].components as $m
-  | .[] | select($m[.name] != null)
+  | [ .[] | . as $x | (((.platform // "") | ascii_downcase) + "/" + .name) as $full
+  | (if $m[$full] != null then $full elif $m[.name] != null then .name else empty end) as $key
   | ((.lastState // "") | ascii_downcase) as $s
   # The shared phase decides (ACTIVE, SUCCEED, deploy:success are all "ready"); the state is guessed only without one.
   | (.phase // "") as $p
@@ -76,7 +78,10 @@ plan="$(jq -r --slurpfile c "$config" --arg f "$failed_as" '
      elif $s | test("fail|error|crash|unhealthy|degraded|abandon|reject") then $f
      elif $s | test("build|queue|init|deploy") then empty
      elif $s | test("ready|live|success") then "operational" else empty end) as $st
-  | [.name, $m[.name], $st] | @tsv' <<<"$list")"
+  | {key: $key, comp: $m[$key], st: $st, on: ($x.platform // "")} ]
+  | group_by(.key)[]
+  | (if length > 1 then "\(.[0].key) is on \(map(.on) | join(" and ")); the worse state counts. Name it as platform/name.\n" | stderr | empty else empty end),
+    ((map(select(.st != "operational")) + .)[0] | [.key, .comp, .st] | @tsv)' <<<"$list")"
 if [ -z "$plan" ]; then echo "Nothing to set: no configured project has a live or failed newest build."; exit 0; fi
 
 base="${STATUSPAGE_PUSH_API:-}"

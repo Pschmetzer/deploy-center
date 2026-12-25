@@ -29,6 +29,15 @@ test("the problem matcher finds file, line, column, severity and message in buil
   assert.ok(b);
   assert.deepEqual([b[1].replace(/^\.\//, ""), b[2], b[3], b[4]], ["components/Nav.tsx", "3", "10", "warning"]);
   assert.equal(re.exec("Build completed in 12s"), null);
+  for (const path of ["./app/[slug]/page.tsx", "./app/(marketing)/page.tsx", "src/routes/$id.tsx"]) {
+    assert.equal(re.exec(`${path}:12:7 - error: nope`)?.[1], path);
+  }
+  assert.equal(re.exec("    at render (src/a.ts:1:2) broke")?.[1], "src/a.ts");
+  // Next.js names the place on one line and says what is wrong on the next.
+  const two = pkg.contributes.problemMatchers.find((x: { name: string }) => x.name === "deploys-build-lines").pattern;
+  assert.equal(re.exec("./app/[slug]/page.tsx:12:7"), null);
+  assert.equal(new RegExp(two[0].regexp).exec("./app/[slug]/page.tsx:12:7")?.[1], "./app/[slug]/page.tsx");
+  assert.deepEqual(new RegExp(two[1].regexp).exec("Type error: Property 'x' does not exist.")?.slice(1), ["error", "Property 'x' does not exist."]);
   // Every command a task may run is in the schema of tasks.json.
   assert.deepEqual(pkg.contributes.taskDefinitions[0].properties.command.enum, ["changed", "status", "logs", "site-check", "doctor"]);
 });

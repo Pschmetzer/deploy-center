@@ -758,5 +758,5 @@ export function freezeStatus(): Promise<Freeze> {
 
 // `deploys timeline --days 7 --json`: what happened, newest first. A local file; no network.
 export function timelineEntries(days = 7): Promise<TimelineEntry[]> {
-  return readParsed(["timeline", "--days", String(days), "--limit", "100", "--json"], parseTimeline, TIMEOUT.quick);
+  return readParsed(["timeline", "--days", String(days), "--limit", "1000", "--json"], parseTimeline, TIMEOUT.quick);
 }

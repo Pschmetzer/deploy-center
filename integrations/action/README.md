@@ -24,7 +24,7 @@ Pin the action to a full commit SHA or a release tag, not to `main`. Tags up to 
 have the inputs `repo`, `only`, `exclude`, `dry-run` and `setup` yet: there `deploy: true` starts
 every changed project the tokens can see. The action gets your Vercel and Render tokens, and a
 branch runs whatever is pushed to it next. Dependabot or
-Renovate can keep the tag current. Give the job a `timeout-minutes`: with a wrong Render key the CLI currently does not come back.
+Renovate can keep the tag current. Give the job a `timeout-minutes`: a wrong Render key fails after a short while with 401 or 403, and the timeout covers a host that does not answer.
 
 | Input | Default | |
 |---|---|---|
@@ -51,6 +51,7 @@ Renovate can keep the tag current. Give the job a `timeout-minutes`: with a wron
 | `cost-label-steps` | `1,10` | The two dollar amounts that split the cost labels, low first: `1,10` gives `deploy-cost: <$1`, `deploy-cost: $1-10` and `deploy-cost: >$10`. |
 | `notify-url` | none | A chat webhook from a secret (`${{ secrets.DEPLOYS_NOTIFY_URL }}`), several comma-separated: after `deploy: true`, one message per started project (live, failed, or still building when there was no `wait`) and per failed start, with the commit, who ran the workflow and a link to the run. Same formats as [notify](../notify/README.md) (Slack, Discord, Teams, ntfy, Telegram ...); their extra settings (`DEPLOYS_NOTIFY_PRIORITY`, `DEPLOYS_SIGNAL_NUMBER` ...) come from the job's `env:`. The URL is masked in the log and goes to curl on stdin. A message that cannot be sent warns and does not fail the run. |
 | `notify-format` | guessed | The format of `notify-url` when its address does not say it (sets `DEPLOYS_NOTIFY_FORMAT`; `slack`, `discord`, `teams`, `ntfy`, `plain` ...). |
+| `verify` | `false` | With `deploy: true` and `wait`: check the live site of every build that went live (`deploys verify --no-rollback`). A failed check fails the step; nothing is rolled back. |
 | `vercel-cli-version` | `65.12.1` | Installed only when no `vercel` is on the runner, into the runner's temp folder (no global install), and kept in the Actions cache per version and runner type, so later runs skip the npm install. |
 
 **Do not set `deploy: true` under `pull_request_target` or another event that anyone can start: the job runs with your

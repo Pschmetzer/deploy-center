@@ -20,6 +20,7 @@ install -m 755 integrations/vercel-shim/vercel ~/.local/bin/vercel
   and runs that with your arguments, unchanged.
 - The token goes to the CLI in its environment (`VERCEL_TOKEN`), never on its command line, so `ps` does not show it.
 - `vercel login`, `vercel logout`, `vercel help` and `vercel --version` pass through without reading the keychain.
+- `vercel build` and `vercel dev` run your project's code, so they get no token either. If they ask you to sign in, that is why: sign in with `vercel login`.
 - An explicit `VERCEL_TOKEN` wins: the keychain is not read.
 - Without a keychain entry, or on Linux (no `security` command), the CLI runs as it is.
 - It deploys nothing on its own: it runs exactly the `vercel` command you typed.

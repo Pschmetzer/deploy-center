@@ -20,5 +20,7 @@ assert.deepEqual(summarize(st, 'down', 2000).reasons, ['site-down']); ok('site d
 assert.equal(summarize(st, 'busy', 2000).risk, 'medium'); ok('many waiting is medium');
 assert.equal(summarize(st, 'old', 1000 + 31 * 86400).risk, 'medium'); ok('stale with waiting is medium');
 assert.equal(summarize(st, 'new', 2000).risk, 'unknown'); ok('never deployed is unknown');
+const unlisted = { schema: 1, projects: [{ name: 'web', state: 'live', at: 1000, waiting: true, next: [] }] };
+assert.equal(summarize(unlisted, 'web', 2000).waiting, 1); ok('waiting with no commits listed is not 0');
 assert.equal(summarize(st, 'nope', 2000).found, false);
 assert.equal(summarize({ schema: 2, projects: [] }, 'web').reason, 'schema'); ok('unknown schema and project are said');

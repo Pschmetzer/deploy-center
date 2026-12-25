@@ -13,8 +13,12 @@ If a project was given, check it first: it must be one project name, a single wo
 "That is not one project name." and stop. Never put it into a command otherwise. If no project was
 given, ask which one and stop.
 
-1. Run `deploys history $ARGUMENTS 5` and show the last deploys: which one is live now, and which
-   one production would go back to.
+1. Run `deploys history $ARGUMENTS 5` and show the last deploys, and which one is live now.
+   Then find out which deploy production would go back to. Run `deploys help` first: only if it lists
+   `deploys rollback <p>` with `--dry-run` (an older CLI would really roll back), run
+   `deploys rollback $ARGUMENTS --dry-run --json`, which starts nothing, and name its `target` when
+   `known` is true. If it fails, say what it said. In every other case name your reading of the history
+   and call it "an estimate from the history". Claude Code asks for permission for the dry run too.
 2. Ask: "Roll back $ARGUMENTS to the deploy before? Production changes now. (yes/no)".
    **Stop and wait for the answer.** Running this command is not the confirmation. Only a clear yes
    in the user's next message is.

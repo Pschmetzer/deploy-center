@@ -2,12 +2,13 @@
 // Everything goes through the deploys CLI; nothing deploys without a click and a confirmation.
 
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import * as vscode from "vscode";
 import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadApprovals, DeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
 import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, plain, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
-import { aiPrompt, maskSecrets } from "./log";
+import { aiPrompt, firstErrorBlock, maskSecrets } from "./log";
 import { taskProvider } from "./tasks";
 import { costLine, describe, platformLabel, Project, statusText, summarize, followStep, safeExternalUrl } from "./model";
 import { parseRemotes, Scope, scopeProjects } from "./repo";
@@ -29,6 +30,7 @@ const LOG_SCHEME = "deploy-center-log";
 const PLAN_STALE_MS = 30 * 60_000;
 /** The month's costs are read at most this often: the CLI asks the billing API once per day of the month. */
 const COST_STALE_MS = 30 * 60_000;
+const COST_RETRY_MS = 5 * 60_000;
 
 function cfg() {
   const c = vscode.workspace.getConfiguration("deployCenter");
@@ -95,7 +97,9 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   private freeze: Freeze | null = null;
   readonly outageItem = vscode.window.createStatusBarItem("deployCenter.outages", vscode.StatusBarAlignment.Left, 47);
   private outages: OpenOutage[] | null = null;
-  private lastCostRead = 0;
+  /** When the month's costs are read next; after a failure in 5, then 30 minutes. */
+  private costsNext = 0;
+  private costFails = 0;
   /** The running read of costs and freeze; tests wait for it so no call outlives them. */
   extrasLoad: Promise<void> = Promise.resolve();
   /** Told after every render, for the "waiting commits" view. */
@@ -173,7 +177,8 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   private async load(): Promise<void> {
     this.lastRefresh = Date.now();
-    if (!this.run) this.locate();
+    // Also when the CLI found earlier is gone (the app was moved): look again.
+    if (!this.run || (this.cli && !existsSync(this.cli))) this.locate();
     if (!this.run) { this.all = []; this.warning = null; return this.render("missing"); }
     if (this.state === "loading" || this.state === "missing") this.render("loading");
     this.status.text = this.status.text.replace(/^\$\([^)]*\)/, "$(sync~spin)");
@@ -226,33 +231,40 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const run = this.run;
     if (!run) return;
     const waits = this.all.filter((p) => p.waiting).map((p) => `${p.platform}:${p.name}:${p.headSha ?? p.pendingCommits}`);
-    const key = [this.cli, ...waits.sort()].join();
+    const shown = this.matched ? new Set(this.shown.map((p) => `${p.platform}:${p.name}`)) : null;
+    const key = [this.cli, ...(shown ?? []), ...waits.sort()].join();
     if (key === this.costFor && Date.now() - this.costReadAt < PLAN_STALE_MS) return;
     this.costFor = key;
     this.costReadAt = Date.now();
-    const line = costLine(await loadPlanTotal(run, cfg().timeoutMs).catch(() => null));
+    const only = shown ? (platform: string, name: string) => shown.has(`${platform.toLowerCase()}:${name}`) : undefined;
+    const line = costLine(await loadPlanTotal(run, cfg().timeoutMs, only).catch(() => null));
     if (this.disposed || line === this.cost) return;
     this.cost = line;
     if (this.state === "ok") this.render("ok");
   }
 
-  /** The freeze (a local file) at every read, the month's costs at most every 30 minutes and only if the setting is on. */
-  private async loadExtras(): Promise<void> {
+  /** The freeze (a local file) at every read, the month's costs at most every 30 minutes and only if the setting is
+   *  on; `asked` (the "Show costs" command) reads them now, whatever the setting. */
+  private async loadExtras(asked = false): Promise<void> {
     const run = this.run;
     if (!run) return;
     const ms = cfg().timeoutMs;
-    const wantCosts = cfg().showCosts;
-    const stale = Date.now() - this.lastCostRead > COST_STALE_MS;
-    if (wantCosts && stale) this.lastCostRead = Date.now();
+    const read = asked || (cfg().showCosts && Date.now() >= this.costsNext);
+    if (read) this.costsNext = Date.now() + COST_STALE_MS;
     const [freeze, outages, cost] = await Promise.all([
       loadFreeze(run, ms).catch(() => null),
       loadOutages(run, ms).catch(() => null),
-      wantCosts && stale ? loadMonthCost(run, ms).catch(() => null) : Promise.resolve(undefined),
+      read ? loadMonthCost(run, ms).catch(() => null) : Promise.resolve(undefined),
     ]);
     if (this.disposed) return;
     this.freeze = freeze;
     this.outages = outages;
-    if (cost !== undefined) { this.monthCost = cost; if (!cost) this.lastCostRead = 0; }
+    if (cost !== undefined) {
+      this.monthCost = cost;
+      if (cost) this.costFails = 0;
+      // A token that can never read billing must not ask at every focus (one call per day of the month).
+      else if (this.costFails++ === 0) this.costsNext = Date.now() + COST_RETRY_MS;
+    }
     this.paintExtras();
     if (this.state === "ok") this.render("ok");
   }
@@ -359,7 +371,15 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   async menu(project?: Project): Promise<void> {
     if (!this.run && this.state === "missing") return this.missingMenu();
     if (project) return this.projectMenu(project);
-    if (this.shown.length === 1) return this.projectMenu(this.shown[0]);
+    if (this.state === "error") {
+      const show = t("$(output) Show output"), again = t("$(refresh) Refresh");
+      const pick = await vscode.window.showQuickPick([{ label: show }, { label: again }],
+        { title: "Deploy Center", placeHolder: t("Could not read the projects: {0}", this.warning ?? t("unknown error")) });
+      if (pick?.label === show) this.output.show();
+      if (pick?.label === again) return this.refresh();
+      return;
+    }
+    if (this.shown.length === 1) return this.projectMenu(this.shown[0], true);
     type Item = vscode.QuickPickItem & { project?: Project; id?: string };
     const items: Item[] = [];
     const waiting = this.shown.filter((p) => p.waiting);
@@ -374,7 +394,8 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     if (pick?.project) return this.projectMenu(pick.project);
   }
 
-  async projectMenu(p: Project): Promise<void> {
+  /** `only`: the status bar opened it for the one project shown, so what the list would offer is here too. */
+  async projectMenu(p: Project, only = false): Promise<void> {
     type Item = vscode.QuickPickItem & { id: string };
     const items: Item[] = [
       { label: t("$(link-external) Open site"), id: "open" },
@@ -400,8 +421,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     }
     // A running build: stopping it comes first, as it is why the menu was opened; it asks before it stops anything.
     if (p.building && canCancel(p)) items.unshift({ label: t("$(debug-stop) Stop build…"), description: t("the build that is running now"), id: "cancel" });
+    if (only) items.push({ label: t("$(history) Recent deploys…"), description: t("the last 7 days, from the journal"), id: "recent" }, { label: t("$(refresh) Refresh"), id: "refresh" });
     const pick = await vscode.window.showQuickPick(items, { title: `${p.name} (${platformLabel(p.platform)})` });
     switch (pick?.id) {
+      case "recent": return this.recent();
+      case "refresh": return this.refresh();
       case "deploy": return this.deploy(p);
       case "open": return this.open(p, false);
       case "dashboard": return this.open(p, true);
@@ -504,18 +528,29 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       await this.refresh();
       // A rollback that built nothing: the newest attempt is still the one rolled back from, so its state says nothing.
       if (afterRollback && !seen) return;
-      if (step === "live") void vscode.window.showInformationMessage(t("{0} is live.", p.name));
+      if (step === "live") {
+        const site = t("Open site"), shown = now ?? p;
+        void vscode.window.showInformationMessage(t("{0} is live.", p.name), site).then((b) => { if (b === site) void this.open(shown, false); });
+      }
       if (step === "canceled") void vscode.window.showWarningMessage(t("{0}: the build was canceled.", p.name));
       if (step === "gone") await this.unknownResult(p);
       if (step === "failed" && now) void this.sayFailed(now);
       return;
     }
     await this.refresh();
-    if (!afterRollback || seen) await this.unknownResult(p);
+    // A long build is not an unknown result: say that it still runs.
+    if (now?.building) void vscode.window.showInformationMessage(t("{0} is still building; I stopped watching after 15 minutes.", p.name));
+    else if (!afterRollback || seen) await this.unknownResult(p);
   }
 
-  /** Every project's newest state, shown in the tree; null when it cannot be read. */
-  private async readStates(): Promise<{ list: Project[]; complete: boolean } | null> {
+  /** Every project's newest state, shown in the tree; null when it cannot be read. Deploys followed at once share
+   *  one `status` run: it reads every project of every platform anyway. */
+  private states: Promise<{ list: Project[]; complete: boolean } | null> | null = null;
+  private readStates(): Promise<{ list: Project[]; complete: boolean } | null> {
+    return (this.states ??= this.loadAllStates().finally(() => { this.states = null; }));
+  }
+
+  private async loadAllStates(): Promise<{ list: Project[]; complete: boolean } | null> {
     const run = this.run;
     if (!run) return null;
     const read = await loadStates(run, cfg().timeoutMs);
@@ -552,9 +587,31 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     if (r.code !== 0 || !d) { const msg = `${p.name}: ${deployFailure(r)}`; this.output.error(msg); void vscode.window.showErrorMessage(msg); return; }
     const text = t("{0}: preview started ({1})", p.name, d.state ?? t("queued"));
     this.output.appendLine(text);
+    if (d.id) void this.followPreview(run, p, d.id);
     const openIt = t("Open preview");
     const btn = await (d.url ? vscode.window.showInformationMessage(text, openIt) : vscode.window.showInformationMessage(text));
-    if (btn === openIt && safeExternalUrl(d.url)) void vscode.env.openExternal(vscode.Uri.parse(safeExternalUrl(d.url) as string));
+    if (btn === openIt) this.openUrl(d.url);
+  }
+
+  private openUrl(url: string | null): void {
+    if (safeExternalUrl(url)) void vscode.env.openExternal(vscode.Uri.parse(safeExternalUrl(url) as string));
+  }
+
+  /** The end of a preview build, which the tree does not show: `deploys watch` follows that one deploy. It only reads. */
+  private async followPreview(run: Runner, p: Project, id: string): Promise<void> {
+    const r = await run(["watch", p.ref, id, "--preview", "--timeout", "15m", "--json", "--quiet"], 16 * 60_000);
+    if (this.disposed) return;
+    let w: { phase?: unknown; url?: unknown } = {};
+    try { w = JSON.parse(r.stdout) as typeof w; } catch { /* an older CLI, or it could not say */ }
+    if (w.phase === "ready") {
+      const openIt = t("Open preview"), url = typeof w.url === "string" ? w.url : null;
+      const msg = t("{0}: the preview is ready.", p.name);
+      if (await (url ? vscode.window.showInformationMessage(msg, openIt) : vscode.window.showInformationMessage(msg)) === openIt) this.openUrl(url);
+    } else if (w.phase === "failed") {
+      const logBtn = t("Show log");
+      if (await vscode.window.showErrorMessage(t("{0}: the preview build failed.", p.name), logBtn) === logBtn) await this.showLog(p, id);
+    } else if (w.phase === "canceled") void vscode.window.showWarningMessage(t("{0}: the build was canceled.", p.name));
+    else void vscode.window.showWarningMessage(t("{0}: the preview's result is not known. Look at the dashboard.", p.name));
   }
 
   /** What a rollback would do, from the deploy history. It only reads; going back is the separate "Roll back…" after it. */
@@ -597,9 +654,10 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   async showOutages(): Promise<void> {
     if (!this.run) { await this.missingMenu(); return; }
     if (!this.outages?.length) return this.menu();
-    const items = this.outages.map((o) => ({ label: `$(error) ${o.name}`, description: o.since ? localTime(Date.parse(o.since)) || o.since : "", name: o.name }));
+    const items = this.outages.map((o) => ({ label: `$(error) ${o.name}`, description: [o.platform && platformLabel(o.platform.toLowerCase()), o.since && (localTime(Date.parse(o.since)) || o.since)].filter(Boolean).join(" · "), outage: o }));
     const pick = await vscode.window.showQuickPick(items, { title: t("Open outages"), placeHolder: t("A failed deploy with no deploy after it:") });
-    const p = pick && this.all.find((x) => x.name === pick.name);
+    // By name and host: two hosts may hold the name, and the actions include deploy and rollback.
+    const p = pick && projectOf(pick.outage, this.all, platformLabel);
     if (p) return this.projectMenu(p);
   }
 
@@ -657,8 +715,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   /** The month's costs, read again now (the status bar item's click). */
   async showCosts(): Promise<void> {
     if (!this.run) { await this.missingMenu(); return; }
-    this.lastCostRead = 0;
-    await this.loadExtras();
+    await this.loadExtras(true);
     if (!this.monthCost) { void vscode.window.showInformationMessage(t("The costs could not be read (Vercel's charges only; Vercel must be on).")); return; }
     void vscode.window.showInformationMessage(costTooltip(this.monthCost).split("\n").join(" "));
   }
@@ -774,7 +831,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     ];
     const pick = await vscode.window.showQuickPick(choices, { title: t("Snooze {0}: leave it out of waiting for…", p.name) });
     if (!pick) return;
-    const r = await run(snoozeArgs(p, pick.d), 30_000);
+    const r = await this.quietly(t("Snoozing {0}…", p.name), () => run(snoozeArgs(p, pick.d), 30_000));
     if (r.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys snooze")}`); return; }
     const until = snoozeUntil(r.stdout);
     const text = until ? t("{0} is snoozed until {1}.", p.name, until) : t("{0} is snoozed.", p.name);
@@ -806,7 +863,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   private async deployMany(run: Runner, waiting: Project[]): Promise<void> {
     const previews = await this.previewsOf(run, waiting);
-    const lines = waiting.flatMap((p, i) => [`• ${p.name} (${p.platform}): ${describe(p)}`,
+    const lines = waiting.flatMap((p, i) => [`• ${p.name}: ${describe(p)}`,
       ...[...(p.building ? [alreadyBuilding()] : []), ...deployPreviewLines(previews[i])].map((l) => `    ${l}`)]);
     const go = t("Deploy");
     const ok = await vscode.window.showWarningMessage(count(waiting.length, "Deploy {0} project of this repo to production?", "Deploy {0} projects of this repo to production?"),
@@ -831,27 +888,28 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.refreshLater();
   }
 
-  private async readLog(run: Runner, p: Project, lines = cfg().logLines): Promise<string | null> {
+  private async readLog(run: Runner, p: Project, lines = cfg().logLines, id?: string): Promise<string | null> {
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Reading the log of {0}", p.name) },
-      () => run(projectArgs("logs", p, String(lines)), 60_000));
+      () => run(projectArgs("logs", p, String(lines), ...(id ? ["--id", id] : [])), 60_000));
     if (r.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys logs")}`); return null; }
     return r.stdout;
   }
 
-  async showLog(p: Project): Promise<void> {
+  /** The newest build's log, or that of one deploy (`id`, a preview). */
+  async showLog(p: Project, id?: string): Promise<void> {
     const run = this.need(); if (!run) return;
-    const raw = await this.readLog(run, p); if (raw === null) return;
+    const raw = await this.readLog(run, p, cfg().logLines, id); if (raw === null) return;
     // What the editor shows is masked like what is copied: a log may print keys.
     const log = maskSecrets(raw);
     // A read-only document per project: the output channel keeps its warnings and deploy results.
-    const head = `── ${p.name} (${platformLabel(p.platform)}) · ${t("newest build log")}${p.state ? ` · ${p.state}` : ""} · ${new Date().toLocaleTimeString()} ──\n`;
+    const head = `── ${p.name} (${platformLabel(p.platform)}) · ${id ? plain(id, 80) : `${t("newest build log")}${p.state ? ` · ${p.state}` : ""}`} ·${new Date().toLocaleTimeString()} ──\n`;
     const uri = vscode.Uri.from({ scheme: LOG_SCHEME, path: `/${p.platform}/${p.name}.log` });
     this.logs.set(uri.path, head + (log.endsWith("\n") ? log : log + "\n"));
     this.logChanged.fire(uri);
     const doc = await vscode.workspace.openTextDocument(uri);
     await vscode.window.showTextDocument(doc, { preview: true, preserveFocus: true });
     this.output.info(`${t("Opened the build log of {0}.", p.name)}`);
-    if (p.failed) {
+    if (p.failed && !id) {
       const b = await vscode.window.showWarningMessage(t("The newest build of {0} failed.", p.name), t("Copy for AI"));
       if (b) await this.copyForAi(p);
     }
@@ -892,12 +950,19 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     // Read far back, whatever the shown length: the first error is often far above the end.
     const text = await this.readLog(run, p, Math.max(2000, cfg().logLines)); if (text === null) return;
     await vscode.env.clipboard.writeText(aiPrompt(p, text));
-    void vscode.window.showInformationMessage(t("Copied the first error of {0}, ready to paste into Claude Code, Cursor or a chat.", p.name));
+    void vscode.window.showInformationMessage(firstErrorBlock(text).found
+      ? t("Copied the first error of {0}, ready to paste into Claude Code, Cursor or a chat.", p.name)
+      : t("No error line found in the log of {0}; copied its last lines.", p.name));
+  }
+
+  /** A read that takes a while shows in the status bar, or a second click seems called for. */
+  private quietly<T>(title: string, task: () => Promise<T>): Thenable<T> {
+    return vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title }, task);
   }
 
   async copyNotes(p: Project): Promise<void> {
     const run = this.need(); if (!run) return;
-    const r = await run(projectArgs("notes", p), cfg().timeoutMs);
+    const r = await this.quietly(t("Reading the release notes of {0}…", p.name), () => run(projectArgs("notes", p), cfg().timeoutMs));
     if (r.code !== 0 || !r.stdout.trim()) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys notes")}`); return; }
     // Commit texts can hold a pasted token: masked like the build log and the MCP server's notes.
     await vscode.env.clipboard.writeText(maskSecrets(r.stdout.trim()) + "\n");
@@ -906,7 +971,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   async open(p: Project, dashboard: boolean): Promise<void> {
     const run = this.need(); if (!run) return;
-    const r = await run(projectArgs("open", p, ...(dashboard ? ["--dashboard"] : [])), 30_000);
+    const r = await this.quietly(t("Opening {0}…", p.name), () => run(projectArgs("open", p, ...(dashboard ? ["--dashboard"] : [])), 30_000));
     if (r.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys open")}`); return; }
     // On a Mac the CLI has opened the browser already; elsewhere it prints the address.
     const url = urlIn(r.stdout);

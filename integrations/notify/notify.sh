@@ -230,12 +230,15 @@ if [ "$quiet" = 1 ] && [ "$failed_any" = 0 ] && [ "$(jq '.live + .wait' <<<"$res
   echo "Nothing to report; nothing posted."; exit 0
 fi
 # --only-changes: the same summary as the last one posted (the date line aside) is not posted again, for a cron
-# every 30 minutes. A hash of the text, kept in $DEPLOYS_CONFIG/notify-last.json; written only after a post went out.
+# every 30 minutes. A hash of the text per target (the target as a hash of its URL, never the URL), kept in
+# $DEPLOYS_CONFIG/notify-last.json; written only for a target whose post went out, so one dead webhook does not
+# make the others get the same summary again.
 last_file="${DEPLOYS_CONFIG:-$HOME/.config/deploys}/notify-last.json"
-hash=""
+hash="" last='{}'
+sha() { { shasum -a 256 2>/dev/null || sha256sum; } | cut -c1-64; }
 if [ "$onlych" = 1 ]; then
-  hash="$(printf '%s' "$text" | sed 1d | { shasum -a 256 2>/dev/null || sha256sum; } | cut -c1-64)"
-  if [ "$(jq -r '.hash // empty' "$last_file" 2>/dev/null)" = "$hash" ]; then echo "Nothing new since the last post; nothing posted."; exit 0; fi
+  hash="$(printf '%s' "$text" | sed 1d | sha)"
+  last="$(cat "$last_file" 2>/dev/null)" || true; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$last" || last='{}'
 fi
 if [ "$failed_any" = 1 ]; then
   export DEPLOYS_NOTIFY_PRIORITY="${DEPLOYS_NOTIFY_PRIORITY:-high}" DEPLOYS_NOTIFY_TAGS="${DEPLOYS_NOTIFY_TAGS:-rotating_light}"
@@ -247,16 +250,26 @@ if [ -z "$urls" ]; then   # a dry run without a URL: the format comes from DEPLO
   webhook_body "$format" "$text" "$link" "Open"
   printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; exit 0
 fi
+has="" posted="" tried=0   # the targets that have this summary; whether one got it now; how many were due
 while IFS= read -r url; do
   [ -n "$url" ] || continue
+  if [ -n "$hash" ]; then
+    key="$(printf '%s' "$url" | sha)"
+    # .hash: the one hash for all targets an older version wrote
+    if [ "$(jq -r --arg k "$key" '.targets[$k] // .hash // empty' <<<"$last")" = "$hash" ]; then has="$has $key"; continue; fi
+  fi
+  tried=$((tried + 1))
   format="$(webhook_format "$url")"
   webhook_body "$format" "$text" "$link" "Open" || { rc=1; continue; }
   if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; continue; fi
   # webhook_send and curl say why on stderr; one target failing does not stop the next.
-  if webhook_send "$url" "$format"; then echo "Posted ($format)."; else rc=1; fi
+  if webhook_send "$url" "$format"; then echo "Posted ($format)."; posted=1; [ -z "$hash" ] || has="$has $key"; else rc=1; fi
 done <<<"$urls"
-if [ -n "$hash" ] && [ "$dry" = 0 ] && [ "$rc" = 0 ]; then
+if [ -n "$hash" ] && [ "$tried" = 0 ]; then echo "Nothing new since the last post; nothing posted."; exit 0; fi
+if [ -n "$hash" ] && [ -n "$posted" ]; then
   mkdir -p "$(dirname "$last_file")" 2>/dev/null
-  jq -nc --arg h "$hash" --argjson at "$(date +%s)" '{hash:$h, at:$at}' > "$last_file.tmp" 2>/dev/null && mv "$last_file.tmp" "$last_file" || rm -f "$last_file.tmp"
+  jq -c --arg h "$hash" --arg has "$has" --argjson at "$(date +%s)" \
+    '{targets: ((.targets // {}) + ([$has | splits(" +") | select(. != "") | {key: ., value: $h}] | from_entries)), at: $at}' \
+    <<<"$last" > "$last_file.tmp" 2>/dev/null && mv "$last_file.tmp" "$last_file" || rm -f "$last_file.tmp"
 fi
 exit "$rc"

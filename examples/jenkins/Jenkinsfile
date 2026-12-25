@@ -1,0 +1,39 @@
+// Example: the daily deploy from Jenkins (Docker agent). The same as gitlab/daily-deploy.gitlab-ci.yml.
+// Copy into a repo of your own. Without the DEPLOY parameter it only shows what would be deployed.
+// Credentials (kind "Secret text"): vercel-token, render-api-key, github-token.
+// Commit deploys-config/vercel-repos.json next to this file.
+pipeline {
+  agent { docker { image 'debian:bookworm-slim'; args '-u root' } }
+  parameters { booleanParam(name: 'DEPLOY', defaultValue: false, description: 'Deploy what waits (else only list it)') }
+  options { disableConcurrentBuilds(); timeout(time: 60, unit: 'MINUTES') }
+  environment {
+    VERCEL_TOKEN = credentials('vercel-token')
+    RENDER_API_KEY = credentials('render-api-key')
+    GH_TOKEN = credentials('github-token')
+    DEPLOYS_CONFIG = "${WORKSPACE}/deploys-config"
+    DEPLOYS_SOURCE = 'jenkins'
+    DEPLOYS_VERSION = '0.18.0'   // pin a release; update it by hand
+    VERCEL_CLI_VERSION = '65.12.1'
+  }
+  stages {
+    stage('deploys') {
+      steps {
+        sh '''#!/bin/bash
+          set -euo pipefail
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends curl jq ca-certificates git nodejs npm >/dev/null
+          npm install -g --no-fund --no-audit "vercel@${VERCEL_CLI_VERSION}" >/dev/null
+          base="https://github.com/Pschmetzer/deploy-center/releases/download/v${DEPLOYS_VERSION}"
+          file="deploys-cli-${DEPLOYS_VERSION}.tar.gz"
+          mkdir -p /tmp/deploys-dl && cd /tmp/deploys-dl
+          curl -fsSL "$base/$file" -o "$file"
+          curl -fsSL "$base/checksums.txt" -o checksums.txt
+          awk -v f="$file" '$2 == f' checksums.txt | sha256sum -c -
+          tar -xzf "$file"
+          export PATH="/tmp/deploys-dl/deploys-cli-${DEPLOYS_VERSION}:$PATH"
+          deploys doctor
+          if [ "$DEPLOY" = "true" ]; then deploys deploy-changed --yes; else deploys deploy-changed; fi
+        '''
+      }
+    }
+  }
+}

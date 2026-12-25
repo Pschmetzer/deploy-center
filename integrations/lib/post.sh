@@ -37,24 +37,34 @@
 #           other events and texts are severity info.
 
 # The destination URLs, one per line: DEPLOYS_NOTIFY_URL, DEPLOYS_NOTIFY_URLS (comma-separated) and the
-# first line of DEPLOYS_NOTIFY_URL_FILE. The file keeps the URL (a secret) out of a plist or crontab; it
-# must not be readable by group or others (chmod 600). Returns 1 on a bad file.
+# first line of DEPLOYS_NOTIFY_URL_FILE; with none of the three set, the file `deploys notify` reads
+# (notify-webhook). A file keeps the URL (a secret) out of a plist or crontab; it must not be readable
+# by group or others (chmod 600). Returns 1 on a bad file.
+webhook_hook_file() {
+  [ -z "${DEPLOYS_NOTIFY_URL:-}${DEPLOYS_NOTIFY_URLS:-}${DEPLOYS_NOTIFY_URL_FILE:-}" ] || return 1
+  local f="${DEPLOYS_CONFIG:-$HOME/.config/deploys}/notify-webhook"
+  [ -f "$f" ] && echo "$f"
+}
 webhook_urls() {
-  local f="${DEPLOYS_NOTIFY_URL_FILE:-}" mode u
+  local f="${DEPLOYS_NOTIFY_URL_FILE:-}" name=DEPLOYS_NOTIFY_URL_FILE mode u
   [ -z "${DEPLOYS_NOTIFY_URL:-}" ] || printf '%s\n' "$DEPLOYS_NOTIFY_URL"
   [ -z "${DEPLOYS_NOTIFY_URLS:-}" ] || printf '%s\n' "$DEPLOYS_NOTIFY_URLS" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | sed '/^$/d'
+  if [ -z "$f" ] && f="$(webhook_hook_file)"; then name=notify-webhook; fi
   if [ -n "$f" ]; then
-    [ -f "$f" ] || { echo "DEPLOYS_NOTIFY_URL_FILE: $f is not a file" >&2; return 1; }
+    [ -f "$f" ] || { echo "$name: $f is not a file" >&2; return 1; }
     mode="$(stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f" 2>/dev/null)" || mode=""
-    case "$mode" in *[1-7]?|*[1-7]) echo "DEPLOYS_NOTIFY_URL_FILE: $f must not be readable by group or others (chmod 600)" >&2; return 1 ;; esac
+    case "$mode" in *[1-7]?|*[1-7]) echo "$name: $f must not be readable by group or others (chmod 600)" >&2; return 1 ;; esac
     u="$(head -n 1 "$f" | tr -d '\r')"; [ -z "$u" ] || printf '%s\n' "$u"
   fi
   return 0
 }
 
 webhook_format() {
-  local host
+  local host f
   [ -n "${DEPLOYS_NOTIFY_FORMAT:-}" ] && { echo "$DEPLOYS_NOTIFY_FORMAT"; return; }
+  # notify-webhook's second line `plain`: the bare text, which here is ntfy's format (`plain` would post JSON).
+  if f="$(webhook_hook_file)" && [ "$(sed -n 1p "$f" | tr -d '\r')" = "$1" ] \
+     && [ "$(sed -n 2p "$f" | tr -d '\r[:space:]')" = plain ]; then echo ntfy; return; fi
   case "$1" in smtp://*|smtps://*) echo email; return ;; esac
   # user:password@ before the host is not the host (https://user:pw@hooks.slack.com/... names Slack).
   host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/?#@]*@)?([^/:?#]+).*#\2#')"
@@ -79,6 +89,9 @@ webhook_format() {
 # the whole message being refused (HTTP 400).
 # The note says where the full list is: the caller sets WEBHOOK_CUT_HINT (the digest has an issue, notify has not).
 cut_text() { jq -rn --arg t "$1" --argjson n "$2" --arg h "${WEBHOOK_CUT_HINT:-see the full list in the issue or with deploys changed}" '$t | if length > $n then .[0:$n] + "\n… (cut, \($h))" else . end'; }
+
+# ntfy counts bytes, not characters: past 4096 it turns the message into a file, and the phone shows only its name.
+cut_bytes() { jq -rn --arg t "$1" --argjson n "$2" --arg h "${WEBHOOK_CUT_HINT:-see the full list in the issue or with deploys changed}" '$t | if utf8bytelength > $n then (.[0:$n] | until(utf8bytelength <= $n; .[0:(length * $n / utf8bytelength | floor)])) + "\n… (cut, \($h))" else . end'; }
 
 webhook_body() {
   local format="$1" text="$2" link="${3:-}" label="${4:-Open}"
@@ -122,7 +135,7 @@ webhook_body() {
     telegram) WEBHOOK_TYPE="application/json"
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:$t, disable_web_page_preview:true}
                 + (if $u != "" then {reply_markup:{inline_keyboard:[[{text:$l, url:$u}]]}} else {} end)')" ;;
-    ntfy)     WEBHOOK_TYPE="text/plain; charset=utf-8"; WEBHOOK_BODY="$text" ;;
+    ntfy)     WEBHOOK_TYPE="text/plain; charset=utf-8"; WEBHOOK_BODY="$(cut_bytes "$text" 3900)" ;;
     plain)    WEBHOOK_TYPE="application/json"
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}')" ;;
     teams)    WEBHOOK_TYPE="application/json"
@@ -526,14 +539,29 @@ $(printf 'header = "X-Deploy-Center-Key-Id: %s"' "$DEPLOYS_NOTIFY_KEY_ID")"
     fi
   fi
   # curl reads the URL from its config on stdin (-K -), so the token is not in the process list.
-  # Bounded: a hanging webhook must not hold a cron job or workflow until its limit; 408, 429 and 5xx
-  # are retried a few times (not --retry-all-errors: a POST that was delivered and then timed out would be sent twice). `|| rc=$?` so a caller's set -e still reaches the rm.
-  local rc=0 fail_opt=(-f)
+  # Bounded: a hanging webhook must not hold a cron job or workflow until its limit. Retried up to 3 times only when
+  # the message surely did not arrive: 408, 429, 5xx, or no connection. Not curl's --retry, which also sends again
+  # after a timeout, when the receiver may have it already. `|| rc=$?` so a caller's set -e still reaches the rm.
+  local rc=0 fail_opt=(-f) try=1 out code sent wait
   # --fail-with-body (curl 7.76, macOS ships 8.x) keeps the answer text of an error; older curl only fails.
   if curl --help all 2>/dev/null </dev/null | grep -q -- '--fail-with-body'; then fail_opt=(--fail-with-body); fi
-  { printf 'url = "%s"\n' "$url"; [ -z "$secret_header" ] || printf '%s\n' "$secret_header"; [ -z "$sig_headers" ] || printf '%s\n' "$sig_headers"; } \
-    | curl "${fail_opt[@]}" -g -sS -K - --connect-timeout 5 --max-time 20 --retry 3 \
-        -X POST -H "Content-Type: $WEBHOOK_TYPE" ${extra[@]+"${extra[@]}"} --data-binary "@$f" -o "$f.resp" || rc=$?
+  while :; do
+    rc=0; rm -f "$f.resp"
+    out="$({ printf 'url = "%s"\n' "$url"; [ -z "$secret_header" ] || printf '%s\n' "$secret_header"; [ -z "$sig_headers" ] || printf '%s\n' "$sig_headers"; } \
+      | curl "${fail_opt[@]}" -g -sS -K - --connect-timeout 5 --max-time 20 -w '%{http_code} %{size_upload} %header{retry-after}' \
+          -X POST -H "Content-Type: $WEBHOOK_TYPE" ${extra[@]+"${extra[@]}"} --data-binary "@$f" -o "$f.resp")" || rc=$?
+    [ "$rc" != 0 ] && [ "$try" -le 3 ] || break
+    code="" sent="" wait=""; read -r code sent wait <<<"$out" || true
+    case "$code:$rc" in
+      408:*|429:*|500:*|502:*|503:*|504:*|*:6|*:7) ;;
+      *:28) [ "${sent:-1}" = 0 ] || break ;;
+      *) break ;;
+    esac
+    # The server's Retry-After in seconds (at most 60), else 1, 2, 4.
+    case "$wait" in ''|*[!0-9]*) wait=$((1 << (try - 1))) ;; esac
+    [ "$wait" -le 60 ] || wait=60
+    sleep "$wait"; try=$((try + 1))
+  done
   # Slack ("invalid_blocks"), Discord and Teams say what is wrong in the body: the first line, short, without anything that looks like a token.
   # Feishu/Lark and DingTalk answer 200 even when they refuse (a wrong keyword, a signature that is required,
   # a rate limit): {"code": 19024, "msg": …} or {"errcode": 310000, "errmsg": …}. Anything but 0 is a failure.

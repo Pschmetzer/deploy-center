@@ -160,6 +160,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | Der Weg eines Pull Requests: geöffnet, gemergt, live auf jedem Projekt, mit den Wartezeiten dazwischen. `pr` ist `owner/name#42` oder `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, aus dem Journal. |
 | `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Ist ein Commit oder Pull Request (`#42`) schon live, auf welchen Projekten und seit wann. |
+| `deploys_verify(project, path?)` | `deploys verify <p> --no-rollback --tries 3 --watch-timeout 60s` | Ist die Live-Seite nach einem Deploy gesund. Es rollt nie zurück. |
 | `deploys_wait(project, timeout_minutes?)` | `deploys watch <project> --json` | Folgt dem neuesten Deploy, bis er live, fehlgeschlagen oder abgebrochen ist, und antwortet einmal (höchstens 30 Minuten). Startet nichts. |
 | `deploys_follow(since_minutes?, timeout_minutes?)` | `deploys follow --json` | Folgt jedem Deploy, der in den letzten Minuten gestartet wurde (Standard 15), bis jeder live oder gescheitert ist, und antwortet einmal mit den Zahlen. Startet nichts. |
 | `deploys_health_paths(project?)` | `deploys health-paths --json` | Welche Health-Endpunkte (/health, /healthz, /api/health …) jede Produktionsseite beantwortet, und die Adresse für die Prüfung nach einem Deploy. Nur lesend. |

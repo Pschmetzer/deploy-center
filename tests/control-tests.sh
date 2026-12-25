@@ -51,6 +51,14 @@ expect "pid is the claude process" "$(jq -r .pid "$hb")" "$fake"
 [ "$(jq -r .pid "$hb")" = "$fake" ] || { echo "Stopping: the heartbeat names another process."; exit 1; }
 expect "bash call recorded, newline folded" "$(jq -r .bash.command "$hb")" "npx vitest run"
 expect "folder" "$(jq -r .cwd "$hb")" "/w/shop"
+# another tool, or another Bash command of the same session, ending does not take the running command away
+cp "$hb" "$hb.keep"
+hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Read"}' >/dev/null
+hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"git status"}}' >/dev/null
+expect "a parallel tool keeps the running bash call" "$(jq -r .bash.command "$hb")" "npx vitest run"
+hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"npx vitest\nrun"}}' >/dev/null
+expect "its own end clears it" "$(jq -r .bash "$hb")" "null"
+mv "$hb.keep" "$hb"
 expect "list --json: folder, the last part of cwd" "$("$D" control list --json | jq -r '.[0].folder')" "shop"
 
 j="$("$D" control list --json --stuck-min 0)"

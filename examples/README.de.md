@@ -11,6 +11,8 @@ das Log; melde bitte in einem Issue, was du findest.
 |---|---|
 | [daily-deploy.yml](daily-deploy.yml) | GitHub Actions: an jedem Werktag alles deployen, was Commits hat, die nicht live sind (`deploys deploy-changed --yes`). Von Hand gestartet zeigt es nur die Liste. Es lädt das CLI-Tarball eines festgelegten Releases und prüft es gegen `checksums.txt`. |
 | [gitlab/daily-deploy.gitlab-ci.yml](gitlab/daily-deploy.gitlab-ci.yml) | GitLab CI: derselbe tägliche Deploy als Pipeline-Zeitplan. Ohne die Variable `DEPLOY=yes` zeigt er nur die Liste. |
+| [jenkins/Jenkinsfile](jenkins/Jenkinsfile) | Jenkins: dasselbe, mit dem Build-Parameter `DEPLOY`. |
+| [circleci/daily-deploy.yml](circleci/daily-deploy.yml) | CircleCI: dasselbe, mit dem Pipeline-Parameter `deploy`. |
 | [guard-hourly.yml](guard-hourly.yml) | GitHub Actions: `deploys guard` einmal pro Stunde, wo kein Mac ihn ausführt: Auto-Deploy geht wieder aus, wo es zurückkam. Es startet keinen Build. |
 | [post-deploy-github-deployment.sh](post-deploy-github-deployment.sh) | Ein `hooks.d`-Skript: nach einem Start aus deploys ein GitHub-Deployment für diesen Commit, damit Repo und Pull Requests „Deployed“ zeigen. Repos je Projekt in `github-deployments.json`. |
 | [post-deploy-grafana-annotation.sh](post-deploy-grafana-annotation.sh) | Ein `hooks.d`-Skript: nach einem Start eine Annotation in Grafana (`GRAFANA_URL`, `GRAFANA_TOKEN`), damit ein Deploy in jedem Dashboard-Diagramm als Linie erscheint (optional `GRAFANA_DASHBOARD_UID`, und `GRAFANA_REGION_SECONDS` für eine Region statt eines Punkts). Es meldet nur. |

@@ -3,7 +3,7 @@
 // None of this starts anything: it reads `deploys costs`, `freeze --json` and `history --json`.
 
 import { count, t } from "./i18n";
-import { age, Project } from "./model";
+import { age, platformLabel, Project } from "./model";
 
 function rec(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -110,7 +110,7 @@ export function freezeTooltip(f: Freeze): string {
 
 // ---- open outages: `deploys recovery --json` ----
 
-export interface OpenOutage { name: string; since: string | null }
+export interface OpenOutage { name: string; platform: string; since: string | null }
 
 /** The projects whose newest failure has no later deploy. Null when the text is not that answer. */
 export function parseOutages(stdout: string): OpenOutage[] | null {
@@ -120,7 +120,7 @@ export function parseOutages(stdout: string): OpenOutage[] | null {
   for (const p of o.projects) {
     const x = rec(p);
     if (!x || num(x.open) !== 1) continue;
-    out.push({ name: plain(str(x.name) ?? "?", 60), since: str(x.openSince) });
+    out.push({ name: plain(str(x.name) ?? "?", 60), platform: plain(str(x.platform) ?? "", 20), since: str(x.openSince) });
   }
   return out;
 }
@@ -171,7 +171,7 @@ export function pendingDetails(r: PendingRow): string[] {
   else if (p.headSha) lines.push(p.headSha.slice(0, 7));
   if (r.prs > 0) lines.push(count(r.prs, "{0} pull request waiting", "{0} pull requests waiting"));
   if (r.waitedSeconds !== null) lines.push(t("waiting for {0}", age(r.waitedSeconds)));
-  lines.push(p.platform + (p.repo ? ` · ${p.repo}` : ""));
+  lines.push(platformLabel(p.platform) + (p.repo ? ` · ${p.repo}` : ""));
   return lines;
 }
 
@@ -220,7 +220,9 @@ export function rollbackPreview(rows: HistoryRow[]): RollbackPreview | null {
   return target ? { current, target } : null;
 }
 
-const row = (r: HistoryRow) => [r.commit ?? t("unknown commit"), r.when ? `${r.when} UTC` : null, r.source].filter(Boolean).join(" · ");
+/** The history's "when" is UTC without a zone; shown in local time, as every other time here. */
+const whenLocal = (when: string) => localTime(Date.parse(`${when.replace(" ", "T")}Z`)) || when;
+const row = (r: HistoryRow) => [r.commit ?? t("unknown commit"), r.when ? whenLocal(r.when) : null, r.source].filter(Boolean).join(" · ");
 
 export function rollbackPreviewText(name: string, p: RollbackPreview | null): { message: string; detail: string } {
   if (!p) return {
@@ -240,7 +242,7 @@ export function rollbackDryText(name: string, platform: string, d: { known: bool
     message: t("{0} does not say ahead which deploy a rollback of {1} goes back to.", platform, name),
     detail: t("Its rollback picks the deploy before the live one. Nothing was changed."),
   };
-  const made = d.createdAt !== null ? new Date(d.createdAt * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC" : null;
+  const made = d.createdAt !== null ? localTime(d.createdAt * 1000) : null;
   return {
     message: t("Rolling back {0} would put {1} live again.", name, d.sha ? d.sha.slice(0, 7) : d.id),
     detail: [
@@ -256,9 +258,11 @@ export function rollbackDryText(name: string, platform: string, d: { known: bool
  * The lines the deploy question adds from `deploys preview` (risk, what stops it, the rule, the budget, the checklist).
  * Words from the CLI (reasons, checklist points) are shown as they are: they come from your own settings and repo checks.
  */
-export function deployPreviewLines(pv: { verdict: string; risk: { level: string; reasons: string[] }; freeze: { denied: boolean; reason: string | null }; rule: { name: string; action: string } | null; budget: { monthlyUsd: number | null; spentUsd: number | null; over: boolean } | null; checklist: string[] } | null): string[] {
+export function deployPreviewLines(pv: { verdict: string; risk: { level: string; reasons: string[] }; freeze: { denied: boolean; reason: string | null }; rule: { name: string; action: string } | null; budget: { monthlyUsd: number | null; spentUsd: number | null; over: boolean } | null; checklist: string[]; blockers?: string[] } | null): string[] {
   if (!pv) return [];
   const out: string[] = [];
+  // Not checked is not "no concerns".
+  if (pv.verdict === "unknown") out.push(t("Risk not checked: {0}", pv.blockers?.join("; ") || t("unknown error")));
   if (pv.freeze.denied) out.push(t("The deploy window is closed ({0}): the start will be refused.", pv.freeze.reason ?? t("closed time")));
   if (pv.rule?.action === "hold") out.push(t("Rule \"{0}\" says hold.", pv.rule.name));
   if (pv.budget?.over) out.push(t("Over the monthly budget: ${0} of ${1} spent.", pv.budget.spentUsd ?? "?", pv.budget.monthlyUsd ?? "?"));
