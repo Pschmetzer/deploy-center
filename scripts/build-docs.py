@@ -119,6 +119,8 @@ PAGES = [
      "One decision on the iPhone and the Mac: the order of the checks, the reason codes, exceptions with an end, deploys policy explain."),
     ("claude", "Claude in the app", "Using it", "docs/CLAUDE-IN-APP.md",
      "Ask Claude with your own Anthropic API key why a build failed, for release notes, and whether a deploy is safe to ship."),
+    ("chat", "Chat in the app", "Using it", "docs/CHAT.md",
+     "The chat in the Deploy Center Mac app: model menu, work shared over your Claude accounts, cloud sessions without a sign-in; it cannot deploy."),
     ("claude-code", "Claude Code", "Using it", "docs/CLAUDE-CODE.md",
      "Deploy Center with Claude Code: the MCP server, the plugin and Autofix. Claude writes and fixes the code, you decide what ships."),
     ("agent-rules", "Rules for coding agents", "Using it", "docs/AGENT-RULES.md",

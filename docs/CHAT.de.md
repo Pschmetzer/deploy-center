@@ -1,0 +1,33 @@
+# Der Chat in der Mac-App
+
+Schreib, was erledigt werden soll. Der Chat findet das Projekt und gibt die Arbeit an Claude-Code-Sitzungen in der Cloud. Er beantwortet auch Fragen, zum Beispiel was darauf wartet, live zu gehen.
+
+## Wo du ihn findest
+
+Der Knopf **Chat** im Hauptfenster oder **Alle Sitzungen …** im Menü. In diesem Fenster wählst du links **Neuer Chat** oder einen früheren Chat.
+
+Der Chat braucht das Claude Code CLI und mindestens ein gespeichertes, angemeldetes Claude-Konto (`deploys prs claude add arbeit`, siehe [PRS.de.md](PRS.de.md)). Die eigene Anmeldung des CLI allein wird nicht benutzt.
+
+## Modell
+
+Das Menü **Modell** unter dem Chat bietet Haiku, Sonnet (Standard) und Opus. Deine Wahl antwortet im Chat und geht an die Sitzungen mit, die er startet. Nennt deine Nachricht ein anderes Modell, soll der Chat dieses für die Sitzungen nehmen. Eine Sitzung, die über eine [Claude-Routine](TASKS.de.md) startet, läuft mit dem Modell dieser Routine.
+
+## Mehrere Claude-Konten
+
+Der Chat verteilt die Arbeit mit `deploys dispatch start`. Jede Sitzung geht an das Konto mit den wenigsten vergebenen Sitzungen im Verhältnis zum freien Kontingent. Bevor ein Konto Sitzungen bekommt, gibst du es einmal frei: **Aufgaben verteilen > Konten freigeben …** (`deploys dispatch approve`). Konten mit einer Routine gehen auch.
+
+Der Chat selbst hängt nicht an einem Konto: Ist sein Konto voll oder abgemeldet, macht das nächste mit dem neuesten Teil des Gesprächs weiter.
+
+Eine Aufgabe, die keinen Platz findet, wartet. **Aufgaben verteilen** zeigt sie, und dort kannst du sie zurücknehmen. Sie startet beim nächsten Lauf der Verteilung: wenn du weitere Aufgaben verteilst, mit `deploys dispatch tick --yes`, oder alle 10 Minuten nach `deploys dispatch schedule on`. Beide Befehle starten auch Sitzungen für die offenen Punkte deiner Backlog-Dateien.
+
+## Cloud-Sitzungen ohne Anmeldung
+
+Bei einer Sitzung, die Deploy Center vergeben hat, zeigt das Fenster ihre Aufgaben und die Pull Requests, die sie geöffnet hat, mit dem, was Claude hineingeschrieben hat. Das wird mit `gh` von GitHub gelesen, eine Anmeldung bei claude.ai ist dafür nicht nötig. Es ist nicht das Gespräch der Sitzung.
+
+**Dieser Sitzung schreiben** öffnet die Seite auf claude.ai, die je Konto einmal nach der Anmeldung fragt. Cloud-Sitzungen, die Deploy Center nicht gestartet hat, können auch in der Liste stehen, ihre Aufgaben und Pull Requests werden aber nicht auf diese Weise gezeigt.
+
+## Er kann nichts live stellen
+
+Der Chat darf nur Befehle ausführen, die Aufgaben vergeben oder zurücknehmen und den Stand lesen: `deploys dispatch`, `deploys status`, `deploys waiting`, `deploys tasks repos` und `gh pr list`. Er hat keinen Befehl zum Deployen, Zurückrollen oder Mergen. Du deployst von Hand in Deploy Center.
+
+Er startet Sitzungen, ohne vorher zu fragen, und sie verbrauchen dein Kontingent. Den Sitzungen wird gesagt, dass sie Pull Requests öffnen und nie deployen oder mergen. Wo Auto-Deploy noch an ist oder der von dir eingeschaltete [PR-Wächter](PRS.de.md) einen Pull Request mergt, kann ein Merge ohne dich live gehen: siehe [AUTO-DEPLOY.de.md](AUTO-DEPLOY.de.md).
