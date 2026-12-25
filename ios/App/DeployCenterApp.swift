@@ -308,10 +308,7 @@ enum Background {
     }
     /// The age of a list: its oldest provider (the file's date for a list written before providers had their own time).
     static func listAge(_ projects: [PhoneProject], fileDate: Date) -> Date {
-        let times = providerTimes
-        let used = Set(projects.map { $0.provider.rawValue })
-        let known = used.compactMap { times[$0] }
-        return known.count == used.count ? (known.min() ?? fileDate) : min(fileDate, known.min() ?? fileDate)
+        ListAge.of(projects, times: providerTimes, fileDate: fileDate)
     }
     /// The last list with the time it was read: for the list at launch, Siri and Spotlight.
     static func loadLast() -> (projects: [PhoneProject], at: Date)? {

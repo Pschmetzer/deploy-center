@@ -164,6 +164,10 @@ enum FailureReminder {
 /// "Mute for an hour": a shorter pause than "for today". Held as the time it ends.
 enum MuteHour {
     static func until(from now: Date = Date()) -> Date { now.addingTimeInterval(3600) }
+    /// "Mute for today": until the start of tomorrow, in this device's calendar.
+    static func tomorrow(from now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+    }
     /// The later of the two ends wins, so a short mute never shortens a longer one.
     static func extend(current: Date?, with new: Date) -> Date { max(current ?? .distantPast, new) }
 }

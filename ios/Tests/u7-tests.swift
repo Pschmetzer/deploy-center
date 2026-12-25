@@ -30,6 +30,14 @@ import Foundation
     let shared = PhoneProject(provider: .vercel, id: "p1", name: "atlas")
     check(shared.statusLine.hasPrefix("atlas: ") && shared.statusLine.hasSuffix(", Vercel"), "share: one project's line has name, state and host")
 
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = TimeZone(identifier: "UTC")!
+    let noon = Date(timeIntervalSince1970: 1_798_200_000)
+    check(MuteHour.tomorrow(from: noon, calendar: utc) == noon.addingTimeInterval(12 * 3600), "mute for today: until the start of tomorrow")
+    let file = noon.addingTimeInterval(-60), old = noon.addingTimeInterval(-600)
+    check(ListAge.of([shared], times: ["Vercel": old], fileDate: file) == old && ListAge.of([shared], times: [:], fileDate: file) == file,
+          "list age: the oldest host, else the file")
+
     // Next.js, Vite and Docker lines with what must not be shown, and one endless line.
     let raw = ["[ 12:00:01 ] ▲ Next.js 15 build", "> cookie: session=abc123secretvalue; path=/", "Authorization: Bearer abcdefghijklmnop123456",
                "#8 [deps 3/4] RUN git clone https://user:hunter2pass@git.example.test/a.git", "vite v6 building for production…",
