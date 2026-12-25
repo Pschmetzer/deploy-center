@@ -2680,7 +2680,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Evidence: Änderungen an der Teamdatei im Zeitraum (Commits). (`lib/x-compliance.sh`)
 - [x] iPhone: Evidence-Teil „vom Gerät“ (Audit-Export) mit gleicher Struktur. (`AuditLog.swift`)
 - [x] iPhone zeigt Kontrollen-Status (vom Mac-Snapshot oder eigene Teile). (gab es schon: Seite „Regeln“ mit erfüllten Punkten je Profil)
-- Ausgabeformat CEF/LEEF? ⏭ JSON reicht für moderne SIEM; Doku zeigt Feldzuordnung.
+- [rejected: die Ausgaben sind JSON, das SIEM-Systeme lesen; ein zweites Format wäre Pflege ohne Nachfrage] Ausgabeformat CEF/LEEF? ⏭ JSON reicht für moderne SIEM; Doku zeigt Feldzuordnung. [dc-task:3438096893]
 - iPhone: Ticketfeld im Deploy-Dialog, wenn `requireTicket`. (`Asks.swift`)
 - [x] iPhone: Vermerk erfassen.
 - [x] iPhone-Hinweis beim Deploy eigener Commits („du bist Autor von 3 der 4 Commits“). (`Asks.swift`)
