@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-23">
 <meta property="og:title" content="Find TLS certificates that run out soon · Deploy Center">
 <meta property="og:description" content="Check the TLS certificate of every project&#x27;s address in one command, get an exit code for a scheduler or CI, and see who is unreachable, with deploys certs.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/tls-certificate-expiry-check/",
   "mainEntityOfPage": "https://deploycenter.app/guides/tls-certificate-expiry-check/",
   "datePublished": "2026-11-23",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -165,6 +165,12 @@
     "position": 4,
     "name": "Check one deploy too",
     "url": "https://deploycenter.app/guides/tls-certificate-expiry-check/#after"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Custom domains at a glance",
+    "url": "https://deploycenter.app/guides/tls-certificate-expiry-check/#domains"
    }
   ]
  }
@@ -182,7 +188,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Find TLS certificates that run out soon</h1>
 <p class="answer"><code>deploys certs</code> checks the TLS certificate of every project's address, and of the platform's own domain too, and exits with <code>1</code> when one runs out within the number of days you set. A host it cannot reach is <b>unknown</b>, not a failure.</p>
-<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/tls-zertifikat-ablauf-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
@@ -199,6 +205,18 @@ deploys certs --json</code></pre>
 <h2 id="after">4. Check one deploy too</h2>
 <p>After a deploy, <code>deploys verify</code> can check the certificate in the same run, see <a href="/guides/automatic-rollback-after-deploy/">roll back automatically</a>:</p>
 <pre tabindex="0" role="region" aria-label="Code example: Check one deploy too"><code class="language-bash">deploys verify web --cert-days 14</code></pre>
+
+<h2 id="domains">5. Custom domains at a glance</h2>
+<p><code>deploys domains</code> lists the addresses of your projects with the days their certificate has left. It marks each as <b>custom</b> (yours) or <b>platform</b> (such as <code>name.vercel.app</code>). It only reads.</p>
+<pre tabindex="0" role="region" aria-label="Code example: Custom domains"><code class="language-bash">deploys domains               # warn under 30 days
+deploys domains --warn 14
+deploys domains --json</code></pre>
+<p>The answer looks like this (made-up domains and projects):</p>
+<pre tabindex="0" role="region" aria-label="Example output of deploys domains"><code>PLATFORM  PROJECT  HOST                 KIND      CERT LEFT  NOTE
+vercel    web      shop.example.com     custom    12 days    RENEW SOON
+vercel    web      web-demo.vercel.app  platform  61 days
+render    api      api.example.org      custom    74 days</code></pre>
+<p>It exits with <code>1</code> when a certificate is inside the warning time or has run out. It looks at certificates only. For the end of a domain's registration, run <a href="/guides/domain-registration-expiry-check/"><code>deploys domains-expiry</code></a>.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does deploys certs start a deploy?</summary><p>No. It reads the certificates and prints. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
@@ -219,6 +237,7 @@ deploys certs --json</code></pre>
 <p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
 
 <div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/preview-links-for-pull-requests/">Preview links for a pull request, across every project</a></li>
   <li><a href="/guides/check-before-you-deploy/">Check what a deploy would ship: risk, diff and secrets</a></li>
   <li><a href="/guides/deploy-status-page/">Set up a status page for your deploys</a></li>
   <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
@@ -231,26 +250,14 @@ deploys certs --json</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/shutdown-script-generator/">Shutdown script generator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

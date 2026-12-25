@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-23">
 <meta property="og:title" content="A deploy timeline: what happened, day by day · Deploy Center">
 <meta property="og:description" content="Read what your deploys did in the last days: deploys, failures, rollbacks and forced starts per day, from the journal, with the deploys CLI.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/deploy-timeline/",
   "mainEntityOfPage": "https://deploycenter.app/guides/deploy-timeline/",
   "datePublished": "2026-11-23",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -182,7 +182,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>A deploy timeline: what happened, day by day</h1>
 <p class="answer"><code>deploys timeline</code> prints what happened to your deploys, newest day first: deploys, failures, rollbacks and forced starts, each with time, project and platform. It reads the local journal only. It needs no network and starts nothing.</p>
-<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/deploy-zeitleiste/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
@@ -237,6 +237,7 @@ deploys timeline --json</code></pre>
 <p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/journal/">The deploy journal</a></p>
 
 <div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/deploys-in-a-row-without-failure/">Deploys in a row without a failure: your streak</a></li>
   <li><a href="/guides/weekly-deploy-digest/">A weekly digest of your deploys</a></li>
   <li><a href="/guides/deploy-status-page/">Set up a status page for your deploys</a></li>
   <li><a href="/guides/automatic-rollback-after-deploy/">Roll back automatically when a deploy breaks the site</a></li>
@@ -248,26 +249,14 @@ deploys timeline --json</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/shutdown-script-generator/">Shutdown script generator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

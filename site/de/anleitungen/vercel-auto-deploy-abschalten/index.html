@@ -202,6 +202,8 @@
   </tbody>
 </table></div>
 
+<figure class="flow"><img src="/img/auto-deploy-on-off-de.svg" width="720" height="250" alt="Mit Auto-Deploy baut jeder Push. Ohne warten die Pushes, und ein Deploy nimmt alle mit."></figure>
+
 <h2 id="trennen">1. Das Git-Repo trennen</h2>
 <p>Das ist der einzige Weg, bei dem ein Push auf Vercel gar nichts mehr auslöst.</p>
 <ol>
@@ -216,7 +218,7 @@ vercel deploy --prod
 <span class="c"># oder auf deinem Rechner oder in CI bauen und das Ergebnis hochladen</span>
 vercel build --prod
 vercel deploy --prebuilt --prod</code></pre>
-<div class="note"><p><b>Was du dafür aufgibst.</b> Kein Vorschau-Deployment je Pull Request, kein automatischer Produktions-Deploy, und Deploy-Hooks stehen in den Git-Einstellungen, gehen also mit der Verbindung (<code>deploys triggers</code> listet, was noch einen Build starten kann). Bestehende Deployments, Domains und Umgebungsvariablen bleiben.</p></div>
+<div class="note"><p><b>Was du dafür aufgibst.</b> Kein Vorschau-Deployment je Pull Request, kein automatischer Produktions-Deploy, und <a href="/de/docs/glossary/#deploy-hook-plattform">Deploy-Hooks</a> stehen in den Git-Einstellungen, gehen also mit der Verbindung (<code>deploys triggers</code> listet, was noch einen Build starten kann). Bestehende Deployments, Domains und Umgebungsvariablen bleiben.</p></div>
 
 <h2 id="deployment-enabled">2. <code>git.deploymentEnabled</code> in vercel.json</h2>
 <p>Das Repo bleibt verbunden, aber Vercel überspringt Git-Deployments für die Branches, die du abschaltest. Leg <code>vercel.json</code> in das Wurzelverzeichnis des Projekts.</p>
@@ -239,7 +241,7 @@ vercel deploy --prebuilt --prod</code></pre>
 <div class="note"><p><b>Was du dafür aufgibst.</b> Es steht im Repo, wird also geprüft und versioniert, aber du brauchst eine Datei je Projekt. In einem Monorepo liest jedes Projekt seine eigene <code>vercel.json</code>.</p></div>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>
-<p>Vercel führt vor jedem Git-Build einen Befehl aus. Exit-Code <b>0 bricht</b> den Build ab, Exit-Code <b>1 lässt ihn laufen</b>. Du setzt ihn unter <b>Settings → Git → Ignored Build Step</b> (wähle <b>Custom</b>) oder in <code>vercel.json</code>:</p>
+<p>Vercel führt vor jedem Git-Build einen Befehl aus. Exit-Code <b>0 bricht</b> den Build ab, Exit-Code <b>1 lässt ihn laufen</b>. Du setzt ihn unter <b>Settings → Git → <a href="/de/docs/glossary/#ignored-build-step">Ignored Build Step</a></b> (wähle <b>Custom</b>) oder in <code>vercel.json</code>:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Ignored Build Step"><code class="language-json">{
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ."
 }</code></pre>
@@ -293,6 +295,8 @@ deploys autodeploy revoke vercel shop-web   # sofort zurückziehen</code></pre>
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/vercel/">Vercel in Deploy Center</a> · <a href="/de/docs/auto-deploy/">Auto-Deploy aus und wieder an</a> · <a href="/de/docs/cli/">Kommandozeile</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken: eine Checkliste</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step: Skript-Beispiele und Stolperfallen</a></li>
   <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds bei jedem Push stoppen</a></li>
   <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
   <li><a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen, bei jedem Hosting-Anbieter</a></li>
@@ -309,26 +313,14 @@ deploys autodeploy revoke vercel shop-web   # sofort zurückziehen</code></pre>
   <div class="cols">
     <div><h2>Anleitungen</h2><ul>
       <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
-      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
       <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
       <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
-      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
-      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
-      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
       <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
-      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
-      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
       <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
       <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
       <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
-      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
-      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
-      <li><a href="/de/abschalt-skript-generator/">Abschalt-Skript-Generator</a></li>
-      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/werkzeuge/">Kostenlose Werkzeuge</a></li>
       <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

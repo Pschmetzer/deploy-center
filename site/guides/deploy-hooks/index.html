@@ -178,7 +178,7 @@ curl -fsS -X POST -H "Authorization: Bearer $DO_TOKEN" -H "Content-Type: applica
   -d '{"force_build":true}' "https://api.digitalocean.com/v2/apps/$APP_ID/deployments"</code></pre>
 
 <h2 id="vercel">Vercel deploy hooks</h2>
-<p>In the project, open <b>Settings → Git → Deploy Hooks</b>, give the hook a name and a branch, and copy the URL. A POST to it builds the newest commit of that branch. Vercel keeps deploy hooks with the Git connection, so if you <a href="/guides/disable-vercel-auto-deploy/">disconnect Git</a> to stop builds on push, the hooks go with it. Without Git, deploy the remembered repository through the Vercel API instead; that is what <code>deploys vercel deploy</code> does.</p>
+<p>In the project, open <b>Settings → Git → Deploy Hooks</b>, give the hook a name and a branch, and copy the URL. A POST to it builds the newest commit of that branch. Vercel keeps <a href="/docs/glossary/#deploy-hook">deploy hooks</a> with the Git connection, so if you <a href="/guides/disable-vercel-auto-deploy/">disconnect Git</a> to stop builds on push, the hooks go with it. Without Git, deploy the remembered repository through the Vercel API instead; that is what <code>deploys vercel deploy</code> does.</p>
 
 <h2 id="secret">Keep the URL secret</h2>
 <ul>
@@ -239,26 +239,14 @@ deploys hook deploy blog # one request, never retried</code></pre>
   <div class="cols">
     <div><h2>Guides</h2><ul>
       <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
       <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
       <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
       <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
       <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
       <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
       <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
       <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/shutdown-script-generator/">Shutdown script generator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/tools/">Free tools</a></li>
       <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>

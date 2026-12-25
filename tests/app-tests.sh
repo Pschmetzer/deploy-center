@@ -58,7 +58,9 @@ pids=() n=0
 for lang in $langs; do
   # A name of its own for each run: UserDefaults go by the program's name, so the two would share the demo mode.
   cp "$out/tests" "$out/tests-$lang"
-  "$out/tests-$lang" -AppleLanguages "($lang)" > "$out/run-$lang.log" 2>&1 & pids+=("$!")
+  # German also gets the German region (decimal comma), so a text that depends on it is caught on any Mac.
+  locale=en_US; [ "$lang" != de ] || locale=de_DE
+  "$out/tests-$lang" -AppleLanguages "($lang)" -AppleLocale "$locale" > "$out/run-$lang.log" 2>&1 & pids+=("$!")
 done
 rc=0
 for lang in $langs; do

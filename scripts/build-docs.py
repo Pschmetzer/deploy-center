@@ -1241,7 +1241,6 @@ FOOTER_GUIDES = [
     ("/guides/deploy-hooks/", "Deploy hooks for any host"),
     ("/claude-code/", "Deploy Center + Claude Code"),
     ("/vercel-build-cost-calculator/", "Build cost calculator"),
-    ("/shutdown-script-generator/", "Shutdown script generator"),
     ("/blog/ai-coding-agents-build-bill/", "AI coding agents and your build bill"),
 ]
 # The German twin of a footer guide, where there is one: the footer of the pages under site/de/ links it in German.
@@ -1262,7 +1261,6 @@ FOOTER_GUIDES_DE = {
     "/guides/auto-fix-failed-vercel-builds-with-claude/": ("/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/", "Fehlgeschlagene Builds mit Claude fixen"),
     "/guides/deploy-hooks/": ("/de/anleitungen/deploy-hooks-fuer-jeden-hoster/", "Deploy-Hooks für jeden Hoster"),
     "/vercel-build-cost-calculator/": ("/de/vercel-build-kosten-rechner/", "Build-Kosten-Rechner"),
-    "/shutdown-script-generator/": ("/de/abschalt-skript-generator/", "Abschalt-Skript-Generator"),
     "/guides/vercel-ignored-build-step/": ("/de/anleitungen/vercel-ignored-build-step/", "Vercel Ignored Build Step"),
     "/guides/ignored-build-step-or-auto-deploy-off/": ("/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/", "Ignored Build Step oder Auto-Deploy aus"),
     "/claude-code/": ("/de/claude-code/", "Deploy Center + Claude Code"),

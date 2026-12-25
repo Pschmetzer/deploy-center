@@ -21,6 +21,11 @@ import Foundation
     let line = s.line(hideNames: false) ?? ""
     expect("info center: the scan says which repo", line.contains("blog") && line.contains("12") && line.contains("57"), true)
     expect("info center: progress of the scan", s.fraction.map { Int($0 * 100) } ?? -1, 19)
+    expect("codex settings: a scan started elsewhere says how far it is", CodexScanText.progress(s.scan, hideNames: false),
+           L("Codex is reading blog – repo 12 of 57", "Codex liest blog – Repo 12 von 57"))
+    expect("codex settings: hidden names stay hidden", CodexScanText.progress(s.scan, hideNames: true).contains("blog"), false)
+    expect("codex settings: before the first repo", CodexScanText.progress(nil, hideNames: false),
+           L("Codex is reading … a few minutes per repo.", "Codex liest … ein paar Minuten je Repo."))
     let doubt = try! JSONDecoder().decode(Overview.Repo.self, from: Data(#"{"repo":"a/b","codex":{"at":"x","findings":[{"severity":"high","confirmed":false}]}}"#.utf8))
     expect("info center: a finding Claude doubts does not alarm", doubt.urgent, false)
     let open = try! JSONDecoder().decode(Overview.Repo.self, from: Data(#"{"repo":"a/pub","private":false,"codex":{"at":"x"},"leaks":{"open":3,"inHead":2,"example":0}}"#.utf8))
