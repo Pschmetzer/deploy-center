@@ -2362,7 +2362,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. [Rest offen]
 - [x] ✅ (`docs/IPHONE.md` „What each key is used for“) Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
 - [x] Hinweis, wenn das Gerät keinen Code hat (vor dem ersten Deploy, nicht erst beim Tipp). (schon da: `device.passcode` in `Policy`, im Detail und in der Frage vor dem Tipp)
-- Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID).
+- [rejected: getestet: Vercel lehnt das Befördern einer Vorschau ab (422), siehe „Production-Beförderung“ weiter unten; `/promote` nimmt nur Production-Deploys] Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID). [dc-task:1273074408]
 - [x] „Erneut deployen“ für den letzten fehlgeschlagenen Commit (Face ID). (schon da: `DetailStatus.deployTitle`; deployt den neuesten Commit)
 - [x] Zustell-Selbsttest „Test-Mitteilung senden“ mit Diagnose (Erlaubnis, Fokus, Zusammenfassung). (den Fokus selbst nennt iOS einer App nicht)
 - [x] Logik: Diagnose aus `UNNotificationSettings`-Werten als reine Funktion (Aufzählung als Text).
