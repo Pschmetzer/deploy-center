@@ -417,6 +417,7 @@ deploys logs my-project --errors         # nur der Teil um die erste Fehlerzeile
 deploys open my-project [--dashboard] [--print]   # die Seite oder ihre Seite bei der Plattform; --print schreibt nur die Adresse
 deploys open my-project --repo   # das Repository, aus dem es deployt (GitHub oder GitLab)
 deploys ignore my-project   # aus changed / deploy-changed herauslassen
+deploys ignore my-project "zieht um" --for 7d      # mit Grund und Ende (oder --until 2026-12-24: ab 00:00 dieses Tages wieder gezählt); --list zeigt beides
 deploys snooze my-project 2d   # für 30m, 6h, 2d (höchstens 30 Tage) aus changed / deploy-changed herauslassen; kommt allein zurück (--undo, --list, --json)
 deploys snooze my-project --until 2026-12-14T07:30   # dasselbe bis zu einer festen Ortszeit (nur ein Tag: 00:00)
 deploys list   # jedes Projekt bei jedem eingeschalteten Anbieter
@@ -1113,9 +1114,10 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_CONFIRM_TIMEOUT` | Sekunden, die die Frage vor einer Live-Änderung im Terminal auf eine Antwort wartet (Standard: kein Limit); danach ist die Antwort „nein“, und nichts wird geändert |
 | `DEPLOYS_JOURNAL_STRICT` | `1`: Lässt sich eine Zeile nicht in den Verlauf schreiben (volle Platte, schreibgeschützte Datei), bricht der Befehl mit einem Fehler ab statt mit einer Warnung, für Setups, die ein lückenloses Protokoll brauchen |
 | `DEPLOYS_VERCEL_TIMEOUT` | Sekunden, die ein `vercel`-Aufruf dauern darf (Standard 60; fällt auf `DEPLOYS_CLI_TIMEOUT` zurück, wenn dieser gesetzt ist) |
-| `DEPLOYS_VERCEL_REST` | `1` schickt Vercel-Aufrufe mit dem Token (Schlüsselbund oder `VERCEL_TOKEN`) direkt an `api.vercel.com` statt über die `vercel`-CLI: kein Node-Start je Aufruf. Braucht `curl` und ein Token; ohne sie wird die CLI benutzt. Standardmäßig aus |
+| `DEPLOYS_VERCEL_REST` | `1` schickt Vercel-Aufrufe mit dem Token (Schlüsselbund oder `VERCEL_TOKEN`) direkt an `api.vercel.com` statt über die `vercel`-CLI: kein Node-Start je Aufruf. Braucht `curl` und ein Token; ohne sie wird die CLI benutzt. Ohne die `vercel`-CLI passiert das von selbst (kein Node nötig für Listen, Deploys, Rollback, Logs und Kosten); `0` schaltet es ab |
 | `DEPLOYS_VERCEL_TEAM` | die Vercel-Team-Id, wenn das Token mehrere Teams sieht |
 | `DEPLOYS_AMPLIFY_PROFILE` | das Profil der aws-CLI für Amplify |
+| `DEPLOYS_AMPLIFY_REGIONS` | AWS-Regionen, in denen nach Amplify-Apps gesucht wird, etwa `eu-central-1,us-east-1` (sonst `deploys amplify regions`, sonst die eine Region aus `AWS_REGION` oder dem Profil) |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare-Deploys schalten Push-Builds für den Start ein ([providers/cloudflare.md](providers/cloudflare.md)) |
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: Das Coolify-Token darf an eine einfache `http://`-Instanz gehen, die nicht dieser Rechner ist |
 | `DEPLOYS_COOLIFY_CACERT` | die CA-Datei einer Coolify-Instanz mit eigener Zertifizierungsstelle (sonst gilt, was `coolify set-url --cacert` vermerkt hat; [ENTERPRISE.de.md](ENTERPRISE.de.md#eigene-ca-und-proxy)) |
