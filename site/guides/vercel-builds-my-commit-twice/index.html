@@ -91,7 +91,7 @@
     "name": "Where do I see what started a deployment?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "The deployment's page shows its branch, commit, environment and who or what created it."
+     "text": "The deployment's page shows its branch, commit and environment."
     }
    }
   ]
@@ -133,16 +133,16 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Why does Vercel build my commit twice?</h1>
-<p class="answer">Something deploys the same change a second time. Open the <b>Deployments</b> page of the project and compare the two entries: their source, branch, environment and project name tell you which of the causes below it is.</p>
+<p class="answer">Something deploys the same change a second time. Open the <b>Deployments</b> page of the project and compare the two entries: their branch, commit, environment and project name tell you which of the causes below it is.</p>
 <p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/vercel-baut-meinen-commit-zweimal/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="1-ci-and-git">1. The Git integration and a CI job both deploy</h2>
-<p>With the repository connected, Vercel builds each push on its own. A workflow that also runs <code>vercel deploy</code> then builds the same commit again. Keep one of the two: remove the CI step, or turn off the automatic deployments in <code>vercel.json</code>:</p>
+<p>With the repository connected, Vercel builds each push on its own. A workflow that also runs <code>vercel deploy</code> then builds the same commit again. Keep one of the two: remove the CI step, or turn off the <a href="https://vercel.com/docs/project-configuration/git-configuration">automatic deployments</a> in <code>vercel.json</code>:</p>
 <pre><code>{ "git": { "deploymentEnabled": false } }</code></pre>
 
 <h2 id="2-two-projects">2. Two projects are connected to the repository</h2>
-<p>Each connected project builds the push, often an old test project that nobody opens. Check which projects list the repository under their Git settings and disconnect the one you do not use. In a monorepo two projects are intended; there, check whether Vercel can skip the project that the change does not touch.</p>
+<p>Each connected project builds the push, often an old test project that nobody opens. Check which projects list the repository under their Git settings and disconnect the one you do not use. In a monorepo two projects are intended; there, check whether Vercel can <a href="https://vercel.com/docs/monorepos#skipping-unaffected-projects">skip the project</a> that the change does not touch (GitHub repositories with npm, yarn, pnpm or Bun workspaces).</p>
 
 <h2 id="3-branch-then-production">3. A preview for the branch, then production after the merge</h2>
 <p>A pull request gets a preview deployment, and the merge into the production branch creates a production deployment. That is two builds by design. You can switch off previews for chosen branches with <code>git.deploymentEnabled</code>.</p>
@@ -152,8 +152,8 @@
 <p>Remove <code>git.deploymentEnabled</code> from <code>vercel.json</code>, or connect the project to the repository again.</p>
 
 <h2 id="faq">Questions</h2>
-  <details><summary>Does a redeploy count as a second build?</summary><p>Yes. A redeploy from the dashboard or the CLI is a new deployment with its own build.</p></details>
-  <details><summary>Where do I see what started a deployment?</summary><p>The deployment's page shows its branch, commit, environment and who or what created it.</p></details>
+  <details><summary>Does a redeploy count as a second build?</summary><p>Yes. A redeploy from the <a href="https://vercel.com/docs/deployments/managing-deployments">dashboard</a> or the <a href="https://vercel.com/docs/cli/redeploy">CLI</a> is a new deployment with its own build.</p></details>
+  <details><summary>Where do I see what started a deployment?</summary><p>The deployment's page shows its <a href="https://vercel.com/docs/deployments">branch, commit and environment</a>.</p></details>
 
 <div class="ctabox">
   <h2>Do it for every project in one click.</h2>

@@ -91,7 +91,7 @@
     "name": "Wo sehe ich, was ein Deployment gestartet hat?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Die Seite des Deployments zeigt Branch, Commit, Umgebung und wer oder was es angelegt hat."
+     "text": "Die Seite des Deployments zeigt Branch, Commit und Umgebung."
     }
    }
   ]
@@ -133,16 +133,16 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Warum baut Vercel meinen Commit zweimal?</h1>
-<p class="answer">Etwas deployt dieselbe Änderung ein zweites Mal. Öffne beim Projekt die Seite <b>Deployments</b> und vergleiche die beiden Einträge: Quelle, Branch, Umgebung und Projektname zeigen, welcher der Gründe unten es ist.</p>
+<p class="answer">Etwas deployt dieselbe Änderung ein zweites Mal. Öffne beim Projekt die Seite <b>Deployments</b> und vergleiche die beiden Einträge: Branch, Commit, Umgebung und Projektname zeigen, welcher der Gründe unten es ist.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-25">25. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/vercel-builds-my-commit-twice/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="1-ci-und-git">1. Git-Anbindung und CI-Job deployen beide</h2>
-<p>Ist das Repository verbunden, baut Vercel jeden Push selbst. Ein Workflow, der zusätzlich <code>vercel deploy</code> ausführt, baut denselben Commit noch einmal. Behalte eines von beiden: Entferne den CI-Schritt oder schalte die automatischen Deployments in <code>vercel.json</code> ab:</p>
+<p>Ist das Repository verbunden, baut Vercel jeden Push selbst. Ein Workflow, der zusätzlich <code>vercel deploy</code> ausführt, baut denselben Commit noch einmal. Behalte eines von beiden: Entferne den CI-Schritt oder schalte die <a href="https://vercel.com/docs/project-configuration/git-configuration">automatischen Deployments</a> in <code>vercel.json</code> ab:</p>
 <pre><code>{ "git": { "deploymentEnabled": false } }</code></pre>
 
 <h2 id="2-zwei-projekte">2. Zwei Projekte hängen am selben Repository</h2>
-<p>Jedes verbundene Projekt baut den Push, oft ein altes Testprojekt, das niemand öffnet. Prüfe, welche Projekte das Repository in ihren Git-Einstellungen haben, und trenne das ungenutzte. In einem Monorepo sind zwei Projekte Absicht; prüfe dort, ob Vercel das Projekt auslassen kann, das die Änderung nicht berührt.</p>
+<p>Jedes verbundene Projekt baut den Push, oft ein altes Testprojekt, das niemand öffnet. Prüfe, welche Projekte das Repository in ihren Git-Einstellungen haben, und trenne das ungenutzte. In einem Monorepo sind zwei Projekte Absicht; prüfe dort, ob Vercel das Projekt <a href="https://vercel.com/docs/monorepos#skipping-unaffected-projects">auslassen kann</a>, das die Änderung nicht berührt (GitHub-Repositories mit npm-, yarn-, pnpm- oder Bun-Workspaces).</p>
 
 <h2 id="3-branch-dann-produktion">3. Eine Preview für den Branch, nach dem Merge Produktion</h2>
 <p>Ein Pull Request bekommt ein Preview-Deployment, der Merge in den Produktions-Branch erzeugt ein Produktions-Deployment. Das sind mit Absicht zwei Builds. Previews einzelner Branches schaltest du mit <code>git.deploymentEnabled</code> ab.</p>
@@ -152,8 +152,8 @@
 <p>Entferne <code>git.deploymentEnabled</code> aus <code>vercel.json</code> oder verbinde das Projekt wieder mit dem Repository.</p>
 
 <h2 id="faq">Fragen</h2>
-  <details><summary>Zählt ein Redeploy als zweiter Build?</summary><p>Ja. Ein Redeploy aus dem Dashboard oder der CLI ist ein neues Deployment mit eigenem Build.</p></details>
-  <details><summary>Wo sehe ich, was ein Deployment gestartet hat?</summary><p>Die Seite des Deployments zeigt Branch, Commit, Umgebung und wer oder was es angelegt hat.</p></details>
+  <details><summary>Zählt ein Redeploy als zweiter Build?</summary><p>Ja. Ein Redeploy aus dem <a href="https://vercel.com/docs/deployments/managing-deployments">Dashboard</a> oder der <a href="https://vercel.com/docs/cli/redeploy">CLI</a> ist ein neues Deployment mit eigenem Build.</p></details>
+  <details><summary>Wo sehe ich, was ein Deployment gestartet hat?</summary><p>Die Seite des Deployments zeigt <a href="https://vercel.com/docs/deployments">Branch, Commit und Umgebung</a>.</p></details>
 
 <div class="ctabox">
   <h2>Mach es für jedes Projekt mit einem Klick.</h2>

@@ -91,7 +91,7 @@
     "name": "Zählen andere im Team mit?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Jedes Limit gilt für den Bereich, den Vercel dazu nennt, oft für das ganze Team."
+     "text": "Für Deployments nennt Vercel den Bereich owner: das Team oder dein persönliches Konto."
     }
    }
   ]
@@ -141,17 +141,18 @@
 <p>Vercels <a href="https://vercel.com/docs/limits">Seite zu den Limits</a> führt sie auf (Stand beim Lesen am 25. Dezember 2026):</p>
 <ul>
   <li>Angelegte Deployments pro Tag: 100 bei Hobby, 6000 bei Pro.</li>
-  <li>Builds pro Stunde bei Hobby: 100.</li>
+  <li>Deployments pro Stunde: 100 bei Hobby, 450 bei Pro. Je fünf Minuten: 60 bei Hobby, 120 bei Pro.</li>
+  <li>Builds pro Stunde bei Hobby: 100. Ein Framework-Build und jede Vercel Function zählen als Build.</li>
   <li>Auslöser über Deploy Hooks: 60 pro Stunde und Projekt.</li>
-  <li>Gleichzeitige Deployments: 1 bei Hobby, bis zu 500 bei Pro. Hier warten weitere Builds in der Schlange.</li>
+  <li>Gleichzeitige Deployments: 1 bei Hobby, bis zu 500 bei Pro mit <a href="https://vercel.com/docs/builds/managing-builds#on-demand-concurrent-builds">On-Demand Concurrency</a>. Hier warten weitere Builds in der Schlange.</li>
 </ul>
 <p>Die Zahlen können sich ändern; maßgeblich ist die Seite.</p>
 
 <h2 id="2-warten">2. Warten oder den Tarif wechseln</h2>
-<p>Nach einem Rate-Limit kannst du wieder deployen, sobald dessen Zeitfenster vorbei ist. Ein höherer Tarif hat höhere Limits.</p>
+<p>Nach einem Rate-Limit kannst du wieder deployen, sobald dessen Zeitfenster vorbei ist. Ein höherer Tarif hat höhere Deployment-Limits.</p>
 
 <h2 id="3-weniger">3. Weniger Deployments erzeugen</h2>
-<p>Sieh dir die Liste der Deployments an und wer sie angelegt hat. Bots und Coding-Agenten, die viele kleine Commits pushen, sind eine häufige Quelle. Schalte automatische Deployments für Branches ab, die keine brauchen, oder für alle, in <code>vercel.json</code>:</p>
+<p>Sieh dir die Liste der Deployments und die Commits dahinter an. Bots und Coding-Agenten, die viele kleine Commits pushen, sind eine häufige Quelle. Schalte automatische Deployments für Branches ab, die keine brauchen, oder für alle, in <code>vercel.json</code>:</p>
 <pre><code>{ "git": { "deploymentEnabled": false } }</code></pre>
 <p>Deploye dann einmal von Hand, wenn die Änderungen vollständig sind.</p>
 <div class="note"><p><b>Nachteile.</b> Ohne automatische Deployments liefert ein Merge nichts aus, bis jemand deployt.</p></div>
@@ -161,7 +162,7 @@
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Setzt sich das Limit um Mitternacht zurück?</summary><p>Vercel beschreibt es als Anzahl Deployments je 86400 Sekunden, nicht je Kalendertag.</p></details>
-  <details><summary>Zählen andere im Team mit?</summary><p>Jedes Limit gilt für den Bereich, den Vercel dazu nennt, oft für das ganze Team.</p></details>
+  <details><summary>Zählen andere im Team mit?</summary><p>Für Deployments <a href="https://vercel.com/docs/limits#rate-limits">nennt Vercel</a> den Bereich <code>owner</code>: das Team oder dein persönliches Konto.</p></details>
 
 <div class="ctabox">
   <h2>Mach es für jedes Projekt mit einem Klick.</h2>

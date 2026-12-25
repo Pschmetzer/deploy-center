@@ -91,7 +91,7 @@
     "name": "Do other people in the team count?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Limits apply to the scope Vercel names for each of them, often the whole team."
+     "text": "For deployments, Vercel names the scope owner: the team, or your personal account."
     }
    }
   ]
@@ -141,17 +141,18 @@
 <p>Vercel's <a href="https://vercel.com/docs/limits">limits page</a> lists them (as read on 25 December 2026):</p>
 <ul>
   <li>Deployments created per day: 100 on Hobby, 6000 on Pro.</li>
-  <li>Builds per hour on Hobby: 100.</li>
+  <li>Deployments per hour: 100 on Hobby, 450 on Pro. Per five minutes: 60 on Hobby, 120 on Pro.</li>
+  <li>Builds per hour on Hobby: 100. A framework build and each Vercel Function count as builds.</li>
   <li>Deploy hook triggers: 60 per hour and project.</li>
-  <li>Concurrent deployments: 1 on Hobby, up to 500 on Pro. Here further builds wait in the queue.</li>
+  <li>Concurrent deployments: 1 on Hobby, up to 500 on Pro with <a href="https://vercel.com/docs/builds/managing-builds#on-demand-concurrent-builds">on-demand concurrency</a>. Here further builds wait in the queue.</li>
 </ul>
 <p>These numbers can change; the page is what counts.</p>
 
 <h2 id="2-wait">2. Wait, or change the plan</h2>
-<p>After a rate limit, you can deploy again once its window has passed. A higher plan has higher limits.</p>
+<p>After a rate limit, you can deploy again once its window has passed. A higher plan has higher deployment limits.</p>
 
 <h2 id="3-fewer">3. Create fewer deployments</h2>
-<p>Look at the list of deployments and at who created them. Bots and coding agents that push many small commits are a common source. Turn off automatic deployments for branches that need none, or for all of them, in <code>vercel.json</code>:</p>
+<p>Look at the list of deployments and at the commits behind them. Bots and coding agents that push many small commits are a common source. Turn off automatic deployments for branches that need none, or for all of them, in <code>vercel.json</code>:</p>
 <pre><code>{ "git": { "deploymentEnabled": false } }</code></pre>
 <p>Then deploy by hand once, when the changes are complete.</p>
 <div class="note"><p><b>Trade-offs.</b> With automatic deployments off, a merge ships nothing until somebody deploys it.</p></div>
@@ -161,7 +162,7 @@
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does the limit reset at midnight?</summary><p>Vercel describes it as a number of deployments per 86400 seconds, not per calendar day.</p></details>
-  <details><summary>Do other people in the team count?</summary><p>Limits apply to the scope Vercel names for each of them, often the whole team.</p></details>
+  <details><summary>Do other people in the team count?</summary><p>For deployments, Vercel <a href="https://vercel.com/docs/limits#rate-limits">names the scope</a> <code>owner</code>: the team, or your personal account.</p></details>
 
 <div class="ctabox">
   <h2>Do it for every project in one click.</h2>
