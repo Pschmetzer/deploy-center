@@ -157,7 +157,6 @@ for path in sorted(glob.glob(os.path.join(root, "providers", "*.sh"))):
 INTEGRATION_INTERNAL = {  # set by the integration itself, or only for its tests
     "BADGE_NOW", "DEPLOYS_REPORT_NOW", "DEPLOYS_DIGEST_MAX_BODY", "DEPLOYS_MCP_TEST", "DEPLOYS_MCP_SUBSCRIBE_MS", "DEPLOYS_WAIT_S", "DIGEST_BOT", "DIGEST_TZ", "DEPLOYS_FZF_TTY", "DEPLOYS_ROFI_QUIET", "DEPLOYS_FEATURE_PREFIX",
     "DEPLOYS_INSTALL_SH",
-    "DEPLOYS_MCP_SUBSCRIBE_MS", "DEPLOYS_PREFIX", "DEPLOYS_RELEASES",
 }
 SKIP_DIRS = {"node_modules", "out", ".test-out", "test", "tests", "dist"}
 docs_text = "\n".join(read(os.path.relpath(f, root)) for f in glob.glob(os.path.join(root, "docs", "*.md")))
