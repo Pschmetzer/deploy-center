@@ -1050,7 +1050,8 @@ final class Store: ObservableObject {
     private var emptyOnce: Set<Platform> = []
     /// Counts the reads of each list; only the newest one may change it, so an older, slower
     /// answer cannot overwrite a newer one.
-    private var loadGeneration: [Platform: Int] = [:]
+    /// Not private for the tests, like `read`: overlapping reads are staged there directly.
+    var loadGeneration: [Platform: Int] = [:]
     /// The same for the reload of one project ("<cli>/<id>").
     private var oneGeneration: [String: Int] = [:]
     /// Reads under way, by platform: a second call waits for the running one instead of starting
@@ -1105,7 +1106,7 @@ final class Store: ObservableObject {
         }
     }
 
-    private func read(_ p: Platform, gen: Int) async {
+    func read(_ p: Platform, gen: Int) async {
         guard loadGeneration[p] == gen else { return }   // a newer read takes over
         loading.insert(p); loadError[p] = nil; let account = Accounts.active(p.cli)
         defer { if loadGeneration[p] == gen { loading.remove(p) } }
