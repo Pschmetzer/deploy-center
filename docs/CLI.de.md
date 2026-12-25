@@ -155,6 +155,7 @@ deploys tasks [list|blocks|templates|template add|presets|add|export|import|remo
 deploys digest [--days 7] [--json] [--no-savings]   # die letzte Woche aus dem Journal: Deploys, Fehler, Rollbacks, aktivster Tag, wer sie gestartet hat, die Freigaben des Teams (freigegeben, von wem, erzwungen, angefragt), Projekte und die Ersparnis aus `ledger` (eine Schätzung; --no-savings lässt sie weg, sie braucht das Netz)
 deploys oncall set team-web [--from 2026-12-14]   # wer ab dem Tag Bereitschaft hat; `oncall rota a,b,c [--weeks 8]` je eine Woche ab diesem Montag; `oncall` / `oncall list` [--json]; der Digest nennt die Bereitschaft
 deploys oncall swap 2026-12-24 sam       # ein Tag mit jemand anderem, die Rota bleibt (`swap 2026-12-24 --undo`); oncall, list, der Digest und failing nennen es an dem Tag
+deploys oncall clear                     # niemand hat mehr Bereitschaft (die Rota geht)
 deploys oncall at 2026-12-24 [--json]    # wer an dem Tag Bereitschaft hat, vergangen oder kommend (ein Tausch zählt)
 deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]   # was die iPhone-App nicht selbst lesen kann, als ein versioniertes JSON-Dokument, das die Mac-App weitergibt: Deploys heute und fehlgeschlagen, Deploys je Tag über 14 Tage, Build-Minuten und Kosten von 7 Tagen, das Deploy-Fenster (jetzt zu, warum, und wann es als Nächstes auf- oder zugeht), wer Bereitschaft hat, der Beobachtermodus (an, und ob aus DEPLOYS_READONLY, `deploys readonly on` oder der Beobachterliste des Teams); mit --refresh auch Budget (und die Projekt- und Team-Linien, die knapp oder darüber sind), Ersparnis, Domain- und Zertifikatsablauf, die Zahl der Claude-Sessions und wie viele hinzugefügte Zeilen jedes wartenden Projekts wie ein Geheimnis aussehen (nur Zahl und Dateinamen) (zwischen zwei Abrufen gemerkt, null wenn unbekannt; `--part <name>` liest einen Teil neu, `status` sagt, wie alt jeder Teil ist und wie groß der Feed). Nur Zahlen und Daten: kein Schlüssel, kein Env-Wert, kein Commit-Text. DEPLOYS_PHONE_FEED_NOW und DEPLOYS_PHONE_FEED_SELF (Tests)
 deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|journal [--last N] [--json]   # was die iPhone-App diesen Mac tun lassen darf (docs/REMOTE.de.md): ein signierter Befehl auf stdin wird geprüft (Signatur, Zeit, seq, ID, Klasse, Verb, Argumente, bei live Pin plus Fenster und Geheimnisse) und wird zu einem festen `deploys`-argv; Klassen read, session, ops und panic standardmäßig an, die anderen (live, shell, screen, control, mac, power, files) aus; nie `speed set deploy on` oder `autoship on`, ein freier Befehl nur über die Klasse shell. DEPLOYS_REMOTE_NOW, DEPLOYS_REMOTE_SELF und DEPLOYS_REMOTE_SHELL_TIMEOUT (Tests)
@@ -281,6 +282,7 @@ deploys sys-watch [--json] [--top N] [--root <folder>]   # Platte, RAM/Swap, Akk
 deploys notify "<text>" | check [--hours N] [--dry-run] | status   # Mitteilung am Mac und Push-Webhook; check meldet roten Build, abgemeldetes Claude-Konto, wartende Sitzung
 deploys stuck-checks [--json] [--min N] [--pid N] [--yes]   # zu lange laufende vitest/tsc/playwright-Läufe deiner Claude-Sitzungen; beendet nur mit --yes
 deploys mcp-shared on|off|status                     # ein MCP-Server für alle Claude-Code-Sitzungen statt je ein Node-Prozess
+deploys move-cost --minutes N --gb N --current-min R --current-gb R --target-min R --target-gb R [--current-flat R] [--target-flat R] [--json]   # derselbe Monat zu deinen Preisen bei einem anderen Anbieter; ohne Netz
 deploys git-tune [--yes]                             # schnelleres git status in Repos über 200 MB (macht auch die wöchentliche Pflege)
 deploys cpuhog [--json]                              # Prozesse, die einen Kern 15 Min oder länger auslasten (auch in perf status)
 deploys pg-idle [--yes] | on|off                      # lokale Postgres-Server stoppen, die 60 Min niemand benutzt hat (die Daten bleiben)
@@ -327,6 +329,7 @@ deploys repos last [--json] | repos schedule on|off|status   # das letzte Ergebn
 deploys agents [--json]                       # die Claude-Code-Subagents (.claude/agents) jedes Repos: Modell, Werkzeuge, gleich/geändert/eigen
 deploys agents install <repo>|--all <name> [--yes]   # ein PR je Repo, der die Vorlage hinzufügt; update ersetzt sie, remove löscht sie (ein Repo)
 deploys agents health [--json]                # je Repo: Agents, die von ihrer Vorlage abweichen, aufgezeichnete, die fehlen
+deploys agents diff <repo> <name>             # die Agent-Datei des Repos gegen ihre Vorlage
 deploys agents sync [--yes]                   # ein PR je Repo, der seine Agents auf die Vorlagen zurückbringt (App: Alle angleichen)
 deploys agents runs [--days 7] [--json]       # Subagent-Läufe, die das Plugin aufgezeichnet hat: Repo, Agent, Modell, Tokens, Kosten zu API-Preisen (Schätzung) (DEPLOYS_AGENT_RUNS=off: das Plugin zeichnet nichts auf)
 deploys agents learn <repo>|--all [--days 30] [--yes]   # ein PR je Repo mit .claude/rules/build-lessons.md: Fehlerarten und häufig geänderte Dateien aus seinen gemergten Autofix- und Build-Fix-PRs
@@ -349,6 +352,7 @@ deploys cache clear <name>...|--all [--yes]   # diese Caches entfernen; ohne --y
 deploys notify-test [--json]            # eine Testnachricht über die Desktop-Mitteilung und `DEPLOYS_NOTIFY_CMD` (die Nachricht auf stdin und in `$DEPLOYS_MESSAGE`), mit Exit-Code und Zeit deines Befehls (höchstens 20 Sekunden); Exit 1, wenn er scheitert oder nicht antwortet. Startet nichts, ändert keine Datei
 deploys changed --why                   # je Projekt, warum es wartet (Beobachter, gesperrtes Fenster, Regel, laufender oder fehlgeschlagener Build, Speed-Modus) und der Befehl, der es weiterbringt; `--json` ergänzt `why` {code, text, fix}
 deploys prs-usage [--days 7] [--json]   # Claude-Läufe, Tokens und Kosten der Konfliktlösung von `prs`, je Repo
+deploys speed log                  # was der Speed-Modus getan hat, die letzten 14 Tage
 deploys speed deploy-now [--yes]   # ausliefern, was gemergt und nicht live ist, ohne auf eine Speed-Runde zu warten (ohne --yes nur die Liste)
 deploys sessions --summary   # die heutigen Cloud-Sitzungen: gestartet, mit Pull Request, gemergt, live
 deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # was auf GitHub gemergt und nicht live ist: Commits, PRs, offene PRs, Alter und Risiko je Projekt; --since behält, was in dieser Zeit einen Commit bekam, --min-age behält, was so lange gewartet hat, --sort age stellt die längste Wartezeit nach vorn
@@ -720,6 +724,15 @@ deploys deploy --help   # die Hilfezeilen eines Befehls
 `deploys balances`: das Guthaben jedes Dienst-Kontos (Anthropic, OpenAI, Gemini, OpenRouter, DataForSEO), die Projekte, die es verbrauchen, und der Zustand. `scan` findet die Dienste über die Variablennamen deiner Vercel-Projekte; `set <id> --amount <n> --account <Name> --projects <a,b>` hält fest, was auf der Abrechnungsseite steht (`open <id>`); in der App liest „Verbinden“ den Betrag jede Stunde von der Abrechnungsseite, auf der du angemeldet bist (`set <id> --read <n>`). `key <id> <projekt>` nimmt einen neuen Key über stdin, fragt bei Anthropic, ob er gilt und Guthaben hat, und ändert die Variable, die das Projekt bei Vercel schon hat, in allen Umgebungen dieser Variable; deployt wird nicht. `watch` sucht in den Produktions-Logs nach Ablehnungen wegen leerem Guthaben und warnt, `schedule on` macht das jede Stunde. `DEPLOYS_BALANCES_FIXTURE` (Tests): ein Ordner mit Variablennamen und Logzeilen statt Vercel.
 
 `deploys logins account` merkt sich, welches Konto zu welchem Dienst gehört, damit niemand zweimal fragt. Das Claude-Code-Plugin gibt die Liste jeder neuen Sitzung mit (aus: Plugin-Option `accounts_hint`). Nur Namen und Adressen, nie ein Passwort.
+
+```bash
+deploys logins list [--json]             # jede Plattform und App: angemeldet, abgelaufen oder fehlt
+deploys logins check [<id>] [--json]     # fragt die Plattformen, die man fragen kann, ob der Schlüssel gilt
+deploys logins open <id>                 # öffnet die Anmeldeseite im Browser; anmelden tust du selbst
+deploys logins mark <id>                 # du sagst „dort angemeldet“ (Apps im Browser kann man nicht fragen)
+deploys logins watch                     # warnt früh (Mitteilung, Exit 1), wenn eine Anmeldung bald abläuft
+deploys logins schedule on [Stunden]|off|status   # lässt watch von selbst laufen (ohne Angabe alle 4 Stunden)
+```
 
 ```bash
 deploys logins account                                          # die Liste (--json für Skripte)

@@ -89,7 +89,7 @@ app keeps its own account. `DEPLOYS_KEEP_CLAUDE_CONFIG=1` leaves a `CLAUDE_CONFI
 
 Some conflicts fail here: git stops without conflicts ("git merge failed without conflicts"), Claude leaves conflict
 markers, gives no answer, is at its limit, or the checks fail. `deploys prs set cloudResolve on` (off by default; in the
-app: Settings > Pull requests, "Hand conflicts this Mac cannot resolve to a Claude routine") hands such a pull request to
+app: Settings → Deploy → Pull requests, "Hand conflicts this Mac cannot resolve to a Claude routine") hands such a pull request to
 a Claude Code routine in the cloud, the same kind autofix uses but with a prompt of its own:
 
 ```bash

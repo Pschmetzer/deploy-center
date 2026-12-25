@@ -1,6 +1,6 @@
 # Settings, with an example each
 
-The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Claude, iPhone, Team and Help. This page lists the options you will most likely change, with a made-up example for each. Examples use made-up names.
+The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Claude, Tasks ([TASKS.md](TASKS.md)), iPhone, Team and Help. This page lists the options you will most likely change, with a made-up example for each. Examples use made-up names.
 
 ## General
 

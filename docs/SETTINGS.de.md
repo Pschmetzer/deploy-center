@@ -2,7 +2,7 @@
 
 Die deutsche Fassung von [SETTINGS.md](SETTINGS.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
-Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deploy, Kosten, Claude, iPhone, Team und Hilfe. Hier stehen die Optionen, die du am ehesten änderst, mit je einem ausgedachten Beispiel.
+Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deploy, Kosten, Claude, Aufgaben ([TASKS.de.md](TASKS.de.md)), iPhone, Team und Hilfe. Hier stehen die Optionen, die du am ehesten änderst, mit je einem ausgedachten Beispiel.
 
 ## Allgemein
 

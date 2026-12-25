@@ -156,6 +156,7 @@ deploys tasks [list|blocks|templates|template add|presets|add|export|import|remo
 deploys digest [--days 7] [--json] [--no-savings]   # the last week from the journal: deploys, failures, rollbacks, busiest day, who started them, the team's approvals (approved, by whom, forced, asked), projects, and the saving of `ledger` (an estimate; --no-savings skips it, it needs the network)
 deploys oncall set team-web [--from 2026-12-14]   # who is on call from that day; `oncall rota a,b,c [--weeks 8]` one week each from this Monday; `oncall` / `oncall list` [--json]; the digest names who is on call
 deploys oncall swap 2026-12-24 sam       # one day with someone else, the rota stays (`swap 2026-12-24 --undo`); oncall, list, the digest and failing name it on that day
+deploys oncall clear                     # nobody is on call any more (the rota goes)
 deploys oncall at 2026-12-24 [--json]    # who is on call that day, past or to come (a swap counted)
 deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]   # what the iPhone app cannot read itself, as one versioned JSON document the Mac app passes on: deploys today and failed, deploys a day for 14 days, build minutes and cost of 7 days, the deploy window (closed now, why, and when it next opens or closes), who is on call, observer mode (on, and whether from DEPLOYS_READONLY, `deploys readonly on` or the team's observers); with --refresh also the budget (and the project and team lines near or over), the savings, domain and certificate expiry, the Claude session counts and how many added lines of each waiting project look like a secret (count and file names only) (kept between refreshes, null when unknown; `--part <name>` reads one part again, `status` says how old each part is and how big the feed is). Counts and dates only: no key, no env value, no commit text. DEPLOYS_PHONE_FEED_NOW and DEPLOYS_PHONE_FEED_SELF (tests)
 deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|journal [--last N] [--json]   # what the iPhone app may ask this Mac to do (docs/REMOTE.md): a signed command on stdin is checked (signature, time, seq, id, class, verb, arguments, and for live a pin plus window and secrets) and becomes a fixed `deploys` argv; classes read, session, ops and panic on, the others (live, shell, screen, control, mac, power, files) off by default; never `speed set deploy on` or `autoship on`, and a free command only through class shell. DEPLOYS_REMOTE_NOW, DEPLOYS_REMOTE_SELF and DEPLOYS_REMOTE_SHELL_TIMEOUT (tests)
@@ -280,7 +281,7 @@ deploys undo-window <project> [--seconds 60] [--json]   # whether the deploy jus
 deploys launch-check <domain> [--json]   # the traffic light before a new site goes live: imprint, privacy, favicon, a real 404, analytics, robots.txt, sitemap (exit 1: red)
 deploys dns-watch [<domain>...] [--save] [--json]   # DNS records (A, AAAA, CNAME, MX, TXT, NS) of every custom domain (of a name with a CNAME only the CNAME) against the saved copy, before and after; --save accepts a change (exit 1: changed)
 deploys release-name [<seed>] [--days 7] [--json]   # a short stable name (like "Calm Heron") for a deploy or any SHA, from the journal; the same seed always gives the same name
-deploys move-cost --minutes N --gb N --current-min R --current-gb R --target-min R --target-gb R [--json]   # the same month priced at another host from your own rates, difference and percent (exit 1: target costs more); no network
+deploys move-cost --minutes N --gb N --current-min R --current-gb R --target-min R --target-gb R [--current-flat R] [--target-flat R] [--json]   # the same month priced at another host from your own rates, difference and percent (exit 1: target costs more); no network
 deploys api-shape [<url>] [--save] [--json]   # does each saved JSON endpoint still answer with the same fields and types? --save remembers the shape (names and types, no values); a missing field or changed type is exit 1
 deploys rollback-drill [<project>...] [--json]   # a dry run of the rollback of every project: is there a deploy to go back to? Rolls nothing back (exit 1: a project has nothing); run it monthly
 deploys uptime-badge <project> [--days 7] [--json]   # the share of the last days with no failed deploy open, as 99.98 %, from the journal (deploys, not a site probe); sends nothing
@@ -347,6 +348,7 @@ deploys repos last [--json] | repos schedule on|off|status   # the last result; 
 deploys agents [--json]                       # the Claude Code subagents (.claude/agents) of every repo: model, tools, same/changed/own
 deploys agents install <repo>|--all <name> [--yes]   # a PR per repo that adds the template; update replaces it, remove deletes it (one repo)
 deploys agents health [--json]                # per repo: agents that differ from their template, recorded ones missing
+deploys agents diff <repo> <name>             # that repo's agent file against its template
 deploys agents sync [--yes]                   # one PR per repo that brings its agents back to the templates (app: Match all)
 deploys agents runs [--days 7] [--json]       # subagent runs the plugin recorded: repo, agent, model, tokens, cost at API prices (estimate) (DEPLOYS_AGENT_RUNS=off: the plugin records none)
 deploys agents learn <repo>|--all [--days 30] [--yes]   # a PR per repo with .claude/rules/build-lessons.md: error kinds and hot files from its merged autofix and build-fix PRs
@@ -369,6 +371,7 @@ deploys cache clear <name>...|--all [--yes]   # remove those caches; without --y
 deploys notify-test [--json]            # one test message through the desktop notification, `DEPLOYS_NOTIFY_CMD` (the message on its stdin and in `$DEPLOYS_MESSAGE`) and the push webhook, with the exit code and the time of your command (20 seconds at most) and `ok` or the HTTP code of the webhook (never its URL); `--json` has a `webhook` object; exit 1 when one fails or does not answer. Starts nothing, changes no file
 deploys changed --why                   # per project why it waits (observer, closed window, rule, running or failed build, speed mode) and the command that moves it on; `--json` adds `why` {code, text, fix}
 deploys prs-usage [--days 7] [--json]   # Claude runs, tokens and cost of the conflict fixes of `prs`, per repo
+deploys speed log                       # what the speed mode did, the last 14 days
 deploys speed deploy-now [--yes]        # ship what is merged and not live without waiting for a speed round (without --yes only the list)
 deploys sessions --summary              # today's cloud sessions: started, with a pull request, merged, live
 deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # what is merged on GitHub and not live: commits, PRs, open PRs, age and risk per project; --since keeps what got a commit in that time, --min-age keeps what has waited that long, --sort age puts the longest wait first
@@ -758,6 +761,15 @@ deploys deploy --help                   # the help lines of one command
 `deploys balances`: the prepaid credit of every service account (Anthropic, OpenAI, Gemini, OpenRouter, DataForSEO), the projects that spend it and its state. `scan` finds the services by the variable names of your Vercel projects; `set <id> --amount <n> --account <name> --projects <a,b>` records what the billing page says (`open <id>`); in the app, "Connect" reads the amount from the billing page you signed in to, every hour (`set <id> --read <n>`). `key <id> <project>` takes a new key from stdin, asks Anthropic whether it works and has credit, and changes the variable the project already has at Vercel, in every environment that variable covers; it does not deploy. `watch` looks for "out of credit" answers in the production logs and warns, `schedule on` does so every hour. `DEPLOYS_BALANCES_FIXTURE` (tests): a folder with variable names and log lines instead of Vercel.
 
 `deploys logins account` keeps which account belongs to which service, so nobody has to ask twice. The Claude Code plugin hands the list to every new session (off: plugin option `accounts_hint`). Names and addresses only, never a password.
+
+```bash
+deploys logins list [--json]             # every platform and app: signed in, expired or missing
+deploys logins check [<id>] [--json]     # asks the platforms that can be asked whether the key is accepted
+deploys logins open <id>                 # opens the sign-in page in the browser; you sign in there
+deploys logins mark <id>                 # you say "signed in there" (apps in a browser cannot be asked)
+deploys logins watch                     # early warning (notification, exit 1) when a sign-in is about to run out
+deploys logins schedule on [hours]|off|status   # runs watch by itself (every 4 hours unless given)
+```
 
 ```bash
 deploys logins account                                          # the list (--json for scripts)
