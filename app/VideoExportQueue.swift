@@ -25,7 +25,8 @@ import SwiftUI
             return a.runModal() == .alertSecondButtonReturn
         }
         a.messageText = jobs.count == 1 ? L("A video export is not finished", "Ein Video-Export ist noch nicht fertig") : L("\(jobs.count) video exports are not finished", "\(jobs.count) Video-Exporte sind noch nicht fertig")
-        a.informativeText = L("If Deploy Center closes now, their files are not written.", "Wird Deploy Center jetzt beendet, werden ihre Dateien nicht geschrieben.") + (planned > 0 ? " " + L("\(planned) planned export(s) would be missed too.", "\(planned) geplante(r) Export(e) würden auch verpasst.") : "")
+        a.informativeText = L("If Deploy Center closes now, their files are not written.", "Wird Deploy Center jetzt beendet, werden ihre Dateien nicht geschrieben.") + (planned == 0 ? "" : " " + (planned == 1 ? L("1 planned export would be missed too.", "1 geplanter Export würde auch verpasst.")
+            : L("\(planned) planned exports would be missed too.", "\(planned) geplante Exporte würden auch verpasst.")))
         a.addButton(withTitle: L("Keep exporting", "Weiter exportieren"))
         a.addButton(withTitle: restart ? L("Restart anyway", "Trotzdem neu starten") : L("Quit anyway", "Trotzdem beenden"))
         return a.runModal() == .alertSecondButtonReturn
