@@ -37,6 +37,7 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
    commands for the pull request there. Nothing is pushed by itself.
 7. **Check.** `python3 -I scripts/check-release.py` (VERSION, website and appcast agree), then the three checks of
    [VERIFY.md](../integrations/VERIFY.md) on the downloaded zip.
+8. **Command list.** `git fetch --tags && python3 scripts/command-versions.py` adds the new release to docs/COMMAND-VERSIONS.md.
 
 ## Publishing the website without GitHub Actions
 
