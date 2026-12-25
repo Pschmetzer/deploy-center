@@ -311,6 +311,8 @@
 - [Compliance (SOC 2, ISO 27001)](https://deploycenter.app/docs/compliance/): Which SOC 2, ISO 27001, NIS2 and DORA controls Deploy Center helps with, without a certification; policy templates and logs for a SIEM.
 - [Security questionnaire](https://deploycenter.app/docs/security-questionnaire/): Short answers for a vendor security review and the iPhone app's bill of materials.
 - [Numbers explained](https://deploycenter.app/docs/numbers/): How Deploy Center counts changed projects, commits waiting, PRs waiting and open pull requests.
+- [Cheat sheet](https://deploycenter.app/docs/cheat-sheet/): The deploys commands of a normal week on one page, to print or save as a PDF.
+- [Since which version](https://deploycenter.app/docs/command-versions/): With which Deploy Center release each deploys command came.
 - [Glossary](https://deploycenter.app/docs/glossary/): Auto-deploy, Git connection, Ignored Build Step, Blueprint, deploy hook and the other words used in Deploy Center.
 - [Troubleshooting](https://deploycenter.app/docs/troubleshooting/): The error messages of Deploy Center and the deploys CLI, word for word, and what to do about each.
 - [Architecture in ten minutes](https://deploycenter.app/docs/architecture/): How Deploy Center fits together: the app, the bash CLI, the host providers, the keychain, the iPhone app, widgets and the MCP server.

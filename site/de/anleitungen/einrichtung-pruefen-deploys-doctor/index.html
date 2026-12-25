@@ -180,6 +180,12 @@
 
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Plattformen und Seiten prüfen",
+    "url": "https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/#sites"
 <h1>Einrichtung prüfen: Tools, Logins, Schlüssel</h1>
 <p class="answer"><code>deploys doctor --text</code> prüft die Tools und Logins, die Deploy Center braucht, und gibt je eine Zeile aus: <b>ok</b>, <b>off</b> oder <b>FIX</b>, mit dem Befehl, der es behebt. <code>deploys creds</code> ergänzt, woher der Schlüssel jedes Anbieters kommt, ob er funktioniert und wie alt er ist. Beide lesen nur.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -238,6 +244,18 @@ Vercel    login     NOT accepted  -</code></pre>
   </div>
   <p class="cli">Linux, WSL oder CI? <a href="/de/docs/install-cli/">CLI installieren</a></p>
 </div>
+<h2 id="sites">5. Plattformen und Seiten prüfen</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Plattformen und Seiten prüfen"><code class="language-bash">deploys providers             # jede Plattform: an oder aus, eingerichtet oder nicht
+deploys certs                 # Tage, die das TLS-Zertifikat jeder Adresse noch hat
+deploys domains               # dasselbe für deine eigenen Domains, mit Warnzeit
+deploys overview              # was die Sicherheitsprüfungen je Repo fanden</code></pre>
+<p>Auch diese vier lesen nur. So sieht eine gesunde Einrichtung aus:</p>
+<ul>
+  <li><code>providers</code>: Die Plattformen, die du nutzt, sind an und eingerichtet. Ist eine an, aber nicht eingerichtet, steht der nächste Schritt dabei.</li>
+  <li><code>certs</code> und <code>domains</code>: Exit-Code <code>0</code>. Sie enden mit <code>1</code>, wenn ein Zertifikat in 14 Tagen abläuft (<code>domains</code>: 30). Eine Seite, die nicht erreichbar ist, gilt als <i>unknown</i>, nicht als Fehler.</li>
+  <li><code>deploys changed</code> nennt danach Projekte oder sagt, dass nichts wartet. Nennt es ein Projekt, dessen Repo nicht lesbar ist, sieh zuerst nach dem Login von <code>gh</code>.</li>
+</ul>
+
 
 <p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a> · <a href="/de/docs/first-start/">Der erste Start</a></p>
 

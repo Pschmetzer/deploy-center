@@ -31,6 +31,8 @@ Einstieg nach Ziel:
 | [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) | Die Fehlermeldungen der App und was zu tun ist |
 | [CLI.de.md](CLI.de.md) | Eine kurze Übersicht der `deploys`-Befehle; die vollständige Referenz ist [CLI.md](CLI.md) *(englisch)* |
 | [FAQ.de.md](FAQ.de.md) | Kurze Antworten |
+| [CHEATSHEET.de.md](CHEATSHEET.de.md) | Die Befehle einer normalen Woche auf einer Seite, zum Drucken |
+| [COMMAND-VERSIONS.de.md](COMMAND-VERSIONS.de.md) | Mit welcher Version ein `deploys`-Befehl kam |
 | [GLOSSARY.de.md](GLOSSARY.de.md) | Ignored Build Step, Preview, Blueprint und andere Begriffe |
 | [NUMBERS.de.md](NUMBERS.de.md) | Wie wartende Commits und PRs gezählt werden |
 | [SAVINGS.de.md](SAVINGS.de.md) | `deploys simulate` und `deploys ledger`: was Auto-Deploy kostet, was das Abschalten gespart hat (Schätzungen) |
