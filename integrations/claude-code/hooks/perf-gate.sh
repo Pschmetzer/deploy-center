@@ -47,10 +47,16 @@ printf '%s' "$one" | grep -Eq '(^|[^A-Za-z0-9_])(ba|z|da)?sh[[:space:]]+-[a-z]*c
   || match="$(printf '%s' "$one" | sed -E "s/\"([^\"\\\$\`]|\\\\.)*\"|'[^']*'/Q/g")"
 # `pnpm --filter test dev` is `pnpm dev`: an option's value is no script name. -w takes one in npm only (in pnpm it means the
 # workspace root). Your own patterns see the command as written.
-drop_values() {  # drop_values <package managers> <options that take a value>
-  sed -E -e ':a' -e "s/((^|[^A-Za-z0-9_-])($1)([[:space:]]+(run|-[^[:space:];&|]+))*)[[:space:]]+($2)[[:space:]]+[^-[:space:];&|][^[:space:];&|]*/\\1/" -e 'ta'
+# One loop for both, until nothing changes: dropping one pair can bring another next to the package manager.
+pair="[[:space:]]+[^-[:space:];&|][^[:space:];&|]*/\\1/"
+before='((^|[^A-Za-z0-9_-])'
+after='([[:space:]]+(run|-[^[:space:];&|]+))*)[[:space:]]+'
+drop_values() {
+  printf '%s' "$1" | sed -E -e ':a' \
+    -e "s/${before}(npm|pnpm|yarn|bun)${after}(--filter|--prefix|--workspace|--dir|--cwd|-C|-F)$pair" \
+    -e "s/${before}npm${after}-w$pair" -e 'ta'
 }
-norm="$(printf '%s' "$match" | drop_values 'npm|pnpm|yarn|bun' '--filter|--prefix|--workspace|--dir|--cwd|-C|-F' | drop_values npm '-w')"
+norm="$(drop_values "$match")"
 is_heavy() {  # is_heavy <command without option values> <command as written>
   printf '%s' "$1" | grep -Eq "$heavy" || { [ -n "$xheavy" ] && printf '%s' "$2" | grep -Eq "$xheavy"; }
 }
@@ -73,11 +79,17 @@ fi
 # only while the Mac is red (perf wait --light): a single file costs about one core for seconds.
 light=""
 tgt='(^|[;&|(])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'"$wrap"'((npx([[:space:]]+(-y|--yes|--no-install))?|pnpm[[:space:]]+exec|bunx|yarn)[[:space:]]+|(\./)?node_modules/\.bin/)?'
-if printf '%s' "$norm" | grep -Eq "$tgt"'(vitest([[:space:]]+run)?|jest|playwright[[:space:]]+test)[[:space:]]+([^;&|]*[[:space:]])?([^[:space:];&|]+\.(test|spec)\.[cm]?[jt]sx?|-t[[:space:]]|--testNamePattern|--grep)' \
-   || printf '%s' "$norm" | grep -Eq "$tgt"'eslint[[:space:]]+(-[^[:space:]]+[[:space:]]+)*[^[:space:];&|-][^[:space:];&|]*\.[cm]?[jt]sx?([[:space:]]+[^[:space:];&|]+\.[cm]?[jt]sx?)*[[:space:]]*($|[;&|])'; then
-  # only when the command has no other heavy part: drop the targeted run and look again
-  rest="$(printf '%s' "$norm" | sed -E 's/(vitest|jest|playwright|eslint)[^;&|]*//g')"
-  is_heavy "$rest" "$rest" || light="--light"
+one_file="$tgt"'(vitest([[:space:]]+run)?|jest|playwright[[:space:]]+test)[[:space:]]+([^;&|]*[[:space:]])?([^[:space:];&|]+\.(test|spec)\.[cm]?[jt]sx?|-t[[:space:]]|--testNamePattern|--grep)'
+lint_files="$tgt"'eslint[[:space:]]+(-[^[:space:]]+[[:space:]]+)*[^[:space:];&|-][^[:space:];&|]*\.[cm]?[jt]sx?([[:space:]]+[^[:space:];&|]+\.[cm]?[jt]sx?)*[[:space:]]*($|[;&|])'
+targeted() { printf '%s' "$1" | grep -Eq "$one_file" || printf '%s' "$1" | grep -Eq "$lint_files"; }
+if targeted "$norm"; then
+  # only when the command has no other heavy part: drop the targeted runs, one command at a time, and look again
+  rest=""; rest_raw=""
+  while IFS= read -r seg; do
+    n="$(drop_values "$seg")"
+    targeted "$n" || { rest="$rest;$n"; rest_raw="$rest_raw;$seg"; }
+  done <<<"$(printf '%s' "$match" | tr '&|;' '\n\n\n')"
+  is_heavy "$rest" "$rest_raw" || light="--light"
 fi
 
 # A full test run or a build starts a worker pool (about cores - 1 workers): perf wait --pool lets it start only when

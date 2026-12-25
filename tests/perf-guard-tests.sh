@@ -413,7 +413,7 @@ for c in 'pnpm -r test' 'pnpm --filter web build' 'npm --prefix web -w api run b
   expect "hook: $c is heavy" "$(hk "$c")" "2"
 done
 for c in 'pnpm --filter web dev' 'pnpm add -D vitest' 'npm view test' 'python -m http.server' 'echo "then npm test"' \
-         'pnpm --filter test dev' 'npm --prefix build run dev' 'npm -w e2e run dev' 'yarn --cwd test dev'; do
+         'pnpm --filter test dev' 'npm --prefix build run dev' 'npm -w e2e run dev' 'yarn --cwd test dev' 'npm -w api --prefix test run dev'; do
   expect "hook: $c is not heavy" "$(hk "$c")" "0"
 done
 expect "hook: reading a suite is not" "$(hk 'cat tests/all.sh; grep -n x scripts/precheck.sh')" "0"
@@ -441,6 +441,9 @@ expect "hook: npm run verify starts a worker pool" "$(hp 'npm run verify')" "1"
 expect "hook: a workspace build starts a worker pool" "$(hp 'pnpm --filter web build')" "1"
 expect "hook: a full vitest run after then starts a worker pool" "$(hp 'if true; then vitest run; fi')" "1"
 expect "hook: one test file after then is light" "$(hl 'if true; then vitest run a.test.ts; fi')" "1"
+expect "hook: a test file after then, then a full run, is not light" "$(hp 'if true; then vitest run a.test.ts && vitest run; fi')" "1"
+expect "hook: a test file, then your own heavy command, is not light" "$(DEPLOYS_PERF_HEAVY_EXTRA='pnpm --filter api deploy' hl 'npx vitest run a.test.ts && pnpm --filter api deploy')" "0"
+expect "hook: two targeted runs stay light" "$(hl 'npx vitest run a.test.ts && npx eslint src/a.ts')" "1"
 expect "hook: your own pattern sees the command as written" "$(DEPLOYS_PERF_HEAVY_EXTRA='pnpm --filter api deploy' hl 'pnpm --filter api deploy')" "0"
 expect "hook: and it is held when red" "$(setsys 4 40 3.10 1024.00M; DEPLOYS_PERF_HEAVY_EXTRA='pnpm --filter api deploy' hk 'pnpm --filter api deploy'; setsys 1 61 3.10 1024.00M)" "2"
 expect "hook: tsc does not" "$(hp 'npx tsc --noEmit')" "0"
