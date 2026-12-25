@@ -2619,7 +2619,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Token mit SSO-Pflicht ohne Autorisierung erkennen (`X-GitHub-SSO: required; url=…`) und Link zum Autorisieren zeigen. (`ClientGitHub.swift`)
 - [x] Partielle Ergebnisse wegen SSO („2 Orgs ausgeblendet“) in der Fußzeile. (`ListExtras.swift`)
 - [x] Vercel-SSO-Pflicht für Team (`saml.enforced`) erkennen und Hinweis „Token muss nach SSO neu erstellt werden“. (`ClientVercel.swift`)
-- Schlüssel per AirDrop vom Kollegen? ⏭ nie: Schlüssel sind persönlich; Doku sagt es. [Rest offen]
+- [rejected: Schlüssel sind persönlich; docs/KEYS.md sagt es schon] Schlüssel per AirDrop vom Kollegen? [dc-task:0168980518]
 - Schlüssel-Import aus Datei? ⏭ zu leicht abfließend; nur Tippen, QR vom eigenen Mac, Device-Flow. [Rest offen]
 - Schlüssel in Erinnerungen/Notizen erkannt? ⏭ außerhalb der App.
 - [x] Schlüssel-Test zeigt Antwortzeit je Anbieter (Netzwerkprobleme vs. (`KeyHealth.swift`)
