@@ -1,11 +1,14 @@
 # shellcheck shell=bash
 # lib/selfupdate.sh - `deploys self-update --check`: asks the release feed which version is newest and says
-# whether this one is behind. It only checks and prints: it downloads no tarball and changes no file; the update
-# itself is one command it prints (install.sh, or brew, or docker pull, depending on where this copy came from).
-# Sourced by deploys.
+# whether this one is behind. --check only prints: it downloads no tarball and changes no file, and names the update
+# command (install.sh, or brew, or docker pull, depending on where this copy came from). --install does the update
+# itself, only for a copy install.sh made (<prefix>/lib/deploys): it downloads the release tarball, checks its SHA-256
+# against checksums.txt and swaps the folder with mv. Sourced by deploys.
 #
 #   deploys self-update --check [--json]
 #     exit 0 up to date (or newer than the release feed), 10 an update is available, 1 the feed could not be read
+#   deploys self-update --install [--json]
+#     exit 0 updated or already up to date, 1 nothing was changed (the reason is on stderr)
 #   DEPLOYS_UPDATE_BASE  where releases are listed (default: the GitHub releases; file://... in tests). Like
 #                        install.sh's DEPLOYS_INSTALL_BASE. The proxy variables of curl (HTTPS_PROXY ...) are honoured.
 
@@ -52,20 +55,75 @@ selfupdate_how() {
   esac
 }
 
+selfupdate_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
+  elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | awk '{print $NF}'
+  else return 1; fi
+}
+
+# selfupdate_fail <message>: nothing was changed. Cleans the work folder of selfupdate_install.
+selfupdate_fail() {
+  [ -z "${SELFUPDATE_TMP:-}" ] || rm -rf "$SELFUPDATE_TMP"; SELFUPDATE_TMP=""
+  if [ "${json:-0}" = 1 ]; then jq -nc --arg e "$1" '{installed:false, error:$e}'; else echo "Error: $1. Nothing was changed." >&2; fi
+  return 1
+}
+
+# selfupdate_install <base> <current> <latest> <checksums.txt> <folder of deploys>
+# The same checks as site/install.sh: the checksum, no path that leaves the folder, no links or special files.
+selfupdate_install() {
+  local base="$1" cur="$2" latest="$3" sums="$4" d="$5" want got file src new old man
+  case "$d" in
+    */lib/deploys) ;;
+    *) selfupdate_fail "this copy was not installed by install.sh, so it is not replaced from here. To update: $(selfupdate_how "$d")"; return ;;
+  esac
+  case "$d" in */Cellar/*|*/homebrew/*|*/Homebrew/*|*/linuxbrew/*)
+    selfupdate_fail "Homebrew owns this copy. To update: brew upgrade deploys"; return ;; esac
+  [ ! -e "$d/.git" ] || { selfupdate_fail "$d is a git checkout. To update: git pull"; return; }
+  [ -w "$d" ] && [ -w "${d%/*}" ] || { selfupdate_fail "$d is not writable for you. To update: $(selfupdate_how "$d")"; return; }
+  file="deploys-cli-$latest.tar.gz"
+  want="$(printf '%s\n' "$sums" | sed -n "s/^\([0-9a-f]\{64\}\)  deploys-cli-$latest\.tar\.gz\$/\1/p")"
+  # Beside the install, so the final mv stays on one file system and is one step.
+  SELFUPDATE_TMP="$(mktemp -d "${d%/*}/.deploys-update.XXXXXX")" || { selfupdate_fail "no work folder beside $d"; return; }
+  trap 'rm -rf "$SELFUPDATE_TMP"; exit 130' INT
+  trap 'rm -rf "$SELFUPDATE_TMP"; exit 143' TERM
+  curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 15 --max-time 300 --retry 3 \
+    -o "$SELFUPDATE_TMP/$file" "$base/download/v$latest/$file" || { selfupdate_fail "could not download $base/download/v$latest/$file"; return; }
+  got="$(selfupdate_sha256 "$SELFUPDATE_TMP/$file")" || { selfupdate_fail "no sha256sum, shasum or openssl to check the download with"; return; }
+  [ -n "$want" ] && [ "$got" = "$want" ] || { selfupdate_fail "SHA-256 mismatch for $file: got $got, checksums.txt says $want"; return; }
+  ! tar -tzf "$SELFUPDATE_TMP/$file" | grep -Eq '^/|(^|/)\.\.(/|$)' || { selfupdate_fail "$file holds a path outside its own folder"; return; }
+  ! tar -tvzf "$SELFUPDATE_TMP/$file" | grep -Eq '^[^-d]' || { selfupdate_fail "$file holds a link or a special file"; return; }
+  mkdir "$SELFUPDATE_TMP/x" && tar -xzf "$SELFUPDATE_TMP/$file" -C "$SELFUPDATE_TMP/x" --no-same-owner \
+    || { selfupdate_fail "could not unpack $file"; return; }
+  src="$SELFUPDATE_TMP/x/deploys-cli-$latest"
+  [ -f "$src/deploys" ] || { selfupdate_fail "$file holds no deploys-cli-$latest/deploys"; return; }
+  chmod -R u=rwX,go=rX "$src" && chmod 0755 "$src/deploys"
+  new="$SELFUPDATE_TMP/new"; old="$SELFUPDATE_TMP/old"
+  mv "$src" "$new" && mv "$d" "$old" || { selfupdate_fail "could not move the old files aside"; return; }
+  if ! mv "$new" "$d"; then mv "$old" "$d"; selfupdate_fail "could not move the new files to $d"; return; fi
+  man="${d%/lib/deploys}/share/man/man1/deploys.1"
+  [ ! -f "$man" ] || [ ! -f "$d/man/deploys.1" ] || cp "$d/man/deploys.1" "$man" 2>/dev/null || true
+  rm -rf "$SELFUPDATE_TMP"; SELFUPDATE_TMP=""
+  trap - INT TERM
+  if [ "${json:-0}" = 1 ]; then jq -nc --arg c "$cur" --arg l "$latest" '{installed:true, from:$c, to:$l, error:null}'
+  else echo "Updated deploys $cur -> $latest in $d (SHA-256 ok). What changed: deploys whatsnew --since $cur"; fi
+}
+
 selfupdate_main() {
   # --json is a global option of deploys (it is removed from the arguments and sets $json before this runs).
-  local check=0 a
+  local check=0 install=0 a
   json="${json:-0}"
   shift   # "self-update"
   for a in "$@"; do
     case "$a" in
       --check) check=1 ;;
+      --install) install=1 ;;
       --json) json=1 ;;
-      -h|--help) echo "Usage: deploys self-update --check [--json]   (only checks and prints; it installs nothing)"; return 0 ;;
-      *) echo "Usage: deploys self-update --check [--json]" >&2; return 2 ;;
+      -h|--help) echo "Usage: deploys self-update --check|--install [--json]   (--check only checks and prints; --install updates a copy made by install.sh)"; return 0 ;;
+      *) echo "Usage: deploys self-update --check|--install [--json]" >&2; return 2 ;;
     esac
   done
-  [ "$check" = 1 ] || { echo "Usage: deploys self-update --check [--json]   (this command only checks; it never installs)" >&2; return 2; }
+  [ "$((check + install))" = 1 ] || { echo "Usage: deploys self-update --check|--install [--json]   (one of the two)" >&2; return 2; }
   local base="${DEPLOYS_UPDATE_BASE:-$SELFUPDATE_DEFAULT_BASE}" cur sums latest err
   cur="$(deploys_version)"
   # --retry-all-errors: without it curl tries again only after a time-out or a 5xx of a few kinds; with it also after
@@ -94,9 +152,17 @@ selfupdate_main() {
   printf '{"latest":"%s","at":%s}\n' "$latest" "$(date +%s)" | atomic_write "$lf" 2>/dev/null || true
   if ! printf '%s' "$cur" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
     # unknown or a development version: nothing to compare, so no claim either way
+    [ "$install" = 0 ] || { selfupdate_fail "this copy says its version is '$cur', so it cannot be compared"; return; }
     if [ "$json" = 1 ]; then jq -nc --arg c "$cur" --arg l "$latest" '{current:$c, latest:$l, update:null, error:null}'
     else echo "This copy says its version is '$cur', so it cannot be compared. The latest release is $latest."; fi
     return 0
+  fi
+  if [ "$install" = 1 ]; then
+    if ! selfupdate_newer "$latest" "$cur"; then
+      if [ "$json" = 1 ]; then jq -nc --arg c "$cur" '{installed:false, from:$c, to:$c, error:null}'; else echo "deploys $cur is up to date; nothing to install."; fi
+      return 0
+    fi
+    selfupdate_install "$base" "$cur" "$latest" "$sums" "$(script_dir "$SELF")"; return
   fi
   local how news; how="$(selfupdate_how)"
   if selfupdate_newer "$latest" "$cur"; then

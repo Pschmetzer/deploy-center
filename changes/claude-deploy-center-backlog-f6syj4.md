@@ -1,1 +1,2 @@
 - `deploys provider-status warn on`: `deploys plan` names GitHub and the hosts it would build on when their status page reports an incident (off by default).
+- `deploys self-update --install` updates a CLI that `install.sh` installed: SHA-256 checked, then swapped in place.
