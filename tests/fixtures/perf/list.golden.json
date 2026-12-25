@@ -41,6 +41,7 @@
     "repo": "acme/app",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,
@@ -90,6 +91,7 @@
     "repo": "acme/my_app",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,
@@ -169,6 +171,7 @@
     "repo": "acme/rebased",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,
@@ -193,7 +196,7 @@
     "lastSha": "aaaa",
     "lastState": "ready",
     "name": "e-bitb",
-    "noRepo": "the git host of bitbucket.org/acme/app is not supported",
+    "noRepo": "the git host of gitea.example.test/acme/app is not supported",
     "oldestPendingAt": null,
     "openBots": null,
     "openDrafts": null,
@@ -206,7 +209,7 @@
     "pendingPartial": false,
     "phase": "ready",
     "ref": "main",
-    "repo": "bitbucket.org/acme/app",
+    "repo": "gitea.example.test/acme/app",
     "rewritten": false,
     "risk": null
   },
@@ -252,6 +255,7 @@
     "repo": "https://GitHub.com/acme/app.git",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,
@@ -369,6 +373,7 @@
     "repo": "git@github.com:acme/app.git",
     "rewritten": false,
     "risk": {
+      "docsOnly": false,
       "files": 0,
       "level": "green",
       "lines": 0,

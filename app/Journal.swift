@@ -570,7 +570,7 @@ extension JournalEntry {
         }
         var color: Color {
             switch self {
-            case .live: return Color.good
+            case .live: return Color.successText
             case .preview, .rollback: return .blue
             case .forced: return .orange
             case .failed: return .red

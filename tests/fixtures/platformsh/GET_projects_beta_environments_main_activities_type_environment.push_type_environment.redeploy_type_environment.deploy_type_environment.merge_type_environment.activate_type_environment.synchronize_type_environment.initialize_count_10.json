@@ -1,0 +1,2 @@
+[{"id": "bct1", "type": "environment.push", "state": "in_progress", "created_at": "2026-03-02T10:00:00+00:00", "started_at": "2026-03-02T10:00:05+00:00", "_links": {"self": {"href": "/projects/alpha/activities/bct1"}, "log": {"href": "/projects/alpha/activities/bct1/log"}, "#cancel": {"href": "/projects/alpha/activities/bct1/cancel"}}}]
+200

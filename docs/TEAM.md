@@ -60,6 +60,7 @@ only. A central `teamFileRepo` (MDM) is read at its root only.
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
 | `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
 | `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
+| `changeClasses` | Your own size limits for a standard change: `{"maxFiles": 80, "maxLines": 2000}`, at the top or per project. A larger change is a normal one. `maxFiles` is 30 and `maxLines` 500 when left out; lockfiles and generated files do not count as lines. Read by `deploys cab` and the iPhone's approvals; nothing is stopped, and `overrides.json` does not count here |
 | `cooldownMinutes` | A production deploy waits until the newest commit is that many minutes old; `--force` with a reason goes past it (`deploys change`) |
 | `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | What previews, rollbacks and many projects at once need, a ticket in the change, and exceptions with an end ([POLICY.md](POLICY.md)) |
 
@@ -193,9 +194,16 @@ deploy is refused when the file is in the project's repo or in a repo named on t
 
 The deploy gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `cooldownMinutes`) read only these shared files, never a `deploy-center.json` in the folder you run `deploys` from: a checkout of the code to deploy could otherwise switch its own rules off. `deploys team whoami` and the other identity commands still accept a file in the current folder. With several shared files one cannot switch off what another asks for: any file can require signed commits or a ticket, the longest cooldown counts, and `--force` uses `breakGlassTeams` of the deployed repo's own file, or else you must pass every file that has the list.
 
-`deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong.
+`deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong. On a computer that knows two projects of one name (Vercel and Render, or two Render workspaces), `validate` also notes that the file's entry applies to both.
 
 `deploys team invite` prints the three lines to send a new teammate (install the CLI, `deploys team add` for each shared repo, `deploys team doctor`). It installs nothing and names no one.
+
+**Pinning the file.** `deploys team pin owner/repo` reads that repo's `deploy-center.json` from one commit (the newest one
+on the default branch at that moment, or the hash you give) instead of from the head of the branch. A later push then changes
+no rule on this Mac until you run `team pin` again; `team pin owner/repo --remove` goes back to the branch. Stricter rules
+in newer commits do not count either while the pin is there. `team list` and `team refresh` show the pin. It is a setting of
+this Mac (`team-pins` in the config folder); the iPhone app reads the default branch. A pinned commit that cannot be read
+(a rewritten history) is an error, never "no file".
 
 ### Merge order
 

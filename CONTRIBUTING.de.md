@@ -47,6 +47,7 @@ Alle Suiten auf einmal, mit Zusammenfassung am Ende (kein Netz, keine echten Pro
 bash tests/all.sh            # CLI, Team, Installation, Release, App (auf macOS) und Integrationstests
 bash tests/all.sh --quick    # ohne App- und Integrationstests (kein Swift-Build, kein node)
 bash tests/all.sh --list     # die Suiten, eine je Zeile (die Liste ist tests/suites.txt)
+# Eine neue Suite braucht auch eine Zeile in tests/ok-baseline.txt (80 % ihrer `ok`-Zeilen); scripts/check-tests.py verlangt sie.
 bash tests/all.sh --only team   # nur die Suiten, deren Pfad „team“ enthält
 bash tests/all.sh --changed  # nur die Suiten, deren Quellen sich gegen origin/main geändert haben (tests/suites-map.txt)
 ```

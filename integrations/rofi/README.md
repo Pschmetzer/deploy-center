@@ -56,7 +56,7 @@ bindsym $mod+Shift+d exec rofi -show deploys -modes "deploys:~/.local/bin/deploy
 | Why is it not live? | Shows `deploys why` above the list: what holds it back and the command that clears it. |
 | Open the site | `deploys open`, then the menu closes. |
 | Newest build log (in a terminal) | `deploys logs` in your pager, in a new terminal window. Keys are masked by the CLI. |
-| Deploy to production … | A second menu: "No, do not deploy" (first) or "Yes, deploy shop-web (vercel) to production now". Only the yes row runs `deploys vercel deploy shop-web`; a notification (`notify-send`) tells whether it started. |
+| Deploy to production … | A second menu: "No, do not deploy" (first) or "Yes, deploy shop-web (vercel) to production now". Only the yes row runs `deploys vercel deploy shop-web --yes`; a notification (`notify-send`) tells whether it started. |
 
 ## Settings
 

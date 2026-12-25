@@ -1,0 +1,13 @@
+{
+ "id": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/example-rg/providers/Microsoft.Web/staticSites/alpha",
+ "name": "alpha",
+ "properties": {
+  "defaultHostname": "alpha-example.azurestaticapps.net",
+  "customDomains": [
+   "www.example.com"
+  ],
+  "repositoryUrl": "https://github.com/example-org/alpha",
+  "branch": "main"
+ }
+}
+200

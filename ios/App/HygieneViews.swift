@@ -70,7 +70,7 @@ struct OrgHygieneView: View {
             for name in try await github.orgs() {
                 found.append(Org(result: OrgHygiene.score(await github.orgFacts(name)), apps: await github.installedApps(name)))
             }
-        } catch { errors.append("GitHub: " + error.localizedDescription) }
+        } catch { errors.append("GitHub: " + explain(error)) }
         if store.token(.vercel) != nil {
             do {
                 let vercel = try await store.vercel()

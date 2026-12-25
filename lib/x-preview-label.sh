@@ -46,7 +46,7 @@ x_preview_label_main() {
     [ -n "$row" ] || continue
     [ "$n" -lt "$max" ] || { echo "Stopped after $max; the rest: deploys preview-label --yes again."; break; }
     n=$((n + 1)); p="$(jq -r .project <<<"$row")"; sha="$(jq -r .sha <<<"$row")"
-    if ! out="$("$SELF" --json deploy "$p" --preview --sha "$sha" </dev/null)"; then echo "$p: the preview of ${sha:0:7} did not start." >&2; rc=1; continue; fi
+    if ! out="$("$SELF" --json deploy "$p" --preview --sha "$sha" --yes </dev/null)"; then echo "$p: the preview of ${sha:0:7} did not start." >&2; rc=1; continue; fi
     built="$(jq -c --argjson r "$row" '. + {($r.key): $r.sha}' <<<"$built")"; atomic_write "$f" <<<"$built" || die "Could not write $f"
     url="$(jq -r 'if type == "object" then .url // "" else "" end | if . == "" or test("^https?://") then . else "https://" + . end' <<<"$out" 2>/dev/null)" || url=""
     echo "$p: a preview of ${sha:0:7} started${url:+: $url}"

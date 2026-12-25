@@ -1,0 +1,5 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+export CLOUDRUN_ACCESS_TOKEN=cr_fixture CLOUDRUN_PROJECT=example CLOUDRUN_REGIONS=europe-west1
+CONTRACT_ID=alpha.europe-west1 CONTRACT_NAME=alpha CONTRACT_DEPLOY=alpha-00002-abc
+# A reconciling revision turns into a ready one for the `deploys watch` check.
+CONTRACT_DONE='s/"CONDITION_RECONCILING"/"CONDITION_SUCCEEDED"/g'

@@ -59,6 +59,7 @@ All suites at once, with a summary at the end (no network, no real projects):
 bash tests/all.sh            # CLI, team, install, release, app (on macOS) and integration tests
 bash tests/all.sh --quick    # without the app and integration tests (no Swift build, no node)
 bash tests/all.sh --list     # the suites, one per line (the list is tests/suites.txt)
+# A new suite also needs a line in tests/ok-baseline.txt (80 % of its `ok` lines); scripts/check-tests.py asks for it.
 bash tests/all.sh --only team   # only the suites whose path contains "team"
 bash tests/all.sh --changed  # only the suites whose sources changed against origin/main (tests/suites-map.txt)
 ```

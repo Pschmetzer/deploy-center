@@ -1,0 +1,5 @@
+- `deploys wrapped --compare`: the year beside the one before; a running year is compared up to the same day.
+- `deploys deploy --ref <branch>` says when that branch is behind the default branch, so stale code does not go live unnoticed.
+- `scripts/build-mcpb.sh` builds the MCP server as one read-only extension file for Claude Desktop.
+- Example for your own server: a Slack slash command `/deploy status` (integrations/chat-command); it cannot start anything.
+- Releases of the CLI carry an SBOM (SPDX) that names every file with its checksum.

@@ -11,7 +11,7 @@ set +e   # deploys turns on -e; the checks below look at exit codes themselves
 json=0
 while IFS=$'\t' read -r name want have; do
   expect "class: $name" "$have" "$want"
-done < <(jq -r "$CAB_CLASS_JQ"'.[] | [.case, .want, (.project | change_class | .class)] | @tsv' "$cases")
+done < <(jq -r "$CAB_CLASS_JQ"'.[] | [.case, .want, (.thresholds as $t | .project | change_class($t) | .class)] | @tsv' "$cases")
 expect "class: why names the kinds" "$(jq -c "$CAB_CLASS_JQ"'.[2].project | change_class | .why' "$cases")" '["touches: migrations"]'
 expect "class: why names the title" "$(jq -r "$CAB_CLASS_JQ"'.[8].project | change_class | .why[0]' "$cases")" "title: Hotfix: checkout crashes on empty cart"
 
@@ -23,6 +23,8 @@ rows='[{"name":"shop-web","platform":"Vercel","pendingCommits":3,"risk":{"level"
  {"name":"shop-cron","platform":"Render","pendingCommits":null,"changed":true,"risk":null}]'
 printf '#!/bin/bash\ncat <<'"'"'J'"'"'\n%s\nJ\n' "$rows" > "$fake"; chmod +x "$fake"
 printf '{"projects":{"shop-api":{"approvals":2},"shop-web":{"approvals":1}}}' > "$DEPLOYS_CONFIG/overrides.json"
+eff='{"projects":{"shop-web":{"changeClasses":{"value":{"maxFiles":2}}}}}'
+expect "team limits of the project" "$(cab_from "$eff" <<<"$rows" | jq -r '.changes[] | select(.name == "shop-web") | "\(.class) \(.why[0])"')" "normal 3 files"
 
 j="$(json=1; SELF="$fake"; x_cab_main)"
 expect "json: waiting changes only" "$(jq -r '.total' <<<"$j")" "4"

@@ -376,7 +376,7 @@ northflank_set_key() {
 }
 
 northflank_doctor() {
-  local src="missing" ok=false err="" n=null e
+  local src="missing" ok=false err="" n=null e exp=null a
   if [ -n "${NORTHFLANK_TOKEN:-}" ]; then src="env"
   # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
   elif [ -n "${NORTHFLANK_TOKEN_CMD:-}" ]; then src="command"
@@ -385,8 +385,13 @@ northflank_doctor() {
     e="$(mktemp)"
     if n="$(northflank_pages "/projects" projects 2>"$e" | jq 'length' 2>/dev/null)" && [ -n "$n" ]; then ok=true; else n=null; err="$(tail -n 1 "$e")"; fi
     rm -f "$e"
+    # GET /v1/auth says when the token expires (data.expiresAt, null for none; @northflank/js-client).
+    # A token whose expiry cannot be read is still a working token: null then.
+    if [ "$ok" = true ] && a="$(northflank_call GET /auth 2>/dev/null)"; then
+      exp="$(printf '%s' "$a" | jq -c "$NORTHFLANK_JQ"'.data.expiresAt | if type == "string" then t else null end' 2>/dev/null)" || exp=null
+    fi
   fi
-  jq -n --arg src "$src" --argjson ok "$ok" --arg err "$err" --argjson n "${n:-null}" \
+  jq -n --arg src "$src" --argjson ok "$ok" --arg err "$err" --argjson n "${n:-null}" --argjson exp "${exp:-null}" \
     '{provider:"northflank", key:$src, keyOk:$ok, error:(if $err == "" then null else $err end),
-      projects:$n, expiresAt:null, rateLimit:null}'
+      projects:$n, expiresAt:$exp, rateLimit:null}'
 }

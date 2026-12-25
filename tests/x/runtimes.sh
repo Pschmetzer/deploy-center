@@ -25,6 +25,11 @@ chmod +x "$tmp/bin/gh"
 export GH_LOG="$tmp/gh.log"
 run() {
   PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+    vercel_call() { echo "$1" >> "$GH_LOG.vercel"; case "$1" in
+      /v9/projects/shop) echo "{\"nodeVersion\":\"22.x\"}" ;;
+      /v9/projects/shop-staging) echo "{\"nodeVersion\":\"20.x\"}" ;;
+      /v9/projects/old) echo "{}" ;;
+      *) return 1 ;; esac; }
     all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"shop\",\"repo\":\"acme/shop\"},
       {\"platform\":\"vercel\",\"name\":\"shop-staging\",\"repo\":\"acme/shop\"},
       {\"platform\":\"netlify\",\"name\":\"docs\",\"repo\":\"acme/docs\"},
@@ -65,6 +70,24 @@ has "text: unread" "$o" 'vercel:odd  node "node" (.nvmrc): version not read'
 has "text: changes nothing" "$o" "nothing was changed here"
 run 1 --warn 0 >/dev/null 2>&1; expect "--warn 0 is refused" "$?" "2"
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
+# The Node.js setting at Vercel against the repo's pin (shop: .nvmrc 20, engines ">=22" is open, so not compared).
+rm -f "$DEPLOYS_CONFIG/runtimes-cache.json"
+j="$(run 1)"
+expect "vercel: the setting is on the Node row, an open engines range is not compared" \
+  "$(jq -c '[.projects[] | select(.name | startswith("shop")) | [.setting, .differs]]' <<<"$j")" '[["22",null],["20",null]]'
+expect "vercel: a setting that is not read is named" "$(jq -c .settingUnread <<<"$j")" '["bare","odd","old"]'
+expect "vercel: other hosts are not asked" "$(grep -c 'projects/api\|projects/docs' "$GH_LOG.vercel")" "0"
+: > "$GH_LOG.vercel"; run 1 >/dev/null
+expect "vercel: a setting is kept for a day" "$(grep -c 'projects/shop' "$GH_LOG.vercel")" "0"
+vs() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; rt_from "$1" 1796000000 90' _ "[{\"platform\":\"vercel\",\"name\":\"a\",\"repo\":\"acme/a\",\"python\":null,$1}]"; }
+d="$(vs '"setting":"22","engines":null,"node":{"spec":"24.1.0","source":".nvmrc"}')"
+expect "differs: the setting decides, not .nvmrc" "$(jq -c '[.differences, .projects[0].differs]' <<<"$d")" '[1,{"builds":"22","from":"setting"}]'
+expect "differs: engines overrides the setting" \
+  "$(vs '"setting":"22","engines":"24.x","node":{"spec":"22","source":".nvmrc"}' | jq -c .projects[0].differs)" '{"builds":"24","from":"engines"}'
+expect "same major: no difference" "$(vs '"setting":"22","engines":null,"node":{"spec":"22.3.0","source":".nvmrc"}' | jq .differences)" "0"
+expect "engines alone: nothing to differ from" "$(vs '"setting":"22","engines":"24.x","node":{"spec":"24.x","source":"package.json"}' | jq .differences)" "0"
+o="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; rt_print "$1"' _ "$d")"
+has "text: differs" "$o" "DIFFERS: Vercel builds with Node 22 (the project setting; it does not read .nvmrc)"
 # without gh
 # Part days: half a day before the end is "in 1 day", half a day after it is "ended today" (round 61).
 expect "half a day before the end: 1 day, warn" "$(rm -f "$DEPLOYS_CONFIG/runtimes-cache.json"; DEPLOYS_NOW=1777464000 run 1 --exit-zero | jq -c '[.projects[] | select(.name == "shop") | .daysLeft, .state]')" '[1,"warn"]'

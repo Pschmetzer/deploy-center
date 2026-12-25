@@ -332,13 +332,13 @@ case "\$*" in
     echo '{"id":"dpl_1","url":"https://app-web-x.vercel.app","state":"QUEUED"}' ;;
   "vercel deploy-json app-web --sha "*) echo '{"id":"dpl_2","url":"https://app-web-y.vercel.app","state":"QUEUED"}' ;;
   "netlify deploy-json shop") echo '{"id":"nd-1","url":"https://shop.netlify.app","state":"new"}' ;;
-  "netlify rollback shop") echo '{"id":"nd-0","state":"ready"}' ;;
+  "netlify rollback shop --yes") echo '{"id":"nd-0","state":"ready"}' ;;
   "render deploy-json api") echo '{"id":"dep-1","serviceId":"srv-1","state":"created"}' ;;
-  "vercel rollback app-web") [ -z "\${FAKE_RB_FAIL:-}" ] || { echo "Vercel: no earlier deploy to go back to" >&2; exit 1; }; echo '{"id":"dpl_0","state":"READY"}' ;;
-  "vercel rollback app-web dpl_old") echo '{"id":"dpl_old","state":"READY"}' ;;
-  "cancel vercel:app-web dpl_1") echo '{"state":"CANCELED"}' ;;
-  "cancel vercel:app-web dpl_done") echo "Vercel: dpl_done is already READY, there is nothing to cancel" >&2; exit 1 ;;
-  "render rollback api") echo '{"id":"dep-0","state":"live"}' ;;
+  "vercel rollback app-web --yes") [ -z "\${FAKE_RB_FAIL:-}" ] || { echo "Vercel: no earlier deploy to go back to" >&2; exit 1; }; echo '{"id":"dpl_0","state":"READY"}' ;;
+  "vercel rollback app-web dpl_old --yes") echo '{"id":"dpl_old","state":"READY"}' ;;
+  "cancel vercel:app-web dpl_1 --yes") echo '{"state":"CANCELED"}' ;;
+  "cancel vercel:app-web dpl_done --yes") echo "Vercel: dpl_done is already READY, there is nothing to cancel" >&2; exit 1 ;;
+  "render rollback api --yes") echo '{"id":"dep-0","state":"live"}' ;;
   "details me/app aaaa111 main"|"details gitlab.com/grp/sub/app aaaa111 main") cat "$tmp/details-web.json" ;;
   "details gitlab.com/grp/sub/app bbbb222 main") cat "$tmp/details-api.json" ;;
   "details me/app bbbb222 main") cat "$tmp/details-api.json" ;;
@@ -973,7 +973,7 @@ contains "fzf: the list in German" "$(DEPLOYS="$fz/deploys" DEPLOYS_LANG=de fzf/
 printf 'n\n' > "$fz/no"; printf 'yes\n' > "$fz/yes"
 expect "fzf: deploy answered no starts nothing" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/no" fzf/deploys-fzf.sh --deploy vercel:shop-web 2>&1; [ -f "$fz/calls" ] && cat "$fz/calls")" "Deploy shop-web (vercel) to production now? [y/N] Nothing was started.
 Press Enter to go back."
-expect "fzf: deploy answered yes runs the host's deploy" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/yes" fzf/deploys-fzf.sh --deploy vercel:shop-web >/dev/null 2>&1; cat "$fz/calls")" "vercel deploy shop-web"
+expect "fzf: deploy answered yes runs the host's deploy" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/yes" fzf/deploys-fzf.sh --deploy vercel:shop-web >/dev/null 2>&1; cat "$fz/calls")" "vercel deploy shop-web --yes"
 expect "fzf: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false fzf/deploys-fzf.sh --list 2>&1; echo "rc=$?")" "Could not read the projects (run deploys status in a terminal to see why).
 rc=1"
 if command -v fzf >/dev/null 2>&1; then
@@ -994,7 +994,7 @@ Yes, deploy shop-web (vercel) to production now"
 ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	no" rr rofi/deploys-rofi.sh x >/dev/null
 expect "rofi: no starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
 contains "rofi: without notifications the answer is shown in rofi" "$(ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	yes" rr rofi/deploys-rofi.sh x)" "|message^shop-web: the deploy was started."
-expect "rofi: yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
+expect "rofi: yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web --yes"
 w="$(ROFI_RETV=1 ROFI_INFO="action	vercel:shop-web	why" rr rofi/deploys-rofi.sh x)"
 contains "rofi: why is one message line (R40)" "$w" "|message^Not live: 4 commits wait. · Auto-deploy is off."
 expect "rofi: no line of why becomes a row (R40)" "$(grep -c '^Auto-deploy is off' <<<"$w")" 0
@@ -1012,7 +1012,7 @@ MENU_PICKS="shop-web Deploy No" MENU_STATE="$fz/mst" DEPLOYS_MENU="$fz/menu" rr 
 expect "rofi --menu: No starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
 rm -f "$fz/mst"
 MENU_PICKS="shop-web Deploy Yes" MENU_STATE="$fz/mst" DEPLOYS_MENU="$fz/menu" rr rofi/deploys-rofi.sh --menu >/dev/null 2>&1
-expect "rofi --menu: Yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
+expect "rofi --menu: Yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web --yes"
 expect "rofi: without deploys-fzf.sh it says where to get it" "$(DEPLOYS="$fz/deploys" DEPLOYS_ROFI_QUIET=1 DEPLOYS_FZF_SCRIPT="$fz/no-such-script" rofi/deploys-rofi.sh --menu 2>&1; echo "rc=$?")" "deploys-rofi: deploys-fzf.sh was not found. Copy integrations/fzf/deploys-fzf.sh next to this script.
 rc=127"
 
@@ -1101,6 +1101,16 @@ if part hooks; then
 if command -v node >/dev/null 2>&1; then
   while IFS= read -r l; do case "$l" in "ok "*) echo "$l" ;; "FAIL "*) echo "$l"; fails=$((fails+1)) ;; esac; done < <(node tests/worker.test.mjs 2>&1 || echo "FAIL worker.test.mjs: ended with an error")
 else skip "worker: node is not installed"; fi
+
+# --- discord-command/: the slash command over HTTP interactions ---
+if command -v node >/dev/null 2>&1; then
+  while IFS= read -r l; do case "$l" in "ok "*) echo "$l" ;; "FAIL "*) echo "$l"; fails=$((fails+1)) ;; esac; done < <(node tests/discord.test.mjs 2>&1 || echo "FAIL discord.test.mjs: ended with an error")
+else skip "discord: node is not installed"; fi
+
+# --- examples/slack-home: the read-only App Home tab, against a stand-in Slack and deploys ---
+if command -v node >/dev/null 2>&1; then
+  while IFS= read -r l; do case "$l" in "ok "*) echo "$l" ;; "FAIL "*) echo "$l"; fails=$((fails+1)) ;; esac; done < <(node tests/slack-home.test.mjs 2>&1 || echo "FAIL slack-home.test.mjs: ended with an error")
+else skip "slack home: node is not installed"; fi
 
 # --- pre-push ---
 z=0000000000000000000000000000000000000000; s1=1111111111111111111111111111111111111111
@@ -1219,9 +1229,12 @@ cat > "$tmp/sp-bin/curl" <<'SH'
 for a in "$@"; do u="$a"; done
 echo "$u" >> "${SP_CURL_LOG:?}"
 prev=""; ofile=""; for a in "$@"; do [ "$prev" = -o ] && ofile="$a"; prev="$a"; done
-case "$u" in *.text.test*) [ -z "$ofile" ] || echo "<h1>Welcome home</h1>" > "$ofile"; printf '200 0.300 ' ;; *.slow.test*) printf '200 2.500 ' ;; *.teapot.test*) printf '418 0.100 ' ;; *.up.test*) printf '200 0.123 ' ;; *.redir.test*) printf '302 0.010 http://127.0.0.1:8080/admin' ;; *.hop.test*) printf '301 0.010 https://next.up.test/' ;; *) printf '503 0.050 ' ;; esac
+case "$u" in *.text.test*) [ -z "$ofile" ] || echo "<h1>Welcome home</h1>" > "$ofile"; printf '200 0.300 ' ;; *.slow.test*) printf '200 2.500 ' ;; *.teapot.test*) printf '418 0.100 ' ;; *//two.up.test*) case "$*" in *93.184.216.1:*) exit 7 ;; esac; printf '200 0.100 ' ;; *//six.up.test*) case "$*" in *'[2606:'*) printf '200 0.100 ' ;; *) exit 7 ;; esac ;; *.up.test*) printf '200 0.123 ' ;; *.redir.test*) printf '302 0.010 http://127.0.0.1:8080/admin' ;; *.hop.test*) printf '301 0.010 https://next.up.test/' ;; *.rb.test*) printf '302 0.010 https://rebind.up.test/x' ;; *.pin.test*) printf '302 0.010 https://pub.up.test/' ;; *.two.test*) printf '302 0.010 https://two.up.test/' ;; *.six.test*) printf '302 0.010 https://six.up.test/' ;; *.gone.test*) printf '302 0.010 https://gone.up.test/' ;; *rebind.up.test*) printf '200 0.100 ' ;; *) printf '503 0.050 ' ;; esac
 SH
 chmod +x "$tmp/sp-bin/curl"
+# A stand-in resolver: rebind.up.test is this machine, pub.up.test a public address, everything else has no answer.
+printf '#!/bin/bash\ncase "$2" in rebind.up.test) echo "127.0.0.1 STREAM" ;; pub.up.test|next.up.test) echo "93.184.216.34 STREAM" ;; two.up.test) printf "93.184.216.1 STREAM\\n93.184.216.2 STREAM\\n" ;; six.up.test) printf "93.184.216.%%s STREAM\\n" 1 2 3 4; echo "2606:4700::1 STREAM" ;; *) exit 2 ;; esac\n' > "$tmp/sp-bin/getent"
+chmod +x "$tmp/sp-bin/getent"
 {
   for i in $(seq 1 35); do printf '{"at":"%s","platform":"vercel","name":"app-web","result":"live","seconds":%d,"detail":null}\n' "$(date -u -d "@$((now - 86400*3 - i*3600))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$((now - 86400*3 - i*3600))" +%Y-%m-%dT%H:%M:%SZ)" "$((60 + i))"; done
   printf '{"at":"%s","platform":"render","name":"api","result":"failed","seconds":30,"detail":"token sk_live_SECRET in /Users/me/x"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -1269,6 +1282,19 @@ echo '{"title":"x","projects":[{"name":"app-web","url":"https://a.redir.test/"},
 STATUSPAGE_RETRY_WAIT=0 sp --config "$tmp/sp-redir.json" --out "$tmp/spr" >/dev/null
 expect "statuspage: a redirect to localhost is not followed" "$(grep -c '127.0.0.1' "$tmp/sp-curl.log")" 0
 expect "statuspage: a redirect to a public host is followed" "$(grep -c 'next.up.test' "$tmp/sp-curl.log")" 1
+echo '{"title":"x","projects":[{"name":"app-web","url":"https://a.rb.test/"},{"name":"api","url":"https://b.pin.test/"}]}' > "$tmp/sp-dns.json"
+: > "$tmp/sp-curl.log"
+STATUSPAGE_RETRY_WAIT=0 sp --config "$tmp/sp-dns.json" --out "$tmp/sprb" >/dev/null
+expect "statuspage: a redirect to a name that is this machine is not followed" "$(grep -c 'rebind.up.test' "$tmp/sp-curl.log"):$(jq -c '[.projects[] | .check.up]' "$tmp/sprb/status.json")" "0:[false,true]"
+expect "statuspage: a redirect to a public name is followed" "$(grep -c 'pub.up.test' "$tmp/sp-curl.log")" 1
+echo '{"title":"x","projects":[{"name":"app-web","url":"https://a.gone.test/"},{"name":"api","url":"https://b.two.test/"}]}' > "$tmp/sp-ip.json"
+: > "$tmp/sp-curl.log"
+STATUSPAGE_RETRY_WAIT=0 sp --config "$tmp/sp-ip.json" --out "$tmp/spip" >/dev/null
+expect "statuspage: a redirect to a name that cannot be looked up is not followed" "$(grep -c 'gone.up.test' "$tmp/sp-curl.log")" 0
+expect "statuspage: the next checked address is tried when one refuses" "$(jq -c '[.projects[] | .check.up]' "$tmp/spip/status.json")" '[false,true]'
+echo '{"title":"x","projects":[{"name":"app-web","url":"https://a.six.test/"}]}' > "$tmp/sp-six.json"
+STATUSPAGE_RETRY_WAIT=0 sp --config "$tmp/sp-six.json" --out "$tmp/sp6" >/dev/null
+expect "statuspage: four refusing IPv4 addresses do not hide the IPv6 one" "$(jq -c '[.projects[] | .check.up]' "$tmp/sp6/status.json")" '[true]'
 # Other spellings of a private address (curl reads them as 127.0.0.1 or 169.254.169.254) are no public host.
 eval "$(sed -n '/^public_url() {/,/^}/p' statuspage/statuspage.sh)"
 for u in http://0x7f.0.0.1/ http://0177.0.0.1/ http://0251.0376.0251.0376/ http://2130706433/ http://127.1/ https://localhost./ http://1.2.3.04/; do
@@ -1917,6 +1943,19 @@ expect "claude-code hook: never deploys" "$(cat "$tmp/deploy.log" 2>/dev/null | 
 expect "mcp: package-lock.json matches package.json" "$(jq -cS '.packages[""] | [.version, .dependencies]' mcp/package-lock.json)" "$(jq -cS '[.version, .dependencies]' mcp/package.json)"
 fi
 if part mcp; then
+# --- the Slack slash command: signature, words, answer address ---
+if command -v node >/dev/null; then
+  node --test tests/chat-command.test.mjs >"$tmp/slash.log" 2>&1 && ok "chat-command: signature, words and answer address" || fail "chat-command" "$(grep -m 3 -E 'not ok|Error' "$tmp/slash.log")"
+fi
+# --- the Claude Desktop extension: read-only, the version of the server, the same bytes twice ---
+if command -v zip >/dev/null && command -v unzip >/dev/null; then
+  mkdir -p "$tmp/mods/x"; echo '{}' > "$tmp/mods/x/package.json"
+  ../scripts/build-mcpb.sh --modules "$tmp/mods" --out "$tmp/a.mcpb" >/dev/null; ../scripts/build-mcpb.sh --modules "$tmp/mods" --out "$tmp/b.mcpb" >/dev/null
+  expect "mcpb: the version of the server" "$(unzip -p "$tmp/a.mcpb" manifest.json | jq -r .version)" "$(jq -r .version mcp/package.json)"
+  expect "mcpb: it turns no deploy tool on" "$(unzip -p "$tmp/a.mcpb" manifest.json | grep -c DEPLOYS_MCP_ALLOW)" 0
+  expect "mcpb: server and packages are in it" "$(unzip -l "$tmp/a.mcpb" | grep -cE ' (server.mjs|http.mjs|node_modules/x/package.json)$')" 3
+  cmp -s "$tmp/a.mcpb" "$tmp/b.mcpb" && ok "mcpb: the same bytes twice" || fail "mcpb: the same bytes twice" "they differ"
+fi
 # --- the MCP server (needs node and `npm ci` in mcp/) ---
 if command -v node >/dev/null && [ -d mcp/node_modules/@modelcontextprotocol/sdk ]; then
   DEPLOYS_BIN="$tmp/bin/deploys" FAKE_MCP_CALLS="$tmp/mcp-calls.log" node tests/mcp.test.mjs || fails=$((fails+1))

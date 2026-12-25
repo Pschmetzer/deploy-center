@@ -14,7 +14,9 @@ export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=
 mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin"
 export PATH="$tmp/bin:$PWD/tests/stubs:$PATH"
 root="$PWD"
-cli() { bash "$root/deploys" "$@"; }
+# deploy, rollback and cancel need --yes here (no terminal; the refusal has its own checks in cli-deploy-safety-tests.sh).
+yes_for() { case " ${1:-} ${2:-} " in *" deploy "*|*" rollback "*|*" cancel "*) echo --yes ;; esac; }
+cli() { bash "$root/deploys" "$@" $(yes_for "$@"); }
 
 # --- window next ---
 expect "window next: no window" "$(cli window next)" "No deploy window set: deploys are allowed at any time."
@@ -36,7 +38,7 @@ zfake_url() { echo "https://shop.example"; }
 zfake_history() { printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n2026-12-10 10:00\tERROR\tabc1234\tcli\t-\n2026-12-09 10:00\tREADY\tdef5678\tgit\t40s\n2026-12-08 10:00\tbuild_failed\t9999999\tcli\t-\n'; }
 zfake_logs() { printf 'installing\nError: module not found\nwarning: old\ntoken=abcdefghijklmnopqrstuvwxyz123456\n'; }
 FAKE
-fake() { bash "$app/deploys" "$@"; }
+fake() { bash "$app/deploys" "$@" $(yes_for "$@"); }
 printf '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
 
 # --- history --failed ---

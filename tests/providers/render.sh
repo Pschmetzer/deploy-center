@@ -33,7 +33,7 @@ export FIXTURES="$PWD/tests/fixtures" CALLS="$tmp/calls.log" RSTATE="$tmp/rstate
 STUBPATH="$tmp/bin:/usr/bin:/bin"
 
 lib() {  # lib <shell code>: the code with deploys sourced, under /bin/bash (bash 3.2 on macOS)
-  rm -f "$RSTATE"; : > "$CALLS"
+  rm -f "$RSTATE"; : > "$CALLS"; rm -rf "$tmp/config/backoff"   # a rate limit of the case before is not this one's
   ( PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 DEPLOYS_LIB=1 \
       /bin/bash -c '. ./deploys; set +e; '"$1" 2>"$tmp/err" </dev/null )
 }
@@ -227,4 +227,10 @@ out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin
 expect "previews: through deploys render previews" "$(echo "$out" | jq -c length 2>&1)" 2
 
 echo
+# --- environment groups ---
+bstub='render_call() { case "$1 $2" in
+  "GET /env-groups?limit=100") echo "[{\"envGroup\":{\"id\":\"evg-1\",\"name\":\"common\",\"serviceLinks\":[{\"name\":\"web\"}]},\"cursor\":\"c\"}]" ;; *) return 1 ;; esac; }'
+expect "env groups: names of the services, nothing else" "$(lib "$bstub; render_cli_env_groups --json" | jq -c .)" '[{"id":"evg-1","name":"common","services":["web"]}]'
+expect "env groups: a failed read is an error" "$(lib 'render_call() { return 1; }; (render_cli_env_groups) >/dev/null 2>&1; echo $?')" 1
+
 [ "$fails" = 0 ] && echo "All Render tests passed." || { echo "$fails Render test(s) failed."; exit 1; }

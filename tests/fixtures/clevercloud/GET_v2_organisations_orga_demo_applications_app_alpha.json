@@ -1,0 +1,2 @@
+{"id": "app_alpha", "name": "alpha", "ownerId": "orga_demo", "state": "SHOULD_BE_UP", "commitId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "branch": "main", "archived": false, "deployment": {"type": "GIT", "url": "git+ssh://git@push.example.com/app_alpha.git", "httpUrl": "https://github.com/example/alpha.git"}, "vhosts": [{"fqdn": "app-alpha.cleverapps.io"}, {"fqdn": "alpha.example.com/"}]}
+200

@@ -4,7 +4,7 @@
 
 Eine Anleitung mit Beispielen: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/).
 
-Sieh in Raycast, bei welchen Projekten Commits warten (Vercel, Render, Netlify, Cloudflare, AWS Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und Deploy-Hooks), und deploye sie von Hand.
+Sieh in Raycast, bei welchen Projekten Commits warten (Vercel, Render, Netlify, Cloudflare, AWS Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Scalingo, Azure Static Web Apps, Cloud Run, Clever Cloud, Platform.sh, Deno Deploy und Deploy-Hooks), und deploye sie von Hand.
 
 [Deploy Center](https://github.com/Pschmetzer/deploy-center) schaltet den Git-Auto-Deploy bei Vercel und Render ab,
 sodass ein Push keinen Build mehr startet. Diese Erweiterung ist eine Oberfläche für seine CLI `deploys`: Sie liest,
