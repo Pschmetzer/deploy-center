@@ -1810,7 +1810,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `providers/koyeb.sh`: Alle `caps` sind `false`.
 - `providers/northflank.sh`: `rollback` `false` (die API kennt dafür nur das veraltete `POST /deployment` oder ein PATCH am Dienst).
 - [rejected: ohne echtes Fly-Konto nicht zu prüfen, ein geratener Rollback träfe Production; `rollback` und `logs` nennen den passenden `fly`-Befehl] `providers/fly.sh`: `logs`/`rollback` fehlen; `fly releases` und Machines-API kennen frühere Image-Versionen (API prüfen). [dc-task:4181623276]
-- `providers/heroku.sh`: `cancel:false`, obwohl Builds sich abbrechen lassen (API prüfen); `sha:false` (Heroku baut aus dem Slug-Quell-URL, daher nur mit GitHub-Quelle …
+- [rejected: Deploy-IDs sind hier Releases, ein laufender Build ist keine davon, `cancel` hätte nichts abzubrechen; `sha` bräuchte das GitHub-Repo der App und einen Token bei Heroku] `providers/heroku.sh`: `cancel:false`, obwohl Builds sich abbrechen lassen (API prüfen); `sha:false` (Heroku baut aus dem Slug-Quell-URL, daher nur mit GitHub-Quelle … [dc-task:1960362561]
 - `providers/railway.sh`: `off:false`; Railway kann Auto-Deploy-Trigger über die GraphQL-API ausschalten (API prüfen).
 - `providers/netlify.sh`: `logs:false`, obwohl `netlify.sh` Deploys kennt; der Build-Log eines Deploys ist über die API lesbar (API prüfen).
 - `providers/deno.sh`: nur Lesen/Starten; `logs:false`.
