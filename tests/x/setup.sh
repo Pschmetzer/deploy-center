@@ -31,7 +31,8 @@ echo '{"jq":true,"githubCli":true,"githubLoggedIn":true,"vercelLoggedIn":true,"r
 echo '[{"name":"a"},{"name":"b"}]' > "$STATE/auto"
 j="$(run 1)"
 expect "platforms named" "$(jq -r '.steps[1].says' <<<"$j")" "connected: Vercel, netlify"
-expect "auto-deploy: two still on" "$(jq -r '.steps[2] | [.state, .says] | join("|")' <<<"$j")" "todo|2 project(s) still build on every push"
+expect "auto-deploy: two still on" "$(jq -r '.steps[2] | [.state, .says] | join("|")' <<<"$j")" "todo|2 project(s) still build on every push (each platform: deploys <platform> autodeploy-off --all)"
+expect "every next is a command a shell can run: no explanation in brackets" "$(jq -r '[.steps[].next // empty | select(contains("("))] | length' <<<"$j")" "0"
 expect "--offline leaves auto-deploy out" "$(run 1 --offline | jq -r '.steps[2].state')" "unknown"
 # everything set up
 echo '[]' > "$STATE/auto"; echo '{"enabled":true}' > "$STATE/guard"; echo '{"scheduled":true}' > "$STATE/schedule"

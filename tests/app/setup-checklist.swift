@@ -9,7 +9,7 @@ func suite_setup_checklist() {
     expect("setup: a step without detail decodes", r.steps.last?.detail == nil, true)
     expect("setup: says, gh login", SetupReport.says(r.steps[0]), L("gh is not logged in: without it nothing knows what waits", "gh ist nicht angemeldet: ohne das weiß nichts, was wartet"))
     expect("setup: says, connected", SetupReport.says(r.steps[1]), L("Connected: Vercel", "Verbunden: Vercel"))
-    expect("setup: says, the count", SetupReport.says(r.steps[2]), L("2 project(s) still build on every push", "2 Projekt(e) bauen noch bei jedem Push"))
+    expect("setup: says, the count", SetupReport.says(r.steps[2]), L("2 project(s) still build on every push (each platform: deploys <platform> autodeploy-off --all)", "2 Projekt(e) bauen noch bei jedem Push (je Plattform: deploys <platform> autodeploy-off --all)"))
     expect("setup: an unknown step keeps the script's text", SetupReport.says(r.steps[4]), "a step this app does not know")
     expect("setup: title of an unknown step", SetupReport.title("later", fallback: "Something new"), "Something new")
     expect("setup: symbols", [SetupReport.symbol("done"), SetupReport.symbol("todo"), SetupReport.symbol("optional"), SetupReport.symbol("x")],
