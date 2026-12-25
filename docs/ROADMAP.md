@@ -3470,7 +3470,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Rechnungsabgleich am Monatsende. Legt man die Vercel-Rechnung (CSV/PDF) in die App, vergleicht sie sie mit den gemessenen Builds und markiert Abweichungen, etwa Builds …
 - Build-Zeit-Aufschlüsselung. Liest aus den Zeitstempeln des Build-Logs, welche Schritte (Install, Build, Upload) wie lange dauern, und zeigt den teuersten Schritt pro … [Rest offen]
 - Dienstgröße passend machen. Liest CPU- und Speicherauslastung von Render-Diensten über die Metriken-API und schlägt einen kleineren Plan vor, wenn ein Dienst dauerhaft …
-- CO₂-Schätzung der gesparten Builds. Rechnet gesparte Build-Minuten grob in Energie und CO₂ um und zeigt es klein neben dem gesparten Geld, mit offengelegter Methode.
+- [x] CO₂-Schätzung der gesparten Builds. Rechnet gesparte Build-Minuten grob in Energie und CO₂ um und zeigt es klein neben dem gesparten Geld, mit offengelegter Methode. (gebaut im CLI: `deploys saved`, mit Methode)
 - Deploy-Rhythmus-Berater. Spielt mit den echten Daten der letzten 30 Tage durch, was täglich, alle zwei Tage oder zweimal pro Woche deployen gekostet hätte und wie lange … [Rest offen]
 - Ruhigste Stunde vorschlagen. Liest die Besucherkurve (Vercel Web Analytics) und schlägt für jedes Projekt die verkehrsärmste Stunde als Deploy-Zeit vor.
 - Release-Zug mit Annahmeschluss. Ein fester Wochentermin („Donnerstag 14 Uhr“) mit Annahmeschluss; alles bis dahin Gemergte fährt mit, Späteres steht sichtbar als …
@@ -3522,11 +3522,11 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Teilen-Erweiterung „Ist das live?“. Einen PR- oder Commit-Link aus Safari oder GitHub teilen, und die App sagt, ob und seit wann er live ist.
 - Steuerelement im Kontrollzentrum. Ein iOS-Steuerelement zeigt die Zahl wartender Projekte und öffnet mit einem Tipp die Bestätigung „Alles Geänderte deployen“. [Rest offen]
 - Deploy-Wunsch bei schlechtem Netz. Ohne Verbindung wird ein Deploy-Wunsch vorgemerkt und beim nächsten Netz noch einmal zur Bestätigung gezeigt, statt still zu scheitern.
-- Ersparnis in echten Dingen. Die Ersparnis wahlweise als „≈ 14 Kaffee“ oder „eine Jahresdomain“ ausgedrückt.
+- [x] Ersparnis in echten Dingen. Die Ersparnis wahlweise als „≈ 14 Kaffee“ oder „eine Jahresdomain“ ausgedrückt. (gebaut im CLI: `deploys saved`)
 - Sparschwein in der Menüleiste. Bei jedem Meilenstein der Ersparnis eine kurze Animation des Menüleisten-Symbols, bei „Bewegung reduzieren“ aus.
-- Team-Sparliga. In Team-Konfigurationen eine freiwillige Rangliste, welche Repos am meisten Builds gespart haben, nicht welche Person.
+- [x] Team-Sparliga. In Team-Konfigurationen eine freiwillige Rangliste, welche Repos am meisten Builds gespart haben, nicht welche Person. (gebaut: `deploys saved --by-repo`)
 - (PR: nach 18 Uhr sagt der leere Stand „Schönen Feierabend“; kein Bild, kein Einmal-Zähler) [Fun] Alles-live-Moment. [Rest offen: kein Bild, kein Einmal-Zähler] Status: PR (Text „Schönen Feierabend“ nach 18 Uhr schon in `app/MainWindow.swift`; der Rest braucht Swift/Bildmaterial und ist hier nicht baubar) [dc-task:1778234334]
-- Setup-Reifegrad. Eine Punktzahl pro Projekt, wie gut es abgesichert ist (Prüfpfad, Rollback bei Fehler, Fenster, Budget, Freigabe), mit dem nächsten sinnvollen Schritt. [Rest offen]
+- [x] Setup-Reifegrad. Eine Punktzahl pro Projekt, wie gut es abgesichert ist (Prüfpfad, Rollback bei Fehler, Fenster, Budget, Freigabe), mit dem nächsten sinnvollen Schritt. (gebaut im CLI: `deploys readiness`)
 - Kunden-Abnahme der Vorschau. Der Kunde bekommt einen Vorschau-Link mit „Freigeben“-Knopf (über GitHub-Label oder signierten Link), und erst danach wird der …
 - Kosten-Weiterberechnung mit Aufschlag. Build- und Laufzeitkosten je Kunde mit frei wählbarem Aufschlag als Rechnungsposten, für Agenturen, die Hosting weiterberechnen.
 - Rechnungsposten exportieren. Die Kosten je Kunde als Position für gängige Rechnungsprogramme (CSV-Formate von Lexoffice, sevDesk, Stripe-Rechnungen).
@@ -3535,8 +3535,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Kunden-Mail als Entwurf. Aus den Release-Notes in einfacher Sprache entsteht ein Mail-Entwurf in Mail.app an den hinterlegten Kontakt, den man selbst prüft und sendet.
 - Vorher-Nachher-Bilder im Bericht. Bildschirmfotos der Vorschau und der vorigen Live-Seite neben den Release-Notes, damit Kunden Änderungen sehen statt lesen. [Rest offen]
 - Release-Notes in der Kundensprache. Neben Deutsch und Englisch jede Sprache, die am Kunden-Etikett hinterlegt ist. [Rest offen]
-- Probezeit mit Rückweg. Auto-Deploy wird für sieben Tage ausgeschaltet; danach zeigt die App die Bilanz und schaltet auf Wunsch alles mit `autodeploy-on` zurück, damit …
-- Vorhandene Konfiguration einlesen. Liest `vercel.json`, `render.yaml`, `netlify.toml` und Workflows und übernimmt Branch, Ignored Build Step, Prüfpfad und vorhandene …
+- [x] Probezeit mit Rückweg. Auto-Deploy wird für sieben Tage ausgeschaltet; danach zeigt die App die Bilanz und schaltet auf Wunsch alles mit `autodeploy-on` zurück, damit … (gebaut: `deploys trial`)
+- [x] Vorhandene Konfiguration einlesen. Liest `vercel.json`, `render.yaml`, `netlify.toml` und Workflows und übernimmt Branch, Ignored Build Step, Prüfpfad und vorhandene … (gebaut: `deploys config-read`)
 - Einstellungen über iCloud. Notizen, Pins, Prüfpfade und Fenster gleichen sich zwischen eigenen Macs ab, Schlüssel bleiben ausgenommen. [Rest offen]
 - Journal als SQLite. Export des Journals als SQLite- oder JSON-Datei für eigene Auswertungen, etwa mit Datasette oder einer Tabellenkalkulation. [Rest offen]
 - Deploy-Ereignisse als OpenTelemetry. Sendet Start, Ende und Ergebnis jedes Deploys optional an einen eigenen OTel-Collector, damit sie in vorhandenen Dashboards … [Rest offen]
@@ -3545,7 +3545,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Namen für Sprachsteuerung. Jeder Knopf und jede Zeile hat einen sprechbaren Namen, sodass „Klick shop-web deployen“ mit der macOS-Sprachsteuerung funktioniert. [Rest offen]
 - Schaltersteuerung. Feste, kurze Fokus-Reihenfolge und große Ziele, damit sich ein Deploy mit Schaltersteuerung in wenigen Schritten bestätigen lässt.
 - Bewegung reduzieren. Fortschrittsbalken, Spinner und Animationen folgen der Systemeinstellung und werden durch Text wie „baut · 1:05 von ≈ 2:30“ ersetzt. [Rest offen]
-- Leichte Sprache. Ein Modus mit kurzen Sätzen ohne Fachwörter („3 Seiten haben neue Änderungen, die noch nicht online sind“).
+- [x] Leichte Sprache. Ein Modus mit kurzen Sätzen ohne Fachwörter („3 Seiten haben neue Änderungen, die noch nicht online sind“). (gebaut im CLI: `deploys plain`; die App-Ansicht steht noch aus)
 - Haptik auf iPhone und Watch. Unterschiedliche Vibrationen für live, Fehler und Rollback, damit man das Ergebnis ohne Hinsehen spürt. [Rest offen: ohne Hinsehen spürt]
 - Ein-Knopf-Modus. Eine reduzierte Ansicht zeigt nur die eine empfohlene nächste Handlung („2 Projekte deployen“ oder „Fehler ansehen“), zur Entlastung bei vielen …
 - Optionaler Cloud-Runner. Gegen Gebühr übernimmt ein gehosteter Dienst geplante Deploys, Prüfungen und Autofix, wenn der Mac schläft; die App bleibt ohne ihn voll nutzbar.

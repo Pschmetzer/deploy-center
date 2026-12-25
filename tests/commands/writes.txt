@@ -13,6 +13,7 @@ comment-live
 comment-next
 commit-status
 config
+config-read
 deploy
 deploy-at
 deploy-changed
@@ -42,6 +43,7 @@ sentry
 speed
 tag-live
 ticket-status
+trial
 unlock
 vercel
 vercel-budget

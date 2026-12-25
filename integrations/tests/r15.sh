@@ -432,6 +432,10 @@ schedule daily|schedule daily 09:00
 schedule every|schedule every 4
 schedule skip|schedule skip 2026-01-01
 schedule skip-next|schedule skip-next
+trial start|trial start --yes
+trial end|trial end --yes
+trial keep|trial keep
+config-read|config-read app --save
 sentry report|sentry report web --yes
 settings backup schedule on|settings backup schedule on
 settings import|settings import f --yes
@@ -491,6 +495,9 @@ netlify lock web
 render restart web
 tag-live web
 rollback-prs web --revert 12
+trial start
+trial status
+config-read app
 sentry report web
 sentry list
 ticket-status web
