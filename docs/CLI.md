@@ -374,6 +374,7 @@ deploys sessions --summary              # today's cloud sessions: started, with 
 deploys changed [--min-age 1d] [--since 6h] [--sort age|commits|name]   # what is merged on GitHub and not live: commits, PRs, open PRs, age and risk per project; --since keeps what got a commit in that time, --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys capabilities [--json]                        # for scripts and agents: the version, every command with its flags (read from the help lines) and the platforms with what they can do
 deploys star [<project>...] [--off] [--clear] [--json]   # favourites: starred projects come first in changed, plan and deploy-changed (in the order they had otherwise, `"starred": true` in --json); `--starred` on those three looks at only them. The Mac app pins starred projects to the top and stars what you pin there. Kept in stars.json; starts nothing
+deploys practice [<name>] [--dir <folder>] [--yes] [--json]   # a small example project (private repository and Vercel project) to try deploy, rollback and autofix safely; without --yes only what it would create; starts no build and no deploy
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
 deploys deploy my-project               # one project to production, on whichever platform it is

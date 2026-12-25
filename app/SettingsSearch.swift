@@ -54,6 +54,7 @@ enum SettingsSearch {
         Entry(en: "iPhone app uploads (Apple data)", de: "iPhone-Apps hochladen (Apple-Daten)", tab: .iphone, anchor: "apple", words: "app store connect api key schlüssel issuer team id testflight p8"),
         Entry(en: "Command palette shortcut", de: "Tastenkürzel der Befehlspalette", tab: .general, anchor: "general", words: "hot key palette befehlspalette cmd k"),
         Entry(en: "Demo mode", de: "Demo-Modus", tab: .general, anchor: "general", words: "mask names namen maskieren screenshots"),
+        Entry(en: "Practice project", de: "Übungsprojekt", tab: .general, anchor: "practice", words: "example beispiel try ausprobieren rollback autofix sandbox"),
         Entry(en: "Export and import settings", de: "Einstellungen exportieren und importieren", tab: .general, anchor: "general", words: "backup sicherung transfer move umziehen"),
         Entry(en: "Startup items", de: "Startdienste", tab: .general, anchor: "general", words: "login autostart launch agents"),
         Entry(en: "Observer mode", de: "Beobachter-Modus", tab: .team, words: "read only nur lesen viewer"),
