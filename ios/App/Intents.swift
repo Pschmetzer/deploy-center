@@ -58,7 +58,7 @@ struct LiveTodayIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let count = l.projects.filter { p in p.liveAt.map { Calendar.current.isDateInToday($0) } ?? false }.count
-        return .result(value: count, dialog: IntentDialog(stringLiteral: Spoken.liveToday(l.projects, hideNames: PhoneStore.hideNames) + (l.projects.unreadNote(l.unread).map { l.unread.isEmpty ? "" : " " + $0 } ?? "") + Spoken.age(l.at)))
+        return .result(value: count, dialog: IntentDialog(stringLiteral: Spoken.liveToday(l.projects, hideNames: PhoneStore.hideNames) + (l.unread.isEmpty ? "" : " " + (l.projects.unreadNote(l.unread) ?? "")) + Spoken.age(l.at)))
     }
 }
 
