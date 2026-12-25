@@ -1719,10 +1719,232 @@ if [ -f "$LIB_DIR/triggers.sh" ]; then . "$LIB_DIR/triggers.sh" || . "$LIB_DIR/t
 # ---------- Commands ----------
 
 # Sourced by tests/script-tests.sh: the functions above, no command.
+# ---------- Helpers many commands share: the docs link, clean logs, the masker, the scheduled jobs ----------
+# The docs page of a provider on the website (a path like docs/providers/x.md is not there for a Homebrew or curl install).
+provider_doc_url() {  # provider_doc_url <provider>
+  local slug="$1"
+  case "$1" in hook) slug=deploy-hooks ;; cloudflare) slug=cloudflare-pages ;; amplify) slug=aws-amplify ;; esac
+  echo "https://deploycenter.app/docs/$slug/"
+}
+# A build log is text from outside: on a terminal, its escape sequences (move the cursor, retitle the window, clear the
+# screen, fake a prompt) and other control characters are cut out, in place in <file>. A pipe or a file gets the log
+# as it is (colours included); DEPLOYS_STRIP_ESC=1 filters there too (tests, scripts that want plain text).
+log_clean() {  # log_clean <file>
+  { [ -t 1 ] || [ -n "${DEPLOYS_STRIP_ESC:-}" ]; } || return 0
+  command -v perl >/dev/null 2>&1 || return 0
+  perl -pe 's/\e\[[0-?]*[ -\/]*[\@-~]//g; s/\e\][^\a\e]*(?:\a|\e\\)?//g; s/\e[PX^_].*?(?:\e\\|$)//g; s/\e[ -\/]*[0-~]?//g; s/\xc2[\x80-\x9f]//g; tr/\x00-\x08\x0b-\x1f\x7f//d' "$1" > "$1.c" 2>/dev/null && mv -f "$1.c" "$1"
+  rm -f "$1.c"; return 0
+}
+# Obvious secrets out of a log before it leaves this Mac. A help, not a guarantee: a token with
+# no known prefix and no telling name (TOKEN=, --token, Authorization:) still goes through.
+# `\[masked]`, not `[masked]`, after a group: perl reads `$1[masked]` as an array element (empty).
+af_mask() {
+  # Without perl nothing is masked, so nothing goes out: a clear stop, not an empty log.
+  command -v perl >/dev/null 2>&1 || { echo "Error: perl is missing, so secrets in logs cannot be masked; nothing is sent" >&2; return 1; }
+  perl -pe 'BEGIN { $pem = 0 }
+    # A line this long is a dump, not a message: cut before the patterns run, so a crafted line cannot make them slow.
+    # AF_MASK_SCAN (deploys secrets): the rest of a long line is kept unscanned, so a cut alone is no finding.
+    $tail = "";
+    if (length($_) > 4000) { if ($ENV{AF_MASK_SCAN}) { $tail = substr($_, 4000); $_ = substr($_, 0, 4000) . "\n" } else { $_ = substr($_, 0, 4000) . "[line cut]\n" } }
+    # A private key: one line (an escaped \n in an env value), or a block over several lines.
+    s/-----BEGIN [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----.*?-----END [A-Z0-9 ]*PRIVATE KEY( BLOCK)?-----/[masked private key]/g;
+    if ($pem) { $pem = 0 if /-----END [A-Z0-9 ]*PRIVATE KEY/; $_ = ""; next }
+    if (/-----BEGIN [A-Z0-9 ]*PRIVATE KEY/) { $pem = 1; $_ = "[masked private key]\n"; next }
+    # Known prefixes: Anthropic/OpenAI, Stripe, GitHub, GitLab, Slack, AWS, Google, npm, Render, Netlify, DigitalOcean (dop_v1_, dp.st.), Vercel (vcp_, vck_), Cloudflare (cfut_, cfat_), Heroku (HRKU-), Fly (fo1_), Slack app-level (xapp-), age (AGE-SECRET-KEY-1), Square (sq0atp-, sq0csp-), Replicate (r8_), Supabase, SendGrid, Resend, Sentry, Linear, JWT.
+    s/\b(sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+\/=_-]{16,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|FlyV1 [A-Za-z0-9+\/=_,-]{20,}|pscale_(?:tkn|pw|oauth)_[A-Za-z0-9_-]{16,}|napi_[A-Za-z0-9]{16,}|gsk_[A-Za-z0-9]{20,}|xai-[A-Za-z0-9]{20,}|pplx-[A-Za-z0-9]{20,}|hvs\.[A-Za-z0-9_-]{20,}|dp\.pt\.[A-Za-z0-9]{20,}|ntn_[A-Za-z0-9]{20,}|xapp-[A-Za-z0-9-]{8,}|sk\.eyJ[A-Za-z0-9_.-]{10,}|AGE-SECRET-KEY-1[A-Z0-9]{20,}|sq0(?:atp|csp)-[A-Za-z0-9_-]{16,}|r8_[A-Za-z0-9]{20,}|ops_eyJ[A-Za-z0-9+\/=_-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/[masked]/g;
+    # Webhook URLs carry their secret in the path (Slack, Discord, Teams), a Telegram bot token has its own shape,
+    # and a few more prefixes: Hugging Face, Coolify (<id>|<40 characters>), Telegram.
+    s#(https?://hooks\.slack\.com/(?:services|workflows|triggers)/)[A-Za-z0-9/_-]+#${1}\[masked]#g;
+    s#(https?://(?:[a-z]+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/)[0-9]+/[A-Za-z0-9._-]+#${1}\[masked]#g;
+    s#(https?://[a-z0-9.-]+\.webhook\.office\.com/webhookb2/)[A-Za-z0-9@./_-]+#${1}\[masked]#g;
+    s#(api\.telegram\.org/bot)[0-9]{6,12}:[A-Za-z0-9_-]{30,}#${1}\[masked]#g;
+    s/\b[0-9]{8,10}:[A-Za-z0-9_-]{35}\b/[masked]/g;
+    s/\b(hf_[A-Za-z0-9]{20,}|[0-9]{1,6}\|[A-Za-z0-9]{40})\b/[masked]/g;
+    # A password or secret with spaces in it ("password: my secret phrase"): the rest of the line, unless it is quoted.
+    s/\b((?i:[A-Za-z0-9_.-]{0,40}?(?:passphrase|password|secret))["\x27]?\s*[:=]\s*)(?![\s"\x27]|\[masked\])(?!(?i:bearer|basic|token|bot)\s)(?=\S*[ \t]+\S)[^\r\n]+/${1}\[masked]/g;
+    # NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret
+    # (VERCEL_TOKEN, SECRET_KEY, aws_secret_access_key, DB_PASSWORD, x-api-key, Ocp-Apim-Subscription-Key,
+    # AccountKey=, ...).
+    s/\b((?i:[A-Za-z0-9_.-]{0,40}?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn))["\x27]?\s*[:=]\s*)((?i:bearer|basic|token|bot)\s+)?("(?:[^"\\]|\\.)*"|\x27(?:[^\x27\\]|\\.)*\x27|[^\s"\x27,;]+)/${1}${2}\[masked]/g;
+    # curl -u user:password, --user user:password.
+    if (/\b(?:curl|wget|http)/i) { s/(\s(?:-u|--user)(?:=|\s+))[^\s:"\x27]+:[^\s"\x27]+/${1}\[masked]/g }
+    # Bearer/Basic with no name before it, and whole cookies.
+    s/\b((?i:bearer|basic)\s+)[A-Za-z0-9._~+\/=-]{12,}/${1}\[masked]/g;
+    s/\b((?i:set-cookie|cookie)\s*:\s*).+/${1}\[masked]/g;
+    # Signed URLs: the signature and credential parts of a query (S3, Azure SAS, GCS).
+    s/([?&](?i:sig|signature|x-amz-signature|x-amz-credential|x-amz-security-token|x-goog-signature|x-goog-credential)=)[^&\s"\x27]+/${1}\[masked]/g;
+    # --token x, --token=x (vercel, npm and most CLIs).
+    s/(--(?i:token|password|api-key|secret)(?:=|\s+))[^\s"\x27]+/${1}\[masked]/g;
+    # user:password@ in a URL (database URLs).
+    s#(://[^/\s:@]+):\S+@(?=[^\s@]*(?:\s|$))#${1}:\[masked]@#g; s#(://):(?!\[masked\])[^\s/@]+@#${1}:\[masked]@#g;
+    # A long unbroken base64 or hex run on a line that talks about keys: whatever the other rules did not know.
+    if (/(?i:token|secret|passw|api[_-]?key|credential|authoriz|bearer)/) {
+      s/(?<![A-Za-z0-9+\/=_-])(?![0-9a-f]{40}(?![A-Za-z0-9]))(?=[A-Za-z0-9+\/=_-]*[0-9])(?=[A-Za-z0-9+\/=_-]*[A-Za-z])[A-Za-z0-9+\/=_-]{40,}(?![A-Za-z0-9+\/=_-])/[masked]/g;
+    }
+    # An email address (not a secret: deploys secrets keeps them).
+    s/\b(?!git@)(?![A-Za-z0-9._%+-]*\@users\.noreply\.github\.com)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/[email]/g unless $ENV{AF_MASK_SCAN}; if ($ENV{DEPLOYS_MASK_IPS} && !$ENV{AF_MASK_SCAN}) { s/(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\w|\.\d)/[ip]/g; s/(?<![\w:])(?=[0-9A-Fa-f:]*(?:[A-Fa-f]|::))(?:[0-9A-Fa-f]{1,4}:|:){2,7}(?:[0-9A-Fa-f]{1,4}|:)(?![\w:])/[ip]/g }   # IP addresses: an option (docs/PRIVACY-ENTERPRISE.md)
+    if ($tail ne "") { chomp; $_ .= $tail }'
+}
+
+# JSON on stdin with every object key that is a project or file name made neutral (k0, k1 ...), pretty-printed with the same
+# line count. The masker reads `"my-auth": {` as a secret named auth; only a key that is exactly token, secret, password or
+# apiKey keeps its name and so stays suspect. Used before a settings file is checked for keys (config import, settings export).
+mask_neutral_keys() {
+  local doc keys kept
+  doc="$(cat)"
+  # A key the masker would change by itself (a token used as a name) keeps its name and so stays a finding.
+  keys="$(jq -r '[.. | objects | keys_unsorted[]] | unique | .[] | select(test("\n") | not)' <<<"$doc")" || return 1
+  kept="$(printf '%s\n' "$keys" | while IFS= read -r k; do
+    [ -n "$k" ] || continue
+    [ "$(printf '%s\n' "$k" | AF_MASK_SCAN=1 af_mask 2>/dev/null)" = "$k" ] || printf '%s\n' "$k"
+  done | jq -Rsc 'split("\n") | map(select(length > 0))')" || return 1
+  jq --argjson keep "${kept:-[]}" 'def neutral: if type == "object" then . as $o | reduce (keys_unsorted | to_entries[]) as $e ({}; . + {(if ($e.value | ascii_downcase | IN("token","secret","password","apikey")) or ($keep | index($e.value)) then $e.value else "k\($e.key)" end): ($o[$e.value] | neutral)}) elif type == "array" then map(neutral) else . end; neutral' <<<"$doc"
+}
+
+# The launchd job that runs `autofix` every 10 minutes while this Mac is awake.
+AUTOFIX_LABEL="app.deploycenter.autofix"
+# A launchd job that runs this script every few seconds/minutes: job_on <label> <seconds> <log name> <args...>.
+# <seconds> may be @HH:MM instead: once a day at that local time (deploys schedule daily).
+job_plist() { echo "${DEPLOYS_LAUNCH_DIR:-$HOME/Library/LaunchAgents}/$1.plist"; }
+# Text for a plist <string>: & < > and quotes as entities (a path or PATH may hold any of them).
+xml_text() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g'; }
+job_on() {
+  local label="$1" every="$2" log="$HOME/Library/Logs/$3.log" self plist a pargs="" new; shift 3
+  self="$(cd "$(dirname "$SELF")" && pwd)/$(basename "$SELF")"
+  # No launchd (Linux, a server): nothing is written; the cron line that does the same is printed.
+  if ! command -v launchctl >/dev/null 2>&1; then
+    local q="" m when
+    for a in "$@"; do q="$q '$(printf '%s' "$a" | sed "s/'/'\\\\''/g")'"; done
+    case "$every" in
+      @*) m="${every#@}"; when="$((10#${m#*:})) $((10#${m%%:*})) * * ${JOB_WEEKDAYS:+1-5}"; [ -n "${JOB_WEEKDAYS:-}" ] || when="${when}*"
+          echo "No launchd here, so nothing was installed. To run it ${JOB_WEEKDAYS:+Monday to Friday, }every day at ${every#@}, add this line with crontab -e:" ;;
+      *) m=$(( every / 60 )); [ "$m" -ge 1 ] || m=1; m="$(cron_step "$m")"; when="*/$m * * * *"
+         # cron steps restart each hour (and day): */45 is :00 and :45, so only steps that divide 60 minutes (24 hours) keep the interval.
+         if [ "$m" -ge 60 ]; then
+           when="0 */$(( m / 60 )) * * *"; [ "$m" -lt 1440 ] || when="0 0 * * *"
+           echo "No launchd here, so nothing was installed. To run it every $(( m / 60 )) hours$([ "$m" = "$(( every / 60 ))" ] || echo " (the nearest cron can keep)"), add this line with crontab -e:"
+         else
+           echo "No launchd here, so nothing was installed. To run it every $m minutes$([ "$m" = "$(( every / 60 ))" ] || echo " (the nearest cron can keep)"), add this line with crontab -e:"
+         fi ;;
+    esac
+    local envc="" ev
+    for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD DEPLOYS_JOURNAL; do
+      [ -z "${!ev:-}" ] || envc="$envc $ev='$(printf '%s' "${!ev}" | sed "s/'/'\\\\''/g")'"
+    done
+    # cron reads a bare % as a line break: each one is escaped (\%), in the arguments and the paths alike.
+    a="mkdir -p \"\$HOME/.local/state\" && PATH='$(printf '%s' "$PATH" | sed "s/'/'\\\\''/g")' DEPLOYS_LOG_ROTATE=1$envc /bin/bash '$self'$q >> \"\$HOME/.local/state/deploys-$(basename "$log" .log).log\" 2>&1"; ev='\%'; echo "$when ${a//\%/$ev}"
+    return 0
+  fi
+  plist="$(job_plist "$label")"; mkdir -p "$(dirname "$plist")"
+  for a in "$@"; do pargs="$pargs<string>$(xml_text "$a")</string>"; done
+  local start="<key>StartInterval</key><integer>$every</integer>"
+  case "$every" in @*) local hm="${every#@}"
+    start="<key>StartCalendarInterval</key><dict><key>Hour</key><integer>$((10#${hm%%:*}))</integer><key>Minute</key><integer>$((10#${hm#*:}))</integer></dict>"
+    # --weekdays (JOB_WEEKDAYS): one calendar entry per day, Monday (1) to Friday (5).
+    if [ -n "${JOB_WEEKDAYS:-}" ]; then
+      start="<key>StartCalendarInterval</key><array>"
+      for wd in 1 2 3 4 5; do start="$start<dict><key>Weekday</key><integer>$wd</integer><key>Hour</key><integer>$((10#${hm%%:*}))</integer><key>Minute</key><integer>$((10#${hm#*:}))</integer></dict>"; done
+      start="$start</array>"
+    fi ;; esac
+  # Written with the PATH of whoever turns it on (the app passes the login shell's): launchd
+  # starts jobs with a bare one, and autofix needs jq, gh, perl and the vercel CLI.
+  # Not along: the folder a Claude session puts before everything else for its own commands (rm-guard); it is gone with the session.
+  local path; path="$(printf '%s' "$PATH" | tr ':' '\n' | { grep -v '/\.claude/rm-guard/' || true; } | tr '\n' ':')"; path="${path%:}"
+  # Background priority: a check every few minutes must not compete with the person's work. JOB_NORMAL: not the one that measures the load.
+  new="$plist.new"
+  # The DEPLOYS_* settings of whoever turns it on go along: a job that reads the default
+  # configuration instead of the DEPLOYS_CONFIG in use would run against other settings.
+  local envx="" ev
+  for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD DEPLOYS_JOURNAL; do
+    [ -z "${!ev:-}" ] || envx="$envx<key>$ev</key><string>$(xml_text "${!ev}")</string>"
+  done
+  [[ "$(declare -p DEPLOYS_DIR 2>/dev/null)" == "declare -x"* ]] && [ -n "${DEPLOYS_DIR:-}" ] && envx="$envx<key>DEPLOYS_DIR</key><string>$(xml_text "$DEPLOYS_DIR")</string>"
+  cat > "$new" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$(xml_text "$label")</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$(xml_text "$path")</string><key>DEPLOYS_LOG_ROTATE</key><string>1</string>$envx</dict>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$(xml_text "$self")</string>$pargs</array>
+  <key>StandardOutPath</key><string>$(xml_text "$log")</string>
+  <key>StandardErrorPath</key><string>$(xml_text "$log")</string>
+  $start
+  <key>ProcessType</key><string>$([ -n "${JOB_NORMAL:-}" ] && echo Standard || echo Background)</string>${JOB_RUN_AT_LOAD:+<key>RunAtLoad</key><true/>}
+  <key>LowPriorityIO</key><$([ -n "${JOB_NORMAL:-}" ] && echo false || echo true)/>
+</dict></plist>
+PLIST
+  # Checked before the running job is touched: a file launchd refuses must not cost the old job.
+  if command -v plutil >/dev/null 2>&1 && ! plutil -lint "$new" >/dev/null 2>&1; then
+    rm -f "$new"; die "The job file for $label came out invalid; the old job is unchanged"
+  fi
+  launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true
+  # bootout works in the background: the next bootstrap fails with "Input/output error" while the
+  # old job is still unloading. Wait (at most ~5 s) until launchd no longer knows it.
+  local w=0; while [ "$w" -lt 25 ] && launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1; do sleep 0.2; w=$((w + 1)); done
+  [ ! -f "$plist" ] || mv -f "$plist" "$plist.old"
+  mv -f "$new" "$plist"
+  if ! launchctl bootstrap "gui/$(id -u)" "$plist"; then
+    # The new one was refused: the old one comes back, if there was one.
+    if [ -f "$plist.old" ]; then mv -f "$plist.old" "$plist"; launchctl bootstrap "gui/$(id -u)" "$plist" >/dev/null 2>&1 || true; fi
+    die "launchd did not take the job ($plist)"
+  fi
+  rm -f "$plist.old"
+}
+# The PATH written into a job, and the tools this shell finds but that PATH no longer does
+# (nvm or Homebrew moved): the job then fails quietly in its log. Only tools found here count,
+# so a CLI that is not installed at all is not reported. Nothing is changed: `schedule on` renews it.
+job_path() {
+  [ -f "$1" ] || return 0
+  if [ -x /usr/libexec/PlistBuddy ]; then /usr/libexec/PlistBuddy -c 'Print :EnvironmentVariables:PATH' "$1" 2>/dev/null || true
+  else sed -n 's:.*<key>PATH</key><string>\([^<]*\)</string>.*:\1:p' "$1" | head -1 | sed 's/&lt;/</g; s/&gt;/>/g; s/&quot;/"/g; s/&amp;/\&/g'; fi
+}
+job_missing() {  # job_missing <label> [<more tools>]: space-separated tool names
+  local jp t out=""; jp="$(job_path "$(job_plist "$1")")"; [ -n "$jp" ] || return 0
+  for t in jq gh glab perl curl vercel ${2:-}; do
+    # type -P: the program; gh, glab and vercel are also functions here (cli_limit).
+    type -P "$t" >/dev/null 2>&1 || continue
+    ( PATH="$jp"; type -P "$t" >/dev/null 2>&1 ) || out="$out $t"
+  done
+  echo "${out# }"
+}
+# The tools a job needs beyond the usual ones (a function: bash 3.2 cannot parse a case inside $(...)).
+job_tools() {  # job_tools <job>
+  if [ "$1" = nightly ]; then echo "${NIGHTLY_TOOLS:-}"; elif [ "$1" = codex ]; then echo "${DEPLOYS_CODEX:-codex}"; fi
+}
+job_missing_json() {  # ["autofix:gh", "guard:vercel"], without jq (doctor)
+  local l t out=""
+  for l in "autofix:$AUTOFIX_LABEL" "guard:$GUARD_LABEL" "nightly:${NIGHTLY_LABEL:-app.deploycenter.nightly}" "codex:${CODEX_LABEL:-app.deploycenter.codex}"; do
+    for t in $(job_missing "${l#*:}" "$(job_tools "${l%%:*}")"); do out="$out,\"${l%%:*}:$t\""; done
+  done
+  echo "[${out#,}]"
+}
+# The job logs only grow (launchd appends each run). Past 1 MB the log is renamed to .1 (one old
+# copy kept): renamed, not emptied, because the running job may write without O_APPEND and an
+# emptied file would fill with zeros up to its old length. This run's lines go to the .1 copy,
+# the next run's to a new file.
+log_rotate() {  # log_rotate <log name, e.g. DeployCenter-guard>
+  local f max="${DEPLOYS_LOG_MAX_BYTES:-1048576}" n
+  # Only in a run launchd started (it names the job in XPC_SERVICE_NAME): a run by hand or a
+  # test leaves the person's logs alone.
+  case "${XPC_SERVICE_NAME:-}" in app.deploycenter.*) ;; *) [ -n "${DEPLOYS_LOG_ROTATE:-}" ] || return 0 ;; esac
+  # launchd writes to ~/Library/Logs; the cron line job_on prints writes to ~/.local/state/deploys-<name>.log.
+  for f in "$HOME/Library/Logs/$1.log" "$HOME/.local/state/deploys-$1.log"; do
+    [ -f "$f" ] || continue
+    n="$(wc -c < "$f" 2>/dev/null | tr -d ' ')" || continue
+    [ "${n:-0}" -gt "$max" ] || continue
+    mv -f "$f" "$f.1" 2>/dev/null || true
+  done
+}
+job_off() {
+  command -v launchctl >/dev/null 2>&1 || { echo "No launchd here: remove the deploys line with crontab -e, if you added one."; return 0; }
+  launchctl bootout "gui/$(id -u)/$1" >/dev/null 2>&1 || true
+  # Still loaded: keep the file, or the job runs on with nothing to turn it off by.
+  if launchctl print "gui/$(id -u)/$1" >/dev/null 2>&1; then echo "Could not unload $1; its job file stays so you can try again." >&2; return 1; fi
+  rm -f "$(job_plist "$1")"
+}
+
 # shellcheck source=lib/autofix.sh
 if [ -f "$LIB_DIR/autofix.sh" ]; then . "$LIB_DIR/autofix.sh" || . "$LIB_DIR/autofix.sh" || . "$LIB_DIR/autofix.sh"; fi
-# Without the masker nothing is masked text: what would need it is left out (journal details) or fails.
-declare -F af_mask >/dev/null || af_mask() { return 1; }
 
 # shellcheck source=lib/scan.sh
 if [ -f "$LIB_DIR/scan.sh" ]; then . "$LIB_DIR/scan.sh" || . "$LIB_DIR/scan.sh" || . "$LIB_DIR/scan.sh"; fi
