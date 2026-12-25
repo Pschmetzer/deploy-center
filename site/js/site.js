@@ -1,4 +1,4 @@
-// Guides, blog, calculator and 404: a theme switch (same choice as the home page, kept in this browser
+// Every page but the docs: a theme switch (same choice as the home page, kept in this browser
 // only) and a copy button on every code block. Nothing is sent anywhere.
 (function () {
   var root = document.documentElement;
@@ -19,38 +19,50 @@
   };
   // a choice saved on an earlier page: the bar follows it from the start, not only after the next click
   if (root.getAttribute('data-theme')) paintBar(root.getAttribute('data-theme'));
+  // The home page shows its app pictures in the chosen theme (data-dark, data-light).
+  var swapImages = function () {
+    document.querySelectorAll('img[data-light]').forEach(function (img) {
+      var pic = img.parentElement;
+      if (pic && pic.tagName === 'PICTURE') pic.querySelectorAll('source').forEach(function (s) { s.remove(); });
+      img.src = img.dataset[current()];
+    });
+  };
+  if (root.hasAttribute('data-theme')) swapImages();
+  var label = function () {
+    document.querySelectorAll('.theme').forEach(function (b) {
+      b.setAttribute('aria-label', current() === 'light' ? tr('Switch to dark mode', 'Zum dunklen Modus wechseln') : tr('Switch to light mode', 'Zum hellen Modus wechseln'));
+    });
+  };
   // another tab changed the theme: follow it without a reload
   window.addEventListener('storage', function (e) {
     if (e.key !== 'theme' || (e.newValue !== 'light' && e.newValue !== 'dark' && e.newValue !== null)) return;
     // null: the other tab went back to the system's appearance
     if (e.newValue === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', e.newValue);
-    paintBar(current());
-    var b = document.querySelector('nav.top .theme');
-    if (b) b.setAttribute('aria-label', current() === 'light' ? tr('Switch to dark mode', 'Zum dunklen Modus wechseln') : tr('Switch to light mode', 'Zum hellen Modus wechseln'));
+    paintBar(current()); swapImages(); label();
   });
 
-  // theme switch in the top navigation
+  // theme switch in the top navigation; the home page has its own buttons in the page
   var links = document.querySelector('nav.top .links');
   if (links && !links.querySelector('.theme')) {
     var btn = document.createElement('button');
     btn.className = 'theme';
     btn.type = 'button';
     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
-    var label = function () { btn.setAttribute('aria-label', current() === 'light' ? tr('Switch to dark mode', 'Zum dunklen Modus wechseln') : tr('Switch to light mode', 'Zum hellen Modus wechseln')); };
-    label();
-    matchMedia('(prefers-color-scheme: light)').addEventListener('change', label);
-    btn.addEventListener('click', function () {
+    var dl = links.querySelector('a.dl');
+    if (dl) links.insertBefore(btn, dl); else links.appendChild(btn);   // before "Download", as on the home page
+  }
+  label();
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', label);
+  document.querySelectorAll('.theme').forEach(function (b) {
+    b.addEventListener('click', function () {
       var next = current() === 'light' ? 'dark' : 'light';
       // Back to what the system shows: the choice is forgotten and the page follows the system again.
       var system = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       if (next === system) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', next);
-      paintBar(next);
       try { if (next === system) localStorage.removeItem('theme'); else localStorage.setItem('theme', next); } catch (e) { /* private window: the choice lasts for this page */ }
-      label();
+      paintBar(next); swapImages(); label();
     });
-    var dl = links.querySelector('a.dl');
-    if (dl) links.insertBefore(btn, dl); else links.appendChild(btn);   // before "Download", as on the home page
-  }
+  });
 
   // copy button on code blocks; a fallback for browsers without the clipboard API, and a message for screen readers
   var live = document.createElement('div');
@@ -66,6 +78,7 @@
     ta.remove();
     return ok;
   };
+  window.dcCopyFallback = fallback;   // home.js uses it for its own copy buttons
   document.querySelectorAll('article pre').forEach(function (pre) {
     var b = document.createElement('button'), timer;
     b.className = 'copy';

@@ -45,6 +45,7 @@ Seite, die den letzten Build als JSON meldet (`{"status": "building"}`, `phase` 
 Wörter, die zählen: `ready` `success` `succeeded` `live` `deployed` (ready), `building` `in_progress` `running` `queued`
 `pending` (building), `failed` `error` `canceled` (failed); alles andere fällt auf die Antwort des Auslösens selbst
 zurück. Für diese Adresse gelten dieselben Regeln.
+Die Liste fragt alle Status-Adressen gleichzeitig und wartet je 5 s (`hook status` und `watch` warten 20 s).
 
 Ein Auslösen, das der Host abgelehnt hat (eine 4xx-Antwort) oder das nie rausging (keine Verbindung, kein solcher Host),
 hält den nächsten Versuch nicht eine Minute auf; nach einem 5xx oder einer Zeitüberschreitung schon, weil ein Build
