@@ -412,6 +412,8 @@ struct DeployRecord: Identifiable, Equatable, Codable {
     @DefaultFalse var current = false
     /// Who started it (Vercel's user name; Render does not say).
     var creator: String? = nil
+    /// Vercel: the dashboard page of this one deploy.
+    var inspector: String? = nil
     var failed: Bool { PhoneProject.failedStates.contains(state.lowercased()) && state.lowercased() != "canceled" }
     var wasLive: Bool { ["ready", "live", "deactivated"].contains(state.lowercased()) }
     /// When production last worked, from a production history (requireRollbackPlan).
