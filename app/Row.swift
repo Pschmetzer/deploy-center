@@ -709,7 +709,10 @@ struct Row: View {
         switch DeployWord(s) {
         case .ready, .live, .succeeded: return .ok
         // A cancelled deploy is no failure: grey, and both spellings (Vercel "canceled", others "cancelled").
-        case .canceled, .cancelled: return .cancelled
+        // Render's "deactivated" was replaced before it went live, like a cancelled one.
+        case .canceled, .cancelled, .deactivated: return .cancelled
+        // Vercel's "blocked" never builds: a failure, though the word does not say so.
+        case .blocked: return .failed
         default: break
         }
         if Item.isFailureState(s) { return .failed }

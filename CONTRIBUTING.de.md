@@ -71,7 +71,7 @@ bash tests/install-tests.sh         # install.sh, das Release-Tarball, die Homeb
 bash tests/release-tests.sh         # Release-Gate, bump.sh, Seitenprüfungen, check-public, Homebrew-Cask
 bash tests/app-tests.sh             # die Regeln in der App, auf Englisch und Deutsch
 bash tests/ios-rule-tests.sh        # die „wartet“-Regel in deploys und in der iPhone-App stimmen überein
-REQUIRE_ALL=1 bash integrations/tests/run.sh   # braucht npm ci in integrations/mcp und integrations/vscode
+REQUIRE_ALL=1 bash integrations/tests/run.sh   # braucht npm ci in integrations/mcp und integrations/vscode; --only mcp,action führt einzelne Teile aus
 ./build.sh --widgets                # ad hoc signiert, universell, mit den Widgets
 ```
 

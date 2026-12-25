@@ -18,6 +18,8 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
 # shellcheck source=lib/teampolicy.sh
 . "${BASH_SOURCE[0]%/*}/teampolicy.sh"
+# shellcheck source=lib/teamreport.sh
+. "${BASH_SOURCE[0]%/*}/teamreport.sh"  # team_report (deploys config --report)
 
 # Reads one repo's shared file into the cache. Runs under xargs, so it uses nothing but its
 # arguments: <owner/repo> <cache dir> <ttl seconds> [cache-only].
@@ -236,7 +238,10 @@ def common($at):
     links($at),
     pol($at);
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
+  unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities","budget"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
+  # budget: the shared monthly amount of Vercel build charges to compare with (lib/plan.sh); it warns and stops nothing.
+  (select(has("budget")) | .budget | if type != "object" then "budget: must be an object" else unknown(["monthlyUsd"]; "budget."),
+     (select((.monthlyUsd | type == "number" and . >= 0.01) | not) | "budget.monthlyUsd: needed, dollars a month, at least 0.01") end),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   # approverGroups: {"dev": ["login", …], "ops": […]}, logins only (a GitHub team is not read here).
   (select(has("approverGroups")) | .approverGroups | if type != "object" then "approverGroups: must be an object" else to_entries[] | .key as $g | .value
@@ -386,7 +391,7 @@ def resolve($n):
                       | {from:., to:., reason:"quiet day", source:$l.from}]),
                      from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
       elif ($e.key | IN("hotfixApprovals","production")) and ($l.from | userfile) then .
-      elif ($e.key | IN("blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","requireCodeOwner")) and ($l.from | userfile) then
+      elif ($e.key | IN("blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging","requireCodeOwner","requireLabel","requirePreviewWhenRed")) and ($l.from | userfile) then
         # This Mac can only turn these on, never off, nor name another environment than the team did.
         (if $e.value != false and $e.value != null and (.[$e.key].value // false) == false then .[$e.key] = {value:$e.value, from:$l.from} else . end)
       elif $e.key == "sensitivePaths" and ($l.from | userfile) then
@@ -456,6 +461,9 @@ def resolve($n):
               else {value:false, from:"default", source:null} end),
    viewerIn:[$names[] as $n | fileof($n) | select(. != null and viewer_by) | $n],
    observers:{value:($obs | keys), from:$obs},
+   # The lowest amount of the files.
+   budget:([cf[] | {b:.config.budget, from:src} | select((.b | type) == "object" and (.b.monthlyUsd | type) == "number" and .b.monthlyUsd > 0)]
+     | if length == 0 then null else {value:{monthlyUsd:(map(.b.monthlyUsd) | min)}, from:(min_by(.b.monthlyUsd).from)} end),
    groups:(reduce ((cf[] as $f | ($f.config.groups // {}) | to_entries[] | {k:.key, v:.value, from:($f | src)}),
                    (($ov.groups // {}) | to_entries[] | {k:.key, v:.value, from:"overrides.json"})) as $g
              ({}; .[$g.k] = {value:$g.v, from:$g.from})),
@@ -516,18 +524,20 @@ team_merge() {
       '($rest | split("@")) as $p | .[$n] = {repo:(if $r == "" then null else $r end), branch:($p[1] // null | if . == "" then null else . end), platform:($p[2] // null)}' <<< "$extra")"
     [ -z "${rest%%@*}" ] || repos+=("${rest%%@*}")
   done
-  local files ign='[]' win=null ov='{}'
+  local files ign='[]' win=null ov='{}' mine="$REPOS"
   files="$(team_sources ${repos[@]+"${repos[@]}"})"
+  if [ -n "${TEAM_NO_MAC:-}" ]; then mine=/dev/null; else   # lib/teamreport.sh: the team's side alone
   [ -s "$CONFIG_DIR/ignored.json" ] && ign="$(jq -c 'if type == "array" then . else [] end' "$CONFIG_DIR/ignored.json" 2>/dev/null || echo '[]')"
   [ -s "$CONFIG_DIR/window.json" ] && win="$(jq -c . "$CONFIG_DIR/window.json" 2>/dev/null || echo null)"
   [ -s "$TEAM_OVERRIDES" ] && ov="$(jq -c 'if type == "object" then . else {} end' "$TEAM_OVERRIDES" 2>/dev/null || echo '{}')"
+  fi
   # Who you are by "roles": your GitHub teams, asked only when a file has that key.
   local me teams=null
   me="$(team_me)"
   if [ -n "$me" ] && jq -e 'any(.[]; (.config.roles | type) == "object")' <<< "$files" >/dev/null; then teams="$(identity_teams "$me")"; fi
-  jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$REPOS" --argjson ign "$ign" --argjson win "$win" \
+  jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$mine" --argjson ign "$ign" --argjson win "$win" \
     --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" \
-    --arg shared "${TEAM_SHARED_ONLY:-}" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'$repos[0] as $repos | '"$TEAM_MERGE"
+    --arg shared "${TEAM_SHARED_ONLY:-}" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'($repos[0] // {}) as $repos | '"$TEAM_MERGE"
 }
 
 # vercel-repos.json as the commands read it: the remembered repos, and below them the projects a

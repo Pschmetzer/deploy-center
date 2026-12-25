@@ -15,6 +15,8 @@ struct TeamConfig: Decodable {
         let found: Bool
         let stale: Bool?
         let error: String?
+        /// When the script last read the file from GitHub (Unix seconds).
+        var fetchedAt: Double? = nil
         var id: String { repo }
     }
     struct Value: Decodable { let from: String }
@@ -46,6 +48,19 @@ struct TeamConfig: Decodable {
     }
 }
 
+/// The part of `deploys config --report --json` the app shows: where this Mac differs from the team's files.
+struct TeamReport: Decodable {
+    struct Difference: Decodable { let project: String?; let key: String; let files: [String] }
+    let differences: [Difference]
+
+    /// One line each: "shop · approvals: overrides.json".
+    func lines(mask: (String) -> String = { $0 }) -> [String] {
+        differences.map { d in
+            (d.project.map(mask) ?? L("every project", "jedes Projekt")) + " · " + mask(d.key) + ": " + d.files.joined(separator: ", ")
+        }
+    }
+}
+
 struct TeamSettings: View {
     @ObservedObject var store: Store
     /// Read so the output redraws at once when demo mode is switched (⇧⌘D).
@@ -59,6 +74,7 @@ struct TeamSettings: View {
     @State private var readError = false
     @State private var removing: String?
     @State private var readAt: Date?
+    @State private var report: TeamReport?
 
     /// The switch is this Mac's file; DEPLOYS_READONLY and the observers list are shown, not switched.
     private var fromFile: Bool { config?.readonly.source == "file" }
@@ -91,6 +107,10 @@ struct TeamSettings: View {
                     LabeledContent(Demo.mask(s.repo)) {
                         HStack {
                             Text(s.path ?? "").foregroundStyle(.secondary)
+                            if let at = s.fetchedAt {
+                                Text(L("read \(Row.ago(Date(timeIntervalSince1970: at)))", "gelesen \(Row.ago(Date(timeIntervalSince1970: at)))"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                             if s.stale ?? false {
                                 Label(L("saved copy", "gespeicherte Kopie"), systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
                             }
@@ -121,6 +141,7 @@ struct TeamSettings: View {
                     LabeledContent(L("Groups", "Gruppen")) { Text(g.keys.sorted().map { Demo.mask($0) }.joined(separator: ", ")).foregroundStyle(.secondary) }
                 }
                 whoAndWhere(c)
+                differences
                 if let me = c.me {
                     LabeledContent(L("You on GitHub", "Du auf GitHub")) { Text(Demo.person(me) ?? me).foregroundStyle(.secondary) }
                 }
@@ -134,12 +155,12 @@ struct TeamSettings: View {
                     .onSubmit { if canAdd { add() } }
                 Button(L("Add", "Hinzufügen")) { add() }
                     .disabled(!canAdd)
-                Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(busy)
-                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(job.busy)
+                if job.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readAt { Text(L("Read at \(uiTime(readAt))", "Gelesen um \(uiTime(readAt))")).font(.caption).foregroundStyle(.secondary) }
-            if let message {
-                if failed { ErrorText(Demo.scrub(message, items: allItems)) }
+            if let message = job.message {
+                if job.failed { ErrorText(Demo.scrub(message, items: allItems)) }
                 else { Text(Demo.scrub(message, items: allItems)).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
             }
         } header: {
@@ -176,12 +197,21 @@ struct TeamSettings: View {
         }
     }
 
+    /// Not in demo mode: it names repos and projects.
+    @ViewBuilder private var differences: some View {
+        if !demoMode, let r = report, !r.differences.isEmpty {
+            DisclosureGroup(L("This Mac differs from the team (\(r.differences.count))", "Dieser Mac weicht vom Team ab (\(r.differences.count))")) {
+                Text(r.lines().joined(separator: "\n")).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+        }
+    }
+
     private var allItems: [Item] { store.allItems }
     private var canAdd: Bool { Self.ownerRepo(repo) != nil && !busy }
 
     private func removeButton(_ r: String) -> some View {
         Button { removing = r } label: { Image(systemName: "minus.circle") }
-            .buttonStyle(.borderless).disabled(busy)
+            .buttonStyle(.borderless).disabled(job.busy)
             .help(L("Remove from the list; the repo itself is not changed", "Aus der Liste entfernen; das Repo selbst bleibt unverändert"))
             .accessibilityLabel(L("Remove \(Demo.mask(r))", "\(Demo.mask(r)) entfernen"))
     }
@@ -225,6 +255,7 @@ struct TeamSettings: View {
         } catch {
             if job.message == nil { job.say(L("Could not read the team config: ", "Team-Konfiguration nicht lesbar: ") + error.localizedDescription, failed: true); readError = true }
         }
+        report = try? await Tool.json(["config", "--report", "--json"], as: TeamReport.self, timeout: 60)
         if let list = try? await Tool.json(["team", "list", "--json"], as: [String].self, timeout: 30) { added = list }
         if let c = config { store.teamObserver = c.readonly.value; store.teamApprovals = Dictionary(c.guarded.map { ($0.name, $0.approvals) }, uniquingKeysWith: { a, _ in a }) }
     }

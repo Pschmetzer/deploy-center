@@ -76,7 +76,7 @@ RISK_DEF='def re_mig: "(^|/)(migrations?|migrate|prisma|drizzle|alembic|flyway|l
 # The deploy commands go into the program as a jq string (backslashes and quotes escaped), once at load.
 _risk_re="$(printf '%s' "$WORKFLOW_DEPLOY_RE" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 RISK_DEF="${RISK_DEF%%__DEPLOY_RE__*}${_risk_re}${RISK_DEF#*__DEPLOY_RE__}"; unset _risk_re
-# shellcheck disable=SC2090
+# shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export RISK_DEF
 
 # hooks.d: executable files named pre-deploy*, post-deploy* or on-failure* in $CONFIG_DIR/hooks.d, run around a start with
@@ -88,6 +88,21 @@ export RISK_DEF
 # there with its hash runs, and a pre-deploy hook that does not match stops the start: a check that was changed or added
 # behind your back must not pass for yours. A hook that runs longer than DEPLOYS_HOOK_TIMEOUT seconds (default 300, 0 =
 # no limit) is stopped and counts as failed. Their output goes to stderr.
+
+# What opens an account of Deploy Center's own: the providers' keys (keyEnv), the AI, routine and task keys, and the
+# commands that print them (<NAME>_CMD). A hook does not get them; DEPLOYS_HOOK_KEEP="RENDER_API_KEY …" hands
+# some over on purpose. GH_TOKEN and GITHUB_TOKEN stay: a hook that calls gh needs them.
+HOOK_SECRETS="CLOUDFLARE_API_TOKEN COOLIFY_TOKEN DENO_DEPLOY_TOKEN DIGITALOCEAN_TOKEN FIREBASE_ACCESS_TOKEN GOOGLE_OAUTH_ACCESS_TOKEN
+  FLY_API_TOKEN GITHUB_PAGES_TOKEN HEROKU_API_KEY KOYEB_TOKEN NETLIFY_AUTH_TOKEN NORTHFLANK_TOKEN RAILWAY_API_TOKEN RENDER_API_KEY
+  VERCEL_TOKEN GITLAB_TOKEN ANTHROPIC_API_KEY DEPLOYS_ANTHROPIC_API_KEY DEPLOYS_ROUTINE_TOKEN DEPLOYS_PRS_ROUTINE_TOKEN
+  DEPLOYS_TASKS_TOKEN DEPLOYS_BUILD_CACHE_TOKEN DEPLOYS_BYPASS_TOKEN"
+hook_scrub_env() {  # in the hook's own subshell
+  local v
+  for v in $HOOK_SECRETS; do
+    case " ${DEPLOYS_HOOK_KEEP:-} " in *" $v "*) continue ;; esac
+    unset "$v" "${v}_CMD"
+  done
+}
 
 # hook_file_no <path>: why this file or folder must not be trusted, or nothing. Rights and owner come from one ls, so they
 # belong to the same moment; after it only the owner (you or root) can change the file. A "+" behind the rights is an ACL:
@@ -137,7 +152,8 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freez
       continue
     fi
     rc=0
-    DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 || rc=$?
+    ( hook_scrub_env
+      DEPLOYS_HOOK="$1" DEPLOYS_PLATFORM="$2" DEPLOYS_PROJECT="$3" DEPLOYS_SHA="${4:-}" DEPLOYS_STATE="${5:-}" DEPLOYS_DEPLOY_ID="${6:-}" DEPLOYS_TARGET="${DEPLOY_TARGET:-production}" with_timeout "$hto" "$h" </dev/null >&2 ) || rc=$?
     if [ "$rc" != 0 ]; then
       case "$rc" in 124|142) echo "hooks.d: $n ran longer than ${hto}s (DEPLOYS_HOOK_TIMEOUT) and was stopped" >&2 ;; *) echo "hooks.d: $n exited $rc" >&2 ;; esac
       [ "$1" != pre-deploy ] || return 1
@@ -146,22 +162,116 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure|on-rollback|on-freez
   return 0
 }
 
+# `deploys deploy … --on-success '<cmd>' --on-failure '<cmd>'`: your own commands for this one call, next to hooks.d. The
+# deploy runs as usual in a second deploys (so every way it ends is covered), then one of the two: success is exit 0
+# (with --wait: live; without: the start was taken), failure any other status but a wrong call (2) and Ctrl-C. They run
+# with bash, their output on stderr; the status stays the deploy's. --dry-run runs neither.
+on_result_run() {  # on_result_run <the arguments as they were typed>
+  local ok="" bad="" rest=() words=() dry="" rc=0 cmd
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --on-success|--on-failure)
+        [ -n "${2:-}" ] || die_usage "$1 takes a command, like $1 'say done'"
+        if [ "$1" = --on-success ]; then ok="$2"; else bad="$2"; fi; shift ;;
+      --) rest+=("$@"); break ;;
+      --dry-run|-n|--help|-h) dry=1; rest+=("$1") ;;
+      -*) rest+=("$1") ;;
+      *) rest+=("$1"); words+=("$1") ;;
+    esac
+    shift
+  done
+  [ "${words[0]:-}" = deploy ] || [ "${words[1]:-}" = deploy ] || die_usage "--on-success and --on-failure go with deploy"
+  "$SELF" ${rest[@]+"${rest[@]}"} || rc=$?
+  case "$rc" in 0) cmd="$ok" ;; 2|130|143) cmd="" ;; *) cmd="$bad" ;; esac
+  if [ -n "$cmd" ] && [ -z "$dry" ]; then
+    local name="${words[1]:-}"; [ "${words[0]}" = deploy ] || name="${words[2]:-}"
+    local which=success hrc=0; [ "$rc" = 0 ] || which=failure
+    DEPLOYS_PROJECT="$name" DEPLOYS_EXIT="$rc" bash -c "$cmd" >&2 || hrc=$?
+    [ "$hrc" = 0 ] || echo "The --on-$which command exited $hrc" >&2
+  fi
+  return "$rc"
+}
+
+# The cap on builds running at once, over all platforms (deploy-changed): --max-concurrent, else DEPLOYS_MAX_CONCURRENT,
+# else the number in <config>/max-concurrent (the scheduled job reads that too). It counts the builds this run started:
+# before the next start it asks each one's platform, and waits while that many are still queued or building. After
+# DEPLOYS_MAX_CONCURRENT_WAIT seconds (1800) without a free place the project is skipped, and so is every later one that
+# finds no free place. A platform that cannot be asked keeps its build counted: the cap is never guessed away.
+CAP_N=0; CAP_RUNNING=""; CAP_GAVE_UP=""
+cap_init() {  # cap_init <value of --max-concurrent or "">
+  local v="${1:-${DEPLOYS_MAX_CONCURRENT:-}}"
+  [ -n "$v" ] || [ ! -f "$CONFIG_DIR/max-concurrent" ] || IFS=$' \t\r' read -r v < "$CONFIG_DIR/max-concurrent" || true
+  case "$v" in ''|0) CAP_N=0 ;; *[!0-9]*|??????*) die_usage "The cap on builds at once (--max-concurrent, DEPLOYS_MAX_CONCURRENT or $CONFIG_DIR/max-concurrent) is a number, 0 for none; got \"$v\"" ;; *) CAP_N=$((10#$v)) ;; esac
+}
+cap_refresh() {  # drop the builds that are over
+  local p id d phase left=""
+  while IFS=$'\t' read -r p id d; do
+    [ -n "$p" ] || continue
+    phase="$( ("${p}_status" "$id" "$d") </dev/null 2>/dev/null | head -n 1 | cut -f2)" || phase=""
+    case "$phase" in ready|failed|canceled) ;; *) left="$left$p"$'\t'"$id"$'\t'"$d"$'\n' ;; esac
+  done <<< "$CAP_RUNNING"
+  CAP_RUNNING="$left"
+}
+cap_count() { local n=0 l; while IFS= read -r l; do [ -z "$l" ] || n=$((n + 1)); done <<< "$CAP_RUNNING"; echo "$n"; }
+cap_wait() {  # cap_wait <project>: 0 when one more may start, 1 when no place came free in time
+  [ "$CAP_N" -gt 0 ] || return 0
+  local waited=0 every="${DEPLOYS_WATCH_EVERY:-10}" max="${DEPLOYS_MAX_CONCURRENT_WAIT:-1800}" said=""
+  case "$every" in ''|0|*[!0-9]*) every=10 ;; esac; case "$max" in ''|*[!0-9]*) max=1800 ;; esac
+  while :; do
+    [ "$(cap_count)" -ge "$CAP_N" ] || return 0
+    cap_refresh
+    [ "$(cap_count)" -ge "$CAP_N" ] || return 0
+    [ -z "$CAP_GAVE_UP" ] && [ "$waited" -lt "$max" ] || { CAP_GAVE_UP=1; return 1; }
+    [ -n "$said" ] || [ "${json:-0}" = 1 ] || echo "$1 waits: $CAP_N build(s) running, the most that may run at once." >&2
+    said=1; sleep "$every"; waited=$((waited + every))
+  done
+}
+cap_add() {  # cap_add <platform> <project id> <start JSON>: a started build takes a place
+  [ "$CAP_N" -gt 0 ] || return 0
+  local d; d="$(printf '%s' "$3" | jq -r '.id // empty' 2>/dev/null)" || d=""
+  [ -z "$d" ] || CAP_RUNNING="$CAP_RUNNING$1"$'\t'"$2"$'\t'"$d"$'\n'
+}
+
 # Monorepos: a project that builds from a folder of its repo (rootDir: Vercel's root directory, Render's rootDir,
 # Netlify's base directory) waits only for commits that touch that folder, or shared code: a path under no project
 # folder of the repo (a package, the lockfile, CI). Used by pending_of (the paths of a compare) and with_heads.
 #   rootpaths        the changed paths of a compare (a rename at both); GitHub lists 300 files at most, so pathsAll says
 #                    whether the list is complete: an incomplete one leaves nobody out
 #   rootnorm         a root folder as a path prefix ("apps/web"), null for the top of the repo
-#   rootsof          over the project list: {repo: [root folders]}
+#   rootsof          over a list of {repo, rootDir}: {repo in lower case: [root folders]} (hosts spell a repo differently)
+#   rootsfor(r)      the root folders of this project's repo in what rootsof gave
 #   rootmark(x; r)   for one project and its compare record: {rootUntouched: true|false}, or {} when it cannot be told
+#   rootask(x; r)    after rootmark, for a project that waits only because of shared code: {rootPaths: [the paths]}, so
+#                    all_json can ask again with the folders of every host; {} for every other one
+#   rootagain(r)     that second look, over the whole list; takes rootPaths away again
+# A folder that is missing in the list only makes a project wait that need not (its paths count as shared). A folder that
+# is no longer one would hide a change, so what is remembered of another host counts for a day only (roots_cached).
 # shellcheck disable=SC2016,SC2089  # jq text, not shell
 ROOT_DEF='def rootpaths: {paths:([(.files // [])[] | .filename, (.previous_filename // empty)] | unique | .[0:1000]),
     pathsAll:(((.files // []) | length) < 300)};
   def rootnorm: if type == "string" then sub("^(\\./|/)+"; "") | sub("/+$"; "") | if . == "" or . == "." then null else . end else null end;
-  def rootsof: [.[] | select(.repo and (.rootDir | rootnorm))] | group_by(.repo) | map({key:.[0].repo, value:map(.rootDir | rootnorm)}) | from_entries;
+  def rootsof: [.[] | select(.repo and (.rootDir | rootnorm))] | group_by(.repo | ascii_downcase) | map({key:(.[0].repo | ascii_downcase), value:(map(.rootDir | rootnorm) | unique)}) | from_entries;
+  def rootsfor($roots): $roots[.repo // "" | ascii_downcase] // [];
   def rooted($paths; $r; $roots): any($paths[]; . as $f | ($f | startswith($r + "/")) or all($roots[]; . as $o | ($f | startswith($o + "/")) | not));
   def rootmark($x; $roots): (.rootDir | rootnorm) as $r
     | if $r and ($x.pathsAll == true) and (($x.paths // []) | length) > 0 and ($x.commits // 0) > 0
-      then {rootUntouched: (rooted($x.paths; $r; $roots[.repo] // []) | not)} else {} end;'
+      then {rootUntouched: (rooted($x.paths; $r; rootsfor($roots)) | not)} else {} end;
+  def rootask($x; $roots): (.rootDir | rootnorm) as $r
+    | if rootmark($x; $roots).rootUntouched == false and (any($x.paths[]; startswith($r + "/")) | not)
+      then rootsfor($roots) as $o | {rootPaths:[$x.paths[] | . as $f | select(all($o[]; . as $d | ($f | startswith($d + "/")) | not))]} else {} end;
+  def rootagain($roots): map(if .rootPaths then (if rooted(.rootPaths; .rootDir | rootnorm; rootsfor($roots)) then . else . + {rootUntouched:true, changed:false} end) | del(.rootPaths) else . end);'
 # shellcheck disable=SC2090  # a jq program, handed to jq as one argument
 export ROOT_DEF   # read by pending_of in the parallel readers (xargs)
+# roots_cached [<providers to leave out>]: the root folders the last list reads saw (names.json, written by remember_names),
+# as [{platform, repo, rootDir}]. Only of providers that are on, and not older than a day.
+roots_cached() {
+  local f="$CONFIG_DIR/names.json" on out=""
+  if grep -q '"rootDir"' "$f" 2>/dev/null; then
+    on="$(enabled_providers 2>/dev/null)" || on=""
+    out="$(jq -c --arg on "$on" --arg skip "${1:-}" '($on | split("\n")) as $on | ($skip | split(" ")) as $skip
+      | map(select(type == "object" and (.repo | type) == "string" and (.rootDir | type) == "string" and (.rootAt | type) == "number")
+          | select((now - .rootAt) as $age | $age > -60 and $age < 86400)
+          | select(.platform as $p | ($on | index([$p])) and ($skip | index([$p]) | not)) | {platform, repo, rootDir})' "$f" 2>/dev/null)" || out=""
+  fi
+  printf '%s\n' "${out:-[]}"
+}

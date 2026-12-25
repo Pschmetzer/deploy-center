@@ -48,7 +48,7 @@
 # Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
 # Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
 # journal_add, atomic_write, require_write, die, die_usage, json.
-# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|start|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]
+# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|start|show|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]
 # shellcheck source=lib/netbound.sh
 declare -F git_net >/dev/null || . "${BASH_SOURCE[0]%/*}/netbound.sh"   # git with a time limit for fetch, push, clone
 
@@ -81,7 +81,8 @@ dispatch_conf() {
      --argjson tools "$DISPATCH_TOOLS" 2>/dev/null || echo '{"perSession":3,"cloudMax":25,"localMax":2,"ttlHours":6,"model":"sonnet","repos":[],"localTools":[]}'
 }
 dispatch_state() { { [ -s "$DISPATCH_STATE" ] && jq -c 'if type == "object" then . else {} end' "$DISPATCH_STATE" 2>/dev/null; } || echo '{}'; }
-dispatch_state_save() { ( umask 077; jq -c '.bundles = ((.bundles // [])[-500:])' | atomic_write "$DISPATCH_STATE" ); }
+# The texts of the tasks stay with the newest 60 bundles only: the state is read on every run.
+dispatch_state_save() { ( umask 077; jq -c '.bundles = ((.bundles // [])[-500:] | (.[:-60] | map(del(.texts))) + .[-60:])' | atomic_write "$DISPATCH_STATE" ); }
 
 # dispatch_repos: one repo folder a line (dispatch.json "repos", else every repo of `deploys repos`).
 dispatch_repos() {
@@ -305,7 +306,7 @@ dispatch_fire() {
 # Prints the new state; its bundle is in it when it went out ("fired") or may have ("unclear"), else .lastWhy says why not.
 dispatch_cloud() {
   local bid="$1" repo="$2" items="$3" st="$4" model text acct accts routine resp code url now pend profile why="no Claude account is allowed to start sessions (deploys dispatch approve) or has a routine (deploys tasks routine)"
-  model="$(dispatch_conf | jq -r .model)"; now="$(dispatch_now)"
+  model="$(jq -r --arg m "$(dispatch_conf | jq -r .model)" '.[0].model // $m' <<<"$items")"; now="$(dispatch_now)"
   text="$(mktemp)"; trap_fn exit_rm "$text"
   { if [ "$(jq -r '.[0].own // false' <<<"$items")" = true ]; then dispatch_own_prompt "$repo" "$items"; else dispatch_prompt "$repo" cloud "$items"; fi; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; } > "$text"
   accts="$(tasks_active_account 2>/dev/null)"
@@ -321,7 +322,7 @@ dispatch_cloud() {
     # Noted before the call, as `deploys tasks` does: the API has no idempotency, a run that dies here must not send again.
     pend="$(jq -c --arg b "$bid" --arg r "$repo" --argjson it "$items" --arg a "$acct" --arg m "$model" --argjson now "$now" '
       .bundles = ((.bundles // []) + [{id: $b, repo: $r, place: "cloud", status: "pending", why: "sent, no answer yet", at: $now, account: $a, model: $m,
-        session: null, tasks: [$it[].id]}])
+        session: null, tasks: [$it[].id], texts: [$it[].text[0:200]]}])
       | .tasks = ((.tasks // {}) + ([$it[] | {key: .id, value: {at: $now, bundle: $b, place: "cloud"}}] | from_entries))' <<<"$st")"
     printf '%s\n' "$pend" | dispatch_state_save
     if [ -n "$profile" ]; then resp="$(dispatch_cli "$profile" "$repo" "$text" "$model" </dev/null)"; else resp="$(dispatch_fire "$routine" "$text" </dev/null)"; fi
@@ -594,7 +595,8 @@ x_dispatch_main() {
       [ "$#" -eq 0 ] || die_usage "Usage: deploys dispatch status [--json]"
       st="$(dispatch_state)"; run="$(dispatch_running "$st" "$(dispatch_now)" "$(dispatch_conf | jq -r .ttlHours)")"
       q="$(jq -c --argjson run "$run" --argjson c "$(dispatch_conf)" --argjson now "$(dispatch_now)" '{settings: $c, running: $run,
-        cooldown: ((.cooldown // {}) | with_entries(select(.value > $now))), last: ((.bundles // [])[-10:])}
+        cooldown: ((.cooldown // {}) | with_entries(select(.value > $now))), last: ((.bundles // [])[-10:]),
+        sessions: ([.bundles[]? | select(.place == "cloud" and .session != null) | {repo, session, account, at, tasks: (.tasks | length), out: (.status == "fired" and ($now - .at) < $c.ttlHours * 3600)}] | .[-60:])}
         | (([.last[].allow[]?] | unique) - .settings.localTools) as $more
         | .localToolsToAllow = (if ($more | length) > 0 then .settings.localTools + $more else null end)' <<<"$st")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
@@ -604,7 +606,7 @@ x_dispatch_main() {
         (if .localToolsToAllow then "Refused to sessions on this Mac; to allow it, put this line into \($file):", "  \"localTools\": \(.localToolsToAllow | tojson)" else empty end)' <<<"$q"
       ;;
     set) dispatch_set "$@" ;;
-    accounts|waiting|drop|start|approve) dispatch_accounts_main "$sub" "$@" ;;
+    accounts|waiting|drop|start|approve|show) dispatch_accounts_main "$sub" "$@" ;;
     plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;
     schedule)
       case "${1:-status}" in
@@ -616,6 +618,6 @@ x_dispatch_main() {
           if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" '{scheduled: $on}'; elif [ "$on" = true ]; then echo on; else echo off; fi ;;
         *) die_usage "Usage: deploys dispatch schedule on|off|status [--json]" ;;
       esac ;;
-    *) die_usage "Usage: deploys dispatch [list|tick|start|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]" ;;
+    *) die_usage "Usage: deploys dispatch [list|tick|start|show|accounts|waiting|drop|approve|status|set|schedule|plan] [--json]" ;;
   esac
 }

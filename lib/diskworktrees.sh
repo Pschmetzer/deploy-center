@@ -227,7 +227,8 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
     [ -n "$sha" ] || return 1
     git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$sha" "" || { disk_stash_back "$wt" "$sha"; return 1; }   # "": only if it is new
     n="$(git -C "$repo" stash list --format='%H' 2>/dev/null | awk -v s="$sha" '$1 == s { print NR - 1; exit }')"
-    [ -z "$n" ] || git -C "$repo" stash drop -q "stash@{$n}" >/dev/null 2>&1 || true
+    # The list can grow between the look and the drop: another stash that went instead of this one is put back.
+    [ -z "$n" ] || disk_stash_drop "$repo" "$n" "$sha"
   fi
   # A worktree without ignored files leaves no empty folder behind.
   rmdir "$dest" 2>/dev/null || true
@@ -252,6 +253,14 @@ disk_backup_note() {  # disk_backup_note <repo> <name> <branch> <stash sha> <des
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$(printf '%s' "$1" | tr '\t\n' '  ')" "$2" "$ref" "$(printf '%s' "${3:--}" | tr '\t\n' '  ')" "$dest" >> "$DISK_DIR/backups.tsv" 2>/dev/null || true
 }
 
+# Takes the entry at <n> off the stash list; when it turns out to be another one than <commit>, that one goes back.
+disk_stash_drop() {  # disk_stash_drop <repo> <n> <stash commit>
+  local got; got="$(LC_ALL=C git -C "$1" stash drop "stash@{$2}" 2>/dev/null | sed -n 's/^Dropped .*(\([0-9a-f]\{7,\}\)).*/\1/p' | tail -n 1)"
+  [ -n "$got" ] && [ "$got" != "$3" ] || return 0
+  git -C "$1" stash store -q -m "$(git -C "$1" log -1 --format=%s "$got" 2>/dev/null)" "$got" 2>/dev/null ||
+    echo "Another stash was dropped and could not be put back: git -C $(printf '%q' "$1") stash store $got" >&2
+}
+
 # Put the stashed changes of a worktree that stays back into it.
 disk_stash_back() {  # disk_stash_back <worktree> <stash commit>
   git -C "$1" stash apply -q --index "$2" >/dev/null 2>&1 || git -C "$1" stash apply -q "$2" >/dev/null 2>&1 ||
@@ -262,8 +271,9 @@ disk_stash_back() {  # disk_stash_back <worktree> <stash commit>
 disk_retire_discard() {  # disk_retire_discard <worktree> <backup folder>
   local f
   while IFS= read -r -d '' f; do
+    [ "$f" != "?" ] || return 0   # not all of them were listed
     cmp -s "$f" "$1/${f#"$2"/}" || return 0
-  done < <(find "$2" ! -type d -print0 2>/dev/null)
+  done < <(disk_find "$2" ! -type d -print0 2>/dev/null || printf '?\0')
   rm -rf -- "$2"
 }
 
@@ -301,7 +311,7 @@ disk_scratch_list() {
     case "$pat" in "~/"*) pat="$HOME/${pat#\~/}" ;; esac
     # Only globbing, no word splitting: a pattern with spaces names one folder, never its parts.
     local matches oifs="$IFS"; IFS=''
-    # shellcheck disable=SC2206
+    # shellcheck disable=SC2206  # the pattern expands here on purpose
     matches=($pat); IFS="$oifs"
     for d in "${matches[@]}"; do
       [ -d "$d" ] && [ ! -L "$d" ] || continue

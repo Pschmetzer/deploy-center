@@ -67,6 +67,8 @@ expect "junk: lsof hangs, no list of open files" "$(PATH="$slsof:$PATH" yn disk_
 
 git init -q "$tmp/repo"; git -C "$tmp/repo" commit -qm a --allow-empty
 find "$tmp/repo" -exec touch -h -t 202001010000 {} + 2>/dev/null
+nocount() { git() { case " $* " in *" rev-list "*) return 128 ;; esac; command git "$@"; }; disk_idle_git "$tmp/repo" | cut -f1,2; }
+expect "idle: commits git cannot count keep the folder" "$(nocount)" "$(printf 'unchecked\tunpushed commits in .')"
 expect "clean: idle checkout" "$(yn clean_recent "$tmp/repo" 7)" no
 expect "clean: the search hangs, in use" "$(PATH="$sfind:$PATH" yn clean_recent "$tmp/repo" 7)" yes
 expect "repos: idle checkout" "$(REPOS_IDLE_MIN=60 yn repos_recent "$tmp/repo")" no
@@ -89,7 +91,7 @@ expect "hf-old: the old revision and its blob" "$(disk_hf_old_paths "$hf" | sed 
 real_find="$(command -v find)"
 for what in incomplete refs snapshots; do
   mkdir -p "$tmp/part-$what"
-  # shellcheck disable=SC2016
+  # shellcheck disable=SC2016  # the $ belong to the script this writes
   printf '#!/bin/bash\ncase "$*" in *%s*) exec sleep 30 ;; esac\nexec "%s" "$@"\n' "$what" "$real_find" > "$tmp/part-$what/find"; chmod +x "$tmp/part-$what/find"
   expect "hf-old: the search for $what hangs, nothing goes" "$(PATH="$tmp/part-$what:$PATH" disk_hf_old_paths "$hf")" ""
 done

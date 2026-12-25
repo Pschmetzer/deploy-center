@@ -15,6 +15,26 @@ deploys journal verify --json
 
 Each line holds the SHA-256 of the line before it (`prevHash`). A changed or removed line shows as a broken link, and the command exits with `1`. The first line is not checked, because the app shortens the file from the front.
 
+Someone who rewrites the whole file can write a new chain too. To notice that, keep the newest hash somewhere else and check it later:
+
+```bash
+deploys journal head                      # the hash of the newest line: put it in a note, a ticket or a mail
+deploys journal verify --expect <hash>    # exits with 1 when the line with that hash is gone
+```
+
+It covers the lines up to that hash, together with the chain check. Lines added later are covered by the next hash you keep.
+
+## Keep it short
+
+The Mac app moves old lines into `journal-archive-YYYY-MM.jsonl` by itself. Where only the command line runs (Linux), do it by hand or from cron:
+
+```bash
+deploys journal prune --before 2026-01-01 --dry-run   # how many lines would move
+deploys journal prune --before 2026-01-01
+```
+
+Nothing is deleted, `export`, `report` and `deploys audit` read the archives too, and the chain goes on from the last archived line.
+
 ## Export it
 
 ```bash

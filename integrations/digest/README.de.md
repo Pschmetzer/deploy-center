@@ -34,7 +34,7 @@ Kein Server von uns ist beteiligt. Die Freigabe ist ein GitHub-Workflow in einem
 - **Knopf:** Die Slack-Nachricht hat einen Knopf *Approve deploy* (Telegram und ntfy bekommen auch einen, Discord einen Link). Er
   öffnet den Workflow `approve-deploy`. Drück **Run workflow** und gib die Projekte ein, die die Nachricht nennt, oder `all`.
 - **Issue:** Der Digest öffnet ein Issue am Tag, „Deploys waiting – <date>“, und aktualisiert es über den Tag. Setz das Label
-  `deploy-approved`, und die in diesem Issue genannten Projekte werden deployt. Der Lauf kommentiert das Ergebnis, nimmt das Label
+  `deploy-approved`, und die in diesem Issue genannten Projekte werden deployt. Ein Projekt, dessen Branch sich nach dem Digest bewegt hat, bleibt draußen und wird im Lauf genannt. Der Lauf kommentiert das Ergebnis, nimmt das Label
   ab und schließt das Issue, wenn jeder Deploy gestartet ist. Der Digest schließt die Issues früherer Tage, also lässt sich keine
   alte Liste freigeben.
 
