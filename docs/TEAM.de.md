@@ -353,6 +353,9 @@ Dieselbe Prüfung läuft überall, wo Produktions-Deploys starten: `deploys depl
 `vercel deploy`, `render deploy` und die Buttons der App. Die App zeigt das Ende der Meldung;
 die ganze Meldung steht in ihrem Protokoll (Einstellungen → Hilfe → Fehlerprotokoll öffnen).
 
+In `deploy-changed --yes` ist ein Projekt, dem Freigaben fehlen, kein fehlgeschlagener Start: Es wird als
+übersprungen aufgeführt, die anderen starten, und der Lauf endet mit 0 (mit `--strict` mit 2).
+
 ### Von der Freigabe zum Deploy, Schritt für Schritt
 
 Was `deploys deploy <projekt>` vor einem Produktions-Deploy prüft, in dieser Reihenfolge (`team_gate` in

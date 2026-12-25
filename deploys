@@ -1588,7 +1588,7 @@ deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
   # By its id when known (Render: srv-…): a name may hold characters an API path cannot (safe_arg refuses them).
   local id="${4:--}" out; [ "$id" != "-" ] || id="$2"
   park_note "$1" "$2" "${3:-}" "" >&2; hook_run pre-deploy "$1" "$2" "${3:-}" || { echo "A pre-deploy hook refused $2: nothing was started." >&2; return 1; }
-  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { local busy=""; ! declare -F start_busy_is >/dev/null || ! start_busy_is || busy=1; [ -n "$busy" ] || hook_run on-failure "$1" "$2" "${3:-}" failed || true; team_refused_take 2>/dev/null || journal_start_failed "$1" "$2" "deploy-changed: the start failed${3:+ (${3:0:7})}" || true; [ -z "$busy" ] || return 75; return 1; }
+  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { local busy=""; ! declare -F start_busy_is >/dev/null || ! start_busy_is || busy=1; ! team_refused_take 2>/dev/null || return 76; [ -n "$busy" ] || hook_run on-failure "$1" "$2" "${3:-}" failed || true; journal_start_failed "$1" "$2" "deploy-changed: the start failed${3:+ (${3:0:7})}" || true; [ -z "$busy" ] || return 75; return 1; }
   local ex=""; ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(ship_for "$1" "$2" "${3:-}" 2>/dev/null)"   # the PRs it takes live (lib/x-shipped.sh)
   journal_cli "$1" "$2" other "Started by deploy-changed from the terminal${3:+ at ${3:0:7}} ($(printf '%s' "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(printf '%s' "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
   printf '%s\n' "$out"
@@ -4659,8 +4659,11 @@ case "${1:-} ${2:-}" in
         [ "$json" = 1 ] || echo "Note: $2: $note." >&2
       fi
       if st="$(deploy_one "$1" "$2" "$sha" "${5:-}" </dev/null)"; then ok=$((ok+1)); say "$1" "$2" started "$why" "$(echo "$st" | jq -c .)"; journal_forced "$1" "$2"
-        if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi; elif [ $? = 75 ]; then skip=$((skip+1)); say "$1" "$2" skipped "another start of it is under way (start lock), not a build failure"
-      else bad=$((bad+1)); say "$1" "$2" failed "$why"; journal_forced "$1" "$2" failed; [ -z "${budget_over:-}" ] || [ "${DEPLOYS_CALLER:-}" = app ] || journal_add "$1" "$2" forced "Tried to deploy $budget_over and it did not start: $force_reason"; fi
+        if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi
+      else local drc=$?   # 75: a start of it is under way; 76: the approval rule holds it. Neither is a failed start.
+        if [ "$drc" = 75 ]; then skip=$((skip+1)); say "$1" "$2" skipped "another start of it is under way (start lock), not a build failure"; return 0; fi
+        if [ "$drc" = 76 ]; then skip=$((skip+1)); say "$1" "$2" skipped "held by the approval rule (see above; deploys team ask $2 says what it needs), not a build failure"; return 0; fi
+        bad=$((bad+1)); say "$1" "$2" failed "$why"; journal_forced "$1" "$2" failed; [ -z "${budget_over:-}" ] || [ "${DEPLOYS_CALLER:-}" = app ] || journal_add "$1" "$2" forced "Tried to deploy $budget_over and it did not start: $force_reason"; fi
     }
     # Held by a rule: named and counted as skipped, never started.
     while IFS=$'\t' read -r plat name why; do

@@ -1,0 +1,1 @@
+- `deploys deploy-changed --yes`: a project that lacks approvals is listed as skipped, not as "failed to start"; the run no longer ends with 1 because of it.

@@ -347,6 +347,9 @@ The same check runs wherever production deploys start: `deploys deploy`, `deploy
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
 
+In `deploy-changed --yes` a project that lacks approvals is not a failed start: it is listed as skipped, the others
+start, and the run ends with 0 (2 with `--strict`).
+
 ### From approval to deploy, step by step
 
 What `deploys deploy <project>` checks before a production deploy, in this order (`team_gate` in `lib/team.sh`). The
