@@ -808,11 +808,20 @@ creds_state() {
 # A field of a provider's meta, without jq (doctor runs without it): label, noun.
 meta_str() { "${1}_meta" | grep -Eo "\"$2\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | head -n 1 | sed -E 's/^"[^"]*"[[:space:]]*:[[:space:]]*"//; s/"$//'; }
 
+# key_names <p>: the variables its meta names in keyEnv, into KEY_NAMES. Matched in bash: it is asked for every key and
+# every platform call, and grep|sed|grep were three processes each time.
+KEY_NAMES=""
+key_names() {
+  local m re='"keyEnv"[[:space:]]*:[[:space:]]*\[([^]]*)\]'
+  m="$("${1}_meta")"; KEY_NAMES=""
+  if [[ "$m" =~ $re ]]; then KEY_NAMES="${BASH_REMATCH[1]//[^A-Za-z0-9_]/ }"; fi
+}
 # A provider's key: the variables its meta names in keyEnv, then the keychain entry
 # deploy-center-<p>. Prints nothing and fails when there is none. No key is ever printed elsewhere.
 key_of() {
   local p="$1" v
-  for v in $("${p}_meta" | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | sed -E 's/"keyEnv"[[:space:]]*://' | grep -o '[A-Za-z_][A-Za-z0-9_]*'); do
+  key_names "$p"
+  for v in $KEY_NAMES; do
     if [ -n "${!v:-}" ]; then
       # A quote, backslash or line break would end the header line of curl's config (and could add
       # directives of its own): such a value is no key.
@@ -823,7 +832,7 @@ key_of() {
   # A command that prints the key (<NAME>_CMD, e.g. RENDER_API_KEY_CMD='op read op://vault/render/key'; pass, Vault,
   # a company tool): asked after the variable, before the keychain. The command is yours, from your environment.
   local c k
-  for v in $("${p}_meta" | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | sed -E 's/"keyEnv"[[:space:]]*://' | grep -o '[A-Za-z_][A-Za-z0-9_]*'); do
+  for v in $KEY_NAMES; do
     c="${v}_CMD"
     [ -n "${!c:-}" ] || continue
     local ke why=""; ke="$(umask 077; mktemp)"
@@ -874,10 +883,16 @@ cert_days_left() {
   [ -n "$t" ] || return 0
   now="$(date +%s)"; t=$(( t - now )); echo $(( t < 0 ? -((86399 - t) / 86400) : t / 86400 ))   # floored: expired an hour ago is -1, not 0
 }
-key_env_names() { "${1}_meta" | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | sed -E 's/"keyEnv"[[:space:]]*://' | grep -o '[A-Za-z_][A-Za-z0-9_]*' | paste -sd' ' - | sed 's/ / or /g'; }
+key_env_names() {
+  local v out=""
+  key_names "$1"
+  for v in $KEY_NAMES; do out="${out:+$out or }$v"; done
+  [ -z "$out" ] || printf '%s\n' "$out"
+}
 key_of_env() {
   local v c
-  for v in $("${1}_meta" | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | sed -E 's/"keyEnv"[[:space:]]*://' | grep -o '[A-Za-z_][A-Za-z0-9_]*'); do
+  key_names "$1"
+  for v in $KEY_NAMES; do
     [ -n "${!v:-}" ] && return 0
     c="${v}_CMD"; [ -n "${!c:-}" ] && return 0
   done
