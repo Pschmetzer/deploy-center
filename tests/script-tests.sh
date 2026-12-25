@@ -175,6 +175,78 @@ expect "monorepo: without a root folder nothing changes" "$(with_heads '[{"name"
 pending_of me/app mono main "$pd"
 expect "monorepo: the paths of the compare are kept, a rename at both" "$(jq -c '.value | [.paths, .pathsAll]' "$pd"/me_app_mono_main.json)" '[["apps/web/header.tsx","apps/web/new.tsx","apps/web/old.tsx"],true]'
 expect "monorepo: rootnorm" "$(jq -nc "$ROOT_DEF"'["apps/web/", "./x", "/", ".", null, ""] | map(rootnorm)')" '["apps/web","x",null,null,null,null]'
+# Across hosts, with whole commands: shop-web and shop-docs on Vercel, shop-api on Render, one repo (Render spells it
+# differently). SHOP is the live commit: "web" waits for apps/web only, "shared" for packages/ui.
+shop="$tmp/shop"; mkdir -p "$shop/bin" "$shop/config"
+echo '{"shop-web":{"org":"example","repo":"shop","ref":"main"},"shop-docs":{"org":"example","repo":"shop","ref":"main"}}' > "$shop/config/vercel-repos.json"
+cat > "$shop/bin/vercel" <<'VC'
+#!/bin/bash
+echo "vercel $*" >> "$E2E/calls.log"
+[ "${VSTUB:-}" = down ] && { echo "Error: You are not logged in" >&2; exit 1; }
+one() { printf '{"name":"%s","rootDirectory":%s,"link":null,"targets":{"production":{"id":"dpl_1","alias":[],"createdAt":1000,"readyState":"READY","meta":{"githubCommitSha":"%s"}}}}' "$1" "$2" "$SHOP"; }
+case "$*" in
+  "api /v10/projects"*) w='"apps/web"'; [ -z "${WEBROOT:-}" ] || w="$WEBROOT"
+    printf '{"projects":[%s,%s],"pagination":{}}\n' "$(one shop-web "$w")" "$(one shop-docs '"apps/docs"')" ;;
+  "api /v6/deployments"*) echo '{"deployments":[]}' ;;
+  *) exit 1 ;;
+esac
+VC
+cat > "$shop/bin/gh" <<'GH'
+#!/bin/bash
+echo "gh $*" >> "$E2E/calls.log"
+r="$(printf '%s' "$*" | tr 'ES' 'es')"
+cmp() { printf '{"ahead_by":1,"status":"ahead","commits":[{"sha":"m1","commit":{"message":"Add the order page (#3)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"%s"}]}\n' "$1"; }
+case "$r" in
+  *rate_limit*) echo '{"limit":5000,"remaining":4000,"reset":0}' ;;
+  *"repos/example/shop/commits/main"*) echo '{"sha":"head","commit":{"message":"Add the order page (#3)","committer":{"date":"2026-01-02T00:00:00Z"}}}' ;;
+  *"compare/web...main"*) cmp apps/web/page.tsx ;;
+  *"compare/shared...main"*) cmp packages/ui/button.tsx ;;
+  *"pulls?state=open"*) echo '[]' ;;
+  *"/contents/"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  *"/contents"*) echo '[]' ;;
+  *) exit 1 ;;
+esac
+GH
+cat > "$shop/bin/curl" <<'CURL'
+#!/bin/bash
+cat >/dev/null; m=GET; prev=""; for a in "$@"; do [ "$prev" = -X ] && m="$a"; prev="$a"; done
+echo "curl $m ${*: -1}" >> "$E2E/calls.log"
+case "$m ${*: -1}" in
+  "GET https://api.render.com/v1/services?limit=100"*) printf '%s\n200' '[{"cursor":"c1","service":{"id":"srv-1","name":"shop-api","type":"web_service","suspended":"not_suspended","repo":"https://github.com/Example/Shop","branch":"main","autoDeployTrigger":"off","rootDir":"apps/api"}}]' ;;
+  "GET https://api.render.com/v1/services/srv-1/deploys?limit=10") printf '%s\n200' '[{"deploy":{"id":"dep-1","status":"live","commit":{"id":"'"$SHOP"'","message":"old"},"createdAt":"2026-01-01T00:00:00Z","finishedAt":"2026-01-01T00:01:00Z"}}]' ;;
+  *) printf '%s\n404' '{}' ;;
+esac
+CURL
+printf '#!/bin/bash\nexit 44\n' > "$shop/bin/security"
+chmod +x "$shop/bin"/*
+shop() { env -u DEPLOYS_LIB PATH="$shop/bin:/usr/bin:/bin" E2E="$shop" SHOP="${SHOP:-web}" DEPLOYS_CONFIG="$shop/config" DEPLOYS_VERCEL_TEAM=team_test RENDER_API_KEY=rnd_test HOME="$shop" NO_COLOR=1 /bin/bash ./deploys "$@" 2>/dev/null; }
+shop_names() { shop "$@" | jq -c 'map(select(.changed) | .name) | sort'; }
+shop_forget() { rm -f "$shop/config/names.json"; }
+expect "roots across hosts: changed leaves out Render's project too, on the first read" "$(shop_names changed --json)" '["shop-web"]'
+expect "roots across hosts: the paths kept for the second look are not in the output" "$(SHOP=shared shop status --json | jq -c 'map(has("rootPaths")) | any')" 'false'
+expect "roots across hosts: shared code still counts for all three" "$(SHOP=shared shop_names changed --json)" '["shop-api","shop-docs","shop-web"]'
+expect "roots across hosts: one host alone uses the remembered folders" "$(shop_names render json)" '[]'
+expect "roots across hosts: changed --platform too" "$(shop_names changed --platform render --json)" '[]'
+: > "$shop/calls.log"; shop render json --one shop-api >/dev/null
+expect "roots across hosts: the other host is not asked for them" "$(grep -c '^vercel' "$shop/calls.log")" "0"
+expect "roots: --one knows the folders of the other projects" "$(shop vercel json --one shop-docs | jq -c 'map([.name, .changed, .rootUntouched])')" '[["shop-docs",false,true]]'
+expect "roots: explain says the same as changed" "$(for n in shop-web shop-docs shop-api; do shop explain "$n" | cut -d: -f1; done | paste -sd, -)" "yes,no,no"
+shop_forget
+expect "roots: --one needs nothing remembered for its own host" "$(shop_names vercel json --one shop-docs)" '[]'
+shop_forget
+expect "roots: another host never read: its folders are unknown, nobody is left out" "$(shop_names render json)" '["shop-api"]'
+expect "roots: a host that cannot be read and was never read leaves nobody out" "$(VSTUB=down shop_names changed --json)" '["shop-api"]'
+shop vercel json >/dev/null
+expect "roots: a host that cannot be read now counts with what is remembered" "$(VSTUB=down shop_names changed --json)" '[]'
+jq 'map(if .rootAt then .rootAt -= 90000 else . end)' "$shop/config/names.json" > "$shop/n" && mv "$shop/n" "$shop/config/names.json"
+expect "roots: remembered folders older than a day do not count" "$(shop_names render json)" '["shop-api"]'
+shop vercel json >/dev/null
+expect "roots: a folder that is no project's any more is shared code, whatever is remembered" "$(WEBROOT=null shop_names changed --json)" '["shop-api","shop-docs","shop-web"]'
+shop vercel json >/dev/null; echo '{"enabled":["render"]}' > "$shop/config/providers.json"
+expect "roots: a host that is off does not count" "$(shop_names render json)" '["shop-api"]'
+rm -f "$shop/config/providers.json"; echo 'BROKEN "rootDir"[' > "$shop/config/names.json"
+expect "roots: a broken names.json leaves nobody out" "$( (CONFIG_DIR="$shop/config"; roots_cached) )" '[]'
+expect "roots: no build was started" "$(grep -c 'POST' "$shop/calls.log")" "0"
 
 # --- commands for a person: usage lines, help, version, ignore, costs, completion ---
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }
@@ -625,6 +697,10 @@ expect "list --auto and --manual together are the whole list" \
   "$(run "$O" "$E" list --json; tot="$(jq length "$O")"; run "$O" "$E" list --json --auto >/dev/null; au="$(jq length "$O")"; run "$O" "$E" list --json --manual >/dev/null; ma="$(jq length "$O")"; [ "$tot" = "$((au + ma))" ] && echo same)" $'0\nsame'
 fresh
 expect "list --format tsv: no header, one line per project" "$(run "$O" "$E" list --json >/dev/null; n="$(jq length "$O")"; run "$O" "$E" list --format tsv >/dev/null; echo "$n:$(wc -l < "$O" | tr -d ' '):$(grep -c PLATFORM "$O")")" "2:2:0"
+expect "list --fields: only these fields, in this order, as JSON" "$(run "$O" "$E" list --fields platform,name >/dev/null; jq -c '[.[] | keys_unsorted] | unique' "$O")" '[["platform","name"]]'
+expect "list --fields: a field no project has is null, with a warning" "$(run "$O" "$E" list --fields nmae >/dev/null; jq -c '.[0]' "$O"):$(grep -c 'no project has the field nmae' "$E")" '{"nmae":null}:1'
+expect "list --fields: a broken list of names is a usage error" "$(run "$O" "$E" list --fields 'name,,x')" 2
+expect "list --plain: tabs, no header, no colour, one line per project" "$(run "$O" "$E" list --plain --color=always >/dev/null; echo "$(wc -l < "$O" | tr -d ' '):$(grep -c PLATFORM "$O"):$(awk -F'\t' '{ print NF }' "$O" | sort -u):$(grep -c $'\033' "$O")")" "2:0:4:0"
 expect "list --format xml is refused" "$(run "$O" "$E" list --format xml)" "2"
 expect "idle --json: a list, sorted, nothing paused" "$(run "$O" "$E" idle --days 1 --json; jq -r 'type' "$O")" $'0\narray'
 expect "idle: a bad --days is refused" "$(run "$O" "$E" idle --days 0)" "2"

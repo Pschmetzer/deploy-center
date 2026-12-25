@@ -181,7 +181,7 @@ deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--project <p>]... [--exi
 deploys pr-lead '#<n>'|<owner/name>#<n> [--repo <owner/name>] [--markdown] [--json]   # one pull request's way: when it was opened and merged (gh), and for each project on its repo when the deploy that took it live went live (the journal's start lines that name it, `deploys shipped`), with the waits between. A project whose journal names it in no deploy that went live is "not live yet (by the journal)". In the Mac app: type #42 into the command palette, "Copy the way of …". Reads only
 deploys trend [<project>] [--days 30] [--json]   # one sparkline per project (▁▂▃▄▅▆▇█): deploys a day, oldest first, ! under each day with a failure (UTC, from the journal; reads only)
 deploys shortcuts [<word>...] [--lang en|de] [--markdown] [--json]   # the keyboard shortcuts of the Mac app, per window, read from the list the app shows on ⌘/; words narrow it (needs the app's copy next to the script; reads only)
-deploys handover [--hours 24] [--json]   # for the next person on duty: projects whose newest start or failure is a failure, the notes of the period, the counts, and the deploy window (closed now? when does it close or open next?); the projects held back now (locked, snoozed, closed by their limit); with a budget set, a line when the month's forecast is near or over it (one read of Vercel's billing; --no-budget leaves it out, and then it asks no platform)
+deploys handover [--hours 24] [--json] | --issue <owner/repo> [--yes]   # for the next person on duty: projects whose newest start or failure is a failure, the notes of the period, the counts, and the deploy window (closed now? when does it close or open next?); the projects held back now (locked, snoozed, closed by their limit); with a budget set, a line when the month's forecast is near or over it (one read of Vercel's billing; --no-budget leaves it out, and then it asks no platform); --issue opens it as an issue in a private repository, only with --yes
 deploys worklog [<pr|branch> [show|add <check> [ok|failed] "text"|post [--yes]]] [--repo <owner/name>] [--model <id>] [--json]   # what sessions checked on a pull request, kept in ~/.config/deploys/worklog: rebased (in a checkout it measures whether HEAD holds origin/main, or --base), typecheck, tests, lint, build, precheck, note, each with time and model; `show` says quietly when no "typecheck ok" entry is there, and nothing waits for it; `post --yes` puts the log on the pull request as one comment (gh) (docs/WORKLOG.md)
 deploys state [<project> [show|add decision|error|rule|log "text"|edit|path]] [--repo <owner/name>] [--compact] [--lines N] [--json]   # the memory of a project on this Mac, one Markdown file in ~/.config/deploys/state (never in a repository): decisions, known errors and what fixed them (--fix, --pr, --commit), rules, and a log of the last 20 lines; a deploy from the terminal and a merged autofix PR add a line by themselves (DEPLOYS_STATE_AUTO=off stops that); --repo: the projects of a repository; the Claude Code plugin hands it to a session at its start (docs/STATE.md)
 deploys recurring <project> [--line "error line"] [--offline] [--json]   # has this build error come before, and what fixed it: compares the newest failure's error line (or --line) with the known errors of the project memory, merged autofix PRs and the journal (a failure and the start that went live after it); the earlier fix with PR and commit, closest first; `why` shows it as a row and autofix adds it to the hand-over; reads only (docs/STATE.md)
@@ -233,6 +233,7 @@ deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first. An answer is kept for the session, copied to the clipboard and the session opened: a resting session reads it only once you send something there
 deploys new-errors <project> [--json]               # runtime errors never seen before the live release (exit 1); the first run records
 deploys live-errors [list [--all]|show <id>|resolve|ignore|reopen <id>|run|schedule [on|off]|fix [on|off]] [--json]   # errors of the running sites as issues (LIVE-ERRORS.md)
+deploys todo [list [--all]|add "text" [--project <p>] [--url <u>] [--note "…"]|tick <id>|undo <id>|refresh] [--json]   # what waits for a person, to tick off (LIVE-ERRORS.md)
 deploys site-walk setup|run [<project>…] [--pages N]|schedule [on [HH:MM]|off]|skip|unskip <project>   # open every page, click everything, list what is broken
 deploys twin-check <web> <api> [--json]             # does the waiting frontend use routes or fields the live backend lacks (exit 1: backend first)
 deploys diff-check <project> [--json]                # debug leftovers, new external hosts, test keys and cron changes in the waiting code (exit 1)
@@ -302,6 +303,17 @@ deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions tha
 deploys idle-archive duplicates [--yes] | on|off      # two sessions in one folder: end the idle one, tell the one that stays
 deploys login-items [--json] | off|on <label> [--yes]  # what starts with the Mac, with a switch for your agents
 deploys sys-watch [--json] [--top N] [--root <folder>]  # disk, memory, swap, battery, containers, the biggest node_modules; suggests, deletes nothing
+deploys journal-ask "When did shop-api last fail?" [--json]   # a question in English or German answered from the journal by rules, no model: project or client, time (today, last week, last 10 days, a date), live, failed or rolled back
+deploys way-back <project> [--offline] [--json]   # after a bad deploy: go back or fix forward, with the reasons (migrations, a failed build) and the command; does nothing itself
+deploys suggest-checks [<dir>] [--max 8] [--save <platform:project>] [--json]   # paths and texts to check after a deploy, read from the routes in the code; --save keeps the health route for `verify`
+deploys off-check [--repo <owner/repo>]... [--exit-zero] [--json]   # before auto-deploy goes off: is the host's own check required on the branch, so that no pull request could be merged any more (exit 1)
+deploys unsigned <project> [--json]   # the waiting commits GitHub does not show as verified (exit 1: some, 3: not all read); a gate for a pre-deploy hook
+deploys rhythm [--days 30] [--at 18] [--project <p>] [--json]   # what deploying daily, every 2 days, Mon and Thu or weekly would have cost with the pushes of the last days, and how long a change would have waited (an estimate, as `simulate`)
+deploys currency set EUR | [--json] | <usd> | costs [days] | off   # dollar amounts in your currency at the ECB's daily rate, the day of the rate shown; `costs` lists build charges per project in both
+deploys build-steps <vercel project> [--id <deployment>] | --file <log>|- [--json]   # how long clone, install, build and upload of a build took, from its log, the longest marked
+deploys invoice-check <file.csv> [--month 2026-11] [--tolerance 5] [--exit-zero] [--json]   # Vercel's invoice or usage as CSV against the measured charges, per project; exit 1 when they differ
+deploys notify-rule set <project> all|failures|none [--until <date>] | remove <project> | [list] [--json]   # which notices one project sends (chat, e-mail and `notify check`): all, only what went wrong, or none until that day; `shop-*` for several
+deploys vacation start --until <date> [--owner <name> --deputy <name>] | [status] [--json] | end   # while you are away: observer mode on, no reminders, and who stands in; the end never turns observer mode off by itself
 deploys notify "<text>" | check [--hours N] [--dry-run] | status   # a notice on this Mac and a push webhook; check tells about a red build, a signed-out Claude account, a waiting session
 deploys stuck-checks [--json] [--min N] [--pid N] [--yes]  # vitest, tsc, playwright ... of your Claude sessions that run too long; ends them only with --yes
 deploys mcp-shared on|off|status                     # one MCP server for all Claude Code sessions instead of a node process each
@@ -361,6 +373,7 @@ deploys wrapped [--year 2026] [--markdown] [--json]   # the year in deploys, fro
 deploys note <project> "text"           # one line in the journal (result `note`, 200 characters); it shows in `timeline`. A text that looks like a secret is refused. Touches no platform.
 deploys when [--days 90] [--by weekday|hour] [--json]   # on which weekday or hour of the day your deploys failed more often (this machine's time, like the deploy window); a slot needs 5 tries to count
 deploys list --format tsv               # platform, project, auto or manual, last state: tabs, no header, for scripts without jq
+deploys list --fields name,platform,auto   # JSON with only these fields, in this order (implies --json; also on `changed`); a field no project has is null, with a warning
 deploys list --platform render --manual   # narrow it: one platform; --auto (a push builds by itself) or --manual
 deploys list --repo acme/shop            # only the projects that deploy from that repository
 deploys list --state failed --sort age --limit 5   # newest deploy failed (or building, live), newest first (or by name), at most 5
@@ -464,6 +477,7 @@ deploys verify my-project [--path /health] [--no-rollback]   # ask the site; rol
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # count down 10 seconds before the rollback (Ctrl-C stops it); wait at most 30 minutes for the newest deploy to finish before checking
 deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # body (must have, must not have), header, certificate, a fresh service; each request asks past a CDN cache (Cache-Control: no-cache)
 deploys verify my-project --path /health --json-path .status --json-equals ok --bypass   # the answer is JSON with "ok" at .status; --bypass sends the deployment-protection token (DEPLOYS_BYPASS_TOKEN or keychain entry deploy-center-bypass-<project>) so a protected page is really checked
+deploys verify my-project --no-rollback --notify pagerduty   # a failed check opens a PagerDuty incident, the next healthy one resolves it; routing key from DEPLOYS_PAGERDUTY_KEY or the keychain item deploy-center-pagerduty (never on the command line); EU accounts set DEPLOYS_PAGERDUTY_URL=https://events.eu.pagerduty.com/v2/enqueue
 deploys risk my-project                 # green/yellow/red for what waits: red for migrations and destructive SQL in them (DROP, TRUNCATE, DELETE FROM, a NOT NULL column without a default); yellow for dependencies, a lockfile changed without its manifest, runtime, env files, config, an added CI step that deploys by itself (vercel --prod, a deploy hook URL), an API description that loses lines, a commit that reverts the live one, and a large diff
 deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate), 3 when GitHub sent no patch for a file (not scanned)
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
@@ -531,12 +545,14 @@ deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # lock the published deploy (later builds do not go live) or unlock it; without --yes it only says what it would do
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
+# An https hook is sent only to the public address its name had when checked, also through a proxy (it is asked for that address, not the name). A proxy that only takes names: add the hook with --allow-private, which turns the address check off.
 ```
 
 ## Team ([TEAM.md](TEAM.md))
 
 ```bash
 deploys config [--json] [--refresh]     # the effective config, and where each value came from
+deploys config --report [--json]        # which shared files were read and when, and where this Mac differs from the team
 deploys config --diff [--json]          # only what this Mac sets differently from the shared files: shared value, value here, which file
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # what a deploy still needs in approvals, to send to who can give them; --no-journal only looks, nothing is written to the team journal
@@ -549,7 +565,7 @@ deploys changes <project> [--days 90] [--json]   # one project's change history,
 deploys hygiene [--online] [--min-score <n>] [--json]   # one score for what needs tidying: projects (no deploy, no owner, no approval rule, failing), keys due, and with --online unprotected branches and stale previews (pull request merged or closed, or untouched for 30 days); no score when no section could be looked at; exit 1 below --min-score. Reads only
 deploys freeze ics > freezes.ics            # the closed times of window.json and the shared freezes and quiet days of deploy-center.json as a calendar (weekly rules repeat); reads only
 deploys team whoami                         # your GitHub login, teams, the role they give, phone and break-glass rights
-deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
+deploys journal verify [--expect <hash>] | head | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys audit verify <file> [--json]    # the hash chain of a journal or of an iPhone audit log (the phone writes the journal's format); exit 1 on a broken link
 deploys audit import <file>             # keep a log (an iPhone audit log, a journal or team journal of another Mac, or the file of export --logs) in <config>/audit (0700/0600): only when its chain holds and no text looks like a key; a log seen before is not added twice, a longer copy replaces the shorter
 deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # who did what, from the journal, the team journal (approvals, --force) and imported logs, oldest first; --csv defuses formulas, --ecs is one JSON line per entry with Elastic Common Schema names for a SIEM. `audit imports` lists the imported logs
@@ -729,6 +745,7 @@ deploys overview [--no-prs] [--json]    # what the checks found per repo and the
 deploys overview refresh                # saves a new look: first what is on this Mac, then the pull requests; one at a time
 deploys findings owner/repo [--all] [--json]   # every finding of a repo with its fingerprint, since when, and what became of it (SCAN.md)
 deploys config [--json] [--refresh]     # every setting in effect (shared files, this Mac) and where each came from
+deploys config --report [--json]        # which shared files were read and when, and where this Mac differs from the team
 deploys ai ask my-project --question "will this run a migration?"   # your own question; its commits and log go along
 deploys ai slow my-project              # why its builds take long (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # what a hand-over would send; sends nothing
@@ -751,6 +768,7 @@ deploys jobs [--json]                    # every background job (auto-deploy, pr
 deploys jobs deploy-every on | off       # one job on or off: runs the job's own command (here `schedule every 1h` and `schedule every off`); all but opus-saver are off until turned on
 deploys prs set cloudResolve on          # conflicts `prs run` cannot resolve here go to a Claude routine (`prs cloud routine <trig_id>`, `prs cloud set-token`, `prs cloud prompt`, `prs cloud status [--json]`; DEPLOYS_PRS_ROUTINE_TOKEN; off by default; [PRS.md](PRS.md))
 deploys prs set cloudTypecheck off       # on by default: a resolved merge conflict is not merged before a Vercel preview build of the branch is green; a red one goes to the routine or is fixed here; no Vercel project or no result after 2 hours: merged as before ([PRS.md](PRS.md))
+deploys ship-dates [--json]              # open pull requests with a day to go live on (label `ship:2026-12-01`), due ones first; a list only: keep one that must wait as a draft; exit 1 when one is due
 deploys prs set readyDrafts on           # `prs run` marks your draft pull requests as ready, later passes check and merge them like the rest; not `rescue/` branches or branches a busy Claude Code session on this Mac is on (off by default; [PRS.md](PRS.md))
 deploys speed on | off | status [--json]   # the speed mode for a PR backlog (off by default): rounds without a pause, one worker per repo (as many at once as CPU cores, a lock per repo), no caps; after a round that merged: autofix without caps (`deploy-changed --yes --skip-failed` only with `speed set deploy on`, off by default); waits only while memory or swap is tight ([PRS.md](PRS.md))
 deploys speed auto on --threshold 50      # on by itself at 50 pull requests to merge or bring up to date, off again below half; `speed auto off`
@@ -1151,6 +1169,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_LAUNCH_DIR` | another folder for the launchd job files (default `~/Library/LaunchAgents`; for tests and sandboxed accounts) |
 | `NO_COLOR` | no color |
 | `--color=always`, `--color=never`, `--color=auto`, `--no-color` | on the command line, anywhere; the last one wins and beats `NO_COLOR` and `CLICOLOR_FORCE` (`auto` clears both: a terminal gets color, a pipe does not) |
+| `--plain` | on the command line, anywhere | tables as tab-separated lines: no header row, no padding, no color, and no summary line under `changed`, `status` and `idle`. For scripts (`deploys changed --plain \| cut -f2`); not `--no-header`, which `hook add` uses for an HTTP header |
 
 **Budget brake.** `budget.json` (`deploys budget set 50`) holds dollars a month of Vercel build
 charges. Before `deploy-changed --yes` starts anything it adds this month's charges up to yesterday
