@@ -431,6 +431,9 @@ echo side >> "$tmp/code/oldproj-side/a.txt"
 find "$tmp/code/oldproj-side" -mindepth 1 -maxdepth 1 -exec touch -h -t 202001010000 {} +; touch -t 202001010000 "$O/.git/worktrees/oldproj-side/HEAD" "$O/.git/worktrees/oldproj-side/logs/HEAD"
 cli disk free --yes >/dev/null 2>&1
 expect "named worktree stays with the button" "$([ -d "$tmp/code/oldproj-side" ] && echo kept)" kept
+rm -f "$DEPLOYS_CONFIG/disk/report.json"
+json=1 cli disk clear worktrees-idle --json >/dev/null 2>&1; cli disk clear git-repack >/dev/null 2>&1
+expect "disk clear: an id with its own list builds no full report" "$([ -e "$DEPLOYS_CONFIG/disk/report.json" ] && echo built || echo none)" none
 expect "named worktree listed" "$(json=1 cli disk clear worktrees-idle --json | jq -r .count)" 1
 # A size that cannot be measured (du hangs) is {kb:0, sizeUnknown:true}, not a jq error.
 mkdir -p "$tmp/slowdu"; printf '#!/bin/bash\nexec sleep 30\n' > "$tmp/slowdu/du"; chmod +x "$tmp/slowdu/du"
@@ -824,12 +827,20 @@ pl() { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<d
 printf '#!/bin/bash\n[ "$1" = info ] && printf "image-path      : %%s\\n" "%s/Desktop/mounted.dmg"\nexit 0\n' "$HOME" > "$tmp/bin/hdiutil"; chmod +x "$tmp/bin/hdiutil"
 
 # installers: older than 14 days, at most 3 levels deep, not mounted; they go to the Trash.
+# Spotlight's "date added": old for every file here but "unindexed.dmg", for which it has none.
+printf '#!/bin/bash\nfor a in "$@"; do f="$a"; done\ncase "$f" in *unindexed*) printf "(null)" ;; *) printf "2020-01-01 00:00:00 +0000" ;; esac\n' > "$tmp/bin/mdls"; chmod +x "$tmp/bin/mdls"
 mkdir -p "$HOME/Downloads/a/b/c" "$HOME/Desktop" "$HOME/Documents"
 for f in Downloads/old-tool.dmg Downloads/fresh.dmg Downloads/a/b/deep.pkg Downloads/a/b/c/too-deep.xip Desktop/mounted.dmg Documents/Phone.ipsw Downloads/notes.txt; do echo x > "$HOME/$f"; done
 old "$HOME/Downloads/old-tool.dmg" "$HOME/Downloads/a/b/deep.pkg" "$HOME/Downloads/a/b/c/too-deep.xip" "$HOME/Desktop/mounted.dmg" "$HOME/Documents/Phone.ipsw" "$HOME/Downloads/notes.txt"
 plan="$(json=1 cli disk clear installers --json)"
 tl='~'
 expect "installers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "$tl/Documents/Phone.ipsw,$tl/Downloads/a/b/deep.pkg,$tl/Downloads/old-tool.dmg"
+echo x > "$HOME/Downloads/unindexed.dmg"; old "$HOME/Downloads/unindexed.dmg"   # arrived now, with a server's old time
+expect "installers: without a date added, a file that just arrived stays" "$(json=1 cli disk clear installers --json | jq '[.items[] | select(.name | endswith("unindexed.dmg"))] | length')" 0
+rm -f "$HOME/Downloads/unindexed.dmg"
+mkdir -p "$HOME/Documents/my-app/dist"; git -C "$HOME/Documents/my-app" init -q; echo x > "$HOME/Documents/my-app/dist/MyApp.dmg"; old "$HOME/Documents/my-app/dist/MyApp.dmg"
+expect "installers: a build result in a git checkout is never offered" "$(json=1 cli disk clear installers --json | jq '[.items[] | select(.name | endswith("MyApp.dmg"))] | length')" 0
+rm -rf "$HOME/Documents/my-app"
 expect "installers: the plan moves nothing" "$([ -f "$HOME/Downloads/old-tool.dmg" ] && echo kept)" kept
 mkdir -p "$HOME/.Trash"; echo y > "$HOME/.Trash/old-tool.dmg"
 res="$(json=1 cli disk clear installers --yes --json)"
@@ -863,6 +874,14 @@ expect "app-leftovers: no app found, nothing offered" "$(DEPLOYS_APP_ROOTS="$tmp
 cli disk clear app-leftovers --yes >/dev/null 2>&1
 expect "app-leftovers: in the Trash" "$([ -d "$HOME/.Trash/com.gone.app" ] && [ -f "$HOME/.Trash/com.gone.app.plist" ] && [ ! -e "$LB/Application Support/com.gone.app" ] && echo yes)" yes
 expect "app-leftovers: the rest stays" "$(for p in "Application Support/com.acme.kept.helper" "Application Support/com.apple.thing" "Application Support/Some Name" "Caches/com.gone.busy" "Containers/com.spotlit.app" "Application Support/com.gone.keepme" "WebKit/com.gone.fresh" Preferences/com.acme.Kept.plist "Group Containers/group.is.workflow.shortcuts" "Group Containers/systemgroup.com.apple.x" "Application Support/com.vercel.cli" "Application Support/dev.tools.acmectl" "Application Support/org.acmectl.data"; do [ -e "$LB/$p" ] || echo "gone: $p"; done)" ""
+# A Spotlight search that fails, or Spotlight switched off, is no proof that an app is gone.
+fill "$LB/Application Support/com.gone.later" 8; old "$LB/Application Support/com.gone.later"
+offered() { json=1 cli disk clear app-leftovers --json 2>/dev/null | jq '[.items[] | select(.name | endswith("com.gone.later"))] | length'; }
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/mdfind"; expect "app-leftovers: an empty Spotlight answer offers it" "$(offered)" 1
+printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/mdfind"; expect "app-leftovers: a failed Spotlight search keeps it" "$(offered)" 0
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/mdfind"; printf '#!/bin/bash\necho "Indexing disabled."\n' > "$tmp/bin/mdutil"; chmod +x "$tmp/bin/mdutil"
+expect "app-leftovers: Spotlight off keeps it" "$(offered)" 0
+rm -rf "$tmp/bin/mdutil" "$LB/Application Support/com.gone.later"
 unset DEPLOYS_APP_ROOTS; rm -f "$tmp/bin/mdfind"
 
 # mail-downloads: entries older than 30 days.
@@ -1076,6 +1095,34 @@ expect "idle apply: the list drops the folder" "$(jq -r '[.folders[].name] | ind
 touch -t 202001020304 "$IC/zoo/bench-sort/run.py"; rnd "$IC/zoo/bench-sort/samples/m2.npy" 1000; touch -t 202001020304 "$IC/zoo/bench-sort/samples/m2.npy" "$IC/zoo/bench-sort/samples"
 rm -rf "$IC/zoo/bench-sort/venv"
 expect "idle apply: a changed plan is refused" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply bench-sort --yes 2>&1 | grep -c 'changed since')" 1
+# A date at the end of a name is no training step: two models of different days both stay.
+rnd "$IC/dated/flux_20250101.safetensors" 1100000; rnd "$IC/dated/flux_20250301.safetensors" 1100000
+# A repository far down with a change keeps the whole folder.
+deep="$IC/nested/a/b/c/d/e/repo"; mkdir -p "$deep"; git init -q "$deep"; echo x > "$deep/f"
+git -C "$deep" add f; git -C "$deep" -c user.email=t@t -c user.name=t commit -q -m one; echo more >> "$deep/f"
+find "$IC/dated" "$IC/nested" -exec touch -t 202001020304 {} +
+idle="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh)"
+expect "idle: a date in the name is no checkpoint step" "$(echo "$idle" | jq -c '.folders[] | select(.name == "dated") | [.rating, .goes]')" '["red",[]]'
+expect "idle: uncommitted work six folders down keeps" "$(rating nested) $(echo "$idle" | jq -r '.folders[] | select(.name == "nested") | [.reasons[].code] | index("git-changes") != null')" "red true"
+# Repositories git cannot fully read keep their folder: a missing commit in the history, and an empty .git inside a
+# clean checkout, where git would answer for the outer one.
+mkdir -p "$IC/torn" "$IC/outer/inner/.git"; git init -q "$IC/torn"; git init -q "$IC/outer"; echo 'inner/' > "$IC/outer/.gitignore"
+for m in one two; do echo "$m" > "$IC/torn/f"; git -C "$IC/torn" add f; git -C "$IC/torn" -c user.email=t@t -c user.name=t commit -q -m "$m"; done
+old_commit="$(git -C "$IC/torn" rev-parse HEAD~1)"; rm -f "$IC/torn/.git/objects/${old_commit:0:2}/${old_commit:2}"
+git -C "$IC/outer" add .gitignore; git -C "$IC/outer" -c user.email=t@t -c user.name=t commit -q -m one; echo x > "$IC/outer/inner/work.txt"
+find "$IC/torn" "$IC/outer" -exec touch -t 202001020304 {} +
+idle="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh)"
+unreadable() { echo "$idle" | jq -r --arg n "$1" '.folders[] | select(.name == $n) | [.reasons[] | select(.code == "git-unreadable") | .arg] | join(",")'; }
+expect "idle: a history git cannot walk keeps" "$(rating torn) $(echo "$idle" | jq -r '.folders[] | select(.name == "torn") | .reasons[0].code')" "red unchecked"
+expect "idle: a broken repository inside a checkout keeps" "$(rating outer) $(unreadable outer)" "red inner"
+
+# A hard link to weights outside the folder frees nothing, also when a real copy of them exists.
+rnd "$IC/linked/w.safetensors" 1100000; mkdir -p "$tmp/elsewhere"; ln "$IC/linked/w.safetensors" "$tmp/elsewhere/w.safetensors"
+cp "$IC/linked/w.safetensors" "$HOME/.cache/huggingface/hub/models--made-up--base/blobs/2c3d"
+find "$IC/linked" -exec touch -t 202001020304 {} +
+idle="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh)"
+expect "idle: a hard link frees nothing" "$(echo "$idle" | jq -c '.folders[] | select(.name == "linked") | [.goes, .freesKB, [.reasons[].code]]')" '[[],0,["linked","nothing"]]'
+
 # `disk large` and `disk apps` (lib/disklarge.sh): a made-up home with big files in every folder group, things that
 # must be left out, and apps (one installed twice, one unused). Nothing may be deleted or changed.
 L="$tmp/large"; mkdir -p "$L"
@@ -1239,6 +1286,16 @@ mkdir -p "$DEPLOYS_CONFIG/prscheck/acme-app/node_modules/x"
 dd_dirs() { (export CONFIG_DIR="$DEPLOYS_CONFIG" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; clean_cfg() { :; }; . lib/x-joblock.sh; . lib/diskgitshare.sh; . lib/diskdedupe.sh; disk_dedupe_dirs) | sed 's#.*/prscheck/##' | tr '\n' ' '; }
 dd="$(dd_dirs)"; mkdir -p "$DEPLOYS_CONFIG/locks/prs"; echo $$ > "$DEPLOYS_CONFIG/locks/prs/pid"; dd="$dd/$(dd_dirs)"; rm -rf "$DEPLOYS_CONFIG/locks/prs"
 expect "dedupe: the check clones' node_modules are looked at, not while a check runs" "$dd" "acme-app/node_modules /"
+# A check clone that borrowed before its lender was told to keep its objects: set on its next use (prscheck_clone).
+pc() {  # prscheck_clone against $gs/src, the clone and its lender named acme-new
+  ( export CONFIG_DIR="$DEPLOYS_CONFIG" SCAN_DIR="$DEPLOYS_CONFIG/scan" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/prscheck.sh
+    sc_slug() { echo acme-new; }; prs_remote_url() { echo "file://$gs/src"; }; prs_git() { git "$@"; }; prs_union_attrs() { :; }
+    prscheck_clone acme/new main >/dev/null )
+}
+git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/scan/repos/acme-new"
+L="$DEPLOYS_CONFIG/scan/repos/acme-new"
+pc; git -C "$L" config --unset gc.pruneExpire; pc
+expect "borrowing clone made before: the lender keeps its objects" "$([ -s "$DEPLOYS_CONFIG/prscheck/acme-new/.git/objects/info/alternates" ] && git -C "$L" config --get gc.pruneExpire)" never
 rm -rf "$gs" "$DEPLOYS_CONFIG/scan" "$DEPLOYS_CONFIG/prscheck"
 
 # --- the age check of a folder is bounded; a second --auto run ends at once ---

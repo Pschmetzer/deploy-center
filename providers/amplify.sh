@@ -16,14 +16,16 @@
 # Which credentials: the profile in DEPLOYS_AMPLIFY_PROFILE, then AWS_PROFILE, then the profile
 # name kept in the keychain item deploy-center-amplify (`deploys amplify set-key`, reads stdin),
 # then the CLI's default chain. The keychain holds a profile NAME, never an access key.
-# Region: AWS_REGION, then AWS_DEFAULT_REGION / the profile's region (the CLI reads those).
+# Region: AWS_REGION, then AWS_DEFAULT_REGION / the profile's region (the CLI reads those). Several
+# regions: DEPLOYS_AMPLIFY_REGIONS, else `deploys amplify regions eu-central-1,us-east-1` (config file);
+# then every region is listed, and each command goes to the region of its app.
 #
 # A project is one app and its production branch: name = app name, id = "<appId>/<branch>".
 # Commands take the id, the app id or the app name.
 #
 # shellcheck disable=SC2155  # `local x="$(...)"` is only used where the status does not matter.
 
-AMPLIFY_KEYCHAIN="deploy-center-amplify"
+AMPLIFY_KEYCHAIN="deploy-center-amplify${KC_SUFFIX:-}"
 CONFIG_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
 USER="${USER:-$(id -un)}"
 export AWS_PAGER=""
@@ -68,13 +70,41 @@ amp_profile_source() {
   else echo none; fi
 }
 
+# The regions to look in, one per line; nothing when the CLI's own single region is used.
+amp_regions() {
+  local v="${DEPLOYS_AMPLIFY_REGIONS:-}" r
+  if [ -z "$v" ] && [ -s "$CONFIG_DIR/amplify-regions" ]; then v="$(cat "$CONFIG_DIR/amplify-regions")"; fi
+  [ -n "$v" ] || return 0
+  # `read` over a here-string, not a word split: a "*" must not become the file names here.
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    [[ "$r" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]+$ ]] || die "Amplify: \"$r\" is not an AWS region (like eu-central-1)"
+    printf '%s\n' "$r"
+  done <<<"$(printf '%s' "$v" | tr ', ' '\n\n' | awk '!seen[$0]++')"
+}
+amplify_cli_regions() {
+  local v="${1:-}" list
+  if [ -z "$v" ]; then
+    list="$(amp_regions)" || exit 1
+    if [ -n "$list" ]; then printf '%s\n' "$list"; else echo "One region: the one of AWS_REGION or the profile"; fi
+    return 0
+  fi
+  mkdir -p "$CONFIG_DIR"
+  if [ "$v" = none ]; then rm -f "$CONFIG_DIR/amplify-regions"; echo "Amplify: one region again (AWS_REGION or the profile's)"; return 0; fi
+  list="$(DEPLOYS_AMPLIFY_REGIONS="$(printf '%s ' "$@")" amp_regions)" || exit 1
+  [ -n "$list" ] || die "Usage: deploys amplify regions [<region>,<region>… | none]"
+  (umask 077; printf '%s\n' "$list" | paste -sd, - > "$CONFIG_DIR/amplify-regions")
+  echo "Amplify: looking in $(paste -sd, - < "$CONFIG_DIR/amplify-regions" | sed 's/,/, /g')"
+}
+
 # amp_aws <service> <command> [args...]: the CLI, JSON on stdout. A failure dies with a hint.
 amp_aws() {
   command -v aws >/dev/null 2>&1 || die "The aws CLI is not installed. brew install awscli (see https://deploycenter.app/docs/aws-amplify/)"
   local prof args=() err out rc=0
   prof="$(amp_profile)"
   [ -z "$prof" ] || args+=(--profile "$prof")
-  [ -z "${AWS_REGION:-}" ] || args+=(--region "$AWS_REGION")
+  # AMP_REGION: the region of the app at hand, when several are looked in.
+  [ -z "${AMP_REGION:-${AWS_REGION:-}}" ] || args+=(--region "${AMP_REGION:-$AWS_REGION}")
   err="$(mktemp)"
   # ${args[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   # Two attempts and a time limit: a hung connection (proxy, SSO) must not hang the app.
@@ -128,17 +158,43 @@ AMP_JQ='def amp_phase: (.status // null) as $s
 
 # ---------- resolving a project ----------
 
-amp_apps() { amp_aws amplify list-apps | jq -c '.apps // []'; }
+# The apps of every region asked for, each with its region. One region that cannot be read fails the
+# whole list: its apps must not look deleted.
+amp_apps() {
+  local regions r out all="[]"
+  regions="$(amp_regions)" || return 1
+  if [ -z "$regions" ]; then amp_aws amplify list-apps | jq -c '.apps // []'; return; fi
+  while IFS= read -r r; do
+    out="$(AMP_REGION="$r"; amp_aws amplify list-apps)" || return 1
+    all="$(jq -cn --argjson a "$all" --argjson b "$out" --arg r "$r" '$a + [($b.apps // [])[] | . + {amp_region:$r}]')" || return 1
+  done <<<"$regions"
+  printf '%s\n' "$all"
+}
 amp_branches() { amp_aws amplify list-branches --app-id "$1" | jq -c '.branches // []'; }
 
 # amp_resolve <project>: sets AMP_APP, AMP_BRANCH and AMP_APPJSON. Call it directly, not in $(...).
 amp_resolve() {
   local p="${1:?project}" apps app n
-  AMP_APP=""; AMP_BRANCH=""; AMP_APPJSON="{}"
+  AMP_APP=""; AMP_BRANCH=""; AMP_APPJSON="{}"; AMP_REGION=""
   if [[ "$p" == */* ]]; then
     AMP_APP="${p%%/*}"; AMP_BRANCH="${p#*/}"
-    AMP_APPJSON="$(amp_aws amplify get-app --app-id "$AMP_APP" | jq -c '.app')" || exit 1
-    return 0
+    local regions r e out
+    regions="$(amp_regions)" || exit 1
+    if [ -z "$regions" ]; then
+      AMP_APPJSON="$(amp_aws amplify get-app --app-id "$AMP_APP" | jq -c '.app')" || exit 1
+      return 0
+    fi
+    # An app id says nothing about its region: each is asked until one has it.
+    e="$(mktemp)"
+    while IFS= read -r r; do
+      AMP_REGION="$r"
+      if out="$(amp_aws amplify get-app --app-id "$AMP_APP" 2>"$e")"; then
+        rm -f "$e"; AMP_APPJSON="$(printf '%s' "$out" | jq -c '.app')"; return 0
+      fi
+      grep -q NotFoundException "$e" || { cat "$e" >&2; rm -f "$e"; exit 1; }
+    done <<<"$regions"
+    rm -f "$e"
+    die "Amplify: no app $AMP_APP in $(printf '%s' "$regions" | tr '\n' ' ')(NotFoundException)"
   fi
   apps="$(amp_apps)" || exit 1
   app="$(echo "$apps" | jq -c --arg p "$p" '[.[] | select(.appId == $p)] | if length == 0 then empty else .[0] end')"
@@ -146,14 +202,21 @@ amp_resolve() {
     n="$(echo "$apps" | jq --arg p "$p" '[.[] | select(.name == $p)] | length')"
     [ "$n" != 0 ] || die "Amplify: no app $p in this account and region (deploys amplify list)"
     if [ "$n" != 1 ]; then
-      echo "$apps" | jq -r --arg p "$p" '.[] | select(.name == $p) | "  \(.appId)  \(.name)"' >&2
+      echo "$apps" | jq -r --arg p "$p" '.[] | select(.name == $p) | "  \(.appId)  \(.name)\(if .amp_region then "  (\(.amp_region))" else "" end)"' >&2
       die "Amplify: several apps are called $p. Use the id: <appId>/<branch>"
     fi
     app="$(echo "$apps" | jq -c --arg p "$p" '.[] | select(.name == $p)')"
   fi
-  AMP_APPJSON="$app"; AMP_APP="$(echo "$app" | jq -r '.appId')"
+  AMP_APPJSON="$app"; AMP_APP="$(echo "$app" | jq -r '.appId')"; AMP_REGION="$(echo "$app" | jq -r '.amp_region // ""')"
   AMP_BRANCH="$(amp_branches "$AMP_APP" | jq -r --argjson app "$app" "$AMP_JQ"' amp_prod($app) // empty')" || exit 1
   [ -n "$AMP_BRANCH" ] || die "Amplify: $p has no production branch (and more than one branch). Use <appId>/<branch>"
+}
+
+# amplify_pin <project>: <appId>/<branch>, so that `deploys watch` asks two list calls once and not at every look.
+amplify_pin() { amp_resolve "$1"; printf '%s/%s\n' "$AMP_APP" "$AMP_BRANCH"; }
+# For calls that need the app and branch only: an <appId>/<branch> costs no call.
+amp_resolve_ids() {
+  case "$1" in */*) AMP_APP="${1%%/*}"; AMP_BRANCH="${1#*/}"; AMP_APPJSON="{}" ;; *) amp_resolve "$1" ;; esac
 }
 
 amp_jobs() { amp_aws amplify list-jobs --app-id "$1" --branch-name "$2" --max-items "${3:-20}" | jq -c '.jobSummaries // []'; }
@@ -196,7 +259,7 @@ amplify_has() {
 # One app to one project. A failed read of its branches or jobs becomes fetchError, not a stop.
 amp_project() {
   local app="$1" id branches jobs="[]" assoc="[]" err="" warn="" br
-  id="$(echo "$app" | jq -r '.appId')"
+  id="$(echo "$app" | jq -r '.appId')"; AMP_REGION="$(echo "$app" | jq -r '.amp_region // ""')"
   # RED/PLAIN empty in the subshell: die's colour codes must not end up in fetchError.
   if ! branches="$( (RED=""; PLAIN=""; amp_branches "$id") 2>&1)"; then err="${branches#Error: }"; branches="[]"; fi
   br="$(echo "$branches" | jq -r --argjson app "$app" "$AMP_JQ"' amp_prod($app) // empty' 2>/dev/null)"
@@ -259,7 +322,7 @@ amplify_json() {
   apps="$(amp_apps)" || exit 1
   # Three aws calls per app, each starting Python (about a second): four apps at a time, a file
   # each, read once at the end (one after another, ten apps took half a minute).
-  tmpd="$(mktemp -d)"
+  par_tmp tmpd
   local lim; lim="$(DEPLOYS_PARALLEL="${DEPLOYS_AMPLIFY_PARALLEL:-${DEPLOYS_PARALLEL:-}}" parallel_limit 4)"   # once, not per app
   while IFS= read -r app; do
     [ -n "$app" ] || continue
@@ -272,7 +335,7 @@ amplify_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   out="$(cat "$tmpd"/*.json 2>/dev/null | jq -s 'sort_by((.name // "") | ascii_downcase)')" || out=""
-  rm -rf "$tmpd"
+  par_tmp_rm "$tmpd"
   [ -n "$out" ] || die "Amplify: the apps could not be read"
   printf '%s\n' "$out"
 }
@@ -428,7 +491,7 @@ amplify_history() {
 # amplify_status_json <project> [<job id>]: one job (the newest without an id).
 amplify_status_json() {
   [ -n "${2:-}" ] || { amplify_latest_json "$1"; return; }
-  amp_resolve "$1"
+  amp_resolve_ids "$1"
   amp_aws amplify get-job --app-id "$AMP_APP" --branch-name "$AMP_BRANCH" --job-id "$2" \
     | jq --arg b "$AMP_BRANCH" "$AMP_JQ"' .job.summary | amp_job($b)'
 }
@@ -437,7 +500,7 @@ amplify_status_json() {
 # The JSON stays in amplify_status_json/_latest_json, and `deploys amplify status|latest` prints it.
 AMPLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 amplify_status() { local j; j="$(amplify_status_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
-amplify_latest() { local j; j="$(amp_resolve "$1"; jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 1)" || exit 1; echo "$jobs" | jq -c --arg b "$AMP_BRANCH" "$AMP_JQ"' .[0] // null | if . then amp_job($b) else null end')" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
+amplify_latest() { local j; j="$(amp_resolve_ids "$1"; jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 1)" || exit 1; echo "$jobs" | jq -c --arg b "$AMP_BRANCH" "$AMP_JQ"' .[0] // null | if . then amp_job($b) else null end')" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
 amplify_cli_status() { amplify_status_json "$@"; }
 amplify_cli_latest() { amplify_latest_json "$@"; }
 
@@ -491,6 +554,14 @@ amplify_rollback() {
   else # A job id first: job ids are decimal, and digits are hex too, so "5" would match a commit starting with 5.
     pick="$(echo "$jobs" | jq -c --arg t "$target" '([.[] | select(.jobId == $t)][0]
       // (if ($t | test("^[0-9a-fA-F]{7,40}$")) then [.[] | select((.commitId // "") | startswith($t))][0] else null end)) // empty')"; fi
+  # Digits only and not among the 50: ask for a job of that number before taking it for a commit.
+  if [ -z "$pick" ] && [[ "$target" =~ ^[0-9]{7,40}$ ]]; then
+    local jout; jout="$(mktemp)"
+    if pick="$( (amp_aws amplify get-job --app-id "$AMP_APP" --branch-name "$AMP_BRANCH" --job-id "$target") 2>"$jout" | jq -c '.job.summary // empty')"; then :
+    elif grep -q NotFoundException "$jout"; then pick=""
+    else cat "$jout" >&2; rm -f "$jout"; die "Amplify: could not check whether $target is a build of $p; nothing was started"; fi
+    rm -f "$jout"
+  fi
   if [ -z "$pick" ]; then
     [ -n "$target" ] && [[ "$target" =~ ^[0-9a-fA-F]{7,40}$ ]] && pick="{\"commitId\":\"$target\"}"
     [ -n "$pick" ] || die "Amplify: ${target:+no build $target of $p, and }no earlier good commit of $p to go back to"
@@ -577,7 +648,8 @@ amplify_doctor() {
   if command -v aws >/dev/null 2>&1; then
     cli=true; ver="$(aws --version 2>&1 | head -n 1 | awk '{print $1}')"
     src="$(amp_profile_source)"; prof="$(amp_profile)"
-    region="${AWS_REGION:-$(aws configure get region ${prof:+--profile "$prof"} 2>/dev/null)}" || region=""
+    region="$(amp_regions 2>/dev/null | paste -sd, -)"
+    [ -n "$region" ] || region="${AWS_REGION:-$(aws configure get region ${prof:+--profile "$prof"} 2>/dev/null)}" || region=""
     e="$(mktemp)"
     arn="$( (amp_aws sts get-caller-identity | jq -r '.Arn // empty') 2>"$e")" && [ -n "$arn" ] && valid=true
     # No answer is not a refused sign-in (creds reads .error).

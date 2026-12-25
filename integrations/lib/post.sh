@@ -32,6 +32,12 @@
 # signal:   a signal-cli-rest-api server, https://signal.example.com/v2/send; DEPLOYS_SIGNAL_NUMBER (the account,
 #           +491701234567) and DEPLOYS_SIGNAL_RECIPIENTS (numbers or group.<id>, comma-separated). Added in
 #           webhook_send, so a dry run does not print them.
+# mattermost: a Mattermost incoming webhook with a message attachment (DEPLOYS_NOTIFY_FORMAT=mattermost: your own
+#           host cannot be guessed; without it the Slack format is sent, which Mattermost also reads).
+# zulip:    Zulip's Slack-compatible hook, https://<org>.zulipchat.com/api/v1/external/slack_incoming?api_key=<key>&stream=<s>
+# wecom:    a WeCom group robot, https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=<key>; refuses in a 200 like DingTalk.
+# line:     the LINE Messaging API, https://api.line.me/v2/bot/message/broadcast (every follower), or .../push with
+#           DEPLOYS_LINE_TO=<user or group id>; the channel access token in DEPLOYS_NOTIFY_TOKEN.
 # bark:     Bark (iOS push), https://api.day.app/<device key> or your own bark-server with DEPLOYS_NOTIFY_FORMAT=bark.
 #           DEPLOYS_NOTIFY_PRIORITY high/urgent (or 4, 5) is "timeSensitive", min/low (1, 2) "passive".
 # pagerduty: PagerDuty Events API v2, https://events.pagerduty.com/v2/enqueue (or events.eu.pagerduty.com), with
@@ -82,8 +88,11 @@ webhook_format() {
     open.feishu.cn|open.larksuite.com) echo feishu ;;
     oapi.dingtalk.com) echo dingtalk ;;
     api.day.app) echo bark ;;
+    qyapi.weixin.qq.com) echo wecom ;;
+    api.line.me) echo line ;;
     events.pagerduty.com|events.eu.pagerduty.com) echo pagerduty ;;
     *) case "$1" in https://*/message\?token=*|https://*/message\?*\&token=*) echo gotify ;;
+         */api/v1/external/slack_incoming*) echo zulip ;;
          */v2/send) echo signal ;; *) echo slack ;; esac ;;
   esac
 }
@@ -115,6 +124,9 @@ webhook_body() {
     webex)    text="$(cut_text "$text" 6000)" ;;
     dingtalk) text="$(cut_text "$text" 15000)" ;;
     feishu|gotify|signal) text="$(cut_text "$text" 15000)" ;;
+    mattermost|zulip) text="$(cut_text "$text" 9000)" ;;   # Zulip takes 10 000, Mattermost 16 000
+    wecom)    text="$(cut_bytes "$text" 1600)" ;;          # WeCom counts 2048 bytes, the link among them
+    line)     text="$(cut_text "$text" 4000)" ;;           # LINE: 5000 characters
     bark)     text="$(cut_text "$text" 3500)" ;;   # an iOS push carries about 4 KB
     pagerduty) text="$(cut_text "$text" 8000)" ;;  # the summary is cut to 1024, the details carry the rest
   esac
@@ -176,6 +188,17 @@ webhook_body() {
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msg_type:"text", content:{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}}')" ;;
     dingtalk) WEBHOOK_TYPE="application/json"
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msgtype:"text", text:{content:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}, at:{isAtAll:false}}')" ;;
+    wecom)    WEBHOOK_TYPE="application/json"
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msgtype:"text", text:{content:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}}')" ;;
+    line)     WEBHOOK_TYPE="application/json"
+              # The receiver is added in webhook_send (checked there), so a dry run does not print it.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{messages:[{type:"text", text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}]}')" ;;
+    mattermost|zulip) WEBHOOK_TYPE="application/json"
+              # A project name or commit title must not call everybody: a zero-width space after the @ of the group words.
+              WEBHOOK_BODY="$(jq -nc --arg f "$format" --arg t "$text" --arg u "$link" --arg l "$label" '
+                ($t | gsub("@(?=\\**(all|channel|here|everyone|stream|topic)\\b)"; "@\u200b"; "i")) as $t
+                | if $f == "zulip" then {text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}
+                  else {username:"Deploy Center", attachments:[{fallback:$t, text:$t} + (if $u != "" then {title:$l, title_link:$u} else {} end)]} end')" ;;
     signal)   WEBHOOK_TYPE="application/json"
               # The numbers are added in webhook_send (checked there), so a dry run does not print them.
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{message:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}')" ;;
@@ -187,8 +210,21 @@ webhook_body() {
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{event_action:"trigger",
                 payload:{summary:($t | split("\n")[0] | .[0:1024]), source:"deploy-center", severity:"info", custom_details:{text:$t}}}
                 + (if $u != "" then {links:[{href:$u, text:$l}]} else {} end)')" ;;
+    mattermost) WEBHOOK_TYPE="application/json"
+              # A zero-width space after every @ keeps @channel or a package name from pinging anyone; [x](url)
+              # in a commit text would be a link of its own, so the brackets go.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '($t | gsub("@"; "@\u200b") | gsub("\\["; "(") | gsub("\\]"; ")")) as $s
+                | {attachments:[{fallback:$s, color:"#3b82f6", text:$s} + (if $u != "" then {title:$l, title_link:$u} else {} end)]}')" ;;
+    zulip)    WEBHOOK_TYPE="application/json"
+              # The same for Zulip (@**all**). The link is plain text: the hook shows no buttons.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:(($t | gsub("@"; "@\u200b") | gsub("\\["; "(") | gsub("\\]"; ")")) + (if $u != "" then "\n\($l): \($u)" else "" end))}')" ;;
+    wecom)    WEBHOOK_TYPE="application/json"
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msgtype:"text", text:{content:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}}')" ;;
+    line)     WEBHOOK_TYPE="application/json"
+              # "to" (DEPLOYS_LINE_TO) is added in webhook_send, so a dry run does not print the id.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{messages:[{type:"text", text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}]}')" ;;
     custom)   WEBHOOK_TYPE="application/json"
-              # Your own body for PagerDuty, Opsgenie, Zulip, Mattermost attachments or a Lambda:
+              # Your own body for Opsgenie or a Lambda:
               # DEPLOYS_NOTIFY_TEMPLATE is a jq program. Its input is {text, url, label}; what it prints is the body.
               [ -n "${DEPLOYS_NOTIFY_TEMPLATE:-}" ] \
                 || { echo "DEPLOYS_NOTIFY_FORMAT=custom needs DEPLOYS_NOTIFY_TEMPLATE (a jq program: input {text, url, label}, output the JSON body)" >&2; return 1; }
@@ -197,7 +233,7 @@ webhook_body() {
               [ -n "$WEBHOOK_BODY" ] || { echo "DEPLOYS_NOTIFY_TEMPLATE printed nothing" >&2; return 1; } ;;
     email)    WEBHOOK_TYPE="message/rfc822"
               mail_message "$text" "$link" "$label" || return 1 ;;
-    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, gotify, webex, feishu, dingtalk, signal, bark, pagerduty, plain, json, email, custom)" >&2; return 1 ;;
+    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, gotify, webex, feishu, dingtalk, signal, bark, mattermost, zulip, wecom, line, pagerduty, plain, json, email, custom)" >&2; return 1 ;;
   esac
 }
 
@@ -477,6 +513,11 @@ webhook_send() {
         || { webhook_give_up "DEPLOYS_SIGNAL_RECIPIENTS: \"$r\" is not a number (+491701234567) or group.<id>"; return 1; }
     done
     DC_SN="$sn" DC_SR="$sr" jq -c '. + {number:env.DC_SN, recipients:(env.DC_SR | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")))}' <<<"$WEBHOOK_BODY" > "$f"
+  elif [ "$format" = line ]; then
+    printf '%s' "${DEPLOYS_LINE_TO:-}" | grep -Eq '^[UCR][0-9a-f]{32}$' \
+      || { webhook_give_up "LINE needs DEPLOYS_LINE_TO, the id of a user, group or room (U, C or R and 32 characters)"; return 1; }
+    [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ] || { webhook_give_up "LINE needs DEPLOYS_NOTIFY_TOKEN, the channel access token"; return 1; }
+    DC_TO="$DEPLOYS_LINE_TO" jq -c '{to:env.DC_TO} + .' <<<"$WEBHOOK_BODY" > "$f"
   elif [ "$format" = pagerduty ]; then
     # From the environment inside jq, never as an argument. A routing key is 32 letters and digits.
     printf '%s' "${DEPLOYS_PAGERDUTY_KEY:-}" | grep -Eq '^[A-Za-z0-9]{20,64}$' \
@@ -489,12 +530,25 @@ webhook_send() {
       *) webhook_give_up "DEPLOYS_NOTIFY_PRIORITY must be 1-5 or min, low, default, high, urgent"; return 1 ;;
     esac
     jq -c --arg l "$bl" 'if $l != "" then . + {level:$l} else . end' <<<"$WEBHOOK_BODY" > "$f"
+  elif [ "$format" = line ]; then
+    [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ] \
+      || { webhook_give_up "LINE needs DEPLOYS_NOTIFY_TOKEN, the channel access token"; return 1; }
+    case "$url" in
+      */push) [ -n "${DEPLOYS_LINE_TO:-}" ] || { webhook_give_up "LINE push needs DEPLOYS_LINE_TO, the user or group id (or use .../broadcast)"; return 1; }
+              DC_TO="$DEPLOYS_LINE_TO" jq -c '{to:env.DC_TO} + .' <<<"$WEBHOOK_BODY" > "$f" ;;
+      *) printf '%s' "$WEBHOOK_BODY" > "$f" ;;
+    esac
   else printf '%s' "$WEBHOOK_BODY" > "$f"; fi
   local secret_header=""
   if [ "$format" = gotify ] && [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ]; then
     case "$DEPLOYS_NOTIFY_TOKEN" in *[!A-Za-z0-9_.-]*) webhook_give_up "DEPLOYS_NOTIFY_TOKEN has characters a token cannot have"; return 1 ;; esac
     # On stdin with the URL, not as -H: the token stays out of the process list.
     secret_header="$(printf 'header = "X-Gotify-Key: %s"\n' "$DEPLOYS_NOTIFY_TOKEN")"
+  fi
+  if [ "$format" = line ]; then
+    # A LINE token is base64: + / = too. Nothing that could end the config line.
+    case "$DEPLOYS_NOTIFY_TOKEN" in *[!A-Za-z0-9_.+/=-]*) webhook_give_up "DEPLOYS_NOTIFY_TOKEN has characters a token cannot have"; return 1 ;; esac
+    secret_header="$(printf 'header = "Authorization: Bearer %s"\n' "$DEPLOYS_NOTIFY_TOKEN")"
   fi
   if [ "$format" = ntfy ]; then
     extra=(-H "Title: Deploy Center")
@@ -577,9 +631,9 @@ $(printf 'header = "X-Deploy-Center-Key-Id: %s"' "$DEPLOYS_NOTIFY_KEY_ID")"
     sleep "$wait"; try=$((try + 1))
   done
   # Slack ("invalid_blocks"), Discord and Teams say what is wrong in the body: the first line, short, without anything that looks like a token.
-  # Feishu/Lark and DingTalk answer 200 even when they refuse (a wrong keyword, a signature that is required,
+  # Feishu/Lark, DingTalk and WeCom answer 200 even when they refuse (a wrong keyword, a signature that is required,
   # a rate limit): {"code": 19024, "msg": …} or {"errcode": 310000, "errmsg": …}. Anything but 0 is a failure.
-  if [ "$rc" = 0 ] && { [ "$format" = feishu ] || [ "$format" = dingtalk ]; }; then
+  if [ "$rc" = 0 ] && { [ "$format" = feishu ] || [ "$format" = dingtalk ] || [ "$format" = wecom ]; }; then
     jq -e '((.code // .StatusCode // .errcode // 0) | tostring) == "0"' "$f.resp" >/dev/null 2>&1 || rc=22
   fi
   if [ "$rc" != 0 ] && [ -s "$f.resp" ]; then

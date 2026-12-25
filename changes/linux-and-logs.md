@@ -1,0 +1,6 @@
+- Linux: `DEPLOYS_SYSTEMD=1 deploys schedule daily 09:00` installs a systemd timer instead of printing a cron line, the same for guard, autofix and the other jobs; `deploys timers` lists them.
+- `deploys changed --watch` notifies when a project gets new commits that are not live.
+- `deploys diff <project> --files`, `--stat` and `--only risky` list the changed files.
+- `deploys gh-token` says when the GitHub token ends and which of its rights are not needed; `doctor --text` warns two weeks before.
+- `deploys export --format atom` writes the journal as a feed.
+- Tab completion in zsh and fish says what a command does.

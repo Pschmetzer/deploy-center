@@ -102,6 +102,8 @@ prscheck_clone() {  # <repo> <base>
     src="$(prscheck_share_src "$1")" && git -C "$src" config gc.pruneExpire never 2>/dev/null && ref=(--reference-if-able "$src")
     prs_git clone -q --no-tags ${ref[@]+"${ref[@]}"} "$(prs_remote_url "$1")" "$dir" </dev/null >/dev/null 2>&1 || { rm -rf "$dir"; return 1; }
   fi
+  # A clone that borrowed before its lender was told to.
+  if [ -s "$dir/.git/objects/info/alternates" ] && src="$(prscheck_share_src "$1")"; then git -C "$src" config gc.pruneExpire never 2>/dev/null || true; fi
   if ! prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null >/dev/null 2>&1; then
     # A clone that lost objects (the borrowed ones were collected) is made again, with objects of its own.
     git -C "$dir" fsck --connectivity-only >/dev/null 2>&1 && return 1

@@ -21,6 +21,7 @@ enum WaitingHover {
             out.append(L(plural(d.files, "file", "files") + ", +\(d.additions) −\(d.deletions) lines",
                          plural(d.files, "Datei", "Dateien") + ", +\(d.additions) −\(d.deletions) Zeilen"))
         }
+        if d.docsOnly { out.append(L("Docs only", "Nur Doku")) }
         return out
     }
 

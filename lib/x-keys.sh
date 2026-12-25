@@ -18,7 +18,7 @@
 
 keys_review_file() { echo "$CONFIG_DIR/access-review.json"; }
 # Seams the tests replace: is a keychain item there, and its age in days (empty when not known).
-keys_keychain_has() { command -v security >/dev/null 2>&1 && security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$1" >/dev/null 2>&1; }
+keys_keychain_has() { command -v security >/dev/null 2>&1 && security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$1${KC_SUFFIX:-}" >/dev/null 2>&1; }
 keys_keychain_age() { keychain_age_days "$1" 2>/dev/null; }
 
 keys_inventory() {   # JSON array: [{platform, label, source, ageDays}]

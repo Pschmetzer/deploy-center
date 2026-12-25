@@ -47,7 +47,7 @@ provider calls `aws amplify ...` and never sees a secret.
    Use `default` for the CLI's default chain (environment keys, the default profile, an instance
    role). On a server or in CI, set `DEPLOYS_AMPLIFY_PROFILE` instead (`default` works there too).
 3. Region: `AWS_REGION` if set, otherwise the profile's region (or `AWS_DEFAULT_REGION`). Only apps
-   in that one region are listed.
+   in that one region are listed (several: `deploys amplify regions`, see below).
 4. Check it:
 
    ```bash
@@ -159,6 +159,8 @@ skipped. It is a full build and **costs build minutes** like any other. `deploys
 
 ## Limits
 
-- One region at a time (`AWS_REGION` or the profile's).
+- One region by default (`AWS_REGION` or the profile's). For several:
+  `deploys amplify regions eu-central-1,us-east-1` (`none` goes back), or `DEPLOYS_AMPLIFY_REGIONS`.
+  Each region is listed, and each command goes to the region of its app.
 - `paused` is always false; Amplify has no paused state for a branch.
 - Amplify Gen 2 backends build in the same job; the minutes are the same.
