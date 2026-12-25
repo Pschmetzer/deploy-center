@@ -1,3 +1,4 @@
 - New `deploys limits`: the API rate limits of GitHub and of every platform that is on, in one table (Render now reports its limit too).
 - `deploys check` reads GitLab repos too (`gitlab.com/group/name`), and clones a GitHub repo with plain git when `gh repo clone` fails.
 - On a terminal, long answers (`history`, `timeline`, `journal export` and `report`, `config`) go through `$PAGER` (default `less -FRX`; `PAGER=cat` turns it off).
+- Own CA: `deploys coolify set-url <url> --cacert <file>` (or `DEPLOYS_COOLIFY_CACERT`) for a Coolify instance with its own certificate authority; own CA and proxy are documented in docs/ENTERPRISE.md.

@@ -498,7 +498,7 @@ deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, 
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
 deploys cloudflare selftest <project> --yes   # ein echter Build: klappt das Deployen mit abgeschalteten Push-Builds?
 deploys cloudflare account [<id>]
-deploys coolify set-url https://coolify.example.com [--allow-http]
+deploys coolify set-url https://coolify.example.com [--allow-http] [--cacert <file>]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # den veröffentlichten Deploy sperren (spätere Builds gehen nicht live) oder entsperren; ohne --yes nur die Ansage
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add und list nennen jede Variable, die die Header eines Hooks senden, und an welchen Host; $DEPLOYS_*-Einstellungen werden nie gesendet
@@ -1066,6 +1066,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_AMPLIFY_PROFILE` | das Profil der aws-CLI für Amplify |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare-Deploys schalten Push-Builds für den Start ein ([providers/cloudflare.md](providers/cloudflare.md)) |
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: Das Coolify-Token darf an eine einfache `http://`-Instanz gehen, die nicht dieser Rechner ist |
+| `DEPLOYS_COOLIFY_CACERT` | die CA-Datei einer Coolify-Instanz mit eigener Zertifizierungsstelle (sonst gilt, was `coolify set-url --cacert` vermerkt hat; [ENTERPRISE.de.md](ENTERPRISE.de.md#eigene-ca-und-proxy)) |
 | `DEPLOYS_ALLOW_HTTP` | `1`: API-Aufrufe dürfen eine einfache `http://`-Adresse benutzen, die nicht dieser Rechner ist (sonst nur `https`; ein Tippfehler in einer API-Adresse darf keinen Schlüssel unverschlüsselt senden) |
 | `DEPLOYS_NETLIFY_POLLS` | wie oft ein Netlify-Start nach seinem neuen Build sucht (Standard 15) |
 | `<NAME>_CMD` | ein Befehl, der einen Schlüssel ausgibt, gefragt nach der Variablen `<NAME>` und vor dem Schlüsselbund (`RENDER_API_KEY_CMD='op read op://vault/render/key'`; 1Password, pass, Vault, ein Firmenwerkzeug). Erste Zeile seiner Ausgabe, 20 s Limit. Für CI und für Macs, auf denen der Schlüsselbund tabu ist. Aus dem MCP-Server, VS Code oder Raycast gestartet, bekommt `deploys` nur eine Positivliste ihrer Umgebung: nenne in `DEPLOYS_PASS_ENV`, was der Befehl braucht (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR,VAULT_TOKEN`) |

@@ -518,7 +518,7 @@ deploys render restart my-service [--yes]   # the running service again without 
 deploys render suspend my-service [--yes]   # the service off the air (Render stops billing it) until `resume`
 deploys cloudflare selftest <project> --yes     # one real build: does deploying with push-builds off work?
 deploys cloudflare account [<id>]
-deploys coolify set-url https://coolify.example.com [--allow-http]
+deploys coolify set-url https://coolify.example.com [--allow-http] [--cacert <file>]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # lock the published deploy (later builds do not go live) or unlock it; without --yes it only says what it would do
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
@@ -1104,6 +1104,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_AMPLIFY_PROFILE` | the aws CLI profile for Amplify |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare deploys switch push-builds on for the start ([providers/cloudflare.md](providers/cloudflare.md)) |
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: the Coolify token may go to a plain `http://` instance that is not this machine |
+| `DEPLOYS_COOLIFY_CACERT` | the CA file of a Coolify instance with its own certificate authority (else what `coolify set-url --cacert` kept; [ENTERPRISE.md](ENTERPRISE.md#own-ca-and-proxy)) |
 | `DEPLOYS_ALLOW_HTTP` | `1`: API calls may use a plain `http://` address that is not this machine (they are `https` only otherwise; a typo in an API address must not send a key unencrypted) |
 | `DEPLOYS_NETLIFY_POLLS` | how often a Netlify start looks for its new build (default 15) |
 | `<NAME>_CMD` | a command that prints a key, asked after the variable `<NAME>` and before the keychain (`RENDER_API_KEY_CMD='op read op://vault/render/key'`; 1Password, pass, Vault, a company tool). First line of its output, 20 s limit. For CI and for Macs where the keychain is off limits. Started from the MCP server, VS Code or Raycast, `deploys` gets only an allowlist of their environment: name what the command needs in `DEPLOYS_PASS_ENV` (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR,VAULT_TOKEN`) |
