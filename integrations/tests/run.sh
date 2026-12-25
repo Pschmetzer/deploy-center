@@ -583,6 +583,9 @@ contains "notify ask: says a person deploys" "$(jq -r .text <<<"$out")" "A perso
 expect "notify ask: without a PR, the commit page and the label route" "$(notify/notify.sh --dry-run --ask solo | sed -n 2p | jq -r '[(.text | test("label deploy-approved-by:your-login on an open issue that names cccc333cccc3")), ([.blocks[] | .elements? // [] | .[] | .url // empty][0])] | map(tostring) | join(" ")')" "true https://github.com/acme/shop/commit/cccc333cccc333cccc333cccc333cccc333cccc"
 contains "notify ask: changes requested are named" "$(notify/notify.sh --dry-run --ask held | sed -n 2p | jq -r .text)" "Changes requested by dev-three: resolve them first"
 expect "notify ask: approved already, nothing posted" "$(notify/notify.sh --dry-run --ask docs)" "docs needs no more approvals (dev-two); nothing posted."
+expect "notify ask: for one commit: approved meanwhile or moved on is exit 3" "$(DEPLOYS_ASK_SHA=aaaa111 notify/notify.sh --dry-run --ask docs >/dev/null; echo $?):$(DEPLOYS_ASK_SHA=aaaa111 notify/notify.sh --dry-run --ask web; echo $?)" "3:web does not wait for an approval of aaaa111 any more; nothing posted.
+3"
+expect "notify ask: for the commit that waits it posts" "$(DEPLOYS_ASK_SHA="$(deploys team ask web --json | jq -r .sha)" notify/notify.sh --dry-run --ask web | sed -n 2p)" "$out"
 expect "notify ask: a link that is no GitHub pull request is not used" "$(notify/notify.sh --dry-run --ask odd | grep -c javascript)" 0
 contains "notify ask: German" "$(DEPLOYS_LANG=de notify/notify.sh --dry-run --ask web | sed -n 2p | jq -r .text)" "Freigabe gesucht für web"
 # The iPhone app shares the same text (ios/App/Approvals.swift): each case of the shared fixture, in English and German.

@@ -25,7 +25,7 @@ deploys_call() {
   esac
   for sep in '&&' '||' ';' '|' $'\n'; do words="${words//"$sep"/ ; }"; done
   set -f   # split into words on purpose, without expanding globs
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # split into words on purpose
   set -- $words
   set +f
   # A dry run is the one thing that makes the gate stay quiet, so only a real `--dry-run` or `-n` word counts:
@@ -181,6 +181,8 @@ deploys_write_cmd() {
     keys) [ "$w2" != confirm ] || [ "$yes" = 0 ] || text="keys confirm" ;;
     leaks) [ "$w2" != mark ] || text="leaks mark" ;;
     rollback-prs) case "$all" in *" --revert "*|*" --revert="*) [ "$yes" = 0 ] || text="rollback-prs --revert" ;; esac ;;
+    own-hook) case "$w2" in ""|-*) ;; *) text="own-hook" ;; esac ;;
+    preview-label) [ "$yes" = 0 ] || text="preview-label --yes" ;;
     handover) case "$all" in *" --issue "*) [ "$yes" = 0 ] || text="handover --issue" ;; esac ;;
     approval-wait) [ "$yes" = 0 ] || text="approval-wait" ;;
     thanks) [ "$yes" = 0 ] || text="thanks" ;;

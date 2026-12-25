@@ -125,7 +125,7 @@ rules:check
 price:set unset
 nightly:on off review status
 budget:set off
-journal:verify export report backup restore
+journal:verify export report prune backup restore head
 audit:verify import imports list summary gaps approvals retention export --from --to --names --json --csv --ecs --days --since --until --by --project --action --source --month --exit-zero
 idle:--days --json
 local-sessions:stop set config --json --yes
@@ -139,7 +139,7 @@ env-diff:--json --cached
 perf:status gate wait history export usage commands causes at builds gate-stats balance calibrate metrics advice selftest warn bench battery stacks cloud brake clean reap shed finished maint mcp consumers docker stop wake resume install uninstall hook
 secrets:--stdin --json
 plan:--only-green-risk --when-green --skip-failed --since --only --exclude --platform --max --json
-list:--platform --auto --manual --repo --format --json
+list:--platform --auto --manual --repo --format --fields --json
 ignore:--list --undo --json
 readonly:on off
 config:--refresh export import
@@ -173,10 +173,10 @@ completion:zsh bash fish
 self-update:--check --install --json
 exit-codes:"
     # The flags of a command or provider verb (third place on): "<verb>:<flags>". Offered after a word that starts with -.
-    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --json
-deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
+    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --on-success --on-failure --json
+deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --max-concurrent --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and --notify --then
-verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
+verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --notify --json
 audit:--from --to --project --days --since --until --by --action --source --json --csv --ecs --names --month --exit-zero --prune --yes
 logs:--id --runtime --follow --grep --json
 env:--target --out --force --yes --json
@@ -194,7 +194,7 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
-changed:--why --platform --min-age --since --sort --json
+changed:--why --platform --min-age --since --sort --fields --json
 notes:--format --json
 diff:--json
 costs:--json
@@ -267,7 +267,7 @@ _deploys() {
   local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
   $zpre
 $zvl  if [[ \$PREFIX == -* ]]; then
-$zfl    compadd -- --json --quiet --debug --no-color --force; return
+$zfl    compadd -- --json --quiet --debug --no-color --plain --force; return
   fi
   if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
     # What waits comes first, with its commit count.
@@ -288,7 +288,7 @@ _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
   $bpre
 $bvl  if [[ \$cur == -* ]]; then
-$bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --force" -- "\$cur")); return
+$bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --plain --force" -- "\$cur")); return
   fi
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
 ${bv}  else

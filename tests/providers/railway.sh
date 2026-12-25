@@ -234,7 +234,7 @@ expect "doctor" "$(echo "$doc" | jq -c '[.key, .keyOk, .services, .expiresAt, .r
 expect "doctor: a refused token is reported" "$(CURLSTUB=401 railway_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 
 # Through the CLI, as the integrations call it: a name is looked up, a shared one is never picked.
-cli() { : > "$CALLS"; rm -rf "$tmp/cli/locks"; FIXTURES="$PWD/tests/fixtures" DEPLOYS_RAILWAY_POLLS=1 DEPLOYS_CONFIG="$tmp/cli" bash ./deploys railway "$@" 2>&1; }
+cli() { : > "$CALLS"; rm -rf "$tmp/cli/locks"; FIXTURES="$PWD/tests/fixtures" DEPLOYS_RAILWAY_POLLS=1 DEPLOYS_NO_GITHUB=1 DEPLOYS_CONFIG="$tmp/cli" bash ./deploys railway "$@" 2>&1; }
 DEPLOYS_CONFIG="$tmp/cli" bash ./deploys providers enable railway >/dev/null 2>&1
 out="$(cli deploy-json worker)"
 expect "cli deploy-json by name redeploys that service" "$?:$(grep -c "serviceInstanceRedeploy.*$W" "$CALLS")" "0:1"
