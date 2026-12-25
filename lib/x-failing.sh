@@ -34,7 +34,8 @@ failing_print() {
     def dur: if . < 48 then "\(.) h" else "\((. / 24 * 10 | floor) / 10) days" end;
     if .failing == 0 then "Nothing fails (the newest start or failure of every project in the journal worked)."
     else "\(.failing) project(s) fail now:", (.projects[] | "  \(.project)  for \(.sinceHours | dur)\(if .needsHuman == true then "  NEEDS YOU: \(.fix)" else "" end)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .owner then "  owner: \(.owner)\(if .deputy then " (away: ask \(.deputy))" else "" end)" else "" end)\(if .claim then "  claimed: \(.claim.note) (until \(.claim.until | strflocaltime("%H:%M")))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)"),
-      (if .onCall then "On call today: \(.onCall)" else empty end) end'
+      (if .onCall then "On call today: \(.onCall)" else empty end) end,
+    (if ((.gone // []) | length) > 0 then "Left out, no longer at their host: \(.gone | join(", ")) (--all shows them)" else empty end)'
 }
 
 # failing_people <failing JSON>: each project with its owner (owners.json) and an open claim (claims.json: {note, until},
@@ -96,6 +97,19 @@ failing_unignored() {
     | .failing = (.projects | length) | .acknowledged = (.projects | map(select(.ack != null)) | length)' <<<"$1"
 }
 
+# failing_gone <failing JSON>: without the projects their host no longer has. names.json holds the newest list read of each
+# platform (lib/names.sh); one that was never read says nothing. They are counted in .gone and named in the text.
+failing_gone() {
+  local n="$CONFIG_DIR/names.json"
+  [ -s "$n" ] || { printf '%s\n' "$1"; return 0; }
+  jq -c --rawfile n "$n" '($n | try fromjson catch [] | if type == "array" then map(objects) else [] end) as $n
+    | def isgone: ((.platform // "") | ascii_downcase) as $p | .name as $x | ($n | map(select((.platform // "" | ascii_downcase) == $p)))
+        | length > 0 and all(.[]; .name != $x and .id != $x);
+      (.projects | map(select(isgone) | .project)) as $g
+    | if ($g | length) == 0 then . else .projects |= map(select(isgone | not)) | .gone = $g
+        | .failing = (.projects | length) | .acknowledged = (.projects | map(select(.ack != null)) | length) end' <<<"$1" 2>/dev/null || printf '%s\n' "$1"
+}
+
 x_failing_main() {
   local jf now out only="" all=0
   while [ "$#" -gt 0 ]; do
@@ -110,6 +124,7 @@ x_failing_main() {
   out="$(failing_from "$now" "$only" < "$jf")" || die "Could not read the journal"
   # Left out on purpose (deploys ignore): not shown and no exit 1, unless --all asks.
   [ "$all" = 1 ] || out="$(failing_unignored "$out")" || die "Could not read the journal"
+  [ "$all" = 1 ] || out="$(failing_gone "$out")"
   out="$(failing_open_prs "$out")"
   out="$(failing_people "$out")"
   out="$(failing_human "$out")"

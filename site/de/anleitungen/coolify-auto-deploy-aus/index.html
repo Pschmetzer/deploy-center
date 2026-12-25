@@ -192,6 +192,8 @@
 <h2 id="deploy-center">Coolify in Deploy Center</h2>
 <p><a href="/de/">Deploy Center</a> unterstützt Coolify als Hoster, den du zuschaltest: <code>deploys providers enable coolify</code>, <code>deploys coolify set-url https://coolify.example.com</code>, <code>pbpaste | deploys coolify set-key</code>. <code>deploys coolify autodeploy-off &lt;app&gt;</code> setzt das Feld, liest es zurück und behält den alten Wert, damit <code>autodeploy-on</code> ihn wiederherstellen kann. Für Rollbacks brauchst du Coolify v4.3 oder neuer. Details: <a href="/de/docs/coolify/">die Doku zum Coolify-Anbieter</a>.</p>
 
+<p><b>Lieber per Skript?</b> Der <a href="/de/abschalt-skript-generator/">Abschalt-Skript-Generator</a> schreibt für deinen Hoster eines, das Auto-Deploy abschaltet, und eines, das ihn wieder einschaltet.</p>
+
 <h2 id="fragen">Fragen</h2>
   <details><summary>Warum tun Builds bei Coolify mehr weh?</summary><p>Sie laufen auf deinem eigenen Server, standardmäßig auf demselben, auf dem deine Apps laufen. Viele Pushes in kurzer Folge stauen viele Docker-Builds und bremsen jede App darauf.</p></details>
   <details><summary>Welches Feld schaltet Auto Deploy aus?</summary><p>is_auto_deploy_enabled an der Anwendung, mit PATCH /api/v1/applications/{uuid} auf false gesetzt, oder der Schalter Auto Deploy in den Einstellungen der Anwendung.</p></details>

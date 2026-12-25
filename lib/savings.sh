@@ -86,7 +86,7 @@ sv_pushes() {  # sv_pushes <owner/repo> <branch> <since epoch>
   age=$(( ($(date +%s) - since) / 86400 ))
   if [ "$age" -lt 1 ]; then period=day; elif [ "$age" -lt 7 ]; then period=week
   elif [ "$age" -lt 30 ]; then period=month; elif [ "$age" -lt 90 ]; then period=quarter; else period=year; fi
-  if ! raw="$(gh api --paginate "repos/$repo/activity?ref=refs/heads/$ref&time_period=$period&per_page=100" 2>/dev/null)" \
+  if ! raw="$(gh api --paginate "repos/$repo/activity?ref=refs/heads/$(ref_enc "$ref")&time_period=$period&per_page=100" 2>/dev/null)" \
      || ! echo "$raw" | jq -e 'type == "array"' >/dev/null 2>&1; then
     basis=commits
     raw="$(gh api --paginate "repos/$repo/commits?sha=$ref&since=$(jq -rn --argjson s "$since" '$s | todate')&per_page=100" 2>/dev/null \
