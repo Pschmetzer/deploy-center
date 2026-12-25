@@ -97,7 +97,8 @@ x_otel_main() {
   # Plain http for Coolify is a yes to Coolify only, not to the collector.
   ans="$(DEPLOYS_COOLIFY_ALLOW_HTTP="" HTTP_AUTH="${hdr:-X-Sender: deploy-center}" HTTP_FIX="OTEL_EXPORTER_OTLP_HEADERS" HTTP_MAX_TIME=20 \
     http_call "The collector" POST "$url/v1/traces" "$payload")" || exit 1
-  hdr=""; [ -z "$xt" ] || set -x
+  hdr=""
+  [ -z "$xt" ] || set -x  # secrets-ok: restores a trace the caller had on
   seen="$(jq -c 'if type == "object" then . else {} end' "$CONFIG_DIR/otel-sent.json" 2>/dev/null)" && [ -n "$seen" ] || seen='{}'
   # The newest second and the ids in it; those of the same second sent before stay.
   jq --argjson s "$seen" --arg k "$key" --rawfile ids "$ids" '($ids | split("\n")) as $h | .[-1].t as $t | ($s[$k].t // 0) as $o

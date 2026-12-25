@@ -34,9 +34,9 @@ CURL_CODE=400 cli otel --send --yes >/dev/null 2>&1; expect "a refusal is an err
 expect "--yes sends" "$(cli otel --send --yes)" "Sent 2 deploy(s) to http://localhost:4318/v1/traces."
 expect "the header is on stdin, not an argument" "$(grep -c 'Bearer tok-fixture' "$CURL_LOG.stdin" | sed 's/^[1-9].*/yes/'):$(grep -c tok-fixture "$CURL_LOG")" yes:0
 expect "each deploy goes once" "$(cli otel --send --yes)" "No finished deploy to send."
-last="$(tail -n 1 "$DEPLOYS_CONFIG/history.jsonl")"; jq -c '.name = "twin"' <<<"$last" >> "$DEPLOYS_CONFIG/history.jsonl"
+cp "$DEPLOYS_JOURNAL" "$tmp/journal.keep"; grep '"api"' "$tmp/journal.keep" | jq -c '.name = "twin"' >> "$DEPLOYS_JOURNAL"
 expect "a second deploy of the same second still goes, alone" "$(cli otel --send --yes):$(cli otel --send --yes)" "Sent 1 deploy(s) to http://localhost:4318/v1/traces.:No finished deploy to send."
-sed -i.bak '$d' "$DEPLOYS_CONFIG/history.jsonl"
+cp "$tmp/journal.keep" "$DEPLOYS_JOURNAL"
 has "rejected spans of a 2xx are an error" "$(CURL_ANS='{"partialSuccess":{"rejectedSpans":"1","errorMessage":"too old"}}' cli otel --send --again --yes 2>&1; echo "rc=$?")" "rejected 1 of 2 deploy(s): too old. They are not sent again without --again.
 rc=1"
 : > "$CURL_LOG"; DEPLOYS_COOLIFY_ALLOW_HTTP=1 OTEL_EXPORTER_OTLP_ENDPOINT=http://otel.example.test cli otel --send --yes >/dev/null 2>&1
