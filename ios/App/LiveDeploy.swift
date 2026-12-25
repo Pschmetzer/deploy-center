@@ -120,7 +120,15 @@ final class LiveDeploy {
         let now = Date()
         guard words != last || now.timeIntervalSince(lastUpdate) >= Self.refreshEvery else { return }
         last = words; lastUpdate = now
-        Task { await a.update(Self.content(.running, words, expected: expected)) }
+        inOrder { await a.update(Self.content(.running, words, expected: expected)) }
+    }
+
+    /// The last update or end still on its way: each waits for the one before, so an older state never arrives last.
+    private var pending: Task<Void, Never>?
+
+    private func inOrder(_ work: @escaping @MainActor () async -> Void) {
+        let before = pending
+        pending = Task { await before?.value; await work() }
     }
 
     /// The end: shown for a quarter of an hour on the lock screen (a failure for an hour), then gone. With `alert` it
@@ -133,7 +141,7 @@ final class LiveDeploy {
         let body = PhoneStore.hideNames ? nil : name
         let config = alert ? AlertConfiguration(title: text(L("Build failed", "Build fehlgeschlagen")),
                                                 body: text(body ?? L("Open Deploy Center.", "Deploy Center öffnen.")), sound: .default) : nil
-        Task {
+        inOrder {
             let content = Self.content(phase, words, final: true)
             if let config {
                 await a.update(content, alertConfiguration: config)

@@ -170,8 +170,13 @@ struct HTTP {
         try await send(method, path, body: body).json
     }
 
+    /// An id, repository or commit from an API answer goes into paths: none may step out of its segment ("..", "#").
+    static func safePath(_ path: String) -> Bool {
+        !path.contains("#") && !path.prefix(while: { $0 != "?" }).split(separator: "/").contains { $0 == ".." || $0 == "." }
+    }
+
     func send(_ method: String, _ path: String, body: Any? = nil) async throws -> (json: Any, response: HTTPURLResponse?) {
-        guard let url = URL(string: base + path) else { throw APIError(status: 0, message: L("Bad URL.", "Ungültige URL.")) }
+        guard Self.safePath(path), let url = URL(string: base + path) else { throw APIError(status: 0, message: L("Bad URL.", "Ungültige URL.")) }
         var r = URLRequest(url: url, timeoutInterval: Self.timeout)
         r.httpMethod = method
         // No header at all without a token: GitHub answers an empty "Bearer " with 401.
