@@ -101,7 +101,10 @@ struct Toast: View {
 
     /// The step that helps after an error: the build log of a failed build, a new read after a failed one (IDEEN-74 ui 1604).
     @ViewBuilder private var action: some View {
-        if store.messageOffersReload {
+        if let key = store.messageRetryKey {
+            // Opens the question again (gate, then Face ID): the button itself starts nothing.
+            Button(L("Try again", "Erneut versuchen")) { store.clearMessage(); store.confirmDeployKey = key }.buttonStyle(.bordered).controlSize(.small)
+        } else if store.messageOffersReload {
             Button(L("Reload", "Neu laden")) { store.clearMessage(); Task { await store.reload() } }.buttonStyle(.bordered).controlSize(.small)
         } else if store.messageIsError, let key = store.messageProject, store.projects.contains(where: { $0.key == key && $0.failed }) {
             Button(L("Log", "Log")) { store.logKey = key; store.clearMessage() }.buttonStyle(.bordered).controlSize(.small)

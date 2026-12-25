@@ -2071,7 +2071,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
 - PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen]
 - Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … [Rest offen]
-- Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen.
+- [x] Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen. (erledigt: "Erneut versuchen" im Hinweis öffnet die Deploy-Frage wieder) [dc-task:2994425724]
 - [x] Der iCloud-Eintrag hat keine Schemaversion. `LinkedKeys` wird ohne `version` geschrieben (der QR-Text hat `:1:`); ein späteres inkompatibles Format kann nur über "neue … (erledigt: `LinkedKeys.version`)
 - Kopplungs-Assistent statt Textblock. Der Dialog erklärt 3 Schritte als Fließtext; ein Schritt-für-Schritt-Bildschirm mit Statuspunkten (Mac an, iCloud-Keychain an …
 - [x] Live Activity auch für laufende Fremd-Builds. `Activity.request` beim Öffnen der App, wenn `building` aus dem Git-Push stammt (siehe 40). (ios/App/LiveDeploy.swift) [Rest offen] (schon erledigt: `followForeignBuilds`)

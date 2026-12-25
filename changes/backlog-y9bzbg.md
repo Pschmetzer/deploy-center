@@ -1,0 +1,1 @@
+- iPhone: when Face ID is canceled for a deploy, the note has a "Try again" button that opens the question again. Nothing starts without a new tap and Face ID.

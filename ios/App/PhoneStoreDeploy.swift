@@ -37,6 +37,8 @@ extension Render: DeployClient {
     func headMoved(_ p: PhoneProject) async -> Bool
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?, quiet: Bool) async -> DeployGate.Outcome?
     func authenticate(_ reason: String) async -> Bool
+    /// The question for <p> was confirmed but Face ID was not: the note may offer to ask again.
+    func offerRetry(_ p: PhoneProject)
     func waitOutUndo(_ p: PhoneProject) async -> Bool
     func deployClient(_ p: PhoneProject) async throws -> any DeployClient
     /// Confirmed: the call goes out now.
@@ -81,7 +83,7 @@ extension DeployStage {
         // Pinned: exactly the commit the gate checked (and that was approved) goes live, not a newer head.
         var target = p
         if let sha = pass.sha { target.headSha = sha }
-        if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
+        if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { offerRetry(p); return } }
         guard await waitOutUndo(p) else { return }
         // Asked again right before the POST: the role may have changed while the question, Face ID or the undo wait ran.
         guard !refusedByRole(.deploy, p, bulk: nil) else { return }
