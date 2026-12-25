@@ -18,6 +18,16 @@ import Foundation
     expect("new session refusals", "\(refused["/a"] ?? 0) \(refused[""] ?? 0) \(refused.count)", "7.0 9.0 2")
     expect("cloud row runs", CloudCleanerRow(id: "1", title: "", lines: [], flags: ["busy"]).runs, true)
     expect("cloud row waits", CloudCleanerRow(id: "1", title: "", lines: [], flags: ["waiting for input"]).runs, false)
+
+    let merged = CloudCleanerRow(id: "1", title: "t", lines: ["t", "Cloud · Merged"], flags: [])
+    expect("cloud row: merged on the page is finished", merged.finished(cli: nil), true)
+    expect("cloud row: not when its pull requests could not be checked", merged.finished(cli: "unchecked"), false)
+    expect("cleaner: all checked, nothing to say", CloudCleanerText.prProblem(failed: false, unchecked: 0) == nil, true)
+    expect("cleaner: a failed lookup is said", CloudCleanerText.prProblem(failed: true, unchecked: 0) != nil, true)
+    expect("cleaner: one unchecked session, singular", CloudCleanerText.prProblem(failed: false, unchecked: 1)?.contains(L("1 session stays", "1 Sitzung bleibt")) ?? false, true)
+    expect("bridge: nothing done for lack of a check is not ok", ClaudeBridge.cleanupAnswer([], problem: "gh")["ok"] as? Bool ?? true, false)
+    expect("bridge: done in part is ok, with a warning", ClaudeBridge.cleanupAnswer([["session": "s"]], problem: "gh")["warning"] as? String ?? "", "gh")
+    expect("bridge: nothing to do is ok", ClaudeBridge.cleanupAnswer([], problem: nil)["ok"] as? Bool ?? false, true)
     expect("new session account, unused first", NewCloudSession.suggested(["a", "b"], lastUsed: ["a": 5]) ?? "nil", "b")
     expect("new session account, oldest", NewCloudSession.suggested(["a", "b"], lastUsed: ["a": 5, "b": 9]) ?? "nil", "a")
 }

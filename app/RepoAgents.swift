@@ -127,7 +127,8 @@ struct AgentRuns: Decodable, Equatable {
 
     /// "12 runs in 7 days, about $0.42 at API prices." Pure.
     var summary: String {
-        return L("\(count) runs in \(days) days, about \(uiMoney(usd)) at API prices.", "\(count) Läufe in \(days) Tagen, etwa \(uiMoney(usd)) zu API-Preisen.")
+        let d = uiMoney(usd)
+        return L("\(count) runs in \(days) days, about \(d) at API prices.", "\(count) Läufe in \(days) Tagen, etwa \(d) zu API-Preisen.")
     }
 
     /// "12-19 13:00 · acme/shop · prepush-coach · $0.02". Pure.
