@@ -397,6 +397,7 @@ deploys vitals my-project --save             # before a deploy: keep the Lightho
 deploys vitals my-project [--json]           # after it: what got worse; exit 1 when something did
 deploys logs my-project                 # the end of the newest build log, keys and tokens always masked
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
+deploys logs my-app --component web       # only that component's build log (DigitalOcean)
 deploys logs my-project 500 --grep error    # only the lines with that text (case does not count; searched after masking); exit 1: none
 deploys logs my-project --errors         # only the part around the first error line (of the last 300 lines); the end of the log when there is none
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address

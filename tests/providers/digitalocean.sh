@@ -269,6 +269,10 @@ cli providers enable digitalocean >/dev/null
 out="$(cli logs digitalocean:shop --runtime)"; rc=$?
 expect "logs --runtime: refused where the provider has no runtime log" "$rc:$(echo "$out" | grep -c 'no runtime log')" "1:1"
 reset
+out="$(cli logs digitalocean:shop --component web)"; rc=$?
+expect "deploys logs --component: only that component's log is read" "$rc:$(calls 'components/.*/logs'):$(calls 'components/web/logs')" "0:1:1"
+out="$(cli logs digitalocean:shop --component 'we b')"; expect "deploys logs --component: a bad name is refused" "$?" 2
+reset
 out="$(digitalocean_logs shop 2>&1)"; rc=$?
 expect "logs: exit 0" "$rc" 0
 has "logs: component header" "$out" "== web (deployment d-shop-3) =="

@@ -52,6 +52,7 @@
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
 #   deploys logs <project> --errors           the part around the first error line of that log
 #     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
+#     [--component <name>]                  one component's build log (DigitalOcean)
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
 #   deploys history <p> [n] [--failed] [--json]   the last n deploys (default 10); --failed: only the failed ones among them
@@ -709,7 +710,7 @@ unset _p _ok
 
 is_provider() { local p; for p in "${PROVIDERS[@]}"; do [ "$p" = "${1:-}" ] && return 0; done; return 1; }
 # --json anywhere asks for the machine answer (`<p> list|deploy --json` is `<p> json|deploy-json`); old spellings keep working.
-VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --body --header --method --status-url --match --not-contains --task"
+VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --component --body --header --method --status-url --match --not-contains --task"
 json=0; starred=""   # starred: --starred of changed, plan and deploy-changed (lib/x-star.sh)
 args=()
 forced=0; force_reason=""   # --force "reason" anywhere starts inside a closed deploy window; the reason goes to the journal
@@ -1751,7 +1752,7 @@ check_args() {  # check_args [--platform <p>] <args...>: every value that is not
   local skip=0   # --grep and --then take any text: a path, a question mark, a script
   for a in "$@"; do
     [ "$skip" = 0 ] || { skip=0; continue; }
-    case "$a" in --grep|--then) skip=1 ;; --*|-[A-Za-z]) ;; *) safe_name "$a" "$p";; esac
+    case "$a" in --grep|--then|--component) skip=1 ;; --*|-[A-Za-z]) ;; *) safe_name "$a" "$p";; esac
   done
 }
 
@@ -2528,8 +2529,8 @@ case "${1:-} ${2:-}" in
     # Always masked (keys, tokens, passwords, email addresses), like everything that leaves through
     # autofix and ai: the log goes to terminals, the app, the MCP server and from there to models.
     # --masked is still taken (it is what callers of older versions ask for).
-    p="${2:?project}"; n=80; nset=""; lerrors=""; did=""; rt=""; follow=""; lgrep=""; shift 2
-    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:-}"; case "$did" in ''|-*) die_usage "--id takes a deploy id";; esac; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die_usage "--grep takes a text"; shift;; --errors) lerrors=1;; --masked) ;; -*) die_usage "Unknown option $1. Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow] [--grep <text>] [--errors]";; ''|*[!0-9]*) die_usage "The line count must be a number, not \"$1\". Usage: deploys logs <project> [lines]";; *) n="$((10#$1))"; nset=1;; esac; shift; done
+    p="${2:?project}"; n=80; nset=""; lerrors=""; did=""; rt=""; follow=""; lgrep=""; comp=(); shift 2
+    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:-}"; case "$did" in ''|-*) die_usage "--id takes a deploy id";; esac; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die_usage "--grep takes a text"; shift;; --errors) lerrors=1;; --component) case "${2:-}" in ''|-*|*[!A-Za-z0-9_-]*) die_usage "--component takes a component name";; esac; comp=(--component "$2"); shift;; --masked) ;; -*) die_usage "Unknown option $1. Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow] [--grep <text>] [--errors] [--component <name>]";; ''|*[!0-9]*) die_usage "The line count must be a number, not \"$1\". Usage: deploys logs <project> [lines]";; *) n="$((10#$1))"; nset=1;; esac; shift; done
     # 0 lines is no log at all, not the whole one (jq's .[-0:] is the whole array).
     [ "$n" -ge 1 ] || die "lines must be 1 or more"
     [ -z "$lgrep" ] || [ -z "$follow" ] || die "--grep searches what is there now, not with --follow"
@@ -2537,6 +2538,7 @@ case "${1:-} ${2:-}" in
     # --errors looks further back: the first error is often far above the end.
     [ -z "$lerrors" ] || [ -n "$nset" ] || n=300
     resolve "$p"; need_cap "$PLAT" logs "read build logs"
+    [ "${#comp[@]}" = 0 ] || meta_flag "$PLAT" componentLogs || die "$(meta_str "$PLAT" label) has one log per build: --component is for DigitalOcean"
     if [ -n "$rt" ]; then
       [ -z "$did" ] || die "--runtime is the running service's log; --id is for a build log"
       meta_flag "$PLAT" runtimeLogs || die "$(meta_str "$PLAT" label) has no runtime log here"
@@ -2549,7 +2551,7 @@ case "${1:-} ${2:-}" in
       first=1; fmiss=0; lfail=0; lerr="$(mktemp)"; trap_fn exit_rm "$lerr"
       # Later reads ask for n*10 lines: a build that wrote more than <n> lines between two reads must not lose any.
       while :; do
-        lrc=0; ( "${PLAT}_logs" "$PID" "$((first == 1 ? n : n * 10))" "$did" ) > "$lt" 2>"$lerr" || lrc=$?
+        lrc=0; ( "${PLAT}_logs" "$PID" "$((first == 1 ? n : n * 10))" "$did" ${comp[@]+"${comp[@]}"} ) > "$lt" 2>"$lerr" || lrc=$?
         if [ "$lrc" = 0 ]; then lfail=0
         else
           lfail=$((lfail + 1))
@@ -2572,7 +2574,7 @@ case "${1:-} ${2:-}" in
     fi
     # The exit code of the read, not of the mask: a log that could not be read stays an error.
     # The trap before the read: a Ctrl-C during it must not leave the unmasked log in the temp folder.
-    lt="$(mktemp)"; trap_fn exit_rm "$lt"; lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ) > "$lt" || lrc=$?
+    lt="$(mktemp)"; trap_fn exit_rm "$lt"; lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ${comp[@]+"${comp[@]}"} ) > "$lt" || lrc=$?
     log_clean "$lt"
     # --errors: the part around the first error line, as `ai` sends it (the end of the log when none is found).
     if [ -n "$lerrors" ]; then af_mask < "$lt" > "$lt.m"; ai_excerpt < "$lt.m" > "$lt"; rm -f "$lt.m"; fi
