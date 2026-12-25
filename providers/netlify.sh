@@ -253,7 +253,9 @@ NETLIFY_JQ='
 
 # One of our ignore lines, exactly (spaces aside), in the [build] section of a netlify.toml on stdin.
 # A reversed test (-n) or one under [context.deploy-preview] does not turn pushes off.
-netlify_rule_in_build() {
+netlify_rule_in_build() { [ "$(netlify_ignore_state)" = yes ]; }
+# netlify_ignore_state: the same file as yes (our line), other (an ignore of its own) or none.
+netlify_ignore_state() {
   # Three commands, each as a basic ("...", quotes escaped) or a literal ('...') TOML string; the website's guide
   # writes "test -z" as a literal one.
   local c want; want="$(for c in '[ -z "$INCOMING_HOOK_TITLE" ]' 'test -z "$INCOMING_HOOK_TITLE"' \
@@ -261,7 +263,7 @@ netlify_rule_in_build() {
     printf "ignore='%s'\nignore=\"%s\"\n" "$c" "$(printf '%s' "$c" | sed 's/"/\\"/g')"
   done | tr -d ' \t')"
   # A TOML comment (# outside a string) after a header or after the rule does not count.
-  awk 'function nocomment(x,   i, c, q, out) {
+  local got; got="$(awk 'function nocomment(x,   i, c, q, out) {
          q = 0; out = ""
          for (i = 1; i <= length(x); i++) {
            c = substr(x, i, 1)
@@ -274,21 +276,23 @@ netlify_rule_in_build() {
        }
        { $0 = nocomment($0) }
        /^[[:space:]]*\[/ { s = $0; gsub(/[[:space:]]/, "", s); inb = (s == "[build]"); next }
-       inb { l = $0; gsub(/[[:space:]]/, "", l); print l }' | grep -qxF "$want"
+       inb { l = $0; gsub(/[[:space:]]/, "", l); print l }')"
+  if grep -qxF "$want" <<<"$got"; then echo yes; elif grep -q '^ignore=' <<<"$got"; then echo other; else echo none; fi
 }
 
-# Look for our ignore line in the repo's netlify.toml (base directory first). yes | no | unknown.
+# Look for our ignore line in the repo's netlify.toml. yes | no | unknown. The file in the base directory comes first: an
+# ignore of its own there counts, whatever the one in the root says, and when it cannot be read the answer stays open.
 netlify_rule_in_repo() {
-  local repo="$1" ref="$2" base="${3:-}" p raw got=0 flaky=0
+  local repo="$1" ref="$2" base="${3:-}" p raw got=0 flaky=0 st
   if declare -F githost_of >/dev/null 2>&1 && [ "$(githost_of "$repo")" = gitlab ]; then netlify_rule_in_gitlab "$@"; return; fi
   type -P gh >/dev/null 2>&1 || { echo unknown; return; }
   for p in ${base:+"${base%/}/netlify.toml"} netlify.toml; do
     # Only "not there" (404) says the file is missing; any other failure leaves the answer open.
     raw="$(gh api "repos/$repo/contents/$p?ref=$(jq -rn --arg r "$ref" '$r|@uri')" 2>&1)" \
-      || { case "$raw" in *"HTTP 404"*) ;; *) flaky=1 ;; esac; continue; }
+      || { case "$raw" in *"HTTP 404"*) continue ;; *) flaky=1; break ;; esac; }
     got=1
-    if echo "$raw" | jq -r '.content // empty' | tr -d '\n' | b64d 2>/dev/null \
-      | netlify_rule_in_build; then echo yes; return; fi
+    st="$(echo "$raw" | jq -r '.content // empty' | tr -d '\n' | b64d 2>/dev/null | netlify_ignore_state)"
+    case "$st" in yes) echo yes; return ;; other) echo no; return ;; esac
   done
   # Not found in a readable file is "no"; nothing readable at all may still be a gh problem.
   [ "$flaky" = 0 ] || { echo unknown; return; }
@@ -300,14 +304,14 @@ netlify_rule_in_repo() {
 # The same for a repo on GitLab (glab, or GITLAB_TOKEN; docs/GITLAB.md). GitLab answers 404 for a private project the
 # token cannot see too, so "no" needs the project itself to be readable.
 netlify_rule_in_gitlab() {
-  local host id p raw flaky=0 enc
+  local host id p raw flaky=0 enc st
   read -r host id < <(gitlab_project "$1")
   enc="$(gitlab_enc "$2")"
   for p in ${3:+"${3%/}/netlify.toml"} netlify.toml; do
     raw="$(gitlab_api "$host" "projects/$id/repository/files/$(gitlab_enc "${p#/}")?ref=$enc" 2>&1)" \
-      || { case "$raw" in *"HTTP 404"*) ;; *) flaky=1 ;; esac; continue; }
-    if printf '%s' "$raw" | jq -r '.content // empty' 2>/dev/null | tr -d '\n' | b64d 2>/dev/null \
-      | netlify_rule_in_build; then echo yes; return; fi
+      || { case "$raw" in *"HTTP 404"*) continue ;; *) flaky=1; break ;; esac; }
+    st="$(printf '%s' "$raw" | jq -r '.content // empty' 2>/dev/null | tr -d '\n' | b64d 2>/dev/null | netlify_ignore_state)"
+    case "$st" in yes) echo yes; return ;; other) echo no; return ;; esac
   done
   if [ "$flaky" = 0 ] && gitlab_api "$host" "projects/$id" >/dev/null 2>&1; then echo no; else echo unknown; fi
 }
