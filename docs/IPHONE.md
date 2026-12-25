@@ -61,7 +61,9 @@ in red: every deploy from the iPhone goes there.
   rules count as for a deploy or a rollback.
 - **Render:** "Pause the service …", "Resume the service …" and "Restart the service …", each with Face ID.
 
-A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs. "Cancel the
+A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs. A failed
+deploy of a project with a domain stays there until the project is green again (checked whenever the app reads the
+lists), you tap "Close", or iOS ends it after eight hours. "Cancel the
 build …" on a running deploy opens the app, which asks for Face ID exactly as its own Cancel button does.
 
 Face ID falls back to the device code. "Face ID or Touch ID only (no passcode) to deploy and unlock" in Settings drops that

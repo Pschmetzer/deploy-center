@@ -170,7 +170,11 @@ struct DeployActivityView: View {
             }
             // A failed build: its log, in the app.
             if ctx.state.phase == .failed, let key = ctx.attributes.key {
-                Button(intent: OpenLogIntent(key: key)) { Label(w("Log", "Log"), systemImage: "doc.text.magnifyingglass") }.font(.subheadline)
+                HStack(spacing: 16) {
+                    Button(intent: OpenLogIntent(key: key)) { Label(w("Log", "Log"), systemImage: "doc.text.magnifyingglass") }
+                    // It may stay until the project is green: closing it changes nothing but the lock screen.
+                    Button(intent: DismissActivityIntent(activityID: ctx.activityID)) { Label(w("Close", "Schließen"), systemImage: "xmark.circle") }
+                }.font(.subheadline)
             }
             // Opens the app, which asks for Face ID before it cancels.
             if ctx.state.phase == .running, ctx.isStale {

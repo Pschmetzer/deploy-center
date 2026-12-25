@@ -462,6 +462,7 @@ final class PhoneStore: ObservableObject, DeployStage {
             lastLoadComplete = await HTTP.$inBackground.withValue(background) { await load() }
         } while reloadAgain && !Task.isCancelled
         loading = false
+        if lastLoadComplete && !demo { LiveDeploy.resolveIncidents(projects, unread: stale) }
         await MorningSummaryNote.schedule(projects, demo: demo)
         await EveningSummaryNote.schedule(projects, demo: demo)
         await FreezeNote.schedule(feed, demo: demo)

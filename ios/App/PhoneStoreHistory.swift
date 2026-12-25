@@ -193,7 +193,8 @@ extension PhoneStore {
                     ok ? (rollback ? ActivityWords.rolledBack(to: sha) : L("Live", "Live")) : canceledByUser || canceledByOthers ? L("Canceled", "Abgebrochen")
                        : failed ? text.replacingOccurrences(of: "\(p.shownName): ", with: "")
                        : L("No final state", "Kein Endstand"),
-                    alert: failed && away, about: p.shownName)
+                    alert: failed && away, about: p.shownName,
+                     incident: !rollback && p.domain?.isEmpty == false)
         batchEnded(p.key, ok: ok)
         // One note per project replaces the last good news; an end that is not good stays (it has its own id).
         // A cancel the person made themselves needs none.

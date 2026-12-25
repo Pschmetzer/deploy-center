@@ -914,6 +914,12 @@ do {
 check(DeployStep(state: "QUEUED") == .queued && DeployStep(state: "BUILDING") == .building && DeployStep(state: "build_in_progress") == .building
       && DeployStep(state: "update_in_progress") == .goingLive && DeployStep(state: "READY") == nil && DeployStep(state: "canceled") == nil
       && DeployStep.goingLive.rawValue == DeployStep.count, "activity ring: queue, build, going live")
+check(IncidentActivity.next(hostRead: true, listed: true, failed: false, building: false, canceled: false) == .resolved
+      && IncidentActivity.next(hostRead: true, listed: true, failed: true, building: false, canceled: false) == .keep
+      && IncidentActivity.next(hostRead: true, listed: true, failed: false, building: true, canceled: false) == .keep
+      && IncidentActivity.next(hostRead: true, listed: true, failed: false, building: false, canceled: true) == .keep, "incident activity: stays until green")
+check(IncidentActivity.next(hostRead: false, listed: false, failed: false, building: false, canceled: false) == .keep
+      && IncidentActivity.next(hostRead: true, listed: false, failed: false, building: false, canceled: false) == .gone, "incident activity: an unread host keeps it, a gone project ends it")
 check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !ActivityWords.rolledBack(to: nil).hasSuffix(" "), "rolled back to the commit")
 // Build log parts (IDEEN-73 49): Vercel and Render lines, each part once, up to the next one.
 let vLog = ["Cloning github.com/example/app (branch main)", "Cloning completed: 412ms", "Running \"install\" command: `npm install`...",

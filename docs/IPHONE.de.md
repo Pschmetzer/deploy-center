@@ -61,6 +61,8 @@ Nichts startet ohne Face ID (oder den Gerätecode). Die Frage vor dem Deploy zei
 - **Render:** „Dienst pausieren …“, „Dienst fortsetzen …“ und „Dienst neu starten …“, jeweils mit Face ID.
 
 Ein hier gestarteter Deploy oder Rollback steht auf dem Sperrbildschirm und in der Dynamic Island, solange die App läuft.
+Schlägt der Deploy eines Projekts mit Domain fehl, bleibt er dort stehen, bis das Projekt wieder grün ist (geprüft,
+wann immer die App die Listen liest), du „Schließen“ tippst oder iOS ihn nach acht Stunden beendet.
 „Build abbrechen …“ bei einem laufenden Deploy öffnet die App, die genau wie ihr eigener Abbrechen-Knopf nach Face ID fragt.
 
 Face ID fällt auf den Gerätecode zurück. „Zum Deployen und Entsperren nur Face ID oder Touch ID (kein Code)“ in den Einstellungen

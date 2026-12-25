@@ -42,8 +42,12 @@ final class LiveDeploy {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return l }
         // After a cold start of a followed deploy (FollowedRuns) the activity on the lock screen is picked up again, not doubled (IDEEN-12 C21).
         if let old = Activity<DeployActivity>.activities.first(where: { $0.attributes.key == p.key && $0.activityState == .active }) {
-            l.activity = old
-            return l
+            // A failure that was still on the lock screen is over: this is a new run with its own clock.
+            guard old.content.state.phase == .failed else {
+                l.activity = old
+                return l
+            }
+            Task { await old.end(nil, dismissalPolicy: .immediate) }
         }
         // With "Lock the app" the lock screen must not show the project name: the title is neutral (the link still opens the project).
         let shown = PhoneStore.hideNames ? L("A deploy", "Ein Deploy") : p.name
@@ -72,15 +76,32 @@ final class LiveDeploy {
     static func endOrphans() {
         // A run the app was following when it was killed is picked up again at launch (PhoneStore.resumeFollowed): its activity stays.
         let keep = Set(FollowedRuns.fresh().map(\.key))
-        for a in Activity<DeployActivity>.activities where !(a.attributes.key.map(keep.contains) ?? false) {
+        // A failure stays: it is no run to follow, and `resolveIncidents` ends it.
+        for a in Activity<DeployActivity>.activities where a.content.state.phase != .failed && !(a.attributes.key.map(keep.contains) ?? false) {
             Task { await a.end(content(.unknown, L("No longer followed", "Wird nicht mehr verfolgt"), final: true), dismissalPolicy: .immediate) }
         }
     }
 
     /// When the app comes forward: activities nobody updates any more end ("Status unknown"), see `ActivitySweep`.
     static func sweep(following: Set<String>, building: Set<String>) {
-        for a in Activity<DeployActivity>.activities where ActivitySweep.shouldEnd(key: a.attributes.key, updated: a.content.state.updated, following: following, building: building) {
+        for a in Activity<DeployActivity>.activities where a.content.state.phase != .failed && ActivitySweep.shouldEnd(key: a.attributes.key, updated: a.content.state.updated, following: following, building: building) {
             Task { await a.end(content(.unknown, L("Status unknown", "Stand unbekannt"), final: true), dismissalPolicy: .immediate) }
+        }
+    }
+
+    /// After a complete load: a failure whose project is green again ends as "Live again"; one whose project is gone,
+    /// at once. `unread`: the hosts that did not answer.
+    static func resolveIncidents(_ projects: [PhoneProject], unread: Set<ProviderKind>) {
+        for a in Activity<DeployActivity>.activities where a.activityState == .active && a.content.state.phase == .failed {
+            guard let key = a.attributes.key else { continue }
+            let p = projects.first { $0.key == key }
+            switch IncidentActivity.next(hostRead: !unread.contains { $0.rawValue == a.attributes.platform }, listed: p != nil,
+                                         failed: p?.failed ?? false, building: p?.building ?? false, canceled: p?.canceled ?? false) {
+            case .keep: continue
+            case .resolved:
+                Task { await a.end(content(.live, L("Live again", "Wieder live"), final: true), dismissalPolicy: .after(Date().addingTimeInterval(15 * 60))) }
+            case .gone: Task { await a.end(nil, dismissalPolicy: .immediate) }
+            }
         }
     }
 
@@ -132,8 +153,9 @@ final class LiveDeploy {
     }
 
     /// The end: shown for a quarter of an hour on the lock screen (a failure for an hour), then gone. With `alert` it
-    /// lights up and sounds.
-    func finish(_ phase: DeployActivity.ContentState.Phase, _ words: String, alert: Bool = false, about name: String? = nil) {
+    /// lights up and sounds. `incident`: a failed production deploy does not end; it stays until the project is green
+    /// (`resolveIncidents`), "Close" is tapped or iOS ends it (after eight hours).
+    func finish(_ phase: DeployActivity.ContentState.Phase, _ words: String, alert: Bool = false, about name: String? = nil, incident: Bool = false) {
         guard let a = activity else { return }
         activity = nil
         func text(_ s: String) -> LocalizedStringResource { LocalizedStringResource(String.LocalizationValue(s)) }
@@ -143,6 +165,10 @@ final class LiveDeploy {
                                                 body: text(body ?? L("Open Deploy Center.", "Deploy Center öffnen.")), sound: .default) : nil
         inOrder {
             let content = Self.content(phase, words, final: true)
+            if incident && phase == .failed {
+                await a.update(content, alertConfiguration: config)
+                return
+            }
             if let config {
                 await a.update(content, alertConfiguration: config)
                 try? await Task.sleep(for: .seconds(2))    // an ended activity leaves the Dynamic Island: let the alert show

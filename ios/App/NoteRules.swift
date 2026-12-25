@@ -176,6 +176,18 @@ enum DeployStep: Int {
     }
 }
 
+/// The Live Activity of a failed production deploy stays until the project is green again.
+enum IncidentActivity {
+    enum Next: Equatable { case keep, resolved, gone }
+    /// `hostRead`: its host answered the last load. `listed`: the project is still in the list. A failure, a running
+    /// retry or a canceled one keeps it, and so does a host that did not answer.
+    static func next(hostRead: Bool, listed: Bool, failed: Bool, building: Bool, canceled: Bool) -> Next {
+        guard hostRead else { return .keep }
+        guard listed else { return .gone }
+        return failed || building || canceled ? .keep : .resolved
+    }
+}
+
 enum ActivityWords {
     /// " · usually 40 s": the median build time of this project; empty when it is not known.
     static func usual(_ typical: TimeInterval?) -> String {
