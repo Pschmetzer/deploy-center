@@ -2585,7 +2585,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Audit-Ansicht „Wer hat zuletzt deployt“ je Projekt aus Anbieter-Daten (`creator`). (`DeployHistory.swift`)
 - [rejected: kein Sicherheitsbezug, eine Rate-Limit-Sperre ist keine Handlung einer Person und würde das Audit-Log nur füllen] Audit-Eintrag bei Rate-Limit-Sperre? [dc-task:0268724946]
 - [x] Export nur mit Face ID. (`AuditLogView`)
-- Kurzbefehl „Audit-Log exportieren“ ⏭ (Export ohne Face ID wäre ein Abflussweg).
+- [rejected: ein Export ohne Face ID wäre ein Abflussweg; in der App geht er mit Face ID] Kurzbefehl „Audit-Log exportieren“ [dc-task:1721747251]
 - [x] Größe des Audit-Logs in „Daten dieser App“. (`AppDataView.swift`)
 - [x] Audit-Log-Ansicht Barrierefreiheit (Zeile als Satz). (schon da: `AuditLogView.row` fasst die Zeile für VoiceOver zusammen)
 - [x] Suchfeld im Audit-Log (Projekt, SHA).
