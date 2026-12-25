@@ -59,7 +59,7 @@ weighs 1. A run is the whole tree, so `npm run test` with its shell and its vite
 `vitest run` with 13 workers weighs 3.25 and holds the next heavy command until it is done; three `eslint` runs fit
 side by side. `deploys perf status` lists the runs with their weight. Compiler and
 test runs outside node count the same way (`cargo build|test|check|clippy|nextest`, `swift build|test`,
-`go build|test|vet`, `pytest`, `docker build`), but not an editor's background builds; they are only counted, never
+`go build|test|vet`, `pytest`, `mypy`, `pyright`, `docker build`, `docker buildx bake`), but not an editor's background builds; they are only counted, never
 stopped, paused or lowered.
 
 It polls every 10 s and prints one status line a minute. After `--max-wait` a yellow Mac starts the command anyway; a
@@ -69,11 +69,12 @@ red one does not (exit 75) unless `--fail-open` is given. Any error of the guard
 
 `integrations/claude-code/hooks/perf-gate.sh` is a `PreToolUse` hook for the Bash tool. It recognises heavy commands
 (`tsc`, `tsgo`, `vue-tsc`, `vitest`, `jest`, `eslint`, `playwright`, `pytest` (also `python -m` and `uv run`), `rspec`,
+`mypy`, `pyright`, `basedpyright`,
 `next|astro|nuxt|ng|vite build`, `nx run-many`, `turbo build|test|lint|typecheck`,
 `npm|pnpm|yarn|bun run verify|test|build|typecheck|type-check|lint|e2e` (also for workspaces: `pnpm -r`, `--filter`,
 `npm --prefix`, `-w`, `yarn workspace`), `npm test`, `npm ci|install`, `pnpm|yarn|bun install`, `deno test`,
 `xcodebuild`, `swift build|test`, `cargo build|test|check|clippy|nextest`, `go build|test|vet`, `dotnet build|test`,
-`mix test`, `flutter build|test`, `make`, `gradle build|test`, `mvn package|test|install|verify`, `docker build`,
+`mix test`, `flutter build|test`, `make`, `gradle build|test`, `mvn package|test|install|verify`, `docker build`, `docker buildx build|bake`,
 `docker compose build|up --build`, `./build.sh`) only as commands of their own, so `grep tsc` passes. Your own patterns
 go into `DEPLOYS_PERF_HEAVY_EXTRA` or `heavy.txt` in the config folder (one extended regular expression per line).
 Light commands pass at once without starting anything. A heavy one waits through `deploys perf wait` (up to 10 minutes);
