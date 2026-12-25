@@ -7,13 +7,13 @@
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-auto-deploy-abschalten/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/stop-the-vercel-cli-asking-you-to-log-in-again/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/stop-vercel-building-every-push/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/vercel-ignored-build-step/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/stop-vercel-building-every-push/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/vercel-ignored-build-step/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/render-auto-deploy-off/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/render-auto-deploy-abschalten/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/netlify-stop-builds/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/netlify-builds-stoppen/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/reduce-vercel-costs/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/reduce-vercel-costs/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/auto-fix-failed-vercel-builds-with-claude/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-hooks/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/vercel-build-minutes-and-build-queue/</loc><lastmod>2026-12-18</lastmod></url>
@@ -279,8 +279,8 @@
   <url><loc>https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/blog/deploy-windows-beyond-friday/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/blog/deploy-fenster-ueber-den-freitag-hinaus/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/blog/monorepo-one-push-many-builds/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/blog/monorepo-ein-push-viele-builds/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/monorepo-one-push-many-builds/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/monorepo-ein-push-viele-builds/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/blog/claude-code-und-mcp-deploy-ablauf/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/blog/how-the-build-cost-calculator-works/</loc><lastmod>2026-12-18</lastmod></url>
@@ -329,14 +329,14 @@
   <url><loc>https://deploycenter.app/de/haeufige-fragen/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/roadmap/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/roadmap/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/blog/ki-agenten-und-die-build-rechnung/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/claude-code/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/vercel-kosten-senken/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-kosten-senken/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/</loc><lastmod>2026-12-25</lastmod></url>

@@ -209,7 +209,7 @@
 <p>Three options, from least to most work:</p>
 <ul>
   <li>With npm, yarn or pnpm workspaces, turn on the setting that skips a deployment when the project's root directory and its dependencies did not change (build settings, under Root Directory).</li>
-  <li>With Turborepo, set the Ignored Build Step to <code>npx turbo-ignore</code>.</li>
+  <li>With Turborepo, set the Ignored Build Step to <code>turbo query affected</code>: <a href="/guides/vercel-ignored-build-step/#turborepo">the command and its exit codes</a>.</li>
   <li>Otherwise compare the folders yourself:</li>
 </ul>
 <pre tabindex="0" role="region" aria-label="Code example: Vercel"><code class="language-bash">git diff --quiet HEAD^ HEAD -- . ../../packages/ui</code></pre>

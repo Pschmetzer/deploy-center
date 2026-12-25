@@ -209,7 +209,7 @@
 <p>Drei Möglichkeiten, vom kleinsten zum größten Aufwand:</p>
 <ul>
   <li>Bei npm-, yarn- oder pnpm-Workspaces schaltest du die Einstellung ein, die ein Deployment überspringt, wenn sich das Root-Verzeichnis des Projekts und seine Abhängigkeiten nicht geändert haben (Build-Einstellungen, unter Root Directory).</li>
-  <li>Bei Turborepo setzt du den Ignored Build Step auf <code>npx turbo-ignore</code>.</li>
+  <li>Bei Turborepo setzt du den Ignored Build Step auf <code>turbo query affected</code>: <a href="/de/anleitungen/vercel-ignored-build-step/#turborepo">der Befehl und seine Exit-Codes</a>.</li>
   <li>Sonst vergleichst du die Ordner selbst:</li>
 </ul>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Vercel"><code class="language-bash">git diff --quiet HEAD^ HEAD -- . ../../packages/ui</code></pre>

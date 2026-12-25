@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-25">
 <meta property="article:published_time" content="2026-11-10">
 <meta property="og:title" content="Stop Vercel building on every push · Deploy Center">
 <meta property="og:description" content="Why Vercel builds on every push, and how to build less: skip bot and agent previews, skip unchanged monorepo apps, batch pushes, deploy on your schedule.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/stop-vercel-building-every-push/",
   "mainEntityOfPage": "https://deploycenter.app/guides/stop-vercel-building-every-push/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-25",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -150,7 +150,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>How to stop Vercel building on every push</h1>
 <p class="answer">Vercel builds every connected project for every commit you push, on every branch: production on the production branch, a preview everywhere else. To build less, skip previews nobody looks at, skip projects a commit did not touch, and let one deploy cover many commits instead of one build per push.</p>
-<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2>1. See what is building</h2>
@@ -167,7 +167,7 @@ vercel ls my-project</code></pre>
 <p>In a monorepo one push builds every project connected to the repository. Two ways to skip the ones that did not change:</p>
 <ul>
   <li>With npm, yarn or pnpm workspaces, turn on Vercel's option to skip deployments when the project's root directory and its dependencies did not change (in the project's build settings, under Root Directory).</li>
-  <li>With Turborepo, set the Ignored Build Step to <code>npx turbo-ignore</code>.</li>
+  <li>With Turborepo, set the Ignored Build Step to <code>turbo query affected</code>: <a href="/guides/vercel-ignored-build-step/#turborepo">the command and its exit codes</a>.</li>
   <li>Without either, compare the folder yourself; see the <a href="/guides/vercel-ignored-build-step/">Ignored Build Step guide</a>.</li>
 </ul>
 
