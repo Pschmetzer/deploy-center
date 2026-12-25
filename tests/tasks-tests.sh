@@ -225,6 +225,14 @@ expect "status: tasks, accounts, no token values" "$(d status | jq -c '[(.tasks 
   '[4,"acct-one-0001",2,["sonnet","opus"],false]'
 expect "list: one line per task" "$(d list | grep -c 'acme/')" "4"
 expect "repos: yours and your organisations', not archived, no odd names" "$(d repos --json)" '["acme/web","me/app"]'
+cp "$tmp/bin/gh" "$tmp/gh.ok"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/gh"
+rc=0; out="$(d repos --json 2>"$tmp/repos.err")" || rc=$?
+expect "repos: GitHub not read: an error, not an empty list" "$rc:$out:$(grep -c 'could not be asked' "$tmp/repos.err")" "1::1"
+sed 's/"repo list acme /"repo list nobody /' "$tmp/gh.ok" > "$tmp/bin/gh"
+out="$(d repos --json 2>"$tmp/repos.err")"
+expect "repos: an organisation not read: the rest, and it is said" "$out:$(grep -c 'repos of acme: the list is incomplete' "$tmp/repos.err")" '["me/app"]:1'
+cp "$tmp/gh.ok" "$tmp/bin/gh"
 d schedule on >/dev/null 2>&1
 plist="$tmp/agents/app.deploycenter.tasks.plist"
 expect "schedule: every 10 minutes, tick --yes" "$(grep -c '<integer>600</integer>' "$plist"):$(grep -c '<string>tick</string><string>--yes</string>' "$plist")" "1:1"

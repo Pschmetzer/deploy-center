@@ -441,12 +441,21 @@ PROMPT
 # The repos you can pick: yours and those of your organisations, not archived. One JSON list of owner/name.
 tasks_repos() {
   command -v gh >/dev/null 2>&1 || die "gh is not installed (brew install gh), so your repos cannot be listed"
-  local o
-  { gh repo list --limit 1000 --json nameWithOwner,isArchived 2>/dev/null || echo '[]'
-    for o in $(gh api --paginate user/orgs --jq '.[].login' 2>/dev/null); do
-      case "$o" in *[!A-Za-z0-9_.-]*) continue ;; esac
-      gh repo list "$o" --limit 1000 --json nameWithOwner,isArchived 2>/dev/null || true
-    done; } | jq -s -c --arg re "$TASKS_REPO_RE" '[.[][]? | select(.isArchived != true) | .nameWithOwner | select(test($re))] | unique'
+  local o all got orgs failed=""
+  # A read that failed is never an empty list: the app shows the error and offers to try again.
+  all="$(gh repo list --limit 1000 --json nameWithOwner,isArchived 2>/dev/null)" \
+    || die "GitHub could not be asked for your repos, so there is no list (check: gh auth status)"
+  orgs="$(gh api --paginate user/orgs --jq '.[].login' 2>/dev/null)" || { orgs=""; failed="your organizations"; }
+  for o in $orgs; do
+    case "$o" in *[!A-Za-z0-9_.-]*) continue ;; esac
+    if got="$(gh repo list "$o" --limit 1000 --json nameWithOwner,isArchived 2>/dev/null)"; then all="$all"$'\n'"$got"; else failed="${failed:+$failed, }$o"; fi
+  done
+  all="$(printf '%s\n' "$all" | jq -s -c --arg re "$TASKS_REPO_RE" '[.[][]? | select(.isArchived != true) | .nameWithOwner | select(test($re))] | unique')" || return 1
+  if [ -n "$failed" ]; then
+    echo "GitHub could not list the repos of $failed: the list is incomplete." >&2
+    [ "$all" != '[]' ] || return 1
+  fi
+  printf '%s\n' "$all"
 }
 
 tasks_schedule() {
