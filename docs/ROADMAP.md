@@ -1907,7 +1907,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. (schon gelöst; unter Linux nachgeprüft, die letzte Stelle mit `column` in lib/perfdocker.sh: Status: PR, [dc-task:3024290123])
 - [rejected: ein Modul läuft mit den Host-Schlüsseln des Nutzers, ein Verzeichnis fremder Module müsste jede Version prüfen; neue Plattformen kommen per PR nach `providers/` und bestehen den Vertragstest] Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen. [dc-task:1166176247]
 - providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn … [Rest offen: `lastSha` stimmt, Phase und `latestId` kommen weiter vom neuesten Lauf nach `created_at`]
-- providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
+- [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit. (schon gebaut in PR #2907, [dc-task:1251058516])
 - Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig).
 - Mehrere Render-Workspaces nach Inhaber getrennt anzeigen.
 - GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket]
