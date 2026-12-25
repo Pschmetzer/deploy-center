@@ -427,6 +427,9 @@ deploys digest \-\-by\-owner with fewer owners than this shows only the totals (
 .B DEPLOYS_TEAM_TTL
 seconds a shared deploy\-center.json is cached (default 600)
 .TP
+.B DEPLOYS_TEAM_FILE_REPO
+owner/name: the one repo whose deploy\-center.json holds the team rules for every project; the files of the other repos are not read (TEAM.md)
+.TP
 .B DEPLOYS_LOCKS
 the file of deploys lock (default project\-locks.json in the config folder)
 .TP

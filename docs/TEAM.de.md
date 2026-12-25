@@ -259,6 +259,14 @@ In einem Monorepo sucht die iPhone-App zuerst im Ordner des Projekts (Root Direc
 Eine Datei dort gilt auf dem iPhone **anstelle** der Datei in der Wurzel, nicht zusätzlich. CLI und Mac-App lesen nur
 die Datei in der Wurzel. Ein zentrales `teamFileRepo` (MDM) wird nur in seiner Wurzel gelesen.
 
+**Eine zentrale Datei.** Mit `DEPLOYS_TEAM_FILE_REPO=owner/name` liest die CLI die Team-Regeln für alle Projekte allein
+aus der `deploy-center.json` dieses Repos, wie die iPhone-App mit `teamFileRepo`. Die Dateien der anderen Repos werden
+nicht gelesen, also an beiden Stellen dasselbe Repo setzen. Ein Eintrag unter `projects` darf dort sein `repo` nennen;
+ohne eines kommt das Repo wie gewohnt von diesem Rechner. Eine zentrale Datei, die nicht lesbar ist und nie gelesen
+wurde, lehnt Deploys ab, und ein Wert, der kein `owner/name` ist, ist ein Fehler. `deploys schedule` und die anderen
+Hintergrund-Jobs behalten die Variable, die beim Einschalten gesetzt war; die Mac-App sieht sie nur, wenn sie in ihrer
+eigenen Umgebung steht. Es ist eine Einstellung dieses Rechners, keine Sperre.
+
 Wer `deploy-center.json` ändern kann, ändert die Regeln. Den Default-Branch schützen (die Datei wird nur von dort gelesen,
 nie aus einem anderen Zweig) und die Datei den Team-Admins geben:
 

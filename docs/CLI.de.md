@@ -1052,6 +1052,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_MASK_IPS` | `1`: maskierte Texte (Logs an Claude, Nachweise, Audit-Listen) verbergen auch IPv4- und IPv6-Adressen als `[ip]`; E-Mail-Adressen sind immer verborgen |
 | `DEPLOYS_MIN_GROUP` | `deploys digest --by-owner` mit weniger Besitzern als dieser Zahl zeigt nur die Summen (wie `--min-group`) |
 | `DEPLOYS_TEAM_TTL` | Sekunden, die eine geteilte `deploy-center.json` zwischengespeichert bleibt (Standard 600) |
+| `DEPLOYS_TEAM_FILE_REPO` | `owner/name`: das eine Repo, dessen `deploy-center.json` die Team-Regeln für alle Projekte enthält; die Dateien der anderen Repos werden nicht gelesen ([TEAM.de.md](TEAM.de.md#1-gemeinsame-konfiguration-deploy-centerjson)) |
 | `DEPLOYS_LOCKS` | die Datei von `deploys lock` (Standard `project-locks.json` im Konfigordner) |
 | `DEPLOYS_DISK_MAP_ROOTS` | Ordner (durch `:` getrennt), die die Plattenkarte statt des Home-Ordners und des Systems durchsucht |
 | `DEPLOYS_TRASH_DIR` | der Papierkorb-Ordner, in den `deploys disk` Dateien und Ordner verschiebt, auch `disk idle apply` und `disk clear app-copies` (Standard `~/.Trash`; Tests zeigen ihn auf einen erfundenen Ordner) |

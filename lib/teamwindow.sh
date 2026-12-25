@@ -3,13 +3,24 @@
 # deploy-center.json, and a shared file that cannot be read. Sourced by lib/team.sh (moved out of it for its line ceiling). Uses team_now, team_effective,
 # team_on, die, journal_add, journal_all_file, is_provider, now_parts.
 
+# DEPLOYS_TEAM_FILE_REPO=owner/name (docs/TEAM.md): the one repo whose deploy-center.json holds the team rules for every
+# project of this computer, as teamFileRepo does for the iPhone app; the files of the other repos are not read. Prints it,
+# or nothing. A value that names no repo is an error, never "no central file": the team's rules would be gone unnoticed.
+team_central() {
+  local r="${DEPLOYS_TEAM_FILE_REPO:-}"
+  [ -n "$r" ] || return 0
+  { [[ "$r" =~ $TEAM_REPO_RE ]] && ! [[ "$r" =~ (^|/)\.{1,2}(/|$) ]]; } \
+    || die "DEPLOYS_TEAM_FILE_REPO must be owner/name, not \"$r\". Name the repo with the team's deploy-center.json, or unset it."
+  printf '%s\n' "$r"
+}
+
 # team_unread_gate <platform> <project> <owner/repo> <effective JSON>: a shared file that was never read well (broken, rate
 # limit, no access) leaves approvals, observers and freezes unknown: refused; --force goes past it, journaled. Counted are
 # the repo of the project and the repos named on this Mac (team add, overrides.json). A gh never signed in is no team setup.
 team_unread_gate() {
   local mine why said="${DEPLOYS_FORCE_REASON:-}"
   [ -n "$said" ] || [ "${forced:-}" != 1 ] || said="${force_reason:-}"   # deploys vercel deploy / promote --force "why"
-  mine="$({ printf '%s\n' "$3"; cat "$TEAM_REPOS" 2>/dev/null; jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null; } \
+  mine="$({ printf '%s\n' "$3" "${DEPLOYS_TEAM_FILE_REPO:-}"; cat "$TEAM_REPOS" 2>/dev/null; jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null; } \
     | jq -Rsc 'split("\n") | map(select(. != "") | ascii_downcase)')"
   why="$(jq -r --arg p "$2" --argjson mine "$mine" '($mine + [.projects[$p].repo.value // empty | ascii_downcase]) as $m
     | [.sources[] | select((.found | not) and .error != null and (.error | contains("gh is not signed in") | not)

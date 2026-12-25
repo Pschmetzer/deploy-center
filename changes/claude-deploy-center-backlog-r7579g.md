@@ -1,0 +1,1 @@
+- CLI: DEPLOYS_TEAM_FILE_REPO=owner/name takes the team rules of every project from that one repo, as the iPhone app does with teamFileRepo.

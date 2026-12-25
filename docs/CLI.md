@@ -1090,6 +1090,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_MASK_IPS` | `1`: masked texts (logs to Claude, evidence, audit lists) also hide IPv4 and IPv6 addresses as `[ip]`; email addresses are always hidden |
 | `DEPLOYS_MIN_GROUP` | `deploys digest --by-owner` with fewer owners than this shows only the totals (as `--min-group`) |
 | `DEPLOYS_TEAM_TTL` | seconds a shared `deploy-center.json` is cached (default 600) |
+| `DEPLOYS_TEAM_FILE_REPO` | `owner/name`: the one repo whose `deploy-center.json` holds the team rules for every project; the files of the other repos are not read ([TEAM.md](TEAM.md#1-shared-config-deploy-centerjson)) |
 | `DEPLOYS_LOCKS` | the file of `deploys lock` (default `project-locks.json` in the config folder) |
 | `DEPLOYS_DISK_MAP_ROOTS` | folders (`:`-separated) the disk map scans instead of the home folder and the system |
 | `DEPLOYS_TRASH_DIR` | the Trash folder `deploys disk` moves files and folders into, `disk idle apply` and `disk clear app-copies` included (default `~/.Trash`; tests point it at a made-up folder) |

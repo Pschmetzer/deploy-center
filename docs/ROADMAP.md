@@ -2661,7 +2661,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Verwaltete Geräte: Demo-Modus aus und Hinweis. (`ManagedConfig.swift`) (gab es schon: `allowDemoMode`)
 - [x] Reine Logik Repo-Filter nach Org (Groß/Klein egal). (`AccountScope.swift`) (gab es schon: `ManagedConfig.repoAllowed`)
 - [x] Teamdatei in privatem Repo zentral (`teamFileRepo`) mit Fallback auf Repo-Datei? (`TeamFile.swift`) (gab es schon: ohne `teamFileRepo` gilt die Repo-Datei)
-- CLI-Unterstützung für `DEPLOYS_TEAM_FILE_REPO` (gleiches Prinzip). (`lib/team.sh`)
+- [x] CLI-Unterstützung für `DEPLOYS_TEAM_FILE_REPO` (gleiches Prinzip). (`lib/team.sh`) [dc-task:0629372320]
 - Tests für zentrale + Repo-Datei-Zusammenführung (bash und Swift, gleiche Fixtures).
 - [x] Roaming: Hintergrundabruf aus (Option). (`KeepAlive.swift`) (gab es schon: „Hintergrund-Prüfung nur im WLAN“)
 - [x] Team-weites API-Kontingent schonen: Hinweis, wenn dieses Gerät > 30 % des Limits nutzt. (`KeyHealth.swift`)

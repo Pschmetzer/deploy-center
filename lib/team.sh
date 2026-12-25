@@ -101,11 +101,13 @@ team_repo_named() {
 # owner/name only, and never "." or ".." as a part: the name goes into an API path and a file name.
 TEAM_REPO_RE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
 team_repo_list() {
+  [ -z "${DEPLOYS_TEAM_FILE_REPO:-}" ] || { team_central; return; }   # lib/teamwindow.sh: it is the only file
   team_repo_named "$@" | { grep -E "$TEAM_REPO_RE" || true; } | { grep -Ev '(^|/)\.{1,2}(/|$)' || true; }
 }
 # The named repos whose shared file is not read (a GitLab path, a typo): a note, not an error, because a GitLab
 # repo is a normal thing to have. `team refresh` says it; the config's sources (the app) leave it out.
 team_repo_skipped() {
+  [ -z "${DEPLOYS_TEAM_FILE_REPO:-}" ] || return 0
   team_repo_named "$@" | awk -v re="$TEAM_REPO_RE" '$0 !~ re || /(^|\/)\.\.?(\/|$)/' \
     | jq -Rc --argjson now "$(date +%s)" '{repo:., fetchedAt:$now, note:"not a GitHub owner/name: a shared file is read from GitHub only"}'
 }
@@ -288,7 +290,7 @@ team_validate() {
   if [ ! -f "$f" ]; then
     # owner/name: the file GitHub has on the default branch, read anew.
     case "$f" in *.json|*/*/*|*[!A-Za-z0-9._/-]*|/*|*/|./*|../*) die "No file $f" ;; */*) ;; *) die "No file $f" ;; esac
-    row="$(DEPLOYS_TEAM_REFRESH=1 team_sources "$f" | jq -c --arg r "$f" '[.[] | select(.repo == $r)][0] // {}')"
+    row="$(DEPLOYS_TEAM_FILE_REPO="" DEPLOYS_TEAM_REFRESH=1 team_sources "$f" | jq -c --arg r "$f" '[.[] | select(.repo == $r)][0] // {}')"
     if ! jq -e .config <<< "$row" >/dev/null; then die "$f: $(jq -r '.error // "no deploy-center.json there"' <<< "$row")"; fi
     # A copy from an earlier read does not say what is on GitHub now.
     if [ -s "$TEAM_CACHE/$(cache_name "$f").json.err" ] || jq -e '.stale' <<< "$row" >/dev/null; then
@@ -331,10 +333,11 @@ def cf: [$files[] | select(.config)];
 def src: "\(.repo):\(.path)";
 def userrepo($n): ($ov.projects[$n].repo // null) // ($repos[$n] | if . != null and .org and .repo then "\(.org)/\(.repo)" else null end);
 def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.config.ignored // []) | index($n)))];
-# The file that speaks for a project: the one in the repo it deploys from, else the first naming it.
-def fileof($n):
+# The file that speaks for a project: the one in the repo it deploys from, else the first naming it. With a central
+# file (DEPLOYS_TEAM_FILE_REPO) that one speaks for every project, and its repo is not the repo of the project.
+def fileof($n): if $central != "" then cf[0] // null else
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
-  | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
+  | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null end;
 def keep: with_entries(select(.key as $k | (["repo","branch","health","checks","window","approvals","approvalsByDay","approvalsFromGroups","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] + '"$TEAM_POLICY_KEYS"') | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
@@ -344,7 +347,7 @@ def layers($n): fileof($n) as $f | [
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
       (if (($f.config.ignored // []) | index($n)) then {ignored:true} else {} end)
-      + (if ($f.config.projects // {})[$n] then {repo:$f.repo} + ($f.config.projects[$n] | keep) else {} end))} else empty end),
+      + (if ($f.config.projects // {})[$n] then (if $central == "" then {repo:$f.repo} else {} end) + ($f.config.projects[$n] | keep) else {} end))} else empty end),
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
@@ -483,7 +486,7 @@ def resolve($n):
 # is made once per process (subshells share it, a child process makes its own).
 TEAM_EFF_TOKEN="$$.$RANDOM.${EPOCHSECONDS:-$(date +%s)}"   # EPOCHSECONDS (bash 5): no date process
 team_eff_file() { echo "$TEAM_CACHE/eff.$TEAM_EFF_TOKEN"; }
-team_eff_key() { printf '%s|%s|%s|%s' "${DEPLOYS_NO_GITHUB:-}" "${DEPLOYS_TEAM_REFRESH:-}" "${DEPLOYS_READONLY-unset}" "$CONFIG_DIR"; }
+team_eff_key() { printf '%s|%s|%s|%s|%s' "${DEPLOYS_TEAM_FILE_REPO:-}" "${DEPLOYS_NO_GITHUB:-}" "${DEPLOYS_TEAM_REFRESH:-}" "${DEPLOYS_READONLY-unset}" "$CONFIG_DIR"; }
 team_eff_forget() { rm -f "$(team_eff_file)"; }
 team_effective() {
   local f k out rc=0
@@ -524,7 +527,8 @@ team_merge() {
       '($rest | split("@")) as $p | .[$n] = {repo:(if $r == "" then null else $r end), branch:($p[1] // null | if . == "" then null else . end), platform:($p[2] // null)}' <<< "$extra")"
     [ -z "${rest%%@*}" ] || repos+=("${rest%%@*}")
   done
-  local files ign='[]' win=null ov='{}' mine="$REPOS"
+  local files ign='[]' win=null ov='{}' mine="$REPOS" central=""
+  [ -z "${DEPLOYS_TEAM_FILE_REPO:-}" ] || central="$(team_central)" || return 1
   files="$(team_sources ${repos[@]+"${repos[@]}"})"
   if [ -n "${TEAM_NO_MAC:-}" ]; then mine=/dev/null; else   # lib/teamreport.sh: the team's side alone
   [ -s "$CONFIG_DIR/ignored.json" ] && ign="$(jq -c 'if type == "array" then . else [] end' "$CONFIG_DIR/ignored.json" 2>/dev/null || echo '[]')"
@@ -537,7 +541,7 @@ team_merge() {
   if [ -n "$me" ] && jq -e 'any(.[]; (.config.roles | type) == "object")' <<< "$files" >/dev/null; then teams="$(identity_teams "$me")"; fi
   jq -n --argjson teams "$teams" --argjson files "$files" --slurpfile repos "$mine" --argjson ign "$ign" --argjson win "$win" \
     --argjson ov "$ov" --argjson extra "$extra" --arg ro "$(readonly_from)" --arg me "$me" \
-    --arg shared "${TEAM_SHARED_ONLY:-}" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'($repos[0] // {}) as $repos | '"$TEAM_MERGE"
+    --arg shared "${TEAM_SHARED_ONLY:-}" --arg central "$central" --arg dir "$CONFIG_DIR" "$IDENTITY_ROLE_JQ"'($repos[0] // {}) as $repos | '"$TEAM_MERGE"
 }
 
 # vercel-repos.json as the commands read it: the remembered repos, and below them the projects a

@@ -27,6 +27,13 @@ In a monorepo the iPhone app first looks in the project's folder (Vercel's root 
 there is used **instead of** the root file on the phone, not on top of it. The CLI and the Mac app read the root file
 only. A central `teamFileRepo` (MDM) is read at its root only.
 
+**One central file.** With `DEPLOYS_TEAM_FILE_REPO=owner/name` the CLI reads the team rules from that repo's
+`deploy-center.json` alone, for every project, as the iPhone app does with `teamFileRepo`. The files of the other repos are
+not read, so set the same repo on both. An entry under `projects` there may name its `repo`; without one, the repo comes
+from this computer as usual. A central file that cannot be read and was never read refuses deploys, and a value that is no
+`owner/name` is an error. `deploys schedule` and the other background jobs keep the variable set when you turn them on;
+the Mac app sees it only when it is in the app's own environment. It is a setting of this computer, not a lock.
+
 ```json
 {
   "$schema": "https://deploycenter.app/schema/deploy-center.schema.json",
