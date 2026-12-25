@@ -62,15 +62,16 @@ bitbucket_repo() {
 
 # jq: Bitbucket dates carry fractions and an offset (2026-01-02T01:00:00.000000+00:00). A commit's pull request is read
 # from the message Bitbucket writes on a merge. .diffstat as the .files RISK_DEF reads.
-# shellcheck disable=SC2016,SC2089
-BITBUCKET_JQ='def bbdate: (. // null) | if . == null then null else sub("\\.[0-9]+"; "")
+BITBUCKET_JQ="$(cat <<'JQ'
+def bbdate: (. // null) | if . == null then null else sub("\\.[0-9]+"; "")
     | if test("Z$") then fromdateiso8601
       else (capture("^(?<d>.*T[0-9:]+)(?<s>[+-])(?<h>[0-9]{2}):?(?<m>[0-9]{2})$") as $c
         | ($c.d + "Z" | fromdateiso8601) - (if $c.s == "-" then -1 else 1 end) * (($c.h | tonumber) * 3600 + ($c.m | tonumber) * 60)) end end;
   def bbbot: (((.author.user.display_name // .author.raw // .display_name // "") | test("\\[bot\\]|dependabot|renovate|(^|[-_ ])bot$"; "i")));
   def bbpr: (.message // "" | capture("\\(pull request #(?<n>[0-9]+)\\)") | .n | tonumber) // null;
-  def bbfiles: {files:[.[] | {filename:(.new.path // .old.path), additions:(.lines_added // 0), deletions:(.lines_removed // 0)}]};'
-# shellcheck disable=SC2090
+  def bbfiles: {files:[.[] | {filename:(.new.path // .old.path), additions:(.lines_added // 0), deletions:(.lines_removed // 0)}]};
+JQ
+)"
 export BITBUCKET_JQ
 
 bitbucket_head_of() {

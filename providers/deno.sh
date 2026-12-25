@@ -71,7 +71,7 @@ deno_call() {
 deno_valid() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac; }
 deno_valid_id() { case "$1" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac; }
 
-# shellcheck disable=SC2016
+# shellcheck disable=SC2016  # the $ are jq variables
 DENO_JQ='
   '"${JQ_T-}"'
   def phase: if . == null then null
@@ -199,11 +199,11 @@ deno_cancel() {
   echo "Deno Deploy: cancel of revision $d requested"
 }
 
-# shellcheck disable=SC2034  # HTTP_ACCEPT and HTTP_MAX_TIME are read by http_call
 # deno_logs <app> [lines] [revision id]: the end of a build log (the newest revision by default).
 # The API sends the log as server-sent events ("data: {timestamp, level, message, step}").
 deno_logs() {
-  local p="${1:-}" n="${2:-200}" d="${3:-}" out revs HTTP_ACCEPT="text/event-stream" HTTP_MAX_TIME=20
+  local p="${1:-}" n="${2:-200}" d="${3:-}" out revs
+  local -x HTTP_ACCEPT="text/event-stream" HTTP_MAX_TIME=20  # read by http_call
   deno_valid "$p" || die "Deno Deploy: \"$p\" is not an app name"
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || n=200
   if [ -z "$d" ]; then

@@ -23,8 +23,10 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [GitHub Pages](ghpages.de.md) | nein | nein | ja | ja | ja | nein |
 | [Koyeb](koyeb.de.md) | nein | nein | ja | nein | ja | nein |
 | [Northflank](northflank.de.md) | nein | ja | ja | nein | ja | nein |
-| [Cloudflare[Azure Static Web Apps](azureswa.de.md)[Clever Cloud](clevercloud.de.md) | nein | nein | neinja | ja | nein | nein | nein |
-| [Cloud Run](cloudrun.de.md)[Platform.sh](platformsh.de.md) | nein | nein | nein | ja | neinja | nein | ja | nein |
+| [Azure Static Web Apps](azureswa.de.md) | nein | nein | nein | nein | nein | nein |
+| [Clever Cloud](clevercloud.de.md) | nein | ja | ja | nein | nein | nein |
+| [Cloud Run](cloudrun.de.md) | nein | nein | nein | ja | nein | nein |
+| [Platform.sh](platformsh.de.md) | nein | nein | ja | nein | ja | nein |
 | [Scalingo](scalingo.de.md) | ja | nein | nein | nein | ja | nein |
 | [Deno Deploy](deno.de.md) | nein | nein | ja | nein | ja | nein |
 | [Deploy-Hook](hook.de.md) | nein | nein | nein | nein | nein | nein |
