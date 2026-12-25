@@ -189,6 +189,7 @@
 - [Rolling releases, skew protection, rollback](https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/): One limits who gets a new release, one keeps open tabs working, one goes back.
 - [Auto-deploy in Dokploy and Dokku](https://deploycenter.app/guides/turn-off-auto-deploy-dokploy-and-dokku/): Dokploy has a switch per service; with Dokku you decide by what pushes.
 - [Claude Code token usage per project](https://deploycenter.app/guides/claude-code-token-usage-per-project/): Tokens per model, project, day and session, and which account has the most limit left.
+- [Is my .env or a key public?](https://deploycenter.app/guides/find-leaked-env-files-and-keys/): Check a live site for .env, .git, source maps and test keys, and your Claude sessions for printed keys.
 
 ## Comparisons
 
