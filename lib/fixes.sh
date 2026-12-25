@@ -4,6 +4,18 @@
 # It only shows. It runs nothing and changes nothing: every suggestion is a command for you to read and
 # type yourself. Sourced by deploys; uses CONFIG_DIR, WINDOW, WINDOW_LINT and json from there.
 
+# On Apple silicon: a tool built only for Intel runs through Rosetta, and macOS 27 is the last to have it. `file`, not
+# lipo (that needs the Command Line Tools); a script is not a Mach-O file and is left out.
+intel_doctor_lines() {
+  [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] || return 0
+  local t p k
+  for t in bash jq gh node git curl perl claude; do
+    p="$(command -v "$t" 2>/dev/null)" || continue
+    k="$(file -bL "$p" 2>/dev/null)" || continue
+    case "$k" in *arm64*) ;; *Mach-O*x86_64*) echo "NOTE $t is built for Intel only ($p)  -> reinstall it: brew reinstall $t" ;; esac
+  done
+}
+
 # A host whose key is rejected or whose check failed, as {problem, command}, else null: doctor --fix and doctor --text.
 # Only an answer about the key leads to set-key; a network error must not suggest a new one.
 FIXES_HOST_JQ='def hostfix($p; $v): ($v.error // "" | tostring) as $e

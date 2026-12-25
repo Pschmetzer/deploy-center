@@ -758,6 +758,7 @@ struct SettingsView: View {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         CrashLog.install()   // an uncaught exception leaves a line in DeployCenter.log
+        Translocation.warnIfNeeded()
         // The login shell's PATH takes seconds: read on a thread of its own, not on one of the async pool.
         Thread.detachNewThread { _ = Tool.searchPath }
         FocusRule.scheduleExpiry()

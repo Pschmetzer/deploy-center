@@ -196,6 +196,16 @@ expect "digest: reads the journal and starts nothing" "$(wc -l < "$DEPLOYS_JOURN
 
 # --- doctor --fix: shown, never run ---
 dj='{"jq":true,"githubCli":true,"githubLoggedIn":false,"perl":true,"curl":false,"configWritable":true,"jobsMissing":["autofix:gh"],"readonly":true,"providers":{"netlify":{"provider":"netlify","tokenOk":false},"vercel":{"tokenOk":true},"render":{"error":"no key"}}}'
+intel_fake() (
+  uname() { if [ "$1" = -s ]; then echo Darwin; else echo arm64; fi; }; command() { echo "/x/$2"; }
+  file() { case "$2" in */jq) echo "Mach-O 64-bit executable x86_64" ;; */gh) echo "Mach-O universal binary with 2 architectures: [x86_64] [arm64]" ;; *) echo "shell script" ;; esac; }
+  intel_doctor_lines
+)
+expect "an Intel-only tool is noted on Apple silicon, a universal one is not" "$(intel_fake)" "NOTE jq is built for Intel only (/x/jq)  -> reinstall it: brew reinstall jq"
+tl="$(mktemp -d)"; mkdir -p "$tl/AppTranslocation"
+o="$( (SELF="$tl/AppTranslocation/deploys"; job_on app.deploycenter.test 600 test list) 2>&1 )" || true
+case "$o" in *"Applications folder"*) ok "a job is refused from AppTranslocation" ;; *) fail "a job is refused from AppTranslocation" "$o" ;; esac
+rm -rf "${tl:?}"
 fx="$(fixes_from "$dj")"
 expect "fixes_from: problems and commands" "$(jq -c '[.[] | .command]' <<<"$fx")" \
   '["gh auth login","install curl","deploys autofix schedule on","deploys netlify set-key","deploys render set-key","deploys readonly off"]'

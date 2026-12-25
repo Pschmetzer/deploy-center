@@ -1997,7 +1997,7 @@ job_plist() { echo "${DEPLOYS_LAUNCH_DIR:-$HOME/Library/LaunchAgents}/$1.plist";
 xml_text() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g'; }
 job_on() {
   local label="$1" every="$2" log="$HOME/Library/Logs/$3.log" self plist a pargs="" new; shift 3
-  self="$(cd "$(dirname "$SELF")" && pwd)/$(basename "$SELF")"
+  self="$(cd "$(dirname "$SELF")" && pwd)/$(basename "$SELF")"; case "$self" in */AppTranslocation/*) die "Move Deploy Center to the Applications folder and open it again: macOS runs it from a temporary place, and the job would be gone after a restart." ;; esac
   # No launchd (Linux, a server): nothing is written; the cron line that does the same is printed.
   if ! command -v launchctl >/dev/null 2>&1; then
     local q="" m when
@@ -3891,7 +3891,7 @@ case "${1:-} ${2:-}" in
       dout="$dout"$'\n'"$(dtool openssl "certs"; dtool git "hooks"; dtool column "tables (plain padding is used instead)"
         if [ "$(uname)" = Darwin ]; then dtool security "the keychain (keys fall back to the environment)"; dtool launchctl "schedule, guard, autofix jobs"
         fi
-        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F disk_doctor_lines >/dev/null; then disk_doctor_lines; fi; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi; if declare -F journal_backup_doctor >/dev/null; then journal_backup_doctor; fi; if declare -F journal_chain_doctor >/dev/null; then journal_chain_doctor; fi; if declare -F plainkeys_doctor >/dev/null; then plainkeys_doctor; fi; if declare -F keyage_doctor >/dev/null; then keyage_doctor; fi; if declare -F control_doctor >/dev/null; then control_doctor; fi; if declare -F settings_backup_doctor >/dev/null; then settings_backup_doctor; fi )"
+        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F disk_doctor_lines >/dev/null; then disk_doctor_lines; fi; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi; if declare -F journal_backup_doctor >/dev/null; then journal_backup_doctor; fi; if declare -F journal_chain_doctor >/dev/null; then journal_chain_doctor; fi; if declare -F plainkeys_doctor >/dev/null; then plainkeys_doctor; fi; if declare -F keyage_doctor >/dev/null; then keyage_doctor; fi; if declare -F control_doctor >/dev/null; then control_doctor; fi; if declare -F settings_backup_doctor >/dev/null; then settings_backup_doctor; fi; if declare -F intel_doctor_lines >/dev/null; then intel_doctor_lines; fi )"
       printf '%s\n' "$dout"
       # --strict: a FIX line is a failed check (a gate for install tests and CI).
       if [ -n "$dstrict" ] && printf '%s\n' "$dout" | grep -q '^FIX'; then exit 1; fi

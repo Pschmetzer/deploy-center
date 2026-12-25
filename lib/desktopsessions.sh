@@ -325,9 +325,8 @@ dsess_tails() {  # stdin: cli session ids, one per line
   printf '}\n'
 }
 
-# The whole picture as JSON. Pure jq over the inputs, so the tests can feed it directly.
+# The whole picture as JSON. Pure jq over the inputs; slurpfile, as many sessions are more than one argument may hold.
 dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> [tails] [activeAccount]
-  # slurpfile, not --argjson: many sessions are more than one argument may hold ("Argument list too long")
   jq -nc --slurpfile f <(printf '%s' "$1") --slurpfile l <(printf '%s' "$2") --slurpfile g <(printf '%s' "$3") --arg org "$4" --argjson conf "$5" --argjson now "$6" \
     --slurpfile t <(printf '%s' "${7:-null}") --arg acct "${8:-}" '
     $f[0] as $files | $l[0] as $live | $g[0] as $agents | $t[0] as $tails
