@@ -171,6 +171,23 @@
 - [Several accounts per host](https://deploycenter.app/guides/several-accounts-per-host-on-one-mac/): Switch between two Vercel, Render or Netlify accounts with one click. Every key stays in the keychain.
 - [Common build errors and their fix](https://deploycenter.app/guides/common-build-errors-and-what-fixes-them/): Lockfile, memory, Node version, missing variable: the line in the log, what it means and the command.
 - [Live Activity, Siri and Shortcuts for deploys](https://deploycenter.app/guides/iphone-live-activity-shortcuts-and-focus-for-deploys/): Follow a deploy on the lock screen, ask Siri what waits, and stay quiet unless something failed.
+- [Turn off Render PR previews](https://deploycenter.app/guides/turn-off-render-pull-request-previews/): Manual mode, the render.yaml field and the title phrases that skip one preview.
+- [Vercel previews per branch](https://deploycenter.app/guides/turn-off-vercel-preview-deployments-per-branch/): git.deploymentEnabled in vercel.json, with patterns for whole groups of branches.
+- [Netlify previews and branch deploys](https://deploycenter.app/guides/turn-off-netlify-deploy-previews-and-branch-deploys/): Two switches on one page, plus the commit phrases that skip one deploy.
+- [Commit messages that skip a build](https://deploycenter.app/guides/commit-messages-that-skip-a-build/): The phrase for Netlify, Render, Cloudflare Pages and GitHub Actions, and what Vercel does instead.
+- [Turn off Railway autodeploy](https://deploycenter.app/guides/turn-off-railway-autodeploy/): The Disable button, watch paths for monorepos and how to deploy the latest commit.
+- [GitHub Pages only by hand](https://deploycenter.app/guides/publish-github-pages-only-by-hand/): Switch the source to GitHub Actions and keep workflow_dispatch as the only trigger.
+- [Manual deploy in Bitbucket Pipelines](https://deploycenter.app/guides/bitbucket-pipelines-manual-deploy/): trigger: manual on the deploy step, so a push tests but does not ship.
+- [Azure Static Web Apps by hand](https://deploycenter.app/guides/azure-static-web-apps-deploy-only-by-hand/): Change the trigger of the generated workflow, and its job condition with it.
+- [Turn off Heroku automatic deploys](https://deploycenter.app/guides/turn-off-heroku-automatic-deploys/): The switch on the Deploy tab, manual deploys and what review apps still do.
+- [Fly.io deploys by hand](https://deploycenter.app/guides/fly-io-deploy-only-by-hand/): Change the workflow trigger, turn off dashboard auto-deploy, or run fly deploy yourself.
+- [Firebase App Hosting rollouts](https://deploycenter.app/guides/turn-off-firebase-app-hosting-automatic-rollouts/): Turn automatic rollouts off, or limit them to some paths, and roll out by hand.
+- [Fewer builds from update bots](https://deploycenter.app/guides/dependabot-and-renovate-fewer-preview-builds/): Group updates, run the bot less often and merge the safe ones automatically.
+- [Vercel budgets and pausing](https://deploycenter.app/guides/vercel-spend-management-budget-and-pause/): A budget alone does not stop usage. The pause switch stops builds and production; some charges go on.
+- [Vercel build machines](https://deploycenter.app/guides/vercel-build-machines-and-what-they-cost/): vCPUs per machine type, billing per CPU minute and why a faster machine can cost more.
+- [On-demand builds or the queue](https://deploycenter.app/guides/vercel-on-demand-concurrent-builds-or-queue/): What skipping the queue changes, the per-project setting and forcing one urgent build.
+- [Rolling releases, skew protection, rollback](https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/): One limits who gets a new release, one keeps open tabs working, one goes back.
+- [Auto-deploy in Dokploy and Dokku](https://deploycenter.app/guides/turn-off-auto-deploy-dokploy-and-dokku/): Dokploy has a switch per service; with Dokku you decide by what pushes.
 
 ## Comparisons
 

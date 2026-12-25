@@ -179,7 +179,7 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Restart Fly.io machines from the terminal</h1>
-<p class="answer">Fly.io builds only when you run fly deploy or your CI does, so there is no push build to switch off. Deploy Center restarts the running machines of an app on the image they already have. It never builds or uploads code.</p>
+<p class="answer">A push builds on Fly.io only through your CI or the dashboard's GitHub connection, and Deploy Center cannot switch either off. Deploy Center restarts the running machines of an app on the image they already have. It never builds or uploads code.</p>
 <p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/fly-io-maschinen-im-terminal-neu-starten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
@@ -200,7 +200,7 @@ deploys fly doctor</code></pre><p>An app's last change is the newest <code>updat
 <div class="tablewrap" role="region" aria-label="Table: Error patterns" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
   <tbody>
-    <tr><th scope="row"><code>deploys fly autodeploy-off</code> sends nothing</th><td>Fly.io does not deploy on push by itself, so there is nothing to turn off</td><td>Nothing. Skip this step.</td></tr>
+    <tr><th scope="row"><code>deploys fly autodeploy-off</code> sends nothing</th><td>Deploy Center cannot turn off Fly.io's push deploys</td><td>Change the workflow, or turn auto-deploy off in the app's deployment settings in the dashboard.</td></tr>
     <tr><th scope="row"><code>--sha</code>, <code>--preview</code> or <code>--no-cache</code> is refused</th><td>Deploy Center restarts machines; it does not build or upload</td><td>Run <code>fly deploy</code> or your CI. For releases and logs use <code>fly releases</code> and <code>fly logs -a &lt;app&gt;</code>. Cancel, rollback and logs are not available here.</td></tr>
     <tr><th scope="row">A command says the host is off</th><td>Opt-in hosts are off until turned on</td><td><code>deploys providers enable fly</code>; <code>deploys providers</code> lists which are on.</td></tr>
     <tr><th scope="row">The host is on, but no key is found</th><td>No token is stored</td><td><code>pbpaste | deploys fly set-key</code></td></tr>

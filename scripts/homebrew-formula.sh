@@ -54,6 +54,7 @@ class Deploys < Formula
   end
 
   depends_on "jq"
+  depends_on "gh" => :recommended
   uses_from_macos "bash"
   uses_from_macos "curl"
 

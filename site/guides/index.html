@@ -886,6 +886,108 @@
      "position": 137,
      "url": "https://deploycenter.app/guides/iphone-live-activity-shortcuts-and-focus-for-deploys/",
      "name": "Live Activity, Siri and Shortcuts for deploys"
+    },
+    {
+     "@type": "ListItem",
+     "position": 138,
+     "url": "https://deploycenter.app/guides/turn-off-render-pull-request-previews/",
+     "name": "Turn off Render PR previews"
+    },
+    {
+     "@type": "ListItem",
+     "position": 139,
+     "url": "https://deploycenter.app/guides/turn-off-vercel-preview-deployments-per-branch/",
+     "name": "Vercel previews per branch"
+    },
+    {
+     "@type": "ListItem",
+     "position": 140,
+     "url": "https://deploycenter.app/guides/turn-off-netlify-deploy-previews-and-branch-deploys/",
+     "name": "Netlify previews and branch deploys"
+    },
+    {
+     "@type": "ListItem",
+     "position": 141,
+     "url": "https://deploycenter.app/guides/commit-messages-that-skip-a-build/",
+     "name": "Commit messages that skip a build"
+    },
+    {
+     "@type": "ListItem",
+     "position": 142,
+     "url": "https://deploycenter.app/guides/turn-off-railway-autodeploy/",
+     "name": "Turn off Railway autodeploy"
+    },
+    {
+     "@type": "ListItem",
+     "position": 143,
+     "url": "https://deploycenter.app/guides/publish-github-pages-only-by-hand/",
+     "name": "GitHub Pages only by hand"
+    },
+    {
+     "@type": "ListItem",
+     "position": 144,
+     "url": "https://deploycenter.app/guides/bitbucket-pipelines-manual-deploy/",
+     "name": "Manual deploy in Bitbucket Pipelines"
+    },
+    {
+     "@type": "ListItem",
+     "position": 145,
+     "url": "https://deploycenter.app/guides/azure-static-web-apps-deploy-only-by-hand/",
+     "name": "Azure Static Web Apps by hand"
+    },
+    {
+     "@type": "ListItem",
+     "position": 146,
+     "url": "https://deploycenter.app/guides/turn-off-heroku-automatic-deploys/",
+     "name": "Turn off Heroku automatic deploys"
+    },
+    {
+     "@type": "ListItem",
+     "position": 147,
+     "url": "https://deploycenter.app/guides/fly-io-deploy-only-by-hand/",
+     "name": "Fly.io deploys by hand"
+    },
+    {
+     "@type": "ListItem",
+     "position": 148,
+     "url": "https://deploycenter.app/guides/turn-off-firebase-app-hosting-automatic-rollouts/",
+     "name": "Firebase App Hosting rollouts"
+    },
+    {
+     "@type": "ListItem",
+     "position": 149,
+     "url": "https://deploycenter.app/guides/dependabot-and-renovate-fewer-preview-builds/",
+     "name": "Fewer builds from update bots"
+    },
+    {
+     "@type": "ListItem",
+     "position": 150,
+     "url": "https://deploycenter.app/guides/vercel-spend-management-budget-and-pause/",
+     "name": "Vercel budgets and pausing"
+    },
+    {
+     "@type": "ListItem",
+     "position": 151,
+     "url": "https://deploycenter.app/guides/vercel-build-machines-and-what-they-cost/",
+     "name": "Vercel build machines"
+    },
+    {
+     "@type": "ListItem",
+     "position": 152,
+     "url": "https://deploycenter.app/guides/vercel-on-demand-concurrent-builds-or-queue/",
+     "name": "On-demand builds or the queue"
+    },
+    {
+     "@type": "ListItem",
+     "position": 153,
+     "url": "https://deploycenter.app/guides/vercel-rolling-releases-skew-protection-or-rollback/",
+     "name": "Rolling releases, skew protection, rollback"
+    },
+    {
+     "@type": "ListItem",
+     "position": 154,
+     "url": "https://deploycenter.app/guides/turn-off-auto-deploy-dokploy-and-dokku/",
+     "name": "Auto-deploy in Dokploy and Dokku"
     }
    ]
   }
@@ -959,6 +1061,18 @@
   <a href="/guides/monorepo-skip-unchanged-builds/"><b>Monorepo ignore rules: build only the app that changed</b><span>One push builds every project connected to a monorepo. Skip the unchanged ones on Vercel, Netlify, Render and Cloudflare Pages, and avoid the usual pitfalls.</span></a>
   <a href="/guides/deploy-hooks/"><b>Deploy hooks for any host</b><span>Where Vercel, Netlify, Cloudflare and others keep the hook, how to call it, how to keep it secret.</span></a>
   <a href="/guides/deploy-to-vercel-from-github-actions/"><b>Deploy to Vercel from GitHub Actions</b><span>A deploy hook on a label, a prebuilt deploy, or one daily deploy of what changed.</span></a>
+  <a href="/guides/turn-off-render-pull-request-previews/"><b>Turn off Render PR previews</b><span>Manual mode, the render.yaml field and the title phrases that skip one preview.</span></a>
+  <a href="/guides/turn-off-vercel-preview-deployments-per-branch/"><b>Vercel previews per branch</b><span>git.deploymentEnabled in vercel.json, with patterns for whole groups of branches.</span></a>
+  <a href="/guides/turn-off-netlify-deploy-previews-and-branch-deploys/"><b>Netlify previews and branch deploys</b><span>Two switches on one page, plus the commit phrases that skip one deploy.</span></a>
+  <a href="/guides/commit-messages-that-skip-a-build/"><b>Commit messages that skip a build</b><span>The phrase for Netlify, Render, Cloudflare Pages and GitHub Actions, and what Vercel does instead.</span></a>
+  <a href="/guides/turn-off-railway-autodeploy/"><b>Turn off Railway autodeploy</b><span>The Disable button, watch paths for monorepos and how to deploy the latest commit.</span></a>
+  <a href="/guides/publish-github-pages-only-by-hand/"><b>GitHub Pages only by hand</b><span>Switch the source to GitHub Actions and keep workflow_dispatch as the only trigger.</span></a>
+  <a href="/guides/bitbucket-pipelines-manual-deploy/"><b>Manual deploy in Bitbucket Pipelines</b><span>trigger: manual on the deploy step, so a push tests but does not ship.</span></a>
+  <a href="/guides/azure-static-web-apps-deploy-only-by-hand/"><b>Azure Static Web Apps by hand</b><span>Change the trigger of the generated workflow, and its job condition with it.</span></a>
+  <a href="/guides/turn-off-heroku-automatic-deploys/"><b>Turn off Heroku automatic deploys</b><span>The switch on the Deploy tab, manual deploys and what review apps still do.</span></a>
+  <a href="/guides/fly-io-deploy-only-by-hand/"><b>Fly.io deploys by hand</b><span>Change the workflow trigger, turn off dashboard auto-deploy, or run fly deploy yourself.</span></a>
+  <a href="/guides/turn-off-firebase-app-hosting-automatic-rollouts/"><b>Firebase App Hosting rollouts</b><span>Turn automatic rollouts off, or limit them to some paths, and roll out by hand.</span></a>
+  <a href="/guides/turn-off-auto-deploy-dokploy-and-dokku/"><b>Auto-deploy in Dokploy and Dokku</b><span>Dokploy has a switch per service; with Dokku you decide by what pushes.</span></a>
 </div>
 <h2 id="cost">Build costs</h2>
 <div class="cards">
@@ -973,6 +1087,10 @@
   <a href="/guides/github-actions-minutes-per-workflow/"><b>GitHub Actions minutes per repo and workflow</b><span>See how many GitHub Actions minutes each repo and workflow used in the last 30 days, the most first, with failed runs and an estimated cost, using deploys ci-minutes.</span></a>
   <a href="/guides/mac-hangs-when-agents-build-together/"><b>A build gate for Claude Code agents that hang your Mac</b><span>A build gate: heavy commands wait for memory, swap and load to leave room. Works as a Claude Code hook.</span></a>
   <a href="/guides/free-disk-space-on-a-developer-mac/"><b>Free disk space on a developer Mac: what comes back</b><span>See where the space on your Mac goes (Docker, node_modules, Xcode, caches) with deploys disk, and free only what comes back by itself. Nothing is deleted without --yes.</span></a>
+  <a href="/guides/dependabot-and-renovate-fewer-preview-builds/"><b>Fewer builds from update bots</b><span>Group updates, run the bot less often and merge the safe ones automatically.</span></a>
+  <a href="/guides/vercel-spend-management-budget-and-pause/"><b>Vercel budgets and pausing</b><span>A budget alone does not stop usage. The pause switch stops builds and production; some charges go on.</span></a>
+  <a href="/guides/vercel-build-machines-and-what-they-cost/"><b>Vercel build machines</b><span>vCPUs per machine type, billing per CPU minute and why a faster machine can cost more.</span></a>
+  <a href="/guides/vercel-on-demand-concurrent-builds-or-queue/"><b>On-demand builds or the queue</b><span>What skipping the queue changes, the per-project setting and forcing one urgent build.</span></a>
 </div>
 <h2 id="ship">Deploy safely</h2>
 <div class="cards">
@@ -1003,6 +1121,7 @@
   <a href="/guides/read-only-deploy-reports-on-a-server-with-docker/"><b>Read-only deploy reports on a server with Docker</b><span>Run the deploys CLI in a container, or a scheduler image that refreshes the status page, badges, reports and the daily summary on a schedule and cannot deploy.</span></a>
   <a href="/guides/on-call-rota-and-handover-for-deploys/"><b>An on-call rota and a handover for your deploys</b><span>Set who is on call with deploys oncall, mark a failure as taken with claim and ack, and hand over with deploys handover: a small rota from the terminal, no extra service.</span></a>
   <a href="/guides/same-deploy-rules-for-the-whole-team/"><b>The same deploy rules for the whole team, no server</b><span>Share deploy windows, freezes, groups and approvals in deploy-center.json, make a Mac or CI job look-only, and ask for a second person before a production deploy.</span></a>
+  <a href="/guides/vercel-rolling-releases-skew-protection-or-rollback/"><b>Rolling releases, skew protection, rollback</b><span>One limits who gets a new release, one keeps open tabs working, one goes back.</span></a>
 </div>
 <h2 id="history">Deploy history and metrics</h2>
 <div class="cards">
@@ -1095,7 +1214,7 @@
 <h2>More hosts</h2>
 <p>These hosts are opt-in in the CLI (<code>deploys providers enable &lt;host&gt;</code>). Each page says what Deploy Center does there, what it cannot do and how to undo it; the <a href="/docs/hosts/">table of all hosts</a> compares them.</p>
 <div class="cards">
-  <a href="/docs/fly-io/"><b>Fly.io</b><span>Fly.io builds only when you run fly deploy: what Deploy Center can do, restart machines, no push switch to flip.</span></a>
+  <a href="/docs/fly-io/"><b>Fly.io</b><span>What Deploy Center can do on Fly.io: restart machines. It cannot switch push deploys off.</span></a>
   <a href="/docs/railway/"><b>Railway</b><span>Redeploy, cancel and roll back a service; the push trigger is disconnected in Railway itself.</span></a>
   <a href="/docs/heroku/"><b>Heroku</b><span>Restart dynos, roll back a release, read the newest build log.</span></a>
   <a href="/docs/firebase-hosting/"><b>Firebase Hosting</b><span>Make a finished version live or go back to the one before.</span></a>

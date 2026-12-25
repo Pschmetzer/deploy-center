@@ -103,6 +103,10 @@ struct GuardSettings: View {
                 .onChange(of: job.busy) { _, b in if !b { Task { await reload() } } }
 
             GuardLastRun(status: status, readFailed: readError != nil, builds: store.costs?.projects ?? [])
+            Button(L("Open log", "Protokoll öffnen")) {
+                NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/DeployCenter-guard.log"))
+            }
+            .disabled(status?.lastRun == nil)
             if let n = status?.unreadable, n > 0 {
                 Text(n == 1 ? L("1 entry of the guard status could not be read (see the log).", "1 Eintrag des Wächter-Status ist nicht lesbar (siehe Log).")
                             : L("\(n) entries of the guard status could not be read (see the log).", "\(n) Einträge des Wächter-Status sind nicht lesbar (siehe Log)."))
@@ -430,7 +434,8 @@ struct PathMissingLine: View {
     let renew: () -> Void
     var body: some View {
         HStack {
-            Text(L("The scheduled run no longer finds \(missing.joined(separator: ", ")).", "Der geplante Lauf findet \(missing.joined(separator: ", ")) nicht mehr."))
+            Text(L("The scheduled run no longer finds \(missing.joined(separator: ", ")). Install what is missing, then set it up again.",
+                   "Der geplante Lauf findet \(missing.joined(separator: ", ")) nicht mehr. Installiere, was fehlt, und richte ihn dann neu ein."))
                 .font(.caption).foregroundStyle(Color.warningText)
             Spacer()
             Button(L("Set up again", "Neu einrichten"), action: renew).disabled(busy)

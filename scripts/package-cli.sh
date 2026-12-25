@@ -51,6 +51,8 @@ if [ -n "$ref" ]; then
   git cat-file -e "$ref:integrations/hooks/pre-push" 2>/dev/null && paths+=(integrations/hooks/pre-push)
   # The shared webhook code `deploys notify` sources (format by host, cut and escaped text).
   git cat-file -e "$ref:integrations/lib/post.sh" 2>/dev/null && paths+=(integrations/lib/post.sh)
+  # The roles table `deploys identity whoami` reads.
+  git cat-file -e "$ref:docs/roles.json" 2>/dev/null && paths+=(docs/roles.json)
   # The manual page (install.sh and the Homebrew formula put it where `man` looks).
   git cat-file -e "$ref:man/deploys.1" 2>/dev/null && paths+=(man/deploys.1)
   # The changelog, for `deploys whatsnew` without asking GitHub.
