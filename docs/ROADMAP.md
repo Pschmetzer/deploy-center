@@ -1605,7 +1605,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/stranded.sh — perRun/perDay 0 blockiert alles, anderswo heißt 0 unbegrenzt
 - lib/diskhistory.sh — 1) BESTÄTIGT, Fehlalarm: Der Trend rechnet jeden Sprung nach oben über 2 GB als „Aufräumen“ heraus, Rückgänge bleiben drin.
 - lib/perfclean.sh — Im awk-END wird `a` (letzte Eingabezeile) statt `A[p]` auf --headed/--ui/PWDEBUG geprüft, die Ausnahme für Debug-Browser greift nicht
-- lib/perfclean.sh — CPU-Fortschritt wird nur am obersten Prozess gemessen; arbeitende vitest/tsc-Läufe mit ausgelasteten Workern gelten als hängend und werden beendet
+- [x] lib/perfclean.sh — CPU-Fortschritt wird nur am obersten Prozess gemessen; arbeitende vitest/tsc-Läufe mit ausgelasteten Workern gelten als hängend und werden beendet (schon gelöst: tcpu summiert die CPU-Zeit des ganzen Prozessbaums) [dc-task:1632422098]
 - lib/perfclean.sh — Erneutes `perf install --yes` ohne Flags schaltet zuvor aktivierte clean/reap/shed/docker/stopFinished ab
 - lib/perfshed.sh — Der 24-h-Schutz für wiedergestartete Server vergleicht den vollen Befehl mit dem auf 200 Zeichen gekürzten; lange Befehle werden erneut gestoppt
 - lib/x-oncall.sh — Ist oncall.json beschädigt, liest der Loader `[]`, und das nächste `oncall set` überschreibt die ganze Rota samt Vertretungen
