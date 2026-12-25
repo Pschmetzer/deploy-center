@@ -1,0 +1,1 @@
+- New: a chat in Deploy Center (All Sessions → New chat). Just write what should be done: it finds the project, starts the cloud sessions and shares them out over your Claude accounts. When its own account is full, the chat goes on with the next one.

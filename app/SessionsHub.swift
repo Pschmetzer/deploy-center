@@ -494,9 +494,10 @@ struct WindowSightProbe: NSViewRepresentable {
 }
 
 struct SessionsHubView: View {
-    enum Pick: Hashable { case starter, new, session(String) }
+    enum Pick: Hashable { case chat(UUID?), starter, new, session(String) }
     @ObservedObject private var hub = SessionsHub.shared
-    @State private var pick: Pick? = .starter
+    @State private var pick: Pick? = .chat(DeployChatStore.shared.threads.first?.id)
+    @ObservedObject private var chats = DeployChatStore.shared
     @State private var search = ""
     @State private var allCloud = false
     @State private var unreadOnly = false
@@ -506,6 +507,15 @@ struct SessionsHubView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $pick) {
+                Label(L("New chat", "Neuer Chat"), systemImage: "bubble.left.and.text.bubble.right").tag(Pick.chat(nil))
+                if !chats.threads.isEmpty {
+                    Section(L("Chats", "Chats")) {
+                        ForEach(chats.threads) { t in
+                            Text(Demo.mask(t.title)).lineLimit(1).tag(Pick.chat(t.id))
+                                .contextMenu { Button(L("Delete", "Löschen"), role: .destructive) { if pick == .chat(t.id) { pick = .chat(nil) }; chats.delete(t.id) } }
+                        }
+                    }
+                }
                 Label(L("Hand out tasks", "Aufgaben verteilen"), systemImage: "square.stack.3d.up").tag(Pick.starter)
                 Label(L("New session", "Neue Sitzung"), systemImage: "plus").tag(Pick.new)
                 if unreadOnly || !hub.unread.isEmpty {
@@ -530,6 +540,8 @@ struct SessionsHubView: View {
             if case .session(let id)? = pick {
                 if let s = (hub.local + hub.cloud).first(where: { $0.id == id }) { HubConversation(s: s).id(id) }
                 else { Text(L("The session has ended.", "Die Sitzung ist beendet.")).foregroundStyle(.secondary) }
+            } else if case .chat(let id)? = pick {
+                DeployChatView(id: id) { pick = .chat($0) }.id(id)
             } else if pick == .starter {
                 SessionStarterView()
             } else {
