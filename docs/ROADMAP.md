@@ -1591,16 +1591,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon gelöst) lib/diskmap.sh — du-Timeout liefert Teildaten ohne Kennzeichen [dc-task:2636074357]
 - [x] (schon gelöst) lib/diskmap.sh — Scheitert die erste Messung, läuft jq auf eine fehlende Datei [dc-task:1089176559]
 - [x] (gebaut) lib/diskdupes.sh — Abgebrochene Messung wird nicht als unvollständig markiert
-- [x] (schon gelöst) lib/diskdupes.sh — Duplikate werden nur gemeldet
-- [x] (gebaut) lib/diskgitshare.sh — Die Sperre gilt nicht während des Repack, ein paralleler Lauf kann starten
-- [x] (gebaut) lib/diskgitshare.sh — gc im Geber-Repo kann geliehene Objekte entfernen (Verdacht)
-- [x] (schon gelöst) lib/diskgitshare.sh — freedKB kann negativ werden
-- [x] (schon gelöst) lib/disklarge.sh — Große Dateien und Apps lassen sich aus der CLI nicht entsorgen
-- [x] (schon gelöst) lib/stranded.sh — Nur HEAD wird betrachtet; Stashes und andere Branches mit ungepushten Commits fehlen
-- [x] (schon gelöst) lib/stranded.sh — Repos ohne Remote verbergen ungepushte Commits
-- [x] (schon gelöst) lib/stranded.sh — Repos werden nacheinander gescannt
-- [x] (schon gelöst) lib/stranded.sh — Unbekannte Sichtbarkeit wird im manuellen Modus nicht gemeldet
-- [x] (schon gelöst) lib/stranded.sh — Die Fehlermeldung von git push wird verschluckt
+- [x] (schon gelöst) lib/diskdupes.sh — Duplikate werden nur gemeldet [dc-task:0546798043]
+- [x] (gebaut) lib/diskgitshare.sh — Die Sperre gilt nicht während des Repack, ein paralleler Lauf kann starten [dc-task:0964023024]
+- [x] (gebaut) lib/diskgitshare.sh — gc im Geber-Repo kann geliehene Objekte entfernen (Verdacht) [dc-task:2508114593]
+- [x] (schon gelöst) lib/diskgitshare.sh — freedKB kann negativ werden [dc-task:2691925798]
+- [x] (schon gelöst) lib/disklarge.sh — Große Dateien und Apps lassen sich aus der CLI nicht entsorgen [dc-task:0228157672]
+- [x] (schon gelöst) lib/stranded.sh — Nur HEAD wird betrachtet; Stashes und andere Branches mit ungepushten Commits fehlen [dc-task:4260864230]
+- [x] (schon gelöst) lib/stranded.sh — Repos ohne Remote verbergen ungepushte Commits [dc-task:0321111356]
+- [x] (schon gelöst) lib/stranded.sh — Repos werden nacheinander gescannt [dc-task:2724873262]
+- [x] (schon gelöst) lib/stranded.sh — Unbekannte Sichtbarkeit wird im manuellen Modus nicht gemeldet [dc-task:4213106204]
+- [x] (schon gelöst) lib/stranded.sh — Die Fehlermeldung von git push wird verschluckt [dc-task:1068771554]
 - [x] (schon gelöst) lib/stranded.sh — Der Hinweisbefehl gibt den Pfad ungequotet aus [dc-task:4081881588]
 - [x] (schon gelöst) lib/stranded.sh — perRun/perDay 0 blockiert alles, anderswo heißt 0 unbegrenzt [dc-task:2940316345]
 - [x] (schon gelöst) lib/diskhistory.sh — 1) BESTÄTIGT, Fehlalarm: Der Trend rechnet jeden Sprung nach oben über 2 GB als „Aufräumen“ heraus, Rückgänge bleiben drin. [dc-task:0435927033]
