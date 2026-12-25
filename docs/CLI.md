@@ -857,6 +857,17 @@ deploys deploy --help                   # the help lines of one command
 
 `deploys balances`: the prepaid credit of every service account (Anthropic, OpenAI, Gemini, OpenRouter, DataForSEO), the projects that spend it and its state. `scan` finds the services by the variable names of your Vercel projects; `set <id> --amount <n> --account <name> --projects <a,b>` records what the billing page says (`open <id>`); in the app, "Connect" reads the amount from the billing page you signed in to, every hour (`set <id> --read <n>`). `key <id> <project>` takes a new key from stdin, asks Anthropic whether it works and has credit, and changes the variable the project already has at Vercel, in every environment that variable covers; it does not deploy. `watch` looks for "out of credit" answers in the production logs and warns, `schedule on` does so every hour. `DEPLOYS_BALANCES_FIXTURE` (tests): a folder with variable names and log lines instead of Vercel.
 
+`deploys logins` is the login hub: it shows where you are signed in (GitHub, the platforms, your apps) so that you can sign in again when needed. It never types a password and never shows a secret.
+
+```bash
+deploys logins list [--json]             # every platform and app with its state: signed-in, expiring, expired or missing
+deploys logins check [<id>] [--json]     # asks GitHub, Vercel or Render whether the key is accepted (without <id>: every platform in the list)
+deploys logins open <id>                 # opens the sign-in page in Chrome (macOS); you sign in there yourself
+deploys logins mark <id>                 # you say "I am signed in there", for apps that cannot be asked; starts the clock
+deploys logins watch                     # for a schedule: notification and exit 1 when a sign-in is about to run out or has run out
+deploys logins schedule on [hours]|off|status   # runs watch by itself (default every 4 hours)
+```
+
 `deploys logins account` keeps which account belongs to which service, so nobody has to ask twice. The Claude Code plugin hands the list to every new session (off: plugin option `accounts_hint`). Names and addresses only, never a password.
 
 ```bash

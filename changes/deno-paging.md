@@ -1,0 +1,1 @@
+- Deno Deploy projects can be listed again: a second paging helper in lib/http.sh had overwritten the one it uses.

@@ -1,7 +1,7 @@
 import { Tool } from "@raycast/api";
-import { changed, deploy, mayHaveStarted, platformLabel, UNKNOWN_HINT } from "../lib/deploys";
+import { capsOf, changed, deploy, mayHaveStarted, platformLabel, UNKNOWN_HINT } from "../lib/deploys";
 import { maskSecrets } from "../lib/log";
-import { pickWaiting, waitingSentence } from "../lib/text";
+import { meansNote, pickWaiting, waitingSentence } from "../lib/text";
 
 type Input = {
   /** The project exactly as get-waiting returned it in "project". */
@@ -19,7 +19,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     if ("project" in pick) {
       const p = pick.project;
       return {
-        message: `Deploy ${p.name} to production on ${platformLabel(p.platform)}? This starts a build.`,
+        message: `Deploy ${p.name} to production on ${platformLabel(p.platform)}? ${meansNote((await capsOf(p.platform)).means) || "This starts a build."}`,
         info: [
           { name: "Project", value: p.projectRef },
           { name: "Commit", value: input.commit.slice(0, 7) },
