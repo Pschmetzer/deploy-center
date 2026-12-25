@@ -20,6 +20,9 @@ Vercel and Render are on by default; the others are opt-in (`deploys providers e
 | [Firebase Hosting](firebase.md) | no | no | no | yes | no | no |
 | [GitHub Pages](ghpages.md) | no | no | yes | yes | yes | no |
 | [Koyeb](koyeb.md) | no | no | yes | no | yes | no |
+| [Dokploy](dokploy.md) | yes | no | yes | yes | yes | no |
+| [Google Cloud Build](cloudbuild.md) | yes | yes | yes | no | yes | no |
+| [Sevalla](sevalla.md) | yes | yes | yes | yes | yes | no |
 | [Northflank](northflank.md) | no | yes | yes | no | yes | no |
 | [Deno Deploy](deno.md) | no | no | no | yes | yes | no |
 | [Deploy hook](hook.md) | no | no | no | no | no | no |

@@ -1,0 +1,2 @@
+{"applicationId":"app-alpha","name":"alpha","autoDeploy":true,"sourceType":"github","owner":"example","repository":"alpha","branch":"main","env":"SECRET=fixture-secret","password":"fixture-password","domains":[{"host":"alpha.example.com","https":true}]}
+200

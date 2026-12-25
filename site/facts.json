@@ -15,7 +15,7 @@
     "macApp": "macOS 15 or later",
     "cli": "bash on macOS, Linux, WSL and in CI"
   },
-  "hostCount": 18,
+  "hostCount": 21,
   "hosts": [
     {
       "id": "render",
@@ -63,6 +63,11 @@
       "onByDefault": false
     },
     {
+      "id": "dokploy",
+      "name": "Dokploy",
+      "onByDefault": false
+    },
+    {
       "id": "firebase",
       "name": "Firebase Hosting",
       "onByDefault": false
@@ -75,6 +80,11 @@
     {
       "id": "ghpages",
       "name": "GitHub Pages",
+      "onByDefault": false
+    },
+    {
+      "id": "cloudbuild",
+      "name": "Google Cloud Build",
       "onByDefault": false
     },
     {
@@ -100,6 +110,11 @@
     {
       "id": "railway",
       "name": "Railway",
+      "onByDefault": false
+    },
+    {
+      "id": "sevalla",
+      "name": "Sevalla",
       "onByDefault": false
     },
     {

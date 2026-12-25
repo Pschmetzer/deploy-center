@@ -1,0 +1,3 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+export CLOUDBUILD_PROJECT=demo-project CLOUDBUILD_ACCESS_TOKEN=gcb_fixture
+CONTRACT_ID=trg-alpha CONTRACT_NAME=alpha CONTRACT_DEPLOY=bld-alpha-2

@@ -557,6 +557,7 @@ deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render
 deploys cloudflare selftest <project> --yes   # ein echter Build: klappt das Deployen mit abgeschalteten Push-Builds?
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http] [--cacert <file>]
+deploys dokploy set-url https://dokploy.example.com
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # den veröffentlichten Deploy sperren (spätere Builds gehen nicht live) oder entsperren; ohne --yes nur die Ansage
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add und list nennen jede Variable, die die Header eines Hooks senden, und an welchen Host; $DEPLOYS_*-Einstellungen werden nie gesendet
@@ -1094,6 +1095,9 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_GHPAGES_SITES` | GitHub-Pages-Sites, durch Leerzeichen getrennt: `owner/repo[:workflow.yml[@branch]]` |
 | `DEPLOYS_GHPAGES_POLLS` | wie oft `ghpages deploy` nach seinem Lauf sucht (Standard 6, 3 s Abstand) |
 | `DEPLOYS_RAILWAY_POLLS` | wie oft `railway deploy` nach dem neuen Deployment sucht (Standard 5) |
+| `CLOUDBUILD_PROJECT`, `CLOUDBUILD_LOCATION` | Das Google-Cloud-Projekt und die Region seiner Build-Trigger (`global`); `CLOUDBUILD_API`, `CLOUDBUILD_STORAGE_API`: andere API-Adressen für Testserver, nur `https://` |
+| `SEVALLA_API_TOKEN`, `SEVALLA_API` | [Sevalla](providers/sevalla.de.md): API-Token; API-Basis-URL (nur https) |
+| `DOKPLOY_URL`, `DEPLOYS_DOKPLOY_POLLS` | die Dokploy-Instanz (sonst was `dokploy set-url` vermerkt hat), und wie oft `dokploy deploy` nach dem neuen Deployment sucht (Standard 5) |
 | `RAILWAY_ENVIRONMENT` | die Railway-Umgebung, für die ein Dienst steht (Standard `production`, sonst die erste des Projekts) |
 | `DEPLOYS_RENDER_NAME_TTL` | Sekunden, die die Render-Namensliste behalten wird (Standard 60) |
 | `DEPLOYS_RENDER_ANY_SHA` | auf `1` gesetzt: `render deploy --sha` nimmt auch einen Commit, der nicht auf dem Branch des Dienstes liegt (Standard: abgelehnt) |

@@ -577,6 +577,7 @@ deploys render suspend my-service [--yes]   # the service off the air (Render st
 deploys cloudflare selftest <project> --yes     # one real build: does deploying with push-builds off work?
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http] [--cacert <file>]
+deploys dokploy set-url https://dokploy.example.com
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # lock the published deploy (later builds do not go live) or unlock it; without --yes it only says what it would do
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
@@ -1132,6 +1133,9 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_GHPAGES_SITES` | GitHub Pages sites, space separated: `owner/repo[:workflow.yml[@branch]]` |
 | `DEPLOYS_GHPAGES_POLLS` | how often `ghpages deploy` looks for its run (default 6, 3 s apart) |
 | `DEPLOYS_RAILWAY_POLLS` | how often `railway deploy` looks for the new deployment (default 5) |
+| `CLOUDBUILD_PROJECT`, `CLOUDBUILD_LOCATION` | The Google Cloud project and the region of its build triggers (`global`); `CLOUDBUILD_API`, `CLOUDBUILD_STORAGE_API`: other API addresses for test servers, `https://` only |
+| `SEVALLA_API_TOKEN`, `SEVALLA_API` | [Sevalla](providers/sevalla.md): API token; API base URL (https only) |
+| `DOKPLOY_URL`, `DEPLOYS_DOKPLOY_POLLS` | the Dokploy instance (else what `dokploy set-url` kept), and how often `dokploy deploy` looks for the new deployment (default 5) |
 | `RAILWAY_ENVIRONMENT` | the Railway environment a service stands for (default `production`, else the project's first) |
 | `DEPLOYS_RENDER_NAME_TTL` | seconds the Render name list is kept (default 60) |
 | `DEPLOYS_RENDER_ANY_SHA` | set to `1`: `render deploy --sha` also takes a commit that is not on the service's branch (default: refused) |

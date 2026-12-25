@@ -1,0 +1,2 @@
+{"id":"trg-beta","name":"beta","disabled":true,"github":{"owner":"example","name":"beta","push":{"branch":"release/.*"}}}
+200

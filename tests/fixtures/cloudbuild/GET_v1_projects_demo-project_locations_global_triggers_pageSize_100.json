@@ -1,0 +1,2 @@
+{"triggers":[{"id":"trg-alpha","name":"alpha","github":{"owner":"example","name":"alpha","push":{"branch":"^main$"}},"filename":"cloudbuild.yaml"},{"id":"trg-beta","name":"beta","disabled":true,"github":{"owner":"example","name":"beta","push":{"branch":"release/.*"}}}],"nextPageToken":"p2"}
+200

@@ -40,7 +40,7 @@ BRANCH = "main"
 # site/img/og.png (1200 x 630), the same picture as on the home page
 OG_ALT = "Deploy Center: stop paying for a build on every push. Free Mac app for manual deploys."
 # The footer line on every docs page; the home page lists the same names.
-TRADEMARKS = ("Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, "
+TRADEMARKS = ("Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Dokploy, Koyeb, Northflank, Deno, "
               "GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.")
 
 # slug, nav label, group, source file, description. Order = sidebar order.
@@ -163,6 +163,12 @@ PAGES = [
      "Koyeb in Deploy Center: your services and their newest deployment, and redeploying a service by hand."),
     ("northflank", "Northflank", "Hosts", "docs/providers/northflank.md",
      "Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand."),
+    ("google-cloud-build", "Google Cloud Build", "Hosts", "docs/providers/cloudbuild.md",
+     "Google Cloud Build in Deploy Center: your triggers, disabling push builds (Cloud Run too), and running a trigger for a branch or commit by hand."),
+    ("sevalla", "Sevalla", "Hosts", "docs/providers/sevalla.md",
+     "Sevalla (and Kinsta application hosting) in Deploy Center: your applications, turning automatic deployment off, and deploying a branch or commit by hand."),
+    ("dokploy", "Dokploy", "Hosts", "docs/providers/dokploy.md",
+     "Dokploy in Deploy Center: your instance and API key, Auto Deploy off, and deploys, rollback and build logs by hand."),
     ("deno-deploy", "Deno Deploy", "Hosts", "docs/providers/deno.md",
      "Deno Deploy in Deploy Center: the projects of one organization and redeploying a deployment as production by hand."),
     ("ci", "Deploy from CI", "Using it", "examples/README.md",

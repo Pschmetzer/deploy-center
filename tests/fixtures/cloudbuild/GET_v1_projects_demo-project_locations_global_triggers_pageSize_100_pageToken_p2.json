@@ -1,0 +1,2 @@
+{"triggers":[{"id":"trg-nightly","name":"nightly","sourceToBuild":{"uri":"https://github.com/example/nightly","ref":"refs/heads/main"}}]}
+200

@@ -1,0 +1,2 @@
+[{"projectId":"p1","name":"shop","environments":[{"environmentId":"e1","applications":[{"applicationId":"app-alpha","name":"alpha","applicationStatus":"done"},{"applicationId":"app-beta","name":"beta","applicationStatus":"running"}]}]},{"projectId":"p2","name":"old","applications":[{"applicationId":"app-gamma","name":"gamma","applicationStatus":"idle"}]}]
+200

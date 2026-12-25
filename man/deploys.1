@@ -298,10 +298,12 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .nf
   amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on regions
   argocd       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on set\-url
+  cloudbuild   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
   cloudflare   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on account previews selftest
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url unpin
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   digitalocean list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
+  dokploy      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url
   firebase     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor previews
   fly          list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   ghpages      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor add remove
@@ -312,6 +314,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key previews restart resume run\-cron suspend workspaces
+  sevalla      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
   workers      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
 .fi
@@ -552,6 +555,15 @@ how often ghpages deploy looks for its run (default 6, 3 s apart)
 .TP
 .B DEPLOYS_RAILWAY_POLLS
 how often railway deploy looks for the new deployment (default 5)
+.TP
+.B CLOUDBUILD_PROJECT, CLOUDBUILD_LOCATION
+The Google Cloud project and the region of its build triggers (global); CLOUDBUILD_API, CLOUDBUILD_STORAGE_API: other API addresses for test servers, https:// only
+.TP
+.B SEVALLA_API_TOKEN, SEVALLA_API
+Sevalla: API token; API base URL (https only)
+.TP
+.B DOKPLOY_URL, DEPLOYS_DOKPLOY_POLLS
+the Dokploy instance (else what dokploy set\-url kept), and how often dokploy deploy looks for the new deployment (default 5)
 .TP
 .B RAILWAY_ENVIRONMENT
 the Railway environment a service stands for (default production, else the project's first)
