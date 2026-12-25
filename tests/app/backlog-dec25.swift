@@ -27,7 +27,7 @@ import Foundation
                                                        Translocation.isTemporary("/Applications/Deploy Center.app")], [true, false])
     expect("paste key: a key with spaces around it", RenderKeyTest.pasted(" rnd_abcdefgh\n") ?? "", "rnd_abcdefgh")
     expect("paste key: other text is refused", RenderKeyTest.pasted("hello there") == nil && RenderKeyTest.pasted(nil) == nil, true)
-    let reply =#"{"prs":[{"n":1,"branch":"a","open":2,"more":false,"text":"t"},{"n":2,"branch":"b","open":0},{"n":3,"branch":"","open":null}],"skipped":1}"#
+    let reply = #"{"prs":[{"n":1,"branch":"a","open":2,"more":false,"text":"t"},{"n":2,"branch":"b","open":0},{"n":3,"branch":"","open":null}],"skipped":1}"#
     let c = try? JSONDecoder().decode(PreviewComments.self, from: Data(reply.utf8))
     expect("preview comments: only open ones are listed", c?.withOpen.map(\.n) ?? [], [1])
     expect("preview comments: unknown and skipped are said, not counted as none", c?.unread ?? -1, 2)

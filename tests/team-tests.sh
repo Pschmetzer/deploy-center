@@ -532,7 +532,7 @@ merge_hours() {  # merge_hours <shared hours> <local hours>
   ( export CONFIG_DIR="$tmp/merge"; . lib/team.sh 2>/dev/null; . lib/x-identity.sh
     jq -n --argjson files "[{\"repo\":\"acme/shop\",\"path\":\"deploy-center.json\",\"config\":{\"approvalsValidHours\":$1,\"projects\":{\"web\":{}}}}]" \
       --argjson repos '{}' --argjson ign '[]' --argjson win null --argjson ov "{\"approvalsValidHours\":$2}" --argjson extra '{}' \
-      --arg ro "" --arg me "dev-one" --argjson teams null --arg dir "$tmp" "$IDENTITY_ROLE_JQ$TEAM_MERGE" | jq -r '.projects.web.approvalsValidHours | "\(.value) \(.from)"' )
+      --arg ro "" --arg me "dev-one" --argjson teams null --argjson mg null --arg dir "$tmp""$IDENTITY_ROLE_JQ$TEAM_MERGE" | jq -r '.projects.web.approvalsValidHours | "\(.value) \(.from)"' )
 }
 expect "expiry: this Mac can shorten the shared hours" "$(merge_hours 48 12)" "12 overrides.json"
 expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/shop:deploy-center.json"
