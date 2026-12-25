@@ -1,1 +1,0 @@
-- Security: the shared team rules (approvals, roles, windows, "the file cannot be read") now hold a production deploy on every host, not only on Vercel and Render. A deploy on Netlify, Cloudflare and the others stops when GitHub cannot be asked for the rules of its repo; `--force "why"` goes past it, as before.

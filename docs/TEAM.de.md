@@ -333,9 +333,6 @@ braucht dann so viele Freigaben für genau den Commit, der deployt wird, von and
 der, die deployt. Der geprüfte Commit ist im Deploy festgenagelt, sodass ein Push, der während der Prüfung eintrifft,
 nicht ohne Freigabe live geht.
 
-Das gilt bei jedem Host (auch bei Netlify, Cloudflare Pages, Coolify und den übrigen). Ein Host, der keinen bestimmten
-Commit bauen kann, baut den Kopf des Branches, also den Commit, der kurz davor geprüft wurde.
-
 Jedes davon zählt einmal pro Person:
 
 - **Ein zustimmendes PR-Review** an einem Pull Request, zu dem der Commit gehört. Nur das neueste Review
@@ -364,6 +361,10 @@ Error: shop-web needs 1 approval(s) from someone other than you (a-login) before
 Dieselbe Prüfung läuft überall, wo Produktions-Deploys starten: `deploys deploy`, `deploy-changed --yes`,
 `vercel deploy`, `render deploy` und die Buttons der App. Die App zeigt das Ende der Meldung;
 die ganze Meldung steht in ihrem Protokoll (Einstellungen → Hilfe → Fehlerprotokoll öffnen).
+
+Sie gilt bei jedem Host, auch bei Netlify, Cloudflare Pages, einem Deploy-Hook und den anderen. Manchen lässt sich
+nicht sagen, welchen Commit sie bauen: Dort wird der Kopf des Branches geprüft, und ein Push zwischen Prüfung und
+Build wird mitgebaut.
 
 ### Von der Freigabe zum Deploy, Schritt für Schritt
 
