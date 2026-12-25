@@ -118,7 +118,7 @@ struct TodayContent: View {
         if let s {
             if let n = s.allWaiting { parts.append((n == 1 ? w("1 waits on you", "1 wartet auf dich") : w("\(n) wait on you", "\(n) warten auf dich"), n > 0 ? .orange : nil)) }
             if full, let n = s.done { parts.append((w("\(n) done, open", "\(n) fertig, offen"), nil)) }
-            if full, let n = s.stopped, n > 0 { parts.append((w("\(n) stopped", n == 1 ? "1 steht" : "\(n) stehen geblieben"), .red)) }
+            if full, let n = s.stopped, n > 0 { parts.append((w("\(n) stopped", n == 1 ? "1 ist stehen geblieben" : "\(n) stehen geblieben"), .red)) }
             if full || s.waiting == nil, let c = s.cloudOpen, c > 0 {
                 let stuck = s.cloudStuck ?? 0
                 parts.append((w("\(c) in the cloud", "\(c) in der Cloud") + (stuck > 1 ? w(", \(stuck) stuck", ", \(stuck) hängen") : stuck == 1 ? w(", 1 stuck", ", 1 hängt") : ""), stuck > 0 ? .orange : nil))
