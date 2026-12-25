@@ -41,7 +41,7 @@ cli lock " lead" "x" >/dev/null 2>&1; expect "lock: a space at the start is refu
 
 # --- 79: completion offers only what the commands take ---
 comp="$(cli completion bash)"
-expect "completion: journal backup and restore" "$(echo "$comp" | grep -c 'compgen -W "verify export report backup restore head"')" "1"
+expect "completion: journal backup and restore" "$(echo "$comp" | grep -c 'compgen -W "verify export report prune backup restore head"')" "1"
 expect "completion: no journal search" "$(echo "$comp" | grep -c 'report search')" "0"
 expect "completion: deploy has no --yes" "$(echo "$comp" | grep -F '= deploy ]' | grep -c -- '--force --yes')" "0"
 expect "completion: status has no --platform" "$(echo "$comp" | grep -F '= status ]' | grep -c -- '--platform')" "0"

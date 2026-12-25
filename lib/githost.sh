@@ -447,15 +447,3 @@ project_repo_url() {
   [ -n "$r" ] || die "$3 has no known repo"
   case "$(githost_of "$r")" in github) echo "https://github.com/$r" ;; *) echo "https://$r" ;; esac
 }
-
-# ci_many <folder>: stdin is "key<US>repo<US>sha" (\037) a line; the answer of ci_of goes to <folder>/<key>, four at a time.
-ci_many() {
-  local i=0 k repo sha
-  while IFS=$'\037' read -r k repo sha; do
-    [ -n "$k" ] || continue
-    if [ -z "$repo" ] || [ -z "$sha" ]; then echo '{"state":"unknown","reason":"the commit or repo is unknown, so its checks are too","noRepo":true}' > "$1/$k"; continue; fi
-    ( ci_of "$repo" "$sha" </dev/null > "$1/$k" 2>/dev/null || true ) &
-    i=$((i + 1)); [ $((i % 4)) != 0 ] || wait
-  done
-  wait
-}
