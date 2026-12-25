@@ -176,6 +176,7 @@
 #   deploys render deploy <service>           deploy the newest commit
 #   deploys render rollback <service>         back to the deploy that was live before
 #   deploys render suspend|resume <s> [--yes] a service off the air and back on
+#   deploys render blueprints | env-groups | blueprint-sync-off|on <blueprint> [--yes]
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 #

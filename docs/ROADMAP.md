@@ -1857,7 +1857,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (Status: PR, wie oben) [dc-task:3442417699]
 - [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (Status: PR, `deploys gh-accounts`; Oberfläche in der App offen, braucht macOS) [dc-task:0136753815]
 - [x] GitLab/Bitbucket (alte #64). (Status: PR, wie oben) [dc-task:1559402904]
-- Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten.
+- [x] Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten. (Status: PR, `deploys render blueprints|env-groups|blueprint-sync-off`) [dc-task:0318422878]
 - providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht)
 - providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht)
 - providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`)
@@ -3582,7 +3582,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Logos mit transparentem dunklem Motiv sind auf dem weißen Hintergrund manchmal schlecht zu sehen.
 - `--dangerously-skip-permissions` beim Trennen hängt an einem CLI-Schalter, den Vercel ändern kann.
 - Option „Nicht mehr fragen" für Vorschau-Deploys.
-- Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten.
+- [x] Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten. (Status: PR, `deploys render blueprint-sync-off`) [dc-task:0318422878]
 - Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen.
 - GitHub Action, die beim Versions-Tag baut und den Release anlegt.
 - Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping.

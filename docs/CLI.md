@@ -518,6 +518,8 @@ deploys vercel team add|remove <id>     # further teams shown side by side in th
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # the running service again without a build; `resume` a suspended one, `run-cron <cron job>` one run now; without --yes each only says what it would do
 deploys render suspend my-service [--yes]   # the service off the air (Render stops billing it) until `resume`
+deploys render blueprints|env-groups [--json]   # Render Blueprints and environment groups (names only, never values); blueprint-sync-off|on say what they would do without --yes
+deploys render blueprint-sync-off|blueprint-sync-on <blueprint> [--yes]
 deploys cloudflare selftest <project> --yes     # one real build: does deploying with push-builds off work?
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http]

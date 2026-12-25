@@ -3,3 +3,4 @@
 - `deploys vercel team add <id>` shows the projects of further Vercel teams in the same list.
 - `deploys gh-accounts set <owner> <login>` asks the repos of an organization with its own `gh` login and keeps its rate limit apart.
 - Repos on Bitbucket Cloud show their branch head, waiting commits, pull requests and risk (`deploys bitbucket set-token` for private ones).
+- `deploys render blueprints` and `env-groups` list them; `blueprint-sync-off <name> --yes` stops one Blueprint from syncing on push.
