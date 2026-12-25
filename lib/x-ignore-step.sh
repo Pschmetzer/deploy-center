@@ -12,8 +12,7 @@
 # x-command: ignore-step | a Vercel project's Ignored Build Step: what it is and what it would be, set only with --yes | deploys ignore-step <project> [--command <cmd>|--remove] [--yes] [--json]
 
 # The same text as ProjectDetail.ignoredBuildStep in app/DetailViews.swift.
-# shellcheck disable=SC2016  # Vercel's shell expands it, not this one
-IGNORE_STEP_DEFAULT='git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- .'
+IGNORE_STEP_DEFAULT="git diff --quiet \${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- ."
 
 x_ignore_step_main() {
   local usage="Usage: deploys ignore-step <project> [--command <cmd>|--remove] [--yes] [--json]" p="" cmd="$IGNORE_STEP_DEFAULT" given="" remove="" yes="" raw id cur new body u state
