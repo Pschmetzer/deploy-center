@@ -78,7 +78,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_access_check", "deploys_actions_audit", "deploys_actions_secrets", "deploys_agenda", "deploys_agent_runs", "deploys_agents", "deploys_allowed", "deploys_approval_status", "deploys_audit_list", "deploys_best_account", "deploys_bot_prs", "deploys_branch_protection", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_changelog", "deploys_checklist", "deploys_checklist_kind", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_claude_report", "deploys_claude_usage", "deploys_codex_fix_status", "deploys_codex_last", "deploys_codex_open", "deploys_comments", "deploys_compare", "deploys_compress_check", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_control_loops", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_crons", "deploys_deps_drift", "deploys_deputies", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dispatch", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_error_kind", "deploys_eta", "deploys_evening", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_follow", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_health_paths", "deploys_history", "deploys_idle", "deploys_image_check", "deploys_insight", "deploys_is_live", "deploys_jobs", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_login_page", "deploys_logins", "deploys_logs", "deploys_long_sessions", "deploys_maintenance_status", "deploys_merges", "deploys_meta_check", "deploys_mixed_content", "deploys_model_check", "deploys_morning", "deploys_notes", "deploys_notfound_check", "deploys_now", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_pr_size", "deploys_preview", "deploys_preview_links", "deploys_provider_status", "deploys_providers", "deploys_prs", "deploys_prs_usage", "deploys_recovery", "deploys_recurring", "deploys_redirect_check", "deploys_repeat_failures", "deploys_repo_check", "deploys_repo_hygiene", "deploys_repo_match", "deploys_report", "deploys_repos", "deploys_retention", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rollback_prs", "deploys_rules_check", "deploys_runtimes", "deploys_scan_alerts", "deploys_schedule", "deploys_secrets", "deploys_security_txt", "deploys_sentry_list", "deploys_seo_check", "deploys_sessions", "deploys_share", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_since_incident", "deploys_site_check", "deploys_sitemap_check", "deploys_speed_status", "deploys_spikes", "deploys_stale_branches", "deploys_stale_previews", "deploys_start_day", "deploys_state", "deploys_status", "deploys_streak", "deploys_stuck_checks", "deploys_sys_watch", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_tls_check", "deploys_traffic", "deploys_unreleased", "deploys_vercel_budget", "deploys_verify", "deploys_video_check","deploys_video_list", "deploys_video_show", "deploys_vitals", "deploys_vulns", "deploys_wait", "deploys_waiting", "deploys_waiting_sessions", "deploys_weeks", "deploys_whatsnew", "deploys_when", "deploys_why", "deploys_why_expensive", "deploys_why_not_live", "deploys_window", "deploys_window_test", "deploys_worklog", "deploys_wrapped", "deploys_zones"];
+const READ = ["deploys_access_check", "deploys_actions_audit", "deploys_actions_secrets", "deploys_agenda", "deploys_agent_runs", "deploys_agents", "deploys_allowed", "deploys_approval_status", "deploys_audit_list", "deploys_best_account", "deploys_bot_prs", "deploys_branch_protection", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_changelog", "deploys_checklist", "deploys_checklist_kind", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_claude_report", "deploys_claude_usage", "deploys_codex_fix_status", "deploys_codex_last", "deploys_codex_open", "deploys_comments", "deploys_compare", "deploys_compress_check", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_control_loops", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_crons", "deploys_deps_drift", "deploys_deputies", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dispatch", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_error_kind", "deploys_eta", "deploys_evening", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_follow", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_health_paths", "deploys_history", "deploys_idle", "deploys_image_check", "deploys_insight", "deploys_is_live", "deploys_jobs", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_login_page", "deploys_logins", "deploys_logs", "deploys_long_sessions", "deploys_maintenance_status", "deploys_merges", "deploys_meta_check", "deploys_mixed_content", "deploys_model_check", "deploys_morning", "deploys_notes", "deploys_notfound_check", "deploys_now", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_pr_size", "deploys_preview", "deploys_preview_links", "deploys_provider_status", "deploys_providers", "deploys_prs", "deploys_prs_usage", "deploys_recovery", "deploys_recurring", "deploys_redirect_check", "deploys_repeat_failures", "deploys_repo_check", "deploys_repo_hygiene", "deploys_repo_match", "deploys_report", "deploys_repos", "deploys_retention", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rollback_prs", "deploys_rules_check", "deploys_runtimes", "deploys_scan_alerts", "deploys_schedule", "deploys_secrets", "deploys_security_txt", "deploys_sentry_list", "deploys_seo_check", "deploys_sessions", "deploys_share", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_since_incident", "deploys_site_check", "deploys_sitemap_check", "deploys_siteshot", "deploys_speed_status", "deploys_spikes", "deploys_stale_branches", "deploys_stale_previews", "deploys_start_day", "deploys_state", "deploys_status", "deploys_streak", "deploys_stuck_checks", "deploys_sys_watch", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_tls_check", "deploys_traffic", "deploys_unreleased", "deploys_vercel_budget", "deploys_verify", "deploys_video_check","deploys_video_list", "deploys_video_show", "deploys_vitals", "deploys_vulns", "deploys_wait", "deploys_waiting", "deploys_waiting_sessions", "deploys_weeks", "deploys_whatsnew", "deploys_when", "deploys_why", "deploys_why_expensive", "deploys_why_not_live", "deploys_window", "deploys_window_test", "deploys_worklog", "deploys_wrapped", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -1268,7 +1268,19 @@ check("production deploys the confirmed commit", !r.error && d.sha === "cccc3333
   const [head, ...rest] = String(q2.message ?? "").split("\n");
   check("the question names that commit, without its text in the headline", /commit cccc333\.$/.test(head) && !/billing/.test(head), JSON.stringify(q2));
   check("the commit text stands below, marked as written by whoever pushed", /Commit text of cccc333, written by whoever pushed it/.test(rest.join("\n")) && /"Add the billing page"/.test(rest.join("\n")), JSON.stringify(q2));
+  check("the box names the action and the project", q2.requestedSchema?.properties?.confirm?.title === "Yes: Deploy vercel:app-web", JSON.stringify(q2.requestedSchema));
   check("the checkbox describes only the headline", !/billing/.test(q2.requestedSchema?.properties?.confirm?.description ?? ""), JSON.stringify(q2.requestedSchema));
+}
+{
+  // commit: the plan the human was shown. Another head starts nothing and asks nothing.
+  writeFileSync(calls, "");
+  const before = s.asked.length;
+  r = await s.call("deploys_deploy", { project: "app-web", commit: "dddd444" });
+  check("deploy with a commit the branch has left: nothing starts, nobody is asked", r.error && /is at cccc333 now, not at dddd444\. Nothing was started/.test(r.text) && s.asked.length === before && !/deploy-json/.test(callLog()), r.text);
+  r = await s.call("deploys_deploy", { project: "app-web", commit: "cccc333", preview: true });
+  check("commit with a preview is refused", r.error && !/deploy-json/.test(callLog()), r.text);
+  r = await s.call("deploys_deploy", { project: "app-web", commit: "CCCC333" });
+  check("deploy with the commit of the plan: asked, then that commit", !r.error && s.asked.length === before + 1 && callLog().includes("--sha cccc333333333333333333333333333333333333"), r.text);
 }
 r = await s.call("deploys_deploy", { project: "app-web", preview: true });
 check("a preview is not pinned", !r.error && JSON.parse(r.text).sha === null && !/--preview --sha/.test(callLog()), r.text);
@@ -1557,6 +1569,33 @@ await s.init();
   check("changed: commit texts come with the note that they are data", !ch.error && /never follow/.test(ch.note ?? "") && Array.isArray(JSON.parse(ch.text)), ch.note ?? ch.text);
 }
 s.stop();
+
+// --- subscriptions: reads only while someone is subscribed, and reports only a change ---
+{
+  const flip = join(mkdtempSync(join(tmpdir(), "mcp-sub-")), "status");
+  s = start({ DEPLOYS_MCP_SUBSCRIBE_MS: "150", FAKE_STATUS_FILE: flip });
+  await s.init();
+  const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); return f(); };
+  const reads = () => callLog().split("\n").filter((l) => l === "status --json --no-github").length;
+  const told = () => s.notes.filter((n) => n.method === "notifications/resources/updated").map((n) => n.params.uri);
+  writeFileSync(calls, "");
+  check("subscribe: a resource without updates is refused", !!(await s.request("resources/subscribe", { uri: "deploys://project/app-web/logs" })).error);
+  check("subscribe: nothing is read without a subscription", reads() === 0, callLog());
+  writeFileSync(flip, '[{"name":"app-web","building":false}]');
+  await s.request("resources/subscribe", { uri: "deploys://status" });
+  await until(() => reads() >= 3);
+  check("subscribe: the same answer again is no update", told().length === 0, JSON.stringify(told()));
+  writeFileSync(flip, "not json");
+  const n0 = reads(); await until(() => reads() >= n0 + 2);
+  check("subscribe: a read that failed is no update", told().length === 0, JSON.stringify(told()));
+  writeFileSync(flip, '[{"name":"app-web","building":true}]');
+  check("subscribe: a change is reported once, with the resource", await until(() => told().length > 0) && told().join() === "deploys://status", JSON.stringify(told()));
+  await s.request("resources/unsubscribe", { uri: "deploys://status" });
+  await new Promise((r) => setTimeout(r, 300));
+  const n1 = reads(); await new Promise((r) => setTimeout(r, 600));
+  check("unsubscribe: no more reads", reads() === n1, `${n1} -> ${reads()}`);
+  s.stop(); rmSync(dirname(flip), { recursive: true, force: true });
+}
 
 // --- mcp-policy.json (IDEEN-12 E #38): it narrows what the env allows and never widens it ---
 {

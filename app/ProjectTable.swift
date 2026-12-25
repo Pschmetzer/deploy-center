@@ -27,7 +27,7 @@ struct ProjectTableView: View {
     @State private var sort = [KeyPathComparator(\ProjectTableRow.commits, order: .reverse)]
     @State private var selection: String?
     @State private var prices: Data?
-    @AppStorage(CostMoney.key) private var currency = "USD"
+    @AppStorage(CostMoney.key) private var currency = CostMoney.base
 
     private var rows: [ProjectTableRow] {
         let costs = Dictionary((store.costs?.projects ?? []).map { ($0.name, $0.build) }, uniquingKeysWith: { a, _ in a })

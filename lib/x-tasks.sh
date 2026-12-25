@@ -191,6 +191,48 @@ tasks_due() {
     | "\($t.id)\t\($x.slot)"'
 }
 
+# The slots that passed their window without a send (the Mac slept or was off), one "<id>\t<slot>\t<minutes ago>" each,
+# for the last week. Daily, weekly and once only (hours are not made up for by design), and none from before <from>
+# (when this was first looked at) or before the task was switched on. A send by hand after the slot settles it.
+# Pure: tasks_missed <date> <HH:MM> <weekday> <late minutes> <from> <state>; stdin: tasks.json.
+tasks_missed() {
+  jq -r --arg d "$1" --arg hm "$2" --argjson wd "$3" --argjson late "$4" --arg from "$5" --argjson st "$6" '
+    def mins: split(":") | (.[0] | tonumber) * 60 + (.[1] | tonumber);
+    ($hm | mins) as $now | ($d + "T12:00:00Z" | fromdateiso8601) as $noon
+    | .tasks[] | select(.on == true) | . as $t | (.schedule // {}) as $s | select($s.kind | IN("once", "daily", "weekly"))
+    | range(7; -1; -1) as $k | (($noon - $k * 86400) | strftime("%Y-%m-%d")) as $day | ((($wd - 1 - $k) % 7 + 7) % 7 + 1) as $w
+    | select(if $s.kind == "once" then $s.date == $day else (($s.days // []) | index($w)) != null end)
+    | ($k * 1440 + $now - ($s.at | mins)) as $age | select($age > $late)
+    | "\($day)T\($s.at)" as $when | select($when >= $from and $when >= ($t.onAt // ""))
+    | (if $s.kind == "once" then $when else $day end) as $slot
+    | select([$st.fires[] | select(.task == $t.id) | select((.slot // "") == $slot
+        or (((.slot // "") | endswith("-now") and . >= $when) and (.status | IN("fired", "pending"))))] | length == 0)
+    | "\($t.id)\t\($slot)\t\($age)"'
+}
+
+# Notes the missed slots (status "missed") and says them together, once a day. Nothing is sent. tasks_note_missed <date> <HH:MM> <weekday>
+tasks_note_missed() {
+  local st from conf rows id slot age now repo list n
+  st="$(tasks_state)"; from="$(echo "$st" | jq -r '.missedFrom // ""')"
+  [ -n "$from" ] || { from="$1T$2"; st="$(echo "$st" | jq -c --arg f "$from" '.missedFrom = $f')"; echo "$st" | tasks_state_save; }
+  conf="$(tasks_conf)"; now="$(date +%s)"
+  rows="$(echo "$conf" | tasks_missed "$1" "$2" "$3" "${DEPLOYS_TASKS_LATE:-360}" "$from" "$st")"
+  while IFS=$'\t' read -r id slot age; do
+    [ -n "$id" ] || continue
+    repo="$(echo "$conf" | jq -r --arg id "$id" '.tasks[] | select(.id == $id) | .repo')"
+    st="$(echo "$st" | jq -c --arg id "$id" --arg s "$slot" --arg r "$repo" --argjson t "$((now - age * 60))" '.fires += [{task:$id, repo:$r, slot:$s, at:$t, status:"missed"}]')"
+  done <<< "$rows"
+  list="$(echo "$st" | jq -r --argjson old "$((now - 8 * 86400))" '[.fires[] | select(.status == "missed" and .told != true and .at > $old)]
+    | if length == 0 then "" else "\(length)\t\(.[0].task)\t\(.[0:5] | map("\(.task) (\(.slot | sub("T"; " ")))") | join(", "))\(if length > 5 then ", …" else "" end)" end')"
+  if [ -n "$list" ] && [ "$(echo "$st" | jq -r '.notices.missed // ""')" != "$1" ]; then
+    IFS=$'\t' read -r n id list <<< "$list"
+    [ "$n" = 1 ] || id="<id>"
+    af_notify "Tasks: $n run(s) missed, the Mac was asleep or off: $list. Nothing is sent afterwards by itself. To send: deploys tasks run $id --yes"
+    st="$(echo "$st" | jq -c --arg d "$1" '.notices.missed = $d | (.fires[] | select(.status == "missed")).told = true')"
+  fi
+  echo "$st" | tasks_state_save
+}
+
 # The text of one send: the repo, the blocks of the task in their order, the rules. tasks_payload <task id> <slot>; stdin: tasks.json.
 tasks_payload() {
   local c repo; c="$(cat)"
@@ -399,6 +441,7 @@ tasks_tick() {  # tasks_tick <dry>
   mkdir -p "$CONFIG_DIR"; job_lock "$lock" || { echo "tasks: another run is busy; skipped."; return 0; }
   trap_fn job_unlock "$lock"
   TASKS_OFFLINE=""
+  [ -n "$1" ] || tasks_note_missed "$d" "$hm" "$wd"
   due="$(tasks_conf | tasks_due "$d" "$hm" "$wd" "${DEPLOYS_TASKS_LATE:-360}" "$(tasks_state)")"
   if [ -z "$due" ]; then [ -z "$1" ] || echo "tasks (dry run): nothing is due at $hm."; job_unlock "$lock"; return 0; fi
   cap="$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 0)"; per="$(tasks_cap "${DEPLOYS_TASKS_PER_TASK:-}" perTask 0)"
@@ -452,9 +495,15 @@ tasks_repos() {
 tasks_schedule() {
   case "${1:-status}" in
     on) require_write "tasks schedule"
+        # Missed slots are counted from here on.
+        tasks_locked; local clk; clk="$(tasks_clock)"
+        tasks_state | jq -c --arg f "${clk%% *}T$(echo "$clk" | cut -d' ' -f2)" '.missedFrom //= $f' | tasks_state_save
         job_on "$TASKS_LABEL" 600 DeployCenter-tasks tasks tick --yes
         ! command -v launchctl >/dev/null 2>&1 || echo "Tasks are checked every 10 minutes; each one switched on goes out at its time (log: ~/Library/Logs/DeployCenter-tasks.log)." ;;
-    off) job_off "$TASKS_LABEL"; echo "Tasks no longer go out by themselves." ;;
+    off) job_off "$TASKS_LABEL"
+        # Nothing is "missed" while it is off.
+        tasks_locked; tasks_state | jq -c 'del(.missedFrom)' | tasks_state_save
+        echo "Tasks no longer go out by themselves." ;;
     status)
       local on=false
       [ -f "$(job_plist "$TASKS_LABEL")" ] && command -v launchctl >/dev/null 2>&1 && launchctl print "gui/$(id -u)/$TASKS_LABEL" >/dev/null 2>&1 && on=true
@@ -532,6 +581,7 @@ tasks_list() {
               elif .kind == "weekly" then "weekly \(.days | days) \(.at)" else "daily \(.at) \(.days | days)" end;
     .tasks[] | "\(if .on then "on " else "off" end)\t\(.id)\t\(.repo)\t\(.schedule | when)\t\(.model // "sonnet")\t[\(.blocks | join(","))]"
       + (if .last then "\tlast: \(.last.slot // "") \(if .last.unclear then "unclear, sent or not? see claude.ai/code" else .last.status end)\(if .last.session then " " + .last.session else "" end)" else "" end)' | table
+  echo "$s" | jq -r '.tasks[] | select(.last.status == "missed") | "Missed (the Mac was asleep or off): \(.id). Send it: deploys tasks run \(.id) --yes"'
   echo "$s" | jq -r 'if .scheduled then "Sent by themselves: on (deploys tasks schedule off)" else "Sent by themselves: off (deploys tasks schedule on)" end'
 }
 

@@ -1,0 +1,2 @@
+- App: site uptime and the 24-hour bar now count a watch's repeated answers for the whole time they covered, not as a single moment.
+- App: the weekly report has a recovery card: the typical time from a failed build to the next good deploy, and how many are still open.

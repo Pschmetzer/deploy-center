@@ -163,8 +163,8 @@ struct Row: View {
                     if item.hasNewCommits, item.risk?.docsOnly == true {
                         Label(L("docs only", "nur Doku"), systemImage: "doc.text")
                             .font(.caption2).foregroundStyle(.secondary)
-                            .help(L("Only Markdown files or files under docs/ are waiting. Unless your site shows them, this deploy can wait for the next code change.",
-                                    "Es warten nur Markdown-Dateien oder Dateien unter docs/. Zeigt deine Seite sie nicht an, kann dieser Deploy bis zur nächsten Code-Änderung warten."))
+                            .help(L("Only docs files are waiting (.md, .rst, .adoc or a docs/ folder). Unless your site shows them, this deploy can wait for the next code change.",
+                                    "Es warten nur Doku-Dateien (.md, .rst, .adoc oder ein docs/-Ordner). Zeigt deine Seite sie nicht an, kann dieser Deploy bis zur nächsten Code-Änderung warten."))
                     }
                     if let repo = item.repo { CodexRowBadge(repo: repo) }
                     if let d = item.domain, let u = item.link.flatMap(URL.init(string:)) {

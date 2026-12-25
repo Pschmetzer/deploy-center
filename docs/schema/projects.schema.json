@@ -344,7 +344,7 @@
           },
           "docsOnly": {
             "type": "boolean",
-            "description": "true: every changed file is Markdown or under docs/."
+            "description": "true: every changed file is a docs file (.md, .rst, .adoc or in a docs/ folder)."
           }
         }
       },

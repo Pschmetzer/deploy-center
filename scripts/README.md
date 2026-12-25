@@ -9,6 +9,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `appcast.py` | Adds a release to Sparkle's appcast (site/appcast.xml), newest first. |
 | `bench.sh` | scripts/bench.sh — how fast is the CLI with a large account? |
 | `build-docs.py` | Build site/docs/ from the repo's Markdown. |
+| `build-examples.py` | Writes the example outputs in docs/*.md that the deploys CLI can print itself, from tests/fixtures/examples. |
 | `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
 | `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
@@ -64,7 +65,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `intents-metadata.sh` | Writes Metadata.appintents into a bundle's Resources. |
 | `lint.sh` | The lint steps of CI in one command: shellcheck, actionlint, the checks for personal data and file sizes, and plutil on the example LaunchAgents. |
 | `make-icon.swift` | Draws the app icon: a paper plane on a blue gradient, and writes app/AppIcon.icns. |
-| `new-guide.py` | One text file in, a guide (or blog post) on the website out: the English page, its German twin, the card and the ItemList entry on both index pages, both sitemap entries and the line in llms.txt. |
+| `new-guide.py` | One text file in, a guide (or blog post or comparison) on the website out: the English page, its German twin, the card and the ItemList entry on both index pages, both sitemap entries and the line in llms.txt. |
 | `new-provider.sh` | Scaffolds a new host: providers/<host>.sh with every function of the contract (docs/PROVIDERS.md) as a stub that says "not implemented", its own test tests/providers/<host>.sh and the fixture folder the contract test reads... |
 | `package-cli.sh` | Builds the CLI release tarball and its checksums, for GitHub Releases, install.sh and the Homebrew formula. |
 | `precheck.sh` | The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a pull request. |
