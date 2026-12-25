@@ -2,3 +2,4 @@
 - `deploys self-update --install` updates a CLI that `install.sh` installed: SHA-256 checked, then swapped in place.
 - The CLI can be installed with Nix (`nix run github:Pschmetzer/deploy-center`), and there is an oh-my-zsh plugin with tab completion.
 - Railway: `deploys railway autodeploy-off` turns push deploys off (deletes the deployment trigger and notes it), `autodeploy-on` makes it again.
+- `deploys env pull` writes a project's environment variables to a `.env` file (0600); `deploys env push` sets them on Vercel, only with `--yes`.

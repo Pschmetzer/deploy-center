@@ -566,6 +566,42 @@ vercel_env_names() {
     || return 1
 }
 
+# vercel_env_values <project id> <production|preview>: {vars:[{key, value}], unreadable:[key]} for `deploys env pull`.
+# One read per variable (only that one answers decrypted). Sensitive values cannot be read back; variables of one
+# git branch are left out. Values go from pipe to pipe, never into an argument. Optional function of the contract.
+vercel_env_values() {
+  vercel_project_ok "${1:-}"
+  local list id key type one out=""
+  list="$(vercel_call "/v10/projects/$1/env" | jq -r --arg t "$2" '(.envs | if type == "array" then . else error("no envs") end) | .[]
+      | select((.type // "") != "system" and (.gitBranch // "") == "" and ((.target // []) | if type == "array" then . else [.] end | index($t)) != null)
+      | [.id, .key, (.type // "")] | @tsv')" || return 1
+  while IFS=$'\t' read -r id key type; do
+    [ -n "$key" ] || continue
+    case "$id" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac
+    if [ "$type" = sensitive ]; then out="$out$(jq -nc --arg k "$key" '{unreadable:$k}')"$'\n'; continue; fi
+    one="$(vercel_call "/v1/projects/$1/env/$id" | jq -c 'select(.value | type == "string") | {key, value}')" || return 1
+    [ -n "$one" ] || one="$(jq -nc --arg k "$key" '{unreadable:$k}')"
+    out="$out$one"$'\n'
+  done <<< "$list"
+  printf '%s' "$out" | jq -sc '{vars: map(select(has("value"))), unreadable: map(.unreadable // empty)}'
+}
+
+# vercel_env_targets <project id>: [{key, targets, type, branch}] of the variables, for `deploys env push` (no values).
+vercel_env_targets() {
+  vercel_project_ok "${1:-}"
+  vercel_call "/v10/projects/$1/env" | jq -ce '(.envs | if type == "array" then . else error("no envs") end)
+    | [.[] | {key, type:(.type // "encrypted"), branch:(.gitBranch // ""), targets:((.target // []) | if type == "array" then . else [.] end)}]'
+}
+
+# vercel_env_set <project id> <file>: the file holds [{key, value, type, target}]; created, or updated (upsert).
+vercel_env_set() {
+  vercel_project_ok "${1:-}"
+  local u out; u="$(with_team "/v10/projects/$1/env?upsert=true")" || return 1
+  out="$(vercel_api_write "$u" --method POST --input "$2")" || return 1
+  printf '%s' "$out" | jq -e '((.failed // []) | length) == 0' >/dev/null 2>&1 \
+    || { echo "Vercel did not take: $(printf '%s' "$out" | jq -r '[.failed[].error | "\(.envVarKey // .key // "?") (\(.code // "error"))"] | join(", ")' 2>/dev/null)" >&2; return 1; }
+}
+
 # vercel_env_ages <project id>: [{key, targets, type, updatedAt, createdAt}] (Unix seconds) of the project's variables,
 # for `deploys env-age`. Like vercel_env_names, only these fields are taken in the same pipe: a value is never kept.
 vercel_env_ages() {
