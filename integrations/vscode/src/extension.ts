@@ -1049,7 +1049,7 @@ export class PendingProvider implements vscode.TreeDataProvider<PendingNode> {
   }
 }
 
-export function activate(context: vscode.ExtensionContext): void {
+export function activate(context: vscode.ExtensionContext): Controller | undefined {
   const c = new Controller();
   if (vscode.tasks?.registerTaskProvider) context.subscriptions.push(vscode.tasks.registerTaskProvider("deploys", taskProvider(() => c.cliPath(), () => c.refs())));
   const reg = (id: string, fn: (...a: unknown[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
@@ -1099,6 +1099,8 @@ export function activate(context: vscode.ExtensionContext): void {
   registerTools(context, c);
   c.schedule();
   void c.refresh();
+  // For the tests in a real extension host (e2e/) only: a status bar item cannot be read through the VS Code API.
+  return vscode.ExtensionMode && context.extensionMode === vscode.ExtensionMode.Test ? c : undefined;
 }
 
 /** The parts of vscode.lm used here: it came with VS Code 1.95, and the extension still runs on 1.85 without it. */
