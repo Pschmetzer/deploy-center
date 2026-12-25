@@ -2807,7 +2807,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon da: `rollingRelease`) (Netzabruf im Client, nur mit Xcode testbar; Text `TeamDaily.rolling`) Canary-Hinweis: Vercel Rolling Releases (Prozent) anzeigen, wenn aktiv. (`ClientVercel.swift`) Status: PR (Zeile im Status des Projektdetails) [dc-task:0929113794]
 - [x] (Schreib-Aufruf mit Face ID: Xcode) Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. (`ClientVercel.swift`) Status: PR (Knöpfe in den Projektdetails) [dc-task:1131190802]
 - (solange es nur Version 1 gibt, bringt eine Höchstversion per MDM nichts) MDM `policyVersionMax` für kontrollierte Einführung. (`ManagedConfig.swift`)
-- (eigenes Skript (M); Hilfe steht in docs/TEAM.md) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt).
+- [rejected: Editoren zeigen die Beschreibung je Feld schon aus dem Schema (`$schema`), docs/TEAM.md erklärt die Felder, und `check-team-schema.py` hält sie beisammen] Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt). [dc-task:2930712833]
 - (das Schema hat englische Beschreibungen; deutsche Texte stehen in docs/TEAM.de.md) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`)
 - (eigenes Paket für `team lint`) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende).
 - [x] (gebaut als `deploys compliance check --profile`) (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. (`team doctor --profile regulated`)
