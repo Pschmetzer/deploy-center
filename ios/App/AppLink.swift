@@ -22,6 +22,8 @@ enum AppLink: Equatable {
     /// The list with this search (`ListQuery`), e.g. "is:failed".
     case search(String)
     case show(key: String)
+    /// The build log of a project (read only).
+    case log(key: String)
     case showName(String, platform: String?)
     /// Only opens the app: deploycenter:// alone, and links the Mac's widgets and setup codes use.
     case home
@@ -56,7 +58,11 @@ enum AppLink: Equatable {
         case "private": return .hideNames
         case "deploy": return .deploy(value("key"))
         case "search": return .search(value("q") ?? "")
-        case "setup", "sessions", "disk", "log", "info": return .home
+        case "log":
+            // Without a key it is a Mac link and only opens the app.
+            guard let k = value("key"), k.count <= 500, !TextSafety.hadTricks(k) else { return .home }
+            return .log(key: k)
+        case "setup", "sessions", "disk", "info": return .home
         case "", "select", "open", "project":
             if let k = value("key") { return .show(key: k) }
             if let n = value("project") { return .showName(n, platform: value("platform")) }

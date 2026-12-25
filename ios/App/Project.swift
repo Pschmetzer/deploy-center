@@ -22,6 +22,24 @@ enum DeepLink {
     static let patience: TimeInterval = 60
 }
 
+/// A flag of a saved list or history that an older app did not write yet reads as false. Without this, the synthesized
+/// decoder throws `keyNotFound` and one new field after an update drops everything saved.
+@propertyWrapper struct DefaultFalse: Codable, Equatable, Sendable {
+    var wrappedValue = false
+    init(wrappedValue: Bool = false) { self.wrappedValue = wrappedValue }
+    init(from decoder: Decoder) throws { wrappedValue = try decoder.singleValueContainer().decode(Bool.self) }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(wrappedValue)
+    }
+}
+
+extension KeyedDecodingContainer {
+    func decode(_ type: DefaultFalse.Type, forKey key: Key) throws -> DefaultFalse {
+        try decodeIfPresent(type, forKey: key) ?? DefaultFalse()
+    }
+}
+
 struct PhoneProject: Identifiable, Equatable, Codable {
     let provider: ProviderKind
     let id: String
@@ -33,9 +51,9 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var branch: String? = nil
     var domain: String? = nil
     var moreDomains: [String]? = nil   // further own domains, when the provider names several; Optional for stored lists
-    var autoDeploy = false
-    var paused = false
-    var deployable = false
+    @DefaultFalse var autoDeploy = false
+    @DefaultFalse var paused = false
+    @DefaultFalse var deployable = false
     var liveId: String? = nil
     var liveSha: String? = nil
     var liveMsg: String? = nil
@@ -51,7 +69,7 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var pendingPRs: Int? = nil
     var oldestPendingAt: Date? = nil
     var compareStatus: String? = nil
-    var rewritten = false
+    @DefaultFalse var rewritten = false
     var openPRs: Int? = nil
     var fetchError: String? = nil
     /// GitHub refused its token on the last read: the detail page offers to set it.
@@ -61,10 +79,10 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var pendingTitles: [String]? = nil
     var pendingInfo: PendingInfo? = nil
     /// GitHub lists at most 100 open PRs per page and 250 commits per compare: the counts are then "at least".
-    var openPRsCapped = false
-    var pendingCapped = false
+    @DefaultFalse var openPRsCapped = false
+    @DefaultFalse var pendingCapped = false
     /// Some waiting commits could not be matched to a PR (too many, or a failed lookup): the PR count is a minimum.
-    var pendingPRsAtLeast = false
+    @DefaultFalse var pendingPRsAtLeast = false
     var prsAtLeast: Bool { pendingCapped || pendingPRsAtLeast }
     /// The repo is on a host this app does not read (GitLab, Bitbucket): no "waiting" for it.
     var otherHost: String? = nil
@@ -157,11 +175,16 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     }
 
     /// The search of the list: what is on screen. With "Hide names" the stand-in is found and the hidden
-    /// name, repository and domain are not.
+    /// name, repository, domain, commit titles and commits are not.
     func matches(_ query: String, masked: Bool = NameMask.on) -> Bool {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return true }
-        let texts = masked ? [NameMask.alias(key), provider.rawValue] : [name, repo ?? "", domain ?? "", provider.rawValue]
+        var texts = [NameMask.alias(key), provider.rawValue]
+        if !masked {
+            texts = [name, repo ?? "", domain ?? "", provider.rawValue, headMsg ?? "", liveMsg ?? ""] + (pendingTitles ?? [])
+            // A commit by its start, from the 7 characters git shows.
+            if q.count >= 7 && [headSha, liveSha].contains(where: { $0?.lowercased().hasPrefix(q.lowercased()) == true }) { return true }
+        }
         return texts.contains { $0.localizedCaseInsensitiveContains(q) }
     }
 

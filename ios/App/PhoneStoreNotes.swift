@@ -198,6 +198,7 @@ extension PhoneStore {
                     ? L("\(p.shownName) is waiting: a database migration among many changes. Deploy in parts?",
                         "\(p.shownName) wartet: eine Datenbank-Migration unter vielen Änderungen. In Teilen deployen?")
                     : L("\(p.shownName) is waiting", "\(p.shownName) wartet")
+                        + WaitingDetail.text(commits: p.pendingCommits, prs: p.pendingPRs, since: p.oldestPendingAt)
                 events.append(("waiting:" + p.key, p.key, text))
             }
         }

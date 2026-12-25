@@ -100,7 +100,8 @@ extension PhoneStore {
         // After a restart the clock goes on where it was: progress and the 20 minutes do not begin again.
         let start = min(since ?? Date(), Date()), end = start.addingTimeInterval(limit)
         // The usual build time of this project, from its history: the progress bar is not a guess of five minutes.
-        let typical = BuildTime.typical(await history(p, quiet: true) ?? [])
+        // Read beside the first wait, so that the first look at the build does not wait for it.
+        async let past = history(p, quiet: true)
         var outcome: String?, ok = false, failed = false, replaced = false, lastError: String?
         var canceledByUser = false, canceledByOthers = false
         // The person may never have been asked: the end of this deploy is reported to them in the background.
@@ -115,6 +116,8 @@ extension PhoneStore {
             while !Keychain.mayRead(inBackground: UIApplication.shared.applicationState == .background) && !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
             }
+            // Offline: nothing to ask until the network is back (or the time is up).
+            while offline && Date() < end && !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
             if Task.isCancelled { break }
             last = last || Date() >= end
             let s: String
@@ -139,6 +142,8 @@ extension PhoneStore {
             }
             lastError = nil
             if !rollback { running[p.key] = s }
+            // The usual build time of this project, from its history: the progress bar is not a guess of five minutes.
+            let typical = BuildTime.typical((await past) ?? [])
             keep.update(PhoneProject.stateWord(s), fraction: BuildTime.fraction(elapsed: Date().timeIntervalSince(start), typical: typical))
             live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s) + ActivityWords.usual(typical), expected: typical)
             if ["ready", "live", "succeeded"].contains(s) {

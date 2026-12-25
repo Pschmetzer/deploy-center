@@ -600,9 +600,9 @@ extension SettingsView {
             external(L("Help for the iPhone app", "Hilfe zur iPhone-App"), URL(string: appIsGerman ? "https://deploycenter.app/de/docs/iphone/" : "https://deploycenter.app/docs/iphone/")!)
             external(L("Website", "Website"), URL(string: appIsGerman ? "https://deploycenter.app/de/" : "https://deploycenter.app/")!)
             // MIT, as the App Store expects to find it (IDEEN-74 ui 1188).
-            external(L("Open source license (MIT)", "Open-Source-Lizenz (MIT)"), URL(string: "https://github.com/Pschmetzer/deploy-center/blob/main/LICENSE")!)
+            external(L("Open source license (MIT)", "Open-Source-Lizenz (MIT)"), URL(string: ProjectRepo.url + "/blob/main/LICENSE")!)
             // How to report a security problem, privately (SECURITY.md); company customers look for it here.
-            external(L("Report a security problem", "Sicherheitsproblem melden"), URL(string: "https://github.com/Pschmetzer/deploy-center/blob/main/SECURITY.md")!)
+            external(L("Report a security problem", "Sicherheitsproblem melden"), URL(string: ProjectRepo.url + "/blob/main/SECURITY.md")!)
             LabeledContent(L("Version", "Version"), value: store.versionText).textSelection(.enabled)
             // The report holds the version, the system and what is connected, never a key or a project name (IDEEN-12 C55).
             // A managed phone asks its own IT first, not the project's issues (IDEEN-74 E405).
