@@ -3022,9 +3022,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 ## Website und Doku
 
 - [x] (Knopf „Protokoll öffnen“ und Hinweis in app/Guard.swift) Guard.swift: Der Abschnitt hat keinen Knopf „Protokoll öffnen“ (der Guard führt eine Logdatei, laut docs/GUARD.md), und `pathMissing` erklärt nicht, wie man das neue …
-- Prüfintervall des Wächters wählbar (10/15/30/60 Minuten); heute fest 30 Minuten (Guard.swift, docs/GUARD.md). [Offen: die CLI kann es (guard schedule on --every 10|15|30|60); der Regler in Guard.swift braucht einen Mac zum Bauen und Ansehen]
+- Prüfintervall des Wächters wählbar (10/15/30/60 Minuten); heute fest 30 Minuten (Guard.swift, docs/GUARD.md). [Offen: die CLI kann es (guard schedule on --every 10|15|30|60); der Regler in Guard.swift braucht einen Mac zum Bauen und Ansehen] [Offen: die CLI kann es (guard schedule on --every 10|15|30|60); der Regler in Guard.swift braucht einen Mac zum Bauen und Ansehen]
 - [x] Ein Schema für die JSON-Ausgaben: `changed`, `list`, `history`, `status`, `ci`, `window`, `verify`, `plan`, `metrics` liefern unterschiedlich benannte Felder (camelCase … [[Schemas für changed, list, status, deploy, deploy-changed, history, ci, window; Felder nicht umbenannt]]
-- Optionales Relay für echte Pushs (selbst gehostet). [Offen: ein Relay braucht Push-Schlüssel und einen Betreiber]
+- Optionales Relay für echte Pushs (selbst gehostet). [Offen: ein Relay braucht Push-Schlüssel und einen Betreiber] [Offen: ein Relay braucht Push-Schlüssel und einen Betreiber]
 - [x] (Fingerabdruck-Prüfung mit gpg in integrations/docker/Dockerfile) `Dockerfile:15-20`: Der GitHub-CLI-Schlüssel wird per `curl` geladen und nicht gegen einen Fingerabdruck geprüft (STATUS-round-7 nennt es als offen, weil kein Netz; der …
 - [rejected: Image und Action kommen aus demselben Tag wie die App; eine zweite Versionsreihe würde nur verwirren] Kein `CHANGELOG`-Eintrag und keine Versionsnummer für das Docker-Image und die Action getrennt von der App; `SECURITY.md` verlangt "das neueste Release".
 - `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen … [Offen: Offen: wer als Eigentümer genannt wird, entscheidet der Inhaber]
@@ -3044,7 +3044,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (site/guides/dependabot-and-renovate-fewer-preview-builds) Guide „Dependabot und Renovate ohne Build-Rechnung“ fehlt trotz Guide zu Bot-Branches.
 - [x] Interne Verlinkung der Glossar-Begriffe. Beim ersten Vorkommen von „Ignored Build Step“, „Blueprint“, „deploy hook“, „preview deployment“ in jedem Guide ein Link auf … [Rest offen]
 - [x] Bild-Sitemap und `ImageObject` für die Screenshots.
-- Google-Business-ähnlicher Entitätsabgleich: Wikidata-Eintrag, `sameAs` auf Homebrew-Cask-Seite, GitHub, Raycast-Store, VS-Marketplace, Product Hunt. [Offen: braucht Konten und Einträge bei Dritten]
+- Google-Business-ähnlicher Entitätsabgleich: Wikidata-Eintrag, `sameAs` auf Homebrew-Cask-Seite, GitHub, Raycast-Store, VS-Marketplace, Product Hunt. [Offen: braucht Konten und Einträge bei Dritten] [Offen: braucht Konten und Einträge bei Dritten]
 - [x] Vergleichstabelle als echtes `<table>` mit Datum und Quellen für Wettbewerber-Aussagen. [[alle neun Vergleiche haben Tabelle, Datum und Quellen]]
 - [x] Suchindex lädt 211 KB für 423 Einträge. `site/docs/search-index.json` enthält den ganzen Text (`t`, 168 000 Zeichen), die Oberfläche zeigt nur 120. Index in …
 - Service Worker für Rechner und Guides. Beide sind reine Lesekost und ohne Server; ein winziger Offline-Cache macht den Rechner im Zug nutzbar und bringt Lighthouse … [Offen: ein Offline-Cache kann alte Preise und Anleitungen zeigen; Entscheidung des Maintainers]
@@ -3059,7 +3059,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: all-contributors-Bot braucht GitHub Actions oder eine App; GitHub zeigt Mitwirkende] Mitwirkende sichtbar machen. `all-contributors`-Tabelle in README und auf `/about/`; Danke-Zeile pro Release („Danke an …“) im CHANGELOG-Generator.
 - [x] Beitragsweg „Übersetzung“ und „Guide“ getrennt von „Code“. [Rest offen] [[Abschnitte Translations, Website und die Anleitungsvorlage]]
 - [x] GOOD-FIRST-ISSUES wächst nicht. Fünf Aufgaben, zwei davon (2 und 5) sind Screenshots. [Rest offen] [[zehn Aufgaben]]
-- Übersetzungsplattform statt Pull-Request-Übersetzung. [Offen: Entscheidung des Maintainers]
+- Übersetzungsplattform statt Pull-Request-Übersetzung. [Offen: Entscheidung des Maintainers] [Offen: Entscheidung des Maintainers]
 - [x] `/tools/`: ein Werkzeug-Hub. Rechner, `ignoreCommand`-Generator, Abschalt-Skript-Generator, Badge-Generator an einer Stelle; Werkzeuge sind der linkstärkste Inhaltstyp …
 - [x] `ignoreCommand`-Generator. Formular: Monorepo-Ordner, Bot-Branches ausschließen, nur Produktion, „nur wenn Pfad geändert“
 - [x] Interaktive Demo im Browser. Kein Video, sondern ein HTML-Fenster mit erfundenen Projekten: „Turn off auto-deploy“ klicken, einen Push simulieren, Zähler und Kosten …
@@ -3070,23 +3070,23 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] oEmbed-Endpunkt. `/oembed.json?url=…` für Rechner und Guides, damit Notion, Ghost, Substack und Slack die Karte nativ entfalten; der iframe-Code steht schon auf der …
 - [x] Entscheidungshilfe „Welcher Weg passt?“ auf `/guides/`.
 - [x] `/start/`: Wegweiser nach Umgebung. Mac-App, nur CLI (Linux/WSL/CI), Claude-Code-Plugin, GitHub Action, Docker – je mit einem Satz, dem Befehl und dem nächsten Schritt … [Rest offen: ohne die Action und Docker]
-- Vorlagenrepo „deploy-center-starter“. GitHub-Template mit `deploy-center.json`, Workflows (`daily-deploy`, „What this ships“), Renovate-/Dependabot-Gruppierung … [Offen: das Repository legt der Maintainer an]
+- Vorlagenrepo „deploy-center-starter“. GitHub-Template mit `deploy-center.json`, Workflows (`daily-deploy`, „What this ships“), Renovate-/Dependabot-Gruppierung … [Offen: das Repository legt der Maintainer an] [Offen: das Repository legt der Maintainer an]
 - [x] Dev-Container-Feature und Codespaces. Ein `devcontainer-feature` installiert `deploys` (install.sh mit Prüfsumme); wer in Codespaces arbeitet, hat das CLI ohne Mac.
 - [x] Hosts-Vergleich ohne Wertung: „Build limits at a glance“. [Rest offen: ohne Wertung: „Build limits at a glance“]
 - [x] Case-Study-Vorlage. `docs/CASE-STUDY.md` mit Pflichtfragen (Anzahl Projekte, Pushes pro Tag, Kosten vorher/nachher, Zeitraum, was nicht geklappt hat) und Einwilligung … [[Formular savings-story fragt alles ab]]
-- Videos mit Kapiteln und Transkript. Fünf Clips von 30 bis 90 Sekunden (Abschalten, Deployen, Autofix, Widgets, CLI) als selbst gehostetes WebM/MP4 mit `<track` … [Offen: braucht Bildschirmaufnahmen am Mac]
-- Bezahlter Einrichtungs- und Prüfservice als Dienstleistung statt Produkt. [Offen: Geschäftsentscheidung]
-- Plugin-/Provider-Wettbewerb („Provider-Wochenende“). [Offen: Entscheidung des Maintainers]
+- Videos mit Kapiteln und Transkript. Fünf Clips von 30 bis 90 Sekunden (Abschalten, Deployen, Autofix, Widgets, CLI) als selbst gehostetes WebM/MP4 mit `<track` … [Offen: braucht Bildschirmaufnahmen am Mac] [Offen: braucht Bildschirmaufnahmen am Mac]
+- Bezahlter Einrichtungs- und Prüfservice als Dienstleistung statt Produkt. [Offen: Geschäftsentscheidung] [Offen: Geschäftsentscheidung]
+- Plugin-/Provider-Wettbewerb („Provider-Wochenende“). [Offen: Entscheidung des Maintainers] [Offen: Entscheidung des Maintainers]
 - [x] Teilen-Schaltflächen ohne X-Pflicht. `vercel-build-cost-calculator/index.html` hat „Share on X“, „Copy link“, „Share …“; Bluesky, Mastodon, LinkedIn und …
-- „Share your saving“-Galerie als reiner PR-Katalog. [Offen: braucht echte Einsendungen]
-- Einmal im Monat „Build bill report“ als Blog-Serie. [Offen: braucht echte Zahlen]
+- „Share your saving“-Galerie als reiner PR-Katalog. [Offen: braucht echte Einsendungen] [Offen: braucht echte Einsendungen]
+- Einmal im Monat „Build bill report“ als Blog-Serie. [Offen: braucht echte Zahlen] [Offen: braucht echte Zahlen]
 - [x] Gastbeiträge von Host-Communities. Eigene Seite „Write for us“ mit Themenliste (Netlify-Ignore, Amplify, Coolify-Selbsthosting), Vorlage in `site/guides/_template/` … [Vorlage, Themenliste und Anleitung in CONTRIBUTING statt einer eigenen Seite]
-- Homebrew-Core für das CLI. `deploys` liegt im eigenen Tap `pschmetzer/tap`; die Aufnahme in `homebrew-core` (ab einer gewissen Bekanntheit) macht `brew install deploys` … [Offen: Einreichung durch den Maintainer]
-- Paketquellen für das CLI. AUR (Arch), Nix-Paket, `.deb` und Docker-Image auf GHCR (657) als Installationsweg neben `curl | sh`; `install.sh` hat `--sha256` und … [Rest offen] [Offen: jede Paketquelle braucht ein Konto und Pflege je Release; Entscheidung des Maintainers]
+- Homebrew-Core für das CLI. `deploys` liegt im eigenen Tap `pschmetzer/tap`; die Aufnahme in `homebrew-core` (ab einer gewissen Bekanntheit) macht `brew install deploys` … [Offen: Einreichung durch den Maintainer] [Offen: Einreichung durch den Maintainer]
+- Paketquellen für das CLI. AUR (Arch), Nix-Paket, `.deb` und Docker-Image auf GHCR (657) als Installationsweg neben `curl | sh`; `install.sh` hat `--sha256` und … [Rest offen] [Offen: jede Paketquelle braucht ein Konto und Pflege je Release; Entscheidung des Maintainers] [Offen: jede Paketquelle braucht ein Konto und Pflege je Release; Entscheidung des Maintainers]
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] Lokale Communities. Zwei-Zeilen-Talkvorlage „How I stopped paying for builds“ (10 Folien, Rechner live) in `marketing/`; Einreichungen bei Vercel-/Next.js-Meetups und …
 - [x] Hinweis „Not affiliated“ einmal in Standardform.
 - [x] Vertrauensleiste unter dem Download-Knopf. „Signed and notarized · MIT · 0 telemetry“ steht schon; dazu „Quellcode ansehen“, „SBOM“, „Prüfsumme“ und (wenn vorhanden) … [Rest offen] [[Prüfseite und Quellcode verlinkt; eine SBOM der Mac-App gibt es nicht]]
-- Open-Source-Fördermittel und Programme. Bewerbung für GitHub Secure Open Source Fund, Sovereign Tech Fund-ähnliche Programme, NLnet (für deutsche Einzelentwickler) … [Offen: Bewerbung durch den Maintainer]
+- Open-Source-Fördermittel und Programme. Bewerbung für GitHub Secure Open Source Fund, Sovereign Tech Fund-ähnliche Programme, NLnet (für deutsche Einzelentwickler) … [Offen: Bewerbung durch den Maintainer] [Offen: Bewerbung durch den Maintainer]
 - `GOVERNANCE.md` und Nachfolgeplan („bus factor“). [Offen: Offen: Nachfolge und Zugänge regelt nur der Inhaber]
 - [x] Beispielausgaben in der Doku aus Fixtures erzeugen. [scripts/build-examples.py mit einer festen Befehlsliste; weitere Beispiele brauchen nur eine Zeile]
 - [x] Kostenvorschau im Guide. Jeder Host-Guide bekommt eine Ein-Satz-Rechnung („30 Pushes am Tag × 3 Projekte × Ihr Preis pro Build“) mit Link auf den Rechner mit vorbelegten …
@@ -3101,8 +3101,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Suchfeld nur auf Guides, Blog und 404. `site/js/site.jsff.` blendet es dort ein (`data-site-search` in `guides/index.html`, `blog/index.html`, `404.html`); auf …
 - [x] Rechner-Presets ohne Rücksetzen. Nach „Coding agents pushing all day“ gibt es keinen Weg zurück zum Standard außer Neuladen; „Zurücksetzen“-Knopf neben „Link kopieren“ …
 - [x] `docs/SAFE-DEPLOY.md` ist ein Maintainer-Abschnitt auf der Nutzerseite. [[steht jetzt in CONTRIBUTING]]
-- Öffentliche TestFlight-Beta statt „soon“. `docs/WIDGETS-IOS.md` sagt „In TestFlight“, die Startseite „soon“ (`site/index.html`). [Offen: braucht App Store Connect]
-- Angeheftetes Tracking-Issue „iPhone app“. Als Statusanzeige (Review, TestFlight, Store) und Abo-Weg („Subscribe“), im `soon`-Etikett und in `docs/FAQ.md` verlinkt; heute … [Offen: das Issue legt der Maintainer an]
+- Öffentliche TestFlight-Beta statt „soon“. `docs/WIDGETS-IOS.md` sagt „In TestFlight“, die Startseite „soon“ (`site/index.html`). [Offen: braucht App Store Connect] [Offen: braucht App Store Connect]
+- Angeheftetes Tracking-Issue „iPhone app“. Als Statusanzeige (Review, TestFlight, Store) und Abo-Weg („Subscribe“), im `soon`-Etikett und in `docs/FAQ.md` verlinkt; heute … [Offen: das Issue legt der Maintainer an] [Offen: das Issue legt der Maintainer an]
 - [rejected: GitHub Actions ist aus] Willkommensnachricht für Erstbeiträge. `actions/first-interaction` (auf SHA gepinnt) antwortet auf das erste Issue/PR mit Link auf `CONTRIBUTING.md` …
 - [x] Issue-Vorlage „Platform request“ mit Prüffragen statt Freitext. [Rest offen]
 - [x] Zwei Einstiegsdateien für das CLI. `README-CLI.md` (7 KB) und `docs/CLI.md` (19,5 KB) überschneiden sich in Installation, Variablen und Docker; je nach Link findet ein … [[README-CLI.md verweist je Befehl auf docs/CLI.md]]
@@ -3173,9 +3173,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `docs/search-index.json` (≈316 KB, 640 Einträge) wird beim ersten Fokus komplett geladen (`site.js`); die Guides-Suche braucht keine Docs-Volltexte.
 - Speculation Rules (`<script type="speculationrules">`) für Guides-Verlinkung fehlen; mit CSP `script-src 'self'` bräuchte es einen externen Regelsatz (`.json` mit … [Offen: auf GitHub Pages nur mit eigenem Inline-Block und CSP-Ausnahme möglich, bringt bei diesen kleinen statischen Seiten wenig]
 - [rejected: site/ wird direkt ausgeliefert und ist per gzip übertragen klein; ein Minifier ohne Abhängigkeit wäre fehleranfällig] CSS wird nicht minimiert (`home.css` 16 KB, `site.css` 14 KB, `home.js` 7,7 KB); ein Build-Schritt in `build-docs.py` ohne Abhängigkeit (Regex-Minifier) spart 20 bis 30 …
-- Nur Zip, kein `.dmg` mit Programme-Verknüpfung (`release.sh`); Zip entpackt in Downloads, wo Sparkle-Updates scheitern können, wenn die App nicht verschoben wird. [Offen: release.sh läuft nur auf dem Mac mit Signatur]
-- Kein dSYM-Archiv pro Release (`release.sh`, 0 Treffer "dSYM"): Absturzberichte von Nutzern lassen sich nach Löschen von `build/` nicht symbolisieren. [Offen: release.sh läuft nur auf dem Mac mit Signatur]
-- Release läuft nur lokal; ein `workflow_dispatch`-Release-Workflow auf `macos-26` mit App-Store-Connect-API-Key (statt Schlüsselbund-Profil) und `environment: release` … [Offen: braucht Secrets des Maintainers, GitHub Actions ist hier aus]
+- Nur Zip, kein `.dmg` mit Programme-Verknüpfung (`release.sh`); Zip entpackt in Downloads, wo Sparkle-Updates scheitern können, wenn die App nicht verschoben wird. [Offen: release.sh läuft nur auf dem Mac mit Signatur] [Offen: release.sh läuft nur auf dem Mac mit Signatur]
+- Kein dSYM-Archiv pro Release (`release.sh`, 0 Treffer "dSYM"): Absturzberichte von Nutzern lassen sich nach Löschen von `build/` nicht symbolisieren. [Offen: release.sh läuft nur auf dem Mac mit Signatur] [Offen: release.sh läuft nur auf dem Mac mit Signatur]
+- Release läuft nur lokal; ein `workflow_dispatch`-Release-Workflow auf `macos-26` mit App-Store-Connect-API-Key (statt Schlüsselbund-Profil) und `environment: release` … [Offen: braucht Secrets des Maintainers, GitHub Actions ist hier aus] [Offen: braucht Secrets des Maintainers, GitHub Actions ist hier aus]
 - [x] Kein HTML-Validator (`html-validate`/`vnu.jar`) auf `site/`; doppelte IDs, falsch verschachtelte Elemente oder kaputte `<details>` fängt weder `check-site.py` noch … [Rest offen: bleibt offen]
 - [x] (war schon gelöst: README- und docs-Anker prüfen check-links.py und check-docs.py; marketing/ liegt nicht im Repo) `check-links.py` prüft `#anchor` in Seiten; nicht, ob `id`-Anker nach einer Überschriften-Umbenennung für ausgehende Fremdlinks (README, Marketing-Texte …
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/reddit.md` hat r/vercel, r/nextjs, r/macapps, r/SwiftUI, r/SideProject, r/selfhosted; es fehlen r/ClaudeAI und r/ClaudeCode (Autofix und Cloud Sessions passen …
