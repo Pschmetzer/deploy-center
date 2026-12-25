@@ -307,7 +307,8 @@ struct Row: View {
     private var age: String {
         guard running == nil, !ageColumn else { return "" }
         if p.building || p.failed { return p.latestAt.map { " · " + relative($0) } ?? "" }
-        return p.changed ? p.oldestPendingAt.map { " · " + L("oldest change ", "älteste Änderung ") + relative($0) } ?? "" : ""
+        if p.changed { return p.oldestPendingAt.map { " · " + L("oldest change ", "älteste Änderung ") + relative($0) } ?? "" }
+        return p.liveAt.map { " · " + L("went live ", "live gegangen ") + relative($0) } ?? ""
     }
     /// The line with its parts coloured: a failure in red (ui 222), a change waiting over a week in orange (ui 232);
     /// at accessibility sizes the host and auto-deploy as symbols, not words (ui 235).

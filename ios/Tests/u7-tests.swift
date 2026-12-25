@@ -27,6 +27,9 @@ import Foundation
     let read = { (k: LinkedKeys) in (try? JSONEncoder().encode(k)).flatMap(LinkedKeys.item) }
     check(read(linked) != nil && read(later) == nil, "iCloud keys: an item without a version is read, a newer format is left alone")
 
+    let shared = PhoneProject(provider: .vercel, id: "p1", name: "atlas")
+    check(shared.statusLine.hasPrefix("atlas: ") && shared.statusLine.hasSuffix(", Vercel"), "share: one project's line has name, state and host")
+
     // Next.js, Vite and Docker lines with what must not be shown, and one endless line.
     let raw = ["[ 12:00:01 ] ▲ Next.js 15 build", "> cookie: session=abc123secretvalue; path=/", "Authorization: Bearer abcdefghijklmnop123456",
                "#8 [deps 3/4] RUN git clone https://user:hunter2pass@git.example.test/a.git", "vite v6 building for production…",

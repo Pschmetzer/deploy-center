@@ -164,7 +164,7 @@ struct DetailTitle: View {
             }
             Button { Clip.copy(p.shownName) } label: { Label(L("Copy name", "Namen kopieren"), systemImage: "doc.on.doc") }
             if !demo, let u = p.dashboardURL { Link(destination: u) { Label(L("Open dashboard", "Dashboard öffnen"), systemImage: "arrow.up.right.square") } }
-            ShareLink(item: p.shownName + ": " + p.stateText) { Label(L("Share status", "Status teilen"), systemImage: "square.and.arrow.up") }.managedShare()
+            ShareLink(item: p.statusLine) { Label(L("Share status", "Status teilen"), systemImage: "square.and.arrow.up") }.managedShare()
         } label: {
             VStack(spacing: 0) {
                 Text(p.shownName).font(.headline).lineLimit(1).truncationMode(.middle)
