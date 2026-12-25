@@ -115,7 +115,7 @@ x_claude_main() {
                  (.rows[] | "  \(if .finished then "done " else "     " end) \(.id)  \(.title)  [\(.status)]")' <<<"$out" ;;
     archive) echo "Archived $session" ;;
     open) echo "Opened the Claude browser" ;;
-    cleanup) jq -r 'if (.entries | length) == 0 then "Nothing to archive" else (.entries[] | "  \(.action)  \(.session)  \(.title)") end' <<<"$out" ;;
+    cleanup) jq -r '(if (.entries | length) == 0 then "Nothing to archive" else (.entries[] | "  \(.action)  \(.session)  \(.title)") end), (.warning // empty)' <<<"$out" ;;
   esac
 }
 
