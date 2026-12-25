@@ -497,7 +497,8 @@ expect "it holds up no task of another repo" "$(jq -r '"\(.started | length) \(.
 "$D" dispatch start --repo acme/shop --model gpt --yes "x" >/dev/null 2>&1; expect "start: an unknown model is refused" "$?" 2
 "$D" dispatch start --repo acme/shop --model opus --yes "Eighth thing" >/dev/null
 expect "start: the chosen model goes along" "$(tail -1 "$tmp/cli.log" | cut -d' ' -f2-)" "acme/shop opus"
-own="$(jq -r '.bundles[-1].tasks[0]' "$DEPLOYS_CONFIG/dispatch-state.json")"; ses="$(jq -r '.bundles[-1].session' "$DEPLOYS_CONFIG/dispatch-state.json")"
+own="$(jq -r '.bundles[-1].tasks[0]' "$DEPLOYS_CONFIG/dispatch-state.json")"; ses=https://claude.ai/code/session_01Abc
+jq --arg s "$ses" '.bundles[-1].session = $s' "$DEPLOYS_CONFIG/dispatch-state.json" > "$tmp/st" && mv "$tmp/st" "$DEPLOYS_CONFIG/dispatch-state.json"
 expect "the brief asks for the marker" "$(grep -c "dc-task:$own" "$tmp/cli-text")" 2
 cp "$tmp/bin/gh" "$tmp/gh.small"
 cat > "$tmp/bin/gh" <<SH
