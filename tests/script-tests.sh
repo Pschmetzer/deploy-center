@@ -1605,7 +1605,7 @@ expect "slug: GitHub stays owner/name, GitLab keeps its host" \
 expect "githost_of: the GitHub Enterprise Server, and github.com is then unknown" \
   "$(GITHUB_WEB_HOST=github.example.com; githost_of me/app; githost_of https://github.example.com/me/app; githost_of https://github.com/me/app)" $'github\ngithub\nunknown'
 ghes="$(mktemp -d)"
-ghes_run() { env -u GH_HOST DEPLOYS_CONFIG="$ghes" /bin/bash "$PWD/deploys" github host "$@" 2>/dev/null; }
+ghes_run() { env -u GH_HOST -u DEPLOYS_LIB DEPLOYS_CONFIG="$ghes" /bin/bash "$PWD/deploys" github host "$@" 2>/dev/null; }
 ghes_run https://GitHub.Example.com/ >/dev/null
 expect "github host: saved as the bare name" "$(ghes_run)" "github.example.com"
 ghes_run 'x.y$(touch pwned)' >/dev/null || true
