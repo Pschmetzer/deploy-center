@@ -167,7 +167,7 @@ Einstellungen: [docs/CLI.de.md](docs/CLI.de.md), die vollständige englische Ref
 - [x] Linux-Pakete für die CLI (`install.sh`, Homebrew-Formel)
 - [x] Team-Modus (eine gemeinsame `deploy-center.json`, kein Server)
 - [x] Mac-Widgets, Befehlspalette, Claude in der App
-- [ ] Gitea als Quelle
+- [ ] Bitbucket und Gitea als Quelle
 - [ ] iPhone-App im App Store
 
 ### Nicht geplant
@@ -208,7 +208,7 @@ auf dein Render-Konto.
 deinen Hosts und GitHub über deine eigenen Logins, mit deinen Websites für Logos und den Check nach einem
 Deploy, mit den öffentlichen Statusseiten von Vercel, Render und GitHub, und einmal am Tag mit deploycenter.app/appcast.xml wegen Updates, die von GitHub geladen werden (abschaltbar in den Einstellungen). Claude bekommt Text oder Code nur, wenn du Claude in der App, Autofix, einen Bug-Scan oder die PR-Pflege einschaltest. Bei `deploys codex` liest OpenAI Codex den Code deiner Repos, wenn du es startest oder planst; zweite Meinung, Erklärungen und Fixes nutzen Claude. Der Sicherheitscheck fragt, wenn du ihn startest, api.osv.dev nach deinen Paketen. [Datenschutz (englisch)](SECURITY.md#what-is-sent-where). Fehler landen in `~/Library/Logs/DeployCenter.log` auf deinem Mac.
 
-**GitLab oder Bitbucket?** Ja. GitLab: gitlab.com und eigene Instanzen, über `glab` oder `GITLAB_TOKEN` ([GitLab](docs/GITLAB.de.md), Englisch). Bitbucket Cloud mit einem Access Token ([Bitbucket](docs/BITBUCKET.de.md)).
+**GitLab oder Bitbucket?** GitLab ja: gitlab.com und eigene Instanzen, über `glab` oder `GITLAB_TOKEN` ([GitLab](docs/GITLAB.de.md), Englisch). Bitbucket noch nicht.
 
 **Windows oder Linux?** Die App braucht macOS 15. Die `deploys`-CLI ist Bash und läuft unter Linux, in WSL und in CI: `curl -fsSL https://deploycenter.app/install.sh | sh`.
 
@@ -217,7 +217,7 @@ Mehr: [FAQ](docs/FAQ.de.md) · [Fehlerbehebung](docs/TROUBLESHOOTING.de.md) · [
 ## Mitmachen
 
 Ideen und Fehlerberichte gern in den [Issues](https://github.com/Pschmetzer/deploy-center/issues).
-Am meisten gesucht: Gitea neben GitHub, GitLab und Bitbucket, und Hinweise, wenn eine Zahl in der App falsch aussieht.
+Am meisten gesucht: Bitbucket oder Gitea neben GitHub und GitLab, und Hinweise, wenn eine Zahl in der App falsch aussieht.
 Kleine Aufgaben für den Einstieg: [Good first issues](docs/GOOD-FIRST-ISSUES.de.md). Bauen und testen:
 [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -21,7 +21,6 @@ No key is ever printed.
   deploys setup [\-\-offline] [\-\-json]        a first\-run checklist: tools, a platform, auto\-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
   deploys star [<project>...] [\-\-off] [\-\-json]   favourites: first in changed, plan and deploy\-changed (\-\-starred: only them), pinned in the app
   deploys changed [\-\-why] [\-\-min\-age 1d] [\-\-since 6h] [\-\-sort age|commits|name] [\-\-fields a,b] [\-\-json]  what has commits on GitHub that are not live
-  deploys \-\-dry\-run <command>             run it, but show every call that would change something instead of sending it
   deploys deploy\-changed [\-\-yes]            deploy all of those (shows the list without \-\-yes; \-\-dry\-run says so too)
     [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at (\-\-max\-concurrent <n>: at most n of its builds at once)
     [\-\-by\-rules]                            only what a "deploy" rule matches; "hold" rules always count
@@ -187,7 +186,6 @@ No key is ever printed.
   deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
-  deploys bitbucket set\-token | forget\-token   a Bitbucket access token in the keychain (stdin; docs/BITBUCKET.md)
 
   deploys autodeploy allow <platform|all> <p>|\-\-all <hours|once|forever>   auto\-deploy on for a while (1\-168 h), for one build, or until revoked
   deploys autodeploy allowed [\-\-json] | revoke <platform|all> <p>|\-\-all
@@ -664,14 +662,8 @@ deploys prs: seconds between scheduled runs (default 300) and the most a conflic
 .B DEPLOYS_GITLAB_HOSTS
 self\-managed GitLab hosts (docs/GITLAB.md)
 .TP
-.B BITBUCKET_TOKEN, BITBUCKET_EMAIL
-Bitbucket repos: an access token; with the email, an Atlassian API token (docs/BITBUCKET.md)
-.TP
 .B DEPLOYS_HTTP_TRACE
 1: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); \-\-debug sets it
-.TP
-.B DEPLOYS_DRY_RUN
-what the leading \-\-dry\-run sets for the commands it starts; set it with the option, not by hand
 .TP
 .B DEPLOYS_QUIET, DEPLOYS_DEBUG
 what the global \-\-quiet and \-\-debug set: only the result; the trace of the calls

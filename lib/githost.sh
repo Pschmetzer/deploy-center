@@ -1,6 +1,5 @@
 # shellcheck shell=bash
-# lib/githost.sh — where a repo lives (GitHub, GitLab or Bitbucket), and the GitLab side of "what waits"
-# (Bitbucket's is lib/bitbucket.sh).
+# lib/githost.sh — where a repo lives (GitHub or GitLab), and the GitLab side of "what waits".
 #
 # Sourced by `deploys` after its GitHub functions (head_of, pending_of, open_prs_of). GitHub stays
 # exactly as it was: the dispatchers below hand a GitHub repo to those functions unchanged.
@@ -9,7 +8,6 @@
 #   owner/name                    GitHub, as before
 #   gitlab.com/group/sub/name     GitLab: the host first, then the full project path
 #   git.example.com/group/name    a self-managed GitLab (see githost_of for when it counts as one)
-#   bitbucket.org/workspace/name  Bitbucket Cloud
 #
 # GitLab is read with `glab api` when glab is installed, else with curl against
 # https://${GITLAB_HOST:-gitlab.com}/api/v4. GITLAB_TOKEN goes to curl on stdin, never in argv,
@@ -46,11 +44,11 @@ githost_split_v() {
   esac
 }
 
-# github | gitlab | bitbucket | unknown, from a repo URL or the slug in `.repo`.
+# github | gitlab | unknown, from a repo URL or the slug in `.repo`.
 # GitLab: gitlab.com, the host in GITLAB_HOST, a host in DEPLOYS_GITLAB_HOSTS (spaces between),
 # or a host with "gitlab" in its name that glab itself knows (its config.yml lists it): a name alone
 # is not enough, or a shared deploy-center.json could send project paths to any "gitlab.<other>" host
-# that glab holds a token for. bitbucket.org is bitbucket; anything else (Gitea, ...) is unknown.
+# that glab holds a token for. Anything else (Bitbucket, Gitea, ...) is unknown.
 glab_knows_host() {  # glab_knows_host <host>
   local c="${GLAB_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/glab-cli}/config.yml"
   [ -f "$c" ] && grep -qE "^[[:space:]]+$(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g'):[[:space:]]*$" "$c" 2>/dev/null
@@ -61,7 +59,6 @@ githost_of() {
   [ -n "$path" ] && [ "$path" != "$host" ] || { echo unknown; return; }
   case "$host" in
     github.com|www.github.com) echo github; return ;;
-    bitbucket.org) case "$path" in */*/*) echo unknown ;; */*) echo bitbucket ;; *) echo unknown ;; esac; return ;;
     gitlab.com|"$(gitlab_host)") echo gitlab; return ;;
   esac
   for h in ${DEPLOYS_GITLAB_HOSTS:-}; do [ "$host" = "$h" ] && { echo gitlab; return; }; done
@@ -79,8 +76,7 @@ GITHOST_VERCEL_LINK_JQ='(if .type == "gitlab" then
     (if .projectUrl then (.projectUrl | '"$GITHOST_SLUG_JQ"') elif .projectNamespace and .projectName
      then "gitlab.com/\(.projectNamespace)/\(.projectName)" else null end)
   elif (.type == "github" or .type == null) and .org and .repo then "\(.org)/\(.repo)"
-  elif .type == "bitbucket" and .owner and .slug then "bitbucket.org/\(.owner)/\(.slug)"
-  # Anything else: not a repo the git-host code can ask, so none.
+  # Bitbucket (owner/slug) and anything else: not a repo the git-host code can ask, so none.
   else null end)'
 
 # The GitLab token: GITLAB_TOKEN, else the keychain entry `deploys gitlab set-token` saved.
@@ -100,21 +96,21 @@ gitlab_token() {  # gitlab_token [host]
 
 # Whether any git host can be asked at all. Without one, `with_heads` adds no heads.
 githost_available() {
-  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ] || [ -n "$(bitbucket_token)" ]
+  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]
 }
 
 # ---------- dispatch: same arguments and output files as the GitHub functions ----------
 
 githost_head_of() {
-  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; bitbucket) [ -z "$(bitbucket_token)" ] || bitbucket_head_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; esac
   return 0
 }
 githost_pending_of() {
-  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; bitbucket) [ -z "$(bitbucket_token)" ] || bitbucket_pending_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; esac
   return 0
 }
 githost_open_prs_of() {
-  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; bitbucket) [ -z "$(bitbucket_token)" ] || bitbucket_open_prs_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; esac
   return 0
 }
 
@@ -126,7 +122,7 @@ githost_checkable() {  # githost_checkable <repo>
   local host="${1%%/*}" rest="${1#*/}"
   case "$rest" in *[!A-Za-z0-9._/-]*) return 1 ;; esac
   case "$host" in
-    *.*) case "$host" in *[!A-Za-z0-9.:-]*) return 1 ;; esac; case "$(githost_of "$1")" in gitlab|bitbucket) ;; *) return 1 ;; esac ;;
+    *.*) case "$host" in *[!A-Za-z0-9.:-]*) return 1 ;; esac; [ "$(githost_of "$1")" = gitlab ] ;;
     *) case "$host" in [!A-Za-z0-9]*|*[!A-Za-z0-9_-]*) return 1 ;; esac; case "$rest" in */*) return 1 ;; esac ;;
   esac
 }
@@ -135,14 +131,11 @@ githost_checkable() {  # githost_checkable <repo>
 # environment (never in argv, never in the clone's config). Without a token git uses its own credential helpers.
 # Call it inside the function or subshell that runs git: the variables are exported there and nowhere else.
 githost_git_env() {  # githost_git_env <repo>; sets the lines `export` takes, on stdout
-  local host_kind tok basic user=oauth2 n="${GIT_CONFIG_COUNT:-0}"
-  host_kind="$(githost_of "$1")"
-  case "$host_kind" in gitlab|bitbucket) ;; *) return 0 ;; esac
+  [ "$(githost_of "$1")" = gitlab ] || return 0
   githost_split_v "$1"
-  if [ "$host_kind" = gitlab ]; then tok="$(gitlab_token "$GITHOST_HOST")"
-  else tok="$(bitbucket_token)"; user=x-token-auth; [ -z "${BITBUCKET_EMAIL:-}" ] || user=x-bitbucket-api-token-auth; fi
+  local tok basic n="${GIT_CONFIG_COUNT:-0}"; tok="$(gitlab_token "$GITHOST_HOST")"
   [ -n "$tok" ] || return 0
-  basic="$(printf '%s:%s' "$user" "$tok" | base64 | tr -d '\r\n')"
+  basic="$(printf 'oauth2:%s' "$tok" | base64 | tr -d '\r\n')"
   printf 'GIT_CONFIG_COUNT=%s\nGIT_CONFIG_KEY_%s=http.https://%s/.extraHeader\nGIT_CONFIG_VALUE_%s=Authorization: Basic %s\n' \
     "$((n + 1))" "$n" "$GITHOST_HOST" "$n" "$basic"
 }
@@ -150,8 +143,7 @@ githost_git_env() {  # githost_git_env <repo>; sets the lines `export` takes, on
 # A blobless clone. GitHub through gh (its login); without gh, or when gh fails (a cloud session: HTTP 403), plain git.
 githost_clone() {  # githost_clone <repo> <dir>
   local url
-  local kind; kind="$(githost_of "$1")"
-  if [ "$kind" = gitlab ] || [ "$kind" = bitbucket ]; then githost_split_v "$1"; url="https://$GITHOST_HOST/$GITHOST_PATH.git"
+  if [ "$(githost_of "$1")" = gitlab ]; then githost_split_v "$1"; url="https://$GITHOST_HOST/$GITHOST_PATH.git"
   else
     ! gh repo clone "$1" "$2" -- -q --filter=blob:none || return 0
     rm -rf "$2"; url="https://github.com/$1.git"
@@ -492,9 +484,6 @@ gitlab_user() { gitlab_api "$(gitlab_host)" user 2>/dev/null | jq -r '.username 
 par_fn gitlab_host githost_cache_name githost_split githost_split_v githost_of githost_head_of githost_pending_of githost_open_prs_of \
   gitlab_api gitlab_enc gitlab_project gitlab_head_of gitlab_pending_of gitlab_open_prs_of gitlab_mrs_of gitlab_token
 export GITLAB_KEYCHAIN
-
-# shellcheck source=lib/bitbucket.sh
-. "${BASH_SOURCE[0]%/*}/bitbucket.sh"
 
 # diff_link <repo> <project row JSON>: the last line of `deploys diff`, the same comparison on GitHub (GitHub repos only).
 diff_link() {

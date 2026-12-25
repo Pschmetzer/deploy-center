@@ -165,7 +165,7 @@ settings: [docs/CLI.md](docs/CLI.md).
 - [x] Linux CLI packaging (`install.sh`, Homebrew formula)
 - [x] Team mode (a shared `deploy-center.json`, no server)
 - [x] Mac widgets, command palette, Claude in the app
-- [ ] Gitea as a source
+- [ ] Bitbucket and Gitea as a source
 - [ ] iPhone app in the App Store
 
 ### Not planned
@@ -206,7 +206,7 @@ access to your Render account.
 and GitHub with your own logins, to your sites for logos and the check after a deploy, to the public status pages of Vercel, Render and GitHub, and once a
 day to deploycenter.app/appcast.xml for updates, downloaded from GitHub (Settings can turn that off). Claude gets masked text or code only when you turn on Claude in the app, Autofix, a bug scan or pull request upkeep. `deploys codex`, when you run or schedule it, has OpenAI Codex read your repos' code; its second opinion, explanations and fixes use Claude. The security check, when you run it, asks api.osv.dev about your packages. [Privacy notes](SECURITY.md#what-is-sent-where). Errors go to `~/Library/Logs/DeployCenter.log` on your Mac.
 
-**GitLab or Bitbucket?** Yes. GitLab: gitlab.com and self-managed, through `glab` or `GITLAB_TOKEN` ([GitLab](docs/GITLAB.md)). Bitbucket Cloud, with an access token ([Bitbucket](docs/BITBUCKET.md)).
+**GitLab or Bitbucket?** GitLab, yes: gitlab.com and self-managed, through `glab` or `GITLAB_TOKEN` ([GitLab](docs/GITLAB.md)). Bitbucket not yet.
 
 **Windows or Linux?** The app needs macOS 15. The `deploys` CLI is bash and runs on Linux, in WSL and in CI: `curl -fsSL https://deploycenter.app/install.sh | sh`.
 
@@ -215,7 +215,7 @@ More: [FAQ](docs/FAQ.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Gloss
 ## Contributing
 
 Ideas and bug reports are welcome in [Issues](https://github.com/Pschmetzer/deploy-center/issues).
-Most wanted: Gitea next to GitHub, GitLab and Bitbucket, and reports when a number in the app looks wrong.
+Most wanted: Bitbucket or Gitea next to GitHub and GitLab, and reports when a number in the app looks wrong.
 Small tasks to start with: [Good first issues](docs/GOOD-FIRST-ISSUES.md). How to build and test:
 [CONTRIBUTING.md](CONTRIBUTING.md).
 

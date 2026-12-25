@@ -1902,15 +1902,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon. (`providers/dokploy.sh`, Status: PR, [dc-task:3854181437])
 - [x] Google Cloud Build/Cloud Run. Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro … (`providers/cloudbuild.sh`, Status: PR, [dc-task:3380011528])
 - [x] Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit. (`providers/sevalla.sh`, Status: PR, [dc-task:3979111981])
-- [x] Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … (`deploys --dry-run <befehl>`, lib/dryrun.sh, Status: PR, [dc-task:1571960066])
+- Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse]
 - Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) [Rest offen]
 - [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. (schon gelöst; unter Linux nachgeprüft, die letzte Stelle mit `column` in lib/perfdocker.sh: Status: PR, [dc-task:3024290123])
 - [rejected: ein Modul läuft mit den Host-Schlüsseln des Nutzers, ein Verzeichnis fremder Module müsste jede Version prüfen; neue Plattformen kommen per PR nach `providers/` und bestehen den Vertragstest] Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen. [dc-task:1166176247]
 - providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn … [Rest offen: `lastSha` stimmt, Phase und `latestId` kommen weiter vom neuesten Lauf nach `created_at`]
 - [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit. (schon gebaut in PR #2907, [dc-task:1251058516])
 - [x] Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig). (schon gebaut in PR #2933: Team-Menü in den Einstellungen, [dc-task:3862568353])
-- [x] Mehrere Render-Workspaces nach Inhaber getrennt anzeigen. (Status: PR, [dc-task:2038775783])
-- [x] GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket] (Bitbucket Cloud: lib/bitbucket.sh, Status: PR, [dc-task:2127407065])
+- Mehrere Render-Workspaces nach Inhaber getrennt anzeigen.
+- GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket]
 
 ## Integrationen
 

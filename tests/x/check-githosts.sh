@@ -7,7 +7,7 @@ par_fn() { :; }
 . ./lib/githost.sh
 with_timeout() { shift; "$@"; }
 for r in acme/web gitlab.com/acme/team/web; do githost_checkable "$r"; expect "readable: $r" "$?" "0"; done
-for r in acme web/ a/b/c codeberg.org/acme/web -x/y acme/../web "gitlab.com/acme/we b" 'gitlab.com/a/$(id)'; do githost_checkable "$r"; expect "refused: $r" "$?" "1"; done
+for r in acme web/ a/b/c bitbucket.org/acme/web -x/y acme/../web "gitlab.com/acme/we b" 'gitlab.com/a/$(id)'; do githost_checkable "$r"; expect "refused: $r" "$?" "1"; done
 
 git() { echo "git $*" >> "$tmp/calls"; [ -z "${GIT_FAIL:-}" ]; }
 gh() { echo "gh $*" >> "$tmp/calls"; [ -z "${GH_FAIL:-}" ]; }
@@ -27,7 +27,7 @@ expect "token: not for GitHub" "$(githost_git_env acme/web)" ""
 expect "token: not for another GitLab host" "$(DEPLOYS_GITLAB_HOSTS=git.example.com githost_git_env git.example.com/acme/web)" ""
 expect "git reads it from the environment" "$(while IFS= read -r kv; do export "$kv"; done <<<"$env_out"; command git config --get http.https://gitlab.com/.extraHeader | cut -c1-20)" "Authorization: Basic"
 
-cli check start codeberg.org/acme/web >/dev/null 2>"$tmp/e"; expect "check start: an unknown host is refused" "$?" "1"
-has "and says which hosts" "$(cat "$tmp/e")" "not a GitHub, GitLab or Bitbucket repo"
+cli check start bitbucket.org/acme/web >/dev/null 2>"$tmp/e"; expect "check start: an unknown host is refused" "$?" "1"
+has "and says which hosts" "$(cat "$tmp/e")" "not a GitHub or GitLab repo"
 cli scan start gitlab.com/acme/web main >/dev/null 2>"$tmp/e"; has "scan stays GitHub only" "$(cat "$tmp/e")" "not a GitHub repo"
 [ "$fails" = 0 ] || exit 1

@@ -168,7 +168,6 @@ tests/cli-audit-batch-tests.sh tag:cli
 tests/x-mail-check-tests.sh tag:cli
 tests/x-memo-tests.sh tag:cli
 tests/x-incident-timeline-tests.sh tag:cli
-tests/dryrun-tests.sh tag:cli
 tests/x-new-deps-tests.sh tag:cli
 tests/x-new-errors-tests.sh tag:cli
 tests/x-on-this-day-tests.sh tag:cli
@@ -217,4 +216,3 @@ tests/x-rebuilds-tests.sh tag:cli
 tests/cli-backlog-tests.sh tag:cli
 tests/journal-archive-tests.sh tag:cli
 tests/cli-backlog-b-tests.sh tag:cli
-tests/bitbucket-tests.sh tag:cli

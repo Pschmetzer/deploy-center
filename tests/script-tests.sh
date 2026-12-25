@@ -450,7 +450,7 @@ expect "no repo: the real changes are still found" "$(grep -c 'api' "$O"):$(grep
 expect "changed table: open PRs, age and risk columns" "$(grep -c 'PRS  *OPEN  *AGE  *RISK  *NEWEST COMMIT' "$O")" "1"
 RENDER_API_KEY=rnd_test RIMAGE=1 run "$O" "$E" render json >/dev/null
 expect "no repo: render json says why" "$(jq -c 'map({(.name): .noRepo}) | add' "$O")" \
-  '{"api":null,"bb":"Bitbucket needs a token: deploys bitbucket set-token","img":"no git repo"}'
+  '{"api":null,"bb":"the git host of bitbucket.org/me/bb is not supported","img":"no git repo"}'
 
 # A locked keychain (launchd, SSH: security exits 36) is not "no Render key": an error, not
 # "Nothing to deploy" with exit 0. Linux (no security at all) and "no such item" (44) stay silent.
@@ -1685,7 +1685,7 @@ glabcfg="$(mktemp -d)"; printf 'hosts:\n  gitlab.corp.io:\n    token: x\n' > "$g
 expect "githost_of: or DEPLOYS_GITLAB_HOSTS, or a gitlab host that glab knows (a name alone is not enough)" \
   "$(DEPLOYS_GITLAB_HOSTS="a.io code.b.io" githost_of code.b.io/g/app):$(GLAB_CONFIG_DIR="$glabcfg" githost_of gitlab.corp.io/g/app):$(GLAB_CONFIG_DIR="$glabcfg" githost_of gitlab.attacker.example/g/app)" "gitlab:gitlab:unknown"
 rm -rf "$glabcfg"
-expect "githost_of: Bitbucket, and a host that is neither" "$(githost_of https://bitbucket.org/me/app):$(githost_of https://codeberg.org/me/app)" "bitbucket:unknown"
+expect "githost_of: Bitbucket is neither" "$(githost_of https://bitbucket.org/me/app)" "unknown"
 expect "slug: GitHub stays owner/name, GitLab keeps its host" \
   "$(jq -nc "[\"https://github.com/me/app.git\", \"https://gitlab.com/g/s/app.git\"] | map($GITHOST_SLUG_JQ)")" '["me/app","gitlab.com/g/s/app"]'
 # The input is piped in: bash 3.2 brace-expands {a,b} inside "$(…)", so jq got broken programs and both

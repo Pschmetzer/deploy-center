@@ -49,10 +49,6 @@ Render has no preview deploys here, so `--preview` is not offered.
 | `deploys render resume <service> [--yes]` | a suspended service back on; Render bills it again from then |
 | `deploys render run-cron <cron job> [--yes]` | one run of a cron job now, outside its schedule |
 
-## Several workspaces
-
-When the key reaches more than one Render workspace, the list is grouped by workspace and each service says which one it belongs to (`owner` in the JSON).
-
 ## Undo
 
 ```bash

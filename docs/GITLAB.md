@@ -76,8 +76,8 @@ Each platform says where a project deploys from. Vercel's Git link has a type (`
 | Self-managed GitLab | `git.example.com/group/name` |
 
 A host is GitLab when it is `gitlab.com`, the host in `GITLAB_HOST`, one listed in
-`DEPLOYS_GITLAB_HOSTS` (several hosts, spaces between), or has `gitlab` in its name. `bitbucket.org`
-is Bitbucket ([Bitbucket](BITBUCKET.md)). Any other host (Gitea, ...) is neither: those projects stay "branch head unknown".
+`DEPLOYS_GITLAB_HOSTS` (several hosts, spaces between), or has `gitlab` in its name. Any other
+host (Bitbucket, Gitea, ...) is neither: those projects stay "branch head unknown", as before.
 
 ## What is read
 

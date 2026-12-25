@@ -188,13 +188,10 @@ struct RenderService: Decodable {
     let unknownWhy: String?
     /// The folder of the repo the service builds from; nil for the whole repo.
     let rootDir: String?
-    /// The Render workspace, sent only when the key reaches more than one.
-    let owner: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
         rootDir = l.str("rootDir")
-        owner = l.str("owner")
         guard let id = l.str("id"), !id.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without id")) }
         self.id = id
         guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without name")) }

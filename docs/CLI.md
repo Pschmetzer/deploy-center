@@ -657,7 +657,6 @@ deploys repo-match my-project | --all [--json]   # which of your GitHub repos (a
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
-deploys bitbucket set-token             # a Bitbucket access token into the keychain, read from stdin (BITBUCKET.md)
 deploys costs [days]                    # Vercel charges per day (Vercel only); names each service and project far above usual (3 times the median of the 14 days before and $1 more; needs 8 days), as does `deploys morning`
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md
 deploys ledger                          # estimate: builds and money saved since auto-deploy was off
@@ -952,14 +951,6 @@ They are also at `https://deploycenter.app/schema/<name>.schema.json`.
 
 Global options, before or after the command: `--json` (the answer as JSON), `--quiet` (progress lines off: only the result),
 `--debug` (the calls to the platforms as a trace, secrets masked), `--force "why"` (a deploy inside a closed window).
-
-`deploys --dry-run <command>` (first, before the command) runs the command but sends nothing that would change something on a
-host: reads go out as always, and each write is printed on stderr (method, address, body with secrets hidden) and refused, so
-the command ends with an error saying nothing was sent. It works for every host, because `curl`, `aws`, `gh`, `glab`,
-`vercel` and `git push` are the only ways out. A command with several writes stops at the first one that fails it. Settings on
-this computer are still written; the history and the team journal are not. The `--dry-run` that single commands have
-(`deploy`, `rollback`, `autodeploy-on`) is unchanged and says what would happen in words.
-
 `deploys exit-codes` prints the table below in short; `deploys exit-codes 3` explains one code and the commands that use it; `--json` gives the same as `{general, commands}`.
 `deploys explain-error 429` (or the whole message in quotes) says what an error of a host means and what to do; without an argument it lists them, `--json` for scripts.
 
@@ -1142,9 +1133,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_PRS_FORCE` | `1`: `deploys prs run` runs even while speed mode is on (its rounds otherwise do this work, and a plain run stops with a note) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | self-managed GitLab hosts (docs/GITLAB.md) |
-| `BITBUCKET_TOKEN`, `BITBUCKET_EMAIL` | Bitbucket repos: an access token; with the email, an Atlassian API token (docs/BITBUCKET.md) |
 | `DEPLOYS_HTTP_TRACE` | `1`: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); `--debug` sets it |
-| `DEPLOYS_DRY_RUN` | what the leading `--dry-run` sets for the commands it starts; set it with the option, not by hand |
 | `DEPLOYS_QUIET`, `DEPLOYS_DEBUG` | what the global `--quiet` and `--debug` set: only the result; the trace of the calls |
 | `DEPLOYS_PARALLEL` | how many platform or git host reads run at once in a list (default 8, at most 32; 3 while GitHub's budget is under 1000) |
 | `DEPLOYS_REPOS_PARALLEL` | how many repos `deploys repos` looks at at once (default 6) |
