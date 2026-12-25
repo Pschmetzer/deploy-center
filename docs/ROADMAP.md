@@ -2562,7 +2562,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (schon da: `ApprovalsWidget`) Freigabe-Status im Widget (Zahl „2 bereit“). (`widgets/`)
 - Live Activity „wartet auf Freigabe“ nach Anfrage. (`ios/Common/DeployActivity.swift`)
 - Freigabe vom Mac gespiegelt: Snapshot trägt `approvals: have/need`. (`shared/DeploySnapshot.swift`)
-- Hinweis „Freigeber im Urlaub“
+- [rejected: keine Quelle weiß, ob eine andere Person abwesend ist: `deploys vacation` kennt nur den eigenen Mac, den GitHub-Status gibt es nur über GraphQL, und eine gepflegte Liste in deploy-center.json veraltet unbemerkt] Hinweis „Freigeber im Urlaub“ [dc-task:4124885628]
 - [x] Zeitstempel der Prüfung im Deploy-Dialog. (`Asks.swift`)
 - [x] Freigabe für „Alle wartenden live stellen“: Liste der gesperrten am Anfang. (`Asks.swift`)
 - Freigabe per Mac-Brücke: Mac prüft, iPhone zeigt Ergebnis (wenn Mac online). (`PhoneLink`)
