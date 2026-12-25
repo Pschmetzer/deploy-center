@@ -224,7 +224,8 @@ deploys settings export [--out <file>] | import <file> [--yes] | list   # this M
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30] [--dir <folder>] [--keep 14]|off` once a day (give --dir a synced folder, e.g. in iCloud Drive, so losing the Mac or the config folder does not lose the backups too)
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # the last --days days against the same number before: deploys, failure rate, typical recovery, open failures (from the journal; reads only)
-deploys export [--format csv|json|ndjson|sql|atom] [--what journal|costs|all] [--days 30 | --since <date>] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); ndjson: one journal row per line; sql: a script for sqlite3; atom: a feed of the newest 100 rows; --platform and --result keep only those journal rows; secrets in details masked, files 0600
+deploys export [--format csv|json|ndjson|sql|atom] [--what journal|costs|all] [--days 30 | --since <date> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); ndjson: one journal row per line; sql: a script for sqlite3; atom: a feed of the newest 100 rows; --platform and --result keep only those journal rows; secrets in details masked, files 0600
+deploys export --format sarif --check <id> [--out <file>]   # the findings of one `deploys check` as SARIF 2.1.0 for GitHub code scanning (below)
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
 deploys startup [--json]                            # launch agents and daemons: what starts by itself
 deploys startup off|on <label> [--yes] [--force]    # launchctl disable and back; daemons: shows the sudo command
@@ -421,7 +422,7 @@ deploys deploy my-project --ref my-branch   # the newest commit of that GitHub b
 deploys deploy-changed --between 03:00-05:00 --yes  # outside these local times --yes starts nothing and ends with exit 0
 deploys plan [--when-green] [--status] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time; --status: asks the public status pages of these hosts and GitHub and names an incident (incidents in --json), the plan stays as it is
 deploys status                          # what is building now, and what failed last
-deploys status --watch [--interval 10]  # redraw every 10 s (or --interval, or DEPLOYS_WATCH_EVERY); Ctrl-C ends it
+deploys status --watch [--interval 10]  # redraw every 10 s in place (or --interval, or DEPLOYS_WATCH_EVERY); GitHub is asked about every 100 s; Ctrl-C ends it
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # follow the newest deploy until live or failed (Vercel: "built, not live" is exit 1 and names promote)
 deploys watch my-project --notify --then "open https://example.com"   # a notification at the end; the command runs after it is live (DEPLOYS_PROJECT set)
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
@@ -810,7 +811,7 @@ deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push:
 deploys hooks uninstall | status [<repo>]
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # one hooks.d script with a sample environment; without --yes it only shows what would run
 deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing
-eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` adds that line to ~/.zshrc or ~/.bashrc (fish: writes its completions file; without --yes: only shows it); `deploys completion uninstall [--yes]` takes it out again
+eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source), in zsh and fish with a line about each command; `deploys completion install [zsh|bash|fish] [--yes]` adds that line to ~/.zshrc or ~/.bashrc (fish: writes its completions file; without --yes: only shows it); `deploys completion uninstall [--yes]` takes it out again
 deploys deploy --help                   # the help lines of one command
 ```
 `DEPLOYS_CLAUDE_HOME` (default `~/.claude`): the Claude Code folder `deploys compact` writes to besides the saved accounts.
@@ -1046,7 +1047,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | Variable | What |
 | --- | --- |
 | `DEPLOYS_CONFIG` | the config folder (default `~/.config/deploys`) |
-| `DEPLOYS_PROFILE` | the profile to use (`deploys profile`): its config folder is `<config>/profiles/<name>` |
+| `DEPLOYS_PROFILE` | a second account per platform: the profile to use (`deploys profile`); its config folder is `<config>/profiles/<name>` and it has its own keychain items ([Profiles](#profiles-a-second-account)) |
 | `DEPLOYS_KEY_STORE` | `file`: keep keys in files (0600) where there is no macOS keychain. A keychain that exists is always used |
 | `DEPLOYS_DIR` | where `providers/` (and, without one next to the script, `lib/`) are |
 | `DEPLOYS_READONLY` | observer mode: any value but `0`, `false`, `no`, `off` turns it on |
@@ -1327,6 +1328,25 @@ an override never adds a condition. `skip` lists rule names that do not apply to
   without it no Vercel project is deployable.
 
 See [examples/](../examples/) for a daily deploy from GitHub Actions.
+
+## Profiles: a second account
+
+Two Vercel teams, or two Render accounts: `DEPLOYS_PROFILE=<name>` (letters, digits, `-`, `_`) gives the CLI a second
+set of accounts.
+
+```bash
+DEPLOYS_PROFILE=work deploys render set-key < key.txt
+DEPLOYS_PROFILE=work deploys changed
+```
+
+- Config, caches, locks and settings are in `<config>/profiles/<name>/` (platforms on or off, `vercel-team`, windows ...).
+- Keys of the platforms are keychain items of their own, `deploy-center-<platform>@<name>`. There is no fallback to the
+  default key: a missing key is missing.
+- A key in the environment (`RENDER_API_KEY`, `VERCEL_TOKEN` ...) still comes first, so unset the ones of your other account.
+- Logins of other tools are not separated: without a token, Vercel uses the `vercel` CLI's login (set the team per profile
+  with `deploys vercel team <id>`). The Anthropic key, routine tokens and `gh` stay shared.
+- Background jobs exist once per Mac: turning one on with a profile set makes it run with that profile.
+- The Mac and iPhone apps use the default profile.
 
 ## Settings
 

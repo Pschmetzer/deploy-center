@@ -13,7 +13,7 @@
 # A deploy is one sync operation, its id "op<start time>". Auto-deploy is spec.syncPolicy.automated:
 # `off` removes it and keeps what it was in argocd-off.json; `on` puts it back.
 
-ARGOCD_KEYCHAIN="deploy-center-argocd"
+ARGOCD_KEYCHAIN="deploy-center-argocd${KC_SUFFIX:-}"
 CONFIG_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
 
 _sl="${BASH_SOURCE[0]%/*}/../lib/standalone.sh"

@@ -25,7 +25,7 @@
 #
 # shellcheck disable=SC2155  # `local x="$(...)"` is only used where the status does not matter.
 
-AMPLIFY_KEYCHAIN="deploy-center-amplify"
+AMPLIFY_KEYCHAIN="deploy-center-amplify${KC_SUFFIX:-}"
 CONFIG_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
 USER="${USER:-$(id -un)}"
 export AWS_PAGER=""

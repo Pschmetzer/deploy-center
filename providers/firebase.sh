@@ -17,7 +17,7 @@
 # each time, so nothing expires), else the keychain item deploy-center-firebase. It goes to curl on stdin.
 # Project: FIREBASE_PROJECT, else "project" in <config>/firebase.json.
 
-FIREBASE_KEYCHAIN="deploy-center-firebase"
+FIREBASE_KEYCHAIN="deploy-center-firebase${KC_SUFFIX:-}"
 FIREBASE_API="${FIREBASE_API:-https://firebasehosting.googleapis.com/v1beta1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
