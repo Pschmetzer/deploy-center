@@ -832,7 +832,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Live-Activity-Status nur per Symbol/Farbe in der Insel (kompakt). [Rest offen: ohne Farbe]
 - [x] Node-Version steht viermal verschieden da. `app/ClaudeConnect.swift` sagt „Node.js 18“, `site/claude-code/index.html` „Node 18+“, `integrations/mcp/README.md` „Node 20“ …
 - [x] „Update now“ in den Einstellungen gibt es nicht mehr. (schon gelöst: „Jetzt suchen …“ unter Einstellungen → Allgemein)
-- Eine dritte und vierte Sprache gezielt vorbereiten. [Rest offen]
+- [rejected: eine weitere Sprache ändert `L(en, de)` an über 12 000 Stellen und lohnt erst, wenn jemand die Übersetzung pflegt (CONTRIBUTING.md → Translations). Vorbereitet ist: `export-strings.py --json`, `--pseudo-locale`, docs/i18n/TERMS.md] Eine dritte und vierte Sprache gezielt vorbereiten. [dc-task:2588247287]
 - [x] FirstStart.swift – „\(autoOn.count) projects“ ohne Einzahl; `plural()` aus Controls.swift nutzen. (schon gelöst: eigene Einzahl)
 - [x] FirstStart.swift/:43 – nur „Überspringen“/„Fertig“ setzen `done`; Esc/Schließen nicht, Erste Schritte erscheint erneut (prüfen). (schon gelöst: `onDisappear` setzt `done`)
 - [x] FirstStart.swift – Schrittwechsel per `AccessibilityNotification.Announcement` ansagen, Titel `.isHeader`. (schon gelöst)
