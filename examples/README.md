@@ -36,6 +36,7 @@ accounts. Run each one by hand once and read the log; please report what you fin
 | [renovate.json](renovate.json) | Renovate waits for the weekend and groups minor and patch updates, so bot commits do not ask for a build every day |
 | [pre-deploy-db-backup.sh](pre-deploy-db-backup.sh) | A pre-deploy hook for `~/.config/deploys/hooks.d`: `pg_dump` before a production deploy of the projects you name; a failed or empty backup stops that start; optional `age` encryption and retention (`BACKUP_AGE_RECIPIENT`, `BACKUP_KEEP_DAYS`). |
 | [pre-deploy-migration-check.sh](pre-deploy-migration-check.sh) | A pre-deploy hook: a production start is refused while Prisma or Rails migrations are pending (`prisma migrate status`, `rails db:migrate:status`). Reads nothing but the status. |
+| [pre-deploy-perf-budget.sh](pre-deploy-perf-budget.sh) | A pre-deploy hook: a production start is refused when the Lighthouse performance or accessibility score of the preview address (`PERF_URL`) is under your minimum, or nothing could be measured. |
 | [../docs/deploy-on-label.yml](../docs/deploy-on-label.yml) | GitHub Actions in your app's repo: a merged PR with the label `deploy` calls a Render deploy hook. |
 | [../scripts/daily-deploy.plist.example](../scripts/daily-deploy.plist.example) | macOS LaunchAgent: the daily deploy on your own Mac at 18:00. |
 

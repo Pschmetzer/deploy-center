@@ -1,1 +1,2 @@
 - `deploys runtimes` now compares a repo's pinned Node version with the Node.js version set in the Vercel project and marks a difference.
+- A new example hook, `examples/pre-deploy-perf-budget.sh`, stops a production start when the preview's Lighthouse scores are under your budget.

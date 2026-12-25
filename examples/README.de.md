@@ -37,6 +37,7 @@ das Log; melde bitte in einem Issue, was du findest.
 | [renovate.json](renovate.json) | Renovate wartet bis zum Wochenende und fasst Minor- und Patch-Updates zusammen, damit Bot-Commits nicht täglich einen Build verlangen |
 | [pre-deploy-db-backup.sh](pre-deploy-db-backup.sh) | Ein Pre-Deploy-Hook für `~/.config/deploys/hooks.d`: `pg_dump` vor einem Produktions-Deploy der Projekte, die du nennst; eine fehlgeschlagene Sicherung stoppt diesen Start. |
 | [pre-deploy-migration-check.sh](pre-deploy-migration-check.sh) | Ein Pre-Deploy-Hook: Ein Produktions-Start wird abgelehnt, solange Prisma- oder Rails-Migrationen offen sind (`prisma migrate status`, `rails db:migrate:status`). Liest nur den Status. |
+| [pre-deploy-perf-budget.sh](pre-deploy-perf-budget.sh) | Ein Pre-Deploy-Hook: Ein Produktions-Start wird abgelehnt, wenn der Lighthouse-Wert für Performance oder Barrierefreiheit der Vorschau-Adresse (`PERF_URL`) unter deinem Mindestwert liegt oder nichts gemessen werden konnte. |
 | [../docs/deploy-on-label.yml](../docs/deploy-on-label.yml) | GitHub Actions im Repo deiner App: Ein gemergter PR mit dem Label `deploy` ruft einen Render-Deploy-Hook auf. |
 | [../scripts/daily-deploy.plist.example](../scripts/daily-deploy.plist.example) | macOS-LaunchAgent: der tägliche Deploy auf deinem eigenen Mac um 18:00. |
 
