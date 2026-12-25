@@ -609,12 +609,6 @@ final class Store: ObservableObject {
         let kept = Self.keepPreselected(seen, current: current)
         if kept != before { d.set(kept, forKey: "autofixPreselected") }
     }
-    /// The last 100 keys, and always those of rows still showing a merged fix, so one is not ticked again.
-    nonisolated static func keepPreselected(_ seen: [String], current: Set<String>) -> [String] {
-        let recent = Set(seen.suffix(100))
-        return seen.filter { recent.contains($0) || current.contains($0) }
-    }
-
     /// "Fix with Claude": `deploys autofix --only <platform> <project>`, the answer as a toast.
     func fixWithClaude(_ i: Item) async {
         let key = Self.key(i)
@@ -880,9 +874,6 @@ final class Store: ObservableObject {
     private var lastAutoRefresh = Date()
 
     // effectiveRefreshMinutes, refreshMinutes(base:…) and frontRefreshDue: PollPace.swift.
-    nonisolated static func refreshDue(since last: Date, minutes: Int, now: Date = Date()) -> Bool {
-        now.timeIntervalSince(last) >= Double(minutes) * 60
-    }
 
     private var knownParallel = 0
     private var screensAsleep = false
@@ -1172,7 +1163,6 @@ final class Store: ObservableObject {
     private var retryAttempts: [Platform: Int] = [:]
     private var retryTasks: [Platform: Task<Void, Never>] = [:]
     private var retryAt: [Platform: Date] = [:]
-    nonisolated static func retryDelay(attempt: Int) -> Int { attempt >= 5 ? 0 : min(25 << attempt, 400) }
     private func scheduleRetry(_ p: Platform) {
         let n = retryAttempts[p] ?? 0
         let delay = Self.retryDelay(attempt: n)
@@ -1580,7 +1570,7 @@ final class Store: ObservableObject {
         if case .failed(let m) = s, !byPerson, !unknown, let cause = ErrorPatterns.match(m, platform: p.cli) {
             FailureCauses.record(project: FailureCauses.key(platform: p.cli, name: name), cause: cause.id)
         }
-        let trigger = triggers.removeValue(forKey: rowKey)
+        let trigger = runTriggers.removeValue(forKey: rowKey)
         switch s {
         case .done:
             // Not live: a finished preview keeps its id, a rollback does not.
@@ -1832,7 +1822,7 @@ final class Store: ObservableObject {
     private var armedTriggers: [String: (trigger: DeployTrigger, at: Date)] = [:]
     func arm(_ item: Item, _ trigger: DeployTrigger) { armedTriggers[Self.key(item)] = (trigger, Date()) }
     /// What started the running deploy of each row, for its journal line.
-    private var triggers: [String: String] = [:]
+    private var runTriggers: [String: String] = [:]
     /// What was last started for a row, so "try again" repeats that and not something else.
     enum Attempt { case deploy(Job), rollback }
     private(set) var lastAttempts: [String: Attempt] = [:]
@@ -2287,7 +2277,7 @@ final class Store: ObservableObject {
         guard Self.safeArg(item.id) else { set(p, item.id, .failed(L("Not started: the name starts with \"-\"", "Nicht gestartet: der Name beginnt mit \"-\""))); return }
         queueBatch.insert(item.id)
         rollbackReasons[Self.key(item)] = nil
-        triggers[Self.key(item)] = job.trigger.rawValue
+        runTriggers[Self.key(item)] = job.trigger.rawValue
         set(p, item.id, .starting)
         cancelled.remove(Self.key(item)); cancelWhenStarted.remove(Self.key(item))
         clearPreview(item)   // an older preview must not be promoted over what this deploy brings
