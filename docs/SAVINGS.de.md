@@ -139,3 +139,28 @@ Umgekehrt: Gelesen werden nur die letzten 100 Deployments eines Projekts. Bei ei
   Morgenmeldung. Admins werden am letzten Tag des Monats erinnert, die Rechnungen zu prüfen.
 - Alles ist eine Schätzung aus Build-Minuten und dem Preis pro Minute, den du setzt (`deploys price`). Eine Summe über eine Plattform
   ohne Preis ist unbekannt, nie 0 $. Eine Firma kann all das auf ihren Telefonen mit dem MDM-Schlüssel `showCosts = false` ausblenden.
+
+## Kunden einer Agentur
+
+Ein Kunde ist eine Kostenstelle. `deploys clients` ergänzt, was du mit jedem vereinbart hast, und macht aus dem Journal
+und Vercels Abrechnung das, was du weitergibst:
+
+```bash
+deploys cost-centers set 'shop-*' acme
+deploys clients set acme --markup 20 --included 10 --contact it@acme.example --lang de
+deploys clients invoice --month 2026-11 --csv        # ohne --month der letzte Monat; --decimal comma für eine deutsche Tabelle
+deploys clients quota                                # Deploys in diesem Monat gegen die vereinbarte Zahl, Exit 1 bei mehr
+deploys clients report acme --month 2026-11          # Markdown: Deploys, Fehler, Zeit bis zur Behebung, was sich geändert hat
+deploys clients time --format toggl                  # oder harvest: Builds und Behebungen als Zeiteinträge zum Korrigieren
+deploys clients mail acme --open                     # ein Entwurf in deinem Mailprogramm; du liest und sendest ihn
+deploys clients notes acme                           # Release-Notes von Claude in der Sprache des Kunden (dein API-Schlüssel)
+```
+
+- Die Kosten sind, was Vercel für volle Tage berechnet hat: Builds und die Laufzeitdienste, bei denen es ein Projekt nennt.
+  Posten ohne Projekt (etwa Plätze) stehen getrennt und in keinem Kundenbetrag. Render bietet keine Abrechnung zum Lesen.
+- Ein Deploy zählt einmal. Ein Fehler gilt mit dem nächsten Deploy des Projekts als behoben; sein Zeiteintrag ist gedeckelt
+  (`--fix-cap`, 120 Minuten). Der Bericht sagt, wie lange kein fehlgeschlagener Deploy offen war; ob die Seiten geantwortet
+  haben, misst er nicht.
+- Die CSV hat eine Position je Kunde (Kunde, Beschreibung, Monat, Menge, Einzelpreis, Währung), zum Importieren oder
+  Übernehmen in dein Rechnungsprogramm. Sie ist auf kein bestimmtes Programm zugeschnitten.
+- Die Vereinbarungen stehen in `clients.json` im Konfigurationsordner. Nichts wird gesendet, nichts wird abgebucht.
