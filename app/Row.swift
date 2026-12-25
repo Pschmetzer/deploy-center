@@ -706,8 +706,10 @@ struct Row: View {
         let s = raw.lowercased()
         if ["ready", "live", "succeeded"].contains(s) { return .ok }
         // A cancelled deploy is no failure: grey, and both spellings (Vercel "canceled", others "cancelled").
-        if s == "canceled" || s == "cancelled" { return .cancelled }
-        if Item.isFailureState(s) { return .failed }
+        // Render's "deactivated" was replaced before it went live, like a cancelled one.
+        if s == "canceled" || s == "cancelled" || s == "deactivated" { return .cancelled }
+        // Vercel's "blocked" never builds: a failure, though the word does not say so.
+        if s == "blocked" || Item.isFailureState(s) { return .failed }
         return .other
     }
 

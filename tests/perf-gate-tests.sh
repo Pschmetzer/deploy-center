@@ -52,6 +52,16 @@ if [ "$(id -u)" = 0 ]; then echo "skip a log that cannot be written (runs as roo
 else chmod 400 "$P/gate.jsonl"; perf wait 2>/dev/null; expect "a log that cannot be written stops nothing" "$?" "0"; chmod 600 "$P/gate.jsonl"; fi
 case "$(ls -l "$P/gate.jsonl")" in -rw-------*) ok "the log is readable by this user only" ;; *) fail "the log is readable by this user only" "$(ls -l "$P/gate.jsonl")" ;; esac
 
+# --- one query of the gate hook starts few jq processes (status, settings, the round itself) ---
+mkdir -p "$tmp/jqbin"; printf '#!/bin/sh\necho x >> "%s/jq.n"\nexec %s "$@"\n' "$tmp" "$(command -v jq)" > "$tmp/jqbin/jq"; chmod +x "$tmp/jqbin/jq"
+rm -f "$P/last-admit" "$P/status.json" "$tmp/jq.n"; load 2.00
+PATH="$tmp/jqbin:$PATH" bash lib/perf.sh wait; expect "counted query: room" "$?$(last .r)" '0"pass"'
+expect "at most 4 jq processes for one query" "$([ "$(wc -l < "$tmp/jq.n")" -le 4 ] && echo yes || wc -l < "$tmp/jq.n")" "yes"
+cp "$DEPLOYS_CONFIG/perf.json" "$tmp/perf.json.bak"
+printf 'no json' > "$DEPLOYS_CONFIG/perf.json"; rm -f "$P/last-admit"
+expect "a broken perf.json counts as empty" "$(bash -c '. lib/perf.sh; perf_conf' | jq -c '[.stagger,.maxWait]')" '[20,"10m"]'
+cp "$tmp/perf.json.bak" "$DEPLOYS_CONFIG/perf.json"
+
 # --- the line and the paused brake, once a minute ---
 mkdir -p "$P/queue"; : > "$P/queue/1799999990.$$"; echo $((now + 60)) > "$P/brake-paused-until"
 printf '1 0 100 0:00.10 1-00:00:00 /sbin/launchd\n' > "$fx/ps-usage"

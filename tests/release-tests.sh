@@ -154,6 +154,14 @@ contains "bump: home page JSON-LD" "$(cat "$d/site/index.html")" '"softwareVersi
 expect "bump: both JSON-LD entries (app and CLI) on one line" "$(grep -o '"softwareVersion": "1.2.1"' "$d/site/index.html" | wc -l | tr -d ' ')" 2
 contains "bump: llms.txt" "$(cat "$d/site/llms.txt")" "- Version: 1.2.1 (macOS"
 
+d="$(bump_repo 1.2.0 1.2.0)"; mkdir -p "$d/examples"
+printf '      - uses: o/deploy-center/integrations/action@v1.2.0\n        env: { DEPLOYS_VERSION: "1.2.0" }\n' > "$d/examples/my flow.yml"
+bash "$d/scripts/bump.sh" patch >/dev/null 2>&1
+contains "bump: the action pin of an example moves" "$(cat "$d/examples/my flow.yml")" "integrations/action@v1.2.1"
+contains "bump: the CLI version of an example moves" "$(cat "$d/examples/my flow.yml")" 'DEPLOYS_VERSION: "1.2.1"'
+# On macOS `grep -Z` means "decompress", not "end each name with a NUL byte": the loops would never run there.
+expect "bump: no grep -Z (BSD grep reads it as decompress)" "$(grep -cE 'grep -[a-zA-Z]*Z' "$repo/scripts/bump.sh")" 0
+
 d="$(bump_repo 1.2.0 1.1.0)"
 out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: a home page on another version stops it" "$?" 1
 contains "bump: says why" "$out" "site/index.html has no 'Version 1.2.0 ·'"
@@ -341,6 +349,11 @@ expect "export-strings: a text that is only an interpolation is no missing pair"
 sha="$(printf '%064d' 7)"
 cask="$(scripts/homebrew-cask.sh 1.2.3 "$sha" 2>&1)"; expect "cask: exit 0" "$?" 0
 contains "cask: version" "$cask" 'version "1.2.3"'
+# Every job label of the app and the script is covered by the wildcards, so a new job cannot be forgotten.
+contains "cask: uninstall unloads every job" "$cask" 'uninstall launchctl: [
+              "app.deploycenter.*",
+              "com.deploycenter.*",
+            ],'
 contains "cask: sha256" "$cask" "sha256 \"$sha\""
 contains "cask: url of the release zip" "$cask" 'releases/download/v#{version}/DeployCenter-#{version}-universal.zip'
 contains "cask: updates itself (Sparkle)" "$cask" "auto_updates true"
@@ -470,7 +483,7 @@ case "$min_os" in 14) sym=sonoma ;; 15) sym=sequoia ;; 26) sym=tahoe ;; *) sym="
 contains "cask: depends_on macos follows MIN_OS ($min_os)" "$cask_out" "depends_on macos: :$sym"
 contains "cask: a fork asks its own releases, not this feed" "$cask_out" "strategy :github_latest"
 contains "cask: a fork release names its own repo" "$cask_out" "github.com/fork/deploy-center/releases"
-contains "cask: uninstall removes the launchd jobs" "$cask_out" '"app.deploycenter.guard"'
+contains "cask: uninstall removes the launchd jobs" "$cask_out" '"app.deploycenter.*"'
 
 # check-site.py: a German page with fewer FAQ questions than its English twin fails; English text there is a warning.
 s2="$tmp/s2"; mkdir -p "$s2/de"; touch "$s2/favicon.ico"

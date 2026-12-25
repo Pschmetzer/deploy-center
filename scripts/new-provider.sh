@@ -65,6 +65,21 @@ EOF
   for f in $funcs; do
     case "$f" in
       ready) echo "${p}_ready() { return 1; }   # TODO: exit 0 when a key is set; never print it" ;;
+      # A capability the meta line says is off: the contract test asks for "<Label> cannot ..." and nothing sent.
+      off) echo "${p}_off() { die \"$label cannot switch auto-deploy off\"; }   # TODO: with caps.off, see docs/PROVIDERS.md" ;;
+      cancel) echo "${p}_cancel() { die \"$label cannot cancel a deploy\"; }   # TODO: with caps.cancel" ;;
+      rollback) echo "${p}_rollback() { die \"$label cannot roll back\"; }   # TODO: with caps.rollback" ;;
+      logs) echo "${p}_logs() { die \"$label cannot show build logs\"; }   # TODO: with caps.logs" ;;
+      deploy_json) cat <<STUB
+${p}_deploy_json() {   # TODO: see docs/PROVIDERS.md
+  case " \$* " in
+    *" --sha "*) die "$label cannot deploy a given commit" ;;   # TODO: with caps.sha
+    *" --preview "*) die "$label cannot make a preview deploy" ;;   # TODO: with caps.preview
+  esac
+  die "$label: deploy_json is not implemented yet"
+}
+STUB
+      ;;
       *) echo "${p}_$f() { die \"$label: $f is not implemented yet\"; }   # TODO: see docs/PROVIDERS.md" ;;
     esac
   done
