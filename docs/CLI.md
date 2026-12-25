@@ -300,6 +300,11 @@ deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions tha
 deploys idle-archive duplicates [--yes] | on|off      # two sessions in one folder: end the idle one, tell the one that stays
 deploys login-items [--json] | off|on <label> [--yes]  # what starts with the Mac, with a switch for your agents
 deploys sys-watch [--json] [--top N] [--root <folder>]  # disk, memory, swap, battery, containers, the biggest node_modules; suggests, deletes nothing
+deploys journal-ask "When did shop-api last fail?" [--json]   # a question in English or German answered from the journal by rules, no model: project or client, time (today, last week, last 10 days, a date), live, failed or rolled back
+deploys way-back <project> [--offline] [--json]   # after a bad deploy: go back or fix forward, with the reasons (migrations, a failed build) and the command; does nothing itself
+deploys suggest-checks [<dir>] [--max 8] [--save <platform:project>] [--json]   # paths and texts to check after a deploy, read from the routes in the code; --save keeps the health route for `verify`
+deploys off-check [--repo <owner/repo>]... [--exit-zero] [--json]   # before auto-deploy goes off: is the host's own check required on the branch, so that no pull request could be merged any more (exit 1)
+deploys unsigned <project> [--json]   # the waiting commits GitHub does not show as verified (exit 1: some, 3: not all read); a gate for a pre-deploy hook
 deploys rhythm [--days 30] [--at 18] [--project <p>] [--json]   # what deploying daily, every 2 days, Mon and Thu or weekly would have cost with the pushes of the last days, and how long a change would have waited (an estimate, as `simulate`)
 deploys currency set EUR | [--json] | <usd> | costs [days] | off   # dollar amounts in your currency at the ECB's daily rate, the day of the rate shown; `costs` lists build charges per project in both
 deploys build-steps <vercel project> [--id <deployment>] | --file <log>|- [--json]   # how long clone, install, build and upload of a build took, from its log, the longest marked

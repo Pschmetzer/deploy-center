@@ -146,6 +146,7 @@ invoice-check
 is-live
 issue-report
 journal
+journal-ask
 journal-check
 journal-tail
 launch-check
@@ -187,6 +188,7 @@ notfound-check
 notify
 notify-test
 now
+off-check
 on-this-day
 oncall
 open
@@ -323,6 +325,7 @@ twin-check
 undo-window
 unignore
 unreleased
+unsigned
 unused-subs
 update
 updates
@@ -335,6 +338,7 @@ vulns
 waiting
 waiting-sessions
 watch
+way-back
 webhook-check
 weeks
 whatsnew

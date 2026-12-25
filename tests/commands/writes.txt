@@ -46,6 +46,7 @@ rollback-prs
 scan
 sentry
 speed
+suggest-checks
 tag-live
 thanks
 ticket-status

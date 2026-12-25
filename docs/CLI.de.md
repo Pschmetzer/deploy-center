@@ -279,6 +279,11 @@ deploys idle-archive [--yes] [--minutes 60] | on|off   # Claude-Sitzungen beende
 deploys idle-archive duplicates [--yes] | on|off      # zwei Sitzungen in einem Ordner: die untätige beenden, der bleibenden Bescheid sagen
 deploys login-items [--json] | off|on <label> [--yes]  # was mit dem Mac startet, mit einem Schalter für deine Agents
 deploys sys-watch [--json] [--top N] [--root <folder>]   # Platte, RAM/Swap, Akku, Container, die größten node_modules; macht Vorschläge, löscht nichts
+deploys journal-ask "Wann ist shop-api zuletzt gescheitert?" [--json]   # eine Frage auf Deutsch oder Englisch, nach Regeln aus dem Journal beantwortet, ohne Modell: Projekt oder Kunde, Zeit (heute, letzte Woche, letzte 10 Tage, ein Datum), live, gescheitert oder zurückgerollt
+deploys way-back <project> [--offline] [--json]   # nach einem schlechten Deploy: zurück oder vorwärts fixen, mit Gründen (Migrationen, gescheiterter Build) und dem Befehl; tut selbst nichts
+deploys suggest-checks [<dir>] [--max 8] [--save <platform:project>] [--json]   # Pfade und Texte für die Prüfung nach dem Deploy, aus den Routen im Code gelesen; --save merkt die Health-Route für `verify`
+deploys off-check [--repo <owner/repo>]... [--exit-zero] [--json]   # bevor Auto-Deploy ausgeht: Ist der Check des Hosts auf dem Branch Pflicht, sodass sich kein Pull Request mehr mergen ließe (Exit 1)
+deploys unsigned <project> [--json]   # die wartenden Commits, die GitHub nicht als verifiziert zeigt (Exit 1: einige, 3: nicht alle gelesen); eine Sperre für einen pre-deploy-Hook
 deploys rhythm [--days 30] [--at 18] [--project <p>] [--json]   # was tägliches Deployen, alle 2 Tage, Mo und Do oder wöchentlich mit den Pushes der letzten Tage gekostet hätte, und wie lange eine Änderung gewartet hätte (Schätzung, wie `simulate`)
 deploys currency set EUR | [--json] | <usd> | costs [days] | off   # Dollarbeträge in deiner Währung zum Tageskurs der EZB, der Tag des Kurses steht dabei; `costs` listet Build-Kosten je Projekt in beiden
 deploys build-steps <vercel project> [--id <deployment>] | --file <log>|- [--json]   # wie lange Klonen, Installieren, Bauen und Hochladen eines Builds dauerten, aus seinem Log, der längste Schritt markiert
