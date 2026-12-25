@@ -53,6 +53,15 @@ Schlüsselwort und einer Aktion **Open URL** mit `{query}` für ↵ (die Einträ
 
 ## Einrichten
 
+Der schnelle Weg: den fertigen Workflow bauen und doppelklicken (braucht `python3`; auf dem Mac `xcode-select --install`).
+
+```bash
+integrations/alfred/build-workflow.sh     # schreibt ./DeployCenter.alfredworkflow
+```
+
+Er enthält alle hier beschriebenen Schlüsselwörter und Zusatztasten; die Skripte werden hineinkopiert, also nach einem Update neu bauen.
+Wird `deploys` nicht gefunden, setze `DEPLOYS` in den Variablen des Workflows. Oder von Hand einrichten:
+
 1. Alfred Preferences → Workflows → **+** → Blank Workflow, Name „Deploy Center“.
 2. Füge **Inputs → Script Filter** hinzu: Schlüsselwort `dc`, Language `/bin/bash`, „with input as argv“, und als Skript
    `"/path/to/deploy-center/integrations/alfred/deploys-filter.sh" "$1"`.

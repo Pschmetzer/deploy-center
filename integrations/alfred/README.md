@@ -55,6 +55,15 @@ with its own keyword and an **Open URL** action with `{query}` for ↵ (the cost
 
 ## Set it up
 
+The quick way: build the finished workflow and double-click it (needs `python3`; on a Mac `xcode-select --install`).
+
+```bash
+integrations/alfred/build-workflow.sh     # writes ./DeployCenter.alfredworkflow
+```
+
+It has every keyword and modifier described here; the scripts are copied into it, so build it again after an update.
+If `deploys` is not found, set `DEPLOYS` in the workflow's variables. Or set it up by hand:
+
 1. Alfred Preferences → Workflows → **+** → Blank Workflow, name it "Deploy Center".
 2. Add **Inputs → Script Filter**: keyword `dc`, Language `/bin/bash`, "with input as argv", and as
    script `"/path/to/deploy-center/integrations/alfred/deploys-filter.sh" "$1"`.

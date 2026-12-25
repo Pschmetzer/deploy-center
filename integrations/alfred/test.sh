@@ -123,6 +123,25 @@ expect "open: no CLI says so" "$out" "deploys was not found. Install Deploy Cent
 expect "open: no CLI shows a notification" "$(grep -c 'with title "Deploy Center"' "$tmp/notified" 2>/dev/null)" 1
 expect "open: a bad name is refused before anything" "$(DEPLOYS="$tmp/none/deploys" ./deploys-open.sh 'open a;b' >/dev/null 2>&1; echo $?)" 1
 
+# The ready workflow: the plist reads, every script it runs is inside, every connection has both ends.
+if command -v python3 >/dev/null 2>&1; then
+  ./build-workflow.sh "$tmp/dc.alfredworkflow" >/dev/null
+  chk="$(python3 -I - "$tmp/dc.alfredworkflow" "$tmp/wf" <<'PY'
+import plistlib, re, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); info = plistlib.loads(z.read("info.plist")); names = set(z.namelist())
+uids = {o["uid"] for o in info["objects"]}
+used = {m for o in info["objects"] for m in re.findall(r"\./(\S+\.sh)", o["config"].get("script", ""))}
+ends = [(a, c["destinationuid"]) for a, l in info["connections"].items() for c in l]
+keys = [o["config"]["keyword"] for o in info["objects"] if "keyword" in o["config"]]
+print(sorted(used - names), all(a in uids and b in uids for a, b in ends), len(keys) == len(set(keys)) == 8, "find-cli.sh" in names, "test.sh" in names)
+z.extractall(sys.argv[2])
+PY
+)"
+  expect "workflow: scripts, connections, keywords" "$chk" "[] True True True False"
+  expect "workflow: an unpacked script finds its neighbour" "$(cd "$tmp/wf" && DEPLOYS=/usr/bin/false /bin/bash ./deploys-sites.sh | jq -r '.items[0].title')" "Could not run the site checks"
+  expect "workflow: an option is not a file name" "$(./build-workflow.sh --help >/dev/null 2>&1; echo $?)" 2
+fi
+
 # Nothing here may start anything: only reads were asked of the CLI.
 expect "read-only: the CLI was asked for reads only" "$(grep -Ev '^(costs 31|journal export --since |timeline --days 7 --limit 200 --json|guard status --json|freeze --json|site-check --exit-zero --json$)' "$tmp/calls" | grep -c . || true)" 0
 

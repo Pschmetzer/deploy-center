@@ -1989,7 +1989,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved … (gebaut im offenen PR #2940: Seite `badge-generator`; Badges, die den Projekten folgen, macht `integrations/badge`) [dc-task:0103938197]
 - [x] GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac. (gebaut im offenen PR #2940: `integrations/worker/`) [dc-task:0277758982]
 - Statusseite `integrations/statuspage` als Muster-Seite live.
-- alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen]
+- [x] alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen] (`integrations/alfred/find-cli.sh` und `build-workflow.sh`; in Alfred selbst nicht geprüft) [dc-task:3364921891]
 - [x] Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht [Rest offen: offen: das Journal kennt keinen Branch] (im Digest gebaut; `plan` zeigt nur, was wartet, dort gibt es je Projekt genau einen Branch) [dc-task:3425403241]
 - Erste-Woche-Bilanz-Mitteilung aus `ledger`.
 - [x] `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen. (bewusst offen: nur `changed` weiß, ob ein Projekt ignoriert oder zurückgestellt ist, und die Rückfrage sagt das) (gelöst: `changed --json --one <p>` fragt den Git-Host nur zu diesem Projekt; ignoriert und zurückgestellt weiß weiterhin `changed`) [dc-task:3299358841]
@@ -2012,7 +2012,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - integrations/raycast — Raycast ohne Autopilot
 - integrations/digest/classify.sh — Benachrichtigung ohne Ruhe für Wiederholungen
 - [x] integrations/badge/badge.sh — Badge nur Status (schon gelöst: Badge zeigt „N commits waiting“)
-- Alfred: `integrations/alfred/build-workflow.sh` baut ein `.alfredworkflow` (Rest von IDEEN-12 E #8). (offen: ohne Alfred hier nicht prüfbar)
+- [x] Alfred: `integrations/alfred/build-workflow.sh` baut ein `.alfredworkflow` (Rest von IDEEN-12 E #8). (gebaut; in Alfred selbst nicht geprüft)
 - MCP-Pfad zeigt aus dem Plugin heraus. `deploys.mcp.json` nennt `/path/to/...`, und `server.mjs` liegt außerhalb von `integrations/claude-code`. [Rest offen]
 - Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … [Rest offen: ohne Reihenfolge]
 - [x] MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … (als `commit` an `deploys_deploy`: der Commit aus dem Plan, sonst startet nichts)
