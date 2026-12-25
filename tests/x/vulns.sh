@@ -65,6 +65,40 @@ o="$(run 0)"; rc=$?
 has "nothing open" "$o" "No open security alert in the projects' repos."
 expect "exit 0 when nothing is open" "$rc" "0"
 
+# Alerts in CISA's catalog of exploited vulnerabilities come first (stand-in curl, never the real catalog).
+cat > "$tmp/bin/gh" <<'G'
+#!/bin/bash
+for a; do u="$a"; done
+case "$u" in
+  repos/acme/shop/*) echo '[{"security_advisory":{"severity":"critical","cve_id":"CVE-2026-0001"},"security_vulnerability":{"package":{"name":"aaa"}}},
+    {"security_advisory":{"severity":"medium","cve_id":"CVE-2026-0002"},"security_vulnerability":{"package":{"name":"zzz"}}}]' ;;
+  repos/acme/api/*) echo '[{"security_advisory":{"severity":"critical","cve_id":null},"security_vulnerability":{"package":{"name":"pillow"}}}]' ;;
+  *) echo '[]' ;;
+esac
+G
+cat > "$tmp/bin/curl" <<'C'
+#!/bin/bash
+echo "$*" >> "$CURL_LOG"
+[ -z "${CURL_DOWN:-}" ] || exit 7
+echo '{"vulnerabilities":[{"cveID":"CVE-2026-0002"},{"cveID":"CVE-2020-9999"}]}'
+C
+chmod +x "$tmp/bin/curl"
+export CURL_LOG="$tmp/curl.log"; : > "$CURL_LOG"; rm -f "$DEPLOYS_CONFIG/kev-cache.json"
+o="$(CURL_DOWN=1 run 0)"
+has "no catalog: said" "$o" "could not be read: the order is by severity only"
+j="$(run 1)"
+expect "exploited: its repo leads" "$(jq -c '[.repos[].repo]' <<<"$j")" '["acme/shop","acme/api"]'
+expect "exploited: above a critical one" "$(jq -c '.repos[0].alerts | map([.package, .exploited])' <<<"$j")" '[["zzz",true],["aaa",false]]'
+expect "exploited: counted; worst stays the severity" "$(jq -c '[.exploited, .repos[0].exploited, .repos[0].worst, .kev.state]' <<<"$j")" '[1,1,"critical","fresh"]'
+o="$(run 0)"
+has "text: marked" "$o" "medium  BEING EXPLOITED (CVE-2026-0002)  zzz"
+has "text: the repo line" "$o" "acme/shop  1 being exploited, 1 critical, 1 medium"
+expect "catalog downloaded once that day" "$(grep -c known_exploited "$CURL_LOG")" "2"
+o="$(CURL_DOWN=1 DEPLOYS_NOW=1796172800 run 0)"
+has "old copy still marks" "$o" "BEING EXPLOITED"
+has "old copy: its age is said" "$o" "the copy used is 2 days old"
+rm -f "$DEPLOYS_CONFIG/kev-cache.json" "$tmp/bin/curl"
+
 # The counts the iPhone's SupplyChain.count is checked with too (ios/Tests/fixtures/vulns/cases.json).
 vcases=ios/Tests/fixtures/vulns/cases.json
 expect "fixture: 4 cases" "$(jq length "$vcases")" "4"
