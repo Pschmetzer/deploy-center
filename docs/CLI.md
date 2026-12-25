@@ -527,9 +527,11 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 
 ```bash
 deploys config [--json] [--refresh]     # the effective config, and where each value came from
+deploys config --diff [--json]          # only what this Mac sets differently from the shared files: shared value, value here, which file
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # what a deploy still needs in approvals, to send to who can give them; --no-journal only looks, nothing is written to the team journal
 deploys team validate deploy-center.json    # unknown keys and wrong types, before you commit the file
+deploys team validate owner/repo            # the same check for the file GitHub has on the default branch
 deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
 deploys team invite [me/my-repo]            # the lines to send a teammate: install, team add, team doctor (installs nothing)
 deploys team ack <at|last> "rotated the key, PR 42"   # a follow-up note to a forced deploy (break-glass) in the team journal; <at> from team journal --json
