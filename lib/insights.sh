@@ -152,7 +152,8 @@ timeline_main() {
   if [ "$cost" = 1 ]; then
     # This month's Vercel spend (the network; unknown without it) and your prices of a build minute (lib/savings.sh).
     local spent="null" vr="" rr=""
-    if declare -F budget_spent >/dev/null; then spent="$(budget_spent 2>/dev/null | jq -c '.spentUsd' 2>/dev/null)" || spent=null; fi
+    # A report that ends in the past has no such figure: what is spent by now is not what was spent by then.
+    if { [ -z "$until" ] || [ "${now%.*}" -ge "$(date +%s)" ]; } && declare -F budget_spent >/dev/null; then spent="$(budget_spent 2>/dev/null | jq -c '.spentUsd' 2>/dev/null)" || spent=null; fi
     [ -n "$spent" ] || spent=null
     if [ -f "$LIB_DIR/savings.sh" ]; then load_savings 2>/dev/null && { vr="$(sv_rate vercel)"; rr="$(sv_rate render)"; } || true; fi
     out="$(timeline_cost_from "$now" "$days" "$project" "$limit" "$kind" "$text" "$spent" "$vr" "$rr" < "$jf")" || die "Could not read the journal"
