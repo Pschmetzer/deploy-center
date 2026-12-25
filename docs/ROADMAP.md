@@ -2715,8 +2715,8 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Berichtszeitraum frei wählbar.
 - Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik.
 - [rejected: eigener Bereich (Integrationen); den Komponentenstatus setzt schon `integrations/statuspage/push.sh`] Bericht an Statuspage/Changelog? eigener Bereich (Integrationen). ([dc-task:0958323233])
-- SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot.
-- Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %).
+- [x] SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot. (`slo` im Phone-Feed und Abschnitt in der Auswertung; Anteil gelungener Deploys, keine Erreichbarkeit, Status: PR, [dc-task:0064287857])
+- [x] Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %). (Zeile im iPhone-Feed und je Projekt in den Einblicken, Status: PR, [dc-task:0658980313])
 - [x] Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server.
 - Bericht-Kennzahlen im Widget (groß): DORA-Vier. (`widgets/`)
 - [x] iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor).

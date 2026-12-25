@@ -26,6 +26,8 @@ extension DemoData {
         f.domains = .init(problems: 1, total: 2, list: [.init(host: "atlas.example.com", kind: "tls", daysLeft: 6, state: "warn")])
         f.dns = .init(problems: 1, total: 2, list: [.init(host: "cedar.example.com", platform: "render", state: "elsewhere", pointsTo: ["vercel"])])
         f.claude = .init(waiting: 1, running: 2, open: 3, done: 4, stopped: 0)
+        f.slo = .init(days: 30, goalPercent: 99, below: 1, rows: [.init(project: "Vercel/Atlas-214", deploys: 48, failures: 2, successPercent: 96, met: false),
+                                                                 .init(project: "Render/Harbor-307", deploys: 250, failures: 1, successPercent: 99.6, met: true)])
         f.savings = .init(usd: 36.4, skipped: 120, since: nil, complete: true, asOf: nil)
         return f
     }

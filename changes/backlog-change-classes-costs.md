@@ -2,3 +2,4 @@
 - `deploys render-cost` estimates what the running Render instances cost a month and so far this month, from instance type, count and time (a dated price table; check it against Render's page).
 - `deploys cost-per-pr --pr <n>` shows one pull request build by build.
 - `deploys preview-cost` shows what the previews cost since each project last went to production.
+- With a `deploys slo` goal set on the Mac, the iPhone shows each project against it (Insights) and how much of the error budget is used (list).
