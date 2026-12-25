@@ -1818,7 +1818,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Statusseite des Anbieters vor dem Deploy prüfen ("Vercel meldet eine Störung", `plan`): `status page` 8 Treffer im CHANGELOG, aber nicht für Provider-Störungen … (Status: PR, `provider-status warn on`) [dc-task:4085961852]
 - [x] Test mit Projektnamen, die ein Leerzeichen, `*`, `+`, `=` oder Nicht-ASCII enthalten (`safe_arg` erlaubt sie, `deploys`): Gruppen (`:3074`), Completion-`names`, Journal …
 - [x] `deploys self-update --install` mit Prüfsumme (aktuell "only checks, never installs"): lädt das Tarball, prüft SHA-256 und ersetzt per `mv`; für Brew-Installationen … (Status: PR) [dc-task:0011165701]
-- Nix-Flake/`mise`-Plugin/`asdf` für das CLI (nix/mise je 2 Treffer, sonst nichts), `oh-my-zsh`-Plugin (0 Treffer).
+- [x] Nix-Flake/`mise`-Plugin/`asdf` für das CLI (nix/mise je 2 Treffer, sonst nichts), `oh-my-zsh`-Plugin (0 Treffer). (Status: PR: flake.nix und integrations/oh-my-zsh; kein mise-/asdf-Plugin, das bräuchte ein eigenes Plugin-Repo und Pflege) [dc-task:4137222731]
 - [x] GitHub-Action `deploy-center/cli` (wrapper, `action.yml` hat 20 Treffer: meist `digest/examples`); eine Composite-Action, die das CLI installiert und `deploys` … (schon da: integrations/action mit `deploy: setup` installiert das CLI als `$DEPLOYS`) [dc-task:2898392217]
 - `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer).
 - `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie …

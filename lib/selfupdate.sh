@@ -37,6 +37,7 @@ selfupdate_how() {
   [ -n "$d" ] || d="$(script_dir "$SELF" 2>/dev/null)"
   case "$d" in
     */Cellar/*|*/homebrew/*|*/Homebrew/*|*/linuxbrew/*) echo "brew upgrade deploys" ;;
+    /nix/store/*) echo "nix profile upgrade deploys (or update the flake input you use it from)" ;;
     # The copy inside the Mac app is replaced with the app (Sparkle); install.sh would add a second one.
     *.app/Contents/Resources|*.app/Contents/Resources/*) echo "update the Deploy Center app (Check for Updates … in its menu); it brings this copy along" ;;
     *)
