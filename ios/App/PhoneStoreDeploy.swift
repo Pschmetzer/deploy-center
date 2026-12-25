@@ -9,6 +9,15 @@ protocol DeployClient: Sendable {
     func recentDeploy(_ p: PhoneProject, since: Date) async throws -> String?
     /// The id of the deploy this made; nil when there is none to follow.
     func rollBack(_ p: PhoneProject, to target: String) async throws -> String?
+    /// Vercel: what a preview was built from, and the production deploy made from it.
+    func previewSource(_ id: String) async throws -> Vercel.PreviewSource
+    func promote(_ p: PhoneProject, preview: String) async throws -> String
+}
+
+extension DeployClient {
+    /// Render has no previews to promote.
+    func previewSource(_ id: String) async throws -> Vercel.PreviewSource { throw APIError(status: 0, message: L("Only Vercel previews can be promoted.", "Nur Vercel-Vorschauen lassen sich promoten.")) }
+    func promote(_ p: PhoneProject, preview: String) async throws -> String { throw APIError(status: 0, message: L("Only Vercel previews can be promoted.", "Nur Vercel-Vorschauen lassen sich promoten.")) }
 }
 
 extension Vercel: DeployClient {
@@ -107,6 +116,61 @@ extension DeployStage {
                 runUnclear(target, sha: target.headSha, detail: "Deploy: the answer got lost")
                 say(L("Unclear whether the deploy of \(p.shownName) started. Check its history first.",
                       "Unklar, ob der Deploy von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, success: false, reload: true)
+            }
+        } catch { say(describe(error, p.provider), error: true, project: nil, success: false, reload: false) }
+    }
+
+    /// A finished Vercel preview goes to production: Vercel builds its commit again with the production environment.
+    /// The role (promote), the team rules and approvals of exactly that commit, then Face ID. A preview of another
+    /// repository (a fork's pull request) is refused: its code would be built with the production secrets.
+    func promote(_ p: PhoneProject, preview id: String) async {
+        guard p.provider == .vercel, running[p.key] == nil else { return }
+        guard !refusedByRole(.promote, p, bulk: nil) else { return }
+        running[p.key] = "starting"; defer { running[p.key] = nil; deployIds[p.key] = nil }
+        if demo {
+            guard await waitOutUndo(p) else { return }
+            await simulate(p, L("Promotion started (demo).", "Promotion gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
+        }
+        guard requireOnline(missed: [p.shownName]) else { return }
+        func refuse(_ text: String) { say(text, error: true, project: p.key, success: false, reload: false) }
+        let client: any DeployClient, source: Vercel.PreviewSource
+        do { client = try await deployClient(p); source = try await client.previewSource(id) }
+        catch { refuse(describe(error, p.provider)); return }
+        guard source.ready, !source.production else {
+            refuse(L("This preview is not ready any more. Nothing was started.", "Diese Vorschau ist nicht mehr bereit. Es wurde nichts gestartet.")); return
+        }
+        if let from = source.repo, let own = p.repo, from.lowercased() != own.lowercased() {
+            refuse(L("This preview was built from another repository (\(from)). Promote it in the Vercel dashboard if you trust it. Nothing was started.",
+                     "Diese Vorschau kommt aus einem anderen Repository (\(from)). Promote sie im Vercel-Dashboard, wenn du ihr vertraust. Es wurde nichts gestartet.")); return
+        }
+        // Approvals belong to a commit: without one the rules would be asked about the branch head instead.
+        if !p.foreignRepo && source.sha == nil {
+            refuse(L("Vercel names no commit for this preview, so the team rules cannot be checked. Nothing was started.",
+                     "Vercel nennt für diese Vorschau keinen Commit, die Teamregeln lassen sich nicht prüfen. Es wurde nichts gestartet.")); return
+        }
+        guard await passGate(p, .deploy, sha: p.foreignRepo ? nil : source.sha, count: 1, message: source.message, quiet: false) != nil else { return }
+        guard await authenticate(L("Promote a preview of \(p.shownName) to production", "Eine Vorschau von \(p.shownName) in Produktion bringen")) else { return }
+        guard await waitOutUndo(p) else { return }
+        guard !refusedByRole(.promote, p, bulk: nil) else { return }
+        deployConfirmed(p)
+        var target = p
+        target.headSha = source.sha
+        let started = Date()
+        do {
+            let new = try await client.promote(p, preview: id)
+            say(L("\(p.shownName): the preview is being built for production.", "\(p.shownName): Die Vorschau wird für die Produktion gebaut."), error: false, project: nil, success: false, reload: false)
+            deploySent(target)
+            await followRun(p, new, rollback: false, sha: nil)
+        } catch let e where deployMayHaveStarted(e) {
+            if let new = try? await client.recentDeploy(p, since: ServerClock.server(started)) {
+                say(L("The answer got lost, but a deploy of \(p.shownName) runs. Following it.",
+                      "Die Antwort ging verloren, aber ein Deploy von \(p.shownName) läuft. Er wird verfolgt."), error: false, project: nil, success: false, reload: false)
+                deploySent(target)
+                await followRun(p, new, rollback: false, sha: nil)
+            } else {
+                runUnclear(target, sha: target.headSha, detail: "Promote: the answer got lost")
+                say(L("Unclear whether the promotion of \(p.shownName) started. Check its history first.",
+                      "Unklar, ob die Promotion von \(p.shownName) gestartet ist. Prüfe zuerst den Verlauf."), error: true, project: p.key, success: false, reload: true)
             }
         } catch { say(describe(error, p.provider), error: true, project: nil, success: false, reload: false) }
     }

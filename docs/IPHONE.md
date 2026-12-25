@@ -59,6 +59,10 @@ in red: every deploy from the iPhone goes there.
 - **Rolling Release (Vercel):** the project's details show the rollout. "Advance to … %" approves the next stage when
   Vercel waits for that; "Abort the rollout …" rolls back to the deploy before. Each asks for Face ID, and the team
   rules count as for a deploy or a rollback.
+- **Promote a preview (Vercel):** press and hold a ready preview, then "Promote to production …". Vercel builds it
+  again with the production environment. It asks for Face ID, needs a role that may promote, and the team rules and
+  approvals count for the preview's commit. A preview of another repository (a fork) or of a custom environment is not
+  offered or refused.
 - **Render:** "Pause the service …", "Resume the service …" and "Restart the service …", each with Face ID.
 
 A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs. "Cancel the

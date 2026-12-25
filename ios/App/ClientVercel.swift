@@ -176,6 +176,39 @@ struct Vercel: Sendable {
         return id
     }
 
+    /// A finished preview, as promoting it needs to know it: its full commit, its repository and whether it may go.
+    struct PreviewSource: Equatable {
+        var sha: String?
+        var message: String?
+        /// "owner/name" the commit came from; nil when Vercel names none.
+        var repo: String?
+        var ready: Bool
+        var production: Bool
+    }
+
+    static func previewSource(_ r: JSON?) -> PreviewSource {
+        let org = r?.str("meta.githubCommitOrg") ?? r?.str("meta.githubOrg"), name = r?.str("meta.githubCommitRepo") ?? r?.str("meta.githubRepo")
+        return PreviewSource(sha: r?.str("meta.githubCommitSha") ?? r?.str("gitSource.sha"), message: firstLine(r?.str("meta.githubCommitMessage")),
+                             repo: (org != nil && name != nil) ? "\(org!)/\(name!)" : nil,
+                             ready: (r?.str("readyState") ?? r?.str("status")) == "READY", production: r?.str("target") == "production")
+    }
+
+    func previewSource(_ id: String) async throws -> PreviewSource {
+        Self.previewSource(try await http.get(t("/v13/deployments/\(id)")) as? JSON)
+    }
+
+    /// The request body of a promoted preview, as `vercel promote` sends it: Vercel builds the preview's source again
+    /// with the production environment (a preview cannot be given the domains as it is).
+    static func promoteBody(_ p: PhoneProject, preview: String) -> JSON {
+        ["deploymentId": preview, "name": p.name, "target": "production", "meta": ["action": "promote"]]
+    }
+
+    func promote(_ p: PhoneProject, preview: String) async throws -> String {
+        let r = try await http.request("POST", t("/v13/deployments"), body: Self.promoteBody(p, preview: preview)) as? JSON
+        guard let id = r?.str("id") else { throw APIError(status: 0, message: L("Vercel returned no deployment id.", "Vercel hat keine Deployment-ID geliefert.")) }
+        return id
+    }
+
     /// A production deploy of this project created after `since`: the one a POST that timed out may have started.
     func recentDeploy(_ p: PhoneProject, since: Date) async throws -> String? {
         let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&target=production&limit=3")) as? JSON)?["deployments"] as? [JSON]) ?? []

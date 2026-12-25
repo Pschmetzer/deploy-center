@@ -11,6 +11,10 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     var rollbackId: String?
     func deploy(_ p: PhoneProject, clearCache: Bool) async throws -> String { sent.append(p); if let error { throw error }; return "dpl_new" }
     func recentDeploy(_ p: PhoneProject, since: Date) async throws -> String? { found }
+    var source = Vercel.PreviewSource(sha: "feed333", message: "New header", repo: "example/web", ready: true, production: false)
+    var promoted: [String] = []
+    func previewSource(_ id: String) async throws -> Vercel.PreviewSource { source }
+    func promote(_ p: PhoneProject, preview: String) async throws -> String { promoted.append(preview); if let error { throw error }; return "dpl_promoted" }
     func rollBack(_ p: PhoneProject, to target: String) async throws -> String? { rolledBack.append(target); if let error { throw error }; return rollbackId }
 }
 
@@ -86,6 +90,31 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     s = FakeStage(); s.newer = true
     await s.deploy(web)
     check(s.sent.isEmpty && s.followed.isEmpty && s.running.isEmpty, "deploy run: a commit that came after the list was read starts nothing")
+
+    var shop = web
+    shop.repo = "example/web"
+    s = FakeStage()
+    await s.promote(shop, preview: "dpl_pre")
+    check(s.host.promoted == ["dpl_pre"] && s.sent == ["feed333"] && s.followed == ["dpl_promoted"] && s.running.isEmpty,
+          "promote: the preview's own commit is sent and followed")
+    s = FakeStage(); s.faceID = false
+    await s.promote(shop, preview: "dpl_pre")
+    check(s.host.promoted.isEmpty && s.running.isEmpty, "promote: without Face ID nothing is sent")
+    s = FakeStage(); s.host.source.repo = "stranger/web"
+    await s.promote(shop, preview: "dpl_pre")
+    check(s.host.promoted.isEmpty && s.said.count == 1 && s.said[0].error, "promote: a fork's preview is refused")
+    s = FakeStage(); s.host.source.sha = nil
+    await s.promote(shop, preview: "dpl_pre")
+    check(s.host.promoted.isEmpty && s.said.count == 1 && s.said[0].error, "promote: no commit, no rules to check: refused")
+    s = FakeStage(); s.host.source.ready = false
+    await s.promote(shop, preview: "dpl_pre")
+    check(s.host.promoted.isEmpty && s.said.count == 1, "promote: a preview that is not ready is refused")
+    s = FakeStage(); s.roleTaken = true
+    await s.promote(shop, preview: "dpl_pre")
+    check(s.host.promoted.isEmpty && s.running.isEmpty, "promote: the role is asked first")
+    let body = Vercel.promoteBody(shop, preview: "dpl_pre")
+    check(body["deploymentId"] as? String == "dpl_pre" && body["target"] as? String == "production" && body["name"] as? String == "web" && body["gitSource"] == nil,
+          "promote: the body names the preview and production")
 
     let noon = Date(timeIntervalSince1970: 1_798_200_000)    // Fri, 25 Dec 2026 12:00:00 GMT
     ServerClock.note("Fri, 25 Dec 2026 12:00:00 GMT", now: noon.addingTimeInterval(90))

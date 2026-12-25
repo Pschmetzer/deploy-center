@@ -230,6 +230,9 @@ struct PreviewListView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var qr: PreviewDeploy?
     @State private var safari: InAppLink?
+    /// The preview "Promote to production" was chosen for; the question opens, nothing has started.
+    @State private var promoting: PreviewDeploy?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let name = sizeClass == .regular ? " · " + project.shownName : ""
@@ -245,6 +248,18 @@ struct PreviewListView: View {
         }
         .sheet(item: $qr) { QRSheet(url: $0.url) }
         .sheet(item: $safari) { SafariView(url: $0.url).ignoresSafeArea() }
+        .confirmationDialog(L("Promote to production?", "In Produktion bringen?"), isPresented: Binding(get: { promoting != nil }, set: { if !$0 { promoting = nil } }),
+                            titleVisibility: .visible, presenting: promoting) { d in
+            Button(L("Promote", "Promoten")) {
+                Task { await store.promote(project, preview: d.id) }
+                dismiss()
+            }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { d in
+            let what = [d.branch.isEmpty ? nil : d.branch, d.sha].compactMap { $0 }.joined(separator: " · ")
+            Text(L("\(project.shownName): \(what)\nVercel builds this preview again with the production environment. Asks for Face ID.",
+                   "\(project.shownName): \(what)\nVercel baut diese Vorschau mit der Produktions-Umgebung neu. Fragt nach Face ID."))
+        }
     }
 
     private func previewRow(_ d: PreviewDeploy) -> some View {
@@ -273,6 +288,10 @@ struct PreviewListView: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(L("Opens the preview", "Öffnet die Vorschau"))
         .contextMenu {
+            // A custom environment (staging) has rules of its own: it is promoted in the dashboard.
+            if d.ready && d.environment == nil && project.provider == .vercel {
+                Button { promoting = d } label: { Label(L("Promote to production …", "In Produktion bringen …"), systemImage: "arrow.up.circle") }
+            }
             // The address carries the project's name: not handed on (and not previewed) while "Hide names" is on.
             if !NameMask.on {
                 Button { Clip.copy(d.url) } label: { Label(L("Copy link", "Link kopieren"), systemImage: "link") }

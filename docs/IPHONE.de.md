@@ -58,6 +58,10 @@ Nichts startet ohne Face ID (oder den Gerätecode). Die Frage vor dem Deploy zei
 - **Rolling Release (Vercel):** Die Projektdetails zeigen den Rollout. „Auf … % weiterschalten“ gibt die nächste Stufe
   frei, wenn Vercel darauf wartet; „Rollout abbrechen …“ rollt auf den Deploy davor zurück. Beides fragt nach Face ID,
   und die Teamregeln gelten wie bei einem Deploy oder Rollback.
+- **Eine Vorschau promoten (Vercel):** eine fertige Vorschau gedrückt halten, dann „In Produktion bringen …“. Vercel
+  baut sie mit der Produktions-Umgebung neu. Das fragt nach Face ID, braucht eine Rolle, die promoten darf, und die
+  Teamregeln und Freigaben gelten für den Commit der Vorschau. Eine Vorschau aus einem anderen Repository (Fork) oder
+  einer eigenen Umgebung wird nicht angeboten oder abgelehnt.
 - **Render:** „Dienst pausieren …“, „Dienst fortsetzen …“ und „Dienst neu starten …“, jeweils mit Face ID.
 
 Ein hier gestarteter Deploy oder Rollback steht auf dem Sperrbildschirm und in der Dynamic Island, solange die App läuft.

@@ -1,1 +1,2 @@
 - `deploys team ask` and a refused deploy name an asked reviewer who is away today (`deploys deputies`) and who stands in.
+- iPhone: press and hold a ready Vercel preview to promote it to production, after the team rules and Face ID.
