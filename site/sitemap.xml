@@ -263,7 +263,7 @@
   <url><loc>https://deploycenter.app/de/anleitungen/prometheus-metriken-fuer-deploys/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/check-your-setup-deploys-doctor/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/mac-hangs-when-agents-build-together/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/mac-hangs-when-agents-build-together/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/guides/env-diff-missing-variables-production-preview/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/variablen-produktion-vorschau-vergleichen/</loc><lastmod>2026-12-18</lastmod></url>
@@ -338,7 +338,7 @@
   <url><loc>https://deploycenter.app/de/claude-code/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-kosten-senken/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-aus-github-actions-deployen/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/vercel-build-minuten-und-build-warteschlange/</loc><lastmod>2026-12-18</lastmod></url>
