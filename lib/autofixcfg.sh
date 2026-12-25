@@ -316,3 +316,11 @@ af_ask_prs() {
   [ "$n" != 3 ] || [ -n "${dry:-}" ] || af_notify "Autofix: GitHub could not be asked about $2 three runs in a row ($why). A red build of it is not handed over until that works."
   return 1
 }
+
+# af_save: stdin is the new state of autofix.json (AUTOFIX_STATE).
+af_save() {  # the newest 1000 fires and the newest one of each project; older ones go
+  local s; s="$(jq 'if (.fires | type) == "array" and (.fires | length) > 1000 then ((.fires | length) - 1000) as $cut
+    | ([.fires | to_entries[] | {k:"\(.value.platform):\(.value.project)", i:.key}] | group_by(.k) | map(map(.i) | max | {key:tostring, value:true}) | from_entries) as $last
+    | .fires |= [to_entries[] | select(.key >= $cut or $last[.key | tostring]) | .value] else . end')" || return 1
+  printf '%s\n' "$s" | atomic_write "$AUTOFIX_STATE"
+}
