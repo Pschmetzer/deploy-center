@@ -2764,7 +2764,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Widget-Konfiguration per MDM vorbelegen? ⏭ iOS erlaubt das nicht.
 - [rejected: macOS lässt eine App eine Mitteilung nicht lauter stellen (nur mit Apples Critical-Alerts-Berechtigung), und der Mac weiß nicht, wer Bereitschaft hat (oncall.json ist Freitext); Töne je Art gibt es schon unter Einstellungen → Mitteilungen] Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac. [dc-task:0831020270]
 - Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). (`app/`)
-- Mac schreibt Besitzer und Kostenstelle je Projekt.
+- [rejected: kein Widget und keine Ansicht liest team.owners aus dem Mac-Snapshot (er bleibt in der App Group des Macs); den Besitzer tragen die roten Zeilen schon (row.owner), die Kostenstelle geht über deploys phone-feed ans iPhone] Mac schreibt Besitzer und Kostenstelle je Projekt. [dc-task:0474628506]
 - [x] (schon da: `deploys phone-feed` schreibt savings, costs und budget) Mac schreibt Ersparnis- und Kostenblock (941).
 - Mac schreibt Hygiene-Punktzahl (1036).
 - Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
