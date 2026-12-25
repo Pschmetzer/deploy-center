@@ -1591,7 +1591,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskmap.sh — du-Timeout liefert Teildaten ohne Kennzeichen
 - lib/diskmap.sh — Scheitert die erste Messung, läuft jq auf eine fehlende Datei
 - lib/diskdupes.sh — Abgebrochene Messung wird nicht als unvollständig markiert
-- lib/diskdupes.sh — Duplikate werden nur gemeldet
+- [x] lib/diskdupes.sh — Duplikate werden nur gemeldet (schon behoben: `disk dupes --clone [--yes]` macht aus jeder weiteren Kopie einen APFS-Klon; tests/disk-tests.sh) [dc-task:0546798043]
 - lib/diskgitshare.sh — Die Sperre gilt nicht während des Repack, ein paralleler Lauf kann starten
 - lib/diskgitshare.sh — gc im Geber-Repo kann geliehene Objekte entfernen (Verdacht)
 - lib/diskgitshare.sh — freedKB kann negativ werden
