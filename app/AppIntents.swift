@@ -247,6 +247,24 @@ struct DeployProjectIntent: AppIntent {
     }
 }
 
+/// Opens the same confirmation sheet as "Deploy everything with changes …" in the Dock menu; nothing starts from the shortcut.
+struct DeployAllChangedIntent: AppIntent {
+    static let title: LocalizedStringResource = "Deploy everything with changes"
+    static let description = IntentDescription("Opens Deploy Center and asks before anything with changes is deployed.")
+    static let openAppWhenRun = true
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        let s = try await IntentStore.ready()
+        if s.observer { throw IntentMessage(text: L("This Mac only watches: deploys are off here.", "Dieser Mac sieht nur zu: Deploys sind hier aus.")) }
+        guard s.waiting.projects > 0 else { return .result(dialog: IntentDialog(stringLiteral: L("Nothing is waiting to deploy.", "Nichts wartet auf einen Deploy."))) }
+        IntentStore.showWindow(s)
+        await IntentStore.windowOpen()
+        s.pendingDeployAll = true
+        return .result(dialog: IntentDialog(stringLiteral: L("Check the list in Deploy Center and confirm.", "Prüfe die Liste in Deploy Center und bestätige.")))
+    }
+}
+
 // MARK: - Speed mode
 
 struct SpeedStatusIntent: AppIntent {

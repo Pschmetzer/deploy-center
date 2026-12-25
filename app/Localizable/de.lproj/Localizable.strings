@@ -11,6 +11,8 @@
 "Deploy a project" = "Projekt deployen";
 "Asks first, then deploys one project to production the way the window does: deploy window, typed names and the time to undo still apply." = "Fragt zuerst und deployt dann ein Projekt in Produktion wie das Fenster: Deploy-Fenster, getippte Namen und die Zeit zum Rückgängigmachen gelten weiter.";
 "Project" = "Projekt";
+"Deploy everything with changes" = "Alles mit Änderungen deployen";
+"Opens Deploy Center and asks before anything with changes is deployed." = "Öffnet Deploy Center und fragt, bevor etwas mit Änderungen deployt wird.";
 "Status of ${project}" = "Stand von ${project}";
 "Show ${project}" = "${project} zeigen";
 "Deploy ${project}" = "${project} deployen";

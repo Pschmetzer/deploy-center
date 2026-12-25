@@ -1308,6 +1308,23 @@ for f in docker/Dockerfile ../examples/daily-deploy.yml ../examples/dependency-u
   others="$(grep -oE '(vercel@|VERCEL_CLI_VERSION[=:] *"?)[0-9]+\.[0-9]+\.[0-9]+' "$f" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -u | tr '\n' ' ')"
   expect "vercel CLI pin in $f is the action's ($pin)" "$others" "$pin "
 done
+# --- the MCP server's READMEs name the Node version its package.json asks for ---
+node_min="$(jq -r '.engines.node | ltrimstr(">=")' mcp/package.json)"
+contains "mcp README names Node $node_min" "$(cat mcp/README.md)" "Needs Node $node_min or newer"
+contains "mcp README.de names Node $node_min" "$(cat mcp/README.de.md)" "Braucht Node $node_min oder neuer"
+
+# --- examples: Terraform data source, Renovate, Warp workflows ---
+out="$(bash ../examples/terraform/deploys-waiting.sh 2>/dev/null)"
+expect "terraform: count is what changed --json lists" "$(jq -r .count <<<"$out" 2>/dev/null)" "$(deploys changed --json | jq -r length)"
+mkdir -p "$tmp/tf-fail"; printf '#!/bin/sh\nexit 1\n' > "$tmp/tf-fail/deploys"; chmod +x "$tmp/tf-fail/deploys"
+rc=0; PATH="$tmp/tf-fail:$PATH" bash ../examples/terraform/deploys-waiting.sh >/dev/null 2>&1 || rc=$?
+expect "terraform: a failed read fails the plan" "$rc" 1
+expect "renovate.json: updates wait for the weekend" "$(jq -r '.extends | index("schedule:weekends") != null' ../examples/renovate.json)" true
+expect "warp: no workflow starts a deploy by itself" "$(grep -h '^command:' ../examples/warp/*.yaml | grep -c -- '--yes')" 0
+for c in $(sed -n 's/^command: deploys \([a-z-]*\).*/\1/p' ../examples/warp/*.yaml); do
+  grep -qE "^#   deploys $c( |\$)" ../deploys && ok "warp: deploys $c exists" || fail "warp: deploys $c exists" "not in the help of deploys"
+done
+
 # --- one name for the team variable in the examples ---
 grep -rn 'vars\.VERCEL_TEAM\b' action/examples digest/examples statuspage/examples ../examples >/dev/null && fail "examples use vars.DEPLOYS_VERCEL_TEAM" "vars.VERCEL_TEAM found" || ok "examples use vars.DEPLOYS_VERCEL_TEAM"
 
