@@ -3,3 +3,4 @@
 - iPad: the group sidebar redraws much faster with many projects and repositories.
 - iPhone: Spotlight finds a project by its client label too; clients that ask for Face ID are left out.
 - iPhone: a new page Settings, Who am I where, shows login, team and role for each key, to share with an admin.
+- iPhone, company phones: when your IT lists exactly one Vercel team, you only type your key.

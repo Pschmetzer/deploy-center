@@ -2515,7 +2515,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (im Schlüssel-Test für das gewählte Team) Hobby-Konto erkannt (Vercel `plan`), Hinweis, dass Teamfunktionen fehlen. (`ClientVercel.swift`)
 - Abruf-Reihenfolge: aktives Konto zuerst, andere danach. (`PhoneStore.swift`)
 - [x] (schon gelöst: höchstens vier gleichzeitig in `ClientRender.swift`/`ClientGitHub.swift`) Konto-Limit pro Abruflauf (höchstens N parallel), damit Rate-Limits nicht reißen. (`Clients.swift`)
-- Firmen-Konto per MDM vorgegeben (Etikett, Team-ID), Nutzer tippt nur den Schlüssel.
+- [x] Firmen-Konto per MDM vorgegeben (Etikett, Team-ID), Nutzer tippt nur den Schlüssel. (Status: PR; genau eine `vercelTeamIds` gilt ohne Eingabe; das Etikett ist `organizationName`, das es schon gab) [dc-task:3366178837]
 - Liste „Projekte ohne Konto“ (Snapshot vom Mac, aber kein Schlüssel hier) mit Erklärung. (`PhoneStoreInfo.swift`)
 - Konto-Wechsel per Kurzbefehl (App Intent „Konto anzeigen“). (`Intents.swift`)
 - iPad: Konten als Abschnitte der Seitenleiste. (`ProjectList.swift`)

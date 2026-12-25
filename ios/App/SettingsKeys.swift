@@ -302,7 +302,7 @@ extension SettingsView {
         guard let v else { return nil }
         do {
             // No team typed: the one team the token sees, as the list does; with several, say so and offer them.
-            var team = t, note = ""
+            var team = t ?? ManagedConfig.current.presetVercelTeam, note = ""
             if team == nil {
                 let r = try await Vercel.resolveTeam(token: v)
                 team = r.id
