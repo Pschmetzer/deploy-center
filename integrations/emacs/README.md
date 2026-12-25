@@ -40,7 +40,7 @@ It needs the `deploys` CLI. It looks for it in `deploy-center-cli`, then `$DEPLO
 | `M-x deploy-center-why` | `deploys why`: what holds a project back (snooze, lock, window, a failure, a hold rule) and the command that clears it. |
 | `M-x deploy-center-log` | `deploys logs`: the newest build log. |
 | `M-x deploy-center-is-live` | `deploys is-live`: on which projects a commit or `#42` is live, since when. Empty: `HEAD` of the repo in `default-directory`. |
-| `M-x deploy-center-deploy` | Asks "Deploy … to production now?" with `yes-or-no-p` (you type `yes`), then runs `deploys <host> deploy <project>`. Anything else starts nothing. |
+| `M-x deploy-center-deploy` | Asks "Deploy … to production now?" with `yes-or-no-p` (you type `yes`), then runs `deploys <host> deploy <project> --yes`. Anything else starts nothing. |
 | `M-x deploy-center-mode-line-mode` | `✗1 ⚙1 ⏳3` in the mode line, nothing while everything is live. |
 
 Project names complete once the list was read. A name that exists on two hosts is written `platform:name`.

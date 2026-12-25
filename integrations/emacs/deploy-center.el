@@ -316,7 +316,7 @@ Empty: HEAD of the repo in `default-directory'."
                   (message "%s" (deploy-center--L "Nothing was started." "Nichts wurde gestartet."))
                 (message "%s%s …" (deploy-center--L "Starting " "Starte ") (plist-get p :name))
                 (deploy-center--run
-                 (append (list (plist-get p :platform) "deploy" (plist-get p :name)) (and sha (list "--sha" sha)))
+                 (append (list (plist-get p :platform) "deploy" (plist-get p :name) "--yes") (and sha (list "--sha" sha)))
                  (lambda (code out err)
                    (cond
                     ((= code 0) (message "%s%s" (deploy-center--L "Started: " "Gestartet: ") (plist-get p :name)))

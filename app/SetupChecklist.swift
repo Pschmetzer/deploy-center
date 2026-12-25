@@ -105,7 +105,7 @@ struct SetupChecklistSection: View {
                 ForEach(r.steps) { s in
                     VStack(alignment: .leading, spacing: 3) {
                         Label(SetupReport.title(s.id, fallback: s.title), systemImage: SetupReport.symbol(s.state))
-                            .foregroundStyle(s.state == "done" ? Color.green : s.state == "todo" ? Color.orange : Color.secondary)
+                            .foregroundStyle(s.state == "done" ? Color.successText : s.state == "todo" ? Color.orange : Color.secondary)
                         Text(SetupReport.says(s)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         if s.state != "done", let n = s.next {
                             HStack(spacing: 6) {

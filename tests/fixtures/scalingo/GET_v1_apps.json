@@ -1,0 +1,2 @@
+{"apps":[{"id":"id-alpha","name":"alpha","region":"osc-fr1","status":"running","url":"https://alpha.osc-fr1.scalingo.io","last_deployed_at":"2026-03-02T10:00:00.000+01:00"},{"id":"id-beta","name":"beta","region":"osc-fr1","status":"running","url":"https://beta.osc-fr1.scalingo.io","last_deployed_at":null},{"id":"id-delta","name":"delta","region":"osc-fr1","status":"new","url":"https://delta.osc-fr1.scalingo.io","last_deployed_at":null}]}
+200

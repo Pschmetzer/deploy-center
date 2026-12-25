@@ -15,8 +15,8 @@ out_opts() {
   for a in "$@"; do   # the command: the first word that is no option and no value of one
     if [ -n "$skip" ]; then skip=""; case "$a" in -*) ;; *) continue ;; esac; fi
     case "$a" in
-      --force|--jq|--fields|--output-file) skip=1 ;;
-      -*) ;;
+      --force|--ticket|--one|--jq|--fields|--output-file) skip=1 ;;
+      -*) case " ${VALUE_FLAGS:-} " in *" $a "*) skip=1 ;; esac ;;
       # A note is text: `deploys note web "--plain"`, also after options (`deploys --json note ...`).
       note|ack|lock) return 0 ;;
       # list and changed have a --fields of their own (lib/insights.sh): it goes on to them.

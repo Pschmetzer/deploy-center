@@ -1,0 +1,2 @@
+{"id": "main", "name": "main", "status": "active", "head_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "_links": {"#redeploy": {"href": "/projects/beta/environments/main/redeploy"}, "pf:routes": [{"href": "https://main-abc123-beta.eu.platformsh.site/"}, {"href": "https://beta.example.com/"}]}}
+200

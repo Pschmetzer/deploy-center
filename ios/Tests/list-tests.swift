@@ -68,4 +68,31 @@ func runListTests() {
     check(md.contains("### ") && md.contains("- b · ") && md.hasPrefix("**"), "markdown: sections and rows")
     check(QueryDescription.text(ListSearch("is:failed platform:render shop")) == "is:failed platform:render “shop”", "query description")
     check(DomainChip.text("https://www.example.test/") == "example.test" && DomainChip.text("  ") == nil && DomainChip.text(nil) == nil, "domain chip")
+    // "New since your last visit": the new rows first, a line before the first seen one.
+    let visit = now.addingTimeInterval(-3600)
+    let seenRow = proj("old", pending: 1, oldest: now.addingTimeInterval(-7200)), newRow = proj("new", pending: 1, oldest: now.addingTimeInterval(-60))
+    var fresh = newRow; fresh.headAt = now.addingTimeInterval(-60)
+    var stale = seenRow; stale.headAt = now.addingTimeInterval(-7200)
+    let split = SinceVisit.divided([stale, fresh], since: visit)
+    check(split.rows.map(\.key) == [fresh.key, stale.key] && split.divider == stale.key, "divider: new first, the line before the seen one")
+    check(SinceVisit.divided([stale], since: visit).divider == nil && SinceVisit.divided([fresh], since: visit).divider == nil
+          && SinceVisit.divided([stale, fresh], since: nil).rows.map(\.key) == [stale.key, fresh.key], "divider: none when all new, all seen or no visit")
+    // The autofix mark: only for a listed project and while the Mac's note is fresh.
+    check(DetailStatus.autofixing(["Vercel/a"], key: "Vercel/a", noteAt: now, now: now)
+          && !DetailStatus.autofixing(["Vercel/a"], key: "Vercel/b", noteAt: now, now: now) && !DetailStatus.autofixing(nil, key: "Vercel/a", noteAt: now, now: now)
+          && !DetailStatus.autofixing(["Vercel/a"], key: "Vercel/a", noteAt: now.addingTimeInterval(-90_000), now: now), "autofix mark: listed and fresh")
+    // Needs attention first: failures, then what a freeze holds, then waiting.
+    let oldWait = proj("w-old", pending: 1, oldest: now.addingTimeInterval(-9000)), held = proj("w-held", pending: 1, oldest: now.addingTimeInterval(-60))
+    let broken = proj("z-failed", state: "ERROR")
+    check(broken.failed && ListSort.urgent.sorted([proj("calm"), oldWait, held, broken], frozen: [held.key, broken.key, "Vercel/calm"]).map(\.id)
+          == ["z-failed", "w-held", "w-old", "calm"], "attention order: failed, then frozen, then waiting")
+    check(ListSort.urgent.sorted([held, oldWait]).map(\.id) == ["w-old", "w-held"], "attention order: no freeze, the longest wait first")
+    // Many projects (-demoProjects 200): every row its own, and what the list and its cache hold stays small.
+    let many = DemoData.projects(count: 200, now: now)
+    check(many.count == 200 && Set(many.map(\.key)).count == 200 && Set(many.map(\.shownName)).count == 200, "200 projects: each its own key and name")
+    check(Array(many.prefix(6)).map(\.key) == DemoData.projects(now: now).map(\.key) && DemoData.projects(count: 0, now: now).count == 6, "200 projects: the six come first")
+    let cached = (try? JSONEncoder().encode(many))?.count ?? .max
+    check(cached < 400_000, "200 projects: the saved list stays under 400 KB (\(cached) bytes)")
+    let repos = RepoGroups.groups(many), same = SameChanges.firstOf(ListSort.urgent.sorted(many))
+    check(repos.reduce(0) { $0 + $1.projects.count } == 200 && same.count < 200, "200 projects: grouped without loss")
 }

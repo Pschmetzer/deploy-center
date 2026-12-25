@@ -7,9 +7,11 @@
 # with gh: .nvmrc, .node-version, package.json (engines.node), .tool-versions, .python-version and runtime.txt, the
 # first that names one per runtime. Answers are kept for a day in runtimes-cache.json (--refresh asks again). The
 # major version is checked against the end of support of Node.js and Python (a table below; a version newer than the
-# table is "ok"). Ends of support that have passed come first; exit 1 when one has passed or comes within --warn days
+# table is "ok"). For a Vercel project the Node.js version set in its settings (nodeVersion of GET /v9/projects, kept a
+# day too) is compared with what the repo pins: engines.node overrides the setting, and Vercel does not build from
+# .nvmrc and the like, so another major there is named. Ends of support that have passed come first; exit 1 when one has passed or comes within --warn days
 # (90), --exit-zero ends with 0 all the same (what the Mac app reads). Reads only: nothing is changed or deployed.
-# Sourced by deploys; uses all_json, CONFIG_DIR, atomic_write, die, die_usage, json, DEPLOYS_NOW (tests).
+# Sourced by deploys; uses all_json, vercel_call, valid_project, CONFIG_DIR, atomic_write, die, die_usage, json, DEPLOYS_NOW (tests).
 # x-command: runtimes | the Node and Python version each project's repo pins, and when its support ends; exit 1 within --warn | deploys runtimes [--warn 90] [--refresh] [--exit-zero] [--json]
 
 # The end of support of each major version (Node.js release schedule, Python's devguide).
@@ -27,9 +29,10 @@ rt_pins() {
   esac
 }
 
-# rt_fetch <owner/repo>: {node:{spec, source}|null, python:{spec, source}|null} from the repo's files (gh).
+# rt_fetch <owner/repo>: {node:{spec, source}|null, python:{spec, source}|null, engines: spec|null} from the repo's
+# files (gh). engines is package.json's engines.node even when another file names the version first.
 rt_fetch() {
-  local r="$1" f body line rt spec errf out='{"node":null,"python":null}'
+  local r="$1" f body line rt spec errf out='{"node":null,"python":null,"engines":null}'
   errf="$(mktemp "${TMPDIR:-/tmp}/deploys-rt.XXXXXX")" || return 1
   for f in .nvmrc .node-version package.json .tool-versions .python-version runtime.txt; do
     # A missing file is fine (404); anything else (network, rate limit, no access) is not "no version pinned".
@@ -40,14 +43,23 @@ rt_fetch() {
     while IFS= read -r line; do
       [ -n "$line" ] || continue
       rt="${line%%$'\t'*}"; spec="${line#*$'\t'}"
-      out="$(jq -c --arg rt "$rt" --arg s "$spec" --arg f "$f" 'if .[$rt] == null then .[$rt] = {spec:$s, source:$f} else . end' <<<"$out")"
+      out="$(jq -c --arg rt "$rt" --arg s "$spec" --arg f "$f" 'if $f == "package.json" then .engines = $s else . end
+        | if .[$rt] == null then .[$rt] = {spec:$s, source:$f} else . end' <<<"$out")"
     done < <(rt_pins "$f" "$body")
   done
   rm -f "$errf"
   echo "$out"
 }
 
-# rt_from <rows: [{platform, name, repo, node, python}]> <now> <warn>: {warnDays, projects:[…], problems, noRepo}. Pure.
+# rt_setting <vercel project>: the major of the Node.js version set in its settings ("22"); fails when it was not read.
+rt_setting() {
+  local v
+  declare -F vercel_call >/dev/null && valid_project "$1" || return 1
+  v="$(vercel_call "/v9/projects/$1" 2>/dev/null | jq -r '.nodeVersion // empty | strings | select(test("^[0-9]+\\.x$")) | rtrimstr(".x")' 2>/dev/null)" || return 1
+  [ -n "$v" ] && printf '%s' "$v"
+}
+
+# rt_from <rows: [{platform, name, repo, node, python, engines?, setting?}]> <now> <warn>: {warnDays, projects:[…], problems, noRepo}. Pure.
 rt_from() {
   jq -c --argjson now "$2" --argjson w "$3" --argjson en "$RT_EOL_NODE" --argjson ep "$RT_EOL_PYTHON" '
     def lts: {argon:"4", boron:"6", carbon:"8", dubnium:"10", erbium:"12", fermium:"14", gallium:"16", hydrogen:"18", iron:"20", jod:"22", krypton:"24"};
@@ -78,13 +90,23 @@ rt_from() {
          state: (if $v == null then "unknown" elif $open then "ok"
                  elif $eol == null then (if $rt == "node" and ($v | tonumber) < ($oldest | tonumber) then "ended" else "ok" end)
                  elif $raw < 0 then "ended" elif $days < $w then "warn" else "ok" end)} end;
+    # What Vercel builds with: engines.node when the repo has it, else the setting. A Node row gets {setting, builds}
+    # when the two or the pin disagree; an open range ("18+") is not compared, Vercel picks its newest match.
+    def vsset($p):
+      if .runtime != "node" or ($p.setting // null) == null then . else
+        ($p.engines // (if .source == "package.json" then .spec else null end)) as $en_spec
+        | (if $en_spec == null then $p.setting else ($en_spec | nodemajor) end) as $builds
+        | . + {setting: $p.setting,
+               differs: (if .version != null and $builds != null and ([.version, $builds] | any(endswith("+")) | not) and .version != $builds
+                         then {builds: $builds, from: (if $en_spec == null then "setting" else "engines" end)} else null end)} end;
     ([.[] | select((.repo // "") == "")] | length) as $norepo
     | [ .[] | select((.repo // "") != "") | . as $p
         | ([check("node"; $p.node), check("python"; $p.python)]) as $c
         | if ($c | length) == 0 then {platform, name, repo, runtime: null, version: null, spec: null, source: null, eol: null, daysLeft: null, state: "unknown"}
-          else $c[] | {platform: $p.platform, name: $p.name, repo: $p.repo} + . end ]
+          else $c[] | {platform: $p.platform, name: $p.name, repo: $p.repo} + . | vsset($p) end ]
     | sort_by([({ended: 0, warn: 1, ok: 2, unknown: 3}[.state]), (.daysLeft // 999999), .name, (.runtime // "")])
-    | {warnDays: $w, projects: ., problems: ([.[] | select(.state == "ended" or .state == "warn")] | length), noRepo: $norepo}' <<<"$1"
+    | {warnDays: $w, projects: ., problems: ([.[] | select(.state == "ended" or .state == "warn")] | length), noRepo: $norepo,
+       differences: ([.[] | select(.differs != null)] | length)}' <<<"$1"
 }
 
 rt_print() {
@@ -97,13 +119,15 @@ rt_print() {
     .projects[] | "  \(.platform):\(.name)  " + (if .runtime == null then "no version pinned in \(.repo)"
       elif .version == null then "\(.runtime) \"\(.spec)\" (\(.source)): version not read"
       else "\(rtlabel) (\(.source): \(.spec))  " + (if .state == "ended" then "SUPPORT ENDED\(if .eol then " \(.eol), \(if .daysLeft == 0 then "today" else "\(-.daysLeft) day\(if .daysLeft == -1 then "" else "s" end) ago" end)" else "" end)"
-        elif .state == "warn" then "support ends \(.eol), in \(.daysLeft) day\(if .daysLeft == 1 then "" else "s" end)" elif .eol then "until \(.eol)" elif (.version | endswith("+")) then "open range, newer versions allowed" else "newer than the table" end) end)' <<<"$1"
+        elif .state == "warn" then "support ends \(.eol), in \(.daysLeft) day\(if .daysLeft == 1 then "" else "s" end)" elif .eol then "until \(.eol)" elif (.version | endswith("+")) then "open range, newer versions allowed" else "newer than the table" end) end)
+      + (if (.differs // null) == null then "" else "\n      DIFFERS: Vercel builds with Node \(.differs.builds) (" + (if .differs.from == "setting" then "the project setting; it does not read \(.source)" else "engines.node, which overrides the setting \(.setting).x" end) + ")" end)' <<<"$1"
+  jq -r 'if ((.settingUnread // []) | length) > 0 then "Vercel Node.js setting not read: \(.settingUnread | join(", "))" else empty end' <<<"$1"
   jq -r 'if ((.unreadable // []) | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end' <<<"$1"
   [ "$(jq .problems <<<"$1")" = 0 ] || echo "Move to a supported version in the repo (and the host's setting); nothing was changed here."
 }
 
 x_runtimes_main() {
-  local unread="" again warn=90 refresh=0 zero=0 fetched=" " all rows="[]" cache cf now r pl nm pins out usage="Usage: deploys runtimes [--warn 90] [--refresh] [--exit-zero] [--json]"
+  local unread="" noset="" key setting again warn=90 refresh=0 zero=0 fetched=" " all rows="[]" cache cf now r pl nm pins out usage="Usage: deploys runtimes [--warn 90] [--refresh] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --warn) warn="${2:-}"; [[ "$warn" =~ ^[0-9]+$ ]] && [ "$warn" -ge 1 ] || die_usage "--warn takes a number of days, 1 or more"; shift ;;
@@ -125,28 +149,41 @@ x_runtimes_main() {
   fi
   while IFS=$'\x1f' read -r pl nm r; do
     [ -n "$nm" ] || continue
-    pins='{"node":null,"python":null}'
+    pins='{"node":null,"python":null,"engines":null}'
     if [[ "$r" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
       # not a case inside "$(…)": bash 3.2 ends the substitution at the pattern's ")"
       again="$refresh"; case "$fetched" in *" $r "*) again=0 ;; esac
-      pins="$(jq -c --arg r "$r" --argjson now "$now" --arg re "$again" '.[$r] | select(. != null and $re == "0" and ($now - (.at // 0)) < 86400) | {node, python}' <<<"$cache")"
+      pins="$(jq -c --arg r "$r" --argjson now "$now" --arg re "$again" '.[$r] | select(. != null and $re == "0" and has("engines") and ($now - (.at // 0)) < 86400) | {node, python, engines}' <<<"$cache")"
       if [ -z "$pins" ]; then
         fetched="$fetched$r "
         if pins="$(rt_fetch "$r")"; then
           cache="$(jq -c --arg r "$r" --argjson p "$pins" --argjson now "$now" '. + {($r): ($p + {at: $now})}' <<<"$cache")"
         else
           # What was read before is better than nothing; else the repo is named as not readable.
-          pins="$(jq -c --arg r "$r" '.[$r] | select(. != null) | {node, python}' <<<"$cache")"
+          pins="$(jq -c --arg r "$r" '.[$r] | select(. != null) | {node, python, engines}' <<<"$cache")"
           [ -n "$pins" ] || { unread="$unread$r "; continue; }
         fi
       fi
     else r=""
     fi
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg r "$r" --argjson pins "$pins" '. + [{platform:$p, name:$n, repo:$r} + $pins]' <<<"$rows")"
+    setting=""
+    if [ "$pl" = vercel ] && [ -n "$r" ]; then
+      key="vercel:$nm"
+      [ "$refresh" = 1 ] || setting="$(jq -r --arg k "$key" --argjson now "$now" '.[$k] | select(. != null and ($now - (.at // 0)) < 86400) | .setting' <<<"$cache")"
+      if [ -z "$setting" ]; then
+        if setting="$(rt_setting "$nm")"; then
+          cache="$(jq -c --arg k "$key" --arg s "$setting" --argjson now "$now" '. + {($k): {setting: $s, at: $now}}' <<<"$cache")"
+        else setting=""; noset="$noset$nm "
+        fi
+      fi
+    fi
+    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg r "$r" --arg s "$setting" --argjson pins "$pins" \
+      '. + [{platform:$p, name:$n, repo:$r} + $pins + (if $s == "" then {} else {setting:$s} end)]' <<<"$rows")"
   done < <(jq -r '.[] | [.platform // "", .name // "", .repo // ""] | join("\u001f")' <<<"$all")
   mkdir -p "$CONFIG_DIR" 2>/dev/null && printf '%s\n' "$cache" | atomic_write "$cf" 2>/dev/null || true
   out="$(rt_from "$rows" "$now" "$warn")"
-  out="$(jq -c --arg u "$unread" '. + {unreadable: ($u | split(" ") | map(select(. != "")) | unique)}' <<<"$out")"
+  out="$(jq -c --arg u "$unread" --arg s "$noset" 'def names: split(" ") | map(select(. != "")) | unique;
+    . + {unreadable: ($u | names), settingUnread: ($s | names)}' <<<"$out")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else rt_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq '.problems + (.unreadable | length)' <<<"$out")" = 0 ] || return 1
 }

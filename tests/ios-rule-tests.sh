@@ -158,6 +158,7 @@ if command -v swiftc >/dev/null; then
   cat > "$pol_cfg/main.swift" <<'SWIFT'
 import Foundation
 func L(_ en: String, _ de: String) -> String { en }
+let appLocale = Locale(identifier: "en_US_POSIX")
 let d = FileManager.default.contents(atPath: CommandLine.arguments[1]) ?? Data()
 let o = try! JSONSerialization.data(withJSONObject: Policy.export(d), options: [.sortedKeys])
 print(String(data: o, encoding: .utf8)!)

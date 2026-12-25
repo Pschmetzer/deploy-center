@@ -387,7 +387,7 @@ expect "PRV-130: .result read after http_call" "$out" active
 has "PRV-130: http_call with the bearer header and a fix" "$(cat "$CALLS")" "http_call Cloudflare GET https://api.cloudflare.com/client/v4/user/tokens/verify auth[bearer] fix[set]"
 routes "POST /deployments$ deploy-queued.json"
 ( http_stub; cf_call POST "/accounts/$A/pages/projects/site/deployments" --form-string "branch=main" >/dev/null 2>&1 )
-expect "PRV-130: a form is not sent through http_call" "$(calls '^http_call')" 0
+expect "PRV-130: a form goes through http_call too" "$(calls '^http_call')" 1
 routes "GET /user/tokens/verify$ unauthorized.json:200"
 out="$( http_stub; cf_call GET /user/tokens/verify 2>&1 )"; rc=$?
 expect "PRV-130: success:false with a 2xx still fails" "$rc" 1

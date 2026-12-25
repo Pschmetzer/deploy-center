@@ -134,7 +134,7 @@ public_url() {
   host="$(printf '%s' "${host%%:*}" | tr 'A-Z' 'a-z')"; host="${host%.}"
   # An address written as numbers must be the plain a.b.c.d form: curl also reads 0x7f.1, 0177.0.0.1 or 2130706433
   # as 127.0.0.1, and those would slip past the ranges below. (A name that resolves to a private address is not
-  # caught here: only the redirect targets are checked, and the page's author picks the first URL.)
+  # caught here but by redirect_pin, for redirect targets; the page's author picks the first URL.)
   if printf '%s' "$host" | grep -Eq '^[0-9a-fx.]+$' && ! printf '%s' "$host" | grep -Eq '[g-wyz]|[a-f][a-f0-9]*[a-f]$'; then
     printf '%s' "$host" | grep -Eq '^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$' || return 1
   fi
@@ -144,15 +144,58 @@ public_url() {
     *) return 1 ;;
   esac
 }
+# The addresses a name has, one per line; nothing without a resolver or an answer (curl may still reach it by a proxy).
+addresses_of() {
+  if command -v getent >/dev/null 2>&1; then getent ahosts "$1" 2>/dev/null | awk '{ print $1 }' | sort -u || true
+  elif command -v dscacheutil >/dev/null 2>&1; then dscacheutil -q host -a name "$1" 2>/dev/null | awk '/^ip(v6)?_address:/ { print $2 }' | sort -u || true
+  fi
+}
+private_address() {
+  case "$1" in
+    ::ffff:*.*) private_address "${1#::ffff:}" ;;
+    *:*) case "$1" in ::*|f[cd]*|fe[89a-f]*|ff*|64:ff9b:*|2002:*) return 0 ;; *) return 1 ;; esac ;;
+    *) ! public_url "http://$1/" ;;
+  esac
+}
+# redirect_pin <url>: a redirect target's name can point anywhere (127.0.0.1.nip.io, or DNS that answers differently the
+# second time). Fails when an address of it is private, or none can be looked up (nothing was checked then); else prints
+# curl's --connect-to values that hold curl to the addresses checked here, one a line, IPv4 and IPv6 in turn (four at most).
+# Nothing for an address written as numbers: public_url has judged it.
+redirect_pin() {
+  local a host port ip v4="" v6=""
+  case "$1" in https://*) port=443 ;; *) port=80 ;; esac
+  a="${1#*://}"; a="${a%%[/?#]*}"; a="${a##*@}"; host="${a%%:*}"; [ "$host" = "$a" ] || port="${a##*:}"
+  case "$port" in ""|*[!0-9]*) return 0 ;; esac
+  [[ ! "$host" =~ ^[0-9.]+$ ]] || return 0
+  for ip in $(addresses_of "$host"); do
+    ! private_address "$ip" || return 1
+    case "$ip" in *:*) v6="$v6$host:$port:[$ip]:$port"$'\n' ;; *) v4="$v4$host:$port:$ip:$port"$'\n' ;; esac
+  done
+  [ -n "$v4$v6" ] || return 1
+  # In turn, so that many addresses of one family cannot push the other one out of the four.
+  { printf '%s' "$v4" | awk '{ print 2 * NR - 1, $0 }'; printf '%s' "$v6" | awk '{ print 2 * NR, $0 }'; } | sort -n | head -n 4 | cut -d' ' -f2-
+}
+# The host of an address, lower case, without user and port.
+host_of() { local a="${1#*://}"; a="${a%%[/?#]*}"; a="${a##*@}"; printf '%s' "${a%%:*}" | tr 'A-Z' 'a-z'; }
+# Whether the configured page itself is inside (a name that resolves to a private address): then redirects there are the operator's own.
+inside_page() { local ip; for ip in $(addresses_of "$(host_of "$1")"); do ! private_address "$ip" || return 0; done; return 1; }
 # One site check: HTTP code and seconds. 2xx and 3xx count as up, and 401/403 too (a login
 # wall answers, so the site is up). At most 5 redirects, followed by hand: http and https only, and only to public hosts.
 check_of() {  # check_of <url> [file for the body]: the body only when the config asks to look for a text in it
-  local r code try url hop out secs total body="${2:-/dev/null}"
+  local r code try url hop out secs total body="${2:-/dev/null}" pins pin args inside=0 first
+  first="$(host_of "$1")"; ! inside_page "$1" || inside=1
   for try in 1 2; do
-    url="$1"; total=0; r="000 0"
+    url="$1"; total=0; r="000 0"; pins=""
     for hop in 1 2 3 4 5 6; do
-      out="$(curl -sS -o "$body" --max-filesize 5000000 -A 'deploy-center-statuspage' --proto '=http,https' --max-time 10 \
-        -w '%{http_code} %{time_total} %{redirect_url}' -- "$url" 2>/dev/null </dev/null)" || { r="000 $total"; break; }
+      # One try per checked address, until one answers (no pin: a single try).
+      out=""
+      while IFS= read -r pin; do
+        args=(); [ -z "$pin" ] || args=(--connect-to "$pin")
+        out="$(curl -sS ${args[@]+"${args[@]}"} -o "$body" --max-filesize 5000000 -A 'deploy-center-statuspage' --proto '=http,https' --max-time 10 \
+          -w '%{http_code} %{time_total} %{redirect_url}' -- "$url" 2>/dev/null </dev/null)" && break
+        out=""
+      done <<< "$pins"
+      [ -n "$out" ] || { r="000 $total"; break; }
       code="${out%% *}"; secs="${out#* }"; secs="${secs%% *}"
       total="$(awk -v a="$total" -v b="$secs" 'BEGIN { printf "%.3f", a + b }')"
       r="$code $total"
@@ -161,7 +204,11 @@ check_of() {  # check_of <url> [file for the body]: the body only when the confi
           url="${out#* * }"
           # No Location (or none worth following): the answer is the redirect itself, which counts as up.
           if [ "$hop" = 6 ] || [ -z "$url" ] || [ "$url" = "$out" ]; then break; fi
-          public_url "$url" || { r="000 $total"; break; } ;;
+          public_url "$url" || { r="000 $total"; break; }
+          pins=""
+          if [ "$inside" = 0 ] && [ "$(host_of "$url")" != "$first" ]; then
+            pins="$(redirect_pin "$url")" || { r="000 $total"; break; }
+          fi ;;
         *) break ;;
       esac
     done
