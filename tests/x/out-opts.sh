@@ -57,6 +57,11 @@ cli note web "--plain" >/dev/null 2>&1
 expect "a note may be called --plain" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '.detail')" "--plain"
 cli --json note web "--jq" >/dev/null 2>&1
 expect "also with an option before the command" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '.detail')" "--jq"
+cli --ticket OPS-123 --json note web "--output-file" >/dev/null 2>&1
+expect "and after --ticket with its value" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '.detail')" "--output-file"
+cli --one web note web "--fields" >/dev/null 2>&1
+expect "and after --one with its value" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '.detail')" "--fields"
+expect "and after an option that keeps its value" "$( . lib/outopts.sh; VALUE_FLAGS="--reason"; out_opts --reason why note web --jq; echo same)" same
 expect "--force with a reason, then list: its own --fields stay" "$( . lib/outopts.sh; out_json() { echo "$*"; }; out_opts --force why list --fields a --jq .)" ".   --force why list --fields a"
 expect "the value of another option is no option" "$( . lib/outopts.sh; VALUE_FLAGS="--grep"; out_opts logs web --grep --plain; echo same)" same
 
