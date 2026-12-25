@@ -1128,9 +1128,10 @@ with_norepo() {
       else null end)})'
 }
 
-with_heads() {
-  local list tmp heads pend opens one
+with_heads() {  # with_heads <list> [<provider it is from>]
+  local list tmp heads pend opens one full ask=""
   list="$(with_norepo "$1")" || list="$1"
+  full="$list"   # the root folders of every project count, also of those DEPLOYS_ONLY leaves out
   # A command about one project (explain, diff, notes, risk, ai) asks GitHub about that one only:
   # DEPLOYS_ONLY (its name) and DEPLOYS_ONLY_ID. No match keeps the whole list, as before.
   if [ -n "${DEPLOYS_ONLY:-}" ]; then
@@ -1174,7 +1175,14 @@ with_heads() {
   opens="$(git_merge "$tmp/o" "$OPENS_JQ")"
   [ -n "$pend" ] || pend='{}'; [ -n "$opens" ] || opens='{}'
   printf '%s' "$pend" > "$tmp/pend.json"; printf '%s' "$opens" > "$tmp/opens.json"
-  echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" "$ROOT_DEF"'rootsof as $roots | map(
+  # The root folders of all projects of a repo (lib/risk.sh, ROOT_DEF): this list, and what is remembered of the other
+  # hosts. For all_json (DEPLOYS_ROOTS_DIR) only this list: it has the fresh lists of the others and looks again.
+  if [ -n "${DEPLOYS_ROOTS_DIR:-}" ] && [ -n "${2:-}" ]; then ask=1; echo '[]' > "$tmp/cached.json"; else roots_cached > "$tmp/cached.json"; fi
+  echo "$full" | jq -c --arg p "${2:-}" --slurpfile c "$tmp/cached.json" '(map(.platform // $p) | unique) as $own
+    | map(select(.repo and .rootDir) | {repo, rootDir}) + ($c[0] | map(select(.platform as $q | $own | index([$q]) | not)))' > "$tmp/roots.json" \
+    || echo '[]' > "$tmp/roots.json"
+  [ -z "$ask" ] || cp "$tmp/roots.json" "$DEPLOYS_ROOTS_DIR/$2.roots"
+  echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" --slurpfile r "$tmp/roots.json" --arg ask "$ask" "$ROOT_DEF"'($r[0] | rootsof) as $roots | map(
       (if .lastSha and .headSha and .lastSha == .headSha then {commits:0, prs:0} else ($p[0]["\(.repo)@\(.lastSha)@\(.ref)"] // {}) end) as $x
       | ($o[0][.repo // ""] // {}) as $op
       | . + {pendingCommits:($x.commits // null), pendingPRs:($x.prs // null), pendingPartial:($x.partial // false), pendingList:($x.list // null),
@@ -1185,7 +1193,7 @@ with_heads() {
              risk:($x.risk // null),
              # 100 is one page: past that openPRs is a floor (as pendingPartial is for commits).
              openPRs:($op.all // null), openPartial:($op.partial // false), openDrafts:($op.drafts // null), openBots:($op.bots // null)}
-             + (if $op.error then {openError:$op.error} else {} end) + rootmark($x; $roots))' \
+             + (if $op.error then {openError:$op.error} else {} end) + rootmark($x; $roots) + (if $ask != "" then rootask($x; $roots) else {} end))' \
     | jq "$CHANGED_RULE" || { rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
 }
@@ -1196,7 +1204,7 @@ declare -F resolve_service >/dev/null || resolve_service() { SVC_ID="$3"; }   # 
 provider_json() {
   local p="$1" list; list="$("${p}_json")" || exit 1
   echo "$list" | remember_names "$p"
-  with_heads "$list"
+  with_heads "$list" "$p"
 }
 
 # Every project on every active provider, each marked with its platform. All read at once.
@@ -1204,7 +1212,7 @@ provider_json() {
 # an empty list must never stand for "all up to date". One you turned on that is not set up is
 # named too (a warning, same exit code); Vercel and Render, on by default, are not.
 all_json() {
-  local t rc=0 p why; t="$(mktemp -d)"
+  local t rc=0 p why got; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
   for p in $(enabled_providers); do [ "$p" = "${DEPLOYS_ONLY_PLATFORM:-$p}" ] || continue
     if ! ( "${p}_ready" ) >/dev/null 2>&1; then
@@ -1220,7 +1228,7 @@ all_json() {
       fi
     fi
     # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it.
-    ( with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
+    ( export DEPLOYS_ROOTS_DIR="$t"; with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
   done
   wait
   for p in "${PROVIDERS[@]}"; do
@@ -1231,7 +1239,14 @@ all_json() {
     why="$(grep 'Error' "$t/$p.err" | tail -n 1)" || why="$(grep -v '^[[:space:]]*$' "$t/$p.err" | tail -n 1)" || why=""
     echo "Error: could not read $p: $(printf '%s' "${why:-no answer within ${DEPLOYS_PROVIDER_TIMEOUT:-600}s or no readable list}" | sed 's/^Error: //' | cut -c1-300)" >&2
   done
-  cat_all "$t"/*.json | jq -s 'add // []'
+  cat_all "$t"/*.json | jq -s 'add // []' > "$t/all"
+  # Projects that wait only because of shared code: is it shared for the projects of the other hosts too? Their folders
+  # come from the lists just read; a host that was not read (failed, --platform) counts with what is remembered.
+  if grep -q '"rootPaths"' "$t/all"; then
+    got=""; for p in "${PROVIDERS[@]}"; do [ ! -f "$t/$p.roots" ] || got="$got $p"; done
+    roots_cached "$got" > "$t/cached.roots"
+    jq --slurpfile r <(cat_all "$t"/*.roots) "$ROOT_DEF"'($r | add | rootsof) as $roots | rootagain($roots)' "$t/all" 2>/dev/null || jq 'map(del(.rootPaths))' "$t/all"
+  else cat "$t/all"; fi
   rm -rf "$t"
   return "$rc"
 }
@@ -2625,6 +2640,7 @@ ck_reap() {
 ck_findings_prompt() {
   local f="$SCAN_DIR/checks/$1.json"; [ -s "$f" ] || return 0
   if jq -e '.review' "$f" >/dev/null 2>&1; then declare -F ng_review_prompt >/dev/null && ng_review_prompt "$f"; return 0; fi
+  if jq -e '.live' "$f" >/dev/null 2>&1; then le_prompt "$f"; return 0; fi
   jq -r '
     ([.osv.items[]? | "- \(.file): \(.ecosystem) package \(.package) \(.version) has known vulnerabilities (\(.ids | join(", ")))"]) as $o
     | ([.semgrep.items[]? | select(.rule | test($re; "i") | not) | "- \(.file):\(.line): \(.rule) (\(.severity)): \(.message | gsub("[\n\r]"; " ") | .[0:300])"]) as $s
@@ -4623,7 +4639,7 @@ case "${1:-} ${2:-}" in
     fi
     freeze_check
     # The budget brake (budget.json): over it, this run needs --force "why" as a closed window does.
-    if [ -f "$CONFIG_DIR/budget.json" ]; then load_savings; budget_check "$(echo "$list" | jq -c 'map(. + {action:"would-deploy"})')"; fi
+    if [ -f "$CONFIG_DIR/budget.json" ] || [ -f "$LIB_DIR/plan.sh" ]; then load_savings; budget_check "$(echo "$list" | jq -c 'map(. + {action:"would-deploy"})')"; fi
     res="$(mktemp)"; ok=0; bad=0; skip=0
     trap_fn exit_rm "$res"
     # say <platform> <name> <action> <reason> [<start JSON>]: one line for a person, one record for --json.

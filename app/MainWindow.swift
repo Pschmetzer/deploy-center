@@ -895,6 +895,7 @@ struct ContentView: View {
             }
 
             MergesHeadline(store: store, showWaiting: { search = "is:waiting" })   // "today N PRs merged · M live" (Shipped.swift)
+            ChatBadge()    // the chat that hands out work (DeployChat.swift)
             SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             CheckMenu { store.openSettings(.claude, anchor: $0) }   // Codex bug scan and nightly check (CodexScan.swift)
             // The built-in browser with Claude and ChatGPT (AppBrowser), one click from the home screen.

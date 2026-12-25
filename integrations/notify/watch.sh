@@ -25,6 +25,7 @@
 # Two more events a route can pick: failed-twice (a project failed again, the message says how often in a row) and
 # slower (a build more than DEPLOYS_NOTIFY_SLOWER percent, default 40, over its usual time, as `deploys slowbuilds`
 # sees it; 0 turns it off). And waiting: DEPLOYS_NOTIFY_REMIND_HOURS=24 reminds once of commits waiting longer.
+# One project quieter for everyone who gets these: deploys notify-rule set shop-web failures|none [--until <date>].
 # escalated: DEPLOYS_NOTIFY_ESCALATE_AFTER=30 posts a failure again when it is still not fixed 30 minutes later.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -280,6 +281,19 @@ if [ "$esc_min" -gt 0 ]; then
            + (if (.sha | type) == "string" and (.sha | test("^[0-9a-fA-F]{4,40}$")) then {commit:.sha} else {} end)]}' <<<"$lines")"
   escalated="$(jq -c '.escalated' <<<"$r")"
   found="$(jq -c --argjson e "$(jq -c .events <<<"$r")" '.events += $e' <<<"$found")"
+fi
+
+# A project's own rule (`deploys notify-rule`, notify-rules.json, lib/x-notify-rule.sh): "none" posts nothing, "failures" only
+# what went wrong or waits for a person. A rule whose last day is over does not count.
+if [ -s "$config/notify-rules.json" ]; then
+  found_all="$found"
+  found="$(TZ="$tz" jq -c --slurpfile r "$config/notify-rules.json" --argjson now "$now" '($now | strflocaltime("%Y-%m-%d")) as $t
+    | (($r[0].rules // {}) | if type == "object" then . else {} end) as $rules
+    | .events |= map(. as $e | ([$rules | to_entries[] | select((.value | type) == "object" and (.value.until // "9999") >= $t)
+          | select(.key == $e.project or ((.key | endswith("*")) and (.key[:-1] as $p | $e.project | startswith($p))))]
+        | max_by([(.key == $e.project), (.key | length)]) | if . then .value.level else null end) as $l
+      | select($l != "none" and ($l != "failures" or (.status | IN("failed", "rolledback", "approval", "forced")) or ((.alerts // []) | index("forced")))))' <<<"$found" 2>/dev/null)" \
+    || { echo "watch: $config/notify-rules.json could not be read; its rules do not count this time." >&2; found="$found_all"; }
 fi
 
 # Who looks after the project (`deploys owners`, owners.json; IDEEN-12 E #48): named in the message as "Owner". The most

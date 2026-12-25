@@ -123,5 +123,6 @@ disk_dupes_main() {
       "",
       "APFS clones share their blocks: deleting a copy can free less than shown. Nothing was deleted; check each file first."
     end,
+    (if .timedOut then "The search ran out of time: there may be more." else empty end),
     (if .cached then "(searched \(.ageSec / 60 | floor) min ago; --refresh searches again)" else empty end)'
 }

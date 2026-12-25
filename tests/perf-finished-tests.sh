@@ -48,10 +48,12 @@ printf '%s\t%s\t%s\n' "$dummy" "$((now - 10800))" "$((now - 660))" > "$DEPLOYS_C
 perf_finished_tick
 expect "the tick does nothing while off" "$(pid_alive "$dummy" && echo alive)" "alive"
 echo '{"stopFinished":{"enabled":true}}' > "$DEPLOYS_CONFIG/perf.json"
+printf '%s\t/work/old x\n' "$((now - 200000))" > "$DEPLOYS_CONFIG/perf/shed-stopped.tsv"
 journal_add() { printf '%s\t%s\t%s\t%s\n' "$@" >> "$tmp/journal"; }
 perf_finished_tick
 for _ in $(seq 1 100); do pid_alive "$dummy" || break; sleep 0.05; done   # until it is gone
 expect "past the grace time, green Mac: stopped" "$(pid_alive "$dummy" && echo alive || echo gone)" "gone"
+expect "the list of stopped servers keeps one day" "$(grep -c /work/old "$DEPLOYS_CONFIG/perf/shed-stopped.tsv") $(grep -c next "$DEPLOYS_CONFIG/perf/shed-stopped.tsv")" "0 1"
 expect "a notification" "$(grep -c 'Stopped 1 dev server of finished work' "$tmp/notified")" "1"
 expect "a journal entry" "$(cut -f1,3 "$tmp/journal")" "$(printf 'local\tshed')"
 expect "the next pass waits 5 minutes" "$(perf_finished_tick; grep -c 'finished: stopped' "$DEPLOYS_CONFIG/perf/clean.log")" "1"

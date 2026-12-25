@@ -266,7 +266,7 @@ shows what the change does for which project.
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | yes | yes |
 | `freeze`, `window`, `quietDays` | yes | yes |
-| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (with its `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (with its `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | yes | not checked: with one of them in the file (or a newer `version`) the iPhone refuses a production deploy, deploy from a Mac |
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
 | `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes; `cooldownMinutes`: not checked (above) |
@@ -461,6 +461,9 @@ e-mail) with the pull request as the button. Whoever opens it approves there wit
 the next `deploys deploy shop-web` counts it (within `approvalsValidHours`, if set). Without a pull request the
 button opens the commit, and the message names the label route. When the approvals are there, nothing is posted.
 
+`deploys approval-wait` lists what was asked for and still waits after some hours (`--hours 4`), and with `--remind --yes` posts
+it to the chat once more. When it is live, `deploys thanks shop-web --yes` leaves a heart on the approved pull requests.
+
 A refused deploy asks by itself: it is written to the journal (as skipped, with the approvals it has and needs and
 the pull request), and `integrations/notify/watch.sh` posts it to the chat as event `approval`, once a day per commit.
 
@@ -570,6 +573,8 @@ met: it fails closed. This Mac's `overrides.json` can turn the `true`/`false` on
 | `maxDeploysPerDay: 4` | there were that many deploys of the project today (UTC), counted in this Mac's journal |
 | `minMinutesBetweenDeploys: 15` | the last deploy started less than that ago |
 | `noDeployAfterFailureMinutes: 15` | a deploy failed less than that ago (a rollback is never held back) |
+| `requireLabel: "client-approved"` | a pull request between the live commit and this one does not carry that label (the client's or the product owner's yes to its preview); a commit without a pull request has none |
+| `requirePreviewWhenRed: true` | the risk of what waits is red (`deploys risk`: migrations) and the same commit has no finished preview yet |
 | `quietDays: ["2026-12-24"]` | today is one of these days: a short form of a freeze of the whole day |
 
 Vercel and Render write GitHub deployments for a connected repo (Production, Preview, and your own environments such
@@ -597,6 +602,10 @@ These keys change the approvals instead:
 
 Two are only for people: `escalation: ["team-web", "platform"]` (who to call, in order) and `sbomUrl` (where the
 software bill of materials is). `deploys changes <project>` shows the escalation chain with the history.
+
+`budget: {"monthlyUsd": 50}` (at the top only) is the team's monthly amount of Vercel build charges: `deploys budget` and the
+plan compare with it and `deploy-changed` warns over it. It stops nothing. A Mac with a budget of its own (`deploys budget set`)
+uses that one, which does stop `deploy-changed --yes`. With several files the lowest counts.
 
 Before you commit the file: `deploys team validate deploy-center.json`. An unknown key is a problem there; the app and
 `deploys` ignore it, so a newer file does not lock an older copy out, while `version` is the switch for a rule that must

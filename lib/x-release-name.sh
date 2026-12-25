@@ -4,7 +4,8 @@
 #   deploys release-name [<seed>] [--days 7] [--json]
 #
 # The name is made from the seed (a SHA, a version, any text) alone: the same seed always gives the same name, on every
-# Mac. Without a seed, the deploys of the journal's last --days days (the ones `deploys shipped` lists) get their names.
+# Mac. Without a seed the deploys of the journal's last --days days (the ones `deploys shipped` lists) get their names, each with a
+# title from its pull requests (features first).
 # Reads only; it changes nothing. Sourced by deploys; uses shipped_from (lib/x-shipped.sh), journal_file, die, die_usage.
 # x-command: release-name | a short stable name for a deploy (or any SHA), from the journal | deploys release-name [<seed>] [--days 7] [--json]
 
@@ -15,6 +16,15 @@ release_name_of() {
   noun=(Badger Beacon Bison Comet Cricket Dolphin Falcon Fern Finch Fox Glacier Harbor Heron Ibis Jaguar Kestrel Lark Lynx Maple Marten Meadow Otter Panda Pebble Pine Puffin Quail Raven Robin Sparrow Willow Wren)
   h="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"
   printf '%s %s' "${adj[$((h % 32))]}" "${noun[$(((h / 32) % 32))]}"
+}
+
+# release_title: stdin is a list of pull request titles as JSON; the two that say most, without "feat:" and numbers: "New search
+# and faster checkout" (and how many more). Features come before fixes, those before the rest. Empty for none.
+release_title() {
+  jq -r '[to_entries[] | .key as $i | (.value | tostring) as $t
+      | {i:$i, r:(if $t | test("^feat"; "i") then 0 elif $t | test("^(fix|perf)"; "i") then 1 elif $t | test("^(chore|build|ci|docs|test|refactor|style|bump)"; "i") then 3 else 2 end),
+         t:($t | sub("^[a-z]+(\\([^)]*\\))?!?: *"; ""; "i") | sub(" *\\(#[0-9]+\\)$"; "") | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:60] | sub("[ .]+$"; ""))} | select(.t != "")]
+    | sort_by(.r, .i) as $l | if ($l | length) == 0 then "" else ($l[0:2] | map(.t) | (.[0] |= (.[0:1] | ascii_upcase) + .[1:]) | join(" and ")) + (if ($l | length) > 2 then " (+\($l | length - 2))" else "" end) end' <<<"$1"
 }
 
 x_release_name_main() {
@@ -36,13 +46,14 @@ x_release_name_main() {
   fi
   jf="$(journal_all_file)"; [ -s "$jf" ] || jf=/dev/null
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
-  local rows line at plat name key out="[]" text=""
-  rows="$(shipped_from "$now" "$days" "" < "$jf" | jq -r '.deploys[] | [.at, .platform, .name, (.sha // .deployId // .at)] | @tsv')"
-  while IFS=$'\t' read -r at plat name key; do
+  local rows line at plat name key titles title out="[]" text=""
+  rows="$(shipped_from "$now" "$days" "" < "$jf" | jq -r '.deploys[] | [.at, .platform, .name, (.sha // .deployId // .at), ([.prs[].title] | tojson)] | join("\u001f")')"
+  while IFS=$'\x1f' read -r at plat name key titles; do
     [ -n "$at" ] || continue
+    title="$(release_title "$titles")"
     line="$(release_name_of "$key")"
-    text="$text$(printf '%s  %s/%s  %s' "${at:0:16}" "$plat" "$name" "$line")"$'\n'
-    out="$(jq -c --arg at "$at" --arg p "$plat" --arg n "$name" --arg k "$key" --arg r "$line" '. + [{at:$at, platform:$p, project:$n, key:$k, name:$r}]' <<<"$out")"
+    text="$text$(printf '%s  %s/%s  %s%s' "${at:0:16}" "$plat" "$name" "$line" "${title:+: $title}")"$'\n'
+    out="$(jq -c --arg at "$at" --arg p "$plat" --arg n "$name" --arg k "$key" --arg r "$line" --arg t "$title" '. + [{at:$at, platform:$p, project:$n, key:$k, name:$r, title:$t}]' <<<"$out")"
   done <<<"$rows"
   if [ "${json:-0}" = 1 ]; then jq -c '{releases: .}' <<<"$out"
   elif [ -z "$text" ]; then echo "No deploy with a pull request list in the journal for the last $days days."
