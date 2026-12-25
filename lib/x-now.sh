@@ -114,3 +114,46 @@ x_now_main() {
     "Disk:    \(.disk.freeKB / 1048576 | floor) GB free\(if .disk.daysUntilFull != null then ", full in about \(.disk.daysUntilFull) day\(if .disk.daysUntilFull == 1 then "" else "s" end)" else "" end)",
     "Next:    \(if .failing.known and .failing.projects > 0 then "deploys logs \(.failing.names[0])" elif (.complete | not) or (.failing.known | not) then "deploys doctor" elif .waiting.projects > 0 then "deploys changed --why" else "nothing to do" end)"' <<<"$out"
 }
+
+# `deploys changed --watch [--interval 5m] [filters]`: `changed` again and again until Ctrl-C. The first round lists what
+# waits; after that only what is new (a project, or a newer commit on its branch) is printed and sent as a notification.
+# Every round asks the platforms and GitHub once. Reads only: nothing is ever started.
+changed_watch() {
+  local every=300 args=() a list rc seen=$'\n' first=1 round=0 new names max=0
+  while [ $# -gt 0 ]; do
+    a="$1"
+    case "$a" in
+      --watch) ;;
+      --interval) every="$(duration_s "${2:-}")" && [ "$every" -gt 0 ] || die_usage "--interval takes a time like 90s, 5m or 1h"; shift ;;
+      --why) die_usage "--why is not part of --watch: run deploys changed --why" ;;
+      *) args+=("$a") ;;
+    esac
+    shift
+  done
+  [ "${json:-0}" != 1 ] || die_usage "--watch prints lines for a person; for JSON, call deploys changed --json again each time"
+  [ "${DEPLOYS_TESTING:-}" != 1 ] || max="${DEPLOYS_WATCH_ROUNDS:-0}"
+  while :; do
+    rc=0; list="$("$SELF" changed --json ${args[@]+"${args[@]}"})" || rc=$?
+    [ "$rc" != 2 ] || exit 2   # a wrong option: said once, not every five minutes
+    if ! jq -e 'type == "array"' <<<"${list:-null}" >/dev/null 2>&1; then
+      echo "$(date '+%H:%M') could not read what has changes; asked again in a while." >&2
+    else
+      # One line per waiting project: key (platform, name, head commit), then what to say about it.
+      new="$(jq -r '.[] | ["\(.platform):\(.name)@\(.headSha // .pendingCommits // "")",
+          "\(.name) (\(.platform)): \(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end) waiting\(if (.headMsg // "") == "" then "" else ", newest: \(.headMsg | split("\n")[0] | .[0:60])" end)", .name] | @tsv' <<<"$list" \
+        | while IFS=$'\t' read -r key line name; do case "$seen" in *$'\n'"$key"$'\n'*) ;; *) printf '%s\t%s\t%s\n' "$key" "$line" "$name" ;; esac; done)"
+      if [ -n "$new" ]; then
+        printf '%s\n' "$new" | cut -f2 | sed "s/^/$(date '+%H:%M') /"
+        seen="$seen$(printf '%s\n' "$new" | cut -f1)"$'\n'
+        if [ "$first" = 0 ]; then
+          names="$(printf '%s\n' "$new" | cut -f3 | paste -sd, - | sed 's/,/, /g')"
+          af_notify "New changes waiting: $names" >/dev/null 2>&1 || true
+        fi
+      elif [ "$first" = 1 ]; then echo "Nothing waits now."
+      fi
+      first=0
+    fi
+    round=$((round + 1)); [ "$max" = 0 ] || [ "$round" -lt "$max" ] || return 0
+    sleep "$every"
+  done
+}

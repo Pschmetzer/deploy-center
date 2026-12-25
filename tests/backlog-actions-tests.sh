@@ -39,6 +39,7 @@ if [ "$*" = "api -i user" ]; then [ -n "${GH_HEAD:-}" ] || exit 1; printf '%b\r\
 case "$*" in
   *contents/deploy-center.json*) a='{"sha":"f1x","content":"eyJ2ZXJzaW9uIjoxLCJhcHByb3ZhbHMiOjB9"}' ;;
   *" user"*) a='{"login":"dev-one"}' ;;
+  *graphql*) exit 1 ;;
   *"compare/"*) a="$(cat "$COMPARE" 2>/dev/null)" || exit 1 ;;
   *"commits/main"*) a='{"sha":"1111111111111111111111111111111111111111"}' ;;
   *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
@@ -78,6 +79,28 @@ gh_head "401 Unauthorized" "X-Other: 1"
 expect "creds: a refused GitHub token" "$(gh_row | jq -r '.state')" "rejected"
 unset GH_HEAD
 expect "creds: without a gh login no GitHub row" "$(gh_row)" ""
+
+# ---- changed --watch ----
+out="$(DEPLOYS_WATCH_ROUNDS=2 DEPLOYS_NOTIFY_CMD="cat >> $tmp/notes" run changed --watch --interval 1)"; rc=$?
+expect "changed --watch ends after its test rounds" "$rc" 0
+expect "changed --watch: what was said once is not repeated" "$(grep -c 'waiting\|Nothing waits' <<<"$out")" 1
+expect "changed --watch: the first round notifies nobody" "$(cat "$tmp/notes" 2>/dev/null)" ""
+expect "changed --watch: a bad interval exits 2" "$(run changed --watch --interval soon >/dev/null; echo $?)" 2
+expect "changed --watch: a wrong option exits 2, once" "$(run changed --watch --bogus >/dev/null; echo $?)" 2
+expect "changed --watch --json is refused" "$(run changed --watch --json >/dev/null; echo $?)" 2
+# A changed_watch with a stand-in for `changed`: a new commit in round 2 is told and notified.
+cat > "$tmp/self" <<'SELF'
+#!/bin/bash
+n=$(( $(cat "$0.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$0.n"
+a='{"platform":"vercel","name":"web","headSha":"aaa","pendingCommits":1,"headMsg":"first"}'
+b='{"platform":"vercel","name":"web","headSha":"bbb","pendingCommits":2,"headMsg":"second"}'
+if [ "$n" = 1 ]; then echo "[$a]"; else echo "[$b]"; fi
+SELF
+chmod +x "$tmp/self"
+out="$(DEPLOYS_LIB=1 DEPLOYS_WATCH_ROUNDS=3 T="$tmp" DEPLOYS_NOTIFY_CMD="cat >> $tmp/notes" bash -c '. ./deploys; SELF="$T/self"; changed_watch --watch --interval 1' 2>&1)"
+expect "changed --watch: one line for the first, one for the newer commit" "$(grep -c ' waiting' <<<"$out")" 2
+has "changed --watch: the newer commit is named" "$out" "newest: second"
+expect "changed --watch: one notification" "$(grep -c 'New changes waiting: web' "$tmp/notes")" 1
 
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

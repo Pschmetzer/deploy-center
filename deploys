@@ -4281,8 +4281,9 @@ case "${1:-} ${2:-}" in
 
   "changed "*)
     # Everything with commits on GitHub that are not live, and how many of them.
-    # changed [--json] [--platform <p>] [--min-age 1d] [--since 6h] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
+    # changed [--json] [--platform <p>] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--watch [--interval 5m]]. Checked before anything is read: a typo must not read as "nothing to deploy".
     only=""; minage=0; csince=0; csort=""; why=""; shift
+    case " $* " in *" --watch "*) changed_watch "$@"; exit $? ;; esac   # lib/x-now.sh
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die_usage "--platform takes one of: ${PROVIDERS[*]}"; only="$2"; shift
