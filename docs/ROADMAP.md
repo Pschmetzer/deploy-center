@@ -2017,7 +2017,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … [Rest offen: ohne Reihenfolge]
 - [x] MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … (als `commit` an `deploys_deploy`: der Commit aus dem Plan, sonst startet nichts)
 - [x] VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. … (gebaut: `npm run test:host` in `integrations/vscode`, mit VS Code 1.151 unter xvfb gelaufen) (Status: PR, [dc-task:2264240012])
-- Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä]
+- Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä] [rejected: drei Pakete mit eigenen Läden, die Raycast-Erweiterung muss eigenständig bleiben; die kopierten Teile hält `integrations/tests/run.sh` gleich] [dc-task:3262017995]
 - `daily-deploy.yml` nutzt die eigene Action nicht.
 - [x] MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … (schon gelöst: Ressourcen und ship-check) [Rest offen: Abonnieren]
 - Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen]
