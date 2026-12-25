@@ -30,6 +30,7 @@ logins
 maintenance
 night-queue
 nightly
+otel
 preflight
 purge
 render
