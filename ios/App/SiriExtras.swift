@@ -25,7 +25,7 @@ struct SiriCard: View {
                     Label(note, systemImage: "questionmark.circle").font(.subheadline.weight(.semibold))
                 } else if failed + waiting == 0 {
                     Label(L("Everything is live", "Alles live"), systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Color.successText)
                 } else {
                     Text(L("\(failed) failed · \(waiting) waiting", "\(failed) Fehler · \(waiting) wartend")).font(.subheadline.weight(.semibold))
                 }

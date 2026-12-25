@@ -5,6 +5,8 @@
   file name or its folder is named in tests/, ios/Tests/ or scripts/ (a test that reads a whole folder names the folder)
 - the Swift tests never reach the network: a file in ios/Tests/ that makes a URLSession also sets protocolClasses (the
   stub that answers instead of a host), and URLSession.shared is not used at all
+- every suite in tests/suites.txt has a floor in tests/ok-baseline.txt, or tests/all.sh would accept a single `ok` line
+  from it (not asked of `nook` suites, and of `mac` suites, which only a Mac can measure)
 - --coverage: a rough share of the functions in the pure files of ios/Tests/team-rules.sh that a test calls by name, and
   with --list the ones no test names. An estimate (a name used twice counts for both), good for finding gaps.
 
@@ -72,6 +74,14 @@ def network_in_tests():
     return problems
 
 
+def suites_without_floor(root=ROOT):
+    def rows(name):
+        return [l.split() for l in read(os.path.join(root, name)).splitlines() if l.strip() and not l.startswith("#")]
+    have = {r[0] for r in rows("tests/ok-baseline.txt") if len(r) > 1 and r[1].isdigit()}
+    return [f"{r[0]}: no line in tests/ok-baseline.txt (add \"{r[0]} N\", N = 80 % of the `ok` lines of a good run)"
+            for r in rows("tests/suites.txt") if r[0] not in have and not {"nook", "mac"} & set(r[1:])]
+
+
 def coverage(show, floor):
     rules = read(os.path.join(ROOT, "ios/Tests/team-rules.sh"))
     m = re.search(r'^swiftc -swift-version 5 -o "\$out/team-tests" (.*) \\$', rules, re.M)
@@ -97,7 +107,7 @@ def coverage(show, floor):
 
 def main():
     args = sys.argv[1:]
-    problems = unused_fixtures(test_text()) + network_in_tests()
+    problems = unused_fixtures(test_text()) + network_in_tests() + suites_without_floor()
     if "--coverage" in args:
         floor = float(args[args.index("--min") + 1]) if "--min" in args else None
         problems += coverage("--list" in args, floor)

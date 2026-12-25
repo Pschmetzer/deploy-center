@@ -124,7 +124,7 @@ done
 # errors: the host's message is kept; a refused key is said
 rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"; export FIXTURES="$tmp/fx"
 printf '%s\n422\n' '{"id":"invalid_params","message":"Release not found"}' > "$tmp/fx/heroku/POST_apps_alpha_releases.json"
-expect "rollback: Heroku's own message comes through" "$( (heroku_rollback alpha) 2>&1 | grep -c 'HTTP 422 (Heroku refused it): Release not found')" "1"
+expect "rollback: Heroku's own message comes through" "$( (heroku_rollback alpha) 2>&1 | grep -c 'HTTP 422 (Heroku refused it) \[E-HTTP-422\]: Release not found')" "1"
 export FIXTURES="$PWD/tests/fixtures"
 expect "a 401 names the fix" "$( (CURLSTUB=401 heroku_json) 2>&1 | grep -c 'check HEROKU_API_KEY')" "1"
 

@@ -1,0 +1,6 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+# The token exchange is answered from this folder too: the fake curl picks fixtures by host.
+export SCALINGO_API_TOKEN=tk-us-fixture SCALINGO_AUTH=https://api.osc-fr1.scalingo.com/v1
+CONTRACT_ID=alpha CONTRACT_NAME=alpha CONTRACT_DEPLOY=dpl-alpha-3
+# A building deployment turns into a successful one for the `deploys watch` check.
+CONTRACT_DONE='s/"status": *"building"/"status": "success"/g'

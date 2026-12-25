@@ -16,7 +16,7 @@ export -f fake_rollback
 CONTRACT_VERBS=" rollback "
 eval "$(sed -n '/^provider_cmd() {/,/^}/p' deploys)"
 roll() { ( is_provider() { return 0; }; is_enabled() { return 0; }; meta_str() { echo "$2"; }; resolve_service() { SVC_ID="$3"; }; journal_cli() { :; }; cli_say() { :; }; rolledback_remember() { :; }; provider_rb_words() { :; }
-  provider_cmd fake rollback "$1" ) >/dev/null 2>&1; }
+  provider_cmd fake rollback "$1" --yes ) >/dev/null 2>&1; }
 
 roll web; expect "on-rollback: after a rollback" "$(ran)" "on-rollback fake/web rolledback"
 roll bad; expect "on-rollback: not after one that failed" "$(ran)" ""

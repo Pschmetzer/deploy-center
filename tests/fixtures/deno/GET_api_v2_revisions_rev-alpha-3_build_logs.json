@@ -1,0 +1,7 @@
+data: {"message":"Cloning\u001b[0m"}
+
+data: plain line
+
+data: {"message":"Done"}
+
+200

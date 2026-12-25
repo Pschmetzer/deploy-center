@@ -43,6 +43,7 @@ reports the last build as JSON (`{"status": "building"}`, `phase` or `state` wor
 `deploys hook status <name>` and `deploys watch` then show building, ready or failed from it. The words that count:
 `ready` `success` `succeeded` `live` `deployed` (ready), `building` `in_progress` `running` `queued` `pending` (building),
 `failed` `error` `canceled` (failed); anything else falls back to the trigger's own answer. The same address rules apply.
+When the address says `failed` or `canceled` after a trigger, the project keeps waiting in `deploys changed`; `deploy-changed` and the schedules do not build that same commit again by themselves (`--force "why"` does). Without a status address nobody can see a failed build, so a good trigger counts as live.
 A list answers with its first (newest) entry: `[…]`, `deployments` (DigitalOcean) or `workflow_runs` (GitHub, a completed run by its `conclusion`).
 A status address on the same host as the hook URL (same scheme and port) is asked with the hook's headers, so it may need a token; no other address gets them.
 The list asks all status addresses side by side and waits 5 s for each (`hook status` and `watch` wait 20 s).

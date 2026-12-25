@@ -96,6 +96,10 @@ func runUI74ListPartA3() {
 
 /// IDEEN-74 ui part A, 212–236: the deploy question's words, the first line of a message, the cause, the running time.
 func runUI74ListPartA4() {
+    check(RowWords.hint(opens: false, deploy: true, rollBack: true).isEmpty, "row hint: none for a row that does not open")
+    let plain = RowWords.hint(opens: true, deploy: false, rollBack: false), both = RowWords.hint(opens: true, deploy: true, rollBack: true)
+    check(!plain.isEmpty && both.hasPrefix(plain) && both != plain, "row hint: names the actions")
+    check(RowWords.hint(opens: true, deploy: true, rollBack: false) != both, "row hint: only what the row can do")
     check(RowWords.firstLine("Fix the header\n\nLong body") == "Fix the header", "ui74 a4: first line only")
     let long = String(repeating: "x", count: 100)
     check(RowWords.firstLine(long).count == 80 && RowWords.firstLine(long).hasSuffix("…"), "ui74 a4: cut at 80 with an ellipsis")

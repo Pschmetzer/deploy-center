@@ -9,7 +9,8 @@
 #
 # Read from local files every time (fast, no network): deploys today and failed (local day), deploys a day for 14 days
 # (a sparkline), build minutes and cost of the last 7 days (the journal, priced with `deploys price`), the deploy window
-# (window.json: closed now, why, the rules), who is on call (`deploys oncall`) and observer mode (`readonly`: on, and by env,
+# (window.json: closed now, why, the rules), who is on call (`deploys oncall`), with a goal set by `deploys slo set` how
+# each project's deploys of the last 30 days stand against it (`slo`, the worst 20; null without a goal) and observer mode (`readonly`: on, and by env,
 # file or team). Kept between refreshes in
 # <config>/phone-feed/<part>.json, each with its time: the budget (`deploys budget --json`, and the project and team lines of
 # `deploys project-budget` and `deploys team-budget` that are near or over, every 6 h), the savings since
@@ -306,19 +307,28 @@ pf_readonly() {
   if [ -n "$by" ]; then printf '{"on":true,"by":"%s"}' "$by"; else printf '{"on":false,"by":null}'; fi
 }
 
+# pf_slo <now>: stdin is the journal. {days, goalPercent, below, rows:[{project, deploys, failures, successPercent, met}]}
+# (the worst 20, project as "Host/name") as `deploys slo` counts, or null without a goal of `deploys slo set`.
+pf_slo() {
+  local goal; goal="$(declare -F slo_saved_goal >/dev/null && slo_saved_goal)" || goal=""
+  [ -n "$goal" ] || { echo null; return 0; }
+  slo_from "$1" 30 "$goal" 2>/dev/null | jq -c '{days, goalPercent, below, rows: (.rows | .[0:20] | map(.project |= .[0:120]))}' 2>/dev/null || echo null
+}
+
 # pf_build <now>: the whole feed.
 pf_build() {
-  local now="$1" jf local_ parts="{}" p cc
+  local now="$1" jf local_ parts="{}" p cc slo
   jf="$(journal_all_file)"
   cc="$(jq -c '(.centers // {}) | if type == "object" then with_entries(select((.value | type) == "string" and (.key | length) <= 80) | .value |= .[0:60]) else {} end' \
     "$CONFIG_DIR/cost-centers.json" 2>/dev/null)" || cc=""
   [ -n "$cc" ] || cc='{}'
   local_="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_local_from "$now" "$(pf_rates)" "$cc")" || local_=""
   [ -n "$local_" ] || local_='{"deploys":null,"costs":null}'
+  slo="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_slo "$now")"
   for p in $PF_PARTS; do parts="$(jq -c --arg p "$p" --argjson v "$(pf_cached "$p" "$now")" '. + {($p): $v}' <<<"$parts")"; done
   jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze "$now")" --argjson oc "$(pf_oncall)" \
-    --argjson ro "$(pf_readonly)" --argjson parts "$parts" \
-    '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc, readonly: $ro} + $parts' <<<"$local_"
+    --argjson ro "$(pf_readonly)" --argjson parts "$parts" --argjson slo "${slo:-null}" \
+    '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc, readonly: $ro, slo: $slo} + $parts' <<<"$local_"
 }
 
 pf_print() {
@@ -331,6 +341,7 @@ pf_print() {
     (if .costs then "  Builds, 7 days: \(.costs.minutes) min, \(.costs.usd | money)\(if .costs.complete | not then " (not every platform has a price: deploys price)" else "" end)" else empty end),
     "  Deploy window: \(if .freeze.configured | not then "none" elif .freeze.closedNow then "closed now (\(.freeze.reason))" else "open now, \(.freeze.rules | length) rule(s)" end)",
     "  On call: \(.oncall.name // "nobody")",
+    (if .slo then "  Deploy goal \(.slo.goalPercent)% (\(.slo.days) days): \(if .slo.below == 0 then "every project meets it" else "\(.slo.below) below: deploys slo" end)" else empty end),
     "  Observer mode: \(if .readonly.on then "on (\(.readonly.by)): the iPhone should not deploy either" else "off" end)",
     "  Budget: \(if .budget == null then "unknown" elif .budget.configured | not then "none" else "\(.budget.spentUsd | money) of \(.budget.monthlyUsd | money)" end)\(if (.budget.lines // []) | length > 0 then ", near or over a line: \(.budget.lines | map(.name) | join(", "))" else "" end)",
     "  Savings: \(if .savings == null then "unknown" else "\(.savings.usd | money), \(.savings.skipped) builds skipped since \(.savings.since // "?")" end)",
