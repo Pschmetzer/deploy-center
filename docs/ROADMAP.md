@@ -1923,20 +1923,20 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Werkzeug `deploys_verify` (Seite nach dem Deploy prüfen, `deploys verify`, nur Lesen): schließt die Schleife "starten, warten, prüfen" im Agenten, ohne dass er `curl` … [Rest offen: ohne dass er `curl` braucht]
 - [x] `mcp/deploys.mcp.json`: Der Pfad steht fest auf `/Applications/…`. (schon gelöst: optionale Datei, die README nennt den Pfad unter ~/Applications)
 - `hooks/hooks.json`: Kein Hook für `SubagentStop`/`Stop`, der nach einem Lauf mit vielen Pushes eine Sammelzeile "3 Projekte warten" ausgibt statt eine Zeile pro Push.
-- `action.yml`: Der Vercel-CLI-Cache (`runner.temp/vercel-cli`) wird wiederhergestellt und danach mit `VERCEL_TOKEN` ausgeführt.
-- `action.yml`: `npm install … vercel@$CLI_VERSION` ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`. [Rest offen: ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`]
-- Die Action kann keine GitHub-Deployment-Einträge schreiben (`gh api repos/…/deployments` und Status `in_progress`/`success`), obwohl `wait` den Endzustand kennt (`:373`).
+- [x] `action.yml`: Der Vercel-CLI-Cache (`runner.temp/vercel-cli`) wird wiederhergestellt und danach mit `VERCEL_TOKEN` ausgeführt. (im Cache liegen nur noch die Downloads von npm, die npm prüft)
+- [x] `action.yml`: `npm install … vercel@$CLI_VERSION` ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`. (`--ignore-scripts`; npm prüft jede Datei gegen die Prüfsumme der Registry. `npm audit signatures` bewusst nicht: braucht weitere Hosts)
+- [x] Die Action kann keine GitHub-Deployment-Einträge schreiben (`gh api repos/…/deployments` und Status `in_progress`/`success`), obwohl `wait` den Endzustand kennt (`:373`).
 - [x] `action.yml`: `wait` kennt kein `wait-for-url`/`verify`; nach "live" könnte ein Aufruf von `deploys verify` die Seite prüfen und bei Fehler den Schritt rot machen …
 - `integrations/action/`: Die Action liegt in einem Unterordner und kann deshalb nicht in den GitHub Marketplace; ein dünner Wrapper `<owner>/deploy-center-action` (nur …
-- `action.yml`: Die Standardversion `65.12.1` der Vercel-CLI steckt in drei Dateien (Action, Dockerfile, Beispiele) und wird vom Test geprüft, aber von nichts angehoben.
+- [x] `action.yml`: Die Standardversion `65.12.1` der Vercel-CLI steckt in drei Dateien (Action, Dockerfile, Beispiele) und wird vom Test geprüft, aber von nichts angehoben. (`scripts/bump-vercel-cli.sh`)
 - [x] `approve-deploy.yml`: Die Freigabe hängt an der Repo-Variable `DEPLOYS_APPROVERS`, die jeder mit Admin-Recht im Repo ändert, ohne Prüfung. [Rest offen: ohne Prüfung] (schon gelöst: die Vorlage nennt ein Environment als zweites Schloss)
 - `statuspage.sh` (`public_url`): Prüft nur Host-Texte. [Rest offen]
 - [x] `pre-push`: Kein Hinweis für Zweige, die nur Vorschauen bauen und dabei Kosten auslösen, wenn viele Commits gepusht werden (`n commits = n builds` bei Vercel ohne … (falsch: ein Build je Push, nicht je Commit; der Hook nennt die Vorschau-Builds schon)
 - [x] `examples/telegram-waiting-bot.sh`: Kein Signal-Fang und keine Pause zwischen Antworten.
 - Beispiele für Discord- und Slack-Bots (Slash-Befehl `/waiting`, Interaktionen über HTTP) fehlen; das Telegram-Beispiel ist das einzige mit Antwort auf Anfragen.
-- Ein wiederverwendbarer Workflow (`on: workflow_call`) `Pschmetzer/deploy-center/.github/workflows/daily.yml@vX` mit `secrets: inherit`, damit Anwender nicht 70 Zeilen …
+- [x] Ein wiederverwendbarer Workflow (`on: workflow_call`) `Pschmetzer/deploy-center/.github/workflows/daily.yml@vX` mit `secrets: inherit`, damit Anwender nicht 70 Zeilen … (statt dessen `examples/daily-deploy-action.yml`: ein Schritt mit der eigenen Action)
 - [x] Beispiele für GitLab CI (`.gitlab-ci.yml` mit dem Docker-Image), Jenkins (Jenkinsfile) und CircleCI; das Image und die Linux-CI-Versprechen (`ci.yml`) nennen sie … [Rest offen]
-- Eine Dev-Container-Funktion (`devcontainer-feature.json`) `ghcr.io/…/deploys`, die `deploys` und `jq` installiert; für Codespaces und Gitpod (Open VSX wird schon …
+- [x] Eine Dev-Container-Funktion (`devcontainer-feature.json`) `ghcr.io/…/deploys`, die `deploys` und `jq` installiert; für Codespaces und Gitpod (Open VSX wird schon … (`integrations/devcontainer/`, zum Kopieren; in einer Registry liegt sie noch nicht)
 - `release.sh`: Vor `--publish` laufen nur vier Suiten (`script`, `team`, `savings`, `install`), CI läuft 13 plus Integrationen und App-Tests.
 - [x] `release.sh`: `npm ci --omit=dev` läuft auf dem Mac mit Entwickler-Zertifikat und Notarisierungs-Profil im Schlüsselbund und führt Installationsskripte der …
 - [x] `release.sh`: Nur `--publish-only` entpackt das Zip und prüft `stapler validate`. [Rest offen] (schon gelöst: `scripts/verify-app.sh` prüft jedes veröffentlichte Zip)
@@ -1964,9 +1964,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Kein Geheimnis-Scanner über die Git-Historie (`gitleaks detect` oder `trufflehog git file://.`); `check-public.sh` liest nur den Arbeitsbaum und Commit-Nachrichten eines … (schon gelöst: `scripts/check-public.sh --history` prüft jeden Commit und Tag)
 - `ci.yml` u. a.: Es gibt keinen Check, dass jede Action-Version im Workflow denselben Kommentar `# vX.Y.Z` trägt, den der Hash hat; ein manuell eingefügter SHA mit …
 - Kein Veröffentlichungs-Workflow für Erweiterungen: VS Code (`vsce`, `ovsx`), Raycast (`ray publish`), MCP (`npm`?) laufen laut `PUBLISHING.md` von Hand mit persönlichen …
-- `Dockerfile:9`: Die Basis ist `node`, auch bei `WITH_VERCEL=0` (`:12`).
+- [x] `Dockerfile:9`: Die Basis ist `node`, auch bei `WITH_VERCEL=0` (`:12`).
 - [x] `Dockerfile:36-37`: `HEALTHCHECK` fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "startet"), und `ENTRYPOINT ["deploys"]` mit `CMD ["doctor"]` … [Rest offen: fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "sta] (schon gelöst: beide Dockerfiles haben HEALTHCHECK)
-- `Dockerfile:18-19`: `npm install -g vercel@…` ohne Lockfile und `--ignore-scripts`; Pakete laufen als root im Build.
+- [x] `Dockerfile:18-19`: `npm install -g vercel@…` ohne Lockfile und `--ignore-scripts`; Pakete laufen als root im Build. (`--ignore-scripts`: kein Paket führt beim Bauen Code aus)
 - `integrations/tests/run.sh` (973 Zeilen, ein Skript): Keine Zeitmessung je Abschnitt und keine Parallelisierung; ein Abschnittsfilter (`run.sh --only mcp,action`) …
 - [x] Kein Fuzz-Test für die Maskierer (zufällige Zeilen, lange Wiederholungen von `a.a.a.`, Unicode): Der Fall der quadratischen Laufzeit (`server.mjs`) wurde von Hand … (gebaut: Fuzz-Test für af_mask) [Rest offen: server.mjs, log.ts]
 - `integrations/vscode/test/fake-vscode.ts`: Der Test läuft gegen eine eigene VS-Code-Attrappe; kein Test mit `@vscode/test-electron` (Aktivierung, Baum, Statusleiste).
@@ -2018,9 +2018,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … [Rest offen: kein Einmal-Token zwischen deploys_plan und deploys_deploy, da die Rückfrag]
 - VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. …
 - Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä]
-- `daily-deploy.yml` nutzt die eigene Action nicht.
+- [x] `daily-deploy.yml` nutzt die eigene Action nicht. (`examples/daily-deploy-action.yml`)
 - [x] MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … (schon gelöst: Ressourcen und ship-check) [Rest offen: Abonnieren]
-- Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen]
+- Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen] (Guard: `examples/guard-hourly.yml`; Autofix offen: braucht eine Claude-Anmeldung und das Gedächtnis früherer Läufe auf dem Runner)
 - Freigabe auf SHA festnageln. Der Digest schreibt pro Projekt den Kopf-SHA in den Marker, und `approve-deploy` deployt mit `--sha`.
 - Raycast: Menüleisten-Befehl. `mode: "menu-bar"` mit der Zahl wartender Projekte und Schnell-Deploy nach Bestätigung, als Alternative für Leute ohne die App im … [Rest offen: ohne die App im Hintergrund]
 - Raycast: AI-Tools. `tools` im Manifest (`get-waiting`, `get-status`, `deploy` mit `confirmation`), damit Raycast AI „was wartet?“ beantworten kann und vor dem Deploy die …

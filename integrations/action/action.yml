@@ -151,6 +151,14 @@ inputs:
       Empty: guessed.
     required: false
     default: ""
+  github-deployments:
+    description: >-
+      "true": with deploy: true, a GitHub deployment (environment "Production – <project>") for the commit of every
+      started project, so the repo's "Deployments" list and the pull request show it; with wait it ends as success or
+      failure. Needs `deployments: write` for the github-token. It is a record, never a gate: one that cannot be
+      written warns and does not fail the run. Leave it off when another service starts builds on GitHub deployments.
+    required: false
+    default: "false"
   verify:
     description: >-
       "true": with deploy: true and wait, ask the live site of every build that went live
@@ -212,14 +220,15 @@ outputs:
 runs:
   using: composite
   steps:
-    # The vercel CLI from an earlier run (one key per version and runner type), so it is not
-    # installed from npm every time. A runner with vercel on PATH never fills it.
-    - name: Cached vercel CLI
+    # The npm downloads of an earlier run (one key per version and runner type). Only the packed downloads are cached,
+    # never an installed program: npm checks each one against the checksum the registry names before it unpacks it, so a
+    # changed cache cannot run with the deploy token. A runner with vercel on PATH never fills it.
+    - name: Cached downloads of the vercel CLI
       if: inputs.vercel-token != ''
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.temp }}/vercel-cli
-        key: deploys-vercel-cli-${{ runner.os }}-${{ runner.arch }}-${{ inputs.vercel-cli-version }}
+        path: ${{ runner.temp }}/vercel-npm-cache/_cacache
+        key: deploys-vercel-npm-${{ runner.os }}-${{ runner.arch }}-${{ inputs.vercel-cli-version }}
 
     - name: Set up deploys
       id: setup
@@ -270,9 +279,9 @@ runs:
           # Into the runner's temp folder, not the global one (self-hosted runners may not allow it);
           # the log only when it fails.
           prefix="$RUNNER_TEMP/vercel-cli"
-          if [ -x "$prefix/node_modules/.bin/vercel" ]; then echo "vercel $CLI_VERSION from the cache"
-          # env -u: the install scripts of vercel's dependencies must not see the deploy token.
-          elif ! env -u VERCEL_TOKEN npm install --prefix "$prefix" --no-fund --no-audit "vercel@$CLI_VERSION" > "$RUNNER_TEMP/npm.log" 2>&1; then
+          # env -u and --ignore-scripts: npm never sees the deploy token, and no package runs code while it is installed.
+          if [ -x "$prefix/node_modules/.bin/vercel" ]; then echo "vercel $CLI_VERSION is installed already (an earlier step of this job)"
+          elif ! env -u VERCEL_TOKEN -u RENDER_API_KEY -u GH_TOKEN npm install --prefix "$prefix" --cache "$RUNNER_TEMP/vercel-npm-cache" --ignore-scripts --no-fund --no-audit "vercel@$CLI_VERSION" > "$RUNNER_TEMP/npm.log" 2>&1; then
             cat "$RUNNER_TEMP/npm.log"; echo "::error::could not install vercel@$CLI_VERSION"; exit 1
           fi
           echo "$prefix/node_modules/.bin" >> "$GITHUB_PATH"
@@ -601,6 +610,44 @@ runs:
           done <<<"$events"
         done <<<"$urls"
         echo "notify-url: $sent message(s) sent, $bad failed."
+        exit 0
+
+    - name: Record GitHub deployments
+      id: ghdeploy
+      if: ${{ !cancelled() && inputs.github-deployments == 'true' && steps.deploy.outputs.started != '' && steps.deploy.outputs.started != '0' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        CHANGED: ${{ steps.changed.outputs.projects }}
+        STARTED: ${{ steps.deploy.outputs.started-json }}
+        STATES: ${{ steps.wait.outputs.states }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -uo pipefail
+        # A record of what started, after the fact: it starts nothing, and never fails the job.
+        st="${STATES:-}"; printf '%s' "$st" | jq -e 'type == "object"' >/dev/null 2>&1 || st='{}'
+        # The commit and repo come from deploys changed, read before the start. Only GitHub repos, plain names, whole ids.
+        rows="$(jq -nc --argjson c "${CHANGED:-[]}" --argjson s "${STARTED:-[]}" --argjson st "$st" '
+          $s[] | . as $d | ($c | map(select(.platform == $d.platform and .name == $d.name)) | first // {}) as $p
+          | (($p.repo // "") | sub("^github\\.com/"; "")) as $repo
+          | select(($repo | test("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")) and (($p.headSha // "") | test("^[0-9a-f]{40}$")) and ($d.name | test("^[A-Za-z0-9._-]{1,100}$")))
+          | ($st["\($d.platform):\($d.name)"] // $st[$d.name] // "") as $x
+          | {repo: $repo, name: $d.name, sha: $p.headSha, platform: ($d.platform | gsub("[^a-z0-9-]"; "")),
+             state: (if $x == "ready" then "success" elif $x == "failed" then "failure" else "in_progress" end),
+             url: (if (($d.url // "") | test("^https://[^ \"\\\\<>]+$")) then $d.url else "" end)}' 2>/dev/null)" || rows=""
+        n=0
+        while IFS= read -r r; do
+          [ -n "$r" ] || continue
+          repo="$(jq -r .repo <<<"$r")"; name="$(jq -r .name <<<"$r")"
+          # No required contexts and no auto-merge: GitHub must not check, merge or hold anything for a record.
+          id="$(jq -c '{ref: .sha, environment: "Production – \(.name)", auto_merge: false, required_contexts: [], production_environment: true, description: "Deploy Center (\(.platform))"}' <<<"$r" \
+            | gh api -X POST "repos/$repo/deployments" --input - --jq .id 2>/dev/null)" || id=""
+          [[ "$id" =~ ^[0-9]+$ ]] || { echo "::warning::github-deployments: no deployment written for $name in $repo (the token needs deployments: write)."; continue; }
+          if jq -c --arg run "${RUN_URL:-}" '{state, log_url: $run, auto_inactive: true} + (if .url != "" then {environment_url: .url} else {} end)' <<<"$r" \
+            | gh api -X POST "repos/$repo/deployments/$id/statuses" --input - >/dev/null 2>&1; then n=$((n + 1))
+          else echo "::warning::github-deployments: the state of $name could not be written."; fi
+        done <<<"$rows"
+        echo "github-deployments: $n written."
         exit 0
 
     - name: Label the pull request with the estimated cost

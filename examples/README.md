@@ -8,6 +8,7 @@ accounts. Run each one by hand once and read the log; please report what you fin
 | File | What it does |
 |---|---|
 | [daily-deploy.yml](daily-deploy.yml) | GitHub Actions: every weekday, deploy everything with commits that are not live (`deploys deploy-changed --yes`). Run by hand, it only shows the list. It downloads the CLI tarball of a pinned release and checks it against `checksums.txt`. |
+| [daily-deploy-action.yml](daily-deploy-action.yml) | GitHub Actions: the same daily deploy with [Deploy Center's Action](../integrations/action/), in fewer lines: it follows the builds and can tell your chat. |
 | [gitlab/daily-deploy.gitlab-ci.yml](gitlab/daily-deploy.gitlab-ci.yml) | GitLab CI: the same daily deploy as a pipeline schedule. Without the variable `DEPLOY=yes` it only shows the list. |
 | [jenkins/Jenkinsfile](jenkins/Jenkinsfile) | Jenkins: the same, with a `DEPLOY` build parameter. |
 | [circleci/daily-deploy.yml](circleci/daily-deploy.yml) | CircleCI: the same, with a `deploy` pipeline parameter. |

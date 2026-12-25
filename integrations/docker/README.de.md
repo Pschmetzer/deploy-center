@@ -23,8 +23,8 @@ docker run --rm -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN \
 - Nur `deploys`, `providers/`, `lib/` und das Healthcheck-Skript gehen in den Build (`Dockerfile.dockerignore`), nicht das
   ganze Repository.
 - Eine andere Version der Vercel-CLI: `--build-arg VERCEL_CLI_VERSION=…`.
-- **Ein kleineres Image**, wenn du Vercel nicht nutzt: `--build-arg WITH_VERCEL=0` lässt die Vercel-CLI weg. Hier gemessen:
-  567 MB statt 1,09 GB. Render, Netlify und die anderen Hosts brauchen nur curl; ein Vercel-Befehl sagt dann, dass `vercel`
+- **Ein kleineres Image**, wenn du Vercel nicht nutzt: `--build-arg WITH_VERCEL=0` lässt die Vercel-CLI und Node weg;
+  die Basis ist dann schlichtes Debian. Das ist etwa die halbe Größe. Render, Netlify und die anderen Hosts brauchen nur curl; ein Vercel-Befehl sagt dann, dass `vercel`
   fehlt.
 
 ## Healthcheck

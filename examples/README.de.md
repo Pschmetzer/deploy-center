@@ -10,6 +10,7 @@ das Log; melde bitte in einem Issue, was du findest.
 | Datei | Was sie tut |
 |---|---|
 | [daily-deploy.yml](daily-deploy.yml) | GitHub Actions: an jedem Werktag alles deployen, was Commits hat, die nicht live sind (`deploys deploy-changed --yes`). Von Hand gestartet zeigt es nur die Liste. Es lädt das CLI-Tarball eines festgelegten Releases und prüft es gegen `checksums.txt`. |
+| [daily-deploy-action.yml](daily-deploy-action.yml) | GitHub Actions: derselbe tägliche Deploy mit der [Action von Deploy Center](../integrations/action/), in weniger Zeilen: Sie folgt den Builds und kann deinem Chat Bescheid geben. |
 | [gitlab/daily-deploy.gitlab-ci.yml](gitlab/daily-deploy.gitlab-ci.yml) | GitLab CI: derselbe tägliche Deploy als Pipeline-Zeitplan. Ohne die Variable `DEPLOY=yes` zeigt er nur die Liste. |
 | [jenkins/Jenkinsfile](jenkins/Jenkinsfile) | Jenkins: dasselbe, mit dem Build-Parameter `DEPLOY`. |
 | [circleci/daily-deploy.yml](circleci/daily-deploy.yml) | CircleCI: dasselbe, mit dem Pipeline-Parameter `deploy`. |

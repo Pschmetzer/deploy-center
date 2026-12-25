@@ -1304,10 +1304,44 @@ sp --config "$tmp/sp-fr.json" --out "$tmp/spf" --no-check >/dev/null 2>&1; expec
 
 # --- one Vercel CLI version everywhere (the action's default is the source) ---
 pin="$(sed -n '/vercel-cli-version:/,/default:/s/^ *default: "\([0-9.]*\)"/\1/p' action/action.yml)"
-for f in docker/Dockerfile ../examples/daily-deploy.yml ../examples/dependency-updates-weekly.yml; do
+for f in docker/Dockerfile ../examples/daily-deploy.yml ../examples/guard-hourly.yml ../examples/plan-pr-comment.yml ../examples/dependency-updates-weekly.yml; do
   others="$(grep -oE '(vercel@|VERCEL_CLI_VERSION[=:] *"?)[0-9]+\.[0-9]+\.[0-9]+' "$f" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -u | tr '\n' ' ')"
   expect "vercel CLI pin in $f is the action's ($pin)" "$others" "$pin "
 done
+# scripts/bump-vercel-cli.sh moves the pin everywhere, in a copy; a newer one is only named with --check.
+bvc="$tmp/bvc"; mkdir -p "$bvc/integrations/tests"; cp -R action docker "$bvc/integrations/"; cp tests/run.sh "$bvc/integrations/tests/"; cp -R ../examples "$bvc/"
+printf 'x 1%s y\n' "$pin" > "$bvc/examples/other.txt"
+bump_vc() { DEPLOYS_REPO_ROOT="$bvc" ../scripts/bump-vercel-cli.sh "$@"; }
+expect "bump-vercel-cli: the pinned one is left alone" "$(bump_vc "$pin")" "The Vercel CLI is pinned to $pin already."
+expect "bump-vercel-cli: --check names a newer one and changes nothing" "$(bump_vc 999.1.2 --check >/dev/null; echo $?):$(grep -rlF 'ARG VERCEL_CLI_VERSION=999.1.2' "$bvc/integrations/docker" | wc -l | tr -d ' ')" "1:0"
+bump_vc 999.1.2 >/dev/null
+expect "bump-vercel-cli: the old version is gone everywhere" "$(grep -rlE "(^|[^0-9.])${pin//./\\.}([^0-9.]|\$)" "$bvc" | sed "s#$bvc/##")" ""
+expect "bump-vercel-cli: a longer number that holds it stays" "$(cat "$bvc/examples/other.txt")" "x 1$pin y"
+contains "bump-vercel-cli: the Dockerfile has the new one" "$(cat "$bvc/integrations/docker/Dockerfile")" "ARG VERCEL_CLI_VERSION=999.1.2"
+expect "bump-vercel-cli: a word that is no version is refused" "$(bump_vc '1; ls' >/dev/null 2>&1; echo $?)" 2
+# --- the dev container feature, against a made-up release folder ---
+dcf="$tmp/dcf"; mkdir -p "$dcf/rel/download/v9.9.9" "$dcf/deploys-cli-9.9.9/providers"
+printf '#!/bin/bash\necho made-up 9.9.9\n' > "$dcf/deploys-cli-9.9.9/deploys"; chmod +x "$dcf/deploys-cli-9.9.9/deploys"
+tar -czf "$dcf/rel/download/v9.9.9/deploys-cli-9.9.9.tar.gz" -C "$dcf" deploys-cli-9.9.9
+sha() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+printf '%s  deploys-cli-9.9.9.tar.gz\n' "$(sha "$dcf/rel/download/v9.9.9/deploys-cli-9.9.9.tar.gz")" > "$dcf/rel/download/v9.9.9/checksums.txt"
+# column and git as names only: the feature looks whether they are there; curl reads the folder.
+mkdir -p "$dcf/bin"; for c in column git; do printf '#!/bin/sh\n' > "$dcf/bin/$c"; done
+command -v sha256sum >/dev/null || printf '#!/bin/sh\nexec shasum -a 256 "$@"\n' > "$dcf/bin/sha256sum"
+cat > "$dcf/bin/curl" <<'SH'
+#!/bin/bash
+url="" out=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; -w) shift ;; -*) ;; *) url="$1" ;; esac; shift; done
+case "$url" in */latest) echo "${url%/latest}/tag/v9.9.9" ;; *) cp "${url#file://}" "$out" ;; esac
+SH
+chmod +x "$dcf/bin/"*
+feature() { VERSION="$1" DEPLOYS_RELEASES="file://$dcf/rel" DEPLOYS_PREFIX="$dcf/$2" PATH="$dcf/bin:$PATH" sh devcontainer/deploys/install.sh 2>&1; }
+expect "devcontainer: latest is installed from the release" "$(feature latest one)" "deploys 9.9.9 is installed."
+expect "devcontainer: the command runs through its link" "$("$dcf/one/bin/deploys")" "made-up 9.9.9"
+expect "devcontainer: a version that is none is refused" "$(feature '1/../x' two)" "deploys feature: version must be a release like 0.18.0, or latest"
+echo "0000  deploys-cli-9.9.9.tar.gz" > "$dcf/rel/download/v9.9.9/checksums.txt"
+contains "devcontainer: a wrong checksum is said" "$(feature 9.9.9 two)" "nothing was installed"
+[ -e "$dcf/two" ] && fail "devcontainer: a wrong checksum installs nothing" "found" || ok "devcontainer: a wrong checksum installs nothing"
+expect "devcontainer: the manifest names the option install.sh reads" "$(jq -r '[.id, (.options | keys[])] | join(" ")' devcontainer/deploys/devcontainer-feature.json)" "deploys version"
 # --- the MCP server's READMEs name the Node version its package.json asks for ---
 node_min="$(jq -r '.engines.node | ltrimstr(">=")' mcp/package.json)"
 contains "mcp README names Node $node_min" "$(cat mcp/README.md)" "Needs Node $node_min or newer"
@@ -1555,6 +1589,23 @@ CURL
   rm -f "$tmp/nfrt/deploys-result.json"; NOTIFY_URL='https://ntfy.sh/topic-nf' nf
   expect "action notify: no result, no message, no failure" "$?:$(grep -c '^url = ' "$tmp/nf.log")" "0:0"
   expect "action notify: only after the deploy step ran" "$(step notify if)" "\${{ !cancelled() && inputs.notify-url != '' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure') }}"
+  # github-deployments: one record per started project of a GitHub repo, with the state after wait; never a failed step.
+  step ghdeploy > "$tmp/ghd.sh"; mkdir -p "$tmp/ghdbin"
+  printf '#!/bin/bash\necho "$*" >> "%s/ghd.log"\ncat >> "%s/ghd.log"; echo >> "%s/ghd.log"\n[ -z "${GHD_FAIL:-}" ] || exit 1\ncase "$*" in *statuses*) ;; *) echo 77 ;; esac\n' "$tmp" "$tmp" "$tmp" > "$tmp/ghdbin/gh"; chmod +x "$tmp/ghdbin/gh"
+  ghd() { : > "$tmp/ghd.log"; PATH="$tmp/ghdbin:$PATH" RUN_URL=https://github.com/me/ops/actions/runs/1 bash "$tmp/ghd.sh" > "$tmp/ghd.out" 2>&1; echo "$?"; }
+  h40="$(printf 'a%.0s' $(seq 40))"
+  export CHANGED='[{"platform":"vercel","name":"app-web","repo":"me/app","headSha":"'"$h40"'"},{"platform":"render","name":"api","repo":"github.com/me/app","headSha":"'"$h40"'"},{"platform":"render","name":"lab","repo":"gitlab.com/grp/lab","headSha":"'"$h40"'"},{"platform":"vercel","name":"idle","repo":"me/idle","headSha":"'"$h40"'"}]'
+  export STARTED='[{"platform":"vercel","name":"app-web","url":"https://app.example.test"},{"platform":"render","name":"api","url":null},{"platform":"render","name":"lab","url":null}]'
+  expect "action github-deployments: one record per started GitHub project" "$(STATES='{"app-web":"ready","api":"failed"}' ghd):$(grep -c 'repos/me/app/deployments --input' "$tmp/ghd.log"):$(grep -c 'lab\|idle' "$tmp/ghd.log")" "0:2:0"
+  contains "action github-deployments: the commit, and no gate" "$(cat "$tmp/ghd.log")" '{"ref":"'"$h40"'","environment":"Production – app-web","auto_merge":false,"required_contexts":[]'
+  expect "action github-deployments: live is success with its address, failed is failure" "$(grep '^{"state"' "$tmp/ghd.log" | jq -r '[.state, .environment_url // "-"] | join(" ")' | tr '\n' ';')" "success https://app.example.test;failure -;"
+  expect "action github-deployments: without wait it is in progress" "$(ghd):$(grep -c '"state":"in_progress"' "$tmp/ghd.log")" "0:2"
+  expect "action github-deployments: a refused write warns, does not fail" "$(GHD_FAIL=1 ghd):$(grep -c '^::warning::github-deployments: no deployment written' "$tmp/ghd.out")" "0:2"
+  unset CHANGED STARTED
+  contains "action github-deployments: only when asked and something started" "$(step ghdeploy if)" "inputs.github-deployments == 'true' && steps.deploy.outputs.started != ''"
+  # The vercel CLI: only npm's packed downloads are cached, and no package runs code while it is installed.
+  expect "action setup: the cache holds downloads, not a program" "$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["runs"]["steps"].map { |s| (s["with"] || {})["path"] }.compact' action/action.yml)" '${{ runner.temp }}/vercel-npm-cache/_cacache'
+  contains "action setup: npm install runs no scripts" "$(cat "$tmp/setup.sh")" '--ignore-scripts'
   setup() { : > "$tmp/out"; : > "$tmp/genv"; env GITHUB_ENV="$tmp/genv" GITHUB_PATH="$tmp/gpath" RUNNER_TEMP="$tmp/rt" ACTION_PATH="$here/action" \
       VERCEL_TOKEN="${VT:-}" VERCEL_TEAM="${TEAM:-}" REPOS_JSON="${RJ:-}" CLI_VERSION="${CV:-65.12.1}" WAIT="${WT:-}" PATH="$PATH" bash "$tmp/setup.sh" >/dev/null 2>&1; echo $?; }
   mkdir -p "$tmp/rt"

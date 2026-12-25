@@ -24,7 +24,7 @@ docker run --rm -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN \
   the whole repository.
 - To use another Vercel CLI version: `--build-arg VERCEL_CLI_VERSION=…`.
 - **A smaller image** when you do not use Vercel: `--build-arg WITH_VERCEL=0` leaves the Vercel CLI
-  out. Measured here: 567 MB instead of 1.09 GB. Render, Netlify and the other hosts need only
+  and Node out; the base is then plain Debian. That is about half the size. Render, Netlify and the other hosts need only
   curl; a Vercel command then says that `vercel` is missing.
 
 ## Healthcheck
