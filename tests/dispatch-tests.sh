@@ -494,6 +494,20 @@ echo acme/gone > "$tmp/cli-badrepo"; : > "$tmp/cli.log"
 expect "a repo GitHub does not hand out: its task waits, with the reason" "$("$D" dispatch waiting --json | jq -r '.[0].why')" "GitHub did not hand out acme/gone"
 j="$("$D" dispatch start --repo acme/shop --yes "Seventh thing" --json)"
 expect "it holds up no task of another repo" "$(jq -r '"\(.started | length) \(.waiting)"' <<<"$j")" "1 0"
+"$D" dispatch start --repo acme/shop --model gpt --yes "x" >/dev/null 2>&1; expect "start: an unknown model is refused" "$?" 2
+"$D" dispatch start --repo acme/shop --model opus --yes "Eighth thing" >/dev/null
+expect "start: the chosen model goes along" "$(tail -1 "$tmp/cli.log" | cut -d' ' -f2-)" "acme/shop opus"
+own="$(jq -r '.bundles[-1].tasks[0]' "$DEPLOYS_CONFIG/dispatch-state.json")"; ses="$(jq -r '.bundles[-1].session' "$DEPLOYS_CONFIG/dispatch-state.json")"
+expect "the brief asks for the marker" "$(grep -c "dc-task:$own" "$tmp/cli-text")" 2
+cp "$tmp/bin/gh" "$tmp/gh.small"
+cat > "$tmp/bin/gh" <<SH
+#!/bin/bash
+case "\$*" in *"page=1"*) printf '%s' '[{"number":7,"title":"Eighth","html_url":"https://github.com/acme/shop/pull/7","body":"[dc-task:$own]","state":"closed","merged_at":"2099-01-01T00:00:00Z","created_at":"2099-01-01T00:00:00Z","updated_at":"2099-01-01T00:00:00Z"},
+  {"number":6,"title":"Someone else","html_url":"https://github.com/acme/shop/pull/6","body":null,"state":"open","merged_at":null,"created_at":"2099-01-01T00:00:00Z","updated_at":"2099-01-01T00:00:00Z"}]' ;; *) echo '[]' ;; esac
+SH
+expect "show: the task, its state and only its own pull request" "$("$D" dispatch show "$ses" --json | jq -r '"\(.tasks[0].text) \(.tasks[0].state) \(.prs | map(.number) | join(","))"')" "Eighth thing merged 7"
+"$D" dispatch show session_unknown >/dev/null 2>&1; expect "show: a session of someone else is refused" "$?" 1
+cp "$tmp/gh.small" "$tmp/bin/gh"
 # The README task is on main by now: an open one for the cloud
 git -C "$tmp/code/mac" fetch -q origin; git -C "$tmp/code/mac" checkout -q -B backlog origin/main
 echo "3. Explain the exit codes in the manual page" >> "$tmp/code/mac/docs/BACKLOG.md"; git -C "$tmp/code/mac" commit -qam backlog

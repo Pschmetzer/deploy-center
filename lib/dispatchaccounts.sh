@@ -2,7 +2,8 @@
 # lib/dispatchaccounts.sh — `deploys dispatch` on every saved Claude account: a cloud session is started with the account's
 # own sign-in (`claude --cloud`), so an account needs no routine. Your own tasks (`dispatch start`) go out before the backlog.
 #
-#   deploys dispatch start --repo <owner/name> [--sessions <1-10>] --yes <task>... | -
+#   deploys dispatch start --repo <owner/name> [--sessions <1-10>] [--model haiku|sonnet|opus] --yes <task>... | -
+#   deploys dispatch show <session>                 what a cloud session has to do and its pull requests, read from GitHub
 #                            your tasks (- reads one per line from stdin) as cloud sessions, shared out over the accounts;
 #                            without --sessions at most 3 of them. What finds no room waits and goes out with the next tick.
 #   deploys dispatch accounts [--json]   each saved account: week used, new quota, sessions out, allowed or not
@@ -118,7 +119,8 @@ dispatch_own_edit() {
 
 dispatch_own_prompt() {  # dispatch_own_prompt <repo> <items>
   jq -r --arg r "$1" '
-    "Tasks for \($r) from its owner, one after the other:\n", (to_entries[] | "\(.key + 1). \(.value.text)"), "",
+    "Tasks for \($r) from its owner, one after the other:\n", (to_entries[] | "\(.key + 1). [dc-task:\(.value.id)] \(.value.text)"), "",
+    "Put the marker of its task (for example [dc-task:\(.[0].id)]) into the body of each pull request.",
     "First check the default branch and the open pull requests: what is built already is not built again.",
     "Work on a new branch, one pull request per task. Commit and push after every task, so nothing is lost if the session ends early.",
     "Before each push: rebase on the current default branch and run the full type check of the project; push only when it passes.",
@@ -149,11 +151,12 @@ dispatch_own_run() {
 }
 
 dispatch_own_start() {
-  local repo="" n="" yes="" text="" a st lock items now use='Usage: deploys dispatch start --repo <owner/name> [--sessions <1-10>] --yes <task>... | -'
+  local repo="" n="" yes="" text="" model="" a st lock items now use='Usage: deploys dispatch start --repo <owner/name> [--sessions <1-10>] [--model haiku|sonnet|opus] --yes <task>... | -'
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --repo) repo="${2:-}"; shift ;;
       --sessions) n="${2:-}"; [[ "$n" =~ ^([1-9]|10)$ ]] || die_usage "$use"; shift ;;
+      --model) model="${2:-}"; case "$model" in haiku|sonnet|opus) ;; *) die_usage "$use" ;; esac; shift ;;
       --yes|-y) yes=1 ;;
       -) text="$text$(cat)"$'\n' ;;
       --) shift; for a in "$@"; do text="$text${a//$'\n'/ }"$'\n'; done; break ;;
@@ -167,10 +170,10 @@ dispatch_own_start() {
   require_write "dispatch start"
   now="$(dispatch_now)"
   # Neighbours stay together: they are often about the same thing and would collide in two sessions.
-  items="$(printf '%s' "$text" | jq -Rnc --arg r "$repo" --arg n "$n" --argjson now "$now" --arg k "$now-$$" '
+  items="$(printf '%s' "$text" | jq -Rnc --arg r "$repo" --arg n "$n" --arg m "$model" --argjson now "$now" --arg k "$now-$$" '
     [inputs | sub("^\\s*([-*•]|[0-9]+[.)])\\s+"; "") | gsub("^\\s+|\\s+$"; "") | select(. != "")] as $t
     | ([if $n == "" then 3 else ($n | tonumber) end, ($t | length)] | min) as $s
-    | $t | to_entries | map({id: "own-\($k)-\(.key)", repo: $r, text: .value, group: "\($k)-\(.key * $s / ($t | length) | floor)", at: $now, own: true})')"
+    | $t | to_entries | map({id: "own-\($k)-\(.key)", repo: $r, text: .value, group: "\($k)-\(.key * $s / ($t | length) | floor)", at: $now, own: true} + (if $m == "" then {} else {model: $m} end))')"
   [ "$(jq length <<<"$items")" -gt 0 ] || die_usage "$use"
   dispatch_own_edit '. + $new' --argjson new "$items" || die "Cannot write $DISPATCH_OWN"
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/dispatch"
@@ -211,11 +214,35 @@ dispatch_approve() {
 }
 
 # dispatch_accounts_main <accounts|waiting|drop|start|approve> ...
+# dispatch_show <session id or address>: no sign-in at claude.ai needed. A pull request belongs to the session when its body
+# names the session or the marker of one of its tasks.
+dispatch_show() {
+  local id="${1:-}" b prs
+  id="${id##*/}"; id="${id/#cse_/session_}"
+  [[ "$id" =~ ^session_[A-Za-z0-9]+$ ]] && [ "$#" -eq 1 ] || die_usage "Usage: deploys dispatch show <session> [--json]"
+  b="$(dispatch_state | jq -c --arg s "$id" --argjson now "$(dispatch_now)" --argjson ttl "$(dispatch_conf | jq .ttlHours)" '
+    [.bundles[]? | select((.session // "") | sub("/cse_"; "/session_") | endswith("/" + $s))] | last // empty
+    | {repo, account, at, model, out: (.status == "fired" and ($now - .at) < $ttl * 3600), tasks: ([.tasks, (.texts // [])] | transpose | map({id: .[0], text: .[1]}))}')"
+  [ -n "$b" ] || die "Deploy Center did not start this session."
+  prs="$(gh api "repos/$(jq -r .repo <<<"$b")/pulls?state=all&sort=created&direction=desc&per_page=100&page=1" </dev/null 2>/dev/null)" || die "GitHub did not answer (gh auth status)."
+  prs="$(for p in 2 3; do gh api "repos/$(jq -r .repo <<<"$b")/pulls?state=all&sort=created&direction=desc&per_page=100&page=$p" </dev/null 2>/dev/null || true; done | cat <(printf '%s' "$prs") - \
+    | jq -s --argjson b "$b" --arg s "$id" 'add // [] | map(select((.created_at | fromdateiso8601) >= $b.at)
+      | (.title + "\n" + (.body // "")) as $t | [$b.tasks[].id | select(. as $i | $t | contains("dc-task:" + $i))] as $of
+      | select(($t | contains($s)) or ($of | length) > 0)
+      | {number, title, url: .html_url, body: (.body // "")[0:6000], state: (if .merged_at then "merged" else .state end), tasks: $of, updated: (.updated_at | fromdateiso8601)})')"
+  b="$(printf '%s' "$prs" | jq -c --argjson b "$b" '. as $p | $b | .prs = $p
+    | .tasks |= map(. as $t | .state = ([$p[] | select(.tasks | index($t.id)) | .state] | if index("merged") then "merged" elif index("open") then "open" else null end))')"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$b"; return 0; fi
+  jq -r '"\(.repo)  \(.tasks | length) task(s), \(if .out then "working" else "done or stopped" end)", (.tasks[] | "  \(.state // "-")  \(.text // .id)"),
+    (.prs[] | "  #\(.number)  \(.state)  \(.title)  \(.url)")' <<<"$b"
+}
+
 dispatch_accounts_main() {
   local sub="$1" q; shift
   case "$sub" in
     start) dispatch_own_start "$@" ;;
     approve) dispatch_approve ;;
+    show) dispatch_show "$@" ;;
     accounts)
       q="$(dispatch_accounts "$(dispatch_state)")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
