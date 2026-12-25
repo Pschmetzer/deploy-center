@@ -1,0 +1,4 @@
+- `deploys demo` shows the everyday commands with made-up projects: a first look without an account.
+- `deploys init` says what a repo still lacks (`deploy-center.json`, the rule for coding agents in `AGENTS.md`) and prints the text of both. It writes nothing itself.
+- Notifications also go to WeCom, LINE, Mattermost (as an attachment with a link) and Zulip.
+- Tab completion offers health paths and status codes, and in zsh completes a name after `vercel:`.

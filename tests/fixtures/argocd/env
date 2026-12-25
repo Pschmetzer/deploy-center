@@ -1,0 +1,4 @@
+# Sourced by tests/providers/contract.sh before this provider is tested. Stand-in values only.
+export ARGOCD_AUTH_TOKEN=argo_fixture ARGOCD_SERVER=argocd.example.com
+# op<time>: 2026-01-02T10:00:00Z, the start of web's finished sync in the fixtures.
+CONTRACT_ID=web CONTRACT_NAME=web CONTRACT_DEPLOY=op1767348000

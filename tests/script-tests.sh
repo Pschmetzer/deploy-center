@@ -24,9 +24,9 @@ case "$args" in
   *rate_limit*) echo '{"limit":5000,"remaining":4000,"reset":0}' | jq "${@: -1}" 2>/dev/null || echo '{"limit":5000,"remaining":4000,"reset":0}' ;;
   *"repos/me/app/commits/main"*) echo '{"sha":"bbbb","commit":{"message":"feat: two (#12)","committer":{"date":"2026-01-02T00:00:00Z"}}}' ;;
   *"repos/me/app/compare/aaaa...main"*) echo '{"ahead_by":3,"status":"ahead","html_url":"https://x","commits":[
-      {"sha":"c1","commit":{"message":"fix: one (#11)","committer":{"date":"2026-01-01T00:00:00Z"}},"author":{"type":"User"}},
-      {"sha":"c2","commit":{"message":"Merge pull request #12 from me/b","committer":{"date":"2026-01-01T01:00:00Z"}},"author":{"type":"User"}},
-      {"sha":"c3","commit":{"message":"docs: rebase merged","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
+      {"sha":"c1","commit":{"message":"fix: one (#11)","committer":{"date":"2026-01-01T00:00:00Z"}},"author":{"type":"User","login":"ann"}},
+      {"sha":"c2","commit":{"message":"Merge pull request #12 from me/b","committer":{"date":"2026-01-01T01:00:00Z"}},"author":{"type":"Bot","login":"dependabot[bot]"}},
+      {"sha":"c3","commit":{"message":"docs: rebase merged","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User","login":"ben"}}]}' ;;
   *"repos/me/app/compare/mono...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"m1","commit":{"message":"web: header (#30)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"apps/web/header.tsx"},{"filename":"apps/web/new.tsx","previous_filename":"apps/web/old.tsx"}]}' ;;
   *"repos/me/app/compare/shared...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"s1","commit":{"message":"ui: button (#31)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"packages/ui/button.tsx"}]}' ;;
   *"commits/c3/pulls"*) echo 13 ;;
@@ -120,6 +120,7 @@ expect "new commit on GitHub is a change" \
   "$(rule '[{"deployable":true,"lastSha":"a","headSha":"b"}]')" '{"changed":true,"building":false}'
 expect "same commit is not" \
   "$(rule '[{"deployable":true,"lastSha":"a","headSha":"a"}]')" '{"changed":false,"building":false}'
+expect "the app handles every state of its providers" "$(bash tests/providers/app-states.sh >/dev/null && echo yes || echo no)" "yes"
 # The rule reads only the shared phase; how each platform's states map to it is checked in
 # tests/providers/contract.sh (from fixtures).
 expect "building is not ticked" \
@@ -166,6 +167,9 @@ expect "compare past 250 commits: the count is the whole one, the PRs a floor" \
 out="$(with_heads '[{"name":"app","repo":"me/app","ref":"main","deployable":true,"lastSha":"aaaa"}]' | jq -c '.[0] | {changed, pendingCommits, pendingPRs, openPRs, openDrafts, openBots, pendingPartial}')"
 expect "with_heads counts commits and PRs, open PRs split" \
   "$out" '{"changed":true,"pendingCommits":3,"pendingPRs":3,"openPRs":4,"openDrafts":1,"openBots":2,"pendingPartial":false}'
+
+expect "who is waiting: newest first, no bot" \
+  "$(with_heads '[{"name":"app","repo":"me/app","ref":"main","deployable":true,"lastSha":"aaaa"}]' | jq -c '.[0].pendingAuthors')" '["ben","ann"]'
 
 # --- monorepos: a project with a root folder waits only for commits under it, or for shared code ---
 mono() { with_heads "[{\"name\":\"web\",\"repo\":\"me/app\",\"ref\":\"main\",\"deployable\":true,\"lastSha\":\"$1\",\"rootDir\":\"apps/web/\"},{\"name\":\"api\",\"repo\":\"me/app\",\"ref\":\"main\",\"deployable\":true,\"lastSha\":\"$1\",\"rootDir\":\"./apps/api\"}]" | jq -c 'map({(.name): [.changed, (if has("rootUntouched") then .rootUntouched else null end)]}) | add'; }
@@ -426,6 +430,8 @@ unset VSTUB
 fresh; mv "$e2e/bin/vercel" "$e2e/vercel.off"
 rc="$(run "$O" "$E" changed)"
 expect "vercel CLI missing: changed exits non-zero and says why" "$rc:$(grep -c 'could not read vercel' "$E")" "1:1"
+rc="$(RENDER_API_KEY=rnd_test run "$O" "$E" list --platform render --json)"
+expect "list --platform: another platform that cannot be read does not fail it" "$rc:$(jq -r '[.[].platform] | unique | join(",")' "$O"):$(grep -c 'could not read vercel' "$E")" "0:render:0"
 mv "$e2e/vercel.off" "$e2e/bin/vercel"
 
 # gh not logged in: every head is unknown, so nothing is known to be current.
@@ -1651,7 +1657,12 @@ echo "glab $*" >> "$CALLS"
 [ "$1 $2" = "auth status" ] && exit "${GLAB_AUTH:-0}"
 [ "$1 $2" = "api --hostname" ] || exit 1
 out="$("$(dirname "$0")/../answer.sh" "$4")"; rc=$?
-case "$rc" in 0) echo "$out" ;; 44) echo "glab: 404 Not Found (HTTP 404)" >&2; exit 1 ;; *) echo "glab: 429 Too Many Requests (HTTP 429)" >&2; exit 1 ;; esac
+# --include: status line, headers and an empty line before the body, as glab writes them (also for an error).
+inc() { [[ " $* " != *" --include "* ]] || { printf 'HTTP/2.0 %s\n' "$1"; [ -z "${2:-}" ] || printf '%s\r\n' "$2"; printf 'Content-Type: application/json\r\n\r\n'; }; }
+flag="${5:-}"
+case "$rc" in 0) inc "200 OK" "" " $flag "; echo "$out" ;;
+  44) inc "404 Not Found" "" " $flag "; echo "glab: 404 Not Found (HTTP 404)" >&2; exit 1 ;;
+  *) inc "429 Too Many Requests" "${GLAB_RA:+Retry-After: $GLAB_RA}" " $flag "; echo "glab: 429 Too Many Requests (HTTP 429)" >&2; exit 1 ;; esac
 GLAB
 cat > "$gl/curl/curl" <<'CURL'
 #!/bin/bash
@@ -1718,6 +1729,13 @@ PATH="$gl/glab:$PATH" gitlab_pending_of gitlab.com/me/app dead main "$gpd"
 expect "glab: compare 404 is a rewritten branch" "$(jq -c .value "$gpd"/gitlab.com_me_app_dead_main.json 2>/dev/null)" '{"rewritten":true}'
 PATH="$gl/glab:$PATH" gitlab_pending_of gitlab.com/me/app rate main "$gpd"
 expect "glab: a rate limit is not" "$(find "$gpd" -name '*rate*' | wc -l | tr -d ' ')" "0"
+# The waits between the three tries after a 429: Retry-After when glab shows one (at most 60 s), else 2 s and 4 s.
+glwaits() { ( sleep() { printf '%s ' "$1"; }; PATH="$gl/glab:$PATH" gitlab_api gitlab.com "projects/x/repository/compare?from=rate&to=main" 2>/dev/null ); }
+expect "glab: a 429 waits as long as Retry-After says" "$(GLAB_RA=7 glwaits)" "7 7 "
+expect "glab: a long Retry-After is capped at a minute" "$(GLAB_RA=3600 glwaits)" "60 60 "
+expect "glab: without Retry-After 2 s, then 4 s" "$(glwaits)" "2 4 "
+expect "glab: only the body comes back, not the headers" \
+  "$(PATH="$gl/glab:$PATH" gitlab_api gitlab.com "projects/x/user" 2>&1)" '{"username":"me"}'
 
 # curl with GITLAB_TOKEN against a self-managed host: the same answers, the token only on stdin
 # and only to GITLAB_HOST.
@@ -1886,7 +1904,8 @@ expect "check run: the worktree is given back" "$([ -e "$SCAN_DIR/work/$cid" ] &
 expect "check run: the notification counts" "$(echo "$out" | grep -c '^Security check of me/web: 1 vulnerable packages, 1 secrets, 1 code findings.$')" "1"
 ck_save c3 me/web main x "$o" "$g" "$(echo "$m" | jq -c '.secrets[0].line = 9')"
 expect "check run: a semgrep secret at another place counts too" "$(jq '.semgrep.secrets | length' "$SCAN_DIR/checks/c3.json")" "1"
-sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web nope ) 2>&1)"; cid="$(echo "$out" | tail -n 1)"
+# (GIT_ALLOW_PROTOCOL=file: the plain git clone that follows a failed `gh repo clone` asks no network here.)
+sc_reset; out="$( ( export GIT_ALLOW_PROTOCOL=file; PATH="$ck/bin:$PATH"; check_start me/web nope ) 2>&1)"; cid="$(echo "$out" | tail -n 1)"
 expect "check run: a checkout that fails is recorded with the reason" "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .error]' "$SCAN_STATE")" '["failed","could not clone the repo"]'
 expect "check run: no findings file for a failed checkout" "$([ -e "$SCAN_DIR/checks/$cid.json" ] && echo kept || echo none)" "none"
 sc_reset
@@ -2095,7 +2114,7 @@ expect "not found says where the names are" "$(l53 'vercel_has() { return 1; }' 
 # previous one, already live): exit 3, it says so, and a group stops there (IDEEN-55).
 mkdir -p "$tmp/p42/providers" "$tmp/p42/cfg"; cp deploys "$tmp/p42/"; cp -R lib "$tmp/p42/"
 printf '%s\n' 'zz_meta() { echo "{\"id\":\"zz\",\"label\":\"Zed\",\"noun\":\"site\",\"defaultOn\":true,\"caps\":{}}"; }' 'zz_ready() { return 0; }' \
-  'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
+  'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_json() { echo "[]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
 expect "PRV-042: --wait on a start without an id exits 3 and says so" \
   "$(env -u DEPLOYS_LIB DEPLOYS_CONFIG="$tmp/p42/cfg" HOME="$tmp/p42" /bin/bash "$tmp/p42/deploys" deploy zz:web --wait 2>&1 >/dev/null | grep -c 'could not follow zz:web'; echo "rc=${PIPESTATUS[0]}")" $'1\nrc=3'
 # INT-071, INT-076: history and notes as data, for the status page without the app's journal.
@@ -2165,7 +2184,7 @@ expect "CLI-039: observer mode refuses every write command, nothing written" "${
 m39=""; echo '{"deny":[{"from":"00:00","to":"24:00","reason":"closed for the matrix"}]}' > "$e2e/config/window.json"
 for c in "deploy web" "vercel deploy web" "vercel deploy-json web" "render deploy api" "render deploy-json api" "deploy-changed --yes"; do
   fresh
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   rc="$(run "$O" "$E" $c)"
   if [ "$rc" = 0 ] || [ "$(writes)" != 0 ]; then m39="$m39 [$c: rc=$rc writes=$(writes)]"; fi
 done
@@ -2206,7 +2225,7 @@ expect "CLI-039: a real start is counted as a write" "$(run "$O" "$E" deploy web
 m39=""; echo '{"deny":[{"from":"00:00","to":"24:00","reason":"closed for the matrix"}]}' > "$e2e/config/window.json"
 for c in "deploy web" "vercel deploy web" "render deploy api" "deploy-changed --yes"; do
   fresh
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   run "$O" "$E" $c >/dev/null; grep -q 'closed for the matrix' "$E" || m39="$m39 [$c]"
 done
 expect "CLI-039: each closed-window refusal names the window" "${m39:-none}" "none"

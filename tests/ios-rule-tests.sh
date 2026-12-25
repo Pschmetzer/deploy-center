@@ -61,6 +61,9 @@ case "$path" in
   repos/acme/shop/commits/*) c="${path#repos/acme/shop/commits/}"
     jq -c --arg c "$c" '[.prs[] | select(.head.sha == $c) | .headDate // empty][0] // null | {commit:{committer:{date:.}}}' "$APC" | answer ;;
   repos/acme/shop/pulls/*/reviews) n="${path#repos/acme/shop/pulls/}"; n="${n%/reviews}"; jq -c --argjson n "$n" '[.prs[] | select(.number == $n) | .reviews[]]' "$APC" | answer ;;
+  "repos/acme/shop/labels?per_page=100") jq -c '[.issues[]?.labels[]?, .prs[]?.labels[]?] | unique_by(.name)' "$APC" | answer ;;
+  "repos/acme/shop/issues?state=open&per_page=100&labels="*) l="${path##*labels=}"
+    jq -c --arg l "$l" '[.issues[] | select(any(.labels[]?; (.name | @uri) == $l))]' "$APC" | answer ;;
   "repos/acme/shop/issues?state=open&per_page=100") jq -c '.issues' "$APC" | answer ;;
   repos/acme/shop/issues/*/events) n="${path#repos/acme/shop/issues/}"; n="${n%/events}"; jq -c --arg n "$n" '.events[$n] // []' "$APC" | answer ;;
   repos/acme/shop/collaborators/*/permission) u="${path#*/collaborators/}"; u="${u%/permission}"
