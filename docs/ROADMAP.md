@@ -1581,7 +1581,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren
 - lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner
 - lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt
-- lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/`
+- [rejected: diskcopies schreibt nur nach <config>/disk/backup/; <config>/backups sind die getrennten Journal-Sicherungen, disk/backups.tsv ist nur das Verzeichnis. Umbenennen würde vorhandene Sicherungen unauffindbar machen] lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/` (geprüft) [dc-task:4105906461]
 - lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
 - lib/diskdedupe.sh — Gleiches beim Deduplizieren
 - lib/diskcompress.sh — Kein Fortschritt und bis 6 h alter Plan ohne erneute Aktivitätsprüfung
