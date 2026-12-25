@@ -3060,7 +3060,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: all-contributors-Bot braucht GitHub Actions oder eine App; GitHub zeigt Mitwirkende] Mitwirkende sichtbar machen. `all-contributors`-Tabelle in README und auf `/about/`; Danke-Zeile pro Release („Danke an …“) im CHANGELOG-Generator.
 - [x] Beitragsweg „Übersetzung“ und „Guide“ getrennt von „Code“. [Rest offen] [[Abschnitte Translations, Website und die Anleitungsvorlage]]
 - [x] GOOD-FIRST-ISSUES wächst nicht. Fünf Aufgaben, zwei davon (2 und 5) sind Screenshots. [Rest offen] [[zehn Aufgaben]]
-- Übersetzungsplattform statt Pull-Request-Übersetzung. [Offen: Entscheidung des Maintainers] [Offen: Entscheidung des Maintainers] [Offen: Entscheidung des Maintainers]
+- [rejected: braucht ein Konto bei einem externen Dienst und dessen Pflege; bei zwei Sprachen prüft scripts/check-strings.py die Paare schon im Pull Request] Übersetzungsplattform statt Pull-Request-Übersetzung. [dc-task:3768122005]
 - [x] `/tools/`: ein Werkzeug-Hub. Rechner, `ignoreCommand`-Generator, Abschalt-Skript-Generator, Badge-Generator an einer Stelle; Werkzeuge sind der linkstärkste Inhaltstyp …
 - [x] `ignoreCommand`-Generator. Formular: Monorepo-Ordner, Bot-Branches ausschließen, nur Produktion, „nur wenn Pfad geändert“
 - [x] Interaktive Demo im Browser. Kein Video, sondern ein HTML-Fenster mit erfundenen Projekten: „Turn off auto-deploy“ klicken, einen Push simulieren, Zähler und Kosten …
