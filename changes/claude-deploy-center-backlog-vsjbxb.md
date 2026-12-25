@@ -6,3 +6,4 @@
 - `stuck-checks` marks watch, UI and report-server runs as "watch"; `--yes` no longer ends them (name one with `--pid`).
 - `deploys subs`: a renewal on the 29th to 31st no longer drifts into the next month.
 - Tasks: a daily, weekly or one-time send that was missed (Mac asleep or off) now shows as "missed" and is reported once a day; nothing is sent afterwards by itself.
+- `deploys unreleased` shows the newest commits also when more than 250 landed (their pull requests count as "at least"), and `uptime-badge` says "no data" instead of 100 % for a name the journal does not know.
