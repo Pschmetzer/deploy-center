@@ -109,7 +109,14 @@ expect "export: --result keeps one result" "$(cli export --format json --result 
 expect "export: --platform and --result keep what matches" "$(cli export --format json --platform Render --result failed | jq -c '[.journal[] | [.platform, .result]]')" '[["Render","failed"]]'
 expect "export: ndjson is one row per line" "$(cli export --format ndjson | jq -c '.name' | paste -sd, -)" "$(cli export --format json | jq -r '[.journal[].name | tojson] | join(",")')"
 expect "export: ndjson is for the journal only" "$(cli export --format ndjson --what costs >/dev/null 2>&1; echo $?)" "2"
-expect "export: a wrong format is refused" "$(cli export --format xml 2>&1 | grep -c 'csv, json or ndjson')" "1"
+expect "export: a wrong format is refused" "$(cli export --format xml 2>&1 | grep -c 'csv, json, ndjson or sqlite')" "1"
+expect "export: sqlite needs a file" "$(cli export --format sqlite >/dev/null 2>&1; echo $?)" "2"
+if command -v sqlite3 >/dev/null 2>&1; then
+  cli export --format sqlite --what all --out "$tmp/out.db" >/dev/null
+  expect "export: sqlite has the journal rows and an empty costs table" "$(sqlite3 "$tmp/out.db" 'SELECT count(*) FROM journal; SELECT count(*) FROM costs;' | paste -sd, -)" "$(cli export --format json | jq '.journal | length'),0"
+  expect "export: sqlite takes a detail as text, not as SQL" "$(sqlite3 "$tmp/out.db" "SELECT count(*) FROM journal WHERE detail LIKE '=1+1%'")" "1"
+  expect "export: the database is 0600, no temp folder left" "$(mode_of "$tmp/out.db"):$(find "$tmp" -maxdepth 1 -name '.export.*' | wc -l | tr -d ' ')" "600:0"
+fi
 expect "completion knows the commands" "$(cli completion bash | grep -c 'health')" "2"
 
 # --- health_ci_json: the CI of each project's branch head (all_json and ci_of are stand-ins, no network) ---

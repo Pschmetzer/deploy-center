@@ -3538,13 +3538,13 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Probezeit mit Rückweg. Auto-Deploy wird für sieben Tage ausgeschaltet; danach zeigt die App die Bilanz und schaltet auf Wunsch alles mit `autodeploy-on` zurück, damit …
 - Vorhandene Konfiguration einlesen. Liest `vercel.json`, `render.yaml`, `netlify.toml` und Workflows und übernimmt Branch, Ignored Build Step, Prüfpfad und vorhandene …
 - Einstellungen über iCloud. Notizen, Pins, Prüfpfade und Fenster gleichen sich zwischen eigenen Macs ab, Schlüssel bleiben ausgenommen. [Rest offen]
-- Journal als SQLite. Export des Journals als SQLite- oder JSON-Datei für eigene Auswertungen, etwa mit Datasette oder einer Tabellenkalkulation. [Rest offen]
+- [x] (`deploys export --format sqlite` neu; JSON gab es schon) Journal als SQLite. Export des Journals als SQLite- oder JSON-Datei für eigene Auswertungen, etwa mit Datasette oder einer Tabellenkalkulation.
 - Deploy-Ereignisse als OpenTelemetry. Sendet Start, Ende und Ergebnis jedes Deploys optional an einen eigenen OTel-Collector, damit sie in vorhandenen Dashboards … [Rest offen]
 - Vorschau per Label. Ein Label `preview` an einem PR baut eine Vorschau dieses Branches und kommentiert den Link, als Ersatz für die PR-Vorschauen, die mit der …
 - Archiv-Vorschlag für tote Projekte. Projekte ohne Commit und ohne Besucher seit 90 Tagen schlägt die App zum Ausblenden oder Pausieren vor. [Rest offen: ohne Commit und ohne Besucher seit 90 Tagen schlägt die App zum Ausblenden]
 - Namen für Sprachsteuerung. Jeder Knopf und jede Zeile hat einen sprechbaren Namen, sodass „Klick shop-web deployen“ mit der macOS-Sprachsteuerung funktioniert. [Rest offen]
 - Schaltersteuerung. Feste, kurze Fokus-Reihenfolge und große Ziele, damit sich ein Deploy mit Schaltersteuerung in wenigen Schritten bestätigen lässt.
-- Bewegung reduzieren. Fortschrittsbalken, Spinner und Animationen folgen der Systemeinstellung und werden durch Text wie „baut · 1:05 von ≈ 2:30“ ersetzt. [Rest offen]
+- [x] (Zeilen zeigen ohne Bewegung Text „von ≈“ statt Spinner und Balken; Übergänge folgten schon der Einstellung) Bewegung reduzieren. Fortschrittsbalken, Spinner und Animationen folgen der Systemeinstellung und werden durch Text wie „baut · 1:05 von ≈ 2:30“ ersetzt.
 - Leichte Sprache. Ein Modus mit kurzen Sätzen ohne Fachwörter („3 Seiten haben neue Änderungen, die noch nicht online sind“).
 - Haptik auf iPhone und Watch. Unterschiedliche Vibrationen für live, Fehler und Rollback, damit man das Ergebnis ohne Hinsehen spürt. [Rest offen: ohne Hinsehen spürt]
 - Ein-Knopf-Modus. Eine reduzierte Ansicht zeigt nur die eine empfohlene nächste Handlung („2 Projekte deployen“ oder „Fehler ansehen“), zur Entlastung bei vielen …
@@ -3569,23 +3569,23 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Lokalisierungs-Katalog (`.xcstrings`) statt Texten im Code.
 - Journal und Bilanz in SQLite statt JSON-Dateien.
 - Vor dem Deploy warnen, wenn der Branch hinter `origin/main` liegt.
-- Zwei-Personen-Freigabe auch in der App.
+- [x] (war schon gelöst: die App zeigt die Regel und den Wartegrund, das Skript setzt sie beim Deploy durch) Zwei-Personen-Freigabe auch in der App.
 - Offline-Warteschlange für Deploys ohne Netz, mit Rückfrage nachholen.
-- Gesundheitsprüfung pro Projekt in der App bedienbar (`verify` gibt es im CLI).
+- [x] (war schon gelöst: „Prüfung nach dem Deploy“ im Zeilenmenü mit „Speichern und jetzt prüfen“) Gesundheitsprüfung pro Projekt in der App bedienbar (`verify` gibt es im CLI).
 - Tastenkürzel pro Projekt. [teils erledigt, offen: globale Tasten je Projekt]
 - Link `deploycenter://deploy/<projekt>` zum Teilen (mit Rückfrage).
 - Freigabe per Chat-Nachricht.
 - Canary-Deploy per Klick.
-- Jeder Status-Abruf startet bash und node (`vercel api`), alle 6 s pro Deploy.
+- Jeder Status-Abruf startet bash und node (`vercel api`), alle 6 s pro Deploy. [teils erledigt: `DEPLOYS_VERCEL_REST=1` spart node; offen: nicht Standard, bash startet weiter]
 - Vercel-Projekte sind über den Namen identifiziert.
 - Fehlermeldungen des Skripts sind englisch, die Oberfläche deutsch.
-- Logos mit transparentem dunklem Motiv sind auf dem weißen Hintergrund manchmal schlecht zu sehen.
+- [x] (war schon gelöst: helle Logos bekommen eine dunkle Kachel, im dunklen Modus liegt jedes auf hellem Grau) Logos mit transparentem dunklem Motiv sind auf dem weißen Hintergrund manchmal schlecht zu sehen.
 - `--dangerously-skip-permissions` beim Trennen hängt an einem CLI-Schalter, den Vercel ändern kann.
 - Option „Nicht mehr fragen" für Vorschau-Deploys.
-- Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten.
+- Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten. [teils erledigt: `deploys triggers` nennt sie; offen: Abschalten anbieten]
 - Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen.
 - GitHub Action, die beim Versions-Tag baut und den Release anlegt.
-- Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping.
+- [x] (war schon gelöst: tests/app rows, mac-logic und r9a-gaps) Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping.
 - Swift-6-Modus mit strikter Nebenläufigkeit, sobald der Code aufgeteilt ist.
 - Namen prüfen: Gibt es „Deploy Center" schon als Produkt oder Marke?
 - Launch: Show HN, Product Hunt, Posts in der Vercel- und Render-Community.

@@ -36,6 +36,8 @@ struct Row: View {
     var loadHover: (() async -> [String])? = nil
     /// "Link repo …" on a project the platform has no Git source for.
     var onLinkRepo: (() -> Void)? = nil
+    /// Reduce Motion: no spinner and no moving bar, the text says how far the build is.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hoverLines: [String] = []
     @State private var showHover = false
     @State private var hoverTask: Task<Void, Never>?
@@ -74,6 +76,13 @@ struct Row: View {
 
     static func progress(seconds: Int, usualMinutes: Int) -> Double {
         min(max(Double(seconds) / Double(max(1, usualMinutes) * 60), 0), 0.95)
+    }
+
+    /// "building · 1:05 (usually ~3 min)"; without motion "building · 1:05 of ≈ 3:00", which the bar showed. Pure.
+    static func runningText(_ state: String, seconds: Int, usualMinutes: Int?, still: Bool) -> String {
+        let text = "\(state) · \(clock(seconds))"
+        guard let u = usualMinutes, u > 0 else { return text }
+        return still ? text + L(" of ≈ \(clock(u * 60))", " von ≈ \(clock(u * 60))") : text + L(" (usually ~\(u) min)", " (meist ~\(u) Min)")
     }
 
     /// The colours of the row menu's "Colour" (ProjectColor).
@@ -784,23 +793,23 @@ struct Row: View {
             }
         case .starting:
             HStack(spacing: 6) {
-                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); Text(L("starting", "startet")).font(.caption)
+                if !reduceMotion { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                Text(L("starting", "startet")).font(.caption)
                 StuckHint(state: item.state, startedAt: item.startedAt, usualMinutes: usualMinutes, showLog: showLog)
             }
         case .running(let s):
             HStack(spacing: 6) {
-                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
+                if !reduceMotion { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 if let start = item.startedAt {
                     // Seconds since the start, so a long build is seen as long.
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         // A clock that is a little off must not show "-1:-1".
                         let secs = max(0, Int(ctx.date.timeIntervalSince(start)))
-                        if let u = usualMinutes, u > 0 {
+                        if let u = usualMinutes, u > 0, !reduceMotion {
                             // How far along against the usual time; it stops short of full, the build says when it is done.
                             ProgressView(value: Self.progress(seconds: secs, usualMinutes: u)).frame(width: 60).accessibilityHidden(true)
                         }
-                        Text("\(s) · \(Self.clock(secs))"
-                             + (usualMinutes.map { L(" (usually ~\($0) min)", " (meist ~\($0) Min)") } ?? ""))
+                        Text(Self.runningText(s, seconds: secs, usualMinutes: usualMinutes, still: reduceMotion))
                             .font(.caption.monospacedDigit()).lineLimit(2).help(s)
                             // Twice as long as usual: something may be stuck.
                             .foregroundStyle(usualMinutes.map { secs > 120 * $0 } == true ? Color.warningText : Color.primary)
