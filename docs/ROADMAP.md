@@ -1634,7 +1634,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] [schon gelöst: atomic_write] lib/x-waiting.sh — `--out` schreibt nicht atomar, Leser sehen halbe Dateien
 - [x] [schon gelöst: insights_window] lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst
 - [x] [schon gelöst: kein TZID, Zeiten in UTC] lib/x-calendar.sh — TZID ohne VTIMEZONE-Block kann von manchen Kalendern falsch gelesen werden (Verdacht)
-- [x] [schon gelöst: deployat_tell, erneuter Versuch] lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung
+- [x] [schon gelöst: Mitteilung bei Fehlschlag; neu versucht wird nur, wenn der Host nicht lesbar war] lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung
 - [x] lib/x-deploy-at.sh — Ein übersprungener Termin erzeugt keine Mitteilung (schon gelöst: deployat_tell)
 - [x] lib/x-deploy-at.sh — `cancel <name>` streicht Termine beider Plattformen (schon gelöst: fragt nach platform:name)
 - [x] lib/x-control.sh — control_rows startet je Session-Datei mehrere jq und wird pro Befehl zweimal aufgerufen (schon gelöst: ein jq, einmal gelesen)
@@ -3482,7 +3482,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Countdown bis zum Fensterende. Die Menüleiste zeigt „Deploy-Fenster schließt in 40 Min“, damit man den Sammel-Deploy nicht knapp verpasst. [Rest offen]
 - [x] [schon gelöst: `deploys preflight --yes`] Lokaler Probe-Build. Vor dem bezahlten Build läuft auf Wunsch `npm run build` (oder der Build-Befehl des Projekts) lokal auf dem wartenden Stand; scheitert er, wird gar …
 - Secret-Scan des wartenden Diffs. Prüft den Diff zwischen Live und Branch-Kopf auf Schlüssel und Tokens (gitleaks-Muster) und blockiert den Deploy mit gelbem Schild … [Rest offen]
-- [x] (Stand PR: `deploys vercel autodeploy-off` warnt vor einem Pflicht-Check „Vercel“; Render meldet keinen Check) Branch-Schutz-Falle vor dem Abschalten. Prüft vor „Auto-Deploy ausschalten“, ob der Vercel- oder Render-Check als Pflicht-Status im Branch-Schutz steht, denn nach dem … [Rest offen: kein PR lässt sich mergen]
+- [x] (Stand PR: `deploys vercel autodeploy-off` warnt vor einem Pflicht-Check „Vercel“; nur Vercel, Render nicht geprüft) Branch-Schutz-Falle vor dem Abschalten. Prüft vor „Auto-Deploy ausschalten“, ob der Vercel- oder Render-Check als Pflicht-Status im Branch-Schutz steht, denn nach dem … [Rest offen: kein PR lässt sich mergen]
 - Offene Sicherheitswarnungen zeigen. Liest die Dependabot- und Code-Scanning-Warnungen des Repos und zeigt vor dem Deploy „2 kritische Warnungen offen“ in der Bestätigung. [Rest offen]
 - Datenbank-Sicherung vor Migration. Enthält der Diff Migrationen, bietet die App vor dem Deploy an, ein Backup der Render-Datenbank auszulösen, und wartet, bis es fertig …
 - Laufzeit-Version prüfen. Vergleicht `engines`/`.nvmrc`/`.python-version` im Diff mit der auf der Plattform eingestellten Version und warnt vor einem Build, der an der … [Rest offen]
