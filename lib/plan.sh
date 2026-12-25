@@ -107,7 +107,7 @@ plan_print() {  # stdin: plan JSON
     (if .window.denied then "The deploy window is closed now (\(.window.reason)): --yes needs --force \"why\"." else empty end),
     (if .budget then
        (if .budget.spentUsd == null then "Budget $\(.budget.monthlyUsd) a month: what was spent this month could not be read."
-        else "Budget: $\(.budget.spentUsd) of $\(.budget.monthlyUsd) spent this month\(if .budget.over then "; this run would go over it (--yes needs --force \"why\")" else "" end)." end)
+        else "Budget: $\(.budget.spentUsd) of $\(.budget.monthlyUsd) spent this month\(if .budget.over | not then "" elif (.budget.from // "budget.json") == "budget.json" then "; this run would go over it (--yes needs --force \"why\")" else "; this run would go over the team'"'"'s number (\(.budget.from)), which stops nothing" end)." end)
      else empty end),
     "", .method'
 }
@@ -190,7 +190,7 @@ budget_check() {  # budget_check <preview rows JSON>
   fi
   if [ "$(echo "$b" | jq -r .over)" = true ]; then
     # The shared number is for information: only this Mac's own budget stops a run.
-    if [ ! -f "$BUDGET" ]; then echo "Warning: over the team's budget: $(echo "$b" | jq -r '"$\(.spentUsd) spent this month + ≈ $\(.addUsd) for this run > $\(.monthlyUsd) (\(.from))"')." >&2; return 0; fi
+    if [ "$(echo "$b" | jq -r '.from // "budget.json"')" != budget.json ]; then echo "Warning: over the team's budget: $(echo "$b" | jq -r '"$\(.spentUsd) spent this month + ≈ $\(.addUsd) for this run > $\(.monthlyUsd) (\(.from))"')." >&2; return 0; fi
     budget_over="$(echo "$b" | jq -r '"over budget: $\(.spentUsd) spent + ≈ $\(.addUsd) of $\(.monthlyUsd)"')"
     [ "${forced:-0}" = 1 ] || die "Over budget: $(echo "$b" | jq -r '"$\(.spentUsd) spent this month + ≈ $\(.addUsd) for this run > $\(.monthlyUsd)"'). To deploy anyway: --force \"why\""
   fi
