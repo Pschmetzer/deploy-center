@@ -784,11 +784,11 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `JournalStats.postmortem`, `monthReport`, `grid` (Zeitzone, Sommerzeitwechsel, `firstWeekday`) haben keine Tests; `heat` rechnet Blöcke aus Stunden, hier ist ein …
 - [x] `JournalStats.dora` mit Sequenz `failed → rollback → live` (Bug 22) und mit gleichzeitigen Fehlern mehrerer Projekte; `cause()` mit „ES2022“, „node20“, UUIDs.
 - `Journal.withNote` bei doppelten IDs (Bug 23) und bei Zeilen mit unbekannten Schlüsseln (Byte-genaue Erhaltung); `csv` mit Formelzeichen am Anfang, Zeilenumbruch …
-- `Journal.append` Nebenläufigkeit: zwei Prozesse (App und Skript) hängen gleichzeitig an; Sperrordner `.lock` wird nicht gestohlen, Trimmen bei > 550 Zeilen.
+- [x] `Journal.append` Nebenläufigkeit: zwei Prozesse (App und Skript) hängen gleichzeitig an; Sperrordner `.lock` wird nicht gestohlen, Trimmen bei > 550 Zeilen. (Status: PR, [dc-task:3028164887]; `tests/journal-archive-tests.sh`, `tests/app/journal-append.swift`)
 - [x] `CostInsights.trend` mit heutigem Teiltag (Bug 3), `onceADaySaving` mit Builds an wenigen Tagen (Bug 4), `light` bei Grenzwerten 0,8 und 1,0, `report` mit `names: false`.
 - [x] `CostsSheet.axisLabel` (0 Treffer): Monatserster, erste Säule, ungültiger String, UTC-Mitternacht in Zeitzone UTC−8.
 - [x] `Team.ownerRepo` mit GitLab-/Bitbucket-URLs (Bug 19), `git@host:o/r.git`, `…/tree/main`, Unicode-Namen, führendem Bindestrich im Besitzer.
-- `SiteLog` mit mehreren Projekten gleichzeitig (Bug 66), `keep` gegen die 30-Tage-Grenze, `uptime` zeitgewichtet (nach Fix).
+- [x] `SiteLog` mit mehreren Projekten gleichzeitig (Bug 66), `keep` gegen die 30-Tage-Grenze, `uptime` zeitgewichtet (nach Fix). (Status: PR, [dc-task:2915272597]; `tests/app/site-log.swift`; dabei behoben: eine Watch-Serie zählte als ein Augenblick)
 - [x] `TokenAge.update` mit flackerndem `signedIn` (Bug 9); `Health.checks` mit Grenzfall `remaining == limit * 0.1`, `d.perl == nil`, `jobsMissing` leer/gefüllt.
 - [x] `QuietDigest.seconds(until:)` über den Sommerzeitwechsel und bei Ruhezeit über Mitternacht; `adding` mit > 50 Zeilen (Bug 12), `note(neutral:)`.
 - [x] `WeekGoals.thisWeek` an der Wochengrenze (Montag 00:00, Sonntag 23:59), `.last`-Schwelle (Bug 24), `idle` mit leerem Journal und Einträgen ohne `platform`.
@@ -803,12 +803,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - CostsSheet.swift: `NSPasteboard.general` direkt statt `Pasteboard.copy`; so fehlt eine zentrale Stelle für Sonderbehandlung (Markierung, spätere Auto-Löschung).
 - [x] (gab es schon: der Kopfkommentar nennt `DeployWindowConfig.swift`) DeployWindowSettings.swift: Der Kopfkommentar nennt „DeployWindowConfig in Model.swift“; die Datei heißt `DeployWindowConfig.swift`.
 - Hardcodierte Adressen verstreut: `console.anthropic.com` (ClaudeAI.swift), `claude.ai/code/routines` (Autofix.swift), `dashboard.render.com` (SetupViews.swift) …
-- „USD“ ist an vielen Stellen als Literal (CostInsights, CostsSheet, Savings, Guard).
-- Zwei Tagesformatierer für UTC-Tage (`CostsSheet.dayFormat` und `SavingsFormat.dayParser`) mit denselben Einstellungen; zusammenlegen.
+- [x] „USD“ ist an vielen Stellen als Literal (CostInsights, CostsSheet, Savings, Guard). (Status: PR, [dc-task:1933988343]; `CostMoney.base`; in Savings und Guard stehen nur noch Texte für den Menschen)
+- [x] Zwei Tagesformatierer für UTC-Tage (`CostsSheet.dayFormat` und `SavingsFormat.dayParser`) mit denselben Einstellungen; zusammenlegen. (Status: PR, [dc-task:3204985193]; `UTCDay.formatter`, auch für den dritten im Guard)
 - [x] Magische Zahlen (90 Tage TokenAge, 1800 s Cache, 20 h Ruhezeit, 300 Checks, 500 Einträge, 12 h Neuladen) verstreut. (schon gelöst: benannt in `Timing`, `TokenAge.limitDays`, `QuietDigest.maxAge`, `Journal.maxEntries`, `SiteLog`)
 - [x] Journal.swift `private600` doppelt `PrivateFile`: ein Weg für „nur-lesbar-für-Benutzer“ (siehe Fund 36). (schon gelöst: nur noch `PrivateFile`)
 - ClaudeConnect.swift ist 669 Zeilen mit Konfig, Dateien, Umgebung, Prozess, Zustand, Ansicht und Hinweiszeile.
-- Wiederholtes Muster „busy/message/failed/run/reload“ in Guard, Autofix, Team, ClaudeAISettings (je ~25 Zeilen).
+- [x] Wiederholtes Muster „busy/message/failed/run/reload“ in Guard, Autofix, Team, ClaudeAISettings (je ~25 Zeilen). (Status: PR, [dc-task:1161913718]; `app/ScriptJob.swift`)
 - [x] `TeamConfig.observers` (Team.swift) ist dekodiert, aber ungenutzt; entweder anzeigen oder entfernen.
 - [x] `Speech.say` nutzt `AVSpeechSynthesizer` statisch; ein Test-Ersatz (`protocol Voice`) würde die Logik (VoiceOver/Stimme/Sprache) testbar machen.
 - [x] CostsSheet.swift: „≈ … im Monat bei diesem Tempo“ rechnet immer mit 30 Tagen (`average * 30`), während `budgetLine` die echte Monatslänge nutzt (`daysInMonth`). (schon gelöst: Hochrechnung aus `CostForecast`, sonst `daysInMonth`)
@@ -820,7 +820,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Team.swift: Das Feld „Weiteres Repo“ prüft nicht, ob das Repo existiert/lesbar ist, bevor „Hinzufügen“ den Aufruf startet; ein Tippfehler zeigt erst den Skriptfehler.
 - [x] Tips.swift: Der Tipp „⇧⌘U liest die Zusammenfassung vor“ erscheint auch, wenn der Nutzer VoiceOver nutzt (dann wird per Ansage gelesen, Speech.swift); Tipps an den …
 - [x] Render-Schlüssel hat volle Rechte, die Mac-UI sagt es nicht.
-- Ein Vercel-Token pro Gerät statt eines geteilten.
+- [x] Ein Vercel-Token pro Gerät statt eines geteilten. (schon gelöst, [dc-task:1364261385]: auf jedem iPhone/iPad lässt sich unter Einstellungen → Schlüssel ein eigenes Vercel-Token eintragen; es bleibt `ThisDeviceOnly` auf dem Gerät und gilt vor dem des Macs, `PhoneStore.token`)
 - [x] Vercel-Token auf dem Mac vor dem Sichern prüfen. "Sichern" speichert ungeprüft; einmal `/v2/user` aufrufen und "Angemeldet als …" oder den Fehler zeigen, bevor es aufs …
 - [x] Jeder neue Ersparnis-Wert startet drei Prozesse. [Rest offen]
 - [x] "Alle Geräte trennen" erzeugt neue Tokens. Ausschalten entfernt nur das iCloud-Element; per QR übernommene Schlüssel bleiben gültig. Status: PR (Hinweis in der Fußzeile unter Einstellungen → iPhone) [dc-task:3953237095] (schon gelöst: die Fußzeile in PhoneLinkMac.swift sagt es)
@@ -832,7 +832,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Live-Activity-Status nur per Symbol/Farbe in der Insel (kompakt). [Rest offen: ohne Farbe]
 - [x] Node-Version steht viermal verschieden da. `app/ClaudeConnect.swift` sagt „Node.js 18“, `site/claude-code/index.html` „Node 18+“, `integrations/mcp/README.md` „Node 20“ …
 - [x] „Update now“ in den Einstellungen gibt es nicht mehr. (schon gelöst: „Jetzt suchen …“ unter Einstellungen → Allgemein)
-- Eine dritte und vierte Sprache gezielt vorbereiten. [Rest offen]
+- [rejected: eine weitere Sprache ändert `L(en, de)` an über 12 000 Stellen und lohnt erst, wenn jemand die Übersetzung pflegt (CONTRIBUTING.md → Translations). Vorbereitet ist: `export-strings.py --json`, `--pseudo-locale`, docs/i18n/TERMS.md] Eine dritte und vierte Sprache gezielt vorbereiten. [dc-task:2588247287]
 - [x] FirstStart.swift – „\(autoOn.count) projects“ ohne Einzahl; `plural()` aus Controls.swift nutzen. (schon gelöst: eigene Einzahl)
 - [x] FirstStart.swift/:43 – nur „Überspringen“/„Fertig“ setzen `done`; Esc/Schließen nicht, Erste Schritte erscheint erneut (prüfen). (schon gelöst: `onDisappear` setzt `done`)
 - [x] FirstStart.swift – Schrittwechsel per `AccessibilityNotification.Announcement` ansagen, Titel `.isHeader`. (schon gelöst)
@@ -1001,12 +1001,12 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Model.swift – `AutoDeployAllowance.expiry` ohne Zeitzone (prüfen). (geprüft: das Skript schickt Epoch-Sekunden, Text ohne Zone wird abgelehnt)
 - [x] Model.swift – `covers` case-sensitiv. (falsch: das Skript vergleicht exakt, `allow_covers`)
 - Model.swift – `Costs.perBuild` bei unvollständiger Woche als „≈ (unvollständig)“.
-- Tests für: Toast-Nachrücken/`tell` (je eine Zeile), Journal.rewrite/withNote, merge mit `.done` und `decodeLossy` 25 %, `checkProviders` (injizierbar) …
+- [x] Tests für: Toast-Nachrücken/`tell` (je eine Zeile), Journal.rewrite/withNote, merge mit `.done` und `decodeLossy` 25 %, `checkProviders` (injizierbar) … (Status: PR, [dc-task:2259357812]; `tests/app/store-gaps.swift`; `rewrite`/`withNote` gibt es nicht mehr, die Kommentare testet #2875)
 - [x] app/HealthCard.swift – `Health`-Regeln ohne Tests. (schon gelöst: tests/app/rows.swift)
 - Kundentext-Changelog via app/ClaudeAI.swift, Statusseite.
 - [x] Notify.swift – Snooze-Aktion „In 1 Stunde erinnern“. (schon gelöst: 15 Min, 1 h, morgen früh)
 - [x] Zeitleiste im Verlauf – dieselbe Sicht wie `deploys timeline` als Seite im Verlaufsfenster, Filter je Projekt. (schon gelöst: Verlaufsliste nach Tagen mit `DayTimeline`, Suche je Projekt)
-- Erholungszeit-Karte im Wochenbericht („typisch 1 h 20 m, 1 offen“).
+- [x] Erholungszeit-Karte im Wochenbericht („typisch 1 h 20 m, 1 offen“). (Status: PR, [dc-task:0175297603])
 - [x] Shortcuts/Intents „Status teilen“ und „Was wartet?“ (nur lesen; ein Deploy bleibt ein Klick mit Bestätigung).
 - [x] DetailViews.swift (Menü „Kopieren") – Mit gehaltener ⌥-Taste wird das Log mit Tokens kopiert; die Option ist nur im Menütext versteckt und lässt sich unbeabsichtigt … (schon gelöst: die ⌥-Kopie gibt es nicht mehr)
 - [x] Store.swift – Fällt eine Statusseite aus, bleibt ihre alte Meldung stehen (`kept`), auch wenn der Ausfall seit Stunden vorbei ist; ohne Zeitstempel kann die Meldung … (schon gelöst: höchstens 30 Minuten, `providerReadAt`)
@@ -1050,7 +1050,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung. (schon da: app/FirstStart.swift)
 - [x] Spalten-Ansicht (Table) mit sortierbaren Spalten: Name, Commits, PRs, letzter Deploy, Kosten.
 - [x] ✗ (die Listen kennen keine Umgebung, nur Production) Farbe nach Umgebung: Production rot umrandet, Staging grün. (verworfen: Voraussetzung fehlt)
-- Dunkel/Hell prüfen, besonders der blaue Balken und die Logos auf Weiß.
+- [rejected: Sichtprüfung am Mac, die eine Cloud-Sitzung nicht machen kann (die App läuft dort nicht); nicht angesehen. Im Code: helle Logos auf transparentem Grund bekommen eine dunkle Kachel (`Logo`, `isLightOnClear`, mit Test), dunkel eine graue; die Kostenbalken nutzen die Akzentfarbe des Systems] Dunkel/Hell prüfen, besonders der blaue Balken und die Logos auf Weiß. [dc-task:4213900712]
 - [x] Gruppen/Etiketten („Kunde A“, „intern“) mit Farbe; Filter und Sammel-Auswahl pro Etikett. (Gruppen-Filter und Sammel-Haken gab es, die Farbe ist neu)
 - [x] Gespeicherte Ansichten („Nur Prod + Änderungen“). (schon da: gespeicherte Suchen)
 - [x] Pins per Ziehen sortieren.
@@ -1438,7 +1438,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Laufende Deploys nach Neustart weiter verfolgen. — already there: followed deploys resume
 - Journal mit Commit, Deploy-ID und Auslöser. Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette …
 - Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum.
-- Settings-Bereiche wiederholen `busy/message/failed/run()`.
+- [x] Settings-Bereiche wiederholen `busy/message/failed/run()`. (Status: PR, [dc-task:1161913718]; Guard, Autofix, Team, ClaudeAISettings)
 - Magische Statuswörter. `"READY"`, `"live"`, `"canceled"`, `"build_failed"` stehen verstreut als Strings; ein Enum pro Plattform (oder das `phase` des Skripts) verhindert …
 - [x] Feste Plattformliste in Guard, Savings und Diagnose. [Rest offen] — already uses all platforms
 - [x] Eigene Grenze pro Plattform. `maxParallel` gilt für alle zusammen; Vercel-Tarif erlaubt z. B. 1 gleichzeitigen Build, Render mehrere.
