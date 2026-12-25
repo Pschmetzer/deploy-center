@@ -57,6 +57,29 @@ expect "weight: eslint is 1" "$(w 560)" "1 0"
 expect "weight: six runs, weight 11 over the cap holds" "$(jq -c '[.checks.running, .checks.weight, .admit]' <<<"$jw")" '[6,11,false]'
 expect "weight: the hold names it" "$(jq -r '.hold[]' <<<"$jw" | grep -c 'weight 11, cap 3')" "1"
 mv "$fx/ps.keep" "$fx/ps"
+# Compiler and pytest runs count against the cap too; an editor's background builds and `cargo run` do not.
+cp "$fx/ps" "$fx/ps.keep"
+cat > "$fx/ps" <<'ROWS'
+  601     1  50000 /Users/you/.cargo/bin/cargo +nightly build --release
+  602   601 900000 /Users/you/.rustup/bin/rustc --crate-name shop
+  610     1  50000 /usr/local/bin/go test ./...
+  620     1  50000 /usr/bin/swift build -c release
+  621   620 400000 /usr/bin/swift-build -c release
+  630     1  90000 /usr/bin/python3 -m pytest -q
+  640     1  90000 /usr/local/bin/docker compose build
+  650     1  50000 cargo check --message-format=json
+  651     1  50000 /usr/bin/swift-build --experimental-prepare-for-indexing
+  652     1  50000 cargo run
+  653     1  50000 python3 server.py --name pytest
+  654     1  50000 docker compose up --build
+  655     1  50000 grep -rn go test
+ROWS
+jb="$(DEPLOYS_PERF_NORECORD=1 perf status --json)"
+expect "builds: cargo, go, swift, pytest and docker build count, one per tree" "$(jq -c '[.checks.runs[].pid] | sort' <<<"$jb")" '[601,610,620,630,640]'
+expect "builds: five of them fill the cap" "$(jq -c '[.checks.weight, .admit]' <<<"$jb")" '[5,false]'
+eval "$(sed -n "/^PERF_AWK_FN='/,/^'/p" lib/perf.sh)"
+expect "builds: not what reap stops" "$(awk "$PERF_AWK_FN"'BEGIN { print ischeck("cargo build"), ischeck("go test ./..."), ischeck("python3 -m pytest") }')" "0 0 0"
+mv "$fx/ps.keep" "$fx/ps"
 # Names come from the program's path: spaces stay, a simulator or a dev build is told apart.
 cp "$fx/ps" "$fx/ps.keep"
 printf '601 1 900000 /Applications/Deploy Center.app/Contents/MacOS/Deploy Center --x\n602 1 800000 /u/Library/Developer/CoreSimulator/Devices/A/My App.app/My App\n603 1 700000 /w/My Apps/DerivedData/x/Demo\n' > "$fx/ps"

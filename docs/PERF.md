@@ -57,7 +57,10 @@ else from the node processes below it, else from the runner's default (cores - 1
 with a heap of 4 GB or more (`--max-old-space-size`) and any run over 4 GB of memory weigh at least 2; everything else
 weighs 1. A run is the whole tree, so `npm run test` with its shell and its vitest counts once. On 14 cores a
 `vitest run` with 13 workers weighs 3.25 and holds the next heavy command until it is done; three `eslint` runs fit
-side by side. `deploys perf status` lists the runs with their weight.
+side by side. `deploys perf status` lists the runs with their weight. Compiler and
+test runs outside node count the same way (`cargo build|test|check|clippy|nextest`, `swift build|test`,
+`go build|test|vet`, `pytest`, `docker build`), but not an editor's background builds; they are only counted, never
+stopped, paused or lowered.
 
 It polls every 10 s and prints one status line a minute. After `--max-wait` a yellow Mac starts the command anyway; a
 red one does not (exit 75) unless `--fail-open` is given. Any error of the guard itself lets the command run.
