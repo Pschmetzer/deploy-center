@@ -3018,7 +3018,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `ios/App/UndoWait.swift` — Bei laufendem VoiceOver/Schaltersteuerung das Fenster verlängern (z. B. 15 s); reine Funktion `UndoWindow.steps(_:assistive:)` in …
 - [x] `ios/App/UndoWait.swift` — Wahlmöglichkeit 10 s ergänzen (`UndoWindow.choices = [0, 5, 10]`) mit Test. (schon gelöst: choices = [0, 5, 10] mit Test)
 - [x] Widget „Nächster geplanter Deploy“. [teils erledigt, offen: Mac-App füllt das Snapshot-Feld noch nicht] (schon gelöst: Mac-App füllt das Feld, Widget vorhanden)
-- Komplikation für die Apple Watch.
+- [rejected: es gibt keine watchOS-App und kein watchOS-Ziel; nötig wären ein neues Ziel im Xcode-Projekt, die Datenübergabe vom iPhone und ein Mac mit Watch-Simulator, aus einer Cloud-Sitzung nicht baubar oder prüfbar] Komplikation für die Apple Watch. [dc-task:1860224135]
 
 ## Website und Doku
 
