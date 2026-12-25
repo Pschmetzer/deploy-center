@@ -1849,7 +1849,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Seite "Alle Hosts" mit Vergleichstabelle (Schalter, Rollback, Logs, Kosten, getestet seit Version) aus `providers/*.sh`; `site/docs/hosts/index.html` ist nur Liste, die … (geprüft: schon da, die Tabelle steht auf `docs/providers`)
 - [rejected: marketing/ liegt nicht mehr in diesem Repo] `marketing/FACTS.md` nennt 0.11.0 (Idee 826 kennt das), neu: Zahlen "16 Hosts" und "Performance-Guard" fehlen ebenso in der Tabelle "What the app does" (für 0.7 … [dc-task:3876294169]
 - [rejected: Paging ist laut Fly-Changelog opt-in über limit/cursor, ohne sie kommt alles (Stand aus der Websuche, fly.io war nicht erreichbar)] Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort. [dc-task:2441471652]
-- Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (offen: braucht ein echtes Konto zum Prüfen)
+- Zusatzfähigkeit `preview` (`_cli_previews`) für Koyeb (Render ist gebaut), Northflank, Firebase (Kanäle). (offen: braucht ein echtes Konto zum Prüfen)
 - Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. (offen: braucht ein echtes Konto zum Prüfen)
 - Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (offen: braucht ein echtes Konto zum Prüfen)
 - Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (offen: zwei Teams in EINER Liste brauchen eine Team-Angabe an jedem Projekt; getrennt geht es mit `deploys profile`)
@@ -1895,7 +1895,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Amplify löst Projekte bei jedem Aufruf auf. `amp_resolve` ruft `list-apps` und `list-branches` auf (je ein Start der Python-CLI, etwa 1 s); `watch` zahlt das alle 6 s. (`watch` sucht das Projekt nur noch einmal)
 - [x] Drei Regeln für „fehlgeschlagener Check“. `CI_RULE` (deploys), `details.checks` (deploys, ohne `action_required`/`startup_failure`) und die … (geprüft: schon gelöst, `details` zählt alles außer success/neutral/skipped)
 - [x] Vercel Custom Environments (z. B. staging). `vercel_start` kennt nur production und preview; `customEnvironmentSlugOrId` in `/v13/deployments` erlauben, `--env staging`. … (`deploy --env <name>`; die Regel für Production bleibt)
-- Render-Preview-Environments und Pull-Request-Previews. (offen: braucht ein echtes Konto zum Prüfen)
+- [x] Render-Preview-Environments und Pull-Request-Previews. (Status: PR; `deploys render previews`, nicht an einem Konto geprüft) [dc-task:1447424611]
 - [x] Prüfung der ignore-Regel auch für GitLab. `netlify_rule_in_repo` liest nur über `gh`; GitLab-Repos brauchen immer `--rule-added`.
 - [x] Mehrere Coolify-Instanzen. Heute geht nur eine pro Setup (`coolify.json url`); viele betreiben getrennte Server für Staging und Produktion. (`deploys profile`: je Instanz ein Profil mit eigener Adresse und eigenem Schlüssel)
 - Ein Hook bleibt nach 2xx für immer „ready“. Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. [Rest offen: bleibt nach 2xx für immer „ready“]

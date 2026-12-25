@@ -229,4 +229,13 @@ expect "blueprint-sync: an unknown name is refused" "$(grep -c '^curl PATCH' "$C
 out="$(lib 'render_cli_env_groups --json')"
 expect "env-groups: names and links, no value" "$(printf '%s' "$out" | jq -c '.[0]|[.name,.services[0].name]'):$(printf '%s' "$out" | grep -c secret-value)" '["shared","alpha"]:0'
 
+# --- pull request previews ---
+out="$(lib 'render_cli_previews web')"
+expect "previews: those of this service, newest first, with the PR number and phase" "$(printf '%s' "$out" | jq -c 'map([.id,.pr,.branch,.phase])')" \
+  '[["srv-p2",13,"feature-b","failed"],["srv-p1",12,"feature-a","ready"]]'
+expect "previews: address and time" "$(printf '%s' "$out" | jq -c '.[1]|[.url,(.at|type)]')" '["https://web-pr-12.onrender.com","number"]'
+expect "previews: they only read" "$(grep -c '^curl \(POST\|PATCH\|DELETE\)' "$CALLS")" "0"
+lib 'render_cli_previews nosuch' >/dev/null
+expect "previews: an unknown service is refused" "$(grep -c 'No Render service named' "$tmp/err")" "1"
+
 [ "$fails" = 0 ] && echo "All Render tests passed." || { echo "$fails Render test(s) failed."; exit 1; }

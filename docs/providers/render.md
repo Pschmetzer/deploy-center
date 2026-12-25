@@ -34,7 +34,7 @@ deploys render deploy <service>              # the newest commit of the service'
 deploys render deploy <service> --sha <commit>
 ```
 
-Render has no preview deploys here, so `--preview` is not offered.
+`--preview` is not offered: Render makes previews itself, from pull requests. `deploys render previews <service>` lists them (newest first, with the pull request number read from the preview's name, the branch, address and state), and `deploys preview-links` and `stale-previews` include them. It only reads. Not yet tried against a real account.
 
 ## Other commands
 

@@ -105,11 +105,12 @@ render_call() {
   printf '%s' "$out"
 }
 
+# render_services [<extra query>]: every service, all pages.
 render_services() {
-  local cursor="" page all="[]" prev=""
+  local q="${1:-}" cursor="" page all="[]" prev=""
   while :; do
     # `|| return`: inside $(...) set -e is off, and a failed page used to loop here for ever.
-    page="$(render_call GET "/services?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
+    page="$(render_call GET "/services?limit=100${q:+&$q}${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
     echo "$page" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Render: a page of the services is not a list" >&2; return 1; }
     all="$(jq -s '.[0] + .[1]' <(echo "$all") <(echo "$page"))"
     [ "$(echo "$page" | jq 'length')" -lt 100 ] && break
@@ -844,4 +845,30 @@ render_cli_env_groups() {
   printf '%s' "$l" | jq -r '.[] | [.name, .id, ([.services[].name] | join(", ") | if . == "" then "-" else . end)] | @tsv' \
     | (printf 'NAME\tID\tLINKED SERVICES\n'; cat) | table
   [ "$(printf '%s' "$l" | jq 'length')" -lt 100 ] || echo "Only the first 100 groups are shown." >&2
+}
+
+# render_cli_previews <service>: the preview instances Render made of it (pull request previews and preview
+# environments), newest first, as docs/PROVIDERS.md says: [{id, pr, branch, url, phase, at, title}]. A preview is a
+# service of its own that names its base in serviceDetails.parentServer (includePreviews, render-oss/cli). The pull
+# request number is read from the name Render gives it ("web PR #12", "web-pr-12"); null when the name has none.
+# Only reads: one call per preview for its newest deploy, at most 50.
+render_cli_previews() {
+  local id all list s sid dep rows=""
+  [ -n "${1:-}" ] || die "Usage: deploys render previews <service>"
+  id="$(render_id_of "$1")" || exit 1
+  all="$(render_services includePreviews=true)" || die "Render: could not read the services"
+  list="$(printf '%s' "$all" | jq -c --arg b "$id" '[.[] | select(.serviceDetails.parentServer.id == $b and (.id | type == "string" and test("^[A-Za-z0-9_-]+$")))
+    | {id, pr:((.name // "") | (capture("(?i)(-pr-| pr #)(?<n>[0-9]+)$").n | tonumber) // null), branch:(.branch // null),
+       url:(.serviceDetails.url // null), title:(.name // null), at:(.updatedAt // .createdAt // null)}]')"
+  [ "$(printf '%s' "$list" | jq 'length')" -le 50 ] || echo "Render: only the first 50 previews of $1 are read" >&2
+  while IFS= read -r s; do
+    [ -n "$s" ] || continue
+    sid="$(printf '%s' "$s" | jq -r '.id')"
+    dep="$(render_call GET "/services/$sid/deploys?limit=1" 2>/dev/null)" || dep='[]'
+    printf '%s' "$dep" | jq -e 'type == "array"' >/dev/null 2>&1 || dep='[]'
+    rows="$rows$(printf '%s' "$s" | jq -c --argjson d "$dep" "$RENDER_PHASE"'($d[0].deploy // {}) as $n
+      | . + {phase:($n.status | rphase), at:(($n.finishedAt // $n.createdAt // .at)
+          | if type == "string" then (try (sub("[.][0-9]+";"") | fromdateiso8601) catch null) else null end)}')"$'\n'
+  done < <(printf '%s' "$list" | jq -c '.[:50][]')
+  printf '%s' "$rows" | jq -cs 'sort_by(-(.at // 0))'
 }

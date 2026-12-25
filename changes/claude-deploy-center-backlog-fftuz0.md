@@ -2,3 +2,4 @@
 - Render: `deploys render blueprints`, `blueprint-sync <blueprint> off` and `env-groups` show Blueprints and environment groups and stop a Blueprint from syncing by itself.
 - Deno Deploy now uses the API of the new Deno Deploy (Classic is shut down): apps, revisions, build logs and cancel. Its API cannot start or roll back a deploy, so those are refused.
 - Northflank and Koyeb show waiting commits: repo and branch are read from the service. Their deploys now follow the repo's shared deploy-center.json, so read access to the repo is needed. The Northflank console links have the team in the right place.
+- `deploys render previews <service>` lists the pull request previews Render made of a service; preview-links and stale-previews include them.
