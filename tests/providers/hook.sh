@@ -230,6 +230,17 @@ out="$(hook_cli add ci3 "https://hooks.example.com/x" --header 'X-Key: $DEPLOYS_
 expect "hook add refuses a header with a DEPLOYS_ setting" "$?:$(grep -c 'never sent to a hook' <<< "$out")" "1:1"
 out="$(DEPLOYS_TASKS_TOKEN=tok-s3cr3t hook_expand 'Bearer ${DEPLOYS_TASKS_TOKEN}' 2>&1)"
 expect "a DEPLOYS_ variable is never expanded (hooks.json edited by hand)" "$?:$(leaks "$out"):$(grep -c 'never sent to a hook' <<< "$out")" "1:0:1"
+# A platform key goes only to its platform: hooks.json edited by hand cannot send it elsewhere.
+hx() { local rc=0 o; o="$(RENDER_API_KEY=tok-s3cr3t GITHUB_TOKEN=tok-s3cr3t hook_expand "$1" "$2" 2>&1)" || rc=$?; echo "$rc:$(leaks "$o")"; }
+expect "a platform key to a foreign host is refused" "$(hx 'Bearer $RENDER_API_KEY' https://evil.example.com/x)" "2:0"
+expect "a platform key to its own host is expanded" "$(hx 'Bearer $RENDER_API_KEY' https://api.render.com/v1/x)" "0:1"
+expect "not over plain http" "$(hx 'Bearer $GITHUB_TOKEN' http://api.github.com/x)" "2:0"
+expect "a user part does not pass as the host" "$(hx 'Bearer $GITHUB_TOKEN' https://api.github.com@evil.example.com/x)" "2:0"
+expect "nor a look-alike host" "$(hx 'Bearer $GITHUB_TOKEN' https://api.github.com.evil.example.com/x)" "2:0"
+expect "DEPLOYS_HOOK_ENV_ALLOW names a further host" \
+  "$(DEPLOYS_HOOK_ENV_ALLOW="RENDER_API_KEY@proxy.example.com" hx 'Bearer $RENDER_API_KEY' https://proxy.example.com/x)" "0:1"
+expect "a Coolify token goes to the COOLIFY_URL host only" \
+  "$(export COOLIFY_TOKEN=tok-s3cr3t COOLIFY_URL=https://coolify.example.com; hx '$COOLIFY_TOKEN' https://coolify.example.com/api/v1/deploy; hx '$COOLIFY_TOKEN' https://evil.example.com/)" "$(printf '0:1\n2:0')"
 hook_cli remove ci2 >/dev/null; hook_cli remove plain >/dev/null
 
 # --- caps that are false die ---

@@ -229,16 +229,72 @@ hook_url_forget() {
   else rm -f "$(hook_url_file "$1")"; fi
 }
 
+# The host of a URL, lower case, without user and port. Empty when it cannot be told for sure.
+hook_host() {
+  local a="${1#*://}"; [ "$a" != "$1" ] || return 0
+  a="${a%%[/?#]*}"; case "$a" in *\\*) return 0 ;; esac
+  a="${a##*@}"; case "$a" in \[*) a="${a%%]*}]" ;; *) a="${a%%:*}" ;; esac
+  hook_lc "$a"
+}
+# Where the platform's own keys may go: the hosts of that platform. Prints nothing and fails for a
+# variable that is nobody's platform key. "-" means: to no hook.
+hook_key_hosts() {
+  local u
+  case "$1" in
+    RENDER_API_KEY) echo api.render.com ;;
+    VERCEL_TOKEN) echo api.vercel.com ;;
+    NETLIFY_AUTH_TOKEN) echo api.netlify.com ;;
+    CLOUDFLARE_API_TOKEN) echo api.cloudflare.com ;;
+    DENO_DEPLOY_TOKEN) echo api.deno.com ;;
+    DIGITALOCEAN_TOKEN) echo api.digitalocean.com ;;
+    FIREBASE_ACCESS_TOKEN|GOOGLE_OAUTH_ACCESS_TOKEN) echo '*.googleapis.com' ;;
+    FLY_API_TOKEN) echo "api.machines.dev api.fly.io" ;;
+    GITHUB_PAGES_TOKEN|GH_TOKEN|GITHUB_TOKEN) echo api.github.com ;;
+    GITLAB_TOKEN) u="${GITLAB_HOST:-gitlab.com}"; hook_host "https://${u#*://}"; echo ;;
+    HEROKU_API_KEY) echo api.heroku.com ;;
+    KOYEB_TOKEN) echo app.koyeb.com ;;
+    NORTHFLANK_TOKEN) echo api.northflank.com ;;
+    RAILWAY_API_TOKEN) echo "backboard.railway.app backboard.railway.com" ;;
+    COOLIFY_TOKEN)
+      u="${COOLIFY_URL:-}"; [ -n "$u" ] || u="$(jq -r '.url // empty' "$CONFIG_DIR/coolify.json" 2>/dev/null)" || u=""
+      case "$u" in "") echo - ;; *://*) hook_host "$u"; echo ;; *) hook_host "https://$u"; echo ;; esac ;;
+    ANTHROPIC_API_KEY|OPENAI_API_KEY|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN) echo - ;;
+    *_API_KEY_CMD|*_TOKEN_CMD) echo - ;;
+    *) return 1 ;;
+  esac
+}
+# May $<name> go to <url>? A platform key only to its platform, over https, or where
+# DEPLOYS_HOOK_ENV_ALLOW="NAME@host ..." says so: that is your environment, which hooks.json cannot write.
+hook_env_allowed() {  # hook_env_allowed <name> <url>
+  local hosts h host pair
+  hosts="$(hook_key_hosts "$1")" || return 0
+  host="$(hook_host "$2")"
+  case "$2" in https://*) ;; *) return 1 ;; esac
+  [ -n "$host" ] || return 1
+  for pair in ${DEPLOYS_HOOK_ENV_ALLOW:-}; do [ "$pair" != "$1@$host" ] || return 0; done
+  set -f
+  for h in $hosts; do
+    case "$h" in
+      \*.*) case "$host" in *"${h#\*}") set +f; return 0 ;; esac ;;
+      *) [ "$host" != "$h" ] || { set +f; return 0; } ;;
+    esac
+  done
+  set +f
+  return 1
+}
 # $TOKEN and ${TOKEN} in a header value, from the environment. Nothing else is expanded
-# (no eval, no command substitution). An unset variable stops the trigger.
-hook_expand() {
-  local s="$1" out="" v re='^([^$]*)\$(\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))(.*)$'
+# (no eval, no command substitution). An unset variable stops the trigger (status 1); a key that
+# may not go to <url> stops it too (status 2). The reason is on stderr.
+hook_expand() {  # hook_expand <value> [<url the header goes to>]
+  local s="$1" url="${2:-}" out="" v re='^([^$]*)\$(\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))(.*)$'
   while [[ "$s" =~ $re ]]; do
     v="${BASH_REMATCH[3]:-${BASH_REMATCH[4]}}"
+    local pre="${BASH_REMATCH[1]}" rest="${BASH_REMATCH[5]}"
     # The CLI's own tokens (DEPLOYS_TASKS_TOKEN, DEPLOYS_ANTHROPIC_API_KEY ...) never go to a hook host.
     case "$v" in DEPLOYS_*) echo "\$$v (a Deploy Center setting, never sent to a hook)" >&2; return 1;; esac
+    hook_env_allowed "$v" "$url" || { echo "\$$v is a platform key and is not sent to $(hook_host "$url"). If that host is meant to get it: export DEPLOYS_HOOK_ENV_ALLOW=\"$v@$(hook_host "$url")\"" >&2; return 2; }
     [ -n "${!v+x}" ] || { echo "\$$v" >&2; return 1; }
-    out+="${BASH_REMATCH[1]}${!v}"; s="${BASH_REMATCH[5]}"
+    out+="$pre${!v}"; s="$rest"
   done
   printf '%s' "$out$s"
 }
@@ -415,7 +471,10 @@ hook_deploy_json() {
   headers="$(echo "$e" | jq -r '(.headers // {}) | to_entries[] | "\(.key)\t\(.value)"')"
   while IFS=$'\t' read -r h hv; do
     [ -n "$h" ] || continue
-    if ! hv="$(hook_expand "$hv" 2>&1)"; then miss="$hv"; rm -f "$cfg" "$out" "$errf"; die "Hook $n needs $miss in the environment for its $h header"; fi
+    local erc=0; hv="$(hook_expand "$hv" "$u" 2>&1)" || erc=$?
+    if [ "$erc" != 0 ]; then miss="$hv"; rm -f "$cfg" "$out" "$errf"
+      [ "$erc" != 2 ] || die "Hook $n did not start: its $h header: $miss"
+      die "Hook $n needs $miss in the environment for its $h header"; fi
     printf 'header = %s\n' "$(hook_cq "$h: $hv")" >> "$cfg"
   done <<< "$headers"
   if [ -n "$repo" ]; then head="$(hook_head "$repo" "$ref")"

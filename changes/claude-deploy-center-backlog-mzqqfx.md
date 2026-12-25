@@ -1,1 +1,2 @@
 - `deploys costs` and `cost-centers` read Vercel's charges in one request for the whole range instead of one per day, so a 90-day view is much quicker.
+- A deploy hook header sends a platform key (`$RENDER_API_KEY`, `$GITHUB_TOKEN`, `$COOLIFY_TOKEN` …) only to that platform; other hosts need `DEPLOYS_HOOK_ENV_ALLOW="NAME@host"`.
