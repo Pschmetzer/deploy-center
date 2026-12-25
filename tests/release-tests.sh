@@ -159,6 +159,15 @@ out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: a home page on anot
 contains "bump: says why" "$out" "site/index.html has no 'Version 1.2.0 ·'"
 expect "bump: and changes nothing" "$(cat "$d/VERSION")" 1.2.0
 
+for pill in "index.html:New in" "de/index.html:Neu in"; do
+  d="$(bump_repo 1.2.0 1.2.0)"; mkdir -p "$d/site/de"
+  echo "<a>${pill#*:} 1.2: things</a>" >> "$d/site/${pill%%:*}"
+  out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: an old '${pill#*:}' pill stops it" "$?" 1
+  contains "bump: names the pill" "$out" "${pill#*:} 1.2"
+  expect "bump: and changes nothing" "$(cat "$d/VERSION")" 1.2.0
+  out="$(bash "$d/scripts/bump.sh" patch 2>&1)"; expect "bump: a patch release keeps the '${pill#*:}' pill" "$?" 0
+done
+
 d="$(bump_repo 1.2.0 1.2.0)"; printf '%s\n' '- nothing' > "$d/CHANGELOG.md"
 bash "$d/scripts/bump.sh" patch >/dev/null 2>&1; expect "bump: no Unreleased section fails" "$?" 1
 
