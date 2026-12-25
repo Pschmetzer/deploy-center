@@ -332,12 +332,12 @@ has_call() {
   cat "$e" >&2; rm -f "$e"; return 2
 }
 
-# http_paginate <label> <what> <jq: the rows of an answer> <jq: true while more pages follow> <command…>
+# http_numbered_pages <label> <what> <jq: the rows of an answer> <jq: true while more pages follow> <command…>
 # Every page of a list whose pages are numbered, joined to one array. <command…> gets the page number (from 1) as its last
 # argument and prints the answer. There is no page limit; what ends the read instead of looping, with a reason and status 1,
 # is an answer whose rows are not a list and a page that starts with the same id as the one before (a host that ignores the
 # page number): a list with a hole must not pass for the whole one.
-http_paginate() {
+http_numbered_pages() {
   local label="$1" what="$2" rows="$3" more="$4" page=1 pages="" out list first prev=""
   shift 4
   while :; do

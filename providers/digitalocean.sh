@@ -21,7 +21,7 @@
 
 # Run on its own, without deploys: lib/http.sh's helper for how many reads run at once (deploys has the full one).
 # shellcheck source=../lib/http.sh
-declare -F http_paginate >/dev/null || { _do_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_do_h" ] || { . "$_do_h"; unset -f http_call; }; unset _do_h; }  # only the helpers: its own call stays (see digitalocean_call)
+declare -F http_numbered_pages >/dev/null || { _do_h="${BASH_SOURCE[0]%/*}/../lib/http.sh"; [ ! -f "$_do_h" ] || { . "$_do_h"; unset -f http_call; }; unset _do_h; }  # only the helpers: its own call stays (see digitalocean_call)
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "${DEPLOYS_PARALLEL:-$1}"; }
 declare -F curl_url_cfg >/dev/null || curl_url_cfg() {  # (lib/http.sh has the same: a URL for `curl -K -`, so a signed link stays out of the process list)
   case "$1" in *[[:cntrl:]]*) return 1 ;; esac
@@ -161,7 +161,7 @@ digitalocean_fetch() {
 
 # Every app, all pages (links.pages.next is set while there are more).
 digitalocean_apps() {
-  http_paginate DigitalOcean apps 'if type == "object" then .apps // [] else null end' '.links.pages.next' digitalocean_apps_page
+  http_numbered_pages DigitalOcean apps 'if type == "object" then .apps // [] else null end' '.links.pages.next' digitalocean_apps_page
 }
 digitalocean_apps_page() { digitalocean_call GET "/v2/apps?page=$1&per_page=100"; }
 
