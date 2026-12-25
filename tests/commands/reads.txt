@@ -146,6 +146,7 @@ idea-dice
 identity
 idle
 idle-archive
+ignored-builds
 ignore
 image-check
 init

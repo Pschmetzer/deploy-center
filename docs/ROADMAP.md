@@ -3425,7 +3425,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Geplanter Rollback-Zeitpunkt: „wenn bis 18 Uhr Fehlerquote steigt, zurück“.
 - Notbremse für Sammel-Deploys per Mitteilung: „7 Deploys laufen – Stopp“ als Aktionsknopf in der Mac-Mitteilung (heute nur Text).
 - [x] (vorhanden: Frage "Nichts Neues zu deployen" mit "Trotzdem bauen") Gleicher Commit zweimal: wenn `lastSha == headSha`, das Menü „Erneut deployen“ trotzdem anbieten, aber mit Warnung „baut denselben Stand“.
-- Deploys, die Vercel „übersprungen“ hat, als eigene Statistik: wie oft hat der Ignored Build Step gespart? (braucht ein echtes Vercel-Konto: ob die Liste den Grund "Ignored Build Step" nennt, ließ sich nicht prüfen)
+- [x] (Status: PR, `deploys ignored-builds`) Deploys, die Vercel „übersprungen“ hat, als eigene Statistik: wie oft hat der Ignored Build Step gespart? [dc-task:2858009663]
 - „Danach öffnen“: nach erfolgreichem Deploy die Seite im Browser öffnen (Einstellung pro Projekt), sonst klickt man immer selbst.
 - Deploy aus der Mitteilung: Die tägliche Erinnerung bekommt den Knopf „Jetzt deployen (7 Projekte)“, der die Bestätigung im Fenster öffnet.
 - Kosten je Plattform in einer Zeile („Vercel 6,40 $ · Render 31 $/Monat“): Render-Preise stehen im Dienst (`plan`), die Rechnung nicht, aber Monatspreis × Dienste ist …

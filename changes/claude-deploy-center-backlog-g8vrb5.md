@@ -1,0 +1,1 @@
+- New: `deploys ignored-builds` shows how often the Ignored Build Step of a Vercel project skipped a build, and about how many build minutes that saved.
