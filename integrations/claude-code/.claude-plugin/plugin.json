@@ -30,6 +30,7 @@
     "github-pages",
     "koyeb",
     "dokploy",
+    "cloudbuild",
     "northflank",
     "deno-deploy"
   ],

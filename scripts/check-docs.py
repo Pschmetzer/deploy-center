@@ -208,7 +208,7 @@ PROVIDER_NAMES = {  # id -> the name the text must contain; a new provider has t
     "vercel": "Vercel", "render": "Render", "netlify": "Netlify", "cloudflare": "Cloudflare",
     "amplify": "Amplify", "digitalocean": "DigitalOcean", "coolify": "Coolify", "fly": "Fly.io",
     "railway": "Railway", "heroku": "Heroku", "firebase": "Firebase", "ghpages": "GitHub Pages",
-    "dokploy": "Dokploy", "koyeb": "Koyeb", "northflank": "Northflank", "deno": "Deno", "hook": "deploy hook",
+    "dokploy": "Dokploy", "cloudbuild": "Google Cloud Build", "koyeb": "Koyeb", "northflank": "Northflank", "deno": "Deno", "hook": "deploy hook",
 }
 HOST_LISTS = ["site/index.html", "site/llms.txt", "SECURITY.md", "README.md", "README-CLI.md",
               ".claude-plugin/marketplace.json", "integrations/claude-code/skills/deploys-status/SKILL.md",

@@ -1,0 +1,2 @@
+{"builds":[{"id":"bld-alpha-2","status":"SUCCESS","createTime":"2026-12-20T10:00:00.123456Z","startTime":"2026-12-20T10:00:05Z","finishTime":"2026-12-20T10:02:05Z","substitutions":{"COMMIT_SHA":"2222222222222222222222222222222222222222","BRANCH_NAME":"main"},"logsBucket":"gs://demo-logs/builds","logUrl":"https://console.cloud.google.com/cloud-build/builds/bld-alpha-2"},{"id":"bld-alpha-1","status":"FAILURE","createTime":"2026-12-19T10:00:00Z"}]}
+200

@@ -1,1 +1,2 @@
 - New host: Dokploy (`deploys providers enable dokploy`): Auto Deploy off, deploys, cancel, rollback and build logs by hand.
+- New host: Google Cloud Build (`deploys providers enable cloudbuild`): disable push triggers, run one for a branch or commit, cancel and build logs.

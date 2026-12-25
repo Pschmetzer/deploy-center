@@ -4,7 +4,7 @@ Die deutsche Fassung von [PROVIDERS.md](PROVIDERS.md). Verlinkte Seiten ohne eig
 
 Jede Plattform, auf die `deploys` deployen kann, ist eine Datei: `providers/<p>.sh`. Heute sind das
 `vercel.sh` und `render.sh` (standardmäßig an) sowie `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
-`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy, ein Redeploy des neuesten erfolgreichen Deployments), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes), `dokploy.sh` (Dokploy, ein Deploy des Branches der Anwendung) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
+`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy, ein Redeploy des neuesten erfolgreichen Deployments), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes), `cloudbuild.sh` (Google Cloud Build, ein Lauf eines Build-Triggers), `dokploy.sh` (Dokploy, ein Deploy des Branches der Anwendung) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
 (`ls providers` zeigt die Liste). `deploys` lädt beim Start jede `providers/*.sh` per `source`. Es gibt keine
 Liste zu bearbeiten: die Datei hinzuzufügen fügt den Provider hinzu, und seine ID ist der Dateiname ohne `.sh`.
 Die gemeinsamen Befehle (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
@@ -240,6 +240,7 @@ Für Tests und ungewöhnliche Aufbauten; im normalen Gebrauch ist keine nötig.
 | `DEPLOYS_HOOK_STORE` | `keychain` oder `file`: wo Hook-URLs gehalten werden (file: Tests, Linux) |
 | `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API` | Eine andere API-Adresse (Testserver); nur `https://`, wie die drei oben |
 | `DOKPLOY_URL`, `DEPLOYS_DOKPLOY_POLLS` | Die Dokploy-Instanz, und wie oft ein Start nach seinem neuen Deployment sucht (5) |
+| `CLOUDBUILD_PROJECT`, `CLOUDBUILD_LOCATION` | Das Google-Cloud-Projekt und die Region seiner Build-Trigger (`global`); `CLOUDBUILD_API`, `CLOUDBUILD_STORAGE_API`: andere API-Adressen für Testserver, nur `https://` |
 | `DENO_DEPLOY_ORG` | Die Deno-Deploy-Organisations-ID (oder `{"org":"<id>"}` in `deno.json` im Konfigurationsordner) |
 | `FLY_ORG`, `FIREBASE_PROJECT` | Die Fly.io-Organisation (Standard `personal`) und das Firebase-Projekt, dessen Sites gelistet werden |
 | `DEPLOYS_GHPAGES_SITES` | GitHub-Pages-Sites, `owner/repo[:workflow.yml[@branch]]`, durch Leerzeichen getrennt (oder `deploys ghpages add`) |

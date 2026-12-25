@@ -21,6 +21,7 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [GitHub Pages](ghpages.de.md) | nein | nein | ja | ja | ja | nein |
 | [Koyeb](koyeb.de.md) | nein | nein | ja | nein | ja | nein |
 | [Dokploy](dokploy.de.md) | ja | nein | ja | ja | ja | nein |
+| [Google Cloud Build](cloudbuild.de.md) | ja | ja | ja | nein | ja | nein |
 | [Northflank](northflank.de.md) | nein | ja | ja | nein | ja | nein |
 | [Deno Deploy](deno.de.md) | nein | nein | nein | ja | ja | nein |
 | [Deploy-Hook](hook.de.md) | nein | nein | nein | nein | nein | nein |

@@ -292,6 +292,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
 .SH PROVIDER COMMANDS
 .nf
   amplify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
+  cloudbuild   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
   cloudflare   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on account previews selftest
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url unpin
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
@@ -537,6 +538,9 @@ how often ghpages deploy looks for its run (default 6, 3 s apart)
 .TP
 .B DEPLOYS_RAILWAY_POLLS
 how often railway deploy looks for the new deployment (default 5)
+.TP
+.B CLOUDBUILD_PROJECT, CLOUDBUILD_LOCATION
+The Google Cloud project and the region of its build triggers (global); CLOUDBUILD_API, CLOUDBUILD_STORAGE_API: other API addresses for test servers, https:// only
 .TP
 .B DOKPLOY_URL, DEPLOYS_DOKPLOY_POLLS
 the Dokploy instance (else what dokploy set\-url kept), and how often dokploy deploy looks for the new deployment (default 5)

@@ -1089,6 +1089,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_GHPAGES_SITES` | GitHub Pages sites, space separated: `owner/repo[:workflow.yml[@branch]]` |
 | `DEPLOYS_GHPAGES_POLLS` | how often `ghpages deploy` looks for its run (default 6, 3 s apart) |
 | `DEPLOYS_RAILWAY_POLLS` | how often `railway deploy` looks for the new deployment (default 5) |
+| `CLOUDBUILD_PROJECT`, `CLOUDBUILD_LOCATION` | The Google Cloud project and the region of its build triggers (`global`); `CLOUDBUILD_API`, `CLOUDBUILD_STORAGE_API`: other API addresses for test servers, `https://` only |
 | `DOKPLOY_URL`, `DEPLOYS_DOKPLOY_POLLS` | the Dokploy instance (else what `dokploy set-url` kept), and how often `dokploy deploy` looks for the new deployment (default 5) |
 | `RAILWAY_ENVIRONMENT` | the Railway environment a service stands for (default `production`, else the project's first) |
 | `DEPLOYS_RENDER_NAME_TTL` | seconds the Render name list is kept (default 60) |
