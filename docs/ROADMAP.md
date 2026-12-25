@@ -1806,7 +1806,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: powershell, nushell und elvish wären drei weitere Generatoren für eine bash-CLI, die unter macOS und Linux läuft und zsh, bash und fish schon bedient; der Nutzen trägt die Pflege nicht] `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh). (`completion install` für zsh, bash und fish gibt es schon) [dc-task:0592482811]
 - [x] Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions"). (gebaut: zsh `_describe` und fish `-d` mit einer Zeile je Befehl) [dc-task:3557964756]
 - [x] `zsh -n`, `bash -n` auf der Completion-Ausgabe läuft (geprüft: beide gültig); `fish --no-execute` fehlt in den Tests (fish nicht installiert, Test mit `command -v fish` …
-- `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel.
+- [rejected: die Pages-API kennt keine Abbrechen-Anfrage; im offiziellen SDK `cloudflare` 7.5.0 gibt es für Deployments nur create, list, get, delete, retry und rollback; `cancel` verweist schon aufs Dashboard] `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel. (geprüft) [dc-task:1644733082]
 - `providers/koyeb.sh`: Alle `caps` sind `false`.
 - `providers/northflank.sh`: `rollback` `false` (die API kennt dafür nur das veraltete `POST /deployment` oder ein PATCH am Dienst).
 - `providers/fly.sh`: `logs`/`rollback` fehlen; `fly releases` und Machines-API kennen frühere Image-Versionen (API prüfen).
