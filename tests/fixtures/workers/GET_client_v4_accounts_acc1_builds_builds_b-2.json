@@ -1,0 +1,2 @@
+{"success":true,"errors":[],"messages":[],"result":{"build_uuid":"b-2","status":"running","build_outcome":null,"created_on":"2026-01-02T10:00:00Z","running_on":"2026-01-02T10:00:05Z","stopped_on":null,"trigger":{"trigger_uuid":"tr-api"},"build_trigger_metadata":{"branch":"main","commit_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","commit_message":"fix: MSG\n\nbody","build_trigger_source":"push"}}}
+200

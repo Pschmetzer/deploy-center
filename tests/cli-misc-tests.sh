@@ -189,7 +189,7 @@ done
 for c in doctor window freeze "lock list" ignore digest timeline recovery outages quiet-days when weeks streak failing pairs bursts by-platform \
          after-hours buildtimes overdue slo besttime flaky trend shortcuts heatmap limit snooze owners zones oncall cost ledger providers --version \
          "journal verify" changed plan agenda rules "group list" tips team-budget claim; do
-  # shellcheck disable=SC2086
+  # shellcheck disable=SC2086  # the words of the command
   out="$(env -u DEPLOYS_LIB -u DEPLOYS_JOURNAL PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_NO_GITHUB=1 bash ./deploys $c --json 2>"$tmp/err")"; rc=$?
   if [ -n "$out" ] && jq -e -s 'length == 1' <<<"$out" >/dev/null 2>&1; then ok "json: $c"
   elif [ -z "$out" ] && [ "$rc" != 0 ] && [ -s "$tmp/err" ]; then ok "json: $c (an error, on stderr only)"
