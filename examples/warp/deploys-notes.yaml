@@ -1,0 +1,8 @@
+---
+name: "Deploy Center: release notes of a project"
+command: deploys notes {{project}}
+description: What the next deploy of a project would ship. Reads only.
+tags: [deploys]
+arguments:
+  - name: project
+    description: Project name, as deploys list shows it
