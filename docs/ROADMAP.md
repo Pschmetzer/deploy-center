@@ -1446,7 +1446,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] iPhone nach Schlüsselwechsel sofort aktualisieren.
 - [x] Erlaubnis-Ende als Mitteilung. `AutoDeployAllowance.expiresAt` ist bekannt; 10 Minuten vorher „Auto-Deploy für X endet um 14:30 – verlängern?“. (app/Store.swift) — already there, 15 minutes before
 - [x] Interaktiver Neu-laden-Knopf im Widget. `Button(intent:)` (iOS 17+) holt frische Daten, ohne die App zu öffnen. (widgets/DeployWidget.swift) [Rest offen: ohne die App zu öffnen]
-- MCP-Server mit esbuild in eine Datei bündeln. Statt `node_modules` (Hunderte Dateien) ins App-Bundle zu kopieren: weniger Signier- und Notarisierungsaufwand, kleinerer …
+- [x] MCP-Server mit esbuild in eine Datei bündeln. Statt `node_modules` (Hunderte Dateien) ins App-Bundle zu kopieren: weniger Signier- und Notarisierungsaufwand, kleinerer … (integrations/mcp/bundle.mjs, build.sh) (Status: PR, [dc-task:3914500870])
 - [x] Budget pro Projekt oder Kunde. Eigene Monatsgrenzen je Projekt oder Etikett („Kunde A: 15 $“) mit Warnung bei 80 %, damit ein teurer Kunde nicht im Gesamtbudget … [Rest offen]
 - [x] Anbieter-Kostenvergleich. Rechnet die gemessenen Build-Minuten und Builds pro Monat auf die Preise anderer unterstützter Anbieter um („auf Cloudflare Pages ≈ 0 $, auf … [Rest offen] (schon da mit eigenen Preisen: deploys move-cost und Kostenfenster; feste Preislisten veralten)
 - Touch ID für Production-Deploys. Auf dem Mac verlangt ein Production-Deploy (auch über MCP oder URL-Schema ausgelöst) optional Touch ID, damit kein Agent oder Fehlklick … [Rest offen: kein Agent oder Fehlklick allein live schaltet]

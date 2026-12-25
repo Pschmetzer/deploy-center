@@ -8,7 +8,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const server = join(here, "..", "mcp", "server.mjs");
+// MCP_SERVER: another build of the same server (the bundle the Mac app ships).
+const server = process.env.MCP_SERVER || join(here, "..", "mcp", "server.mjs");
 const fixture = (f) => JSON.parse(readFileSync(join(here, "..", "..", "tests", "fixtures", "savings", f), "utf8"));
 const calls = process.env.FAKE_MCP_CALLS;
 let fails = 0;

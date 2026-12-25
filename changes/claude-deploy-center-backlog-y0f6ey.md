@@ -3,3 +3,4 @@
 - Mac app: rows with waiting commits show the initials of who wrote them; `deploys changed --json` lists them as `pendingAuthors`.
 - Mac app: a journal line also says what started the deploy (click, menu bar, palette, Shortcuts), beside the commit and deploy id.
 - Mac app: the tab of a platform without its own loader (Netlify, Cloudflare Pages and the others) now lists its projects, read-only, from `deploys list --platform`; that command reads only the platform asked for.
+- Mac app: the MCP server inside the app is one bundled file (about 1 MB) instead of its node_modules, with the licences of what it contains beside it.
