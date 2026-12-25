@@ -58,6 +58,19 @@ Freeze oder ohne Freigaben) und die Teamdatei ändern. Beobachter sind Viewer, e
   oder ans SIEM geschickt ([COMPLIANCE.de.md](COMPLIANCE.de.md))
 - [ ] Ein Break-Glass-Team benannt, und wer seine Nutzung danach ansieht
 
+## Eigene CA und Proxy
+
+Die CLI spricht die Plattformen mit `curl` an, also wirken curls Variablen:
+
+| Was | Setzen |
+| --- | --- |
+| Ein TLS-prüfender Proxy oder eine interne CA | `CURL_CA_BUNDLE=/pfad/ca.pem` (oder `SSL_CERT_FILE`). Die Datei ersetzt curls eigene Liste, sie braucht also auch die öffentlichen Wurzeln |
+| Git-Klone von `scan` und `check` | `GIT_SSL_CAINFO=/pfad/ca.pem` |
+| Ein Proxy | `HTTPS_PROXY=http://proxy.example.com:8080`, und `NO_PROXY` für Hosts, die direkt erreicht werden |
+| Eine Coolify-Instanz mit eigener CA | `deploys coolify set-url https://coolify.example.com --cacert /pfad/ca.pem` |
+
+Ein geplanter Job (launchd) sieht die Variablen deiner Shell nicht; `--cacert` steht in den Einstellungen und gilt auch dort. `gh` und die `vercel`-CLI sind eigene Programme mit eigenen Einstellungen (Node: `NODE_EXTRA_CA_CERTS`).
+
 ## Bekannte Grenzen
 
 - **Kein Server, keine zentrale Verwaltungsoberfläche.** Regeln sind eine Datei in Ihren Repos; es gibt nichts zum

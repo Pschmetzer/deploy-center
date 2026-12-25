@@ -12,6 +12,9 @@ func suite_deploy_chat() {
     expect("chat: a full account is left", C.order(all, current: "full"), ["b", "a"])
     let args = C.arguments(text: "--help", session: "s1", rules: "r")
     expect("chat: a message that starts with a dash is no option", Array(args.suffix(2)), ["--", "--help"])
+    expect("chat: the chosen model", C.arguments(text: "a", session: nil, model: "opus", rules: "r").contains("opus") && C.rules(repos: [], own: "", model: "opus").contains("--model opus"), true)
+    expect("chat: an unknown saved model is sonnet", [C.model("gpt"), C.model(nil), C.model("haiku")], ["sonnet", "sonnet", "haiku"])
+    expect("cloud: markers and comments are not shown", CloudReport.readable("Fixed [dc-task:0123456789]\n<!-- x -->\n- one"), "Fixed\n\n- one")
     expect("chat: goes on with its session", args.firstIndex(of: "--resume").map { args[$0 + 1] }, "s1")
     expect("chat: nothing that deploys or merges is allowed", C.allowed.contains { $0.contains("deploy:") || $0.contains("merge") || $0.contains("rollback") || $0 == "Bash" }, false)
     let m = [AgentMessage(role: "user", text: "old", at: Date()), AgentMessage(role: "agent", text: "⚠︎ failed", at: Date()), AgentMessage(role: "agent", text: "started", at: Date())]
