@@ -383,7 +383,6 @@ deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbiete
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
 deploys deploy-changed --skip-failed      # lässt auch einen gescheiterten Build aus, dessen Commit unbekannt ist. Immer: ein Commit, dessen Build scheiterte, wird nicht von selbst noch einmal gebaut (deploy, deploy-changed, Autofix, Autoship; failed-shas.json), ein neuerer Commit (ein Fix) geht trotzdem; --force "warum" baut ihn trotzdem
 deploys deploy-changed --only-green-risk  # nur was als grün gilt (keine Migration, kein Lockfile, keine Config-Änderung); was ausgelassen wird, wird genannt. Eine Auswahl für diesen Lauf, keine Regel
-deploys deploy-changed --yes --at-once 1  # nie mehr als so viele Builds dieses Laufs gleichzeitig, über alle Hosts zusammen: der nächste Start wartet, bis einer fertig ist
 deploys deploy my-project --ref my-branch   # der neueste Commit dieses GitHub-Branches, auf Plattformen, die einen bestimmten Commit deployen (auch mit --preview)
 deploys deploy-changed --between 03:00-05:00 --yes  # außerhalb dieser Ortszeiten startet --yes nichts und endet mit Exit 0
 deploys plan [--when-green] [--status] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]   # dieselbe Liste mit Schätzung je Build und Summe (startet nichts); --since: nur was sich in dieser Zeit geändert hat; --status: fragt die öffentlichen Statusseiten dieser Hosts und von GitHub und nennt eine Störung (incidents in --json), der Plan bleibt gleich
@@ -665,7 +664,6 @@ deploys share --copy                     # derselbe Text, zusätzlich in der Zwi
 deploys quiet-hours --apply [--yes]      # die vorgeschlagenen ruhigen Stunden als Sperrzeiten in window.json eintragen (nur mit --yes; eine Sperre macht Deploys seltener)
 deploys triggers                        # Builds, die niemand von hier gestartet hat, deployende Workflows, Blueprints
 deploys details <owner/repo> [<live sha>] [<branch>]  # ein Repo im Detail: Commits, die nicht live sind, ihre PRs und Dateien, CI, offene PRs, in den Commits genannte Issue-Schlüssel (ENG-123) (JSON)
-deploys rate-check --all [--json]        # was GitHub und jeder eingeschaltete Host noch an Aufrufen übrig lassen, soweit sie es sagen
 deploys github-budget                   # die GitHub-API-Aufrufe, die in dieser Stunde noch frei sind (ein Satz im Terminal; JSON bei Umleitung oder mit --json)
 deploys where                           # Konfigurationsordner, Version, Schlüsselquelle, Logins (--json: Version, Pfade, Anbieter, Logins als ein Objekt)
 deploys where --support                 # ein Markdown-Block für ein Issue: Versionen, System, welche Logins gehen; ohne Namen und Schlüssel

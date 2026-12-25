@@ -278,7 +278,7 @@ deploys answers [suggest] [add "<words>" "<answer>" | remove "<words>"] [--days 
 deploys line-cost [--days 14] [--top 10] [--json]   # tokens per merged line of each session, and the dearest ones with nothing merged (gh)
 deploys claude-md [<folder>] [--days 14] [--json]   # what your CLAUDE.md rules cost in tokens, lines written twice, possible contradictions, sections never used
 deploys ports [--json]   # which dev server of which session listens on which port; conflicts with .claude/launch.json and a free port
-deploys rate-check [--all] [--min-percent 10] [--json]   # --all: also what each host that is on says about its own limit; how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
+deploys rate-check [--min-percent 10] [--json]   # how many GitHub calls are left per budget and which jobs can wait when one runs low (exit 1: low, 2: GitHub not answering); pauses nothing
 deploys webhook-check <domain> [--path /p]... [--save] [--json]   # does each webhook path refuse an unsigned POST (400, 401 or 403)? A 2xx is an alarm (exit 1); the paths can be saved per domain (webhook-check.json)
 deploys route-check <domain> [--save] [--path /p]... [--json]   # status codes of the main routes before (--save) and after a deploy, only what changed (exit 1); GET only, kept in route-check.json
 deploys sibling-hold <backend> <web> [--json]   # whether the web stays out of the queue because the backend newest build failed or is still running (exit 1: hold, 2: unknown); starts and stops nothing
@@ -403,7 +403,6 @@ deploys render deploy my-service --no-cache  # build without the host's cache (R
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
 deploys deploy-changed --skip-failed      # also leave out a failed build whose commit is not known. Always: a commit that failed to build is not built again by itself (deploy, deploy-changed, autofix, autoship; failed-shas.json), a newer commit (a fix) still goes; --force "why" builds it anyway
 deploys deploy-changed --only-green-risk  # only what compares as green (no migration, lockfile or config change); what is left out is named. A selection for this run, not a rule
-deploys deploy-changed --yes --at-once 1  # never more than that many builds of this run at the same time, on all hosts together: the next start waits until one is over
 deploys deploy my-project --ref my-branch   # the newest commit of that GitHub branch, on platforms that deploy a given commit (also with --preview)
 deploys deploy-changed --between 03:00-05:00 --yes  # outside these local times --yes starts nothing and ends with exit 0
 deploys plan [--when-green] [--status] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time; --status: asks the public status pages of these hosts and GitHub and names an incident (incidents in --json), the plan stays as it is

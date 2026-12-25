@@ -1,6 +1,6 @@
 #!/bin/bash
-# deploys env, check-sarif, rate-check --all and deploy-changed --at-once. Fakes only: a stand-in curl for
-# Render, a stand-in vercel, a made-up host. Run: bash tests/x/env-and-more.sh
+# deploys env and check-sarif. Fakes only: a stand-in curl for
+# Render, a stand-in vercel. Run: bash tests/x/env-and-more.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 mkdir -p "$tmp/bin"; export PATH="$tmp/bin:$PATH" CALLS="$tmp/calls" RENDER_API_KEY=rnd_x USER=tester
 cat > "$tmp/bin/curl" <<'C'
@@ -42,38 +42,5 @@ expect "check-sarif: rule, level, place; no key places unless asked" "$(cli chec
 expect "check-sarif --with-secrets" "$(cli check-sarif check-1 --with-secrets | jq '.runs[0].results | length')" "3"
 expect "check-sarif: an id that leaves the folder" "$(cli check-sarif ../x >/dev/null 2>&1; echo $?)" "2"
 
-# --- a made-up host for the rest ---
-app="$tmp/app"; mkdir -p "$app"; cp -R deploys lib providers "$app/"
-cat > "$tmp/bin/gh" <<'GH'
-#!/bin/bash
-case "$*" in
-  "api rate_limit") echo '{"resources":{"core":{"limit":5000,"remaining":4000,"reset":0}}}' ;;
-  *contents/*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
-  *check-runs*) echo '{"check_runs":[]}' ;;
-  */commits/main*) echo '{"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","commit":{"committer":{"date":"2026-01-01T00:00:00Z"},"message":"change"}}' ;;
-  "api repos/acme/"*/*) exit 1 ;;
-  *) echo '{}' ;;
-esac
-GH
-chmod +x "$tmp/bin/gh"
-cat > "$app/providers/zfake.sh" <<'FAKE'
-zfake_meta() { printf '%s\n' '{"id":"zfake","label":"Fake","noun":"project","defaultOn":false,"keyEnv":[],"keychain":"","caps":{"sha":true}}'; }
-zfake_ready() { return 0; }
-zfake_json() { jq -nc '[["p1","one"],["p2","two"],["p3","three"]] | map({id:.[0], name:.[1], repo:"acme/\(.[1])", ref:"main", lastSha:("a" * 40), auto:false, deployable:true})'; }
-zfake_has() { case "$1" in one) echo p1;; two) echo p2;; three) echo p3;; *) return 1;; esac; }
-zfake_deploy_json() { echo "start $1" >> "$CALLS"; echo "{\"id\":\"dpl_$1\",\"state\":\"building\"}"; }
-zfake_status() { echo "ask $1" >> "$CALLS"; if [ "$(grep -c "^ask $1$" "$CALLS")" -lt 2 ]; then printf '%s\tbuilding\tB\n' "$2"; else printf '%s\tready\tR\n' "$2"; fi; }
-zfake_latest() { printf 'x\tready\tR\n'; }
-zfake_doctor() { printf '{"provider":"zfake","rateLimit":{"remaining":42,"resetAt":null}}\n'; }
-FAKE
-echo '{"enabled":["zfake"]}' > "$DEPLOYS_CONFIG/providers.json"
-fake() { DEPLOYS_WATCH_EVERY=0 bash "$app/deploys" "$@"; }
-expect "rate-check --all names the hosts" "$(fake rate-check --all --json | jq -c '[(.budgets | length), .hosts]')" '[1,[{"name":"zfake","remaining":42,"resetsInMin":null}]]'
-: > "$CALLS"; fake deploy-changed --yes --at-once 1 >/dev/null 2>&1
-expect "--at-once 1: each start waits until the one before is over" "$(paste -sd' ' - < "$CALLS")" "start p1 ask p1 ask p1 start p2 ask p2 ask p2 start p3"
-: > "$CALLS"; fake deploy-changed --yes >/dev/null 2>&1
-expect "without it: started one after the other, nothing asked" "$(paste -sd' ' - < "$CALLS")" "start p1 start p2 start p3"
-expect "--at-once takes a number" "$(fake deploy-changed --at-once 0 >/dev/null 2>&1; echo $?)" "2"
-
 echo
-[ "$fails" = 0 ] && echo "All tests of env, check-sarif, rate-check and --at-once passed." || { echo "$fails failed."; exit 1; }
+[ "$fails" = 0 ] && echo "All tests of env and check-sarif passed." || { echo "$fails failed."; exit 1; }

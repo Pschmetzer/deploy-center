@@ -1,5 +1,4 @@
 - `deploys env <project>` lists the variables of a Vercel or Render project by name and target, never a value.
 - `deploys profile create work`: a second set of accounts, keys and rules, chosen with `DEPLOYS_PROFILE=work`.
 - Without a macOS keychain, `DEPLOYS_KEY_STORE=file` lets `set-key` keep keys in files only you can read; `deploys key-store` lists their names.
-- `deploys deploy-changed --at-once 1` never lets more than that many builds of a run go at the same time.
-- `deploys rate-check --all` also shows the limits of your hosts, and `deploys check-sarif` writes the findings of a security check for GitHub code scanning.
+- `deploys check-sarif` writes the findings of a security check for GitHub code scanning.
