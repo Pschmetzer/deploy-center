@@ -66,6 +66,21 @@ enum SinceVisit {
         (projects.filter { !$0.failed && ($0.liveAt ?? .distantPast) > since }.count,
          projects.filter { $0.failed && ($0.latestAt ?? .distantPast) > since }.count)
     }
+    /// Whether the row has news since `since`: a new failure, a new waiting commit or gone live. A running build is none yet.
+    static func isNew(_ p: PhoneProject, since: Date) -> Bool {
+        if p.building { return false }
+        if p.failed { return (p.latestAt ?? .distantPast) > since }
+        if p.waits { return p.changed && (p.headAt ?? .distantPast) > since }
+        return (p.liveAt ?? .distantPast) > since
+    }
+    /// A section with the rows that are new since `since` first, each part in its own order, and the key of the first row
+    /// seen before, where the divider goes. No divider (nil) and no new order when the rows are all new or all seen.
+    static func divided(_ rows: [PhoneProject], since: Date?) -> (rows: [PhoneProject], divider: String?) {
+        guard let since else { return (rows, nil) }
+        let new = rows.filter { isNew($0, since: since) }, seen = rows.filter { !isNew($0, since: since) }
+        guard !new.isEmpty, let first = seen.first else { return (rows, nil) }
+        return (new + seen, first.key)
+    }
     /// Projects with a commit that came after `since` and waits.
     static func newlyWaiting(_ projects: [PhoneProject], since: Date) -> Int {
         projects.filter { $0.group == .waiting && $0.changed && ($0.headAt ?? .distantPast) > since }.count

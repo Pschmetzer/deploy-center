@@ -68,6 +68,15 @@ func runListTests() {
     check(md.contains("### ") && md.contains("- b · ") && md.hasPrefix("**"), "markdown: sections and rows")
     check(QueryDescription.text(ListSearch("is:failed platform:render shop")) == "is:failed platform:render “shop”", "query description")
     check(DomainChip.text("https://www.example.test/") == "example.test" && DomainChip.text("  ") == nil && DomainChip.text(nil) == nil, "domain chip")
+    // "New since your last visit": the new rows first, a line before the first seen one.
+    let visit = now.addingTimeInterval(-3600)
+    let seenRow = proj("old", pending: 1, oldest: now.addingTimeInterval(-7200)), newRow = proj("new", pending: 1, oldest: now.addingTimeInterval(-60))
+    var fresh = newRow; fresh.headAt = now.addingTimeInterval(-60)
+    var stale = seenRow; stale.headAt = now.addingTimeInterval(-7200)
+    let split = SinceVisit.divided([stale, fresh], since: visit)
+    check(split.rows.map(\.key) == [fresh.key, stale.key] && split.divider == stale.key, "divider: new first, the line before the seen one")
+    check(SinceVisit.divided([stale], since: visit).divider == nil && SinceVisit.divided([fresh], since: visit).divider == nil
+          && SinceVisit.divided([stale, fresh], since: nil).rows.map(\.key) == [stale.key, fresh.key], "divider: none when all new, all seen or no visit")
     // Many projects (-demoProjects 200): every row its own, and what the list and its cache hold stays small.
     let many = DemoData.projects(count: 200, now: now)
     check(many.count == 200 && Set(many.map(\.key)).count == 200 && Set(many.map(\.shownName)).count == 200, "200 projects: each its own key and name")

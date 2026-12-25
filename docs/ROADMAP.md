@@ -2316,7 +2316,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ⏭ (das iPhone kennt den Freeze nur für alle Projekte (`freeze.closedNow`); `rules[].projects` aus dem Feed liest es noch nicht, ein Filter zeigte alle oder keins) …
 - [x] Swipe-Aktionen abschaltbar (Lehre aus PagerDuty: versehentliches Auslösen).
 - [x] Langer Druck auf die Kopfzeile kopiert die Zusammenfassung als Text.
-- „Seit dem letzten Öffnen neu“-Trenner in der Liste.
+- [x] „Seit dem letzten Öffnen neu“-Trenner in der Liste. (In der Reihenfolge „Wie geladen“ stehen neue Zeilen je Abschnitt oben, darunter eine Trennzeile.) [dc-task:2647994712]
 - [x] Logik „neu seit“: Vergleich zweier Listen-Schnappschüsse (rein).
 - [x] Leerer Zustand „Alles live“ mit Zeit seit dem letzten Fehler.
 - [x] Filter „nur Produktion mit Domain“. Ort: `ListQuery.swift`, Chips.

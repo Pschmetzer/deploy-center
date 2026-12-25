@@ -6,6 +6,21 @@ import TipKit
 import UniformTypeIdentifiers
 import UserNotifications
 
+/// Between the rows that are new since the last visit and the ones seen then. Not a row to pick.
+private struct SeenDivider: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            line
+            Text(L("Above: new since your last visit", "Darüber: neu seit deinem letzten Besuch"))
+                .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center).layoutPriority(1)
+            line
+        }
+        .accessibilityElement(children: .combine)
+        .selectionDisabled()
+    }
+    private var line: some View { Rectangle().fill(.quaternary).frame(height: 1).accessibilityHidden(true) }
+}
+
 struct ProjectList: View {
     @ObservedObject var store: PhoneStore
     @ObservedObject var asks: Asks
@@ -107,7 +122,15 @@ struct ProjectList: View {
         let pinned = Pins.inOrder(visible)
         let rest = visible.filter { !pins.contains($0.key) }
         var byGroup: [PhoneProject.Group: [PhoneProject]] = [:]
-        if !byRepo { for g in PhoneProject.Group.allCases { byGroup[g] = sort.sorted(rest.filter { $0.group == g }) } }
+        // "New since your last visit" on top of each section, with a line under it: only in the list's own order (a chosen
+        // sort stays as chosen) and not while searching.
+        var seenFrom: [PhoneProject.Group: String] = [:]
+        if !byRepo {
+            for g in PhoneProject.Group.allCases {
+                let split = SinceVisit.divided(sort.sorted(rest.filter { $0.group == g }), since: sort == .standard && query.isEmpty ? since : nil)
+                byGroup[g] = split.rows; seenFrom[g] = split.divider
+            }
+        }
         // Pinned ones stay in their group as a line pointing up, so the group counts all its projects (ui 133).
         let repos: [RepoGroups.Group] = byRepo ? RepoGroups.groups(sort.sorted(visible)) : []
         // "Same changes as …" on the order the screen shows, section by section (ui 103, 104).
@@ -126,7 +149,7 @@ struct ProjectList: View {
             if byRepo {
                 ForEach(repos, id: \.repo) { g in repoSection(g, same: sameNames) }
             }
-            ForEach(byRepo ? [] : PhoneProject.Group.allCases, id: \.self) { g in groupSection(g, byGroup[g] ?? [], same: sameNames) }
+            ForEach(byRepo ? [] : PhoneProject.Group.allCases, id: \.self) { g in groupSection(g, byGroup[g] ?? [], seenFrom: seenFrom[g], same: sameNames) }
             // A search or a picked number with no hit says so instead of an empty list.
             if !store.projects.isEmpty && visible.isEmpty { noHits }
             hiddenLine
@@ -554,7 +577,7 @@ struct ProjectList: View {
         }
     }
 
-    @ViewBuilder private func groupSection(_ g: PhoneProject.Group, _ all: [PhoneProject], same: [String: String]) -> some View {
+    @ViewBuilder private func groupSection(_ g: PhoneProject.Group, _ all: [PhoneProject], seenFrom: String?, same: [String: String]) -> some View {
         // A long "Up to date" list is cut to its first rows until asked for (IDEEN-12 C52); a search shows everything it finds.
         let cut = g == .live && all.count > Self.collapseAbove && !showAllLive && query.isEmpty
         let rows = cut ? Array(all.prefix(Self.collapseTo)) : all
@@ -563,7 +586,10 @@ struct ProjectList: View {
         if !rows.isEmpty {
             Section {
                 if !folded {
-                    ForEach(rows) { row($0, same: same) }
+                    ForEach(rows) { p in
+                        if p.key == seenFrom { SeenDivider() }
+                        row(p, same: same)
+                    }
                     if cut {
                         let more = all.count - rows.count
                         Button(L("Show \(more) more", "\(more) weitere zeigen")) { showAllLive = true }
