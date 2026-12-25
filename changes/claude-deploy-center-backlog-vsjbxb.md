@@ -1,0 +1,1 @@
+- `settings backup schedule on` takes `--dir <folder>` and `--keep n`: the daily copies can go to a synced folder instead of staying next to the originals.
