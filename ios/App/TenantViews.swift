@@ -10,6 +10,15 @@ extension PhoneStore {
         Tenants.client(key: p.key, labels: labels, center: CostLogic.center(p.name, in: feed?.costs?.centers))
     }
 
+    /// The client labels the Spotlight entries show (Tenants.spotlightLabels).
+    func spotlightClients() -> [String: String] {
+        let labels = Tenants.labels()
+        return Tenants.spotlightLabels(projects.map { ($0.key, client($0, labels: labels)) }, sensitive: Tenants.sensitive())
+    }
+
+    /// Writes the Spotlight entries again after a client's label or its Face ID switch changed.
+    func reindexSpotlight() { Spotlight.index(projects, demo: demo, clients: spotlightClients()) }
+
     /// Whether <search> asks for <client> while it still needs Face ID: its projects stay out of the hits.
     func clientLocked(_ client: String?, _ search: ListSearch) -> Bool {
         !search.clients.isEmpty && Tenants.locked(client, wanted: search.clients, sensitive: Tenants.sensitive(), opened: openedClients)
@@ -74,7 +83,7 @@ struct ClientOverview: View {
                             Task {
                                 // Taking the protection off asks as opening does.
                                 if !on, !(await store.authenticate(L("Show \(g.name) without Face ID", "\(g.name) ohne Face ID zeigen"))) { return }
-                                Tenants.setSensitive(g.name, on); sensitive = Tenants.sensitive()
+                                Tenants.setSensitive(g.name, on); sensitive = Tenants.sensitive(); store.reindexSpotlight()
                             }
                         } label: {
                             sensitive.contains(g.name.lowercased())
@@ -107,8 +116,8 @@ struct ClientLabelEditor: ViewModifier {
         content
             .alert(L("Client", "Kunde"), isPresented: Binding(get: { project != nil }, set: { if !$0 { project = nil } })) {
                 TextField(L("Client, e.g. North", "Kunde, z. B. Nord"), text: $text)
-                Button(L("Save", "Sichern")) { if let p = project { Tenants.set(text, for: p.key) }; project = nil }
-                Button(L("Remove", "Entfernen"), role: .destructive) { if let p = project { Tenants.set(nil, for: p.key) }; project = nil }
+                Button(L("Save", "Sichern")) { if let p = project { Tenants.set(text, for: p.key); PhoneStore.shared.reindexSpotlight() }; project = nil }
+                Button(L("Remove", "Entfernen"), role: .destructive) { if let p = project { Tenants.set(nil, for: p.key); PhoneStore.shared.reindexSpotlight() }; project = nil }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { project = nil }
             } message: {
                 Text(L("Kept on this iPhone only. Without a label, the project's cost center from the Mac is its client.",

@@ -378,7 +378,7 @@ struct AppDataView: View {
     private func afterChange() {
         NotificationCenter.default.post(name: SettingsFile.imported, object: nil)
         let store = PhoneStore.shared
-        Spotlight.index(store.projects, demo: store.demo)
+        store.reindexSpotlight()
         Task { await store.updateBadge(); await MorningSummaryNote.schedule(store.projects, demo: store.demo); await EveningSummaryNote.schedule(store.projects, demo: store.demo) }
         read()
     }

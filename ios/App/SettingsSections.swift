@@ -96,7 +96,7 @@ extension SettingsView {
                 .disabled(held.contains(.lock))
                 .id(SettingsSection.protection)
                 .onChange(of: lockOnOpen) { _, _ in
-                    Spotlight.index(store.projects, demo: store.demo); QuickActions.update(store.projects)
+                    store.reindexSpotlight(); QuickActions.update(store.projects)
                     store.writeSnapshot()               // the widget catalog drops the names at once
                 }
             if held.contains(.lock) { heldNote(managed) }
@@ -200,7 +200,7 @@ extension SettingsView {
             Toggle(L("Keep projects out of Spotlight", "Projekte nicht in Spotlight zeigen"), isOn: managed.spotlight(user: true) ? $noSpotlight : .constant(true))
                 .disabled(!managed.spotlight(user: true))
                 .onChange(of: noSpotlight) { _, off in
-                    Spotlight.index(store.projects, demo: store.demo)
+                    store.reindexSpotlight()
                     AccessibilityNotification.Announcement(off ? L("Spotlight entries removed", "Spotlight-Einträge entfernt") : L("Spotlight entries created again", "Spotlight-Einträge wieder angelegt")).post()
                 }
             if !managed.spotlight(user: true) { heldNote(managed) }

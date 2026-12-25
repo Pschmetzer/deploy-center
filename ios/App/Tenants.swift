@@ -173,6 +173,16 @@ enum Tenants {
         return sensitive.contains(c) && !opened.contains(c)
     }
 
+    // MARK: Spotlight
+
+    /// The label of each project (key → client) as the system search may show it: a sensitive client's name never goes
+    /// into the system-wide index, so its projects carry none.
+    static func spotlightLabels(_ rows: [(key: String, client: String?)], sensitive: Set<String>) -> [String: String] {
+        var out: [String: String] = [:]
+        for r in rows { if let c = r.client, !needsFaceID(c, sensitive: sensitive, opened: []) { out[r.key] = c } }
+        return out
+    }
+
     /// A typed client: term (<wanted>) is no way around that: it asks for <client>, and Face ID has not opened it.
     static func locked(_ client: String?, wanted: [String], sensitive: Set<String>, opened: Set<String>) -> Bool {
         guard let client else { return false }

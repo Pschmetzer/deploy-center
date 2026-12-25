@@ -201,13 +201,13 @@ enum Spotlight {
     /// Project names in Spotlight, opening the project. Demo projects are not indexed, and neither is anything when
     /// "Keep out of Spotlight" is on (the domain would sit in the system-wide index); only when the list changed.
     /// The new items are written first and only the ones that are gone are removed: no gap where a project is missing.
-    @MainActor static func index(_ all: [PhoneProject], demo: Bool) {
+    @MainActor static func index(_ all: [PhoneProject], demo: Bool, clients: [String: String]) {
         // A hidden project is not offered by the system search either; it is removed below.
         let hidden = Set(Snooze.active().keys)
         let projects = all.filter { !hidden.contains($0.key) }
         // No key (or "Remove all keys"): nothing of the account may stay in the system-wide index.
         let off = demo || projects.isEmpty || keptOut || PhoneStore.hideNames
-        let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") + "|" + $0.stateText }
+        let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") + "|" + $0.stateText + "|" + (clients[$0.key] ?? "") }
         guard keys != indexed else { return }
         let firstOfLaunch = indexed == nil
         indexed = keys
@@ -224,9 +224,11 @@ enum Spotlight {
         let items = projects.map { p in
             let a = CSSearchableItemAttributeSet(contentType: .text)
             a.title = p.name
-            a.contentDescription = p.stateText + " · " + p.provider.rawValue + (p.domain.map { " · " + $0 } ?? "")
+            // The client's label ("Client North") is shown and searched for too.
+            let client = clients[p.key]
+            a.contentDescription = p.stateText + " · " + p.provider.rawValue + (client.map { " · " + $0 } ?? "") + (p.domain.map { " · " + $0 } ?? "")
             // Found by "deploy", "vercel" or the like too, not only by the name (IDEEN-12 C36).
-            a.keywords = ["deploy", p.provider.rawValue, "Deploy Center"] + [p.repo, p.domain, p.branch].compactMap { $0 }
+            a.keywords = ["deploy", p.provider.rawValue, "Deploy Center"] + [p.repo, p.domain, p.branch, client].compactMap { $0 }
             let item = CSSearchableItem(uniqueIdentifier: p.key, domainIdentifier: "projects", attributeSet: a)
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
             item.associateAppEntity(ProjectEntity(id: p.key, name: p.name, platform: p.provider.rawValue), priority: 1)

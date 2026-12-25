@@ -286,7 +286,7 @@ struct SetupGuideView: View {
     }
 
     private func lockChanged() {
-        Spotlight.index(store.projects, demo: store.demo); QuickActions.update(store.projects)
+        store.reindexSpotlight(); QuickActions.update(store.projects)
         store.writeSnapshot()
     }
 

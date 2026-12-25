@@ -143,7 +143,8 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   Ab zwei Kunden zählt eine Zeile über der Liste jeden Kunden, die mit Fehlern zuerst; ein Tipp oder `kunde:nord` zeigt
   nur einen Kunden, und ein Kunde kann erst nach Face ID erscheinen. Siehe [Agenturen und Kunden](TEAM.de.md#agenturen-und-kunden).
 - **Spotlight.** Projektnamen stehen in Spotlight und öffnen das Projekt. „Projekte nicht in Spotlight zeigen“ in den
-  Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein.
+  Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein. Hat ein Projekt ein Kunden-Etikett, steht es dort
+  und wird gefunden; ein Kunde, der Face ID verlangt, wird nicht genannt.
 
 ## Schlüssel und Datenschutz
 

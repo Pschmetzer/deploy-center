@@ -2502,7 +2502,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Widgets filtern nach Konto (AppIntent-Parameter). (`widgets/FilteredWidget.swift`)
 - QR-Kopplung mit mehreren Konten (Größe prüfen, sonst zwei Codes). (`ConnectMac.swift`)
 - Siri: „Was wartet bei Kunde Nord?“ (Konto als Parameter). (`Intents.swift`)
-- Spotlight-Einträge mit Konto-Etikett.
+- [x] Spotlight-Einträge mit Konto-Etikett. (das Etikett ist der Kunde des Projekts; einen mit Face ID geschützten Kunden nennt der Index nicht) (Status: PR, [dc-task:2046716700])
 - Fokus-Filter je Konto (Arbeit zeigt Firmenkonto, Privat das eigene). (`FocusFilter.swift`)
 - Konto-Wechsel ohne Neuladen aller Konten (Cache je Konto). (`HistoryCache.swift`)
 - Persönliches und Firmen-Konto getrennt sperren (Firmenkonto immer Face ID). (`LockGrace.swift`)

@@ -135,7 +135,8 @@ rollback question. **I am on call** in Settings lets production failures through
   clients on, a row above the list counts each one, with the clients that failed first; a tap or `client:north` shows
   one client only, and a client can ask for Face ID first. See [Agencies and clients](TEAM.md#agencies-and-clients).
 - **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
-  removes them; demo projects are never added.
+  removes them; demo projects are never added. A project with a client label shows it and is found by it; a client
+  that asks for Face ID is not named there.
 
 ## Keys and privacy
 

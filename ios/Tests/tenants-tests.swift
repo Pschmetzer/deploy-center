@@ -53,4 +53,6 @@ func runTenantsTests() {
     Tenants.setSensitive("nord", false, d)
     check(Tenants.sensitive(d).isEmpty, "tenants: a client is no longer sensitive")
     d.removePersistentDomain(forName: "tenants-tests")
+    check(Tenants.spotlightLabels([("vercel/a", "Nord"), ("vercel/b", "Süd"), ("vercel/c", nil)], sensitive: ["süd"]) == ["vercel/a": "Nord"],
+          "tenants: Spotlight shows a client's label, never a sensitive one")
 }

@@ -126,7 +126,7 @@ extension PhoneStore {
 
     func writeSnapshot() {
         QuickActions.update(projects)
-        Spotlight.index(projects, demo: demo)
+        reindexSpotlight()
         guard let url = DeploySnapshot.groupURL else { return }
         var snap = makeSnapshot()
         snap.weekUsd = weekCost
