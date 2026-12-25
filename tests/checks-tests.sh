@@ -178,6 +178,16 @@ expect "build-facts: --check passes after writing" "$(python3 -I scripts/build-f
 printf '1.2.4\n' > "$bf/VERSION"
 expect "build-facts: --check fails when VERSION moved on" "$(python3 -I scripts/build-facts.py --check "$bf" >/dev/null 2>&1; echo $?)" 1
 
+# --- scripts/check-docs.py: totals written in prose follow the code ---
+cn="$tmp/cnroot"; mkdir -p "$cn/docs" "$cn/providers" "$cn/site/de"
+printf '# Docs\n' > "$cn/docs/README.md"; printf '# X\n' > "$cn/README.md"; cp "$cn/README.md" "$cn/README.de.md"
+for p in vercel render; do printf '{"label":"x","defaultOn":true}\n' > "$cn/providers/$p.sh"; done
+printf '<b><span>2 hosts</span></b>\n' > "$cn/site/index.html"; printf '<b><span>drei Hosts</span></b>\n' > "$cn/site/de/index.html"
+out="$(python3 -I scripts/check-docs.py "$cn" 2>&1)"
+expect "check-docs: a right count passes" "$(printf '%s\n' "$out" | grep -c '^site/index.html:1: says')" 0
+expect "check-docs: a wrong count written as a German word fails" "$(printf '%s\n' "$out" | grep -c 'site/de/index.html:1: says "drei Hosts</span>", the code has 2')" 1
+expect "check-docs: a sentence that is gone only warns" "$(printf '%s\n' "$out" | grep -c '^warning: site/index.html: the sentence with the number of opt-in hosts')" 1
+
 # --- scripts/check-script-flags.py: every scripts/*.sh sets -e or -u, unless it says why not ---
 expect "check-script-flags: the repo passes" "$(python3 -I scripts/check-script-flags.py >/dev/null 2>&1; echo $?)" 0
 mkdir -p "$tmp/sf/scripts"; printf '#!/bin/bash\nset -euo pipefail\n' > "$tmp/sf/scripts/a.sh"
