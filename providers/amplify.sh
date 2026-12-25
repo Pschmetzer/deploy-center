@@ -212,6 +212,13 @@ amp_resolve() {
   [ -n "$AMP_BRANCH" ] || die "Amplify: $p has no production branch (and more than one branch). Use <appId>/<branch>"
 }
 
+# amplify_pin <project>: <appId>/<branch>, so that `deploys watch` asks two list calls once and not at every look.
+amplify_pin() { amp_resolve "$1"; printf '%s/%s\n' "$AMP_APP" "$AMP_BRANCH"; }
+# For calls that need the app and branch only: an <appId>/<branch> costs no call.
+amp_resolve_ids() {
+  case "$1" in */*) AMP_APP="${1%%/*}"; AMP_BRANCH="${1#*/}"; AMP_APPJSON="{}" ;; *) amp_resolve "$1" ;; esac
+}
+
 amp_jobs() { amp_aws amplify list-jobs --app-id "$1" --branch-name "$2" --max-items "${3:-20}" | jq -c '.jobSummaries // []'; }
 
 # ---------- the contract ----------
@@ -315,7 +322,7 @@ amplify_json() {
   apps="$(amp_apps)" || exit 1
   # Three aws calls per app, each starting Python (about a second): four apps at a time, a file
   # each, read once at the end (one after another, ten apps took half a minute).
-  tmpd="$(mktemp -d)"
+  par_tmp tmpd
   local lim; lim="$(DEPLOYS_PARALLEL="${DEPLOYS_AMPLIFY_PARALLEL:-${DEPLOYS_PARALLEL:-}}" parallel_limit 4)"   # once, not per app
   while IFS= read -r app; do
     [ -n "$app" ] || continue
@@ -328,7 +335,7 @@ amplify_json() {
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   out="$(cat "$tmpd"/*.json 2>/dev/null | jq -s 'sort_by((.name // "") | ascii_downcase)')" || out=""
-  rm -rf "$tmpd"
+  par_tmp_rm "$tmpd"
   [ -n "$out" ] || die "Amplify: the apps could not be read"
   printf '%s\n' "$out"
 }
@@ -484,7 +491,7 @@ amplify_history() {
 # amplify_status_json <project> [<job id>]: one job (the newest without an id).
 amplify_status_json() {
   [ -n "${2:-}" ] || { amplify_latest_json "$1"; return; }
-  amp_resolve "$1"
+  amp_resolve_ids "$1"
   amp_aws amplify get-job --app-id "$AMP_APP" --branch-name "$AMP_BRANCH" --job-id "$2" \
     | jq --arg b "$AMP_BRANCH" "$AMP_JQ"' .job.summary | amp_job($b)'
 }
@@ -493,7 +500,7 @@ amplify_status_json() {
 # The JSON stays in amplify_status_json/_latest_json, and `deploys amplify status|latest` prints it.
 AMPLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 amplify_status() { local j; j="$(amplify_status_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
-amplify_latest() { local j; j="$(amp_resolve "$1"; jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 1)" || exit 1; echo "$jobs" | jq -c --arg b "$AMP_BRANCH" "$AMP_JQ"' .[0] // null | if . then amp_job($b) else null end')" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
+amplify_latest() { local j; j="$(amp_resolve_ids "$1"; jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 1)" || exit 1; echo "$jobs" | jq -c --arg b "$AMP_BRANCH" "$AMP_JQ"' .[0] // null | if . then amp_job($b) else null end')" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
 amplify_cli_status() { amplify_status_json "$@"; }
 amplify_cli_latest() { amplify_latest_json "$@"; }
 
@@ -547,6 +554,14 @@ amplify_rollback() {
   else # A job id first: job ids are decimal, and digits are hex too, so "5" would match a commit starting with 5.
     pick="$(echo "$jobs" | jq -c --arg t "$target" '([.[] | select(.jobId == $t)][0]
       // (if ($t | test("^[0-9a-fA-F]{7,40}$")) then [.[] | select((.commitId // "") | startswith($t))][0] else null end)) // empty')"; fi
+  # Digits only and not among the 50: ask for a job of that number before taking it for a commit.
+  if [ -z "$pick" ] && [[ "$target" =~ ^[0-9]{7,40}$ ]]; then
+    local jout; jout="$(mktemp)"
+    if pick="$( (amp_aws amplify get-job --app-id "$AMP_APP" --branch-name "$AMP_BRANCH" --job-id "$target") 2>"$jout" | jq -c '.job.summary // empty')"; then :
+    elif grep -q NotFoundException "$jout"; then pick=""
+    else cat "$jout" >&2; rm -f "$jout"; die "Amplify: could not check whether $target is a build of $p; nothing was started"; fi
+    rm -f "$jout"
+  fi
   if [ -z "$pick" ]; then
     [ -n "$target" ] && [[ "$target" =~ ^[0-9a-fA-F]{7,40}$ ]] && pick="{\"commitId\":\"$target\"}"
     [ -n "$pick" ] || die "Amplify: ${target:+no build $target of $p, and }no earlier good commit of $p to go back to"
