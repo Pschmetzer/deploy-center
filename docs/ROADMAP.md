@@ -1067,7 +1067,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Dock-Menü mit „Alles deployen …“ und Liste der Projekte mit Änderungen.
 - [x] Globaler Tastenkürzel für ein kleines Schnellfenster (Spotlight-artig: Projekt tippen (schon da: Befehlspalette mit globalem Kürzel)
 - [x] Schnellsuche mit Befehlen („deploy perch…“, „log …“). (schon da: app/CommandPalette.swift)
-- Mehrere Fenster (eins pro Plattform) / Split-View.
+- [rejected: es gibt schon je Projekt ein eigenes Fenster, Projekt-Tabelle und Wandanzeige; ein zweites Hauptfenster teilte sich Haken und Deploy-Ablauf] Mehrere Fenster (eins pro Plattform) / Split-View. (nicht gebaut) [dc-task:2820017950]
 - [x] Fortschrittsbalken mit echter Schätzung aus `usualMinutes` (heute nur Text).
 - [x] Onboarding-Rundgang (Vercel/Render/GitHub verbinden, Ersparnis zeigen). (schon da: app/FirstStart.swift)
 - Tooltips auf Deutsch/Englisch prüfen: manche Hilfetexte sind nur ein Satz lang und tragen die ganze Erklärung.
