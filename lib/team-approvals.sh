@@ -138,17 +138,29 @@ team_groups() {
     | .groupsMissing = ([$all[] | .key] - .groupsHave)' <<< "$3"
 }
 
-# team_gate_any <platform> <name> <id> [<sha>]: the shared rules (observer, roles, window, approvals ...) for a production start
-# on a host whose provider does not ask team_gate itself (all but Vercel and Render). Prints the commit to build, or nothing for
-# the newest one; dies when the rules refuse it or the project cannot be read. A host that cannot build a given commit builds the
-# head of its branch, which is the commit that was checked.
-team_gate_any() {
-  local p="$1" name="$2" id="$3" sha="${4:-}" row got
-  case "$p" in vercel|render) printf '%s' "$sha"; return 0 ;; esac
-  row="$(DEPLOYS_ONLY="$name" DEPLOYS_ONLY_ID="$id" DEPLOYS_NO_GITHUB=1 "$SELF" "$p" json </dev/null | jq -c --arg n "$name" --arg id "$id" '[.[] | select(.id == $id or .name == $n)][0] // empty')" || row=""
-  [ -n "$row" ] || die "Could not read $name at $p, so its team rules are unknown. Nothing was started."
-  got="$(team_gate "$p" "$(jq -r --arg n "$name" '.name // $n' <<<"$row")" \
-    "$(jq -r '(.repo // "") | if test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$") then . else "" end' <<<"$row")" "$(jq -r '.ref // "main"' <<<"$row")" "$sha")" || exit 1
-  if [ -z "$sha" ] && [ -n "$got" ] && ! meta_flag "$p" sha; then got=""; fi
-  printf '%s' "$got"
+# team_gate_start <platform> <name> <id> [<sha>]: the two-person rule (and every other rule of team_gate) for a
+# production start on the hosts whose provider does not call team_gate itself. Vercel and Render call it in their
+# own start, so their <sha> comes back as given. Prints the commit to start, or nothing when the provider cannot
+# be given one: such a host builds the newest commit, so the head of the branch is what is checked.
+team_gate_start() {
+  local plat="$1" name="$2" id="$3" sha="${4:-}" row repo ref got
+  case "$plat" in vercel|render) printf '%s' "$sha"; return 0 ;; esac
+  team_on && is_provider "$plat" || { printf '%s' "$sha"; return 0; }   # no host of providers/: nothing to ask
+  row="$(set -o pipefail; DEPLOYS_ONLY="$name" DEPLOYS_ONLY_ID="$id" "$SELF" "$plat" json </dev/null 2>/dev/null \
+    | jq -ce --arg p "$name" --arg id "$id" '[.[] | select(.id == $id or .name == $p)][0] // {}')" \
+    || die "$name could not be read from its host, so its approvals are unknown. Nothing was started."
+  name="$(jq -r --arg n "$name" '.name // $n' <<< "$row")"
+  repo="$(jq -r '.repo // ""' <<< "$row")"; ref="$(jq -r '.ref // "main"' <<< "$row")"
+  got="$(team_gate "$plat" "$name" "$repo" "$ref" "$sha")" || return 1
+  if meta_flag "$plat" sha; then printf '%s' "$got"; fi
+}
+
+# team_gate_words <platform> <name> <id> <the words of `<p> deploy`…>: team_gate_start for that command. Prints the commit
+# to add as --sha, nothing when there is none to add (Vercel and Render, or a --sha already among the words).
+team_gate_words() {
+  local p="$1" name="$2" id="$3" sha="" prev="" a got; shift 3
+  case "$p" in vercel|render) return 0 ;; esac
+  for a in "$@"; do [ "$prev" != --sha ] || sha="$a"; prev="$a"; done
+  got="$(team_gate_start "$p" "$name" "$id" "$sha")" || return 1
+  [ -n "$sha" ] || printf '%s' "$got"
 }

@@ -3,7 +3,6 @@
 # skipped by deploy-changed, and not in `deploys failing`. A made-up platform, no network.
 . "$(dirname "$0")/lib.sh"
 DEPLOYS_LIB=1 . ./deploys 2>/dev/null; set +e
-team_gate_any() { printf "%s" "${4:-}"; }   # "fakep" lives in this shell only; the team rules have a test of their own
 ship_for() { :; }; hook_run() { echo "hook $1" >> "$tmp/hooks"; }
 fakep_deploy_json() { local l; l="$(start_lock "fakep-$1")" || exit 1; echo '{"id":"d1","state":"QUEUED"}'; }
 out="$(deploy_one fakep shop "" 2>/dev/null)"; rc=$?
