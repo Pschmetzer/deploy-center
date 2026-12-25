@@ -39,6 +39,19 @@ af_local_update() {  # af_local_update <deploy id> <json object>
   job_unlock "$d"
 }
 
+# DEPLOYS_SCAN_NO_RUN=1 (or a file scan-no-run in the config folder): Claude reads, edits and looks at git, and runs
+# nothing of the repo. A build or a test is code of an untrusted repo with your rights: your files and logins.
+sc_no_run() { [ "${DEPLOYS_SCAN_NO_RUN:-}" = 1 ] || [ -f "$CONFIG_DIR/scan-no-run" ]; }
+sc_tools() {  # for sc_claude: fills its `tools` from SCAN_TOOLS and may add to its `prompt`
+  local t
+  for t in ${SCAN_TOOLS[@]+"${SCAN_TOOLS[@]}"}; do
+    ! sc_no_run || case "$t" in "Bash(git status*)"|"Bash(git diff*)"|"Bash(git log*)"|"Bash(git show*)"|"Bash(ls *)") ;; "Bash("*) continue ;; esac
+    tools+=("$t")
+  done
+  ! sc_no_run || prompt="$prompt
+You cannot install, build or test here: work by reading the code, and say in your report what stayed unverified."
+}
+
 # "autofixChecks" in perf.json: "targeted" (default: no full build, typecheck or test run on this Mac, the build of the
 # merged fix is the check) or "full".
 af_local_full() { [ "$(perf_conf 2>/dev/null | jq -r '.autofixChecks // "targeted"' 2>/dev/null)" = full ]; }

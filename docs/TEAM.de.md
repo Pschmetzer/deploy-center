@@ -244,6 +244,15 @@ Jeder Wert wird als `{"value": …, "from": …}` angezeigt. `from` ist `owner/r
 Das JSON listet außerdem die gefundenen Dateien (`sources`, mit `stale` und `error`), die Gruppen, die
 Beobachter, wer du auf GitHub bist (`me`) und ob dieser Mac ein Beobachter ist (`readonly`).
 
+```bash
+deploys config --report
+```
+
+Der Prüfbericht nennt die gelesenen gemeinsamen Dateien samt Zeitpunkt und jede Einstellung, bei der dieser
+Mac vom Team abweicht, mit der Datei, aus der sie kommt (`overrides.json`, `window.json`, `ignored.json`,
+`vercel-repos.json`). Ein lockererer Wert für eine Regel, die dieser Mac nur verschärfen kann, zählt nicht
+und steht nicht darin. Die App zeigt dasselbe unter Einstellungen → Team.
+
 ### Die Datei schützen: CODEOWNERS
 
 In einem Monorepo sucht die iPhone-App zuerst im Ordner des Projekts (Root Directory bei Vercel, `rootDir` bei Render).
@@ -352,6 +361,10 @@ Error: shop-web needs 1 approval(s) from someone other than you (a-login) before
 Dieselbe Prüfung läuft überall, wo Produktions-Deploys starten: `deploys deploy`, `deploy-changed --yes`,
 `vercel deploy`, `render deploy` und die Buttons der App. Die App zeigt das Ende der Meldung;
 die ganze Meldung steht in ihrem Protokoll (Einstellungen → Hilfe → Fehlerprotokoll öffnen).
+
+Sie gilt bei jedem Host, auch bei Netlify, Cloudflare Pages, einem Deploy-Hook und den anderen. Manchen lässt sich
+nicht sagen, welchen Commit sie bauen: Dort wird der Kopf des Branches geprüft, und ein Push zwischen Prüfung und
+Build wird mitgebaut.
 
 ### Von der Freigabe zum Deploy, Schritt für Schritt
 

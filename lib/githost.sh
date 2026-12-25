@@ -156,23 +156,42 @@ githost_clone() {  # githost_clone <repo> <dir>
 # GET one API path (with query) on a GitLab host; the body on stdout. On failure: "HTTP <code>"
 # (and the answer) on stderr, exit 1. glab when installed (DEPLOYS_GITLAB_CURL=1 forces curl).
 # Every call is a read: a rate limit (429), a server error (5xx), no answer or a hung glab
-# (DEPLOYS_GITLAB_TIMEOUT seconds, 60) is asked again, three times in all, 2 s then 4 s apart.
+# (DEPLOYS_GITLAB_TIMEOUT seconds, 60) is asked again, three times in all, 2 s then 4 s apart;
+# after a 429 as long as its Retry-After says (gitlab_wait).
+gitlab_wait() {  # gitlab_wait <try> <code> <headers, one per line>: the seconds before the next try
+  local ra=""
+  # Retry-After in seconds; at most a minute is waited.
+  [ "$2" != 429 ] || ra="$(printf '%s\n' "$3" | sed -n 's/^[Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)"
+  [ -n "$ra" ] || { echo $(($1 * 2)); return; }
+  [ "${#ra}" -le 4 ] || ra=60
+  ra=$((10#$ra)); [ "$ra" -le 60 ] || ra=60
+  echo "$ra"
+}
 gitlab_api() {
   local host="$1" path="$2" out code tok="" try err rc
   if [ -z "${DEPLOYS_GITLAB_CURL:-}" ] && type -P glab >/dev/null 2>&1; then
     err="$(mktemp)"
+    local hdr
     for try in 1 2 3; do
       rc=0
       # limit_run (deploys), not alarm and exec: glab is a Go program, which ignores SIGALRM. A hung one ends with 124.
+      # --include: the status line and the headers come first on stdout, also for an error (Retry-After).
       if command -v perl >/dev/null 2>&1; then
-        out="$(limit_run "${DEPLOYS_GITLAB_TIMEOUT:-60}" "" glab api --hostname "$host" "$path" 2>"$err")" || rc=$?
+        out="$(limit_run "${DEPLOYS_GITLAB_TIMEOUT:-60}" "" glab api --hostname "$host" "$path" --include 2>"$err")" || rc=$?
       else
-        out="$(glab api --hostname "$host" "$path" 2>"$err")" || rc=$?
+        out="$(glab api --hostname "$host" "$path" --include 2>"$err")" || rc=$?
       fi
+      hdr=""; code=""
+      case "$out" in HTTP/*)
+        hdr="$(printf '%s\n' "$out" | LC_ALL=C awk '{ sub(/\r$/, "") } $0 == "" { exit } { print }')"
+        out="$(printf '%s\n' "$out" | LC_ALL=C awk 'body { print; next } $0 == "" || $0 == "\r" { body = 1 }')"
+        code="${hdr%%$'\n'*}"; code="${code#* }"; code="${code%% *}" ;;
+      esac
       [ "$rc" = 0 ] && break
-      [ "$try" -lt 3 ] && { [ "$rc" = 124 ] || grep -qE 'HTTP (429|5[0-9][0-9])|timed? ?out|connection (refused|reset)' "$err"; } \
-        || break
-      sleep $((try * 2))
+      [ "$try" -lt 3 ] && { [ "$rc" = 124 ] || [[ "$code" == 429 || "$code" == 5* ]] \
+        || grep -qE 'HTTP (429|5[0-9][0-9])|timed? ?out|connection (refused|reset)' "$err"; } || break
+      [ -n "$code" ] || ! grep -q 'HTTP 429' "$err" || code=429
+      sleep "$(gitlab_wait "$try" "$code" "$hdr")"
     done
     [ "$rc" = 124 ] && echo "gitlab: no answer from glab in ${DEPLOYS_GITLAB_TIMEOUT:-60} s" >> "$err"
     cat "$err" >&2; rm -f "$err"
@@ -183,7 +202,6 @@ gitlab_api() {
   # The token goes into a line of curl's config: a quote, backslash or line break would add a directive.
   case "$tok" in *[\"\\]*|*[[:cntrl:]]*) echo "gitlab: the token has a character a token cannot have (quote, backslash or line break): set GITLAB_TOKEN again" >&2; return 1;; esac
   local cerr; cerr="$(umask 077; mktemp)"
-  local wait ra
   for try in 1 2 3; do
     # The token on stdin as a curl config line, so it never shows in the process list.
     out="$( { [ -z "$tok" ] || printf 'header = "PRIVATE-TOKEN: %s"\n' "$tok"; } \
@@ -192,11 +210,7 @@ gitlab_api() {
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     case "$code" in 429|5*|000)
       if [ "$try" -lt 3 ]; then
-        # A rate limit says how long to wait (Retry-After, in seconds); at most a minute is waited.
-        wait=$((try * 2)); ra=""
-        [ "$code" != 429 ] || ra="$(sed -n 's/^[Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$cerr.h" 2>/dev/null | head -n 1)"
-        if [ -n "$ra" ]; then [ "${#ra}" -le 4 ] || ra=60; wait=$((10#$ra)); [ "$wait" -le 60 ] || wait=60; fi
-        sleep "$wait"; continue
+        sleep "$(gitlab_wait "$try" "$code" "$(cat "$cerr.h" 2>/dev/null)")"; continue
       fi ;;
     esac
     break
