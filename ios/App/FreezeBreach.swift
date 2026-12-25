@@ -34,7 +34,12 @@ enum FreezeBreach {
         var out: [Freeze] = []
         func add(_ project: String?, _ raw: Any?) -> Problem? {
             let list: [Any] = (raw as? [Any]) ?? (raw.map { [$0] } ?? [])
-            for case let f as [String: Any] in list {
+            // A holiday entry is one span a day, as TeamRules reads it.
+            let spans: [[String: Any]] = list.compactMap { $0 as? [String: Any] }.flatMap { f -> [[String: Any]] in
+                guard let spec = f["holidays"] as? String, let days = Holidays.freezeDays(spec, now: Date()) else { return [f] }
+                return days.map { d in ["from": d.date, "to": d.date, "reason": f["reason"] ?? d.name, "tz": f["tz"] ?? "UTC"] }
+            }
+            for f in spans {
                 let tz = f["tz"] as? String ?? "UTC"
                 guard let zone = TimeZone(identifier: tz) else { return .unknownZone(tz) }
                 guard let s = edge(f["from"] as? String ?? "", end: false, zone: zone),

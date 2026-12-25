@@ -21,6 +21,11 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
 # shellcheck source=lib/teampolicy.sh
 . "${BASH_SOURCE[0]%/*}/teampolicy.sh"
+# freeze {"holidays": "DE-BY"}: the public holidays as dated spans (HOLIDAYS_JQ).
+# shellcheck source=lib/x-holidays.sh
+. "${BASH_SOURCE[0]%/*}/x-holidays.sh"
+# shellcheck source=lib/teamholidays.sh
+. "${BASH_SOURCE[0]%/*}/teamholidays.sh"
 # shellcheck source=lib/teamreport.sh
 . "${BASH_SOURCE[0]%/*}/teamreport.sh"  # team_report (deploys config --report)
 
@@ -174,8 +179,9 @@ team_sources() {
       elif [ -s "$f.err" ]; then jq -nc --arg r "$r" --rawfile e "$f.err" '{repo:$r, error:("could not read: " + ($e | rtrimstr("\n")))}'; fi
     done <<< "$list"
     team_repo_skipped "$@"
-  } | jq -s --argjson now "$(date +%s)" --argjson ttl "$TEAM_TTL" \
-    'map(. + {stale:(((.fetchedAt // 0) + $ttl) < $now)})'
+  } | jq -s --argjson now "$(date +%s)" --argjson ttl "$TEAM_TTL" --argjson year "$(team_year)" --arg raw "${TEAM_RAW:-}" \
+    "$TEAM_HOLIDAY_JQ"'map(. + {stale:(((.fetchedAt // 0) + $ttl) < $now)}
+      | if $raw == "" and has("config") then .config |= holiday_file($year) else . end)'
 }
 
 # The GitHub login of whoever runs this, kept for an hour. Empty when gh cannot tell.
@@ -244,7 +250,10 @@ def window($at): one_or_list | if type != "object" then "\($at): must be an obje
     unknown(["days","from","to","tz","dates"]; "\($at)."),
     (select(has("days")) | .days | list("\($at).days"; select(IN("mon","tue","wed","thu","fri","sat","sun") | not) | "\($at).days: \(.) is not mon, tue, wed, thu, fri, sat or sun")),
     (select(has("from")) | .from | time("\($at).from")), (select(has("to")) | .to | time("\($at).to")) end;
-def freeze($at): one_or_list | if type != "object" then "\($at): must be an object or a list of objects" else
+def freeze($at): one_or_list | if type != "object" then "\($at): must be an object or a list of objects" elif has("holidays") then
+    unknown(["holidays","reason","tz"]; "\($at)."),
+    (.holidays | select((type == "string" and test("^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)$"; "i")) | not)
+      | "\($at).holidays: DE, DE-<Land> such as DE-BY, AT, CH or US") else
     unknown(["from","to","reason","tz"]; "\($at)."),
     (("from","to") as $k | .[$k] | select((type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$")) | not)
       | "\($at).\($k): needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM") end;
@@ -329,7 +338,7 @@ team_validate() {
   if [ ! -f "$f" ]; then
     # owner/name: the file GitHub has on the default branch, read anew.
     case "$f" in *.json|*/*/*|*[!A-Za-z0-9._/-]*|/*|*/|./*|../*) die "No file $f" ;; */*) ;; *) die "No file $f" ;; esac
-    row="$(TEAM_NO_CENTRAL=1 DEPLOYS_TEAM_REFRESH=1 team_sources "$f" | jq -c --arg r "$f" '[.[] | select(.repo == $r)][0] // {}')"
+    row="$(TEAM_RAW=1 TEAM_NO_CENTRAL=1 DEPLOYS_TEAM_REFRESH=1 team_sources "$f" | jq -c --arg r "$f" '[.[] | select(.repo == $r)][0] // {}')"
     if ! jq -e .config <<< "$row" >/dev/null; then die "$f: $(jq -r '.error // "no deploy-center.json there"' <<< "$row")"; fi
     # A copy from an earlier read does not say what is on GitHub now.
     if [ -s "$TEAM_CACHE/$(cache_name "$f").json.err" ] || jq -e '.stale' <<< "$row" >/dev/null; then

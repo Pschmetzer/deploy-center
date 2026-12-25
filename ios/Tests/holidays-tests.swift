@@ -24,4 +24,13 @@ func runHolidayTests(fixtures: String) {
           "holidays: a regional day only in its Land")
     let all = Holidays.Country.allCases.flatMap { Holidays.days(2027, $0, region: "BB") } + Holidays.regions.flatMap { Holidays.days(2027, .DE, region: $0) }
     check(all.allSatisfy { $0.name != $0.id }, "holidays: every day has a name")
+
+    // freeze {"holidays": …} of a team file, as tests/x/team-holidays.sh checks the CLI.
+    func rules(_ freeze: String) -> TeamRules.Rules { TeamRules.rules(for: "web", in: TeamRules.parse(Data("{\"freeze\":\(freeze)}".utf8))) }
+    let y = Int(Holidays.iso(Date()).prefix(4))!
+    let by = rules(#"{"holidays":"de-by"}"#), de = rules(#"[{"holidays":"DE","reason":"office closed"}]"#)
+    check(by.problems.isEmpty && by.freeze.contains { $0.from == "\(y + 1)-01-06" && $0.to == $0.from } && !de.freeze.contains { $0.from == "\(y + 1)-01-06" }
+          && de.freeze.allSatisfy { $0.reason == "office closed" }, "holidays: a team freeze of a Land's holidays")
+    check([#"{"holidays":"DE-XX"}"#, #"{"holidays":true}"#, #"{"holidays":"DE","to":"2030-01-01"}"#].allSatisfy { !rules($0).problems.isEmpty },
+          "holidays: a team freeze that cannot be read is a problem of the file")
 }

@@ -76,6 +76,12 @@ nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
 ]
 ```
 
+Feiertage brauchen keine Daten: `{ "holidays": "DE-BY" }` sperrt jeden gesetzlichen Feiertag dort den ganzen Tag, vom
+Vorjahr bis zum nächsten Jahr (`deploys holidays` listet sie). Der Wert ist `DE` (bundesweit), `DE-<Land>`, `AT`, `CH`
+oder `US`; `reason` ersetzt den Namen des Feiertags und `tz` setzt die Zeitzone des Tages. Ein Wert, der sich nicht lesen
+lässt, sperrt auf dem Mac alle Deploys und ist auf dem iPhone ein Fehler der Datei (ebenso bei einem Deploy Center, das
+diesen Schlüssel noch nicht kennt).
+
 `from` und `to` zählen beide mit: ein Datum heißt der ganze Tag, ein Datum mit `HH:MM` diese Minute, in `tz` (Standard
 UTC). Auf oberster Ebene gilt er für jedes Projekt des Repos, unter `projects.<name>` für eines. Freezes addieren sich:
 einer in `overrides.json` auf deinem Mac sperrt mehr, und nichts hebt einen aus der gemeinsamen Datei auf. Während eines

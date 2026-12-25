@@ -84,6 +84,11 @@ after a deploy, deploy windows). This file only says what they are.
 ]
 ```
 
+Public holidays need no dates: `{ "holidays": "DE-BY" }` closes every public holiday there, the whole day, from last
+year's to next year's (`deploys holidays` lists them). The value is `DE` (nationwide), `DE-<Land>`, `AT`, `CH` or `US`;
+`reason` replaces the holiday's name and `tz` sets the zone of the day. A value that cannot be read closes all deploys on
+a Mac and is a problem of the file on the iPhone (so does a Deploy Center older than this key).
+
 `from` and `to` are both included: a date means the whole day, a date with `HH:MM` that minute, in `tz` (default UTC).
 At the top it holds for every project of the repo, under `projects.<name>` for one. Freezes add up: one in
 `overrides.json` on your Mac closes more, and nothing lifts one from the shared file. Inside a freeze, `deploys

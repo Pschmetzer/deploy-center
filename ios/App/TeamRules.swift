@@ -231,6 +231,14 @@ enum TeamRules {
         if let z = o["freeze"] {
             if let list = oneOrList(z) {
                 for (i, d) in list.enumerated() {
+                    if d["holidays"] != nil {
+                        guard Set(d.keys).isSubset(of: ["holidays", "reason", "tz"]), let spec = d["holidays"] as? String,
+                              let days = Holidays.freezeDays(spec, now: Date()) else {
+                            problems.append("\(at)freeze[\(i)].holidays: DE, DE-<Land> such as DE-BY, AT, CH or US (with reason and tz only)"); continue
+                        }
+                        for day in days { e.freeze.append(Freeze(from: day.date, to: day.date, reason: d["reason"] as? String ?? day.name, tz: d["tz"] as? String)) }
+                        continue
+                    }
                     guard let from = d["from"] as? String, isStamp(from), let to = d["to"] as? String, isStamp(to) else {
                         problems.append("\(at)freeze[\(i)]: from and to are needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM"); continue
                     }

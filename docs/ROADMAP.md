@@ -2687,7 +2687,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: keine Zertifizierung, kein Abzeichen] Compliance-Abzeichen auf der Website. [dc-task:3462693118]
 - [x] Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. (`ProjectDetail.swift`) (gab es schon: die Deploy-Frage hat dann keinen Bestätigen-Knopf und nennt `Freeze.banner`)
 - [x] Freeze-Countdown im Widget. (`widgets/`)
-- Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel.
+- [x] Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel. Status: PR [dc-task:0046318200]
 - Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys.
 - Geplanten Deploy vom Handy abbrechen (Mac führt aus; Handy schreibt Abbruchwunsch über Kopplung?) ⏭ keine Rückleitung zum Mac ohne Server.
 - [x] Teamdatei `changeClasses` mit eigenen Schwellen. (`changeClasses: {maxFiles, maxLines}`; `deploys cab` und die iPhone-Freigaben, Status: PR, [dc-task:1945924187])

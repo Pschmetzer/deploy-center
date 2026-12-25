@@ -801,15 +801,40 @@
         }
       }
     },
-    "freeze": {
+    "freezeHolidays": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["holidays"],
+      "description": "Every public holiday there is a freeze of that whole day (deploys holidays lists them).",
+      "properties": {
+        "holidays": {
+          "type": "string",
+          "pattern": "^(DE(-(BW|BY|BE|BB|HB|HH|HE|MV|NI|NW|RP|SL|SN|ST|SH|TH))?|AT|CH|US)$",
+          "description": "DE (nationwide), DE-<Land> such as DE-BY, AT, CH or US."
+        },
+        "reason": { "type": "string", "description": "Shown in place of the holiday's name." },
+        "tz": { "type": "string", "description": "The time zone of the day (default UTC)." }
+      }
+    },
+    "freezeEntry": {
       "oneOf": [
         {
           "$ref": "#/$defs/freezeOne"
         },
         {
+          "$ref": "#/$defs/freezeHolidays"
+        }
+      ]
+    },
+    "freeze": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/freezeEntry"
+        },
+        {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/freezeOne"
+            "$ref": "#/$defs/freezeEntry"
           },
           "minItems": 1
         }
