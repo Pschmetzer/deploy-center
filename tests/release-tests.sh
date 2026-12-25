@@ -334,6 +334,11 @@ expect "export-strings: a text that is only an interpolation is no missing pair"
 sha="$(printf '%064d' 7)"
 cask="$(scripts/homebrew-cask.sh 1.2.3 "$sha" 2>&1)"; expect "cask: exit 0" "$?" 0
 contains "cask: version" "$cask" 'version "1.2.3"'
+# Every job label of the app and the script is covered by the wildcards, so a new job cannot be forgotten.
+contains "cask: uninstall unloads every job" "$cask" 'uninstall launchctl: [
+              "app.deploycenter.*",
+              "com.deploycenter.*",
+            ],'
 contains "cask: sha256" "$cask" "sha256 \"$sha\""
 contains "cask: url of the release zip" "$cask" 'releases/download/v#{version}/DeployCenter-#{version}-universal.zip'
 contains "cask: updates itself (Sparkle)" "$cask" "auto_updates true"
