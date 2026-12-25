@@ -101,7 +101,6 @@ dora
 double-builds
 effort
 emergency
-env
 env-age
 env-check
 env-diff
@@ -246,7 +245,6 @@ rebuilds
 recall
 recovery
 recurring
-redeploy
 redirect-check
 release-name
 release-page
