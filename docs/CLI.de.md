@@ -457,6 +457,7 @@ deploys verify my-project [--path /health] [--no-rollback]   # die Seite fragen;
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # 10 Sekunden vor dem Rollback herunterzählen (Strg-C stoppt es); höchstens 30 Minuten warten, bis der neueste Deploy fertig ist, bevor geprüft wird
 deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # Inhalt (muss vorkommen, darf nicht vorkommen), Header, Zertifikat, ein frischer Dienst; jede Anfrage fragt an einem CDN-Cache vorbei (Cache-Control: no-cache)
 deploys verify my-project --path /health --json-path .status --json-equals ok --bypass   # die Antwort ist JSON mit "ok" bei .status; --bypass sendet das Token des Deployment-Schutzes (DEPLOYS_BYPASS_TOKEN oder Schlüsselbund-Eintrag deploy-center-bypass-<Projekt>), damit eine geschützte Seite wirklich geprüft wird
+deploys verify my-project --no-rollback --notify pagerduty   # ein fehlgeschlagener Check öffnet einen PagerDuty-Incident, der nächste gesunde schließt ihn; Routing-Key aus DEPLOYS_PAGERDUTY_KEY oder dem Schlüsselbund-Eintrag deploy-center-pagerduty (nie auf der Kommandozeile); EU-Konten setzen DEPLOYS_PAGERDUTY_URL=https://events.eu.pagerduty.com/v2/enqueue
 deploys risk my-project   # grün/gelb/rot für das, was wartet: rot bei Migrationen und zerstörerischem SQL darin (DROP, TRUNCATE, DELETE FROM, eine NOT-NULL-Spalte ohne Default); gelb bei Abhängigkeiten, einem Lockfile ohne geändertes Manifest, Laufzeit, Env-Dateien, Konfiguration, einem neuen CI-Schritt, der selbst deployt (vercel --prod, eine Deploy-Hook-URL), einer API-Beschreibung, die Zeilen verliert, einem Commit, der den Live-Commit zurücknimmt, und einem großen Diff
 deploys secrets my-project              # hinzugefügte Zeilen, die wie ein Schlüssel oder Token aussehen; Exit 1, wenn es welche gibt (ein Tor), 3, wenn GitHub für eine Datei keinen Patch schickte (nicht geprüft)
 git diff A..B | deploys secrets --stdin # dasselbe an einem Diff, den du hineinleitest (für GitLab oder jedes Repo)
@@ -531,6 +532,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
+deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys config --diff [--json]          # nur, was dieser Mac anders einstellt als die geteilten Dateien: geteilter Wert, Wert hier, welche Datei
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # welche Freigaben ein Deploy noch braucht, zum Schicken an die, die sie geben können; --no-journal schaut nur nach, ins Team-Journal kommt nichts
@@ -705,6 +707,7 @@ deploys overview [--no-prs] [--json]  # je Repo die Funde aller Prüfungen und d
 deploys overview refresh              # speichert einen neuen Blick: erst was auf diesem Mac liegt, dann die Pull Requests; nur einer gleichzeitig
 deploys findings owner/repo [--all] [--json]   # jeder Fund eines Repos mit Fingerabdruck, seit wann und was daraus wurde (SCAN.md)
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
+deploys config --report [--json]        # welche gemeinsamen Dateien wann gelesen wurden und wo dieser Mac vom Team abweicht
 deploys ai ask my-project --question "will this run a migration?"   # deine eigene Frage; ihre Commits und das Log gehen mit
 deploys ai slow my-project   # warum seine Builds lange dauern (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # was eine Übergabe senden würde; sendet nichts

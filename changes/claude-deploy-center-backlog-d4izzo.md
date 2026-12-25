@@ -1,0 +1,1 @@
+- `deploys verify --notify pagerduty` opens a PagerDuty incident when the check fails and resolves it when the site answers again. The routing key comes from `DEPLOYS_PAGERDUTY_KEY` or the keychain, never the command line.

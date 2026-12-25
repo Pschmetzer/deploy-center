@@ -477,6 +477,7 @@ deploys verify my-project [--path /health] [--no-rollback]   # ask the site; rol
 deploys verify my-project --rollback-after 10 --watch-timeout 30m   # count down 10 seconds before the rollback (Ctrl-C stops it); wait at most 30 minutes for the newest deploy to finish before checking
 deploys verify my-project --match "ok" --not-contains "Application error" --header "Cache-Control: no-store" --cert-days 14 --warmup 30s   # body (must have, must not have), header, certificate, a fresh service; each request asks past a CDN cache (Cache-Control: no-cache)
 deploys verify my-project --path /health --json-path .status --json-equals ok --bypass   # the answer is JSON with "ok" at .status; --bypass sends the deployment-protection token (DEPLOYS_BYPASS_TOKEN or keychain entry deploy-center-bypass-<project>) so a protected page is really checked
+deploys verify my-project --no-rollback --notify pagerduty   # a failed check opens a PagerDuty incident, the next healthy one resolves it; routing key from DEPLOYS_PAGERDUTY_KEY or the keychain item deploy-center-pagerduty (never on the command line); EU accounts set DEPLOYS_PAGERDUTY_URL=https://events.eu.pagerduty.com/v2/enqueue
 deploys risk my-project                 # green/yellow/red for what waits: red for migrations and destructive SQL in them (DROP, TRUNCATE, DELETE FROM, a NOT NULL column without a default); yellow for dependencies, a lockfile changed without its manifest, runtime, env files, config, an added CI step that deploys by itself (vercel --prod, a deploy hook URL), an API description that loses lines, a commit that reverts the live one, and a large diff
 deploys secrets my-project              # added lines that look like a key or token; exit 1 if any (a gate), 3 when GitHub sent no patch for a file (not scanned)
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
@@ -551,6 +552,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 
 ```bash
 deploys config [--json] [--refresh]     # the effective config, and where each value came from
+deploys config --report [--json]        # which shared files were read and when, and where this Mac differs from the team
 deploys config --diff [--json]          # only what this Mac sets differently from the shared files: shared value, value here, which file
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team ask <project> [--no-journal] [--json]   # what a deploy still needs in approvals, to send to who can give them; --no-journal only looks, nothing is written to the team journal
@@ -743,6 +745,7 @@ deploys overview [--no-prs] [--json]    # what the checks found per repo and the
 deploys overview refresh                # saves a new look: first what is on this Mac, then the pull requests; one at a time
 deploys findings owner/repo [--all] [--json]   # every finding of a repo with its fingerprint, since when, and what became of it (SCAN.md)
 deploys config [--json] [--refresh]     # every setting in effect (shared files, this Mac) and where each came from
+deploys config --report [--json]        # which shared files were read and when, and where this Mac differs from the team
 deploys ai ask my-project --question "will this run a migration?"   # your own question; its commits and log go along
 deploys ai slow my-project              # why its builds take long (ai risk = ai ship)
 deploys autofix --preview --only vercel my-project --json   # what a hand-over would send; sends nothing
