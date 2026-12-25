@@ -2601,7 +2601,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager.
 - [x] Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)
 - App-Integrität: App Attest? ⏭ braucht Server.
-- Debugger-Erkennung? ⏭ kaum Nutzen gegen gezielte Angriffe, stört Entwicklung.
+- [rejected: kaum Nutzen gegen gezielte Angriffe, stört Entwicklung] Debugger-Erkennung. [dc-task:1437123894]
 - [x] Fein granulares Token: Repos ohne Zugriff erkennen (404 bei bekanntem Repo vom Mac-Snapshot). (`ClientGitHub.swift`)
 - [x] Vercel-Token-Bereich (Team vs. persönlich) aus `/v5/user/tokens/current` lesen, wenn erlaubt. (`ClientVercel.swift`)
 - [x] Vercel-Token-Ablauf (`expiresAt`) anzeigen und warnen. (`KeyHealth.swift`)
