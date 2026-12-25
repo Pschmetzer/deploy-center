@@ -38,7 +38,7 @@ gh() { echo "$*" >> "$tmp/gh"; }
 expect "preview-label: only your own repo's branches" "$( json=1; x_preview_label_main | jq -c 'map([.project, .pr])')" '[["vercel:shop",4]]'
 expect "preview-label: nothing starts without --yes" "$(cat "$tmp/started" 2>/dev/null)" ""
 has "preview-label: with --yes" "$( ( x_preview_label_main --yes --comment ) )" "a preview of aaaaaaa started: https://shop-x.example.app"
-expect "preview-label: a preview of that commit, never production" "$(cat "$tmp/started")" "--json deploy vercel:shop --preview --sha aaaaaaa1"
+expect "preview-label: a preview of that commit, never production" "$(cat "$tmp/started")" "--json deploy vercel:shop --preview --sha aaaaaaa1 --yes"
 has "preview-label: the address in the pull request" "$(cat "$tmp/gh")" "repos/acme/shop/issues/4/comments"
 ( x_preview_label_main --yes ) >/dev/null; expect "preview-label: the same commit once" "$(wc -l < "$tmp/started" | tr -d ' ')" 1
 : > "$CONFIG_DIR/readonly"; ( x_preview_label_main --yes ) >/dev/null 2>&1; expect "preview-label: refused in observer mode" "$([ "$?" != 0 ] && echo refused)" refused

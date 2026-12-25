@@ -10,6 +10,8 @@ batch those pushes into one deploy, and four checks keep that deploy safe:
 
 All four work in the terminal (`deploys …`) and in the app.
 
+**`deploy`, `rollback` and `cancel` ask first.** At a terminal you answer y. Without a terminal (a script, a cron job, CI, an agent) nothing starts unless the command says `--yes`. `--dry-run` never asks.
+
 ## 1. Deploy when CI is green
 
 ```bash
@@ -80,7 +82,7 @@ The rollback, or the stopped rollback, goes to the journal.
 Example, after a deploy from a script:
 
 ```bash
-deploys deploy web && deploys verify web --path /api/health
+deploys deploy web --yes && deploys verify web --path /api/health
 ```
 
 **In the app**, open a project's details and tick **Roll back if the check fails**. This is set
