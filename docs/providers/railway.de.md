@@ -22,7 +22,7 @@ Das Token wird zuerst ausprobiert (Abfrage `projects`) und nur dann im Schlüsse
 
 ## Push-Deploys abschalten
 
-Geht nicht von hier: `deploys railway autodeploy-off` wird ohne Aufruf abgelehnt. Trenne in Railway den Branch in den Service-Einstellungen.
+`deploys railway autodeploy-off <service>|--all` löscht den Deployment-Trigger des Services (den Branch, dessen Pushes Railway baut). Vorher merkt es sich den Trigger in `railway-triggers.json` im Konfigurationsordner, und `deploys railway autodeploy-on <service>|--all` legt ihn daraus wieder an (`--dry-run` sagt, was es einschalten würde). Deploys von hier nennen den Commit selbst und brauchen keinen Trigger. Einen Trigger, den du in Railway selbst entfernt hast, merkt es sich nicht und legt ihn nicht wieder an. `deploys guard` bezieht Railway ein, sobald es eingeschaltet ist.
 
 ## Von Hand deployen
 

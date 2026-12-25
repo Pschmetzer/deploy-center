@@ -38,6 +38,9 @@ brew install pschmetzer/tap/deploys
 Homebrew 6 asks you to trust a third-party tap once: `brew trust pschmetzer/tap`. The Mac app
 (`brew install --cask deploy-center`) has its own copy of the CLI inside; you do not need both.
 
+**Nix** (Linux and macOS, with flakes on): `nix run github:Pschmetzer/deploy-center -- changed`, or
+`nix profile install github:Pschmetzer/deploy-center`. For oh-my-zsh there is a small [plugin](integrations/oh-my-zsh/).
+
 **Docker** (CI, or nothing installed locally): the image has bash, jq, curl, git, gh and a pinned
 Vercel CLI. Build it from a checkout:
 

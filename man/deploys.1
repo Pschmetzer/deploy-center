@@ -60,6 +60,7 @@ No key is ever printed.
   deploys logs <project> [lines] [\-\-id <d>] [\-\-json] the end of the newest build log (or of deploy <d>), keys masked
   deploys logs <project> \-\-errors           the part around the first error line of that log
     [\-\-grep <text>]                       only the lines with that text (case does not count); exit 1: none
+    [\-\-component <name>]                  one component's build log (DigitalOcean)
     [\-\-runtime]                             the running service's log instead (providers with runtimeLogs)
     [\-\-follow]                              read it again every few seconds, print what is new, until the build ends
   deploys history <p> [n] [\-\-failed] [\-\-json]   the last n deploys (default 10); \-\-failed: only the failed ones among them
@@ -76,6 +77,7 @@ No key is ever printed.
   deploys snooze <p> <2d|6h|30m> | \-\-undo   the same for a while; it comes back by itself (\-\-list)
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
+  deploys domains <p> [\-\-json]              the domains of one project: verified, DNS, records to set (Vercel, Render, Netlify); exit 1 when one is not right
   deploys domains\-expiry [\-\-warn 30] [\-\-exit\-zero] [\-\-json]   when the registration of each custom domain runs out (RDAP); exit 1 within \-\-warn
   deploys forecast [\-\-warn 80] [\-\-json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
   deploys cost\-per\-pr [\-\-days 30] [\-\-project <p>] [\-\-top 10] [\-\-by\-author] [\-\-json]   build minutes and cost behind each pull request, the dearest first
@@ -176,15 +178,17 @@ No key is ever printed.
   deploys repo\-match <p>...|\-\-all [\-\-json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
   deploys vercel map <p> <owner/repo> [br] [\-\-no\-check]   say where a project deploys from
                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
-  deploys vercel team [<id>] [\-\-no\-check]   show or set the Vercel team
+  deploys vercel team [<id>] [\-\-no\-check]   show or set the Vercel team; team \-\-list prints your teams as JSON
   deploys vercel set\-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
   deploys render list                       services and their auto\-deploy setting
+  deploys render workspaces [\-\-json]        the services grouped by the workspace that owns them
   deploys render autodeploy\-off <s>|\-\-all
   deploys render autodeploy\-on <s>|\-\-all    auto\-deploy "On Commit" again
   deploys render deploy <service>           deploy the newest commit
   deploys render rollback <service>         back to the deploy that was live before
   deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
+  deploys github host [<host>|\-\-clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 
   deploys autodeploy allow <platform|all> <p>|\-\-all <hours|once|forever>   auto\-deploy on for a while (1\-168 h), for one build, or until revoked
@@ -248,7 +252,7 @@ No key is ever printed.
   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
   deploys logins list|check|account|open|mark|watch|request|page|click|type|handover | test list|show|suggest|init|create|remove|approve <project>|\-\-all   where you are signed in; a test account per project, its password only in the keychain
   deploys where [\-\-support] [\-\-json]        config folder, version, key source, logins; \-\-support: a block for an issue
-  deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
+  deploys self\-update \-\-check|\-\-install [\-\-json]  is a newer release out? (\-\-check exits 10); \-\-install updates a copy made by install.sh, SHA\-256 checked
   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
                                             fish: deploys completion fish | source; completion install|uninstall [\-\-yes]: into or out of ~/.zshrc)
   deploys <command> \-\-help                  the help lines of one command
@@ -306,8 +310,8 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   koyeb        list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on lock previews unlock
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron suspend
+  railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
+  render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key previews restart resume run\-cron suspend workspaces
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
   workers      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
 .fi
@@ -585,6 +589,9 @@ after how many days doctor \-\-text calls the newest journal backup old (a FIX l
 .B DEPLOYS_UPDATE_BASE
 where self\-update \-\-check looks for releases (another folder or mirror)
 .TP
+.B DEPLOYS_UPDATE_HINT
+off: \-\-version and doctor never ask for a newer release (they ask at most once a day, only at a terminal, and say it on stderr)
+.TP
 .B DEPLOYS_PERF_GATE
 0 turns the Claude Code performance hook off
 .TP
@@ -659,6 +666,9 @@ deploys prs: seconds between scheduled runs (default 300) and the most a conflic
 .TP
 .B DEPLOYS_GITLAB_HOSTS
 self\-managed GitLab hosts (docs/GITLAB.md)
+.TP
+.B GH_HOST
+gh's own variable: a GitHub Enterprise Server instead of github.com; wins over deploys github host
 .TP
 .B DEPLOYS_HTTP_TRACE
 1: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); \-\-debug sets it

@@ -45,7 +45,7 @@ sa_print() {
       (.repos[] | "", "  \(.repo)  (\(.projects | join(", ")))",
         (.secrets[] | "    SECRET  \(.type)\(if .validity == "active" then ", STILL VALID" elif .validity == "inactive" then ", revoked" else "" end)\(if .ageDays != null then ", \(.ageDays | n("day")) open" else "" end)  \(.url // "")"),
         (.code[0:5][] | "    \(.severity)  \(.rule)  \(.path // "")\(if .tool then "  (\(.tool))" else "" end)"),
-        (if (.code | length) > 5 then "    … \((.code | length) - 5) more: https://github.com/\(.repo)/security/code-scanning" else empty end))' <<<"$1"
+        (if (.code | length) > 5 then "    … \((.code | length) - 5) more: https://\(env.GITHUB_WEB_HOST // "github.com")/\(.repo)/security/code-scanning" else empty end))' <<<"$1"
   fi
   jq -r 'if (.secretsOff | length) > 0 then "Secret scanning off or not readable: \(.secretsOff | join(", "))" else empty end,
          if (.codeOff | length) > 0 then "Code scanning off or not readable: \(.codeOff | join(", "))" else empty end' <<<"$1"

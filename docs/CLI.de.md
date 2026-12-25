@@ -38,6 +38,7 @@ Jeder Befehl mit seinen Optionen steht unten.
 deploys doctor                          # was verbunden ist (JSON)
 deploys certs [--days 14] [--json]      # TLS-Zertifikat der Adresse jedes Projekts (auch der Anbieter-Domain); Exit 1, wenn eines innerhalb von N Tagen abläuft. Ein nicht erreichbarer Host ist „unknown“, kein Fehler.
 deploys domains [--warn 30] [--json]    # eigene Domains ohne die Adressen der Plattform selbst, mit den Tagen, die ihr TLS-Zertifikat noch hat; Exit 1 innerhalb von --warn (nur Zertifikat, keine Registrierungsabfrage)
+deploys domains <project> [--json]     # die Domains eines Projekts: ob der Hoster sie bestätigt hat, ob DNS stimmt und welche Einträge fehlen (Vercel, Render: Bestätigung; Netlify: ob das Zertifikat den Namen abdeckt). Exit 1, wenn eine nicht stimmt. Liest nur
 deploys domains-expiry [--warn 30] [--exit-zero] [--json]   # wann die Registrierung jeder eigenen Domain ausläuft, früheste zuerst: der registrierte Name (shop.example.com → example.com) wird einmal per RDAP nachgeschlagen (rdap.org, nur der Domainname geht hinaus; Antworten einen Tag in rdap-cache.json). Exit 1, wenn eine binnen --warn Tagen ausläuft oder abgelaufen ist (--exit-zero: trotzdem 0); ein Name ohne RDAP-Antwort ist „unknown“ (Exit 1 nur, wenn keiner gelesen werden konnte). Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Domain-Registrierungen“. Nur lesend
 deploys dns-check [--exit-zero] [--json]   # ob der DNS-Eintrag jeder eigenen Domain auf den Host ihres Projekts zeigt: der CNAME (sonst die A-Einträge) vom eigenen Resolver des Macs (dig, sonst host) gegen die Domains und veröffentlichten Adressen jedes Hosts. „elsewhere“, wenn er einen anderen Host nennt (ein halber Umzug), „none“, wenn nichts antwortet, „unknown“ bei einem Proxy oder einer unbekannten Adresse. Probleme zuerst; ein Abruf, der scheitert (kein Netz, ein Timeout), ist „not checked“, nicht „none“; Exit 1 bei elsewhere, none oder einem gescheiterten Abruf (--exit-zero: trotzdem 0). Die Mac-App prüft es unter Einstellungen → Plattformen, „Seiten-Checks“. Nur lesend
 deploys seo-check [<project>...] [--exit-zero] [--json]   # ob eine Produktionsseite versehentlich vor Suchmaschinen versteckt ist: Startseite (eigene Domain, sonst URL) und /robots.txt per curl; gemeldet werden noindex im X-Robots-Tag-Header oder im robots-Meta-Tag und eine robots.txt, die allen Crawlern alles verbietet (die Staging-Einstellung, die in Produktion gelandet ist). Außerdem notiert: keine robots.txt, keine Sitemap darin. Vorschauen werden nicht geprüft. Versteckte zuerst; Exit 1 bei einer versteckten Seite (--exit-zero: trotzdem 0). Die Mac-App prüft es unter Einstellungen → Plattformen, „Seiten-Checks“. Nur lesend
@@ -117,9 +118,16 @@ deploys purge <project> [--type cdn|data] [--yes]   # CDN- und Data-Cache eines 
 deploys maintenance <service> [on|off] [--url <page>] [--yes]   # Renders Wartungsmodus eines Web-Dienstes: zeigt ihn oder schaltet ihn (fragt vorher; --url: eigene Seite)
 deploys vercel-budget [<project>] [--set <dollars>] [--yes]   # Budget und Ausgaben aus Vercels Spend Management, Team oder Projekt (vercel billing budgets); --set ändert nur den Betrag und fragt vorher (--yes ohne Terminal)
 deploys vercel-deployments [--json]   # Vercel-Deployments der letzten 24 Stunden (alle Seiten, ungefähr) neben dem dokumentierten Tageslimit des Tarifs; ohne bekannten Tarif nur die Zahl
+deploys env pull <project> [--target production|preview] [--out <file>] [--force]   # die Umgebungsvariablen des Projekts in eine .env-Datei, die nur du lesen kannst (0600), Standard .env.<project>.<target>; gibt Namen aus, nie einen Wert; sensible Werte gibt der Host nicht zurück; warnt, wenn git die Datei committen würde. Vercel und Render
+deploys env push <project> <file> --target production|preview [--yes]   # zeigt, was es anlegen und setzen würde; erst mit --yes setzt es das beim Host (nichts wird gelöscht, kein Build startet). Variablen, die eine andere Umgebung mitnutzt oder die nur für einen Git-Branch gelten, bleiben unberührt. Vercel
+deploys prune <project> [--older-than 90d] [--keep 20] [--max 100] [--yes]   # alte Preview-Deployments löschen: älter als --older-than und nicht unter den neuesten --keep; listet nur, gelöscht (endgültig) wird erst mit --yes, die ältesten zuerst, höchstens --max je Lauf. Nie Production, nie ein noch bauendes, nie eines, auf das ein Alias eines Branches oder eine eigene Domain zeigt. Vercel, Netlify, Cloudflare Pages
 deploys env-age [<project>...] [--days 180] [--all] [--json]   # Umgebungsvariablen-NAMEN, die seit --days (180) Tagen oder länger nicht geändert wurden, je Projekt, älteste zuerst, von den Hosts, die sagen, wann eine Variable zuletzt geändert wurde (Vercel); Variablen, die der Host selbst setzt, fehlen; --all listet jede Variable mit ihrem Alter. Produktionsvariablen, die nach dem Live-Deploy geändert wurden, werden auch genannt (sie brauchen einen Deploy, um die Seite zu erreichen). Eine Erinnerung, Schlüssel zu erneuern; Werte werden nie gelesen. Die Mac-App prüft dasselbe unter Einstellungen → Plattformen, „Schlüssel zum Erneuern“. Nur lesend
 deploys env-diff warn on|off|status     # aus, bis du es einschaltest: deploys preview und deploys plan (und die App am Projekt) nennen vor einem Deploy jedes Projekt, dessen Variablennamen in Produktion und Vorschau sich unterscheiden; nie ein Wert, nie ein Stopp (auch deploys jobs env-diff on)
 deploys env-check <project> [--json]   # Namen, die der wartende Code liest (process.env.X, os.environ, os.Getenv, env::var, getenv …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor, 3, wenn nicht jede Datei durchsucht werden konnte (Vercel, Render)
+deploys env <project> list [--json]      # die Namen der Umgebungsvariablen eines Projekts und wo jede gilt; nie ein Wert (Vercel, Render, Netlify, Coolify, DigitalOcean)
+deploys env <project> diff .env.example   # Namen aus dieser Datei, die in Produktion fehlen (Exit 1), und Namen, die nur der Host hat; ohne Datei: Produktion gegen Vorschau, wie env-diff
+deploys env my-project set API_URL --target preview < value.txt   # der Wert kommt von stdin, nie von der Befehlszeile; fragt vorher (ohne Terminal --yes). --target production|preview|development, mehrfach; Standard production
+deploys env my-project rm OLD_KEY         # fragt vorher; ohne --target wird der Name überall entfernt. set und rm starten keinen Deploy: die Änderung zählt ab dem nächsten. DigitalOcean: nur list und diff, eine Änderung über die API startet dort ein Deployment
 deploys group list [--graph] | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # deine eigenen geordneten Gruppen (groups.json im Konfigordner): `run` deployt ein Mitglied nach dem anderen, wartet, bis jedes live ist, und stoppt beim ersten Fehler. Ohne --yes fragt es im Terminal und zeigt sonst nur die Reihenfolge. Team-Gruppen: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] | off | status | show | run   # ein Morgenjob mit Bedingungen: Er prüft seine Bedingungen (CI grün, kein gesperrtes Deploy-Fenster), speichert, was live ginge (`prepare show`), und startet NICHTS, außer --yes steht im Eintrag; dann führt er `deploy-changed --yes` aus. Er benutzt nie --force durch ein gesperrtes Fenster
 deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kommt (Umgebung, Schlüsselbund, Login), ob der Host ihn annimmt (dort gefragt; `state`: ok, missing, rejected, unreachable, incomplete), wie alt ein Schlüsselbund-Schlüssel ist. Nur lesend; zeigt nie einen Schlüssel.
@@ -395,6 +403,7 @@ deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste;
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
 deploys deploy-changed --yes --max-concurrent 2   # der nächste Start wartet, solange 2 Builds dieses Laufs noch warten oder bauen
 deploys deploy my-project   # ein Projekt nach Produktion, auf welcher Plattform auch immer
+deploys redeploy my-project   # den Live-Commit noch einmal bauen, ohne neuen Push; --no-cache (Render, Coolify): ohne Build-Cache. Fragt vorher (ohne Terminal --yes); die Sperren von deploy gelten. Hoster, die nur den neuesten Commit bauen können, werden abgelehnt
 deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
 deploys deploy-changed --skip-failed      # lässt auch einen gescheiterten Build aus, dessen Commit unbekannt ist. Immer: ein Commit, dessen Build scheiterte, wird nicht von selbst noch einmal gebaut (deploy, deploy-changed, Autofix, Autoship; failed-shas.json), ein neuerer Commit (ein Fix) geht trotzdem; --force "warum" baut ihn trotzdem
@@ -416,6 +425,7 @@ deploys vitals my-project --save   # vor einem Deploy: die Lighthouse-Werte merk
 deploys vitals my-project [--json]   # danach: was schlechter wurde; Exit 1, wenn etwas schlechter ist
 deploys logs my-project   # das Ende des neuesten Build-Logs, Schlüssel und Tokens immer maskiert
 deploys logs my-project 200 --id <deploy>   # das Log dieses Deploys statt des neuesten, 200 Zeilen
+deploys logs my-app --component web      # nur das Build-Log dieser Komponente (DigitalOcean)
 deploys logs my-project 500 --grep error   # nur die Zeilen mit diesem Text (Groß/klein egal; nach dem Maskieren gesucht); Exit 1: keine
 deploys logs my-project --errors         # nur der Teil um die erste Fehlerzeile (aus den letzten 300 Zeilen); ohne Fehlerzeile das Ende des Logs
 deploys logs my-project --json          # dieselben Zeilen (maskiert, mit --grep, --errors, --id, --runtime wie oben) als ein Objekt: project, platform, deploy, runtime, lines
@@ -521,7 +531,7 @@ deploys <p> autodeploy-off <name>|--all # Pushes bauen nicht mehr
 deploys <p> autodeploy-on <name>        # wieder an (--all: nur, was Deploy Center ausgeschaltet hat)
 deploys <p> deploy <name> [--preview]   # ein Deploy starten
 deploys <p> rollback <name>
-deploys <vercel|netlify|cloudflare|firebase> previews <project>   # neueste Vorschau je Pull Request (Cloudflare: je Branch; Firebase: je Preview-Channel, mit Ablaufzeit) mit URL (JSON, nur lesend)
+deploys <vercel|netlify|cloudflare|firebase|render> previews <project>   # neueste Vorschau je Pull Request (Cloudflare: je Branch; Firebase: je Preview-Channel, mit Ablaufzeit; Render: jede Vorschau-Instanz des Dienstes) mit URL (JSON, nur lesend)
 deploys preview-links [--pr <n>|<owner/name>#<n>|--branch <b>] [--repo <owner/name>] [--all] [--project <p>]... [--markdown] [--json [--count-unreadable]]   # die Vorschau-Adresse jedes Projekts in einer Liste: die neueste fertige Vorschau je Projekt, oder mit --pr 42 dieser Pull Request über alle Projekte (--branch dasselbe für einen Branch; nicht fertige dann mit ihrem Zustand; eine Nummer gilt je Repo, bei mehreren Repos fragt es nach --repo oder owner/name#42); --all jede fertige Vorschau, nicht nur die neueste; --markdown eine Liste zum Einfügen in einen Pull Request. Die Mac-App kopiert dieselbe Liste aus der Befehlspalette (⌘K, „Vorschau-Links kopieren“). Nur lesend
 deploys shot-diff <project|url> [<other url>|--preview] [--no-save] [--json]   # Bilder der Live-Seite und einer Vorschau (oder des letzten Bilds) und wie viel abweicht; oberste 1280x1600 Pixel, unsichtbarer, schon installierter Browser, nie dein Profil
 deploys conflicts [--repo <owner/name>]... [--json]   # deine offenen Pull Requests, die dieselben Dateien ändern (verglichen werden die ersten 100 Dateien, gleiches Repo und gleicher Basis-Branch), mit einer vorgeschlagenen Merge-Reihenfolge: die kleinste zuerst (Zeilen hinzugefügt und gelöscht), dann die älteste. Nur Anzeige und Vorschlag: nichts wird zurückgehalten, gemergt oder rebased. Die Mac-App zeigt es in Einstellungen → Deploy, „Pull Requests, die sich in die Quere kommen“. Nur lesend
@@ -539,6 +549,8 @@ Die eigenen Befehle jeder Plattform, zum Beispiel:
 ```bash
 deploys vercel map my-project me/my-repo main   # woraus ein Projekt deployt (--no-check: offline)
 deploys vercel team [<id>]              # das Vercel-Team anzeigen oder setzen (bei Vercel geprüft)
+deploys vercel team --list              # deine Teams als JSON, das gewählte markiert (das Team-Menü der App)
+deploys render workspaces [--json]      # die Services nach dem Workspace (Inhaber), dem sie gehören; liest nur
 deploys render status my-service <deploy id>
 deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, ohne Build; `resume` einen pausierten fortsetzen, `run-cron <cron job>` einen Lauf jetzt; ohne --yes sagt jeder nur, was er täte
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
@@ -645,6 +657,7 @@ deploys since [--peek] [--hours N] [--json]   # was seit dem letzten Blick passi
 deploys repo-match my-project | --all [--json]   # aus welchem deiner GitHub-Repos (und dem deiner Organisationen, über gh) ein Projekt ohne Git-Quelle am ehesten deployt, die besten drei nach Namen mit Punktzahl; --all nimmt jedes Projekt ohne Repo. Verknüpft nichts: es nennt `deploys vercel map`, und der Dialog „Mit Repo verknüpfen“ der App zeigt dasselbe als Knöpfe
 deploys cancel my-project [<id>]        # einen laufenden Build stoppen, auf jeder Plattform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # wartende Commits, Alter, Fehler als Prometheus-Text
+deploys github host [<host>|--clear]    # der GitHub Enterprise Server, den jeder gh-Aufruf fragt; ohne Angabe: der gerade benutzte (GITHOSTS.md)
 deploys gitlab set-token                 # ein GitLab-Token in den Schlüsselbund (liest von stdin; GITLAB.de.md)
 deploys costs [days]   # Vercel-Kosten pro Tag (nur Vercel); nennt je Dienst und Projekt, was deutlich über dem Üblichen liegt (3-fach des Medians der 14 Tage davor und $1 mehr; braucht 8 Tage), ebenso `deploys morning`
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe SAVINGS.de.md)
@@ -775,6 +788,7 @@ deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # vor jedem Push: w
 deploys hooks uninstall | status [<repo>]   # vor jedem Push: welche Builds er starten würde (ein Git-Hook, nicht hooks.d)
 deploys hooks test <name> [--project P --sha S --target T] [--yes]   # ein hooks.d-Skript mit Beispielumgebung; ohne --yes zeigt es nur, was liefe
 deploys self-update --check              # gibt es ein neueres Release? (DEPLOYS_UPDATE_BASE: ein anderer Release-Ordner oder Mirror) gibt den Befehl zum Aktualisieren aus und was sich seit deinem geändert hat (der Extra `whatsnew --since`) (`--json`: `command`, `whatsnew`), installiert nichts
+deploys self-update --install            # aktualisiert eine Kopie aus install.sh: lädt das Release-Tarball, prüft seine SHA-256 gegen checksums.txt und tauscht dann den Ordner per mv; bei Homebrew, Mac-App, Docker und Git-Checkouts ändert es nichts und nennt deren eigenen Befehl
 eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch: bash; fish: deploys completion fish | source), in zsh und fish mit einer Zeile zu jedem Befehl (auf Englisch); `deploys completion install [zsh|bash|fish] [--yes]` fügt diese Zeile in ~/.zshrc oder ~/.bashrc ein (fish: schreibt seine Completions-Datei; ohne --yes: zeigt sie nur); `deploys completion uninstall [--yes]` nimmt sie wieder heraus
 deploys deploy --help   # die Hilfezeilen eines Befehls
 ```
@@ -985,6 +999,7 @@ Beispiele für Skripte: [deploys in Skripten benutzen: Exit-Codes und JSON](http
 | `verify` | `0` gesund, `1` fehlgeschlagen und zurückgerollt, `2` fehlgeschlagen und nicht zurückgerollt, `3` nichts wurde geprüft |
 | `ci` | `0` grün (oder keine Prüfungen), `1` rot, `2` noch ausstehend oder GitHub nicht erreichbar; mit `--json` immer `0`, außer `--exit-code` ist gegeben |
 | `self-update --check` | `0` aktuell, `10` ein neueres Release existiert, `1` die Release-Liste ließ sich nicht lesen (offline, Proxy); es prüft und gibt nur aus, installiert nichts |
+| `self-update --install` | `0` aktualisiert oder schon aktuell, `1` nichts wurde geändert (der Grund wird ausgegeben) |
 | `env-check` | `1` ein Name fehlt in Produktion; `3` keiner fehlt, aber nicht jede Datei ließ sich durchsuchen |
 | `certs` | `1` ein Zertifikat läuft bald ab |
 | `creds` | `1` ein Schlüssel ist da, aber nicht bestätigt: abgelehnt, Host nicht erreichbar oder Einrichtung unvollständig |
@@ -1091,6 +1106,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_CHANGELOG_URL` | wo der Extra `whatsnew` den Changelog liest, wenn neben `deploys` keine CHANGELOG.md liegt (Standard: die des Tags dieser Version auf GitHub) |
 | `DEPLOYS_BACKUP_DAYS` | nach wie vielen Tagen `doctor --text` die neueste Journal-Sicherung alt nennt (eine FIX-Zeile); Standard 14 |
 | `DEPLOYS_UPDATE_BASE` | wo `self-update --check` nach Releases sucht (ein anderer Ordner oder Mirror) |
+| `DEPLOYS_UPDATE_HINT` | `off`: `--version` und `doctor` fragen nie nach einem neueren Release (sonst höchstens einmal am Tag, nur am Terminal, Hinweis auf stderr) |
 | `DEPLOYS_PERF_GATE` | `0` schaltet den Performance-Hook von Claude Code aus |
 | `DEPLOYS_PERF_KILL_AFTER` | Sekunden zwischen TERM und KILL, wenn `perf clean` oder `perf reap` einen Prozess stoppen (Standard 10) |
 | `DEPLOYS_PERF_DB_WAIT` | Sekunden Wartezeit nach dem Start der Datenbanken eines Docker-Stacks (Standard 3) |
@@ -1116,6 +1132,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_PRS_FORCE` | `1`: `deploys prs run` läuft auch bei eingeschaltetem Speed-Modus (seine Runden erledigen sonst diese Arbeit, und ein einfacher Lauf stoppt mit einem Hinweis) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: Sekunden zwischen geplanten Läufen (Standard 300) und das Meiste, was ein Konfliktfix durch Claude dauern darf (Standard 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | selbst betriebene GitLab-Hosts (docs/GITLAB.md) |
+| `GH_HOST` | die Variable von `gh`: ein GitHub Enterprise Server statt github.com; geht vor `deploys github host` |
 | `DEPLOYS_HTTP_TRACE` | `1`: eine Zeile je Aufruf an eine Plattform auf stderr (Methode, Pfad ohne Query, Status, Zeit; kein Header, kein Body); `--debug` setzt es |
 | `DEPLOYS_TABLE_FIT` | `1`: Tabellen werden auch dann auf `COLUMNS` gekürzt, wenn die Ausgabe kein Terminal ist (für Tests) |
 | `DEPLOYS_QUIET`, `DEPLOYS_DEBUG` | was das globale `--quiet` und `--debug` setzen: nur das Ergebnis; der Trace der Aufrufe |
@@ -1246,6 +1263,8 @@ ein Override fügt nie eine Bedingung hinzu. `skip` nennt Regelnamen, die für d
 - `deploys costs --json`: `missingDays`, `months`. `services` (Kosten je Dienstart im Zeitraum) und `newServices` (berechnet, aber nicht in der älteren Hälfte der gelesenen Tage). Nur Anzeige; nichts wird begrenzt oder gesperrt.
 - `deploys doctor`: `githubRateLimit` `{remaining, limit, resetAt}` (null ohne GitHub-Anmeldung).
 - Das Journal: Zeilen, die die CLI schreibt, tragen `prevHash`, den SHA-256 der Zeile davor, wie sie in der Datei steht, ihr Zeilenumbruch eingeschlossen (ein CR vor dem Zeilenumbruch gehört zur Zeile, ein Umschreiben mit anderen Zeilenenden zeigt sich also als Änderung).
+- Das Journal, nach `deploy --wait`: Ist das Ende gesehen (live, fehlgeschlagen oder abgebrochen), folgt auf die Zeile „Started …“ eine zweite mit `seconds` (Dauer des Deploys), `deployId`, `sha` und `followUp:true` (zählt nicht als weiterer Deploy). Ein `--timeout` schreibt keine.
+- Das Journal, während ein anderer Lauf die Sperre hält: Der Eintrag wartet in `journal.jsonl.pending` und kommt mit dem nächsten Eintrag oder dem nächsten `deploys journal …` dazu, damit nie zwei Zeilen auf dieselbe zeigen.
 - `deploys schedule status --json`: `{at, args, scheduled, pathMissing, skipped, every, named, last}` (`every` ist der Intervall-Job, `named` die benannten täglichen Jobs).
 - `deploys autofix --preview --only <platform> <project> --json`: `{project, platform, repo, deployId,
   sha, routine, prompt, payload, masked_log, class, reason}`. Nur die Routine-Id, nie ihr Token;

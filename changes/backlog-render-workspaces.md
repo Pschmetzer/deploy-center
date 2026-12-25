@@ -1,0 +1,1 @@
+- `deploys render workspaces` lists your Render services grouped by the workspace that owns them (`--json` too). It only reads.

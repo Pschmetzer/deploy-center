@@ -23,6 +23,7 @@ deploy
 deploy-at
 deploy-changed
 dispatch
+env
 freeze
 freeze-say
 guard
@@ -42,7 +43,9 @@ otel
 own-hook
 preflight
 preview-label
+prune
 purge
+redeploy
 render
 render-job
 render-scale

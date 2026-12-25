@@ -83,7 +83,7 @@
     "name": "Can Deploy Center turn off Railway's push deploys?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "No. deploys railway autodeploy-off is refused without a call. Disconnect the branch in the service settings in Railway."
+     "text": "Yes. deploys railway autodeploy-off deletes the deployment trigger of the service and notes it, and deploys railway autodeploy-on makes it again."
     }
    },
    {
@@ -189,7 +189,7 @@
 <pre tabindex="0" role="region" aria-label="Code example: Turn the provider on and save the token"><code class="language-bash">deploys providers enable railway
 pbpaste | deploys railway set-key</code></pre><p>The token is tried first (a <code>projects</code> query) and saved in the keychain (<code>deploy-center-railway</code>) only if Railway takes it. <code>RAILWAY_API_TOKEN</code> in the environment wins. The token goes to curl on stdin, never as an argument.</p>
 <h2 id="push">3. Stop push deploys in Railway</h2>
-<p>This cannot be done from here: <code>deploys railway autodeploy-off</code> is refused without a call. In Railway, disconnect the branch in the service settings.</p>
+<p><code>deploys railway autodeploy-off &lt;service&gt;</code> deletes the deployment trigger of the service after noting it; <code>deploys railway autodeploy-on &lt;service&gt;</code> makes it again. Deploys from the terminal name the commit themselves and need no trigger.</p>
 <h2 id="deploy">4. Redeploy a service</h2>
 <pre tabindex="0" role="region" aria-label="Code example: Redeploy a service"><code class="language-bash">deploys railway deploy my-service --yes</code></pre><p>For a service from a repository this builds the newest commit of its branch (<code>--sha</code> with the full commit id builds that one). Without a repository, or when <code>gh</code> cannot read the branch, it is Railway's redeploy of the same source.The new deployment is looked up a few times (<code>DEPLOYS_RAILWAY_POLLS</code>, default 5, 2 s apart). If it is not listed yet, the answer has no id and says so; <code>deploys railway latest my-service</code> shows it later.</p>
 <h2 id="more">5. Cancel, roll back, read the log</h2>
@@ -198,7 +198,6 @@ pbpaste | deploys railway set-key</code></pre><p>The token is tried first (a <co
 <div class="tablewrap" role="region" aria-label="Table: Error patterns" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
   <tbody>
-    <tr><th scope="row"><code>deploys railway autodeploy-off</code> is refused</th><td>The push trigger is a setting of the service in Railway</td><td>Disconnect the branch in the service settings in Railway.</td></tr>
     <tr><th scope="row"><code>--preview</code> or <code>--no-cache</code> is refused</th><td>Railway offers neither from here</td><td>Push to the connected branch, or redeploy as above.</td></tr>
     <tr><th scope="row">A redeploy answers without a deployment id</th><td>The new deployment is not listed yet after the polls</td><td><code>deploys railway latest &lt;service&gt;</code> later; raise <code>DEPLOYS_RAILWAY_POLLS</code> if it repeats.</td></tr>
     <tr><th scope="row">The key is rejected or no projects show</th><td>A project token was used; only account or workspace tokens list projects</td><td>Create an account or workspace token and run <code>pbpaste | deploys railway set-key</code>.</td></tr>
@@ -212,7 +211,7 @@ pbpaste | deploys railway set-key</code></pre><p>The token is tried first (a <co
 <p>Redeploys and rollbacks are ordinary Railway deployments; roll forward by redeploying. Revoke the token at railway.com/account/tokens and delete the keychain item <code>deploy-center-railway</code>.</p>
 
 <h2 id="faq">Questions</h2>
-  <details><summary>Can Deploy Center turn off Railway's push deploys?</summary><p>No. <code>deploys railway autodeploy-off</code> is refused without a call. Disconnect the branch in the service settings in Railway.</p></details>
+  <details><summary>Can Deploy Center turn off Railway's push deploys?</summary><p>Yes. <code>deploys railway autodeploy-off</code> deletes the deployment trigger of the service and notes it, and <code>deploys railway autodeploy-on</code> makes it again.</p></details>
   <details><summary>Does redeploy take a new commit?</summary><p>Yes, for a service from a repository: the newest commit of its branch is built. Without a repository it is Railway's redeploy of the same source.</p></details>
   <details><summary>Has this been tested on a real Railway account?</summary><p>Not checked against a live account. The GraphQL field names follow Railway's public schema and are tested with fixtures.</p></details>
 

@@ -95,3 +95,41 @@ journal_start_failed() {
   fi
   rm -f "$f" 2>/dev/null; journal_cli "$1" "$2" failed "$3"; return 1
 }
+
+# journal_drain <journal>: the entries written aside while another run held the lock (<journal>.pending) go to the end
+# of the journal, each linked to the line before it. Only for the holder of the journal's lock: that is what keeps two
+# lines from getting the same prevHash. What cannot be appended stays in <journal>.draining for the next holder.
+journal_drain() {
+  local f="$1" d="$1.draining" line out="" prev="" one n=0
+  [ -s "$d" ] || { [ -s "$f.pending" ] && mv -f "$f.pending" "$d" 2>/dev/null; } || return 0
+  [ ! -s "$f" ] || { [ -z "$(tail -c 1 "$f" 2>/dev/null | tr -d '\n')" ] || printf '\n' >> "$f" 2>/dev/null; prev="$(tail -n 1 "$f" | sha256_stdin)" || prev=""; }
+  while IFS= read -r line || [ -n "$line" ]; do
+    one="$(printf '%s' "$line" | jq -c --arg h "$prev" 'select(type == "object") | .prevHash = (if $h == "" then null else $h end)' 2>/dev/null)" && [ -n "$one" ] || continue
+    out="$out$one"$'\n'; n=$((n + 1))
+    prev="$(printf '%s\n' "$one" | sha256_stdin)" || prev=""
+  done < "$d"
+  if [ "$n" -gt 0 ]; then printf '%s' "$out" >> "$f" 2>/dev/null || return 0; journal_head "$f" "${one:-}"; fi
+  rm -f "$d"
+}
+# journal_head <journal> <line>: the hash of the line just written goes to <journal>.head (mode 600): `journal verify`
+# and `doctor` find a journal whose end was cut off (a chain cannot show that). Only the hash, nothing else.
+journal_head() {
+  local hasher; hasher="$(journal_hasher)"
+  [ -n "$2" ] && [ -n "$hasher" ] || return 0
+  ( umask 077; printf '%s\n' "$2" | $hasher | cut -d' ' -f1 > "$1.head.$$" 2>/dev/null && mv -f "$1.head.$$" "$1.head" 2>/dev/null ) || rm -f "$1.head.$$" 2>/dev/null
+}
+
+# journal_finish <platform> <name> <watch exit> <seconds> <deployId> <sha> <project id>: how a deploy that was waited for ended,
+# with the time it took. A second line beside the "Started …" one, marked followUp so it is not counted as another
+# deploy. Only for an end that was seen: 0 live, 1 failed or cancelled; a time-out (3, 4) says nothing.
+journal_finish() {
+  local r w
+  [ "${DEPLOYS_CALLER:-}" != app ] && [ -z "${DEPLOYS_NO_JOURNAL:-}" ] || return 0
+  case "$3" in
+    0) r=live; w="Live" ;;
+    1) r=failed; w="Did not go live"
+       case "$( ("${1}_status" "$7" "$5" </dev/null) 2>/dev/null | cut -f2)" in canceled) r=cancelled; w="Cancelled" ;; esac ;;
+    *) return 0 ;;
+  esac
+  journal_add "$1" "$2" "$r" "$w after ${4} s ($5)" "$(jq -nc --argjson s "$4" --arg d "$5" --arg c "$6" '{followUp:true, seconds:$s, deployId:$d} + (if $c == "" then {} else {sha:$c} end)' 2>/dev/null)" 2>/dev/null || true
+}
