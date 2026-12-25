@@ -1239,7 +1239,7 @@ const tools = [
   {
     name: "deploys_stale_previews",
     description:
-      "Previews nobody needs any more (deploys stale-previews --json): their pull request is merged or closed, or their newest deploy is older than `days` (14) and their pull request is not open. " +
+      "Previews nobody needs any more (deploys stale-previews --json): their pull request is merged or closed, or their newest deploy is older than `days` (14) and they have no pull request. why \"unknown\": old, but the pull request could not be read, so it may be open: do not call it removable. " +
       "Read-only: nothing is deleted; the answer names where to tidy up. Returns [{project, platform, pr, branch, url, at, why, days}].",
     inputSchema: {
       type: "object",

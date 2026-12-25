@@ -2,3 +2,4 @@
 - `deploys setup`: every suggested command is now one you can copy and run as it stands; the explanations moved into the step's text.
 - `deploys site-check` and `repo-check` read the project list once and share it with their checks, instead of every check asking all platforms at the same moment.
 - `deploys siteshot <project> [--json]` and the MCP tool `deploys_siteshot` name the before/after pictures of a site, so a Claude session can check them after a deploy.
+- `stale-previews` no longer calls a preview removable when its pull request's state cannot be read: it is listed apart as "State unknown", also in the app.
