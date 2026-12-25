@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Tools for the editor's agent** (VS Code 1.95 or newer): Copilot agent mode can ask what waits, how every project's newest deploy is doing and for the first error of a build log, without an MCP server to set up. They only read; none deploys.
+- **Go to First Error** in a build log's title, and a failed build's log opens at that line. Errors, warnings and links in a log have colours.
+
 ## 0.7.0 - 2026-12-20
 
 - **Check the Repos**: security alerts, secret and code scanning, branch protection, risky workflows, runtimes, repo hygiene and bot pull requests of the projects' repos in one run (`deploys repo-check`). Reads only; Copy copies the Markdown list.

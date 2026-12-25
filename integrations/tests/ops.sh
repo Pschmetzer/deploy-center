@@ -101,6 +101,33 @@ done
 # A German page says the words in German.
 jq '. + {lang:"de"}' "$fx/statuspage-ops.json" > "$tmp/sp-de.json"
 SP_CURL_LOG="$tmp/curl.log" PATH="$tmp/bin:$PATH" STATUSPAGE_NOW=1799618700 DEPLOYS_JOURNAL="$fx/journal.jsonl" statuspage/statuspage.sh --config "$tmp/sp-de.json" --out "$tmp/spde" --no-notes >/dev/null
+# maintenance.sh: windows by command, and from the planned deploys (a stand-in list, nothing is deployed).
+mt="$here/statuspage/maintenance.sh"; mc="$tmp/mt.json"
+echo '{"projects":["app-web",{"name":"api","platform":"render","label":"API"}],"maintenance":[{"id":"mine","title":"Mine","start":"2027-01-10T22:00:00Z","end":"2027-01-10T23:00:00Z"}]}' > "$mc"; chmod 640 "$mc"
+printf '#!/bin/bash\n[ "$*" = "deploy-at list --json" ] || exit 9\n[ -z "${PLANS_FAIL:-}" ] || exit 1\ncat "%s"\n' "$tmp/plans.json" > "$tmp/bin/planned"; chmod +x "$tmp/bin/planned"
+mnow=1799000000   # 2027-01-03T14:53:20Z
+mt() { STATUSPAGE_NOW="${AT:-$mnow}" DEPLOYS="$tmp/bin/planned" "$mt" "$@" --config "$mc" 2>&1; }
+ids() { jq -c '[.maintenance // [] | .[].id]' "$mc"; }
+echo "[{\"at\":$((mnow + 3600)),\"platform\":\"render\",\"name\":\"api\",\"grace\":1800},{\"at\":$((mnow + 3600)),\"platform\":\"vercel\",\"name\":\"secret-app\",\"grace\":1800}]" > "$tmp/plans.json"
+mt planned --for 20m >/dev/null
+expect "maintenance planned: a window for the shown project only, my own stays" "$(ids)" "[\"mine\",\"planned-$((mnow + 3600))-render-api\"]"
+expect "maintenance planned: the label and the length" "$(jq -c '.maintenance[1] | [.title, .projects, ((.end | fromdateiso8601) - (.start | fromdateiso8601))]' "$mc")" '["Short update",["API"],1200]'
+mt planned --for 20m >/dev/null; expect "maintenance planned: twice adds nothing" "$(jq '.maintenance | length' "$mc")" 2
+expect "maintenance: the file keeps its mode" "$(stat -c %a "$mc" 2>/dev/null || stat -f %Lp "$mc")" 640
+out="$(PLANS_FAIL=1 mt planned)"; expect "maintenance planned: an unread list changes nothing" "$?:$(jq '.maintenance | length' "$mc")" "1:2"
+echo '[]' > "$tmp/plans.json"
+AT=$((mnow + 3700)) mt planned >/dev/null; expect "maintenance planned: a window that has begun stays without its plan" "$(jq '.maintenance | length' "$mc")" 2
+mt planned >/dev/null; expect "maintenance planned: a cancelled plan takes its window along" "$(ids)" '["mine"]'
+mt add --title "Database" --start 2027-01-05T10:00:00Z --for 1h30m --id db --project API >/dev/null
+expect "maintenance add: start, end and project" "$(jq -c '.maintenance[] | select(.id == "db") | [.start, .end, .projects]' "$mc")" '["2027-01-05T10:00:00Z","2027-01-05T11:30:00Z",["API"]]'
+contains "maintenance add: a project the page does not show is refused" "$(mt add --title x --start 2027-01-05T10:00:00Z --for 1h --project secret-app)" "not on this page: secret-app"
+contains "maintenance add: a second window with that id is refused" "$(mt add --title x --start 2027-01-05T10:00:00Z --for 1h --id db)" "exists"
+contains "maintenance add: a bad length is refused" "$(mt add --title x --start 2027-01-05T10:00:00Z --for soon)" "30m, 2h or 1h30m"
+contains "maintenance list: the state" "$(AT=1799144000 mt list)" $'db\tactive'
+AT=1799144000 mt end db >/dev/null; expect "maintenance end: a running window ends now" "$(jq -r '.maintenance[] | select(.id == "db") | .end | fromdateiso8601' "$mc")" 1799144000
+mt end mine >/dev/null; expect "maintenance end: one not started yet is removed" "$(ids)" '["db"]'
+STATUSPAGE_NOW=$mnow DEPLOYS="$tmp/bin/deploys" "$here/statuspage/statuspage.sh" --config "$mc" --out "$tmp/spmt" --no-check >/dev/null 2>&1
+expect "maintenance: statuspage.sh takes the result" "$(jq -c '[.maintenance[].id]' "$tmp/spmt/status.json")" '["db"]'
 contains "statuspage: German maintenance" "$(cat "$tmp/spde/index.html")" 'Wartung'
 contains "statuspage: German feed title" "$(cat "$tmp/spde/feed.xml")" 'Wartung: Database'
 
