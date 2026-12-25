@@ -240,6 +240,16 @@ enum RenderKeyTest {
         r.setValue("Bearer " + clean, forHTTPHeaderField: "Authorization")
         return r
     }
+    /// What "Paste key" takes from the clipboard: nil when it does not look like a Render key.
+    static func pasted(_ clipboard: String?) -> String? {
+        guard let clip = clipboard?.trimmingCharacters(in: .whitespacesAndNewlines),
+              clip.hasPrefix("rnd_"), clip.count >= 10, clip.count < 200 else { return nil }
+        return clip
+    }
+    static var noKeyText: String {
+        L("The clipboard holds no Render key (it starts with rnd_). Copy it at Render.",
+          "In der Zwischenablage ist kein Render-Key (er beginnt mit rnd_). Kopiere ihn bei Render.")
+    }
     /// The HTTP status, nil when nothing answered.
     static func status(_ request: URLRequest) async -> Int? {
         let session = URLSession(configuration: .ephemeral)
@@ -267,6 +277,7 @@ struct RenderKeySetup: View {
     @State private var saving = false
     @State private var testing = false
     @State private var tested: (ok: Bool, text: String)?
+    @State private var noKeyInClipboard = false
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -280,7 +291,10 @@ struct RenderKeySetup: View {
                 .textFieldStyle(.roundedBorder).frame(minWidth: 280, idealWidth: 320, maxWidth: 420)
                 .onSubmit { if canSave { save() } }
                 // The answer about the old key says nothing about the edited one.
-                .onChange(of: key) { _, _ in tested = nil; error = nil }
+                .onChange(of: key) { _, _ in tested = nil; error = nil; noKeyInClipboard = false }
+            if noKeyInClipboard {
+                Text(RenderKeyTest.noKeyText).font(.caption).foregroundStyle(Color.warningText).multilineTextAlignment(.center)
+            }
             if let tested {
                 if tested.ok { Text(tested.text).font(.caption).foregroundStyle(.secondary) }
                 else { ErrorText(tested.text).multilineTextAlignment(.center) }
@@ -307,8 +321,8 @@ struct RenderKeySetup: View {
                 // on the click and taken only when it looks like a Render key.
                 if key.isEmpty, NSPasteboard.general.availableType(from: [.string]) != nil {
                     Button(L("Paste key", "Key einfügen")) {
-                        if let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                           clip.hasPrefix("rnd_"), clip.count >= 10, clip.count < 200 { key = clip }
+                        if let clip = RenderKeyTest.pasted(NSPasteboard.general.string(forType: .string)) { key = clip }
+                        else { noKeyInClipboard = true }
                     }
                 }
                 Button(L("Open Render", "Render öffnen")) {
