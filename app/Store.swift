@@ -1050,8 +1050,7 @@ final class Store: ObservableObject {
     private var emptyOnce: Set<Platform> = []
     /// Counts the reads of each list; only the newest one may change it, so an older, slower
     /// answer cannot overwrite a newer one.
-    /// Not private for the tests, like `read`: overlapping reads are staged there directly.
-    var loadGeneration: [Platform: Int] = [:]
+    var loadGeneration: [Platform: Int] = [:]   // not private, like `read`: tests stage overlapping reads
     /// The same for the reload of one project ("<cli>/<id>").
     private var oneGeneration: [String: Int] = [:]
     /// Reads under way, by platform: a second call waits for the running one instead of starting
