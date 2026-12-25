@@ -909,7 +909,9 @@ struct DiskSpaceSection: View {
                     Toggle(L("Clean up automatically every day (with backups)", "Jeden Tag automatisch aufräumen (mit Sicherung)"),
                            isOn: Binding(get: { disk.autoAll }, set: { v in Task { await disk.setAutoAll(v) } }))
                         .toggleStyle(.checkbox).font(.caption)
-                        .help(L("The background agent then also deletes old Claude transcripts, unused worktrees, node_modules of idle projects, old logs and Mail attachment copies, and moves installers older than 14 days to the Trash, once a day and when space runs low.", "Der Hintergrund-Agent löscht dann auch alte Claude-Verläufe, ungenutzte Worktrees, node_modules ruhender Projekte, alte Logs und Kopien von Mail-Anhängen und legt Installer älter als 14 Tage in den Papierkorb, einmal am Tag und wenn der Platz knapp wird."))
+                    // Visible, not a tooltip: it says what the daily run deletes, before the box is ticked.
+                    Text(L("Automatically: the background agent also deletes old Claude transcripts, unused worktrees, node_modules of idle projects, old logs and Mail attachment copies, and moves installers older than 14 days to the Trash, once a day and when space runs low.", "Automatisch: Der Hintergrund-Agent löscht auch alte Claude-Verläufe, ungenutzte Worktrees, node_modules ruhender Projekte, alte Logs und Kopien von Mail-Anhängen und legt Installer älter als 14 Tage in den Papierkorb, einmal am Tag und wenn der Platz knapp wird."))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if disk.freeing { DiskElapsed(op: "free") } else if disk.preparing { DiskElapsed(op: "prepare") }
                     Text(L("Plus Claude worktrees unused for \(disk.transcriptDays) days or merged (changes and .env are backed up first, open sessions keep theirs), node_modules of idle projects and Claude transcripts older than \(disk.transcriptDays) days. Shows the list and asks first.", "Dazu Claude-Worktrees, die \(disk.transcriptDays) Tage unbenutzt oder gemergt sind (Änderungen und .env werden vorher gesichert, offene Sessions behalten ihre), node_modules ruhender Projekte und Claude-Verläufe älter als \(disk.transcriptDays) Tage. Zeigt die Liste und fragt vorher."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -927,7 +929,7 @@ struct DiskSpaceSection: View {
             if let e = disk.measureError { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if !disk.messageAtMap, let d = disk.done {
                 HStack {
-                    Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText)
                     if let log = disk.lastLog {
                         Button(L("Copy as text", "Als Text kopieren")) {
                             NSPasteboard.general.clearContents(); NSPasteboard.general.setString(log, forType: .string)

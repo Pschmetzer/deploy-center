@@ -6,6 +6,9 @@
 # The question goes to stderr and the answer is read from the terminal (/dev/tty), so `deploys deploy p | tee log` and --json
 # output keep working with a person typing. It waits DEPLOYS_CONFIRM_TIMEOUT seconds (default: no limit; a hung SSH session
 # then ends with "nothing was changed").
+# go_question <deploy|rollback|cancel> <project>: what confirm_live asks before one of them.
+go_question() { case "$1" in deploy) echo "Start a deploy of $2?" ;; rollback) echo "Roll back $2?" ;; *) echo "Stop the build of $2?" ;; esac; }
+
 confirm_live() {
   local ans="" tty="" t="${DEPLOYS_CONFIRM_TIMEOUT:-}"
   [ -z "${2:-}" ] || return 0

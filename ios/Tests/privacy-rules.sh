@@ -22,6 +22,6 @@ exit(failures == 0 ? 0 : 1)
 SWIFT
 swiftc -swift-version 5 -o "$out/privacy-tests" ios/App/NetGuard.swift ios/App/NetLog.swift ios/App/Retention.swift ios/App/Pseudonym.swift \
   ios/App/DataInventory.swift ios/App/PrivacyMode.swift ios/App/ChangeRecord.swift ios/App/Diagnostics.swift ios/App/LogMask.swift \
-  ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/ChangeClass.swift \
+  ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/ChangeClass.swift ios/App/CrashLog.swift \
   ios/Tests/privacy-net-tests.swift "$out/main.swift"
 "$out/privacy-tests"

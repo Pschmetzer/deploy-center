@@ -1,0 +1,1 @@
+- The bug report form on GitHub now asks for the version. [dc-task:3136337541]

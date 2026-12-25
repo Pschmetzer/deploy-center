@@ -1220,7 +1220,7 @@ check("rollback: an id with odd characters is refused", r.error, r.text);
 // Stopping a build: one id of one project, after the human's yes.
 writeFileSync(calls, "");
 r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
-check("cancel stops that build", !r.error && JSON.parse(r.text).cancelled === true && JSON.parse(r.text).state === "CANCELED" && /^cancel vercel:app-web dpl_1$/m.test(callLog()), r.text);
+check("cancel stops that build", !r.error && JSON.parse(r.text).cancelled === true && JSON.parse(r.text).state === "CANCELED" && /^cancel vercel:app-web dpl_1 --yes$/m.test(callLog()), r.text);
 check("cancel asks the human first", /Stop the build dpl_1 of vercel:app-web/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
 r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_done" });
 check("cancel of a finished build says why", r.error && /already READY/.test(r.text), r.text);
@@ -1402,7 +1402,7 @@ s.stop();
   check("preview-only: cancel of a build this server did not start is refused", r.error && /stops only builds it started itself/.test(r.text) && !/^cancel /m.test(callLog()), r.text);
   r = await s.call("deploys_deploy", { project: "app-web", preview: true });
   const c = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
-  check("preview-only: cancel of its own preview build works", !r.error && !c.error && /^cancel vercel:app-web dpl_1$/m.test(callLog()), r.text + c.text);
+  check("preview-only: cancel of its own preview build works", !r.error && !c.error && /^cancel vercel:app-web dpl_1 --yes$/m.test(callLog()), r.text + c.text);
   s.stop();
 }
 // The client cancels the call while the human is asked: a yes that comes later starts nothing.
