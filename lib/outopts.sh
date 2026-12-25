@@ -3,19 +3,26 @@
 #   --jq <filter>          the JSON answer through jq (text without quotes, as gh --jq prints it)
 #   --fields <a,b>         only these fields of the JSON answer, of each entry when it is a list
 #   --output-file <path>   the JSON answer into a file instead of the screen: complete or not at all, readable for you only
-#   --plain                tables as tab-separated lines: no header, no padding, no colours
-# The first three ask for --json by themselves and are applied in this order: fields, jq, file.
-# Sourced by deploys; uses die, die_usage, SELF and VALUE_FLAGS from there, and table() below replaces nothing there:
-# deploys' own table() calls table_plain and table_fit.
+# They ask for --json by themselves and are applied in this order: fields, jq, file.
+# Sourced by deploys; uses die, die_usage, SELF and VALUE_FLAGS from there, and
+# deploys' own table() calls table_fit.
 
 # out_opts <the arguments of deploys>: returns when none of the options is there. Otherwise it runs deploys again
 # without them, prints what is left and ends with that run's exit code.
 out_opts() {
-  local a filter="" fields="" file="" plain="" hit="" rest=()
+  local a filter="" fields="" file="" hit="" own="" rest=()
   # A note is text: `deploys note web "--plain"`.
   case "${1:-}" in note|ack|lock) return 0 ;; esac
+  # list and changed have a --fields of their own (lib/insights.sh): it goes on to them.
+  for a in "$@"; do case "$a" in -*) ;; *) case "$a" in list|changed) own=1 ;; esac; break ;; esac; done
   while [ $# -gt 0 ]; do
     a="$1"
+    if [ -n "$own" ]; then
+      case "$a" in
+        --fields) rest+=("$a"); [ $# -lt 2 ] || { shift; rest+=("$1"); }; shift; continue ;;
+        --fields=*) rest+=(--fields "${a#*=}"); hit=1; shift; continue ;;
+      esac
+    fi
     case "$a" in
       --) rest+=("$@"); break ;;
       --jq|--fields|--output-file)
@@ -25,17 +32,13 @@ out_opts() {
       --jq=*) filter="${a#*=}"; hit=1 ;;
       --fields=*) fields="${a#*=}"; hit=1 ;;
       --output-file=*) file="${a#*=}"; hit=1 ;;
-      --plain) plain=1; hit=1 ;;
       --json) ;;   # added below, once
       *) rest+=("$a"); case " ${VALUE_FLAGS:-} " in *" $a "*) [ $# -lt 2 ] || { shift; rest+=("$1"); } ;; esac ;;
     esac
     shift
   done
   [ -n "$hit" ] || return 0
-  if [ -n "$plain" ]; then
-    [ -z "$filter$fields$file" ] || die_usage "--plain is for tables; --jq, --fields and --output-file are for the JSON answer. Use one or the other"
-    DEPLOYS_PLAIN=1 NO_COLOR=1 "$SELF" ${rest[@]+"${rest[@]}"}; exit $?
-  fi
+  [ -z "${PLAIN_OUT:-}" ] || die_usage "--plain is for tables; --jq, --fields and --output-file are for the JSON answer. Use one or the other"
   [ "${#rest[@]}" -gt 0 ] || die_usage "Which command? For example: deploys list --jq '.[].name'"
   out_json "$filter" "$fields" "$file" "${rest[@]}"
 }
@@ -82,13 +85,6 @@ out_json() {
   local t; t="$(umask 077; mktemp "$dir/.deploys-out.XXXXXX")" || die "could not write in $dir"
   if ! { cat "$d/out" > "$t" && chmod 600 "$t" && mv -f "$t" "$file"; }; then rm -f "$t"; die "could not write $file"; fi
   exit "$rc"
-}
-
-# table_plain: the rows of a table as they are, without a header line (one in capitals) and without colours.
-table_plain() {
-  awk -F'\t' '{ gsub(/\033\[[0-9;]*m/, "") }
-    NR == 1 { h = (NF > 1); for (i = 1; i <= NF; i++) if ($i ~ /[a-z]/ && $i !~ /^[A-Z][A-Z0-9 ]*\(.*\)$/) h = 0; if ($0 !~ /[A-Z]/) h = 0; if (h) next }
-    { print }'
 }
 
 # table_width: the columns of the terminal the table goes to, or nothing (a pipe, a file: nothing is cut there).

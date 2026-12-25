@@ -1,5 +1,5 @@
 #!/bin/bash
-# --jq, --fields, --output-file and --plain for every command (lib/outopts.sh), and tables on a narrow terminal.
+# --jq, --fields and --output-file for every command (lib/outopts.sh), and tables on a narrow terminal.
 # No network. Run: bash tests/x/out-opts.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 printf '%s\n' '{"at":"2026-01-02T03:04:05Z","platform":"Vercel","name":"web","result":"failed","seconds":null,"detail":"--plain","prevHash":null}' > "$DEPLOYS_JOURNAL"
@@ -22,6 +22,9 @@ out="$(cli providers --fields id,nope 2>&1)"; rc=$?
 expect "--fields: an unknown field is a usage error" "$rc" 2
 has "--fields: and the message names the ones there are" "$out" "no field nope; there are: "
 expect "--fields: an odd list is refused" "$(cli providers --fields 'id,,label' >/dev/null 2>&1; echo $?)" 2
+
+fx="$(cli list --json 2>/dev/null | jq length)"
+expect "list keeps its own --fields, also with --jq and as --fields=" "$(cli list --fields=name,nope --jq 'length' 2>/dev/null)" "$fx"
 
 # --- --output-file ---
 echo old > "$tmp/out.json"; chmod 644 "$tmp/out.json"
@@ -51,8 +54,6 @@ expect "--plain: tabs, no padding" "$(printf '%s\n' "$p" | awk -F'\t' '$1 == "re
 expect "--plain with --jq is refused" "$(cli providers --plain --jq . >/dev/null 2>&1; echo $?)" 2
 # shellcheck source=../../lib/outopts.sh
 . lib/outopts.sh
-expect "--plain: colours go" "$(printf 'NAME\tSTATE\nweb\t\033[31mfailed\033[0m\n' | table_plain)" "$(printf 'web\tfailed')"
-expect "--plain: a table without a header keeps its first row" "$(printf 'web\tready\napi\tfailed\n' | table_plain | wc -l | tr -d ' ')" 2
 
 # --- a narrow terminal ---
 row="$(printf 'my-long-project-name\tready\tfix: a very long commit message that never fits here')"

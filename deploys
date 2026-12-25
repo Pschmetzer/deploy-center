@@ -14,7 +14,7 @@
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
 #   deploys setup [--offline] [--json]        a first-run checklist: tools, a platform, auto-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
 #   deploys star [<project>...] [--off] [--json]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
-#   deploys changed [--why] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--json]  what has commits on GitHub that are not live
+#   deploys changed [--why] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--fields a,b] [--json]  what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
@@ -38,7 +38,8 @@
 #   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing)
 #   deploys pin <p> <sha>|--live ["note"] | <p> --remove | restore <p> [--yes] | [list]   a known-good commit per project; rollback --dry-run names it; restore goes back to it (only with --yes)
 #   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
-#   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
+#   deploys journal verify [--expect <hash>] [--json]   check the chain of the journal (each line holds the hash of the one before)
+#   deploys journal head [--json]             the hash of the newest line, to keep elsewhere and check with verify --expect
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
 #   deploys journal report [--month YYYY-MM]  the month as Markdown: results and projects
 #   deploys journal backup [--keep 30] | restore <file|latest> [--yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
@@ -79,7 +80,7 @@
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
 #   deploys creds [--max-age 90] [--json]     where each platform's key comes from, if it works, how old a keychain key is
 #   deploys idle [--days 90] [--json]         projects with no deploy for N days (candidates to pause)
-#   deploys list [--platform <p>] [--auto|--manual] [--repo <o/r>] [--state <s>] [--sort name|age] [--limit <n>] [--format tsv] [--json]   every project of every platform that is on
+#   deploys list [--platform <p>] [--auto|--manual] [--repo <o/r>] [--state <s>] [--sort name|age] [--limit <n>] [--format tsv] [--fields a,b] [--json]   every project of every platform that is on
 #
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
@@ -186,6 +187,7 @@
 #   deploys guard report [--days N] [--json]   how often the guard stepped in (default 7 days), per project and reason, from the history it keeps for 90 days
 #
 #   deploys config [--json] [--refresh | --diff]   the effective config and where each value came from; --diff: only what this Mac changes
+#   deploys config --report [--json]          which shared files were read and when, and where this Mac differs from the team
 #   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file|owner/repo> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
@@ -244,7 +246,7 @@
 #                                             fish: deploys completion fish | source; completion install|uninstall [--yes]: into or out of ~/.zshrc)
 #   deploys <command> --help                  the help lines of one command
 #   deploys exit-codes [<code>] [--json]   what the exit codes mean (the table of docs/CLI.md); with a number: that code only
-#   deploys <command> --jq <filter> | --fields <a,b> [--output-file <path>] | --plain   the JSON answer filtered, cut to fields or into a file; tables without header and padding
+#   deploys <command> --jq <filter> | --fields <a,b> [--output-file <path>]   the JSON answer filtered, cut to fields or into a file; also --plain: tables without header and padding
 #   deploys --help | --version
 #
 # Exit codes: 0 done (also "nothing to deploy"), 1 an error, something failed to
@@ -483,8 +485,10 @@ json_keep() {
 cat_all() { cat "$@" 2>/dev/null || true; }
 # Tab-separated lines as a table. `column` is optional (not in every Linux image): without it an
 # awk padding does the same, so a table never ends a command with 127 and no output.
+# With --plain: the tabs as they are, no padding, and without the header row (a first line in capitals only).
 table() {
-  [ "${DEPLOYS_PLAIN:-}" != 1 ] || { table_plain; return; }; local _tw; _tw="$(! declare -F table_width >/dev/null || table_width)"; if [ -n "$_tw" ]; then table_fit "$_tw" | COLUMNS='' _table; else _table; fi
+  if [ -n "${PLAIN_OUT:-}" ]; then LC_ALL=C awk 'NR == 1 && /[A-Z]/ && !/[a-z]/ { next } 1'; return; fi
+  local _tw; _tw="$(! declare -F table_width >/dev/null || table_width)"; if [ -n "$_tw" ]; then table_fit "$_tw" | COLUMNS='' _table; else _table; fi
 }
 _table() {
   if command -v column >/dev/null 2>&1; then awk -F'\t' -v OFS='\t' '{ for (i = 1; i <= NF; i++) if ($i == "") $i = " " } 1' | column -t -s $'\t'; return; fi   # BSD column runs tabs together
@@ -527,13 +531,16 @@ vercel() { case "${1:-}" in api|whoami|teams) cli_limit vercel "$@" ;; *) comman
 par_fn cli_limit gh glab vercel
 
 # --color=always|never|auto and --no-color anywhere on the command line (the last one wins) beat the environment.
+PLAIN_OUT=""   # --plain: tables for scripts (table() below); not --no-header, which `hook add` takes for an HTTP header
 for _a in "$@"; do
   case "$_a" in
+    --plain) PLAIN_OUT=1 ;;
     --color=always) NO_COLOR=""; CLICOLOR_FORCE=1 ;;
     --color=never|--no-color) NO_COLOR=1; CLICOLOR_FORCE="" ;;
     --color=auto) NO_COLOR=""; CLICOLOR_FORCE="" ;;
   esac
 done
+[ -z "$PLAIN_OUT" ] || { NO_COLOR=1; CLICOLOR_FORCE=""; }
 # Colour only for a person at a terminal, never in what the app or a pipe reads. NO_COLOR and
 # TERM=dumb switch it off; CLICOLOR_FORCE=1 (or --color) forces it, e.g. for a pager that shows it.
 COLOR_ON=""
@@ -714,7 +721,7 @@ unset _p _ok
 is_provider() { local p; for p in "${PROVIDERS[@]}"; do [ "$p" = "${1:-}" ] && return 0; done; return 1; }
 # --json anywhere asks for the machine answer (`<p> list|deploy --json` is `<p> json|deploy-json`); old spellings keep working.
 VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --body --header --method --status-url --match --not-contains --task"
-! declare -F out_opts >/dev/null || out_opts "$@"   # --jq, --fields, --output-file, --plain (lib/outopts.sh)
+! declare -F out_opts >/dev/null || out_opts "$@"   # --jq, --fields, --output-file (lib/outopts.sh)
 json=0; starred=""   # starred: --starred of changed, plan and deploy-changed (lib/x-star.sh)
 args=()
 forced=0; force_reason=""   # --force "reason" anywhere starts inside a closed deploy window; the reason goes to the journal
@@ -724,7 +731,7 @@ while [ $# -gt 0 ]; do
     # "--" ends the options: what follows is taken as it is (a name from an API, for one).
     --) shift; args+=("$@"); endopts=1; break ;;
     --json) json=1 ;;
-    --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
+    --color=always|--color=never|--color=auto|--no-color|--plain) ;;   # read above, before the colours are set
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;
     # --one <project>: `<p> json` asks the git host about that one project only (the app's "Reload this project"); not --only (a filter of other commands).
@@ -816,11 +823,20 @@ creds_state() {
 # A field of a provider's meta, without jq (doctor runs without it): label, noun.
 meta_str() { "${1}_meta" | grep -Eo "\"$2\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" | head -n 1 | sed -E 's/^"[^"]*"[[:space:]]*:[[:space:]]*"//; s/"$//'; }
 
+# key_names <p>: the variables its meta names in keyEnv, into KEY_NAMES. Matched in bash: it is asked for every key and
+# every platform call, and grep|sed|grep were three processes each time.
+KEY_NAMES=""
+key_names() {
+  local m re='"keyEnv"[[:space:]]*:[[:space:]]*\[([^]]*)\]'
+  m="$("${1}_meta")"; KEY_NAMES=""
+  if [[ "$m" =~ $re ]]; then KEY_NAMES="${BASH_REMATCH[1]//[^A-Za-z0-9_]/ }"; fi
+}
 # A provider's key: the variables its meta names in keyEnv, then the keychain entry
 # deploy-center-<p>. Prints nothing and fails when there is none. No key is ever printed elsewhere.
 key_of() {
   local p="$1" v
-  for v in $("${p}_meta" | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | sed -E 's/"keyEnv"[[:space:]]*://' | grep -o '[A-Za-z_][A-Za-z0-9_]*'); do
+  key_names "$p"
+  for v in $KEY_NAMES; do
     if [ -n "${!v:-}" ]; then
       # A quote, backslash or line break would end the header line of curl's config (and could add
       # directives of its own): such a value is no key.
@@ -831,7 +847,7 @@ key_of() {
   # A command that prints the key (<NAME>_CMD, e.g. RENDER_API_KEY_CMD='op read op://vault/render/key'; pass, Vault,
   # a company tool): asked after the variable, before the keychain. The command is yours, from your environment.
   local c k
-  for v in $("${p}_meta" | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | sed -E 's/"keyEnv"[[:space:]]*://' | grep -o '[A-Za-z_][A-Za-z0-9_]*'); do
+  for v in $KEY_NAMES; do
     c="${v}_CMD"
     [ -n "${!c:-}" ] || continue
     local ke why=""; ke="$(umask 077; mktemp)"
@@ -882,10 +898,16 @@ cert_days_left() {
   [ -n "$t" ] || return 0
   now="$(date +%s)"; t=$(( t - now )); echo $(( t < 0 ? -((86399 - t) / 86400) : t / 86400 ))   # floored: expired an hour ago is -1, not 0
 }
-key_env_names() { "${1}_meta" | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | sed -E 's/"keyEnv"[[:space:]]*://' | grep -o '[A-Za-z_][A-Za-z0-9_]*' | paste -sd' ' - | sed 's/ / or /g'; }
+key_env_names() {
+  local v out=""
+  key_names "$1"
+  for v in $KEY_NAMES; do out="${out:+$out or }$v"; done
+  [ -z "$out" ] || printf '%s\n' "$out"
+}
 key_of_env() {
   local v c
-  for v in $("${1}_meta" | grep -Eo '"keyEnv"[[:space:]]*:[[:space:]]*\[[^]]*\]' | sed -E 's/"keyEnv"[[:space:]]*://' | grep -o '[A-Za-z_][A-Za-z0-9_]*'); do
+  key_names "$1"
+  for v in $KEY_NAMES; do
     [ -n "${!v:-}" ] && return 0
     c="${v}_CMD"; [ -n "${!c:-}" ] && return 0
   done
@@ -1133,9 +1155,10 @@ with_norepo() {
       else null end)})'
 }
 
-with_heads() {
-  local list tmp heads pend opens one
+with_heads() {  # with_heads <list> [<provider it is from>]
+  local list tmp heads pend opens one full ask=""
   list="$(with_norepo "$1")" || list="$1"
+  full="$list"   # the root folders of every project count, also of those DEPLOYS_ONLY leaves out
   # A command about one project (explain, diff, notes, risk, ai) asks GitHub about that one only:
   # DEPLOYS_ONLY (its name) and DEPLOYS_ONLY_ID. No match keeps the whole list, as before.
   if [ -n "${DEPLOYS_ONLY:-}" ]; then
@@ -1179,7 +1202,14 @@ with_heads() {
   opens="$(git_merge "$tmp/o" "$OPENS_JQ")"
   [ -n "$pend" ] || pend='{}'; [ -n "$opens" ] || opens='{}'
   printf '%s' "$pend" > "$tmp/pend.json"; printf '%s' "$opens" > "$tmp/opens.json"
-  echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" "$ROOT_DEF"'rootsof as $roots | map(
+  # The root folders of all projects of a repo (lib/risk.sh, ROOT_DEF): this list, and what is remembered of the other
+  # hosts. For all_json (DEPLOYS_ROOTS_DIR) only this list: it has the fresh lists of the others and looks again.
+  if [ -n "${DEPLOYS_ROOTS_DIR:-}" ] && [ -n "${2:-}" ]; then ask=1; echo '[]' > "$tmp/cached.json"; else roots_cached > "$tmp/cached.json"; fi
+  echo "$full" | jq -c --arg p "${2:-}" --slurpfile c "$tmp/cached.json" '(map(.platform // $p) | unique) as $own
+    | map(select(.repo and .rootDir) | {repo, rootDir}) + ($c[0] | map(select(.platform as $q | $own | index([$q]) | not)))' > "$tmp/roots.json" \
+    || echo '[]' > "$tmp/roots.json"
+  [ -z "$ask" ] || cp "$tmp/roots.json" "$DEPLOYS_ROOTS_DIR/$2.roots"
+  echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" --slurpfile r "$tmp/roots.json" --arg ask "$ask" "$ROOT_DEF"'($r[0] | rootsof) as $roots | map(
       (if .lastSha and .headSha and .lastSha == .headSha then {commits:0, prs:0} else ($p[0]["\(.repo)@\(.lastSha)@\(.ref)"] // {}) end) as $x
       | ($o[0][.repo // ""] // {}) as $op
       | . + {pendingCommits:($x.commits // null), pendingPRs:($x.prs // null), pendingPartial:($x.partial // false), pendingList:($x.list // null),
@@ -1190,7 +1220,7 @@ with_heads() {
              risk:($x.risk // null),
              # 100 is one page: past that openPRs is a floor (as pendingPartial is for commits).
              openPRs:($op.all // null), openPartial:($op.partial // false), openDrafts:($op.drafts // null), openBots:($op.bots // null)}
-             + (if $op.error then {openError:$op.error} else {} end) + rootmark($x; $roots))' \
+             + (if $op.error then {openError:$op.error} else {} end) + rootmark($x; $roots) + (if $ask != "" then rootask($x; $roots) else {} end))' \
     | jq "$CHANGED_RULE" || { rm -rf "$tmp"; return 1; }
   rm -rf "$tmp"
 }
@@ -1201,7 +1231,7 @@ declare -F resolve_service >/dev/null || resolve_service() { SVC_ID="$3"; }   # 
 provider_json() {
   local p="$1" list; list="$("${p}_json")" || exit 1
   echo "$list" | remember_names "$p"
-  with_heads "$list"
+  with_heads "$list" "$p"
 }
 
 # Every project on every active provider, each marked with its platform. All read at once.
@@ -1209,7 +1239,7 @@ provider_json() {
 # an empty list must never stand for "all up to date". One you turned on that is not set up is
 # named too (a warning, same exit code); Vercel and Render, on by default, are not.
 all_json() {
-  local t rc=0 p why; t="$(mktemp -d)"
+  local t rc=0 p why got; t="$(mktemp -d)"
   trap_fn exit_rmrf "$t"
   for p in $(enabled_providers); do [ "$p" = "${DEPLOYS_ONLY_PLATFORM:-$p}" ] || continue
     if ! ( "${p}_ready" ) >/dev/null 2>&1; then
@@ -1225,7 +1255,7 @@ all_json() {
       fi
     fi
     # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it.
-    ( with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
+    ( export DEPLOYS_ROOTS_DIR="$t"; with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
   done
   wait
   for p in "${PROVIDERS[@]}"; do
@@ -1236,7 +1266,14 @@ all_json() {
     why="$(grep 'Error' "$t/$p.err" | tail -n 1)" || why="$(grep -v '^[[:space:]]*$' "$t/$p.err" | tail -n 1)" || why=""
     echo "Error: could not read $p: $(printf '%s' "${why:-no answer within ${DEPLOYS_PROVIDER_TIMEOUT:-600}s or no readable list}" | sed 's/^Error: //' | cut -c1-300)" >&2
   done
-  cat_all "$t"/*.json | jq -s 'add // []'
+  cat_all "$t"/*.json | jq -s 'add // []' > "$t/all"
+  # Projects that wait only because of shared code: is it shared for the projects of the other hosts too? Their folders
+  # come from the lists just read; a host that was not read (failed, --platform) counts with what is remembered.
+  if grep -q '"rootPaths"' "$t/all"; then
+    got=""; for p in "${PROVIDERS[@]}"; do [ ! -f "$t/$p.roots" ] || got="$got $p"; done
+    roots_cached "$got" > "$t/cached.roots"
+    jq --slurpfile r <(cat_all "$t"/*.roots) "$ROOT_DEF"'($r | add | rootsof) as $roots | rootagain($roots)' "$t/all" 2>/dev/null || jq 'map(del(.rootPaths))' "$t/all"
+  else cat "$t/all"; fi
   rm -rf "$t"
   return "$rc"
 }
@@ -3651,12 +3688,18 @@ case "${1:-} ${2:-}" in
             + "\n\n| Project | Platform | Entries |\n| --- | --- | ---: |\n"
             + ($l | group_by([.name, .platform]) | sort_by(-length) | map("| \(.[0].name | gsub("[|\n]"; " ")) | \(.[0].platform | gsub("[|\n]"; " ")) | \(length) |") | join("\n")) end' "$jf"
       exit 0 ;;
-    verify) ;;
+    verify) jexp=""
+      if [ $# -gt 2 ]; then
+        { [ $# = 4 ] && [ "$3" = --expect ] && [[ "$4" =~ ^[0-9a-f]{64}$ ]]; } || die_usage "Usage: deploys journal verify [--expect <hash from journal head>] [--json]"
+        jexp="$4"
+      fi ;;
+    head) [ $# = 2 ] || die_usage "Usage: deploys journal head [--json]"
+      declare -F journal_head_main >/dev/null || die "journal head needs lib/insights.sh next to deploys."; journal_head_main "$jf"; exit $? ;;
     archive) declare -F journal_archive_main >/dev/null || die "journal archive needs lib/x-journal-all.sh next to deploys."; journal_archive_main "${@:3}"; exit $? ;;
     backup|restore) declare -F journal_backup_main >/dev/null || die "journal $2 needs lib/insights.sh next to deploys."; "journal_${2}_main" "${@:3}"; exit $? ;;
-    *) die "Usage: deploys journal verify [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30] | archive [--keep 500] [--yes]" ;;
+    *) die "Usage: deploys journal verify [--expect <hash>] [--json] | head [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30] | archive [--keep 500] [--yes]" ;;
     esac
-    declare -F journal_verify_main >/dev/null || die "journal verify needs lib/insights.sh next to deploys."; journal_verify_main "$jf"; exit $? ;;
+    declare -F journal_verify_main >/dev/null || die "journal verify needs lib/insights.sh next to deploys."; journal_verify_main "$jf" "$jexp"; exit $? ;;
 
   "rollback "*|"cancel "*)
     # rollback|cancel <project> [<deploy>]: the project on whichever platform it is on; the provider's own
@@ -3679,7 +3722,13 @@ case "${1:-} ${2:-}" in
   "config "*)
     # config [--json] [--refresh]: every value in effect here, and where it came from.
     team_on || die "Team mode needs lib/team.sh next to the script ($TEAM_LIB is missing)"
-    case "${2:-}" in "") ;; --refresh) export DEPLOYS_TEAM_REFRESH=1 ;; --diff) team_config_diff_show "$json"; exit 0 ;; *) die_usage "Unknown option $2. Usage: deploys config [--diff | --refresh] [--json] | export [<file>] | import <file> [--yes]" ;; esac
+    report=0
+    showdiff=0
+    for a in "${@:2}"; do
+      case "$a" in --refresh) export DEPLOYS_TEAM_REFRESH=1 ;; --report) report=1 ;; --diff) showdiff=1 ;; *) die_usage "Unknown option $a. Usage: deploys config [--report | --diff] [--refresh] [--json] | export [<file>] | import <file> [--yes]" ;; esac
+    done
+    [ "$report" = 0 ] || { team_report "$json"; exit $?; }
+    [ "$showdiff" = 0 ] || { team_config_diff_show "$json"; exit 0; }
     eff="$(team_effective)"
     if [ "$json" = 1 ]; then echo "$eff"; exit 0; fi
     echo "$eff" | jq -r '
@@ -3932,8 +3981,8 @@ case "${1:-} ${2:-}" in
     if [ "$json" = 1 ]; then echo "$all" | jq 'map({platform, name, repo:(.repo // null), building, phase:(.phase // null), state:(.latestState // .lastState), failed:((.phase // "") == "failed"), changed})'; exit "$rc"; fi
     echo "$all" | jq -r '.[] | select(.building or .phase == "failed") | [.platform, .name, (.latestState // .lastState)] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tSTATE\n'; cat) | table
-    if [ -n "$nogh" ]; then echo "$all" | jq -r '"\(map(select(.building)) | length) building."'
-    else status_counts "$all"; fi
+    if [ -n "$nogh" ]; then [ -n "$PLAIN_OUT" ] || echo "$all" | jq -r '"\(map(select(.building)) | length) building."'
+    elif [ -z "$PLAIN_OUT" ]; then status_counts "$all"; fi
     exit "$rc" ;;
 
   "watch "*)
@@ -4282,7 +4331,7 @@ case "${1:-} ${2:-}" in
   "changed "*)
     # Everything with commits on GitHub that are not live, and how many of them.
     # changed [--json] [--platform <p>] [--min-age 1d] [--since 6h] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
-    only=""; minage=0; csince=0; csort=""; why=""; shift
+    only=""; minage=0; csince=0; csort=""; why=""; fields=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die_usage "--platform takes one of: ${PROVIDERS[*]}"; only="$2"; shift
@@ -4291,8 +4340,9 @@ case "${1:-} ${2:-}" in
         --since) csince="$(duration_s "${2:-}")" && [ "$csince" -gt 0 ] || die_usage "--since takes a time like 90m, 6h or 1d"; shift ;;
         --sort) csort="${2:-}"; case "$csort" in age|commits|name) ;; *) die_usage "--sort takes age, commits or name" ;; esac; shift ;;
         --why) why=1 ;;
+        --fields) fields_check "${2:-}"; fields="$2"; json=1; shift ;;
         --starred) starred=1 ;;   # lib/x-star.sh
-        *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--fields a,b] [--json]" ;;
       esac; shift
     done
     [ "$forced" = 0 ] || die "--force is for starting a deploy; changed only looks"
@@ -4302,15 +4352,16 @@ case "${1:-} ${2:-}" in
     [ "$csince" = 0 ] || list="$(jq -c --argjson cut "$(($(date +%s) - csince))" 'map(select((.headAt // 0) >= $cut))' <<<"$list")"   # --since: the newest commit is not older
     [ -z "$why" ] || list="$(changed_why <<<"$list")"   # lib/x-now.sh
     ! declare -F memo_hint_list >/dev/null || memo_hint_list "$list"   # sticky notes of deploys memo, on stderr (lib/x-memo.sh)
+    [ -z "$fields" ] || list="$(fields_pick "$fields" <<<"$list")"
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
     if [ "$(echo "$list" | jq length)" = "0" ]; then
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."
-      echo "Nothing to deploy: every project is on its newest commit."; exit 0
+      [ -n "$PLAIN_OUT" ] || echo "Nothing to deploy: every project is on its newest commit."; exit 0
     fi
     if [ -n "$why" ]; then changed_why_print <<<"$list"; park_notes "$list"; exit "$rc"; fi
     echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (if .openPRs == null then "?" else "\(.openPRs)\(if .openPartial then "+" else "" end)" end), (if .oldestPendingAt == null then "-" else ((now - .oldestPendingAt) | if . >= 86400 then "\(. / 86400 | floor)d" elif . >= 3600 then "\(. / 3600 | floor)h" else "\([. / 60 | floor, 0] | max)m" end) end), (.risk.level // "-"), (.headMsg // "" | .[0:60])] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tOPEN\tAGE\tRISK\tNEWEST COMMIT\n'; cat) | table
-    echo "$list" | jq -r '(map(.pendingCommits // 0) | add) as $c | (map(.pendingPRs // 0) | add) as $r | "\(length) project\(if length == 1 then "" else "s" end), \($c) commit\(if $c == 1 then "" else "s" end), \($r) pull request\(if $r == 1 then "" else "s" end) waiting."'
+    [ -n "$PLAIN_OUT" ] || echo "$list" | jq -r '(map(.pendingCommits // 0) | add) as $c | (map(.pendingPRs // 0) | add) as $r | "\(length) project\(if length == 1 then "" else "s" end), \($c) commit\(if $c == 1 then "" else "s" end), \($r) pull request\(if $r == 1 then "" else "s" end) waiting."'
     exit "$rc" ;;
 
   "ci "*)
@@ -4997,7 +5048,7 @@ case "${1:-} ${2:-}" in
   "list "*)
     # Every project on every provider that is on and set up, each with its platform.
     # --platform <p>, --auto (a push builds by itself) or --manual narrow it.
-    lplat=""; lauto=""; lrepo=""; lfmt=table; lstate=""; lsort=""; llimit=0; shift
+    lplat=""; lauto=""; lrepo=""; lfmt=table; lstate=""; lsort=""; llimit=0; fields=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die_usage "--platform: \"${2:-}\" is not a platform here (deploys providers)"; lplat="$2"; shift ;;
@@ -5007,8 +5058,9 @@ case "${1:-} ${2:-}" in
         --state) case "${2:-}" in failed|building|live) lstate="$2" ;; *) die_usage "--state takes failed, building or live" ;; esac; shift ;;
         --sort) case "${2:-}" in name|age) lsort="$2" ;; *) die_usage "--sort takes name or age" ;; esac; shift ;;
         --limit) case "${2:-}" in ''|*[!0-9]*) die_usage "--limit takes a number" ;; *) llimit=$((10#$2)) ;; esac; shift ;;
+        --fields) fields_check "${2:-}"; fields="$2"; json=1; shift ;;
         --format) case "${2:-}" in tsv|table) lfmt="$2" ;; json) json=1 ;; *) die_usage "--format takes tsv, table or json" ;; esac; shift ;;
-        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--repo <owner/repo>] [--state failed|building|live] [--sort name|age] [--limit <n>] [--format tsv|table|json] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--repo <owner/repo>] [--state failed|building|live] [--sort name|age] [--limit <n>] [--format tsv|table|json] [--fields a,b] [--json]" ;;
       esac
       shift
     done
@@ -5019,6 +5071,7 @@ case "${1:-} ${2:-}" in
         or ((.phase // "") | if $s == "live" then . == "ready" elif $s == "building" then IN("building", "queued") else . == "failed" end)))
       | if $o == "name" then sort_by(.name | ascii_downcase) elif $o == "age" then sort_by(-(.lastAt // 0)) else . end
       | if $n > 0 then .[0:$n] else . end')"
+    [ -z "$fields" ] || all="$(fields_pick "$fields" <<<"$all")"
     if [ "$json" = 1 ]; then echo "$all"; exit "$rc"; fi
     if [ "$lfmt" = tsv ]; then   # for scripts without jq: no header, tabs, one project per line
       echo "$all" | jq -r '.[] | [.platform, .name, (if .auto then "auto" else "manual" end), (.lastState // "-")] | @tsv'; exit "$rc"
@@ -5117,7 +5170,7 @@ case "${1:-} ${2:-}" in
       map(select((.paused // false) | not)) | map({platform, name, lastAt:(.liveAt // .lastAt), days:((.liveAt // .lastAt) as $l | if $l then (($now - $l) / 86400 | floor) else null end)})
       | map(select(.days == null or .days >= $d)) | sort_by(-(.days // 1e9))')"
     if [ "$json" = 1 ]; then echo "$idle"; exit "$rc"; fi
-    if [ "$(echo "$idle" | jq length)" = 0 ]; then echo "No project has been idle for $idays days or more."; exit "$rc"; fi
+    if [ "$(echo "$idle" | jq length)" = 0 ]; then [ -n "$PLAIN_OUT" ] || echo "No project has been idle for $idays days or more."; exit "$rc"; fi
     echo "$idle" | jq -r '.[] | [.platform, .name, (if .days == null then "never" else "\(.days) day\(if .days == 1 then "" else "s" end)" end)] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tIDLE\n'; cat) | table
     exit "$rc" ;;
