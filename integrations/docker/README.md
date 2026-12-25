@@ -83,6 +83,7 @@ minutes does not make the container "unhealthy".
 | `DEPLOYS_HEARTBEAT_MAX` | how old the heartbeat may be for the healthcheck, in seconds (default 300) |
 | `DEPLOYS_JOB_STATE` | how each job did last (`rc`, `at`, failures in a row), as JSON; default: the heartbeat file plus `.jobs.json` |
 | `DEPLOYS_JOB_MAX_FAILS` | a job that failed this often in a row makes the healthcheck unhealthy (default 3) |
+| `DEPLOYS_SCHEDULER_PARALLEL` | how many jobs may run at the same time (default 2), so a long status page check does not hold up the others; `1`: one after the other |
 | `DEPLOYS_SCHEDULER_STAGGER` | seconds between the first runs of the `every` jobs after a start, so they do not all ask GitHub at once (default 60) |
 | `DEPLOYS_PING_URL` | an `https://` URL asked after every job that worked (healthchecks.io, Uptime Kuma push): a dead man's switch. After a job that failed, `<url>/fail` is asked (the Healthchecks.io way) |
 

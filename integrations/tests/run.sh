@@ -1012,6 +1012,21 @@ expect "alfred error: a log that cannot be read fails" "$(alfred/deploys-error.s
 expect "alfred error: only a project name" "$(alfred/deploys-error.sh 'error a;b' 2>&1; echo "rc=$?")" $'Not a project: error a;b\nrc=1'
 expect "alfred: an ignored or snoozed project (left out of changed) is not called waiting" "$(FAKE_NOTHING=1 alfred/deploys-filter.sh | jq -c '[.items[] | select(.subtitle | startswith("Changes waiting")) | .title]')" '[]'
 expect "alfred: waiting comes from changed, building and failed without GitHub calls" "$(FAKE_MCP_CALLS="$tmp/af.log" alfred/deploys-filter.sh >/dev/null; sort "$tmp/af.log" | tr '\n' ',')" 'changed --json,status --json --no-github,'
+# The contract of the stand-ins: what they answer to `changed` and `status` has only fields and types the real CLI has
+# (docs/schema, which tests/json-schema-tests.sh holds against the real answers). Fields may be missing.
+contract() {  # contract <name> <stand-in>
+  local c sc out words
+  for c in "changed --json" "status --json --no-github"; do
+    case "$c" in status*) sc=status ;; *) sc=projects ;; esac
+    # The command is two or three words.
+    IFS=" " read -r -a words <<<"$c"; "$2" "${words[@]}" > "$tmp/contract.json" 2>/dev/null
+    out="$(python3 -I ../scripts/check-schema.py --named --partial --schema "../docs/schema/$sc.schema.json" "$tmp/contract.json" 2>&1)" \
+      && ok "contract: the stand-in of $1 answers \"$c\" as the CLI does" || fail "contract: the stand-in of $1 answers \"$c\" as the CLI does" "$out"
+  done
+}
+contract "MCP, Alfred and the scripts" "$tmp/bin/deploys"; contract "VS Code" vscode/test/fixtures/deploys; contract "the terminal picker" "$fz/deploys"
+printf '#!/bin/bash\necho '"'"'[{"platform":"vercel","name":"a","madeUp":1}]'"'"'\n' > "$tmp/odd-deploys"; chmod +x "$tmp/odd-deploys"
+contains "contract: a field the CLI does not have is found" "$(contract odd "$tmp/odd-deploys")" "madeUp"
 ap="$(alfred/deploys-plan.sh)"
 expect "alfred plan: the sum first, then every project" "$(jq -c '[.items[].title]' <<<"$ap")" '["2 builds, about $1.20","app-web","api","site"]'
 expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<<"$ap")" "Would not start · vercel"
@@ -1052,6 +1067,11 @@ DEPLOYS_NOTIFY_URL='http://localhost:8080/topic' notify/notify.sh >/dev/null 2>&
 
 fi
 if part hooks; then
+# --- worker/: the webhook receiver, as a Worker and on 127.0.0.1 ---
+if command -v node >/dev/null 2>&1; then
+  while IFS= read -r l; do case "$l" in "ok "*) echo "$l" ;; "FAIL "*) echo "$l"; fails=$((fails+1)) ;; esac; done < <(node tests/worker.test.mjs 2>&1 || echo "FAIL worker.test.mjs: ended with an error")
+else skip "worker: node is not installed"; fi
+
 # --- pre-push ---
 z=0000000000000000000000000000000000000000; s1=1111111111111111111111111111111111111111
 git init -q "$tmp/repo"
@@ -1661,6 +1681,7 @@ CURL
   expect "action github-deployments: without wait it is in progress" "$(ghd):$(grep -c '"state":"in_progress"' "$tmp/ghd.log")" "0:2"
   expect "action github-deployments: a refused write warns, does not fail" "$(GHD_FAIL=1 ghd):$(grep -c '^::warning::github-deployments: no deployment written' "$tmp/ghd.out")" "0:2"
   expect "action github-deployments: a newer deploy than ours gets no record, and it is said" "$(GHD_LIST="${GHD_LIST/dpl_1/dpl_2}" ghd):$(grep -c 'repos/me/app/deployments --input' "$tmp/ghd.log"):$(grep -c '2 started project(s) without a record' "$tmp/ghd.out")" "0:1:1"
+  expect "action github-deployments: a deploy whose commit the host does not name gets no record, and it is said" "$(GHD_LIST="$(jq -c 'map(if .latestId == "dpl_1" then .latestSha = null else . end)' <<<"$GHD_LIST")" ghd):$(grep -c 'repos/me/app/deployments --input' "$tmp/ghd.log"):$(grep -c '2 started project(s) without a record' "$tmp/ghd.out")" "0:1:1"
   expect "action github-deployments: a list that cannot be read writes nothing" "$(GHD_LIST='no' ghd):$(grep -c . "$tmp/ghd.log")" "0:0"
   unset GHD_LIST STARTED
   contains "action github-deployments: only when asked and something started" "$(step ghdeploy if)" "inputs.github-deployments == 'true' && steps.deploy.outputs.started != ''"

@@ -13,7 +13,7 @@
 # The token goes to curl on stdin (lib/http.sh), never as an argument. Organization: FLY_ORG, else
 # "fly_org" in <config>/fly.json, else "personal".
 
-FLY_KEYCHAIN="deploy-center-fly"
+FLY_KEYCHAIN="deploy-center-fly${KC_SUFFIX:-}"
 FLY_API="${FLY_API:-https://api.machines.dev/v1}"
 # The address the token goes to must be https (an override is for test servers behind https): any other
 # is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
@@ -123,7 +123,7 @@ fly_json() {
   local apps name ms rows="" row tmpd lim n=0 pids=()
   apps="$(fly_apps)" || die "Could not list Fly.io apps"
   # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
-  tmpd="$(mktemp -d)"; lim=4
+  par_tmp tmpd; lim=4
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     [ -n "$name" ] || continue
@@ -139,7 +139,7 @@ fly_json() {
   done < <(printf '%s' "$apps" | jq -r '.apps[].name')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; par_tmp_rm "$tmpd"
   printf '%s' "$rows" | jq -s "$FLY_JQ"'
     map(. as $a | ($a.ms | live) as $m
       | ($m | sort_by(.updated_at // "") | last // {}) as $new

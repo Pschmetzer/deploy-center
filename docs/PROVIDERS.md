@@ -66,6 +66,9 @@ they exist). Where a capability is `false` in `_meta`, the function still exists
 
 Optional flag `--no-cache` on `<p>_deploy_json`: build without the host's cache (Render `clearCache`, Netlify `clear_cache=true` on the hook, DigitalOcean `force_build`, Coolify `force=true`). A host that cannot refuses it with `die` before sending anything; never ignore it silently.
 
+Optional: `<p>_pin <id>` for a provider that needs calls to find a project (Amplify): the id `_status` and `_latest`
+can use without looking it up again. `deploys watch` asks for it once.
+
 Optional: `<p>_where` (lines for `deploys where`), `<p>_history <id> <n>` (a table for
 `deploys history`, header `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` and `-` for what the host does not say; every
 provider but Fly.io and the hook has one), `<p>_usage <argc> <verb>` (usage lines for verbs with more arguments), and

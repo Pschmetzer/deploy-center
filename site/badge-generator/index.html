@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>README badge generator: what deploying on demand saves</title>
+<meta name="description" content="Make a README badge that says how many builds or how much money deploying on demand saved: Markdown, HTML and an SVG file. Made in your browser.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/badge-generator/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/badge-generator/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/badge-generator/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/badge-generator/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="README badge generator: what deploying on demand saves">
+<meta property="og:description" content="Make a README badge that says how many builds or how much money deploying on demand saved: Markdown, HTML and an SVG file. Made in your browser.">
+<meta property="og:url" content="https://deploycenter.app/badge-generator/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="README badge generator: what deploying on demand saves">
+<meta name="twitter:description" content="Make a README badge that says how many builds or how much money deploying on demand saved: Markdown, HTML and an SVG file. Made in your browser.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="search" type="application/opensearchdescription+xml" title="Deploy Center" href="/opensearch.xml">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "headline": "Badge generator",
+  "description": "Make a README badge that says how many builds or how much money deploying on demand saved: Markdown, HTML and an SVG file. Made in your browser.",
+  "url": "https://deploycenter.app/badge-generator/",
+  "mainEntityOfPage": "https://deploycenter.app/badge-generator/",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Where does the number come from?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "From you. On your computer, deploys ledger estimates the builds and the money saved since auto-deploy was turned off; the badge shows what you type."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does the badge update itself?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No, it is a fixed text. For one that follows your projects, use the badge scripts of the repository: they write an SVG and a shields.io endpoint file on a schedule."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Who serves the picture?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "With Markdown and HTML it is shields.io, so readers of your README load it from there. The SVG file comes from your own repository."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Badge generator",
+    "item": "https://deploycenter.app/badge-generator/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Badge generator",
+  "url": "https://deploycenter.app/badge-generator/",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Any (web browser)",
+  "offers": {
+   "@type": "Offer",
+   "price": "0",
+   "priceCurrency": "USD"
+  },
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  }
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a></p>
+<h1>Badge generator</h1>
+<p class="answer">Say what you saved and copy the badge for your README: as Markdown, as HTML, or as an SVG file you keep in the repo. It runs in your browser; nothing you type is sent.</p>
+<p class="meta">Last updated <time datetime="2026-12-25">25 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta"><a href="/de/badge-generator/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<div class="card">
+  <div class="field"><div class="fh"><label for="bg-label">Left side</label></div><input id="bg-label" class="gen-in" type="text" maxlength="40" autocomplete="off" value="builds saved"></div>
+  <div class="field"><div class="fh"><label for="bg-message">Right side</label></div><input id="bg-message" class="gen-in" type="text" maxlength="40" autocomplete="off" value="~$42 a month" aria-describedby="bg-h1"><p class="hint" id="bg-h1">For example <code>1,240 skipped</code> or <code>~$42 a month</code>. The estimate for your projects: <code>deploys ledger</code>.</p></div>
+  <div class="field"><div class="fh"><label for="bg-color">Color</label></div><select id="bg-color" class="gen-sel"><option value="green">Green</option><option value="blue">Blue</option><option value="grey">Grey</option></select></div>
+  <p class="hint" id="bg-msg" role="status" aria-live="polite"></p>
+</div>
+
+<div id="bg-out" hidden>
+<h2 id="preview">Preview</h2>
+<p><img id="bg-img" src="data:," height="20" alt=""></p>
+<h2 id="markdown">Markdown</h2>
+<div class="gen-bar"><button class="btn" id="bg-copy-md" type="button">Copy the Markdown</button></div>
+<pre tabindex="0" role="region" aria-label="Markdown"><code id="bg-md"></code></pre>
+<h2 id="html">HTML</h2>
+<div class="gen-bar"><button class="btn" id="bg-copy-html" type="button">Copy the HTML</button></div>
+<pre tabindex="0" role="region" aria-label="HTML"><code id="bg-html"></code></pre>
+<h2 id="svg">SVG, without a third party</h2>
+<div class="gen-bar"><button class="btn" id="bg-copy-svg" type="button">Copy the SVG</button></div>
+<pre tabindex="0" role="region" aria-label="SVG"><code id="bg-svg"></code></pre>
+<p class="hint">Save it in your repo, for example as <code>badges/saved.svg</code>, and show it with <code>![saved](badges/saved.svg)</code>.</p>
+</div>
+<noscript><p>The generator needs JavaScript.</p></noscript>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Where does the number come from?</summary><p>From you. On your computer, deploys ledger estimates the builds and the money saved since auto-deploy was turned off; the badge shows what you type.</p></details>
+  <details><summary>Does the badge update itself?</summary><p>No, it is a fixed text. For one that follows your projects, use the badge scripts of the repository: they write an SVG and a shields.io endpoint file on a schedule.</p></details>
+  <details><summary>Who serves the picture?</summary><p>With Markdown and HTML it is shields.io, so readers of your README load it from there. The SVG file comes from your own repository.</p></details>
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/tools/">All tools</a></li>
+  <li><a href="/guides/deploy-status-badge-in-your-readme/">A status badge that follows your projects</a></li>
+  <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/badge.js" defer></script>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
