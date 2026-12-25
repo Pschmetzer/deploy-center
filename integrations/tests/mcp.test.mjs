@@ -774,6 +774,9 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   const lim = await s.call("deploys_limits");
   check("limits: the list with counts, nothing set", !lim.error && /limit list --json/.test(callLog()) && lim.structured?.result?.[0]?.max === 3, lim.text);
 
+  const vf = await s.call("deploys_verify", { project: "app-web", path: "/health" });
+  check("verify: only checks, never rolls back", !vf.error && /^verify app-web --no-rollback --tries 3 --watch-timeout 60s --path \/health$/m.test(callLog()), vf.text + callLog());
+  check("verify: a path that is an address is refused", (await s.call("deploys_verify", { project: "app-web", path: "https://other.example" })).error === true);
   const wt = await s.call("deploys_window_test", { when: "fri 16:00" });
   check("window_test: the time goes to the CLI as one argument", !wt.error && /window test fri 16:00 --json/.test(callLog()) && wt.structured?.denied === true, wt.text);
   const wtBad = await s.call("deploys_window_test", { when: "fri 16:00; rm -rf" });

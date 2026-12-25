@@ -1168,6 +1168,23 @@ const tools = [
     },
   },
   {
+    name: "deploys_verify",
+    description:
+      "After a deploy: is the live site healthy (deploys verify <project> --no-rollback)? Waits up to a minute for the newest build, then asks the site three times " +
+      "(its saved health path, or `path`). It only reads and never rolls back; on a bad result tell the human, who decides about a rollback.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: projectProp,
+        path: { type: "string", pattern: "^/[A-Za-z0-9._~/-]{0,100}$", description: "A path on the project's own site, like /health. Without it the saved one." },
+      },
+      required: ["project"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Check the live site", ...READ },
+    run: async (a) => textOf(["verify", checkProject(a.project), "--no-rollback", "--tries", "3", "--watch-timeout", "60s", ...(a.path ? ["--path", a.path] : [])], { mask: true, keep: "tail", timeoutMs: 180_000 }),
+  },
+  {
     name: "deploys_review_queue",
     description:
       "The open pull requests of the projects' repos that have a ready preview, newest first, each with the address of every preview (deploys review-queue --json), " +
