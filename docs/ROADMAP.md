@@ -1544,7 +1544,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks (schon gelöst: stranded_secret_name kennt *.env, service-account*.json und *.jks) [dc-task:1652950218]
 - [x] lib/stranded.sh — Die generische Regel erkennt nur großgeschriebene `VAR=`; `apiKey: "..."` rutscht durch (schon gelöst: STRANDED_SECRET_RE erkennt jede Schreibweise mit Wert in Anführungszeichen; tests/stranded-tests.sh) [dc-task:0695587136]
 - [x] lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt (schon gelöst: disk_sum0_kb in lib/diskbound.sh summiert alle Blöcke) [dc-task:1925391391]
-- lib/diskworktrees.sh — Dieselbe Unterschätzung bei der Größe der ignorierten Dateien
+- [x] lib/diskworktrees.sh — Dieselbe Unterschätzung bei der Größe der ignorierten Dateien (schon gelöst: disk_sum_kb nutzt dieselbe Summe) [dc-task:0150517348]
 - lib/diskworktrees.sh — `git stash drop stash@{0}` nutzt den gemeinsamen Stash-Stapel; ein paralleler Stash des Nutzers kann verworfen werden
 - lib/diskworktrees.sh — Scheitert lsof, ist die Liste der Arbeitsordner leer und Worktrees gelten als unbenutzt
 - lib/diskworktrees.sh — Eine kaputte Session-JSON bricht jq für den restlichen xargs-Block ab, deren Worktrees gelten als inaktiv
