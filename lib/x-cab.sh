@@ -10,30 +10,38 @@
 #   normal     the risk is not known, or the diff touches more than dependencies (migrations, config, environment files,
 #              runtime, workflows, API descriptions, a revert, a large diff), or more than 50 files
 #   standard   everything else: green, or only dependencies changed with their manifest
+# A team sets its own size limits with "changeClasses": {"maxFiles": 80, "maxLines": 2000} in deploy-center.json (top or
+# per project). Then these two decide what is too large (generated files and lockfiles do not count as lines), in place
+# of the risk reason "size"; a limit left out is 30 files or 500 lines, as that reason has it.
 # Each line also says how many approvals the team config asks for before a production deploy (deploy-center.json).
 # One `deploys changed --json` for all projects. Sourced by deploys; uses SELF, team_effective, die, die_usage, json.
 # x-command: cab | what waits to go live, sorted into emergency, normal and standard changes with the approvals they need, for a CAB meeting (read only) | deploys cab [--markdown] [--json]
 
 # The jq definition: a project of `deploys changed --json` -> {class, why: [text]}.
-CAB_CLASS_JQ='def change_class:
+CAB_CLASS_JQ='def change_class($t):
   ([(.pendingList // [])[] | (.title // "") | tostring
      | select(test("(^|[^A-Za-z0-9])(hot-?fix|emergency|urgent|incident|sev[ -]?[12]|p0)([^A-Za-z0-9]|$)"; "i"))] | .[0:3]) as $em
   | ((.risk // {}) | if type == "object" then . else {} end) as $r
   | ([($r.reasons // [])[] | (.kind // "") | tostring] | unique) as $kinds
-  | ($kinds | map(select(. != "lockfile"))) as $more
+  | ($kinds | map(select(. != "lockfile" and ($t == null or . != "size")))) as $more
   | (($r.files // 0) | tonumber? // 0) as $files
+  | (($r.sized // $r.lines // 0) | tonumber? // 0) as $lines
+  | (if $t == null then $files > 50 else $files > ($t.maxFiles // 30) end) as $many
+  | ($t != null and $lines > ($t.maxLines // 500)) as $long
   | if ($em | length) > 0 then {class:"emergency", why:($em | map("title: " + .[0:120]))}
     elif ($r.level // null) == null or $r.level == "unknown" then {class:"normal", why:["risk not known"]}
-    elif ($more | length) > 0 or $files > 50 then
-      {class:"normal", why:(($more | map("touches: " + .)) + (if $files > 50 then ["\($files) files"] else [] end))}
-    else {class:"standard", why:(if ($kinds | length) > 0 then ["dependencies only"] else ["low risk"] end)} end;'
+    elif ($more | length) > 0 or $many or $long then
+      {class:"normal", why:(($more | map("touches: " + .)) + (if $many then ["\($files) files"] else [] end)
+        + (if $long then ["\($lines) changed lines"] else [] end))}
+    else {class:"standard", why:(if any($kinds[]; . == "lockfile") then ["dependencies only"] else ["low risk"] end)} end;
+def change_class: change_class(null);'
 
 # cab_from <effective team config JSON>: stdin is `deploys changed --json`; stdout {total, counts, changes:[...]}.
 cab_from() {
   jq -c --argjson eff "$1" "$CAB_CLASS_JQ"'
     ($eff.projects // {}) as $team
     | [ .[] | select(type == "object") | select(((.pendingCommits // 0) > 0) or (.pendingCommits == null and .changed == true))
-        | . as $p | change_class as $c
+        | . as $p | change_class($team[$p.name // ""].changeClasses.value // null) as $c
         | {name, platform:(.platform // ""), repo:(.repo // ""), commits:(.pendingCommits // null),
            risk:(.risk.level // "unknown"), class:$c.class, why:$c.why,
            approvals:((($team[.name] // {}).approvals.value // 0) | tonumber? // 0),

@@ -2690,7 +2690,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel.
 - Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys.
 - Geplanten Deploy vom Handy abbrechen (Mac führt aus; Handy schreibt Abbruchwunsch über Kopplung?) ⏭ keine Rückleitung zum Mac ohne Server.
-- Teamdatei `changeClasses` mit eigenen Schwellen.
+- [x] Teamdatei `changeClasses` mit eigenen Schwellen. (`changeClasses: {maxFiles, maxLines}`; `deploys cab` und die iPhone-Freigaben, Status: PR, [dc-task:1945924187])
 - Normale Changes brauchen Freigabe, Standard-Changes nicht (`approvalsByClass`). (`Approvals.swift`)
 - Post-Deploy-Prüfung Pflicht (`requireVerify`): nach Deploy „Prüfung bestätigt“-Knopf. (`ProjectDetail.swift`)
 - [x] Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. (`InsightsView.swift`)
@@ -2700,23 +2700,23 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. (`ListExtras.swift`)
 - [x] Kosten im Widget (Mittel: 7-Tage-Kosten). (`widgets/`)
 - [x] CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). (`lib/x-cost-centers.sh`)
-- Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). (`lib/x-render-cost.sh`)
+- [x] Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). (`lib/x-render-cost.sh`) (`deploys render-cost`; Preise aus Drittquellen, Cron-Jobs nicht geschätzt, Status: PR, [dc-task:0168249362])
 - Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. (`ClientVercel.swift`)
 - [x] Build-Minuten-Verbrauch (soweit API) je Konto. (`KeyHealth.swift`) (gab es schon: Ansicht „Build-Zeit“ für das Vercel-Konto; Render meldet keine)
-- CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen.
-- Kosten je Team-Mitglied? ⏭ Überwachungsrisiko; nur je Projekt/Kostenstelle.
-- Kosten je PR (`x-cost-per-pr`) im Detail.
-- Kosten seit letztem Deploy (wie viel kosteten die Previews).
+- [rejected: die iPhone-Regel nimmt den Median aller Vortage; bei Builds je Projekt ist er an stillen Tagen 0, dann fiele nie ein Ausreißer auf. Die CLI misst Starts je Projekt, das iPhone Dollar je Tag] CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen. ([dc-task:0052657993])
+- [rejected: Überwachungsrisiko; Kosten nur je Projekt oder Kostenstelle] Kosten je Team-Mitglied? Überwachungsrisiko; nur je Projekt/Kostenstelle. ([dc-task:1618994521])
+- [x] Kosten je PR (`x-cost-per-pr`) im Detail. (`deploys cost-per-pr --pr <n>`: jeder Build einzeln, Status: PR, [dc-task:2086026178])
+- [x] Kosten seit letztem Deploy (wie viel kosteten die Previews). (`deploys preview-cost`, Status: PR, [dc-task:2574657416])
 - Budgetüberschreitung sperrt Deploy? ⏭ zu hart; nur Hinweis im Dialog. (`Asks.swift`)
 - [x] Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. (`Asks.swift`)
-- CO₂-Schätzung? ⏭ keine belastbaren Daten der Anbieter.
+- [rejected: keine belastbaren Daten der Anbieter; die grobe Rechnung zu gesparten Builds steht in `deploys saved`] CO₂-Schätzung? keine belastbaren Daten der Anbieter. ([dc-task:4137144373])
 - [x] Bericht als PDF (iOS `UIGraphicsPDFRenderer`).
 - [x] Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. (`NotePlan.swift`)
 - [x] Berichtszeitraum frei wählbar.
 - Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik.
-- Bericht an Statuspage/Changelog? ⏭ eigener Bereich (Integrationen).
-- SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot.
-- Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %).
+- [rejected: eigener Bereich (Integrationen); den Komponentenstatus setzt schon `integrations/statuspage/push.sh`] Bericht an Statuspage/Changelog? eigener Bereich (Integrationen). ([dc-task:0958323233])
+- [x] SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot. (`slo` im Phone-Feed und Abschnitt in der Auswertung; Anteil gelungener Deploys, keine Erreichbarkeit, Status: PR, [dc-task:0064287857])
+- [x] Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %). (Zeile im iPhone-Feed und je Projekt in den Einblicken, Status: PR, [dc-task:0658980313])
 - [x] Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server.
 - Bericht-Kennzahlen im Widget (groß): DORA-Vier. (`widgets/`)
 - [x] iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor).
