@@ -96,6 +96,9 @@ api() {  # api <method> [JSON body]: the URL (with the token) on curl's stdin
 state="${DEPLOYS_BOT_STATE:-$HOME/.local/state/deploys-telegram-bot.offset}"
 mkdir -p "$(dirname "$state")"
 offset="$(cat "$state" 2>/dev/null || echo 0)"; case "$offset" in ''|*[!0-9]*) offset=0 ;; esac
+# Ctrl-C or a service stop ends the bot; the offset on disk keeps what was answered.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 while :; do
   updates="$(api getUpdates "$(jq -nc --argjson o "$offset" '{offset:$o, timeout:50, allowed_updates:["message"]}')")" || { case "$updates" in ''|*[!0-9]*) updates=10 ;; esac; [ "$updates" -le 120 ] || updates=120; sleep "$updates"; continue; }
   while IFS= read -r u; do
@@ -107,5 +110,6 @@ while :; do
     api sendMessage "$(jq -nc --argjson c "$(jq '.message.chat.id' <<<"$u")" --arg t "$r" '{chat_id:$c, text:$t, disable_web_page_preview:true}')" >/dev/null || true
     # Only now: a crash before the answer was sent gets the command again after the restart.
     printf '%s' "$offset" > "$state"
+    sleep 1   # Telegram allows about one message a second per chat
   done < <(jq -c '.result[]?' <<<"$updates")
 done
