@@ -3295,7 +3295,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Die Datenschutzerklärung erwähnt Anthropic nicht. [Rest offen]
 - [x] Die Datenschutzerklärung nennt nur Vercel, Render und GitHub. [Rest offen]
 - [rejected: wie der Name auf der Website erscheint, entscheidet der Maintainer selbst; hier ist nichts zu bauen] Der Klarname steht maschinenlesbar auf etwa 12 Seiten. [Offen: Entscheidung des Maintainers] [dc-task:4213603522]
-- Die Telefonnummer im Impressum und in der Datenschutzerklärung. [Offen: Entscheidung des Maintainers]
+- [rejected: Angaben in Impressum und Datenschutzerklärung sind eine rechtliche Entscheidung des Maintainers] Die Telefonnummer im Impressum und in der Datenschutzerklärung. [Offen: Entscheidung des Maintainers] [dc-task:0449608770]
 - [x] Der Markenhinweis im Impressum ist veraltet. Nur „Vercel und Render“, es fehlen GitHub, GitLab, Netlify, Cloudflare, AWS, DigitalOcean, Coolify und Anthropic/Claude. … [Rest offen]
 - [x] Die Datenschutzerklärung erwähnt den Rechner-Link nicht. [Rest offen]
 - im Skript und Abschnitt in SECURITY.md da; echte Prüfung braucht signierte oder attestierte Releases im Release-Workflow) [Security] Die Prüfsumme belegt nur … [Rest offen] [Offen: wie oben: braucht signierte oder attestierte Releases]
