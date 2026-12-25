@@ -3808,94 +3808,8 @@ case "${1:-} ${2:-}" in
     "${PLAT}_history" "$PID" "$n" ;;
 
   "doctor "*)
-    # Written with printf, not jq: this is the command that has to work when jq is missing.
-    # Each provider that is on adds its fields (<p>_doctor prints one JSON object).
-    # type -P: the program, not the gh/glab/vercel functions that put a time limit on it.
-    has() { type -P "$1" >/dev/null 2>&1 && echo true || echo false; }
-    # Each provider's object also goes under "providers":{"<p>":{...}}. Only the old flat ones
-    # (vercelCli, renderKey: names of their own) are merged into the top level as well: the newer
-    # ones share names like "provider" and "tokenOk", and merged they would repeat a key, so a
-    # reader kept only the last one.
-    pf=""; pn=""
-    # Each one asks its host: all at once, so the wait is the slowest one and not their sum.
-    ddir="$(mktemp -d)"; dpids=()
-    for p in $(enabled_providers); do ( o="$("${p}_doctor" 2>/dev/null | tr -d '\n')" || o=""; printf '%s' "$o" > "$ddir/$p" ) & dpids+=("$!"); done
-    wait ${dpids[@]+"${dpids[@]}"} || true
-    for p in $(enabled_providers); do
-      o="$(cat "$ddir/$p" 2>/dev/null)"
-      case "$o" in '{'*'}') ;; *) continue ;; esac
-      # A provider whose answer is not valid JSON must not make the whole doctor unreadable.
-      # (Only checked with jq: without it every answer would look broken, and the missing jq is the news.)
-      [ "$(has jq)" = false ] || printf '%s' "$o" | jq -e . >/dev/null 2>&1 || o="{\"provider\":\"$p\",\"error\":\"doctor answered something that is not JSON\"}"
-      # One shape for every provider under "providers": {keySource, keyOk, error} next to its own fields.
-      local_o="$o"
-      [ "$(has jq)" = false ] || local_o="$(printf '%s' "$o" | jq -c 'def first_of: map(select(. != null)) | .[0];
-        . + {keySource: ([.keySource, .tokenSource, .renderKeySource, (.key | strings)] | first_of),
-             keyOk: ([.keyOk, .tokenOk, .tokenValid, .credentialsValid, .renderKeyOk, (if .vercelCli then .vercelLoggedIn else null end)] | first_of), error: (.error // .renderKeyError // .vercelError)}' 2>/dev/null)" || local_o="$o"
-      pn="$pn,\"$p\":${local_o:-$o}"
-      # Objects with plain keys (provider, key, tokenOk, error: Netlify, Coolify and others) also go
-      # under the provider's name at the top: side by side, the last one would win. Vercel, Render
-      # and hook keep their prefixed keys at the top, where the app reads them.
-      case "$o" in *'"provider":'*) pf="$pf,\"$p\":$o"; continue ;; esac
-      o="${o#\{}"; o="${o%\}}"; [ -z "$o" ] || pf="$pf,$o"
-    done
-    rm -rf "$ddir"
-    pf="$pf,\"providers\":{${pn#,}}"
-    glogin=false; gh auth status >/dev/null 2>&1 && glogin=true
-    # FEA-078: GitHub's hourly budget (gh shapes it, so no jq is needed here); null when not logged in.
-    grl=null; [ "$glogin" = false ] || grl="$(gh api rate_limit --jq '.resources.core | {remaining, limit, resetAt:.reset}' 2>/dev/null | tr -d '\n')"
-    case "$grl" in '{'*'}') ;; *) grl=null ;; esac
-    gllogin=false; gitlab_logged_in && gllogin=true
-    # The versions that matter (jq 1.6+ for the date functions).
-    # (|| jqv="": without jq the pipe fails, and under pipefail that ended doctor silently, exit 127.)
-    jqv="$(jq --version 2>/dev/null | sed 's/^jq-//' | tr -d '"\\')" || jqv=""
-    ro=false; [ -z "$(readonly_from)" ] || ro=true
-    cfgw=false; { mkdir -p "$CONFIG_DIR" 2>/dev/null && [ -w "$CONFIG_DIR" ]; } && cfgw=true
-    # jobsMissing: "autofix:gh" = the autofix job's PATH no longer finds gh; deploys <job> schedule on renews it.
-    dj="$(printf '{"jq":%s%s,"githubCli":%s,"githubLoggedIn":%s,"gitlabCli":%s,"gitlabLoggedIn":%s,"jqVersion":"%s","bashVersion":"%s","readonly":%s,"perl":%s,"curl":%s,"npm":%s,"jobsMissing":%s,"githubRateLimit":%s,"configWritable":%s}' \
-      "$(has jq)" "$pf" "$(has gh)" "$glogin" "$(has glab)" "$gllogin" "$jqv" "${BASH_VERSION%%(*}" "$ro" "$(has perl)" "$(has curl)" "$(has npm)" "$(job_missing_json)" "$grl" "$cfgw")"
-    # doctor --text: one line per thing, "ok" or "FIX" with the command that fixes it (the JSON stays the default:
-    # the app reads it). Without jq there is nothing to render with, so the JSON is printed.
-    dtext=""; dstrict=""; dfix=""
-    for a in "${@:2}"; do case "$a" in --text) dtext=1;; --strict) dstrict=1; dtext=1;; --fix) dfix=1;; *) die "Unknown option $a. Usage: deploys doctor [--text [--strict]] [--fix]";; esac; done
-    if [ -n "$dfix" ]; then
-      [ "$(has jq)" = true ] || die "doctor --fix needs jq to read its own answer: $(install_hint jq)"
-      declare -F fixes_main >/dev/null || die "lib/fixes.sh is not next to deploys."
-      fixes_main "$dj"
-    elif [ -n "$dtext" ] && [ "$(has jq)" = false ]; then
-      # No jq: nothing to render the JSON with, and most commands need it. Say that first, in plain lines.
-      dout="FIX  jq   -> $(install_hint jq)"
-      for t in curl perl gh git; do
-        if [ "$(has "$t")" = true ]; then dout="$dout"$'\n'"ok   $t"; else dout="$dout"$'\n'"FIX  $t   -> $(install_hint "$t")"; fi
-      done
-      dout="$dout"$'\n'"     bash ${BASH_VERSION%%(*}"$'\n'"     (install jq, then run deploys doctor --text again for the full check)"
-      printf '%s\n' "$dout"
-      [ -z "$dstrict" ] || exit 1
-    elif [ -n "$dtext" ]; then
-      dout="$(printf '%s' "$dj" | jq -r --arg hjq "$(install_hint jq)" --arg hgh "$(install_hint gh)" --arg hperl "$(install_hint perl)" --arg hcurl "$(install_hint curl)" "$FIXES_HOST_JQ"'
-        def m($b; $t; $fix): (if $b then "ok   " else "FIX  " end) + $t + (if $b then "" else "   -> " + $fix end);
-        m(.jq; "jq"; $hjq), m(.githubCli; "gh (GitHub CLI)"; $hgh),
-        m(.githubLoggedIn; "gh is logged in"; "gh auth login"), m(.perl; "perl"; $hperl + "   (masking and time limits need it)"),
-        m(.curl; "curl"; $hcurl),
-        m(.configWritable; "the settings folder is writable"; "chmod u+w the folder in DEPLOYS_CONFIG (default ~/.config/deploys)"),
-        "     bash \(.bashVersion), jq \(.jqVersion)",
-        (if .readonly then "NOTE observer mode is on: deploys readonly off" else empty end),
-        (if .githubRateLimit then "     GitHub budget: \(.githubRateLimit.remaining) of \(.githubRateLimit.limit) calls left" else empty end),
-        (if (.jobsMissing | length) > 0 then "FIX  a scheduled job lost a tool on its PATH: \(.jobsMissing | join(", ")); run its schedule on again" else empty end),
-        (.providers // {} | to_entries[] | hostfix(.key; .value) as $f | if $f then "FIX  \($f.problem)   -> \($f.command)" elif .value.keyOk == true then "ok   \(.key): the key works" else "     \(.key): \(.value | del(.provider) | tojson | .[0:150])" end)')"
-      # Helpers the commands call (each missing one stops only that command, with a message of its own):
-      # "ok" when found, "off" with what stops working when not. Only perl, curl, jq and gh can be a FIX.
-      dtool() {  # dtool <program> <what needs it>
-        if [ "$(has "$1")" = true ]; then printf 'ok   %s\n' "$1"; else printf 'off  %s is missing: %s does not work\n' "$1" "$2"; fi
-      }
-      dout="$dout"$'\n'"$(dtool openssl "certs"; dtool git "hooks"; dtool column "tables (plain padding is used instead)"
-        if [ "$(uname)" = Darwin ]; then dtool security "the keychain (keys fall back to the environment)"; dtool launchctl "schedule, guard, autofix jobs"
-        fi
-        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F disk_doctor_lines >/dev/null; then disk_doctor_lines; fi; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi; if declare -F journal_backup_doctor >/dev/null; then journal_backup_doctor; fi; if declare -F journal_chain_doctor >/dev/null; then journal_chain_doctor; fi; if declare -F plainkeys_doctor >/dev/null; then plainkeys_doctor; fi; if declare -F keyage_doctor >/dev/null; then keyage_doctor; fi; if declare -F control_doctor >/dev/null; then control_doctor; fi; if declare -F settings_backup_doctor >/dev/null; then settings_backup_doctor; fi )"
-      printf '%s\n' "$dout"
-      # --strict: a FIX line is a failed check (a gate for install tests and CI).
-      if [ -n "$dstrict" ] && printf '%s\n' "$dout" | grep -q '^FIX'; then exit 1; fi
-    else printf '%s\n' "$dj"; fi ;;
+    # shellcheck source=lib/cmd-doctor.sh
+    . "$LIB_DIR/cmd-doctor.sh"; cmd_doctor "$@" ;;
 
   "github-budget "*)
     [ $# -le 1 ] || die_usage "Unknown option $2. Usage: deploys github-budget [--json]"; github_budget | for_people "$BUDGET_TEXT" ;;
@@ -4114,76 +4028,8 @@ case "${1:-} ${2:-}" in
     completion_main "$@" ;;
 
   "details "*)
-    # Everything about one repo the window shows on demand: the commits between what is live and
-    # the branch (with their PRs), the files they touch and which of them are risky to ship
-    # unread, the CI result of the branch head, and the pull requests still open.
-    repo="${2:?owner/repo}"; base="${3:-}"; ref="${4:-}"
-    safe_repo "$repo"; [ -z "$base" ] || [ "$base" = null ] || safe_ref "$base"
-    # Without a branch: the repo's default branch, never a silent "main" (many repos use another).
-    if [ -z "$ref" ] || [ "$ref" = null ]; then
-      ref="$(default_branch_of "$repo")"
-      [ -n "$ref" ] || die "The default branch of $repo could not be read. Give the branch: deploys details $repo ${base:-<live sha>} <branch>"
-    fi
-    safe_ref "$ref"
-    if [ "$(githost_of "$repo")" = gitlab ]; then gitlab_details "$repo" "$base" "$ref"; exit 0; fi
-    # The comparison goes through a file, not an argument: with its patches it can be megabytes,
-    # more than one argument may hold ("Argument list too long"). The patches are not needed.
-    dt="$(mktemp -d)"; echo null > "$dt/cmp"; cmperr=""; openerr=""
-    trap_fn exit_rmrf "$dt"
-    if [ -n "$base" ] && [ "$base" != "null" ]; then
-      # Before the patches go: what looks like a secret in an added line (file, line, kind; never
-      # the value), and how much each lockfile changed.
-      { gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>"$dt/cmp.err" \
-        | jq "$RISK_DEF$SECRETS_JQ"' | .risk = risk | del(.files[]?.patch)' > "$dt/cmp.t" 2>/dev/null \
-        && [ -s "$dt/cmp.t" ] && mv "$dt/cmp.t" "$dt/cmp"; } \
-        || cmperr="$(grep -v '^[[:space:]]*$' "$dt/cmp.err" | tail -n 1 | cut -c1-200 || true)"
-      [ "$(head -c 4 "$dt/cmp")" != null ] || [ -n "$cmperr" ] || cmperr="GitHub could not compare $base with $ref"
-    fi
-    # Every page (--paginate prints one object each): a failure past the first 100 counts too.
-    # Failed as CI_RULE says (ci, deploy-changed --when-green): finished and not success/neutral/skipped.
-    checks="$(gh api --cache 2m --paginate "repos/$repo/commits/$ref/check-runs?per_page=100" 2>/dev/null \
-      | jq -s 'if length == 0 then null else [.[] | (.check_runs // [])[]] as $r
-               | {total:(.[0].total_count // ($r | length)),
-                  failed:([$r[] | select(.status == "completed" and (((.conclusion // "") | IN("success", "neutral", "skipped")) | not))] | length),
-                  running:([$r[] | select(.status!="completed")] | length)} end' 2>/dev/null || true)"
-    # A failing gh (pipefail) after jq already printed must not leave two values: one JSON value or null.
-    { [ -n "$checks" ] && jq -e 'type == "object" or . == null' >/dev/null 2>&1 <<<"$checks"; } || checks=null
-    open="$(gh pr list -R "$repo" --state open --limit 50 --json number,title,author,isDraft,updatedAt,url,statusCheckRollup,reviewDecision 2>"$dt/open.err" \
-      | jq '[.[] | {number, title, author:.author.login, bot:(.author.is_bot // (.author.login | test("\\[bot\\]|dependabot|renovate"))),
-                    draft:.isDraft, updatedAt, url, approved:(.reviewDecision == "APPROVED"),
-                    ci:(.statusCheckRollup // [] | map(.conclusion // .state // "") | map(ascii_upcase)
-                        | if length == 0 then "none" elif any(. == "FAILURE" or . == "ERROR" or . == "TIMED_OUT") then "failed"
-                          elif any(. == "" or . == "PENDING" or . == "IN_PROGRESS" or . == "QUEUED") then "running" else "passed" end)}]' 2>/dev/null)" || { open='[]'; openerr="$(grep -v '^[[:space:]]*$' "$dt/open.err" | tail -n 1 | cut -c1-200 || true)"; openerr="${openerr:-the open pull requests could not be read}"; }
-    [ -n "$open" ] || open='[]'
-    echo "$open" > "$dt/open"
-    jq -n --slurpfile c "$dt/cmp" --argjson checks "$checks" --slurpfile open "$dt/open" --arg repo "$repo" --arg cmperr "$cmperr" --arg openerr "$openerr" "$RISK_DEF"'
-      ($c[0] // {}) as $c | $open[0] as $open |
-      {commits:[($c.commits // [])[] | {sha:.sha[0:7], full:.sha, url:.html_url,
-                 msg:(.commit.message | split("\n")[0]), author:(.author.login // .commit.author.name),
-                 bot:((.author.type // "") == "Bot"),
-                 verified:.commit.verification.verified, verification:(.commit.verification.reason // null),
-                 coAuthors:[.commit.message | scan("(?im)^co-authored-by:[ \\t]*([^<\\n]*?)[ \\t]*<([^>\\n]*)>") | {name:.[0], email:.[1]}],
-                 at:(.commit.committer.date | fromdateiso8601),
-                 pr:((.commit.message | (capture("\\(#(?<n>[0-9]+)\\)") // capture("Merge pull request #(?<n>[0-9]+)")) | .n | tonumber) // null)}] | reverse,
-       files:(($c.files // []) | length), additions:(($c.files // []) | map(.additions) | add // 0),
-       deletions:(($c.files // []) | map(.deletions) | add // 0),
-       # Files that change how the thing runs, not only what it shows: worth a look before going live.
-       risky:($c | risky_files), risk:($c.risk // null),   # the risk with the patches read (destructive SQL, a workflow that deploys)
-       # More than GitHub lists (300 files): the risk and the secret scan cover only what it lists.
-       scanPartial:((($c.files // []) | length) >= 300 or ($c.secretsPartial // false)),
-       # FEA-032: lines that look like a secret, added in this diff: {file, line, kind}. No values.
-       secrets:($c.secrets // []),
-       # FEA-029: each lockfile the diff touches, with its added and removed lines.
-       lockfiles:[($c.files // [])[] | select(.filename | test("(^|/)(package-lock\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?|Pipfile\\.lock|poetry\\.lock|uv\\.lock|Gemfile\\.lock|Cargo\\.lock|go\\.sum|composer\\.lock)$"))
-                  | {file:.filename, additions:(.additions // 0), deletions:(.deletions // 0)}],
-       # FEA-039: commits whose signature GitHub could not verify (unsigned counts too).
-       unverified:([($c.commits // [])[] | select((.commit.verification.verified // false) | not)] | length),
-       onlyBots:(($c.commits // []) | length > 0 and all((.author.type // "") == "Bot" or ((.author.login // "") | test("\\[bot\\]")))),
-       compareUrl:($c.html_url // null), issues:([($c.commits // [])[] | .commit.message | scan("\\b[A-Z][A-Z0-9]{1,9}-[0-9]{1,6}\\b") | select(test("^(UTF|SHA|ISO|RFC|CVE|GHSA|HTTP|TLS|AES|RSA|MD|ES|PEP|CWE|OWASP)-") | not)] | unique | .[0:30]),
-       checks:$checks, open:$open}
-       # An empty list below is "not read" when one of these is set, never "nothing".
-       + {compareError:(if $cmperr == "" then null else $cmperr end), openError:(if $openerr == "" then null else $openerr end)}'
-    rm -rf "$dt" ;;
+    # shellcheck source=lib/cmd-details.sh
+    . "$LIB_DIR/cmd-details.sh"; cmd_details "$@" ;;
 
   "costs "*)
     # Vercel charges for the last N days (default 7), per day and builds per project.

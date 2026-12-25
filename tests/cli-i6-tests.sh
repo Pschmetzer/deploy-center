@@ -138,7 +138,7 @@ expect "901: milestone in the JSON" "$(jq -c '.projects[0] | [.current, .milesto
 has "901: praised in the text" "$(cat "$tmp/streak.txt")" "10 in a row!"
 
 # 949: details names issue keys from the commit messages (UTF-8 and SHA-256 are no issues).
-expect "949: issue keys" "$(sed -n 's/.*issues:\(.*\]\)),$/\1/p' deploys | head -n 1 | sed 's/^(//' | { read -r f; jq -c ". as \$c | ($f)" <<<'{"commits":[{"commit":{"message":"Fix login (ENG-123), UTF-8, SHA-256, PROJ-9"}}]}'; })" '["ENG-123","PROJ-9"]'
+expect "949: issue keys" "$(sed -n 's/.*issues:\(.*\]\)),$/\1/p' lib/cmd-details.sh | head -n 1 | sed 's/^(//' | { read -r f; jq -c ". as \$c | ($f)" <<<'{"commits":[{"commit":{"message":"Fix login (ENG-123), UTF-8, SHA-256, PROJ-9"}}]}'; })" '["ENG-123","PROJ-9"]'
 
 # IDEEN-11 (round 5): small CLI fixes.
 mk() { ( DEPLOYS_LIB=1 . ./deploys; printf '%s\n' "$1" | af_mask ); }
