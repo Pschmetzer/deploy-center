@@ -208,6 +208,14 @@ expect "session.stopall is one fixed command" "$(mk id-000926 $((now+46)) sessio
 expect "wolinfo is JSON" "$(DEPLOYS_MAC_DRY=1 cli mac wolinfo | jq -r .mac)" "aa:bb:cc:dd:ee:ff"
 cli remote classes set screen off >/dev/null
 cli remote classes set mac off >/dev/null; cli remote classes set power off >/dev/null
+# a planned deploy is listed and taken back from the phone: fixed commands, the real deploy-at, nothing starts
+printf '[{"at":4000000000,"platform":"vercel","name":"shop","sha":null,"grace":1800}]' > "$DEPLOYS_CONFIG/deploy-at.json"
+keep_self="${DEPLOYS_REMOTE_SELF:-}"; export DEPLOYS_REMOTE_SELF="$PWD/deploys"
+has "deploy-at.list shows the plan" "$(mk id-000941 $((now+47)) deploy-at.list '{}' | run | jq -r .output)" "vercel:shop"
+o="$(mk id-000942 $((now+48)) deploy-at.cancel '{"project":"vercel:shop"}' | run)"
+expect "deploy-at.cancel takes it back" "$(st <<<"$o")$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" "done:0"
+expect "deploy-at.cancel of nothing planned fails" "$(mk id-000943 $((now+49)) deploy-at.cancel '{"project":"shop"}' | run | jq -r .state)" "failed"
+export DEPLOYS_REMOTE_SELF="$keep_self"
 # --- the contract with the iPhone: the same fixtures ios/test.sh checks ---
 expect "the verbs are those of the phone (ios/Tests/fixtures/remote-verbs-v1.json)" "$(cli remote verbs --json | jq -S -c .)" "$(jq -S -c . ios/Tests/fixtures/remote-verbs-v1.json)"
 jq -r .publicKeyPEM ios/Tests/fixtures/remote-v1.json > "$k/fx.pem"

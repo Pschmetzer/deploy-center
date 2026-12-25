@@ -38,7 +38,7 @@ rm_self() { if rm_testing && [ -n "${DEPLOYS_REMOTE_SELF:-}" ]; then echo "$DEPL
 # rm_verb_info <verb>: "<class> <argument names, comma separated or ->" or nothing for an unknown verb.
 rm_verb_info() {
   case "$1" in
-    status|list|changed|prs|speed.status|freeze.status|phone-feed|jobs) echo "read -" ;;
+    status|list|changed|prs|speed.status|freeze.status|phone-feed|jobs|deploy-at.list) echo "read -" ;;
     doctor|perf.status|failing|sim.status|local-sessions|remote.journal|diagnose) echo "read -" ;;
     why|explain|error-kind) echo "read project" ;;
     logs) echo "read project,lines" ;;
@@ -48,6 +48,7 @@ rm_verb_info() {
     prs.run|speed.on|speed.off|sim.test|feed.refresh) echo "ops -" ;;
     control.abort) echo "ops session" ;;
     autofix.dismiss) echo "ops platform,project" ;;
+    deploy-at.cancel) echo "ops project" ;;
     jobs.set) echo "ops name,state" ;;
     shell.run) echo "shell command" ;;
     screen.open|screen.close) echo "screen -" ;;
@@ -72,7 +73,7 @@ rm_verb_info() {
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put video.export screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs deploy-at.list doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop session.stopall prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss deploy-at.cancel jobs.set shell.run screen.open screen.close deploy rollback app.list app.open app.front app.quit volume.set brightness.set dnd.set awake.set awake.status clip.get clip.set sys.stats proc.kill shortcut.list shortcut.run file.find file.get file.put video.export screenshot panic mac.lock mac.sleep mac.restart mac.shutdown"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -85,6 +86,8 @@ rm_argv() {
     prs) printf '%s\n' prs --json ;;
     speed.status) printf '%s\n' speed status --json ;;
     freeze.status) printf '%s\n' freeze status --json ;;
+    deploy-at.list) printf '%s\n' deploy-at list ;;
+    deploy-at.cancel) printf '%s\n' deploy-at cancel "$p" ;;
     phone-feed) printf '%s\n' phone-feed --json ;;
     jobs) printf '%s\n' jobs --json ;;
     doctor) printf '%s\n' doctor ;;

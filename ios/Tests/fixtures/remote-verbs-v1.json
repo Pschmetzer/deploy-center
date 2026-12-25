@@ -40,6 +40,11 @@
     "args": []
   },
   {
+    "verb": "deploy-at.list",
+    "class": "read",
+    "args": []
+  },
+  {
     "verb": "doctor",
     "class": "read",
     "args": []
@@ -172,6 +177,13 @@
     "class": "ops",
     "args": [
       "platform",
+      "project"
+    ]
+  },
+  {
+    "verb": "deploy-at.cancel",
+    "class": "ops",
+    "args": [
       "project"
     ]
   },
