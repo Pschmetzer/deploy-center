@@ -610,6 +610,7 @@ deploys team ack <at|last> "rotated the key, PR 42"   # a follow-up note to a fo
 deploys changes <project> [--days 90] [--json]   # one project's change history, newest first: deploys, rollbacks, approvals, --force, refusals, notes, iPhone entries, with the hash of the rules now (the `policy` of each journal line) and the escalation chain
 deploys hygiene [--online] [--min-score <n>] [--json]   # one score for what needs tidying: projects (no deploy, no owner, no approval rule, failing), keys due, and with --online unprotected branches and stale previews (pull request merged or closed, or untouched for 30 days); no score when no section could be looked at; exit 1 below --min-score. Reads only
 deploys freeze ics > freezes.ics            # the closed times of window.json and the shared freezes and quiet days of deploy-center.json as a calendar (weekly rules repeat); reads only
+deploys calendar --month [YYYY-MM] [--project <name>] [--json]   # one month on the terminal: per day F (a shared freeze), x (closed by window.json or a shared window) and D (a planned deploy), then a line per marked day; reads only
 deploys team whoami                         # your GitHub login, teams, the role they give, phone and break-glass rights
 deploys journal verify [--expect <hash>] | head | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys audit verify <file> [--json]    # the hash chain of a journal or of an iPhone audit log (the phone writes the journal's format); exit 1 on a broken link

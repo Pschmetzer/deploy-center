@@ -2688,7 +2688,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. (`ProjectDetail.swift`) (gab es schon: die Deploy-Frage hat dann keinen Bestätigen-Knopf und nennt `Freeze.banner`)
 - [x] Freeze-Countdown im Widget. (`widgets/`)
 - [x] Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel. Status: PR [dc-task:0046318200]
-- Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys.
+- [x] Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys. (im CLI: `deploys calendar --month`; eine Ansicht in der App ist nicht gebaut) Status: PR [dc-task:3215638440]
 - Geplanten Deploy vom Handy abbrechen (Mac führt aus; Handy schreibt Abbruchwunsch über Kopplung?) ⏭ keine Rückleitung zum Mac ohne Server.
 - [x] Teamdatei `changeClasses` mit eigenen Schwellen. (`changeClasses: {maxFiles, maxLines}`; `deploys cab` und die iPhone-Freigaben, Status: PR, [dc-task:1945924187])
 - Normale Changes brauchen Freigabe, Standard-Changes nicht (`approvalsByClass`). (`Approvals.swift`)

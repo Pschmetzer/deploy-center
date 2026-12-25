@@ -1,2 +1,3 @@
 - CLI: `DEPLOYS_TEAM_FILE_REPO=owner/name` (or the file `team-file-repo` in the config folder) makes one repo's `deploy-center.json` the team rules of every project, as `teamFileRepo` does on the iPhone.
 - Team file: `"freeze": {"holidays": "DE-BY"}` closes every public holiday of a German Land (also `DE`, `AT`, `CH`, `US`), on the Mac and the iPhone.
+- `deploys calendar --month [YYYY-MM]` shows a month with shared freezes, closed windows and planned deploys.
