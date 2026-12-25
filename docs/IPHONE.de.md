@@ -47,6 +47,11 @@ lässt: ein frischer Stand, kein Live-Wert. „Wie geht's dem Mac“ (Siri, sieh
 Die Karte zeigt nur, startet nichts und
 verschwindet, sobald der Stand einen Tag alt ist.
 
+**Deploy-Ziel.** Ist am Mac ein Ziel gesetzt (`deploys slo set 99.9`), sagt die Liste, wie viel vom Fehlerbudget
+verbraucht ist, beim Projekt mit dem höchsten Verbrauch: Bei 99,9 % dürfen 0,1 % der Deploys fehlschlagen, ein
+Fehlschlag von 2.500 sind also 40 %. **Einblicke** listet jedes Projekt (die schlechtesten 20) über die letzten 30
+Tage. Gezählt werden gelungene Deploys, nicht die Erreichbarkeit der Seite.
+
 ## Deployen und zurückrollen
 
 Nichts startet ohne Face ID (oder den Gerätecode). Die Frage vor dem Deploy zeigt das Ziel, **Produktion**, groß und rot: Dorthin geht jeder Deploy vom iPhone.

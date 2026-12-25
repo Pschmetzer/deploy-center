@@ -58,6 +58,7 @@ prüft dein Editor die Datei beim Tippen.
 | `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
 | `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | Wie lange eine Freigabe gilt und was eine Bitte um Änderungen bewirkt (Teil 3) |
 | `projects.<name>.checks` | Pfade, die nach einem Deploy abgefragt werden (`deploys verify`) |
+| `changeClasses` | Eigene Größengrenzen für einen Standard-Change: `{"maxFiles": 80, "maxLines": 2000}`, oben oder je Projekt. Ein größerer Change ist ein normaler. Ohne Angabe gilt `maxFiles` 30 und `maxLines` 500; Lockfiles und erzeugte Dateien zählen nicht als Zeilen. Gelesen von `deploys cab` und den Freigaben am iPhone; nichts wird gestoppt, und `overrides.json` zählt hier nicht |
 | `cooldownMinutes` | Ein Produktions-Deploy wartet, bis der neueste Commit so viele Minuten alt ist; `--force` mit Grund geht daran vorbei (`deploys change`) |
 | `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | Was Previews, Rollbacks und viele Projekte auf einmal brauchen, ein Ticket in der Änderung und Ausnahmen mit Ende ([POLICY.de.md](POLICY.de.md)) |
 

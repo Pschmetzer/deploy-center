@@ -252,10 +252,14 @@ def common($at):
     (select(has("health")) | .health | path("\($at)health")),
     (select(has("window")) | .window | window("\($at)window")),
     (select(has("freeze")) | .freeze | freeze("\($at)freeze")),
+    (select(has("changeClasses")) | .changeClasses | if type != "object" then "\($at)changeClasses: {maxFiles, maxLines}" else
+       unknown(["maxFiles","maxLines"]; "\($at)changeClasses."),
+       (select(has("maxFiles")) | .maxFiles | int(1; 100000; "\($at)changeClasses.maxFiles")),
+       (select(has("maxLines")) | .maxLines | int(1; 10000000; "\($at)changeClasses.maxLines")) end),
     links($at),
     pol($at);
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities","budget"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
+  unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities","budget","changeClasses"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
   # budget: the shared monthly amount of Vercel build charges to compare with (lib/plan.sh); it warns and stops nothing.
   (select(has("budget")) | .budget | if type != "object" then "budget: must be an object" else unknown(["monthlyUsd"]; "budget."),
      (select((.monthlyUsd | type == "number" and . >= 0.01) | not) | "budget.monthlyUsd: needed, dollars a month, at least 0.01") end),
@@ -270,7 +274,7 @@ if type != "object" then "the file must be a JSON object" else
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] + '"$TEAM_POLICY_KEYS"'; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","changeClasses"] + '"$TEAM_POLICY_KEYS"'; $at),
        common($at),
        (select(has("freezeExempt")) | select(.freezeExempt | type != "boolean") | "\($at)freezeExempt: true or false"),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
@@ -352,11 +356,11 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | (["repo","branch","health","checks","window","approvals","approvalsByDay","approvalsFromGroups","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] + '"$TEAM_POLICY_KEYS"') | index($k)));
+def keep: with_entries(select(.key as $k | (["repo","branch","health","checks","window","approvals","approvalsByDay","approvalsFromGroups","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","changeClasses"] + '"$TEAM_POLICY_KEYS"') | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
   # freezeExempt: true in the entry of a project lifts the top freeze of the same file for it (others still hold).
-  (if $f then {from:($f | src), v:($f.config | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, approverGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl, exceptions} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null))
+  (if $f then {from:($f | src), v:($f.config | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, approverGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl, exceptions, changeClasses} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null))
       | if (($f.config.projects // {})[$n].freezeExempt // false) == true then del(.freeze) else . end
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
@@ -385,7 +389,7 @@ def resolve($n):
       elif $e.key == "dismissStale" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .dismissStale = {value:true, from:$l.from} else . end)
-      elif $e.key == "freezeExempt" and ($l.from | userfile) then .
+      elif ($e.key | IN("freezeExempt","changeClasses")) and ($l.from | userfile) then .
       elif $e.key == "window" and ($l.from | userfile) and .window != null and ($e.value | type == "object" and (has("deny") or ((has("days") or has("dates") or has("from") or has("to")) | not))) then .
         # This Mac'"'"'s closed times (freeze_check reads them itself) never replace the shared window, which would open it.
       elif $e.key == "requireRollbackPlan" and ($l.from | userfile) then

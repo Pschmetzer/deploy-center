@@ -41,6 +41,31 @@ for arg in "$@"; do
 done
 
 die() { echo "build.sh: $*" >&2; exit 1; }
+# The version an installed copy names in its Info.plist ("?" when it cannot be read).
+app_version() {
+  local v
+  v="$(sed -n 's/.*<key>CFBundleShortVersionString<\/key>[[:space:]]*<string>\([^<]*\)<\/string>.*/\1/p' "$1/Contents/Info.plist" 2>/dev/null | head -n 1)" || v=""
+  [ -n "$v" ] || v="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$1/Contents/Info.plist" 2>/dev/null)" || v=""
+  echo "${v:-?}"
+}
+# A second copy in /Applications (Homebrew, the download) has the same bundle id: which one a deploycenter:// link or the
+# login item starts is then unclear. Both paths are named, and which one is old.
+second_copy_note() {  # second_copy_note <the copy just installed> <the other copy>
+  local mine theirs which
+  [ -d "$2" ] || return 0
+  [ "$1" != "$2" ] || return 0
+  mine="$(app_version "$1")" theirs="$(app_version "$2")"
+  if [ "$mine" = "?" ] || [ "$theirs" = "?" ]; then which="a version cannot be read, so which one is older is not known"
+  elif [ "$mine" = "$theirs" ]; then which="both say $mine; the older one is $2 (it does not have this build)"
+  elif [ "$(printf '%s\n%s\n' "$mine" "$theirs" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$theirs" ]; then which="the older one is $2 ($theirs, this build is $mine)"
+  else which="the older one is $1 (this build is $mine, the other copy $theirs)"
+  fi
+  echo "build.sh: WARNING: there are two copies of Deploy Center, with the same bundle id:" >&2
+  echo "  just installed: $1 ($mine)" >&2
+  echo "  also there:     $2 ($theirs)" >&2
+  echo "  $which." >&2
+  echo "  Which one a deploycenter:// link or the login item starts is unclear. Remove one (a Homebrew copy: brew uninstall --cask deploy-center)." >&2
+}
 # What the notarization leaves in build/ (the zip sent to Apple, Apple's answer) goes on every way out, a failed submission too.
 trap 'rm -f build/notarize.zip build/notarize.log' EXIT
 # --install replaces the copy in ~/Applications. Without the widgets that copy loses them, and any
@@ -531,5 +556,6 @@ if [ "$install" = 1 ]; then
   else
     echo "build.sh: the installed app is not notarized (a local build: Gatekeeper would not accept it from the internet)"
   fi
+  second_copy_note "$dest" "/Applications/Deploy Center.app"
   [ "$was_running" = 0 ] || open "$dest"
 fi

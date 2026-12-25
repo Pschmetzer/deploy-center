@@ -298,5 +298,8 @@
       }
     ],
     "asOf": "2026-12-18T15:00:00Z"
-  }
+  },
+  "slo": {"days": 30, "goalPercent": 99.9, "below": 2, "rows": [
+    {"project": "Render/api-demo", "deploys": 0, "failures": 1, "successPercent": 0, "met": false},
+    {"project": "Vercel/atlas", "deploys": 3, "failures": 1, "successPercent": 75, "met": false}]}
 }

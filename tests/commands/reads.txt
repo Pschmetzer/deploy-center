@@ -225,6 +225,7 @@ pr-lead
 pr-size
 prepare
 preview
+preview-cost
 preview-links
 price
 price-radar
@@ -255,6 +256,7 @@ release-name
 release-page
 release-train
 remote
+render-cost
 render-expiry
 render-failures
 render-maintenance

@@ -1723,6 +1723,13 @@ do {
     check(feed != nil && feed?.deploys?.total == 3 && feed?.freeze?.closedNow == true && feed?.oncall?.name == "team-web", "feed: the golden file reads")
     check(feed?.health?.average == 71 && feed?.health?.projects?.first?.openOutage == true, "feed: the Mac's health scores read (IDEEN-74 1080)")
     check(feed?.actions?.writeAll == 1 && feed?.actions?.unpinned == 3 && feed?.actions?.list?.first?.repo == "demo/atlas", "feed: the Actions audit reads (write-all, unpinned)")
+    check(feed?.slo?.goalPercent == 99.9 && feed?.slo?.rows?.isEmpty == false, "feed: the Mac's deploy goal reads")
+    check(FeedWords.budgetUsed(goal: 99.9, deploys: 2499, failures: 1) == 40 && FeedWords.budgetUsed(goal: 100, deploys: 1, failures: 1) == nil
+          && FeedWords.budgetUsed(goal: 99, deploys: 0, failures: 0) == nil, "feed: the error budget used")
+    let slo = PhoneFeed.SLO(goalPercent: 99, rows: [.init(project: "Vercel/atlas", deploys: 48, failures: 2), .init(project: "Render/api-demo", deploys: 9, failures: 1),
+                                                    .init(project: "Render/docs-demo", deploys: 5, failures: 0)])
+    check(FeedWords.sloLine(slo, hideNames: false)?.text == "SLO 99 %: error budget used up (1000 %, Render/api-demo), 1 more project over"
+          && FeedWords.sloLine(slo, hideNames: true)?.text.contains("api-demo") == false && FeedWords.sloLine(nil, hideNames: false) == nil, "feed: the deploy goal line")
     check(PhoneFeed.read(Data("{}".utf8)) == nil && PhoneFeed.read(Data("nonsense".utf8)) == nil && PhoneFeed.read(Data(#"{"format":"other"}"#.utf8)) == nil, "feed: not ours or damaged is nil")
     check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1},"deploys":{"total":"x"}}"#.utf8)) == nil
           || PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1}}"#.utf8))?.version == 9, "feed: a newer version still reads")

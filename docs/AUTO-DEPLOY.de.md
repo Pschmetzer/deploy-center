@@ -18,6 +18,25 @@ Die deutsche Fassung von [AUTO-DEPLOY.md](AUTO-DEPLOY.md). Verlinkte Seiten ohne
 
 Render: Stammen deine Dienste aus einem Blueprint mit Auto-Sync, trage `autoDeployTrigger: off` bei jedem Dienst in `render.yaml` ein. Sonst kann der nächste Sync es zurücksetzen.
 
+## Vercel: Vorschauen behalten, nur Production ausschalten
+
+Ein zweiter Weg, ohne Git zu trennen: `deploys export-iac --keep-previews` druckt die Zeilen für `vercel.json`, die nur
+die Deploys des Produktions-Branches ausschalten:
+
+```json
+{
+  "git": { "deploymentEnabled": { "main": false } }
+}
+```
+
+1. Committe sie auf den Produktions-Branch.
+2. Führe `deploys autodeploy allow vercel mein-projekt forever` aus. Das verbindet Git wieder, falls es getrennt war, und
+   der Guard lässt das Projekt in Ruhe.
+
+Andere Branches und Pull Requests bauen dann weiter Vorschauen (und kosten Build-Minuten). Deploy Center sieht die Datei
+nicht, das Projekt zeigt also weiter **deployt bei jedem Push**. Wird die Datei entfernt oder geändert, baut Production
+wieder bei jedem Push, und der Guard greift nicht ein. Noch nicht an einem echten Vercel-Konto geprüft.
+
 ## Zurück zu Auto-Deploy
 
 Dauerhaft, je Projekt oder für alle:

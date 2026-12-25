@@ -130,7 +130,7 @@ struct GoalsSection: View {
                 let left = minGoal - figures.thisWeek
                 Text(L("This week (Mon–today): \(figures.thisWeek) of at least \(minGoal)", "Diese Woche (Mo–heute): \(figures.thisWeek) von mindestens \(minGoal)")
                      + (left > 0 ? L(" · \(left) to go", " · noch \(left)") : L(" · goal reached", " · Ziel erreicht")))
-                    .foregroundStyle(left > 0 ? Color.secondary : Color.good)
+                    .foregroundStyle(left > 0 ? Color.secondary : Color.successText)
             }
             HStack {
                 Text(L("At most this many failed deploys a week (0 = off)", "Höchstens so viele Fehler pro Woche (0 = aus)"))
