@@ -2645,7 +2645,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Rulesets (neue GitHub-Regeln) zusätzlich zu Branch-Schutz lesen. (`ClientGitHub.swift`)
 - [x] Signierte Commits Pflicht? Anzeige, ob wartende Commits verifiziert sind (`verification.verified`). (`PendingInfo.swift`)
 - [x] Hinweis bei Commits von unbekannten Autoren (nicht Org-Mitglied). (`PendingInfo.swift`)
-- Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? ⏭ zu viele Fehlalarme.
+- [rejected: zu viele Fehlalarme; wo es zählt, prüft requireVerified mit authors den Committer] Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? [dc-task:4012315086]
 - Passkeys für App-Sperre? ⏭ Face ID/Gerätecode reichen; Passkeys gehören zu Websites.
 - [x] Erkennen, dass iCloud Keychain nicht verfügbar ist, und QR anbieten. (`ConnectMac.swift`) (schon da, soweit möglich: iOS sagt den Zustand nicht; QR wird immer angeboten, nach zwei Minuten mit den Ursachen)
 - Org-Avatar? ⏭ Bildabruf von fremden Hosts (avatars.githubusercontent.com) verboten.
