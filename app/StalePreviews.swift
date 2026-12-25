@@ -22,11 +22,17 @@ enum StalePreviews {
         return try? JSONDecoder().decode([StalePreview].self, from: data)
     }
 
-    /// Why a preview can go, in words. Pure.
+    /// The ones that can go, and the old ones whose pull request nobody could read (why "unknown"): those may be open. Pure.
+    static func split(_ l: [StalePreview]) -> (gone: [StalePreview], unknown: [StalePreview]) {
+        (l.filter { $0.why != "unknown" }, l.filter { $0.why == "unknown" })
+    }
+
+    /// Why a preview is listed, in words. Pure.
     static func reason(_ s: StalePreview) -> String {
         switch s.why {
         case "merged": return L("PR #\(s.pr ?? "?") is merged", "PR #\(s.pr ?? "?") ist gemergt")
         case "closed": return L("PR #\(s.pr ?? "?") is closed", "PR #\(s.pr ?? "?") ist geschlossen")
+        case "unknown": return L("PR #\(s.pr ?? "?"): state unknown, it may still be open", "PR #\(s.pr ?? "?"): Zustand unbekannt, vielleicht noch offen")
         default:
             guard let d = s.days else { return L("untouched for a long time", "lange nicht angefasst") }
             return L("untouched for \(d) days", "seit \(d) Tagen nicht angefasst")
@@ -51,7 +57,7 @@ struct StalePreviewsCard: View {
     var body: some View {
         Section(L("Previews to tidy up", "Vorschauen zum Aufräumen")) {
             HStack {
-                Text(list.map { StalePreviews.summary($0.count) }
+                Text(list.map { StalePreviews.summary(StalePreviews.split($0).gone.count) }
                      ?? L("Previews of merged or closed pull requests, and ones untouched for 14 days.",
                           "Vorschauen gemergter oder geschlossener Pull Requests und solche, die 14 Tage niemand angefasst hat."))
                     .font(.callout).foregroundStyle(list == nil ? .secondary : .primary)
@@ -62,23 +68,34 @@ struct StalePreviewsCard: View {
             if let why = failed {
                 CardFailure(text: L("Could not read the previews. In the terminal: deploys stale-previews", "Die Vorschauen ließen sich nicht lesen. Im Terminal: deploys stale-previews"), why: why) { await check() }
             }
-            ForEach(Array((list ?? []).enumerated()), id: \.offset) { _, s in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(Demo.mask(s.project)) (\(s.platform))" + (s.branch.map { " · \(Demo.mask($0))" } ?? "")).font(.callout)
-                        Text(StalePreviews.reason(s)).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if let u = s.url, let url = URL(string: u), !Demo.on {
-                        Button(L("Open", "Öffnen")) { NSWorkspace.shared.open(url) }
-                    }
-                }
-                .accessibilityElement(children: .contain)
-            }
-            if let l = list, !l.isEmpty {
+            let parts = StalePreviews.split(list ?? [])
+            rows(parts.gone)
+            if !parts.gone.isEmpty {
                 Text(L("Nothing is deleted from here: tidy them up in each host's dashboard.", "Hier wird nichts gelöscht: räume sie im Dashboard des jeweiligen Hosts auf."))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if !parts.unknown.isEmpty {
+                Text(L("State unknown (\(parts.unknown.count)): the pull request could not be read. Check it before you delete.",
+                       "Zustand unbekannt (\(parts.unknown.count)): Der Pull Request ließ sich nicht lesen. Prüfe ihn, bevor du löschst."))
+                    .font(.callout)
+                rows(parts.unknown)
+            }
+        }
+    }
+
+    private func rows(_ l: [StalePreview]) -> some View {
+        ForEach(Array(l.enumerated()), id: \.offset) { _, s in
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(Demo.mask(s.project)) (\(s.platform))" + (s.branch.map { " · \(Demo.mask($0))" } ?? "")).font(.callout)
+                    Text(StalePreviews.reason(s)).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let u = s.url, let url = URL(string: u), !Demo.on {
+                    Button(L("Open", "Öffnen")) { NSWorkspace.shared.open(url) }
+                }
+            }
+            .accessibilityElement(children: .contain)
         }
     }
 

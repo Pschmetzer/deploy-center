@@ -1,0 +1,2 @@
+- New: a chat in Deploy Center (All Sessions → New chat). Just write what should be done: it finds the project, starts the cloud sessions and shares them out over your Claude accounts. When its own account is full, the chat goes on with the next one.
+- All Sessions shows what every session writes: cloud sessions open right in the window (sign in once per account), the ones Deploy Center handed out are in the list, and long chats of this Mac show more than their last lines. The main window has a Chat button.

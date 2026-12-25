@@ -54,7 +54,8 @@ struct SetupReport: Decodable, Equatable {
         case ("tools", "todo") where d == "gh": return L("The GitHub CLI is missing: without it nothing knows what waits", "Die GitHub CLI fehlt: ohne sie weiß nichts, was wartet")
         case ("tools", "todo") where d == "gh-login": return L("gh is not logged in: without it nothing knows what waits", "gh ist nicht angemeldet: ohne das weiß nichts, was wartet")
         case ("platform", "done"): return L("Connected: \(d)", "Verbunden: \(d)")
-        case ("platform", "todo"): return L("No platform is connected yet", "Noch keine Plattform verbunden")
+        case ("platform", "todo"): return L("No platform is connected yet: log in to Vercel, or see deploys render set-key and deploys providers",
+                                               "Noch keine Plattform verbunden: bei Vercel anmelden, oder siehe deploys render set-key und deploys providers")
         case ("autodeploy", "done"): return L("No project builds on every push any more", "Kein Projekt baut mehr bei jedem Push")
         case ("autodeploy", "todo"): return L("\(d) project(s) still build on every push", "\(d) Projekt(e) bauen noch bei jedem Push")
         case ("autodeploy", "unknown") where d == "no-platform": return L("Connect a platform first", "Erst eine Plattform verbinden")
@@ -63,7 +64,8 @@ struct SetupReport: Decodable, Equatable {
         case ("guard", "done"): return L("Turns auto-deploy off again every 30 minutes where someone turned it on", "Schaltet Auto-Deploy alle 30 Minuten wieder aus, wo es jemand eingeschaltet hat")
         case ("guard", "todo"): return L("Off: a teammate or a dashboard click can turn auto-deploy on again unnoticed", "Aus: ein Teammitglied oder ein Klick im Dashboard kann Auto-Deploy unbemerkt wieder einschalten")
         case ("first-deploy", "done"): return L("The history has deploys from here", "Der Verlauf hat Deploys von hier")
-        case ("first-deploy", "todo"): return L("Nothing was deployed from here yet: see what waits, then deploy it", "Von hier wurde noch nichts deployt: ansehen, was wartet, dann deployen")
+        case ("first-deploy", "todo"): return L("Nothing was deployed from here yet: see what waits, then deploy it (the command only shows the list; add --yes to start it)",
+                                                  "Von hier wurde noch nichts deployt: ansehen, was wartet, dann deployen (der Befehl zeigt nur die Liste; mit --yes startet er)")
         case ("window", "done"): return L("window.json says when deploys are closed", "window.json sagt, wann Deploys gesperrt sind")
         case ("window", _): return L("Up to you: close deploys at times nobody watches (Friday afternoon, the night)", "Dir überlassen: Deploys sperren, wenn niemand hinschaut (Freitagnachmittag, nachts)")
         case ("schedule", "done"): return L("deploy-changed runs by itself on your schedule", "deploy-changed läuft von selbst nach deinem Plan")

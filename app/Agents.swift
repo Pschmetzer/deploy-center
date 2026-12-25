@@ -273,15 +273,29 @@ enum Transcript {
         return "\((a[.size] as? NSNumber)?.intValue ?? 0)/\((a[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
     }
 
-    /// The last `limit` messages; only the end of a big file is read.
+    /// The last `limit` messages. Only the end of a big file is read, more of it when that holds too few: tool output and
+    /// pictures can fill megabytes between two messages.
     static func messages(_ url: URL, limit: Int = 40) -> [AgentMessage] {
+        let size = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.uint64Value ?? 0
+        var tail: UInt64 = 1_000_000
+        while true {
+            let out = messages(url, limit: limit, tail: tail)
+            if out.count >= limit || tail >= size || tail >= 16_000_000 { return out }
+            tail *= 4
+        }
+    }
+
+    private static func messages(_ url: URL, limit: Int, tail: UInt64) -> [AgentMessage] {
         guard let h = try? FileHandle(forReadingFrom: url) else { return [] }
         defer { try? h.close() }
         let size = (try? h.seekToEnd()) ?? 0
-        try? h.seek(toOffset: size > 1_000_000 ? size - 1_000_000 : 0)
+        try? h.seek(toOffset: size > tail ? size - tail : 0)
         let data = (try? h.readToEnd()) ?? Data()
         var out: [AgentMessage] = []
+        let result = Data(#""type":"tool_result""#.utf8)
         for line in data.split(separator: UInt8(ascii: "\n")) {
+            // The output of a tool is no message, and by far the longest lines.
+            if line.count > 20_000, line.range(of: result) != nil { continue }
             guard let o = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
                   let type = o["type"] as? String, type == "user" || type == "assistant",
                   o["isMeta"] as? Bool != true,
