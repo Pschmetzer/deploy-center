@@ -1,6 +1,7 @@
 // Deploy Center for iPhone — The three REST APIs, called directly with the person's own tokens.
 // The calls follow the `deploys` CLI of the Mac app, so both decide "waiting" the same way.
 
+import CryptoKit
 import Foundation
 
 typealias JSON = [String: Any]
@@ -288,7 +289,10 @@ final class ETags: @unchecked Sendable {
     private let byteLimit = 4_000_000
     private var bytes = 0
 
-    func key(_ url: URL, _ token: String) -> String { String(token.hashValue) + " " + url.absoluteString }
+    /// Two tokens never share an entry, and the token itself is not part of the key: a piece of its SHA-256.
+    func key(_ url: URL, _ token: String) -> String {
+        SHA256.hash(data: Data(token.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined() + " " + url.absoluteString
+    }
     func get(_ k: String) -> (etag: String, data: Data)? { lock.lock(); defer { lock.unlock() }; return items[k] }
     func set(_ k: String, etag: String, data: Data) {
         lock.lock(); defer { lock.unlock() }

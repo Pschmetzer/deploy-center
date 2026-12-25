@@ -226,7 +226,7 @@ enum Spotlight {
             a.title = p.name
             a.contentDescription = p.stateText + " · " + p.provider.rawValue + (p.domain.map { " · " + $0 } ?? "")
             // Found by "deploy", "vercel" or the like too, not only by the name (IDEEN-12 C36).
-            a.keywords = ["deploy", p.provider.rawValue, "Deploy Center"]
+            a.keywords = ["deploy", p.provider.rawValue, "Deploy Center"] + [p.repo, p.domain, p.branch].compactMap { $0 }
             let item = CSSearchableItem(uniqueIdentifier: p.key, domainIdentifier: "projects", attributeSet: a)
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
             item.associateAppEntity(ProjectEntity(id: p.key, name: p.name, platform: p.provider.rawValue), priority: 1)
