@@ -602,6 +602,27 @@ out="$(bash scripts/verify-app.sh "$tmp/rel.zip" --sha256 xyz 2>&1)"; expect "ve
 out="$(bash scripts/verify-app.sh --help 2>&1)"; expect "verify-app: --help works" "$?" 0
 contains "verify-app: says what it checks" "$out" "Hardened Runtime"
 
+# release.sh: a release runs every suite, and its tag is an annotated one that git made, not the lightweight one of gh.
+contains "release: publishing runs every suite" "$(cat release.sh)" 'bash tests/all.sh > "$pre_log"'
+rt="$(mktemp -d)"
+git init -q --bare "$rt/origin.git"; git init -q "$rt/w"
+mkdir -p "$rt/w/scripts" "$rt/bin"; printf '#!/bin/bash\nexit "${PUBLIC_RC:-0}"\n' > "$rt/w/scripts/check-public.sh"; chmod +x "$rt/w/scripts/check-public.sh"
+printf '#!/bin/bash\nexit "${TAG_THERE:-1}"\n' > "$rt/bin/gh"; chmod +x "$rt/bin/gh"
+git -C "$rt/w" -c user.name=t -c user.email=t@users.noreply.github.com commit -q --allow-empty -m one
+git -C "$rt/w" remote add origin "$rt/origin.git"
+rel_tag() {  # rel_tag <repo name the remote ends with>: release_tag of release.sh in the stand-in clone
+  ( cd "$rt/w" && PATH="$rt/bin:$PATH" GIT_CONFIG_GLOBAL=/dev/null GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@users.noreply.github.com \
+    bash -c 'die() { echo "$*" >&2; exit 1; }; eval "$(sed -n "/^release_tag() {/,/^}/p" "$1")"; REPO="$2" TAG=v9.9.9 VERSION=9.9.9 COMMIT="$(git rev-parse HEAD)"; release_tag' _ "$repo/release.sh" "$1" ) 2>&1
+}
+out="$(PUBLIC_RC=1 rel_tag origin.git)"; expect "release_tag: a tag with personal data is not pushed, and not left behind" \
+  "$?:$(git -C "$rt/origin.git" tag | wc -l | tr -d ' '):$(git -C "$rt/w" tag | wc -l | tr -d ' ')" "1:0:0"
+out="$(rel_tag origin.git)"; expect "release_tag: succeeds" "$?" 0
+expect "release_tag: the pushed tag is annotated and on the commit" \
+  "$(git -C "$rt/origin.git" cat-file -t v9.9.9):$(git -C "$rt/origin.git" rev-parse 'v9.9.9^{commit}')" "tag:$(git -C "$rt/w" rev-parse HEAD)"
+contains "release_tag: without a signing key it says so" "$out" "not signed"
+expect "release_tag: a tag that is on GitHub already is left alone" "$(TAG_THERE=0 rel_tag origin.git >/dev/null; echo $?)" 0
+rm -rf "$rt"
+
 # release.sh: --open-prs belongs to publishing, a deadline is a number of time, the pre-upload check is verify-app.sh.
 out="$(./release.sh --open-prs --dry-run 2>&1)"; expect "release: --open-prs without --publish is refused" "$?" 1
 out="$(NOTARY_DEADLINE=soon ./release.sh --dry-run 2>&1)"; expect "release: a wrong NOTARY_DEADLINE is refused" "$?" 1
