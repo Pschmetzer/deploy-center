@@ -1,0 +1,3 @@
+- `deploys render-usage` shows per Render service the plan, the deploy minutes of the period (an estimate) and the bandwidth Render reports.
+- `deploys ignore-step <project>` shows a Vercel project's Ignored Build Step and sets the suggested one, only with `--yes`.
+- `deploys branch-cost` estimates Vercel build minutes and cost per branch, production and previews apart.

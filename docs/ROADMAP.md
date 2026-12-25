@@ -3375,7 +3375,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Der Appcast kennt nur `<language>en</language>` (`scripts/appcast.py`); Sparkle zeigt deutschen Nutzern englische Release-Notes. (es gibt keine deutschen Release-Notes; das Changelog ist englisch)
 - Monatliche "Provider-Gesundheit"-Seite: Welche Hosts hatten API-Änderungen, die Fixtures bedingten (`tests/fixtures/`); hilft Mitwirkenden bei neuen Providern und … (`scripts/check-fixture-age.py` nennt das Alter der Fixtures; eine Monatsseite bräuchte einen Zeitplan (Actions sind aus))
 - ✗ (getestet: Vercel lehnt das Befördern einer Vorschau ab, 422; entfernt) Production-Beförderung: eine fertige Vorschau per Klick live schalten (`promote`), statt neu zu …
-- Render-Kosten (Bandbreite/Build-Minuten über die Render-API, soweit verfügbar) neben Vercel. [teils erledigt, nur als Schätzung da] (mehr als die Schätzung braucht ein echtes Render-Konto)
+- [x] (gebaut im CLI: `deploys render-usage`, Minuten als Schätzung, Bandbreite aus der Metrik-API; die Anzeige in der App braucht macOS) Render-Kosten (Bandbreite/Build-Minuten über die Render-API, soweit verfügbar) neben Vercel. (mehr als die Schätzung braucht ein echtes Render-Konto) [dc-task:3134415203]
 - ✗ (Vercels Abrechnung trennt Vorschau und Live nicht) Kosten auch für Vorschau-Deploys getrennt zeigen.
 - (kompiliert in Swift 6 ohne Fehler; Umstellung erst nach Laufzeit-Test, weil Swift 6 bei falscher Thread-Zuordnung zur Laufzeit abstürzt) Swift-6-Modus, die eine Warnung … [Rest offen: ohne Fehler] (App-Teil: braucht macOS)
 - `ignore` (CLI) und „Ausblenden“ (App) sind zwei getrennte Listen. (die Namen im CLI kennen seit langem auch `plattform:name`; die zweite Liste liegt in der App und braucht macOS)
@@ -3391,9 +3391,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] (vorhanden: Monorepo-Prüfung in lib/risk.sh) Commits seit Live nach Dateipfad filtern (Monorepo: betrifft mich der Ordner `apps/web`?).
 - [x] Tags/Releases: „Deploy dieses Tags“ statt Branch-Kopf. (schon da: `deploys deploy <projekt> --ref <tag>`)
 - Vergleich Live ↔ Vorschau (Diff-Größe, Dateien) vor dem Promote. (App-Teil: braucht macOS; im CLI gibt es `deploys compare` und `diff-check`)
-- Kostenübersicht auch für Render (Dienstpläne, Bandbreite, Build-Minuten soweit die API es liefert). (mehr als die Schätzung braucht ein echtes Render-Konto)
-- Ignored-Build-Step-Vorschlag direkt anwenden (IDEEN-2 #50 nennt nur den Vorschlag). (das Schreiben in Vercels Einstellungen braucht ein echtes Konto zum Prüfen)
-- Kosten je Branch/Vorschau trennen, soweit Vercels Daten es hergeben (heute ✗, evtl. über Deployment-Liste schätzen). (Vercels Abrechnung trennt das nicht)
+- [x] (gebaut im CLI mit [dc-task:3134415203]: `deploys render-usage` zeigt Plan, geschätzte Minuten und Bandbreite) Kostenübersicht auch für Render (Dienstpläne, Bandbreite, Build-Minuten soweit die API es liefert). (mehr als die Schätzung braucht ein echtes Render-Konto) [dc-task:0832977268]
+- [x] (gebaut im CLI: `deploys ignore-step <projekt> --yes`, gegen ein nachgestelltes Vercel geprüft, nicht gegen ein echtes Konto) Ignored-Build-Step-Vorschlag direkt anwenden (IDEEN-2 #50 nennt nur den Vorschlag). (das Schreiben in Vercels Einstellungen braucht ein echtes Konto zum Prüfen) [dc-task:3639424056]
+- [x] (gebaut im CLI: `deploys branch-cost`, als Schätzung aus der Deployment-Liste) Kosten je Branch/Vorschau trennen, soweit Vercels Daten es hergeben (heute ✗, evtl. über Deployment-Liste schätzen). (Vercels Abrechnung trennt das nicht) [dc-task:1823290729]
 - [x] (vorhanden: follow() wird mit falschem deploys-Skript und pollNanos getestet) Tests für Zustandsmaschine: `follow()` mit gefälschtem `Tool` (Protokoll `ToolRunning` einführen, damit testbar).
 - Tool-Aufruf abstrahieren (`Tool` ist ein `enum` mit statischen Funktionen; schwer zu mocken). (App-Teil: braucht macOS)
 - [x] (vorhanden: tests/app-tests.sh hält die Zahl der Warnungen) Swift 6 / strikte Nebenläufigkeit stufenweise (Kommentar in `build.sh`: Swift 5-Modus).
@@ -3401,7 +3401,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Offline-Banner und Wiederholung mit Backoff statt Fehlerseite. (App-Teil: braucht macOS)
 - [x] (vorhanden: --fast nutzt den Intents-Cache) build.sh — intents-metadata kompiliert App (und Widgets) bei jedem Build ein zweites Mal komplett, auch mit `--fast`
 - [x] (vorhanden: scripts/check-build.py vergleicht, sparkle.sh prüft SHA256) Package.swift — Sparkle-Version doppelt gepflegt (auch scripts/sparkle.sh) und kein Checksum-Pin (Package.resolved ignoriert)
-- 19 Android-App (eigenes Projekt mit Android-SDK, kein kleiner Schritt)
+- [rejected: ein dritter nativer Client mit eigener Werkzeugkette, Store-Konto und Pflege ist eine Entscheidung des Maintainers, kein Backlog-Punkt] 19 Android-App [dc-task:1497572459] [dc-task:3101896151]
 - [x] scripts/check-disables.sh — prüft nicht, dass jede Ausnahme einen Grund nennt, wie ihr Kopf sagt. (gebaut: jede Ausnahme braucht einen Grund)
 - [x] (hinfällig: die Deploy-Tasks werden nirgends abgebrochen) `Task.sleep` in `follow` wirft bei Abbruch, der `catch` in `deploy()` macht daraus „fehlgeschlagen“, obwohl nur die Aufgabe beendet wurde (App-Ende, Fenster zu bei …
 - Dauer-Statistik zählt nur Erfolge (`recordDuration` nur bei `.done`). (App-Teil: braucht macOS)
@@ -3411,14 +3411,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `checkBudget` vergleicht nur Build-Kosten mit dem Budget, nicht die Gesamtrechnung (`days.map(\.build)`). (App-Teil: braucht macOS)
 - Die Hochrechnung nimmt 7 Tage × 30. Ein Montag nach einem ruhigen Wochenende oder ein Release-Tag verzerren stark. (App-Teil: braucht macOS)
 - `Row`: `onTapGesture` auf der ganzen Zeile + Button im Inneren. (App-Teil: braucht macOS)
-- `render_services` und `vercel_projects` laden bei jedem Befehl neu. `changed`, `status`, `completion` und die App rufen sie je mehrfach pro Minute. … (ein gemeinsamer Zwischenspeicher zeigt leicht alte Stände vor einem Deploy; das ist ein eigener Umbau)
+- [rejected: die Listen fragen mit Absicht immer den Host, ein gemeinsamer Zwischenspeicher zeigte alte Stände vor einem Deploy; die wiederholten Namensabfragen puffert render_names schon] `render_services` und `vercel_projects` laden bei jedem Befehl neu. `changed`, `status`, `completion` und die App rufen sie je mehrfach pro Minute. … (ein gemeinsamer Zwischenspeicher zeigt leicht alte Stände vor einem Deploy; das ist ein eigener Umbau) [dc-task:3250957973]
 - [x] (vorhanden: ohne jq sagt doctor das zuerst im Klartext) `doctor` schreibt `jq`-freies JSON mit `printf`, aber `github-budget` und `changed` brauchen `jq`.
 - [x] (vorhanden: die Meldung nennt `deploys vercel map`) `vercel_deploy_json` bricht mit „no remembered repo“, wenn `auto` noch an ist und kein Eintrag existiert.
 - [x] `triggers` zählt Render-Deploys mit `deploy_hook` als „fremd“, obwohl der Nutzer selbst einen Hook (Siri-Kurzbefehl, Cron) angelegt haben kann. (gebaut: `deploys own-hook`)
 - `costs` rechnet Tage in UTC, die App zeigt sie als lokale Tage. (App-Teil: braucht macOS; Vercel rechnet selbst in UTC-Tagen ab)
 - [x] (vorhanden: Kommentarzeilen zählen nicht, lib/triggers.sh) `workflow_hits` liest Workflows ohne Seitenwechsel und ohne Unterordner (`contents/.github/workflows` listet bis 1000, ok; aber `grep` auf Kommentarzeilen ignoriert …
 - [x] `DEPLOYS_CONFIG` ist nur eine Umgebungsvariable. (so gewollt und in docs/CLI.md beschrieben: eine Datei, die den Ordner nennt, müsste selbst irgendwo liegen)
-- Zwischenspeicher für den Live-Check nach dem Deploy: Commit-Kennung prüfen. (gehört zur Prüfung nach dem Deploy, an der eine andere Sitzung arbeitet)
+- [x] (vorhanden: `deploys verify` sendet Cache-Control: no-cache und prüft eine Commit-Kennung mit --match, --header oder --json-path/--json-equals) Zwischenspeicher für den Live-Check nach dem Deploy: Commit-Kennung prüfen. (gehört zur Prüfung nach dem Deploy, an der eine andere Sitzung arbeitet) [dc-task:3909401746]
 - Pro Projekt eine Standardart wählen: „Vorschau zuerst“, „mit leerem Cache“, „nur freitags nicht“. (App-Teil: braucht macOS)
 - Deploy mit Kommentar: ein Textfeld „Warum?“ im Bestätigungsdialog, das ins Journal und in die Release-Notes wandert. (App-Teil: braucht macOS)
 - Live-Vorschau-Vergleich: Vorschau-URL und Production nebeneinander im Fenster (iFrame/Screenshot), bevor man produktiv geht. (App-Teil: braucht macOS)
@@ -3446,7 +3446,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Statusfarbe der Domain: TLS-Ablauf in Tagen, DNS erreichbar? (Idee 129 alt nennt Ablauf; hier als Ampel in der Zeile, einmal am Tag geprüft). (App-Teil: braucht macOS)
 - [x] (vorhanden: „Seiten regelmäßig prüfen“, app/StoreSiteRounds.swift) Echte Verfügbarkeit: Der Live-Check läuft nicht nur nach dem Deploy, sondern einmal pro Stunde als Mini-Monitor; bei Ausfall eine Mitteilung.
 - [x] Slack/Teams-Befehl: `/deploy status` aus dem Chat (Server nötig; als optionales Beispiel-Skript, nicht Teil der App). (gebaut als Beispiel für Slack: integrations/chat-command; Teams signiert anders)
-- Geplante Wartung: Zeitfenster „Dienstag 3 Uhr“, in dem Deploys erlaubt sind, mit Hinweis außerhalb (Idee 25 alt als Sperre; hier als Erlaubnis-Fenster). (ein Erlaubnis-Fenster wäre eine neue Schranke; mit deny-Regeln in window.json geht es schon)
+- [x] (vorhanden: `window` in deploy-center.json ist ein Erlaubnis-Fenster, z. B. {"days":["tue"],"from":"03:00","to":"04:00"}; außerhalb sagt der Deploy das, siehe docs/TEAM.md) Geplante Wartung: Zeitfenster „Dienstag 3 Uhr“, in dem Deploys erlaubt sind, mit Hinweis außerhalb (Idee 25 alt als Sperre; hier als Erlaubnis-Fenster). (ein Erlaubnis-Fenster wäre eine neue Schranke; mit deny-Regeln in window.json geht es schon) [dc-task:0218997545]
 - Zufriedenheits-Telemetrie lokal: App zählt, wie oft man „Abbrechen“ in der Wartezeit drückt (Fehlklicks) und schlägt eine längere Wartezeit vor. (App-Teil: braucht macOS)
 - Snapshot-Tests der Zeile mit vielen Abzeichen in Hell/Dunkel/große Schrift; fängt Layout-Brüche wie im Screenshot (Umbruch „ältester Commit …“). (App-Teil: braucht macOS)
 - UI-Test für das Banner-Plural („1 Projekt“): ein Test, der alle `L(…)`-Texte mit `\(n)` auf 0/1/2 durchspielt. (rund 240 Stellen, viele mit eigenem Einzahl-Text davor; sinnvoll erst mit den App-Tests auf macOS)
