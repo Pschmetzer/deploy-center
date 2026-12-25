@@ -143,7 +143,7 @@ TAG="v$VERSION"
 # release_tag: $TAG on $COMMIT on GitHub, as an annotated tag, signed when git has a signing key (user.signingkey).
 # A tag that is there already is left as it is (its commit was compared before the build).
 release_tag() {
-  local kind=-a remote=origin
+  local kind=-a remote
   ! gh api "repos/$REPO/git/ref/tags/$TAG" >/dev/null 2>&1 || return 0
   if [ -n "$(git config --get user.signingkey || true)" ]; then kind=-s
   else echo "release.sh: git has no signing key (user.signingkey), so $TAG is annotated but not signed" >&2; fi
@@ -159,8 +159,10 @@ release_tag() {
   # The tagger's address is public for good, like a commit's.
   scripts/check-public.sh --tag "$(git rev-parse "refs/tags/$TAG")" \
     || { git tag -d "$TAG" >/dev/null; die "the tag $TAG holds personal data (above); nothing was pushed, $TAG stays a draft"; }
-  # origin only when it is exactly that repository on GitHub (the address as configured, before any insteadOf).
-  case "$(git config --get remote.origin.url || true)" in
+  # Where origin pushes to (pushurl, else url; as configured, before any insteadOf), only when that is exactly this
+  # repository on GitHub. The tag is pushed to the address checked here, not to the remote's name.
+  remote="$(git config --get remote.origin.pushurl || git config --get remote.origin.url || true)"
+  case "$remote" in
     "https://github.com/$REPO"|"https://github.com/$REPO.git"|"https://"*"@github.com/$REPO"|"https://"*"@github.com/$REPO.git") ;;
     "git@github.com:$REPO"|"git@github.com:$REPO.git"|"ssh://git@github.com/$REPO"|"ssh://git@github.com/$REPO.git") ;;
     *) remote="https://github.com/$REPO.git" ;;

@@ -631,6 +631,11 @@ printf '[url "%s"]\n\tinsteadOf = https://github.com/xacme/app.git\n[url "%s"]\n
 git init -q --bare "$rt/other.git"; git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null
 rel_tag acme/app >/dev/null
 expect "release_tag: an origin that only ends like the repository gets no tag" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
+git -C "$rt/w" remote set-url origin "https://github.com/acme/app.git"
+git -C "$rt/w" remote set-url --push origin "https://github.com/xacme/app.git"
+git -C "$rt/origin.git" tag -d v9.9.9 >/dev/null
+rel_tag acme/app >/dev/null
+expect "release_tag: a push address elsewhere gets no tag" "$(git -C "$rt/other.git" tag | wc -l | tr -d ' '):$(git -C "$rt/origin.git" tag)" "0:v9.9.9"
 rm -rf "$rt"
 
 # release.sh: --open-prs belongs to publishing, a deadline is a number of time, the pre-upload check is verify-app.sh.
