@@ -59,7 +59,7 @@ run "$O" "$E" ignore render:web --undo >/dev/null
 # 291: a name that is a group and a project is refused; group:<name> is the group.
 printf '%s\n' '# shellcheck shell=bash' 'team_gate() { [ -z "${5:-}" ] || echo "$5"; }' \
   'team_group() { case "$1" in web|shop) echo web ;; esac; }' 'team_observer_from() { :; }' \
-  'team_repos_json() { return 1; }' 'team_ignored() { return 1; }' > "$tmp/team-stub.sh"
+  'team_repos_json() { return 1; }' 'team_ignored() { return 1; }' 'team_gate_start() { printf "%s" "${4:-}"; }' > "$tmp/team-stub.sh"
 fresh
 expect "deploy: a group and a project of one name is refused" \
   "$(DEPLOYS_TEAM_LIB="$tmp/team-stub.sh" run "$O" "$E" deploy web; started; grep -c 'deploy group:web' "$E")" $'1\n0\n1'
