@@ -3555,7 +3555,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Gehostete Autofix-Routine. Autofix ohne eigene Routine-Einrichtung: ein Klick, ein Kontingent an Fix-Versuchen pro Monat. (bräuchte einen bezahlten gehosteten Dienst)
 - Zahle, was du sparst. Freiwilliges Modell: ein kleiner Anteil der gemessenen Ersparnis als Vorschlag für eine Unterstützung, nie mehr als die Ersparnis selbst. (Entscheidung eines Menschen)
 - Sponsoren zuerst. Neue Funktionen erscheinen für GitHub-Sponsoren einige Wochen früher und danach für alle unter MIT. (Entscheidung eines Menschen)
-- Team-Lizenz über die GitHub-Organisation. Plätze werden über die Mitgliedschaft in einer GitHub-Organisation vergeben, ohne eigenes Konto. (Entscheidung eines Menschen)
+- [rejected: Geschäftsmodell, entscheidet der Maintainer; Deploy Center ist MIT und hat weder Plätze noch eine Lizenzprüfung] Team-Lizenz über die GitHub-Organisation. Plätze werden über die Mitgliedschaft in einer GitHub-Organisation vergeben, ohne eigenes Konto. (Entscheidung eines Menschen) [dc-task:2710922557]
 - iOS Pro. Mehrere Konten, Watch-Freigabe und Kundenberichte in der iPhone-App als einmaliger Kauf. (Entscheidung eines Menschen)
 - Einrichtungsservice. Bezahlter Termin, bei dem Konten, Team-Konfiguration, Prüfpfade und Autofix gemeinsam eingerichtet werden. (Dienstleistung, kein Code)
 - Mobile Builds als Anbieter. Expo EAS, Xcode Cloud und Codemagic als Anbieter, weil gerade Mobil-Builds teuer sind und von Agenten-Pushes genauso ausgelöst werden. (braucht echte Konten bei EAS, Xcode Cloud oder Codemagic)
