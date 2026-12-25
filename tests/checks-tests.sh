@@ -97,6 +97,15 @@ cp build.sh "$tmp/cb/build.sh"; sed 's/needs macOS 15/needs macOS 14/;s/^| macOS
 expect "check-build: a README naming another minimum macOS fails" "$(python3 -I scripts/check-build.py "$tmp/cb" >/dev/null 2>&1; echo $?)" 1
 rm "$tmp/cb/README.md"
 
+# --- scripts/sparkle.sh --latest: asks the release page, downloads nothing ---
+mkdir -p "$tmp/sp"; spv="$(sed -n 's/^SPARKLE_VERSION=//p' scripts/sparkle.sh)"
+sparkle_at() { printf '#!/bin/sh\nprintf "%%s" "%s"\n' "$1" > "$tmp/sp/curl"; chmod +x "$tmp/sp/curl"; PATH="$tmp/sp:$PATH" bash scripts/sparkle.sh --latest >/dev/null 2>&1; echo $?; }
+rel="https://github.com/sparkle-project/Sparkle/releases/tag"
+expect "sparkle --latest: the pinned one is the newest" "$(sparkle_at "$rel/$spv")" 0
+expect "sparkle --latest: a newer one is exit 1" "$(sparkle_at "$rel/99.10.0")" 1
+expect "sparkle --latest: an older one marked latest" "$(sparkle_at "$rel/1.27.3")" 0
+expect "sparkle --latest: no answer is exit 2" "$(sparkle_at "")" 2
+
 # --- scripts/third-party-notices.py: what the app carries, from the pins ---
 tpn="$(python3 -I scripts/third-party-notices.py)"
 expect "third-party-notices: Sparkle at its pinned version" "$(grep -c "Sparkle) | $(sed -n 's/^SPARKLE_VERSION=//p' scripts/sparkle.sh) |" <<<"$tpn")" 1

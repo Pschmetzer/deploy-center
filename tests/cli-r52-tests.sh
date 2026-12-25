@@ -49,7 +49,7 @@ has "all_json: the answer of the other one is there" "$out" '"platform": "render
 [ $((t1 - t0)) -le 6 ] && ok "all_json: it did not wait for the hanging one ($((t1 - t0)) s)" || fail "all_json: waited too long" "$((t1 - t0)) s"
 # Without the execute bit (`bash deploys` in a copy that lost it) the providers are still read.
 chmod -x "$tmp/fakeself"
-out="$( ( export DEPLOYS_LIB=1; . ./deploys; export SELF="$tmp/fakeself"; active_providers() { echo render; }; all_json 2>&1 ) )"
+out="$( ( export DEPLOYS_LIB=1; . ./deploys; export SELF="$tmp/fakeself"; DEPLOYS_ONLY_PLATFORM=render; all_json 2>&1 ) )"
 has "all_json: a script without the execute bit is read" "$out" '"platform": "render"'
 
 echo; [ "$fails" = 0 ] && echo "cli r52 tests: all ok" || { echo "cli r52 tests: $fails failed"; exit 1; }

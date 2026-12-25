@@ -491,7 +491,7 @@ git show "$COMMIT:site/install.sh" > "$DIST/install.sh" || die "$COMMIT has no s
 (cd "$DIST" && shasum -a 256 install.sh > install.sh.sha256)
 ASSETS=("$ZIP" "$ZIP.sha256" "$STABLE_ZIP" "$CLI" "$DIST/checksums.txt" "$DIST/install.sh" "$DIST/install.sh.sha256")
 # What was built with: the tool chain and Apple's answer, next to the zip, for anyone who has to build the same app again.
-for extra in "$DIST/build-info-$VERSION.json" "$DIST/notarization-$VERSION.json"; do
+for extra in "${CLI%.tar.gz}.spdx.json" "$DIST/build-info-$VERSION.json" "$DIST/notarization-$VERSION.json"; do
   [ ! -f "$extra" ] || ASSETS+=("$extra")
 done
 # The zip grew by more than a fifth since the last release in the feed? Said, not refused: a new framework is a reason, a stray folder is not.

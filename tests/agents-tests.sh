@@ -73,6 +73,10 @@ case "$out" in *secret-*) fail "setup: no commands, rules or env" "$out" ;; *) o
 printf 'not json' > "$tmp/code/shop/.claude/settings.json"
 git -C "$tmp/code/shop" commit -qam broken && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
 has "setup: damaged settings named" "$(./deploys agents setup shop)" ".claude/settings.json is not readable JSON"
+# A settings file too big for a command line argument is still read.
+jq -nc '{permissions: {deny: [range(6000) | "Read(/a/long/path/number-\(.)/file)"]}}' > "$tmp/code/shop/.claude/settings.json"
+git -C "$tmp/code/shop" commit -qam big && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+has "setup: a big settings file" "$(./deploys agents setup shop 2>&1)" "0 allow, 6000 deny"
 out="$(./deploys agents setup nothing-here 2>&1)"; has "setup: unknown repo refused" "$out" "No repo nothing-here"
 
 out="$(./deploys agents health)"

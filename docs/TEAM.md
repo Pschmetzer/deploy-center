@@ -197,6 +197,13 @@ The deploy gates (`breakGlassTeams`, `requireSignedCommits`, `requireTicket`, `c
 
 `deploys team invite` prints the three lines to send a new teammate (install the CLI, `deploys team add` for each shared repo, `deploys team doctor`). It installs nothing and names no one.
 
+**Pinning the file.** `deploys team pin owner/repo` reads that repo's `deploy-center.json` from one commit (the newest one
+on the default branch at that moment, or the hash you give) instead of from the head of the branch. A later push then changes
+no rule on this Mac until you run `team pin` again; `team pin owner/repo --remove` goes back to the branch. Stricter rules
+in newer commits do not count either while the pin is there. `team list` and `team refresh` show the pin. It is a setting of
+this Mac (`team-pins` in the config folder); the iPhone app reads the default branch. A pinned commit that cannot be read
+(a rewritten history) is an error, never "no file".
+
 ### Merge order
 
 Lowest first. A later layer wins:

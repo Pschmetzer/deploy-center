@@ -303,19 +303,21 @@ agents_suggest() {  # agents_suggest [<repo>]
 # agents_setup_one <slug> <dir>: the Claude Code setup of one repo on origin's default branch, as JSON. Names and counts
 # only: never a hook's command, an MCP server's address or environment, or a narrow permission rule (they can hold keys).
 agents_setup_one() {
-  local slug="$1" d="$2" ref files f j settings='[]' mcp='[]' bad='[]'
+  local slug="$1" d="$2" ref commit files f j settings='[]' mcp='[]' bad='[]'
   ref="origin/$(repos_default "$d")"
-  git -C "$d" rev-parse -q --verify "$ref^{commit}" >/dev/null 2>&1 || { jq -nc --arg r "$slug" '{repo: $r, unread: true}'; return 0; }
-  files="$(git -C "$d" -c core.quotePath=false ls-tree -r --name-only "$ref" -- CLAUDE.md AGENTS.md .mcp.json .claude 2>/dev/null)" || files=""
+  # One commit for all reads: a fetch meanwhile must not mix two. A tree that cannot be listed is unread, not empty.
+  commit="$(git -C "$d" rev-parse -q --verify "$ref^{commit}" 2>/dev/null)" \
+    && files="$(git -C "$d" -c core.quotePath=false ls-tree -r --name-only "$commit" -- CLAUDE.md AGENTS.md .mcp.json .claude 2>/dev/null)" \
+    || { jq -nc --arg r "$slug" '{repo: $r, unread: true}'; return 0; }
   for f in .claude/settings.json .claude/settings.local.json .mcp.json; do
     grep -qxF -- "$f" <<<"$files" || continue
-    if ! j="$(git -C "$d" show "$ref:$f" 2>/dev/null | jq -cs 'if length == 1 and (.[0] | type) == "object" then .[0] else error("no object") end' 2>/dev/null)"; then
+    if ! j="$(git -C "$d" show "$commit:$f" 2>/dev/null | jq -cs 'if length == 1 and (.[0] | type) == "object" then .[0] else error("no object") end' 2>/dev/null)"; then
       bad="$(jq -c --arg f "$f" '. + [$f]' <<<"$bad")"
     elif [ "$f" = .mcp.json ]; then mcp="$(jq -c '.mcpServers | if type == "object" then keys else [] end' <<<"$j")"
-    else settings="$(jq -c --argjson s "$j" '. + [$s]' <<<"$settings")"; fi
+    else settings="$(printf '%s\n%s\n' "$settings" "$j" | jq -sc '.[0] + [.[1]]')"; fi
   done
   # Through stdin: a long settings file is too big for an argument.
-  printf '%s\n' "$settings" | jq -c --arg r "$slug" --arg b "${ref#origin/}" --arg files "$files" --argjson mcp "$mcp" --argjson bad "$bad" --arg broad "$CPERM_BROAD" '
+  printf '%s\n' "$settings" | jq -c --arg r "$slug" --arg b "${ref#origin/}" --rawfile files <(printf '%s' "$files") --slurpfile m <(printf '%s' "$mcp") --argjson bad "$bad" --arg broad "$CPERM_BROAD" '
     def clean: gsub("[[:cntrl:]]"; "?") | .[0:80];
     def rules: if type == "array" then [.[] | strings] else [] end;
     . as $s | ($files | split("\n")) as $f
@@ -326,25 +328,26 @@ agents_setup_one() {
        hooks: ([$s[].hooks | objects | keys[] | clean] | unique),
        skills: [$f[] | capture("^\\.claude/skills/(?<n>[^/]+)/SKILL\\.md$") | .n | clean],
        agents: ([$f[] | select(test("^\\.claude/agents/[^/]+\\.md$"))] | length),
-       mcp: ($mcp | map(clean)),
+       mcp: ($m[0] | map(clean)),
        permissions: {allow: ($allow | length), deny: ([$s[].permissions | objects | .deny | rules[]] | unique | length),
          broad: ([$allow[] | select(test($broad)) | clean] + (if any($s[].permissions | objects; .defaultMode == "bypassPermissions") then ["bypassPermissions"] else [] end))},
        unreadable: $bad}'
 }
 
 agents_setup() {  # agents_setup [<repo>]
-  local slug d out="[]" targets
+  local slug d out rows="" targets
   [ "$#" -le 1 ] || die_usage "Usage: deploys agents setup [<repo>] [--json]"
   case "${1:-}" in -*) die_usage "Usage: deploys agents setup [<repo>] [--json]" ;; esac
   if [ -n "${1:-}" ]; then targets="$(agents_find "$1")" || return 1; else targets="$(agents_repos)"; fi
   while IFS=$'\t' read -r slug d; do
     [ -n "$slug" ] || continue
-    out="$(jq -c --argjson r "$(agents_setup_one "$slug" "$d")" '. + [$r]' <<<"$out")"
+    rows+="$(agents_setup_one "$slug" "$d")"$'\n'
   done <<<"$targets"
+  out="$(printf '%s' "$rows" | jq -sc .)"
   if [ "${json:-0}" = 1 ]; then echo "$out"; return; fi
   jq -r 'def list: if length == 0 then "none" else join(", ") end;
     if length == 0 then "No GitHub repos found (deploys repos: repos.json)" else
-      (.[] | if .unread then "\(.repo): not read (no default branch of origin here: deploys repos sync)" else
+      (.[] | if .unread then "\(.repo): not read (the default branch of origin cannot be read here: deploys repos sync)" else
          "\(.repo):",
          "  instructions: \(.instructions | list), \(.rules) rule file(s)",
          "  hooks: \(.hooks | list)",

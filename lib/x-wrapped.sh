@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/x-wrapped.sh — `deploys wrapped`: the year in deploys, from the journal.
 #
-#   deploys wrapped [--year 2026] [--markdown] [--json]
+#   deploys wrapped [--year 2026] [--compare] [--markdown] [--json]
 #
 # How many deploys went live (live and forced), were started from a terminal without an outcome in the journal, failed
 # and were rolled back; how many projects; the project shipped
@@ -9,7 +9,7 @@
 # deploys that went live without a failure in between; the first and the last deploy of the year. Dates are this
 # Mac's local dates. Reads only. The Mac app copies the same review from the journal's Markdown menu. Sourced by
 # deploys; uses journal_file, INSIGHTS_JQ (lib/insights.sh), die_usage, json, DEPLOYS_NOW (tests).
-# x-command: wrapped | the year in deploys: how many, the busiest day, the fastest build, the longest run without a failure | deploys wrapped [--year 2026] [--markdown] [--json]
+# x-command: wrapped | the year in deploys: how many, the busiest day, the fastest build, the longest run without a failure | deploys wrapped [--year 2026] [--compare] [--markdown] [--json]
 
 # wrapped_from <year>: stdin is the journal; one JSON object. Pure.
 wrapped_from() {
@@ -74,12 +74,31 @@ wrapped_print() {
   done
 }
 
+# wrapped_before <now> <year>: stdin is the journal; when the year after <year> is still running, only what happened up to the
+# same day and hour a year ago, so that January is not held against a whole year. Pure.
+wrapped_before() {
+  jq -cR --argjson now "$1" --argjson y "$2" '($now | strflocaltime("%Y") | tonumber) as $this | ($now | strflocaltime("%m-%dT%H:%M:%S")) as $upto
+    | . as $l | fromjson? | select(type == "object") | (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null) as $t
+    | select($t != null and ($this != $y + 1 or ($t | strflocaltime("%m-%dT%H:%M:%S")) <= $upto)) | $l | fromjson'
+}
+
+# wrapped_against <JSON with .before> <markdown 0|1>: this year beside the one before, each figure with its change.
+wrapped_against() {
+  jq -r --arg b "$([ "$2" = 1 ] && echo "- " || echo "  ")" '. as $w | .before as $o
+    | def row($n; $x; $y): "\($b)\($n): \($x) (\($y)\(if $y > 0 then ", \((($x - $y) * 100 / $y | round) as $p | if $p > 0 then "+\($p)" else "\($p)" end) %" else "" end))";
+    if ($o.live + $o.started + $o.failed) == 0 then "\($b)no year before to compare with: the journal has nothing from \($o.year)"
+    else "\(if $b == "- " then "\n### " else "" end)Beside \($o.year)\(if $b == "- " then "\n" else ", up to the same day while the year runs:" end)",
+      row("deploys"; $w.live + $w.started; $o.live + $o.started), row("failed"; $w.failed; $o.failed), row("rollbacks"; $w.rollbacks; $o.rollbacks),
+      row("projects"; $w.projects; $o.projects), row("build hours"; $w.buildHours; $o.buildHours) end' <<<"$1"
+}
+
 x_wrapped_main() {
-  local year="" md=0 jf w now usage="Usage: deploys wrapped [--year 2026] [--markdown] [--json]"
+  local year="" md=0 jf w now cmp=0 b usage="Usage: deploys wrapped [--year 2026] [--compare] [--markdown] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --year) year="${2:-}"; [[ "$year" =~ ^[0-9]{4}$ ]] || die_usage "--year takes a year like 2026"; shift ;;
       --markdown|--md) md=1 ;;
+      --compare) cmp=1 ;;
       -h|--help) echo "$usage"; return 0 ;;
       *) die_usage "Unknown option $1. $usage" ;;
     esac
@@ -92,6 +111,13 @@ x_wrapped_main() {
   jf="$(journal_all_file)"
   w="$( { [ ! -s "$jf" ] || cat "$jf"; } | wrapped_from "$year")" || w=""
   [ -n "$w" ] || die "Could not read the journal $jf."
+  if [ "$cmp" = 1 ]; then
+    now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
+    b="$( { [ ! -s "$jf" ] || cat "$jf"; } | wrapped_before "$now" "$((10#$year - 1))" | wrapped_from "$((10#$year - 1))")" || b=""
+    [ -n "$b" ] || die "Could not read the journal $jf."
+    w="$(jq -c --argjson b "$b" '.before = ($b | {year, live, started, failed, rollbacks, projects, buildHours})' <<<"$w")"
+  fi
   if [ "${json:-0}" = 1 ]; then echo "$w"; return 0; fi
   wrapped_print "$w" "$md"
+  [ "$cmp" = 0 ] || wrapped_against "$w" "$md"
 }
