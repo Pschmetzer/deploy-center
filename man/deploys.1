@@ -158,7 +158,7 @@ No key is ever printed.
   deploys sessions [\-\-hours 6] [\-\-json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck, orphaned
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
-  deploys export [\-\-format csv|json|ndjson|sql|atom] [\-\-what journal|costs|all] [\-\-days 30|\-\-since D [\-\-until D]] [\-\-project <p>] [\-\-platform <p>] [\-\-result <r>] [\-\-out <file>]   journal and costs, fixed columns, secrets masked
+  deploys export [\-\-format csv|json|ndjson|sql|atom|sarif] [\-\-what journal|costs|all] [\-\-days 30|\-\-since D [\-\-until D]] [\-\-project <p>] [\-\-platform <p>] [\-\-result <r>] [\-\-out <file>]   journal and costs, fixed columns, secrets masked; \-\-format sarif \-\-check <id>: a check's findings for code scanning
   deploys doctor \-\-fix [\-\-json]             what to do about each problem (shown only, nothing is run)
   \-\-force "why"                             deploy inside a closed window; the reason goes to the journal
 
@@ -176,7 +176,7 @@ No key is ever printed.
   deploys repo\-match <p>...|\-\-all [\-\-json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
   deploys vercel map <p> <owner/repo> [br] [\-\-no\-check]   say where a project deploys from
                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
-  deploys vercel team [<id>] [\-\-no\-check]   show or set the Vercel team
+  deploys vercel team [<id>] [\-\-no\-check]   show or set the Vercel team; team \-\-list prints your teams as JSON
   deploys vercel set\-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
   deploys render list                       services and their auto\-deploy setting
   deploys render autodeploy\-off <s>|\-\-all
@@ -185,6 +185,7 @@ No key is ever printed.
   deploys render rollback <service>         back to the deploy that was live before
   deploys render suspend|resume <s> [\-\-yes] a service off the air and back on
   deploys render set\-key | forget\-key       the Render API key in the keychain (set\-key reads stdin)
+  deploys github host [<host>|\-\-clear]       the GitHub Enterprise Server gh asks (docs/GITHOSTS.md)
   deploys gitlab set\-token | forget\-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 
   deploys autodeploy allow <platform|all> <p>|\-\-all <hours|once|forever>   auto\-deploy on for a while (1\-168 h), for one build, or until revoked
@@ -248,7 +249,7 @@ No key is ever printed.
   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
   deploys logins list|check|account|open|mark|watch|request|page|click|type|handover | test list|show|suggest|init|create|remove|approve <project>|\-\-all   where you are signed in; a test account per project, its password only in the keychain
   deploys where [\-\-support] [\-\-json]        config folder, version, key source, logins; \-\-support: a block for an issue
-  deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
+  deploys self\-update \-\-check|\-\-install [\-\-json]  is a newer release out? (\-\-check exits 10); \-\-install updates a copy made by install.sh, SHA\-256 checked
   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
                                             fish: deploys completion fish | source; completion install|uninstall [\-\-yes]: into or out of ~/.zshrc)
   deploys <command> \-\-help                  the help lines of one command
@@ -306,7 +307,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   koyeb        list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on lock previews unlock
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
+  railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key restart resume run\-cron suspend
   vercel       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on map previews promote team unpause
   workers      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on
@@ -346,7 +347,7 @@ Who did what, from this Mac's journal, the team journal and imported iPhone audi
 the config folder (default ~/.config/deploys)
 .TP
 .B DEPLOYS_PROFILE
-the profile to use (deploys profile): its config folder is <config>/profiles/<name>
+a second account per platform: the profile to use (deploys profile); its config folder is <config>/profiles/<name> and it has its own keychain items (Profiles)
 .TP
 .B DEPLOYS_KEY_STORE
 file: keep keys in files (0600) where there is no macOS keychain. A keychain that exists is always used
@@ -368,6 +369,9 @@ deploys merges: seconds before today's count is asked again (900), seconds betwe
 .TP
 .B DEPLOYS_MCP_ALLOW_DEPLOY, DEPLOYS_MCP_ALLOW_PROJECTS
 The MCP server (integrations/mcp), not the CLI: what an agent may deploy (see its README). deploys mcp\-policy narrows it for every client
+.TP
+.B DEPLOYS_MCP_SERVER
+The server.mjs that deploys mcp runs, instead of the one of the app or the checkout
 .TP
 .B DEPLOYS_DISK_FIND_SECS
 seconds the disk commands give one folder check (default 20): a folder that cannot be judged in time counts as in use and is not deleted
@@ -656,6 +660,9 @@ deploys prs: seconds between scheduled runs (default 300) and the most a conflic
 .TP
 .B DEPLOYS_GITLAB_HOSTS
 self\-managed GitLab hosts (docs/GITLAB.md)
+.TP
+.B GH_HOST
+gh's own variable: a GitHub Enterprise Server instead of github.com; wins over deploys github host
 .TP
 .B DEPLOYS_HTTP_TRACE
 1: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); \-\-debug sets it

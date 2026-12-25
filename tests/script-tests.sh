@@ -1688,6 +1688,18 @@ rm -rf "$glabcfg"
 expect "githost_of: Bitbucket is neither" "$(githost_of https://bitbucket.org/me/app)" "unknown"
 expect "slug: GitHub stays owner/name, GitLab keeps its host" \
   "$(jq -nc "[\"https://github.com/me/app.git\", \"https://gitlab.com/g/s/app.git\"] | map($GITHOST_SLUG_JQ)")" '["me/app","gitlab.com/g/s/app"]'
+# GitHub Enterprise Server: one GitHub at a time, so github.com is not asked in its place.
+expect "githost_of: the GitHub Enterprise Server, and github.com is then unknown" \
+  "$(GITHUB_WEB_HOST=github.example.com; githost_of me/app; githost_of https://github.example.com/me/app; githost_of https://github.com/me/app)" $'github\ngithub\nunknown'
+ghes="$(mktemp -d)"
+ghes_run() { env -u GH_HOST -u DEPLOYS_LIB DEPLOYS_CONFIG="$ghes" /bin/bash "$PWD/deploys" github host "$@" 2>/dev/null; }
+ghes_run https://GitHub.Example.com/ >/dev/null
+expect "github host: saved as the bare name" "$(ghes_run)" "github.example.com"
+ghes_run 'x.y$(touch pwned)' >/dev/null || true
+expect "github host: a name that is not a host changes nothing" "$(cat "$ghes/github-host")" "github.example.com"
+ghes_run --clear >/dev/null
+expect "github host: --clear goes back" "$(ghes_run)" "github.com"
+rm -rf "$ghes"
 # The input is piped in: bash 3.2 brace-expands {a,b} inside "$(…)", so jq got broken programs and both
 # sides came out empty.
 links='[{"type":"github","org":"me","repo":"app"},{"type":"gitlab","projectUrl":"https://gitlab.com/g/app"}]'

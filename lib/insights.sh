@@ -689,7 +689,7 @@ keyage_doctor() {
   command -v security >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
   now="$(date +%s)"
   for p in $(enabled_providers); do
-    out="$(security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$p" 2>/dev/null)" || continue
+    out="$(security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$p${KC_SUFFIX:-}" 2>/dev/null)" || continue
     m="$(printf '%s\n' "$out" | sed -n 's/.*"mdat"<timedate>=[^"]*"\([0-9]\{14\}\)Z.*/\1/p' | head -n 1)"
     [ -n "$m" ] || continue
     ts="$(jq -nr --arg m "$m" '$m | strptime("%Y%m%d%H%M%S") | mktime' 2>/dev/null)" || continue

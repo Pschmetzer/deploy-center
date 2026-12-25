@@ -814,6 +814,21 @@ expect "plan comment: not a plan is refused" "$(../examples/plan-comment.sh <<<'
 # --- Alfred script filter ---
 # find-cli.sh: one search for every Alfred script (IDEEN-12 E #8): DEPLOYS first, then the app in ~/Applications, then PATH.
 mkdir -p "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources"; printf '#!/bin/bash\n' > "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"; chmod +x "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
+# build-workflow.sh: a zip with a readable info.plist whose every script is in it and every connection leads to an object.
+if command -v zip >/dev/null && command -v python3 >/dev/null; then
+  awf="$(alfred/build-workflow.sh "$tmp/alfred-wf")"
+  expect "alfred workflow: built, plist and connections hold" "$(python3 -I -c '
+import plistlib, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); p = plistlib.loads(z.read("info.plist"))
+ids = {o["uid"] for o in p["objects"]}
+assert all(s in ids and c["destinationuid"] in ids for s, l in p["connections"].items() for c in l), "connection"
+scripts = [o["config"]["script"].split()[0][2:] for o in p["objects"] if "script" in o["config"]]
+assert all(n in z.namelist() for n in scripts + ["find-cli.sh"]), "script"
+keys = sorted(o["config"]["keyword"] for o in p["objects"] if "keyword" in o["config"])
+print(len(scripts), " ".join(keys))' "$awf" 2>&1)" "11 dc dcc dcg dcj dcp dcr dcs dct"
+else
+  skip "alfred workflow: needs zip and python3"
+fi
 expect "alfred find-cli: DEPLOYS wins" "$(DEPLOYS=/x/deploys bash -c '. alfred/find-cli.sh; alfred_cli')" "/x/deploys"
 expect "alfred find-cli: then the app in ~/Applications" "$(DEPLOYS='' HOME="$tmp/afhome" bash -c '. alfred/find-cli.sh; alfred_cli')" "$tmp/afhome/Applications/Deploy Center.app/Contents/Resources/deploys"
 expect "alfred: no script searches on its own" "$(grep -l 'Contents/Resources/deploys' alfred/deploys-*.sh | wc -l | tr -d ' ')" 0
@@ -1915,11 +1930,20 @@ if command -v node >/dev/null && [ -d mcp/node_modules/@modelcontextprotocol/sdk
 else
   skip "mcp: needs node and (cd integrations/mcp && npm ci)"
 fi
+# The npm package (deploys-mcp): publishable, and every file server.mjs imports from this folder is in it.
+expect "mcp package: publishable, with its bin and what it imports" "$(jq -r '[(.private // false), .bin["deploys-mcp"], .publishConfig.access] | join(" ")' mcp/package.json)" "false server.mjs public"
+missing=""
+for f in $( { echo server.mjs; grep -ho 'from "\./[^"]*"\|import("\./[^"]*")' mcp/server.mjs mcp/http.mjs | grep -o '\./[^"]*' | sed 's|^\./||'; } | sort -u); do
+  jq -e --arg f "$f" '.files | index($f)' mcp/package.json >/dev/null || missing="$missing $f"
+done
+expect "mcp package: nothing it needs is left out" "$missing" ""
+expect "mcp package: the licence is the repository's" "$(cmp -s mcp/LICENSE ../LICENSE && echo same)" "same"
 
 fi
 if part digest; then
 # --- the Backstage card: the pure part (needs node) ---
 if command -v node >/dev/null; then
+  node tests/protection-rule.test.mjs > "$tmp/protection-rule.log" 2>&1 && ok "protection rule: signature, input, decisions, comments only without --yes" || { cat "$tmp/protection-rule.log"; fail "protection rule" "node tests/protection-rule.test.mjs failed"; }
   node backstage/status.test.mjs >/dev/null && ok "backstage: card summary (waiting, last live, risk)" || fail "backstage: card summary" "node backstage/status.test.mjs failed"
 else
   skip "backstage: needs node"

@@ -134,6 +134,21 @@
     ],
     "total": 3
   },
+  "dns": {
+    "asOf": "2026-12-18T15:00:00Z",
+    "list": [
+      {
+        "host": "old.example.com",
+        "platform": "vercel",
+        "pointsTo": [
+          "netlify"
+        ],
+        "state": "elsewhere"
+      }
+    ],
+    "problems": 1,
+    "total": 3
+  },
   "domains": {
     "asOf": "2026-12-18T15:00:00Z",
     "list": [

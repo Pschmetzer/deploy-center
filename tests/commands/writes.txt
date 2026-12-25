@@ -8,6 +8,7 @@ autofix
 autoship
 cancel
 check
+check-run
 ci-rerun
 claude
 clients
@@ -22,6 +23,7 @@ deploy
 deploy-at
 deploy-changed
 dispatch
+env
 freeze
 freeze-say
 guard
@@ -41,6 +43,7 @@ otel
 own-hook
 preflight
 preview-label
+prune
 purge
 render
 render-job
