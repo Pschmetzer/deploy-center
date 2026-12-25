@@ -282,6 +282,9 @@ struct DeployHistoryView: View {
                 if let u = DetailCommits.commitURL(repo: project.foreignRepo ? nil : project.repo, sha: r.sha) {
                     Link(destination: u) { Label(L("Open commit on GitHub", "Commit auf GitHub öffnen"), systemImage: "arrow.up.right.square") }
                 }
+                if let u = DetailCommits.compareURL(repo: project.foreignRepo ? nil : project.repo, live: DeployCompare.before(r, in: records ?? []), head: r.sha) {
+                    Link(destination: u) { Label(L("Compare with the deploy before", "Mit dem Deploy davor vergleichen"), systemImage: "arrow.left.arrow.right") }
+                }
                 if !store.demo, let u = project.dashboardURL { Link(destination: u) { Label(L("Open dashboard", "Dashboard öffnen"), systemImage: "safari") } }
             } preview: {
                 LogPreview(projectKey: project.key, deploy: r.id) { row(r, typical: typical) }

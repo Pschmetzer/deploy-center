@@ -273,7 +273,8 @@ private struct DeploySheet: View {
         // Who wrote what waits, and what CI says about the newest commit: both only hints.
         let authors = nothingNew || NameMask.on ? nil : WaitingAuthors.line((p.pendingInfo?.commits ?? []).map { PrivacyMode.shownAuthor($0.author) })
         let ci = checks.map(WaitingAuthors.checks)
-        let question = summary + [authors, ci, own, budget, oncall].compactMap { $0 } + checked
+        let secret = nothingNew || store.ignoreLink ? nil : store.feed.flatMap { FeedWords.secretNote($0, platform: p.provider.rawValue, name: p.name, hideNames: NameMask.on) }
+        let question = summary + [secret, authors, ci, own, budget, oncall].compactMap { $0 } + checked
         // The usual reason for building the same commit again on Render: a stale build cache.
         var cache: (String, () -> Void)?
         if nothingNew && p.provider == .render && locked == nil {

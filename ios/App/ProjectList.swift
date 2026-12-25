@@ -761,6 +761,11 @@ struct ProjectList: View {
                         Button { swipeUsed(); hide(p) } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
                             .tint(.gray)
                     }
+                    // Swipe to the right: the domain, after the pin so a full swipe keeps pinning.
+                    if let d = p.shownDomain, let url = DetailStatus.domainURL(d) {
+                        Button { swipeUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
+                            .tint(.accentColor)
+                    }
                 }
             }
             .hoverEffect(.highlight)

@@ -2244,56 +2244,56 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (schon vorhanden: Suche im Log) ios/App/Views.swift — Log am iPhone ohne Suche
 - ✅ (schon vorhanden: `LockGrace`) ios/App/DeployCenterApp.swift — App-Sperre ohne Karenz
 - ✅ (`DefaultFalse` mit Test) ios/App/Project.swift, ios/App/Clients.swift — ein neues Feld nach einem Update verwirft die ganze gespeicherte Liste und Historie (`keyNotFound` bei Feldern mit …
-- widgets — der erste Eintrag der Zeitleiste trägt die Zeit des Schnappschusses, nicht die des Laufs, also rechnet „vor x min“ ab dem falschen Punkt
-- ios/App/Project.swift — ein neues Bool-Feld mit Standardwert verwirft nach einem Update die gespeicherte Liste (`keyNotFound`); braucht ein eigenes `init(from:)` über …
+- ✅ (schon vorhanden: die Zeitleisten beginnen mit der Zeit des Laufs, das Alter rechnet ab dem Schnappschuss) widgets — der erste Eintrag der Zeitleiste trägt die Zeit des Schnappschusses, nicht die des Laufs, also rechnet „vor x min“ ab dem falschen Punkt
+- ✅ (schon vorhanden: `DefaultFalse` mit Test) ios/App/Project.swift — ein neues Bool-Feld mit Standardwert verwirft nach einem Update die gespeicherte Liste (`keyNotFound`); braucht ein eigenes `init(from:)` über …
 - QR-Code enthält Schlüssel im Klartext. Base64-JSON ist für jede Kamera lesbar; optional mit einem auf dem Mac angezeigten Kurzcode verschlüsseln (z. B. 6 Ziffern, HKDF + …
 - Codable statt `[String: Any]`. Kleine Decodable-Typen für Vercel/Render/GitHub machen Pfadfehler (`"targets.production.id"`) zu Compile-Fehlern. (ios/App/Clients.swift) …
 - Ausblenden und Anheften vom Mac übernehmen. `hidden`/`pinned` der Mac-App über die bestehende Verknüpfung oder iCloud-KVS mitgeben. (shared/PhoneLink.swift)
-- Swipe-Aktionen. Nach links „Deployen“, nach rechts „Domain öffnen“. (ios/App/Views.swift) [Rest offen]
-- Render-Deploy mit Cache leeren. Option `clearCache: "clear"` im Bestätigungsdialog für hängende Builds. (ios/App/Clients.swift)
+- ✅ (nach rechts jetzt auch „Domain öffnen“ (`ProjectList.swift`)) Swipe-Aktionen. Nach links „Deployen“, nach rechts „Domain öffnen“. (ios/App/Views.swift)
+- ✅ (schon vorhanden: „Ohne Build-Cache bauen“ in der Deploy-Frage) Render-Deploy mit Cache leeren. Option `clearCache: "clear"` im Bestätigungsdialog für hängende Builds. (ios/App/Clients.swift)
 - Apple-Watch-Komplikation. Ein watchOS-Widget mit der PR-Zahl aus demselben Snapshot-Format (shared/). (shared/DeploySnapshot.swift)
-- Gemeinsame Secret-Fixture für alle Maskierer. Eine Datei `tests/fixtures/secrets.txt` mit Erwartung, gegen die Swift (LogTools), TypeScript (vscode/log.ts) und bash … [Rest offen: noch nicht gegen die Fixture, app/ gehört anderen]
+- ✅ (schon vorhanden: `tests/fixtures/mask/secrets.txt` für Mac und bash, `mask-in.txt` für iPhone und TypeScript) Gemeinsame Secret-Fixture für alle Maskierer. Eine Datei `tests/fixtures/secrets.txt` mit Erwartung, gegen die Swift (LogTools), TypeScript (vscode/log.ts) und bash …
 - Seite „iPhone and iPad“ zum Launch vorbereiten. [Rest offen]
 - iPad mit Tastatur und Stage Manager. Tastenkürzel wie am Mac, Liste und Details nebeneinander und mehrere Fenster in Stage Manager. [Rest offen]
-- (Kopfzeile ListHeadline; ⏭ Deploy-Zähler heute: die App liest keine Deploy-Zahlen je Tag) Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 … [Rest offen] Status: PR (die Zahlen kommen aus dem Phone-Feed des Mac) [dc-task:2036625171]
+- ✅ (schon vorhanden: `ListHeadline` mit den Deploys heute aus dem Phone-Feed) Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 … Status: PR (die Zahlen kommen aus dem Phone-Feed des Mac) [dc-task:2036625171]
 - (Buchstaben-Avatar mit festen Farben; ⏭ Favicon-Abruf: die App spricht nur mit den drei Anbieter-Hosts, check-hosts.py) Projekt-Icons (Favicon der Domain, gecacht … [Rest offen]
 - (die Render-API nennt keine Build-Schritte) Fortschrittsbalken „2/4“ für laufende Render-Builds.
-- (NavigationSplitView ist schon da; Gruppen-Seitenleiste braucht eine eigene Designrunde) iPad: Seitenleiste mit Gruppen, Dreispalten-Layout. Status: PR (`ios/App/GroupSidebar.swift`, breite Fenster) [dc-task:3338738132]
+- ✅ (schon vorhanden: `GroupSidebar.swift`) iPad: Seitenleiste mit Gruppen, Dreispalten-Layout. Status: PR (`ios/App/GroupSidebar.swift`, breite Fenster) [dc-task:3338738132]
 - (mehrere Fenster brauchen UISceneSession-Support, riskant für den Deploy-Ablauf) iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
-- (Kontextmenü mit Aktionen vorhanden; eine Vorschau-Ansicht fehlt, kleiner Nutzen) Kontextmenü mit Vorschau (Peek) auf eine Zeile. Status: PR (`ios/App/ProjectPeek.swift`, Vorschau über dem Kontextmenü) [dc-task:1878539597]
-- (kein Deploy-Verlauf für alle Projekte auf dem Gerät) Sparkline „Deploys pro Tag“ im Kopf.
+- ✅ (schon vorhanden: `ProjectPeek.swift`) Kontextmenü mit Vorschau (Peek) auf eine Zeile. Status: PR (`ios/App/ProjectPeek.swift`, Vorschau über dem Kontextmenü) [dc-task:1878539597]
+- ✅ (schon vorhanden: Balken in `FeedCard` aus dem Phone-Feed) Sparkline „Deploys pro Tag“ im Kopf.
 - ✅ (phone-feed `savings`, `FeedWords.lines`: „Saved about $X since auto-deploy went off“, nur bei vollständigem Stand) „Ersparnis seit …“-Zeile wie Mac (Ledger). Status: PR [dc-task:2241284736]
 - ✅ (phone-feed `costs`, `FeedWords.costLines`: „Builds, 7 days: $X“ mit Trend, nur bei vollständigem Stand) Kosten-Zeile „Builds 7 Tage $X“. Status: PR [dc-task:0775594570]
 - Domains, TLS-Ablauf, DNS-Status des Projekts.
 - Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf.
-- Freeze-Fenster anzeigen und vor Deploy warnen.
-- Secrets-Scan der wartenden Commits vor Deploy anzeigen.
-- Token-Ablauf/Rechte prüfen und vorwarnen. [Rest offen]
-- Mehrere Konten/Teams je Anbieter, Umschalter.
+- ✅ (schon vorhanden: Feed-Zeile, Hinweis im Detail, `DeployGate`) Freeze-Fenster anzeigen und vor Deploy warnen.
+- ✅ (die Deploy-Frage nennt Funde des Mac-Scans für das Projekt (`FeedWords.secretNote`)) Secrets-Scan der wartenden Commits vor Deploy anzeigen.
+- ✅ (schon vorhanden: Mitteilung 14/7/1 Tage vorher, Hinweis zu Rechten) Token-Ablauf/Rechte prüfen und vorwarnen.
+- ✅ (schon vorhanden: `Accounts.swift` mit Umschalter) Mehrere Konten/Teams je Anbieter, Umschalter.
 - Ruhezeiten / Fokus-Filter je Projektgruppe.
-- Zeitkritische Mitteilung nur bei Prod-Fehler.
-- Hinweis TLS/Domain läuft bald ab.
-- Hinweis Kostenbudget überschritten.
+- ✅ (schon vorhanden: zeitkritisch nur bei einem Prod-Fehler in der Bereitschaft) Zeitkritische Mitteilung nur bei Prod-Fehler.
+- ✅ (schon vorhanden: `FeedNotes`) Hinweis TLS/Domain läuft bald ab.
+- ✅ (schon vorhanden: `FeedNotes` bei 50, 80 und 100 %) Hinweis Kostenbudget überschritten.
 - Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später).
 - (braucht iCloud-Berechtigung und Entitlement; die Einstellungsdatei F92 deckt den Umzug ab) iCloud-Sync von Anheften/Stumm/Notizen (optional). Status: offen (braucht iCloud-Entitlement und Signatur; kein Code ohne Berechtigung) [dc-task:3733197331]
 - (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
-- (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt „wartet“ und „fertig“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: PR (iPhone zeigt jetzt auch die erledigten Sitzungen) [dc-task:0260878681] [dc-task:2381882564]
-- Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
-- ETag/If-None-Match-Caching wo die APIs es können.
+- ✅ (schon vorhanden: Feed-Zeilen „wartet“ und „fertig“) (Mac umgesetzt: `StateLine.swift`, `DesktopSessionsBadge.swift`, `LocalSessions.swift`; Telefon: der Feed trägt `done` (`lib/x-phone-feed.sh`), `ios/App/FeedWords.swift` zeigt „wartet“ und „fertig“) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke. Status: PR (iPhone zeigt jetzt auch die erledigten Sitzungen) [dc-task:0260878681] [dc-task:2381882564]
+- ✅ (schon vorhanden: TaskGroup in den Abrufen) Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
+- ✅ (schon vorhanden: `ETags` in `Clients.swift`) ETag/If-None-Match-Caching wo die APIs es können.
 - Bildcache für Icons mit Größenlimit.
 - Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten).
-- Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
-- Lokalisierung: alle Texte in L(en, de), check-strings grün.
+- ✅ (schon vorhanden: `ios/smoke.sh`, hell und dunkel, Vergleich mit `SMOKE_COMPARE`) Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
+- ✅ (schon vorhanden: `check-strings.py` ohne Befund) Lokalisierung: alle Texte in L(en, de), check-strings grün.
 - Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten.
 - Fehlertexte einheitlich über FailureHint.
-- Absturzsichere JSON-Decodierung (unbekannte Felder/Zustände).
+- ✅ (schon vorhanden: toleranter `PhoneFeed` mit Zukunfts-Fixture, `DefaultFalse`) Absturzsichere JSON-Decodierung (unbekannte Felder/Zustände).
 - App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py).
-- Bereitschaft (`oncall`) anzeigen.
-- Vergleich zweier Deploys (Commits dazwischen).
-- Modell und Anzeige für Felder, die die CLI schon sendet (`check-phone-feed.py --unread`): `budget.lines`/`linesTotal` (D77: „atlas: Prognose 142 % der Linie“, `warning` …
-- Deploy-Bestätigung warnt im Freeze-Fenster (`PhoneFeed.closed(at:)`, Text aus `freeze.reason`; IDEEN-73 17).
-- A30 „Builds 7 Tage $X“ aus `costs` (bei `complete == false` mit „mind.“; das Modell liest `costs`, die Anzeige fehlt).
-- iOS-Test: `phonefeed-future.json` (Version 2, unbekannte Felder, unbekannte `kind`/`state`) dekodiert ohne Fehler.
+- ✅ (schon vorhanden: Feed-Zeile und Deploy-Frage) Bereitschaft (`oncall`) anzeigen.
+- ✅ (Verlauf → Menü „Mit dem Deploy davor vergleichen“ (`DeployCompare.swift`)) Vergleich zweier Deploys (Commits dazwischen).
+- ✅ (Budgetlinien gab es schon; neu: Secrets je Projekt und offene Cloud-Sitzungen; übrig sind nur Zeitstempel und Regeln) Modell und Anzeige für Felder, die die CLI schon sendet (`check-phone-feed.py --unread`): `budget.lines`/`linesTotal` (D77: „atlas: Prognose 142 % der Linie“, `warning` …
+- ✅ (schon vorhanden: `DeployGate` sperrt mit dem Grund) Deploy-Bestätigung warnt im Freeze-Fenster (`PhoneFeed.closed(at:)`, Text aus `freeze.reason`; IDEEN-73 17).
+- ✅ (schon vorhanden: `FeedWords.costLines`) A30 „Builds 7 Tage $X“ aus `costs` (bei `complete == false` mit „mind.“; das Modell liest `costs`, die Anzeige fehlt).
+- ✅ (schon vorhanden in `ios/Tests/main.swift`) iOS-Test: `phonefeed-future.json` (Version 2, unbekannte Felder, unbekannte `kind`/`state`) dekodiert ohne Fehler.
 - ✅ (`lib/x-phone-feed.sh`, #2150; #2146 war eine Parallelfassung und kam ohne eigene Änderung auf main) `deploys phone-feed --json`: ein versioniertes JSON mit allem, was …
 - ✅ (phone-feed `deploys.total/live/failed`, Tag `deploys.day`) Deploys heute (live, fehlgeschlagen, gesamt) aus dem Journal, lokaler Tag.
 - ✅ (phone-feed `deploys.perDay`/`failedPerDay`, 14 Tage) Tageszahlen für eine Sparkline.
@@ -2308,9 +2308,9 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ⏭ (kein `--mask`: das iPhone verbirgt Namen selbst, „Projektnamen verbergen“ in den Einstellungen) Namen maskieren.
 - ✅ (`scripts/check-phone-feed.py`, in `scripts/precheck.sh`) Prüfung, dass das Swift-Modell nur Felder liest, die die CLI sendet; `--unread` nennt, was das Modell noch …
 - ✅ (`shared/PhoneFeed.swift`, #2162) Swift-Modell `PhoneFeed` (Foundation, alles optional) in `shared/`.
-- iPhone zeigt Zähler, Kosten, Freeze, TLS, Bereitschaft, Claude in der Kopfzeile und in Insights. [Rest offen]
-- Deploy-Frage warnt im Freeze-Fenster (Text aus `freeze.reason`).
-- Mitteilung „Zertifikat läuft in 7 Tagen ab“ aus dem Feed, einmal je Domain und Woche.
+- ✅ (schon vorhanden: Feed-Karte, Kopfzeile, Insights) iPhone zeigt Zähler, Kosten, Freeze, TLS, Bereitschaft, Claude in der Kopfzeile und in Insights.
+- ✅ (schon vorhanden: `DeployGate` mit dem Grund) Deploy-Frage warnt im Freeze-Fenster (Text aus `freeze.reason`).
+- ✅ (schon vorhanden: `FeedNotes` bei 14, 7 und 1 Tagen, je Stufe einmal) Mitteilung „Zertifikat läuft in 7 Tagen ab“ aus dem Feed, einmal je Domain und Woche.
 - ✅ (`deploys phone-feed status` nennt `bytes`; Test in `tests/x/phone-feed.sh`: Golden-Feed unter 4000 Bytes) Größenlimit: Feed unter 4 KB (Keychain-Items synchronisieren …
 - ✅ (`docs/CLI.md` „phone-feed“, Liste in IDEEN-72 „Offen für Mac (Brücke)“; Beispiel: die Golden-Datei) Doku des Formats mit Beispiel und Versionsregel.
 - ⏭ (das iPhone kennt den Freeze nur für alle Projekte (`freeze.closedNow`); `rules[].projects` aus dem Feed liest es noch nicht, ein Filter zeigte alle oder keins) …
