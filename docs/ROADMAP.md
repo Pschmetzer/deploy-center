@@ -1595,7 +1595,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/diskdupes.sh — Duplikate werden nur gemeldet (schon behoben: `disk dupes --clone [--yes]` macht aus jeder weiteren Kopie einen APFS-Klon; tests/disk-tests.sh) [dc-task:0546798043]
 - [x] lib/diskgitshare.sh — Die Sperre gilt nicht während des Repack, ein paralleler Lauf kann starten (Status: PR) [dc-task:0964023024]
 - [x] lib/diskgitshare.sh — gc im Geber-Repo kann geliehene Objekte entfernen (Verdacht) (Status: PR) [dc-task:2508114593]
-- lib/diskgitshare.sh — freedKB kann negativ werden
+- [x] lib/diskgitshare.sh — freedKB kann negativ werden (schon behoben: disk_gitshare_main setzt einen negativen Wert auf 0) [dc-task:2691925798]
 - lib/disklarge.sh — Große Dateien und Apps lassen sich aus der CLI nicht entsorgen
 - lib/stranded.sh — Nur HEAD wird betrachtet; Stashes und andere Branches mit ungepushten Commits fehlen
 - lib/stranded.sh — Repos ohne Remote verbergen ungepushte Commits
