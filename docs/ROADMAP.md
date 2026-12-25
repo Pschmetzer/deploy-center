@@ -1826,7 +1826,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook. (gebaut im offenen PR #2920, `export --format atom`) [dc-task:4169485067]
 - [x] `watch --notify` (#429 nennt es) und zusätzlich `terminal-notifier`/`notify-send`/`ntfy` als automatische Auswahl (terminal-notifier 0 Treffer, ntfy 2). (geprüft: schon da, `watch --notify` nutzt `osascript` oder `notify-send`, `DEPLOYS_NOTIFY_CMD` deckt ntfy ab; `terminal-notifier` bringt neben `osascript` nichts) [dc-task:3472803522]
 - `deploys bundle-size`-Vergleich im `risk` (Größe des `.next`/`dist` zwischen den Deploys; 0 Treffer "bundle size").
-- GitHub Deployments API: Beim Start `POST /repos/{repo}/deployments` und `statuses` setzen, damit PRs den Stand zeigen (1 Treffer; `commit status` 0 in IDEEN).
+- [x] GitHub Deployments API: Beim Start `POST /repos/{repo}/deployments` und `statuses` setzen, damit PRs den Stand zeigen (1 Treffer; `commit status` 0 in IDEEN). (geprüft: `deploys commit-status` zeigt den Live-Stand am Commit; Deployment-Einträge schreibt die Action im offenen PR #2894) [dc-task:0322974054]
 - Git-Tag nach Erfolg (`deploys deploy --tag v1.2.3` oder `release-YYYY-MM-DD`); `git tag` 2 Treffer (nur Release-Skript).
 - Canary/gestaffelt: Anbieter mit Prozent-Traffic (Vercel Rolling Releases) über `deploy --rollout 10,50,100 --every 10m` (canary 2 Treffer, kein Befehl).
 - `deploys redeploy <p>` (gleicher Commit noch einmal, ohne neuen Push; `redeploy` 6 Treffer, aber nur Teil von `rollback`).
