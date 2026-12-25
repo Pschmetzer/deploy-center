@@ -172,3 +172,10 @@ log_new_lines() {  # log_new_lines <old file> <new file>
       for (i = idx + 1; i <= m; i++) print a[i]
     }' "$1" "$2"
 }
+
+# log_json <platform> <project> <deploy id or --runtime or empty> <text to search or empty>: the masked log on stdin as JSON.
+log_json() {
+  jq -Rsc --arg p "$1" --arg n "$2" --arg d "$3" --arg g "$4" '(sub("\n$"; "") | if . == "" then [] else split("\n") end) as $l
+    | {project:$n, platform:$p, deploy:(if $d == "" or $d == "--runtime" then null else $d end), runtime:($d == "--runtime"),
+       lines:[$l[] | select($g == "" or (ascii_downcase | contains($g | ascii_downcase)))]}'
+}

@@ -219,7 +219,7 @@ deploys journal-check [--limit 50] [--json]   # the journal checked line by line
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
-deploys report [--week | --month | --quarter] [--json | --csv | --md] [--no-savings]   # the last 7 (30 or 90) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, the load of this Mac over the last 7 days when the perf agent runs, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
+deploys report [--week | --month | --quarter] [--json | --csv | --md | --html] [--no-savings]   # the last 7 (30 or 90) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, the load of this Mac over the last 7 days when the perf agent runs, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
 deploys settings export [--out <file>] | import <file> [--yes] | list   # this Mac's settings (rules, window, budget, groups, prices, Vercel repos, notes ...) as one JSON file for another Mac; never keys or webhook URLs; import shows what changes and writes only with --yes, keeping <name>.bak
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30] [--dir <folder>] [--keep 14]|off` once a day (give --dir a synced folder, e.g. in iCloud Drive, so losing the Mac or the config folder does not lose the backups too)
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
@@ -436,6 +436,7 @@ deploys logs my-project                 # the end of the newest build log, keys 
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
 deploys logs my-project 500 --grep error    # only the lines with that text (case does not count; searched after masking); exit 1: none
 deploys logs my-project --errors         # only the part around the first error line (of the last 300 lines); the end of the log when there is none
+deploys logs my-project --json          # the same lines (masked, with --grep, --errors, --id, --runtime as above) as one object: project, platform, deploy, runtime, lines
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address
 deploys open my-project --repo          # the repository it deploys from (GitHub or GitLab)
 deploys ignore my-project               # leave it out of changed / deploy-changed
@@ -647,6 +648,7 @@ deploys control limit xcodebuild 60     # a Bash call whose command contains the
 deploys control count [--json]         # only the numbers: "2 live · 1 stuck · 1 waiting" for a status bar or tmux; --json: live, working, waiting, asking, stuck, pending
 deploys notes my-project                # the same as release notes (Markdown)
 deploys notes my-project --format slack   # slack, markdown or html, grouped by kind (features, fixes, security, docs)
+deploys notes my-project --since v1.4.0  # everything since that commit or tag instead of what is live (for a release)
 deploys history my-project [n]          # the last n deploys
 deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends

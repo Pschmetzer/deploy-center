@@ -32,7 +32,7 @@
 #   deploys preview-links [--pr <n>|--branch <b>] [--all] [--markdown] [--json]   the preview address of every project in one list (reads only)
 #   deploys stale-previews [--days 14] [--json]   previews whose pull request is merged or closed, or untouched for days (reads only)
 #   deploys review-queue [--all] [--no-drafts] [--markdown] [--json]   open pull requests with a ready preview, newest first, with their addresses
-#   deploys deploy <p>|<group> [--preview] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"] [--on-success|--on-failure '<cmd>']
+#   deploys deploy <p>|<group> [--preview | --env <name>] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"] [--on-success|--on-failure '<cmd>']
 #                                             deploy one project, or a group in its order (docs/TEAM.md);
 #                                             --dry-run says what would start and starts nothing
 #   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing)
@@ -51,7 +51,7 @@
 #   deploys sentry set <p> --org <o> --project <s> | off <p> | list | report <p> [--yes]   finished deploys told to Sentry (off by default)
 #   deploys vitals <p|url> [--save] [--json]  Lighthouse before and after a deploy: what got worse (--before/--after: two URLs)
 #   deploys ticket-status <p> [--yes]         Linear/Jira tickets of what went live get a status (set up first; dry run without --yes)
-#   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
+#   deploys logs <project> [lines] [--id <d>] [--json] the end of the newest build log (or of deploy <d>), keys masked
 #   deploys logs <project> --errors           the part around the first error line of that log
 #     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
@@ -64,7 +64,7 @@
 #   deploys now [--json]                      what waits, what fails, speed mode and the disk at one look
 #   deploys prs-usage [--days 7] [--json]     Claude runs and tokens of the conflict fixes per repo
 #   deploys waiting [--out <file>] [--json]   all that is merged but not live as one Markdown report (riskiest first; --json: the rows of changed --json in that order)
-#   deploys notes <project> [--format slack|markdown|html] [--json]   the same as release notes (Markdown; --json: author as a field)
+#   deploys notes <project> [--format slack|markdown|html] [--since <commit or tag>] [--json]   the same as release notes (Markdown; --json: author as a field)
 #   deploys open <p> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]   the site, its page, its repo or a team link
 #   deploys ignore <p> ["why"] [--for 7d|--until <date>] | <p> --undo | --list   leave a project out of changed and deploy-changed
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
@@ -138,7 +138,7 @@
 #   deploys state [<p> [show|add <section> "text"|edit|path]] [--repo <owner/name>] [--compact] [--json]   the memory of a project on this Mac: decisions, known errors and their fix, rules, a log (deploy and autofix add to it)
 #   deploys worklog [<pr|branch> [show|add <check> [ok|failed] "text"|post [--yes]]] [--repo <owner/name>] [--json]   what sessions checked on a pull request: rebased on origin/main, type check, tests, model, time (never a gate)
 #   deploys recurring <p> [--line "error line"] [--offline] [--json]   has this build error come before, and what fixed it: the project memory, autofix and the journal (why and autofix show it too)
-#   deploys report [--week|--month|--quarter] [--json|--csv|--md]   the week or the month: deploys, failures, build minutes, savings (journal)
+#   deploys report [--week|--month|--quarter] [--json|--csv|--md|--html]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys dora [--days 30] [--project <p>] [--offline] [--markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
 #   deploys besttime [--days 90] [--min 5] [--next]   when deploys went best and worst; the next good slot the window leaves open
@@ -637,7 +637,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in locking netbound names cliout outopts aimodel ghcache risk verify completion nightly lint selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm costdays vercelrest vercellive autofixcfg guardreport autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup autofixrun schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking netbound names cliout outopts aimodel ghcache risk verify completion nightly lint selfupdate preview deployenv domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles autocompact confirm costdays vercelrest vercellive autofixcfg guardreport autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup autofixrun schedule shafail morning autoship diskbound disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -3441,13 +3441,14 @@ case "${1:-} ${2:-}" in
     # deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--force "reason"]
     # One project on whichever platform it is on, or a group from deploy-center.json in its order:
     # each member waits until the one before it is live, and a failure stops the rest.
-    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""
+    name="$2"; shift 2; pv=""; sha=""; wait_=""; force=""; dry=""; wto=""; ref=""; unset DEPLOYS_VERCEL_ENV
     # --force "reason" was already taken out of the arguments at the top (it also opens a closed
     # window) and checked there: it is never among the arguments here.
     [ "$forced" = 1 ] && force="$(printf '%s' "$force_reason" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
     while [ $# -gt 0 ]; do
       case "$1" in
         --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;; --yes) ;;  # --yes: the go-ahead (docs/SAFE-DEPLOY.md)
+        --env) env_word_ok "${2:-}"; pv=1; export DEPLOYS_VERCEL_ENV="$2"; shift ;;   # a custom environment (staging), never production
         --ref) [ -n "${2:-}" ] || die_usage "--ref takes a branch name"; safe_ref "$2"; ref="$2"; shift ;;
         --timeout) [ $# -ge 2 ] || die_usage "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
           case "$2" in -*) die_usage "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
@@ -3455,7 +3456,7 @@ case "${1:-} ${2:-}" in
         --sha) [ -n "${2:-}" ] || die "Usage: deploys deploy <project> --sha <commit>"; sha="$2"; shift
           case "$sha" in *[!0-9a-fA-F]*|"") die_usage "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";; esac
           [ "${#sha}" -ge 7 ] && [ "${#sha}" -le 40 ] || die_usage "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";;
-        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview] [--sha <commit> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force \"reason\"]";;
+        *) die "Unknown option $1. Usage: deploys deploy <project>|<group> [--preview | --env <name>] [--sha <commit> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force \"reason\"]";;
       esac; shift
     done
     # Checked before anything starts: a wrong time used to fail in watch, after the build was paid for.
@@ -3495,6 +3496,7 @@ case "${1:-} ${2:-}" in
       plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"; label="$(meta_str "$plat" label)"
       frozen_for "$p"
       [ -z "$pv" ] || need_cap "$plat" preview "deploy a preview ($p)"
+      [ -z "${DEPLOYS_VERCEL_ENV:-}" ] || [ "$plat" = vercel ] || die "--env is for Vercel's custom environments; $p is on $label. Nothing was started."
       if [ -n "$ref" ]; then
         [ "$count" = 1 ] || die "--ref is for one project, not a group"
         need_cap "$plat" sha "deploy a branch ($p)"
@@ -3509,7 +3511,7 @@ case "${1:-} ${2:-}" in
           '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl}')"
         if [ "$json" = 1 ]; then
           if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$dj" | jq -c --argjson a "$GROUP_STARTS" '$a + [.]')"; else echo "$dj"; fi
-        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}. Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
+        else echo "Would deploy $label: ${p#*:}${pv:+ (${DEPLOYS_VERCEL_ENV:-preview})}${sha:+ at ${sha:0:7}}. Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
         continue
       fi
       ! declare -F shafail_gate >/dev/null || shafail_gate "$plat" "${p#*:}" "$sha" "$pv" || group_stop "$p" "$count"; hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
@@ -3963,6 +3965,7 @@ case "${1:-} ${2:-}" in
     # 0 lines is no log at all, not the whole one (jq's .[-0:] is the whole array).
     [ "$n" -ge 1 ] || die "lines must be 1 or more"
     [ -z "$lgrep" ] || [ -z "$follow" ] || die "--grep searches what is there now, not with --follow"
+    [ "$json" != 1 ] || [ -z "$follow" ] || die "--json is one answer, not with --follow"
     [ -z "$lerrors" ] || [ -z "$follow" ] || die "--errors searches what is there now, not with --follow"
     # --errors looks further back: the first error is often far above the end.
     [ -z "$lerrors" ] || [ -n "$nset" ] || n=300
@@ -4006,6 +4009,7 @@ case "${1:-} ${2:-}" in
     log_clean "$lt"
     # --errors: the part around the first error line, as `ai` sends it (the end of the log when none is found).
     if [ -n "$lerrors" ]; then af_mask < "$lt" > "$lt.m"; ai_excerpt < "$lt.m" > "$lt"; rm -f "$lt.m"; fi
+    if [ "$json" = 1 ]; then { if [ -n "$lerrors" ]; then cat "$lt"; else af_mask < "$lt"; fi; } | log_json "$PLAT" "$PNAME" "$did" "$lgrep"; rm -f "$lt"; exit "$lrc"; fi
     if [ -z "$lgrep" ]; then if [ -n "$lerrors" ]; then cat "$lt"; else af_mask < "$lt"; fi; rm -f "$lt"; exit "$lrc"; fi
     # Searched after masking, so a search cannot tell what a hidden key says. Exit 1: no line matched.
     found="$(af_mask < "$lt" | grep -iF -e "$lgrep")" || found=""; rm -f "$lt"
@@ -4133,15 +4137,16 @@ case "${1:-} ${2:-}" in
   "diff "*|"notes "*)
     # What is merged but not live for one project, from the same data the window shows.
     if [ "$1" = diff ] && args_has "--stat --files --only" "${@:3}"; then diff_files_main "${@:2}"; exit $?; fi   # lib/x-diff-files.sh
-    p="${2:?project}"; nfmt=""   # an unknown word is refused, not passed over (notes web --days 7 was ignored)
-    for _a in "${@:3}"; do case "$_a" in --format=*) nfmt="${_a#--format=}" ;; --format) nfmt=-;; *) [ "$nfmt" = - ] && nfmt="$_a" || die_usage "Unknown option $_a. Usage: deploys $1 <project>$([ "$1" = notes ] && echo " [--format slack|markdown|html]") [--json]";; esac; done
+    p="${2:?project}"; nfmt=""; nsince=""   # an unknown word is refused, not passed over (notes web --days 7 was ignored)
+    for _a in "${@:3}"; do case "$_a" in --format=*) nfmt="${_a#--format=}" ;; --format) nfmt=-;; --since=*) nsince="${_a#--since=}"; [ -n "$nsince" ] || nsince=-;; --since) nsince=-;; *) if [ "$nsince" = - ]; then nsince="$_a"; continue; fi; [ "$nfmt" = - ] && nfmt="$_a" || die_usage "Unknown option $_a. Usage: deploys $1 <project>$([ "$1" = notes ] && echo " [--format slack|markdown|html] [--since <commit or tag>]") [--json]";; esac; done
     [ "$1" = notes ] || [ -z "$nfmt" ] || die_usage "Unknown option --format. Usage: deploys diff <project> [--json]"
+    [ -z "$nsince" ] || { [ "$1" = notes ] && [ "$nsince" != - ]; } || die_usage "--since takes a commit or a tag: deploys notes <project> --since v1.4.0"; [ -z "$nsince" ] || safe_ref "$nsince"
     case "$nfmt" in ""|slack|markdown|html) ;; *) die_usage "--format takes slack, markdown or html" ;; esac
     resolve "$p"; p="$PNAME"
     j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
     [ -n "$j" ] || die "$p not found"
     repo="$(echo "$j" | jq -r '.repo // empty')"; [ -n "$repo" ] || die "$p has no known repo"
-    d="$("$SELF" details "$repo" "$(echo "$j" | jq -r '.lastSha // empty')" "$(echo "$j" | jq -r '.ref // empty')")"
+    d="$("$SELF" details "$repo" "${nsince:-$(echo "$j" | jq -r '.lastSha // empty')}" "$(echo "$j" | jq -r '.ref // empty')")"
     cerr="$(jq -r '.compareError // empty' <<<"$d")"
     [ -z "$cerr" ] || [ "$json" = 1 ] || echo "The changes could not be compared, so what follows is incomplete: $cerr" >&2
     if [ "${1:-}" = "notes" ] && [ "$json" = 1 ]; then
