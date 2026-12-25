@@ -995,6 +995,42 @@
      "position": 156,
      "url": "https://deploycenter.app/de/anleitungen/oeffentliche-env-dateien-und-keys-finden/",
      "name": "Ist meine .env oder ein Key öffentlich?"
+    },
+    {
+     "@type": "ListItem",
+     "position": 157,
+     "url": "https://deploycenter.app/de/anleitungen/vercel-deployment-limit-erreicht/",
+     "name": "Vercel-Deployment-Limit erreicht"
+    },
+    {
+     "@type": "ListItem",
+     "position": 158,
+     "url": "https://deploycenter.app/de/anleitungen/warum-baut-vercel-meinen-commit-zweimal/",
+     "name": "Vercel baut einen Commit zweimal"
+    },
+    {
+     "@type": "ListItem",
+     "position": 159,
+     "url": "https://deploycenter.app/de/anleitungen/auto-deploy-fuer-alle-vercel-projekte-per-skript-abschalten/",
+     "name": "Alle Vercel-Projekte per Skript"
+    },
+    {
+     "@type": "ListItem",
+     "position": 160,
+     "url": "https://deploycenter.app/de/anleitungen/turborepo-remote-cache-bevor-du-builds-abschaltest/",
+     "name": "Turborepo Remote Cache"
+    },
+    {
+     "@type": "ListItem",
+     "position": 161,
+     "url": "https://deploycenter.app/de/anleitungen/build-grenzen-auf-einen-blick-vercel-netlify-render/",
+     "name": "Build-Grenzen auf einen Blick"
+    },
+    {
+     "@type": "ListItem",
+     "position": 162,
+     "url": "https://deploycenter.app/de/anleitungen/lovable-v0-oder-cursor-auf-vercel-weniger-builds/",
+     "name": "Lovable, v0 und Cursor auf Vercel"
     }
    ]
   }
@@ -1081,6 +1117,9 @@
   <a href="/de/anleitungen/fly-io-nur-von-hand-deployen/"><b>Fly.io von Hand deployen</b><span>Workflow-Auslöser ändern, Auto-Deploy im Dashboard ausschalten oder fly deploy selbst starten.</span></a>
   <a href="/de/anleitungen/firebase-app-hosting-automatische-rollouts-abschalten/"><b>Firebase App Hosting Rollouts</b><span>Automatische Rollouts abschalten oder auf Pfade begrenzen und von Hand ausrollen.</span></a>
   <a href="/de/anleitungen/auto-deploy-bei-dokploy-und-dokku-abschalten/"><b>Auto-Deploy bei Dokploy und Dokku</b><span>Dokploy hat je Dienst einen Schalter, bei Dokku entscheidet, was pusht.</span></a>
+  <a href="/de/anleitungen/vercel-deployment-limit-erreicht/"><b>Vercel-Deployment-Limit erreicht</b><span>Was die Grenzen pro Tag und Stunde zählen, wann sie zurückgesetzt werden, und wie du ohne größeren Tarif darunter bleibst.</span></a>
+  <a href="/de/anleitungen/warum-baut-vercel-meinen-commit-zweimal/"><b>Vercel baut einen Commit zweimal</b><span>Zwei Builds für eine Änderung: herausfinden, ob ein Workflow, ein zweites Projekt, ein Hook oder der Merge selbst sie gestartet hat, und einen davon weglassen.</span></a>
+  <a href="/de/anleitungen/auto-deploy-fuer-alle-vercel-projekte-per-skript-abschalten/"><b>Alle Vercel-Projekte per Skript</b><span>Ein kurzes Shell-Skript, das jedes verbundene Projekt auflistet, sein Repository notiert und es trennt. Mit Rückweg.</span></a>
 </div>
 <h2 id="cost">Build-Kosten</h2>
 <div class="cards">
@@ -1099,6 +1138,8 @@
   <a href="/de/anleitungen/vercel-spend-management-budget-und-pause/"><b>Vercel-Budget und Pause</b><span>Ein Budget allein stoppt nichts. Der Pausen-Schalter stoppt Builds und Produktion; manche Kosten laufen weiter.</span></a>
   <a href="/de/anleitungen/vercel-build-maschinen-und-was-sie-kosten/"><b>Vercel-Build-Maschinen</b><span>vCPUs je Maschinentyp, Abrechnung je CPU-Minute und warum schneller teurer sein kann.</span></a>
   <a href="/de/anleitungen/vercel-on-demand-builds-oder-warteschlange/"><b>On-Demand-Builds oder Warteschlange</b><span>Was das Überspringen der Schlange ändert, die Einstellung je Projekt und ein einzelner Eil-Build.</span></a>
+  <a href="/de/anleitungen/turborepo-remote-cache-bevor-du-builds-abschaltest/"><b>Turborepo Remote Cache</b><span>Ergebnisse von Aufgaben zwischen Vercel-Builds wiederverwenden: was das verkürzt, was nicht, und wie du Treffer prüfst.</span></a>
+  <a href="/de/anleitungen/build-grenzen-auf-einen-blick-vercel-netlify-render/"><b>Build-Grenzen auf einen Blick</b><span>Was Vercel, Netlify und Render pro Build begrenzen oder zählen, aus ihrer eigenen Doku, mit Datum und ohne Rangliste.</span></a>
 </div>
 <h2 id="ship">Sicher deployen</h2>
 <div class="cards">
@@ -1194,6 +1235,7 @@
   <a href="/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/"><b>Checkouts auf origin/main halten, Arbeit retten</b><span>Agenten mergen über Pull Requests, und deine lokalen Checkouts liegen Hunderte Commits zurück. deploys repos holt sie auf, nur wo nichts verloren gehen kann.</span></a>
   <a href="/de/anleitungen/claude-code-sessions-im-blick/"><b>Viele Claude-Code-Sessions gleichzeitig im Blick</b><span>Welche Cloud-Sessions gemergt haben, warten oder hängen, welche Sessions auf deinem Mac auf eine Antwort warten, Zwillinge und ruhende: sessions, control, local-sessions.</span></a>
   <a href="/de/anleitungen/claude-code-token-verbrauch-pro-projekt/"><b>Claude-Code-Token pro Projekt</b><span>Token pro Modell, Projekt, Tag und Sitzung, und welches Konto das meiste Limit frei hat.</span></a>
+  <a href="/de/anleitungen/lovable-v0-oder-cursor-auf-vercel-weniger-builds/"><b>Lovable, v0 und Cursor auf Vercel</b><span>App-Baukästen und Coding-Agenten committen nach fast jedem Schritt. Die Commits bleiben, gebaut wird, wenn du veröffentlichen willst.</span></a>
 </div>
 <h2 id="app">Die App, das iPhone und dein Mac</h2>
 <div class="cards">

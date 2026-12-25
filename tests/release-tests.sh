@@ -227,6 +227,12 @@ cp -R "$repo/site/guides" "$ng/site/"; cp -R "$repo/site/de/anleitungen" "$ng/si
 expect "new-guide: the template is complete" "$(python3 "$ng/scripts/new-guide.py" "$repo/examples/guide-template.md" --check)" "new-guide: the file is complete"
 python3 "$ng/scripts/new-guide.py" "$repo/examples/guide-template.md" >/dev/null; python3 "$ng/scripts/new-guide.py" "$repo/examples/guide-template.md" >/dev/null
 new=turn-off-auto-deploy-on-example-host
+# section: compare writes a comparison, into its own index and its own list in llms.txt.
+cp -R "$repo/site/compare" "$ng/site/"; cp -R "$repo/site/de/vergleich" "$ng/site/de/"
+sed -e 's/^section: guides/section: compare/' -e 's/^slug: .*/slug: example-compared/' -e 's/^slug-de: .*/slug-de: beispiel-vergleich/' "$repo/examples/guide-template.md" > "$tmp/cmp.md"
+python3 "$ng/scripts/new-guide.py" "$tmp/cmp.md" >/dev/null
+expect "new-guide: a comparison goes under /compare/ in both languages" "$(ls "$ng/site/compare/example-compared" "$ng/site/de/vergleich/beispiel-vergleich" | grep -c index.html):$(grep -c '/compare/example-compared/' "$ng/site/compare/index.html")" "2:2"
+expect "new-guide: a comparison is listed under Comparisons" "$(awk '/^## /{h=$0} /example-compared/{print h}' "$ng/site/llms.txt")" "## Comparisons"
 expect "new-guide: one card and one list entry, also after a second run" "$(grep -c "$new" "$ng/site/guides/index.html")" 2
 expect "new-guide: one line in llms.txt, two addresses in the sitemap" "$(grep -c "$new" "$ng/site/llms.txt") $(grep -c "$new\|auto-deploy-bei-example-host" "$ng/site/sitemap.xml")" "1 2"
 expect "new-guide: the FAQ is in the JSON-LD of both languages" \

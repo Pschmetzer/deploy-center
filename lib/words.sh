@@ -11,7 +11,8 @@ words_guard() {  # words_guard <the command line, without the global options>
     "autodeploy revoke "*) max=4; use="autodeploy revoke <vercel|render|all> <project>|--all" ;;
     "speed on "*|"speed off "*) max=2; use="speed $v" ;;
     "nightly run "*|"nightly start "*) max=2; use="nightly $v" ;;
-    "guard schedule on "*|"guard schedule off "*) max=3; use="guard schedule on|off" ;;
+    "guard schedule on "*) max=5; use="guard schedule on [--every 10|15|30|60]" ;;   # guard_every_arg reads the rest
+    "guard schedule off "*) max=3; use="guard schedule on|off" ;;
     "prepare off "*|"autoship off "*) max=2; use="$p off" ;;
     "schedule every off "*) max=3; use="schedule every off" ;;
     "morning schedule off "*|"codex schedule off "*) max=3; use="$p schedule off" ;;
