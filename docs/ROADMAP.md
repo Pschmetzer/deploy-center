@@ -820,7 +820,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Team.swift: Das Feld „Weiteres Repo“ prüft nicht, ob das Repo existiert/lesbar ist, bevor „Hinzufügen“ den Aufruf startet; ein Tippfehler zeigt erst den Skriptfehler.
 - [x] Tips.swift: Der Tipp „⇧⌘U liest die Zusammenfassung vor“ erscheint auch, wenn der Nutzer VoiceOver nutzt (dann wird per Ansage gelesen, Speech.swift); Tipps an den …
 - [x] Render-Schlüssel hat volle Rechte, die Mac-UI sagt es nicht.
-- Ein Vercel-Token pro Gerät statt eines geteilten.
+- [x] Ein Vercel-Token pro Gerät statt eines geteilten. (schon gelöst, [dc-task:1364261385]: auf jedem iPhone/iPad lässt sich unter Einstellungen → Schlüssel ein eigenes Vercel-Token eintragen; es bleibt `ThisDeviceOnly` auf dem Gerät und gilt vor dem des Macs, `PhoneStore.token`)
 - [x] Vercel-Token auf dem Mac vor dem Sichern prüfen. "Sichern" speichert ungeprüft; einmal `/v2/user` aufrufen und "Angemeldet als …" oder den Fehler zeigen, bevor es aufs …
 - [x] Jeder neue Ersparnis-Wert startet drei Prozesse. [Rest offen]
 - [x] "Alle Geräte trennen" erzeugt neue Tokens. Ausschalten entfernt nur das iCloud-Element; per QR übernommene Schlüssel bleiben gültig. Status: PR (Hinweis in der Fußzeile unter Einstellungen → iPhone) [dc-task:3953237095] (schon gelöst: die Fußzeile in PhoneLinkMac.swift sagt es)
