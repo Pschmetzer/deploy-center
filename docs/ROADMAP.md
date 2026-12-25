@@ -3549,7 +3549,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Leichte Sprache. Ein Modus mit kurzen Sätzen ohne Fachwörter („3 Seiten haben neue Änderungen, die noch nicht online sind“). (gebaut im CLI: `deploys plain`; die App-Ansicht steht noch aus)
 - Haptik auf iPhone und Watch. Unterschiedliche Vibrationen für live, Fehler und Rollback, damit man das Ergebnis ohne Hinsehen spürt. [Rest offen: ohne Hinsehen spürt] (App-Teil: braucht macOS)
 - Ein-Knopf-Modus. Eine reduzierte Ansicht zeigt nur die eine empfohlene nächste Handlung („2 Projekte deployen“ oder „Fehler ansehen“), zur Entlastung bei vielen … (App-Teil: braucht macOS)
-- Optionaler Cloud-Runner. Gegen Gebühr übernimmt ein gehosteter Dienst geplante Deploys, Prüfungen und Autofix, wenn der Mac schläft; die App bleibt ohne ihn voll nutzbar. (bräuchte einen bezahlten gehosteten Dienst)
+- [rejected: bräuchte einen bezahlten gehosteten Dienst, den es nicht gibt] Optionaler Cloud-Runner. Gegen Gebühr übernimmt ein gehosteter Dienst geplante Deploys, Prüfungen und Autofix, wenn der Mac schläft; die App bleibt ohne ihn voll nutzbar. (bräuchte einen bezahlten gehosteten Dienst) [dc-task:3854295941]
 - Agentur-Lizenz mit Kundenportal. Eigenes Logo und eigene Domain für Berichte, Statusseite und Abnahme-Links, mehrere Kunden-Arbeitsbereiche in einer App. (bräuchte einen bezahlten gehosteten Dienst)
 - Lange Historie und Auswertungen. Journal, Kosten und Kennzahlen über Jahre statt Wochen, mit Vergleich zum Vorjahr. (Vorjahresvergleich gebaut: `deploys wrapped --compare`; Kosten über Jahre fehlen)
 - Gehostete Autofix-Routine. Autofix ohne eigene Routine-Einrichtung: ein Klick, ein Kontingent an Fix-Versuchen pro Monat. (bräuchte einen bezahlten gehosteten Dienst)
