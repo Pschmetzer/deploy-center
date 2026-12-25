@@ -1611,7 +1611,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] lib/x-oncall.sh — Ist oncall.json beschädigt, liest der Loader `[]`, und das nächste `oncall set` überschreibt die ganze Rota samt Vertretungen (schon gelöst: oncall_check bricht vor set, rota und swap ab) [dc-task:2620258413]
 - [x] lib/x-settings.sh — SETTINGS_FILES fehlen u. a. slo.json, oncall.json, zones.json, merges.json, prs.json, speed.json und disk.json, ein Umzug verliert sie (schon gelöst: alle genannten Dateien stehen in SETTINGS_FILES, tests/x/settings.sh prüft neue) [dc-task:3940594071]
 - [x] lib/perfclean.sh — „Nutzloser“ Dev-Server wird über den Session-cwd in den Argumenten statt über den Prozess-cwd bestimmt, Fehlmeldungen trotz offener Session (schon gelöst: der Arbeitsordner des Prozesses hebt „useless“ auf, wenn dort eine Sitzung offen ist) [dc-task:3089007525]
-- lib/perfclean.sh — Veralteter „rot seit“-Stand nach Neustart oder Agent-Pause meldet sofort Überlast
+- [x] lib/perfclean.sh — Veralteter „rot seit“-Stand nach Neustart oder Agent-Pause meldet sofort Überlast (schon gelöst: perf_tick_main verwirft „rot seit“ nach mehr als 10 Minuten ohne Takt) [dc-task:4011685478]
 - lib/perfclean.sh — Hintergrundmessungen ohne Sperre können sich zu mehreren du-Läufen stapeln
 - lib/perfclean.sh — clean.log wird offenbar nie rotiert (Verdacht)
 - lib/perf.sh — Lange xcodebuild-Läufe zählen als Prüflauf und sind nicht geschützt, Abräumen möglich (Verdacht)
