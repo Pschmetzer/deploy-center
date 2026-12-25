@@ -21,14 +21,17 @@ team_unread_gate() {
 }
 
 # team_live_deploy <platform> <project>: the production deploy the host serves now, as {sha, at (epoch seconds)}. Fails
-# when there is none or the host cannot be read. Reads only.
+# with 2 when the host answered and has none yet, else with 1 (it cannot be read or told). Reads only.
 team_live_deploy() {
-  local id
+  local id raw
   case "$1" in
-    vercel) vercel_call "/v9/projects/$2" 2>/dev/null | jq -ec "$VERCEL_META"'.targets.production
-        | select(.id != null and (.readyState // "READY") == "READY") | {sha:(.meta // {} | vsha), at:(((.createdAt // 0) / 1000) | floor)}' 2>/dev/null ;;
-    render) id="$(render_id_of "$2" 2>/dev/null)" && render_call GET "/services/$id/deploys?limit=100" 2>/dev/null \
-        | jq -ec "${JQ_T-}"'[.[]?.deploy | select(.status == "live")][0] // empty | {sha:(.commit.id // null), at:((.finishedAt // .createdAt) | t)}' 2>/dev/null ;;
+    vercel) raw="$(vercel_call "/v9/projects/$2" 2>/dev/null)" || return 1
+      jq -e '.id != null and .targets.production == null' <<< "$raw" >/dev/null 2>&1 && return 2
+      jq -ec "$VERCEL_META"'.targets.production
+        | select(.id != null and (.readyState // "READY") == "READY") | {sha:(.meta // {} | vsha), at:(((.createdAt // 0) / 1000) | floor)}' <<< "$raw" 2>/dev/null ;;
+    render) id="$(render_id_of "$2" 2>/dev/null)" && raw="$(render_call GET "/services/$id/deploys?limit=100" 2>/dev/null)" || return 1
+      jq -e 'type == "array" and length < 100 and all(.[]; .deploy.status != "live")' <<< "$raw" >/dev/null 2>&1 && return 2
+      jq -ec "${JQ_T-}"'[.[]?.deploy | select(.status == "live")][0] // empty | {sha:(.commit.id // null), at:((.finishedAt // .createdAt) | t)}' <<< "$raw" 2>/dev/null ;;
     *) return 1 ;;
   esac
 }
