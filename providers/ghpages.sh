@@ -115,8 +115,13 @@ GHPAGES_JQ='
 ghpages_runs() {  # ghpages_runs <site json> [n] [event]
   local repo wf ref out
   repo="$(printf '%s' "$1" | jq -r .repo)"; wf="$(printf '%s' "$1" | jq -r .workflow)"; ref="$(printf '%s' "$1" | jq -r .ref)"
-  out="$(ghpages_call GET "/repos/$repo/actions/workflows/$wf/runs?per_page=${2:-5}&branch=$ref${3:+&event=$3}")" || return 1
-  printf '%s' "$out" | jq -ce '.workflow_runs | select(type == "array")' || { echo "GitHub answered without a run list for $repo" >&2; return 1; }
+  local n="${2:-5}" ask
+  # GitHub lists by created_at, but a rerun (a rollback) keeps that and moves run_started_at: read at
+  # least five, newest start first, then take the n asked for.
+  ask="$n"; [ "$ask" -ge 5 ] || ask=5
+  out="$(ghpages_call GET "/repos/$repo/actions/workflows/$wf/runs?per_page=$ask&branch=$ref${3:+&event=$3}")" || return 1
+  printf '%s' "$out" | jq -ce --argjson n "$n" '.workflow_runs | select(type == "array") | sort_by(.run_started_at // .created_at) | reverse | .[0:$n]' \
+    || { echo "GitHub answered without a run list for $repo" >&2; return 1; }
 }
 
 # ghpages_live <owner/repo>: {sha, state, createdAt} of the newest deployment of the github-pages environment with its
