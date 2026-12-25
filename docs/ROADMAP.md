@@ -2357,7 +2357,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Abbrechen-Frage nennt die bisherige Bauzeit. Ort: `Asks.swift`.
 - Protokoll „vom iPhone gestartet“ in den Mac-Journal (über Deploy-Metadaten, kein Server).
 - ⏭ (braucht erst 69: das iPhone schreibt noch kein `source` in die Deploy-Metadaten) CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta).
-- Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv).
+- [rejected: schon einmal als „geringer Nutzen“ abgelehnt (unten, „Kein Deploy während Gespräch“). Jeder Deploy braucht ohnehin Tipp, Frage und Face ID; ein Anruf sagt nicht, dass er nicht gewollt ist, und wer im Vorfall telefoniert, muss gerade dann zurückrollen können] Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv). [dc-task:3529952608]
 - Rückgängig-Fenster zeigt Countdown in der Dynamic Island.
 - Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. [Rest offen]
 - [x] ✅ (`docs/IPHONE.md` „What each key is used for“) Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
