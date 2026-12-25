@@ -160,6 +160,14 @@ mkdir -p "$tmp/clones"; echo stale > "$tmp/clones/acme-app.lock"
 bash -c '. lib/prscheck.sh; PRSCHECK_DIR="$1"; sc_slug() { echo acme-app; }; prs_git() { return 1; }; prs_remote_url() { echo "$1"; }; prscheck_clone acme/app main' _ "$tmp/clones"
 expect "lock: gone with the clone" "$([ -f "$tmp/clones/acme-app.lock" ] && echo kept || echo gone)" gone
 
+# A new clone borrows from the scan's clone only when that one's gc keeps every object from now on.
+mkdir -p "$tmp/bscan/repos"; git init -q "$tmp/bscan/repos/acme-app"
+borrow() { bash -c '. lib/prscheck.sh; PRSCHECK_DIR="$1/bclones"; SCAN_DIR="$1/bscan"; sc_slug() { echo acme-app; }; prs_remote_url() { echo u; }
+  prs_git() { case "$*" in clone*) case "$*" in *--reference*) echo borrows ;; *) echo alone ;; esac > "$PRSCHECK_DIR/how" ;; esac; return 1; }
+  [ "$2" != no ] || git() { case " $* " in *" gc.pruneExpire "*) return 1 ;; esac; command git "$@"; }
+  prscheck_clone acme/app main' _ "$tmp" "$1"; cat "$tmp/bclones/how"; }
+expect "borrow: only with the objects kept" "$(borrow yes) $(git -C "$tmp/bscan/repos/acme-app" config gc.pruneExpire) $(borrow no)" "borrows never alone"
+
 # A red preview: a routine that cannot start leaves it to the local fix; without an answer of claude agents none pushes.
 tcred() {  # <handover status> <busy lines>: what prs_tc_red does
   bash -c '. lib/prstypecheck.sh

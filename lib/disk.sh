@@ -764,7 +764,7 @@ disk_clear_main() {
     docker|caches|pip|bun|trash)   # only the chosen one is measured, unless a fresh report has it
       if [ -f "$DISK_DIR/report.json" ] && [ $(( $(disk_now) - $(disk_json_time "$DISK_DIR/report.json") )) -lt 21600 ] 2>/dev/null; then rep="$(cat "$DISK_DIR/report.json")"
       else
-        local one; one="$(mktemp -d)"; (disk_measure_one "$id" "${DEPLOYS_DISK_TIMEOUT:-120}" "$one") >/dev/null 2>&1 || true
+        local one; one="$(mktemp -d)"; trap_fn exit_rmrf "$one"; (disk_measure_one "$id" "${DEPLOYS_DISK_TIMEOUT:-120}" "$one") >/dev/null 2>&1 || true
         rep="$(jq -sc '{categories:.}' "$one/$id.json" 2>/dev/null || echo '{"categories":[]}')"; rm -rf "$one"
       fi ;;
     *) rep="$(disk_report 0)" ;;
