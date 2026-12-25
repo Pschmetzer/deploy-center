@@ -114,7 +114,7 @@ digitalocean_call() {
   local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
   # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f '$err' '$bodyf'; exit 130" INT
-  # shellcheck disable=SC2064
+  # shellcheck disable=SC2064  # the file names are fixed now on purpose
   trap "rm -f '$err' '$bodyf'; exit 143" TERM
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$DIGITALOCEAN_API$path" 2>"$err")" || out=$'\n000'

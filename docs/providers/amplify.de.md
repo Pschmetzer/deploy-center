@@ -48,7 +48,8 @@ Anbieter `aws amplify ...` auf und sieht nie ein Geheimnis.
    Instanzrolle). Auf einem Server oder in CI setzt du stattdessen `DEPLOYS_AMPLIFY_PROFILE`
    (`default` geht dort auch).
 3. Region: `AWS_REGION`, wenn gesetzt, sonst die Region des Profils (oder `AWS_DEFAULT_REGION`).
-   Gelistet werden nur Apps in dieser einen Region.
+   Gelistet werden nur Apps in dieser einen Region
+   (mehrere: `deploys amplify regions`, siehe unten).
 4. Prüfen:
 
    ```bash
@@ -161,6 +162,8 @@ Build-Minuten** wie jeder andere. `deploys rollback <project> --dry-run` nennt d
 
 ## Grenzen
 
-- Immer eine Region (`AWS_REGION` oder die des Profils).
+- Standardmäßig eine Region (`AWS_REGION` oder die des Profils). Für mehrere:
+  `deploys amplify regions eu-central-1,us-east-1` (`none` stellt zurück) oder `DEPLOYS_AMPLIFY_REGIONS`.
+  Jede Region wird gelistet, und jeder Befehl geht an die Region seiner App.
 - `paused` ist immer false; Amplify kennt keinen pausierten Zustand für einen Branch.
 - Backends von Amplify Gen 2 bauen im selben Job; die Minuten sind dieselben.

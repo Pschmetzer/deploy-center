@@ -489,7 +489,7 @@ final class DiskModel: ObservableObject {
         } catch { self.error = "\(error.localizedDescription)"; return false }
     }
 
-    struct ClearPlan: Decodable { let kb: Int; let count: Int? }
+    struct ClearPlan: Decodable { let kb: Int; let count: Int?; var noAccess: Bool? = nil }
     /// A wrong forecast: `deploys disk history reset` starts again (the old points stay as a backup file).
     func resetHistory() async {
         do { _ = try await Tool.run(["disk", "history", "reset"], timeout: 30) }
@@ -541,7 +541,8 @@ final class DiskModel: ObservableObject {
         do {
             let p = try JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900))
             extras[id] = DiskReport.Category(id: id, kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
-            checkErrors[id] = nil
+            // macOS did not show the folder: an empty list does not mean there is nothing.
+            checkErrors[id] = p.noAccess == true ? L("Cannot be read: give Deploy Center Full Disk Access (System Settings → Privacy & Security)", "Nicht lesbar: Gib Deploy Center Festplattenvollzugriff (Systemeinstellungen → Datenschutz & Sicherheit)") : nil
         } catch {
             if !Task.isCancelled { checkErrors[id] = DiskRules.checkError(id, error.localizedDescription) }
         }

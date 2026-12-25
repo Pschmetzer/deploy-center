@@ -68,7 +68,7 @@ costc_csv() {  # stdin: costc_from JSON; a leading = + - @ is defused for spread
     else "center,usd,share,projects", (.centers[] | [(.center | cell), .usd, (.share // ""), (.projects | join(" ") | cell)] | join(",")) end'
 }
 
-# costc_month_costs <YYYY-MM>: {currency, projects:[{name, build, total}], unassigned} (total: every service; unassigned: charged without a project) of that month's complete days, read a day at a time as
+# costc_month_costs <YYYY-MM>: {currency, projects:[{name, build, total}], unassigned} (total: every service; unassigned: charged without a project) of that month's complete days, read as
 # `deploys costs` does; a day that cannot be read fails it, so a month is never silently short.
 costc_month_costs() {
   local days team tmp n
@@ -76,13 +76,13 @@ costc_month_costs() {
     | select(strftime("%Y-%m") == $m and . + 86400 <= now) | "\(strftime("%Y-%m-%d")) \(. + 86400 | strftime("%Y-%m-%d"))"')" || return 1
   [ -n "$days" ] || return 1
   team="$(vercel_team)"; tmp="$(mktemp -d)" || return 1
-  xargs_par -r -P 4 -n 2 bash -c 'cost_day "$2" "$3" "$0" "$1"' "$team" "$tmp" <<<"$days"
+  cost_days "$team" "$tmp" <<<"$days"
   n="$(wc -l <<<"$days")"
   if [ "$(find "$tmp" -name '*.json' -size +0c | wc -l)" -ne "$n" ]; then rm -rf "$tmp"; return 1; fi
   cat "$tmp"/*.json | jq -sc '(map(.projects[]) | group_by(.name) | map({key: .[0].name, value: (map(.build) | add)}) | from_entries) as $b
-    | (map((.items // [])[]) | group_by(.project)) as $i
+    | (map((.items // [])[]) | group_by(.project)) as $i   # a build without a project is "?" in projects and null in items
     | ([$i[] | select(.[0].project != null) | {key: .[0].project, value: (map(.cost) | add)}] | from_entries) as $t
-    | {currency: "USD", projects: [($b + $t | keys[]) as $n | {name: $n, build: ($b[$n] // 0), total: ([$t[$n] // 0, $b[$n] // 0] | max)}],
+    | {currency: ([.[].currency // empty] | unique | if length == 1 then .[0] else "USD" end), projects: [($b + $t | keys[]) as $n | {name: $n, build: ($b[$n] // 0), total: ([$t[$n] // 0, $b[$n] // 0] | max)}],
        unassigned: ([$i[] | select(.[0].project == null) | .[].cost] | add // 0)}'
   rm -rf "$tmp"
 }
