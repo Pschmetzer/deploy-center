@@ -11,6 +11,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `build-docs.py` | Build site/docs/ from the repo's Markdown. |
 | `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
 | `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
+| `bump-vercel-cli.sh` | bump-vercel-cli.sh [<version>\|latest] [--check] — the pinned version of the Vercel CLI, moved in one go: the Action's default (the source), its README, the Dockerfile and the CI examples. |
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
 | `changelog.py` | Moves the changelog fragments (changes/*.md, without README.md) under "## Unreleased" and removes the files. |
 | `check-a11y.py` | Accessibility checks for the static website in site/ (WCAG 2.2 AA), no network, standard library only: - colors: every text/background pair of the tokens in css/tokens.css (dark, light) keeps its contrast (4.5:1 for text, 3:1... |

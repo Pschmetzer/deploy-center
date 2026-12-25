@@ -1,5 +1,7 @@
 # Dev container feature: deploys
 
+[Deutsch](README.de.md)
+
 Puts the `deploys` command line (and `jq`, which it needs) into a dev container, for GitHub Codespaces, VS Code Dev
 Containers and other tools that read `devcontainer.json`. It downloads the CLI of a release and checks it against the
 release's `checksums.txt`; a wrong checksum installs nothing.
