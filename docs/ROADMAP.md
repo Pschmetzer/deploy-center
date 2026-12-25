@@ -3484,10 +3484,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Secret-Scan des wartenden Diffs. Prüft den Diff zwischen Live und Branch-Kopf auf Schlüssel und Tokens (gitleaks-Muster) und blockiert den Deploy mit gelbem Schild … [Rest offen]
 - Branch-Schutz-Falle vor dem Abschalten. Prüft vor „Auto-Deploy ausschalten“, ob der Vercel- oder Render-Check als Pflicht-Status im Branch-Schutz steht, denn nach dem … [Rest offen: kein PR lässt sich mergen]
 - Offene Sicherheitswarnungen zeigen. Liest die Dependabot- und Code-Scanning-Warnungen des Repos und zeigt vor dem Deploy „2 kritische Warnungen offen“ in der Bestätigung. [Rest offen]
-- Datenbank-Sicherung vor Migration. Enthält der Diff Migrationen, bietet die App vor dem Deploy an, ein Backup der Render-Datenbank auszulösen, und wartet, bis es fertig …
+- [x] Datenbank-Sicherung vor Migration. Enthält der Diff Migrationen, bietet die App vor dem Deploy an, ein Backup der Render-Datenbank auszulösen, und wartet, bis es fertig … (schon da: examples/pre-deploy-db-backup.sh und `deploys backup-check`)
 - Laufzeit-Version prüfen. Vergleicht `engines`/`.nvmrc`/`.python-version` im Diff mit der auf der Plattform eingestellten Version und warnt vor einem Build, der an der … [Rest offen]
-- Nur signierte Commits. Pro Projekt einstellbar: Deploy nur, wenn alle wartenden Commits laut GitHub verifiziert signiert sind; sonst nennt die App die unsignierten. [Rest offen]
-- Vorschau-Pflicht bei Rot. Bei roter Risiko-Ampel startet die App zuerst eine Vorschau mit Prüfung und gibt Production erst danach frei.
+- Nur signierte Commits. Pro Projekt einstellbar: Deploy nur, wenn alle wartenden Commits laut GitHub verifiziert signiert sind; sonst nennt die App die unsignierten. (`requireSignedCommits` in deploy-center.json prüft den Commit, der live geht; alle wartenden einzeln: offen)
+- [x] Vorschau-Pflicht bei Rot. Bei roter Risiko-Ampel startet die App zuerst eine Vorschau mit Prüfung und gibt Production erst danach frei. (gebaut im CLI: `requirePreviewWhenRed` in deploy-center.json)
 - Leistungsbudget auf der Vorschau. Lässt Lighthouse gegen die Vorschau-URL laufen und hält den Production-Deploy an, wenn Performance- oder Barrierefreiheitswert unter …
 - Weiße-Seite-Erkennung. Vergleicht Titel, Textmenge und HTML-Größe der Startseite vor und nach dem Deploy und meldet „Seite antwortet 200, ist aber fast leer“. [Rest offen]
 - JavaScript-Fehler auf der Startseite. Lädt die Seite nach dem Deploy in einem Headless-Browser und meldet neue Konsolenfehler, die ein reiner HTTP-Check nicht sieht.
@@ -3506,15 +3506,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Build-Optimierung als PR. Claude analysiert Build-Log und Konfiguration auf überflüssige Schritte und fehlendes Caching und öffnet einen PR mit den Änderungen, die … [Rest offen]
 - Fix-PR als Vorschau bauen. Ein Klick am Autofix-PR baut eine Vorschau dieses Branches, damit man den Fix vor dem Mergen sieht, ohne dass Autofix je selbst deployt. [Rest offen: ohne dass Autofix je selbst deployt]
 - Release-Titel von Claude. Claude gibt jedem Sammel-Deploy einen kurzen Namen aus den PR-Titeln („Neue Suche und schnellerer Checkout“), der in Journal und Release-Notes …
-- GitHub-Deployments als gemeinsames Journal. Jeder Deploy aus App oder CLI wird als GitHub-Deployment mit Status am Commit eingetragen, sodass das ganze Team im Repo …
+- [x] GitHub-Deployments als gemeinsames Journal. Jeder Deploy aus App oder CLI wird als GitHub-Deployment mit Status am Commit eingetragen, sodass das ganze Team im Repo … (schon da: examples/post-deploy-github-deployment.sh)
 - Team-Deploy-Sperre. „Ich deploye gerade shop“ setzt über GitHub (Deployment-Status oder Label) eine sichtbare Sperre, die bei Kollegen die Deploy-Knöpfe für dieses … [Rest offen]
 - Projekt-Verantwortliche. In `deploy-center.json` je Projekt eine Liste `owners`; nur sie deployen ohne Rückfrage, alle anderen brauchen deren Freigabe. [Rest offen: ohne Rückfrage, alle anderen brauchen deren Freigabe]
 - Deploy-Dienstplan. Eine Wochenrotation in der geteilten Konfiguration legt fest, wer den täglichen Deploy macht; nur diese Person bekommt die Erinnerung. [Rest offen]
 - Übergabe-Notiz. Vor Feierabend oder Urlaub erzeugt die App eine kurze Notiz „was wartet, was rot ist, was offen ist“ als Issue oder Kommentar für die Vertretung. [Rest offen]
-- Freigabe-Erinnerung. Wartet ein Deploy länger als N Stunden auf die Zwei-Personen-Freigabe, erinnert die App die Freigebenden gezielt. [Rest offen]
-- Team-Budget in der geteilten Konfiguration. Ein Feld `budget` in `deploy-center.json` gibt allen Macs dieselbe Grenze und dieselbe Warnschwelle.
+- [x] Freigabe-Erinnerung. Wartet ein Deploy länger als N Stunden auf die Zwei-Personen-Freigabe, erinnert die App die Freigebenden gezielt. (gebaut: `deploys approval-wait --remind`)
+- [x] Team-Budget in der geteilten Konfiguration. Ein Feld `budget` in `deploy-center.json` gibt allen Macs dieselbe Grenze und dieselbe Warnschwelle. (gebaut im CLI: `budget` in deploy-center.json)
 - Live-Abo für Projekte. Teammitglieder abonnieren ein Projekt und bekommen eine Mitteilung, sobald es live geht, ohne selbst zu deployen.
-- Danke-Knopf. Nach einem erfolgreichen Deploy mit Freigabe kann man dem Freigebenden mit einem Klick ein „Danke“ als PR-Reaktion schicken.
+- [x] Danke-Knopf. Nach einem erfolgreichen Deploy mit Freigabe kann man dem Freigebenden mit einem Klick ein „Danke“ als PR-Reaktion schicken. (gebaut im CLI: `deploys thanks`)
 - Mitteilungsregeln pro Projekt. Je Projekt wählbar: alles, nur Fehler oder stumm bis zu einem Datum, statt einer globalen Einstellung für alle.
 - Apple Watch: Zahl und Freigabe. Eine Komplikation zeigt wartende PRs und rote Builds, und eine Freigabe oder ein Rollback geht mit Bestätigung direkt am Handgelenk.
 - Freigabe per Push mit Face ID. Die Zwei-Personen-Freigabe kommt als Mitteilung aufs iPhone und wird nach Face ID als Review oder Label auf GitHub gesetzt.
@@ -3527,7 +3527,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Team-Sparliga. In Team-Konfigurationen eine freiwillige Rangliste, welche Repos am meisten Builds gespart haben, nicht welche Person. (gebaut: `deploys saved --by-repo`)
 - (PR: nach 18 Uhr sagt der leere Stand „Schönen Feierabend“; kein Bild, kein Einmal-Zähler) [Fun] Alles-live-Moment. [Rest offen: kein Bild, kein Einmal-Zähler] Status: PR (Text „Schönen Feierabend“ nach 18 Uhr schon in `app/MainWindow.swift`; der Rest braucht Swift/Bildmaterial und ist hier nicht baubar) [dc-task:1778234334]
 - [x] Setup-Reifegrad. Eine Punktzahl pro Projekt, wie gut es abgesichert ist (Prüfpfad, Rollback bei Fehler, Fenster, Budget, Freigabe), mit dem nächsten sinnvollen Schritt. (gebaut im CLI: `deploys readiness`)
-- Kunden-Abnahme der Vorschau. Der Kunde bekommt einen Vorschau-Link mit „Freigeben“-Knopf (über GitHub-Label oder signierten Link), und erst danach wird der …
+- [x] Kunden-Abnahme der Vorschau. Der Kunde bekommt einen Vorschau-Link mit „Freigeben“-Knopf (über GitHub-Label oder signierten Link), und erst danach wird der … (gebaut im CLI: `requireLabel` in deploy-center.json, das Label setzt die Person bei GitHub)
 - [x] Kosten-Weiterberechnung mit Aufschlag. Build- und Laufzeitkosten je Kunde mit frei wählbarem Aufschlag als Rechnungsposten, für Agenturen, die Hosting weiterberechnen. (gebaut: `deploys clients invoice`)
 - Rechnungsposten exportieren. Die Kosten je Kunde als Position für gängige Rechnungsprogramme (CSV-Formate von Lexoffice, sevDesk, Stripe-Rechnungen). (teils gebaut: `deploys clients invoice --csv` als allgemeine CSV; offen: die Importformate von Lexoffice, sevDesk und Stripe, sie brauchen ein echtes Konto zum Prüfen)
 - [x] Wartungsnachweis. Ein Monatsbericht pro Kunde mit Deploys, Verfügbarkeit, Fehlern und Reaktionszeit, als Beleg für Wartungsverträge. (gebaut: `deploys clients report`; Verfügbarkeit als Zeit ohne offenen Fehler, die Seite selbst wird nicht gemessen)

@@ -272,6 +272,44 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   expect "overrides: incident is stricter than false" "$(merged | jq -r '.[1]')" "incident"
   rm -f "$DEPLOYS_CONFIG/overrides.json"
 
+  # requireLabel: every pull request between the live commit and the head carries the label (the client's yes).
+  L=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb
+  team_live_deploy() { echo "{\"sha\":\"$L\"}"; }
+  rules '{"requireLabel":"client-approved"}'
+  api "repos/acme/shop/compare/$L...$H" "{\"total_commits\":2,\"commits\":[{\"sha\":\"c1\"},{\"sha\":\"$H\"}],\"files\":[{\"filename\":\"src/app.js\"}]}"
+  api repos/acme/shop/commits/c1/pulls '[{"number":12,"title":"New search","labels":[{"name":"Client-Approved"}]}]'
+  api "repos/acme/shop/commits/$H/pulls" '[{"number":13,"title":"New footer","labels":[]}]'
+  out="$(gate)"; rc=$?
+  expect "requireLabel: one pull request without it: refused, only that one named" "$rc:$(echo "$out" | grep -c 'is missing on #13 New footer (requireLabel')" "1:1"
+  api "repos/acme/shop/commits/$H/pulls" '[]'
+  out="$(gate)"; rc=$?
+  expect "requireLabel: a commit without a pull request has no yes" "$rc:$(echo "$out" | grep -c 'commit aaaa111 (no pull request)')" "1:1"
+  api "repos/acme/shop/commits/$H/pulls" '[{"number":13,"title":"New footer","labels":[{"name":"client-approved"}]}]'
+  out="$(gate)"; rc=$?
+  expect "requireLabel: both labelled: allowed, the commit is pinned" "$rc:$out" "0:$H"
+  nofix repos/acme/shop/commits/c1/pulls; out="$(gate)"; rc=$?
+  expect "requireLabel: unreadable pull requests refuse" "$rc:$(echo "$out" | grep -c 'could not be read completely')" "1:1"
+
+  # requirePreviewWhenRed: only a red diff asks for a finished preview of the same commit.
+  rules '{"requirePreviewWhenRed":true}'
+  out="$(gate)"; rc=$?; expect "requirePreviewWhenRed: a green diff goes" "$rc" 0
+  api "repos/acme/shop/compare/$L...$H" "{\"total_commits\":1,\"commits\":[{\"sha\":\"$H\"}],\"files\":[{\"filename\":\"prisma/migrations/1_x/migration.sql\"}]}"
+  api "repos/acme/shop/deployments?sha=$H&environment=Preview&per_page=5" '[]'
+  out="$(gate)"; rc=$?
+  expect "requirePreviewWhenRed: migrations without a preview: refused" "$rc:$(echo "$out" | grep -c 'is red and aaaa111 has no finished preview yet')" "1:1"
+  api "repos/acme/shop/deployments?sha=$H&environment=Preview&per_page=5" '[{"id":61,"created_at":"2026-11-10T09:40:00Z"}]'
+  api "repos/acme/shop/deployments/61/statuses?per_page=1" '[{"state":"success","created_at":"2026-11-10T09:45:00Z"}]'
+  out="$(gate)"; rc=$?; expect "requirePreviewWhenRed: with one: allowed" "$rc" 0
+
+  load_savings
+  # budget: the lower of the shared one and this Mac's own; strict when either is.
+  rules '{}'; jq '. + {budget:{monthlyUsd:40, strict:true}}' "$FIX/files/acme/shop/deploy-center.json" > "$tmp/b" && cp "$tmp/b" "$FIX/files/acme/shop/deploy-center.json"
+  lim() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; budget_limit | jq -c '[.monthlyUsd, .strict, .from]'; }
+  expect "budget: the shared one holds" "$(lim)" '[40,true,"acme/shop:deploy-center.json"]'
+  echo '{"monthlyUsd":90,"strict":false}' > "$DEPLOYS_CONFIG/budget.json"; expect "budget: a higher one of this Mac does not count" "$(lim)" '[40,true,"acme/shop:deploy-center.json"]'
+  echo '{"monthlyUsd":10}' > "$DEPLOYS_CONFIG/budget.json"; expect "budget: a lower one does, and strict stays" "$(lim)" '[10,true,"budget.json"]'
+  rm -f "$DEPLOYS_CONFIG/budget.json"; rules '{}'; expect "budget: none" "$(rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; budget_limit)" null
+
   # quietDays: a freeze of that day, from the merge.
   rules '{"quietDays":["2026-11-10"]}'
   out="$(gate)"; rc=$?
@@ -319,11 +357,13 @@ expect "team ack: a note to the last forced deploy" "$rc:$(tail -n 1 "$DEPLOYS_C
 "${D[@]}" team ack 123 "x" >/dev/null 2>&1; expect "team ack: an unknown <at> is an error" "$?" "1"
 
 # team validate knows the new keys and their values.
-jq -n '{version:1, blockOnCriticalAlerts:true, quietDays:["2026-12-24"], escalation:["team-web","platform"], sbomUrl:"https://example.invalid/sbom.json",
+jq -n '{version:1, budget:{monthlyUsd:50}, requireLabel:"client-approved", requirePreviewWhenRed:true, blockOnCriticalAlerts:true, quietDays:["2026-12-24"], escalation:["team-web","platform"], sbomUrl:"https://example.invalid/sbom.json",
   projects:{web:{requireStaging:"Staging", bakeMinutes:30, maxDeploysPerDay:4, minMinutesBetweenDeploys:10, noDeployAfterFailureMinutes:15,
   requireGreenMain:true, requireNoOpenIncident:true, lockWhileBuilding:true, sensitivePaths:["migrations/**"], revertsNeedApproval:"incident"}}}' > "$tmp/good.json"
 out="$(bash ./deploys team validate "$tmp/good.json" 2>&1)"; rc=$?
 expect "validate: every new key in a good file" "$rc:$out" "0:$tmp/good.json: ok"
+echo '{"budget":{"monthlyUsd":0,"daily":1},"requireLabel":"a,b","requirePreviewWhenRed":"yes"}' > "$tmp/bad2.json"
+expect "validate: a wrong budget, label and preview rule" "$(bash ./deploys team validate "$tmp/bad2.json" 2>&1 | grep -cE 'budget.monthlyUsd|budget.daily|requireLabel|requirePreviewWhenRed')" 4
 jq -n '{quietDays:["24.12."], sbomUrl:"http://x", projects:{web:{bakeMinutes:0, revertsNeedApproval:"yes", requireGreenMain:"on", lockWhileBuilding:"a;b"}}}' > "$tmp/bad.json"
 out="$(bash ./deploys team validate "$tmp/bad.json" 2>&1)"; rc=$?
 expect "validate: six wrong values, six lines" "$rc:$(echo "$out" | grep -cE 'quietDays|sbomUrl|bakeMinutes|revertsNeedApproval|requireGreenMain|lockWhileBuilding')" "1:6"

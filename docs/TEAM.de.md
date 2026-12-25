@@ -272,7 +272,7 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | --- | --- | --- |
 | `approvals`, `approvalsValidHours`, `blockOnChangesRequested`, `approvalsFromGroups`, `dismissStale`, `membersOnly` | ja | ja |
 | `freeze`, `window`, `quietDays` | ja | ja |
-| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (samt `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen |
+| `version`, `blockOnCriticalAlerts`, `requireGreenMain`, `requireNoOpenIncident`, `lockWhileBuilding`, `requireStaging` (samt `bakeMinutes`), `maxDeploysPerDay`, `minMinutesBetweenDeploys`, `noDeployAfterFailureMinutes`, `sensitivePaths`, `requireLabel`, `requirePreviewWhenRed`, `requireRollbackPlan`, `requireSignedCommits`, `cooldownMinutes`, `approvalComment` | ja | nicht geprüft: steht eine davon in der Datei (oder eine neuere `version`), verweigert das iPhone einen Produktions-Deploy, vom Mac deployen |
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
 | `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja; `cooldownMinutes`: nicht geprüft (oben) |
@@ -472,6 +472,10 @@ das nächste `deploys deploy shop-web` zählt es (innerhalb von `approvalsValidH
 Request öffnet der Knopf den Commit, und die Nachricht nennt den Weg über das Label. Sind die Freigaben da, wird
 nichts geschickt.
 
+`deploys approval-wait` listet, was gefragt wurde und nach einigen Stunden noch wartet (`--hours 4`), und postet es mit
+`--remind --yes` noch einmal in den Chat. Ist es live, hinterlässt `deploys thanks shop-web --yes` ein Herz an den freigegebenen
+Pull Requests.
+
 Ein abgelehnter Deploy fragt von selbst: er steht im Journal (als skipped, mit den Freigaben, die er hat und braucht,
 und dem Pull Request), und `integrations/notify/watch.sh` schickt ihn als Ereignis `approval` in den Chat, einmal am
 Tag je Commit.
@@ -584,6 +588,8 @@ einschalten, nie aus (`production` wird dort ignoriert).
 | `maxDeploysPerDay: 4` | es heute (UTC) schon so viele Deploys des Projekts gab, gezählt im Journal dieses Macs |
 | `minMinutesBetweenDeploys: 15` | der letzte Deploy vor weniger als dieser Zeit startete |
 | `noDeployAfterFailureMinutes: 15` | ein Deploy vor weniger als dieser Zeit fehlschlug (ein Rollback wird nie aufgehalten) |
+| `requireLabel: "client-approved"` | ein Pull Request zwischen dem Live-Commit und diesem das Label nicht trägt (das Ja von Kunde oder Fachseite zur Vorschau); ein Commit ohne Pull Request hat keins |
+| `requirePreviewWhenRed: true` | das Risiko des Wartenden rot ist (`deploys risk`: Migrationen) und derselbe Commit noch keine fertige Vorschau hat |
 | `quietDays: ["2026-12-24"]` | heute einer dieser Tage ist: die Kurzform eines Freeze für den ganzen Tag |
 
 Vercel und Render schreiben für ein verbundenes Repo GitHub-Deployments (Production, Preview und eigene Umgebungen wie
@@ -612,6 +618,10 @@ Diese Schlüssel ändern stattdessen die Freigaben:
 
 Zwei sind nur für Menschen: `escalation: ["team-web", "platform"]` (wen man anruft, der Reihe nach) und `sbomUrl` (wo
 die Software-Stückliste liegt). `deploys changes <projekt>` zeigt die Eskalationskette mit dem Verlauf.
+
+`budget: {"monthlyUsd": 50, "strict": true}` (nur oben) ist die Monatsgrenze der Vercel-Build-Kosten für jeden Mac, der die Datei
+liest: `deploy-changed --yes` hält davor an, wie mit `deploys budget set`. Bei mehreren Dateien zählt die niedrigste, und ein Mac
+kann sich nur eine niedrigere geben. Das Budget-Feld der App zeigt die Zahl dieses Macs.
 
 Vor dem Commit: `deploys team validate deploy-center.json`. Ein unbekannter Schlüssel ist dort ein Fehler; App und
 `deploys` ignorieren ihn, damit eine neuere Datei eine ältere Kopie nicht aussperrt, während `version` der Schalter für

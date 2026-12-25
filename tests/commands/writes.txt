@@ -1,5 +1,6 @@
 agents
 apple
+approval-wait
 attack-mode
 autodeploy
 autofix
@@ -44,6 +45,7 @@ scan
 sentry
 speed
 tag-live
+thanks
 ticket-status
 trial
 unlock

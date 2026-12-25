@@ -1,0 +1,3 @@
+- Team rules in `deploy-center.json`: `requireLabel` (every pull request that goes live needs a label, such as the client's yes), `requirePreviewWhenRed` (migrations need a finished preview first) and `budget` (one monthly limit for every Mac).
+- `deploys approval-wait`: deploys that wait for an approval too long, and with `--remind --yes` a reminder in the team chat.
+- `deploys thanks`: a heart on the approved pull requests that just went live.

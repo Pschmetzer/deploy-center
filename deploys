@@ -4614,7 +4614,7 @@ case "${1:-} ${2:-}" in
     fi
     freeze_check
     # The budget brake (budget.json): over it, this run needs --force "why" as a closed window does.
-    if [ -f "$CONFIG_DIR/budget.json" ]; then load_savings; budget_check "$(echo "$list" | jq -c 'map(. + {action:"would-deploy"})')"; fi
+    if [ -f "$CONFIG_DIR/budget.json" ] || [ -f "$LIB_DIR/plan.sh" ]; then load_savings; budget_check "$(echo "$list" | jq -c 'map(. + {action:"would-deploy"})')"; fi
     res="$(mktemp)"; ok=0; bad=0; skip=0
     trap_fn exit_rm "$res"
     # say <platform> <name> <action> <reason> [<start JSON>]: one line for a person, one record for --json.
