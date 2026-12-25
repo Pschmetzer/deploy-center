@@ -780,15 +780,25 @@ struct DiskPill: View {
                                        busy: disk.freeing || disk.preparing || disk.error != nil) { pill } else { Color.clear.frame(width: 0, height: 0).task { disk.start() } }
     }
 
+    /// The short row when the bar is full: a text squeezed to no width wraps per letter and blows the pill up.
     private var pill: some View {
+        ViewThatFits(in: .horizontal) { row(short: false); row(short: true) }
+        .onChange(of: disk.error) { _, e in if e != nil && !confirming { showingError = true } }
+        .font(.callout)
+        .padding(.trailing, 8)
+        .task { disk.start() }
+        .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
+    }
+
+    private func row(short: Bool) -> some View {
         HStack(spacing: 8) {
             Button { openWindow(id: "clean"); NSApp.activate(ignoringOtherApps: true) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: disk.level == .ok ? "internaldrive" : "exclamationmark.triangle.fill")
                     Text(L("Disk: \(disk.freeText) free", "Speicher: \(disk.freeText) frei")).monospacedDigit().fontWeight(.semibold).lineLimit(1).fixedSize()
-                    if disk.level != .ok { Text(disk.level == .critical ? L("critical", "kritisch") : L("low", "knapp")).fontWeight(.semibold) }
+                    if !short, disk.level != .ok { Text(disk.level == .critical ? L("critical", "kritisch") : L("low", "knapp")).fontWeight(.semibold) }
                     // A red or orange pill says why, when the forecast is the reason to hurry.
-                    if disk.level != .ok, let n = disk.history?.daysUntilFull {
+                    if !short, disk.level != .ok, let n = disk.history?.daysUntilFull {
                         Text(L("· full in ~\(n) \(n == 1 ? "day" : "days")", "· voll in ~\(n) \(n == 1 ? "Tag" : "Tagen")")).monospacedDigit()
                     }
                     if let t = disk.trendIcon {
@@ -814,8 +824,8 @@ struct DiskPill: View {
             } else {
                 // Prominent only when the disk is getting full.
                 Group {
-                    if disk.level == .ok { freeButton.buttonStyle(.bordered) }
-                    else { freeButton.buttonStyle(.borderedProminent).tint(disk.color) }
+                    if disk.level == .ok { freeButton(short: short).buttonStyle(.bordered) }
+                    else { freeButton(short: short).buttonStyle(.borderedProminent).tint(disk.color) }
                 }
                 .controlSize(.small)
                 .disabled(disk.freeBlocked)
@@ -826,23 +836,21 @@ struct DiskPill: View {
                     .buttonStyle(.borderless).help(e)
                     .accessibilityLabel(L("Disk space error", "Fehler beim Speicher"))
                     .popover(isPresented: $showingError) {
-                        Text(e).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(width: 300).padding(12)
+                        Text(e).lineLimit(nil).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).frame(width: 300).padding(12)
                     }
             }
         }
-        .onChange(of: disk.error) { _, e in if e != nil && !confirming { showingError = true } }
-        .font(.callout)
-        .padding(.trailing, 8)
-        .task { disk.start() }
-        .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
+        .lineLimit(1)
     }
 
-    private var freeButton: some View {
+    private func freeButton(short: Bool) -> some View {
         Button {
             Task { if await disk.prepare() { confirming = true } }
         } label: {
-            Label(L("Free up space …", "Platz freigeben …"), systemImage: "trash")
+            if short { Image(systemName: "trash") } else { Label(L("Free up space …", "Platz freigeben …"), systemImage: "trash") }
         }
+        .help(L("Free up space …", "Platz freigeben …"))
+        .accessibilityLabel(L("Free up space …", "Platz freigeben …"))
     }
 }
 

@@ -1,0 +1,2 @@
+- The certificate guide (English and German) now also explains `deploys domains`: your own domains and the hosts' addresses with the days each certificate has left.
+- The streak and timeline guides link to each other, and the streak guide says how to find the last deploy that went live.
