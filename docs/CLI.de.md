@@ -45,6 +45,7 @@ deploys health-paths [<project>...] [--path /x]... [--save] [--json]   # welche 
 deploys autofix-stale [<project>...] [--json]   # offene Autofix-Pull-Requests, deren Projekt wieder grün ist: ein späteres Deploy ist fertig, jemand anderes hat es behoben. Je mit dem gh-Befehl, der ihn schließt; hier wird nichts geschlossen. Nur lesend
 deploys follow [--since 15m] [--timeout 30m] [--json]   # was laut Journal in den letzten --since gestartet wurde (der neueste Start je Projekt), jedes verfolgt, bis es live oder gescheitert ist, alle zugleich; eine Zeile als Summe („8 live, 1 failed“). Exit 1, wenn eines scheiterte oder abgebrochen wurde. Nach einem Stapel: deploys deploy-changed --yes && deploys follow. Schaut nur zu
 deploys provider-check [<provider>...] [--json]   # jeder eingeschaltete Anbieter gegen seinen Vertrag (docs/PROVIDERS.md) mit deinem Konto geprüft: eine JSON-Liste, jeder Schlüssel da, eine bekannte phase, eine latestId zu jeder phase, lastAt in Sekunden, repo als owner/name. Exit 1 bei einem Problem. Nur lesend
+deploys limits [--json]   # die API-Rate-Limits von GitHub und jeder eingeschalteten Plattform in einer Tabelle (eine Plattform ohne Rate-Limit-Header meldet "not reported"); nur lesend
 deploys headers-check [<project>...] [--exit-zero] [--json]   # die Sicherheits-Header jeder Produktionsseite (eigene Domain, sonst URL; curl, HEAD sonst GET, die letzte Antwort nach Weiterleitungen): Strict-Transport-Security mit max-age ab 180 Tagen, Content-Security-Policy, X-Content-Type-Options: nosniff, Einbettungsschutz (X-Frame-Options oder CSP frame-ancestors), Referrer-Policy, Permissions-Policy; Note A (alle sechs) bis F. Außerdem notiert: ein Server- oder X-Powered-By-Header mit Versionsnummer. Schlechteste zuerst; Exit 1, wenn eine Seite weder HSTS noch Einbettungsschutz hat (--exit-zero: trotzdem 0). Die Mac-App prüft es unter Einstellungen → Plattformen, „Seiten-Checks“. Nur lesend
 deploys redirect-check [<project>...] [--exit-zero] [--json]   # ob http:// und der www/Apex-Zwilling jeder eigenen Domain zu einer https-Adresse führen: curl folgt http:// und https:// der Domain und ihres Zwillings (www.example.com zu example.com und umgekehrt); „no https redirect“, wenn http:// auf http bleibt, „split“, wenn der Zwilling woanders landet. Ein Zwilling ohne DNS ist in Ordnung. Probleme zuerst; Exit 1 bei einem (--exit-zero: trotzdem 0). Die Mac-App führt es zusammen mit dns-check, seo-check und headers-check unter Einstellungen → Plattformen, „Seiten-Checks“, aus. Nur lesend
 deploys site-check [<project>...] [--exit-zero] [--json]   # dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check und access-check nebeneinander, je eine Zeile mit dem, was einen Blick braucht (--json: das JSON jedes Checks, null für einen, der nicht lief, und die Probleme zusammengezählt). Exit 1, wenn einer ein Problem fand, sonst 3, wenn ein Check nicht lief (--exit-zero: trotzdem 0). Dasselbe wie die Karte „Seiten-Checks“ der Mac-App. Nur lesend
@@ -380,6 +381,7 @@ deploys capabilities [--json]                        # für Skripte und Agenten:
 deploys star [<project>...] [--off] [--clear] [--json]   # Favoriten: markierte Projekte stehen in changed, plan und deploy-changed vorn (sonst in ihrer Reihenfolge, `"starred": true` in --json); `--starred` zeigt bei diesen dreien nur sie. Die Mac-App heftet markierte Projekte oben an und markiert, was du dort anheftest. Liegt in stars.json; startet nichts
 deploys deploy-changed                  # das tägliche Deploy: zeigt die Liste; mit --yes startet es
 deploys deploy-changed --when-green --yes  # nur Commits, deren CI bestanden hat oder die nach DEPLOYS_CI_GRACE keine Checks haben (wartet auf laufende Checks)
+deploys deploy-changed --yes --max-concurrent 2   # der nächste Start wartet, solange 2 Builds dieses Laufs noch warten oder bauen
 deploys deploy my-project   # ein Projekt nach Produktion, auf welcher Plattform auch immer
 deploys render deploy my-service --no-cache   # Build ohne den Cache des Anbieters (Render, Netlify, DigitalOcean, Coolify; andere Anbieter lehnen es ab)
 deploys deploy my-group   # eine Gruppe aus deploy-center.json, in ihrer Reihenfolge (TEAM.de.md)
@@ -529,7 +531,7 @@ deploys render restart my-service [--yes]   # den laufenden Dienst neu starten, 
 deploys render suspend my-service [--yes]   # den Dienst vom Netz nehmen (Render berechnet ihn nicht mehr), bis `resume`
 deploys cloudflare selftest <project> --yes   # ein echter Build: klappt das Deployen mit abgeschalteten Push-Builds?
 deploys cloudflare account [<id>]
-deploys coolify set-url https://coolify.example.com [--allow-http]
+deploys coolify set-url https://coolify.example.com [--allow-http] [--cacert <file>]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # den veröffentlichten Deploy sperren (spätere Builds gehen nicht live) oder entsperren; ohne --yes nur die Ansage
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add und list nennen jede Variable, die die Header eines Hooks senden, und an welchen Host; $DEPLOYS_*-Einstellungen werden nie gesendet
@@ -708,7 +710,7 @@ deploys local-sessions set max-local 30 | bundle-to 3 | burst-min 10 | idle-min 
 deploys ai explain|notes|ship my-project   # Claude fragen (eigener Anthropic-Schlüssel): warum ein Build scheiterte, Release-Notes, ob es sicher ist
 deploys scan start owner/repo   # Claude Code auf diesem Mac sucht Fehler und öffnet eine Fix-PR (mergt nie)
 deploys scan status | list | log <id>   # installiert und angemeldet, die neuesten Scans, ein Bericht
-deploys check start owner/repo [branch]   # OSV-Scanner, gitleaks und Semgrep auf einer frischen Kopie, auf diesem Mac (SCAN.de.md)
+deploys check start owner/repo [branch]   # OSV-Scanner, gitleaks und Semgrep auf einer frischen Kopie, auf diesem Mac; GitLab: gitlab.com/gruppe/name (SCAN.de.md)
 deploys nightly history [--limit N]   # die letzten Läufe: wann, Repos, neue Funde, Fehler (auch --json)
 deploys nightly schedule on [HH:MM]   # der Check über jedes Repo jede Nacht, nur neue Funde zählen; `nightly fix on`: Claude öffnet Fix-PRs (SCAN.de.md)
 deploys nightly-tests on <owner/repo> | --all   # jede Nacht je Repo eine Cloud-Session: voller Test des Branches (Lint, Typecheck, Test, Build), echte Fehler fixen, ein PR; Zeiten verteilt über 00:00-06:00 (`window`), gesendet von `deploys tasks` mit dem gerade aktiven Claude-Account (list, sync, off, prompt, status --json; auch `deploys nightly tests`)
@@ -855,6 +857,8 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - **Festschreiben (freiwillig):** Mit einer Datei `hooks.d/sha256sums` laufen nur die Dateien, die dort mit ihrem Hash stehen, und ein `pre-deploy`-Hook, der nicht passt, stoppt den Start. Nach jeder eigenen Änderung neu schreiben: `cd ~/.config/deploys/hooks.d && shasum -a 256 pre-* post-* on-* > sha256sums`
 - Hooks gehören dir: Sie werden nur aus deinem Konfigordner gelesen, nie aus einem Repo oder einer geteilten `deploy-center.json`.
 - Ein Hook bekommt Deploy Centers eigene Schlüssel nicht: die Tokens der Hosts (`RENDER_API_KEY`, `VERCEL_TOKEN` …), `GITLAB_TOKEN`, die KI- und Routine-Schlüssel und ihre `<NAME>_CMD`-Variablen werden aus seiner Umgebung genommen. `GH_TOKEN` und `GITHUB_TOKEN` bleiben, für Hooks, die `gh` aufrufen. Um einen bewusst weiterzugeben: `export DEPLOYS_HOOK_KEEP="RENDER_API_KEY VERCEL_TOKEN"`.
+
+**Nur für einen Aufruf:** `deploys deploy mein-projekt --wait --on-success './melde.sh ok' --on-failure './melde.sh fehlgeschlagen'`. Erfolg heißt Exit 0 (mit `--wait`: live; ohne: der Start wurde angenommen); Fehlschlag ist jedes andere Ende des Befehls, auch ein abgelehnter Start, aber kein falscher Aufruf und kein Strg-C. Der Befehl läuft mit `bash`, sieht `DEPLOYS_PROJECT` und `DEPLOYS_EXIT`, schreibt nach stderr und ändert den Exit-Status nicht. `--dry-run` führt keinen aus. Die `hooks.d`-Skripte laufen zusätzlich.
 
 **Nicht dasselbe wie `deploys hooks install`.** Das legt einen Git-`pre-push`-Hook in ein Repo (er zeigt, welche Builds ein Push starten würde). `hooks.d` hat nichts mit Git zu tun: Es enthält Skripte, die um einen hier gestarteten Deploy herum laufen.
 
@@ -1115,6 +1119,8 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_TIMEOUT` | der ältere Name von `DEPLOYS_CLI_TIMEOUT`, benutzt, wo dieser nicht gesetzt ist |
 | `DEPLOYS_LOG_MAX_BYTES` | Größe, ab der ein Job-Log in `.1` umbenannt wird (Standard 1 MB); Läufe von launchd rotieren selbst, andere mit `DEPLOYS_LOG_ROTATE=1` |
 | `DEPLOYS_CLI_TIMEOUT` | Sekunden, die ein `gh api`- oder `vercel api`-Aufruf dauern darf (Standard 90; `0` kein Limit; dreimal so lang für `gh pr create`, `merge` und ähnliche; `glab api` folgt `DEPLOYS_GITLAB_TIMEOUT`). Die Vercel-CLI fragt zuerst `DEPLOYS_VERCEL_TIMEOUT` (Standard 60), dann diesen |
+| `DEPLOYS_MAX_CONCURRENT` | höchstens so viele Builds eines `deploy-changed`-Laufs gleichzeitig, über alle Plattformen (`--max-concurrent` gilt zuerst; sonst die Zahl in `~/.config/deploys/max-concurrent`, die auch der geplante Job liest; `0` keine Grenze) |
+| `DEPLOYS_MAX_CONCURRENT_WAIT` | Sekunden, die `deploy-changed` unter dieser Grenze auf einen freien Platz wartet, bevor es ein Projekt überspringt (Standard 1800) |
 | `DEPLOYS_PROVIDER_TIMEOUT` | Sekunden, die ein Anbieter zum Auflisten seiner Projekte für `changed`, `plan` und die App brauchen darf (Standard 600; `0` kein Limit); danach wird er als nicht lesbar genannt, und die anderen zählen trotzdem |
 | `DEPLOYS_CONFIRM_TIMEOUT` | Sekunden, die die Frage vor einer Live-Änderung im Terminal auf eine Antwort wartet (Standard: kein Limit); danach ist die Antwort „nein“, und nichts wird geändert |
 | `DEPLOYS_JOURNAL_STRICT` | `1`: Lässt sich eine Zeile nicht in den Verlauf schreiben (volle Platte, schreibgeschützte Datei), bricht der Befehl mit einem Fehler ab statt mit einer Warnung, für Setups, die ein lückenloses Protokoll brauchen |
@@ -1124,6 +1130,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_AMPLIFY_PROFILE` | das Profil der aws-CLI für Amplify |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare-Deploys schalten Push-Builds für den Start ein ([providers/cloudflare.md](providers/cloudflare.md)) |
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: Das Coolify-Token darf an eine einfache `http://`-Instanz gehen, die nicht dieser Rechner ist |
+| `DEPLOYS_COOLIFY_CACERT` | die CA-Datei einer Coolify-Instanz mit eigener Zertifizierungsstelle (sonst gilt, was `coolify set-url --cacert` vermerkt hat; [ENTERPRISE.de.md](ENTERPRISE.de.md#eigene-ca-und-proxy)) |
 | `DEPLOYS_ALLOW_HTTP` | `1`: API-Aufrufe dürfen eine einfache `http://`-Adresse benutzen, die nicht dieser Rechner ist (sonst nur `https`; ein Tippfehler in einer API-Adresse darf keinen Schlüssel unverschlüsselt senden) |
 | `DEPLOYS_NETLIFY_POLLS` | wie oft ein Netlify-Start nach seinem neuen Build sucht (Standard 15) |
 | `<NAME>_CMD` | ein Befehl, der einen Schlüssel ausgibt, gefragt nach der Variablen `<NAME>` und vor dem Schlüsselbund (`RENDER_API_KEY_CMD='op read op://vault/render/key'`; 1Password, pass, Vault, ein Firmenwerkzeug). Erste Zeile seiner Ausgabe, 20 s Limit. Für CI und für Macs, auf denen der Schlüsselbund tabu ist. Aus dem MCP-Server, VS Code oder Raycast gestartet, bekommt `deploys` nur eine Positivliste ihrer Umgebung: nenne in `DEPLOYS_PASS_ENV`, was der Befehl braucht (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR,VAULT_TOKEN`) |
@@ -1153,6 +1160,7 @@ Die Zertifikatsprüfung bleibt an; es gibt keinen Schalter, sie abzustellen.
 | `DEPLOYS_ROUTINE_API` | wohin die Übergaben von Autofix gehen (Standard die Routines-API von Anthropic; nur https, sie bekommt dein Token) |
 | `DEPLOYS_ROUTINE_BETA` | der `anthropic-beta`-Header dieser Aufrufe (Standard `experimental-cc-routine-2026-04-01`); setze ihn, wenn Anthropic die Beta umbenennt und Autofix mit einem API-Fehler antwortet ([AUTOFIX.md](AUTOFIX.md)) |
 | `DEPLOYS_SCAN_FOREGROUND` | `1`: `scan start` und `check start` laufen im Vordergrund statt als Hintergrundprozess, damit ein CI-Job nach dem Scan endet ([SCAN.md](SCAN.md)) |
+| `PAGER` | im Terminal laufen `history`, `timeline`, `journal export`, `journal report` und `config` durch diesen Pager (Standard `less -FRX`: was auf den Bildschirm passt, bleibt stehen). `PAGER=cat` oder `PAGER=` schaltet ihn ab; eine Pipe und `--json` nie |
 | `DEPLOYS_TEAM_REFRESH` | `1`: die gemeinsamen Dateien von GitHub neu lesen, egal wie alt der Cache ist (wie `team refresh`; das Alter ist `DEPLOYS_TEAM_TTL`) |
 | `DEPLOYS_LAUNCH_DIR` | ein anderer Ordner für die launchd-Jobdateien (Standard `~/Library/LaunchAgents`; für Tests und Konten in einer Sandbox) |
 | `NO_COLOR` | keine Farbe |

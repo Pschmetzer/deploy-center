@@ -45,6 +45,7 @@ deploys health-paths [<project>...] [--path /x]... [--save] [--json]   # which h
 deploys autofix-stale [<project>...] [--json]   # open autofix pull requests whose project is green again: a later deploy is ready, so someone else fixed it. Each with the gh command that closes it; nothing is closed here. Reads only
 deploys follow [--since 15m] [--timeout 30m] [--json]   # what the journal says was started in the last --since (the newest start per project), each followed until it is live or failed, all at once; one summary line ("8 live, 1 failed"). Exit 1 when one failed or was canceled. After a batch: deploys deploy-changed --yes && deploys follow. Only watches
 deploys provider-check [<provider>...] [--json]   # each provider that is on, checked against its contract (docs/PROVIDERS.md) with your account: a JSON list, every key present, a known phase, a latestId with each phase, lastAt in seconds, repo as owner/name. Exit 1 on a problem. Reads only
+deploys limits [--json]                            # the API rate limits of GitHub and of every platform that is on, in one table (a platform that sends no rate limit headers says "not reported"); reads only
 deploys headers-check [<project>...] [--exit-zero] [--json]   # the security headers of each production site (custom domain, else URL; curl, HEAD else GET, the last response after redirects): Strict-Transport-Security with a max-age of 180 days or more, Content-Security-Policy, X-Content-Type-Options: nosniff, frame protection (X-Frame-Options or CSP frame-ancestors), Referrer-Policy, Permissions-Policy; graded A (all six) to F. Also noted: a Server or X-Powered-By header naming a version. Worst first; exit 1 when a site has neither HSTS nor frame protection (--exit-zero: 0 all the same). The Mac app checks it in Settings → Platforms, "Site checks". Reads only
 deploys redirect-check [<project>...] [--exit-zero] [--json]   # whether http:// and the www/apex twin of each custom domain lead to one https address: curl follows http:// and https:// of the domain and of its twin (www.example.com for example.com, and back); "no https redirect" when http:// stays on http, "split" when the twin lands on another address. A twin that does not resolve is fine. Problems first; exit 1 on one (--exit-zero: 0 all the same). The Mac app runs it with dns-check, seo-check and headers-check under Settings → Platforms, "Site checks". Reads only
 deploys site-check [<project>...] [--exit-zero] [--json]   # dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check and access-check side by side, one line each with what needs a look (--json: each check's own JSON, null for one that could not run, and the problems added up). Exit 1 when one found a problem, else 3 when a check could not run (--exit-zero: 0 all the same). The same as the Mac app's "Site checks" card. Reads only
@@ -400,6 +401,7 @@ deploys capabilities [--json]                        # for scripts and agents: t
 deploys star [<project>...] [--off] [--clear] [--json]   # favourites: starred projects come first in changed, plan and deploy-changed (in the order they had otherwise, `"starred": true` in --json); `--starred` on those three looks at only them. The Mac app pins starred projects to the top and stars what you pin there. Kept in stars.json; starts nothing
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
+deploys deploy-changed --yes --max-concurrent 2   # the next start waits while 2 builds of this run are still queued or building
 deploys deploy my-project               # one project to production, on whichever platform it is
 deploys render deploy my-service --no-cache  # build without the host's cache (Render, Netlify, DigitalOcean, Coolify; other hosts refuse it)
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
@@ -549,7 +551,7 @@ deploys render restart my-service [--yes]   # the running service again without 
 deploys render suspend my-service [--yes]   # the service off the air (Render stops billing it) until `resume`
 deploys cloudflare selftest <project> --yes     # one real build: does deploying with push-builds off work?
 deploys cloudflare account [<id>]
-deploys coolify set-url https://coolify.example.com [--allow-http]
+deploys coolify set-url https://coolify.example.com [--allow-http] [--cacert <file>]
 deploys netlify autodeploy-off my-site [--rule-added]
 deploys netlify lock|unlock my-site [--yes]   # lock the published deploy (later builds do not go live) or unlock it; without --yes it only says what it would do
 deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
@@ -746,7 +748,7 @@ deploys local-sessions set max-local 30 | bundle-to 3 | burst-min 10 | idle-min 
 deploys ai explain|notes|ship my-project   # ask Claude with your own key, see CLAUDE-IN-APP.md
 deploys scan start owner/repo           # Claude Code looks for bugs and opens one fix PR (SCAN.md)
 deploys scan status | list | log <id>   # installed and logged in, the newest scans, one report
-deploys check start owner/repo [branch] # OSV-Scanner, gitleaks and Semgrep on a fresh copy, on this Mac (SCAN.md)
+deploys check start owner/repo [branch] # OSV-Scanner, gitleaks and Semgrep on a fresh copy, on this Mac; GitLab: gitlab.com/group/name (SCAN.md)
 deploys nightly history [--limit N]      # the last runs: when, repos, new findings, failures (--json too)
 deploys nightly schedule on [HH:MM]     # the check on every repo each night, only new findings count; `nightly fix on`: Claude opens fix PRs (SCAN.md)
 deploys nightly-tests on <owner/repo> | --all   # every night one cloud session per repo tests its branch fully (lint, typecheck, test, build), fixes real failures and opens a PR; times spread over 00:00-06:00 (`window`), sent by `deploys tasks` with the Claude account in use (list, sync, off, prompt, status --json; also `deploys nightly tests`)
@@ -893,6 +895,8 @@ chmod 700 ~/.config/deploys/hooks.d/*
 - **Pin them (optional):** with a file `hooks.d/sha256sums` only the files listed there with their hash run, and a `pre-deploy` hook that does not match stops the start. Write it again after each change of yours: `cd ~/.config/deploys/hooks.d && shasum -a 256 pre-* post-* on-* > sha256sums`
 - Hooks are yours: they are read from your config folder only, never from a repo or a shared `deploy-center.json`.
 - A hook does not get Deploy Center's own keys: the hosts' tokens (`RENDER_API_KEY`, `VERCEL_TOKEN` …), `GITLAB_TOKEN`, the AI and routine keys, and their `<NAME>_CMD` variables are taken out of its environment. `GH_TOKEN` and `GITHUB_TOKEN` stay, for hooks that call `gh`. To hand one over on purpose: `export DEPLOYS_HOOK_KEEP="RENDER_API_KEY VERCEL_TOKEN"`.
+
+**For one call only:** `deploys deploy my-project --wait --on-success './notify.sh ok' --on-failure './notify.sh failed'`. Success means exit 0 (with `--wait`: live; without: the start was taken); failure is every other end of the command, a refused start too, but not a wrong call or Ctrl-C. The command runs with `bash`, sees `DEPLOYS_PROJECT` and `DEPLOYS_EXIT`, writes to stderr, and does not change the exit status. `--dry-run` runs neither. The `hooks.d` scripts run as well.
 
 **Not the same as `deploys hooks install`.** That puts a Git `pre-push` hook into one repo (it shows which builds a push would start). `hooks.d` has nothing to do with Git: it holds scripts that run around a deploy started here.
 
@@ -1153,6 +1157,8 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_TIMEOUT` | the older name of `DEPLOYS_CLI_TIMEOUT`, used where that is not set |
 | `DEPLOYS_LOG_MAX_BYTES` | size past which a job log is renamed to `.1` (default 1 MB); runs from launchd rotate by themselves, others with `DEPLOYS_LOG_ROTATE=1` |
 | `DEPLOYS_CLI_TIMEOUT` | seconds a `gh api` or `vercel api` call may take (default 90; `0` no limit; three times that for `gh pr create`, `merge` and the like; `glab api` follows `DEPLOYS_GITLAB_TIMEOUT`). The Vercel CLI asks `DEPLOYS_VERCEL_TIMEOUT` first (default 60), then this one |
+| `DEPLOYS_MAX_CONCURRENT` | at most this many builds of one `deploy-changed` run at once, over all platforms (`--max-concurrent` wins; else the number in `~/.config/deploys/max-concurrent`, which the scheduled job reads too; `0` none) |
+| `DEPLOYS_MAX_CONCURRENT_WAIT` | seconds `deploy-changed` waits for a free place under that cap before it skips a project (default 1800) |
 | `DEPLOYS_PROVIDER_TIMEOUT` | seconds one provider may take to list its projects for `changed`, `plan` and the app (default 600; `0` no limit); after that it is named as unreadable and the others still count |
 | `DEPLOYS_CONFIRM_TIMEOUT` | seconds the question before a live change waits for an answer on the terminal (default: no limit); after that the answer is "no" and nothing is changed |
 | `DEPLOYS_JOURNAL_STRICT` | `1`: when a line cannot be written to the history (full disk, read-only file), the command stops with an error instead of a warning, for setups that must keep a complete record |
@@ -1162,6 +1168,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_AMPLIFY_PROFILE` | the aws CLI profile for Amplify |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare deploys switch push-builds on for the start ([providers/cloudflare.md](providers/cloudflare.md)) |
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: the Coolify token may go to a plain `http://` instance that is not this machine |
+| `DEPLOYS_COOLIFY_CACERT` | the CA file of a Coolify instance with its own certificate authority (else what `coolify set-url --cacert` kept; [ENTERPRISE.md](ENTERPRISE.md#own-ca-and-proxy)) |
 | `DEPLOYS_ALLOW_HTTP` | `1`: API calls may use a plain `http://` address that is not this machine (they are `https` only otherwise; a typo in an API address must not send a key unencrypted) |
 | `DEPLOYS_NETLIFY_POLLS` | how often a Netlify start looks for its new build (default 15) |
 | `<NAME>_CMD` | a command that prints a key, asked after the variable `<NAME>` and before the keychain (`RENDER_API_KEY_CMD='op read op://vault/render/key'`; 1Password, pass, Vault, a company tool). First line of its output, 20 s limit. For CI and for Macs where the keychain is off limits. Started from the MCP server, VS Code or Raycast, `deploys` gets only an allowlist of their environment: name what the command needs in `DEPLOYS_PASS_ENV` (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR,VAULT_TOKEN`) |
@@ -1191,6 +1198,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_ROUTINE_API` | where autofix hand-overs go (default Anthropic's routines API; https only, it receives your token) |
 | `DEPLOYS_ROUTINE_BETA` | the `anthropic-beta` header of those calls (default `experimental-cc-routine-2026-04-01`); set it when Anthropic renames the beta and autofix answers with an API error ([AUTOFIX.md](AUTOFIX.md)) |
 | `DEPLOYS_SCAN_FOREGROUND` | `1`: `scan start` and `check start` run in the foreground instead of a background process, so a CI job ends after the scan ([SCAN.md](SCAN.md)) |
+| `PAGER` | on a terminal, `history`, `timeline`, `journal export`, `journal report` and `config` go through this pager (default `less -FRX`: what fits on the screen stays on it). `PAGER=cat` or `PAGER=` turns it off; a pipe and `--json` are never paged |
 | `DEPLOYS_TEAM_REFRESH` | `1`: read the shared files from GitHub again whatever the cache's age (as `team refresh`; the age is `DEPLOYS_TEAM_TTL`) |
 | `DEPLOYS_LAUNCH_DIR` | another folder for the launchd job files (default `~/Library/LaunchAgents`; for tests and sandboxed accounts) |
 | `NO_COLOR` | no color |
