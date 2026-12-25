@@ -1496,7 +1496,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/githost.sh: Je GitLab-Projekt `compare`, `merge_base` und bis zu zwei weitere Aufrufe plus ein Aufruf je MR, ohne ETag/Cache (GitHub nutzt `gh api --cache 5m` …
 - Git-Hosts jenseits GitHub/GitLab: `githost_of` (lib/githost.sh) kennt nur github.com und GitLab-Hosts; Bitbucket Cloud …
 - lib/hooks.sh: `deploys hooks install --global` (setzt `init.templateDir` oder `core.hooksPath` im Home) schützt alle Repos; heute je Repo.
-- lib/rules.sh und deploys: Der Branch (`$ref`) geht unkodiert in `gh api …/compare/$last...$ref` und `…/commits/$ref`. [Rest offen]
+- [x] (gebaut: `#` wird kodiert, lib/rules.sh nutzt den Commit) lib/rules.sh und deploys: Der Branch (`$ref`) geht unkodiert in `gh api …/compare/$last...$ref` und `…/commits/$ref`. [Rest offen]
 - lib/rules.sh: `paths`-Regeln lösen GitLab-Repos nie auf (`!= gitlab`
 - lib/plan.sh und lib/savings.sh: `plan` und `deploy-changed --yes` mit Budget starten `deploys costs` zwei- bis dreimal (`plan_facts` mit 7 Tagen, `budget_spent` mit bis …
 - lib/plan.sh `budget`: Nur ein Monatsbetrag für Vercel-Build-Dollar; Render und die übrigen Anbieter zählen nicht (Kommentar plan.sh).
@@ -1517,10 +1517,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Demo-Daten zum Ausprobieren: `deploys --demo`.
 - Prüfliste „Bevor ich Auto-Deploy ausschalte“ auf der Startseite. [Rest offen]
 - `lib/githost.sh`: GitLab-Aufrufe warten fest 2 s und 4 s; ein `Retry-After` wird anders als in `lib/http.sh` nicht gelesen (die `glab`-Variante sieht ihn gar nicht).
-- `lib/freeze.sh` `freeze_ics_events`: `DTSTART;TZID=Europe/Berlin:...` wird auf `DTSTART` gekürzt, `TZID` verworfen.
+- [x] (schon da: TZID wird gelesen und umgerechnet) `lib/freeze.sh` `freeze_ics_events`: `DTSTART;TZID=Europe/Berlin:...` wird auf `DTSTART` gekürzt, `TZID` verworfen.
 - `lib/risk.sh` `hook_run`: Rechte aus `ls -ld | cut -c1-10` zwischen Prüfung und Ausführung (TOCTOU) und mit ACL-Zeichen in Spalte 11 fehleranfällig.
 - `lib/digest.sh`, `lib/insights.sh`: "Busiest day"/`when --by hour` rechnen in UTC, `freeze`/`window.json` in Ortszeit.
-- `deploys`, `lib/nightly.sh`, `providers/vercel.sh`, `providers/hook.sh`: `strftime` in jq gibt UTC ohne Kennzeichnung aus ("2026-11-26 14:05").
+- [x] (schon da: Spalten und Zeilen sind mit UTC beschriftet) `deploys`, `lib/nightly.sh`, `providers/vercel.sh`, `providers/hook.sh`: `strftime` in jq gibt UTC ohne Kennzeichnung aus ("2026-11-26 14:05").
 - `lib/team.sh`: Die geteilte `deploy-center.json` wird vom Default-Branch ohne Commit-Pin gelesen.
 - `lib/risk.sh` `hook_run`: Hooks bekommen die gesamte Umgebung (in #402 notiert); zusätzlich fehlt ein Hash-Pinning: `hooks.d/sha256sums` und Prüfung vor dem Start.
 - `DEPLOYS_RETRIES`, `DEPLOYS_HTTP_TIMEOUT` (heute nur intern `HTTP_MAX_TIME`, `HTTP_DEADLINE` in `lib/http.sh`) als dokumentierte Einstellungen und als Flags …
@@ -1531,37 +1531,37 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - `man/`: Seiten je Befehl (`deploys-deploy(1)`, `deploys-freeze(1)`) statt einer Seite mit 24 KB; `deploys <cmd> --help` zeigt heute nur die Kopfzeilen-Zeile.
 - `deploys doctor --fix` kann `fixes.sh` Befehle nennen, führt sie aber nicht aus (`lib/fixes.sh`); `--fix --yes` für die ungefährlichen (`chmod go-w`, `hooks install`).
 - `hooks.d/` für weitere Ereignisse: `on-rollback`, `on-fail`, `on-freeze` (`hook_run` kennt nur `pre-deploy`/`post-deploy`, `lib/risk.sh`).
-- Cloud Sessions (`deploys sessions`, Fenster "Cloud Sessions", Unreleased): Erklärseite oder Guide "Wissen, welche Claude-Code-Cloud-Sessions fertig sind oder hängen" …
-- Guide für `deploys forecast` (Kostenprognose) mit Beispielausgabe; Funktion kommt in keiner HTML-Seite außerhalb der Docs vor.
-- Guide für `deploys env-diff` ("Welche Variablen fehlen in Production gegenüber Preview?", nur Namen); nur in Docs und MCP-Notiz.
+- [x] (schon da: Guide keep-an-eye-on-claude-code-sessions) Cloud Sessions (`deploys sessions`, Fenster "Cloud Sessions", Unreleased): Erklärseite oder Guide "Wissen, welche Claude-Code-Cloud-Sessions fertig sind oder hängen" …
+- [x] (schon da: Guide forecast-your-monthly-vercel-build-bill) Guide für `deploys forecast` (Kostenprognose) mit Beispielausgabe; Funktion kommt in keiner HTML-Seite außerhalb der Docs vor.
+- [x] (schon da: Guide env-diff-missing-variables-production-preview) Guide für `deploys env-diff` ("Welche Variablen fehlen in Production gegenüber Preview?", nur Namen); nur in Docs und MCP-Notiz.
 - Guide für `deploys preview` und `deploys domains` (Preview-URL aus der Konsole, Domain-/TLS-Überblick); das bestehende `tls-certificate-expiry-check` deckt `domains` …
 - Guide `deploys streak` und `timeline` für Teams ("Wann zuletzt grün?"): `deploys-in-a-row-without-failure` und `deploy-timeline` existieren, aber ohne Querverweis auf …
 - Blog "Was sechs Agenten pro Tag pushen" (Cursor, Copilot, Devin, Claude Code) mit Messmethode `deploys scan`; ergänzt `ai-coding-agents-build-bill`.
 - Wiederkehrende Rubrik "Zahl der Woche" (aus `deploys digest`, anonymisiert) für X/LinkedIn; `x-thread.md` und `linkedin.md` sind einmalige Texte.
 - Kurzbefehle-Aktion (Apple Shortcuts) „Wartende PRs zählen“ und „Alles deployen“.
-- lib/diskworktrees.sh — Worktree wird per stash geleert und der Stash verworfen, bevor die Prüfung der ignorierten Dateien, das Kopieren oder das Entfernen scheitern …
-- lib/disk.sh — Bei Scratch-Ordnern wird nur das oberste .git geprüft; verschachtelte Klone, Stashes und .env darin werden mit gelöscht
-- lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks
-- lib/stranded.sh — Die generische Regel erkennt nur großgeschriebene `VAR=`; `apiKey: "..."` rutscht durch
-- lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt
-- lib/diskworktrees.sh — Dieselbe Unterschätzung bei der Größe der ignorierten Dateien
-- lib/diskworktrees.sh — `git stash drop stash@{0}` nutzt den gemeinsamen Stash-Stapel; ein paralleler Stash des Nutzers kann verworfen werden
-- lib/diskworktrees.sh — Scheitert lsof, ist die Liste der Arbeitsordner leer und Worktrees gelten als unbenutzt
-- lib/diskworktrees.sh — Eine kaputte Session-JSON bricht jq für den restlichen xargs-Block ab, deren Worktrees gelten als inaktiv
-- lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht
+- [x] lib/diskworktrees.sh — Worktree wird per stash geleert und der Stash verworfen, bevor die Prüfung der ignorierten Dateien, das Kopieren oder das Entfernen scheitern …
+- [x] lib/disk.sh — Bei Scratch-Ordnern wird nur das oberste .git geprüft; verschachtelte Klone, Stashes und .env darin werden mit gelöscht
+- [x] lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks
+- [x] lib/stranded.sh — Die generische Regel erkennt nur großgeschriebene `VAR=`; `apiKey: "..."` rutscht durch
+- [x] lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt
+- [x] lib/diskworktrees.sh — Dieselbe Unterschätzung bei der Größe der ignorierten Dateien
+- [x] lib/diskworktrees.sh — `git stash drop stash@{0}` nutzt den gemeinsamen Stash-Stapel; ein paralleler Stash des Nutzers kann verworfen werden
+- [x] lib/diskworktrees.sh — Scheitert lsof, ist die Liste der Arbeitsordner leer und Worktrees gelten als unbenutzt
+- [x] lib/diskworktrees.sh — Eine kaputte Session-JSON bricht jq für den restlichen xargs-Block ab, deren Worktrees gelten als inaktiv
+- [x] lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht
 - lib/diskworktrees.sh — Fertige Worktrees ignorieren nicht archivierte Desktop-Sessions und achten nur auf 2 Tage Transkript
-- lib/diskworktrees.sh — „Zuletzt benutzt“ schaut nur auf die oberste Ebene, tiefe Änderungen zählen nicht
-- lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server)
-- lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen
-- lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt
-- lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt
-- lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert
-- lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt
-- lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht
-- lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten
-- lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert
-- lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht)
-- lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report
+- [x] lib/diskworktrees.sh — „Zuletzt benutzt“ schaut nur auf die oberste Ebene, tiefe Änderungen zählen nicht
+- [x] lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server)
+- [x] lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen
+- [x] lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt
+- [x] lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt
+- [x] lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert
+- [x] lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt
+- [x] lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht
+- [x] lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten
+- [x] lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert
+- [x] lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht)
+- [x] lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report
 - lib/diskjunk.sh — Alter nur nach mtime: ein frischer Download mit altem Zeitstempel landet im Papierkorb (Verdacht)
 - lib/diskjunk.sh — Die Installer-Suche erfasst eigene Build-Ergebnisse in Projektordnern, auch in der Automatik
 - lib/diskjunk.sh — mdfind-Timeout oder Spotlight aus gilt als „nicht installiert“, Daten installierter Apps werden angeboten
@@ -1573,21 +1573,21 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt
 - lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen
 - lib/diskidle.sh — Lange Suche ohne Fortschritt
-- lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet
-- lib/diskcopies.sh — Zwischen Anzeige und Löschen keine erneute Prüfung auf Aktivität
-- lib/diskarchive.sh — DISK_REBUILD_RE schließt jeden Pfadteil out/build/dist/target vom Backup ignorierter Dateien aus, echte Nutzerdaten darin gehen verloren
-- lib/diskarchive.sh — Tags werden nur nach Namen verglichen; ein lokaler Tag auf anderem Objekt geht verloren
-- lib/diskcopies.sh — Derselbe Namensvergleich für Tags
-- lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren
-- lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner
-- lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt
-- lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/`
-- lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
-- lib/diskdedupe.sh — Gleiches beim Deduplizieren
-- lib/diskcompress.sh — Kein Fortschritt und bis 6 h alter Plan ohne erneute Aktivitätsprüfung
-- lib/diskdedupe.sh — Ein shasum-Prozess je Datei
-- lib/diskapps.sh — wt-deps prüft Arbeitsordner nur beim Auflisten
-- lib/diskmap.sh — `head -100` nimmt die ersten 100 Treffer, nicht die größten
+- [x] lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet
+- [x] lib/diskcopies.sh — Zwischen Anzeige und Löschen keine erneute Prüfung auf Aktivität
+- [x] lib/diskarchive.sh — DISK_REBUILD_RE schließt jeden Pfadteil out/build/dist/target vom Backup ignorierter Dateien aus, echte Nutzerdaten darin gehen verloren
+- [x] lib/diskarchive.sh — Tags werden nur nach Namen verglichen; ein lokaler Tag auf anderem Objekt geht verloren
+- [x] lib/diskcopies.sh — Derselbe Namensvergleich für Tags
+- [x] lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren
+- [x] lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner
+- [x] lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt
+- [x] lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/`
+- [x] lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
+- [x] lib/diskdedupe.sh — Gleiches beim Deduplizieren
+- [x] lib/diskcompress.sh — Kein Fortschritt und bis 6 h alter Plan ohne erneute Aktivitätsprüfung
+- [x] lib/diskdedupe.sh — Ein shasum-Prozess je Datei
+- [x] lib/diskapps.sh — wt-deps prüft Arbeitsordner nur beim Auflisten
+- [x] lib/diskmap.sh — `head -100` nimmt die ersten 100 Treffer, nicht die größten
 - lib/diskmap.sh — du-Timeout liefert Teildaten ohne Kennzeichen
 - lib/diskmap.sh — Scheitert die erste Messung, läuft jq auf eine fehlende Datei
 - lib/diskdupes.sh — Abgebrochene Messung wird nicht als unvollständig markiert

@@ -113,7 +113,7 @@ clean_main() {
   # Measured on the first root that is there ($HOME without one): a missing folder must not read as 0 GB free.
   local at="$HOME"
   for r in "${roots[@]}"; do [ ! -d "$r" ] || { at="$r"; break; }; done
-  local free; free="$(clean_free_gb "$at")"
+  local free; free="$(clean_free_gb "$at")" || free=""
   [ -z "$minfree" ] || [ -n "$free" ] || die "Could not measure the free space on $at: nothing cleaned (--min-free)."
   if [ -n "$minfree" ] && [ "$free" -ge "$minfree" ]; then
     if [ "${json:-0}" = 1 ]; then printf '{"skipped":true,"freeGB":%s,"minFreeGB":%s,"items":[]}\n' "$free" "$minfree"

@@ -150,6 +150,9 @@ expect "unknown: no head, or a fetch error" \
 # --- only a 404 means the branch was rewritten ---
 pd="$tmp/pend"; mkdir -p "$pd"
 pending_of me/app dead main "$pd"
+# A "#" in a branch name would cut the URL short.
+( gh() { printf '%s\n' "$*" >> "$tmp/gh.hash"; return 1; }; pending_of me/app abc 'fix#1' "$pd" ) >/dev/null 2>&1 || true
+expect "a # in a branch name reaches GitHub encoded" "$(grep -c 'compare/abc\.\.\.fix%231' "$tmp/gh.hash")" 1
 expect "compare 404 is a rewritten branch" "$(cat "$pd"/me_app_dead_main.json 2>/dev/null | jq -c .value)" '{"rewritten":true}'
 pending_of me/app rate main "$pd"
 expect "compare rate limit is not" "$(find "$pd" -name '*rate*' | wc -l | tr -d ' ')" "0"
