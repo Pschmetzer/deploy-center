@@ -1,7 +1,5 @@
 - `deploys render previews <service>` lists the pull request previews of a Render service; `preview-links`, `review-queue` and `stale-previews` include them.
 - `deploys northflank doctor` says when the token expires.
-- `deploys vercel team add <id>` shows the projects of further Vercel teams in the same list.
-- `deploys gh-accounts set <owner> <login>` asks the repos of an organization with its own `gh` login and keeps its rate limit apart.
 - Repos on Bitbucket Cloud show their branch head, waiting commits, pull requests and risk (`deploys bitbucket set-token` for private ones).
 - `deploys render blueprints` and `env-groups` list them; `blueprint-sync-off <name> --yes` stops one Blueprint from syncing on push.
 - Deno Deploy now uses Deno's v2 API (the old one was announced to end): apps, revisions, build logs and cancel. It can no longer start a deploy or roll back, because that API has no call for it. Not checked against a live account.

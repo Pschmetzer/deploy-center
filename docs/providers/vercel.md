@@ -17,10 +17,6 @@ vercel login
 
 In CI, set `VERCEL_TOKEN` instead of logging in, and install the CLI in the runner. `deploys doctor` says what is missing.
 If your login sees several teams, choose one with `deploys vercel team <id>` (or `DEPLOYS_VERCEL_TEAM`).
-`deploys vercel team add <id>` shows a further team in the same list (`remove <id>` takes it out). Start,
-rollback, status, previews and auto-deploy off/on then ask the team a project belongs to; a name two teams have
-is listed once. Costs, domains, variables commands and `vercel status <deployment id>` still ask the chosen
-team only: set `DEPLOYS_VERCEL_TEAM=<id>` for another.
 
 ## No more "Authorize Device" page
 
