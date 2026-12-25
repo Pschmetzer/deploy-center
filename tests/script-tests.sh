@@ -441,7 +441,7 @@ expect "GitHub down: changed exits non-zero, no \"Nothing to deploy\"" "$rc:$(gr
 expect "GitHub down: the project is named" "$(grep -c 'vercel web: branch head unknown' "$E")" "1"
 unset GSTUB
 
-# A service without a git repo (an image) or on a host deploys cannot read (Bitbucket) has no head:
+# A service without a git repo (an image) or on Bitbucket without a token has no head:
 # it is "no repo", never "state unknown", so changed does not fail on every run because of it.
 fresh
 rc="$(RENDER_API_KEY=rnd_test RIMAGE=1 run "$O" "$E" changed)"
@@ -450,7 +450,7 @@ expect "no repo: the real changes are still found" "$(grep -c 'api' "$O"):$(grep
 expect "changed table: open PRs, age and risk columns" "$(grep -c 'PRS  *OPEN  *AGE  *RISK  *NEWEST COMMIT' "$O")" "1"
 RENDER_API_KEY=rnd_test RIMAGE=1 run "$O" "$E" render json >/dev/null
 expect "no repo: render json says why" "$(jq -c 'map({(.name): .noRepo}) | add' "$O")" \
-  '{"api":null,"bb":"the git host of bitbucket.org/me/bb is not supported","img":"no git repo"}'
+  '{"api":null,"bb":"no Bitbucket token (deploys bitbucket set-token)","img":"no git repo"}'
 
 # A locked keychain (launchd, SSH: security exits 36) is not "no Render key": an error, not
 # "Nothing to deploy" with exit 0. Linux (no security at all) and "no such item" (44) stay silent.

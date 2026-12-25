@@ -193,7 +193,7 @@
     "lastSha": "aaaa",
     "lastState": "ready",
     "name": "e-bitb",
-    "noRepo": "the git host of bitbucket.org/acme/app is not supported",
+    "noRepo": "the git host of codeberg.org/acme/app is not supported",
     "oldestPendingAt": null,
     "openBots": null,
     "openDrafts": null,
@@ -206,7 +206,7 @@
     "pendingPartial": false,
     "phase": "ready",
     "ref": "main",
-    "repo": "bitbucket.org/acme/app",
+    "repo": "codeberg.org/acme/app",
     "rewritten": false,
     "risk": null
   },

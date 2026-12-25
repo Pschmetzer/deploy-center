@@ -20,6 +20,7 @@ balances
 best-account
 besttime
 beta-invite
+bitbucket
 bot-prs
 branch-protection
 brief

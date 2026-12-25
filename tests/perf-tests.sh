@@ -21,7 +21,7 @@ fake_json() {
     {name:"b-under",   repo:"acme/my_app",                  ref:"main", lastSha:"aaaa"},
     {name:"c-same",    repo:"acme/app",                     ref:"main", lastSha:"bbbb"},
     {name:"d-bare",    repo:"acme/rebased",                 ref:"main", lastSha:"aaaa"},
-    {name:"e-bitb",    repo:"bitbucket.org/acme/app",       ref:"main", lastSha:"aaaa"},
+    {name:"e-bitb",    repo:"codeberg.org/acme/app",       ref:"main", lastSha:"aaaa"},
     {name:"f-caps",    repo:"https://GitHub.com/acme/app.git", ref:"main", lastSha:"aaaa"},
     {name:"g-norepo",  repo:null,                           ref:null,   lastSha:null},
     {name:"h-noref",   repo:"acme/app",                     ref:null,   lastSha:"aaaa"},
@@ -57,7 +57,7 @@ if [ -n "${BLESS:-}" ]; then printf '%s\n' "$got" > "$golden"; echo "wrote $gold
 if [ "$got" = "$(cat "$golden")" ]; then ok "fake json is the same as before the speed changes"
 else fail "fake json is the same as before" "$(diff <(echo "$got") "$golden" | head -10)"; fi
 n="$(printf '%s' "$got" | jq length)"; [ "$n" = 9 ] && ok "all 9 projects are in the list" || fail "all projects listed" "$n"
-[ "$(printf '%s' "$got" | jq -r '.[] | select(.name=="e-bitb") | .noRepo')" = "the git host of bitbucket.org/acme/app is not supported" ] \
+[ "$(printf '%s' "$got" | jq -r '.[] | select(.name=="e-bitb") | .noRepo')" = "the git host of codeberg.org/acme/app is not supported" ] \
   && ok "an unsupported host is named" || fail "an unsupported host is named" "see the golden file"
 # The PRs of rebased commits are asked four at a time: that gh call has the time limit of every other one.
 mkdir -p "$w/bin3"; sed 's#echo .\[{"number":13}\]. ;;#sleep 30 ;;#' "$w/bin/gh" > "$w/bin3/gh"; chmod +x "$w/bin3/gh"
