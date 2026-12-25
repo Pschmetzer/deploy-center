@@ -161,6 +161,21 @@ enum ActivitySweep {
     }
 }
 
+/// Where a running deploy is, for the ring in the Dynamic Island: queue, build, going live.
+enum DeployStep: Int {
+    case queued = 1, building, goingLive
+    static let count = 3
+    /// From the host's raw state (as `PhoneProject.stateWord` reads it); nil when it names none of the three.
+    init?(state: String) {
+        switch state.lowercased() {
+        case "queued", "created", "initializing": self = .queued
+        case "building", "build_in_progress": self = .building
+        case "update_in_progress", "pre_deploy_in_progress", "deploying": self = .goingLive
+        default: return nil
+        }
+    }
+}
+
 enum ActivityWords {
     /// " · usually 40 s": the median build time of this project; empty when it is not known.
     static func usual(_ typical: TimeInterval?) -> String {

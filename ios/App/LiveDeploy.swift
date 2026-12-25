@@ -20,11 +20,11 @@ final class LiveDeploy {
     static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
     var started: Bool { activity != nil }
 
-    private static func request(_ attrs: DeployActivity, _ words: String) -> Activity<DeployActivity>? {
+    private static func request(_ attrs: DeployActivity, _ words: String, step: Int? = nil) -> Activity<DeployActivity>? {
         // The MDM's allowLiveActivities off: no deploy on the lock screen or in the Dynamic Island (IDEEN-74 F462).
         guard ManagedConfig.current.liveActivities(user: true) else { return nil }
         do {
-            let a = try Activity.request(attributes: attrs, content: content(.running, words), pushType: nil)
+            let a = try Activity.request(attributes: attrs, content: content(.running, words, step: step), pushType: nil)
             lastError = nil
             return a
         } catch { lastError = error.localizedDescription; return nil }
@@ -48,7 +48,7 @@ final class LiveDeploy {
         // With "Lock the app" the lock screen must not show the project name: the title is neutral (the link still opens the project).
         let shown = PhoneStore.hideNames ? L("A deploy", "Ein Deploy") : p.name
         let attrs = DeployActivity(project: shown, platform: p.provider.rawValue, started: Date(), rollback: rollback, german: appIsGerman, key: p.key, domain: PhoneStore.hideNames ? nil : p.domain, commits: rollback ? nil : p.pendingCommits)
-        l.activity = request(attrs, PhoneProject.stateWord("queued"))
+        l.activity = request(attrs, PhoneProject.stateWord("queued"), step: rollback ? nil : DeployStep.queued.rawValue)
         return l
     }
 
@@ -106,21 +106,21 @@ final class LiveDeploy {
     }
 
     private static func content(_ phase: DeployActivity.ContentState.Phase, _ words: String, final: Bool = false,
-                                expected: TimeInterval? = nil) -> ActivityContent<DeployActivity.ContentState> {
-        ActivityContent(state: .init(phase: phase, words: words, updated: Date(), expected: expected),
+                                expected: TimeInterval? = nil, step: Int? = nil) -> ActivityContent<DeployActivity.ContentState> {
+        ActivityContent(state: .init(phase: phase, words: words, updated: Date(), expected: expected, step: step),
                         staleDate: final ? nil : Date().addingTimeInterval(DeployActivity.staleAfter),
                         // A failure stays in front in the Smart Stack and among several activities.
                         relevanceScore: phase == .failed ? 100 : 50)
     }
 
     /// A new state, or the same one again so that it does not go stale while the app follows it.
-    func update(_ words: String, expected: TimeInterval? = nil) {
+    func update(_ words: String, expected: TimeInterval? = nil, step: DeployStep? = nil) {
         guard let a = activity else { return }
         // Not on every poll: a changed text, or the minute's refresh (IDEEN-12 C5).
         let now = Date()
         guard words != last || now.timeIntervalSince(lastUpdate) >= Self.refreshEvery else { return }
         last = words; lastUpdate = now
-        inOrder { await a.update(Self.content(.running, words, expected: expected)) }
+        inOrder { await a.update(Self.content(.running, words, expected: expected, step: step?.rawValue)) }
     }
 
     /// The last update or end still on its way: each waits for the one before, so an older state never arrives last.

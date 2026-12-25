@@ -911,6 +911,9 @@ do {
     check(ActivitySweep.shouldEnd(key: "a", updated: old, following: [], building: ["a"], now: now), "sweep: nothing for an hour and nobody follows: ended")
     check(ActivitySweep.shouldEnd(key: nil, updated: old, following: [], building: [], now: now) && !ActivitySweep.shouldEnd(key: nil, updated: fresh, following: [], building: [], now: now), "sweep: Deploy all ends only when quiet")
 }
+check(DeployStep(state: "QUEUED") == .queued && DeployStep(state: "BUILDING") == .building && DeployStep(state: "build_in_progress") == .building
+      && DeployStep(state: "update_in_progress") == .goingLive && DeployStep(state: "READY") == nil && DeployStep(state: "canceled") == nil
+      && DeployStep.goingLive.rawValue == DeployStep.count, "activity ring: queue, build, going live")
 check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !ActivityWords.rolledBack(to: nil).hasSuffix(" "), "rolled back to the commit")
 // Build log parts (IDEEN-73 49): Vercel and Render lines, each part once, up to the next one.
 let vLog = ["Cloning github.com/example/app (branch main)", "Cloning completed: 412ms", "Running \"install\" command: `npm install`...",

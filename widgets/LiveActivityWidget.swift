@@ -30,12 +30,12 @@ struct DeployActivityWidget: Widget {
                     }
                 }
             } compactLeading: {
-                phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
+                stepIcon(ctx, w)
             } compactTrailing: {
                 // 1:00:00 and longer scale down instead of being cut off.
                 elapsed(ctx).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: 56)
             } minimal: {
-                phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
+                stepIcon(ctx, w)
             }
             .widgetURL(activityLink(ctx.attributes))
             // A rollback is orange all round, not the accent colour of a build.
@@ -67,6 +67,23 @@ private func phaseIcon(_ p: DeployActivity.ContentState.Phase, _ w: Words, rollb
     }
     // VoiceOver reads the state ("Building"), not the symbol's name ("hammer fill").
     return Image(systemName: name).foregroundStyle(color).accessibilityLabel(label)
+}
+
+/// The compact views: a ring that fills with queue, build and going live around a small symbol. Without a known
+/// step, once the deploy ended or the app stopped updating, the plain symbol.
+@ViewBuilder private func stepIcon(_ ctx: ActivityViewContext<DeployActivity>, _ w: Words) -> some View {
+    if ctx.state.phase == .running, !ctx.isStale, let step = ctx.state.step, (1...3).contains(step) {
+        let name = [w("Queued", "In der Warteschlange"), w("Building", "Wird gebaut"), w("Going live", "Geht live")][step - 1]
+        ProgressView(value: Double(step), total: 3) { EmptyView() } currentValueLabel: {
+            Image(systemName: ["hourglass", "hammer.fill", "arrow.up"][step - 1]).font(.system(size: 9, weight: .bold))
+        }
+        .progressViewStyle(.circular)
+        .tint(.orange)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(w("\(name), step \(step) of 3", "\(name), Schritt \(step) von 3"))
+    } else {
+        phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
+    }
 }
 
 /// Running: a clock from the start. Ended: the time it took.
