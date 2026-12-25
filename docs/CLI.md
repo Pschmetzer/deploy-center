@@ -1198,6 +1198,8 @@ an override never adds a condition. `skip` lists rule names that do not apply to
 - `deploys costs --json`: `missingDays`, `months`. `services` (cost per kind of service over the window) and `newServices` (billed, but not in the older half of the days read). Shown only; nothing is capped or blocked.
 - `deploys doctor`: `githubRateLimit` `{remaining, limit, resetAt}` (null without a GitHub login).
 - The journal: lines the CLI writes carry `prevHash`, the SHA-256 of the line before as it stands in the file, its newline included (a CR before the newline is part of the line, so a rewrite with other line endings shows as a change).
+- The journal, after `deploy --wait`: when the end is seen (live, failed or cancelled), a second line follows the "Started …" one, with `seconds` (the time the deploy took), `deployId`, `sha` and `followUp:true` (not counted as another deploy). A `--timeout` writes none.
+- The journal, while another run holds its lock: the entry waits in `journal.jsonl.pending` and is added by the next entry or the next `deploys journal …` command, so two lines never link to the same one.
 - `deploys schedule status --json`: `{at, args, scheduled, pathMissing, skipped, every, named, last}` (`every` is the interval job, `named` the named daily jobs).
 - `deploys autofix --preview --only <platform> <project> --json`: `{project, platform, repo, deployId,
   sha, routine, prompt, payload, masked_log, class, reason}`. The routine id only, never its token;

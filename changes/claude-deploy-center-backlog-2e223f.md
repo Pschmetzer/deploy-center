@@ -1,1 +1,3 @@
 - The app marks waiting changes that are only Markdown or `docs/` as "docs only", in the details and on hover, and offers "Not today".
+- `deploy --wait` now records how the deploy ended in the history, with how long it took, its deploy id and commit.
+- Two entries written at once no longer break the history's hash chain: one waits and is added right after.

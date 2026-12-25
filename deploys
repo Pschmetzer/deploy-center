@@ -1516,18 +1516,22 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   p=""; if is_provider "$1"; then p="$(meta_str "$1" label 2>/dev/null)"; fi; [ -n "$p" ] || p="$1"
   mkdir -p "$(dirname "$f")" 2>/dev/null || { echo "Warning: could not write the history (no folder for $f); this action is not in it" >&2; return 0; }
   # The app shortens the file now and then: both take "<file>.lock" (a folder) for that moment.
-  # Waited for five seconds; a lock left for 30 is taken over, and without the lock the line is still written (and said).
-  # One more wait before it is written without: lines written next to each other (deploy-changed with many projects) would
-  # otherwise be out of order and break the hash chain.
-  local locked=""; if file_lock "$f" 30 || { sleep 1; file_lock "$f" 30; }; then locked=1; else echo "Warning: the history is locked by another run; written anyway (check: deploys journal verify)" >&2; fi
-  # FEA-041: prevHash is the SHA-256 of the line before (as written), so a changed or removed
-  # line shows; null for the first line or without shasum/sha256sum.
-  # A last line cut off by a crash or a full disk has no newline: end it first, or this entry would be glued to it
-  # (and before the hash: `journal verify` hashes each line with its newline).
-  if [ -s "$f" ] && [ -n "$(tail -c 1 "$f" 2>/dev/null | tr -d '\n')" ]; then printf '\n' >> "$f" 2>/dev/null || true; fi
-  local prev=""
-  if [ -s "$f" ]; then
-    prev="$(tail -n 1 "$f" | sha256_stdin)" || prev=""
+  # Waited for five seconds, twice; a lock left for 30 is taken over. Without the lock nothing is appended to the journal:
+  # two writers would link to the same line and break the hash chain. The entry is kept in <file>.pending instead, and the
+  # next run that holds the lock adds it (journal_drain, lib/locking.sh).
+  local locked=""; if file_lock "$f" 30 || { sleep 1; file_lock "$f" 30; }; then locked=1; fi
+  local prev="" to="$f"
+  if [ -n "$locked" ]; then
+    journal_drain "$f"
+    # A last line cut off by a crash or a full disk has no newline: end it first, or this entry would be glued to it
+    # (and before the hash: `journal verify` hashes each line with its newline).
+    if [ -s "$f" ] && [ -n "$(tail -c 1 "$f" 2>/dev/null | tr -d '\n')" ]; then printf '\n' >> "$f" 2>/dev/null || true; fi
+    # FEA-041: prevHash is the SHA-256 of the line before (as written), so a changed or removed
+    # line shows; null for the first line or without shasum/sha256sum.
+    if [ -s "$f" ]; then prev="$(tail -n 1 "$f" | sha256_stdin)" || prev=""; fi
+  else
+    to="$f.pending"
+    echo "Warning: the history is locked by another run; this entry is kept aside and added by the next one" >&2
   fi
   # A hand-typed reason ("--force ...") may hold a secret: masked when written, not only when read.
   local det="$4" name="$2" ex="${5:-}"; printf '%s' "$ex" | jq -e 'type == "object"' >/dev/null 2>&1 || ex='{}'
@@ -1535,18 +1539,13 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
     [ -z "$det" ] || det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
     name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
   fi
-  local jline="" hasher; jline="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$r" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" --argjson tx "$( { declare -F team_journal_extra >/dev/null && team_journal_extra "$name"; } || echo '{}')" \
+  local jline=""; jline="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$r" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" --argjson tx "$( { declare -F team_journal_extra >/dev/null && team_journal_extra "$name"; } || echo '{}')" \
     '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + (if $src == "" then {} else {source:$src} end) + ($tx | if type == "object" then . else {} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .source, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' 2>/dev/null)" \
-    && printf '%s\n' "$jline" >> "$f" 2>/dev/null \
+    && printf '%s\n' "$jline" >> "$to" 2>/dev/null \
     || { jline=""; echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
          # DEPLOYS_JOURNAL_STRICT=1: an action that cannot be recorded ends the command (a history that must be complete).
          if [ -n "${DEPLOYS_JOURNAL_STRICT:-}" ]; then [ -z "$locked" ] || file_unlock "$f"; die "the history could not be written and DEPLOYS_JOURNAL_STRICT is set"; fi; }
-  # The hash of the line just written goes to <journal>.head (mode 600): `journal verify` and `doctor` find a journal whose
-  # end was cut off (a chain cannot show that: the lines before a cut still link). Only the line's hash, nothing else.
-  hasher="$(journal_hasher)"
-  if [ -n "$jline" ] && [ -n "$hasher" ]; then
-    ( umask 077; printf '%s\n' "$jline" | $hasher | cut -d' ' -f1 > "$f.head.$$" 2>/dev/null && mv -f "$f.head.$$" "$f.head" 2>/dev/null ) || rm -f "$f.head.$$" 2>/dev/null
-  fi
+  [ -z "$locked" ] || journal_head "$f" "$jline"
   [ -z "$locked" ] || file_unlock "$f"
   if [ "${DEPLOYS_JOURNAL_SYSLOG:-}" = 1 ] && [ -n "$jline" ]; then printf '%s\n' "$jline" | logger -t deploys 2>/dev/null || true; fi   # stdin: not in the process list
 }
@@ -2095,6 +2094,7 @@ case "${1:-} ${2:-}" in
         continue
       fi
       ! declare -F shafail_gate >/dev/null || shafail_gate "$plat" "${p#*:}" "$sha" "$pv" || group_stop "$p" "$count"; hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
+      began=$SECONDS
       out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${sha:+--sha "$sha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_start_failed "$plat" "${p#*:}" "deploy: the start failed${sha:+ (${sha:0:7})}" || true; group_stop "$p" "$count"; }
       ex=""; [ -n "$pv" ] || ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(list="" ship_for "$plat" "${p#*:}" "$sha" 2>/dev/null)"
       journal_cli "$plat" "${p#*:}" "$([ -n "$pv" ] && echo preview || echo other)" "Started from the terminal${sha:+ at ${sha:0:7}} ($(echo "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(echo "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
@@ -2116,6 +2116,7 @@ case "${1:-} ${2:-}" in
         wrc=0; [ -n "$did" ] || { group_json_out "$count"; echo "${ERED}Error:${EPLAIN} could not follow $p: the platform named no deploy id$([ "$i" -ge "$count" ] || echo "; the rest of the group was not started")" >&2; exit 3; }
         if [ "$json" = 1 ]; then "$SELF" watch "$p" ${did:+"$did"} ${pv:+--preview} ${wto:+--timeout "$wto"} >&2 || wrc=$?
         else "$SELF" watch "$p" ${did:+"$did"} ${pv:+--preview} ${wto:+--timeout "$wto"} || wrc=$?; fi
+        [ -n "$pv" ] || journal_finish "$plat" "${p#*:}" "$wrc" "$((SECONDS - began))" "$did" "${sha:-$(printf '%s' "$ex" | jq -r '.sha // empty' 2>/dev/null)}" "$pid"
         if [ "$wrc" != 0 ]; then
           group_json_out "$count"
           rest=""; [ "$i" -ge "$count" ] || rest="; the rest of the group was not started"
@@ -2197,6 +2198,8 @@ case "${1:-} ${2:-}" in
     # journal verify [--json]: each line carries the SHA-256 of the line before it (prevHash); a changed or removed
     # line shows as a broken link. The first line is not checked (the app shortens the file from the front).
     jf="$(journal_file)"
+    # Entries kept aside while the journal was locked are read with it (journal_add).
+    if { [ -s "$jf.pending" ] || [ -s "$jf.draining" ]; } && file_lock "$jf" 30; then journal_drain "$jf"; file_unlock "$jf"; fi
     case "${2:-}" in
     export) jf="$(journal_all_file)"
       # journal export [--since YYYY-MM-DD] [--project <name>]: the journal as CSV (idea 27). Text that a spreadsheet
