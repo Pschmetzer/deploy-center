@@ -240,7 +240,10 @@ amp_project() {
        lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), liveAt:($live | (.endTime // .startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
        lastSha:($live.commitId // null), lastMsg:($live.commitMessage | amp_msg),
        fetchError:(if $err == "" then null else $err end),
-       fetchWarn:(if $warn == "" then null else $warn end),
+       # "manual" only speaks for the production branch: the others that still build are said here.
+       fetchWarn:(([$brs[] | select(.branchName != $b and .enableAutoBuild == true)] | length) as $others
+         | if $warn != "" then $warn elif $b != "" and $branch.enableAutoBuild != true and $others > 0
+           then "\($others) other branch\(if $others == 1 then " still builds" else "es still build" end) on push (deploys amplify off \(.appId) --all)" else null end),
        phase:(if $new then ($new | amp_phase) else null end),
        latestId:(($new // {}).jobId // null), latestSha:(($new // {}).commitId // null)}'
 }
@@ -288,6 +291,8 @@ amplify_off() {
     got="$(amp_set_auto "$AMP_APP" "$AMP_BRANCH" --no-enable-auto-build)" || exit 1
     [ "$got" = false ] || die "Amplify: asked to turn off auto-build for $AMP_BRANCH of $p, but it still shows it on"
     echo "Amplify: $AMP_BRANCH of $p no longer builds on push"
+    # written down like --all does it, so autodeploy-on --all (and the guard's off) can be undone
+    amp_off_edit --arg a "$AMP_APP" --arg b "$AMP_BRANCH" '.[$a] = {branches: (((.[$a].branches // []) + [$b]) | unique), newBranches: (.[$a].newBranches // false)}' || exit 1
   fi
   others="$(echo "$branches" | jq -r --arg b "$AMP_BRANCH" '.[] | select(.branchName != $b and .enableAutoBuild == true) | .branchName')"
   if [ "$all" = --all ]; then

@@ -285,9 +285,13 @@ deno_deploy_json() {
   # Only a deployment of the production branch goes to production, never a preview branch's.
   local f br; f="$(deno_config_dir)/deno.json"
   br="$(printf '%s' "$ds" | jq -r --argjson br "$(deno_branches)" --arg p "$p" "$DENO_JQ"'prodbranch($br[$p])')"
-  newest="$(printf '%s' "$ds" | jq -r --arg b "$br" "$DENO_JQ"'prod($b)[0].id // empty')"
+  # Only one that succeeded goes to production again; a failed or still building newer one is said.
+  newest="$(printf '%s' "$ds" | jq -r --arg b "$br" "$DENO_JQ"'[prod($b)[] | select(.status == "success")][0].id // empty')"
+  local top; top="$(printf '%s' "$ds" | jq -r --arg b "$br" "$DENO_JQ"'prod($b)[0].id // empty')"
+  [ -z "$newest" ] || [ "$newest" = "$top" ] || echo "Deno Deploy: the newest deployment of $p did not succeed (yet); redeploying the last one that did ($newest)" >&2
   if [ -z "$newest" ]; then
     rm -f "$lock"
+    [ -z "$top" ] || die "Deno Deploy: $p has no successful deployment of its production branch $br to redeploy"
     [ "$(printf '%s' "$ds" | jq 'length')" != 0 ] || die "Deno Deploy: $p has no deployment to redeploy"
     die "Deno Deploy: $p has no deployment of its production branch $br, only of other branches. If production is another branch: {\"branches\":{\"$p\":\"<branch>\"}} in $f"
   fi
