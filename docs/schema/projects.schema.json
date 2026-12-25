@@ -351,6 +351,10 @@
           "partial": {
             "type": "boolean",
             "description": "true: GitHub did not list every file."
+          },
+          "docsOnly": {
+            "type": "boolean",
+            "description": "true: every changed file is a docs file (.md, .rst, .adoc or in a docs/ folder)."
           }
         }
       },

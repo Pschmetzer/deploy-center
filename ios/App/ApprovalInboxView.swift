@@ -59,13 +59,32 @@ extension PhoneStore {
             out.problems.append(L("Repositories that could not be read: \(unread).", "Nicht lesbare Repositorys: \(unread)."))
         }
         let labels = Tenants.labels()
+        // The team file of each repository once, for its own "changeClasses" limits.
+        var teamFiles: [String: Data?] = [:]
+        var unreadRules = false
         for w in Approvals.waitingFor(me, myTeams: teams, in: pulls) {
             let own = byRepo[w.pull.repo.lowercased()] ?? []
             var changed: [ApprovalInbox.File]? = nil
             if files, case .ok(let any) = await gh.pullFiles(repo: w.pull.repo, number: w.pull.number) { changed = ApprovalInbox.files(any) }
-            out.entries.append(.init(waiting: w, changeClass: ApprovalInbox.changeClass(title: w.pull.title, files: changed),
+            var limits: ChangeClass.Thresholds? = nil
+            if files {
+                let key = w.pull.repo.lowercased()
+                if teamFiles[key] == nil {
+                    do { teamFiles[key] = .some(try await gh.teamFile(repo: ManagedConfig.current.teamFileRepo ?? w.pull.repo)) }
+                    catch { teamFiles[key] = .some(nil); unreadRules = true }
+                }
+                if let data = teamFiles[key] ?? nil {
+                    limits = .strictest(own.map { ChangeClass.Thresholds.read(data, project: $0.name) })
+                    if own.isEmpty { limits = .read(data, project: "") }
+                }
+            }
+            out.entries.append(.init(waiting: w, changeClass: ApprovalInbox.changeClass(title: w.pull.title, files: changed, thresholds: limits),
                                      projects: own.map(\.shownName),
                                      clients: Array(Set(own.compactMap { client($0, labels: labels) })).sorted()))
+        }
+        if unreadRules {
+            out.problems.append(L("A team file could not be read: its change classes use the default limits.",
+                                  "Eine Team-Datei war nicht lesbar: ihre Change-Klassen nutzen die Standardgrenzen."))
         }
         // Not one repository answered: nothing is known.
         if asked == 0 || unread < asked { out.at = Date() }

@@ -47,6 +47,11 @@ and lock screen. The Mac hands a change over every ten minutes at most, the iPho
 lets it refresh, so it is a recent state, not a live one; "How is the Mac" (Siri, see [REMOTE.md](REMOTE.md)) asks the Mac itself. It shows only, starts nothing, and is
 hidden once the state is a day old.
 
+**Deploy goal.** With a goal set on the Mac (`deploys slo set 99.9`), the list says how much of the error budget is
+used, for the project that used the most: a goal of 99.9 % lets 0.1 % of the deploys fail, so 1 failure in 2,500 is
+40 %. **Insights** lists each project (the worst 20) over the last 30 days. It counts deploys that worked, not the
+uptime of the site.
+
 ## Deploy and roll back
 
 Nothing starts without Face ID (or the device code). The deploy question shows the target, **Production**, large and

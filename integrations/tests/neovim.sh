@@ -23,7 +23,7 @@ case "$*" in
   "why app-web") echo "app-web: 4 commits wait. Nothing holds it back: deploys deploy app-web" ;;
   "logs render:api"|"logs api") echo "Build failed: missing module" ;;
   "is-live abc1234") echo "abc1234: live on app-web since 10:02"; exit 0 ;;
-  "vercel deploy app-web") echo "Started app-web" ;;
+  "vercel deploy app-web --yes") echo "Started app-web" ;;
   "--version") echo "0.17.1" ;;
   "doctor --json") echo '{"githubLoggedIn":true,"vercelLoggedIn":false,"renderKey":false,"readonly":true}' ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
@@ -100,8 +100,8 @@ expect("deploy asks with the project and host", asked ~= nil and asked:find("app
 expect("Cancel starts nothing", log(), "")
 vim.fn.confirm = function() return 1 end
 vim.cmd("DeploysDeploy app-web")
-wait(function() return log():find("vercel deploy app-web", 1, true) ~= nil and log():find("changed --json", 1, true) ~= nil end)
-expect("Deploy runs the provider's deploy, then reads again", log(), "vercel deploy app-web\nstatus --json --no-github\nchanged --json\n")
+wait(function() return log():find("vercel deploy app-web --yes", 1, true) ~= nil and log():find("changed --json", 1, true) ~= nil end)
+expect("Deploy runs the provider's deploy, then reads again", log(), "vercel deploy app-web --yes\nstatus --json --no-github\nchanged --json\n")
 expect("it says it started", table.concat(msgs, "|"):find("Started: app-web", 1, true) ~= nil, true)
 
 clear(); msgs = {}

@@ -7,7 +7,7 @@ DSGVO-Unterlagen in [PRIVACY-ENTERPRISE.de.md](PRIVACY-ENTERPRISE.de.md).
 
 Kurz: Die App spricht mit drei API-Hosts, mit den Schlüsseln, die du eingetragen hast, und, nur mit der optionalen
 [Mac-Fernsteuerung](REMOTE.de.md), mit deinem eigenen Mac (iCloud-Schlüsselbund und eigenes Netz oder Tailscale). Es gibt
-keinen Server von uns, kein Konto, keine Analyse, keinen Absturzmelder und keinen Push-Dienst. `ios/Tests/check-hosts.py`
+keinen Server von uns, kein Konto, keine Analyse, keinen Dienst für Absturzberichte und keinen Push-Dienst. `ios/Tests/check-hosts.py`
 und `ios/Tests/check-gates.py` halten das im Code fest: ein neuer Host oder ein API-Aufruf, der in den Tabellen unten
 fehlt, lässt die Prüfungen scheitern.
 
@@ -126,6 +126,7 @@ Wie die App mit ihnen spricht:
 | Die Kopplung mit dem Mac (übergebene Schlüssel und Stand) | Eintrag des Macs im iCloud-Schlüsselbund | Ende-zu-Ende-verschlüsselt durch Apple | am Mac (iPhone-Kopplung ausschalten) |
 | Letzte Projektliste für einen Start ohne Netz | `last-projects.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt; „Alle Schlüssel entfernen“ |
 | Letztes fehlgeschlagenes Build-Log von bis zu 8 Projekten, maskiert | `failed-logs.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | ältestes fällt weg; „Alle Schlüssel entfernen“ |
+| Absturz- und Hänger-Berichte, die iOS der App gibt (Art, Versionen, Stack; kein Freitext), höchstens 10 | `crash-reports.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | nach 30 Tagen; „Alle Schlüssel entfernen“; verlassen das iPhone nur mit „Berichte teilen“ |
 | Stand für die Widgets | `snapshot.json` (App Group) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt |
 | Zahl der Pull Requests, die auf deine Freigabe warten, und wann sie gelesen wurde (keine Namen) | `approvals.json` (App Group) | bis zur ersten Entsperrung | beim nächsten Lesen ersetzt; ohne GitHub-Token; „Alle Schlüssel entfernen“ |
 | Freigabe-Liste: der Filter „nur meine“ und die gewählten Kunden | `approvalsOnlyMine`, `approvalsMyClients` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |

@@ -89,7 +89,7 @@ run_deploy() {
   local out rc
   # At once: the host's answer can take a while.
   ! notifies || notify-send "Deploy Center" "$(say "$2: starting the deploy …" "$2: Deploy wird gestartet …")" 2>/dev/null
-  out="$("$bin" "$1" deploy "$2" ${3:+--sha "$3"} </dev/null 2>&1)"; rc=$?
+  out="$("$bin" "$1" deploy "$2" --yes ${3:+--sha "$3"} </dev/null 2>&1)"; rc=$?
   if [ $rc -eq 0 ]; then problem "$(say "$2: the deploy was started." "$2: der Deploy wurde gestartet.")"
   else problem "$(say "$2: the deploy did not start. " "$2: der Deploy ist nicht gestartet. ")$(printf '%s' "$out" | tail -n 1)"; fi
   return $rc

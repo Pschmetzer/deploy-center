@@ -400,6 +400,7 @@ incident|incident start outage --yes;incident end --yes
 journal restore|journal restore latest --yes
 keys confirm|keys confirm --yes
 leaks mark|leaks mark o/r rule file open
+findings set|findings set o/r FINGERPRINT ignored
 limit $p|limit web 3/h
 logins $sub|logins request github;logins click github Save;logins type github user bot
 logins account|logins account github bot
