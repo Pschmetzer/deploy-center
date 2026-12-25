@@ -13,11 +13,15 @@ Nothing here starts a deploy on its own.
 | Class | When |
 |---|---|
 | Emergency | a waiting title says hotfix, emergency, urgent, incident, SEV-1/2 or P0 |
-| Normal | the risk is not known, the diff touches more than dependencies (migrations, config, environment files, workflows, a revert), or more than 50 files |
+| Normal | the risk is not known, the diff touches more than dependencies (migrations, config, environment files, workflows, a revert), or a large diff (more than 30 files or 500 lines) |
 | Standard | everything else: low risk, or only dependencies with their manifest |
 
 `deploys cab --markdown` is the list to paste into the weekly CAB meeting, with the approvals each project needs. The
 iPhone app uses the same rules (`ios/App/ChangeClass.swift`, tested against the same cases).
+
+Your team can set its own size limits in `deploy-center.json`, at the top or per project:
+`"changeClasses": {"maxFiles": 80, "maxLines": 2000}` (see [Team mode](TEAM.md)). Migrations and configuration stay
+normal changes, whatever the limits say.
 
 ## 2. Approve it
 

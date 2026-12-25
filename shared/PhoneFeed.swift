@@ -36,6 +36,11 @@ struct PhoneFeed: Codable, Equatable {
     struct ActionsRepo: Codable, Equatable { var repo: String?; var writeAll: Int?; var unpinned: Int? }
     struct Actions: Codable, Equatable { var repos: Int?; var unreadable: Int?; var workflows: Int?; var writeAll: Int?; var unpinned: Int?; var list: [ActionsRepo]?; var asOf: String? }
 
+    /// `deploys slo` on the Mac, only with a goal set: each project's deploys and failures of `days` days, the worst 20;
+    /// `project` is "Host/name".
+    struct SLORow: Codable, Equatable { var project: String?; var deploys: Int?; var failures: Int?; var successPercent: Double?; var met: Bool? }
+    struct SLO: Codable, Equatable { var days: Int?; var goalPercent: Double?; var below: Int?; var rows: [SLORow]? }
+
     var format: String?
     var version: Int?
     var at: String?
@@ -52,6 +57,7 @@ struct PhoneFeed: Codable, Equatable {
     var readonly: ReadOnly?
     var health: Health?
     var actions: Actions?
+    var slo: SLO?
 
     static let format = "deploy-center-phone-feed"
 
