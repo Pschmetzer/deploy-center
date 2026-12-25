@@ -3376,7 +3376,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Monatliche "Provider-Gesundheit"-Seite: Welche Hosts hatten API-Änderungen, die Fixtures bedingten (`tests/fixtures/`); hilft Mitwirkenden bei neuen Providern und …
 - [rejected: getestet, Vercel lehnt das Befördern einer Vorschau mit 422 ab; wieder entfernt] Production-Beförderung: eine fertige Vorschau per Klick live schalten (`promote`), statt neu zu … [dc-task:3479821171]
 - Render-Kosten (Bandbreite/Build-Minuten über die Render-API, soweit verfügbar) neben Vercel. [teils erledigt, nur als Schätzung da]
-- ✗ (Vercels Abrechnung trennt Vorschau und Live nicht) Kosten auch für Vorschau-Deploys getrennt zeigen.
+- [rejected: Vercels Abrechnung trennt Vorschau und Live nicht] Kosten auch für Vorschau-Deploys getrennt zeigen. [dc-task:4267451958]
 - (kompiliert in Swift 6 ohne Fehler; Umstellung erst nach Laufzeit-Test, weil Swift 6 bei falscher Thread-Zuordnung zur Laufzeit abstürzt) Swift-6-Modus, die eine Warnung … [Rest offen: ohne Fehler]
 - `ignore` (CLI) und „Ausblenden“ (App) sind zwei getrennte Listen. (die Namen im CLI kennen seit langem auch `plattform:name`; die zweite Liste liegt in der App und braucht macOS)
 - [x] (vorhanden: cost_day läuft parallel, par_fn) `costs` startet pro Tag ein `vercel api` (node). 14 Tage = 14 Node-Starts, danach 5 Seiten sequenziell.
