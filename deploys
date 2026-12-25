@@ -175,6 +175,7 @@
 #   deploys vercel team [<id>] [--no-check]   show or set the Vercel team; team --list prints your teams as JSON
 #   deploys vercel set-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
 #   deploys render list                       services and their auto-deploy setting
+#   deploys render workspaces [--json]        the services grouped by the workspace that owns them
 #   deploys render autodeploy-off <s>|--all
 #   deploys render autodeploy-on <s>|--all    auto-deploy "On Commit" again
 #   deploys render deploy <service>           deploy the newest commit

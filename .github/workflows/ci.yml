@@ -130,6 +130,8 @@ jobs:
         run: /bin/bash tests/source-retry-tests.sh
       - name: Library unit tests
         run: /bin/bash tests/cli12-unit.sh
+      - name: Render workspaces tests
+        run: /bin/bash tests/render-workspaces-tests.sh
       - name: Team mode tests
         run: /bin/bash tests/team-tests.sh
       - name: Policy rules tests
@@ -653,6 +655,8 @@ jobs:
         run: bash tests/source-retry-tests.sh
       - name: Library unit tests
         run: bash tests/cli12-unit.sh
+      - name: Render workspaces tests
+        run: bash tests/render-workspaces-tests.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
       - name: Policy rules tests

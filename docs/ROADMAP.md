@@ -720,14 +720,14 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Kosten der Fehlbuilds im Kosten-Sheet. `JournalStats.costlyFailures` gibt es nur im Verlauf unter „Zahlen“; im Kosten-Sheet wäre „davon 4,20 $ für Builds, die … [dc-task:0550526579]
 - [rejected: das Journal speichert keinen Auslöser (nur `by` = Person); er müsste erst in Skript und App erfasst werden, sonst wäre jede Aufteilung geraten] [dc-task:0520091147] Kosten pro Deploy-Auslöser: manuell, Regel, Auto-Deploy, Claude/MCP.
 - [x] Budget-Ampel pro Projekt (`CostInsights.light`) erscheint nur im Kosten-Sheet. (jetzt auch im Projekt-Detail) [dc-task:2395579723]
-- Wochenbericht: jeden Montag eine Mitteilung oder Markdown-Datei (`CostInsights.report` plus `JournalStats.monthReport`) ohne Zutun, per Schalter, ohne Namen bei Demo.
-- Plan-Rechner: Vercel Pro enthält Guthaben. „Nach Guthaben: 4,10 $ über dem Inklusivbetrag“ statt der Rohsumme (IDEEN-6 263 nennt den Rechner nur als Vermutung, hier die …
+- [x] Wochenbericht: jeden Montag eine Mitteilung oder Markdown-Datei (`CostInsights.report` plus `JournalStats.monthReport`) ohne Zutun, per Schalter, ohne Namen bei Demo. (Schalter „Wochenbericht als Datei am Montag“, `app/WeekReportFile.swift`) [dc-task:2334668136]
+- [x] Plan-Rechner: Vercel Pro enthält Guthaben. „Nach Guthaben: 4,10 $ über dem Inklusivbetrag“ statt der Rohsumme (IDEEN-6 263 nennt den Rechner nur als Vermutung, hier die … (Kosten-Ansicht: „Nach Guthaben“, Betrag in Einstellungen → Kosten) [dc-task:3439370778]
 - Savings: Jahreshochrechnung und Monatsdiagramm der Bilanz („gespart pro Monat“); die Bilanz zeigt heute nur eine Summe seit Beginn (Savings.swift).
 - Simulator-Szenarien: neben „1× am Tag“ auch „nur Merges auf main“, „Sammel-Deploy um 17 Uhr“, „nur Projekte mit Commit in src/“.
 - Savings-Sheet ohne Export: „Als Markdown kopieren / als Datei sichern“ für Simulator und Bilanz (heute nur Kosten und Verlauf).
 - [x] (gab es schon: `CostsSheet.forecastLine`, gestrichelt bis Monatsende) Kosten-Prognosekurve im Diagramm (CostsSheet.swift): gestrichelte Linie bis Monatsende neben der Budgetlinie, damit man das Überschreiten vor dem Tag sieht (IDEEN nennt …
 - Plattform-Kosten über Vercel hinaus: Render-Pipelineminuten und GitHub-Actions-Minuten gegen das Freikontingent in einer Ansicht (CostsSheet.swift sagt „aus Vercels …
-- Teilen: neben dem PNG eine Textfassung für Slack/Mail und die Wahl „Zahlen verbergen, nur Prozent“ (`SavingCard` zeigt immer Dollarbeträge).
+- [x] Teilen: neben dem PNG eine Textfassung für Slack/Mail und die Wahl „Zahlen verbergen, nur Prozent“ (`SavingCard` zeigt immer Dollarbeträge). („Nur Text kopieren“ und „Zahlen verbergen (nur Prozent)“) [dc-task:0815333620]
 - [x] Guard-Verlauf der letzten 30 Tage („was hat der Wächter wann getan“): `GuardStatus` kennt nur `lastActions` des letzten Laufs (Guard.swift).
 - [x] Einmal-Erlaubnis: „Auto-Deploy für genau einen Build“ (läuft ab, sobald ein Build startete). (CLI: `deploys autodeploy allow <vercel|render> <projekt> once`; Knopf in der App folgt) [dc-task:1157428135]
 - Guard für Vorschau-Deployments: Vercel baut Preview-Builds jedes Branches/jeder PR.
@@ -1852,7 +1852,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle). (offen: braucht ein echtes Konto zum Prüfen)
 - Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. (offen: braucht ein echtes Konto zum Prüfen)
 - Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (offen: braucht ein echtes Konto zum Prüfen)
-- Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (offen: zwei Teams in EINER Liste brauchen eine Team-Angabe an jedem Projekt; getrennt geht es mit `deploys profile`)
+- [rejected: jedes Projekt und jeder schreibende Aufruf müsste sein Team mittragen, ein falsches Team träfe ein fremdes Projekt; `deploys profile` zeigt mehrere Teams getrennt] Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (offen: zwei Teams in EINER Liste brauchen eine Team-Angabe an jedem Projekt; getrennt geht es mit `deploys profile`) [dc-task:1375425859]
 - GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
 - [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (`deploys profile`: je Profil ein eigenes Team, zwei Terminals nebeneinander)
 - [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (`deploys profile` mit `GH_CONFIG_DIR` je Konto; das Limit ist dann das des Kontos)
@@ -1903,15 +1903,15 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon. (offen: braucht ein echtes Konto zum Prüfen)
 - Google Cloud Build/Cloud Run. Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro … (offen: braucht ein echtes Konto zum Prüfen)
 - Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit. (offen: braucht ein echtes Konto zum Prüfen)
-- Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse] (offen: die Aufrufe der Hosts laufen nicht durch eine gemeinsame Stelle; je Befehl gibt es `--dry-run`)
+- [rejected: die Hosts werden über die vercel-CLI, eigene curl-Aufrufe und lib/http.sh angesprochen; ein globaler Schalter, der einen Weg übersieht, würde unter --dry-run wirklich deployen. Schreibende Befehle haben eigene --dry-run] Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse] (offen: die Aufrufe der Hosts laufen nicht durch eine gemeinsame Stelle; je Befehl gibt es `--dry-run`) [dc-task:1409633085]
 - [x] Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) (jeder Job von `job_on`, mit `DEPLOYS_SYSTEMD=1`)
 - [x] Linux-Lauf ohne `column`, `security` und mit GNU-xargs. (geprüft: schon gelöst)
-- Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen. (bewusst offen: ein Modul läuft mit den Schlüsseln des Nutzers; ein Verzeichnis fremder Module bräuchte eine Prüfung je Fassung)
+- [rejected: ein Modul läuft mit den Schlüsseln des Nutzers; ohne Prüfung jeder Fassung darf hier keine Liste „geprüfter“ Module stehen] Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen. (bewusst offen: ein Modul läuft mit den Schlüsseln des Nutzers; ein Verzeichnis fremder Module bräuchte eine Prüfung je Fassung) [dc-task:0373043978]
 - [x] providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn …
 - [x] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
 - Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig). (offen: braucht macOS; im CLI gibt es `deploys profile`)
-- Mehrere Render-Workspaces nach Inhaber getrennt anzeigen. (offen: die Inhaber-Angabe muss an einem echten Konto mit mehreren Workspaces geprüft werden)
-- GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen)
+- [x] Mehrere Render-Workspaces nach Inhaber getrennt anzeigen. (`deploys render workspaces`; ohne lesbare Namen mit den IDs; an einem echten Konto mit mehreren Workspaces noch nicht geprüft) [dc-task:2348522177]
+- [rejected: GitLab ist da; Bitbucket ließe sich ohne echtes Konto nicht prüfen, es wird nicht ungeprüft gebaut] GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket] (offen: Bitbucket braucht ein echtes Konto zum Prüfen) [dc-task:1670447360]
 
 ## Integrationen
 
@@ -1928,10 +1928,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `action.yml`: `npm install … vercel@$CLI_VERSION` ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`. (`--ignore-scripts`; npm prüft jede Datei gegen die Prüfsumme der Registry. `npm audit signatures` bewusst nicht: braucht weitere Hosts)
 - [x] Die Action kann keine GitHub-Deployment-Einträge schreiben (`gh api repos/…/deployments` und Status `in_progress`/`success`), obwohl `wait` den Endzustand kennt (`:373`).
 - [x] `action.yml`: `wait` kennt kein `wait-for-url`/`verify`; nach "live" könnte ein Aufruf von `deploys verify` die Seite prüfen und bei Fehler den Schritt rot machen …
-- `integrations/action/`: Die Action liegt in einem Unterordner und kann deshalb nicht in den GitHub Marketplace; ein dünner Wrapper `<owner>/deploy-center-action` (nur … (offen: braucht ein Konto zum Veröffentlichen)
+- [rejected: braucht ein eigenes öffentliches Repository und die Freigabe im Marketplace durch den Inhaber; hier ist nichts zu bauen] `integrations/action/`: Die Action liegt in einem Unterordner und kann deshalb nicht in den GitHub Marketplace; ein dünner Wrapper `<owner>/deploy-center-action` (nur … (offen: braucht ein Konto zum Veröffentlichen) [dc-task:2568226551]
 - [x] `action.yml`: Die Standardversion `65.12.1` der Vercel-CLI steckt in drei Dateien (Action, Dockerfile, Beispiele) und wird vom Test geprüft, aber von nichts angehoben. (`scripts/bump-vercel-cli.sh`)
 - [x] `approve-deploy.yml`: Die Freigabe hängt an der Repo-Variable `DEPLOYS_APPROVERS`, die jeder mit Admin-Recht im Repo ändert, ohne Prüfung. [Rest offen: ohne Prüfung] (schon gelöst: die Vorlage nennt ein Environment als zweites Schloss)
-- `statuspage.sh` (`public_url`): Prüft nur Host-Texte. [Rest offen] (bewusst so und im Skript begründet: die erste Adresse wählt der Betreiber selbst, Weiterleitungen werden geprüft)
+- [rejected: nichts mehr zu tun; die erste Adresse wählt der Betreiber selbst, Weiterleitungen werden geprüft (#2959 härtet diese Prüfung)] `statuspage.sh` (`public_url`): Prüft nur Host-Texte. [Rest offen] (bewusst so und im Skript begründet: die erste Adresse wählt der Betreiber selbst, Weiterleitungen werden geprüft) [dc-task:0434780068]
 - [x] `pre-push`: Kein Hinweis für Zweige, die nur Vorschauen bauen und dabei Kosten auslösen, wenn viele Commits gepusht werden (`n commits = n builds` bei Vercel ohne … (falsch: ein Build je Push, nicht je Commit; der Hook nennt die Vorschau-Builds schon)
 - [x] `examples/telegram-waiting-bot.sh`: Kein Signal-Fang und keine Pause zwischen Antworten.
 - Beispiele für Discord- und Slack-Bots (Slash-Befehl `/waiting`, Interaktionen über HTTP) fehlen; das Telegram-Beispiel ist das einzige mit Antwort auf Anfragen. (offen: Discord braucht eine angemeldete App; das Slack-Beispiel ist in einem eigenen Pull Request)
