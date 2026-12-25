@@ -426,6 +426,21 @@ expect "cost_day: the team goes into the request" \
 rm -f "${cd_out:?}"/*
 expect "cost_day: a day that cannot be read writes nothing (missing, not \$0)" \
   "$(vercel_cli() { return 1; }; cost_day 2026-03-03 2026-03-04 "" "$cd_out"; ls "$cd_out" | wc -l | tr -d ' ')" "0"
+rm -f "${cd_out:?}"/* "$tmp/costrange.args"
+expect "cost_days: one request for the whole range, each day its own file, a day without charges is 0" \
+  "$(vercel_cli() { echo "$*" >> "$tmp/costrange.args"; printf '%s\n' '{"BilledCost":1,"ServiceName":"Functions","ChargePeriodStart":"2026-03-01T08:00:00.000Z"}' \
+       '{"BilledCost":2,"ServiceName":"Functions","ChargePeriodStart":"2026-03-03T08:00:00.000Z"}'; }
+     printf '%s\n' '2026-03-01 2026-03-02' '2026-03-02 2026-03-03' '2026-03-03 2026-03-04' | cost_days "" "$cd_out"
+     printf '%s|' "$(wc -l < "$tmp/costrange.args" | tr -d ' ')" "$(grep -c 'from=2026-03-01T00:00:00.000Z&to=2026-03-04T' "$tmp/costrange.args")"; cat "$cd_out"/*.json | jq -sc 'map([.day, .total])')" \
+  '1|1|[["2026-03-01",1],["2026-03-02",0],["2026-03-03",2]]'
+rm -f "${cd_out:?}"/*
+expect "cost_days: a range that cannot be read is asked day by day; the unreadable day is missing" \
+  "$(vercel_cli() { case "$*" in *to=2026-03-03*) return 1 ;; *) echo '{"BilledCost":5,"ServiceName":"Functions"}' ;; esac; }
+     export -f vercel_cli
+     printf '%s\n' '2026-03-01 2026-03-02' '2026-03-02 2026-03-03' | cost_days "" "$cd_out"; cat "$cd_out"/*.json | jq -sc 'map([.day, .total])')" \
+  '[["2026-03-01",5]]'
+expect "cost_day_pairs: the last complete days, oldest first" \
+  "$(DEPLOYS_TESTING=1 DEPLOYS_TEST_TODAY=2026-03-02 cost_day_pairs 3 | tr '\n' ';')" '2026-02-27 2026-02-28;2026-02-28 2026-03-01;2026-03-01 2026-03-02;'
 op_out="$tmp/openprs"; mkdir -p "$op_out"
 expect "open_prs_of: counts, drafts, bots" \
   "$(gh() { echo '[{"draft":true,"user":{"type":"User"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"User"}}]'; }

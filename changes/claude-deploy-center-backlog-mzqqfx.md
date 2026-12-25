@@ -1,0 +1,1 @@
+- `deploys costs` and `cost-centers` read Vercel's charges in one request for the whole range instead of one per day, so a 90-day view is much quicker.

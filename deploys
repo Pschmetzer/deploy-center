@@ -1683,14 +1683,11 @@ SECRETS_JQ='def kinds: [
   # GitHub lists 300 files of a comparison at most (and may leave out a patch): a scan over a full list is a floor, not "clean".
   | .secretsPartial = (((.files // []) | length) >= 300 or ([(.files // [])[] | select(.patch == null and ((.changes // 0) > 0))] | length) > 0)'
 
-# ---------- Costs (Vercel billing, one UTC day per request) ----------
+# ---------- Costs (Vercel billing) ----------
 
-# One day of charges, summed: total, builds, and builds per project.
-cost_day() {
-  local from="$1" to="$2" team="$3" out="$4" raw
-  # A day that could not be read writes no file: it is missing (costs: missingDays), not $0.
-  raw="$(vercel_cli api "/v1/billing/charges?from=${from}T00:00:00.000Z&to=${to}T00:00:00.000Z${team:+&teamId=$team}" 2>/dev/null)" || return 0
-  printf '%s' "$raw" | jq -sc --arg d "$from" '{day:$d,
+# cost_sum <day> <outfile>: that day's charges (FOCUS JSONL on stdin), summed: total, builds, and builds per project.
+cost_sum() {
+  jq -sc --arg d "$1" '{day:$d,
         total:(map(.BilledCost) | add // 0),
         services:(group_by(.ServiceName // .ChargeDescription // "?")
           | map({name:(.[0].ServiceName // .[0].ChargeDescription // "?"), cost:(map(.BilledCost) | add // 0)})),
@@ -1699,10 +1696,42 @@ cost_day() {
           | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)})),
         items:(group_by([.ServiceName // .ChargeDescription // "?", .Tags.ProjectName])
           | map({service:(.[0].ServiceName // .[0].ChargeDescription // "?"), project:.[0].Tags.ProjectName, cost:(map(.BilledCost) | add // 0)})
-          | map(select(.cost > 0)))}' \
-    > "$out/$from.json" 2>/dev/null || true
+          | map(select(.cost > 0)))}' > "$2" 2>/dev/null || rm -f "$2"
 }
-par_fn cost_day days_ago test_today
+# cost_charges <from> <to, exclusive> <team>: the charges of those UTC dates, as Vercel answers them.
+cost_charges() {
+  vercel_cli api "/v1/billing/charges?from=${1}T00:00:00.000Z&to=${2}T00:00:00.000Z${3:+&teamId=$3}" 2>/dev/null
+}
+
+# One day, one request. A day that could not be read writes no file: it is missing (costs: missingDays), not $0.
+cost_day() {
+  local from="$1" to="$2" team="$3" out="$4" raw
+  raw="$(cost_charges "$from" "$to" "$team")" || return 0
+  printf '%s' "$raw" | cost_sum "$from" "$out/$from.json"
+}
+par_fn cost_day cost_sum cost_charges days_ago test_today
+
+# cost_days <team> <outdir>: stdin holds "<day> <next day>" lines without a gap, oldest first; each day gets
+# <outdir>/<day>.json. One request for the whole range (the billing API takes up to a year); day by day,
+# four at a time, only when that fails or a row does not say its day (ChargePeriodStart).
+cost_days() {
+  local team="$1" out="$2" pairs from to raw d n
+  pairs="$(cat)"; [ -n "$pairs" ] || return 0
+  from="${pairs%% *}"; to="${pairs##* }"
+  if raw="$(cost_charges "$from" "$to" "$team")" \
+    && printf '%s' "$raw" | jq -es 'all(.[]; (.ChargePeriodStart | type) == "string")' >/dev/null 2>&1; then
+    while read -r d n; do
+      printf '%s' "$raw" | jq -c --arg d "$d" 'select(.ChargePeriodStart[0:10] == $d)' | cost_sum "$d" "$out/$d.json"
+    done <<<"$pairs"
+    return 0
+  fi
+  xargs_par -r -P 4 -n 2 bash -c 'cost_day "$2" "$3" "$0" "$1"' "$team" "$out" <<<"$pairs"
+}
+# cost_day_pairs <days>: the last <days> complete days as cost_days reads them (one jq, no date fork per day).
+cost_day_pairs() {
+  jq -rn --arg t "$(utc_today)" --argjson n "$1" '($t + "T00:00:00Z" | fromdateiso8601) as $t
+    | range($n; 0; -1) | "\($t - . * 86400 | strftime("%Y-%m-%d")) \($t - (. - 1) * 86400 | strftime("%Y-%m-%d"))"'
+}
 
 # ---------- Other things that start builds ----------
 
@@ -4194,9 +4223,7 @@ case "${1:-} ${2:-}" in
     is_enabled vercel || die "costs reads Vercel's charges, and Vercel is off here (deploys providers enable vercel). Other platforms have no costs view."
     team="$(vercel_team)"; tmp="$(mktemp -d)"
     trap_fn exit_rmrf "$tmp"
-    for i in $(seq "$days" -1 1); do
-      echo "$(days_ago "$i") $(days_ago "$((i-1))")"
-    done | xargs_par -r -P 4 -n 2 bash -c 'cost_day "$2" "$3" "$0" "$1"' "$team" "$tmp"
+    cost_day_pairs "$days" | cost_days "$team" "$tmp"
     # Builds per project, to put a price on one build: of the same complete days as the dollars (the last 7 at most).
     from="$(days_ago $(( days < 7 ? days : 7 )))"; builds="$(costs_builds "$from" "$(days_ago 0)")"
     # The day auto-deploy was first turned off here: the line between "before" and "since".
