@@ -358,6 +358,7 @@ deploys wrapped [--year 2026] [--markdown] [--json]   # the year in deploys, fro
 deploys note <project> "text"           # one line in the journal (result `note`, 200 characters); it shows in `timeline`. A text that looks like a secret is refused. Touches no platform.
 deploys when [--days 90] [--by weekday|hour] [--json]   # on which weekday or hour of the day your deploys failed more often (UTC); a slot needs 5 tries to count
 deploys list --format tsv               # platform, project, auto or manual, last state: tabs, no header, for scripts without jq
+deploys list --fields name,platform,auto   # JSON with only these fields, in this order (implies --json; also on `changed`); a field no project has is null, with a warning
 deploys list --platform render --manual   # narrow it: one platform; --auto (a push builds by itself) or --manual
 deploys list --repo acme/shop            # only the projects that deploy from that repository
 deploys list --state failed --sort age --limit 5   # newest deploy failed (or building, live), newest first (or by name), at most 5

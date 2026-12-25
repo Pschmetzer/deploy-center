@@ -338,6 +338,7 @@ deploys wrapped [--year 2026] [--markdown] [--json]   # das Jahr in Deploys aus 
 deploys note <project> "text"           # eine Zeile im Journal (Ergebnis `note`, 200 Zeichen); sie erscheint in `timeline`. Ein Text, der wie ein Geheimnis aussieht, wird abgelehnt. Berührt keine Plattform.
 deploys when [--days 90] [--by weekday|hour] [--json]   # an welchem Wochentag oder zu welcher Stunde Deploys öfter scheitern (UTC); ein Fenster braucht 5 Versuche, um zu zählen
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
+deploys list --fields name,platform,auto   # JSON nur mit diesen Feldern, in dieser Reihenfolge (heißt auch --json; ebenso bei `changed`); ein Feld, das kein Projekt hat, ist null, mit Warnung
 deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (ein Push baut von selbst) oder --manual
 deploys list --repo acme/shop             # nur die Projekte, die aus diesem Repository deployen
 deploys list --state failed --sort age --limit 5   # letzter Deploy fehlgeschlagen (oder building, live), neueste zuerst (oder nach Name), höchstens 5

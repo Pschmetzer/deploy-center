@@ -625,6 +625,9 @@ expect "list --auto and --manual together are the whole list" \
   "$(run "$O" "$E" list --json; tot="$(jq length "$O")"; run "$O" "$E" list --json --auto >/dev/null; au="$(jq length "$O")"; run "$O" "$E" list --json --manual >/dev/null; ma="$(jq length "$O")"; [ "$tot" = "$((au + ma))" ] && echo same)" $'0\nsame'
 fresh
 expect "list --format tsv: no header, one line per project" "$(run "$O" "$E" list --json >/dev/null; n="$(jq length "$O")"; run "$O" "$E" list --format tsv >/dev/null; echo "$n:$(wc -l < "$O" | tr -d ' '):$(grep -c PLATFORM "$O")")" "2:2:0"
+expect "list --fields: only these fields, in this order, as JSON" "$(run "$O" "$E" list --fields platform,name >/dev/null; jq -c '[.[] | keys_unsorted] | unique' "$O")" '[["platform","name"]]'
+expect "list --fields: a field no project has is null, with a warning" "$(run "$O" "$E" list --fields nmae >/dev/null; jq -c '.[0]' "$O"):$(grep -c 'no project has the field nmae' "$E")" '{"nmae":null}:1'
+expect "list --fields: a broken list of names is a usage error" "$(run "$O" "$E" list --fields 'name,,x')" 2
 expect "list --format xml is refused" "$(run "$O" "$E" list --format xml)" "2"
 expect "idle --json: a list, sorted, nothing paused" "$(run "$O" "$E" idle --days 1 --json; jq -r 'type' "$O")" $'0\narray'
 expect "idle: a bad --days is refused" "$(run "$O" "$E" idle --days 0)" "2"

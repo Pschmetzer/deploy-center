@@ -14,7 +14,7 @@
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
 #   deploys setup [--offline] [--json]        a first-run checklist: tools, a platform, auto-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
 #   deploys star [<project>...] [--off] [--json]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
-#   deploys changed [--why] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--json]  what has commits on GitHub that are not live
+#   deploys changed [--why] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--fields a,b] [--json]  what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
@@ -80,7 +80,7 @@
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
 #   deploys creds [--max-age 90] [--json]     where each platform's key comes from, if it works, how old a keychain key is
 #   deploys idle [--days 90] [--json]         projects with no deploy for N days (candidates to pause)
-#   deploys list [--platform <p>] [--auto|--manual] [--repo <o/r>] [--state <s>] [--sort name|age] [--limit <n>] [--format tsv] [--json]   every project of every platform that is on
+#   deploys list [--platform <p>] [--auto|--manual] [--repo <o/r>] [--state <s>] [--sort name|age] [--limit <n>] [--format tsv] [--fields a,b] [--json]   every project of every platform that is on
 #
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
@@ -898,6 +898,16 @@ key_of_env() {
     c="${v}_CMD"; [ -n "${!c:-}" ] && return 0
   done
   return 1
+}
+
+# --fields a,b of list and changed: each project with only these, in this order (implies --json), like `gh --json a,b`.
+# A field no project has is null, and said on stderr: a typo shows, and a script does not fail on a quiet day.
+fields_check() { [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*(,[A-Za-z_][A-Za-z0-9_]*)*$ ]] || die_usage "--fields takes names with commas, like name,platform"; }
+fields_pick() {  # fields_pick <a,b>, the array on stdin
+  local all none; all="$(cat)"
+  none="$(jq -r --arg f "$1" 'if length == 0 then empty else (map(keys_unsorted[]) | unique) as $have | [($f | split(","))[] | select(IN($have[]) | not)] | join(", ") end' <<<"$all")"
+  [ -z "$none" ] || echo "Warning: no project has the field $none. The fields: $(jq -r 'map(keys_unsorted[]) | unique | join(",")' <<<"$all")" >&2
+  jq -c --arg f "$1" 'map(. as $o | reduce ($f | split(","))[] as $k ({}; .[$k] = $o[$k]))' <<<"$all"
 }
 
 # Which provider a name belongs to, and its id there: "p<TAB>id". "p:name" says it outright.
@@ -4295,7 +4305,7 @@ case "${1:-} ${2:-}" in
   "changed "*)
     # Everything with commits on GitHub that are not live, and how many of them.
     # changed [--json] [--platform <p>] [--min-age 1d] [--since 6h] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
-    only=""; minage=0; csince=0; csort=""; why=""; shift
+    only=""; minage=0; csince=0; csort=""; why=""; fields=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die_usage "--platform takes one of: ${PROVIDERS[*]}"; only="$2"; shift
@@ -4304,8 +4314,9 @@ case "${1:-} ${2:-}" in
         --since) csince="$(duration_s "${2:-}")" && [ "$csince" -gt 0 ] || die_usage "--since takes a time like 90m, 6h or 1d"; shift ;;
         --sort) csort="${2:-}"; case "$csort" in age|commits|name) ;; *) die_usage "--sort takes age, commits or name" ;; esac; shift ;;
         --why) why=1 ;;
+        --fields) fields_check "${2:-}"; fields="$2"; json=1; shift ;;
         --starred) starred=1 ;;   # lib/x-star.sh
-        *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--since 6h] [--sort age|commits|name] [--fields a,b] [--json]" ;;
       esac; shift
     done
     [ "$forced" = 0 ] || die "--force is for starting a deploy; changed only looks"
@@ -4315,6 +4326,7 @@ case "${1:-} ${2:-}" in
     [ "$csince" = 0 ] || list="$(jq -c --argjson cut "$(($(date +%s) - csince))" 'map(select((.headAt // 0) >= $cut))' <<<"$list")"   # --since: the newest commit is not older
     [ -z "$why" ] || list="$(changed_why <<<"$list")"   # lib/x-now.sh
     ! declare -F memo_hint_list >/dev/null || memo_hint_list "$list"   # sticky notes of deploys memo, on stderr (lib/x-memo.sh)
+    [ -z "$fields" ] || list="$(fields_pick "$fields" <<<"$list")"
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
     if [ "$(echo "$list" | jq length)" = "0" ]; then
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."
@@ -5007,7 +5019,7 @@ case "${1:-} ${2:-}" in
   "list "*)
     # Every project on every provider that is on and set up, each with its platform.
     # --platform <p>, --auto (a push builds by itself) or --manual narrow it.
-    lplat=""; lauto=""; lrepo=""; lfmt=table; lstate=""; lsort=""; llimit=0; shift
+    lplat=""; lauto=""; lrepo=""; lfmt=table; lstate=""; lsort=""; llimit=0; fields=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die_usage "--platform: \"${2:-}\" is not a platform here (deploys providers)"; lplat="$2"; shift ;;
@@ -5017,8 +5029,9 @@ case "${1:-} ${2:-}" in
         --state) case "${2:-}" in failed|building|live) lstate="$2" ;; *) die_usage "--state takes failed, building or live" ;; esac; shift ;;
         --sort) case "${2:-}" in name|age) lsort="$2" ;; *) die_usage "--sort takes name or age" ;; esac; shift ;;
         --limit) case "${2:-}" in ''|*[!0-9]*) die_usage "--limit takes a number" ;; *) llimit=$((10#$2)) ;; esac; shift ;;
+        --fields) fields_check "${2:-}"; fields="$2"; json=1; shift ;;
         --format) case "${2:-}" in tsv|table) lfmt="$2" ;; json) json=1 ;; *) die_usage "--format takes tsv, table or json" ;; esac; shift ;;
-        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--repo <owner/repo>] [--state failed|building|live] [--sort name|age] [--limit <n>] [--format tsv|table|json] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--repo <owner/repo>] [--state failed|building|live] [--sort name|age] [--limit <n>] [--format tsv|table|json] [--fields a,b] [--json]" ;;
       esac
       shift
     done
@@ -5029,6 +5042,7 @@ case "${1:-} ${2:-}" in
         or ((.phase // "") | if $s == "live" then . == "ready" elif $s == "building" then IN("building", "queued") else . == "failed" end)))
       | if $o == "name" then sort_by(.name | ascii_downcase) elif $o == "age" then sort_by(-(.lastAt // 0)) else . end
       | if $n > 0 then .[0:$n] else . end')"
+    [ -z "$fields" ] || all="$(fields_pick "$fields" <<<"$all")"
     if [ "$json" = 1 ]; then echo "$all"; exit "$rc"; fi
     if [ "$lfmt" = tsv ]; then   # for scripts without jq: no header, tabs, one project per line
       echo "$all" | jq -r '.[] | [.platform, .name, (if .auto then "auto" else "manual" end), (.lastState // "-")] | @tsv'; exit "$rc"

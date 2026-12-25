@@ -139,7 +139,7 @@ env-diff:--json --cached
 perf:status gate wait history export usage commands causes at builds gate-stats balance calibrate metrics advice selftest warn bench battery stacks cloud brake clean reap shed finished maint mcp consumers docker stop wake resume install uninstall hook
 secrets:--stdin --json
 plan:--only-green-risk --when-green --skip-failed --since --only --exclude --platform --max --json
-list:--platform --auto --manual --repo --format --json
+list:--platform --auto --manual --repo --format --fields --json
 ignore:--list --undo --json
 readonly:on off
 config:--refresh export import
@@ -191,7 +191,7 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
-changed:--why --platform --min-age --since --sort --json
+changed:--why --platform --min-age --since --sort --fields --json
 notes:--format --json
 diff:--json
 costs:--json
