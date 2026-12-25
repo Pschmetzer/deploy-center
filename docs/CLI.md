@@ -1127,6 +1127,7 @@ Certificate checks stay on; there is no switch to turn them off.
 | `DEPLOYS_TARGET` | set for `hooks.d` scripts: `production` or `preview` |
 | `DEPLOYS_RETRIES` | how often a call to a platform is asked again after a 429, a 5xx or no answer (default 2, 0 to 10); `--retries` sets it. A call that starts something (POST) is only repeated when it never left this computer |
 | `DEPLOYS_HTTP_TIMEOUT` | seconds one try of a call to a platform may take (default 60); `--http-timeout` sets it |
+| `DEPLOYS_COMPLETION_REFRESH` | hours after which Tab completion reads the project names again in the background (default 24; `0` never) |
 | `DEPLOYS_HOOK_ENV` | `minimal`: a `hooks.d` script gets only the basics of your environment (see "Hooks" below) |
 | `DEPLOYS_HOOK_KEEP` | names of variables a `hooks.d` script gets anyway, space or comma separated |
 | `DEPLOYS_HOOK_TIMEOUT` | seconds one `hooks.d` script may run (default 300; `0` no limit; see "Hooks" below) |

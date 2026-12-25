@@ -3,3 +3,5 @@
 - `hooks.d` has two more events: `on-rollback` after a rollback and `on-freeze` after `deploys freeze add` or `import`.
 - `DEPLOYS_RETRIES` / `--retries` and `DEPLOYS_HTTP_TIMEOUT` / `--http-timeout` set how often and how long a call to a platform is tried.
 - A failed platform call now ends its message with an error code (`E-AUTH-401`, `E-RATE-429`), and `deploys explain-error <code>` says what it means and what to do.
+- Tab completion offers deploy ids for `rollback --to`, `logs --id` and `watch`, and paths for `verify --path`.
+- Tab completion reads the project names again in the background when they are a day old, so a new project shows up (`DEPLOYS_COMPLETION_REFRESH`).

@@ -81,7 +81,28 @@ completion_main() {
   rm -f "$t"; return 1
 }
 
+# completion_values ids|paths <project>: what the completion offers for `rollback --to`, `logs --id`, `watch <p>` and
+# `verify --path`. Local files only, so Tab never waits for a platform: the deploy ids of the history (newest first), and
+# the health paths this Mac knows.
+completion_values() {
+  local kind="${1:-}" p="${2:-}" f
+  p="${p#*:}"; [ -n "$p" ] || return 0
+  case "$kind" in
+    ids)
+      f="$(journal_file)"; [ -f "$f" ] || return 0
+      tail -n 2000 "$f" | jq -R -r --arg n "$p" 'fromjson? | select(type == "object" and .name == $n)
+        | (.deployId // (.detail // "" | capture("\\((?<i>[A-Za-z0-9_.-]{4,})\\)").i) // empty) | select(type == "string" and test("^[A-Za-z0-9_.-]+$"))' 2>/dev/null \
+        | awk '{ a[NR] = $0 } END { for (i = NR; i > 0; i--) if (!seen[a[i]]++ && ++n <= 15) print a[i] }' ;;
+    paths)
+      { [ ! -f "$CONFIG_DIR/health-paths.json" ] || jq -r --arg n "$p" 'to_entries[] | select(.key == $n or (.key | endswith(":" + $n))) | .value | strings' "$CONFIG_DIR/health-paths.json" 2>/dev/null
+        ! declare -F team_effective >/dev/null || DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -r --arg n "$p" '.projects[$n].health.value // empty | strings' 2>/dev/null
+        printf '%s\n' /health / ; } | { grep -E '^/[A-Za-z0-9._~/-]{0,100}$' || true; } | awk '!seen[$0]++' ;;
+  esac
+  return 0
+}
+
 completion_gen() {
+    if [ "${2:-}" = values ]; then completion_values "${3:-}" "${4:-}"; return; fi
     if [ "${2:-}" = install ]; then completion_install "${@:3}"; return $?; fi
     if [ "${2:-}" = uninstall ]; then completion_uninstall "${@:3}"; return $?; fi
     # Tab completion: eval "$(deploys completion zsh)" in ~/.zshrc, or bash in ~/.bashrc.
@@ -261,9 +282,25 @@ perf:--since --days --today --csv --summary --day --out --lang --stop-finished -
     nq="$(printf '%q' "$CONFIG_DIR/names")"; wq="$(printf '%q' "$CONFIG_DIR/waiting")"
     case "${2:-zsh}" in
       zsh) cat <<ZSH
+# The names are read again in the background when they are older than a day (DEPLOYS_COMPLETION_REFRESH hours, 0: never),
+# so a new project is completed without a command of your own. A list only reads.
+_deploys_fresh() {
+  local h=\${DEPLOYS_COMPLETION_REFRESH:-24}
+  [[ \$h == <-> ]] && (( h > 0 )) || return 0
+  [[ -e $nq && -z "\$(find $nq -mmin +\$(( h * 60 )) 2>/dev/null)" ]] && return 0
+  touch $nq 2>/dev/null || return 0
+  ( command deploys list --json </dev/null >/dev/null 2>&1 & )
+}
 _deploys() {
+  _deploys_fresh
   local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
   $zpre
+  local pj=\$words[sub+1]; [[ \$pj == (rollback|logs|watch|verify) ]] && pj=\$words[sub+2]
+  if [[ ( \$words[CURRENT-1] == --to && ( \$cmd == rollback || \$words[sub+1] == rollback ) ) || ( \$words[CURRENT-1] == --id && ( \$cmd == logs || \$words[sub+1] == logs ) ) || ( \$cmd == watch && \$pos == 4 && \$PREFIX != -* ) ]]; then
+    compadd -V ids -- \${(f)"\$(command deploys completion values ids \$pj 2>/dev/null)"}; return
+  elif [[ \$words[CURRENT-1] == --path && \$cmd == verify ]]; then
+    compadd -- \${(f)"\$(command deploys completion values paths \$pj 2>/dev/null)"}; return
+  fi
 $zvl  if [[ \$PREFIX == -* ]]; then
 $zfl    compadd -- --json --quiet --debug --no-color --force; return
   fi
@@ -282,9 +319,24 @@ compdef _deploys deploys
 ZSH
       ;;
       bash) cat <<BASH
+_deploys_fresh() {
+  local h=\${DEPLOYS_COMPLETION_REFRESH:-24}
+  case \$h in ''|*[!0-9]*) return 0 ;; esac
+  [ \$h -gt 0 ] || return 0
+  [ -e $nq ] && [ -z "\$(find $nq -mmin +\$((h * 60)) 2>/dev/null)" ] && return 0
+  touch $nq 2>/dev/null || return 0
+  ( command deploys list --json </dev/null >/dev/null 2>&1 & )
+}
 _deploys() {
-  local cur=\${COMP_WORDS[COMP_CWORD]}
+  local cur=\${COMP_WORDS[COMP_CWORD]} prev=\${COMP_WORDS[COMP_CWORD-1]}
+  _deploys_fresh
   $bpre
+  local pj=\${COMP_WORDS[sub+1]}; case \$pj in rollback|logs|watch|verify) pj=\${COMP_WORDS[sub+2]} ;; esac
+  if { [ "\$prev" = --to ] && { [ "\$cmd" = rollback ] || [ "\${COMP_WORDS[sub+1]}" = rollback ]; }; } || { [ "\$prev" = --id ] && { [ "\$cmd" = logs ] || [ "\${COMP_WORDS[sub+1]}" = logs ]; }; } || { [ "\$cmd" = watch ] && [ \$pos -eq 3 ] && [[ \$cur != -* ]]; }; then
+    COMPREPLY=(\$(compgen -W "\$(command deploys completion values ids "\$pj" 2>/dev/null)" -- "\$cur")); return
+  elif [ "\$prev" = --path ] && [ "\$cmd" = verify ]; then
+    COMPREPLY=(\$(compgen -W "\$(command deploys completion values paths "\$pj" 2>/dev/null)" -- "\$cur")); return
+  fi
 $bvl  if [[ \$cur == -* ]]; then
 $bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --force" -- "\$cur")); return
   fi
@@ -302,6 +354,14 @@ BASH
         # deploys completion fish | source  (or save it as ~/.config/fish/completions/deploys.fish).
         # Names are read line by line by fish itself: nothing in them is run.
         echo "complete -c deploys -f"
+        # As in zsh and bash: the names are read again in the background when older than a day.
+        printf 'function __deploys_fresh\n  set -q DEPLOYS_COMPLETION_REFRESH; or set -l DEPLOYS_COMPLETION_REFRESH 24\n  string match -qr "^[1-9][0-9]*$" -- $DEPLOYS_COMPLETION_REFRESH; or return 0\n  test -e %s; and test -z (find %s -mmin +(math "$DEPLOYS_COMPLETION_REFRESH * 60") 2>/dev/null | string collect); and return 0\n  touch %s 2>/dev/null; and command sh -c "deploys list --json </dev/null >/dev/null 2>&1 &"\nend\n' "$nq" "$nq" "$nq"
+        # The word after the command (and after rollback|logs|watch|verify): the project the values are for.
+        printf 'function __deploys_values\n  set -l w (commandline -opc)\n  for i in (seq 2 (count $w))\n    contains -- $w[$i] rollback logs watch verify; and command deploys completion values $argv[1] $w[(math $i + 1)] 2>/dev/null; and return\n  end\nend\n'
+        echo "complete -c deploys -n '__fish_seen_subcommand_from rollback' -l to -r -a '(__deploys_values ids)'"
+        echo "complete -c deploys -n '__fish_seen_subcommand_from logs' -l id -r -a '(__deploys_values ids)'"
+        echo "complete -c deploys -n '__fish_seen_subcommand_from watch' -a '(__deploys_values ids)'"
+        echo "complete -c deploys -n '__fish_seen_subcommand_from verify' -l path -r -a '(__deploys_values paths)'"
         echo "complete -c deploys -n __fish_use_subcommand -a '$cmds'"
         for p in "${PROVIDERS[@]}"; do echo "complete -c deploys -n '__fish_seen_subcommand_from $p' -a '$(verbs_of "$p")'"; done
         while IFS=: read -r _c _w; do
@@ -319,7 +379,7 @@ BASH
         done <<< "$flags_table"
         echo "complete -c deploys -n '__fish_seen_subcommand_from ${PROVIDERS[*]}; and __fish_seen_subcommand_from deploy' -l no-cache"
         printf "complete -c deploys -n '__fish_seen_subcommand_from deploy' -k -a '(cat %s 2>/dev/null)'\n" "$wq"
-        printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(cat %s 2>/dev/null)'\n" "$nq" ;;
+        printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(__deploys_fresh; cat %s 2>/dev/null)'\n" "$nq" ;;
       *) die_usage "zsh, bash or fish" ;;
     esac
 }

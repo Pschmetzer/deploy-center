@@ -767,6 +767,9 @@ how often a call to a platform is asked again after a 429, a 5xx or no answer (d
 .B DEPLOYS_HTTP_TIMEOUT
 seconds one try of a call to a platform may take (default 60); \-\-http\-timeout sets it
 .TP
+.B DEPLOYS_COMPLETION_REFRESH
+hours after which Tab completion reads the project names again in the background (default 24; 0 never)
+.TP
 .B DEPLOYS_HOOK_ENV
 minimal: a hooks.d script gets only the basics of your environment (see "Hooks" below)
 .TP
