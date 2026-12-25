@@ -10,6 +10,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `bench.sh` | scripts/bench.sh — how fast is the CLI with a large account? |
 | `build-docs.py` | Build site/docs/ from the repo's Markdown. |
 | `build-examples.py` | Writes the example outputs in docs/*.md that the deploys CLI can print itself, from tests/fixtures/examples. |
+| `build-facts.py` | Writes the facts to quote: site/facts.json and the pages site/facts/ and site/de/fakten/. |
 | `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
 | `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
 | `bump-vercel-cli.sh` | bump-vercel-cli.sh [<version>\|latest] [--check] — the pinned version of the Vercel CLI, moved in one go: the Action's default (the source), its README, the Dockerfile and the CI examples. |

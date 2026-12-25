@@ -33,6 +33,25 @@ watch_took() {
   elif [ "$1" -ge 60 ]; then echo "$(($1 / 60))m$(($1 % 60))s"; else echo "${1}s"; fi
 }
 
+# verify --notify pagerduty. The routing key: DEPLOYS_PAGERDUTY_KEY, else the keychain item; never a command line word.
+verify_pd_key() {
+  local k="${DEPLOYS_PAGERDUTY_KEY:-}"
+  [ -n "$k" ] || k="$(security find-generic-password -a "${USER:-$(id -un)}" -s deploy-center-pagerduty -w 2>/dev/null)" || k=""
+  [[ "$k" =~ ^[A-Za-z0-9]{20,64}$ ]] || return 1
+  printf '%s' "$k"
+}
+# verify_alert <trigger|resolve> <key> <project> <codes> <url>: one incident per project, under the dedup key of
+# `notify.sh --event`, so either one resolves it. A send that fails is said and never changes verify's exit code.
+verify_alert() {
+  local act="$1" key="$2" p="$3" codes="$4" u="${5%%[?#]*}"
+  case "$u" in *://*@*) u="${u%%://*}://${u##*@}" ;; esac   # a user:password in --url stays here
+  WEBHOOK_BODY="$(jq -nc --arg a "$act" --arg p "$p" --arg c "$codes" --arg u "$u" '{event_action:$a, dedup_key:"deploy-center/\($p)"}
+    + (if $a == "trigger" then {payload:{summary:("\($p) fails its check (\($c) from \($u))" | .[0:1024]), source:"deploy-center", component:$p, severity:"error"}} else {} end)')"
+  WEBHOOK_TYPE="application/json"; WEBHOOK_LINK=""; WEBHOOK_EVENT=deploy
+  DEPLOYS_PAGERDUTY_KEY="$key" webhook_send "${DEPLOYS_PAGERDUTY_URL:-https://events.pagerduty.com/v2/enqueue}" pagerduty >&2 \
+    || echo "verify: PagerDuty was not told ($act); the result of the check is unchanged." >&2
+}
+
 watch_main() {
     # watch <project> [<deploy id>] [--preview] [--timeout 30m] [--interval 6s] [--quiet] [--json]
     # Follow one deploy until it is live or failed: the given one, or the newest (production, or
@@ -184,7 +203,7 @@ verify_main() {
     # --expect 200 (or 2xx): only that answer is healthy, so a 401 from deployment protection fails
     # too; an expected 3xx is asked without following. --follow is the default now (kept for scripts).
     die() { echo "${ERED}Error:${EPLAIN} $*" >&2; exit 3; }
-    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; vjpath=""; vjeq=""; vbypass=""; certdays=""; warmup=0; retryconn=""; shift 2
+    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; vjpath=""; vjeq=""; vbypass=""; certdays=""; warmup=0; retryconn=""; vnotify=""; shift 2
     while [ $# -gt 0 ]; do
       case "$1" in
         --path) [ -n "${2:-}" ] || die "--path takes a path. Usage: deploys verify <project> --path /health"; path="$2"; shift ;;
@@ -215,13 +234,15 @@ verify_main() {
           case "$vjpath" in *[!A-Za-z0-9_.\[\]\"-]*) die "--json-path takes only a plain path like .status or .db.ok" ;; esac ;;
         --json-equals) [ $# -ge 2 ] || die "--json-equals takes the value the --json-path must have"; vjeq="$2"; shift ;;
         --bypass) vbypass=1 ;;
+        # --notify pagerduty: a failed check opens an incident, a healthy one resolves it. Nothing when nothing was checked.
+        --notify) case "${2:-}" in pagerduty) vnotify=1 ;; pagerduty:*) die "The routing key does not belong on a command line: set DEPLOYS_PAGERDUTY_KEY (or the keychain item deploy-center-pagerduty) and use --notify pagerduty" ;; *) die "--notify takes pagerduty" ;; esac; shift ;;
         --header) vheader="${2:-}"; shift; case "$vheader" in *:*) ;; *) die "--header takes 'Name: part of the value'" ;; esac ;;
         --cert-days) certdays="${2:-}"; shift; case "$certdays" in ''|*[!0-9]*|0) die "--cert-days takes a number of days, 1 or more" ;; esac; certdays="$((10#$certdays))" ;;
         --warmup) warmup="$(duration_s "${2:-}")" || die "--warmup takes a time: 30s or 2m"; shift; [ "$warmup" -le 600 ] || die "--warmup is at most 10m" ;;
         --retry-connrefused) retryconn=1 ;;
         # How long to wait for the build to finish before checking (default 30m): a stuck build must not hold this for ever.
         --watch-timeout) wto="${2:-}"; shift; duration_s "$wto" >/dev/null 2>&1 || die "--watch-timeout takes a time: 90s, 30m or 2h" ;;
-        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--json-path .status [--json-equals ok]] [--bypass] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--max-time 20] [--match <text>] [--json-path .status [--json-equals ok]] [--bypass] [--header 'Name: part'] [--cert-days N] [--warmup 30s] [--retry-connrefused] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback] [--url <address>] [--notify pagerduty] [--json]" ;;
       esac
       shift
     done
@@ -235,6 +256,12 @@ verify_main() {
     # "<p>:<name>" works too: the platform from it, the bare name for its API.
     # The platform's own id for its calls, the bare name for people and the journal.
     safe_arg "$p"; resolve "$p"; plat="$PLAT"; vid="$PID"; p="$PNAME"
+    # A missing key is said before anything is waited for, not when the site is already down.
+    pdkey=""
+    if [ -n "$vnotify" ]; then
+      pdkey="$(verify_pd_key)" || die "--notify pagerduty needs the routing key of an Events API v2 integration: DEPLOYS_PAGERDUTY_KEY or the keychain item deploy-center-pagerduty"
+      declare -F notify_post_lib >/dev/null && notify_post_lib || die "--notify needs integrations/lib/post.sh next to deploys"
+    fi
     # A check while the build still runs would test what was live before.
     # nothing_checked <reason> <message>: exit 3 as before; --json says which of the ways to "nothing checked" it was.
     nothing_checked() {
@@ -392,11 +419,15 @@ verify_main() {
     if [ "$failed" = 0 ]; then
       [ "$json" = 1 ] || echo "${GREEN}ok${PLAIN}: $p answers ($codes)."
       sentry_note
+      [ -z "$pdkey" ] || verify_alert resolve "$pdkey" "$p" "$codes" "$target"
       report true false false 0
     fi
     [ "$json" = 1 ] || echo "${RED}$p fails its check${PLAIN} ($codes from $target)."
     sentry_note
-    if [ -n "$norb" ]; then [ "$json" = 1 ] || echo "Not rolled back (--no-rollback)."; report false false false 2; fi
+    if [ -n "$norb" ]; then
+      [ -z "$pdkey" ] || verify_alert trigger "$pdkey" "$p" "$codes" "$target"
+      [ "$json" = 1 ] || echo "Not rolled back (--no-rollback)."; report false false false 2
+    fi
     # Not one check got any answer (a name not found, a timeout, refused: with the DNS still cached a dropped
     # network only times out) and this Mac cannot reach the network either: nothing was checked, so nothing is
     # rolled back. $codes is the named check only, so every check's codes are read.
@@ -404,6 +435,8 @@ verify_main() {
       nrc=0; curl -sS -o /dev/null --connect-timeout 5 --max-time 8 "${DEPLOYS_NET_PROBE:-http://captive.apple.com}" >/dev/null 2>&1 </dev/null || nrc=$?
       case "$nrc" in 6|7|28) nothing_checked network "This Mac cannot reach the network, so $p was not checked and nothing is rolled back" ;; esac
     fi
+    # Told before the countdown: a rollback can take a while, and may fail.
+    [ -z "$pdkey" ] || verify_alert trigger "$pdkey" "$p" "$codes" "$target"
     # A host that cannot roll back from here (Fly, Koyeb, Northflank, a deploy hook) gets no countdown: say so at once.
     if ! meta_flag "$plat" rollback; then
       rlabel="$(meta_str "$plat" label 2>/dev/null)"; rlabel="${rlabel:-$plat}"

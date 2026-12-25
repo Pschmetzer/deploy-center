@@ -71,11 +71,11 @@ if [ -f site/llms.txt ]; then
   sed -i.bak -e "s/^- Version: $cur_re /- Version: $new /" site/llms.txt && rm -f site/llms.txt.bak
 fi
 # Workflow examples pin the action to a release tag; they must follow every release, or users copy an old one.
-{ grep -rlZE 'deploy-center/integrations/action@v[0-9]+\.[0-9]+\.[0-9]+' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
+{ grep -rlE --null 'deploy-center/integrations/action@v[0-9]+\.[0-9]+\.[0-9]+' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
   sed -i.bak -E "s#(deploy-center/integrations/action@v)[0-9]+\.[0-9]+\.[0-9]+#\1$new#" "$ex" && rm -f "$ex.bak"
 done
 # The same for the CLI version the examples install (DEPLOYS_VERSION: "x.y.z"); tests/welle10-tests.sh checks it.
-{ grep -rlZE 'DEPLOYS_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
+{ grep -rlE --null 'DEPLOYS_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"' examples integrations/*/examples 2>/dev/null || true; } | while IFS= read -r -d '' ex; do
   sed -i.bak -E "s#(DEPLOYS_VERSION: \")[0-9]+\.[0-9]+\.[0-9]+\"#\1$new\"#" "$ex" && rm -f "$ex.bak"
 done
 # The MCP server and the Claude Code plugin ship inside the app, so they carry its version.
@@ -95,6 +95,7 @@ if [ -f integrations/mcp/package-lock.json ]; then
 fi
 # server.mjs reads its version from package.json; nothing to set there.
 # The manual page names the version in its header: write it again (scripts/build-man.py reads deploys --help).
+if [ -f scripts/build-facts.py ] && [ -f site/facts.json ]; then python3 scripts/build-facts.py >/dev/null || die "build-facts.py failed"; fi
 if [ -f scripts/build-man.py ]; then python3 scripts/build-man.py >/dev/null || die "build-man.py failed"; fi
 if [ -f CITATION.cff ]; then
   sed -i.bak -e "s/^version: .*/version: \"$new\"/" -e "s/^date-released: .*/date-released: $(date +%Y-%m-%d)/" CITATION.cff && rm -f CITATION.cff.bak
