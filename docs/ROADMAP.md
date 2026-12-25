@@ -1070,7 +1070,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [rejected: großer Umbau ohne klaren Gewinn: Reiter, Sortierung und Filter liegen in gemeinsamen Einstellungen, ein zweites Hauptfenster je Plattform bräuchte eigenen Zustand; „Alle“ zeigt alle Plattformen, dazu gibt es Projekt-Fenster und Projekt-Tabelle. Wenn gewünscht, neu eintragen] Mehrere Fenster (eins pro Plattform) / Split-View. [dc-task:2820017950]
 - [x] Fortschrittsbalken mit echter Schätzung aus `usualMinutes` (heute nur Text).
 - [x] Onboarding-Rundgang (Vercel/Render/GitHub verbinden, Ersparnis zeigen). (schon da: app/FirstStart.swift)
-- Tooltips auf Deutsch/Englisch prüfen: manche Hilfetexte sind nur ein Satz lang und tragen die ganze Erklärung.
+- [x] Tooltips auf Deutsch/Englisch prüfen: manche Hilfetexte sind nur ein Satz lang und tragen die ganze Erklärung. (Status: PR: 266 Hilfetexte angesehen nach Länge; der eine lange, der allein erklärte, was das tägliche Aufräumen löscht, steht jetzt sichtbar unter dem Haken) [dc-task:1131931518]
 - [x] Zeilen-Doppelklick öffnet Details.
 - [x] Drag & Drop eines Repo-URL ins Fenster → „Projekt zuordnen“ (Behebt „Repo unbekannt“ ohne Terminal).
 - [x] „Repo unbekannt“ in der App reparieren (Formular statt `deploys vercel map`). (schon da: „Repo verknüpfen“ in der Zeile)
