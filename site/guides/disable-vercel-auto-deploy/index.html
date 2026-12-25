@@ -235,6 +235,7 @@ vercel deploy --prebuilt --prod</code></pre>
   }
 }</code></pre>
 <p>The keys are branch names; Vercel also accepts glob patterns such as <code>"renovate/*": false</code>. Then deploy production with <code>vercel deploy --prod</code> as above.</p>
+<p>Two related keys sit under <code>github</code> in the same file, described in <a href="https://vercel.com/docs/project-configuration/git-configuration">Vercel's Git configuration</a>. <code>"autoJobCancelation": false</code> makes Vercel build pushes in sequence instead of cancelling an older build for the newest commit. <code>"silent": true</code> stops the comments on pull requests and commits; Vercel has deprecated it in favour of the comment settings in the project's Git section. Neither one turns auto-deploy off.</p>
 <div class="note"><p><b>Trade-offs.</b> It lives in the repository, so it is reviewed and versioned, but you need one file per project. In a monorepo every project reads its own <code>vercel.json</code>.</p></div>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>

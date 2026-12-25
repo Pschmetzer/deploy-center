@@ -235,6 +235,7 @@ vercel deploy --prebuilt --prod</code></pre>
   }
 }</code></pre>
 <p>Die Schlüssel sind Branch-Namen; Vercel nimmt auch Glob-Muster wie <code>"renovate/*": false</code>. Produktion deployst du dann wie oben mit <code>vercel deploy --prod</code>.</p>
+<p>Zwei verwandte Schlüssel stehen in derselben Datei unter <code>github</code>, beschrieben in der <a href="https://vercel.com/docs/project-configuration/git-configuration">Git-Konfiguration von Vercel</a>. <code>"autoJobCancelation": false</code> lässt Vercel Pushes nacheinander bauen, statt einen älteren Build zugunsten des neuesten Commits abzubrechen. <code>"silent": true</code> stoppt die Kommentare an Pull Requests und Commits; Vercel führt es als veraltet, zugunsten der Kommentar-Einstellungen im Git-Bereich des Projekts. Keiner von beiden schaltet Auto-Deploy ab.</p>
 <div class="note"><p><b>Was du dafür aufgibst.</b> Es steht im Repo, wird also geprüft und versioniert, aber du brauchst eine Datei je Projekt. In einem Monorepo liest jedes Projekt seine eigene <code>vercel.json</code>.</p></div>
 
 <h2 id="ignored-build-step">3. Ignored Build Step</h2>
