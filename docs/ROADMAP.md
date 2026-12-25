@@ -2158,7 +2158,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - ✅ (offline wird nicht gefragt) PhoneStore.swift – Offline während `follow` läuft die Schleife mit Fehlern weiter (alle 6-30 s ein Netzversuch).
 - ✅ (`HTTP.safePath`: kein „..“ und „#“ in Pfaden) Clients.swift – Pfadsegmente aus API-Antworten (`repo`, `sha`, Projekt-IDs) gehen unkodiert in URLs.
 - ✅ (schon vorhanden: `RedirectGuard`) Clients.swift – Kein `URLSessionTaskDelegate`: Weiterleitungen werden ungeprüft gefolgt.
-- Info.plist – Kein `NSAppTransportSecurity`/`NSPinnedDomains`.
+- [rejected: ohne Eintrag gilt App Transport Security in voller Strenge, und ios/Tests/check-security.py verbietet Ausnahmen; Zertifikat-Pinning ist bewusst nicht eingebaut (docs/IPHONE-DATA.md: die Hosts wechseln Zertifikate, Firmen-Proxys prüfen TLS)] Info.plist – Kein `NSAppTransportSecurity`/`NSPinnedDomains`. [dc-task:3895094992]
 - ✅ (schon vorhanden: `BiometryState`) PhoneStore.swift – `evaluatedPolicyDomainState` wird nie gespeichert.
 - Views.swift – `deploycenter://deploy?key=` öffnet die Bestätigung aus jedem Link (Webseite, Nachricht); die Herkunft wird nicht geprüft.
 - ✅ (Hinweis bei fein granularem Token) SettingsView.swift + Clients.swift – Fein granulare GitHub-Token senden kein `X-OAuth-Scopes`, es gibt also gar keine Schreib-Warnung.
