@@ -151,6 +151,7 @@ invoice-check
 is-live
 issue-report
 journal
+journal-anchor
 journal-ask
 journal-check
 journal-tail

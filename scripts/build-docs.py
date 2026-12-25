@@ -1487,6 +1487,22 @@ def llms_full(pages, version):
     return "\n".join(out)
 
 
+def facts(version):
+    """docs/facts.json: what can be quoted about Deploy Center, taken from the code: the version and what each host can do."""
+    hosts = []
+    folder = os.path.join(ROOT, "providers")
+    for name in sorted(n[:-3] for n in os.listdir(folder) if n.endswith(".sh") and n != "hook.sh"):  # hook: any host with a deploy hook
+        out = subprocess.run(["bash", "-c", '. "$1" && "$2_meta"', "facts", os.path.join(folder, name + ".sh"), name],
+                             capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        try:
+            meta = json.loads(out.stdout)
+        except ValueError:
+            raise BuildError(f"providers/{name}.sh: {name}_meta prints no JSON: {out.stderr.strip()[:200]}")
+        hosts.append({"id": meta["id"], "name": meta["label"], "onByDefault": meta["defaultOn"], "can": meta["caps"]})
+    return {"name": "Deploy Center", "version": version, "license": "MIT", "source": "https://github.com/Pschmetzer/deploy-center",
+            "documentation": "https://deploycenter.app/docs/", "hosts": hosts, "hostCount": len(hosts)}
+
+
 def main():
     pages = page_list()
     de_pages = german_pages(pages)
@@ -1528,6 +1544,9 @@ def main():
             json.dump([e for e in entries if e["u"].startswith("/de/") == (lang == "de")], f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(OUT, "llms-full.txt"), "w", encoding="utf-8") as f:
         f.write(llms_full(pages, version))
+    with open(os.path.join(OUT, "facts.json"), "w", encoding="utf-8") as f:
+        json.dump(facts(version), f, ensure_ascii=False, indent=1)
+        f.write("\n")
     update_sitemap([(x.url, x.updated) for x in [index, index_de] + pages + de_pages])
     sync_hand_dates()
     sync_home_faq()

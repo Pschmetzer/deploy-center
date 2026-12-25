@@ -413,11 +413,12 @@ vercel_start() {
   # FEA-042: a production build of a given commit must be on the remembered branch, not on a
   # fork or another branch (its code would go live under the project's name).
   [ -n "$preview" ] || [ -z "$sha" ] || vercel_sha_on_ref "$target" "$repos" "$sha" || exit 1
+  local cenv=""; [ -z "$preview" ] || [ -z "${DEPLOYS_VERCEL_ENV:-}" ] || cenv="$(vercel_custom_env "$target" "$DEPLOYS_VERCEL_ENV")" || exit 1
   lock="$(start_lock "vercel-$target")" || exit 1
   # Removed by hand on every way out: a `trap … RETURN` would stay set and fire on later returns.
   body="$(mktemp)"
-  jq --arg p "$target" --arg prev "$preview" --arg sha "$sha" '.[$p] as $r | {name:$p, project:$p}
-    + (if $prev == "" then {target:"production"} else {} end)
+  jq --arg p "$target" --arg prev "$preview" --arg sha "$sha" --arg ce "$cenv" '.[$p] as $r | {name:$p, project:$p}
+    + (if $prev == "" then {target:"production"} elif $ce != "" then {customEnvironmentSlugOrId:$ce} else {} end)
     + {gitSource:(if $r.type == "gitlab" then {type:"gitlab", ref:($r.ref // "main"), projectId:$r.projectId}
                   else {type:"github", ref:($r.ref // "main")} + (if $r.repoId then {repoId:$r.repoId} else {org:$r.org, repo:$r.repo} end) end
                   + (if $sha != "" then {sha:$sha} else {} end))}' <<< "$repos" > "$body"

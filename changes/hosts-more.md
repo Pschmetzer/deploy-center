@@ -1,0 +1,4 @@
+- `deploys deploy <project> --env staging` deploys a Vercel project into one of its custom environments, never into production.
+- `deploys logs --json` and `deploys report --html` (one page that loads nothing from outside).
+- `deploys journal-anchor` gives a hash to keep elsewhere, and later tells whether the journal was written anew.
+- The website offers `docs/facts.json`: the version and what each host can do, taken from the code.
