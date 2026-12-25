@@ -161,7 +161,7 @@ struct SettingsView: View {
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings(); RemoteSettings(); AppleSetupSettings().id("apple") }
             page(.team) { _ in TeamSettings(store: store) }
-            page(.help) { _ in SetupChecklistSection(); helpSection; shortcutsSection }
+            page(.help) { _ in SetupChecklistSection(); WhyByHandSection(); helpSection; shortcutsSection }
         }
         // Never taller than the screen (screen zoom): the form scrolls.
         .frame(minWidth: 560, minHeight: min(SettingsTab.resolve(tabRaw).height, Double(NSScreen.main?.visibleFrame.height ?? 900) - 80))
