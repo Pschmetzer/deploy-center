@@ -1,0 +1,1 @@
+- A release now also moves the version pins in the example workflows on a Mac (`scripts/bump.sh`).
