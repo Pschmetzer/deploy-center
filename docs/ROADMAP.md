@@ -1472,7 +1472,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …"). (schon da: der Simulator-Schritt im Erststart zeigt die Pushes am Tag)
 - [x] Logos als Fallback über den GitHub-Avatar der Organisation.
 - [x] Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
-- Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen.
+- [rejected: die Bedingung ist nicht erfüllt: die Texte liegen nicht in einer Tabelle, sondern als Englisch-Deutsch-Paare in L() im Code; jede weitere Sprache hieße, jeden Aufruf zu ändern und danach dauerhaft zu pflegen] Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen. [dc-task:0850720361]
 - Plattform-übergreifende Projekt-ID in der Mac-App, erst nötig wenn ein dritter Anbieter dazukommt (app/)
 - [x] Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh) (doctor trennt es schon über vercelError; neu: deploys where)
 - Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp)
