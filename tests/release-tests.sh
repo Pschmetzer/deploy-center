@@ -167,6 +167,22 @@ out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: a home page on anot
 contains "bump: says why" "$out" "site/index.html has no 'Version 1.2.0 ·'"
 expect "bump: and changes nothing" "$(cat "$d/VERSION")" 1.2.0
 
+# The changes/ fragments are merged (and removed) only after every check: a refused bump keeps them.
+fragment_repo() {  # fragment_repo <home page version>
+  local d; d="$(bump_repo 1.2.0 "$1")"; cp "$repo/scripts/changelog.py" "$d/scripts/"; mkdir -p "$d/changes"
+  printf '# Changelog\n\n## Unreleased\n\n## 1.2.0\n\n- Before.\n' > "$d/CHANGELOG.md"
+  printf -- '- From a pull request.\n' > "$d/changes/a.md"
+  echo "$d"
+}
+d="$(fragment_repo 1.1.0)"; cp "$d/CHANGELOG.md" "$d/before"
+out="$(bash "$d/scripts/bump.sh" patch 2>&1)"; expect "bump: a failed check with fragments stops it" "$?" 1
+expect "bump: the fragment is still there" "$([ -f "$d/changes/a.md" ] && echo yes)" yes
+expect "bump: and CHANGELOG.md is as it was" "$(cmp -s "$d/before" "$d/CHANGELOG.md" && echo same)" same
+d="$(fragment_repo 1.2.0)"
+out="$(bash "$d/scripts/bump.sh" patch 2>&1)"; expect "bump: fragments alone are something to release" "$?" 0
+contains "bump: the fragment is in the new section" "$(cat "$d/CHANGELOG.md")" "- From a pull request."
+expect "bump: and removed" "$([ -f "$d/changes/a.md" ] || echo gone)" gone
+
 for pill in "index.html:New in" "de/index.html:Neu in"; do
   d="$(bump_repo 1.2.0 1.2.0)"; mkdir -p "$d/site/de"
   echo "<a>${pill#*:} 1.2: things</a>" >> "$d/site/${pill%%:*}"

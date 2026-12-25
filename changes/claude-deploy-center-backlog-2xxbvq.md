@@ -1,3 +1,4 @@
 - `build.sh --install` now says when there is also a copy in /Applications (Homebrew): both paths, both versions and which one is old.
 - `release.sh --publish` stops at once when the version is public already, before the build and the wait for Apple, and names `--finish`.
 - `release.sh` no longer ends without a word when the network drops while it waits for Apple; it goes on until `NOTARY_DEADLINE`.
+- `scripts/bump.sh` runs all its checks before it moves the `changes/` files into the changelog, so a refused bump changes nothing.
