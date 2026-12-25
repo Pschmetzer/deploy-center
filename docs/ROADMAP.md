@@ -2112,7 +2112,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - [x] `UsedCodes`, `Notes.muteToday`, `Background.listAge`. (erledigt: `MuteHour.tomorrow` und `ListAge` getestet, `UsedCodes` schon vorher)
 - XCUITest-Rauchtest mit `-demo`. Welcome → Demo → Liste → Detail → Deploy-Bestätigung → Einstellungen; erzeugt nebenbei die App-Store-Screenshots (`-open`, `-settings` … [Rest offen]
 - [x] `LogMask` gegen reale Log-Formate. Fixture-Logs von Vercel (Next.js, Vite) und Render (Docker) mit Cookie-/Bearer-/URL-Fällen; Maskierung prüft bisher nur `mask-in.txt` … [Rest offen: kein Absturz, nie länger als `maxLine`] (erledigt: Fälle in `u7-tests.swift`)
-- `SWIFT_VERSION = 5.0` ohne strikte Nebenläufigkeit.
+- [x] `SWIFT_VERSION = 5.0` ohne strikte Nebenläufigkeit. (erledigt: das iPhone-Projekt prüft jetzt mit `SWIFT_STRICT_CONCURRENCY = complete`, Funde sind Warnungen; die Mac-App zählte sie schon in tests/app-tests.sh. Der Wechsel auf den Swift-6-Modus braucht Xcode und steht noch aus) (Status: PR, [dc-task:1332450727])
 - `L("en","de")` im Code verhindert Übersetzer-Arbeit und weitere Sprachen.
 - [x] `token.hashValue` als ETag-Schlüssel. Pro Prozess zufällig, also nur im Speicher brauchbar (gewollt), aber ein SHA-256-Präfix wäre unmissverständlich und frei von … (erledigt: SHA-256-Präfix)
 - [x] Stichwörter doppeln den Titel. "deploy" steckt schon im Namen; Apple indexiert Name und Untertitel mit; das 100-Zeichen-Feld besser mit neuen Begriffen füllen … [Rest offen] (erledigt: "deployment" und in Englisch "rollback" ersetzt)
