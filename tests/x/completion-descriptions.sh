@@ -11,4 +11,12 @@ expect "nothing a shell would read in a description" "$(grep -o "dcmds=(.*); _de
 expect "bash has none" "$(grep -c 'what is building or failed' <<<"$b")" "0"
 if command -v zsh >/dev/null 2>&1; then printf '%s\n' "$z" > "$tmp/c.zsh"; zsh -n "$tmp/c.zsh"; expect "zsh -n" "$?" "0"; fi
 if command -v fish >/dev/null 2>&1; then printf '%s\n' "$f" > "$tmp/c.fish"; fish --no-execute "$tmp/c.fish"; expect "fish --no-execute" "$?" "0"; fi
+# A name two hosts share is offered as platform:name too; an unsafe one never.
+( . lib/names.sh; file_lock() { return 1; }; CONFIG_DIR="$tmp/n"; mkdir -p "$CONFIG_DIR"
+  echo '[{"name":"web"},{"name":"api"},{"name":"$(x)"}]' | remember_names vercel
+  echo '[{"name":"web"},{"name":"$(x)"}]' | remember_names render )
+expect "shared names with their platform" "$(tr '\n' ' ' < "$tmp/n/names")" "api web render:web vercel:web "
+printf '%s\n' "$b" > "$tmp/c.bash"
+expect "bash: names right after the colon" "$(bash -c '. "$1"; COMP_WORDS=(deploys deploy vercel :); COMP_CWORD=3; _deploys; echo "${#COMPREPLY[@]}"' _ "$tmp/c.bash" 2>/dev/null)" \
+  "$(bash -c '. "$1"; COMP_WORDS=(deploys deploy vercel : ""); COMP_CWORD=4; _deploys; echo "${#COMPREPLY[@]}"' _ "$tmp/c.bash" 2>/dev/null)"
 exit "$fails"

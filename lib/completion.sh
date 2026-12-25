@@ -333,6 +333,7 @@ ZSH
       bash) cat <<BASH
 _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
+  [ "\$cur" = : ] && cur=""   # bash splits "platform:name" at the colon: right after it, every name fits
   $bpre
 $bvl  if [[ \$cur == -* ]]; then
 $bfl    COMPREPLY=(\$(compgen -W "--json --jq --fields --output-file --plain --quiet --debug --no-color --force" -- "\$cur")); return
