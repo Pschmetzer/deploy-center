@@ -1769,7 +1769,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - deploys `deploy-changed`: Reihenfolge nur nach "Frontend nach Backend im selben Repo" (Vercel ans Ende).
 - [x] `deploys approve <p> [<sha>]` / `deploys approvals <p>`: Die Zwei-Personen-Regel zeigt den Stand erst, wenn `deploy` scheitert (team.sh). (geprüft: schon gelöst, `deploys team ask <p>` nennt gefundene und fehlende Freigaben sowie die PRs und Labels, die zählen) [dc-task:4016762553]
 - [x] team.sh `team_gate` + deploys `start`: Ein Projekt, dem Approvals fehlen, endet in `deploy-changed --yes` als "failed to start" (Exit 1 für den ganzen Lauf, auch bei … (gebaut: als übersprungen geführt, Exit 0, mit `--strict` 2) [dc-task:2870723096]
-- `status --watch` (deploys): Fest 10 s, `clear` bei jedem Bild (Flackern), GitHub nur jede zehnte Runde. [Rest offen]
+- [x] `status --watch` (deploys): Fest 10 s, `clear` bei jedem Bild (Flackern), GitHub nur jede zehnte Runde. (gebaut: zeichnet an Ort und Stelle statt `clear`, GitHub etwa alle 100 s unabhängig vom Intervall, dessen letzte Zahl bleibt mit Alter stehen; `--interval` gab es schon) [dc-task:2591330867]
 - `deploys serve` (lokaler Empfänger für Webhooks von GitHub, Vercel, Render, Netlify): Statt jede 6 bis 15 s zu pollen (`watch`, deploys) und alle 15 Minuten die Heads zu …
 - [x] deploys `certs`: Hosts nacheinander, je `openssl s_client` (bis 10 s Zeitlimit) und doppelt, wenn `domain` und `url` verschieden sind. [Rest offen]
 - [x] `creds` (deploys): Nur Alter eines Schlüsselbundeintrags.

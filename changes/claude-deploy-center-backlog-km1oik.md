@@ -1,1 +1,2 @@
 - `deploys deploy-changed --yes`: a project that lacks approvals is listed as skipped, not as "failed to start"; the run no longer ends with 1 because of it.
+- `deploys status --watch` redraws in place instead of clearing the screen (no flicker), and keeps the last number of projects with changes, with its age, between the GitHub looks.

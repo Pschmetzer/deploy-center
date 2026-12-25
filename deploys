@@ -3911,19 +3911,27 @@ case "${1:-} ${2:-}" in
 
   "status "*)
     # status [--watch] [--no-github]
-    # --no-github leaves GitHub out: what is building needs only the platforms. --watch asks
-    # GitHub once, then every tenth round (about every 100 s), not every 10 s.
+    # --no-github leaves GitHub out: what is building needs only the platforms.
     watch=0; nogh=""; every="${DEPLOYS_WATCH_EVERY:-10}"; case "$every" in ''|*[!0-9]*) every=10 ;; *[1-9]*) ;; *) every=10 ;; esac; shift
     while [ $# -gt 0 ]; do case "$1" in --watch) watch=1;; --no-github) nogh=1;; --interval) every="${2:-}"; case "$every" in *[!0-9]*) every="" ;; esac; case "$every" in *[1-9]*) ;; *) die_usage "--interval takes seconds, 1 or more";; esac; shift;; *) die "Unknown option $1. Usage: deploys status [--watch] [--interval <s>] [--no-github] [--json]";; esac; shift; done
     if [ "$watch" = 1 ]; then
       # A screen that refreshes is for a person; for a program, ask status --json in a loop.
       [ "$json" = 0 ] || die_usage "--watch draws a table for a person; for JSON, call deploys status --json again each time"
-      round=0
+      # GitHub is asked at the start and then about every 100 s, whatever the interval; in between its last
+      # "with changes" stays in the closing line, with its age. A terminal is drawn over in place (cursor home,
+      # the rest of each line and of the screen cleared), not cleared first, which flickers.
+      gat=""; gsaid=""; tty=""; [ -t 1 ] && [ "${TERM:-}" != dumb ] && tty=1
+      [ -z "$tty" ] || printf '\033[H\033[2J'
       while :; do
-        g="$nogh"; [ $((round % 10)) = 0 ] || g=1
+        g="$nogh"; [ -n "$g" ] || [ -z "$gat" ] || [ $((SECONDS - gat)) -ge 100 ] || g=1
         out="$("$SELF" status ${g:+--no-github} 2>&1)" || true   # asked first, so the old table stays while it loads
-        if [ -t 1 ]; then clear 2>/dev/null || true; fi   # a pipe or file gets no control characters
-        printf '%s\n' "$out"; round=$((round + 1)); sleep "$every"
+        last="${out##*$'\n'}"
+        if [ -z "$g" ]; then gat=$SECONDS; gsaid="$(printf '%s\n' "$last" | sed -n 's/^[0-9]* building, \(.*\)\.$/\1/p')"
+        elif [ -z "$nogh" ] && [ -n "$gsaid" ]; then case "$last" in *" building.") out="${out%.}, $gsaid (GitHub $((SECONDS - gat)) s ago)." ;; esac
+        fi
+        if [ -n "$tty" ]; then printf '\033[H%s\033[K\n\033[J' "${out//$'\n'/$'\033[K\n'}"   # a pipe or file gets no control characters
+        else printf '%s\n' "$out"; fi
+        sleep "$every"
       done
     fi
     # What is building right now, on every platform, and what the newest attempt said.
