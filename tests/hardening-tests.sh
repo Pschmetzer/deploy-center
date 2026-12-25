@@ -141,4 +141,18 @@ for bad in 'a b' "a'b" 'a"b' 'a\b' 'a;b' 'a#b' ''; do expect "key_shape_ok: [$ba
 expect "key_shape_ok: a control character is refused" "$(ks "$(printf 'a\tb')")" no
 out="$(printf 'tok#en\n' | bash deploys render set-key 2>&1)"; case "$out" in *"does not look like a Render API key"*) ok "set-key: uses the rule" ;; *) fail "set-key: uses the rule" "$out" ;; esac
 
+# Fuzz: 1000 random lines, long "a.a.a." runs and non-ASCII text. A pattern that backtracks quadratically takes
+# minutes here; the planted token still has to come out masked, and no line may get lost.
+awk -v seed=4711 'BEGIN { srand(seed); c = "abcXYZ019._=:\" -/"; n = length(c)
+  for (l = 0; l < 1000; l++) { s = ""; m = int(rand() * 200); for (i = 0; i < m; i++) s = s substr(c, 1 + int(rand() * n), 1); print s }
+  r = ""; for (i = 0; i < 2000; i++) r = r "a."
+  for (l = 0; l < 50; l++) { print r; print "token" r "="; print "password: " r " ü€✓" } }' > "$tmp/fuzz.txt"
+printf 'VERCEL_TOKEN=%s\n' fuzzplanted123 >> "$tmp/fuzz.txt"
+t0=$SECONDS
+( DEPLOYS_LIB=1 . ./deploys; af_mask ) < "$tmp/fuzz.txt" > "$tmp/fuzz.out"
+took=$((SECONDS - t0))
+[ "$took" -lt 30 ] && ok "fuzz: af_mask stays fast" || fail "fuzz: af_mask stays fast" "${took}s"
+expect "fuzz: no line is lost" "$(wc -l < "$tmp/fuzz.out" | tr -d ' ')" "$(wc -l < "$tmp/fuzz.txt" | tr -d ' ')"
+expect "fuzz: the planted token is masked" "$(grep -c fuzzplanted123 "$tmp/fuzz.out")" 0
+
 echo; [ "$fails" = 0 ] && echo "hardening tests: all ok" || { echo "hardening tests: $fails failed"; exit 1; }
