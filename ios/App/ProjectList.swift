@@ -846,6 +846,7 @@ struct ProjectList: View {
             Button { menuUsed(); Clip.copy(d) } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
         }
         Button { menuUsed(); clientFor = p } label: { Label(L("Client …", "Kunde …"), systemImage: "building.2") }
+        ShareLink(item: p.statusLine) { Label(L("Share status", "Status teilen"), systemImage: "square.and.arrow.up") }.managedShare()
         Button { menuUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
         if hideable(p) {
             Menu {

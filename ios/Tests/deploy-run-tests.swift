@@ -35,6 +35,8 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     func refusedByRole(_ a: Roles.Action, _ p: PhoneProject?, bulk: Int?) -> Bool { roleTaken }
     func requireOnline(missed: [String]) -> Bool { true }
     func movedOn(_ p: PhoneProject, askAgain: Bool) -> Bool { false }
+    var newer = false
+    func headMoved(_ p: PhoneProject) async -> Bool { newer }
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?, quiet: Bool) async -> DeployGate.Outcome? {
         DeployGate.Outcome(decision: Policy.Decision(), lines: [], lock: nil, sha: approved ?? sha, need: 0, have: [], rules: nil)
     }
@@ -80,6 +82,16 @@ private final class FakeHost: DeployClient, @unchecked Sendable {
     s.whileAsking = { [s] in s.roleTaken = true }
     await s.rollback(web, to: RollbackTarget(id: "dpl_old", sha: "old"))
     check(s.host.rolledBack.isEmpty && s.running.isEmpty, "rollback run: a role taken away during Face ID sends nothing")
+
+    s = FakeStage(); s.newer = true
+    await s.deploy(web)
+    check(s.sent.isEmpty && s.followed.isEmpty && s.running.isEmpty, "deploy run: a commit that came after the list was read starts nothing")
+
+    let noon = Date(timeIntervalSince1970: 1_798_200_000)    // Fri, 25 Dec 2026 12:00:00 GMT
+    ServerClock.note("Fri, 25 Dec 2026 12:00:00 GMT", now: noon.addingTimeInterval(90))
+    ServerClock.note("not a date", now: noon)
+    check(ServerClock.server(noon.addingTimeInterval(90)) == noon, "server clock: a device 90 s ahead is moved back")
+    ServerClock.note("Fri, 25 Dec 2026 12:00:00 GMT", now: noon)
 
     s = FakeStage(); s.host.error = URLError(.timedOut); s.host.found = "dpl_lost"
     await s.deploy(web)

@@ -452,7 +452,7 @@ struct AppDataView: View {
         let files = [Background.lastURL, LogCache.url]
         Task {
             let size = await Task.detached(priority: .userInitiated) {
-                Diagnostics.bytes(of: files) + (UserDefaults.standard.data(forKey: "historyCache.v1")?.count ?? 0)
+                Diagnostics.bytes(of: files) + HistoryCache.bytes
             }.value
             cacheBytes = size
         }

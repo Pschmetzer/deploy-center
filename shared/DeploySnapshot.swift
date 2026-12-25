@@ -61,7 +61,7 @@ struct DeploySnapshot: Codable, Equatable {
     /// The counts of each platform (all rows, not only the ten in `projects`), so a widget can
     /// show one platform. Nil from older apps.
     var byPlatform: [PlatformCount]? = nil
-    let saving: Saving?
+    var saving: Saving?
     /// Building and failed first, then waiting by the number of PRs. The Mac writes at most ten, the iPhone all that fit (capped()).
     var projects: [Project]
     /// "en" or "de": the language the Mac app shows, so its widgets match it. Nil from older apps.
@@ -242,9 +242,9 @@ struct DeploySnapshot: Codable, Equatable {
             s.building = c?.building ?? projects.filter { $0.platform == platform && $0.status == .building }.count
             s.failed = c?.failed ?? projects.filter { $0.platform == platform && $0.status == .failed }.count
             s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
-            s.total = c?.rows
+            s.total = c?.rows; s.saving = nil; s.weekUsd = nil   // totals over everything, not of this part
         }
-        if onlyFailed { s.onlyFailed = true; s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.unknownOn = nil; s.total = s.failed }
+        if onlyFailed { s.onlyFailed = true; s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0; s.unknownOn = nil; s.total = s.failed; s.saving = nil; s.weekUsd = nil }
         // Judged by the filtered numbers: a platform listed in full is not cut because another one is.
         s.cutShort = s.listsAll ? nil : true
         return s

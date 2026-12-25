@@ -68,7 +68,7 @@ Face ID falls back to the device code. "Face ID or Touch ID only (no passcode) t
 fallback, so someone who watched you type the code cannot deploy; allowing the code again asks for Face ID. Without
 Face ID or Touch ID set up, the code stays the way in.
 
-The app follows a deploy it started for up to 20 minutes, also when it was closed in between: the next launch picks
+The app follows a deploy it started for up to an hour, also when it was closed in between: the next launch picks
 it up again, with its Live Activity. Once the app is in the background iOS gives it only a short time (on iOS 26 a
 task whose progress the system shows); neither is promised, so the end also comes as a notification.
 

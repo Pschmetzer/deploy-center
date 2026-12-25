@@ -5,6 +5,8 @@
 import Foundation
 import CryptoKit
 
+// Never the user's Application Support: the history cache writes a file.
+HistoryCache.url = FileManager.default.temporaryDirectory.appendingPathComponent("ios-tests-history-\(UUID().uuidString).json")
 var failures = 0
 func check(_ ok: Bool, _ what: String, line: Int = #line) {
     if ok { print("ok   \(what)") } else { failures += 1; print("FAIL \(what) (line \(line))") }
@@ -399,7 +401,8 @@ UserDefaults.standard.removeObject(forKey: FollowedRuns.defaultsKey)
 FollowedRuns.add(key: "Vercel/a", id: "d1", now: sNow)
 FollowedRuns.add(key: "Vercel/a", id: "d2", now: sNow)
 check(FollowedRuns.fresh(now: sNow).count == 1 && FollowedRuns.fresh(now: sNow).first?.id == "d2", "followed runs: one per project, the newest id")
-check(FollowedRuns.fresh(now: sNow.addingTimeInterval(21 * 60)).isEmpty, "followed runs: none after 20 minutes")
+check(FollowedRuns.fresh(now: sNow.addingTimeInterval(59 * 60)).count == 1 && FollowedRuns.fresh(now: sNow.addingTimeInterval(61 * 60)).isEmpty,
+      "followed runs: a slow build for an hour, then none")
 FollowedRuns.remove("Vercel/a")
 check(FollowedRuns.fresh(now: sNow).isEmpty, "followed runs: removed at the end")
 // Notification choice and "hide until tomorrow".
@@ -1558,6 +1561,7 @@ runTeamDailyTests()
 runEnterpriseTests(fixtures: fixture("").path)
 runFuzzTests()
 runDemoEnterpriseTests()
+u7Tests()
 do {
 
 do {
@@ -1913,6 +1917,16 @@ do {
     for i in 1...4 { Stub.routes["/v1/services/srv-c\(i)/deploys?limit=10"] = (200, [:], "[]") }
     let r = try? await Render(key: "k", session: Stub.session).projects().list
     check(r?.count == 6 && Stub.seen.count == 5, "calls: 6 Render services, 2 paused, take 5 calls")
+}
+
+// Linked to Git but "create deployments" off: a push builds nothing, so auto-deploy is off.
+do {
+    Stub.reset()
+    Stub.routes["/v10/projects?limit=100"] = (200, [:], #"{"projects":[{"id":"prj_on","name":"a","link":{"type":"github"}},{"id":"prj_off","name":"b","link":{"type":"github"},"gitProviderOptions":{"createDeployments":"disabled"}}]}"#)
+    Stub.routes["/v6/deployments?limit=100&target=production"] = (200, [:], #"{"deployments":[]}"#)
+    let v = (try? await Vercel(token: "t", team: nil, session: Stub.session).projects().list) ?? []
+    check(v.first { $0.id == "prj_on" }?.autoDeploy == true && v.first { $0.id == "prj_off" }?.autoDeploy == false,
+          "Vercel: switched-off deployments are not auto-deploy")
 }
 
 // A monorepo project's folder, and Vercel Rolling Releases.

@@ -55,7 +55,7 @@ Deploy Center ist Open Source (MIT) und hat eine Begleit-App für den Mac.
 Deploy Center steht in keiner Verbindung zu Vercel, Render oder GitHub und wird von ihnen weder unterstützt noch gesponsert.
 
 ## Schlüsselwörter (100)
-deployment,devops,ci,cd,rollback,build,hosting,serverless,entwickler,release,web,api,widget,siri
+autodeploy,devops,ci,cd,rollback,build,hosting,serverless,entwickler,release,web,api,widget,siri
 
 ## Support-URL
 https://deploycenter.app

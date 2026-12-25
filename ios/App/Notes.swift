@@ -59,8 +59,7 @@ enum Notes {
     }
     /// Until the start of tomorrow, in this device's calendar.
     static func muteToday(now: Date = Date()) {
-        let cal = Calendar.current
-        UserDefaults.standard.set(cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)), forKey: mutedKey)
+        UserDefaults.standard.set(MuteHour.tomorrow(from: now), forKey: mutedKey)
     }
     static var muted: Bool { (UserDefaults.standard.object(forKey: mutedKey) as? Date).map { Date() < $0 } ?? false }
 

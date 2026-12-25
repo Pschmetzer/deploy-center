@@ -33,6 +33,8 @@ extension Render: DeployClient {
     /// The list has a newer commit of <p> than the one that was asked about: says so (and asks again); the older one
     /// would go back over it.
     func movedOn(_ p: PhoneProject, askAgain: Bool) -> Bool
+    /// Reads the branch once more before the question: true (and says so) when a commit came after the list was read.
+    func headMoved(_ p: PhoneProject) async -> Bool
     func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?, quiet: Bool) async -> DeployGate.Outcome?
     func authenticate(_ reason: String) async -> Bool
     func waitOutUndo(_ p: PhoneProject) async -> Bool
@@ -68,6 +70,8 @@ extension DeployStage {
             await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
         }
         guard requireOnline(missed: [p.shownName]) else { return }
+        // Not for a bulk deploy: it was asked once for all of them.
+        if !authenticated, await headMoved(p) { return }
         // The team rules and approvals of deploy-center.json, before Face ID: a deploy that will be refused asks for nothing.
         let pass: DeployGate.Outcome
         if let gated { pass = gated } else {
@@ -93,7 +97,7 @@ extension DeployStage {
         } catch let e where deployMayHaveStarted(e) {
             // The request may have arrived although its answer did not (a lost connection, a 502 or 504 from a gateway):
             // look before calling it failed, so a second tap does not start a second build.
-            if let id = try? await client.recentDeploy(p, since: started) {
+            if let id = try? await client.recentDeploy(p, since: ServerClock.server(started)) {
                 say(L("The answer got lost, but a deploy of \(p.shownName) runs. Following it.",
                       "Die Antwort ging verloren, aber ein Deploy von \(p.shownName) läuft. Er wird verfolgt."), error: false, project: nil, success: false, reload: false)
                 deploySent(target)

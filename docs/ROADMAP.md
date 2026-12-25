@@ -2044,104 +2044,104 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 
 ## iPhone/iPad
 
-- Zeitvergleich der "verlorenen Antwort" nutzt die Geräteuhr.
-- Vercel "Auto-Deploy an" bei deaktivierten Git-Deployments. [Rest offen]
-- 404 mit GitHub-Token wird nur als "Nicht gefunden (HTTP 404)" gezeigt.
-- Letzter Hintergrundlauf kann bei vielen Render-Diensten nie fertig werden.
-- Siri/Kurzbefehle umgehen die App-Sperre. `WaitingIntent`/`FailuresIntent` nennen Projektnamen, auch wenn "Beim Öffnen entsperren" an ist (Quick Actions, Handoff … [Rest offen]
+- [x] Zeitvergleich der "verlorenen Antwort" nutzt die Geräteuhr. (erledigt: `ServerClock` legt den Start auf die Uhr des Hosters)
+- [x] Vercel "Auto-Deploy an" bei deaktivierten Git-Deployments. [Rest offen] (erledigt: `createDeployments` = "disabled" zählt als aus; `deploymentEnabled` in vercel.json wird nicht gelesen)
+- [x] 404 mit GitHub-Token wird nur als "Nicht gefunden (HTTP 404)" gezeigt. (schon erledigt: eigener Hinweis auf den Token-Zugriff in `ClientGitHub`)
+- [x] Letzter Hintergrundlauf kann bei vielen Render-Diensten nie fertig werden. (schon erledigt: Zeitbudget in `Background.run`)
+- [x] Siri/Kurzbefehle umgehen die App-Sperre. `WaitingIntent`/`FailuresIntent` nennen Projektnamen, auch wenn "Beim Öffnen entsperren" an ist (Quick Actions, Handoff … [Rest offen] (schon erledigt: `PhoneStore.hideNames` gilt auch mit App-Sperre)
 - QR-Einmal-ID gilt nur pro Telefon. `UsedCodes` liegt in den UserDefaults des einlösenden iPhones; ein Foto des Codes funktioniert innerhalb der 90 s auf einem zweiten …
-- Eigene Rückmeldung "Hintergrundlauf" in den Einstellungen. [Rest offen: ohne diese Zeile kann niemand sagen, ob Hinweise je kommen]
-- Erste Fehlerzeile in der Mitteilung "… fehlgeschlagen".
-- Ruhezeiten für Hinweise. Es gibt nur "Heute stumm"; ein Zeitfenster (22–7 Uhr) und Wochenende im Hintergrundlauf unterdrücken. (ios/App/PhoneStore.swift)
-- Fokus-Filter (`SetFocusFilterIntent`). Im Fokus "Arbeit" Hinweise zeigen, im Fokus "Frei" Badge und Mitteilungen aus. (iOS-App; die Mac-Idee IDEEN-4 #106 meint macOS)
+- [x] Eigene Rückmeldung "Hintergrundlauf" in den Einstellungen. [Rest offen: ohne diese Zeile kann niemand sagen, ob Hinweise je kommen] (schon erledigt: die Einstellungen zeigen den letzten Lauf)
+- [x] Erste Fehlerzeile in der Mitteilung "… fehlgeschlagen". (schon erledigt: `noteCause`/`CauseMemo`)
+- [x] Ruhezeiten für Hinweise. Es gibt nur "Heute stumm"; ein Zeitfenster (22–7 Uhr) und Wochenende im Hintergrundlauf unterdrücken. (ios/App/PhoneStore.swift) (schon erledigt: `QuietHours`)
+- [x] Fokus-Filter (`SetFocusFilterIntent`). Im Fokus "Arbeit" Hinweise zeigen, im Fokus "Frei" Badge und Mitteilungen aus. (iOS-App; die Mac-Idee IDEEN-4 #106 meint macOS) (schon erledigt: `NotesFocusFilter`)
 - `interruptionLevel` pro Ereignis. Fehlgeschlagene Produktion `.timeSensitive`, "wartet" `.passive`, zusammengefasste `.passive` plus `relevanceScore`. … [Rest offen]
-- Hinweis nach Stromsparmodus/Hintergrund aus beim App-Start.
+- [x] Hinweis nach Stromsparmodus/Hintergrund aus beim App-Start. (erledigt: ein Hinweis beim Start, wenn Mitteilungen an sind)
 - Hintergrundlauf als `BGProcessingTask` zusätzlich.
-- Offline: Verlauf und Logs zuletzt gesehener Projekte lokal halten. [Rest offen: ohne Backup]
-- "Ich bin wieder online"-Hinweis für Deploys, die wegen Offline nicht liefen. [erledigt: `OfflineMissed`, `PhoneStore.requireOnline(missed:)`; ein Deploy oder Sammel-Deploy offline wird gemerkt und beim Netz-Wechsel einmal genannt] [dc-task:0215321340]
-- Vor Face ID den Head-Commit neu lesen. Die Bestätigung zeigt einen bis zu 5 Minuten alten Stand; kam inzwischen ein Push, deployt die App den älteren, gepinnten Commit.
-- CI-Status des Head-Commits in der Bestätigung.
-- Bestätigung: Autor und letzte Deploy-Zeit. "Letzter Deploy vor 3 Minuten" (Mac-Idee IDEEN-10 #14 existiert nur für den Mac) und Autoren der wartenden Commits. … [Rest offen]
+- [x] Offline: Verlauf und Logs zuletzt gesehener Projekte lokal halten. [Rest offen: ohne Backup] (erledigt: der Verlauf liegt in `history-cache.json`, nicht im Backup)
+- [x] "Ich bin wieder online"-Hinweis für Deploys, die wegen Offline nicht liefen. [erledigt: `OfflineMissed`, `PhoneStore.requireOnline(missed:)`; ein Deploy oder Sammel-Deploy offline wird gemerkt und beim Netz-Wechsel einmal genannt] [dc-task:0215321340]
+- [x] Vor Face ID den Head-Commit neu lesen. Die Bestätigung zeigt einen bis zu 5 Minuten alten Stand; kam inzwischen ein Push, deployt die App den älteren, gepinnten Commit. (erledigt: `headMoved`, ein neuerer Commit startet nichts)
+- [x] CI-Status des Head-Commits in der Bestätigung. (erledigt: `headChecks` in der Deploy-Frage)
+- [x] Bestätigung: Autor und letzte Deploy-Zeit. "Letzter Deploy vor 3 Minuten" (Mac-Idee IDEEN-10 #14 existiert nur für den Mac) und Autoren der wartenden Commits. … [Rest offen] (erledigt: die Zeit stand schon da, die Autoren nennt `WaitingAuthors`)
 - Vercel: Preview-Deploy zur Production befördern (Promote).
-- Verlauf: mehr als 15 Einträge nachladen und Dauer anzeigen.
-- Durchschnittliche Build-Dauer pro Projekt im Detail.
+- [x] Verlauf: mehr als 15 Einträge nachladen und Dauer anzeigen. (schon erledigt: "Mehr laden" und die Dauer je Zeile)
+- [x] Durchschnittliche Build-Dauer pro Projekt im Detail. (schon erledigt: typische Bauzeit)
 - Laufzeit-Log eines fehlgeschlagenen Render-Dienstes.
-- Log: Suche, Zeilenumbruch umschalten, "Zur Fehlerzeile springen". [Rest offen]
-- `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen …
+- [x] Log: Suche, Zeilenumbruch umschalten, "Zur Fehlerzeile springen". [Rest offen] (schon erledigt: alle drei in `BuildLogView`)
+- [x] `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen … (erledigt: klare Fehlerzeilen gehen vor)
 - Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
 - PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen]
 - Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … [Rest offen]
 - Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen.
-- Der iCloud-Eintrag hat keine Schemaversion. `LinkedKeys` wird ohne `version` geschrieben (der QR-Text hat `:1:`); ein späteres inkompatibles Format kann nur über "neue …
+- [x] Der iCloud-Eintrag hat keine Schemaversion. `LinkedKeys` wird ohne `version` geschrieben (der QR-Text hat `:1:`); ein späteres inkompatibles Format kann nur über "neue … (erledigt: `LinkedKeys.version`)
 - Kopplungs-Assistent statt Textblock. Der Dialog erklärt 3 Schritte als Fließtext; ein Schritt-für-Schritt-Bildschirm mit Statuspunkten (Mac an, iCloud-Keychain an …
-- Live Activity auch für laufende Fremd-Builds. `Activity.request` beim Öffnen der App, wenn `building` aus dem Git-Push stammt (siehe 40). (ios/App/LiveDeploy.swift) [Rest offen]
+- [x] Live Activity auch für laufende Fremd-Builds. `Activity.request` beim Öffnen der App, wenn `building` aus dem Git-Push stammt (siehe 40). (ios/App/LiveDeploy.swift) [Rest offen] (schon erledigt: `followForeignBuilds`)
 - Widget-Gruppe "Heute": Verlauf der eigenen Deploys.
-- `AppEntity` für Projekte. Siri/Kurzbefehle kennen nur Fragen ohne Parameter; `ProjectEntity` + `ProjectStatusIntent` ("Wie steht Atlas?") und `OpenProjectIntent` … [Rest offen: ohne Parameter]
+- [x] `AppEntity` für Projekte. Siri/Kurzbefehle kennen nur Fragen ohne Parameter; `ProjectEntity` + `ProjectStatusIntent` ("Wie steht Atlas?") und `OpenProjectIntent` … [Rest offen: ohne Parameter] (schon erledigt: `ProjectEntity`, `OpenProjectIntent`, `IsLiveIntent`)
 - Intents geben Werte zurück. `ReturnsValue<Int>` (PR-Zahl, Fehlerzahl) und `[ProjectEntity]` machen Automationen möglich ("Wenn Fehler > 0, Licht rot"); heute nur ein … [Rest offen]
-- Intent "Jetzt aktualisieren". Liest die Konten (`openAppWhenRun = false`, `requiresAuthentication`) und antwortet mit dem frischen Stand; heute immer "Stand vor X Std.". …
-- Siri-Snippet statt nur Text. `ShowsSnippetView` mit den ersten drei Zeilen der Liste. (ios/App/Intents.swift)
-- Spotlight: Status in der Beschreibung und `keywords`. [Rest offen]
+- [x] Intent "Jetzt aktualisieren". Liest die Konten (`openAppWhenRun = false`, `requiresAuthentication`) und antwortet mit dem frischen Stand; heute immer "Stand vor X Std.". … (schon erledigt: `RefreshAndAskIntent`)
+- [x] Siri-Snippet statt nur Text. `ShowsSnippetView` mit den ersten drei Zeilen der Liste. (ios/App/Intents.swift) (schon erledigt: `SiriCard`)
+- [x] Spotlight: Status in der Beschreibung und `keywords`. [Rest offen] (erledigt: auch Repo, Domain und Branch sind Stichwörter)
 - Build-Log: jede Zeile ein VoiceOver-Element. 55 Zeilen = 55 Wischer; als ein Textblock mit `accessibilityLabel` je Abschnitt und Aktion "Fehlerzeile vorlesen". …
 - Zeilen ohne Hinweis auf Wischaktionen. `accessibilityHint("Wischen für Deployen")` und die vorhandenen `accessibilityActions` per Rotor ankündigen; Voice-Control-Namen … [Rest offen: ohne Hinweis auf Wischaktionen]
-- Zustände nur über Farbe in `Stat`. Zahlen tragen Farbe (blau/rot), Label ist grau; bei "Unterschiede ohne Farbe" fehlt nichts (Symbole in der Zeile), in der …
+- [x] Zustände nur über Farbe in `Stat`. Zahlen tragen Farbe (blau/rot), Label ist grau; bei "Unterschiede ohne Farbe" fehlt nichts (Symbole in der Zeile), in der … (schon erledigt: `Stat` hat ein Symbol)
 - Automatischer VoiceOver-Test. `XCUIApplication().performAccessibilityAudit()` (iOS 17) im Demo-Modus schließt IDEEN-6 #461 teilweise ohne Menschen. (ios/Tests …
-- Kürzel für Rollback, Domain öffnen, SHA kopieren.
+- [x] Kürzel für Rollback, Domain öffnen, SHA kopieren. (erledigt: ⇧⌘R, ⌘O, ⌥⌘C)
 - Projekt in neuem Fenster öffnen. Kontextmenü "In neuem Fenster" (`openWindow`/`WindowGroup(for: String.self)`); `@SceneStorage` je Fenster gibt es schon. …
-- Zeigereffekt und Ziehen. Zeilen ohne `.hoverEffect`; Ziehen einer Zeile als Text (Name, Domain, Status) in Notizen/Nachrichten. (ios/App/Views.swift)
-- Seitenleistenbreite und Detail-Standard. `navigationSplitViewColumnWidth` fehlt; auf großen iPads wirkt die Liste 320 pt schmal, Detailansicht zu breit für …
+- [x] Zeigereffekt und Ziehen. Zeilen ohne `.hoverEffect`; Ziehen einer Zeile als Text (Name, Domain, Status) in Notizen/Nachrichten. (ios/App/Views.swift) (schon erledigt: `hoverEffect` und `ProjectDrag`)
+- [x] Seitenleistenbreite und Detail-Standard. `navigationSplitViewColumnWidth` fehlt; auf großen iPads wirkt die Liste 320 pt schmal, Detailansicht zu breit für … (schon erledigt: Spaltenbreiten gesetzt)
 - Toast auf dem iPad mittig an der Detailspalte statt über der Seitenleiste.
-- Sichtschutz im App-Umschalter auch ohne Face ID.
-- Fehlerblock mit "Details kopieren". Rote Zeilen in der Fußzeile lassen sich nicht kopieren oder per Mail an Support senden; "Diagnose kopieren" (App-Version, iOS … [Rest offen: ohne Namen]
+- [x] Sichtschutz im App-Umschalter auch ohne Face ID. (schon erledigt: `alwaysCover`)
+- [x] Fehlerblock mit "Details kopieren". Rote Zeilen in der Fußzeile lassen sich nicht kopieren oder per Mail an Support senden; "Diagnose kopieren" (App-Version, iOS … [Rest offen: ohne Namen] (schon erledigt: Fehlerzeilen kopierbar, "Diagnose kopieren" ohne Namen)
 - Kein `os.Logger`. Hintergrundläufe, Keychain-Fehler und Hintergrundabbrüche laufen ohne Protokoll; mit `Logger` (privacy: .private) und Anzeige der letzten 50 Zeilen in … [Rest offen: ohne Protokoll]
 - `MetricKit`-Abonnent für Abstürze. Ohne Dritt-SDK und ohne Server: `MXMetricManager` liefert Absturz-/Hang-Berichte, die in den Einstellungen "Berichte teilen" kopierbar …
-- Projekte ausblenden/anheften auf dem iPhone selbst. [Rest offen: fehlt, die Liste wächst mit jedem Test-Projekt]
-- Liste: Sortierung wählbar. Feste Reihenfolge Attention
+- [x] Projekte ausblenden/anheften auf dem iPhone selbst. [Rest offen: fehlt, die Liste wächst mit jedem Test-Projekt] (schon erledigt: Anheften und Ausblenden)
+- [x] Liste: Sortierung wählbar. Feste Reihenfolge Attention (schon erledigt: `ListSort`)
 - Filter "Nur Plattform / nur Auto-Deploy an". Suche trifft Namen/Repo; ein Filter-Menü neben dem Suchfeld fehlt. (ios/App/Views.swift) [Rest offen: fehlt]
-- Welcome: "Token eingeben" führt in die Einstellungen ohne Fokus.
-- Vercel mit mehreren Teams: Auswahlmenü statt Freitextfeld.
-- Mehrere Konten gleichzeitig (zwei Vercel-Token).
-- Zeilen zeigen keine Zeit. "vor 3 Std. live" fehlt; nur `stateText`.
-- Teilen eines Projekts (nicht nur der Liste). Kontextmenü "Status teilen": "Atlas: 2 Commits (1 PR) warten, live seit 3 T., Vercel". (ios/App/Views.swift)
+- [x] Welcome: "Token eingeben" führt in die Einstellungen ohne Fokus. (schon erledigt: Fokus im ersten Token-Feld)
+- [x] Vercel mit mehreren Teams: Auswahlmenü statt Freitextfeld. (schon erledigt: Team-Auswahl)
+- [x] Mehrere Konten gleichzeitig (zwei Vercel-Token). (schon erledigt: `Accounts`)
+- [x] Zeilen zeigen keine Zeit. "vor 3 Std. live" fehlt; nur `stateText`. (erledigt: ruhende Zeilen sagen, wann sie live gingen)
+- [x] Teilen eines Projekts (nicht nur der Liste). Kontextmenü "Status teilen": "Atlas: 2 Commits (1 PR) warten, live seit 3 T., Vercel". (ios/App/Views.swift) (erledigt: `statusLine` im Kontextmenü und im Detail)
 - `shareText` und `unlockName` werden bei jedem Neuaufbau berechnet.
 - Ein `@Published running` löst Neuaufbau der ganzen Liste aus.
-- Kein Test für `Retry-After`, `rateLimited`, `limitText`.
-- HTTP-Wiederholung mit `URLProtocol`-Stub. GET zweimal bei 5xx/429/Abbruch, nie bei POST, `longestWait`, 304 aus dem ETag-Cache, Hintergrundsitzung. … [Rest offen]
-- `RepoRef.parse` ohne Fall. `git@github.com:o/n.git`, `https://www.github.com/o/n/`, GitLab, Bitbucket, `.git` mitten im Namen (IDEEN-6 #401). (ios/App/Clients.swift) [Rest offen: ohne Fall]
-- `Spoken.waiting/failures/age` ungetestet. Einzahl/Mehrzahl, "und 3 weitere", beide Sprachen; die Datei braucht nur Foundation, wenn man `import AppIntents` abtrennt. … [Rest offen]
+- [x] Kein Test für `Retry-After`, `rateLimited`, `limitText`. (schon erledigt: Tests in `ios/Tests`)
+- [x] HTTP-Wiederholung mit `URLProtocol`-Stub. GET zweimal bei 5xx/429/Abbruch, nie bei POST, `longestWait`, 304 aus dem ETag-Cache, Hintergrundsitzung. … [Rest offen] (schon erledigt: Wiederholungs-Tests mit Stub)
+- [x] `RepoRef.parse` ohne Fall. `git@github.com:o/n.git`, `https://www.github.com/o/n/`, GitLab, Bitbucket, `.git` mitten im Namen (IDEEN-6 #401). (ios/App/Clients.swift) [Rest offen: ohne Fall] (erledigt: Fälle ergänzt, "/" hinter ".git" repariert)
+- [x] `Spoken.waiting/failures/age` ungetestet. Einzahl/Mehrzahl, "und 3 weitere", beide Sprachen; die Datei braucht nur Foundation, wenn man `import AppIntents` abtrennt. … [Rest offen] (schon erledigt: `Spoken.swift` wird getestet)
 - `notifyChanges` ist nicht testbar. Die Logik "neu fehlgeschlagen/neu wartet, Anbieter ohne Vorzustand, Stale, 3+
-- `UsedCodes`, `Notes.muteToday`, `Background.listAge`.
+- [x] `UsedCodes`, `Notes.muteToday`, `Background.listAge`. (erledigt: `MuteHour.tomorrow` und `ListAge` getestet, `UsedCodes` schon vorher)
 - XCUITest-Rauchtest mit `-demo`. Welcome → Demo → Liste → Detail → Deploy-Bestätigung → Einstellungen; erzeugt nebenbei die App-Store-Screenshots (`-open`, `-settings` … [Rest offen]
-- `LogMask` gegen reale Log-Formate. Fixture-Logs von Vercel (Next.js, Vite) und Render (Docker) mit Cookie-/Bearer-/URL-Fällen; Maskierung prüft bisher nur `mask-in.txt` … [Rest offen: kein Absturz, nie länger als `maxLine`]
+- [x] `LogMask` gegen reale Log-Formate. Fixture-Logs von Vercel (Next.js, Vite) und Render (Docker) mit Cookie-/Bearer-/URL-Fällen; Maskierung prüft bisher nur `mask-in.txt` … [Rest offen: kein Absturz, nie länger als `maxLine`] (erledigt: Fälle in `u7-tests.swift`)
 - `SWIFT_VERSION = 5.0` ohne strikte Nebenläufigkeit.
 - `L("en","de")` im Code verhindert Übersetzer-Arbeit und weitere Sprachen.
-- `token.hashValue` als ETag-Schlüssel. Pro Prozess zufällig, also nur im Speicher brauchbar (gewollt), aber ein SHA-256-Präfix wäre unmissverständlich und frei von …
-- Stichwörter doppeln den Titel. "deploy" steckt schon im Namen; Apple indexiert Name und Untertitel mit; das 100-Zeichen-Feld besser mit neuen Begriffen füllen … [Rest offen]
-- PhoneLinkMac.swift + shared/PhoneLink.swift – „Um eine Minute verlängern“ setzt nur `left = 60`; `updated` bleibt, iPhone lehnt nach 90 s ab.
-- ios/App/ConnectMac.swift – `UsedCodes.mark` vor `store.adopt`; erst nach Erfolg markieren.
-- ios/App/LiveDeploy.swift – `Activity.update` bei jedem Poll; nur bei Änderung oder ~60 s.
-- ios/App/PhoneStore.swift – `history(p)` im `follow` zeigt roten Toast beim Deploystart; stille Variante.
-- ios/App/Views.swift – EmptyState nur bei `loadedAt != nil`; offline beim ersten Start leere Liste (prüfen).
-- ios/App/Views.swift – `LockCover` an `phase != .active`; Face-ID-Sheet/Kontrollzentrum lösen es aus (prüfen).
-- ios/App/Views.swift – Detail zeigt `stateText`, nicht `running[p.key]`; ProgressView.
-- ios/App/Views.swift – Toast als `.overlay` verdeckt Zeile; `safeAreaInset`, Fehlertoasts schließbar.
-- ios/Common/DeployActivity.swift + widgets/DeployWidget.swift – Fortschritt `ProgressView(timerInterval:)`, Link „Domain öffnen“.
-- ios/App/Intents.swift – `ProjectEntity`/`EntityQuery`, `OpenIntent`, `IndexedEntity`.
-- „Deploy vorbereiten“-`OpenIntent` (nur Bestätigung öffnen, Face ID Pflicht).
+- [x] `token.hashValue` als ETag-Schlüssel. Pro Prozess zufällig, also nur im Speicher brauchbar (gewollt), aber ein SHA-256-Präfix wäre unmissverständlich und frei von … (erledigt: SHA-256-Präfix)
+- [x] Stichwörter doppeln den Titel. "deploy" steckt schon im Namen; Apple indexiert Name und Untertitel mit; das 100-Zeichen-Feld besser mit neuen Begriffen füllen … [Rest offen] (erledigt: "deployment" und in Englisch "rollback" ersetzt)
+- [x] PhoneLinkMac.swift + shared/PhoneLink.swift – „Um eine Minute verlängern“ setzt nur `left = 60`; `updated` bleibt, iPhone lehnt nach 90 s ab. (schon erledigt: `renew` setzt `updated` neu)
+- [x] ios/App/ConnectMac.swift – `UsedCodes.mark` vor `store.adopt`; erst nach Erfolg markieren. (schon erledigt)
+- [x] ios/App/LiveDeploy.swift – `Activity.update` bei jedem Poll; nur bei Änderung oder ~60 s. (schon erledigt)
+- [x] ios/App/PhoneStore.swift – `history(p)` im `follow` zeigt roten Toast beim Deploystart; stille Variante. (schon erledigt: `quiet: true`)
+- [x] ios/App/Views.swift – EmptyState nur bei `loadedAt != nil`; offline beim ersten Start leere Liste (prüfen). (schon erledigt: eigener Offline-Zustand)
+- [x] ios/App/Views.swift – `LockCover` an `phase != .active`; Face-ID-Sheet/Kontrollzentrum lösen es aus (prüfen). (schon erledigt: nicht während Face ID fragt)
+- [x] ios/App/Views.swift – Detail zeigt `stateText`, nicht `running[p.key]`; ProgressView. (schon erledigt)
+- [x] ios/App/Views.swift – Toast als `.overlay` verdeckt Zeile; `safeAreaInset`, Fehlertoasts schließbar. (schon erledigt)
+- [x] ios/Common/DeployActivity.swift + widgets/DeployWidget.swift – Fortschritt `ProgressView(timerInterval:)`, Link „Domain öffnen“. (schon erledigt: in der Live-Aktivität)
+- [x] ios/App/Intents.swift – `ProjectEntity`/`EntityQuery`, `OpenIntent`, `IndexedEntity`. (schon erledigt)
+- [x] „Deploy vorbereiten“-`OpenIntent` (nur Bestätigung öffnen, Face ID Pflicht). (schon erledigt: `PrepareDeployIntent`)
 - ios/test.sh – `Spoken.*`, `PhoneStore.sorted`, `notifyChanges`, `Background.listAge`, `QuickActions` testbar machen.
-- Keychain-Migration und `errSecMissingEntitlement`-Rückfall hinter Protokoll testen.
+- [x] Keychain-Migration und `errSecMissingEntitlement`-Rückfall hinter Protokoll testen. (schon erledigt: Tests mit nachgebildetem Schlüsselbund)
 - ci.yml – Smoke-Test `-demo -open …` iPhone/iPad, Standard und AX5.
-- ios/AppStore/en.md+de.md – Beschreibung nennt Live Activities, Shortcuts, Spotlight, Handoff, Control Center nicht.
-- ios/AppStore/*.md – Schlüsselwörter ohne Dubletten zum Titel.
-- PhoneStore.swift – Festes 20-Minuten-Limit: Docker-Builds auf Render dauern länger, die Meldung "kein Endstand" ist dann falsch.
-- RecentDeploysView.swift – Es werden nur die 8 zuletzt aktiven Projekte gelesen, der Leerzustand sagt aber "Keine Deploys in den letzten 7 Tagen"; Projekte ab Platz 9 …
-- SettingsView.swift – Der Schalter heißt "Melden, wenn etwas wartet oder fehlschlägt", meldet aber auch "ist live"/"wieder live" (PhoneStore.swift) und abgelehnte …
-- PhoneStore.swift – Ohne Gerätecode setzt `unlock()` einfach `locked = false`: "Beim Öffnen entsperren" ist an und schützt nichts, ohne Hinweis.
-- Views.swift – `UIScreen.main.isCaptured` ist seit iOS 16 veraltet und meint bei Stage Manager/externem Display den falschen Bildschirm.
+- [x] ios/AppStore/en.md+de.md – Beschreibung nennt Live Activities, Shortcuts, Spotlight, Handoff, Control Center nicht. (schon erledigt)
+- [x] ios/AppStore/*.md – Schlüsselwörter ohne Dubletten zum Titel. (erledigt)
+- [x] PhoneStore.swift – Festes 20-Minuten-Limit: Docker-Builds auf Render dauern länger, die Meldung "kein Endstand" ist dann falsch. (erledigt: eine Stunde)
+- [x] RecentDeploysView.swift – Es werden nur die 8 zuletzt aktiven Projekte gelesen, der Leerzustand sagt aber "Keine Deploys in den letzten 7 Tagen"; Projekte ab Platz 9 … (erledigt: der Leerzustand sagt es)
+- [x] SettingsView.swift – Der Schalter heißt "Melden, wenn etwas wartet oder fehlschlägt", meldet aber auch "ist live"/"wieder live" (PhoneStore.swift) und abgelehnte … (erledigt: Schalter umbenannt)
+- [x] PhoneStore.swift – Ohne Gerätecode setzt `unlock()` einfach `locked = false`: "Beim Öffnen entsperren" ist an und schützt nichts, ohne Hinweis. (erledigt: Hinweis in den Einstellungen)
+- [x] Views.swift – `UIScreen.main.isCaptured` ist seit iOS 16 veraltet und meint bei Stage Manager/externem Display den falschen Bildschirm. (erledigt: Zustand der Szenen)
 - Views.swift + pbxproj:226 – `openKey`/`confirmDeployKey` liegen im geteilten Store; bei mehreren Stage-Manager-Fenstern springen alle Fenster auf dasselbe Projekt und …
-- LiveDeploy.swift – `try? Activity.request` verschluckt Fehler.
-- DeploySnapshot.swift + DeployWidget.swift – `filtered(...)` lässt `saving` unverändert: das gefilterte Widget zeigt bei "nur Vercel"/"nur Fehler" die Gesamt-Ersparnis …
+- [x] LiveDeploy.swift – `try? Activity.request` verschluckt Fehler. (schon erledigt)
+- [x] DeploySnapshot.swift + DeployWidget.swift – `filtered(...)` lässt `saving` unverändert: das gefilterte Widget zeigt bei "nur Vercel"/"nur Fehler" die Gesamt-Ersparnis … (erledigt: gefiltert ohne Gesamtzahlen)
 - PhoneStore.swift – Es gibt genau einen Meldungsplatz. Bei "Alle deployen" überschreibt jedes Ergebnis das vorige; nur das letzte Projekt wird gemeldet.
-- PhoneStore.swift – `LogMask.mask` (13 Regex × bis 2000 Zeilen) läuft synchron im `@MainActor`-`buildLog`.
+- [x] PhoneStore.swift – `LogMask.mask` (13 Regex × bis 2000 Zeilen) läuft synchron im `@MainActor`-`buildLog`. (erledigt: abseits des Hauptthreads)
 - PhoneStore.swift – `Background.readLast()`/`writeLast` (JSON aller Projekte, Datei, xattr) laufen bei jedem Laden synchron auf dem MainActor.
 - PhoneStore.swift – `writeSnapshot` (Encode, alte Datei lesen, atomar schreiben, xattr) auf dem Main Thread, auch in `simulate` (:808).
 - PhoneStore.swift – `reload()` wartet auf ein laufendes Laden mit einer 200-ms-Schleife.

@@ -128,7 +128,8 @@ struct Vercel: Sendable {
                 x.repoId = p.int("link.repoId") ?? (meta?.str("githubCommitRepoId")).flatMap(Int.init) ?? meta?.int("githubCommitRepoId")
                 x.branch = p.str("link.productionBranch") ?? meta?.str("githubCommitRef")
             }
-            x.autoDeploy = p[path: "link"] != nil
+            // Still linked, but "create deployments" off: a push builds nothing.
+            x.autoDeploy = p[path: "link"] != nil && p.str("gitProviderOptions.createDeployments") != "disabled"
             x.rootDir = p.str("rootDirectory").flatMap { $0.isEmpty ? nil : $0 }
             x.liveId = prod?.str("id")
             x.liveSha = meta?.str("githubCommitSha")

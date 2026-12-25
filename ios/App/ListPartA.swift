@@ -167,6 +167,14 @@ func relative(_ d: Date) -> String {
 }
 
 extension PhoneProject {
+    /// One line to pass on about this project: name, what waits, since when it is live, and the host.
+    var statusLine: String {
+        var parts = [stateText]
+        if let t = liveAt { parts.append(L("went live ", "live gegangen ") + relative(t)) }
+        parts.append(provider.rawValue)
+        return shownName + ": " + parts.joined(separator: ", ")
+    }
+
     var stateText: String {
         if building { return L("building", "baut") }
         if failed { return latestState.map(Self.stateWord) ?? L("failed", "fehlgeschlagen") }

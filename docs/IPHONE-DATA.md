@@ -134,7 +134,7 @@ How the app talks to them:
 | Number of pull requests waiting for your approval, and when it was read (no names) | `approvals.json` (App Group) | until first unlock | replaced at the next read; without a GitHub token; "Remove all keys" |
 | Approvals list: the filter "only mine" and the clients you picked | `approvalsOnlyMine`, `approvalsMyClients` | app preferences | by you; "Remove all keys" |
 | The deploy report you share | `deploy-report.pdf` | temporary folder, not in backups | replaced by the next report; iOS clears the folder |
-| Deploy history (metadata such as who started each deploy, no log text), up to 300 projects | `historyCache.v1` | app preferences | oldest dropped; after 30 days (7/30/90 in Settings, MDM retentionDays); "Remove all keys" |
+| Deploy history (metadata such as who started each deploy, no log text), up to 300 projects | `history-cache.json` (before: `historyCache.v1`) | file in Application Support, out of backups | oldest dropped; after 30 days (7/30/90 in Settings, MDM retentionDays); "Remove all keys" |
 | Names of environment variables per project (never a value), for offline | `envNameCache.v1` | app preferences | replaced at the next read; "Remove all keys" |
 | Profile points per project and month (numbers only), up to 24 months | `profileHistory` | app preferences | oldest months dropped; "Remove all keys" |
 | Notification inbox, at most 100 entries | `noteInbox` | app preferences | after 30 days; "Remove all keys" |
