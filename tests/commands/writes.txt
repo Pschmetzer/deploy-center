@@ -17,6 +17,7 @@ deploy
 deploy-at
 deploy-changed
 dispatch
+env
 freeze
 freeze-say
 guard
@@ -31,6 +32,7 @@ maintenance
 night-queue
 nightly
 preflight
+prune
 purge
 render
 render-job
