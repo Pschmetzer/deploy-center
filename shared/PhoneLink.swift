@@ -26,6 +26,16 @@ struct LinkedKeys: Codable, Equatable {
     /// QR code only: the name of the Mac that shows it, so the iPhone says where the keys come from (IDEEN-74 F475).
     /// Last and optional, like the two above.
     var from: String? = nil
+    /// The format of the iCloud item; nil is the first one. A later, incompatible format counts up, and this app
+    /// then leaves the item alone instead of reading it wrong. The QR text carries its own (`:1:`).
+    var version: Int? = nil
+    static let schema = 1
+
+    /// The iCloud item's bytes; nil when they are not ours or from a newer format.
+    static func item(_ d: Data) -> LinkedKeys? {
+        guard let k = try? JSONDecoder().decode(LinkedKeys.self, from: d), (k.version ?? schema) <= schema else { return nil }
+        return k
+    }
 
     /// The teams to read: `vercelTeams`, else the one `vercelTeam`; each once, in order.
     var allVercelTeams: [String] {
@@ -37,7 +47,7 @@ struct LinkedKeys: Codable, Equatable {
     /// The same keys and figures; when they were written (and a QR code's id) do not count.
     func sameContent(as o: LinkedKeys) -> Bool {
         var a = self, b = o
-        a.updated = .distantPast; b.updated = .distantPast; a.once = nil; b.once = nil; a.from = nil; b.from = nil
+        a.updated = .distantPast; b.updated = .distantPast; a.once = nil; b.once = nil; a.from = nil; b.from = nil; a.version = nil; b.version = nil
         // To the cent: a figure that moves in the decimals must not rewrite the item (every write syncs to every device).
         func cents(_ v: Double?) -> Double? { v.map { ($0 * 100).rounded() / 100 } }
         a.savingPerMonth = cents(a.savingPerMonth); b.savingPerMonth = cents(b.savingPerMonth)
@@ -87,7 +97,7 @@ enum PhoneLink {
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
-        return try? JSONDecoder().decode(LinkedKeys.self, from: d)
+        return LinkedKeys.item(d)
     }
 
     /// Writes the keys (Mac). "After first unlock", not "this device only": that is what lets it sync.
@@ -97,7 +107,9 @@ enum PhoneLink {
     static func write(_ keys: LinkedKeys) -> OSStatus {
         guard let g = group else { return errSecMissingEntitlement }
         if let old = read(), old.sameContent(as: keys) { return errSecSuccess }
-        guard let d = try? JSONEncoder().encode(keys) else { return errSecParam }
+        var item = keys
+        item.version = LinkedKeys.schema
+        guard let d = try? JSONEncoder().encode(item) else { return errSecParam }
         var find = base(g); find[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
         let s = SecItemUpdate(find as CFDictionary, [kSecValueData as String: d] as CFDictionary)
         guard s == errSecItemNotFound else { return s }

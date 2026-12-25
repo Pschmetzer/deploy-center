@@ -104,14 +104,11 @@ extension DeploySnapshot {
         return s
     }
 
-    /// `saving` is a constant of the snapshot: it goes by a trip through JSON, as a reader would see the file without it.
     private func withoutCosts() -> DeploySnapshot {
         var t = self
         t.team?.budgets = nil; t.team?.savedMonth = nil; t.team?.spentMonth = nil
-        guard saving != nil, let d = try? Self.encoder.encode(t), var o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] else { return t }
-        o.removeValue(forKey: "saving")
-        guard let back = try? JSONSerialization.data(withJSONObject: o), let s = try? Self.decoder.decode(DeploySnapshot.self, from: back) else { return t }
-        return s
+        t.saving = nil
+        return t
     }
 
     /// The lock screen and StandBy at night: numbers only (no names, no messages, no costs), whatever the policy says.

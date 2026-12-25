@@ -14,6 +14,19 @@ import Foundation
           "repo: www, a slash behind .git, and .git in the middle of a name")
     check(RepoRef.parse("git@bitbucket.org:t/n.git").otherHost == "Bitbucket", "repo: Bitbucket is named")
 
+    var costly = DeploySnapshot.sample
+    costly.weekUsd = 2
+    let part = costly.filtered(platform: "Vercel", onlyFailed: false)
+    check(costly.saving != nil && part.saving == nil && part.weekUsd == nil && costly.filtered(platform: nil, onlyFailed: false).saving != nil,
+          "filtered widget: no total saving or cost beside one platform's rows")
+
+    var linked = LinkedKeys()
+    linked.vercel = "made-up"
+    var later = linked
+    later.version = LinkedKeys.schema + 1
+    let read = { (k: LinkedKeys) in (try? JSONEncoder().encode(k)).flatMap(LinkedKeys.item) }
+    check(read(linked) != nil && read(later) == nil, "iCloud keys: an item without a version is read, a newer format is left alone")
+
     // Next.js, Vite and Docker lines with what must not be shown, and one endless line.
     let raw = ["[ 12:00:01 ] ▲ Next.js 15 build", "> cookie: session=abc123secretvalue; path=/", "Authorization: Bearer abcdefghijklmnop123456",
                "#8 [deps 3/4] RUN git clone https://user:hunter2pass@git.example.test/a.git", "vite v6 building for production…",

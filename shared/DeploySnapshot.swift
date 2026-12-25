@@ -61,7 +61,7 @@ struct DeploySnapshot: Codable, Equatable {
     /// The counts of each platform (all rows, not only the ten in `projects`), so a widget can
     /// show one platform. Nil from older apps.
     var byPlatform: [PlatformCount]? = nil
-    let saving: Saving?
+    var saving: Saving?
     /// Building and failed first, then waiting by the number of PRs. The Mac writes at most ten, the iPhone all that fit (capped()).
     var projects: [Project]
     /// "en" or "de": the language the Mac app shows, so its widgets match it. Nil from older apps.
@@ -234,6 +234,8 @@ struct DeploySnapshot: Codable, Equatable {
     func filtered(platform: String?, onlyFailed: Bool) -> DeploySnapshot {
         var s = self
         s.projects = projects.filter { (platform == nil || $0.platform == platform) && (!onlyFailed || $0.status == .failed) }
+        // The saving and the week's cost are totals over everything: not a number of this part.
+        if platform != nil || onlyFailed { s.saving = nil; s.weekUsd = nil }
         if let platform {
             s.unread = unread?.filter { $0 == platform }
             let c = byPlatform?.first { $0.platform == platform }
