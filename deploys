@@ -176,6 +176,8 @@
 #   deploys vercel set-key                    a Vercel token in the keychain, used instead of the CLI login (reads stdin)
 #   deploys render list                       services and their auto-deploy setting
 #   deploys render workspaces [--json]        the services grouped by the workspace that owns them
+#   deploys render blueprints [--json]        Blueprints and whether a push still syncs them (auto-sync)
+#   deploys render blueprint-off <name> [--dry-run]   auto-sync off for one Blueprint (on again: the dashboard)
 #   deploys render autodeploy-off <s>|--all
 #   deploys render autodeploy-on <s>|--all    auto-deploy "On Commit" again
 #   deploys render deploy <service>           deploy the newest commit
@@ -2104,7 +2106,7 @@ esac
 # Observer mode: what changes something on Vercel, Render or GitHub is refused before it starts.
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 # provider_cmd reads "autodeploy_on" like "autodeploy-on": one spelling before any guard looks at it.
-if is_provider "${1:-}"; then case "${2:-}" in autodeploy_o*) set -- "$1" "autodeploy-${2#autodeploy_}" "${@:3}" ;; esac; fi
+if is_provider "${1:-}"; then case "${2:-}" in autodeploy_o*) set -- "$1" "autodeploy-${2#autodeploy_}" "${@:3}" ;; blueprint_off) set -- "$1" blueprint-off "${@:3}" ;; esac; fi
 case "${1:-} ${2:-}" in
   # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
   "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1${2:+ $2}" ;;
@@ -2117,6 +2119,7 @@ case "${1:-} ${2:-}" in
     require_write "$1 $2" ;;
   "vercel promote") args_has --dry-run "${@:3}" || require_write "vercel promote" ;;
   "vercel unpause") require_write "vercel unpause" ;;
+  "render blueprint-off") args_has --dry-run "${@:3}" || require_write "render blueprint-off" ;;
   "deploy-changed "*) ! args_has "--yes" "${@:2}" || require_write "deploy-changed --yes" ;;   # --yes wherever it stands
   "verify "*) args_has "--no-rollback" "${@:3}" || require_write "verify (it may roll back; add --no-rollback to only check)" ;;   # a failed check rolls back
   # autofix hands failed builds to a routine that opens pull requests, and guard turns auto-deploy
@@ -2950,8 +2953,8 @@ case "${1:-} ${2:-}" in
         done
         wait
         cat "$tmp"/r_*.out 2>/dev/null || true
-        render_call GET "/blueprints?limit=50" 2>/dev/null \
-          | jq -c '.[].blueprint | select(.autoSync==true) | {kind:"render-blueprint", where:.name, detail:"auto-sync on"}' || true
+        render_blueprints 2>/dev/null \
+          | jq -c '.[] | select(.autoSync==true) | {kind:"render-blueprint", where:.name, detail:"auto-sync on"}' || true
       fi
       if type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]; then
         { jq -r '.[] | select(.repo) | if (.type // "github") == "github" then "\(.org)/\(.repo)" elif .type == "gitlab" then .repo else empty end' "$REPOS" 2>/dev/null
