@@ -271,7 +271,7 @@ struct RecentDeploysView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(Array(zip(c.names, waiting.prefix(c.names.count))), id: \.1.key) { name, p in
-                        Button(name) { open(p) }.buttonStyle(.bordered).controlSize(.small)
+                        Button { open(p) } label: { Text(name).frame(minHeight: 30) }.buttonStyle(.bordered)
                             .accessibilityHint(L("Opens the project", "Öffnet das Projekt"))
                     }
                     if c.more > 0 { Text("+\(c.more)").font(.footnote).foregroundStyle(.secondary) }

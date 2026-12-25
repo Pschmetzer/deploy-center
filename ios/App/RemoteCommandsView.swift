@@ -66,7 +66,7 @@ struct RemoteCommandsView: View {
 
     var body: some View {
         List {
-            if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
+            if let e = box.problem { Section { Text(e).foregroundStyle(Color.errorText) } }
             Section {
                 Button { send("diagnose", title: L("Diagnostic bundle", "Diagnose-Paket")) } label: {
                     Label(L("Diagnostic bundle", "Diagnose-Paket"), systemImage: "stethoscope").font(.headline)

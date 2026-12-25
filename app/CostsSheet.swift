@@ -162,7 +162,7 @@ struct CostsSheet: View {
             if let s = costs.saving(today: Self.today()) {
                 Text(L("per day: ", "pro Tag: ") + money(s.before) + L(" before, ", " vorher, ")
                      + money(s.after) + L(" since", " seitdem"))
-                    .font(.caption.weight(.medium)).foregroundStyle(s.after < s.before ? Color.good : .orange)
+                    .font(.caption.weight(.medium)).foregroundStyle(s.after < s.before ? Color.successText : .orange)
                 if s.after < s.before {
                     Button(L("Share the saving …", "Ersparnis teilen …")) { sharing = true }
                         .buttonStyle(.link).font(.caption)
@@ -245,8 +245,9 @@ struct CostsSheet: View {
                 HStack {
                     Text(L("By project, 7 days", "Nach Projekt, 7 Tage")).font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Button(L("Why more expensive?", "Warum teurer?")) {
-                        ClaudeOpen.open(prompt: CostExtras.whyPrompt(top.prefix(3).map { (name: Demo.mask($0.name), build: $0.build, builds: $0.builds) }))
+                    let rose = CostExtras.costsRose(CostInsights.trend(costs.days, today: Self.today()))
+                    Button(rose ? L("Why more expensive?", "Warum teurer?") : L("Where does the money go?", "Wofür geht das Geld drauf?")) {
+                        ClaudeOpen.open(prompt: CostExtras.whyPrompt(top.prefix(3).map { (name: Demo.mask($0.name), build: $0.build, builds: $0.builds) }, rose: rose))
                     }
                     .buttonStyle(.link).font(.caption)
                     .help(L("Opens Claude with the three dearest projects; you send it there.", "Öffnet Claude mit den drei teuersten Projekten; du schickst es dort ab."))

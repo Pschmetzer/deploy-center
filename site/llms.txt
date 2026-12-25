@@ -342,6 +342,7 @@
 - [Status badges](https://deploycenter.app/docs/integrations/badge/): SVG status badges per project, such as deployed 3 d ago, 4 commits waiting. No server needed.
 - [Status page](https://deploycenter.app/docs/integrations/statuspage/): A static what-shipped-when page with an Atom feed and status.json, for any static host.
 - [Daily summary](https://deploycenter.app/docs/integrations/notify/): A daily live today / waiting summary to Discord, Slack, ntfy or Telegram.
+- [Slack slash command](https://deploycenter.app/docs/integrations/chat-command/): An example for your own server: /deploy status in Slack says what builds, failed and waits. It only reads and starts nothing.
 - [pre-push hook](https://deploycenter.app/docs/integrations/hooks/): A git pre-push hook that warns how many Vercel and Render builds a push would start.
 - [Claude Code plugin](https://deploycenter.app/docs/integrations/claude-code/): A Claude Code plugin: the MCP server, a skill, commands and a push hook, so Claude knows how deploys work.
 - [Agent digest](https://deploycenter.app/docs/integrations/digest/): Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow.
@@ -359,6 +360,8 @@
 - [vercel shim](https://deploycenter.app/docs/integrations/vercel-shim/): A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser.
 - [Docker image](https://deploycenter.app/docs/integrations/docker/): A Linux image with the deploys CLI, jq, curl, git and gh, for CI and a read-only cron job.
 - [Dev container feature](https://deploycenter.app/docs/integrations/devcontainer/): Installs the deploys CLI in a dev container or Codespace, checked against the release's checksums.
+- [Deployment protection rule](https://deploycenter.app/docs/integrations/protection-rule/): A GitHub custom deployment protection rule that asks Deploy Center before a workflow may deploy to an environment.
+- [Live errors](https://deploycenter.app/docs/live-errors/): `deploys live-errors` lists what breaks on the running sites, from their logs, from visitors' browsers and from a daily walk through every page.
 - [Rules for coding agents](https://deploycenter.app/docs/integrations/agent-rules/): Rules to copy for Cursor and agents that read AGENTS.md: what to read with deploys, and to start nothing unasked.
 - [gh deploys](https://deploycenter.app/docs/integrations/gh-extension/): The deploys CLI as a GitHub CLI extension; every argument goes to deploys unchanged.
 - [Receiver: what waits, without a Mac](https://deploycenter.app/docs/integrations/worker/): A webhook receiver for GitHub pushes, as a Cloudflare Worker or with Node: lists the commits not live yet, starts nothing.

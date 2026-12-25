@@ -148,6 +148,7 @@ struct EmptyState: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(store.errors.enumerated()), id: \.offset) { _, e in
                 Text(e).font(.callout).multilineTextAlignment(.leading).lineLimit(showAll ? nil : 3).textSelection(.enabled)
+                ErrorHelpLink(message: e)
             }
             if store.errors.count > 1 || store.errors.joined().count > 160 {
                 Button(showAll ? L("Less", "Weniger") : L("More", "Mehr")) { showAll.toggle() }.font(.footnote)

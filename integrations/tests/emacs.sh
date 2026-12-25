@@ -23,7 +23,7 @@ case "$*" in
   "why app-web") echo "app-web: 4 commits wait. Nothing holds it back: deploys deploy app-web" ;;
   "logs api") echo "Build failed: missing module" ;;
   "is-live abc1234") echo "abc1234: live on app-web since 10:02" ;;
-  "vercel deploy app-web") echo "Started app-web" ;;
+  "vercel deploy app-web --yes") echo "Started app-web" ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
 esac
 SH
@@ -85,7 +85,7 @@ cat > "$tmp/test.el" <<'EL'
     (cl-letf (((symbol-function 'yes-or-no-p) (lambda (_) t)))
       (deploy-center-deploy "app-web"))
     (should (dc-wait (lambda () (string-match-p "changed --json" (dc-log)))))
-    (should (equal (dc-log) "vercel deploy app-web\nstatus --json --no-github\nchanged --json\n"))))
+    (should (equal (dc-log) "vercel deploy app-web --yes\nstatus --json --no-github\nchanged --json\n"))))
 
 (ert-deftest dc-unknown-project ()
   (dc-read) (dc-clear)
