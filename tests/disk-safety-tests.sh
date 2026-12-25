@@ -81,6 +81,19 @@ if [ "$(id -u)" != 0 ]; then
 fi
 chmod 700 "$HOME/Library/Caches/locked/inner"
 
+# `disk clear pip` stopped while it measures leaves no temp folder behind.
+mkdir -p "$HOME/.cache/pip" "$tmp/one"
+printf '#!/bin/bash\nmkdir "%s/one/d" && echo "%s/one/d"\n' "$tmp" "$tmp" > "$tmp/bin/mktemp"
+printf '#!/bin/bash\n: > "%s/measuring"\nexec sleep 30\n' "$tmp" > "$tmp/bin/du"
+chmod +x "$tmp/bin/mktemp" "$tmp/bin/du"; hash -r
+perl -MPOSIX -e 'POSIX::setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV' bash "$repo/deploys" disk clear pip >/dev/null 2>&1 &
+run=$!
+for _ in $(seq 100); do [ -e "$tmp/measuring" ] && break; sleep 0.1; done
+expect "clear pip: the temp folder is there while it measures" "$(there "$tmp/one/d")" kept
+kill -INT -- "-$run" 2>/dev/null; wait "$run" 2>/dev/null
+expect "clear pip: Ctrl-C leaves no temp folder" "$(there "$tmp/one/d")" gone
+rm -f "$tmp/bin/mktemp" "$tmp/bin/du"; hash -r
+
 cd "$repo" || exit 1
 [ "$fails" = 0 ] && echo "disk safety tests: all ok" || echo "disk safety tests: $fails failed"
 exit "$fails"
