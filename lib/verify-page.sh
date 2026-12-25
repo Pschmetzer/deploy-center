@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2034  # PAGE_JSON, CONSOLE_JSON and SCRIPT_* are read by lib/verify.sh
 # lib/verify-page.sh - what `deploys verify` can look at besides the status: the home page's shape (--blank-check), the
 # errors in its browser console (--console) and a click path script of your own (--script). Sourced by lib/verify.sh;
 # uses CONFIG_DIR, LIB_DIR, atomic_write, with_timeout, af_mask.
