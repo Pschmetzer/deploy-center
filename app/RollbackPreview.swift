@@ -36,7 +36,8 @@ enum RollbackPreview {
     struct Shown: Equatable {
         var key = "", line = ""
         var target: String? = nil
-        func line(for k: String) -> String { key == k ? line : "" }
+        /// The line as a paragraph of its own under the question; "" for another project or nothing shown.
+        func paragraph(for k: String) -> String { key == k && !line.isEmpty ? "\n\n" + line : "" }
         func target(for k: String) -> String? { key == k ? target : nil }
     }
 

@@ -79,6 +79,7 @@ import Foundation
     let s = RollbackPreview.shown(Data(j.utf8), platform: "vercel", key: "vercel/shop")
     expect("rollback: the shown deploy is the one sent", Store.rollbackTarget(s.target(for: "vercel/shop")), ["d1"])
     expect("rollback: never another project's", s.target(for: "render/shop") == nil, true)
+    expect("rollback: the line as a paragraph, only for its project", s.paragraph(for: "vercel/shop").hasPrefix("\n\n") && s.paragraph(for: "render/shop").isEmpty, true)
     expect("rollback: Coolify takes the commit", RollbackPreview.shown(Data(j.utf8), platform: "coolify", key: "k").target ?? "", "0123456789abcdef")
     expect("rollback: nothing shown, nothing sent", Store.rollbackTarget(nil) + Store.rollbackTarget("-x"), [])
     expect("plan: held to the commit on screen", DeployLater.arguments("vercel:shop", time: "18:00", seen: "0123456789"),
@@ -87,7 +88,9 @@ import Foundation
 }
 
 @MainActor func suite_codex_nothing_found() {
-    func result(_ status: String) -> CodexScanResult { try! JSONDecoder().decode(CodexScanResult.self, from: Data(#"{"repos":[{"status":"\#(status)"}]}"#.utf8)) }
+    func result(_ status: String) -> CodexScanResult {
+        CodexScanResult(at: nil, findings: nil, repos: [.init(repo: nil, status: status, error: nil, findings: nil)])
+    }
     expect("codex: a read repo without findings is clean", CodexScanText.nothingFound(result("scanned")).contains("bugs") || CodexScanText.nothingFound(result("scanned")).contains("Bugs"), true)
     expect("codex: nothing read is no all-clear", CodexScanText.nothingFound(result("unchanged")) != CodexScanText.nothingFound(result("scanned")), true)
 }

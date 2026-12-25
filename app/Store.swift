@@ -1850,7 +1850,7 @@ final class Store: ObservableObject {
         let ticked = { (p: Platform) in self.selected(p).filter { !self.isHidden($0) } }   // a hidden project never goes out with the others
         // Read once: the questions below let a reload change the ticks. A refusal keeps them: nothing went out.
         let asked = platforms.map { ($0, ticked($0)) }
-        guard namesTyped(asked.flatMap(\.1), preview: preview) else { return }
+        guard namesTyped(asked.flatMap { $0.1 }, preview: preview) else { return }
         // Projects with migrations are queued first, also across platforms (MigrationOrder).
         let chosen = Dictionary(uniqueKeysWithValues: asked.map { ($0.0, MigrationOrder.first($0.1)) })
         let order = platforms.enumerated().sorted { a, b in

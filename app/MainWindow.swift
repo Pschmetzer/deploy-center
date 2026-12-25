@@ -858,7 +858,7 @@ struct ContentView: View {
         } message: {
             Text(Pins.rollbackMessage(L("\(shown(rollbackItem?.name)) goes back to the deploy that was live before this one.",
                                         "\(shown(rollbackItem?.name)) geht zurück auf den Stand, der davor live war."), item: rollbackItem)
-                + (rollbackItem.map { rollbackShown.line(for: Store.key($0)) }.flatMap { $0.isEmpty ? nil : "\n\n" + $0 } ?? ""))
+                + rollbackShown.paragraph(for: rollbackItem.map(Store.key) ?? ""))
         }
         .task(id: rollbackItem.map(Store.key)) {
             rollbackShown = .init()

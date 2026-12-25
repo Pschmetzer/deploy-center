@@ -971,7 +971,7 @@ private struct PaletteQuestions: ViewModifier {
             } message: {
                 Text(Pins.rollbackMessage(L("\(shown(rollbackItem)) goes back to the deploy that was live before this one.",
                                             "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."), item: rollbackItem)
-                    + (rollbackItem.map { rollbackShown.line(for: Store.key($0)) }.flatMap { $0.isEmpty ? nil : "\n\n" + $0 } ?? ""))
+                    + rollbackShown.paragraph(for: rollbackItem.map(Store.key) ?? ""))
             }
             .task(id: rollbackItem.map(Store.key)) {
                 rollbackShown = .init()
