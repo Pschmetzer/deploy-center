@@ -65,14 +65,18 @@ red one does not (exit 75) unless `--fail-open` is given. Any error of the guard
 ### Claude Code hook
 
 `integrations/claude-code/hooks/perf-gate.sh` is a `PreToolUse` hook for the Bash tool. It recognises heavy commands
-(`tsc`, `vitest`, `jest`, `eslint`, `playwright`, `pytest`, `next build`, `vite build`, `turbo build|test|lint`,
-`npm|pnpm|yarn|bun run verify|test|build|typecheck|type-check|lint|e2e`, `npm test`, `npm ci`, `pnpm|yarn|bun install`,
-`xcodebuild`, `swift build|test`, `cargo build|test|check|clippy`, `go build|test|vet`, `make`, `gradle build|test`,
-`mvn package|test|install|verify`, `docker build`, `docker compose build|up --build`, `./build.sh`) only as commands of
-their own, so `grep tsc` passes. Your own patterns go into `DEPLOYS_PERF_HEAVY_EXTRA` or `heavy.txt` in the config
-folder (one extended regular expression per line). Light commands pass at once without starting anything. A heavy one waits through `deploys perf wait` (up to 10 minutes);
+(`tsc`, `tsgo`, `vue-tsc`, `vitest`, `jest`, `eslint`, `playwright`, `pytest` (also `python -m` and `uv run`), `rspec`,
+`next|astro|nuxt|ng|vite build`, `nx run-many`, `turbo build|test|lint|typecheck`,
+`npm|pnpm|yarn|bun run verify|test|build|typecheck|type-check|lint|e2e` (also for workspaces: `pnpm -r`, `--filter`,
+`npm --prefix`, `-w`, `yarn workspace`), `npm test`, `npm ci|install`, `pnpm|yarn|bun install`, `deno test`,
+`xcodebuild`, `swift build|test`, `cargo build|test|check|clippy|nextest`, `go build|test|vet`, `dotnet build|test`,
+`mix test`, `flutter build|test`, `make`, `gradle build|test`, `mvn package|test|install|verify`, `docker build`,
+`docker compose build|up --build`, `./build.sh`) only as commands of their own, so `grep tsc` passes. Your own patterns
+go into `DEPLOYS_PERF_HEAVY_EXTRA` or `heavy.txt` in the config folder (one extended regular expression per line).
+Light commands pass at once without starting anything. A heavy one waits through `deploys perf wait` (up to 10 minutes);
 when the Mac stays red the command is not started, and Claude is told to wait or use a cloud session.
-`DEPLOYS_PERF_GATE=0` turns it off for one session.
+`DEPLOYS_PERF_GATE=0` turns it off for one session. A copy of the hook in `~/.claude/hooks` learns new commands only
+when you copy it again.
 
 A targeted run is light and waits only while the Mac is red, not in the line, not for the cap or the stagger:
 `vitest`, `jest` or `playwright test` on named test files (`cart.test.ts`) or one test name (`-t`,

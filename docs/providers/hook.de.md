@@ -45,6 +45,7 @@ Seite, die den letzten Build als JSON meldet (`{"status": "building"}`, `phase` 
 Wörter, die zählen: `ready` `success` `succeeded` `live` `deployed` (ready), `building` `in_progress` `running` `queued`
 `pending` (building), `failed` `error` `canceled` (failed); alles andere fällt auf die Antwort des Auslösens selbst
 zurück. Für diese Adresse gelten dieselben Regeln.
+Meldet die Adresse nach einem Auslösen `failed` oder `canceled`, wartet das Projekt in `deploys changed` weiter; `deploy-changed` und die Zeitpläne bauen denselben Commit nicht von selbst noch einmal (`--force "warum"` tut es). Ohne Status-Adresse sieht niemand einen gescheiterten Build, ein gutes Auslösen zählt dann als live.
 Eine Liste zählt mit ihrem ersten (neuesten) Eintrag: `[…]`, `deployments` (DigitalOcean) oder `workflow_runs` (GitHub, ein beendeter Lauf nach seiner `conclusion`).
 Eine Status-Adresse auf demselben Host wie die Hook-URL (gleiches Schema und gleicher Port) wird mit den Headern des Hooks gefragt, darf also ein Token verlangen; andere Adressen bekommen sie nicht.
 Die Liste fragt alle Status-Adressen gleichzeitig und wartet je 5 s (`hook status` und `watch` warten 20 s).

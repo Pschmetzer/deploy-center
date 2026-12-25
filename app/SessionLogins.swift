@@ -321,6 +321,8 @@ struct SessionAskForm: View {
     @State private var password = ""
     @State private var automatic = false
     @State private var error: String?
+    /// The login is in the keychain, but signing in by itself could not be switched on: the window stays and says so.
+    @State private var storedWithoutAutomatic: SavedLogin?
 
     private var isStore: Bool { ask.isStore }
 
@@ -374,10 +376,16 @@ struct SessionAskForm: View {
                 Toggle(L("Sign in here by itself from now on; sessions may work here without asking", "Hier künftig selbst anmelden; Sessions dürfen hier ohne Rückfrage arbeiten"), isOn: $automatic)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let error { Text(error).font(.callout).foregroundStyle(Color.warningText) }
+            // Two lines at most: the window does not grow (setFixedHosting), the buttons must stay in it.
+            if let error { Text(error).font(.callout).foregroundStyle(Color.warningText).lineLimit(2).help(error) }
             HStack {
                 Spacer()
-                Button(ask.kind == .store(proposed: true) ? L("Discard", "Verwerfen") : L("Deny", "Ablehnen")) { SessionAsks.shared.answer(ask.id, .no) }.keyboardShortcut(.cancelAction)
+                if let saved = storedWithoutAutomatic {
+                    // Nothing left to discard: the login is stored.
+                    Button(L("Continue without automatic", "Ohne Automatik weiter")) { SessionAsks.shared.answer(ask.id, .yes(saved)) }
+                } else {
+                    Button(ask.kind == .store(proposed: true) ? L("Discard", "Verwerfen") : L("Deny", "Ablehnen")) { SessionAsks.shared.answer(ask.id, .no) }.keyboardShortcut(.cancelAction)
+                }
                 if isStore {
                     Button(L("Store login", "Zugang hinterlegen")) { Task { await store() } }.disabled(password.isEmpty)
                 } else {
@@ -403,11 +411,16 @@ struct SessionAskForm: View {
         let new = SavedLogin(host: ask.host, user: user.isEmpty ? SavedLogin.passwordOnly : user), logins = BrowserLogins.store
         error = logins.save(host: new.host, user: new.user, password: password)
         guard error == nil else { return }
-        password = ""
         if automatic {
             let rest = logins.automatic().filter { $0.host != new.host }
-            error = await logins.setAutomatic(rest + [new], reason: L("Let Deploy Center sign in by itself on \(new.host)", "Deploy Center auf \(new.host) selbst anmelden lassen"))
+            if let why = await logins.setAutomatic(rest + [new], reason: L("Let Deploy Center sign in by itself on \(new.host)", "Deploy Center auf \(new.host) selbst anmelden lassen")) {
+                automatic = false
+                storedWithoutAutomatic = new
+                error = L("Login stored, but it does not sign in by itself: ", "Zugang gespeichert, aber ohne selbst anzumelden: ") + why
+                return
+            }
         }
+        password = ""
         SessionAsks.shared.answer(ask.id, .yes(new))
     }
 }

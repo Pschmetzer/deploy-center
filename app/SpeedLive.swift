@@ -315,7 +315,7 @@ struct SpeedLiveView: View {
                 }
                 if let s, active {
                     let v = SpeedText.verdict(s)
-                    Label(v.1, systemImage: v.0).font(.callout.bold()).foregroundStyle(v.2 ? Color.orange : Color.good)
+                    Label(v.1, systemImage: v.0).font(.callout.bold()).foregroundStyle(v.2 ? Color.orange : Color.successText)
                 }
                 if let s {
                     Text(L("\(s.mergedLastHour ?? 0) merged in the last hour · \(s.backlog ?? 0) waiting · \(SpeedText.line(s))",

@@ -30,7 +30,12 @@ struct DeployActivityWidget: Widget {
                     }
                 }
             } compactLeading: {
-                phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
+                // Queue, build, going live as a ring around the icon; a stale state claims no step.
+                if ctx.state.phase == .running, !ctx.isStale, let stage = ctx.state.stage {
+                    stageRing(stage, w)
+                } else {
+                    phaseIcon(ctx.state.phase, w, rollback: ctx.attributes.rollback)
+                }
             } compactTrailing: {
                 // 1:00:00 and longer scale down instead of being cut off.
                 elapsed(ctx).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: 56)
@@ -67,6 +72,19 @@ private func phaseIcon(_ p: DeployActivity.ContentState.Phase, _ w: Words, rollb
     }
     // VoiceOver reads the state ("Building"), not the symbol's name ("hammer fill").
     return Image(systemName: name).foregroundStyle(color).accessibilityLabel(label)
+}
+
+private func stageRing(_ stage: Int, _ w: Words) -> some View {
+    let name = switch stage {
+    case 1: w("Queued", "In der Warteschlange")
+    case 2: w("Building", "Wird gebaut")
+    default: w("Going live", "Geht live")
+    }
+    return ProgressView(value: Double(stage), total: Double(DeployStage.count)) { EmptyView() } currentValueLabel: {
+        Image(systemName: "hammer.fill").font(.system(size: 9)).foregroundStyle(.orange)
+    }
+    .progressViewStyle(.circular).tint(.orange)
+    .accessibilityLabel(w("\(name), step \(stage) of \(DeployStage.count)", "\(name), Schritt \(stage) von \(DeployStage.count)"))
 }
 
 /// Running: a clock from the start. Ended: the time it took.

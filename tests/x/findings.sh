@@ -49,6 +49,27 @@ st() { mkdir -p "$DEPLOYS_CONFIG/cache"; jq -n --arg s "$1" '{"acme/web":{at:"20
   cli findings acme/web --all --json | jq -r '.findings[] | select(.fp == "sg|js.sqli|b.js") | .status'; }
 expect "open pull request: fixing; closed: open again" "$(st OPEN) $(st CLOSED)" "fixing open"
 
+# --- findings set ---
+fset() { cli findings set "$@" 2>&1; }
+one() { cli findings acme/web --all --json | jq -c '.findings[] | select(.fp == "sg|js.sqli|b.js") | [.status, .note]'; }
+expect "set: a decision" "$(fset Acme/Web 'sg|js.sqli|b.js' falsePositive --note 'test only')" "Marked: falsePositive."
+expect "set: shown with its note" "$(one)" '["falsePositive","test only"]'
+fset acme/web 'sg|js.sqli|b.js' ignored >/dev/null
+expect "set again: the old note goes" "$(one)" '["ignored",null]'
+fset acme/web 'sg|js.sqli|b.js' open >/dev/null
+expect "set open: taken back, the fix branch stays" "$(fi_state | jq -c '.repos["acme/web"]["sg|js.sqli|b.js"]')" '{"fixBranch":"claude/scan-web-1"}'
+has "set: a finding that is not there" "$(fset acme/web 'sg|no|where.js' ignored)" "no such finding"
+has "set: a secret belongs to leaks mark" "$(fset acme/web 'lk|aws-key|c.js' accepted)" "deploys leaks mark"
+has "set: a Codex finding belongs to codex mark" "$(fset acme/web 'cx|a.js|x' accepted)" "deploys codex mark"
+has "set: fixed is worked out, not set" "$(fset acme/web 'sg|js.sqli|b.js' fixed)" "ignored|falsePositive|accepted|open"
+before="$(fi_state)"
+has "set: refused in observer mode" "$(DEPLOYS_READONLY=1 fset acme/web 'sg|js.sqli|b.js' ignored)" "Observer mode"
+expect "set: and nothing was written" "$(fi_state)" "$before"
+. integrations/claude-code/scripts/deploys-call.sh
+gate() { deploys_call "$1"; echo "${DC_SUB:-none}"; }
+expect "Claude gate: set asks, also with the quoted fingerprint" "$(gate "deploys findings set acme/web 'sg|js.sqli|b.js' ignored")" "write"
+expect "Claude gate: the list only reads" "$(gate "deploys findings acme/web --all")" "none"
+
 # --- urgency ---
 urg() { cli overview --no-prs --json | jq -c '.repos[] | [.urgency, .urgencyReasons]'; }
 jq -n --argjson t "$((now - 900))" '{runs:[], checks:[{id:"check-Acme-Web-\($t)", repo:"Acme/Web", at:$t, status:"done", osv:0, gitleaks:1, semgrep:1, tools:{osv:"clean",gitleaks:"found",semgrep:"found"}}]}' > "$SCAN_STATE"

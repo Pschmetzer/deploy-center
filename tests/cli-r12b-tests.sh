@@ -93,6 +93,32 @@ case "$cfg" in *"/status"*) printf '{"status":"BUILDING"}' ;; *) out="$(printf '
 C
 : > "$hlog"; export HTTP_LOG="$hlog"
 expect "hook status: a statusUrl says building" "$(hook_status h1 | cut -f2)" "building"
+# A triggered build that the status address calls failed is not live: it keeps waiting and is held back, not rebuilt.
+hook_record h1 '{"ok":true,"http":200,"at":1000,"sha":"abcdef1234567","msg":"m"}'
+printf '#!/bin/bash\ncat >/dev/null; printf '"'"'{"status":"failed"}'"'"'\n' > "$tmp/bin/curl.failed"; chmod +x "$tmp/bin/curl.failed"
+cp "$tmp/bin/curl" "$tmp/curl.building"; cp "$tmp/bin/curl.failed" "$tmp/bin/curl"
+row="$(hook_json 2>/dev/null | jq -c '.[] | select(.name == "h1")')"
+expect "hook json: a failed build is marked" "$(jq -r '"\(.phase) \(.buildFailed) \(.latestSha)"' <<<"$row")" "failed true abcdef1234567"
+eval "$(sed -n "/^CHANGED_RULE='/,/))})'\$/p" deploys)"
+expect "changed: a failed hook build still waits" "$(jq -nc --argjson r "$row" '[$r + {deployable:true, headSha:"abcdef1234567"}]' | jq "$CHANGED_RULE" | jq -r '.[0].changed')" "true"
+hook_record h1 '{"ok":false,"http":400,"at":2000,"sha":"abcdef1234567","msg":"m","error":"HTTP 400"}'
+expect "hook json: a refused retry keeps the failed build" "$(hook_json 2>/dev/null | jq -r '.[] | select(.name == "h1") | .buildFailed')" "true"
+hook_record h1 '{"ok":true,"http":200,"at":1000,"sha":"abcdef1234567","msg":"m"}'
+printf '#!/bin/bash\ncat >/dev/null; printf '"'"'{"status":"success"}'"'"'\n' > "$tmp/bin/curl"
+row="$(hook_json 2>/dev/null | jq -c '.[] | select(.name == "h1")')"
+expect "changed: a hook build that succeeded is live" "$(jq -nc --argjson r "$row" '[$r + {deployable:true, headSha:"abcdef1234567"}]' | jq "$CHANGED_RULE" | jq -r '.[0].changed')" "false"
+AUTOFIX_FAILED=false; CONFIG_DIR="$DEPLOYS_CONFIG"; . lib/shafail.sh
+atomic_write() { cat > "$1"; }
+shafail_learn '[{"platform":"hook","name":"h1","buildFailed":true,"lastSha":"abcdef1234567","latestSha":"abcdef1234567"}]'
+expect "shafail: the failed hook commit is remembered" "$(shafail_hit hook h1 abcdef1234567)" "abcdef1234567"
+printf '{"hook/h1":{"abcdef1234567":%s}}' "$(($(date +%s) - 2600000))" > "$(shafail_file)"
+shafail_learn '[{"platform":"hook","name":"h1","buildFailed":true,"lastSha":"abcdef1234567","latestSha":"abcdef1234567"}]'
+expect "shafail: a failure still reported is not forgotten by age" "$(jq -r --argjson old "$(($(date +%s) - 60))" '.["hook/h1"].abcdef1234567 > $old' "$(shafail_file)")" "true"
+. lib/schedule.sh
+expect "skip_failed: a failed hook build of an unknown commit is held" "$( af_rule() { :; }; unset -f shafail_skip_jq; AUTOFIX_REPORT_ONLY=false PREVIEW_ROWS='.'; list='[{"name":"h1","buildFailed":true,"headSha":"abcdef1234567"}]'; skip_failed; jq length <<<"$list")" "0"
+shafail_learn '[{"platform":"hook","name":"h1","lastSha":"abcdef1234567"}]'
+expect "shafail: ... and forgotten once it is live" "$(shafail_hit hook h1 abcdef1234567 >/dev/null || echo gone)" "gone"
+cp "$tmp/curl.building" "$tmp/bin/curl"
 : > "$hlog"
 expect "hook deploy: the config pins the checked address" "$( ( HOOK_CODE=200 hook_deploy_json h1 ) >/dev/null 2>&1; grep -c 'connect-to = "ok.example.com:443:93.184.216.34:443"' "$hlog")" "1"
 rm -rf "$DEPLOYS_CONFIG/locks"

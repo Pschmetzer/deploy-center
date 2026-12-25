@@ -28,6 +28,9 @@ extension Color {
     /// friendly" (FEA-128), so it never hangs on telling red from green. Red stays red; the
     /// symbols (checkmark, octagon) differ as well.
     static var good: Color { UserDefaults.standard.bool(forKey: colorBlindKey) ? Color(red: 0.0, green: 0.45, blue: 0.70) : Color(nsColor: goodGreen) }
+    /// Green words (signed in, done, +lines): `good` for text. Colour-blind friendly, the readable blue of `infoText`
+    /// (`good`'s own blue is too dim for small text in dark mode). `good` stays for symbols and fills.
+    static var successText: Color { UserDefaults.standard.bool(forKey: colorBlindKey) ? infoText : Color(nsColor: goodGreen) }
     /// Darker than the system green in light mode, which is hard to read there as text (≥ 4.5:1 on white).
     static let goodGreen = NSColor(name: nil) { a in
         a.bestMatch(from: [.darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua]) != nil

@@ -22,5 +22,10 @@
   {"case": "a word that only contains it is no emergency", "want": "standard",
    "project": {"risk": {"level": "green", "reasons": [], "files": 1}, "pendingList": [{"title": "Rename hotfixes folder to patches"}]}},
   {"case": "an unknown reason kind: normal", "want": "normal",
-   "project": {"risk": {"level": "yellow", "reasons": [{"kind": "something-new", "level": "yellow"}], "files": 2}}}
+   "project": {"risk": {"level": "yellow", "reasons": [{"kind": "something-new", "level": "yellow"}], "files": 2}}},
+  {"case": "team limits: a large diff within them is standard", "want": "standard", "thresholds": {"maxFiles": 80, "maxLines": 2000}, "project": {"risk": {"level": "yellow", "reasons": [{"kind": "size", "level": "yellow"}], "files": 60, "lines": 9000, "sized": 900}}},
+  {"case": "team limits: more files than them: normal", "want": "normal", "thresholds": {"maxFiles": 10}, "project": {"risk": {"level": "green", "reasons": [], "files": 11, "sized": 20}}},
+  {"case": "team limits: more lines than them: normal", "want": "normal", "thresholds": {"maxLines": 100}, "project": {"risk": {"level": "green", "reasons": [], "files": 2, "sized": 101}}},
+  {"case": "team limits: a limit left out stays at 500 lines", "want": "normal", "thresholds": {"maxFiles": 80}, "project": {"risk": {"level": "yellow", "reasons": [{"kind": "size", "level": "yellow"}], "files": 2, "sized": 501}}},
+  {"case": "team limits never make a migration standard", "want": "normal", "thresholds": {"maxFiles": 1000, "maxLines": 100000}, "project": {"risk": {"level": "red", "reasons": [{"kind": "migrations", "level": "red"}], "files": 1, "sized": 1}}}
 ]

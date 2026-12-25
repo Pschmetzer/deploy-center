@@ -85,6 +85,27 @@ Example, after a deploy from a script:
 deploys deploy web --yes && deploys verify web --path /api/health
 ```
 
+### A page that answers and still is broken
+
+```bash
+deploys verify web --blank-check                  # title, text or HTML mostly gone since the last good run
+deploys verify web --console                      # errors in the browser console the last good run did not have
+deploys verify web --script ./click-path.cjs      # your own click path: sign in, cart, form
+```
+
+`--blank-check` and `--console` **only report**: they never change the exit code and never roll back. They compare with what
+the last good run saw (kept in `page-checks.json` in the config folder), so the first run only records. Run `verify` once
+before a deploy to have something to compare with. When a change is meant, `--accept-page` keeps the page as it is now.
+`--console` opens the home page in Chrome without a window; `deploys site-walk setup` installs the browser driver. Requests
+other than GET, HEAD and OPTIONS never leave that browser.
+
+`--script` runs your file once the site answers, with `DEPLOYS_URL` and `DEPLOYS_PROJECT` set (a `.cjs` or `.js` file also
+finds the browser driver of `site-walk setup`; see [examples/click-path.cjs](../examples/click-path.cjs)). Any exit but 0
+is a **failed check**, with the countdown and rollback of step 4 (`--no-rollback` only says it). A script that could not
+run at all (a module, the browser or the interpreter is missing) is exit 3: nothing is rolled back. It may run 5 minutes
+(`DEPLOYS_SCRIPT_TIMEOUT`, in seconds). It acts on the live site, so use a test account. It is named on the command line
+only: a shared `deploy-center.json` can never make your Mac run a file.
+
 **In the app**, open a project's details and tick **Roll back if the check fails**. This is set
 per project and kept on this Mac. The app already checks the site after going live, using the
 "page to check after deploy" path. With this box ticked, a 5xx or no answer starts a 10-second
