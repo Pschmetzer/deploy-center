@@ -1,0 +1,4 @@
+- `deploys vacation start --until <date>`: observer mode on, no reminders, and who stands in for you; coming back never turns the safeguard off by itself.
+- `deploys notify-rule`: per project every notice, only failures, or none until a day (chat, e-mail and `notify check`).
+- A label `ship:2026-12-01` on a pull request: `deploys prs` leaves it alone until that morning, and `deploys ship-dates` lists what is due.
+- `deploys handover --issue <owner/repo> --yes` opens the handover note as an issue in a private repository.

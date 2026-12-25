@@ -33,6 +33,7 @@ logins
 maintenance
 night-queue
 nightly
+notify-rule
 otel
 preflight
 purge
@@ -49,6 +50,7 @@ thanks
 ticket-status
 trial
 unlock
+vacation
 vercel
 vercel-budget
 verify

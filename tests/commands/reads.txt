@@ -274,6 +274,7 @@ sessions
 settings
 setup
 share
+ship-dates
 shipped
 shortcuts
 shot-diff
