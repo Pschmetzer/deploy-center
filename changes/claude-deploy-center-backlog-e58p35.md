@@ -1,0 +1,1 @@
+- CLI: `DEPLOYS_TEAM_FILE_REPO=owner/name` (or the file `team-file-repo` in the config folder) makes one repo's `deploy-center.json` the team rules of every project, as `teamFileRepo` does on the iPhone.

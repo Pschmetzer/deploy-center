@@ -27,6 +27,12 @@ In a monorepo the iPhone app first looks in the project's folder (Vercel's root 
 there is used **instead of** the root file on the phone, not on top of it. The CLI and the Mac app read the root file
 only. A central `teamFileRepo` (MDM) is read at its root only.
 
+**One file for every project (CLI).** Set `DEPLOYS_TEAM_FILE_REPO=owner/name`, or write that line into the file
+`team-file-repo` in the config folder (the Mac app and scheduled jobs do not inherit your shell's variables; the variable
+wins over the file). Then only the root file of that repo counts, for every project, and no project repo's file is read:
+the same as the iPhone's managed `teamFileRepo`. Its entries under `projects` apply by name. If that repo cannot be read,
+or the value is not `owner/name`, a production deploy is refused.
+
 ```json
 {
   "$schema": "https://deploycenter.app/schema/deploy-center.schema.json",

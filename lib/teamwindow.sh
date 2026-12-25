@@ -9,7 +9,7 @@
 team_unread_gate() {
   local mine why said="${DEPLOYS_FORCE_REASON:-}"
   [ -n "$said" ] || [ "${forced:-}" != 1 ] || said="${force_reason:-}"   # deploys vercel deploy / promote --force "why"
-  mine="$({ printf '%s\n' "$3"; cat "$TEAM_REPOS" 2>/dev/null; jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null; } \
+  mine="$({ printf '%s\n' "$3" "$(team_central)"; cat "$TEAM_REPOS" 2>/dev/null; jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null; } \
     | jq -Rsc 'split("\n") | map(select(. != "") | ascii_downcase)')"
   why="$(jq -r --arg p "$2" --argjson mine "$mine" '($mine + [.projects[$p].repo.value // empty | ascii_downcase]) as $m
     | [.sources[] | select((.found | not) and .error != null and (.error | contains("gh is not signed in") | not)
