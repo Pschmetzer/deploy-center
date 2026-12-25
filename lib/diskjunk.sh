@@ -232,16 +232,13 @@ disk_leftovers_list() {
 # --- mail-downloads, logs -------------------------------------------------------------------------------------------
 
 disk_mail_dir() { printf '%s' "$HOME/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"; }
-# Why an id cannot be listed at all: an empty list would read as "nothing there". Fails when nothing stands in the way.
-disk_junk_blocked() {  # disk_junk_blocked <id>
-  local d; d="$(disk_mail_dir)"
-  [ "$1" = mail-downloads ] && [ -d "$d" ] && [ ! -L "$d" ] && ! ls "$d" >/dev/null 2>&1 || return 1
-  echo "Mail Downloads cannot be read: give Deploy Center or the terminal Full Disk Access (Privacy & Security)."
-}
+disk_mail_noaccess() { local d; d="$(disk_mail_dir)"; [ -d "$d" ] && [ ! -L "$d" ] && ! ls "$d" >/dev/null 2>&1; }
 disk_mail_list() {
-  local d e why; d="$(disk_mail_dir)"
+  local d e; d="$(disk_mail_dir)"
   [ -d "$d" ] && [ ! -L "$d" ] || return 0
-  if why="$(disk_junk_blocked mail-downloads)"; then echo "$why" >&2; return 0; fi
+  if disk_mail_noaccess; then
+    echo "Mail Downloads cannot be read: give the app or the terminal Full Disk Access (System Settings > Privacy & Security)." >&2; return 0
+  fi
   while IFS= read -r -d '' e; do
     disk_junk_ok "$e" && disk_junk_idle "$e" 30 || continue
     disk_junk_line "$e" "Mail Downloads/${e##*/}"

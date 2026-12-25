@@ -151,7 +151,7 @@ my $split = sub { my ($r) = @_; $r =~ m{^(?:(.*)/)?([^/]+)$}; (defined $1 ? $1 :
 for my $w (@weights) {
   my ($d, $b) = $split->($w->[0]); (my $stem = $b) =~ s/\.[^.]+$//;
   my ($r, $s);
-  if ($stem !~ /-of-\d+$/ && ($stem =~ /^(.*?)[-_.](?:step|steps|epoch|ep|checkpoint|ckpt|iter)[-_]?(\d+)$/i || $stem =~ /^(.*?)[-_.](\d{3,})$/ || $stem =~ /^()(?:step|epoch|checkpoint|ckpt|iter)[-_]?(\d+)$/i)) { ($r, $s) = ($1, $2) }
+  if ($stem !~ /-of-\d+$/ && ($stem =~ /^(.*?)[-_.](?:step|steps|epoch|ep|checkpoint|ckpt|iter)[-_]?(\d+)$/i || $stem =~ /^(.*?)[-_.](0\d{5,})$/ || $stem =~ /^()(?:step|epoch|checkpoint|ckpt|iter)[-_]?(\d+)$/i)) { ($r, $s) = ($1, $2) }
   my ($pd, $pb) = $d ne "" ? $split->($d) : ("", "");
   if (!defined $s && $pb =~ /^(?:checkpoint|step|ckpt|epoch)[-_]?(\d+)$/i) { $ckdir{$d} = [$pd, $1 + 0]; $w->[3] = "dir"; next }
   $s = undef if defined $s && $s =~ /^(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/;   # a date, not a step
@@ -279,10 +279,11 @@ disk_idle_git() {  # disk_idle_git <folder>
     # A repository git cannot read may hold open work. A broken .git inside another checkout does not fail: git answers
     # for the outer one, told by a prefix.
     local st top
-    top="$(git -C "$r" rev-parse --show-prefix 2>/dev/null)" && [ -z "$top" ] && st="$(git -C "$r" status --porcelain 2>/dev/null)" &&
-      n="$(git -C "$r" rev-list --count --all --not --remotes 2>/dev/null)" || { printf 'git-unreadable\t%s\t0\n' "$rel"; continue; }
+    top="$(git -C "$r" rev-parse --show-prefix 2>/dev/null)" && [ -z "$top" ] && st="$(git -C "$r" status --porcelain 2>/dev/null)" || { printf 'git-unreadable\t%s\t0\n' "$rel"; continue; }
     [ -z "$st" ] && ! git_hidden_changes "$r" || printf 'git-changes\t%s\t0\n' "$rel"   # lib/diskworktrees.sh
     ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || printf 'git-stash\t%s\t0\n' "$rel"
+    # Commits git could not count may be on no remote.
+    n="$(git -C "$r" rev-list --count --all --not --remotes 2>/dev/null)" || { printf 'unchecked\tunpushed commits in %s\t0\n' "$rel"; continue; }
     [ "${n:-0}" = 0 ] || printf 'git-unpushed\t%s\t%s\n' "$rel" "$n"
   done
 }
