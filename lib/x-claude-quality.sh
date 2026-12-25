@@ -2,7 +2,7 @@
 # lib/x-claude-quality.sh — `deploys claude-quality`: how the pull requests of Claude Code sessions fared, by model and by
 # kind of task.
 #
-#   deploys claude-quality [--days 30] [--repo <owner/name>]... [--prs] [--json]
+#   deploys claude-quality [--days 30] [--repo <owner/name>]... [--prs] [--sessions] [--json]
 #
 # The pull requests of the last --days days whose branch starts with the prefix of `deploys sessions` (claude/), in its
 # watched repos and the --repo ones. Per pull request (GitHub, read only):
@@ -16,20 +16,24 @@
 #              'Revert "<its title>"' or says "Reverts <repo>#<n>"
 #   autofix    Deploy Center's Autofix was handed a failed build of its merge commit, or of a deploy that took it live
 #   fixups     commits pushed more than two minutes after the pull request was opened (fixes after red checks or a review)
+# --sessions sums up by session instead (the "Claude-Session: <url>" line of the commits): merged, live, rolled back,
+# reverted, and the build minutes and cost (lib/x-cost-per-pr.sh) per delivered change. Live and rolled back: the journal.
 # Summed up by model and by kind of task: how many, merged (and the share of the decided ones), red after, reverted,
 # needed Autofix, and the follow-up commits per pull request. The model of a closed pull request and the checks of a
 # merge commit that ended are kept in claude-quality-cache.json in the config folder (they do not change).
 # Reads only: nothing is merged, reverted or started. Sourced by deploys; uses sessions_conf (lib/sessions.sh), af_state,
-# journal_file, bp_ci (lib/x-bot-prs.sh), atomic_write, die, die_usage, json.
-# x-command: claude-quality | Claude pull requests by model and kind of task: merged, red build after, reverted, Autofix, follow-up commits (last 30 days) | deploys claude-quality [--days 30] [--repo <owner/name>]... [--prs] [--json]
+# journal_file, bp_ci (lib/x-bot-prs.sh), cpp_from (lib/x-cost-per-pr.sh), sv_rates_by_host, atomic_write, die, die_usage, json.
+# x-command: claude-quality | Claude pull requests by model and kind of task: merged, red build after, reverted, Autofix, follow-up commits (last 30 days) | deploys claude-quality [--days 30] [--repo <owner/name>]... [--prs] [--sessions] [--json]
 
-CQ_USAGE="Usage: deploys claude-quality [--days 30] [--repo <owner/name>]... [--prs] [--json]"
+CQ_USAGE="Usage: deploys claude-quality [--days 30] [--repo <owner/name>]... [--prs] [--sessions] [--json]"
 
 # The model in the commit messages (a JSON array of strings): the most frequent Co-Authored-By Claude line. Pure (jq).
 CQ_JQ='
 def cq_model: [.[] | scan("(?im)^co-authored-by:[ \\t]*claude\\b[ \\t]*([^<\\n]*?)[ \\t]*<[^>\\n]*anthropic[^>\\n]*>") | .[0]
     | sub("^[ \\t]+"; "") | if . == "" then "Claude" else . end]
   | if length == 0 then "unknown" else group_by(.) | max_by(length) | .[0] end;
+# the session that wrote it: the last "Claude-Session: <url>" trailer of its commits
+def cq_session: [.[] | scan("(?im)^claude-session:[ \\t]*(https://claude\\.ai/[A-Za-z0-9_/-]+)") | .[0]] | last // "";
 def cq_task: ascii_downcase as $t
   | if ($t | test("^revert\\b")) then "revert"
     elif ($t | test("\\b(fix|fixes|fixed|bug|bugs|hotfix|repair|crash|behebe|fehler)\\b")) then "fix"
@@ -57,6 +61,40 @@ cq_from() {
      prs: sort_by(.created) | reverse}' <<<"$1"
 }
 
+# cq_sessions <rows> <cost list [{repo, number, minutes, usd}]>: one entry per session (the pull requests without a
+# trailer together, session null). Delivered = merged and neither reverted nor rolled back; the cost per delivered change
+# is what all builds of the session's pull requests took, the ones that came to nothing included. Pure.
+cq_sessions() {
+  jq -n --argjson rows "$1" --slurpfile c <(printf '%s' "$2") '
+    def r2: . * 100 | round / 100;
+    ($c[0] | map({key: "\(.repo | ascii_downcase)#\(.number)", value: {minutes, usd}}) | from_entries) as $cost
+    | [$rows[] | . + {cost: ($cost["\(.repo | ascii_downcase)#\(.number)"] // {minutes: 0, usd: 0})}]
+    | group_by(.session) | map(
+        ([.[] | select(.state == "merged" and (.reverted | not) and (.rolledBack | not))] | length) as $d
+        | (map(.cost.minutes) | add) as $min | (if any(.[]; .cost.usd == null) then null else (map(.cost.usd) | add) end) as $usd
+        | {session: .[0].session, repos: (map(.repo) | unique), prs: length, merged: map(select(.state == "merged")) | length,
+           live: map(select(.live)) | length, rolledBack: map(select(.rolledBack)) | length, reverted: map(select(.reverted)) | length,
+           delivered: $d, minutes: ($min | r2), usd: (if $usd == null or $usd == 0 then null else ($usd | r2) end),
+           minutesPerDelivered: (if $d == 0 then null else ($min / $d | r2) end),
+           usdPerDelivered: (if $d == 0 or $usd == null or $usd == 0 then null else ($usd / $d | r2) end),
+           numbers: (map("\(.repo)#\(.number)") | sort), last: (map(.created) | max)})
+    | sort_by(.last) | reverse'
+}
+
+cq_sessions_print() {
+  jq -r '
+    def money: if . == null then "" else " · $\(.)" end;
+    if .total.prs == 0 then "No pull request from a Claude branch in the last \(.days) days (\(.repos | join(", ")))."
+    else
+      "Claude sessions, last \(.days) days (\(.repos | join(", "))):",
+      (.sessions[] | "", "  \(.session // "without a Claude-Session line in its commits")",
+        "    \(.prs) pull request\(if .prs == 1 then "" else "s" end): \(.merged) merged, \(.live) live, \(.rolledBack) rolled back, \(.reverted) reverted",
+        "    builds \(.minutes) min\(.usd | money)" + (if .minutesPerDelivered == null then " · nothing delivered" else " · per delivered change \(.minutesPerDelivered) min\(.usdPerDelivered | money)" end),
+        "    \(.numbers | join(", "))"),
+      "", "Delivered: merged, not reverted, not rolled back. Live and build time come from the journal of this Mac. Reads only."
+    end' <<<"$1"
+}
+
 cq_print() {
   local list="$2"
   jq -r --argjson list "$list" '
@@ -82,7 +120,15 @@ cq_journal() {
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null)] | sort_by(.t) as $all
     | [$all[] | select((.prs | type) == "array" and (.repo | type) == "string")] as $starts
-    | {red: [$starts[] | . as $s
+    # a pull request is live when its start ended live, and rolled back when a rollback of that project came next
+    | [$starts[] | . as $s
+        | ([$all[] | select(.name == $s.name and .t > $s.t and .t <= $s.t + 6 * 3600 and (.prs | type) != "array"
+            and (.result == "live" or .result == "failed" or .result == "forced" or .result == "cancelled"))] | first) as $e
+        | select($e != null and ($e.result == "live" or $e.result == "forced"))
+        | ([$all[] | select(.name == $s.name and .t > $e.t and (.result == "rollback" or .result == "live" or .result == "forced"))] | first) as $next
+        | {keys: [$s.prs[] | "\($s.repo | ascii_downcase)#\(.n)"], back: (($next // {}).result == "rollback")}] as $shipped
+    | {live: ([$shipped[].keys[]] | unique), rolledBack: ([$shipped[] | select(.back) | .keys[]] | unique),
+       red: [$starts[] | . as $s
           | ([$all[] | select(.name == $s.name and .t > $s.t and .t <= $s.t + 6 * 3600 and (.prs | type) != "array"
               and (.result == "live" or .result == "failed" or .result == "forced" or .result == "cancelled"))] | first) as $e
           | select($e != null and $e.result == "failed") | .prs[] | "\($s.repo | ascii_downcase)#\(.n)"] | unique,
@@ -109,14 +155,15 @@ cq_repo() {
     | grep -Eo 'This reverts commit [0-9a-f]{7,40}' | awk '{print $4}' | jq -Rsc 'split("\n") | map(select(length > 0))')"
   while IFS=$'\t' read -r n sha; do
     [ -n "$n" ] || continue
-    local ok=1 runs stat
+    local ok=1 runs stat session
     key="$(printf '%s#%s' "$r" "$n" | tr '[:upper:]' '[:lower:]')"
-    c="$(jq -c --arg k "$key" '.[$k] // empty' <<<"$cache")"
-    if [ -n "$c" ]; then model="$(jq -r .model <<<"$c")"; fixups="$(jq -r .fixups <<<"$c")"; ci="$(jq -r '.ci // ""' <<<"$c")"
+    c="$(jq -c --arg k "$key" '.[$k] // empty | select(has("session"))' <<<"$cache")"   # one kept before sessions were: read again
+    if [ -n "$c" ]; then model="$(jq -r .model <<<"$c")"; fixups="$(jq -r .fixups <<<"$c")"; ci="$(jq -r '.ci // ""' <<<"$c")"; session="$(jq -r .session <<<"$c")"
     else
       msgs="$(gh api "repos/$r/pulls/$n/commits?per_page=100" --jq '[.[] | {m: .commit.message, d: .commit.committer.date}]' 2>/dev/null)" || { msgs='[]'; ok=0; }
       [ -n "$msgs" ] || msgs='[]'
       model="$(jq -r "$CQ_JQ"' [.[].m] | cq_model' <<<"$msgs")"
+      session="$(jq -r "$CQ_JQ"' [.[].m] | cq_session' <<<"$msgs")"
       fixups="$(jq -r --argjson l "$list" --argjson n "$n" '($l[] | select(.number == $n) | .created | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) as $o
         | [.[] | select((.d // "" | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch 0) > $o + 120)] | length' <<<"$msgs")"
       ci=""
@@ -126,12 +173,13 @@ cq_repo() {
         && stat="$(gh api "repos/$r/commits/$sha/status" --jq '.statuses[]?.state' 2>/dev/null)"; then ci="$(bp_ci "$runs"$'\n'"$stat")"
       else ok=0; fi
     fi
-    rows="$(jq -c --argjson l "$list" --argjson n "$n" --arg model "$model" --argjson fx "${fixups:-0}" --arg ci "$ci" --arg r "$r" \
+    rows="$(jq -c --argjson l "$list" --argjson n "$n" --arg model "$model" --argjson fx "${fixups:-0}" --arg ci "$ci" --arg r "$r" --arg sess "$session" \
       --argjson f "$facts" --argjson rv "${reverts:-[]}" "$CQ_JQ"'
       . + [$l[] | select(.number == $n) | . as $p | "\($r | ascii_downcase)#\($n)" as $k
         | {repo: $r, number: $n, title, url, created, model: $model, task: (.title | cq_task),
            state: (if .mergedAt != null then "merged" elif .closedAt != null then "closed" else "open" end),
-           ci: (if $ci == "" then null else $ci end),
+           ci: (if $ci == "" then null else $ci end), session: (if $sess == "" then null else $sess end),
+           live: (($f.live // []) | index($k) != null), rolledBack: (($f.rolledBack // []) | index($k) != null),
            red: ($ci == "failing" or ($f.red | index($k)) != null),
            reverted: (.mergedAt != null and (
              ((.sha // "") as $s | $s != "" and any($rv[]; . as $x | ($x | startswith($s)) or ($s | startswith($x)))) or
@@ -140,7 +188,7 @@ cq_repo() {
            fixups: $fx}]' <<<"$rows")"
     # A closed pull request keeps its commits; a merge commit whose checks ended keeps its result. A failed read is not kept.
     if [ "$ok" = 1 ] && jq -e --argjson l "$list" --argjson n "$n" --arg ci "$ci" 'any($l[]; .number == $n and .closedAt != null) and ($ci != "pending")' <<<'{}' >/dev/null; then
-      newc="$(jq -c --arg k "$key" --arg m "$model" --argjson fx "${fixups:-0}" --arg ci "$ci" '. + {($k): {model: $m, fixups: $fx, ci: $ci}}' <<<"$newc")"
+      newc="$(jq -c --arg k "$key" --arg m "$model" --argjson fx "${fixups:-0}" --arg ci "$ci" --arg se "$session" '. + {($k): {model: $m, fixups: $fx, ci: $ci, session: $se}}' <<<"$newc")"
     fi
   done < <(jq -r --arg pre "$prefix" --argjson s "$since" '.[] | select((.branch // "") | startswith($pre))
       | select((.created | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) >= $s) | [.number, (.sha // "")] | @tsv' <<<"$list")
@@ -148,12 +196,13 @@ cq_repo() {
 }
 
 x_claude_quality_main() {
-  local days=30 list=false repos=() conf prefix now since jf fires facts cf cache r out rows='[]' newc='{}' errors='[]' all
+  local days=30 list=false bysession=false cost='[]' rates='{}' repos=() conf prefix now since jf fires facts cf cache r out rows='[]' newc='{}' errors='[]' all
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) [[ "${2:-}" =~ ^[1-9][0-9]{0,2}$ ]] || die_usage "--days takes 1 to 999"; days="$2"; shift ;;
       --repo|-r) [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "--repo takes owner/name"; repos+=("$2"); shift ;;
       --prs) list=true ;;
+      --sessions) bysession=true ;;
       --json) json=1 ;;
       -h|--help) echo "$CQ_USAGE"; return 0 ;;
       *) die_usage "Unknown option $1. $CQ_USAGE" ;;
@@ -180,7 +229,14 @@ x_claude_quality_main() {
   done <<<"$all"
   [ "$newc" = '{}' ] || { mkdir -p "$CONFIG_DIR"; jq --argjson n "$newc" '. + $n | to_entries | .[-5000:] | from_entries' <<<"$cache" | atomic_write "$cf" 2>/dev/null || true; }
   out="$(cq_from "$rows" "$days" | jq -c --argjson e "$errors" --arg all "$all" '. + {errors: $e, repos: ($all | split("\n") | map(select(length > 0)))}')" || die "Could not sum up the pull requests."
+  if [ "$bysession" = true ]; then
+    declare -F sv_rates_by_host >/dev/null || ! declare -F load_savings >/dev/null || load_savings 2>/dev/null
+    ! declare -F sv_rates_by_host >/dev/null || rates="$(sv_rates_by_host)"
+    cost="$( { [ ! -s "$jf" ] || cat "$jf"; } | cpp_from "$now" "$days" "" "$rates" 0 | jq -c .list)" || cost='[]'
+    [ -n "$cost" ] || cost='[]'
+    out="$(jq -c --slurpfile s <(cq_sessions "$rows" "$cost") '. + {sessions: $s[0]}' <<<"$out")" || die "Could not sum up the sessions."
+  fi
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
-  cq_print "$out" "$list"
+  if [ "$bysession" = true ]; then cq_sessions_print "$out"; else cq_print "$out" "$list"; fi
   jq -r '.errors[] | "Not read: \(.)"' <<<"$out"
 }
