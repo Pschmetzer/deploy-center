@@ -346,16 +346,23 @@ struct MarkdownText: View {
         return out
     }
 
-    /// A "## Title" line reads bold, a list dash as a bullet; "#12 is fixed" is no heading and stays. Pure.
-    nonisolated static func lines(_ s: String) -> String {
-        s.components(separatedBy: "\n").map { l -> String in
-            let rest = l.drop { $0 == "#" }
-            if rest.count < l.count, rest.hasPrefix(" ") {
-                let title = rest.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "**", with: "")
-                return title.isEmpty ? "" : "**\(title)**"
-            }
-            return l.hasPrefix("- ") || l.hasPrefix("* ") ? "• " + l.dropFirst(2) : l
-        }.joined(separator: "\n")
+    /// A heading is one to six # and then a space; "#42 adds a migration" is not one.
+    static func isHeading(_ line: String) -> Bool {
+        let marks = line.prefix { $0 == "#" }.count
+        return (1...6).contains(marks) && line.dropFirst(marks).first == " "
+    }
+
+    /// One line as shown: a heading without its marks, a list line with a bullet. Pure.
+    static func plainLine(_ l: String) -> String {
+        var t = l
+        if isHeading(t) { t = String(t.drop { $0 == "#" }.drop { $0 == " " }) }
+        if t.hasPrefix("- ") || t.hasPrefix("* ") { t = "• " + t.dropFirst(2) }
+        return t == l ? l : t.trimmingCharacters(in: .whitespaces)
+    }
+
+    private func inline(_ s: String) -> AttributedString {
+        // Headings and bullets read as plain lines; the rest is Markdown inside a line.
+        ClaudeAI.rendered(s.components(separatedBy: "\n").map(Self.plainLine).joined(separator: "\n"))
     }
 
     var body: some View {
@@ -367,8 +374,8 @@ struct MarkdownText: View {
                         .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.1)))
                 } else {
-                    Text(ClaudeAI.rendered(Self.lines(b.text))).textSelection(.enabled)
-                        .accessibilityAddTraits(b.text.hasPrefix("#") ? .isHeader : [])
+                    Text(inline(b.text)).textSelection(.enabled)
+                        .accessibilityAddTraits(Self.isHeading(b.text) ? .isHeader : [])
                 }
             }
         }
@@ -442,15 +449,23 @@ struct ClaudeMenu: View {
     }
 }
 
+/// The clicks on "Ask again" / "Try again": each asks past the kept answers once, not every request after it
+/// (a language switch would pay again for an answer already there).
+struct AskAttempt {
+    private(set) var count = 0
+    private var fresh = false
+    mutating func again() { count += 1; fresh = true }
+    /// True for the one request the click asked for.
+    mutating func takeFresh() -> Bool { defer { fresh = false }; return fresh }
+}
+
 struct ClaudeAnswerSheet: View {
     let item: Item
     @State var ask: ClaudeAI.Ask
     @Environment(\.dismiss) private var dismiss
     @State private var answer: ClaudeAnswer?
     @State private var error: String?
-    @State private var attempt = 0
-    /// Set by "Ask again" / "Try again" for the one request that click starts.
-    @State private var fresh = false
+    @State private var attempt = AskAttempt()
     /// The text field for your own question; sent with Return or "Ask".
     @State private var draft = ""
     /// Hands this failed build to Autofix (`Store.fixWithClaude`); nil when Autofix cannot take it.
@@ -505,7 +520,7 @@ struct ClaudeAnswerSheet: View {
                 } else if let error {
                     VStack(alignment: .leading, spacing: 8) {
                         ErrorText(Demo.scrub(error, items: [item]))
-                        Button(L("Try again", "Nochmal versuchen")) { fresh = true; attempt += 1 }
+                        Button(L("Try again", "Nochmal versuchen")) { attempt.again() }
                     }
                 } else {
                     VStack(spacing: 8) {
@@ -538,7 +553,7 @@ struct ClaudeAnswerSheet: View {
             HStack {
                 if let answer {
                     CopyButton(title: L("Copy", "Kopieren")) { answer.text }
-                    Button(L("Ask again", "Neu fragen")) { fresh = true; attempt += 1 }
+                    Button(L("Ask again", "Neu fragen")) { attempt.again() }
                         .help(L("Asks Claude anew and costs tokens; without it the kept answer is shown", "Fragt Claude neu und kostet Tokens; sonst bleibt die gemerkte Antwort"))
                     if case .notes = ask {
                         ShareLink(item: answer.text) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
@@ -554,17 +569,16 @@ struct ClaudeAnswerSheet: View {
         }
         .padding(16)
         .frame(minWidth: 460, idealWidth: 540, minHeight: 260, idealHeight: 340)
-        .task(id: "\(ask.id)|\(attempt)") {
+        .task(id: "\(ask.id)|\(attempt.count)") {
             if preset { return }
             answer = nil; error = nil
             if awaitingQuestion { return }
             // The same question about the same build is answered from the cache (no tokens);
-            // "Ask again" / "Try again" asks anew and keeps the new answer; a later language change reads the kept ones.
-            let anew = fresh
-            fresh = false
+            // "Ask again" / "Try again" asks anew, once, and keeps the new answer; a later language change reads the kept ones.
+            let fresh = attempt.takeFresh()
             do {
                 if let version = ClaudeAI.cacheVersion(ask, item: item) {
-                    answer = try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: anew)
+                    answer = try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: fresh)
                 } else {
                     answer = try await ClaudeAI.ask(ask, project: item.id)
                 }
