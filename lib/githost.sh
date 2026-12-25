@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# lib/githost.sh — where a repo lives (GitHub or GitLab), and the GitLab side of "what waits".
+# lib/githost.sh — where a repo lives (GitHub, GitLab or Bitbucket), and the GitLab side of "what waits"
+# (Bitbucket's is lib/bitbucket.sh).
 #
 # Sourced by `deploys` after its GitHub functions (head_of, pending_of, open_prs_of). GitHub stays
 # exactly as it was: the dispatchers below hand a GitHub repo to those functions unchanged.
@@ -8,6 +9,7 @@
 #   owner/name                    GitHub, as before
 #   gitlab.com/group/sub/name     GitLab: the host first, then the full project path
 #   git.example.com/group/name    a self-managed GitLab (see githost_of for when it counts as one)
+#   bitbucket.org/workspace/name  Bitbucket Cloud
 #
 # GitLab is read with `glab api` when glab is installed, else with curl against
 # https://${GITLAB_HOST:-gitlab.com}/api/v4. GITLAB_TOKEN goes to curl on stdin, never in argv,
@@ -44,11 +46,11 @@ githost_split_v() {
   esac
 }
 
-# github | gitlab | unknown, from a repo URL or the slug in `.repo`.
+# github | gitlab | bitbucket | unknown, from a repo URL or the slug in `.repo`.
 # GitLab: gitlab.com, the host in GITLAB_HOST, a host in DEPLOYS_GITLAB_HOSTS (spaces between),
 # or a host with "gitlab" in its name that glab itself knows (its config.yml lists it): a name alone
 # is not enough, or a shared deploy-center.json could send project paths to any "gitlab.<other>" host
-# that glab holds a token for. Anything else (Bitbucket, Gitea, ...) is unknown.
+# that glab holds a token for. Anything else (Gitea, Bitbucket Data Center, ...) is unknown.
 glab_knows_host() {  # glab_knows_host <host>
   local c="${GLAB_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/glab-cli}/config.yml"
   [ -f "$c" ] && grep -qE "^[[:space:]]+$(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g'):[[:space:]]*$" "$c" 2>/dev/null
@@ -59,6 +61,7 @@ githost_of() {
   [ -n "$path" ] && [ "$path" != "$host" ] || { echo unknown; return; }
   case "$host" in
     github.com|www.github.com) echo github; return ;;
+    bitbucket.org|www.bitbucket.org) echo bitbucket; return ;;
     gitlab.com|"$(gitlab_host)") echo gitlab; return ;;
   esac
   for h in ${DEPLOYS_GITLAB_HOSTS:-}; do [ "$host" = "$h" ] && { echo gitlab; return; }; done
@@ -76,7 +79,8 @@ GITHOST_VERCEL_LINK_JQ='(if .type == "gitlab" then
     (if .projectUrl then (.projectUrl | '"$GITHOST_SLUG_JQ"') elif .projectNamespace and .projectName
      then "gitlab.com/\(.projectNamespace)/\(.projectName)" else null end)
   elif (.type == "github" or .type == null) and .org and .repo then "\(.org)/\(.repo)"
-  # Bitbucket (owner/slug) and anything else: not a repo the git-host code can ask, so none.
+  elif .type == "bitbucket" and .owner and .slug then "bitbucket.org/\(.owner)/\(.slug)"
+  # Anything else: not a repo the git-host code can ask, so none.
   else null end)'
 
 # The GitLab token: GITLAB_TOKEN, else the keychain entry `deploys gitlab set-token` saved.
@@ -96,21 +100,21 @@ gitlab_token() {  # gitlab_token [host]
 
 # Whether any git host can be asked at all. Without one, `with_heads` adds no heads.
 githost_available() {
-  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ]
+  type -P gh >/dev/null 2>&1 || type -P glab >/dev/null 2>&1 || [ -n "$(gitlab_token)" ] || [ -n "${BITBUCKET_TOKEN:-}" ]
 }
 
 # ---------- dispatch: same arguments and output files as the GitHub functions ----------
 
 githost_head_of() {
-  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) head_of "$@" ;; gitlab) gitlab_head_of "$@" ;; bitbucket) bitbucket_head_of "$@" ;; esac
   return 0
 }
 githost_pending_of() {
-  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) pending_of "$@" ;; gitlab) gitlab_pending_of "$@" ;; bitbucket) bitbucket_pending_of "$@" ;; esac
   return 0
 }
 githost_open_prs_of() {
-  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; esac
+  case "$(githost_of "$1")" in github) open_prs_of "$@" ;; gitlab) gitlab_open_prs_of "$@" ;; bitbucket) bitbucket_open_prs_of "$@" ;; esac
   return 0
 }
 
@@ -432,6 +436,10 @@ gitlab_user() { gitlab_api "$(gitlab_host)" user 2>/dev/null | jq -r '.username 
 par_fn gitlab_host githost_cache_name githost_split githost_split_v githost_of githost_head_of githost_pending_of githost_open_prs_of \
   gitlab_api gitlab_enc gitlab_project gitlab_head_of gitlab_pending_of gitlab_open_prs_of gitlab_mrs_of gitlab_token
 export GITLAB_KEYCHAIN
+
+# The Bitbucket side of the same three reads.
+# shellcheck source=lib/bitbucket.sh
+. "${BASH_SOURCE[0]%/*}/bitbucket.sh"
 
 # diff_link <repo> <project row JSON>: the last line of `deploys diff`, the same comparison on GitHub (GitHub repos only).
 diff_link() {

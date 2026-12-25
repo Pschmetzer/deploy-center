@@ -617,6 +617,7 @@ deploys since [--peek] [--hours N] [--json]   # what happened since you last loo
 deploys repo-match my-project | --all [--json]   # which of your GitHub repos (and your organisations', from gh) a project without a Git source most likely deploys from, the best three by name with a score; --all takes every project the platforms list without a repo. Links nothing: it names `deploys vercel map`, and the app's "Link repo" sheet shows the same as buttons
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
+deploys bitbucket set-token             # a Bitbucket token into the keychain, read from stdin (GITLAB.md; forget-token removes it)
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
 deploys costs [days]                    # Vercel charges per day (Vercel only); names each service and project far above usual (3 times the median of the 14 days before and $1 more; needs 8 days), as does `deploys morning`
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md

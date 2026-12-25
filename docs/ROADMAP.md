@@ -1853,10 +1853,10 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh.
 - [x] Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert. (Status: PR; Northflank über `GET /v1/auth`; Koyeb verworfen: die API sagt nicht, welche Zugangsdaten der benutzte Token sind) [dc-task:0414822398]
 - [x] Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`). (Status: PR, `deploys vercel team add <id>`) [dc-task:2055980632]
-- GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket]
+- [x] GitLab/Bitbucket für Kopf, Vergleich und PRs. (Status: PR; Bitbucket Cloud in lib/bitbucket.sh) [dc-task:0671951715]
 - [x] Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten. (Status: PR, wie oben) [dc-task:3442417699]
 - [x] Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto. (Status: PR, `deploys gh-accounts`; Oberfläche in der App offen, braucht macOS) [dc-task:0136753815]
-- GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket]
+- [x] GitLab/Bitbucket (alte #64). (Status: PR, wie oben) [dc-task:1559402904]
 - Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten.
 - providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht)
 - providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht)
@@ -1910,7 +1910,7 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
 - Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig).
 - Mehrere Render-Workspaces nach Inhaber getrennt anzeigen.
-- GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket]
+- [x] GitLab und Bitbucket als Quelle (bisher nur GitHub). (Status: PR) [dc-task:1559402904]
 
 ## Integrationen
 
