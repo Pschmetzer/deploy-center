@@ -3,3 +3,4 @@
 - Uninstalling with Homebrew now unloads every background job of Deploy Center, not only guard, autofix and the daily deploy.
 - A new host from `scripts/new-provider.sh` now says "cannot …" for capabilities that are off, as the contract test asks.
 - `deploys config --report` and Settings → Team show when each shared team file was read and where this Mac differs from the team.
+- Settings → Platforms → Health also checks the Anthropic key, the autofix routine token, the guard's schedule, the MCP entry in Claude and the free disk space.

@@ -106,10 +106,13 @@ struct HealthCard: View {
     @State private var vercelAsked = false
     /// Bumped after a reset so the rows read the stored dates again.
     @State private var ageTick = 0
+    /// What `doctor` does not answer (HealthExtras.swift).
+    @State private var facts = HealthFacts()
 
     var body: some View {
         let _ = ageTick
         let checks = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load())
+            + Health.extraChecks(facts)
         Section(L("Health", "Zustand")) {
             ForEach(checks) { c in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -150,10 +153,13 @@ struct HealthCard: View {
                         Tool.forgetSearchPath()   // a CLI installed just now may sit in a new folder
                         do { store.doctor = try await Tool.json(["doctor"], as: Doctor.self, timeout: 60); store.doctorError = nil }
                         catch { store.doctorError = error.localizedDescription }
+                        facts = await HealthFacts.gather()
                         checking = false
                         // A failed check is announced by its ErrorText.
                         if store.doctorError == nil {
-                            let bad = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load()).filter { !$0.ok }.count
+                            let all = Health.checks(store.doctor, budget: store.githubBudget, on: Set(store.enabledProviders.map(\.id)), seen: TokenAge.load())
+                                + Health.extraChecks(facts)
+                            let bad = all.filter { !$0.ok }.count
                             AccessibilityNotification.Announcement(bad == 0 ? L("All checks passed.", "Alle Prüfungen bestanden.")
                                 : L(plural(bad, "problem", "problems") + " found.", plural(bad, "Problem", "Probleme") + " gefunden.")).post()
                         }
@@ -162,6 +168,7 @@ struct HealthCard: View {
                 CopyButton(title: L("Copy problems", "Probleme kopieren")) { Health.summary(checks) }
             }
             if let e = store.doctorError { ErrorText(e) }
+            Color.clear.frame(height: 0).task { facts = await HealthFacts.gather() }
             // Either login: a Render key added later is counted too.
             Color.clear.frame(height: 0).task(id: "\(store.doctor?.vercelLoggedIn == true)/\(store.doctor?.renderKey == true)") {
                 guard let d = store.doctor else { return }
