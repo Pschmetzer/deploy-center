@@ -1551,16 +1551,16 @@ Bestätigte Funde aus einem Durchgang durch den ganzen Code und einem Vergleich 
 - lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht
 - lib/diskworktrees.sh — Fertige Worktrees ignorieren nicht archivierte Desktop-Sessions und achten nur auf 2 Tage Transkript
 - lib/diskworktrees.sh — „Zuletzt benutzt“ schaut nur auf die oberste Ebene, tiefe Änderungen zählen nicht
-- lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server)
-- lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen
-- lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt
-- lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt
-- lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert
-- lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt
-- lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht
-- lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten
-- lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert
-- lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht)
+- [x] lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server) (schon gelöst: Ordner mit laufendem Prozess bleiben, ohne lsof wird nichts gelöscht) [dc-task:1702483838]
+- [x] lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen (schon gelöst: der Probelauf listet jeden Ordner und Worktree) [dc-task:0926146090]
+- [x] lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt (schon gelöst: gemessen am ersten Root, den es gibt, sonst an HOME) [dc-task:2779291527]
+- [x] lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt (schon gelöst: git status -z) [dc-task:4081787262]
+- [x] lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert (schon gelöst: unbekannte Wörter brechen mit der Aufrufhilfe ab) [dc-task:1888048467]
+- [x] lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt (schon gelöst: Projekte mit laufendem Prozess bleiben) [dc-task:0979436917]
+- [x] lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht (Status: PR: auch Namen über 16 Zeichen; der Vergleich mit App-Namen war schon da) [dc-task:0574497105]
+- [x] lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten (schon gelöst: repack -A, unerreichbare Objekte bleiben lose) [dc-task:0966130115]
+- [x] lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert (schon gelöst: job_lock mit PID, ein toter Lauf wird übernommen) [dc-task:1264869307]
+- [x] lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht) (Status: PR: auch disk clear räumt nach Strg-C auf; der volle Report tat es schon) [dc-task:2583391454]
 - lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report
 - lib/diskjunk.sh — Alter nur nach mtime: ein frischer Download mit altem Zeitstempel landet im Papierkorb (Verdacht)
 - lib/diskjunk.sh — Die Installer-Suche erfasst eigene Build-Ergebnisse in Projektordnern, auch in der Automatik
