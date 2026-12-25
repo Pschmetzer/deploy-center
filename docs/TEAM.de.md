@@ -353,6 +353,10 @@ Dieselbe Prüfung läuft überall, wo Produktions-Deploys starten: `deploys depl
 `vercel deploy`, `render deploy` und die Buttons der App. Die App zeigt das Ende der Meldung;
 die ganze Meldung steht in ihrem Protokoll (Einstellungen → Hilfe → Fehlerprotokoll öffnen).
 
+Sie gilt bei jedem Host, auch bei Netlify, Cloudflare Pages, einem Deploy-Hook und den anderen. Manchen lässt sich
+nicht sagen, welchen Commit sie bauen: Dort wird der Kopf des Branches geprüft, und ein Push zwischen Prüfung und
+Build wird mitgebaut.
+
 ### Von der Freigabe zum Deploy, Schritt für Schritt
 
 Was `deploys deploy <projekt>` vor einem Produktions-Deploy prüft, in dieser Reihenfolge (`team_gate` in

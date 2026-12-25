@@ -568,6 +568,18 @@ fresh
 out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" vercel deploy-json web 2>&1)"; rc=$?
 expect "the app's path (vercel deploy-json) is checked too" "$rc:$(echo "$out" | grep -c 'needs 1 approval')" "1:1"
 
+# The other hosts have no team_gate of their own: the same rule holds for a deploy hook (team_gate_start).
+printf '#!/bin/bash\ncat >/dev/null\necho "curl hook" >> "$CALLS"\n' > "$tmp/bin/curl"; chmod +x "$tmp/bin/curl"
+echo '[{"name":"site","method":"POST","headers":{},"repo":"acme/shop","ref":"main"}]' > "$DEPLOYS_CONFIG/hooks.json"
+"${D[@]}" providers enable hook >/dev/null
+for how in "deploy hook:site" "hook deploy site" "hook deploy-json site"; do
+  fresh; : > "$CALLS"
+  # shellcheck disable=SC2086
+  out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb DEPLOYS_HOOK_STORE=file "${D[@]}" $how 2>&1)"; rc=$?
+  expect "approvals hold for another host: $how" "$([ "$rc" != 0 ] && echo refused):$(echo "$out" | grep -c 'needs 1 approval'):$(grep -c 'curl hook' "$CALLS")" "refused:1:0"
+done
+"${D[@]}" providers disable hook >/dev/null; rm -f "$tmp/bin/curl" "$DEPLOYS_CONFIG/hooks.json" "$DEPLOYS_CONFIG/names.json"
+
 # A copy of the script without lib/team.sh: observer mode still holds.
 # providers/ comes along (without it deploys stops at once); lib/ does not.
 mkdir -p "$tmp/alone"; cp deploys "$tmp/alone/deploys"; cp -R providers "$tmp/alone/providers"

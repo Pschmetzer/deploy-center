@@ -1,1 +1,2 @@
 - The Mac app shows a Vercel build that was blocked as failed (red), and a replaced Render deploy as cancelled (grey), not as still under way.
+- The two-person rule and the other team rules now hold for a production deploy on every host, not only Vercel and Render (Netlify, Cloudflare Pages, deploy hooks and the others).

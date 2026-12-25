@@ -347,6 +347,10 @@ The same check runs wherever production deploys start: `deploys deploy`, `deploy
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
 
+It holds on every host, also Netlify, Cloudflare Pages, a deploy hook and the others. Some of them cannot be told
+which commit to build: there the head of the branch is what is checked, and a push that lands between the check
+and the build is built too.
+
 ### From approval to deploy, step by step
 
 What `deploys deploy <project>` checks before a production deploy, in this order (`team_gate` in `lib/team.sh`). The
