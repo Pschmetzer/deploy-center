@@ -137,6 +137,9 @@ rollback question. **I am on call** in Settings lets production failures through
 - **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
   removes them; demo projects are never added. A project with a client label shows it and is found by it; a client
   that asks for Face ID is not named there.
+- **Who am I where.** Settings → "Who am I where" shows per key the login and each team, workspace or organization
+  with your role there (Render names none; GitHub roles need `read:org`). "Share as text" sends it to your admin, with
+  no key and no e-mail address.
 
 ## Keys and privacy
 

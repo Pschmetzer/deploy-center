@@ -333,6 +333,8 @@ extension GitHub: ApprovalSource {
     }
 
     /// The teams of the token's account (needs read:org), for the approvals list (ApprovalInbox.swift).
+    /// The organizations of the token's account with the role there (needs read:org), for "Who am I where".
+    func orgMemberships() async -> GitHubAnswer { await answer { try await http.get("/user/memberships/orgs?per_page=100") } }
     func userTeams() async -> GitHubAnswer { await answer { try await http.get("/user/teams?per_page=100") } }
     func openPullRequests(repo: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/pulls?state=open&per_page=100") } }
     func pullFiles(repo: String, number: Int) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/pulls/\(number)/files?per_page=100") } }

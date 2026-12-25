@@ -61,6 +61,8 @@ struct Render: Sendable {
             return Owner(id: id, name: o.str("owner.name") ?? id, type: o.str("owner.type"))
         }
     }
+    /// The name of the key's user (never the e-mail); nil when Render names none.
+    func userName() async -> String? { ((try? await http.get("/users")) as? JSON)?.str("name") }
     func owners() async throws -> [Owner] { Self.ownerList(try await http.get("/owners?limit=100") as? [JSON]) }
 
     /// The services, and notes on what could not be read completely.

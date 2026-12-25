@@ -50,6 +50,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `POST` | api.vercel.com | `/v1/projects/{}/rollback/{}` | roll back to an earlier deployment | tap, confirmation and Face ID |
 | `POST` | api.vercel.com | `/v1/projects/{}/rolling-release/approve-stage` | approve the next stage of a Rolling Release | tap, confirmation and Face ID |
 | `GET` | api.render.com | `/owners` | the workspace names | - |
+| `GET` | api.render.com | `/users` | the name of the key's user, for "Who am I where" | - |
 | `GET` | api.render.com | `/services` | the services | - |
 | `GET` | api.render.com | `/services/{}` | one service | - |
 | `GET` | api.render.com | `/services/{}/env-vars` | names of env variables (values are not shown or kept) | - |
@@ -65,6 +66,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/user/teams` | your teams, for the approvals list | - |
 | `GET` | api.github.com | `/repos/{}/pulls/{}/files` | the files of a pull request waiting for you, for its change class | - |
 | `GET` | api.github.com | `/user/orgs` | the organizations the token sees, to name the one a repository needs | - |
+| `GET` | api.github.com | `/user/memberships/orgs` | your role in each organization, for "Who am I where" | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}` | the newest commit of the branch | - |
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | the commits waiting since the live one | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | the pull request of a commit | - |

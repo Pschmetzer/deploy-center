@@ -51,6 +51,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `POST` | api.vercel.com | `/v1/projects/{}/rollback/{}` | auf ein früheres Deployment zurückrollen | Tipp, Bestätigung und Face ID |
 | `POST` | api.vercel.com | `/v1/projects/{}/rolling-release/approve-stage` | die nächste Stufe eines Rolling Release freigeben | Tipp, Bestätigung und Face ID |
 | `GET` | api.render.com | `/owners` | die Namen der Workspaces | - |
+| `GET` | api.render.com | `/users` | der Name des Nutzers des Schlüssels, für „Wer bin ich wo“ | - |
 | `GET` | api.render.com | `/services` | die Dienste | - |
 | `GET` | api.render.com | `/services/{}` | ein Dienst | - |
 | `GET` | api.render.com | `/services/{}/env-vars` | Namen der Umgebungsvariablen (Werte werden weder gezeigt noch behalten) | - |
@@ -66,6 +67,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/user/teams` | deine Teams, für die Freigabe-Liste | - |
 | `GET` | api.github.com | `/repos/{}/pulls/{}/files` | die Dateien eines Pull Requests, der auf dich wartet, für seine Änderungsklasse | - |
 | `GET` | api.github.com | `/user/orgs` | die Organisationen, die das Token sieht, um die zu nennen, die ein Repository braucht | - |
+| `GET` | api.github.com | `/user/memberships/orgs` | deine Rolle in jeder Organisation, für „Wer bin ich wo“ | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}` | der neueste Commit des Branches | - |
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | die Commits, die seit dem Live-Stand warten | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | der Pull Request eines Commits | - |

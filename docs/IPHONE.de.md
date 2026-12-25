@@ -145,6 +145,9 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
 - **Spotlight.** Projektnamen stehen in Spotlight und öffnen das Projekt. „Projekte nicht in Spotlight zeigen“ in den
   Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein. Hat ein Projekt ein Kunden-Etikett, steht es dort
   und wird gefunden; ein Kunde, der Face ID verlangt, wird nicht genannt.
+- **Wer bin ich wo.** Einstellungen → „Wer bin ich wo“ zeigt je Schlüssel den Login und jedes Team, jeden Workspace oder
+  jede Organisation mit deiner Rolle dort (Render nennt keine; die GitHub-Rollen brauchen `read:org`). „Als Text teilen“
+  schickt es an die IT, ohne Schlüssel und ohne E-Mail-Adresse.
 
 ## Schlüssel und Datenschutz
 

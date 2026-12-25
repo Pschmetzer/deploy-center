@@ -177,4 +177,16 @@ func runAccountsTests() {
     check(GitHub.mayPush(["permissions": ["pull": true, "push": false]]) == false && GitHub.mayPush(["permissions": ["admin": true]]) == true && GitHub.mayPush(["name": "x"]) == nil, "github: push permission of a repository")
     let owners = Render.ownerList([["owner": ["id": "tea-1", "name": "Company", "type": "team"]], ["owner": ["id": "usr-2", "email": "dev@example.com", "type": "user"]], ["cursor": "x"]])
     check(owners == [Render.Owner(id: "tea-1", name: "Company", type: "team"), Render.Owner(id: "usr-2", name: "usr-2", type: "user")], "render: the workspaces of the key, never an e-mail (1490)")
+
+    // "Who am I where": one row per team, workspace and organization, with the role where the host names one
+    let v = WhoAmI.vercel(login: "dev", teams: teams, chosen: "team_s")
+    check(v.map(\.account.team) == ["North", "south"] && v.map(\.account.role) == ["VIEWER", "OWNER"] && v.map(\.inUse) == [false, true], "who am i: a row per Vercel team")
+    check(WhoAmI.vercel(login: "dev", teams: [], chosen: nil).map(\.account.team) == [nil], "who am i: a Vercel key without a team is the own account")
+    check(WhoAmI.render(login: nil, owners: owners).map(\.account.team) == ["Company", "usr-2"], "who am i: a row per Render workspace")
+    let g = WhoAmI.github(login: "dev", memberships: [["role": "member", "state": "active", "organization": ["login": "tools"]],
+                                                      ["role": "admin", "organization": ["login": "acme"]],
+                                                      ["role": "member", "state": "pending", "organization": ["login": "later"]]])
+    check(g.map(\.account.team) == [nil, "acme", "tools"] && g.map(\.account.role) == [nil, "admin", "member"] && Set(g.map(\.id)).count == 3,
+          "who am i: the own GitHub account and its organizations, no pending invitation")
+    check(WhoAmI.text(g, masked: false).contains("dev · acme · admin") && !WhoAmI.text(g, masked: true).contains("acme"), "who am i: the text to share, masked without names")
 }
