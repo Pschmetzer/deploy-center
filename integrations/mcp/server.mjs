@@ -4026,6 +4026,8 @@ async function notRunning(platform, name) {
   try { list = JSON.parse(r.stdout); } catch { list = undefined; }
   const me = Array.isArray(list) ? list.find((p) => p && p.name === name && p.platform === platform) : undefined;
   if (!me) throw new ToolError(`The last start of ${key} timed out and its state cannot be read now. Nothing was started; check deploys_status.`);
+  // A state that could not be read is not "not building".
+  if (me.fetchError) throw new ToolError(`The last start of ${key} timed out and its state cannot be read now (${oneLine(me.fetchError, 120)}). Nothing was started; check deploys_status.`);
   if (me.building) throw new ToolError(`${key} is building already (the start that timed out did start). Nothing was started.`);
   setUnsure(key, false);
 }
@@ -4407,7 +4409,7 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       const live = (dry.candidates ?? []).filter((c) => c.live);
       const keyOf = (c) => String(c?.id ?? c?.sessionId ?? `${c?.account}|${c?.folder}|${c?.title}`);
       if (!live.length) return JSON.stringify({ ended: 0, note: "No finished session with a running process has been idle that long. Nothing ended." });
-      const list = live.slice(0, 20).map((c) => `${scrub(c.account)}: ${scrub(c.title || c.folder)}`).join("\n") + (live.length > 20 ? `\n… and ${live.length - 20} more` : "");
+      const list = live.slice(0, 20).map((c) => oneLine(`${c.account ?? "?"}: ${c.title || c.folder}`, 100)).join("\n") + (live.length > 20 ? `\n… and ${live.length - 20} more` : "");
       await confirmWithHuman(`End ${live.length} finished Claude desktop session(s), idle ${h} h or more:\n${list}`, "Only their processes end (frees memory); nothing is archived. Confirm?");
       // The CLI selects again; the human said yes to the list shown. One that became idle meanwhile is not in it: refused.
       const now = await jsonOf(["desktop-sessions", "--json", "--idle-hours", h]);

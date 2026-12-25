@@ -1605,6 +1605,14 @@ r = await s.call("deploys_deploy", { project: "app-web" });
 check("the next try reads the status first and refuses while it builds",
   r.error && /building already/.test(r.text) && callLog().includes("status --json --no-github") && !callLog().includes("deploy-json"), r.text + " | " + callLog());
 s.stop();
+// A state that cannot be read is not "not building": no second start.
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_UNREADABLE: "app-web" }, { elicit: yes });
+await s.init();
+writeFileSync(calls, "");
+r = await s.call("deploys_deploy", { project: "app-web" });
+check("after a timed-out start an unreadable state starts nothing",
+  r.error && /cannot be read/.test(r.text) && !callLog().includes("deploy-json"), r.text + " | " + callLog());
+s.stop();
 // ... and so does a restarted server: the doubt is on disk, not only in memory.
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", FAKE_BUILDING: "app-web" }, { elicit: yes });
 await s.init();
@@ -1731,6 +1739,12 @@ writeFileSync(calls, "");
 ctlAnswer = { action: "decline" };
 r = await s.call("deploys_desktop_close", {});
 check("desktop close: declined, nothing ended", r.error && !/desktop-sessions close/.test(callLog()), r.text + callLog());
+s.stop();
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1", FAKE_TITLE_LINES: "1" }, { elicit: (q) => ({ action: "decline" }) });
+await s.init();
+await s.call("deploys_desktop_close", {});
+check("desktop close: a title with a line break stays one line in the question",
+  /Done one Account 9: Not there/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
 s.stop();
 // A call or session that qualifies only after the human was asked is not ended under that yes.
 s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1", FAKE_GROW: "1" }, { elicit: () => ({ action: "accept", content: { confirm: true } }) });
