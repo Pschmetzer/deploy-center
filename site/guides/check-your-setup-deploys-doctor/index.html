@@ -180,6 +180,12 @@
     "position": 4,
     "name": "Run it where it helps",
     "url": "https://deploycenter.app/guides/check-your-setup-deploys-doctor/#auto"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Check the platforms and the sites",
+    "url": "https://deploycenter.app/guides/check-your-setup-deploys-doctor/#sites"
    }
   ]
  }
@@ -236,6 +242,18 @@ Vercel    login     NOT accepted  -</code></pre>
   <li>After installing on a new Mac, a CI runner or a server: <code>deploys doctor --text --strict</code> as the last step of the setup.</li>
   <li>Before a scheduled deploy: a failed login shows up here instead of at 09:00. See <a href="/guides/scheduled-daily-deploy/">deploy once a day</a>.</li>
   <li>When a deploy says "unauthorized": run <code>creds</code> first. Most of the time a key expired or moved.</li>
+</ul>
+
+<h2 id="sites">5. Check the platforms and the sites</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Check the platforms and the sites"><code class="language-bash">deploys providers             # every platform: on or off, set up or not
+deploys certs                 # days left of each address's TLS certificate
+deploys domains               # the same for your own domains, with a warning time
+deploys overview              # what the security checks found per repo</code></pre>
+<p>These four only read, too. What a healthy setup shows:</p>
+<ul>
+  <li><code>providers</code>: the platforms you use are on and set up. One that is on but not set up names its next step.</li>
+  <li><code>certs</code> and <code>domains</code>: exit code <code>0</code>. They exit <code>1</code> when a certificate runs out within 14 days (<code>domains</code>: 30). A site that cannot be reached is <i>unknown</i>, not a failure.</li>
+  <li><code>deploys changed</code> afterwards lists projects or says that nothing waits. If it names a project whose repository cannot be read, look at the <code>gh</code> login first.</li>
 </ul>
 
 <h2 id="faq">Questions</h2>

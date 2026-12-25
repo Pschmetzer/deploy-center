@@ -435,6 +435,14 @@ schedule daily|schedule daily 09:00
 schedule every|schedule every 4
 schedule skip|schedule skip 2026-01-01
 schedule skip-next|schedule skip-next
+handover --issue|handover --issue acme/notes --yes
+thanks|thanks web --yes
+approval-wait|approval-wait --remind --yes
+trial start|trial start --yes
+trial end|trial end --yes
+trial keep|trial keep
+config-read|config-read app --save
+otel|otel --send --yes
 sentry report|sentry report web --yes
 settings backup schedule on|settings backup schedule on
 settings import|settings import f --yes
@@ -495,6 +503,14 @@ netlify lock web
 render restart web
 tag-live web
 rollback-prs web --revert 12
+handover
+handover --issue acme/notes
+thanks web
+approval-wait --remind
+trial start
+trial status
+config-read app
+otel --send
 sentry report web
 sentry list
 ticket-status web

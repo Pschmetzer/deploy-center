@@ -464,6 +464,26 @@
     "production": {
       "type": "boolean",
       "description": "true on a project: it is production. Render has no such flag of its own; the iPhone app asks for approvals only for production. Read from the file in the repo only."
+    },
+    "requireLabel": {
+      "$ref": "#/$defs/p_requireLabel"
+    },
+    "requirePreviewWhenRed": {
+      "$ref": "#/$defs/p_requirePreviewWhenRed"
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "monthlyUsd"
+      ],
+      "properties": {
+        "monthlyUsd": {
+          "type": "number",
+          "minimum": 0.01
+        }
+      },
+      "description": "The monthly amount of Vercel build charges to compare with on every Mac that reads this file: a warning over it, nothing is stopped. A Mac's own `deploys budget set` counts there instead."
     }
   },
   "$defs": {
@@ -683,6 +703,12 @@
         "production": {
           "type": "boolean",
           "description": "true on a project: it is production. Render has no such flag of its own; the iPhone app asks for approvals only for production. Read from the file in the repo only."
+        },
+        "requireLabel": {
+          "$ref": "#/$defs/p_requireLabel"
+        },
+        "requirePreviewWhenRed": {
+          "$ref": "#/$defs/p_requirePreviewWhenRed"
         }
       }
     },
@@ -1061,6 +1087,15 @@
       "type": "string",
       "pattern": "^https://",
       "description": "Where the software bill of materials of this project is."
+    },
+    "p_requireLabel": {
+      "type": "string",
+      "pattern": "^[^,]{1,50}$",
+      "description": "A label every pull request that would go live must carry, for example the client's yes: client-approved. A commit without a pull request holds the deploy back."
+    },
+    "p_requirePreviewWhenRed": {
+      "type": "boolean",
+      "description": "true: when the risk of what waits is red (database migrations), the same commit needs a finished preview before it goes to production."
     }
   }
 }
