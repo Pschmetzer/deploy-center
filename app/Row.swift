@@ -482,6 +482,7 @@ struct Row: View {
                 // One loud value: the age once it is a week, else the count.
                 opensDetails(Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
                     .font(.caption.weight(Self.waitingDays(item) == nil ? .semibold : .regular)))
+                AuthorAvatars(names: item.pendingAuthors ?? [])
                 // A backlog of a week or more should not look like this morning's merge.
                 if let days = Self.waitingDays(item) {
                     Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
@@ -594,6 +595,7 @@ struct Row: View {
         if let colorTag { parts.append(L("marked: ", "markiert: ") + Self.tagName(colorTag)) }
         parts += Self.stateTexts(item, unread: unread, slower: slower, mainRedSince: mainRedSince, waitWhy: waitWhy)
         if item.hasNewCommits { parts.append(Self.waitingText(item)) }
+        if item.hasNewCommits, let by = AuthorAvatars.spoken(item.pendingAuthors ?? []) { parts.append(by) }
         if item.headUnknown { parts.append(item.unknownText) }
         if item.hasNewCommits, item.risk?.isRed == true { parts.append(L("risky to ship", "riskant zum Ausliefern")) }
         if let o = item.openPRs, o > 0 { parts.append(Self.openText(item, o)) }
@@ -704,12 +706,16 @@ struct Row: View {
     enum DeployLook: Equatable { case ok, failed, cancelled, other }
     static func look(_ raw: String) -> DeployLook {
         let s = raw.lowercased()
-        if ["ready", "live", "succeeded"].contains(s) { return .ok }
+        switch DeployWord(s) {
+        case .ready, .live, .succeeded: return .ok
         // A cancelled deploy is no failure: grey, and both spellings (Vercel "canceled", others "cancelled").
         // Render's "deactivated" was replaced before it went live, like a cancelled one.
-        if s == "canceled" || s == "cancelled" || s == "deactivated" { return .cancelled }
+        case .canceled, .cancelled, .deactivated: return .cancelled
         // Vercel's "blocked" never builds: a failure, though the word does not say so.
-        if s == "blocked" || Item.isFailureState(s) { return .failed }
+        case .blocked: return .failed
+        default: break
+        }
+        if Item.isFailureState(s) { return .failed }
         return .other
     }
 
