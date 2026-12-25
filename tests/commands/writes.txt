@@ -1,5 +1,6 @@
 agents
 apple
+approval-wait
 attack-mode
 autodeploy
 autofix
@@ -8,11 +9,13 @@ cancel
 check
 ci-rerun
 claude
+clients
 codex
 comment-live
 comment-next
 commit-status
 config
+config-read
 deploy
 deploy-at
 deploy-changed
@@ -30,6 +33,7 @@ logins
 maintenance
 night-queue
 nightly
+otel
 preflight
 purge
 render
@@ -41,7 +45,9 @@ scan
 sentry
 speed
 tag-live
+thanks
 ticket-status
+trial
 unlock
 vercel
 vercel-budget

@@ -50,6 +50,7 @@ Start by what you want:
 | [REPOS.md](REPOS.md) | Repo upkeep: local checkouts kept on top of origin/main, merged branches back to main, the ones with changes reported |
 | [CLAUDE-IN-APP.md](CLAUDE-IN-APP.md) | Claude in the app with your own key: explain a failure, plain release notes, ship check; the PR workflow |
 | [SCAN.md](SCAN.md) | Bug scan: Claude Code looks through a repo and opens one fix PR; the security check with OSV-Scanner, gitleaks and Semgrep |
+| [LIVE-ERRORS.md](LIVE-ERRORS.md) | Live errors: what breaks on the running sites, from the logs, from browsers and from a daily walk through every page ([Deutsch](LIVE-ERRORS.de.md)) |
 | [AUTOFIX.md](AUTOFIX.md) | A failed build handed to a Claude Code routine, the fix deployed after you merge |
 | [STATE.md](STATE.md) | The memory of a project on this Mac: decisions, known errors and their fix, rules; Claude Code sessions get it at the start |
 | [WORKLOG.md](WORKLOG.md) | What sessions checked on a pull request: rebased, type check, tests, model; shown next to the pull request, never a gate |

@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/export.sh — `deploys export`: the journal and the Vercel costs as CSV or JSON, with a fixed schema.
 #
-#   deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30 | --since <date|30d> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--out <file|dir>]
+#   deploys export [--format csv|json|ndjson|sql] [--what journal|costs|all] [--days 30 | --since <date|30d> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--out <file|dir>]
 #
 # Schema (docs/CLI.md, "export"; these columns never change order, new ones are only added at the end):
 #   journal  at, platform, name, result, detail            (UTC, as the journal writes them; detail is masked)
@@ -10,7 +10,8 @@
 # front, so a spreadsheet does not read it as a formula. --out writes the file with mode 0600 (a temp file in the
 # same folder, then moved); for --what all with csv, --out is a folder that gets journal.csv and costs.csv.
 # Costs are optional: when Vercel is off or its billing cannot be read, costs is null with a reason (json) or has
-# no rows (csv), never a failure. --project, --platform and --result narrow the journal only (billing is per team). Read-only: the
+# no rows (csv, sql), never a failure. sql is a script for sqlite3 (`deploys export --format sql | sqlite3 deploys.db`), the tables
+# journal and costs made anew, both in one file. --project, --platform and --result narrow the journal only (billing is per team). Read-only: the
 # journal is read, `deploys costs` is asked for, nothing else. Sourced by deploys after lib/insights.sh.
 
 # export_journal_json <now> <days> <project>: stdin is the journal; a JSON array of rows, details not yet masked.
@@ -53,6 +54,14 @@ export_csv() {
   jq -r --argjson cols "$2" '.[] | [.[$cols[]]] | map(. // "" | tostring | if test("^[=+@\t\r-]") then ([39] | implode) + . else . end) | @csv'
 }
 
+# export_sql <table> <columns as JSON> <column definitions>: stdin is a rows array; the table made anew with its rows, for
+# sqlite3. Text goes in quotes with every quote doubled, a NUL (which sqlite3 cannot read) as a space.
+export_sql() {
+  printf 'DROP TABLE IF EXISTS %s;\nCREATE TABLE %s (%s);\n' "$1" "$1" "$3"
+  jq -r --arg t "$1" --argjson cols "$2" 'def q: ([39] | implode) as $q | $q + (tostring | gsub("\u0000"; " ") | gsub($q; $q + $q)) + $q;
+    .[] | [.[$cols[]]] | map(if . == null then "NULL" elif type == "number" then tostring else q end) | "INSERT INTO \($t) VALUES (\(join(", ")));"'
+}
+
 # export_write <file> <content>: the file with mode 0600, written whole or not at all.
 export_write() {
   local f="$1" t
@@ -64,7 +73,7 @@ export_main() {
   local since="" until="" fmt=csv what=journal days=30 project="" platform="" result="" out="" jf now rows costs jcsv ccsv
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --format) case "${2:-}" in csv|json|ndjson) fmt="$2" ;; *) die_usage "--format takes csv, json or ndjson" ;; esac; shift ;;
+      --format) case "${2:-}" in csv|json|ndjson|sql) fmt="$2" ;; *) die_usage "--format takes csv, json, ndjson or sql" ;; esac; shift ;;
       --what) case "${2:-}" in journal|costs|all) what="$2" ;; *) die_usage "--what takes journal, costs or all" ;; esac; shift ;;
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --since|--until) [ -n "${2:-}" ] || die_usage "$1 takes a date like 2026-12-01"; if [ "$1" = --since ]; then since="$2"; else until="$2"; fi; shift ;;
@@ -72,7 +81,7 @@ export_main() {
       --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform name (deploys providers)"; platform="$2"; shift ;;
       --result) [ -n "${2:-}" ] || die_usage "--result takes a result, for example failed or ready"; result="$2"; shift ;;
       --out) [ -n "${2:-}" ] || die_usage "--out takes a file (a folder for --what all with csv)"; out="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys export [--format csv|json|ndjson] [--what journal|costs|all] [--days 30 | --since <date|30d> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]" ;;
+      *) die "Unknown option $1. Usage: deploys export [--format csv|json|ndjson|sql] [--what journal|costs|all] [--days 30 | --since <date|30d> [--until <date>]] [--project <name>] [--platform <p>] [--result <r>] [--out <file>]" ;;
     esac
     shift
   done
@@ -81,7 +90,7 @@ export_main() {
   [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [ "${json:-0}" != 1 ] || fmt=json   # deploys takes --json off the words: it means --format json
   [ "$fmt" != ndjson ] || [ "$what" = journal ] || die_usage "--format ndjson is for the journal (--what journal); costs have json or csv"
-  [ "$what" != all ] || [ "$fmt" = json ] || [ -n "$out" ] || die "csv with --what all is two files: give a folder with --out"
+  [ "$what" != all ] || [ "$fmt" != csv ] || [ -n "$out" ] || die "csv with --what all is two files: give a folder with --out"
   jf="$(journal_all_file)"; rows='[]'; costs='{"rows":[],"reason":null}'
   if [ "$what" != costs ]; then
     if [ -s "$jf" ]; then rows="$(export_journal_json "$now" "$days" "$project" < "$jf" | export_mask_details)" || die "perl is missing, so secrets in the journal cannot be masked; nothing is exported."
@@ -105,6 +114,14 @@ export_main() {
          o="$(jq -cn --slurpfile j <(printf '%s' "$rows") --slurpfile c <(printf '%s' "$costs") '{kind:"deploys-export", schema:1, journal:$j[0], costs:$c[0]}')" ;;
     esac
     o="$(jq . <<<"$o")"
+    if [ -n "$out" ]; then export_write "$out" "$o"; else printf '%s\n' "$o"; fi
+    return 0
+  fi
+  if [ "$fmt" = sql ]; then   # one script for sqlite3: the tables asked for, in one transaction
+    local o; o="$(echo 'BEGIN;'
+      [ "$what" = costs ] || export_sql journal '["at","platform","name","result","detail"]' "at TEXT, platform TEXT, name TEXT, result TEXT, detail TEXT" <<<"$rows"
+      [ "$what" = journal ] || jq '.rows' <<<"$costs" | export_sql costs '["day","total_usd","build_usd"]' "day TEXT, total_usd REAL, build_usd REAL"
+      echo 'COMMIT;')"
     if [ -n "$out" ]; then export_write "$out" "$o"; else printf '%s\n' "$o"; fi
     return 0
   fi
