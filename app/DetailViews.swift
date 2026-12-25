@@ -175,7 +175,7 @@ struct BuildLog: View {
                     Button("") { fontSize = Double(NSFont.smallSystemFontSize) }.keyboardShortcut("0")
                         .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
                 }
-                if live.failed && live.deployable && !live.state.isActive && !store.observer {
+                if live.failed && live.releasable && !live.state.isActive && !store.observer {
                     Button(L("Build again …", "Nochmal bauen …")) { askRebuild = true }
                 }
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -591,7 +591,7 @@ struct ProjectDetail: View {
                 if item.state.isActive { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Spacer()
                 // What one does from here, without closing the sheet first.
-                if staleSince == nil, let d = details, let newest = d.commits.first, deployCommit != nil, item.deployable, !item.state.isActive, newest.full != nil {
+                if staleSince == nil, let d = details, let newest = d.commits.first, deployCommit != nil, item.releasable, !item.state.isActive, newest.full != nil {
                     Button(L("Deploy …", "Deployen …")) { commitToDeploy = newest }
                         .keyboardShortcut(.return, modifiers: .command)
                         .help(L("Put the newest waiting commit live, asks first (⌘↩)", "Den neuesten wartenden Commit live schalten, fragt vorher (⌘↩)"))
@@ -1026,10 +1026,10 @@ struct ProjectDetail: View {
                                 Button(L("Copy SHA", "SHA kopieren")) { Pasteboard.copy(c.full ?? c.sha) }
                                 Button(L("Copy line", "Zeile kopieren")) { Pasteboard.copy("\(c.sha) \(scrub(c.msg))") }
                                 // Asks first, like the paper plane: nothing starts from the menu itself.
-                                if staleSince == nil, deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
+                                if staleSince == nil, deployCommit != nil, item.releasable, let full = c.full, full != item.headSha {
                                     Button(L("Deploy up to this commit …", "Bis zu diesem Commit deployen …")) { commitToDeploy = c }
                                 }
-                                if staleSince == nil, let previewCommit, item.deployable, store.provider(item.platform)?.caps.preview == true, let full = c.full {
+                                if staleSince == nil, let previewCommit, item.releasable, store.provider(item.platform)?.caps.preview == true, let full = c.full {
                                     Button(L("Preview of this commit (not live)", "Vorschau dieses Commits (nicht live)")) { previewCommit(full); dismiss() }
                                 }
                             }
@@ -1043,7 +1043,7 @@ struct ProjectDetail: View {
                         Text([Demo.person(c.author), Row.ago(Date(timeIntervalSince1970: c.at))].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         // Not at the branch's newest commit: there it is a plain deploy of everything.
-                        if staleSince == nil, deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
+                        if staleSince == nil, deployCommit != nil, item.releasable, let full = c.full, full != item.headSha {
                             Button { commitToDeploy = c } label: { Image(systemName: "paperplane") }
                                 .buttonStyle(.borderless).accessibilityLabel(L("Deploy up to this commit", "Bis zu diesem Commit deployen")).help(L("Deploy up to this commit", "Bis zu diesem Commit deployen"))
                         }

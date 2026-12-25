@@ -23,7 +23,7 @@ enum SelectionMemory {
         guard !remembered.isEmpty else { return fresh }
         return fresh.map { i in
             var i = i
-            if remembered.contains(i.id), i.deployable, !i.state.isActive { i.selected = true }
+            if remembered.contains(i.id), i.releasable, !i.state.isActive { i.selected = true }
             return i
         }
     }

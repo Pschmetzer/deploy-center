@@ -205,6 +205,8 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
   says. A row with a `phase` has a `latestId` (`contract.sh` checks it; the hook has no ids): the app and autofix
   read them.
 - `lastBy`, `lastSource` (optional; Vercel): who started the live deploy (the Vercel user, else the commit author) and how (`git`, `cli`, hook). The app shows them as "Last deployed by".
+- `nothingNewer` (optional; Firebase): `true` when a deploy would find nothing to release. The app then hides its
+  deploy actions. `deployable` stays `true`, so rollback is still offered.
 - `fetchWarn` (optional): something that could not be read but does not make the row wrong
   enough for `fetchError`, for example Amplify's custom domains (the address shown may be the
   default one). The app shows it quietly at the row.

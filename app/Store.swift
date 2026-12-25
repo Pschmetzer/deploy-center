@@ -1081,7 +1081,7 @@ final class Store: ObservableObject {
                   let at = list.firstIndex(where: { $0.id == item.id }) else { return }
             var row = n
             let o = list[at]
-            row.selected = o.selected && n.deployable
+            row.selected = o.selected && n.releasable
             if row.repo == nil, let linked = repoLinks[Self.key(row)] { row.repo = linked }
             if Self.keepsState(old: o, fresh: n) {
                 row.state = o.state; row.deployId = o.deployId; row.startedAt = o.startedAt; row.previewId = o.previewId; row.rolledBack = o.rolledBack; row.rolledBackNote = o.rolledBackNote
@@ -1250,7 +1250,7 @@ final class Store: ObservableObject {
             var n = n
             if n.repo == nil, let linked = repoLinks[Self.key(n)] { n.repo = linked }
             if let o = old[n.id] {
-                n.selected = o.selected && n.deployable
+                n.selected = o.selected && n.releasable
                 if Self.keepsState(old: o, fresh: n) {
                     // A deploy being followed keeps what cancelling, the timer and promoting need.
                     n.state = o.state; n.deployId = o.deployId; n.startedAt = o.startedAt; n.previewId = o.previewId; n.rolledBack = o.rolledBack; n.rolledBackNote = o.rolledBackNote
@@ -1398,7 +1398,7 @@ final class Store: ObservableObject {
     func changedCount(_ p: Platform) -> Int { waiting(for: [p]).projects }
 
     func toggle(_ p: Platform, _ id: String) {
-        guard let i = items[p]?.firstIndex(where: { $0.id == id }), items[p]![i].deployable else { return }
+        guard let i = items[p]?.firstIndex(where: { $0.id == id }), items[p]![i].releasable else { return }
         items[p]![i].selected.toggle()
     }
 

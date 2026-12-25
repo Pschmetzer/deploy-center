@@ -526,6 +526,22 @@ vercel_json() {
     d="$(vercel_staged_of "$n" 2>/dev/null)" || { echo "Vercel: could not tell which build of $n is staged, or about its checks" >&2; continue; }
     rows="$(jq --arg n "$n" --arg w "$was" --arg d "${d%%$'\t'*}" --arg c "${d#*$'\t'}" "$VERCEL_CHECKS"'vstaged($n; $w; $d; $c)' <<<"$rows")"
   done < <(jq -r '.[] | select(.staged) | "\(.name)\t\(.staged)"' <<<"$rows")
+  # Rolling Releases: only a part of the visitors gets the new deploy. Asked only where the project has them set up.
+  # Reads only: advancing stays with the iPhone and Vercel.
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    if d="$(vercel_call "/v1/projects/$(vuri "$n")/rolling-release?state=ACTIVE" 2>/dev/null)" \
+      && d="$(jq -c 'if has("rollingRelease") then .rollingRelease // empty | select(.state == "ACTIVE")
+          | (.currentCanaryPercentage // .activeStage.targetPercentage) as $p | select($p != null)
+          | {percent:($p | floor), stage:(if .activeStage.index != null then .activeStage.index + 1 else null end),
+             stages:(.stages // [] | length), paused:(.substate == "PAUSED")} else error("no answer") end' <<<"$d" 2>/dev/null)"; then
+      [ -z "$d" ] || rows="$(jq --arg n "$n" --argjson d "$d" 'map(if .name == $n then .rollout = $d else . end)' <<<"$rows")"
+    else
+      # Said on the row: without the answer it would look fully live.
+      echo "Vercel: could not read the rolling release of $n" >&2
+      rows="$(jq --arg n "$n" 'map(if .name == $n then .fetchWarn = "rolling release could not be read" else . end)' <<<"$rows")"
+    fi
+  done < <(jq -r '.[] | select(.rollingRelease != null) | .name' <<<"$projects")
   printf '%s\n' "$rows"
 }
 

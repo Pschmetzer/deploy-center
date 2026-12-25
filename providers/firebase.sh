@@ -135,7 +135,8 @@ firebase_json() {
     [ -n "$s" ] || continue
     n=$((n + 1))
     (
-      if rel="$(firebase_releases "$s" 5 2>&1)"; then row="$(jq -nc --arg s "$s" --argjson r "$rel" '{site:$s, rel:$r}')"
+      # 50, as many as a deploy looks at: nothingNewer below must agree with it.
+      if rel="$(firebase_releases "$s" 50 2>&1)"; then row="$(jq -nc --arg s "$s" --argjson r "$rel" '{site:$s, rel:$r}')"
       else row="$(jq -nc --arg s "$s" --arg e "$rel" '{site:$s, rel:[], err:$e}')"; fi
       printf '%s\n' "$row" > "$tmpd/$n"
     ) &
@@ -149,7 +150,12 @@ firebase_json() {
   jq -n --argjson sites "$sites" --arg p "$p" --slurpfile rows <(printf '%s' "$rows") "$FIREBASE_JQ"'
     ($rows | map({(.site): .}) | add // {}) as $by
     | [($sites.sites // [])[] | . as $s | ($s | sid) as $id | ($by[$id] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new
-      | {name:$id, id:$id, auto:false, deployable:true, paused:false, repo:null, ref:null,
+      # A deploy releases a finished version that is newer than the live one and was live before. Without one the
+      # app hides its deploy actions (deployable stays true: rollback needs it). Unsure counts as "there is one".
+      | ($new.version.name // "") as $live | ($new.version.createTime // "") as $lt
+      | ([$x.rel[] | .version // empty
+          | select(.name != $live and (.status // "FINALIZED") == "FINALIZED" and (.createTime == null or .createTime > $lt))] | length == 0) as $none
+      | {name:$id, id:$id, auto:false, deployable:true, nothingNewer:($x.err == null and $none), paused:false, repo:null, ref:null,
          domain:(($s.defaultUrl // "") | sub("^https?://";"") | sub("/.*$";"") | if . == "" then null else . end),
          url:($s.defaultUrl // null),
          dashboardUrl:("https://console.firebase.google.com/project/" + $p + "/hosting/sites/" + $id),

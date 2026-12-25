@@ -114,15 +114,17 @@ struct Row: View {
                 Image(systemName: item.selected ? "checkmark.square.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(item.selected ? Color.good : .secondary)   // a green square: the blue selection of the row does not hide it
-                    .opacity(item.deployable ? 1 : 0.3)
+                    .opacity(item.releasable ? 1 : 0.3)
             }
             .buttonStyle(.plain)
-            .disabled(!item.deployable || item.state.isActive || readOnly)
+            .disabled(!item.releasable || item.state.isActive || readOnly)
             .opacity(readOnly ? 0 : 1)
             .accessibilityHidden(readOnly)
             .help(item.kind == "cron_job" ? L("Render has no deploy for cron jobs.", "Render hat für Cron-Jobs keinen Deploy.")
                   : !item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
                                        "Deploy Center kann dieses Projekt nicht deployen (keine Git-Quelle, aus der es bauen kann)")
+                  : item.nothingNewer ? L("Nothing newer to put live. After a rollback, the newer version can be released again.",
+                                          "Nichts Neueres zum Live-Stellen. Nach einem Zurückrollen lässt sich die neuere Version wieder veröffentlichen.")
                   : item.state.isActive ? L("A deploy is running", "Ein Deploy läuft gerade") : "")
             .accessibilityLabel(Demo.mask(item.name))
             .accessibilityValue(item.selected ? L("selected", "ausgewählt") : L("not selected", "nicht ausgewählt"))
@@ -200,6 +202,13 @@ struct Row: View {
                             .help(L("The preview build of main fails. Production is not affected.", "Der Preview-Build von main schlägt fehl. Die Live-Seite ist nicht betroffen."))
                     }
                     EnvChangedNote(item: item, onRedeploy: onRedeploy)
+                    if let r = item.rollout {
+                        Label(r.text, systemImage: "chart.pie.fill")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
+                            .help(L("Vercel Rolling Release: only this share of the visitors gets the new deploy. Advance it on the iPhone or at Vercel.",
+                                    "Vercel Rolling Release: Nur dieser Anteil der Besucher bekommt den neuen Stand. Weiterschalten am iPhone oder bei Vercel."))
+                            .accessibilityHidden(true)   // said with the row's other notes (gapTexts)
+                    }
                     if item.paused {
                         Label(L("Paused", "Pausiert"), systemImage: "pause.circle.fill")
                             .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
@@ -412,11 +421,11 @@ struct Row: View {
         // Voice Control and Switch Control name the row by the project, not by the whole sentence.
         .accessibilityInputLabels([Demo.mask(item.name)])
         // A ticked row carries the "selected" trait, so VoiceOver's rotor finds it; no second "selected" as value.
-        .accessibilityValue(!item.deployable ? L("cannot be deployed here", "hier nicht deploybar") : readOnly || item.selected ? "" : L("not selected", "nicht ausgewählt"))
-        .accessibilityAddTraits(item.deployable && !readOnly ? .isButton : [])
-        .accessibilityAddTraits(item.deployable && !readOnly && item.selected ? .isSelected : [])
+        .accessibilityValue(!item.deployable ? L("cannot be deployed here", "hier nicht deploybar") : item.nothingNewer ? L("nothing newer to put live", "nichts Neueres zum Live-Stellen") : readOnly || item.selected ? "" : L("not selected", "nicht ausgewählt"))
+        .accessibilityAddTraits(item.releasable && !readOnly ? .isButton : [])
+        .accessibilityAddTraits(item.releasable && !readOnly && item.selected ? .isSelected : [])
         // Observer mode has no tick, for VoiceOver either.
-        .accessibilityAction { if item.deployable && !item.state.isActive && !readOnly { toggle() } }
+        .accessibilityAction { if item.releasable && !item.state.isActive && !readOnly { toggle() } }
         .accessibilityActions {
             if let showDetails { Button(L("Details", "Details"), action: showDetails) }
             // The hover popover, for the keyboard and VoiceOver.
@@ -676,6 +685,7 @@ struct Row: View {
             out.append(L("The newest builds could not be read: a build under way may not show",
                          "Die neuesten Builds waren nicht lesbar: ein laufender Build fehlt vielleicht"))
         }
+        if let r = i.rollout { out.append(r.text) }
         if let w = i.fetchWarn { out += w.components(separatedBy: " · ").map { CLIText.shown($0) } }
         if i.budgetLow {
             out.append(L("GitHub's hourly budget was nearly spent: waiting commits were not counted this time",

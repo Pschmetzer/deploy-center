@@ -95,6 +95,18 @@ func decodeLossy<T: Decodable>(_ type: T.Type, from data: Data, label: String, m
     return all.compactMap(\.value)
 }
 
+/// A Vercel Rolling Release (the script's `rollout`): only this share of the visitors gets the new deploy.
+struct Rollout: Decodable, Equatable {
+    let percent: Int; let stage: Int?; let stages: Int?; let paused: Bool?
+    /// "Rollout 10 %, stage 1/3".
+    var text: String {
+        var s = "Rollout \(percent) %"
+        if let a = stage, let n = stages, n > 0 { s += L(", stage \(a)/\(n)", ", Stufe \(a)/\(n)") }
+        if paused == true { s += L(", paused", ", angehalten") }
+        return s
+    }
+}
+
 struct VercelProject: Decodable {
     let name: String; let auto: Bool; let repo: String?; let ref: String?; let deployable: Bool
     let domain: String?; let lastAt: Double?; let lastState: String?; let headAt: Double?; let headMsg: String?
@@ -112,6 +124,7 @@ struct VercelProject: Decodable {
     let openPRsPartial: Bool?; let budgetLow: Bool?; let partial: Bool?
     /// A provider's note that part of the entry could not be read (Amplify: the domains).
     let fetchWarn: String?
+    let nothingNewer: Bool?; let rollout: Rollout?
     /// Deploy hooks: the branch head when the hook fired, not a commit seen live; `phase` says
     /// "queued" for a while after a trigger.
     let triggeredSha: String?; let phase: String?
@@ -165,6 +178,7 @@ struct VercelProject: Decodable {
         budgetLow = l.bool("budgetLow")
         partial = l.bool("partial")
         fetchWarn = l.str("fetchWarn")
+        nothingNewer = l.bool("nothingNewer"); rollout = l.obj("rollout")
         triggeredSha = l.str("triggeredSha")
         phase = l.str("phase")
     }
@@ -182,6 +196,7 @@ struct RenderService: Decodable {
     let latestId: String?; let latestSha: String?
     let openPRsPartial: Bool?; let budgetLow: Bool?; let partial: Bool?
     let fetchWarn: String?
+    let nothingNewer: Bool?; let rollout: Rollout?
     let triggeredSha: String?; let phase: String?
     /// Why a deploy that built failed at start ("oom (exit 134)", "crash (exit 1)", "health-check …"); Render only.
     let failReason: String?
@@ -229,6 +244,7 @@ struct RenderService: Decodable {
         budgetLow = l.bool("budgetLow")
         partial = l.bool("partial")
         fetchWarn = l.str("fetchWarn")
+        nothingNewer = l.bool("nothingNewer"); rollout = l.obj("rollout")
         triggeredSha = l.str("triggeredSha")
         phase = l.str("phase")
     }
@@ -247,6 +263,7 @@ protocol ProjectRow {
     var latestId: String? { get }; var latestSha: String? { get }
     var openPRsPartial: Bool? { get }; var budgetLow: Bool? { get }; var partial: Bool? { get }
     var fetchWarn: String? { get }
+    var nothingNewer: Bool? { get }; var rollout: Rollout? { get }
     var unknownWhy: String? { get }
     var triggeredSha: String? { get }; var phase: String? { get }
 }
@@ -257,7 +274,7 @@ extension ProjectRow {
     var lastSource: String? { nil }
     /// The row; what differs per platform comes in as arguments.
     func item(id: String, platform: Platform, detail: String, note: String?, link: String?, latestState: String?) -> Item {
-        Item(id: id, name: name, detail: detail, platform: platform, deployable: deployable, auto: auto, note: note, link: link,
+        Item(id: id, name: name, detail: detail, platform: platform, deployable: deployable, nothingNewer: nothingNewer ?? false, rollout: rollout, auto: auto, note: note, link: link,
              domain: domain, lastAt: date(lastAt), lastState: phase?.lowercased() == "queued" && triggeredSha != nil ? "queued" : lastState,
              headAt: date(headAt), headMsg: headMsg, lastSha: lastSha, headSha: headSha,
              repo: repo, ref: ref, changed: changed, pendingCommits: pendingCommits,
@@ -420,6 +437,12 @@ struct Item: Identifiable {
     let detail: String
     let platform: Platform
     let deployable: Bool
+    /// The host has nothing newer to put live (Firebase): deploy actions are hidden, rollback stays.
+    var nothingNewer = false
+    /// Set while a Vercel Rolling Release runs.
+    var rollout: Rollout? = nil
+    /// A deploy can be started. `deployable` alone also allows a rollback.
+    var releasable: Bool { deployable && !nothingNewer }
     let auto: Bool
     let note: String?
     let link: String?
